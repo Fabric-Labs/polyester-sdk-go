@@ -126,7 +126,9 @@ func (s *TriggersService) List(ctx context.Context, account AccountScope, subAcc
 
 // Get reads one trigger. Like List, it retries a catching-up UNAVAILABLE
 // with the same request for about 2 s, so a read after an answered Modify,
-// Pause or Resume returns the trigger as changed.
+// Pause or Resume returns the trigger as changed. A trigger that has ended
+// stays readable with no expiry; NOT_FOUND means the account has no trigger
+// of that ID.
 func (s *TriggersService) Get(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (*models.Trigger, error) {
 	id, err := codecs.IDToInt(triggerID, "trigger_id")
 	if err != nil {
@@ -413,7 +415,12 @@ func (s *TriggersService) Pause(ctx context.Context, account AccountScope, trigg
 }
 
 // Resume resumes a paused trigger; an ended one is refused with
-// ERROR_CODE_TRIGGER_STATUS_INVALID, as for Cancel. symbol and symbolID are optional: omitted,
+// ERROR_CODE_TRIGGER_STATUS_INVALID, as for Cancel. Read the status a resume
+// leaves from the result's Status rather than assume "armed": a standalone
+// stop-loss or take-profit resumes "armed"; a trailing stop "armed", or
+// "created" while its activation price has not activated it; an attached leg
+// "running" once its parent order has a settled fill, else "created"; an OCO
+// leg "running". A TWAP or ladder cannot be paused or resumed. symbol and symbolID are optional: omitted,
 // the request targets the trigger's own market; when set, it must be that
 // market. An API key limited to specific markets must pass one.
 func (s *TriggersService) Resume(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32) (models.TriggerMutationResult, error) {

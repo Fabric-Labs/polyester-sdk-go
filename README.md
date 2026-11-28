@@ -545,7 +545,12 @@ may still apply.
 For every order error code ending in `_OUTCOME_UNKNOWN`,
 `errors.MutationOutcomeUnknown` reports true and `errors.IsRetryable` reports
 false: read the order or trigger back (by client order ID or client trigger
-ID) before sending it again.
+ID) before sending it again. For `ERROR_CODE_TRIGGER_CONTROL_OUTCOME_UNKNOWN`,
+a cancel is safe to send again, and a repeat may answer
+`ERROR_CODE_TRIGGER_CONTROL_IN_PROGRESS` while the first is still being
+applied (wait and send it again, or read the trigger); before retrying a
+pause, resume or modify, read the trigger with `Triggers.Get` by trigger ID,
+or list an OCO's legs by its order list ID or client list ID.
 
 A modify sent with your own `ModifyParams.RequestID` can also be resolved by
 that ID: `Orders.GetModifyResult(ctx, nil, requestID, nil)` returns
@@ -898,7 +903,13 @@ advisory admission result: optional `Admissible`, typed `Rejection`
 (`OrderErrorDetail` with `Code` named as `Create` would refuse it, such as `ERROR_CODE_BAD_QTY`, and field violations), optional
 resolved base quantity, optional `ProtectedPriceBound`, and `EvaluatedAtMs`.
 Fee/quote estimates are no longer returned; CreateOrder always re-evaluates
-the intent. Preview is not deployed on every API host, so handle an
+the intent. A post-only limit order is checked against a recent best opposite
+price, as create checks it: one that would cross previews `Admissible` false
+with the `post_only_cross` rejection. A pegged order is checked at the price
+its peg sets, never at its cap. The check is skipped when no recent price is
+available or a pegged order's price cannot be set from it, and the book can
+move, so create may still refuse the order with `POST_ONLY_CROSS`. Preview is
+not deployed on every API host, so handle an
 unimplemented/not-found response and do not make Preview a prerequisite for
 order submission. Create results and accepted batch-create items expose
 `ResolvedBaseQtyScaled` and `ResolvedBaseQty` (the same quantity at the pair's

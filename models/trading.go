@@ -220,6 +220,12 @@ type RiskLeg struct {
 // AttachedRiskLegState is the runtime state and child linkage for one
 // parent-order attached-risk leg. Nanosecond timestamps and public IDs use the
 // same string representation as other trading read models.
+//
+// Status is "created" while the parent order has no executable settled
+// exposure, and "running" once settled fills move it there, even if no full
+// quantity step remains; the leg can fire only while a full quantity step is
+// available, and stays "running" when it fires, with its child order in
+// ChildOrderID. An attached leg never shows "armed".
 type AttachedRiskLegState struct {
 	Status       string `json:"status,omitempty"`
 	ArmedTsNs    string `json:"armed_ts_ns,omitempty"`
@@ -555,9 +561,10 @@ type BatchReplaceOrdersResult struct {
 	Results        []BatchReplaceAdmissionItem `json:"results"`
 	AcceptedCount  int                         `json:"accepted_count,omitempty"`
 	RejectedCount  int                         `json:"rejected_count,omitempty"`
-	// AcceptedTsNs is when admission completed, in nanoseconds since the Unix
-	// epoch: the contract's accepted_ts_ns, or accepted_ts when only that is
-	// sent; 0 when neither is.
+	// AcceptedTsNs is when the account's trading engine admitted the batch,
+	// in nanoseconds since the Unix epoch: the contract's accepted_ts_ns, or
+	// accepted_ts when only that is sent; 0 when neither is. A replay of the
+	// batch under the same request ID returns the same value.
 	AcceptedTsNs uint64 `json:"accepted_ts_ns,omitempty"`
 }
 

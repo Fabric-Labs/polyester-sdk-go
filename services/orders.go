@@ -284,6 +284,12 @@ func (s *OrdersService) Create(ctx context.Context, req models.CreateOrderReques
 // creating it. The result may include resolved base quantity and a protected
 // price bound when sizing/protection were evaluated. It is advisory: account,
 // market, and policy inputs may change, and CreateOrder always re-evaluates.
+// A post-only limit order is checked against a recent best opposite price, as
+// create checks it: one that would cross previews not admissible with
+// post_only_cross. A pegged order is checked at the price its peg sets, never
+// at its cap; the check is skipped when no recent price is available or a
+// pegged order's price cannot be set from it, and the book can move, so
+// create may still refuse it with POST_ONLY_CROSS.
 // Preview is not deployed on every API host; treat unimplemented/not-found as
 // non-fatal and do not make Preview a prerequisite for order submission.
 func (s *OrdersService) Preview(ctx context.Context, req models.CreateOrderRequest, account AccountScope) (models.PreviewOrderResult, error) {
@@ -709,9 +715,12 @@ func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, i
 // replacement IDs are successors. Poll GetBatchReplaceStatus to reconcile item
 // phases and IDs, not to infer execution finality. Reuse the same requestID
 // when retrying the same logical batch: an identical retry replays the
-// admission for 60 seconds from acceptance. Read the status within that
-// window; after it, reconcile the individual orders and never send an
-// accepted batch again.
+// admission for 60 seconds from acceptance, with the original AcceptedTsNs.
+// Read the status within that window; after it, reconcile the individual
+// orders and never send an accepted batch again. Only a batch that admitted
+// at least one item keeps its result: one whose every item was rejected keeps
+// none, so a repeat under its request ID is evaluated as a new request and
+// GetBatchReplaceStatus answers not found for it.
 func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, items []models.BatchReplaceItem, symbol string, subAccountID *string, requestID *string) (models.BatchReplaceOrdersResult, error) {
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.BatchReplaceOrdersResult{}, err
