@@ -447,6 +447,21 @@ type ModifyOrderResult struct {
 	AttachedRiskTriggerIDs
 }
 
+// ModifyOrderResultRead is a modification's result read back by its request
+// ID (Orders.GetModifyResult).
+//
+// Phase is "in_flight" while the modification was accepted and has no final
+// answer yet: Result is nil, so read again shortly. It is "answered" once
+// Result holds the final answer: an applied modification has ActionTaken,
+// OldOrderID, FinalOrderID and any attached trigger IDs; a rejected one has an
+// empty ActionTaken and its Code, such as "MIN_QTY". An unknown phase reads
+// "unknown(<n>)".
+type ModifyOrderResultRead struct {
+	RequestID string             `json:"request_id"`
+	Phase     string             `json:"phase"`
+	Result    *ModifyOrderResult `json:"result,omitempty"`
+}
+
 // CancelAllOrdersResult summarizes cancel-all.
 //
 // CancelledOrders lists the orders whose cancellation was requested, oldest

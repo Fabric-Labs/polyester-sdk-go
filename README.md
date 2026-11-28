@@ -547,6 +547,16 @@ For every order error code ending in `_OUTCOME_UNKNOWN`,
 false: read the order or trigger back (by client order ID or client trigger
 ID) before sending it again.
 
+A modify sent with your own `ModifyParams.RequestID` can also be resolved by
+that ID: `Orders.GetModifyResult(ctx, nil, requestID, nil)` returns
+`Phase` `"in_flight"` while the modification has no final answer (read again
+shortly), or `"answered"` with `Result`, the applied modification or the
+rejected one (no `ActionTaken`, and its `Code`). A read answered `UNAVAILABLE`
+is retryable. Not found means no modification is in flight or kept under that
+ID (results are kept 5 minutes); it never proves a rejection, so reconcile the
+order and never send the modification again because its result is not found.
+Use a fresh request ID for each distinct modification.
+
 The retry flag is always false when the mutation outcome is unknown. This includes
 bare Connect `unavailable`, `internal` and `deadline_exceeded`, gateway 502/503
 bodies, bare or HTML 429 responses and client timeouts. Read back after an unknown outcome; retry reads explicitly. Automatic

@@ -771,6 +771,40 @@ func (s *OrdersService) GetBatchReplaceStatus(ctx context.Context, account Accou
 	return UnaryAuthDecoded(ctx, s.transport, s.readClient().GetBatchReplaceStatus, req, batchReplaceStatusOf(id))
 }
 
+// GetModifyResult reads the result of the modification sent with requestID
+// (ModifyParams.RequestID), to resolve a ModifyWith whose outcome is unknown,
+// such as one that timed out. requestID must be what the modification sent:
+// 1 to 64 characters of [A-Za-z0-9._:/-], checked before sending.
+//
+// The result's Phase is "in_flight" while the modification was accepted and
+// has no final answer: read again shortly. Once "answered", Result is the
+// final answer, applied or rejected. A read answered UNAVAILABLE is retryable:
+// the result cannot be established yet. NOT_FOUND means no modification is in
+// flight and none is kept under requestID: none was accepted with it,
+// ModifyOrder itself returned the rejection, or the 5 minutes a result is kept
+// ended. It never proves a rejection: reconcile the order itself, and never
+// send the modification again because its result is not found.
+//
+// Use a fresh request ID for each distinct modification. One used again after
+// its 60-second replay names the newest modification accepted under it; on
+// reuse, compare the result's TsNs with when the modification was sent. The
+// read is available as soon as ModifyWith returns and costs one unit of the
+// account's trading read limit.
+func (s *OrdersService) GetModifyResult(ctx context.Context, account AccountScope, requestID string, subAccountID *string) (models.ModifyOrderResultRead, error) {
+	id, err := codecs.ExactRequestID(requestID)
+	if err != nil {
+		return models.ModifyOrderResultRead{}, err
+	}
+	req := &orderv1.GetModifyOrderResultRequest{RequestId: id}
+	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
+		return models.ModifyOrderResultRead{}, err
+	}
+	decodeFn := echoed("GetModifyOrderResult", "request_id", id, func(msg *orderv1.GetModifyOrderResultResponse) (string, bool) {
+		return msg.GetRequestId(), true
+	}, decode.ModifyOrderResultReadFromProto)
+	return UnaryAuthDecoded(ctx, s.transport, s.readClient().GetModifyOrderResult, req, decodeFn)
+}
+
 // batchReplaceStatusOf decodes a GetBatchReplaceStatus reply for the batch
 // with request ID id: a reply naming another batch is a
 // *errors.ResponseContractError.
