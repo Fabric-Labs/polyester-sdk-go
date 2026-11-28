@@ -42,7 +42,10 @@ type SubAccount struct {
 	// policy is cleared, so it does not say which policy the sub-account has
 	// now (read SubaccountPolicyID). Leave such a sub-account out of the
 	// funding sources offered for a new bot: a deploy funded from it is
-	// refused.
+	// refused. Such a sub-account takes no API key but its bot's own: a key
+	// scoped to it is refused with AUTH_STRATEGY_BOT_MANAGED while the bot
+	// holds it, and with errors.AuthCodeStrategyBotSubaccountKeyRefused after,
+	// so offer no sub-account-scoped key for it.
 	StrategyBot bool `json:"strategy_bot,omitempty"`
 }
 
@@ -191,8 +194,9 @@ type SubAccountActivityActor struct {
 	// APIKeyLabel is that key's label, when it has one.
 	APIKeyLabel string `json:"api_key_label,omitempty"`
 	// SystemReason is why Polyester acted, for the system actor only, such
-	// as "assistant_preset_updated"; "unknown(n)" for a reason this SDK does
-	// not know.
+	// as "assistant_preset_updated" or "strategy_bot_stopped" (a trading bot
+	// stopped, ending its access to its sub-account); "unknown(n)" for a
+	// reason this SDK does not know.
 	SystemReason string `json:"system_reason,omitempty"`
 }
 

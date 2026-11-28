@@ -42,6 +42,13 @@ const (
 	// the same request answers the same refusal. Log in with the account
 	// address the wallet already uses.
 	AuthCodeWalletAlreadyLinked = "AUTH_WALLET_ALREADY_LINKED"
+	// AuthCodeStrategyBotSubaccountKeyRefused: an API key scoped to a
+	// sub-account a trading bot held (SubAccount.StrategyBot), whose access
+	// has ended, was refused (FailedPrecondition, HTTP 412). Such a
+	// sub-account takes no key but its bot's own, so nothing was created:
+	// use a key of the main account instead, and don't retry. While the bot
+	// still holds the sub-account the refusal is AUTH_STRATEGY_BOT_MANAGED.
+	AuthCodeStrategyBotSubaccountKeyRefused = "AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED"
 )
 
 // CodeRequestTooLarge is the code of an *APIError for a request body over the
