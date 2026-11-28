@@ -2134,6 +2134,25 @@ credit and debit rows of that bucket and asset, over `Movements` movements.
 `FlowID` is the lifecycle flow linked before the export was created, empty for
 trades; a flow linked later shows in `Transfers.List` and in a new export.
 
+Set `ReportingCurrency: "USD"` to value every row in US dollars (empty, the
+default, leaves the file unchanged). A valued export stays `queued` until the
+prices of its whole period are final, and its file appends valuation columns,
+which the parsers read: an account statement or ledger row's
+`ReportingCurrency`, `Price`, `Value` and `PriceTime` (plus `FeeValue` for an
+account statement), and a balances row's opening and closing prices and values,
+`CreditsValue`, `DebitsValue` and `Revaluation`, so that `ClosingValue` is
+`OpeningValue` plus `CreditsValue` minus `DebitsValue` plus `Revaluation`. A
+price is the asset's USD index price for the minute holding the row's time,
+and a value is the amount times it, rounded once to 18 fractional digits. A
+price the server could not set reads `nil`, never zero, and so do its value and
+any sum including it; a zero amount values at `"0"`. Set `Format:
+models.StatementExportFormatPDF` for an account statement as one PDF file
+(`account-statement-<exportId>.pdf`); CSV is the default and the only format
+of the other types, and a PDF of another type is refused before sending.
+`export.ReportingCurrency` and `export.Format` echo them; both are part of the
+request, so repeating an idempotency key with another value is refused like
+any other changed field. Save a download under the download URL's `Filename`.
+
 ## Dust conversion
 
 `client.DustConversions` turns dust, Trading balances too small to trade, into

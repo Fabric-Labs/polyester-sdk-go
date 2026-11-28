@@ -104,7 +104,9 @@ ledger.read.v1.BalanceSeries.asset_id	covered	models.BalanceHistorySeries.AssetI
 ledger.read.v1.BalanceSeries.balance	covered	models.BalanceHistorySeries.Balance
 ledger.read.v1.CreateStatementExportRequest.asset_id	covered	CreateStatementExportOptions.AssetID
 ledger.read.v1.CreateStatementExportRequest.end_time	covered	CreateStatementExportOptions.EndTime
+ledger.read.v1.CreateStatementExportRequest.format	covered	CreateStatementExportOptions.Format
 ledger.read.v1.CreateStatementExportRequest.idempotency_key	covered	CreateStatementExportOptions.IdempotencyKey
+ledger.read.v1.CreateStatementExportRequest.reporting_currency	covered	CreateStatementExportOptions.ReportingCurrency
 ledger.read.v1.CreateStatementExportRequest.start_time	covered	CreateStatementExportOptions.StartTime
 ledger.read.v1.CreateStatementExportRequest.subaccount_id	covered	CreateStatementExportOptions.Account, SubAccountID
 ledger.read.v1.CreateStatementExportRequest.type	covered	CreateStatementExportOptions.Type
@@ -130,9 +132,11 @@ ledger.read.v1.StatementExport.end_time	covered	models.StatementExport.EndTime
 ledger.read.v1.StatementExport.expires_at	covered	models.StatementExport.ExpiresAt
 ledger.read.v1.StatementExport.export_id	covered	models.StatementExport.ExportID
 ledger.read.v1.StatementExport.failure_reason	covered	models.StatementExport.FailureReason
+ledger.read.v1.StatementExport.format	covered	models.StatementExport.Format
 ledger.read.v1.StatementExport.idempotency_key	covered	models.StatementExport.IdempotencyKey
 ledger.read.v1.StatementExport.movements	covered	models.StatementExport.Movements
 ledger.read.v1.StatementExport.ready_at	covered	models.StatementExport.ReadyAt
+ledger.read.v1.StatementExport.reporting_currency	covered	models.StatementExport.ReportingCurrency
 ledger.read.v1.StatementExport.start_time	covered	models.StatementExport.StartTime
 ledger.read.v1.StatementExport.status	covered	models.StatementExport.Status
 ledger.read.v1.StatementExport.subaccount_id	covered	models.StatementExport.SubaccountID

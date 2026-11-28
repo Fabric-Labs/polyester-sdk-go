@@ -31,6 +31,8 @@ func statementExport(op string, msg *ledgerrdv1.StatementExport) (models.Stateme
 		FailureReason:   enumLabel(msg.GetFailureReason(), "STATEMENT_EXPORT_FAILURE_REASON_"),
 
 		HistoryAvailableFrom: timestampTime(msg.GetHistoryAvailableFrom()),
+		ReportingCurrency:    msg.GetReportingCurrency(),
+		Format:               enumLabel(msg.GetFormat(), "STATEMENT_EXPORT_FORMAT_"),
 	}
 	if msg.SubaccountId != nil {
 		if err := requireID(op, "subaccount_id", msg.GetSubaccountId()); err != nil {

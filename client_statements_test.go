@@ -35,6 +35,8 @@ type fakeStatementExports struct {
 	cancel   *ledgerrdv1.CancelStatementExportResponse
 	url      *ledgerrdv1.GetStatementExportDownloadUrlResponse
 	list     *ledgerrdv1.ListStatementExportsResponse
+	// reply, when set, builds the created export from the request.
+	reply func(*ledgerrdv1.CreateStatementExportRequest) *ledgerrdv1.StatementExport
 }
 
 func (f *fakeStatementExports) signed(h http.Header) {
@@ -48,6 +50,9 @@ func (f *fakeStatementExports) CreateStatementExport(_ context.Context, req *con
 	defer f.mu.Unlock()
 	f.signed(req.Header())
 	f.creates = append(f.creates, proto.Clone(req.Msg).(*ledgerrdv1.CreateStatementExportRequest))
+	if f.reply != nil {
+		return connect.NewResponse(&ledgerrdv1.CreateStatementExportResponse{Export: f.reply(req.Msg)}), nil
+	}
 	return connect.NewResponse(&ledgerrdv1.CreateStatementExportResponse{Export: &ledgerrdv1.StatementExport{
 		ExportId: 7000000001,
 		Status:   ledgerrdv1.StatementExportStatus_STATEMENT_EXPORT_STATUS_QUEUED,
