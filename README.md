@@ -2256,6 +2256,12 @@ if err := sub.Err(); err != nil {
 }
 ```
 
+`MarketData.GetTradesWith(ctx, services.GetTradesParams{...})` lists the same
+trades bounded by `Start` and `End` (inclusive `*time.Time`), sent to the
+nanosecond, so a trade's `TsNs`, as `time.Unix(0, tsNs)`, bounds the range at
+that trade. A `Start` after `End` returns an `*errors.ValidationError` before
+anything is sent.
+
 Public trades, user fills (`Trades.Subscribe`), ledger transfers
 (`Transfers.Subscribe`) and trigger events (`Triggers.SubscribeEvents`) arrive
 from the server in batches; each subscription emits every event of a batch, in

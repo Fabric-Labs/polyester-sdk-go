@@ -95,11 +95,51 @@ func (s *MarketDataService) ListAssetInfo(ctx context.Context, assetIDs ...uint3
 }
 
 func (s *MarketDataService) GetTrades(ctx context.Context, symbol *string, symbolID *uint32, limit int, pageToken *string) (models.MarketTradesResult, error) {
+	params := GetTradesParams{Symbol: symbol, SymbolID: symbolID, Limit: limit}
+	if pageToken != nil {
+		params.PageToken = *pageToken
+	}
+	return s.GetTradesWith(ctx, params)
+}
+
+// GetTradesParams selects a page of one market's public trades for
+// GetTradesWith.
+type GetTradesParams struct {
+	// Symbol or SymbolID names the market.
+	Symbol   *string
+	SymbolID *uint32
+	// Limit is the page size; 0 asks for the server's default.
+	Limit int
+	// PageToken continues from an earlier page's NextPageToken; "" reads the
+	// first page.
+	PageToken string
+	// Start and End bound the trades' times, inclusive, to the nanosecond:
+	// each is sent as the request's Timestamp exactly, so a trade's TsNs, as
+	// time.Unix(0, tsNs), bounds the range at that trade. Nil sends none. A
+	// Start after End, or a time outside 0001-01-01 to 9999-12-31, returns an
+	// *errors.ValidationError before anything is sent.
+	Start, End *time.Time
+}
+
+// GetTradesWith lists one market's public trades, newest first, as GetTrades
+// does, optionally bounded by Start and End.
+func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesParams) (models.MarketTradesResult, error) {
+	start, err := tradesBound(params.Start, "start")
+	if err != nil {
+		return models.MarketTradesResult{}, err
+	}
+	end, err := tradesBound(params.End, "end")
+	if err != nil {
+		return models.MarketTradesResult{}, err
+	}
+	if params.Start != nil && params.End != nil && params.Start.After(*params.End) {
+		return models.MarketTradesResult{}, &errors.ValidationError{Msg: "get_trades start must not be after end"}
+	}
 	// Decoded with the pair's catalog scales.
 	if err := awaitCatalogs(ctx, s.catalogs, true); err != nil {
 		return models.MarketTradesResult{}, err
 	}
-	resolved, err := ResolveSymbolID(s.catalogs, symbol, symbolID, "get_trades")
+	resolved, err := ResolveSymbolID(s.catalogs, params.Symbol, params.SymbolID, "get_trades")
 	if err != nil {
 		return models.MarketTradesResult{}, err
 	}
@@ -107,20 +147,30 @@ func (s *MarketDataService) GetTrades(ctx context.Context, symbol *string, symbo
 	if err != nil {
 		return models.MarketTradesResult{}, err
 	}
-	parsedLimit, err := PaginationLimit(limit, "limit")
+	parsedLimit, err := PaginationLimit(params.Limit, "limit")
 	if err != nil {
 		return models.MarketTradesResult{}, err
 	}
-	req := &marketdatav1.GetTradesRequest{SymbolId: resolved, Limit: parsedLimit}
+	req := &marketdatav1.GetTradesRequest{SymbolId: resolved, Limit: parsedLimit, StartTime: start, EndTime: end, PageToken: params.PageToken}
 	if err := codecs.CheckPageLimit(req); err != nil {
 		return models.MarketTradesResult{}, err
-	}
-	if pageToken != nil && *pageToken != "" {
-		req.PageToken = *pageToken
 	}
 	return UnaryPublicDecoded(ctx, s.transport, s.client().GetTrades, req, func(msg *marketdatav1.GetTradesResponse) (models.MarketTradesResult, error) {
 		return decode.MarketTradesFromProto(msg, scale)
 	})
+}
+
+// tradesBound is a GetTradesWith bound as the request's Timestamp, exact to
+// the nanosecond; nil for none.
+func tradesBound(t *time.Time, name string) (*timestamppb.Timestamp, error) {
+	if t == nil {
+		return nil, nil
+	}
+	ts := timestamppb.New(*t)
+	if err := ts.CheckValid(); err != nil {
+		return nil, &errors.ValidationError{Msg: fmt.Sprintf("get_trades %s %s is outside the Timestamp range", name, t.UTC().Format(time.RFC3339Nano))}
+	}
+	return ts, nil
 }
 
 // GetTradesAfter walks a symbol's public trades gap-free: the trades with a
