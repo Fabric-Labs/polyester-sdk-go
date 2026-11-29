@@ -2293,9 +2293,10 @@ Each row also carries the rolling stats: `Open24h` (the 24h open
 `Change24hBps` is measured from), `TradeCount24h`, `Vwap24h` (the 24h
 volume-weighted average price), `OpenUTCDay` (the price at 00:00 UTC) and
 `Stats1h`, `Stats4h` and `Stats7d` (`Open`, `High`, `Low` and `ChangeBps` of
-each rolling window). A price the server has no value for is nil, never zero,
-and so is a window whose open is unavailable. The subscription below keeps
-them on every row it emits.
+each rolling window). Only an unavailable value reads as absent: an open sent
+as 0, a window left out or a VWAP left out is nil, never zero. A VWAP the
+server sends is kept even at 0, and so is a trade count of 0. The subscription
+below keeps them on every row it emits.
 
 ```go
 import "github.com/Fabric-Labs/polyester-sdk-go/services"
