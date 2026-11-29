@@ -303,6 +303,10 @@ type OrderFieldViolation = errors.FieldViolation
 
 // OrderErrorDetail is a typed order rejection with optional field violations.
 type OrderErrorDetail struct {
+	// Code names the refusal as errors.APIError.Code and every other order
+	// path do: the full orders.v1 ErrorCode name, for example
+	// ERROR_CODE_MIN_QTY, or UNKNOWN_ERROR_CODE(n) for a number this SDK does
+	// not know.
 	Code       string                `json:"code,omitempty"`
 	Violations []OrderFieldViolation `json:"violations,omitempty"`
 	// RateLimit is set when the rejection carries polyester.ratelimit.v1 detail.
@@ -486,7 +490,10 @@ type BatchReplaceAdmissionItem struct {
 	OldOrderID         string `json:"old_order_id,omitempty"`
 	ReplacementOrderID string `json:"replacement_order_id,omitempty"`
 	ClientOrderID      string `json:"client_order_id,omitempty"`
-	Code               string `json:"code,omitempty"`
+	// Code names a rejected item's refusal as errors.APIError.Code and every
+	// other order path do (ERROR_CODE_MIN_QTY), or UNKNOWN_ERROR_CODE(n) for a
+	// number this SDK does not know. Empty for an admitted item.
+	Code string `json:"code,omitempty"`
 	// ActionTaken is replaced when a successor order was admitted, with queue
 	// priority reset, or amended when the order keeps OldOrderID with no
 	// successor: amended in place with its queue priority kept, or, when the new
@@ -549,13 +556,11 @@ type BatchReplaceStatusItem struct {
 	// ReplacementOrderID is the successor order, empty when none exists.
 	ReplacementOrderID string `json:"replacement_order_id,omitempty"`
 	OrderStatus        string `json:"order_status,omitempty"`
-	// Code is the refusal or terminal code as sent, without the ERROR_CODE_
-	// prefix, for example POST_ONLY_CROSS.
-	Code string `json:"code,omitempty"`
-	// ErrorCode is Code as the orders.v1 ErrorCode name a single ModifyOrder
-	// returns, for example ERROR_CODE_POST_ONLY_CROSS. A code newer than this
-	// SDK is kept as sent.
-	ErrorCode   string `json:"error_code,omitempty"`
+	// Code names the refusal or terminal code as errors.APIError.Code and
+	// every other order path do, for example ERROR_CODE_POST_ONLY_CROSS, the
+	// code a single ModifyOrder returns. The server sends only the name, so a
+	// name this SDK does not know is kept as sent.
+	Code        string `json:"code,omitempty"`
 	UpdatedTsNs uint64 `json:"updated_ts_ns,omitempty"`
 	// ActionTaken is replaced when a successor exists, or amended when the
 	// order keeps OldOrderID with no successor, in place or ended at its filled
@@ -623,6 +628,9 @@ type BatchCreateResultItem struct {
 	// AttachedRiskTriggerIDs are an accepted item's attached legs' trigger
 	// IDs, as on OrderMutationResult; empty for a leg the order does not have.
 	AttachedRiskTriggerIDs
+	// Code names a rejected item's refusal as errors.APIError.Code and every
+	// other order path do (ERROR_CODE_MIN_QTY), or UNKNOWN_ERROR_CODE(n) for a
+	// number this SDK does not know.
 	Code string `json:"code,omitempty"`
 	// ExistingOrderID is the order already holding ClientOrderID on an
 	// ERROR_CODE_CONFLICT_DUPLICATE_CLIENT_ORDER_ID rejection, when known. It

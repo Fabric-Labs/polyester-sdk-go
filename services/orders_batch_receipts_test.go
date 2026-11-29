@@ -256,7 +256,7 @@ func TestBatchCancelAndReplaceKeepEachRejectionsFieldViolations(t *testing.T) {
 			}
 			wantReplace := []map[string]any{
 				{"item_index": float64(0), "status": "admitted", "old_order_id": codecs.FormatID(42), "replacement_order_id": codecs.FormatID(43), "action_taken": "replaced"},
-				{"item_index": float64(1), "status": "rejected", "old_order_id": codecs.FormatID(44), "code": "PRICE_TICK_SIZE", "violations": violationFields(tickField, "tick_size", tickMessage)},
+				{"item_index": float64(1), "status": "rejected", "old_order_id": codecs.FormatID(44), "code": "ERROR_CODE_PRICE_TICK_SIZE", "violations": violationFields(tickField, "tick_size", tickMessage)},
 			}
 			for i, item := range replaced.Results {
 				if got := publicFields(t, item); !reflect.DeepEqual(got, wantReplace[i]) {

@@ -19,6 +19,7 @@ import (
 	polyesterapiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api/v1"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
 	"github.com/Fabric-Labs/polyester-sdk-go/useragent"
 )
@@ -246,10 +247,10 @@ func mapConnectError(err error) error {
 		}
 	}
 	if strings.HasSuffix(strings.TrimSpace(msg), "_OUTCOME_UNKNOWN") && (outcome == nil || !strings.HasSuffix(outcome.GetCode().String(), "_OUTCOME_UNKNOWN")) {
-		return &sdkerrors.APIError{Msg: msg, Code: orderErrorCodeFromName(strings.TrimSpace(msg))}
+		return &sdkerrors.APIError{Msg: msg, Code: ordercode.FromName(strings.TrimSpace(msg))}
 	}
 	if outcome != nil {
-		mapped := &sdkerrors.APIError{Msg: msg, Code: outcome.GetCode().String(), LadderLevelCause: ladderLevelCause(outcome)}
+		mapped := &sdkerrors.APIError{Msg: msg, Code: ordercode.Name(outcome.GetCode()), LadderLevelCause: ladderLevelCause(outcome)}
 		if outcome.ExistingOrderId != nil {
 			mapped.ExistingOrderID = codecs.FormatUint64ID(outcome.GetExistingOrderId())
 		}
@@ -329,11 +330,11 @@ func mapConnectError(err error) error {
 			rl := rateLimitDetailFromProto(orderDetail.GetRateLimit())
 			cause := ladderLevelCause(orderDetail)
 			if !unknown && (rl != nil || isRetryableAdmissionCode(orderDetail.GetCode().String())) {
-				rateErr := rateLimitError(msg, orderDetail.GetCode().String(), rl, headerRetry)
+				rateErr := rateLimitError(msg, ordercode.Name(orderDetail.GetCode()), rl, headerRetry)
 				rateErr.LadderLevelCause = cause
 				return rateErr
 			}
-			code := orderDetail.GetCode().String()
+			code := ordercode.Name(orderDetail.GetCode())
 			// Backoff hints and unknown mutation outcomes take precedence.
 			if connectErr.Code() == connect.CodeUnavailable && !strings.HasSuffix(code, "_OUTCOME_UNKNOWN") && code != "ERROR_CODE_ACCOUNT_ROUTING_INVALID" {
 				// An admission refusal reads from its code, whatever status
@@ -442,13 +443,13 @@ func mapConnectError(err error) error {
 		return &sdkerrors.TransportError{Msg: useragent.Cloudflare1010Message()}
 	}
 	if strings.HasSuffix(msg, "_OUTCOME_UNKNOWN") {
-		return &sdkerrors.APIError{Msg: msg, Code: orderErrorCodeFromName(msg)}
+		return &sdkerrors.APIError{Msg: msg, Code: ordercode.FromName(msg)}
 	}
 	messageCode := strings.TrimSpace(msg)
 	if IsPlaceholderCode(messageCode) {
 		messageCode = ""
 	}
-	namedCode := orderErrorCodeFromName(messageCode)
+	namedCode := ordercode.FromName(messageCode)
 	if connectErr.Code() == connect.CodeUnavailable && namedCode == "ERROR_CODE_ACCOUNT_ROUTING_INVALID" {
 		return &sdkerrors.APIError{Msg: msg, Code: namedCode}
 	}
@@ -476,7 +477,7 @@ func mapConnectError(err error) error {
 		// request was refused.
 		return &sdkerrors.ServerError{Msg: msg, Code: futureCode}
 	case connect.CodeResourceExhausted:
-		code := orderErrorCodeFromName(messageCode)
+		code := ordercode.FromName(messageCode)
 		if _, known := orderv1.ErrorCode_value[code]; !known {
 			code = ""
 		}
@@ -511,7 +512,7 @@ func timestampWindowFromProto(msg *authv1.TimestampWindow) *sdkerrors.TimestampW
 func ladderLevelCause(detail *orderv1.ErrorDetail) sdkerrors.LadderLevelCause {
 	var cause sdkerrors.LadderLevelCause
 	if detail.GetCauseCode() != orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		cause.CauseCode = detail.GetCauseCode().String()
+		cause.CauseCode = ordercode.Name(detail.GetCauseCode())
 	}
 	if detail.LevelIndex != nil {
 		index := detail.GetLevelIndex()
@@ -588,14 +589,6 @@ func isAuthLikeErrorCode(code string, status connect.Code) bool {
 	}
 	return strings.Contains(code, "POLICY") &&
 		(status == connect.CodePermissionDenied || status == connect.CodeUnauthenticated)
-}
-
-// orderErrorCodeFromName normalizes known enum names and preserves future names.
-func orderErrorCodeFromName(code string) string {
-	if _, known := orderv1.ErrorCode_value["ERROR_CODE_"+code]; known {
-		return "ERROR_CODE_" + code
-	}
-	return code
 }
 
 // Unrecognized code-only messages must not inherit generic quota retryability.
