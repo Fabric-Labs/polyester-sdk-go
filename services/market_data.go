@@ -114,10 +114,12 @@ type GetTradesParams struct {
 	// first page.
 	PageToken string
 	// Start and End bound the trades' times, inclusive, to the nanosecond:
-	// each is sent as the request's Timestamp exactly, so a trade's TsNs, as
-	// time.Unix(0, tsNs), bounds the range at that trade. Nil sends none. A
-	// Start after End, or a time outside 0001-01-01 to 9999-12-31, returns an
-	// *errors.ValidationError before anything is sent.
+	// each is sent as the request's Timestamp exactly, so a trade's time
+	// bounds the range at that trade. TsNs is a decimal string: parse it with
+	// strconv.ParseInt(trade.TsNs, 10, 64), handle the error, then use
+	// time.Unix(0, ns). Nil sends none. A Start after End, compared as sent
+	// (wall clock, not a monotonic reading), or a time outside 0001-01-01 to
+	// 9999-12-31, returns an *errors.ValidationError before anything is sent.
 	Start, End *time.Time
 }
 
@@ -132,7 +134,9 @@ func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesP
 	if err != nil {
 		return models.MarketTradesResult{}, err
 	}
-	if params.Start != nil && params.End != nil && params.Start.After(*params.End) {
+	// Compared as sent: the encoded wall-clock instants, never the monotonic
+	// readings a time.Now() value carries.
+	if start != nil && end != nil && start.AsTime().After(end.AsTime()) {
 		return models.MarketTradesResult{}, &errors.ValidationError{Msg: "get_trades start must not be after end"}
 	}
 	// Decoded with the pair's catalog scales.

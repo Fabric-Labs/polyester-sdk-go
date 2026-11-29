@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unsafe"
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
@@ -179,3 +180,53 @@ func TestGetTradesKeepsItsRequest(t *testing.T) {
 }
 
 func ptrTime(v time.Time) *time.Time { return &v }
+
+// clockStepped returns a later wall time than at with an earlier monotonic
+// reading, as two time.Now() readings taken across a wall clock step back.
+// It sets the monotonic reading through time.Time's layout: a test of the
+// comparison only, never of what a clock does.
+func clockStepped(t *testing.T, at time.Time, wallAhead time.Duration) time.Time {
+	t.Helper()
+	type layout struct {
+		wall uint64
+		ext  int64
+		loc  *time.Location
+	}
+	stepped := at.Add(wallAhead)
+	(*layout)(unsafe.Pointer(&stepped)).ext = (*layout)(unsafe.Pointer(&at)).ext - int64(time.Second)
+	if !stepped.Round(0).After(at.Round(0)) || stepped.After(at) {
+		t.Fatalf("could not build a wall-ahead, monotonic-behind time: %v vs %v", stepped, at)
+	}
+	return stepped
+}
+
+// The range check compares the times as they are sent, wall clock, not by
+// the monotonic readings time.Now() carries: a valid range across a clock
+// step is sent, and a reversed one is refused.
+func TestGetTradesWithOrdersBoundsByTheirSentTime(t *testing.T) {
+	symbol := "BTC-USDT"
+	earlier := time.Now()
+	later := clockStepped(t, earlier, time.Hour)
+
+	h := &tradesHandler{}
+	if _, err := newTradesService(t, h, "binary").GetTradesWith(context.Background(), GetTradesParams{
+		Symbol: &symbol, Start: &earlier, End: &later,
+	}); err != nil {
+		t.Fatalf("a range valid by wall clock was refused: %v", err)
+	}
+	if len(h.requests) != 1 {
+		t.Fatalf("requests = %d", len(h.requests))
+	}
+	if got, want := boundOf(t, h.requests[0], true), split(later.UnixNano()); *got != *want {
+		t.Fatalf("end %+v, want %+v", got, want)
+	}
+
+	h = &tradesHandler{}
+	_, err := newTradesService(t, h, "binary").GetTradesWith(context.Background(), GetTradesParams{
+		Symbol: &symbol, Start: &later, End: &earlier,
+	})
+	var validation *sdkerrors.ValidationError
+	if !errors.As(err, &validation) || len(h.requests) != 0 {
+		t.Fatalf("a range reversed by wall clock: error %T %v, requests %d; want *errors.ValidationError and none sent", err, err, len(h.requests))
+	}
+}

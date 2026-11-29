@@ -2258,9 +2258,11 @@ if err := sub.Err(); err != nil {
 
 `MarketData.GetTradesWith(ctx, services.GetTradesParams{...})` lists the same
 trades bounded by `Start` and `End` (inclusive `*time.Time`), sent to the
-nanosecond, so a trade's `TsNs`, as `time.Unix(0, tsNs)`, bounds the range at
-that trade. A `Start` after `End` returns an `*errors.ValidationError` before
-anything is sent.
+nanosecond, so a trade's time bounds the range at that trade. A trade's `TsNs`
+is a decimal string: parse it with `ns, err := strconv.ParseInt(trade.TsNs, 10,
+64)`, return or handle `err`, and only then pass `time.Unix(0, ns)`. A `Start`
+after `End`, compared as sent (wall clock, not a monotonic reading), returns an
+`*errors.ValidationError` before anything is sent.
 
 Public trades, user fills (`Trades.Subscribe`), ledger transfers
 (`Transfers.Subscribe`) and trigger events (`Triggers.SubscribeEvents`) arrive
