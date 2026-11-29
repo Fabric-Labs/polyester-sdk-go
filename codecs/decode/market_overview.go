@@ -59,6 +59,16 @@ func MarketOverviewEntryFromProto(m *marketoverviewv1.MarketOverview, cats *cata
 	}
 	entry.High24h = optionalPrice(m.GetHigh_24HTicks(), symbol)
 	entry.Low24h = optionalPrice(m.GetLow_24HTicks(), symbol)
+	entry.Open24h = optionalPrice(m.GetOpen_24HTicks(), symbol)
+	entry.TradeCount24h = m.GetTradeCount_24H()
+	if m.Vwap_24HTicks != nil && *m.Vwap_24HTicks >= 0 {
+		vwap := codecs.DecodePriceTicks(*m.Vwap_24HTicks, symbol)
+		entry.Vwap24h = &vwap
+	}
+	entry.OpenUTCDay = optionalPrice(m.GetOpenUtcDayTicks(), symbol)
+	entry.Stats1h = RollingWindowStatsFromProto(m.GetStats_1H(), symbol)
+	entry.Stats4h = RollingWindowStatsFromProto(m.GetStats_4H(), symbol)
+	entry.Stats7d = RollingWindowStatsFromProto(m.GetStats_7D(), symbol)
 	baseScale := -1
 	if cats != nil {
 		if scale, ok := cats.BaseQuantityScaleForSymbolID(m.GetSymbolId()); ok {
@@ -126,6 +136,21 @@ func LivePriceBandFromProto(band *marketdatav1.LivePriceBand, symbol string) *mo
 		}
 	}
 	return out
+}
+
+// RollingWindowStatsFromProto decodes one rolling window's stats; nil when
+// stats is nil, the window's open being unavailable. symbol labels its
+// prices.
+func RollingWindowStatsFromProto(stats *marketoverviewv1.RollingWindowStats, symbol string) *models.RollingWindowStats {
+	if stats == nil {
+		return nil
+	}
+	return &models.RollingWindowStats{
+		Open:      optionalPrice(stats.GetOpenTicks(), symbol),
+		High:      optionalPrice(stats.GetHighTicks(), symbol),
+		Low:       optionalPrice(stats.GetLowTicks(), symbol),
+		ChangeBps: stats.GetChangeBps(),
+	}
 }
 
 // optionalPrice is a price the server sent, or nil for 0, which means none.

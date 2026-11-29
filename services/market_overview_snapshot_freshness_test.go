@@ -91,3 +91,49 @@ func TestOverviewDrainedPublicationsAreGuardedAndLiveOnesAreNot(t *testing.T) {
 		t.Fatalf("live: a live row did not apply as before: %+v", got)
 	}
 }
+
+func overviewRowWithStats(symbolID uint32, tradeTs string, open int64) models.MarketOverviewEntry {
+	row := overviewEntry(symbolID, tradeTs, 0)
+	price := models.MustPriceTicks(open)
+	row.Open24h, row.OpenUTCDay, row.Vwap24h = &price, &price, &price
+	row.TradeCount24h = uint64(open)
+	row.Stats1h = &models.RollingWindowStats{Open: &price, High: &price, Low: &price, ChangeBps: 1}
+	row.Stats4h = &models.RollingWindowStats{Open: &price, ChangeBps: 4}
+	row.Stats7d = &models.RollingWindowStats{Open: &price, ChangeBps: 7}
+	return row
+}
+
+func wantRowStats(t *testing.T, step string, got models.MarketOverviewEntry, open int64) {
+	t.Helper()
+	if got.Open24h == nil || got.Open24h.Ticks() != open || got.OpenUTCDay == nil || got.OpenUTCDay.Ticks() != open ||
+		got.Vwap24h == nil || got.Vwap24h.Ticks() != open || got.TradeCount24h != uint64(open) ||
+		got.Stats1h == nil || got.Stats1h.Open.Ticks() != open || got.Stats1h.ChangeBps != 1 ||
+		got.Stats4h == nil || got.Stats4h.ChangeBps != 4 || got.Stats7d == nil || got.Stats7d.ChangeBps != 7 {
+		t.Fatalf("%s: row = %+v, want the stats of open %d", step, got, open)
+	}
+}
+
+// Every row the merge applies keeps its own stats: the snapshot's, a buffered
+// one's, a drained one's and a live one's. A live row without stats leaves
+// them unset, as the server sent it.
+func TestOverviewMergeKeepsEachRowsStats(t *testing.T) {
+	callbacks, view := overviewTestCallbacks()
+	callbacks.applySnapshot(
+		snapshotOf(overviewRowWithStats(1, snapshotTradeTs, 100)),
+		overviewBatch(overviewRowWithStats(2, olderTradeTs, 200), overviewRowWithStats(1, olderTradeTs, 101)),
+	)
+	wantRowStats(t, "snapshot", view()[1], 100)
+	wantRowStats(t, "buffered", view()[2], 200)
+
+	callbacks.applyDrained(overviewBatch(overviewRowWithStats(1, newerTradeTs, 300)))
+	wantRowStats(t, "drained", view()[1], 300)
+
+	callbacks.applyLive(overviewBatch(overviewRowWithStats(2, newerTradeTs, 400)))
+	wantRowStats(t, "live", view()[2], 400)
+
+	callbacks.applyLive(overviewBatch(overviewEntry(1, newerTradeTs, 0)))
+	if got := view()[1]; got.Open24h != nil || got.Vwap24h != nil || got.OpenUTCDay != nil || got.TradeCount24h != 0 ||
+		got.Stats1h != nil || got.Stats4h != nil || got.Stats7d != nil {
+		t.Fatalf("live row without stats: %+v", got)
+	}
+}

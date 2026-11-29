@@ -509,3 +509,38 @@ func TestCreateOcoRefusesWhatTheContractDoesNotAllowBeforeSending(t *testing.T) 
 		}
 	}
 }
+
+// A client trigger ID filter follows the create's rule: 1 to 36 bytes of
+// UTF-8, any characters, sent unchanged; anything else is refused with the
+// contract's code before sending.
+func TestTriggerListFiltersByClientTriggerID(t *testing.T) {
+	handler := &ocoHandler{}
+	service := newTriggerControlServiceWith(t, handler)
+
+	accepted := []string{"tp-btc-1", " padded ", strings.Repeat("x", 36), strings.Repeat("止", 12)}
+	for i, id := range accepted {
+		if _, err := service.List(context.Background(), nil, nil, nil, nil, 0, nil, models.ListTriggersOptions{ClientTriggerID: &id}); err != nil {
+			t.Fatalf("client trigger ID %q: %v", id, err)
+		}
+		if sent := handler.lists[i].ClientTriggerId; sent == nil || *sent != id {
+			t.Fatalf("client_trigger_id filter = %v, want %q", sent, id)
+		}
+	}
+	if _, err := service.List(context.Background(), nil, nil, nil, nil, 0, nil, models.ListTriggersOptions{}); err != nil {
+		t.Fatalf("list without a filter: %v", err)
+	}
+	if sent := handler.lists[len(accepted)].ClientTriggerId; sent != nil {
+		t.Fatalf("client_trigger_id filter = %q, want none", *sent)
+	}
+
+	for _, id := range []string{"", strings.Repeat("x", 37), strings.Repeat("止", 13), "\xff\xfe"} {
+		_, err := service.List(context.Background(), nil, nil, nil, nil, 0, nil, models.ListTriggersOptions{ClientTriggerID: &id})
+		var validation *sdkerrors.ValidationError
+		if !errors.As(err, &validation) || validation.Code != orderv1.ErrorCode_ERROR_CODE_CLIENT_TRIGGER_ID_INVALID.String() {
+			t.Fatalf("client trigger ID %q: err = %T %v, want CLIENT_TRIGGER_ID_INVALID", id, err, err)
+		}
+		if len(handler.lists) != len(accepted)+1 {
+			t.Fatalf("client trigger ID %q: lists sent = %d, want refused before sending", id, len(handler.lists))
+		}
+	}
+}
