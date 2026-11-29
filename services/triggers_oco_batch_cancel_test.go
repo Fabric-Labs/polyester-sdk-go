@@ -338,10 +338,10 @@ func TestBatchCancelTriggersSendsIDsInOrderAndReadsEachOutcome(t *testing.T) {
 	if r := got.Results[0]; r.Status != "accepted" || r.TriggerID != codecs.FormatID(12) || r.Code != "" {
 		t.Fatalf("accepted item = %+v", r)
 	}
-	if r := got.Results[1]; r.Status != "rejected" || r.TriggerID != codecs.FormatID(11) || r.Code != "TRIGGER_STATUS_INVALID" || r.RateLimit != nil {
+	if r := got.Results[1]; r.Status != "rejected" || r.TriggerID != codecs.FormatID(11) || r.Code != "ERROR_CODE_TRIGGER_STATUS_INVALID" || r.RateLimit != nil {
 		t.Fatalf("ended item = %+v", r)
 	}
-	if r := got.Results[2]; r.Status != "rejected" || r.Code != "RATE_LIMIT_EXCEEDED" || r.RateLimit == nil || r.RateLimit.RetryAfterMs == nil || *r.RateLimit.RetryAfterMs != 1500 {
+	if r := got.Results[2]; r.Status != "rejected" || r.Code != "ERROR_CODE_RATE_LIMIT_EXCEEDED" || r.RateLimit == nil || r.RateLimit.RetryAfterMs == nil || *r.RateLimit.RetryAfterMs != 1500 {
 		t.Fatalf("rate-limited item = %+v", r)
 	}
 }

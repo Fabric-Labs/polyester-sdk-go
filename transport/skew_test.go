@@ -173,7 +173,7 @@ func TestProblemViolationsSurfaceOnValidationError(t *testing.T) {
 		`{"status":400,"code":"QTY_STEP_SIZE","detail":"Quantity must align with the step size.",`+
 			`"violations":[{"fieldPath":"order.baseQty","ruleId":"step_size","message":"quantity does not align with the pair step size"}]}`)
 	var validationErr *sdkerrors.ValidationError
-	if !errors.As(err, &validationErr) || validationErr.Code != "QTY_STEP_SIZE" || validationErr.Msg != "Quantity must align with the step size." {
+	if !errors.As(err, &validationErr) || validationErr.Code != "ERROR_CODE_QTY_STEP_SIZE" || validationErr.Msg != "Quantity must align with the step size." {
 		t.Fatalf("err=%T %v", err, err)
 	}
 	got := sdkerrors.Violations(err)

@@ -38,3 +38,13 @@ func FromName(name string) string {
 	}
 	return name
 }
+
+// Refusal names a batch item's refusal as Name does: from the code of its
+// orders.v1 ErrorDetail, or from the name the item carries when the detail
+// has no code. Empty for an item with neither.
+func Refusal(detail *orderv1.ErrorDetail, name string) string {
+	if code := detail.GetCode(); code != orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return Name(code)
+	}
+	return FromName(name)
+}

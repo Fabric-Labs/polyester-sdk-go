@@ -30,3 +30,23 @@ func TestFromNameNamesASentRefusalAsNameDoes(t *testing.T) {
 		}
 	}
 }
+
+func TestRefusalNamesTheTypedCodeFirstThenTheSentName(t *testing.T) {
+	typed := &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_MIN_QTY}
+	unknown := &orderv1.ErrorDetail{Code: orderv1.ErrorCode(9999)}
+	for _, tc := range []struct {
+		detail *orderv1.ErrorDetail
+		name   string
+		want   string
+	}{
+		{typed, "INVALID_ARGUMENT", "ERROR_CODE_MIN_QTY"},
+		{unknown, "SOME_TEXT", "UNKNOWN_ERROR_CODE(9999)"},
+		{nil, "ORDER_UNKNOWN", "ERROR_CODE_ORDER_UNKNOWN"},
+		{&orderv1.ErrorDetail{}, "SOME_FUTURE_CODE", "SOME_FUTURE_CODE"},
+		{nil, "", ""},
+	} {
+		if got := Refusal(tc.detail, tc.name); got != tc.want {
+			t.Errorf("Refusal(%v, %q) = %q, want %q", tc.detail, tc.name, got, tc.want)
+		}
+	}
+}

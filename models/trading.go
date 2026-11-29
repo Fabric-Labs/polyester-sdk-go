@@ -663,7 +663,10 @@ type BatchCancelResultItem struct {
 	Status        string `json:"status"`
 	OrderID       string `json:"order_id,omitempty"`
 	ClientOrderID string `json:"client_order_id,omitempty"`
-	Code          string `json:"code,omitempty"`
+	// Code names a rejected item's refusal as errors.APIError.Code and every
+	// other order path do (ERROR_CODE_ORDER_UNKNOWN), or UNKNOWN_ERROR_CODE(n)
+	// for a number this SDK does not know. Empty for an accepted item.
+	Code string `json:"code,omitempty"`
 	// RateLimit is set when ErrorDetail.rate_limit is present on rejection.
 	RateLimit *RateLimitDetail `json:"rate_limit,omitempty"`
 	// Violations names the request fields a rejection asks to fix, in the
@@ -1246,7 +1249,11 @@ type CancelOcoResult struct {
 type BatchCancelTriggersResultItem struct {
 	Status    string `json:"status"`
 	TriggerID string `json:"trigger_id,omitempty"`
-	Code      string `json:"code,omitempty"`
+	// Code names a rejected item's refusal as TriggersService.Cancel's error
+	// and every order path do (ERROR_CODE_TRIGGER_NOT_FOUND), or
+	// UNKNOWN_ERROR_CODE(n) for a number this SDK does not know. Empty for an
+	// accepted item.
+	Code string `json:"code,omitempty"`
 	// RateLimit is set when the rejection carries rate-limit guidance.
 	RateLimit *RateLimitDetail `json:"rate_limit,omitempty"`
 	// Violations names the request fields a rejection asks to fix, in the

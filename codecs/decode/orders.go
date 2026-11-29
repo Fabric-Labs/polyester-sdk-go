@@ -824,7 +824,7 @@ func BatchReplaceFromProto(msg *orderv1.BatchReplaceOrdersResponse) (models.Batc
 			OldOrderID:         optionalID(item.GetOldOrderId()),
 			ReplacementOrderID: optionalID(item.GetReplacementOrderId()),
 			ClientOrderID:      item.GetClientOrderId(),
-			Code:               batchReplaceItemCode(item.GetError(), item.GetCode()),
+			Code:               ordercode.Refusal(item.GetError(), item.GetCode()),
 			ActionTaken:        modifyActionName(item.GetActionTaken()),
 			ExistingOrderID:    optionalID(item.GetError().GetExistingOrderId()),
 			RateLimit:          RateLimitDetailFromProto(item.GetError().GetRateLimit()),
@@ -917,16 +917,6 @@ func BatchReplaceStatusFromProto(msg *orderv1.GetBatchReplaceStatusResponse) (mo
 		AcceptedTsNs:    msg.GetAcceptedTsNs(),
 		UpdatedTsNs:     msg.GetUpdatedTsNs(),
 	}, nil
-}
-
-// batchReplaceItemCode names an admission item's refusal as every order path
-// does: from its error detail, or from the name the item carries when the
-// detail has no code.
-func batchReplaceItemCode(detail *orderv1.ErrorDetail, name string) string {
-	if code := detail.GetCode(); code != orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		return ordercode.Name(code)
-	}
-	return ordercode.FromName(name)
 }
 
 func batchReplaceAdmissionStatusName(v orderv1.BatchReplaceAdmissionStatus) string {
@@ -1058,7 +1048,7 @@ func BatchCancelFromProto(msg *orderv1.BatchCancelOrdersResponse) (models.BatchC
 			Status:        status,
 			OrderID:       optionalID(item.GetOrderId()),
 			ClientOrderID: item.GetClientOrderId(),
-			Code:          item.GetCode(),
+			Code:          ordercode.Refusal(item.GetError(), item.GetCode()),
 			RateLimit:     RateLimitDetailFromProto(item.GetError().GetRateLimit()),
 			Violations:    fieldViolationsFromProto(item.GetError()),
 		})

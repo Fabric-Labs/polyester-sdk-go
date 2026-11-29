@@ -756,12 +756,15 @@ placed, and the call returns no error for it. Read each item's outcome in
 Every order path names a refusal in one field, `Code`, in one form: the one
 `errors.APIError.Code` uses, the full `orders.v1` ErrorCode name such as
 `ERROR_CODE_MIN_QTY`, or `UNKNOWN_ERROR_CODE(n)` for a number this SDK does
-not know. That is the code of the error `Create` returns
-(`*errors.ValidationError` when the refusal names fields, `*errors.APIError`
-otherwise), `Preview`'s `Rejection.Code`, and the `Code` of a rejected
-`BatchCreate` item, `BatchReplace` item and batch replace status item. A
-status item carries only the refusal's name, so a name this SDK does not know
-is kept as sent.
+not know. That is the code of the error `Create` and `Triggers.Cancel` return
+(`*errors.ValidationError` when the refusal names fields,
+`*errors.ServerError` for a server failure, `*errors.APIError` otherwise,
+over ConnectRPC and REST alike), `Preview`'s `Rejection.Code`, and the `Code`
+of a rejected `BatchCreate` item, `BatchReplace` item, batch replace status
+item, `BatchCancel` item and `Triggers.BatchCancel` item. A batch item is
+named from its error detail's code, or from the name it carries when the
+detail has none. A status item carries only the refusal's name, so a name this
+SDK does not know is kept as sent.
 
 `Orders.CancelAll` returns `CancelledOrders` (order ID and client order ID),
 the orders whose cancellation was requested, oldest first and at most 200,

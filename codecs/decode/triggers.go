@@ -9,6 +9,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -655,7 +656,7 @@ func BatchCancelTriggersFromProto(msg *triggersv1.BatchCancelTriggersResponse) (
 		results = append(results, models.BatchCancelTriggersResultItem{
 			Status:     status,
 			TriggerID:  codecs.FormatUint64ID(item.GetTriggerId()),
-			Code:       item.GetCode(),
+			Code:       ordercode.Refusal(item.GetError(), item.GetCode()),
 			RateLimit:  RateLimitDetailFromProto(item.GetError().GetRateLimit()),
 			Violations: fieldViolationsFromProto(item.GetError()),
 		})

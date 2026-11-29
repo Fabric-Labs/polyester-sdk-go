@@ -304,8 +304,10 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 				FieldPath: violation.FieldPath, RuleID: violation.RuleID, Message: violation.Message,
 			})
 		}
+		// The code reads as its ConnectRPC detail names it
+		// (ERROR_CODE_MIN_QTY), as the APIError below does.
 		mapped = &sdkerrors.ValidationError{
-			Msg: msg, Code: detail.Code, Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations,
+			Msg: msg, Code: wire.ErrorCodeFromREST(detail.Code), Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations,
 		}
 	case recognised && resp.StatusCode == http.StatusNotImplemented:
 		if msg == "" {
