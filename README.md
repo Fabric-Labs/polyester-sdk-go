@@ -1419,7 +1419,11 @@ does: `TriggerType` (`stop_loss`, `take_profit`, `trailing_stop`, `twap` or
 `ladder`) lists one trigger type, and `ParentOrderID` lists the attached
 triggers of one parent order. An unknown type or an invalid or zero order ID
 returns a validation error before sending; leaving a field empty sends no
-filter.
+filter. `ClientTriggerID` lists the triggers created with that client trigger
+ID, running or ended, newest first, to find the trigger of a create whose
+outcome is unknown; it follows the create's rule (1 to 36 bytes of UTF-8) and
+is refused with `ERROR_CODE_CLIENT_TRIGGER_ID_INVALID` before sending
+otherwise.
 
 ```go
 parent := "7mfq2nWjXq"
@@ -2284,6 +2288,14 @@ sparklines `IncludeSparklines` returns (`SPARKLINE_1H`, `SPARKLINE_24H`,
 `SPARKLINE_1W`, `SPARKLINE_1M`; 24h when empty). An unknown value is refused with
 an `*errors.ValidationError` before sending. A `NextPageToken` is bound to the
 symbols and sort it was returned for: send it back with the same ones.
+
+Each row also carries the rolling stats: `Open24h` (the 24h open
+`Change24hBps` is measured from), `TradeCount24h`, `Vwap24h` (the 24h
+volume-weighted average price), `OpenUTCDay` (the price at 00:00 UTC) and
+`Stats1h`, `Stats4h` and `Stats7d` (`Open`, `High`, `Low` and `ChangeBps` of
+each rolling window). A price the server has no value for is nil, never zero,
+and so is a window whose open is unavailable. The subscription below keeps
+them on every row it emits.
 
 ```go
 import "github.com/Fabric-Labs/polyester-sdk-go/services"

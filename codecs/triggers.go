@@ -857,6 +857,16 @@ func feeAssetNotAllowed(msg string) error {
 // TriggerIntent.client_trigger_id: 1 to 36 bytes of UTF-8, any characters.
 var clientTriggerIDMaxBytes = contractFieldRules(&triggersv1.TriggerIntent{}, "client_trigger_id").GetString().GetMaxBytes()
 
+// ValidateClientTriggerID returns a client trigger ID filter as sent, or
+// the *errors.ValidationError with ERROR_CODE_CLIENT_TRIGGER_ID_INVALID a
+// create refuses it with.
+func ValidateClientTriggerID(id string) (string, error) {
+	if err := checkClientTriggerID(id); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
 // checkClientTriggerID refuses a client trigger ID the contract refuses:
 // empty, not UTF-8, or longer than clientTriggerIDMaxBytes bytes. It is sent
 // unchanged.

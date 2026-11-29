@@ -117,6 +117,28 @@ type MarketOverviewEntry struct {
 	// 24 hours; nil when the server sent none.
 	High24h *PriceTicks `json:"high_24h,omitempty"`
 	Low24h  *PriceTicks `json:"low_24h,omitempty"`
+	// Open24h is the 24h open Change24hBps is measured from; nil while the
+	// open is unavailable: the market has no trade yet, its first trade is a
+	// few seconds old, or its trade history cannot be read for a while.
+	Open24h *PriceTicks `json:"open_24h,omitempty"`
+	// TradeCount24h is the number of trades executed in the 24h window.
+	TradeCount24h uint64 `json:"trade_count_24h"`
+	// Vwap24h is the 24h volume-weighted average trade price, rounded down;
+	// nil when the window has no base volume or the 24h base volume is not
+	// sent. It is computed from the exact 24h quote notional, so dividing the
+	// displayed volumes can differ slightly.
+	Vwap24h *PriceTicks `json:"vwap_24h,omitempty"`
+	// OpenUTCDay is the price at the start of the current UTC day (00:00
+	// UTC); the change since the day open is LastPrice against it. Nil while
+	// the open is unavailable, as for Open24h, and for a few seconds after
+	// 00:00 UTC while the new day's first price is recorded.
+	OpenUTCDay *PriceTicks `json:"open_utc_day,omitempty"`
+	// Stats1h, Stats4h and Stats7d are the rolling 1h, 4h and 7-day stats,
+	// over minute-granular windows like the 24h stats; nil while the window's
+	// open is unavailable, as for Open24h.
+	Stats1h *RollingWindowStats `json:"stats_1h,omitempty"`
+	Stats4h *RollingWindowStats `json:"stats_4h,omitempty"`
+	Stats7d *RollingWindowStats `json:"stats_7d,omitempty"`
 	// BestBid and BestBidQty are the best bid price and the base quantity at
 	// it, at the pair's base quantity scale when the catalogs know it; both
 	// nil when the bid side of the book is empty.
@@ -139,6 +161,23 @@ type MarketOverviewEntry struct {
 	// band changes, appears or lapses, not on each confirmation. To check an
 	// order price, read GetPriceBand or the price band stream.
 	PriceBand *LivePriceBand `json:"price_band,omitempty"`
+}
+
+// RollingWindowStats summarizes executed trade prices over one rolling
+// window that ends now, never the index price. A price the server sent as 0
+// is nil.
+type RollingWindowStats struct {
+	// Open is the price at the start of the window: the last trade price
+	// before the window's first minute or, for a market that first traded
+	// later, its first trade.
+	Open *PriceTicks `json:"open,omitempty"`
+	// High and Low are the highest and lowest prices in the window, counting
+	// the open and every trade.
+	High *PriceTicks `json:"high,omitempty"`
+	Low  *PriceTicks `json:"low,omitempty"`
+	// ChangeBps is the change from the open to the last price, in basis
+	// points, truncated toward zero: 123 is +1.23%.
+	ChangeBps int32 `json:"change_bps"`
 }
 
 // LivePriceBand is a pair's live price band. Prices are Q9 price ticks.

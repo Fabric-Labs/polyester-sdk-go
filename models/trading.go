@@ -390,6 +390,13 @@ type ListTriggersOptions struct {
 	// ".", "_", ":", "/" or "-") and is sent unchanged.
 	OrderListID  *string
 	ClientListID *string
+	// ClientTriggerID lists the triggers created with that client trigger
+	// ID, running or ended, newest first: several can share it. Use it to
+	// find the trigger of a create whose outcome is unknown
+	// (ERROR_CODE_TRIGGER_CREATE_OUTCOME_UNKNOWN). It follows the create's
+	// rule, 1 to 36 bytes of UTF-8 with any characters, and is sent
+	// unchanged; OCO legs have none.
+	ClientTriggerID *string
 }
 
 // ListOrderHistoryOptions are optional GetOrderHistory filters.

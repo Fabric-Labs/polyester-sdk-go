@@ -571,6 +571,13 @@ func applyListTriggersOptions(req *triggersv1.ListTriggersRequest, opts models.L
 		}
 		req.ClientListId = &id
 	}
+	if opts.ClientTriggerID != nil {
+		id, err := codecs.ValidateClientTriggerID(*opts.ClientTriggerID)
+		if err != nil {
+			return err
+		}
+		req.ClientTriggerId = &id
+	}
 	return nil
 }
 
