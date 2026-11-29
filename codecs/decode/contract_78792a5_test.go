@@ -209,7 +209,7 @@ func TestBatchReplaceRejectsOneItemForItsPrice(t *testing.T) {
 	}
 	rejected := got.Results[1]
 	if got.Results[0].Status != "admitted" || rejected.Status != "rejected" || rejected.ItemIndex != 1 ||
-		rejected.Code != "PRICE_TICK_SIZE" || len(rejected.Violations) != 1 ||
+		rejected.Code != "ERROR_CODE_PRICE_TICK_SIZE" || len(rejected.Violations) != 1 ||
 		rejected.Violations[0].FieldPath != "new_attached_risk.take_profit.trigger_price_ticks" {
 		t.Fatalf("results=%+v", got.Results)
 	}

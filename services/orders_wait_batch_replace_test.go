@@ -91,7 +91,7 @@ func TestWaitBatchReplacePollsUntilNoItemIsAdmitted(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused := status.Items[1]
-	if refused.Phase != "rejected" || refused.ErrorCode != "ERROR_CODE_POST_ONLY_CROSS" || refused.ReplacementOrderID != "" {
+	if refused.Phase != "rejected" || refused.Code != "ERROR_CODE_POST_ONLY_CROSS" || refused.ReplacementOrderID != "" {
 		t.Fatalf("refused item=%+v", refused)
 	}
 	if status.Items[0].Phase != "working" || status.Items[0].ReplacementOrderID == "" {

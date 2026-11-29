@@ -561,7 +561,7 @@ func TestPreviewOrderFromProtoSurfacesRateLimitDetail(t *testing.T) {
 		t.Fatal(err)
 	}
 	if result.Rejection == nil ||
-		result.Rejection.Code != "RATE_LIMIT_EXCEEDED" ||
+		result.Rejection.Code != "ERROR_CODE_RATE_LIMIT_EXCEEDED" ||
 		result.Rejection.RateLimit == nil ||
 		result.Rejection.RateLimit.Reason != "QUOTA_EXCEEDED" ||
 		result.Rejection.RateLimit.RetryAfterMs == nil ||
@@ -587,7 +587,7 @@ func TestPreviewOrderFromProtoOmitsUnsetOptionalFields(t *testing.T) {
 	}
 	if result.ResolvedBaseQtyScaled != "" || result.ResolvedBaseQty != nil ||
 		result.ProtectedPriceBound != nil ||
-		result.Rejection == nil || result.Rejection.Code != "BAD_QTY" ||
+		result.Rejection == nil || result.Rejection.Code != "ERROR_CODE_BAD_QTY" ||
 		result.EvaluatedAtMs != 2_000 {
 		t.Fatalf("result=%+v", result)
 	}
@@ -779,7 +779,7 @@ func TestBatchReplaceStatusDecodesRefusalAfterAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused := result.Items[0]
-	if refused.Phase != "rejected" || refused.Code != "POST_ONLY_CROSS" || refused.ErrorCode != "ERROR_CODE_POST_ONLY_CROSS" {
+	if refused.Phase != "rejected" || refused.Code != "ERROR_CODE_POST_ONLY_CROSS" {
 		t.Fatalf("refused item=%+v", refused)
 	}
 	// The refused modify created no order: no replacement ID, and the old
@@ -787,13 +787,13 @@ func TestBatchReplaceStatusDecodesRefusalAfterAdmission(t *testing.T) {
 	if refused.ReplacementOrderID != "" || refused.OldOrderID == "" {
 		t.Fatalf("refused item IDs=%+v", refused)
 	}
-	if unknown := result.Items[1]; unknown.Code != "SOME_FUTURE_CODE" || unknown.ErrorCode != "SOME_FUTURE_CODE" {
+	if unknown := result.Items[1]; unknown.Code != "SOME_FUTURE_CODE" {
 		t.Fatalf("unknown code item=%+v", unknown)
 	}
-	if result.Items[2].ErrorCode != "ERROR_CODE_PRICE_LEVELS_EXHAUSTED" {
+	if result.Items[2].Code != "ERROR_CODE_PRICE_LEVELS_EXHAUSTED" {
 		t.Fatalf("price levels item=%+v", result.Items[2])
 	}
-	if working := result.Items[3]; working.ErrorCode != "" || working.ReplacementOrderID == "" {
+	if working := result.Items[3]; working.Code != "" || working.ReplacementOrderID == "" {
 		t.Fatalf("working item=%+v", working)
 	}
 	if !models.IsBatchReplaceSettled(result) {

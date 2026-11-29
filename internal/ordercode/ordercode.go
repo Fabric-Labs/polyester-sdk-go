@@ -1,0 +1,50 @@
+// Package ordercode names an Orders API refusal in the one form every order
+// path uses: the full orders.v1 ErrorCode name, as errors.APIError.Code reads
+// it (ERROR_CODE_MIN_QTY).
+package ordercode
+
+import (
+	"fmt"
+	"strings"
+
+	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+)
+
+const prefix = "ERROR_CODE_"
+
+// Name names code by its full ErrorCode name, ERROR_CODE_UNSPECIFIED for
+// zero. A number this SDK does not know reads UNKNOWN_ERROR_CODE(n).
+func Name(code orderv1.ErrorCode) string {
+	if name, ok := orderv1.ErrorCode_name[int32(code)]; ok {
+		return name
+	}
+	return fmt.Sprintf("UNKNOWN_ERROR_CODE(%d)", int32(code))
+}
+
+// FromName names a refusal sent as its name, with or without the
+// ERROR_CODE_ prefix (POST_ONLY_CROSS), as Name names its number. A name this
+// SDK does not know carries no number, so it is returned unchanged; empty
+// stays empty.
+func FromName(name string) string {
+	if name == "" {
+		return ""
+	}
+	prefixed := name
+	if !strings.HasPrefix(name, prefix) {
+		prefixed = prefix + name
+	}
+	if value, ok := orderv1.ErrorCode_value[prefixed]; ok {
+		return Name(orderv1.ErrorCode(value))
+	}
+	return name
+}
+
+// Refusal names a batch item's refusal as Name does: from the code of its
+// orders.v1 ErrorDetail, or from the name the item carries when the detail
+// has no code. Empty for an item with neither.
+func Refusal(detail *orderv1.ErrorDetail, name string) string {
+	if code := detail.GetCode(); code != orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return Name(code)
+	}
+	return FromName(name)
+}

@@ -10,6 +10,7 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -82,7 +83,7 @@ func futureCodeLabel(detail any) string {
 		label = d.GetCode().String()
 	case *orderv1.ErrorDetail:
 		_, known = orderv1.ErrorCode_name[int32(d.GetCode())]
-		label = d.GetCode().String()
+		label = ordercode.Name(d.GetCode())
 	case *withdrawv1.ErrorDetail:
 		_, known = withdrawv1.ErrorCode_name[int32(d.GetCode())]
 		label = d.GetCode().String()
@@ -208,8 +209,9 @@ func ErrorCodeFromREST(code string) string {
 	if !strings.HasPrefix(code, "ERROR_CODE_") {
 		prefixed = "ERROR_CODE_" + code
 	}
-	if _, ok := orderv1.ErrorCode_value[prefixed]; ok {
-		return prefixed
+	// An order code reads as every order path names it.
+	if _, ok := orderv1.ErrorCode_value[ordercode.FromName(code)]; ok {
+		return ordercode.FromName(code)
 	}
 	if _, ok := authv1.AuthErrorCode_value["AUTH_"+code]; ok {
 		return code

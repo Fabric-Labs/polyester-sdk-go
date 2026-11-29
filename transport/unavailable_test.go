@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 )
 
 func TestRESTOrderUnavailableClassification(t *testing.T) {
@@ -53,7 +54,7 @@ func TestRESTOrderUnavailableClassification(t *testing.T) {
 		if sdkerrors.IsRetryable(err) != known || sdkerrors.MutationOutcomeUnknown(err) == known {
 			t.Fatalf("%s retryable=%v unknown=%v", code, sdkerrors.IsRetryable(err), sdkerrors.MutationOutcomeUnknown(err))
 		}
-		if server.Code != code || server.Status != tc.status {
+		if server.Code != ordercode.FromName(code) || server.Status != tc.status {
 			t.Fatalf("%s server code=%q status=%d", code, server.Code, server.Status)
 		}
 	}

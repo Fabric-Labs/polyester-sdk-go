@@ -11,6 +11,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
@@ -874,7 +875,7 @@ func checkClientTriggerID(id string) error {
 	if id == "" || !utf8.ValidString(id) || uint64(len(id)) > clientTriggerIDMaxBytes {
 		return &errors.ValidationError{
 			Msg:  fmt.Sprintf("client_trigger_id must be 1 to %d bytes of UTF-8", clientTriggerIDMaxBytes),
-			Code: orderv1.ErrorCode_ERROR_CODE_CLIENT_TRIGGER_ID_INVALID.String(),
+			Code: ordercode.Name(orderv1.ErrorCode_ERROR_CODE_CLIENT_TRIGGER_ID_INVALID),
 		}
 	}
 	return nil

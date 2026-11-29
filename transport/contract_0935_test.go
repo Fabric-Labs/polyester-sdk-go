@@ -78,7 +78,8 @@ func TestUppercaseRESTRefusalsKeepTheirMeaning(t *testing.T) {
 		}},
 		{http.StatusServiceUnavailable, "UPSTREAM_ERROR", func(err error) bool {
 			var server *sdkerrors.ServerError
-			return errors.As(err, &server) && server.Code == "UPSTREAM_ERROR"
+			// An order code reads as its ConnectRPC detail names it.
+			return errors.As(err, &server) && server.Code == "ERROR_CODE_UPSTREAM_ERROR"
 		}},
 	} {
 		err := callMeAgainst(t, tc.status, "application/problem+json", problem(tc.status, tc.code))

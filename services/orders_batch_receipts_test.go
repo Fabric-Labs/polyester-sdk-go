@@ -240,7 +240,7 @@ func TestBatchCancelAndReplaceKeepEachRejectionsFieldViolations(t *testing.T) {
 			}
 			wantCancel := []map[string]any{
 				{"status": "accepted", "order_id": codecs.FormatID(42)},
-				{"status": "rejected", "order_id": codecs.FormatID(45), "code": "INVALID_ARGUMENT", "violations": violationFields(qtyField, "minimum", qtyMessage)},
+				{"status": "rejected", "order_id": codecs.FormatID(45), "code": "ERROR_CODE_MIN_QTY", "violations": violationFields(qtyField, "minimum", qtyMessage)},
 			}
 			for i, item := range canceled.Results {
 				if got := publicFields(t, item); !reflect.DeepEqual(got, wantCancel[i]) {
@@ -256,7 +256,7 @@ func TestBatchCancelAndReplaceKeepEachRejectionsFieldViolations(t *testing.T) {
 			}
 			wantReplace := []map[string]any{
 				{"item_index": float64(0), "status": "admitted", "old_order_id": codecs.FormatID(42), "replacement_order_id": codecs.FormatID(43), "action_taken": "replaced"},
-				{"item_index": float64(1), "status": "rejected", "old_order_id": codecs.FormatID(44), "code": "PRICE_TICK_SIZE", "violations": violationFields(tickField, "tick_size", tickMessage)},
+				{"item_index": float64(1), "status": "rejected", "old_order_id": codecs.FormatID(44), "code": "ERROR_CODE_PRICE_TICK_SIZE", "violations": violationFields(tickField, "tick_size", tickMessage)},
 			}
 			for i, item := range replaced.Results {
 				if got := publicFields(t, item); !reflect.DeepEqual(got, wantReplace[i]) {
@@ -298,7 +298,7 @@ func TestBatchCancelKeepsAnUnresolvedOrderIDEmpty(t *testing.T) {
 			if want := []string{codecs.FormatID(42), "", codecs.FormatID(77)}; !reflect.DeepEqual(got, want) {
 				t.Fatalf("order IDs=%q want %q", got, want)
 			}
-			if result.Results[1].ClientOrderID != "missing" || result.Results[1].Code != "ORDER_UNKNOWN" {
+			if result.Results[1].ClientOrderID != "missing" || result.Results[1].Code != "ERROR_CODE_ORDER_UNKNOWN" {
 				t.Fatalf("rejection=%+v", result.Results[1])
 			}
 		})

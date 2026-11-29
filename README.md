@@ -753,6 +753,19 @@ placed, and the call returns no error for it. Read each item's outcome in
 `"rejected"` with `Code` and any `Violations`); `AcceptedCount` and
 `RejectedCount` total them.
 
+Every order path names a refusal in one field, `Code`, in one form: the one
+`errors.APIError.Code` uses, the full `orders.v1` ErrorCode name such as
+`ERROR_CODE_MIN_QTY`, or `UNKNOWN_ERROR_CODE(n)` for a number this SDK does
+not know. That is the code of the error `Create` and `Triggers.Cancel` return
+(`*errors.ValidationError` when the refusal names fields,
+`*errors.ServerError` for a server failure, `*errors.APIError` otherwise,
+over ConnectRPC and REST alike), `Preview`'s `Rejection.Code`, and the `Code`
+of a rejected `BatchCreate` item, `BatchReplace` item, batch replace status
+item, `BatchCancel` item and `Triggers.BatchCancel` item. A batch item is
+named from its error detail's code, or from the name it carries when the
+detail has none. A status item carries only the refusal's name, so a name this
+SDK does not know is kept as sent.
+
 `Orders.CancelAll` returns `CancelledOrders` (order ID and client order ID),
 the orders whose cancellation was requested, oldest first and at most 200,
 with `TotalCancelled` and `Truncated` when more were canceled. Each moves to
@@ -868,7 +881,7 @@ Use `client.Orders.Preview(ctx, request, account)` with the same
 `CreateOrderRequest` shape as create. On the wire, preview wraps a full
 `OrderIntent` (same contract as `CreateOrderRequest.order`) and returns an
 advisory admission result: optional `Admissible`, typed `Rejection`
-(`OrderErrorDetail` with a stable code label such as `BAD_QTY` and field violations), optional
+(`OrderErrorDetail` with `Code` named as `Create` would refuse it, such as `ERROR_CODE_BAD_QTY`, and field violations), optional
 resolved base quantity, optional `ProtectedPriceBound`, and `EvaluatedAtMs`.
 Fee/quote estimates are no longer returned; CreateOrder always re-evaluates
 the intent. Preview is not deployed on every API host, so handle an
@@ -925,7 +938,7 @@ _, err = client.Orders.Create(ctx, models.CreateOrderRequest{
 A pair's price band (`SpotPair.PriceBand`, also on
 `Catalogs.PairConstraintsForSymbol`) bounds how far from the market an order
 may be priced or trade; nil when the pair has none. A limit order priced
-beyond it is refused `PRICE_BAND_VIOLATION`.
+beyond it is refused `ERROR_CODE_PRICE_BAND_VIOLATION`.
 
 With the catalogs loaded, order, trade and trigger reads and the private
 order, trade and trigger streams carry each pair's base quantity scale on
@@ -1041,10 +1054,9 @@ the receipt's `BatchRequestID`; it is empty for an order of any other origin.
 An item can be admitted and then refused when applied, for example a post-only
 order moved to a price that would cross: it reads `rejected`, changed nothing,
 and its order keeps `OldOrderID` with its previous price and quantity.
-`Code` is the refusal as sent (`POST_ONLY_CROSS`), and `ErrorCode` is the
-`orders.v1` name a single modify returns (`ERROR_CODE_POST_ONLY_CROSS`; a code
-newer than the SDK is kept as sent). The admission counts still count such an
-item as accepted.
+Its `Code` names the refusal as a single modify returns it
+(`ERROR_CODE_POST_ONLY_CROSS`; a name newer than the SDK is kept as sent). The
+admission counts still count such an item as accepted.
 
 The admission answer's `ReplacementOrderID` is the planned successor, not proof
 of an order: only a status item's `ReplacementOrderID` or an order read
@@ -1064,7 +1076,7 @@ if err != nil {
 status, err := client.Orders.WaitBatchReplace(ctx, nil, admitted.BatchRequestID, nil)
 for _, item := range status.Items {
 	if item.Phase == "rejected" {
-		log.Printf("item %d refused: %s", item.ItemIndex, item.ErrorCode)
+		log.Printf("item %d refused: %s", item.ItemIndex, item.Code)
 	}
 }
 ```

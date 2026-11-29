@@ -16,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"github.com/Fabric-Labs/polyester-sdk-go/wire"
 )
 
@@ -274,11 +275,12 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 	case (resp.StatusCode == http.StatusBadGateway || resp.StatusCode == http.StatusServiceUnavailable) &&
 		detail.Code != "" && detail.Code == strings.ToUpper(detail.Code):
 		// REST problem codes are uppercase; lowercase Connect error bodies
-		// remain with Connect's decoder. Preserve the REST code and status.
+		// remain with Connect's decoder. Keep the status; an order code reads
+		// as its ConnectRPC detail names it (ERROR_CODE_POLICY_UNAVAILABLE).
 		if msg == "" {
 			msg = detail.Code
 		}
-		mapped = &sdkerrors.ServerError{Msg: msg, Code: detail.Code, Status: resp.StatusCode}
+		mapped = &sdkerrors.ServerError{Msg: msg, Code: ordercode.FromName(detail.Code), Status: resp.StatusCode}
 	case detail.Code == wire.TimestampSkewCode || detail.Code == sdkerrors.AuthCodeTimestampSkew:
 		mapped = &sdkerrors.TimestampSkewError{
 			Msg:    "API key timestamp is outside the allowed skew window",
@@ -304,8 +306,10 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 				FieldPath: violation.FieldPath, RuleID: violation.RuleID, Message: violation.Message,
 			})
 		}
+		// The code reads as its ConnectRPC detail names it
+		// (ERROR_CODE_MIN_QTY), as the APIError below does.
 		mapped = &sdkerrors.ValidationError{
-			Msg: msg, Code: detail.Code, Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations,
+			Msg: msg, Code: wire.ErrorCodeFromREST(detail.Code), Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations,
 		}
 	case recognised && resp.StatusCode == http.StatusNotImplemented:
 		if msg == "" {
@@ -316,7 +320,7 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		if msg == "" {
 			msg = detail.Code
 		}
-		mapped = &sdkerrors.ServerError{Msg: msg, Code: detail.Code, Status: resp.StatusCode}
+		mapped = &sdkerrors.ServerError{Msg: msg, Code: ordercode.FromName(detail.Code), Status: resp.StatusCode}
 	case (recognised && resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusForbidden) ||
 		(resp.StatusCode == http.StatusTooManyRequests && restCodeForm.MatchString(detail.Code)):
 		code := wire.ErrorCodeFromREST(detail.Code)

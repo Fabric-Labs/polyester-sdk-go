@@ -8,6 +8,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
@@ -122,7 +123,7 @@ func orderRejectReasonLabel(code orderv1.ErrorCode) string {
 	if name, ok := orderv1.ErrorCode_name[int32(code)]; ok {
 		return strings.ToLower(strings.TrimPrefix(name, "ERROR_CODE_"))
 	}
-	return errorCodeName(code)
+	return ordercode.Name(code)
 }
 
 // optionalTsNs formats a Unix-nanosecond timestamp; "" when unset (zero).
@@ -659,7 +660,7 @@ func orderErrorDetailFromProto(msg *orderv1.ErrorDetail) *models.OrderErrorDetai
 		return nil
 	}
 	return &models.OrderErrorDetail{
-		Code:       errorCodeName(msg.GetCode()),
+		Code:       ordercode.Name(msg.GetCode()),
 		Violations: fieldViolationsFromProto(msg),
 		RateLimit:  RateLimitDetailFromProto(msg.GetRateLimit()),
 	}
@@ -684,17 +685,6 @@ func fieldViolationsFromProto(msg *orderv1.ErrorDetail) []models.OrderFieldViola
 		})
 	}
 	return out
-}
-
-func errorCodeName(code orderv1.ErrorCode) string {
-	raw := int32(code)
-	if raw == 0 {
-		return "UNSPECIFIED"
-	}
-	if name, ok := orderv1.ErrorCode_name[raw]; ok {
-		return strings.TrimPrefix(name, "ERROR_CODE_")
-	}
-	return fmt.Sprintf("UNKNOWN_ERROR_CODE(%d)", raw)
 }
 
 // ModifyOrderFromProto decodes modify order response.
@@ -834,7 +824,7 @@ func BatchReplaceFromProto(msg *orderv1.BatchReplaceOrdersResponse) (models.Batc
 			OldOrderID:         optionalID(item.GetOldOrderId()),
 			ReplacementOrderID: optionalID(item.GetReplacementOrderId()),
 			ClientOrderID:      item.GetClientOrderId(),
-			Code:               item.GetCode(),
+			Code:               ordercode.Refusal(item.GetError(), item.GetCode()),
 			ActionTaken:        modifyActionName(item.GetActionTaken()),
 			ExistingOrderID:    optionalID(item.GetError().GetExistingOrderId()),
 			RateLimit:          RateLimitDetailFromProto(item.GetError().GetRateLimit()),
@@ -899,8 +889,7 @@ func BatchReplaceStatusFromProto(msg *orderv1.GetBatchReplaceStatusResponse) (mo
 			OldOrderID:         codecs.FormatUint64ID(item.GetOldOrderId()),
 			ReplacementOrderID: replacementOrderID,
 			OrderStatus:        orderStatusName(item.GetOrderStatus()),
-			Code:               item.GetCode(),
-			ErrorCode:          batchReplaceErrorCode(item.GetCode()),
+			Code:               ordercode.FromName(item.GetCode()),
 			UpdatedTsNs:        item.GetUpdatedTsNs(),
 			ActionTaken:        modifyActionName(item.GetActionTaken()),
 		})
@@ -928,19 +917,6 @@ func BatchReplaceStatusFromProto(msg *orderv1.GetBatchReplaceStatusResponse) (mo
 		AcceptedTsNs:    msg.GetAcceptedTsNs(),
 		UpdatedTsNs:     msg.GetUpdatedTsNs(),
 	}, nil
-}
-
-// batchReplaceErrorCode names a status item's code as the orders.v1 ErrorCode
-// a single ModifyOrder returns for the same refusal. The wire code drops the
-// ERROR_CODE_ prefix; a code newer than this SDK is kept as sent.
-func batchReplaceErrorCode(code string) string {
-	if code == "" {
-		return ""
-	}
-	if _, ok := orderv1.ErrorCode_value["ERROR_CODE_"+code]; ok {
-		return "ERROR_CODE_" + code
-	}
-	return code
 }
 
 func batchReplaceAdmissionStatusName(v orderv1.BatchReplaceAdmissionStatus) string {
@@ -1016,21 +992,14 @@ func BatchCreateFromProto(msg *orderv1.BatchCreateOrdersResponse) (models.BatchC
 			decodedRejected++
 			out.Status = "rejected"
 			if err := rejected.GetError(); err != nil {
-				raw := int32(err.GetCode())
-				if raw == 0 {
-					out.Code = "ERROR_CODE_UNSPECIFIED"
-				} else if name, ok := orderv1.ErrorCode_name[raw]; ok {
-					out.Code = name
-				} else {
-					out.Code = fmt.Sprintf("UNKNOWN_ERROR_CODE(%d)", raw)
-				}
+				out.Code = ordercode.Name(err.GetCode())
 				out.RateLimit = RateLimitDetailFromProto(err.GetRateLimit())
 				out.Violations = fieldViolationsFromProto(err)
 				if err.ExistingOrderId != nil {
 					out.ExistingOrderID = codecs.FormatUint64ID(err.GetExistingOrderId())
 				}
 			} else {
-				out.Code = "ERROR_CODE_UNSPECIFIED"
+				out.Code = ordercode.Name(orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED)
 			}
 		} else {
 			return models.BatchCreateOrdersResult{}, &sdkerrors.ResponseContractError{Operation: "BatchCreateOrders",
@@ -1079,7 +1048,7 @@ func BatchCancelFromProto(msg *orderv1.BatchCancelOrdersResponse) (models.BatchC
 			Status:        status,
 			OrderID:       optionalID(item.GetOrderId()),
 			ClientOrderID: item.GetClientOrderId(),
-			Code:          item.GetCode(),
+			Code:          ordercode.Refusal(item.GetError(), item.GetCode()),
 			RateLimit:     RateLimitDetailFromProto(item.GetError().GetRateLimit()),
 			Violations:    fieldViolationsFromProto(item.GetError()),
 		})
