@@ -379,3 +379,45 @@ func TestCreateRESTProblemWithViolationsNamesItsCodeAsEveryPathDoes(t *testing.T
 		t.Fatalf("retryable=%v outcomeUnknown=%v, want false and false", sdkerrors.IsRetryable(err), sdkerrors.MutationOutcomeUnknown(err))
 	}
 }
+
+// A REST 5xx problem naming an order code reads it as its ConnectRPC detail
+// does (Connect unavailable gives ERROR_CODE_POLICY_UNAVAILABLE), and keeps
+// its ServerError type, status, message and classification: a 503 admission
+// refusal changed nothing and is retryable; a 502 or 500 may have applied.
+func TestCreateREST5xxProblemNamesItsOrderCodeAsEveryPathDoes(t *testing.T) {
+	for _, tc := range []struct {
+		status         int
+		retryable      bool
+		outcomeUnknown bool
+	}{
+		{http.StatusServiceUnavailable, true, false},
+		{http.StatusBadGateway, false, true},
+		{http.StatusInternalServerError, false, true},
+	} {
+		t.Run(http.StatusText(tc.status), func(t *testing.T) {
+			srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(tc.status)
+				_, _ = fmt.Fprintf(w, `{"code":"POLICY_UNAVAILABLE","status":%d,"detail":"The policy service is unavailable."}`, tc.status)
+			}))
+			orders, _ := newServicesFor(t, srv, "binary")
+			_, err := orders.Create(context.Background(), belowMinimum(), nil)
+			var serverErr *sdkerrors.ServerError
+			if !errors.As(err, &serverErr) {
+				t.Fatalf("error %T %v, want *errors.ServerError", err, err)
+			}
+			if serverErr.Status != tc.status || serverErr.Msg != "The policy service is unavailable." {
+				t.Fatalf("status = %d, msg = %q", serverErr.Status, serverErr.Msg)
+			}
+			if got := sdkerrors.IsRetryable(err); got != tc.retryable {
+				t.Fatalf("retryable = %v, want %v", got, tc.retryable)
+			}
+			if got := sdkerrors.MutationOutcomeUnknown(err); got != tc.outcomeUnknown {
+				t.Fatalf("outcomeUnknown = %v, want %v", got, tc.outcomeUnknown)
+			}
+			if serverErr.Code != "ERROR_CODE_POLICY_UNAVAILABLE" {
+				t.Fatalf("Code = %q, want ERROR_CODE_POLICY_UNAVAILABLE", serverErr.Code)
+			}
+		})
+	}
+}

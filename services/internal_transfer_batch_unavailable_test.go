@@ -253,7 +253,7 @@ func TestInternalTransferBatchEvery5xxIsUnknownAndKeepsItsCode(t *testing.T) {
 		{"500 typed transfer RATE_LIMIT_EXCEEDED", 500, []string{"application/json"}, transferDetailBody(t, transferv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED), "ERROR_CODE_RATE_LIMIT_EXCEEDED"},
 		{"501 REST RATE_LIMIT_EXCEEDED", 501, []string{"application/problem+json"}, `{"code":"RATE_LIMIT_EXCEEDED","detail":"slow down"}`, "ERROR_CODE_RATE_LIMIT_EXCEEDED"},
 		{"505 resource_exhausted", 505, []string{"application/json"}, `{"code":"resource_exhausted","message":"slow down"}`, ""},
-		{"503 problem POLICY_UNAVAILABLE", 503, []string{"application/problem+json"}, `{"code":"POLICY_UNAVAILABLE","detail":"try again"}`, "POLICY_UNAVAILABLE"},
+		{"503 problem POLICY_UNAVAILABLE", 503, []string{"application/problem+json"}, `{"code":"POLICY_UNAVAILABLE","detail":"try again"}`, "ERROR_CODE_POLICY_UNAVAILABLE"},
 		{"503 typed orders POLICY_UNAVAILABLE", 503, []string{"application/json"}, orderDetail(orderv1.ErrorCode_ERROR_CODE_POLICY_UNAVAILABLE), "ERROR_CODE_POLICY_UNAVAILABLE"},
 		{"503 typed orders PAIR_BACKLOGGED", 503, []string{"application/json"}, orderDetail(orderv1.ErrorCode_ERROR_CODE_PAIR_BACKLOGGED), "ERROR_CODE_PAIR_BACKLOGGED"},
 	} {

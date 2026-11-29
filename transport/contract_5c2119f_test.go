@@ -12,6 +12,7 @@ import (
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1/authv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 )
 
 // rawMeAgainst returns the error a Connect call sees before mapping, whose code
@@ -47,7 +48,9 @@ func TestREST503TemporaryFailureReadsAsConnectUnavailable(t *testing.T) {
 		}
 		err := callMeAgainst(t, http.StatusServiceUnavailable, "application/problem+json", body)
 		var server *sdkerrors.ServerError
-		if !errors.As(err, &server) || server.Code != code || server.Status != http.StatusServiceUnavailable {
+		// An order code (UPSTREAM_ERROR) reads as its ConnectRPC detail
+		// names it; any other is kept.
+		if !errors.As(err, &server) || server.Code != ordercode.FromName(code) || server.Status != http.StatusServiceUnavailable {
 			t.Fatalf("%s: %T %+v", code, err, err)
 		}
 		if sdkerrors.IsRetryable(err) || !sdkerrors.MutationOutcomeUnknown(err) {
@@ -139,7 +142,7 @@ func TestREST503KeepsItsCodeAndRetryAfter(t *testing.T) {
 	err := callMeAgainst(t, http.StatusServiceUnavailable, "application/problem+json",
 		`{"code":"UPSTREAM_ERROR","status":503,"detail":"upstream_unavailable"}`, map[string]string{"Retry-After": "30"})
 	var server *sdkerrors.ServerError
-	if !errors.As(err, &server) || server.Code != "UPSTREAM_ERROR" || server.Status != http.StatusServiceUnavailable {
+	if !errors.As(err, &server) || server.Code != "ERROR_CODE_UPSTREAM_ERROR" || server.Status != http.StatusServiceUnavailable {
 		t.Fatalf("%T %+v", err, err)
 	}
 	if server.RetryAfter == nil || *server.RetryAfter != 30 {
