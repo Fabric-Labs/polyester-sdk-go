@@ -494,8 +494,9 @@ func (s *OrdersService) CancelAll(ctx context.Context, account AccountScope, sub
 //
 // Refused before sending, and before waiting for the catalogs: a blank
 // Symbol or Symbols entry (leave them unset to match every pair), more than
-// one of Symbol, Symbols and SymbolIDs, and a RequestID that is not 1 to 64
-// characters of [A-Za-z0-9._:/-] exactly as given.
+// one of Symbol, Symbols and SymbolIDs, a RequestID that is not 1 to 64
+// characters of [A-Za-z0-9._:/-] exactly as given, a Side that is not buy or
+// sell, and a SubAccountID that is no account ID.
 func (s *OrdersService) CancelAllWith(ctx context.Context, account AccountScope, params CancelAllParams) (models.CancelAllOrdersResult, error) {
 	if err := checkCancelAllOrders(params); err != nil {
 		return models.CancelAllOrdersResult{}, err
@@ -505,6 +506,13 @@ func (s *OrdersService) CancelAllWith(ctx context.Context, account AccountScope,
 		return models.CancelAllOrdersResult{}, err
 	}
 	if namesSymbol(params.Symbol, params.Symbols...) {
+		// The inputs that need no catalog (side, sub-account, request ID) are
+		// checked before the wait: a failed or pending catalog load never
+		// hides their refusal. The request is encoded again once the pairs
+		// are resolved.
+		if _, err := codecs.CancelAllOrdersToProto(sub, nil, params.Side, params.DryRun, params.RequestID); err != nil {
+			return models.CancelAllOrdersResult{}, err
+		}
 		if err := s.ensureCatalogs(ctx); err != nil {
 			return models.CancelAllOrdersResult{}, err
 		}
@@ -561,7 +569,8 @@ func checkCancelAllOrders(params CancelAllParams) error {
 // still has its standalone triggers and TWAPs live, and an attached leg whose
 // exit order it cancels ends (with its OCO siblings). To stop triggers too,
 // use CancelAllAfterWith with IncludeTriggers. timeoutSec is 10 to 120, or 0
-// to disarm the switch; any other value is a ValidationError before sending.
+// to disarm the switch; any other value is a ValidationError before sending,
+// and before any catalog wait, as is a side that is not buy or sell.
 // A nil symbol arms the switch for every market; a blank one is a
 // ValidationError before sending, never read as every market.
 func (s *OrdersService) CancelAllAfter(ctx context.Context, account AccountScope, timeoutSec int, subAccountID, symbol, side, requestID *string) (models.CancelAllAfterResult, error) {
@@ -594,6 +603,13 @@ func (s *OrdersService) CancelAllAfterWith(ctx context.Context, account AccountS
 		return models.CancelAllAfterResult{}, err
 	}
 	if namesSymbol(symbol) {
+		// The inputs that need no catalog (timeout, side, sub-account,
+		// request ID) are checked before the wait: a failed or pending
+		// catalog load never hides their refusal. The request is encoded
+		// again once the market is resolved.
+		if _, err := codecs.CancelAllAfterToProto(sub, timeoutSec, nil, side, requestID); err != nil {
+			return models.CancelAllAfterResult{}, err
+		}
 		if err := s.ensureCatalogs(ctx); err != nil {
 			return models.CancelAllAfterResult{}, err
 		}
