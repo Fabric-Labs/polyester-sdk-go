@@ -1162,6 +1162,15 @@ restart can read the last hour rather than the whole history; an explicit
 `EndTsNs` of 0 returns an empty page, and a start after any other end is an
 `*errors.ValidationError` before sending.
 
+To read every generation of one logical order (an order and the orders that
+replaced it), pass its `Order.Lineage.ID` as `LineageID`: in a trailing
+`models.ListOpenOrdersOptions` to `Orders.ListOpen` for the open generation,
+and in `models.ListOrderHistoryOptions` to `Orders.ListHistory` for the ended
+ones, newest generation first. A later generation's order ID matches nothing.
+If a replace can happen between the two calls, keep the higher `Version` of
+each order ID, and read again until the generations run from 1 with none
+missing and the newest did not end with cancel reason `replaced`.
+
 ## VIP, spot fees, and trading rate limits
 
 Public catalog reads (`ListVIPTiers`) need no credentials. Effective spot fees

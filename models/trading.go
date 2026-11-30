@@ -422,6 +422,21 @@ type ListOrderHistoryOptions struct {
 	// and returns an empty page. Any other end earlier than StartTsNs is
 	// refused with *errors.ValidationError before sending.
 	EndTsNs *uint64
+	// LineageID lists the ended generations of one logical order, newest
+	// (highest lineage generation) first: its Order.Lineage.ID, the order ID
+	// of its first generation. A later generation's order ID matches nothing.
+	// A page token is bound to it: send the same LineageID with it. The open
+	// generation is listed by ListOpen with ListOpenOrdersOptions.LineageID.
+	LineageID *string
+}
+
+// ListOpenOrdersOptions are optional GetOpenOrders filters.
+type ListOpenOrdersOptions struct {
+	// LineageID lists the open generation of one logical order, by its
+	// Order.Lineage.ID. One generation is open at a time: while a replace is
+	// processed it is the order being replaced, and its replacement once it
+	// was accepted. A later generation's order ID matches nothing.
+	LineageID *string
 }
 
 // ListUserTradesOptions are optional GetUserTrades filters.

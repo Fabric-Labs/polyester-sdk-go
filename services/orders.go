@@ -93,9 +93,20 @@ func uint32Ptr(v uint32) *uint32 { return &v }
 
 // ListOpen returns open orders.
 // When triggerID is set, only child orders created by that trigger are returned.
-func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subAccountID *string, pageToken *string, limit *int, includeAttachedRisk, includeAttachedRiskState bool, triggerID *string) (models.OrdersList, error) {
+// An optional ListOpenOrdersOptions lists one logical order's open generation.
+func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subAccountID *string, pageToken *string, limit *int, includeAttachedRisk, includeAttachedRiskState bool, triggerID *string, opts ...models.ListOpenOrdersOptions) (models.OrdersList, error) {
+	if len(opts) > 1 {
+		return models.OrdersList{}, &sdkerrors.ValidationError{Msg: "orders.ListOpen accepts at most one ListOpenOrdersOptions value"}
+	}
 	req := &orderv1.GetOpenOrdersRequest{
 		IncludeAttachedRisk: boolPtr(includeAttachedRisk), IncludeAttachedRiskState: boolPtr(includeAttachedRiskState),
+	}
+	if len(opts) == 1 {
+		lineage, err := lineageFilter(opts[0].LineageID)
+		if err != nil {
+			return models.OrdersList{}, err
+		}
+		req.LineageId = lineage
 	}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.OrdersList{}, err
@@ -125,6 +136,22 @@ func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subA
 		return models.OrdersList{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.readClient().GetOpenOrders, req, scaledRead(decode.OrdersListFromOpen, scaleOrdersList, scales))
+}
+
+// lineageFilter is the lineage_id of an optional lineage filter: nil when
+// absent; an ID that is not an order ID, or zero, is refused.
+func lineageFilter(lineageID *string) (*uint64, error) {
+	if lineageID == nil {
+		return nil, nil
+	}
+	id, err := codecs.IDToInt(*lineageID, "lineage_id")
+	if err != nil {
+		return nil, err
+	}
+	if id == 0 {
+		return nil, &sdkerrors.ValidationError{Msg: "lineage_id must be a non-zero order ID"}
+	}
+	return &id, nil
 }
 
 // validateTimeRange applies the contract's ordered time range
@@ -163,6 +190,9 @@ func (s *OrdersService) ListHistory(ctx context.Context, account AccountScope, s
 		EndTsNs:                  options.EndTsNs,
 	}
 	if err := codecs.CheckPageLimit(req); err != nil {
+		return models.OrdersList{}, err
+	}
+	if req.LineageId, err = lineageFilter(options.LineageID); err != nil {
 		return models.OrdersList{}, err
 	}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
