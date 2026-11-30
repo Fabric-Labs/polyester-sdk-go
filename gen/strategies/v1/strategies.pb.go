@@ -181,12 +181,10 @@ const (
 	ErrorCode_FUNDING_SOURCE_IS_BOT ErrorCode = 44
 	// The bot may still trade, so its funds can't be returned yet: it is
 	// deploying, running, paused or stopping, or its stop isn't complete.
-	// Retry once the bot reads STOPPED. If the bot reads STOPPED but an API-key
-	// call still gets BOT_NOT_STOPPED because the bot's access is still live,
-	// its owner must first call ReturnBotFunds from their own interactive
-	// session to end that access; retrying with the API key alone cannot.
-	// Afterwards a root-scoped API key with RETURN_STRATEGY_BOT_FUNDS can return
-	// the funds. Retry a recorded return with the same idempotency key.
+	// Retry once the bot reads STOPPED. Shortly after the bot reads STOPPED,
+	// while its access is still being ended, an API-key call can still get
+	// BOT_NOT_STOPPED: retry with the same key and the same idempotency key
+	// after a short backoff.
 	ErrorCode_BOT_NOT_STOPPED ErrorCode = 45
 	// The bot's subaccount has no available balance to return, or the return
 	// under the idempotency key ended with nothing moved.
@@ -347,6 +345,10 @@ const (
 	// indicator, which the price history a backtest replays does
 	// not include.
 	NotBacktestableReason_READS_VOLUME NotBacktestableReason = 6
+	// It places conditional orders, such as a stop-loss, a take-profit or a
+	// trailing stop, which are not backtested yet. A backtest ends with it at
+	// the bot's first conditional order.
+	NotBacktestableReason_PLACES_TRIGGERS NotBacktestableReason = 7
 )
 
 // Enum value maps for NotBacktestableReason.
@@ -359,6 +361,7 @@ var (
 		4: "NO_REFERENCE_CANDLES",
 		5: "PLACES_LIMIT_ORDERS",
 		6: "READS_VOLUME",
+		7: "PLACES_TRIGGERS",
 	}
 	NotBacktestableReason_value = map[string]int32{
 		"NOT_BACKTESTABLE_REASON_UNSPECIFIED": 0,
@@ -368,6 +371,7 @@ var (
 		"NO_REFERENCE_CANDLES":                4,
 		"PLACES_LIMIT_ORDERS":                 5,
 		"READS_VOLUME":                        6,
+		"PLACES_TRIGGERS":                     7,
 	}
 )
 
@@ -1053,9 +1057,11 @@ const (
 	// STOPPING.
 	Bot_STOPPED Bot_Status = 4
 	// Paused, by itself, after an environment reset, after its calls
-	// failed too many times in a row, or because it found one of its own
-	// orders whose placement it hadn't recorded: status_reason says why.
-	// Its orders stay.
+	// failed too many times in a row, because it found one of its own
+	// orders whose placement it hadn't recorded, because a trigger or OCO it
+	// created couldn't be confirmed, or because an order of its was changed
+	// outside it and the replacement couldn't be followed: status_reason
+	// says why. Its orders stay.
 	// Read only once the bot's pause has been reported to the service;
 	// until then a paused bot reads RUNNING. A paused bot that is being
 	// stopped reads STOPPING.
@@ -1110,6 +1116,8 @@ func (Bot_Status) EnumDescriptor() ([]byte, []int) {
 }
 
 // PauseReason is why a PAUSED bot paused, beside the status_reason text.
+// A STOPPING bot has one too while its stop waits for a trigger or OCO it
+// created to be confirmed (UNCONFIRMED_TRIGGER).
 type Bot_PauseReason int32
 
 const (
@@ -1126,6 +1134,18 @@ const (
 	// recorded, for example after a restart, and paused so you can check its
 	// state; status_reason says so.
 	Bot_UNRECORDED_ORDER Bot_PauseReason = 4
+	// The bot created a trigger or an OCO whose result the exchange could
+	// not confirm, so the bot paused rather than act without knowing whether
+	// it exists; status_reason says so. A stop that keeps the bot's orders
+	// completes, handing it to the subaccount as it may be; a stop that
+	// cancels them waits until its result is known, and the bot reads
+	// STOPPING with this reason meanwhile.
+	Bot_UNCONFIRMED_TRIGGER Bot_PauseReason = 5
+	// An order of the bot was changed outside the bot, and its replacement
+	// ended where the bot couldn't follow it, so the bot paused rather than
+	// trade on orders and positions it can't account for; status_reason
+	// says so.
+	Bot_REPLACED_ORDER_UNTRACKED Bot_PauseReason = 6
 )
 
 // Enum value maps for Bot_PauseReason.
@@ -1136,6 +1156,8 @@ var (
 		2: "FAILURES_IN_A_ROW",
 		3: "ENVIRONMENT_RESET",
 		4: "UNRECORDED_ORDER",
+		5: "UNCONFIRMED_TRIGGER",
+		6: "REPLACED_ORDER_UNTRACKED",
 	}
 	Bot_PauseReason_value = map[string]int32{
 		"PAUSE_REASON_UNSPECIFIED": 0,
@@ -1143,6 +1165,8 @@ var (
 		"FAILURES_IN_A_ROW":        2,
 		"ENVIRONMENT_RESET":        3,
 		"UNRECORDED_ORDER":         4,
+		"UNCONFIRMED_TRIGGER":      5,
+		"REPLACED_ORDER_UNTRACKED": 6,
 	}
 )
 
@@ -6029,7 +6053,9 @@ type Bot struct {
 	// Current state.
 	Status Bot_Status `protobuf:"varint,4,opt,name=status,proto3,enum=strategies.v1.Bot_Status" json:"status,omitempty"`
 	// Why the bot paused, in words: the bot's own message when it decided
-	// to pause, else a sentence for pause_reason. Set only with PAUSED.
+	// to pause, else a sentence for pause_reason. Set only with PAUSED, and
+	// with STOPPING while the stop waits for a trigger or OCO the bot created
+	// to be confirmed (UNCONFIRMED_TRIGGER).
 	StatusReason string `protobuf:"bytes,5,opt,name=status_reason,json=statusReason,proto3" json:"status_reason,omitempty"`
 	// The version it runs.
 	VersionId string `protobuf:"bytes,6,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
@@ -6056,7 +6082,9 @@ type Bot struct {
 	// When the bot last started running. Set only while it is RUNNING.
 	RunningSince *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=running_since,json=runningSince,proto3" json:"running_since,omitempty"`
 	// Why the bot paused. Set only with PAUSED, which is read only once the
-	// bot's pause has been reported to the service.
+	// bot's pause has been reported to the service, and with STOPPING while
+	// the stop waits for a trigger or OCO the bot created to be confirmed
+	// (UNCONFIRMED_TRIGGER).
 	PauseReason Bot_PauseReason `protobuf:"varint,15,opt,name=pause_reason,json=pauseReason,proto3,enum=strategies.v1.Bot_PauseReason" json:"pause_reason,omitempty"`
 	// What the bot did in each of the last 24 hours, oldest first, ending with
 	// the current UTC hour, which is still under way. An hour it did nothing
@@ -6823,7 +6851,9 @@ type StopBotResponse struct {
 	// has been reported complete to the service, and STOPPED after. GetBot
 	// reads the rest of the bot.
 	Bot *Bot `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
-	// The stop mode the bot is being stopped with.
+	// The stop mode the bot is being stopped with: the mode in effect. A
+	// KEEP_ORDERS call that asks to take a CANCEL_ORDERS stop over reads
+	// CANCEL_ORDERS until the take-over happens.
 	Mode          StopMode `protobuf:"varint,2,opt,name=mode,proto3,enum=strategies.v1.StopMode" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7086,11 +7116,15 @@ func (x *ReturnBotFundsResponse) GetFundsReturn() *BotFundsReturn {
 	return nil
 }
 
-// GetBotFundsReturnRequest reads one return of the caller's.
+// GetBotFundsReturnRequest reads one return of the caller's: by its return
+// ID, or the latest of a bot's.
 type GetBotFundsReturnRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public return ID, as ReturnBotFunds answered it.
-	ReturnId      uint64 `protobuf:"fixed64,1,opt,name=return_id,json=returnId,proto3" json:"return_id,omitempty"`
+	ReturnId uint64 `protobuf:"fixed64,1,opt,name=return_id,json=returnId,proto3" json:"return_id,omitempty"`
+	// Public bot ID: reads the bot's latest return, the one requested last,
+	// such as to show it again after a page reload.
+	BotId         uint64 `protobuf:"fixed64,2,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7128,6 +7162,13 @@ func (*GetBotFundsReturnRequest) Descriptor() ([]byte, []int) {
 func (x *GetBotFundsReturnRequest) GetReturnId() uint64 {
 	if x != nil {
 		return x.ReturnId
+	}
+	return 0
+}
+
+func (x *GetBotFundsReturnRequest) GetBotId() uint64 {
+	if x != nil {
+		return x.BotId
 	}
 	return 0
 }
@@ -10413,7 +10454,13 @@ type CommunityBacktest struct {
 	// GetCommunityStrategy, when status is DONE.
 	Report *BacktestReport `protobuf:"bytes,5,opt,name=report,proto3" json:"report,omitempty"`
 	// Why it failed. Set only when status is FAILED.
-	Failure       string `protobuf:"bytes,6,opt,name=failure,proto3" json:"failure,omitempty"`
+	Failure string `protobuf:"bytes,6,opt,name=failure,proto3" json:"failure,omitempty"`
+	// A short equity curve for previews such as a listing card: at most 64
+	// points of the report's equity curve, oldest first, each exactly as the
+	// report holds it. It always holds the curve's first and last points and
+	// the peaks and troughs of every largest fall the report states. Set only
+	// when status is DONE.
+	Sparkline     []*EquityPoint `protobuf:"bytes,7,rep,name=sparkline,proto3" json:"sparkline,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10488,6 +10535,13 @@ func (x *CommunityBacktest) GetFailure() string {
 		return x.Failure
 	}
 	return ""
+}
+
+func (x *CommunityBacktest) GetSparkline() []*EquityPoint {
+	if x != nil {
+		return x.Sparkline
+	}
+	return nil
 }
 
 // CommunityStrategySummary is one public community listing, as lists show
@@ -11994,7 +12048,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x06status\x18\x03 \x01(\v2\x1b.strategies.v1.DeployStatusR\x06status\x129\n" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x128\n" +
-	"\x18funding_subaccount_label\x18\x05 \x01(\tR\x16fundingSubaccountLabel\"\xc5\a\n" +
+	"\x18funding_subaccount_label\x18\x05 \x01(\tR\x16fundingSubaccountLabel\"\xfc\a\n" +
 	"\x03Bot\x12\x15\n" +
 	"\x06bot_id\x18\x01 \x01(\x06R\x05botId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +
@@ -12025,13 +12079,15 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bSTOPPING\x10\x03\x12\v\n" +
 	"\aSTOPPED\x10\x04\x12\n" +
 	"\n" +
-	"\x06PAUSED\x10\x05\"\x80\x01\n" +
+	"\x06PAUSED\x10\x05\"\xb7\x01\n" +
 	"\vPauseReason\x12\x1c\n" +
 	"\x18PAUSE_REASON_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vBOT_DECIDED\x10\x01\x12\x15\n" +
 	"\x11FAILURES_IN_A_ROW\x10\x02\x12\x15\n" +
 	"\x11ENVIRONMENT_RESET\x10\x03\x12\x14\n" +
-	"\x10UNRECORDED_ORDER\x10\x04\"\x91\x01\n" +
+	"\x10UNRECORDED_ORDER\x10\x04\x12\x17\n" +
+	"\x13UNCONFIRMED_TRIGGER\x10\x05\x12\x1c\n" +
+	"\x18REPLACED_ORDER_UNTRACKED\x10\x06\"\x91\x01\n" +
 	"\x0fBotActivityHour\x120\n" +
 	"\x05start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12\x1c\n" +
 	"\tdecisions\x18\x02 \x01(\rR\tdecisions\x12\x14\n" +
@@ -12085,9 +12141,12 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x06bot_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x05botId\x12H\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\"Z\n" +
 	"\x16ReturnBotFundsResponse\x12@\n" +
-	"\ffunds_return\x18\x01 \x01(\v2\x1d.strategies.v1.BotFundsReturnR\vfundsReturn\"G\n" +
-	"\x18GetBotFundsReturnRequest\x12+\n" +
-	"\treturn_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\breturnId\"]\n" +
+	"\ffunds_return\x18\x01 \x01(\v2\x1d.strategies.v1.BotFundsReturnR\vfundsReturn\"j\n" +
+	"\x18GetBotFundsReturnRequest\x12\x1b\n" +
+	"\treturn_id\x18\x01 \x01(\x06R\breturnId\x12\x15\n" +
+	"\x06bot_id\x18\x02 \x01(\x06R\x05botId:\x1a\xbaH\x17\"\x15\n" +
+	"\treturn_id\n" +
+	"\x06bot_id\x10\x01\"]\n" +
 	"\x19GetBotFundsReturnResponse\x12@\n" +
 	"\ffunds_return\x18\x01 \x01(\v2\x1d.strategies.v1.BotFundsReturnR\vfundsReturn\"\x93\x02\n" +
 	"\x0eGetBotResponse\x12$\n" +
@@ -12364,14 +12423,15 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\aentries\x18\x01 \x03(\v2\x1a.strategies.v1.BotLogEntryR\aentries\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12!\n" +
 	"\ffollow_token\x18\x03 \x01(\tR\vfollowToken\x12%\n" +
-	"\x0edeployed_again\x18\x04 \x01(\bR\rdeployedAgain\"\xe7\x02\n" +
+	"\x0edeployed_again\x18\x04 \x01(\bR\rdeployedAgain\"\xa1\x03\n" +
 	"\x11CommunityBacktest\x126\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x1e.strategies.v1.Backtest.StatusR\x06status\x12\\\n" +
 	"\x17not_backtestable_reason\x18\x02 \x01(\x0e2$.strategies.v1.NotBacktestableReasonR\x15notBacktestableReason\x121\n" +
 	"\x06window\x18\x03 \x01(\v2\x19.strategies.v1.TimeWindowR\x06window\x128\n" +
 	"\ametrics\x18\x04 \x01(\v2\x1e.strategies.v1.BacktestMetricsR\ametrics\x125\n" +
 	"\x06report\x18\x05 \x01(\v2\x1d.strategies.v1.BacktestReportR\x06report\x12\x18\n" +
-	"\afailure\x18\x06 \x01(\tR\afailure\"\xd5\x02\n" +
+	"\afailure\x18\x06 \x01(\tR\afailure\x128\n" +
+	"\tsparkline\x18\a \x03(\v2\x1a.strategies.v1.EquityPointR\tsparkline\"\xd5\x02\n" +
 	"\x18CommunityStrategySummary\x12\x1d\n" +
 	"\n" +
 	"listing_id\x18\x01 \x01(\x06R\tlistingId\x12\x14\n" +
@@ -12510,7 +12570,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x14REPORT_LIMIT_REACHED\x10+\x12\x19\n" +
 	"\x15FUNDING_SOURCE_IS_BOT\x10,\x12\x13\n" +
 	"\x0fBOT_NOT_STOPPED\x10-\x12\x15\n" +
-	"\x11NOTHING_TO_RETURN\x10.*\xd7\x01\n" +
+	"\x11NOTHING_TO_RETURN\x10.*\xec\x01\n" +
 	"\x15NotBacktestableReason\x12'\n" +
 	"#NOT_BACKTESTABLE_REASON_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aREACTS_TO_TRADES_OR_QUOTES\x10\x01\x12\x18\n" +
@@ -12518,7 +12578,8 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x12MIXED_QUOTE_ASSETS\x10\x03\x12\x18\n" +
 	"\x14NO_REFERENCE_CANDLES\x10\x04\x12\x17\n" +
 	"\x13PLACES_LIMIT_ORDERS\x10\x05\x12\x10\n" +
-	"\fREADS_VOLUME\x10\x06*4\n" +
+	"\fREADS_VOLUME\x10\x06\x12\x13\n" +
+	"\x0fPLACES_TRIGGERS\x10\a*4\n" +
 	"\tOrderSide\x12\x14\n" +
 	"\x10SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03BUY\x10\x01\x12\b\n" +
@@ -12555,7 +12616,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\fHARMFUL_CODE\x10\x02\x12\b\n" +
 	"\x04SPAM\x10\x03\x12\x19\n" +
 	"\x15COPIED_WITHOUT_CREDIT\x10\x04\x12\t\n" +
-	"\x05OTHER\x10\x052\xc8Z\n" +
+	"\x05OTHER\x10\x052\xf2Z\n" +
 	"\x11StrategiesService\x12\xe2\x02\n" +
 	"\x14GetStrategyReference\x12*.strategies.v1.GetStrategyReferenceRequest\x1a+.strategies.v1.GetStrategyReferenceResponse\"\xf0\x01\xbaG\xe5\x01\n" +
 	"\x12Strategies Service\x12\x16Get Strategy Reference\x1a\xb4\x01Get the bot API reference and the skill pack for writing bots, and the manifest's JSON Schema, the allowed indicators and the limits of one runtime version once they are available.Z\x00\x88\xb5\x18\x01\x90\x02\x01\x12\xf0\x01\n" +
@@ -12613,9 +12674,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\vListBotLogs\x12!.strategies.v1.ListBotLogsRequest\x1a\".strategies.v1.ListBotLogsResponse\"\xb0\x02\xbaG\xa3\x02\n" +
 	"\x12Strategies Service\x12\rList Bot Logs\x1a\xfd\x01Read a bot's recent activity, oldest first: the last 20 decisions of its current deployment, each with the lines its call wrote, and its last 20 errors. Older entries are not kept. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xe1\x02\n" +
 	"\x0eReturnBotFunds\x12$.strategies.v1.ReturnBotFundsRequest\x1a%.strategies.v1.ReturnBotFundsResponse\"\x81\x02\xbaG\xf4\x01\n" +
-	"\x12Strategies Service\x12\x10Return Bot Funds\x1a\xcb\x01Return every available balance of a stopped bot's subaccount to the owner's main account. Only the bot's owner calls it. An API key needs RETURN_STRATEGY_BOT_FUNDS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xc3\x02\n" +
-	"\x11GetBotFundsReturn\x12'.strategies.v1.GetBotFundsReturnRequest\x1a(.strategies.v1.GetBotFundsReturnResponse\"\xda\x01\xbaG\xcd\x01\n" +
-	"\x12Strategies Service\x12\x14Get Bot Funds Return\x1a\xa0\x01Read one return of a stopped bot's funds to the owner's main account, by its return ID. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xd0\x02\n" +
+	"\x12Strategies Service\x12\x10Return Bot Funds\x1a\xcb\x01Return every available balance of a stopped bot's subaccount to the owner's main account. Only the bot's owner calls it. An API key needs RETURN_STRATEGY_BOT_FUNDS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xed\x02\n" +
+	"\x11GetBotFundsReturn\x12'.strategies.v1.GetBotFundsReturnRequest\x1a(.strategies.v1.GetBotFundsReturnResponse\"\x84\x02\xbaG\xf7\x01\n" +
+	"\x12Strategies Service\x12\x14Get Bot Funds Return\x1a\xca\x01Read one return of a stopped bot's funds to the owner's main account, by its return ID, or the bot's latest return by its bot ID. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xd0\x02\n" +
 	"\aStopBot\x12\x1d.strategies.v1.StopBotRequest\x1a\x1e.strategies.v1.StopBotResponse\"\x85\x02\xbaG\xf8\x01\n" +
 	"\x12Strategies Service\x12\bStop Bot\x1a\xd7\x01Stop a bot, handing its open orders to its subaccount or cancelling them. It reads stopping until the stop is reported complete, then stopped. An API key needs STOP_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xc4\x02\n" +
 	"\x16PublishStrategyVersion\x12,.strategies.v1.PublishStrategyVersionRequest\x1a-.strategies.v1.PublishStrategyVersionResponse\"\xcc\x01\xbaG\xc0\x01\n" +
@@ -12984,104 +13045,105 @@ var file_strategies_v1_strategies_proto_depIdxs = []int32{
 	26,  // 179: strategies.v1.CommunityBacktest.window:type_name -> strategies.v1.TimeWindow
 	44,  // 180: strategies.v1.CommunityBacktest.metrics:type_name -> strategies.v1.BacktestMetrics
 	50,  // 181: strategies.v1.CommunityBacktest.report:type_name -> strategies.v1.BacktestReport
-	6,   // 182: strategies.v1.CommunityStrategySummary.tags:type_name -> strategies.v1.StrategyTag
-	135, // 183: strategies.v1.CommunityStrategySummary.backtest:type_name -> strategies.v1.CommunityBacktest
-	151, // 184: strategies.v1.CommunityStrategySummary.published_at:type_name -> google.protobuf.Timestamp
-	6,   // 185: strategies.v1.CommunityStrategy.tags:type_name -> strategies.v1.StrategyTag
-	151, // 186: strategies.v1.CommunityStrategy.published_at:type_name -> google.protobuf.Timestamp
-	152, // 187: strategies.v1.CommunityStrategy.manifest:type_name -> google.protobuf.Struct
-	39,  // 188: strategies.v1.CommunityStrategy.settings_form:type_name -> strategies.v1.SettingField
-	38,  // 189: strategies.v1.CommunityStrategy.money_card:type_name -> strategies.v1.MoneyCard
-	97,  // 190: strategies.v1.CommunityStrategy.flow:type_name -> strategies.v1.StrategyFlow
-	135, // 191: strategies.v1.CommunityStrategy.backtest:type_name -> strategies.v1.CommunityBacktest
-	137, // 192: strategies.v1.CommunityStrategy.forked_from:type_name -> strategies.v1.CommunityForkSource
-	6,   // 193: strategies.v1.PublishStrategyVersionRequest.tags:type_name -> strategies.v1.StrategyTag
-	102, // 194: strategies.v1.PublishStrategyVersionResponse.listing:type_name -> strategies.v1.StrategyListing
-	102, // 195: strategies.v1.UnpublishStrategyResponse.listing:type_name -> strategies.v1.StrategyListing
-	6,   // 196: strategies.v1.ListCommunityStrategiesRequest.tags:type_name -> strategies.v1.StrategyTag
-	136, // 197: strategies.v1.ListCommunityStrategiesResponse.strategies:type_name -> strategies.v1.CommunityStrategySummary
-	101, // 198: strategies.v1.ForkStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	40,  // 199: strategies.v1.ForkStrategyResponse.version:type_name -> strategies.v1.VersionValidation
-	7,   // 200: strategies.v1.ReportCommunityStrategyRequest.reason:type_name -> strategies.v1.ReportReason
-	151, // 201: strategies.v1.ReportCommunityStrategyResponse.reported_at:type_name -> google.protobuf.Timestamp
-	138, // 202: strategies.v1.GetCommunityStrategyResponse.strategy:type_name -> strategies.v1.CommunityStrategy
-	31,  // 203: strategies.v1.StrategiesService.GetStrategyReference:input_type -> strategies.v1.GetStrategyReferenceRequest
-	35,  // 204: strategies.v1.StrategiesService.ListStrategyTemplates:input_type -> strategies.v1.ListStrategyTemplatesRequest
-	108, // 205: strategies.v1.StrategiesService.CreateStrategy:input_type -> strategies.v1.CreateStrategyRequest
-	110, // 206: strategies.v1.StrategiesService.SaveDraftVersion:input_type -> strategies.v1.SaveDraftVersionRequest
-	112, // 207: strategies.v1.StrategiesService.GetStrategy:input_type -> strategies.v1.GetStrategyRequest
-	114, // 208: strategies.v1.StrategiesService.ListStrategies:input_type -> strategies.v1.ListStrategiesRequest
-	116, // 209: strategies.v1.StrategiesService.ListStrategyRevisions:input_type -> strategies.v1.ListStrategyRevisionsRequest
-	118, // 210: strategies.v1.StrategiesService.RenameStrategy:input_type -> strategies.v1.RenameStrategyRequest
-	120, // 211: strategies.v1.StrategiesService.DeleteStrategy:input_type -> strategies.v1.DeleteStrategyRequest
-	123, // 212: strategies.v1.StrategiesService.GetStrategyNotes:input_type -> strategies.v1.GetStrategyNotesRequest
-	125, // 213: strategies.v1.StrategiesService.SaveStrategyNotes:input_type -> strategies.v1.SaveStrategyNotesRequest
-	127, // 214: strategies.v1.StrategiesService.ListStrategyNotesRevisions:input_type -> strategies.v1.ListStrategyNotesRevisionsRequest
-	129, // 215: strategies.v1.StrategiesService.ListBacktests:input_type -> strategies.v1.ListBacktestsRequest
-	41,  // 216: strategies.v1.StrategiesService.RunScenarios:input_type -> strategies.v1.RunScenariosRequest
-	52,  // 217: strategies.v1.StrategiesService.StartBacktest:input_type -> strategies.v1.StartBacktestRequest
-	54,  // 218: strategies.v1.StrategiesService.GetBacktest:input_type -> strategies.v1.GetBacktestRequest
-	56,  // 219: strategies.v1.StrategiesService.ListBacktestTrades:input_type -> strategies.v1.ListBacktestTradesRequest
-	60,  // 220: strategies.v1.StrategiesService.ExplainStrategy:input_type -> strategies.v1.ExplainStrategyRequest
-	64,  // 221: strategies.v1.StrategiesService.ProposeDeploy:input_type -> strategies.v1.ProposeDeployRequest
-	71,  // 222: strategies.v1.StrategiesService.DeployBot:input_type -> strategies.v1.DeployBotRequest
-	68,  // 223: strategies.v1.StrategiesService.GetDeployStatus:input_type -> strategies.v1.GetDeployStatusRequest
-	73,  // 224: strategies.v1.StrategiesService.GetDeployProposal:input_type -> strategies.v1.GetDeployProposalRequest
-	79,  // 225: strategies.v1.StrategiesService.ListBots:input_type -> strategies.v1.ListBotsRequest
-	83,  // 226: strategies.v1.StrategiesService.GetBot:input_type -> strategies.v1.GetBotRequest
-	92,  // 227: strategies.v1.StrategiesService.ListBotVersions:input_type -> strategies.v1.ListBotVersionsRequest
-	95,  // 228: strategies.v1.StrategiesService.GetStrategyVersion:input_type -> strategies.v1.GetStrategyVersionRequest
-	133, // 229: strategies.v1.StrategiesService.ListBotLogs:input_type -> strategies.v1.ListBotLogsRequest
-	87,  // 230: strategies.v1.StrategiesService.ReturnBotFunds:input_type -> strategies.v1.ReturnBotFundsRequest
-	89,  // 231: strategies.v1.StrategiesService.GetBotFundsReturn:input_type -> strategies.v1.GetBotFundsReturnRequest
-	84,  // 232: strategies.v1.StrategiesService.StopBot:input_type -> strategies.v1.StopBotRequest
-	139, // 233: strategies.v1.StrategiesService.PublishStrategyVersion:input_type -> strategies.v1.PublishStrategyVersionRequest
-	141, // 234: strategies.v1.StrategiesService.UnpublishStrategy:input_type -> strategies.v1.UnpublishStrategyRequest
-	143, // 235: strategies.v1.StrategiesService.ListCommunityStrategies:input_type -> strategies.v1.ListCommunityStrategiesRequest
-	147, // 236: strategies.v1.StrategiesService.ReportCommunityStrategy:input_type -> strategies.v1.ReportCommunityStrategyRequest
-	145, // 237: strategies.v1.StrategiesService.ForkStrategy:input_type -> strategies.v1.ForkStrategyRequest
-	149, // 238: strategies.v1.StrategiesService.GetCommunityStrategy:input_type -> strategies.v1.GetCommunityStrategyRequest
-	32,  // 239: strategies.v1.StrategiesService.GetStrategyReference:output_type -> strategies.v1.GetStrategyReferenceResponse
-	36,  // 240: strategies.v1.StrategiesService.ListStrategyTemplates:output_type -> strategies.v1.ListStrategyTemplatesResponse
-	109, // 241: strategies.v1.StrategiesService.CreateStrategy:output_type -> strategies.v1.CreateStrategyResponse
-	111, // 242: strategies.v1.StrategiesService.SaveDraftVersion:output_type -> strategies.v1.SaveDraftVersionResponse
-	113, // 243: strategies.v1.StrategiesService.GetStrategy:output_type -> strategies.v1.GetStrategyResponse
-	115, // 244: strategies.v1.StrategiesService.ListStrategies:output_type -> strategies.v1.ListStrategiesResponse
-	117, // 245: strategies.v1.StrategiesService.ListStrategyRevisions:output_type -> strategies.v1.ListStrategyRevisionsResponse
-	119, // 246: strategies.v1.StrategiesService.RenameStrategy:output_type -> strategies.v1.RenameStrategyResponse
-	121, // 247: strategies.v1.StrategiesService.DeleteStrategy:output_type -> strategies.v1.DeleteStrategyResponse
-	124, // 248: strategies.v1.StrategiesService.GetStrategyNotes:output_type -> strategies.v1.GetStrategyNotesResponse
-	126, // 249: strategies.v1.StrategiesService.SaveStrategyNotes:output_type -> strategies.v1.SaveStrategyNotesResponse
-	128, // 250: strategies.v1.StrategiesService.ListStrategyNotesRevisions:output_type -> strategies.v1.ListStrategyNotesRevisionsResponse
-	131, // 251: strategies.v1.StrategiesService.ListBacktests:output_type -> strategies.v1.ListBacktestsResponse
-	43,  // 252: strategies.v1.StrategiesService.RunScenarios:output_type -> strategies.v1.RunScenariosResponse
-	53,  // 253: strategies.v1.StrategiesService.StartBacktest:output_type -> strategies.v1.StartBacktestResponse
-	55,  // 254: strategies.v1.StrategiesService.GetBacktest:output_type -> strategies.v1.GetBacktestResponse
-	57,  // 255: strategies.v1.StrategiesService.ListBacktestTrades:output_type -> strategies.v1.ListBacktestTradesResponse
-	61,  // 256: strategies.v1.StrategiesService.ExplainStrategy:output_type -> strategies.v1.ExplainStrategyResponse
-	65,  // 257: strategies.v1.StrategiesService.ProposeDeploy:output_type -> strategies.v1.ProposeDeployResponse
-	72,  // 258: strategies.v1.StrategiesService.DeployBot:output_type -> strategies.v1.DeployBotResponse
-	69,  // 259: strategies.v1.StrategiesService.GetDeployStatus:output_type -> strategies.v1.GetDeployStatusResponse
-	74,  // 260: strategies.v1.StrategiesService.GetDeployProposal:output_type -> strategies.v1.GetDeployProposalResponse
-	80,  // 261: strategies.v1.StrategiesService.ListBots:output_type -> strategies.v1.ListBotsResponse
-	91,  // 262: strategies.v1.StrategiesService.GetBot:output_type -> strategies.v1.GetBotResponse
-	94,  // 263: strategies.v1.StrategiesService.ListBotVersions:output_type -> strategies.v1.ListBotVersionsResponse
-	96,  // 264: strategies.v1.StrategiesService.GetStrategyVersion:output_type -> strategies.v1.GetStrategyVersionResponse
-	134, // 265: strategies.v1.StrategiesService.ListBotLogs:output_type -> strategies.v1.ListBotLogsResponse
-	88,  // 266: strategies.v1.StrategiesService.ReturnBotFunds:output_type -> strategies.v1.ReturnBotFundsResponse
-	90,  // 267: strategies.v1.StrategiesService.GetBotFundsReturn:output_type -> strategies.v1.GetBotFundsReturnResponse
-	85,  // 268: strategies.v1.StrategiesService.StopBot:output_type -> strategies.v1.StopBotResponse
-	140, // 269: strategies.v1.StrategiesService.PublishStrategyVersion:output_type -> strategies.v1.PublishStrategyVersionResponse
-	142, // 270: strategies.v1.StrategiesService.UnpublishStrategy:output_type -> strategies.v1.UnpublishStrategyResponse
-	144, // 271: strategies.v1.StrategiesService.ListCommunityStrategies:output_type -> strategies.v1.ListCommunityStrategiesResponse
-	148, // 272: strategies.v1.StrategiesService.ReportCommunityStrategy:output_type -> strategies.v1.ReportCommunityStrategyResponse
-	146, // 273: strategies.v1.StrategiesService.ForkStrategy:output_type -> strategies.v1.ForkStrategyResponse
-	150, // 274: strategies.v1.StrategiesService.GetCommunityStrategy:output_type -> strategies.v1.GetCommunityStrategyResponse
-	239, // [239:275] is the sub-list for method output_type
-	203, // [203:239] is the sub-list for method input_type
-	203, // [203:203] is the sub-list for extension type_name
-	203, // [203:203] is the sub-list for extension extendee
-	0,   // [0:203] is the sub-list for field type_name
+	46,  // 182: strategies.v1.CommunityBacktest.sparkline:type_name -> strategies.v1.EquityPoint
+	6,   // 183: strategies.v1.CommunityStrategySummary.tags:type_name -> strategies.v1.StrategyTag
+	135, // 184: strategies.v1.CommunityStrategySummary.backtest:type_name -> strategies.v1.CommunityBacktest
+	151, // 185: strategies.v1.CommunityStrategySummary.published_at:type_name -> google.protobuf.Timestamp
+	6,   // 186: strategies.v1.CommunityStrategy.tags:type_name -> strategies.v1.StrategyTag
+	151, // 187: strategies.v1.CommunityStrategy.published_at:type_name -> google.protobuf.Timestamp
+	152, // 188: strategies.v1.CommunityStrategy.manifest:type_name -> google.protobuf.Struct
+	39,  // 189: strategies.v1.CommunityStrategy.settings_form:type_name -> strategies.v1.SettingField
+	38,  // 190: strategies.v1.CommunityStrategy.money_card:type_name -> strategies.v1.MoneyCard
+	97,  // 191: strategies.v1.CommunityStrategy.flow:type_name -> strategies.v1.StrategyFlow
+	135, // 192: strategies.v1.CommunityStrategy.backtest:type_name -> strategies.v1.CommunityBacktest
+	137, // 193: strategies.v1.CommunityStrategy.forked_from:type_name -> strategies.v1.CommunityForkSource
+	6,   // 194: strategies.v1.PublishStrategyVersionRequest.tags:type_name -> strategies.v1.StrategyTag
+	102, // 195: strategies.v1.PublishStrategyVersionResponse.listing:type_name -> strategies.v1.StrategyListing
+	102, // 196: strategies.v1.UnpublishStrategyResponse.listing:type_name -> strategies.v1.StrategyListing
+	6,   // 197: strategies.v1.ListCommunityStrategiesRequest.tags:type_name -> strategies.v1.StrategyTag
+	136, // 198: strategies.v1.ListCommunityStrategiesResponse.strategies:type_name -> strategies.v1.CommunityStrategySummary
+	101, // 199: strategies.v1.ForkStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	40,  // 200: strategies.v1.ForkStrategyResponse.version:type_name -> strategies.v1.VersionValidation
+	7,   // 201: strategies.v1.ReportCommunityStrategyRequest.reason:type_name -> strategies.v1.ReportReason
+	151, // 202: strategies.v1.ReportCommunityStrategyResponse.reported_at:type_name -> google.protobuf.Timestamp
+	138, // 203: strategies.v1.GetCommunityStrategyResponse.strategy:type_name -> strategies.v1.CommunityStrategy
+	31,  // 204: strategies.v1.StrategiesService.GetStrategyReference:input_type -> strategies.v1.GetStrategyReferenceRequest
+	35,  // 205: strategies.v1.StrategiesService.ListStrategyTemplates:input_type -> strategies.v1.ListStrategyTemplatesRequest
+	108, // 206: strategies.v1.StrategiesService.CreateStrategy:input_type -> strategies.v1.CreateStrategyRequest
+	110, // 207: strategies.v1.StrategiesService.SaveDraftVersion:input_type -> strategies.v1.SaveDraftVersionRequest
+	112, // 208: strategies.v1.StrategiesService.GetStrategy:input_type -> strategies.v1.GetStrategyRequest
+	114, // 209: strategies.v1.StrategiesService.ListStrategies:input_type -> strategies.v1.ListStrategiesRequest
+	116, // 210: strategies.v1.StrategiesService.ListStrategyRevisions:input_type -> strategies.v1.ListStrategyRevisionsRequest
+	118, // 211: strategies.v1.StrategiesService.RenameStrategy:input_type -> strategies.v1.RenameStrategyRequest
+	120, // 212: strategies.v1.StrategiesService.DeleteStrategy:input_type -> strategies.v1.DeleteStrategyRequest
+	123, // 213: strategies.v1.StrategiesService.GetStrategyNotes:input_type -> strategies.v1.GetStrategyNotesRequest
+	125, // 214: strategies.v1.StrategiesService.SaveStrategyNotes:input_type -> strategies.v1.SaveStrategyNotesRequest
+	127, // 215: strategies.v1.StrategiesService.ListStrategyNotesRevisions:input_type -> strategies.v1.ListStrategyNotesRevisionsRequest
+	129, // 216: strategies.v1.StrategiesService.ListBacktests:input_type -> strategies.v1.ListBacktestsRequest
+	41,  // 217: strategies.v1.StrategiesService.RunScenarios:input_type -> strategies.v1.RunScenariosRequest
+	52,  // 218: strategies.v1.StrategiesService.StartBacktest:input_type -> strategies.v1.StartBacktestRequest
+	54,  // 219: strategies.v1.StrategiesService.GetBacktest:input_type -> strategies.v1.GetBacktestRequest
+	56,  // 220: strategies.v1.StrategiesService.ListBacktestTrades:input_type -> strategies.v1.ListBacktestTradesRequest
+	60,  // 221: strategies.v1.StrategiesService.ExplainStrategy:input_type -> strategies.v1.ExplainStrategyRequest
+	64,  // 222: strategies.v1.StrategiesService.ProposeDeploy:input_type -> strategies.v1.ProposeDeployRequest
+	71,  // 223: strategies.v1.StrategiesService.DeployBot:input_type -> strategies.v1.DeployBotRequest
+	68,  // 224: strategies.v1.StrategiesService.GetDeployStatus:input_type -> strategies.v1.GetDeployStatusRequest
+	73,  // 225: strategies.v1.StrategiesService.GetDeployProposal:input_type -> strategies.v1.GetDeployProposalRequest
+	79,  // 226: strategies.v1.StrategiesService.ListBots:input_type -> strategies.v1.ListBotsRequest
+	83,  // 227: strategies.v1.StrategiesService.GetBot:input_type -> strategies.v1.GetBotRequest
+	92,  // 228: strategies.v1.StrategiesService.ListBotVersions:input_type -> strategies.v1.ListBotVersionsRequest
+	95,  // 229: strategies.v1.StrategiesService.GetStrategyVersion:input_type -> strategies.v1.GetStrategyVersionRequest
+	133, // 230: strategies.v1.StrategiesService.ListBotLogs:input_type -> strategies.v1.ListBotLogsRequest
+	87,  // 231: strategies.v1.StrategiesService.ReturnBotFunds:input_type -> strategies.v1.ReturnBotFundsRequest
+	89,  // 232: strategies.v1.StrategiesService.GetBotFundsReturn:input_type -> strategies.v1.GetBotFundsReturnRequest
+	84,  // 233: strategies.v1.StrategiesService.StopBot:input_type -> strategies.v1.StopBotRequest
+	139, // 234: strategies.v1.StrategiesService.PublishStrategyVersion:input_type -> strategies.v1.PublishStrategyVersionRequest
+	141, // 235: strategies.v1.StrategiesService.UnpublishStrategy:input_type -> strategies.v1.UnpublishStrategyRequest
+	143, // 236: strategies.v1.StrategiesService.ListCommunityStrategies:input_type -> strategies.v1.ListCommunityStrategiesRequest
+	147, // 237: strategies.v1.StrategiesService.ReportCommunityStrategy:input_type -> strategies.v1.ReportCommunityStrategyRequest
+	145, // 238: strategies.v1.StrategiesService.ForkStrategy:input_type -> strategies.v1.ForkStrategyRequest
+	149, // 239: strategies.v1.StrategiesService.GetCommunityStrategy:input_type -> strategies.v1.GetCommunityStrategyRequest
+	32,  // 240: strategies.v1.StrategiesService.GetStrategyReference:output_type -> strategies.v1.GetStrategyReferenceResponse
+	36,  // 241: strategies.v1.StrategiesService.ListStrategyTemplates:output_type -> strategies.v1.ListStrategyTemplatesResponse
+	109, // 242: strategies.v1.StrategiesService.CreateStrategy:output_type -> strategies.v1.CreateStrategyResponse
+	111, // 243: strategies.v1.StrategiesService.SaveDraftVersion:output_type -> strategies.v1.SaveDraftVersionResponse
+	113, // 244: strategies.v1.StrategiesService.GetStrategy:output_type -> strategies.v1.GetStrategyResponse
+	115, // 245: strategies.v1.StrategiesService.ListStrategies:output_type -> strategies.v1.ListStrategiesResponse
+	117, // 246: strategies.v1.StrategiesService.ListStrategyRevisions:output_type -> strategies.v1.ListStrategyRevisionsResponse
+	119, // 247: strategies.v1.StrategiesService.RenameStrategy:output_type -> strategies.v1.RenameStrategyResponse
+	121, // 248: strategies.v1.StrategiesService.DeleteStrategy:output_type -> strategies.v1.DeleteStrategyResponse
+	124, // 249: strategies.v1.StrategiesService.GetStrategyNotes:output_type -> strategies.v1.GetStrategyNotesResponse
+	126, // 250: strategies.v1.StrategiesService.SaveStrategyNotes:output_type -> strategies.v1.SaveStrategyNotesResponse
+	128, // 251: strategies.v1.StrategiesService.ListStrategyNotesRevisions:output_type -> strategies.v1.ListStrategyNotesRevisionsResponse
+	131, // 252: strategies.v1.StrategiesService.ListBacktests:output_type -> strategies.v1.ListBacktestsResponse
+	43,  // 253: strategies.v1.StrategiesService.RunScenarios:output_type -> strategies.v1.RunScenariosResponse
+	53,  // 254: strategies.v1.StrategiesService.StartBacktest:output_type -> strategies.v1.StartBacktestResponse
+	55,  // 255: strategies.v1.StrategiesService.GetBacktest:output_type -> strategies.v1.GetBacktestResponse
+	57,  // 256: strategies.v1.StrategiesService.ListBacktestTrades:output_type -> strategies.v1.ListBacktestTradesResponse
+	61,  // 257: strategies.v1.StrategiesService.ExplainStrategy:output_type -> strategies.v1.ExplainStrategyResponse
+	65,  // 258: strategies.v1.StrategiesService.ProposeDeploy:output_type -> strategies.v1.ProposeDeployResponse
+	72,  // 259: strategies.v1.StrategiesService.DeployBot:output_type -> strategies.v1.DeployBotResponse
+	69,  // 260: strategies.v1.StrategiesService.GetDeployStatus:output_type -> strategies.v1.GetDeployStatusResponse
+	74,  // 261: strategies.v1.StrategiesService.GetDeployProposal:output_type -> strategies.v1.GetDeployProposalResponse
+	80,  // 262: strategies.v1.StrategiesService.ListBots:output_type -> strategies.v1.ListBotsResponse
+	91,  // 263: strategies.v1.StrategiesService.GetBot:output_type -> strategies.v1.GetBotResponse
+	94,  // 264: strategies.v1.StrategiesService.ListBotVersions:output_type -> strategies.v1.ListBotVersionsResponse
+	96,  // 265: strategies.v1.StrategiesService.GetStrategyVersion:output_type -> strategies.v1.GetStrategyVersionResponse
+	134, // 266: strategies.v1.StrategiesService.ListBotLogs:output_type -> strategies.v1.ListBotLogsResponse
+	88,  // 267: strategies.v1.StrategiesService.ReturnBotFunds:output_type -> strategies.v1.ReturnBotFundsResponse
+	90,  // 268: strategies.v1.StrategiesService.GetBotFundsReturn:output_type -> strategies.v1.GetBotFundsReturnResponse
+	85,  // 269: strategies.v1.StrategiesService.StopBot:output_type -> strategies.v1.StopBotResponse
+	140, // 270: strategies.v1.StrategiesService.PublishStrategyVersion:output_type -> strategies.v1.PublishStrategyVersionResponse
+	142, // 271: strategies.v1.StrategiesService.UnpublishStrategy:output_type -> strategies.v1.UnpublishStrategyResponse
+	144, // 272: strategies.v1.StrategiesService.ListCommunityStrategies:output_type -> strategies.v1.ListCommunityStrategiesResponse
+	148, // 273: strategies.v1.StrategiesService.ReportCommunityStrategy:output_type -> strategies.v1.ReportCommunityStrategyResponse
+	146, // 274: strategies.v1.StrategiesService.ForkStrategy:output_type -> strategies.v1.ForkStrategyResponse
+	150, // 275: strategies.v1.StrategiesService.GetCommunityStrategy:output_type -> strategies.v1.GetCommunityStrategyResponse
+	240, // [240:276] is the sub-list for method output_type
+	204, // [204:240] is the sub-list for method input_type
+	204, // [204:204] is the sub-list for extension type_name
+	204, // [204:204] is the sub-list for extension extendee
+	0,   // [0:204] is the sub-list for field type_name
 }
 
 func init() { file_strategies_v1_strategies_proto_init() }

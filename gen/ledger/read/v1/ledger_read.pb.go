@@ -638,12 +638,20 @@ type BalanceUpdate struct {
 	// funding_revision. The other kind's fields are unset.
 	Balances []*AssetBalance `protobuf:"bytes,5,rep,name=balances,proto3" json:"balances,omitempty"`
 	// TRADING only. The Trading transfer legs this update applied, oldest
-	// first. Each sets asset_id, amount_e18, transfer_code, account_code,
-	// ts_us, ts_ns, balance_after_e18, is_debit and transfer_id; link_id,
-	// flow_id, source and destination are unset here and are published on the
-	// transfer stream and by ListTransfers. After a move, a transfer's legs
-	// can arrive again in the new epoch: (transfer_id, is_debit) identifies a
-	// leg.
+	// first, each once: in the update whose balances first count it. A trade's
+	// settlement changes trading only in an update that carries its legs, by
+	// exactly their amounts: credits add, debits subtract. An update can also
+	// restate balances as absolute values that count transfers without their
+	// legs, for example when service of the account resumes or a balance is
+	// corrected, so apply balances as absolute values. A leg this update
+	// counts before the balance after it is final has no balance_after_e18;
+	// the transfer stream and ListTransfers publish that balance. After a
+	// move, a transfer's legs can arrive again in the new epoch: (transfer_id,
+	// is_debit) identifies a leg.
+	// Each leg sets asset_id, amount_e18, transfer_code, account_code, ts_us,
+	// ts_ns, is_debit and transfer_id; link_id, flow_id, source and
+	// destination are unset here and are published on the transfer stream and
+	// by ListTransfers.
 	Transfers []*TransferRow `protobuf:"bytes,6,rep,name=transfers,proto3" json:"transfers,omitempty"`
 	// TRADING only. Every Trading transfer of the account whose ts_ns is at or
 	// below this value is applied in this update's balances, whether or not its
@@ -2045,7 +2053,9 @@ type TransferRow struct {
 	AccountCode v11.AccountCode `protobuf:"varint,4,opt,name=account_code,json=accountCode,proto3,enum=ledger.v1.AccountCode" json:"account_code,omitempty"`
 	// Transfer timestamp in microseconds since epoch (UTC).
 	TsUs uint64 `protobuf:"varint,5,opt,name=ts_us,json=tsUs,proto3" json:"ts_us,omitempty"`
-	// Post-transfer balance at fixed 18-decimal ledger scale.
+	// Post-transfer balance at fixed 18-decimal ledger scale. On the balance
+	// stream it is unset on a leg an update counts before that balance is
+	// final.
 	BalanceAfterE18 *v1.U128 `protobuf:"bytes,9,opt,name=balance_after_e18,json=balanceAfterE18,proto3" json:"balance_after_e18,omitempty"`
 	// True when this row is the debit leg; false when it is the credit leg.
 	IsDebit bool `protobuf:"varint,10,opt,name=is_debit,json=isDebit,proto3" json:"is_debit,omitempty"`

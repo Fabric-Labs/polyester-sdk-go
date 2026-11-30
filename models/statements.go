@@ -31,6 +31,18 @@ const (
 	StatementExportTypeBalances = "balances"
 )
 
+// Statement export file formats: Statements.CreateExport takes one of them in
+// CreateStatementExportOptions.Format, and StatementExport.Format reads it
+// back.
+const (
+	// StatementExportFormatCSV is a CSV file, the format of every type and
+	// the default when Format is empty.
+	StatementExportFormatCSV = "csv"
+	// StatementExportFormatPDF is a PDF file, for an account statement
+	// (StatementExportTypeAccountStatement) only.
+	StatementExportFormatPDF = "pdf"
+)
+
 // StatementExport is a whole-period account statement, ledger or balances
 // file produced in the background as one CSV file, as Statements.CreateExport,
 // GetExport, CancelExport and ListExports return it. The file is the header
@@ -93,6 +105,13 @@ type StatementExport struct {
 	// HistoryAvailableFrom is the earliest instant whose balances the account
 	// history holds, set only when FailureReason is "history_unavailable".
 	HistoryAvailableFrom *time.Time `json:"history_available_from,omitempty"`
+	// ReportingCurrency is the currency the file values its rows in, as
+	// requested: "USD", or empty for an unvalued file.
+	ReportingCurrency string `json:"reporting_currency,omitempty"`
+	// Format is the file's format, as requested: StatementExportFormatCSV,
+	// StatementExportFormatPDF, empty when the request left it unset (a CSV
+	// file), or "unknown(n)" for a format newer than this SDK.
+	Format string `json:"format,omitempty"`
 }
 
 // IsFinal reports whether the export's Status can no longer change: every
@@ -126,8 +145,9 @@ type StatementExportDownloadURL struct {
 	// the file's own expiry if sooner.
 	ExpiresAt time.Time `json:"expires_at"`
 	// Filename is the name the download saves the file as, by the export's
-	// type: account-statement-<ExportID>.csv, ledger-<ExportID>.csv or
-	// balances-<ExportID>.csv.
+	// type and format: account-statement-<ExportID>.csv or .pdf,
+	// ledger-<ExportID>.csv or balances-<ExportID>.csv. Save the download
+	// under it.
 	Filename string `json:"filename"`
 }
 
@@ -174,6 +194,77 @@ type StatementRow struct {
 	// later, which Transfers.List then shows, is not in the file: a new
 	// export shows it.
 	FlowID string `json:"flow_id,omitempty"`
+	Valuation
+	// FeeValue is Fee valued in ReportingCurrency; nil without a price or in
+	// an unvalued file.
+	FeeValue *string `json:"fee_value,omitempty"`
+}
+
+// Valuation is a row's value in the export's reporting currency, set when the
+// export was created with a ReportingCurrency; every field is empty or nil in
+// an unvalued file. Price is the asset's USD index price for the minute
+// holding the row's time, and PriceTime that minute's end; Value is the
+// amount times Price, rounded once to 18 fractional digits. Without a price,
+// Price, Value and PriceTime are nil, never zero, except that a zero amount
+// values at "0". Prices and values are exact decimal strings; never parse
+// them as floats.
+type Valuation struct {
+	ReportingCurrency string     `json:"reporting_currency,omitempty"`
+	Price             *string    `json:"price,omitempty"`
+	Value             *string    `json:"value,omitempty"`
+	PriceTime         *time.Time `json:"price_time,omitempty"`
+}
+
+// valuationReader reads a valued file's appended columns by header name.
+type valuationReader struct {
+	index map[string]int
+	what  string
+}
+
+// text returns the named column of record, "" when the file has no such
+// column.
+func (v valuationReader) text(record []string, name string) string {
+	if i, ok := v.index[name]; ok && i < len(record) {
+		return record[i]
+	}
+	return ""
+}
+
+// amount returns the named decimal column, nil when empty or absent.
+func (v valuationReader) amount(record []string, name string) *string {
+	if s := v.text(record, name); s != "" {
+		return &s
+	}
+	return nil
+}
+
+// time returns the named time column, nil when empty or absent.
+func (v valuationReader) time(record []string, name string) (*time.Time, error) {
+	s := v.text(record, name)
+	if s == "" {
+		return nil, nil
+	}
+	at, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil {
+		return nil, &errors.ResponseContractError{Operation: v.what, Msg: "row " + name + " " + s + " is not RFC 3339"}
+	}
+	at = at.UTC()
+	return &at, nil
+}
+
+// valuation returns the row's reporting currency, price, value and price
+// time, under the columns price, value and price_time.
+func (v valuationReader) valuation(record []string) (Valuation, error) {
+	at, err := v.time(record, "price_time")
+	if err != nil {
+		return Valuation{}, err
+	}
+	return Valuation{
+		ReportingCurrency: v.text(record, "reporting_currency"),
+		Price:             v.amount(record, "price"),
+		Value:             v.amount(record, "value"),
+		PriceTime:         at,
+	}, nil
 }
 
 // statementColumns are the columns every statement has; flow_id is optional.
@@ -206,6 +297,7 @@ func ParseStatementCSV(text string) ([]StatementRow, error) {
 		}
 	}
 	flow, hasFlow := index["flow_id"]
+	valued := valuationReader{index: index, what: "statement CSV"}
 	var rows []StatementRow
 	for {
 		record, err := reader.Read()
@@ -233,6 +325,10 @@ func ParseStatementCSV(text string) ([]StatementRow, error) {
 		if hasFlow {
 			row.FlowID = record[flow]
 		}
+		if row.Valuation, err = valued.valuation(record); err != nil {
+			return nil, err
+		}
+		row.FeeValue = valued.amount(record, "fee_value")
 		rows = append(rows, row)
 	}
 }
@@ -281,6 +377,7 @@ type LedgerRow struct {
 	// lifecycle flow before the export was created; empty otherwise, as for
 	// StatementRow.FlowID.
 	FlowID string `json:"flow_id,omitempty"`
+	Valuation
 }
 
 // ledgerColumns are the columns every ledger file has.
@@ -311,6 +408,7 @@ func ParseLedgerCSV(text string) ([]LedgerRow, error) {
 			return nil, ledgerError("ledger header lacks the " + name + " column")
 		}
 	}
+	valued := valuationReader{index: index, what: "ledger CSV"}
 	var rows []LedgerRow
 	for {
 		record, err := reader.Read()
@@ -324,7 +422,12 @@ func ParseLedgerCSV(text string) ([]LedgerRow, error) {
 		if err != nil {
 			return nil, ledgerError("ledger row time " + record[index["time"]] + " is not RFC 3339")
 		}
+		valuation, err := valued.valuation(record)
+		if err != nil {
+			return nil, err
+		}
 		rows = append(rows, LedgerRow{
+			Valuation:    valuation,
 			Time:         at.UTC(),
 			TransferID:   record[index["transfer_id"]],
 			Account:      record[index["account"]],
@@ -371,6 +474,27 @@ type BalancesRow struct {
 	// Movements counts the period's ledger movements on the bucket in the
 	// asset.
 	Movements uint64 `json:"movements"`
+	// ReportingCurrency and the fields after it value the row, set when the
+	// export was created with a ReportingCurrency; empty or nil in an
+	// unvalued file. OpeningPrice and ClosingPrice are the asset's USD index
+	// prices at the period's ends, as of OpeningPriceTime and
+	// ClosingPriceTime; OpeningValue and ClosingValue value the balances at
+	// them; CreditsValue and DebitsValue sum the valued ledger file's values
+	// of the bucket and asset; Revaluation is the change in value from price
+	// moves, so ClosingValue = OpeningValue + CreditsValue - DebitsValue +
+	// Revaluation. Without a price, a price, its value and any sum or
+	// revaluation including it are nil, never zero; a zero balance values at
+	// "0". All are exact decimal strings; never parse them as floats.
+	ReportingCurrency string     `json:"reporting_currency,omitempty"`
+	OpeningPrice      *string    `json:"opening_price,omitempty"`
+	OpeningValue      *string    `json:"opening_value,omitempty"`
+	CreditsValue      *string    `json:"credits_value,omitempty"`
+	DebitsValue       *string    `json:"debits_value,omitempty"`
+	ClosingPrice      *string    `json:"closing_price,omitempty"`
+	ClosingValue      *string    `json:"closing_value,omitempty"`
+	Revaluation       *string    `json:"revaluation,omitempty"`
+	OpeningPriceTime  *time.Time `json:"opening_price_time,omitempty"`
+	ClosingPriceTime  *time.Time `json:"closing_price_time,omitempty"`
 }
 
 // balancesColumns are the columns every balances file has.
@@ -403,6 +527,7 @@ func ParseBalancesCSV(text string) ([]BalancesRow, error) {
 			return nil, balancesError("balances header lacks the " + name + " column")
 		}
 	}
+	valued := valuationReader{index: index, what: "balances CSV"}
 	var rows []BalancesRow
 	for {
 		record, err := reader.Read()
@@ -416,14 +541,32 @@ func ParseBalancesCSV(text string) ([]BalancesRow, error) {
 		if err != nil {
 			return nil, balancesError("balances row movements " + record[index["movements"]] + " is not a count")
 		}
+		openingAt, err := valued.time(record, "opening_price_time")
+		if err != nil {
+			return nil, err
+		}
+		closingAt, err := valued.time(record, "closing_price_time")
+		if err != nil {
+			return nil, err
+		}
 		rows = append(rows, BalancesRow{
-			Account:        record[index["account"]],
-			Asset:          record[index["asset"]],
-			OpeningBalance: record[index["opening_balance"]],
-			Credits:        record[index["credits"]],
-			Debits:         record[index["debits"]],
-			ClosingBalance: record[index["closing_balance"]],
-			Movements:      movements,
+			Account:           record[index["account"]],
+			Asset:             record[index["asset"]],
+			OpeningBalance:    record[index["opening_balance"]],
+			Credits:           record[index["credits"]],
+			Debits:            record[index["debits"]],
+			ClosingBalance:    record[index["closing_balance"]],
+			Movements:         movements,
+			ReportingCurrency: valued.text(record, "reporting_currency"),
+			OpeningPrice:      valued.amount(record, "opening_price"),
+			OpeningValue:      valued.amount(record, "opening_value"),
+			CreditsValue:      valued.amount(record, "credits_value"),
+			DebitsValue:       valued.amount(record, "debits_value"),
+			ClosingPrice:      valued.amount(record, "closing_price"),
+			ClosingValue:      valued.amount(record, "closing_value"),
+			Revaluation:       valued.amount(record, "revaluation"),
+			OpeningPriceTime:  openingAt,
+			ClosingPriceTime:  closingAt,
 		})
 	}
 }

@@ -220,6 +220,12 @@ type RiskLeg struct {
 // AttachedRiskLegState is the runtime state and child linkage for one
 // parent-order attached-risk leg. Nanosecond timestamps and public IDs use the
 // same string representation as other trading read models.
+//
+// Status is "created" while the parent order has no executable settled
+// exposure, and "running" once settled fills move it there, even if no full
+// quantity step remains; the leg can fire only while a full quantity step is
+// available, and stays "running" when it fires, with its child order in
+// ChildOrderID. An attached leg never shows "armed".
 type AttachedRiskLegState struct {
 	Status       string `json:"status,omitempty"`
 	ArmedTsNs    string `json:"armed_ts_ns,omitempty"`
@@ -416,6 +422,21 @@ type ListOrderHistoryOptions struct {
 	// and returns an empty page. Any other end earlier than StartTsNs is
 	// refused with *errors.ValidationError before sending.
 	EndTsNs *uint64
+	// LineageID lists the ended generations of one logical order, newest
+	// (highest lineage generation) first: its Order.Lineage.ID, the order ID
+	// of its first generation. A later generation's order ID matches nothing.
+	// A page token is bound to it: send the same LineageID with it. The open
+	// generation is listed by ListOpen with ListOpenOrdersOptions.LineageID.
+	LineageID *string
+}
+
+// ListOpenOrdersOptions are optional GetOpenOrders filters.
+type ListOpenOrdersOptions struct {
+	// LineageID lists the open generation of one logical order, by its
+	// Order.Lineage.ID. One generation is open at a time: while a replace is
+	// processed it is the order being replaced, and its replacement once it
+	// was accepted. A later generation's order ID matches nothing.
+	LineageID *string
 }
 
 // ListUserTradesOptions are optional GetUserTrades filters.
@@ -440,11 +461,29 @@ type ModifyOrderResult struct {
 	ActionTaken  string `json:"action_taken,omitempty"`
 	OldOrderID   string `json:"old_order_id,omitempty"`
 	FinalOrderID string `json:"final_order_id,omitempty"`
-	Code         string `json:"code,omitempty"`
+	// Code names a rejected modification as every order path names a
+	// refusal: the full orders.v1 ErrorCode name (ERROR_CODE_MIN_QTY). A name
+	// this SDK does not know is kept as sent. Empty when it was applied.
+	Code string `json:"code,omitempty"`
 	// TsNs is the server's response time in nanoseconds since the Unix epoch:
 	// the contract's ts_ns, or ts when only that is sent; 0 when neither is.
 	TsNs uint64 `json:"ts_ns,omitempty"`
 	AttachedRiskTriggerIDs
+}
+
+// ModifyOrderResultRead is a modification's result read back by its request
+// ID (Orders.GetModifyResult).
+//
+// Phase is "in_flight" while the modification was accepted and has no final
+// answer yet: Result is nil, so read again shortly. It is "answered" once
+// Result holds the final answer: an applied modification has ActionTaken,
+// OldOrderID, FinalOrderID and any attached trigger IDs; a rejected one has an
+// empty ActionTaken and its Code, such as "MIN_QTY". An unknown phase reads
+// "unknown(<n>)".
+type ModifyOrderResultRead struct {
+	RequestID string             `json:"request_id"`
+	Phase     string             `json:"phase"`
+	Result    *ModifyOrderResult `json:"result,omitempty"`
 }
 
 // CancelAllOrdersResult summarizes cancel-all.
@@ -540,9 +579,10 @@ type BatchReplaceOrdersResult struct {
 	Results        []BatchReplaceAdmissionItem `json:"results"`
 	AcceptedCount  int                         `json:"accepted_count,omitempty"`
 	RejectedCount  int                         `json:"rejected_count,omitempty"`
-	// AcceptedTsNs is when admission completed, in nanoseconds since the Unix
-	// epoch: the contract's accepted_ts_ns, or accepted_ts when only that is
-	// sent; 0 when neither is.
+	// AcceptedTsNs is when the account's trading engine admitted the batch,
+	// in nanoseconds since the Unix epoch: the contract's accepted_ts_ns, or
+	// accepted_ts when only that is sent; 0 when neither is. A replay of the
+	// batch under the same request ID returns the same value.
 	AcceptedTsNs uint64 `json:"accepted_ts_ns,omitempty"`
 }
 
@@ -846,7 +886,10 @@ type LedgerTransfer struct {
 	Destination *TransferSide `json:"destination,omitempty"`
 	// BalanceAfter is the account bucket's balance after this transfer, an
 	// exact decimal integer at the fixed 18-decimal ledger scale, like
-	// Amount. Nil when the server sent none; a zero balance is "0".
+	// Amount. Nil when the server sent none; a zero balance is "0". A leg of
+	// a TRADING balance update that counts the transfer before its balance
+	// after it is final carries none, and does not arrive again: read it
+	// from Transfers.List or the transfer stream by TransferID.
 	BalanceAfter *string `json:"balance_after,omitempty"`
 	// LinkID is the decimal correlation ID that groups related transfer
 	// legs. Empty when the server has none.

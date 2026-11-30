@@ -141,10 +141,12 @@ func TestAccountActivityNamesTheSubAccountAndActor(t *testing.T) {
 			{EntityKind: authv1.ActivityEntityKind_ACTIVITY_ENTITY_API_KEY, EventAction: authv1.ActivityEventAction_ACTIVITY_ACTION_UPDATED,
 				Actor: &authv1.ActivityActor{Kind: authv1.ActivityActorKind_ACTIVITY_ACTOR_SYSTEM, SystemReason: authv1.ActivitySystemReason_ACTIVITY_SYSTEM_ASSISTANT_PRESET_UPDATED}},
 			{EntityKind: authv1.ActivityEntityKind_ACTIVITY_ENTITY_SESSION, EventAction: authv1.ActivityEventAction_ACTIVITY_ACTION_CREATED},
+			{EntityKind: authv1.ActivityEntityKind_ACTIVITY_ENTITY_API_KEY, EventAction: authv1.ActivityEventAction_ACTIVITY_ACTION_UPDATED,
+				Actor: &authv1.ActivityActor{Kind: authv1.ActivityActorKind_ACTIVITY_ACTOR_SYSTEM, SystemReason: authv1.ActivitySystemReason_ACTIVITY_SYSTEM_STRATEGY_BOT_STOPPED}},
 		},
 		NextPageToken: "p2",
 	})
-	if len(list.Events) != 4 || list.NextPageToken != "p2" {
+	if len(list.Events) != 5 || list.NextPageToken != "p2" {
 		t.Fatalf("list = %+v", list)
 	}
 	main, sub, system, noActor := list.Events[0], list.Events[1], list.Events[2], list.Events[3]
@@ -167,5 +169,8 @@ func TestAccountActivityNamesTheSubAccountAndActor(t *testing.T) {
 	}
 	if noActor.Actor != nil {
 		t.Fatalf("actor of an event without one = %+v", noActor.Actor)
+	}
+	if botStopped := list.Events[4]; !reflect.DeepEqual(botStopped.Actor, &models.SubAccountActivityActor{Kind: "system", SystemReason: "strategy_bot_stopped"}) {
+		t.Fatalf("strategy bot stop actor = %+v", botStopped.Actor)
 	}
 }

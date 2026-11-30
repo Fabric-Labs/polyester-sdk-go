@@ -6334,7 +6334,28 @@ func (x *OrderChangePreview) GetOrders() []*OrderChange {
 // stop that a change can touch, with its status.
 type TriggerSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The trigger's status: PAUSED after a pause; ARMED after a resume.
+	// The trigger's status: PAUSED after a pause. After a resume, the status it
+	// resumes to, set only when it is certain:
+	//   - a standalone stop-loss or take-profit: ARMED;
+	//   - a standalone trailing stop: ARMED once its activation price was
+	//     reached;
+	//   - a leg of an OCO: RUNNING;
+	//   - a take-profit, stop-loss or trailing stop attached to an order: RUNNING
+	//     once a fill of that order has settled; CREATED while nothing of the
+	//     order has filled.
+	//
+	// Unset when the outcome depends on what is not known yet:
+	//   - a standalone trailing stop not activated yet: ARMED if the market price
+	//     when it resumes has reached its activation price (with no activation
+	//     price, once a current market price is available), else CREATED. That is
+	//     the latest last-trade or index price it watches received since it was
+	//     created, an index price only while it is still valid: a price that
+	//     reached the activation price during the pause and came back does not
+	//     count;
+	//   - an attached one whose order has filled: CREATED until that fill
+	//     settles, then RUNNING.
+	//
+	// The approval's description then says so.
 	Status v11.TriggerStatus `protobuf:"varint,1,opt,name=status,proto3,enum=triggers.v1.TriggerStatus" json:"status,omitempty"`
 	// A stop-loss's or take-profit's trigger price, an exact decimal string in
 	// the quote asset. Omitted for a trailing stop.

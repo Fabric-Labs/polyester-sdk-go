@@ -41,13 +41,15 @@ type contractAPI struct {
 	requests []proto.Message
 	unsigned int
 
-	batch      func(*transferv1.BatchCreateInternalTransfersRequest) *transferv1.BatchCreateInternalTransfersResponse
-	batchRead  *transferv1.GetInternalTransferBatchResponse
-	batchErr   error
-	abandon    func(*transferv1.AbandonInternalTransferBatchRequest) (*transferv1.AbandonInternalTransferBatchResponse, error)
-	conversion *transferv1.DustConversion
-	export     *ledgerrdv1.StatementExport
-	flow       *lifecyclev1.FlowDetailView
+	batch     func(*transferv1.BatchCreateInternalTransfersRequest) *transferv1.BatchCreateInternalTransfersResponse
+	batchRead *transferv1.GetInternalTransferBatchResponse
+	// batchReadErr, when set, answers GetInternalTransferBatch instead.
+	batchReadErr error
+	batchErr     error
+	abandon      func(*transferv1.AbandonInternalTransferBatchRequest) (*transferv1.AbandonInternalTransferBatchResponse, error)
+	conversion   *transferv1.DustConversion
+	export       *ledgerrdv1.StatementExport
+	flow         *lifecyclev1.FlowDetailView
 }
 
 func (a *contractAPI) record(h http.Header, msg proto.Message) {
@@ -112,6 +114,9 @@ func (a *contractAPI) ListStatementExports(_ context.Context, req *connect.Reque
 
 func (a *contractAPI) GetInternalTransferBatch(_ context.Context, req *connect.Request[transferv1.GetInternalTransferBatchRequest]) (*connect.Response[transferv1.GetInternalTransferBatchResponse], error) {
 	a.record(req.Header(), req.Msg)
+	if a.batchReadErr != nil {
+		return nil, a.batchReadErr
+	}
 	return connect.NewResponse(a.batchRead), nil
 }
 

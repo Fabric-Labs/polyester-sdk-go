@@ -27,12 +27,29 @@ func TestContract1945423cLimitsAreTheContracts(t *testing.T) {
 		}
 	}
 	want := fmt.Sprintf("this.end_time > this.start_time && this.end_time - this.start_time <= duration('%dh')", int(StatementExportMaxPeriod/time.Hour))
-	period := messageCEL(&ledgerrdv1.CreateStatementExportRequest{})
-	if len(period) != 1 || period[0] != [2]string{"create_statement_export.period_valid", want} {
-		t.Fatalf("CreateStatementExportRequest CEL = %v, want %q", period, want)
+	// The PDF rule is the one Statements.CreateExport checks before sending:
+	// format PDF (2) only with type ACCOUNT_STATEMENT (1).
+	pdf := "this.format != 2 || this.type == 1"
+	if ledgerrdv1.StatementExportFormat_PDF != 2 || ledgerrdv1.StatementExportType_ACCOUNT_STATEMENT != 1 {
+		t.Fatal("PDF or ACCOUNT_STATEMENT changed number")
+	}
+	rules := messageCEL(&ledgerrdv1.CreateStatementExportRequest{})
+	if len(rules) != 2 || rules[0] != [2]string{"create_statement_export.period_valid", want} || rules[1] != [2]string{"create_statement_export.pdf_account_statement_only", pdf} {
+		t.Fatalf("CreateStatementExportRequest CEL = %v, want %q and %q", rules, want, pdf)
 	}
 	if StatementExportMaxPeriod != 366*24*time.Hour {
 		t.Fatalf("statement export period = %v; want 366 days", StatementExportMaxPeriod)
+	}
+}
+
+// A field whose contract lists its values accepts only those.
+func TestCheckContractStringReadsTheContractsAllowedValues(t *testing.T) {
+	msg := &ledgerrdv1.CreateStatementExportRequest{}
+	for value, ok := range map[string]bool{"": true, "USD": true, "usd": false, "EUR": false, " USD": false} {
+		err := CheckContractString(msg, "reporting_currency", value, "ReportingCurrency")
+		if (err == nil) != ok {
+			t.Fatalf("reporting_currency %q: err = %v, want ok=%v", value, err, ok)
+		}
 	}
 }
 

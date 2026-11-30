@@ -43,6 +43,9 @@ const (
 	SwapServiceCancelSwapProcedure = "/swap.v1.SwapService/CancelSwap"
 	// SwapServiceListSwapsProcedure is the fully-qualified name of the SwapService's ListSwaps RPC.
 	SwapServiceListSwapsProcedure = "/swap.v1.SwapService/ListSwaps"
+	// SwapServiceListSwapOrdersProcedure is the fully-qualified name of the SwapService's
+	// ListSwapOrders RPC.
+	SwapServiceListSwapOrdersProcedure = "/swap.v1.SwapService/ListSwapOrders"
 )
 
 // SwapServiceClient is a client for the swap.v1.SwapService service.
@@ -74,6 +77,10 @@ type SwapServiceClient interface {
 	//     PROTECTION_UNACHIEVABLE, QUOTE_EXPIRED or SUBACCOUNT_INACTIVE; nothing is
 	//     created.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original Swap stands.
+	//   - RESOURCE_EXHAUSTED: OPEN_SWAP_LIMIT. Each funding account may have
+	//     50 open Swaps, including market Swaps, TWAPs and auto-withdraw
+	//     conversions. Retry the same key once a Swap ends, refreshing an
+	//     expired quote. A previously accepted key still returns its Swap.
 	//   - NOT_FOUND: SUBACCOUNT_NOT_FOUND.
 	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	//   - UNAVAILABLE, DEADLINE_EXCEEDED: QUOTE_UNAVAILABLE, SERVICE_UNAVAILABLE
@@ -153,6 +160,23 @@ type SwapServiceClient interface {
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListSwaps(context.Context, *connect.Request[v1.ListSwapsRequest]) (*connect.Response[v1.ListSwapsResponse], error)
+	// ListSwapOrders lists every spot order of one of the caller's Swaps,
+	// newest first, in pages: a Swap itself lists only its 50 most recent. It
+	// needs what GetSwap needs: the SWAP permission on the Swap's funding
+	// account, and it reads the Swaps of a sub-account that is not active too.
+	// Each page continues strictly after the last order of the page before
+	// it, so a listing never repeats an order and never skips one placed
+	// before it started; an order placed while a listing is under way appears
+	// only when listing starts again. Orders are as they are when their page
+	// is read.
+	//
+	// Errors:
+	// - INVALID_ARGUMENT: malformed request or page_token.
+	// - NOT_FOUND: SWAP_NOT_FOUND.
+	// - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
+	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - UNAUTHENTICATED: missing or invalid credentials.
+	ListSwapOrders(context.Context, *connect.Request[v1.ListSwapOrdersRequest]) (*connect.Response[v1.ListSwapOrdersResponse], error)
 }
 
 // NewSwapServiceClient constructs a client for the swap.v1.SwapService service. By default, it uses
@@ -196,16 +220,23 @@ func NewSwapServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(swapServiceMethods.ByName("ListSwaps")),
 			connect.WithClientOptions(opts...),
 		),
+		listSwapOrders: connect.NewClient[v1.ListSwapOrdersRequest, v1.ListSwapOrdersResponse](
+			httpClient,
+			baseURL+SwapServiceListSwapOrdersProcedure,
+			connect.WithSchema(swapServiceMethods.ByName("ListSwapOrders")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // swapServiceClient implements SwapServiceClient.
 type swapServiceClient struct {
-	quoteSwap  *connect.Client[v1.QuoteSwapRequest, v1.QuoteSwapResponse]
-	createSwap *connect.Client[v1.CreateSwapRequest, v1.CreateSwapResponse]
-	getSwap    *connect.Client[v1.GetSwapRequest, v1.GetSwapResponse]
-	cancelSwap *connect.Client[v1.CancelSwapRequest, v1.CancelSwapResponse]
-	listSwaps  *connect.Client[v1.ListSwapsRequest, v1.ListSwapsResponse]
+	quoteSwap      *connect.Client[v1.QuoteSwapRequest, v1.QuoteSwapResponse]
+	createSwap     *connect.Client[v1.CreateSwapRequest, v1.CreateSwapResponse]
+	getSwap        *connect.Client[v1.GetSwapRequest, v1.GetSwapResponse]
+	cancelSwap     *connect.Client[v1.CancelSwapRequest, v1.CancelSwapResponse]
+	listSwaps      *connect.Client[v1.ListSwapsRequest, v1.ListSwapsResponse]
+	listSwapOrders *connect.Client[v1.ListSwapOrdersRequest, v1.ListSwapOrdersResponse]
 }
 
 // QuoteSwap calls swap.v1.SwapService.QuoteSwap.
@@ -231,6 +262,11 @@ func (c *swapServiceClient) CancelSwap(ctx context.Context, req *connect.Request
 // ListSwaps calls swap.v1.SwapService.ListSwaps.
 func (c *swapServiceClient) ListSwaps(ctx context.Context, req *connect.Request[v1.ListSwapsRequest]) (*connect.Response[v1.ListSwapsResponse], error) {
 	return c.listSwaps.CallUnary(ctx, req)
+}
+
+// ListSwapOrders calls swap.v1.SwapService.ListSwapOrders.
+func (c *swapServiceClient) ListSwapOrders(ctx context.Context, req *connect.Request[v1.ListSwapOrdersRequest]) (*connect.Response[v1.ListSwapOrdersResponse], error) {
+	return c.listSwapOrders.CallUnary(ctx, req)
 }
 
 // SwapServiceHandler is an implementation of the swap.v1.SwapService service.
@@ -262,6 +298,10 @@ type SwapServiceHandler interface {
 	//     PROTECTION_UNACHIEVABLE, QUOTE_EXPIRED or SUBACCOUNT_INACTIVE; nothing is
 	//     created.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original Swap stands.
+	//   - RESOURCE_EXHAUSTED: OPEN_SWAP_LIMIT. Each funding account may have
+	//     50 open Swaps, including market Swaps, TWAPs and auto-withdraw
+	//     conversions. Retry the same key once a Swap ends, refreshing an
+	//     expired quote. A previously accepted key still returns its Swap.
 	//   - NOT_FOUND: SUBACCOUNT_NOT_FOUND.
 	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	//   - UNAVAILABLE, DEADLINE_EXCEEDED: QUOTE_UNAVAILABLE, SERVICE_UNAVAILABLE
@@ -341,6 +381,23 @@ type SwapServiceHandler interface {
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListSwaps(context.Context, *connect.Request[v1.ListSwapsRequest]) (*connect.Response[v1.ListSwapsResponse], error)
+	// ListSwapOrders lists every spot order of one of the caller's Swaps,
+	// newest first, in pages: a Swap itself lists only its 50 most recent. It
+	// needs what GetSwap needs: the SWAP permission on the Swap's funding
+	// account, and it reads the Swaps of a sub-account that is not active too.
+	// Each page continues strictly after the last order of the page before
+	// it, so a listing never repeats an order and never skips one placed
+	// before it started; an order placed while a listing is under way appears
+	// only when listing starts again. Orders are as they are when their page
+	// is read.
+	//
+	// Errors:
+	// - INVALID_ARGUMENT: malformed request or page_token.
+	// - NOT_FOUND: SWAP_NOT_FOUND.
+	// - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
+	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - UNAUTHENTICATED: missing or invalid credentials.
+	ListSwapOrders(context.Context, *connect.Request[v1.ListSwapOrdersRequest]) (*connect.Response[v1.ListSwapOrdersResponse], error)
 }
 
 // NewSwapServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -380,6 +437,12 @@ func NewSwapServiceHandler(svc SwapServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(swapServiceMethods.ByName("ListSwaps")),
 		connect.WithHandlerOptions(opts...),
 	)
+	swapServiceListSwapOrdersHandler := connect.NewUnaryHandler(
+		SwapServiceListSwapOrdersProcedure,
+		svc.ListSwapOrders,
+		connect.WithSchema(swapServiceMethods.ByName("ListSwapOrders")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/swap.v1.SwapService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SwapServiceQuoteSwapProcedure:
@@ -392,6 +455,8 @@ func NewSwapServiceHandler(svc SwapServiceHandler, opts ...connect.HandlerOption
 			swapServiceCancelSwapHandler.ServeHTTP(w, r)
 		case SwapServiceListSwapsProcedure:
 			swapServiceListSwapsHandler.ServeHTTP(w, r)
+		case SwapServiceListSwapOrdersProcedure:
+			swapServiceListSwapOrdersHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -419,4 +484,8 @@ func (UnimplementedSwapServiceHandler) CancelSwap(context.Context, *connect.Requ
 
 func (UnimplementedSwapServiceHandler) ListSwaps(context.Context, *connect.Request[v1.ListSwapsRequest]) (*connect.Response[v1.ListSwapsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("swap.v1.SwapService.ListSwaps is not implemented"))
+}
+
+func (UnimplementedSwapServiceHandler) ListSwapOrders(context.Context, *connect.Request[v1.ListSwapOrdersRequest]) (*connect.Response[v1.ListSwapOrdersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("swap.v1.SwapService.ListSwapOrders is not implemented"))
 }

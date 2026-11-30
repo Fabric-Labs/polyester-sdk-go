@@ -42,6 +42,13 @@ const (
 	// the same request answers the same refusal. Log in with the account
 	// address the wallet already uses.
 	AuthCodeWalletAlreadyLinked = "AUTH_WALLET_ALREADY_LINKED"
+	// AuthCodeStrategyBotSubaccountKeyRefused: an API key scoped to a
+	// sub-account a trading bot held (SubAccount.StrategyBot), whose access
+	// has ended, was refused (FailedPrecondition, HTTP 412). Such a
+	// sub-account takes no key but its bot's own, so nothing was created:
+	// use a key of the main account instead, and don't retry. While the bot
+	// still holds the sub-account the refusal is AUTH_STRATEGY_BOT_MANAGED.
+	AuthCodeStrategyBotSubaccountKeyRefused = "AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED"
 )
 
 // CodeRequestTooLarge is the code of an *APIError for a request body over the
@@ -680,6 +687,22 @@ const CodeIdempotencyKeyAbandoned = "ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED"
 func IsIdempotencyKeyAbandoned(err error) bool {
 	var apiErr *APIError
 	return errors.As(err, &apiErr) && apiErr.Code == CodeIdempotencyKeyAbandoned
+}
+
+// CodeBatchRequestHashMismatch refuses InternalTransfers.AbandonBatchMatching
+// when the batch stored under the idempotency key came from another create
+// request than the legs given (transfer.v1
+// ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH, Connect failed_precondition). The
+// key and the funds are unchanged. It is final for that request and not
+// retryable: check which legs the key was created with.
+const CodeBatchRequestHashMismatch = "ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH"
+
+// IsBatchRequestHashMismatch reports whether err refuses an internal transfer
+// batch abandon because the stored batch came from another request; see
+// CodeBatchRequestHashMismatch.
+func IsBatchRequestHashMismatch(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.Code == CodeBatchRequestHashMismatch
 }
 
 // CodeDestinationSwapDepositAddress refuses a withdrawal, or an auto-withdraw

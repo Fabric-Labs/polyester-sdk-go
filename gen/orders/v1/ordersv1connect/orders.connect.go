@@ -65,7 +65,12 @@ const (
 // OrdersServiceClient is a client for the orders.v1.OrdersService service.
 type OrdersServiceClient interface {
 	// Check whether an order is currently admissible without creating an order,
-	// claiming its client order ID, or reserving funds.
+	// claiming its client order ID, or reserving funds. A post-only limit is
+	// checked against a recent best opposite price, at its limit price or, for
+	// a pegged order, at the price its peg sets, never its cap. The check is
+	// skipped when no recent price is available or a pegged order's price
+	// cannot be set from it, and the market can move, so CreateOrder may still
+	// return POST_ONLY_CROSS: placement decides.
 	PreviewOrder(context.Context, *connect.Request[v1.PreviewOrderRequest]) (*connect.Response[v1.PreviewOrderResponse], error)
 	// Create a new order.
 	// REST clients submit decimal quantity and price strings. ConnectRPC clients
@@ -333,7 +338,12 @@ func (c *ordersServiceClient) BatchCancelOrders(ctx context.Context, req *connec
 // OrdersServiceHandler is an implementation of the orders.v1.OrdersService service.
 type OrdersServiceHandler interface {
 	// Check whether an order is currently admissible without creating an order,
-	// claiming its client order ID, or reserving funds.
+	// claiming its client order ID, or reserving funds. A post-only limit is
+	// checked against a recent best opposite price, at its limit price or, for
+	// a pegged order, at the price its peg sets, never its cap. The check is
+	// skipped when no recent price is available or a pegged order's price
+	// cannot be set from it, and the market can move, so CreateOrder may still
+	// return POST_ONLY_CROSS: placement decides.
 	PreviewOrder(context.Context, *connect.Request[v1.PreviewOrderRequest]) (*connect.Response[v1.PreviewOrderResponse], error)
 	// Create a new order.
 	// REST clients submit decimal quantity and price strings. ConnectRPC clients

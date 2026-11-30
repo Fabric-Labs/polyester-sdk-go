@@ -64,6 +64,19 @@ type CreateStatementExportOptions struct {
 	// the same key returns the same export; the same key with other fields is
 	// refused with ERROR_CODE_IDEMPOTENCY_KEY_REUSED.
 	IdempotencyKey string
+	// ReportingCurrency values every row in that currency: "USD", or empty
+	// for none (the file is then unchanged). A valued file appends its
+	// valuation columns, which the models.Parse*CSV functions read, and stays
+	// "queued" until the prices of its whole period are final. A currency the
+	// contract does not accept is refused before sending. It is part of the
+	// request: the same IdempotencyKey with another currency is refused with
+	// ERROR_CODE_IDEMPOTENCY_KEY_REUSED.
+	ReportingCurrency string
+	// Format is the file's format: models.StatementExportFormatCSV, or
+	// models.StatementExportFormatPDF for an account statement only; empty is
+	// CSV. Another format, or a PDF of another type, is refused before
+	// sending.
+	Format string
 }
 
 // ListStatementExportsOptions selects a page of one account's exports.
@@ -101,14 +114,23 @@ func (s *StatementsService) CreateExport(ctx context.Context, opts CreateStateme
 	if err != nil {
 		return models.StatementExport{}, err
 	}
+	format, err := statementExportFormat(opts.Format, exportType)
+	if err != nil {
+		return models.StatementExport{}, err
+	}
 	req := &ledgerrdv1.CreateStatementExportRequest{
-		Type:           exportType,
-		StartTime:      timestamppb.New(opts.StartTime),
-		EndTime:        timestamppb.New(opts.EndTime),
-		AssetId:        opts.AssetID,
-		IdempotencyKey: opts.IdempotencyKey,
+		Type:              exportType,
+		StartTime:         timestamppb.New(opts.StartTime),
+		EndTime:           timestamppb.New(opts.EndTime),
+		AssetId:           opts.AssetID,
+		IdempotencyKey:    opts.IdempotencyKey,
+		ReportingCurrency: opts.ReportingCurrency,
+		Format:            format,
 	}
 	if err := codecs.CheckContractString(req, "idempotency_key", opts.IdempotencyKey, "idempotency_key"); err != nil {
+		return models.StatementExport{}, err
+	}
+	if err := codecs.CheckContractString(req, "reporting_currency", opts.ReportingCurrency, "ReportingCurrency"); err != nil {
 		return models.StatementExport{}, err
 	}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, opts.Account, opts.SubAccountID); err != nil {
@@ -126,6 +148,25 @@ func statementExportType(label string) (ledgerrdv1.StatementExportType, error) {
 		return 0, &errors.ValidationError{Msg: fmt.Sprintf("statement export requires Type %q, %q or %q; got %q", models.StatementExportTypeAccountStatement, models.StatementExportTypeLedger, models.StatementExportTypeBalances, label)}
 	}
 	return ledgerrdv1.StatementExportType(value), nil
+}
+
+// statementExportFormat maps a models.StatementExportFormat* label to the
+// contract's format: empty is unset, which the server reads as CSV. A PDF is
+// for an account statement only.
+func statementExportFormat(label string, exportType ledgerrdv1.StatementExportType) (ledgerrdv1.StatementExportFormat, error) {
+	switch label {
+	case "":
+		return ledgerrdv1.StatementExportFormat_STATEMENT_EXPORT_FORMAT_UNSPECIFIED, nil
+	case models.StatementExportFormatCSV:
+		return ledgerrdv1.StatementExportFormat_CSV, nil
+	case models.StatementExportFormatPDF:
+		if exportType != ledgerrdv1.StatementExportType_ACCOUNT_STATEMENT {
+			return 0, &errors.ValidationError{Msg: fmt.Sprintf("statement export Format %q is for Type %q only", models.StatementExportFormatPDF, models.StatementExportTypeAccountStatement)}
+		}
+		return ledgerrdv1.StatementExportFormat_PDF, nil
+	default:
+		return 0, &errors.ValidationError{Msg: fmt.Sprintf("statement export Format must be %q, %q or empty; got %q", models.StatementExportFormatCSV, models.StatementExportFormatPDF, label)}
+	}
 }
 
 // GetExport reads one statement export by its public ID.
