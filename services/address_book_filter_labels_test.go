@@ -54,7 +54,7 @@ func TestAddressBookFiltersRefuseUnknownLabelsBeforeSending(t *testing.T) {
 	}
 }
 
-// Every accepted label, and an omitted filter, is sent as before.
+// Every accepted label is sent as before; a nil filter is left out.
 func TestAddressBookFiltersSendAcceptedLabels(t *testing.T) {
 	ctx := context.Background()
 	field := func(t *testing.T, msg proto.Message, name string) protoreflect.EnumNumber {
@@ -65,7 +65,6 @@ func TestAddressBookFiltersSendAcceptedLabels(t *testing.T) {
 	kinds := map[string]authv1.AddressBookEntryKind{
 		"external": authv1.AddressBookEntryKind_EXTERNAL_CHAIN, "External_Chain": authv1.AddressBookEntryKind_EXTERNAL_CHAIN,
 		"internal": authv1.AddressBookEntryKind_INTERNAL_ACCOUNT, "INTERNAL_ACCOUNT": authv1.AddressBookEntryKind_INTERNAL_ACCOUNT,
-		"": authv1.AddressBookEntryKind_ENTRY_KIND_UNSPECIFIED,
 	}
 	for label, want := range kinds {
 		factory, captures := scopeCaptureFactory(t)
@@ -74,6 +73,11 @@ func TestAddressBookFiltersSendAcceptedLabels(t *testing.T) {
 		if got := field(t, <-captures, "kind"); got != protoreflect.EnumNumber(want) {
 			t.Errorf("ListEntries kind %q sent %v, want %v", label, got, want)
 		}
+	}
+	factory, captures := scopeCaptureFactory(t)
+	_, _ = NewAddressBookService(factory, nil, nil, nil).ListEntries(ctx, nil, nil, nil, 10, nil)
+	if got := field(t, <-captures, "kind"); got != protoreflect.EnumNumber(authv1.AddressBookEntryKind_ENTRY_KIND_UNSPECIFIED) {
+		t.Errorf("ListEntries nil kind sent %v, want no filter", got)
 	}
 	directions := map[string]authv1.TransferCounterpartyDirection{
 		"deposit_from": authv1.TransferCounterpartyDirection_DEPOSIT_FROM, "incoming": authv1.TransferCounterpartyDirection_DEPOSIT_FROM,
@@ -89,7 +93,7 @@ func TestAddressBookFiltersSendAcceptedLabels(t *testing.T) {
 			t.Errorf("ListTransferCounterparties direction %q sent %v, want %v", label, got, want)
 		}
 	}
-	factory, captures := scopeCaptureFactory(t)
+	factory, captures = scopeCaptureFactory(t)
 	_, _ = NewAddressBookService(factory, nil, nil, nil).ListTransferDestinations(ctx, nil, nil, "", 10, nil)
 	if got := field(t, <-captures, "kind"); got != protoreflect.EnumNumber(authv1.AddressBookEntryKind_INTERNAL_ACCOUNT) {
 		t.Errorf("ListTransferDestinations default kind sent %v, want INTERNAL_ACCOUNT", got)

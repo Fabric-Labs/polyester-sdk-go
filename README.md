@@ -78,7 +78,11 @@ revision when it is 0; the view and invalidation payloads include
 updating that entry; it is not the view's `ViewRevision`. Every ID in the view
 and in the counterparty, destination and whitelist lists is a public ID, the
 same as `ListEntries` returns for the same entry. Twitter social-verification handles accept an
-optional leading `@` and are forwarded as-is.
+optional leading `@` and are forwarded as-is. A supplied address-book `kind` or `direction`
+filter, `Triggers.ListEvents` event type, or social-verification provider or method must name a
+member: nil leaves a filter out, and a method of `""` leaves it to the server's default. Any other
+value, an empty filter included, is refused with `*errors.ValidationError` before sending, never
+read as no filter.
 
 Rows marked **Yes** mean that an SDK wrapper exists; deployment authorization
 still applies. In particular, social-verification and address-book writes may

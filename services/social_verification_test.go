@@ -8,14 +8,20 @@ import (
 )
 
 func TestStartSocialVerificationRequestForwardsAtHandle(t *testing.T) {
-	req := startSocialVerificationRequest("twitter", "profile", "@alice")
+	req, err := startSocialVerificationRequest("twitter", "profile", "@alice")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if req.GetHandle() != "@alice" {
 		t.Fatalf("handle=%q", req.GetHandle())
 	}
 }
 
 func TestStartSocialVerificationRequestAllowsDiscordWithoutHandle(t *testing.T) {
-	req := startSocialVerificationRequest("discord", "", "")
+	req, err := startSocialVerificationRequest("discord", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if req.GetProvider() != authv1.SocialProvider_DISCORD {
 		t.Fatalf("provider=%v", req.GetProvider())
 	}
@@ -31,11 +37,14 @@ func TestStartSocialVerificationRequestAllowsDiscordWithoutHandle(t *testing.T) 
 // the Telegram verification, not the unspecified provider.
 func TestSocialVerificationProviderSelectsTelegram(t *testing.T) {
 	for _, name := range []string{"telegram", "TELEGRAM", "Telegram"} {
-		if got := providerEnum(name); got != authv1.SocialProvider_TELEGRAM {
-			t.Fatalf("providerEnum(%q) = %v, want TELEGRAM", name, got)
+		if got, err := providerEnum(name); err != nil || got != authv1.SocialProvider_TELEGRAM {
+			t.Fatalf("providerEnum(%q) = %v, %v; want TELEGRAM", name, got, err)
 		}
 	}
-	req := startSocialVerificationRequest("telegram", "", "")
+	req, err := startSocialVerificationRequest("telegram", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if req.GetProvider() != authv1.SocialProvider_TELEGRAM || req.GetHandle() != "" {
 		t.Fatalf("start request = %v", req)
 	}
