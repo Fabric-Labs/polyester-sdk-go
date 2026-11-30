@@ -93,9 +93,20 @@ func uint32Ptr(v uint32) *uint32 { return &v }
 
 // ListOpen returns open orders.
 // When triggerID is set, only child orders created by that trigger are returned.
-func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subAccountID *string, pageToken *string, limit *int, includeAttachedRisk, includeAttachedRiskState bool, triggerID *string) (models.OrdersList, error) {
+// An optional ListOpenOrdersOptions lists one logical order's open generation.
+func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subAccountID *string, pageToken *string, limit *int, includeAttachedRisk, includeAttachedRiskState bool, triggerID *string, opts ...models.ListOpenOrdersOptions) (models.OrdersList, error) {
+	if len(opts) > 1 {
+		return models.OrdersList{}, &sdkerrors.ValidationError{Msg: "orders.ListOpen accepts at most one ListOpenOrdersOptions value"}
+	}
 	req := &orderv1.GetOpenOrdersRequest{
 		IncludeAttachedRisk: boolPtr(includeAttachedRisk), IncludeAttachedRiskState: boolPtr(includeAttachedRiskState),
+	}
+	if len(opts) == 1 {
+		lineage, err := lineageFilter(opts[0].LineageID)
+		if err != nil {
+			return models.OrdersList{}, err
+		}
+		req.LineageId = lineage
 	}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.OrdersList{}, err
@@ -125,6 +136,22 @@ func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subA
 		return models.OrdersList{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.readClient().GetOpenOrders, req, scaledRead(decode.OrdersListFromOpen, scaleOrdersList, scales))
+}
+
+// lineageFilter is the lineage_id of an optional lineage filter: nil when
+// absent; an ID that is not an order ID, or zero, is refused.
+func lineageFilter(lineageID *string) (*uint64, error) {
+	if lineageID == nil {
+		return nil, nil
+	}
+	id, err := codecs.IDToInt(*lineageID, "lineage_id")
+	if err != nil {
+		return nil, err
+	}
+	if id == 0 {
+		return nil, &sdkerrors.ValidationError{Msg: "lineage_id must be a non-zero order ID"}
+	}
+	return &id, nil
 }
 
 // validateTimeRange applies the contract's ordered time range
@@ -163,6 +190,9 @@ func (s *OrdersService) ListHistory(ctx context.Context, account AccountScope, s
 		EndTsNs:                  options.EndTsNs,
 	}
 	if err := codecs.CheckPageLimit(req); err != nil {
+		return models.OrdersList{}, err
+	}
+	if req.LineageId, err = lineageFilter(options.LineageID); err != nil {
 		return models.OrdersList{}, err
 	}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
@@ -284,6 +314,12 @@ func (s *OrdersService) Create(ctx context.Context, req models.CreateOrderReques
 // creating it. The result may include resolved base quantity and a protected
 // price bound when sizing/protection were evaluated. It is advisory: account,
 // market, and policy inputs may change, and CreateOrder always re-evaluates.
+// A post-only limit order is checked against a recent best opposite price, as
+// create checks it: one that would cross previews not admissible with
+// post_only_cross. A pegged order is checked at the price its peg sets, never
+// at its cap; the check is skipped when no recent price is available or a
+// pegged order's price cannot be set from it, and the book can move, so
+// create may still refuse it with POST_ONLY_CROSS.
 // Preview is not deployed on every API host; treat unimplemented/not-found as
 // non-fatal and do not make Preview a prerequisite for order submission.
 func (s *OrdersService) Preview(ctx context.Context, req models.CreateOrderRequest, account AccountScope) (models.PreviewOrderResult, error) {
@@ -709,9 +745,12 @@ func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, i
 // replacement IDs are successors. Poll GetBatchReplaceStatus to reconcile item
 // phases and IDs, not to infer execution finality. Reuse the same requestID
 // when retrying the same logical batch: an identical retry replays the
-// admission for 60 seconds from acceptance. Read the status within that
-// window; after it, reconcile the individual orders and never send an
-// accepted batch again.
+// admission for 60 seconds from acceptance, with the original AcceptedTsNs.
+// Read the status within that window; after it, reconcile the individual
+// orders and never send an accepted batch again. Only a batch that admitted
+// at least one item keeps its result: one whose every item was rejected keeps
+// none, so a repeat under its request ID is evaluated as a new request and
+// GetBatchReplaceStatus answers not found for it.
 func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, items []models.BatchReplaceItem, symbol string, subAccountID *string, requestID *string) (models.BatchReplaceOrdersResult, error) {
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.BatchReplaceOrdersResult{}, err
@@ -769,6 +808,40 @@ func (s *OrdersService) GetBatchReplaceStatus(ctx context.Context, account Accou
 		return models.BatchReplaceStatusResult{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.readClient().GetBatchReplaceStatus, req, batchReplaceStatusOf(id))
+}
+
+// GetModifyResult reads the result of the modification sent with requestID
+// (ModifyParams.RequestID), to resolve a ModifyWith whose outcome is unknown,
+// such as one that timed out. requestID must be what the modification sent:
+// 1 to 64 characters of [A-Za-z0-9._:/-], checked before sending.
+//
+// The result's Phase is "in_flight" while the modification was accepted and
+// has no final answer: read again shortly. Once "answered", Result is the
+// final answer, applied or rejected. A read answered UNAVAILABLE is retryable:
+// the result cannot be established yet. NOT_FOUND means no modification is in
+// flight and none is kept under requestID: none was accepted with it,
+// ModifyOrder itself returned the rejection, or the 5 minutes a result is kept
+// ended. It never proves a rejection: reconcile the order itself, and never
+// send the modification again because its result is not found.
+//
+// Use a fresh request ID for each distinct modification. One used again after
+// its 60-second replay names the newest modification accepted under it; on
+// reuse, compare the result's TsNs with when the modification was sent. The
+// read is available as soon as ModifyWith returns and costs one unit of the
+// account's trading read limit.
+func (s *OrdersService) GetModifyResult(ctx context.Context, account AccountScope, requestID string, subAccountID *string) (models.ModifyOrderResultRead, error) {
+	id, err := codecs.ExactRequestID(requestID)
+	if err != nil {
+		return models.ModifyOrderResultRead{}, err
+	}
+	req := &orderv1.GetModifyOrderResultRequest{RequestId: id}
+	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
+		return models.ModifyOrderResultRead{}, err
+	}
+	decodeFn := echoed("GetModifyOrderResult", "request_id", id, func(msg *orderv1.GetModifyOrderResultResponse) (string, bool) {
+		return msg.GetRequestId(), true
+	}, decode.ModifyOrderResultReadFromProto)
+	return UnaryAuthDecoded(ctx, s.transport, s.readClient().GetModifyOrderResult, req, decodeFn)
 }
 
 // batchReplaceStatusOf decodes a GetBatchReplaceStatus reply for the batch

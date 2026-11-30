@@ -26,8 +26,8 @@ type InternalTransferBatchLeg struct {
 }
 
 // InternalTransferBatchResult is the answer to InternalTransfers.CreateBatch,
-// InternalTransfers.GetBatch and InternalTransfers.AbandonBatch. A batch moves
-// all of its legs or none.
+// InternalTransfers.GetBatch, InternalTransfers.GetBatchByKey and
+// InternalTransfers.AbandonBatch. A batch moves all of its legs or none.
 //
 // Status "accepted" means every leg is "credited". Status "processing" means
 // the outcome is not known yet: the batch completes on its own and ends
@@ -36,7 +36,8 @@ type InternalTransferBatchLeg struct {
 // reads the outcome. Status "refused" means nothing moved and nothing will
 // under this idempotency key: every leg is "not_moved", and the legs that
 // caused the refusal carry their ErrorCode. Submit a new batch under a new
-// key to try again. Status "abandoned", which only AbandonBatch answers, means
+// key to try again. Status "abandoned", which only AbandonBatch and
+// GetBatchByKey answer, means
 // no batch was ever submitted under the idempotency key and none ever will
 // be: nothing moved, RequestID is empty and Legs is empty.
 type InternalTransferBatchResult struct {
@@ -49,6 +50,10 @@ type InternalTransferBatchResult struct {
 	Status string `json:"status"`
 	// Legs holds one result per leg, in request order.
 	Legs []InternalTransferBatchLegResult `json:"legs"`
+	// RequestHash is the 32-byte fingerprint of the create request stored
+	// with the batch (codecs.InternalTransferBatchRequestHash of its legs).
+	// Only GetBatchByKey sets it, and not for an abandoned key; nil otherwise.
+	RequestHash []byte `json:"request_hash,omitempty"`
 }
 
 // InternalTransferBatchLegResult is the state of one leg of a batch: its

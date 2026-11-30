@@ -697,12 +697,54 @@ func ModifyOrderFromProto(msg *orderv1.ModifyOrderResponse) (models.ModifyOrderR
 		ActionTaken:  action,
 		OldOrderID:   codecs.FormatUint64ID(msg.GetOldOrderId()),
 		FinalOrderID: codecs.FormatUint64ID(msg.GetFinalOrderId()),
-		Code:         msg.GetCode(),
+		Code:         ordercode.FromName(msg.GetCode()),
 		TsNs:         pairedTsNs(msg.GetTsNs(), msg.GetTs()),
 		AttachedRiskTriggerIDs: attachedRiskTriggerIDs(
 			msg.TakeProfitTriggerId, msg.StopLossTriggerId, msg.TrailingStopTriggerId,
 		),
 	}, nil
+}
+
+// ModifyOrderResultReadFromProto decodes a GetModifyOrderResult reply. An
+// answered result is an applied modification, with its action and order IDs,
+// or a rejected one, with no action and its code; anything else, an answered
+// phase without a result or a reply without a phase, breaks the contract.
+func ModifyOrderResultReadFromProto(msg *orderv1.GetModifyOrderResultResponse) (models.ModifyOrderResultRead, error) {
+	out := models.ModifyOrderResultRead{RequestID: msg.GetRequestId()}
+	switch phase := msg.GetPhase(); phase {
+	case orderv1.ModifyOrderResultPhase_MODIFY_ORDER_RESULT_PHASE_IN_FLIGHT:
+		out.Phase = "in_flight"
+		return out, nil
+	case orderv1.ModifyOrderResultPhase_MODIFY_ORDER_RESULT_PHASE_ANSWERED:
+		out.Phase = "answered"
+	case orderv1.ModifyOrderResultPhase_MODIFY_ORDER_RESULT_PHASE_UNSPECIFIED:
+		return models.ModifyOrderResultRead{}, &sdkerrors.ResponseContractError{Operation: "GetModifyOrderResult", Msg: "missing phase"}
+	default:
+		out.Phase = fmt.Sprintf("unknown(%d)", int32(phase))
+		return out, nil
+	}
+	result := msg.GetResult()
+	if result == nil {
+		return models.ModifyOrderResultRead{}, &sdkerrors.ResponseContractError{Operation: "GetModifyOrderResult", Msg: "answered without a result"}
+	}
+	if result.GetActionTaken() == orderv1.ModifyActionTaken_MODIFY_ACTION_UNSPECIFIED {
+		if result.GetCode() == "" {
+			return models.ModifyOrderResultRead{}, &sdkerrors.ResponseContractError{Operation: "GetModifyOrderResult", Msg: "answered result has neither an action nor a code"}
+		}
+		out.Result = &models.ModifyOrderResult{
+			OldOrderID:   optionalID(result.GetOldOrderId()),
+			FinalOrderID: optionalID(result.GetFinalOrderId()),
+			Code:         ordercode.FromName(result.GetCode()),
+			TsNs:         pairedTsNs(result.GetTsNs(), result.GetTs()),
+		}
+		return out, nil
+	}
+	applied, err := ModifyOrderFromProto(result)
+	if err != nil {
+		return models.ModifyOrderResultRead{}, &sdkerrors.ResponseContractError{Operation: "GetModifyOrderResult", Msg: "answered result: missing action_taken, old_order_id, or final_order_id"}
+	}
+	out.Result = &applied
+	return out, nil
 }
 
 func modifyActionName(v orderv1.ModifyActionTaken) string {

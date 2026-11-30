@@ -545,7 +545,22 @@ may still apply.
 For every order error code ending in `_OUTCOME_UNKNOWN`,
 `errors.MutationOutcomeUnknown` reports true and `errors.IsRetryable` reports
 false: read the order or trigger back (by client order ID or client trigger
-ID) before sending it again.
+ID) before sending it again. For `ERROR_CODE_TRIGGER_CONTROL_OUTCOME_UNKNOWN`,
+a cancel is safe to send again, and a repeat may answer
+`ERROR_CODE_TRIGGER_CONTROL_IN_PROGRESS` while the first is still being
+applied (wait and send it again, or read the trigger); before retrying a
+pause, resume or modify, read the trigger with `Triggers.Get` by trigger ID,
+or list an OCO's legs by its order list ID or client list ID.
+
+A modify sent with your own `ModifyParams.RequestID` can also be resolved by
+that ID: `Orders.GetModifyResult(ctx, nil, requestID, nil)` returns
+`Phase` `"in_flight"` while the modification has no final answer (read again
+shortly), or `"answered"` with `Result`, the applied modification or the
+rejected one (no `ActionTaken`, and its `Code`). A read answered `UNAVAILABLE`
+is retryable. Not found means no modification is in flight or kept under that
+ID (results are kept 5 minutes); it never proves a rejection, so reconcile the
+order and never send the modification again because its result is not found.
+Use a fresh request ID for each distinct modification.
 
 The retry flag is always false when the mutation outcome is unknown. This includes
 bare Connect `unavailable`, `internal` and `deadline_exceeded`, gateway 502/503
@@ -888,7 +903,13 @@ advisory admission result: optional `Admissible`, typed `Rejection`
 (`OrderErrorDetail` with `Code` named as `Create` would refuse it, such as `ERROR_CODE_BAD_QTY`, and field violations), optional
 resolved base quantity, optional `ProtectedPriceBound`, and `EvaluatedAtMs`.
 Fee/quote estimates are no longer returned; CreateOrder always re-evaluates
-the intent. Preview is not deployed on every API host, so handle an
+the intent. A post-only limit order is checked against a recent best opposite
+price, as create checks it: one that would cross previews `Admissible` false
+with the `post_only_cross` rejection. A pegged order is checked at the price
+its peg sets, never at its cap. The check is skipped when no recent price is
+available or a pegged order's price cannot be set from it, and the book can
+move, so create may still refuse the order with `POST_ONLY_CROSS`. Preview is
+not deployed on every API host, so handle an
 unimplemented/not-found response and do not make Preview a prerequisite for
 order submission. Create results and accepted batch-create items expose
 `ResolvedBaseQtyScaled` and `ResolvedBaseQty` (the same quantity at the pair's
@@ -1140,6 +1161,15 @@ cannot be resolved to a non-zero `symbol_id`.
 restart can read the last hour rather than the whole history; an explicit
 `EndTsNs` of 0 returns an empty page, and a start after any other end is an
 `*errors.ValidationError` before sending.
+
+To read every generation of one logical order (an order and the orders that
+replaced it), pass its `Order.Lineage.ID` as `LineageID`: in a trailing
+`models.ListOpenOrdersOptions` to `Orders.ListOpen` for the open generation,
+and in `models.ListOrderHistoryOptions` to `Orders.ListHistory` for the ended
+ones, newest generation first. A later generation's order ID matches nothing.
+If a replace can happen between the two calls, keep the higher `Version` of
+each order ID, and read again until the generations run from 1 with none
+missing and the newest did not end with cancel reason `replaced`.
 
 ## VIP, spot fees, and trading rate limits
 
@@ -2124,6 +2154,25 @@ credit and debit rows of that bucket and asset, over `Movements` movements.
 `FlowID` is the lifecycle flow linked before the export was created, empty for
 trades; a flow linked later shows in `Transfers.List` and in a new export.
 
+Set `ReportingCurrency: "USD"` to value every row in US dollars (empty, the
+default, leaves the file unchanged). A valued export stays `queued` until the
+prices of its whole period are final, and its file appends valuation columns,
+which the parsers read: an account statement or ledger row's
+`ReportingCurrency`, `Price`, `Value` and `PriceTime` (plus `FeeValue` for an
+account statement), and a balances row's opening and closing prices and values,
+`CreditsValue`, `DebitsValue` and `Revaluation`, so that `ClosingValue` is
+`OpeningValue` plus `CreditsValue` minus `DebitsValue` plus `Revaluation`. A
+price is the asset's USD index price for the minute holding the row's time,
+and a value is the amount times it, rounded once to 18 fractional digits. A
+price the server could not set reads `nil`, never zero, and so do its value and
+any sum including it; a zero amount values at `"0"`. Set `Format:
+models.StatementExportFormatPDF` for an account statement as one PDF file
+(`account-statement-<exportId>.pdf`); CSV is the default and the only format
+of the other types, and a PDF of another type is refused before sending.
+`export.ReportingCurrency` and `export.Format` echo them; both are part of the
+request, so repeating an idempotency key with another value is refused like
+any other changed field. Save a download under the download URL's `Filename`.
+
 ## Dust conversion
 
 `client.DustConversions` turns dust, Trading balances too small to trade, into
@@ -2214,6 +2263,27 @@ refused with an `*errors.APIError` for which
 (`ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED`); it is final and not retryable, so
 submit under a new key. Abandoning needs `INTERNAL_TRANSFER` on the API key's
 policy but no MFA, and calling it again with the same key is always safe.
+
+`AbandonBatchMatching(ctx, idempotencyKey, legs)` does the same only for the
+batch those legs created: pass the legs as you gave them to `CreateBatch`, and
+it sends their fingerprint (`codecs.InternalTransferBatchRequestHash`). A batch
+from another request under the key is refused with an `*errors.APIError` for
+which `errors.IsBatchRequestHashMismatch(err)` is true
+(`ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH`); the key and the funds are
+unchanged.
+
+To only look, without abandoning anything, read the batch by its key:
+
+```go
+// nil reads unchecked; pass the legs given to CreateBatch to check them.
+batch, err := client.InternalTransfers.GetBatchByKey(ctx, "rebalance-2026-11-13-1", nil)
+```
+
+It answers the batch as `CreateBatch` answered it, with the stored request's
+fingerprint in `RequestHash`. With the legs given to `CreateBatch`, a batch from
+another request is refused (`errors.IsBatchRequestHashMismatch`). A key no batch was submitted
+under answers `ERROR_CODE_NOT_FOUND` and stays free, and an abandoned key reads
+`abandoned`.
 
 ## Public market data
 

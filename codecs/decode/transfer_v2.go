@@ -1,6 +1,7 @@
 package decode
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"strings"
 
@@ -88,6 +89,34 @@ func InternalTransferBatchFromGet(msg *transferv1.GetInternalTransferBatchRespon
 	if out.RequestID != requestID {
 		return models.InternalTransferBatchResult{}, &sdkerrors.ResponseContractError{Operation: "GetInternalTransferBatch", Msg: fmt.Sprintf("reply names batch %q, not %q", out.RequestID, requestID)}
 	}
+	return out, nil
+}
+
+// InternalTransferBatchFromGetByKey decodes a GetInternalTransferBatch reply
+// to a read by idempotency key. BATCH_ABANDONED is Status "abandoned" with no
+// RequestID, no legs and no RequestHash. Any other reply is the batch stored
+// under the key, decoded with the checks of InternalTransferBatchFromProto,
+// and carries the stored request's 32-byte RequestHash. A
+// *errors.ResponseContractError reports a reply that breaks the contract.
+func InternalTransferBatchFromGetByKey(msg *transferv1.GetInternalTransferBatchResponse) (models.InternalTransferBatchResult, error) {
+	const op = "GetInternalTransferBatch"
+	fail := func(format string, args ...any) (models.InternalTransferBatchResult, error) {
+		return models.InternalTransferBatchResult{}, &sdkerrors.ResponseContractError{Operation: op, Msg: fmt.Sprintf(format, args...)}
+	}
+	if msg.GetStatus() == transferv1.InternalTransferBatchStatus_BATCH_ABANDONED {
+		if msg.GetRequestId() != "" || len(msg.GetLegs()) != 0 || len(msg.GetRequestHash()) != 0 {
+			return fail("abandoned batch has request_id %q, %d leg results and a %d-byte request_hash", msg.GetRequestId(), len(msg.GetLegs()), len(msg.GetRequestHash()))
+		}
+		return models.InternalTransferBatchResult{Status: "abandoned", Legs: []models.InternalTransferBatchLegResult{}}, nil
+	}
+	out, err := internalTransferBatch(op, msg, -1)
+	if err != nil {
+		return out, err
+	}
+	if len(msg.GetRequestHash()) != sha256.Size {
+		return fail("batch read by key has a %d-byte request_hash, not %d", len(msg.GetRequestHash()), sha256.Size)
+	}
+	out.RequestHash = append([]byte(nil), msg.GetRequestHash()...)
 	return out, nil
 }
 

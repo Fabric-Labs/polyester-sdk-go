@@ -104,7 +104,9 @@ ledger.read.v1.BalanceSeries.asset_id	covered	models.BalanceHistorySeries.AssetI
 ledger.read.v1.BalanceSeries.balance	covered	models.BalanceHistorySeries.Balance
 ledger.read.v1.CreateStatementExportRequest.asset_id	covered	CreateStatementExportOptions.AssetID
 ledger.read.v1.CreateStatementExportRequest.end_time	covered	CreateStatementExportOptions.EndTime
+ledger.read.v1.CreateStatementExportRequest.format	covered	CreateStatementExportOptions.Format
 ledger.read.v1.CreateStatementExportRequest.idempotency_key	covered	CreateStatementExportOptions.IdempotencyKey
+ledger.read.v1.CreateStatementExportRequest.reporting_currency	covered	CreateStatementExportOptions.ReportingCurrency
 ledger.read.v1.CreateStatementExportRequest.start_time	covered	CreateStatementExportOptions.StartTime
 ledger.read.v1.CreateStatementExportRequest.subaccount_id	covered	CreateStatementExportOptions.Account, SubAccountID
 ledger.read.v1.CreateStatementExportRequest.type	covered	CreateStatementExportOptions.Type
@@ -130,9 +132,11 @@ ledger.read.v1.StatementExport.end_time	covered	models.StatementExport.EndTime
 ledger.read.v1.StatementExport.expires_at	covered	models.StatementExport.ExpiresAt
 ledger.read.v1.StatementExport.export_id	covered	models.StatementExport.ExportID
 ledger.read.v1.StatementExport.failure_reason	covered	models.StatementExport.FailureReason
+ledger.read.v1.StatementExport.format	covered	models.StatementExport.Format
 ledger.read.v1.StatementExport.idempotency_key	covered	models.StatementExport.IdempotencyKey
 ledger.read.v1.StatementExport.movements	covered	models.StatementExport.Movements
 ledger.read.v1.StatementExport.ready_at	covered	models.StatementExport.ReadyAt
+ledger.read.v1.StatementExport.reporting_currency	covered	models.StatementExport.ReportingCurrency
 ledger.read.v1.StatementExport.start_time	covered	models.StatementExport.StartTime
 ledger.read.v1.StatementExport.status	covered	models.StatementExport.Status
 ledger.read.v1.StatementExport.subaccount_id	covered	models.StatementExport.SubaccountID
@@ -243,11 +247,14 @@ ledger.read.v1.GetStatementExportDownloadUrlResponse.url	covered	models.Statemen
 ledger.read.v1.GetStatementExportDownloadUrlResponse.expires_at	covered	models.StatementExportDownloadURL.ExpiresAt
 ledger.read.v1.GetStatementExportDownloadUrlResponse.filename	covered	models.StatementExportDownloadURL.Filename
 transfer.v1.GetInternalTransferBatchRequest.request_id	covered	InternalTransfers.GetBatch requestID
-transfer.v1.GetInternalTransferBatchRequest.idempotency_key	omitted	reading a batch by the key CreateBatch sent is not wrapped: GetBatch reads it by request ID. Sending the same key and legs to CreateBatch again recovers the batch's stored outcome only while the caller may still move funds from every source account of the batch; a read by key needs instead the read permission on every source account
+transfer.v1.GetInternalTransferBatchRequest.idempotency_key	covered	InternalTransfers.GetBatchByKey idempotencyKey
 transfer.v1.GetInternalTransferBatchResponse.request_id	covered	models.InternalTransferBatchResult.RequestID
 transfer.v1.GetInternalTransferBatchResponse.status	covered	models.InternalTransferBatchResult.Status
 transfer.v1.GetInternalTransferBatchResponse.legs	covered	models.InternalTransferBatchResult.Legs
+transfer.v1.GetInternalTransferBatchRequest.expected_request_hash	covered	InternalTransfers.GetBatchByKey legs (codecs.InternalTransferBatchRequestHash)
+transfer.v1.GetInternalTransferBatchResponse.request_hash	covered	models.InternalTransferBatchResult.RequestHash
 transfer.v1.AbandonInternalTransferBatchRequest.idempotency_key	covered	InternalTransfers.AbandonBatch idempotencyKey
+transfer.v1.AbandonInternalTransferBatchRequest.expected_request_hash	covered	InternalTransfers.AbandonBatchMatching legs (codecs.InternalTransferBatchRequestHash)
 transfer.v1.AbandonInternalTransferBatchResponse.request_id	covered	models.InternalTransferBatchResult.RequestID
 transfer.v1.AbandonInternalTransferBatchResponse.status	covered	models.InternalTransferBatchResult.Status
 transfer.v1.AbandonInternalTransferBatchResponse.legs	covered	models.InternalTransferBatchResult.Legs

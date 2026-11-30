@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -105,6 +106,9 @@ func CheckContractString(msg proto.Message, field protoreflect.Name, value, labe
 	}
 	if rules.HasPattern() && !contractPattern(rules.GetPattern()).MatchString(value) {
 		return &errors.ValidationError{Msg: fmt.Sprintf("%s must match %s", label, rules.GetPattern())}
+	}
+	if in := rules.GetIn(); len(in) > 0 && !slices.Contains(in, value) {
+		return &errors.ValidationError{Msg: fmt.Sprintf("%s must be one of %q; got %q", label, in, value)}
 	}
 	return nil
 }

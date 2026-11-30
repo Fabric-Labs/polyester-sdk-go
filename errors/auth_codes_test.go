@@ -82,3 +82,19 @@ func TestTelegramAlertRefusals(t *testing.T) {
 		}
 	}
 }
+
+// A key scoped to a former trading bot's sub-account is refused for good:
+// the code reads back from every transport and is not retryable.
+func TestStrategyBotSubaccountKeyRefusedIsFinal(t *testing.T) {
+	for _, err := range []error{
+		&sdkerrors.APIError{Code: "AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED", Status: 412},
+		&sdkerrors.AuthError{Code: "STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED", Status: 412},
+	} {
+		if got := sdkerrors.AuthErrorCode(err); got != sdkerrors.AuthCodeStrategyBotSubaccountKeyRefused {
+			t.Fatalf("AuthErrorCode(%#v) = %q", err, got)
+		}
+		if sdkerrors.IsRetryable(err) {
+			t.Fatalf("%#v is retryable", err)
+		}
+	}
+}

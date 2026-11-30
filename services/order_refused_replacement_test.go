@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -38,8 +39,15 @@ const refusedReplacementReply = `{"order":{` +
 
 func newRefusedReplacementOrders(t *testing.T, wire string) *OrdersService {
 	t.Helper()
+	return newRefusedReplacementOrdersAnswering(t, wire, refusedReplacementReply, nil)
+}
+
+// newRefusedReplacementOrdersAnswering serves GetOrder with replyJSON and
+// records each request it receives in seen, when set.
+func newRefusedReplacementOrdersAnswering(t *testing.T, wire, replyJSON string, seen *[]*orders.GetOrderRequest) *OrdersService {
+	t.Helper()
 	var reply orders.GetOrderResponse
-	if err := protojson.Unmarshal([]byte(refusedReplacementReply), &reply); err != nil {
+	if err := protojson.Unmarshal([]byte(replyJSON), &reply); err != nil {
 		t.Fatal(err)
 	}
 	binary, err := proto.Marshal(&reply)
@@ -48,9 +56,19 @@ func newRefusedReplacementOrders(t *testing.T, wire string) *OrdersService {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc(ordersv1connect.OrdersReadServiceGetOrderProcedure, func(w http.ResponseWriter, r *http.Request) {
+		if seen != nil {
+			body, _ := io.ReadAll(r.Body)
+			req := &orders.GetOrderRequest{}
+			if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+				_ = protojson.Unmarshal(body, req)
+			} else {
+				_ = proto.Unmarshal(body, req)
+			}
+			*seen = append(*seen, req)
+		}
 		if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(refusedReplacementReply))
+			_, _ = w.Write([]byte(replyJSON))
 			return
 		}
 		w.Header().Set("Content-Type", "application/proto")
@@ -116,6 +134,32 @@ func TestGetOrderDecodesARefusedBatchReplacementWithoutTerms(t *testing.T) {
 				if strings.Contains(string(encoded), `"`+key+`"`) {
 					t.Errorf("JSON %s carries %q, want it omitted", encoded, key)
 				}
+			}
+		})
+	}
+}
+
+// Read by the client order ID a refused batch item named, GetOrder answers the
+// same REJECTED placeholder for 60 seconds, its client order ID set and its
+// pair 0. Orders.Get sends the client order ID and decodes the placeholder
+// without a pair, as it does for the read by order ID.
+func TestGetOrderByClientOrderIDDecodesARefusedBatchReplacement(t *testing.T) {
+	byClientID := strings.Replace(refusedReplacementReply, `"version":1,`, `"version":1,"clientOrderId":"succ-1",`, 1)
+	for _, wire := range []string{"binary", "json"} {
+		t.Run(wire, func(t *testing.T) {
+			var seen []*orders.GetOrderRequest
+			svc := newRefusedReplacementOrdersAnswering(t, wire, byClientID, &seen)
+			got, err := svc.Get(context.Background(), nil, models.OrderKeyByClientID("succ-1"), nil, false, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(seen) != 1 || seen[0].GetClientOrderId() != "succ-1" || seen[0].GetOrderId() != 0 {
+				t.Fatalf("requests = %v, want one read by client order ID", seen)
+			}
+			o := got.Order
+			if o == nil || o.Status != "rejected" || o.ClientOrderID != "succ-1" || o.SymbolID != 0 ||
+				o.BatchRequestID != codecs.FormatID(2001504781434687001) || o.Version != 1 {
+				t.Fatalf("order = %+v", o)
 			}
 		})
 	}
