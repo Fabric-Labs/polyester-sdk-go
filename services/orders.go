@@ -894,7 +894,9 @@ func (s *OrdersService) Subscribe(ctx context.Context, accountID any) (*realtime
 // and compare its trades to CumQty. Each poll reads every execution page, and
 // the result carries the order, trades and transfers of the last poll with
 // that read's ExecutionsComplete. A settlement leg listed on several pages,
-// because its match's fills span them, is returned once (by tx_id).
+// because its match's fills span them, is returned once, by its leg key
+// (TxID, AccountCode, IsDebit): legs that share a TxID but differ in
+// AccountCode or IsDebit are different legs and are all returned.
 //
 // The timeout bounds the whole wait, page reads included: a read still in
 // flight when it passes is abandoned, a read that finishes after it is no
