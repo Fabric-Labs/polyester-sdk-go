@@ -957,7 +957,10 @@ func readUnavailable(err error) bool {
 // the live view, then OrderUnit changes, plus OrderStale, OrderStreamDisconnected
 // and OrderStreamError. Orders decode to the same models.Order as the order
 // reads; keep the copy with the higher Version. Gaps, expiring tokens and
-// reconnects resume from the last applied position.
+// reconnects resume from the last applied position. Live events are shared by
+// every subscription of the same account, nested values included: treat them
+// as read-only, and copy every nested value you change, not only the slice
+// (slices.Clone(e.Orders) is shallow; see realtime.OrderStreamEvent).
 func (s *OrdersService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.OrderStreamEvent], error) {
 	if err := requireRealtime(s.realtime); err != nil {
 		return nil, err

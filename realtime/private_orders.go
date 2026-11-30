@@ -18,7 +18,6 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	privatewsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/privatews/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
-	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
@@ -128,13 +127,15 @@ type orderStreamSub struct {
 	cursor  string
 	staging bool
 	staged  []*orderv1.Order
-	// orders is the live view as last applied, for consumers that join
-	// later; nil before the first snapshot.
-	orders      map[uint64]models.Order
+	// orders is the live view as last applied, as the server sent it, for
+	// consumers that join later; nil before the first snapshot. Each joining
+	// consumer gets its own decode, so no consumer's edits reach another.
+	orders      map[uint64]*orderv1.Order
 	state       subState
 	stale       bool
 	staleReason string
-	// staleOrderIDs are the orders an order_unavailable names.
+	// staleOrderIDs are the orders an order_unavailable names. Each
+	// OrderStale gets its own copy.
 	staleOrderIDs []string
 	// ready: the server subscription reached the account's read boundary
 	// sampled at subscribe. Reset with every new server subscription.
@@ -244,29 +245,32 @@ func (p *privateOrderStream) catchUp(s *orderStreamSub, c *orderConsumer) {
 
 func (p *privateOrderStream) deliverCached(s *orderStreamSub, c *orderConsumer) {
 	if s.orders != nil {
-		// The cached orders were scaled with what the catalogs knew when they
-		// arrived. Attach the scales known now, so a consumer joining after
-		// the catalogs loaded gets them; a pair still unknown stays unscaled.
-		for id, order := range s.orders {
-			s.orders[id] = decode.ScaleOrder(order, p.cfg.quantityScales)
+		// Each order decoded when it arrived, so this decode cannot fail.
+		orders, err := decode.OrdersFromProto(sortedOrders(s.orders))
+		if err != nil {
+			p.offer(s, c, OrderStreamError{Err: &sdkerrors.RealtimeError{Msg: "private order stream: " + err.Error(), Err: err}})
+		} else {
+			// The scales known now, so a consumer joining after the catalogs
+			// loaded gets them; a pair still unknown stays unscaled.
+			decode.ScaleOrders(orders, p.cfg.quantityScales)
+			p.offer(s, c, OrderSnapshot{Orders: orders})
 		}
-		p.offer(s, c, OrderSnapshot{Orders: sortedOrders(s.orders)})
 	}
 	if s.ready {
 		p.offer(s, c, OrderReady{})
 	}
 	if s.stale {
-		p.offer(s, c, OrderStale{Stale: true, Reason: s.staleReason, OrderIDs: s.staleOrderIDs})
+		p.offer(s, c, OrderStale{Stale: true, Reason: s.staleReason, OrderIDs: slices.Clone(s.staleOrderIDs)})
 	}
 }
 
-func sortedOrders(orders map[uint64]models.Order) []models.Order {
+func sortedOrders(orders map[uint64]*orderv1.Order) []*orderv1.Order {
 	ids := make([]uint64, 0, len(orders))
 	for id := range orders {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	out := make([]models.Order, 0, len(ids))
+	out := make([]*orderv1.Order, 0, len(ids))
 	for _, id := range ids {
 		out = append(out, orders[id])
 	}
@@ -817,9 +821,9 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 		s.cursor = frame.SnapshotEnd.GetCursor()
 		s.retries = 0
 		decode.ScaleOrders(orders, p.cfg.quantityScales)
-		s.orders = make(map[uint64]models.Order, len(orders))
-		for i, order := range staged {
-			s.orders[order.GetOrderId()] = orders[i]
+		s.orders = make(map[uint64]*orderv1.Order, len(staged))
+		for _, order := range staged {
+			s.orders[order.GetOrderId()] = order
 		}
 		p.deliver(s, OrderSnapshot{Orders: orders})
 	case *privatewsv1.ServerMessage_Unit:
@@ -840,8 +844,8 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 		decode.ScaleOrderUnitEvents(events, p.cfg.quantityScales)
 		removed := make([]string, 0, len(unit.GetRemovedOrderIds()))
 		if s.orders != nil {
-			for i, order := range unit.GetOrders() {
-				s.orders[order.GetOrderId()] = orders[i]
+			for _, order := range unit.GetOrders() {
+				s.orders[order.GetOrderId()] = order
 			}
 		}
 		for _, id := range unit.GetRemovedOrderIds() {
@@ -877,7 +881,7 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 		for _, id := range frame.Unavailable.GetOrderIds() {
 			s.staleOrderIDs = append(s.staleOrderIDs, codecs.FormatUint64ID(id))
 		}
-		p.deliver(s, OrderStale{Stale: true, Reason: s.staleReason, OrderIDs: s.staleOrderIDs})
+		p.deliver(s, OrderStale{Stale: true, Reason: s.staleReason, OrderIDs: slices.Clone(s.staleOrderIDs)})
 	case *privatewsv1.ServerMessage_Available:
 		s.stale = false
 		s.staleReason = ""
