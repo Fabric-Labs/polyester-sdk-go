@@ -36,6 +36,10 @@ func (s *AddressBookService) ListBooks(ctx context.Context) (models.AddressBooks
 // a sub-account's; without it the read is refused with permission_denied
 // (AUTH_SUBACCOUNT_ACCESS_DENIED). The other reads of this service follow the
 // same rule.
+//
+// kind (external or external_chain, internal or internal_account) filters the
+// entries; nil lists every kind. A supplied kind that names none, "" included,
+// is refused with *errors.ValidationError before sending.
 func (s *AddressBookService) ListEntries(ctx context.Context, account AccountScope, subAccountID, kind *string, limit int, pageToken *string) (models.AddressBookEntriesList, error) {
 	parsedLimit, err := PaginationLimitOrDefault(limit, 50, "limit")
 	if err != nil {
@@ -48,7 +52,7 @@ func (s *AddressBookService) ListEntries(ctx context.Context, account AccountSco
 	if err := s.scoped.ApplyOptionalSubaccountID(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.AddressBookEntriesList{}, err
 	}
-	if kind != nil && *kind != "" {
+	if kind != nil {
 		if req.Kind, err = codecs.AddressBookEntryKindFromLabel(*kind); err != nil {
 			return models.AddressBookEntriesList{}, err
 		}
@@ -59,6 +63,9 @@ func (s *AddressBookService) ListEntries(ctx context.Context, account AccountSco
 	return UnaryAuthDecoded(ctx, s.transport, s.client().ListAddressBookEntries, req, decode.ListEntriesFromProto)
 }
 
+// ListTransferCounterparties lists recent transfer counterparties. direction
+// and kind filter them; nil leaves a filter out. A supplied value that names
+// none, "" included, is refused with *errors.ValidationError before sending.
 func (s *AddressBookService) ListTransferCounterparties(ctx context.Context, account AccountScope, subAccountID *string, direction, kind *string, limit int) (models.TransferCounterpartiesList, error) {
 	parsedLimit, err := PaginationLimitOrDefault(limit, 50, "limit")
 	if err != nil {
@@ -71,12 +78,12 @@ func (s *AddressBookService) ListTransferCounterparties(ctx context.Context, acc
 	if err := s.scoped.ApplyOptionalSubaccountID(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.TransferCounterpartiesList{}, err
 	}
-	if direction != nil && *direction != "" {
+	if direction != nil {
 		if req.Direction, err = codecs.TransferCounterpartyDirectionFromLabel(*direction); err != nil {
 			return models.TransferCounterpartiesList{}, err
 		}
 	}
-	if kind != nil && *kind != "" {
+	if kind != nil {
 		if req.Kind, err = codecs.AddressBookEntryKindFromLabel(*kind); err != nil {
 			return models.TransferCounterpartiesList{}, err
 		}

@@ -488,6 +488,10 @@ func (s *TriggersService) Modify(ctx context.Context, account AccountScope, trig
 	return UnaryAuthDecoded(ctx, s.transport, s.client().ModifyTrigger, req, decode.TriggerMutationFromModify)
 }
 
+// ListEvents lists a trigger's events, newest first. eventType (fired,
+// canceled, updated, failed, activated, armed or fire_refused) filters them;
+// nil lists every type. A supplied eventType that names none, "" included,
+// is refused with *errors.ValidationError before sending.
 func (s *TriggersService) ListEvents(ctx context.Context, account AccountScope, triggerID string, subAccountID *string, limit int, eventType *string, pageToken *string) (models.TriggerEventsList, error) {
 	id, err := codecs.IDToInt(triggerID, "trigger_id")
 	if err != nil {
@@ -510,7 +514,7 @@ func (s *TriggersService) ListEvents(ctx context.Context, account AccountScope, 
 	} else if parsed != nil {
 		req.SubaccountId = parsed
 	}
-	if eventType != nil && *eventType != "" {
+	if eventType != nil {
 		parsed, err := decode.TriggerEventTypeFromLabel(*eventType)
 		if err != nil {
 			return models.TriggerEventsList{}, err

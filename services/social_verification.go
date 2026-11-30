@@ -2,9 +2,11 @@ package services
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
+	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1/authv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
@@ -23,19 +25,37 @@ func (s *SocialVerificationService) client() authv1connect.SocialVerificationSer
 	return authv1connect.NewSocialVerificationServiceClient(s.transport.HTTP, s.transport.Config.APIURL, s.transport.ConnectOptions(true)...)
 }
 
-func startSocialVerificationRequest(provider, method, handle string) *authv1.StartSocialVerificationRequest {
-	return &authv1.StartSocialVerificationRequest{Provider: providerEnum(provider), Method: methodEnum(method), Handle: handle}
+func startSocialVerificationRequest(provider, method, handle string) (*authv1.StartSocialVerificationRequest, error) {
+	providerValue, err := providerEnum(provider)
+	if err != nil {
+		return nil, err
+	}
+	methodValue, err := methodEnum(method)
+	if err != nil {
+		return nil, err
+	}
+	return &authv1.StartSocialVerificationRequest{Provider: providerValue, Method: methodValue, Handle: handle}, nil
 }
 
+// Start begins verifying provider ("twitter", "discord" or "telegram").
+// method is "profile", "channel" or "dm", or "" for the server's default;
+// any other provider or method is refused before sending.
 func (s *SocialVerificationService) Start(ctx context.Context, provider, method, handle string) (models.ApiData, error) {
-	req := startSocialVerificationRequest(provider, method, handle)
+	req, err := startSocialVerificationRequest(provider, method, handle)
+	if err != nil {
+		return models.ApiData{}, err
+	}
 	return UnaryAuth(ctx, s.transport, s.client().StartSocialVerification, req, func(msg *authv1.StartSocialVerificationResponse) models.ApiData {
 		return decode.APIDataFromProtoMust(msg)
 	})
 }
 
 func (s *SocialVerificationService) MarkReady(ctx context.Context, provider string) (models.ApiData, error) {
-	req := &authv1.SocialVerificationReadyRequest{Provider: providerEnum(provider)}
+	providerValue, err := providerEnum(provider)
+	if err != nil {
+		return models.ApiData{}, err
+	}
+	req := &authv1.SocialVerificationReadyRequest{Provider: providerValue}
 	return UnaryAuth(ctx, s.transport, s.client().SocialVerificationReady, req, func(msg *authv1.SocialVerificationReadyResponse) models.ApiData {
 		return decode.APIDataFromProtoMust(msg)
 	})
@@ -50,34 +70,48 @@ func (s *SocialVerificationService) MarkReady(ctx context.Context, provider stri
 // account; it reads the link status only (provider, method, handle, status and
 // verified time), and every other field is empty.
 func (s *SocialVerificationService) Get(ctx context.Context, provider string) (models.ApiData, error) {
-	req := &authv1.GetSocialVerificationRequest{Provider: providerEnum(provider)}
+	providerValue, err := providerEnum(provider)
+	if err != nil {
+		return models.ApiData{}, err
+	}
+	req := &authv1.GetSocialVerificationRequest{Provider: providerValue}
 	return UnaryAuth(ctx, s.transport, s.client().GetSocialVerification, req, func(msg *authv1.GetSocialVerificationResponse) models.ApiData {
 		return decode.APIDataFromProtoMust(msg)
 	})
 }
 
-func providerEnum(v string) authv1.SocialProvider {
+// providerEnum reads a provider, in any case. Any other value, "" included,
+// is refused: the unspecified provider names no verification.
+func providerEnum(v string) (authv1.SocialProvider, error) {
 	switch strings.ToLower(v) {
 	case "twitter":
-		return authv1.SocialProvider_TWITTER
+		return authv1.SocialProvider_TWITTER, nil
 	case "discord":
-		return authv1.SocialProvider_DISCORD
+		return authv1.SocialProvider_DISCORD, nil
 	case "telegram":
-		return authv1.SocialProvider_TELEGRAM
+		return authv1.SocialProvider_TELEGRAM, nil
 	default:
-		return authv1.SocialProvider_PROVIDER_UNSPECIFIED
+		return authv1.SocialProvider_PROVIDER_UNSPECIFIED, &errors.ValidationError{
+			Msg: "provider must be twitter, discord or telegram; got " + strconv.Quote(v),
+		}
 	}
 }
 
-func methodEnum(v string) authv1.SocialVerificationMethod {
+// methodEnum reads a verification method, in any case; "" leaves it to the
+// server's default. Any other value is refused, never sent as unspecified.
+func methodEnum(v string) (authv1.SocialVerificationMethod, error) {
 	switch strings.ToLower(v) {
+	case "":
+		return authv1.SocialVerificationMethod_METHOD_UNSPECIFIED, nil
 	case "profile":
-		return authv1.SocialVerificationMethod_METHOD_PROFILE
+		return authv1.SocialVerificationMethod_METHOD_PROFILE, nil
 	case "channel":
-		return authv1.SocialVerificationMethod_METHOD_CHANNEL
+		return authv1.SocialVerificationMethod_METHOD_CHANNEL, nil
 	case "dm":
-		return authv1.SocialVerificationMethod_METHOD_DM
+		return authv1.SocialVerificationMethod_METHOD_DM, nil
 	default:
-		return authv1.SocialVerificationMethod_METHOD_UNSPECIFIED
+		return authv1.SocialVerificationMethod_METHOD_UNSPECIFIED, &errors.ValidationError{
+			Msg: "method must be profile, channel or dm, or empty for the server default; got " + strconv.Quote(v),
+		}
 	}
 }
