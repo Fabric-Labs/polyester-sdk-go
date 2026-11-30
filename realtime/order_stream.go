@@ -13,12 +13,19 @@ import (
 
 // OrderStreamEvent is one delivery on an account's private order stream. It
 // is one of OrderStreamConnected, OrderStreamDisconnected, OrderSnapshot,
-// OrderReady, OrderUnit, OrderStale and OrderStreamError. Events are shared by every
-// subscription of the same account: their slices share one backing array and
-// an order's pointer fields point at the same structs, so a change one
-// consumer makes reaches the others. Treat them as read-only, and copy before
-// changing one (slices.Clone(e.Orders)). A subscription that joins later
-// starts from the stream's own copy, which no consumer's change reaches.
+// OrderReady, OrderUnit, OrderStale and OrderStreamError.
+//
+// Live events are shared: every subscription of the same account receives the
+// same event values as they are delivered. Their slices (Orders,
+// RemovedOrderIDs, Events, OrderIDs) share one backing array; each order's
+// fields and pointers (Lineage, AttachedRisk, Origin, FeeTotal, ...) point at
+// the same structs; the payloads of OrderUnit.Events (Order, Outcome) are
+// shared; and so is OrderStreamError.Err. A change one consumer makes reaches
+// the others. Treat events as read-only. To change one, copy the slice and
+// every nested value you change: slices.Clone(e.Orders) alone is a shallow
+// copy, and its orders still point at the shared structs. The catch-up a
+// subscription joining later starts from is decoded for it alone, so no
+// consumer's change reaches it.
 type OrderStreamEvent interface {
 	isOrderStreamEvent()
 }
@@ -114,8 +121,9 @@ func (OrderStreamError) isOrderStreamEvent()        {}
 // queue overflow, and every error also goes to the SetOnError callback.
 // Close or cancel ctx to stop.
 //
-// Every subscription of the same account receives the same event values:
-// treat them as read-only (see OrderStreamEvent).
+// Live events are shared by every subscription of the same account: treat
+// them as read-only, and copy every nested value you change, not only the
+// slice (see OrderStreamEvent).
 func (c *Client) SubscribeOrders(ctx context.Context, accountID string) (*Subscription[OrderStreamEvent], error) {
 	if c == nil {
 		return nil, &sdkerrors.RealtimeError{Msg: "Realtime client is not configured"}
