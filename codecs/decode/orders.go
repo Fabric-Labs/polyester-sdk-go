@@ -697,7 +697,7 @@ func ModifyOrderFromProto(msg *orderv1.ModifyOrderResponse) (models.ModifyOrderR
 		ActionTaken:  action,
 		OldOrderID:   codecs.FormatUint64ID(msg.GetOldOrderId()),
 		FinalOrderID: codecs.FormatUint64ID(msg.GetFinalOrderId()),
-		Code:         msg.GetCode(),
+		Code:         ordercode.FromName(msg.GetCode()),
 		TsNs:         pairedTsNs(msg.GetTsNs(), msg.GetTs()),
 		AttachedRiskTriggerIDs: attachedRiskTriggerIDs(
 			msg.TakeProfitTriggerId, msg.StopLossTriggerId, msg.TrailingStopTriggerId,
@@ -734,7 +734,7 @@ func ModifyOrderResultReadFromProto(msg *orderv1.GetModifyOrderResultResponse) (
 		out.Result = &models.ModifyOrderResult{
 			OldOrderID:   optionalID(result.GetOldOrderId()),
 			FinalOrderID: optionalID(result.GetFinalOrderId()),
-			Code:         result.GetCode(),
+			Code:         ordercode.FromName(result.GetCode()),
 			TsNs:         pairedTsNs(result.GetTsNs(), result.GetTs()),
 		}
 		return out, nil

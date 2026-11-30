@@ -461,7 +461,10 @@ type ModifyOrderResult struct {
 	ActionTaken  string `json:"action_taken,omitempty"`
 	OldOrderID   string `json:"old_order_id,omitempty"`
 	FinalOrderID string `json:"final_order_id,omitempty"`
-	Code         string `json:"code,omitempty"`
+	// Code names a rejected modification as every order path names a
+	// refusal: the full orders.v1 ErrorCode name (ERROR_CODE_MIN_QTY). A name
+	// this SDK does not know is kept as sent. Empty when it was applied.
+	Code string `json:"code,omitempty"`
 	// TsNs is the server's response time in nanoseconds since the Unix epoch:
 	// the contract's ts_ns, or ts when only that is sent; 0 when neither is.
 	TsNs uint64 `json:"ts_ns,omitempty"`

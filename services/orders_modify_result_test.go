@@ -104,11 +104,18 @@ func TestGetModifyResultPhases(t *testing.T) {
 		t.Fatalf("applied result = %+v", *r)
 	}
 
-	// A rejected modification is an answer too: no action, and its code.
-	svc, _ = newModifyResultService(t, answered(&orderv1.ModifyOrderResponse{Code: "MIN_QTY", TsNs: 5}))
-	got, err = svc.GetModifyResult(ctx, nil, "r-2", nil)
-	if err != nil || got.Phase != "answered" || got.Result == nil || got.Result.ActionTaken != "" || got.Result.Code != "MIN_QTY" || got.Result.OldOrderID != "" {
-		t.Fatalf("rejected = %+v, err = %v", got, err)
+	// A rejected modification is an answer too: no action, and its code,
+	// named as every order path names a refusal: the full ErrorCode name.
+	for sent, want := range map[string]string{
+		"MIN_QTY":                    "ERROR_CODE_MIN_QTY",
+		"ERROR_CODE_POST_ONLY_CROSS": "ERROR_CODE_POST_ONLY_CROSS",
+		"SOME_FUTURE_CODE":           "SOME_FUTURE_CODE",
+	} {
+		svc, _ = newModifyResultService(t, answered(&orderv1.ModifyOrderResponse{Code: sent, TsNs: 5}))
+		got, err = svc.GetModifyResult(ctx, nil, "r-2", nil)
+		if err != nil || got.Phase != "answered" || got.Result == nil || got.Result.ActionTaken != "" || got.Result.Code != want || got.Result.OldOrderID != "" {
+			t.Fatalf("rejected %q = %+v, err = %v, want code %q", sent, got, err, want)
+		}
 	}
 }
 
