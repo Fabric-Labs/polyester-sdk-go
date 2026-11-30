@@ -63,6 +63,15 @@ func TestInternalTransferBatchRequestHashNormalizesTheDestination(t *testing.T) 
 	if InternalTransferBatchRequestHash(address("0XABCDEF0123456789abcdef0123456789ABCDEF01")) == lower {
 		t.Fatal("text that is not a 0x address was lowercased")
 	}
+	// U+001C to U+001F are not Unicode whitespace: kept, never trimmed.
+	for _, kept := range []string{"\u001c", "\u001d", "\u001e", "\u001f"} {
+		if InternalTransferBatchRequestHash(address(kept+"0xabcdef0123456789abcdef0123456789abcdef01")) == lower {
+			t.Fatalf("%q was trimmed as whitespace", kept)
+		}
+	}
+	if InternalTransferBatchRequestHash(address("\u2028\u3000\u0085 0xabcdef0123456789abcdef0123456789abcdef01\u202f")) != lower {
+		t.Fatal("Unicode whitespace around the address was not trimmed")
+	}
 	if InternalTransferBatchRequestHash(address("Name.eth")) == InternalTransferBatchRequestHash(address("name.eth")) {
 		t.Fatal("non-address text was lowercased")
 	}
