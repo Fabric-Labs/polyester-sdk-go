@@ -1,6 +1,7 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	stderrors "errors"
 	"fmt"
@@ -229,7 +230,9 @@ func (s *InternalTransfersService) GetBatch(ctx context.Context, requestID strin
 // is true (ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH). Pass the legs in the
 // order CreateBatch was given them, with the same catalogs and default
 // sub-account. With nil legs it reads the batch unchecked; a non-nil slice is
-// refused before sending as CreateBatch refuses it.
+// refused before sending as CreateBatch refuses it. A checked read whose reply
+// names another fingerprint than the one sent is an
+// *errors.ResponseContractError: it never answers another request's batch.
 //
 // The key is scoped to the caller as CreateBatch scopes it: the API key. It
 // needs the read permission on every source account of the batch, not the
@@ -253,7 +256,19 @@ func (s *InternalTransfersService) GetBatchByKey(ctx context.Context, idempotenc
 		hash := codecs.InternalTransferBatchRequestHash(wire)
 		req.ExpectedRequestHash = hash[:]
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.client().GetInternalTransferBatch, req, decode.InternalTransferBatchFromGetByKey)
+	return UnaryAuthDecoded(ctx, s.transport, s.client().GetInternalTransferBatch, req, func(msg *transferv1.GetInternalTransferBatchResponse) (models.InternalTransferBatchResult, error) {
+		out, err := decode.InternalTransferBatchFromGetByKey(msg)
+		if err != nil {
+			return out, err
+		}
+		// A checked read answers only the batch of the request it named: a
+		// stored batch with another fingerprint is the server's
+		// BATCH_REQUEST_HASH_MISMATCH, never an answer.
+		if req.ExpectedRequestHash != nil && out.Status != "abandoned" && !bytes.Equal(out.RequestHash, req.ExpectedRequestHash) {
+			return models.InternalTransferBatchResult{}, &errors.ResponseContractError{Operation: "GetInternalTransferBatch", Msg: fmt.Sprintf("checked read answered request_hash %x, not the expected %x", out.RequestHash, req.ExpectedRequestHash)}
+		}
+		return out, nil
+	})
 }
 
 // AbandonBatch makes the absence of a batch under an idempotency key final,

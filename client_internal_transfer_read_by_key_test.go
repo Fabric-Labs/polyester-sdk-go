@@ -152,3 +152,21 @@ func TestInternalTransfersGetBatchByKeyChecks(t *testing.T) {
 		t.Fatal("a refused read was sent")
 	}
 }
+
+// A checked read (one sending expected_request_hash) whose reply carries
+// another 32-byte request_hash breaks the contract: it never answers another
+// batch's outcome. An unchecked read returns the stored hash as sent.
+func TestInternalTransfersGetBatchByKeyChecksTheReturnedFingerprint(t *testing.T) {
+	other := bytes.Repeat([]byte{0xab}, 32)
+	api := &contractAPI{batchRead: acceptedRead(other)}
+	client := newContractClient(t, api, nil)
+	_, err := client.InternalTransfers.GetBatchByKey(context.Background(), "rebalance-1", readByKeyLegs())
+	var contract *sdkerrors.ResponseContractError
+	if !stderrors.As(err, &contract) || sdkerrors.IsBatchRequestHashMismatch(err) {
+		t.Fatalf("checked read of another request's batch: err = %T %v, want a response contract error", err, err)
+	}
+	got, err := client.InternalTransfers.GetBatchByKey(context.Background(), "rebalance-1", nil)
+	if err != nil || !bytes.Equal(got.RequestHash, other) {
+		t.Fatalf("unchecked read = %+v, %v", got, err)
+	}
+}
