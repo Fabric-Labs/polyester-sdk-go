@@ -964,12 +964,25 @@ func (s *OrdersService) WaitForOrderTradesComplete(
 	}
 }
 
+// orderLegKey identifies a settlement leg: (tx_id, account_code, is_debit).
+type orderLegKey struct {
+	txID        string
+	accountCode int32
+	isDebit     bool
+}
+
+func legKeyOf(leg models.OrderTransfer) orderLegKey {
+	return orderLegKey{txID: leg.TxID, accountCode: leg.AccountCode, isDebit: leg.IsDebit}
+}
+
 // getOrderExecutionPages reads one order with every page of its execution
 // history and returns the order, the trades and transfers of all pages, and
 // the final page's ExecutionsComplete. A page lists the settlement legs of
 // the matches on it, so a match whose fills span pages repeats its legs: a
-// leg whose tx_id an earlier page listed is kept once, at its first position,
-// as the contract says to deduplicate them. A leg without a tx_id is kept.
+// leg whose leg key (tx_id, account_code, is_debit) an earlier page listed is
+// kept once, at its first position. Legs sharing a tx_id but differing in
+// account_code or is_debit are different legs and are all kept. A leg without
+// a tx_id is kept.
 func (s *OrdersService) getOrderExecutionPages(
 	ctx context.Context,
 	account AccountScope,
@@ -982,7 +995,7 @@ func (s *OrdersService) getOrderExecutionPages(
 	var transfers []models.OrderTransfer
 	var order *models.Order
 	requested := map[string]bool{}
-	settled := map[string]bool{}
+	settled := map[orderLegKey]bool{}
 	for {
 		page, err := s.Get(ctx, account, key, subAccountID, false, false, models.GetOrderOptions{
 			IncludeExecutionHistory: &includeHistory,
@@ -999,13 +1012,13 @@ func (s *OrdersService) getOrderExecutionPages(
 		}
 		trades = append(trades, page.Trades...)
 		for _, leg := range page.Transfers {
-			if leg.TxID == "" || !settled[leg.TxID] {
+			if leg.TxID == "" || !settled[legKeyOf(leg)] {
 				transfers = append(transfers, leg)
 			}
 		}
 		for _, leg := range page.Transfers {
 			if leg.TxID != "" {
-				settled[leg.TxID] = true
+				settled[legKeyOf(leg)] = true
 			}
 		}
 		if page.NextPageToken == "" {
