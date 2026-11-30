@@ -116,6 +116,8 @@ const (
 	// before any batch was submitted under it. Nothing moved under the key,
 	// and nothing ever will: submit the batch under a new idempotency key.
 	ErrorCode_ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED ErrorCode = 38
+	// The stored batch under the key has a different request fingerprint.
+	ErrorCode_ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH ErrorCode = 39
 )
 
 // Enum value maps for ErrorCode.
@@ -160,6 +162,7 @@ var (
 		36: "ERROR_CODE_DUST_CONVERSION_FAILED",
 		37: "ERROR_CODE_BATCH_TOO_MANY_SOURCES",
 		38: "ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED",
+		39: "ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                 0,
@@ -201,6 +204,7 @@ var (
 		"ERROR_CODE_DUST_CONVERSION_FAILED":      36,
 		"ERROR_CODE_BATCH_TOO_MANY_SOURCES":      37,
 		"ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED":   38,
+		"ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH": 39,
 	}
 )
 
@@ -1220,8 +1224,22 @@ type GetInternalTransferBatchRequest struct {
 	// account, or the API key. Reads the batch's stored outcome when its answer
 	// was lost.
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Optional SHA-256 fingerprint of the intended create request, used only
+	// with idempotency_key. A different stored request is refused with
+	// BATCH_REQUEST_HASH_MISMATCH. An abandoned key has no request to compare.
+	// To compute the 32 bytes before sending, hash the ASCII prefix
+	// "internal-transfer-atomic-batch:v1" followed by each leg in order.
+	// Encode all integers unsigned, 64-bit, big-endian. Append subaccount_id
+	// (0 if omitted), then the destination tag and value: 1 and the account
+	// ID, 2 and the subaccount ID, or 3, the UTF-8 byte length, and the
+	// address bytes. An unset destination contributes only tag 0. Trim
+	// surrounding Unicode whitespace from addresses; lowercase those matching
+	// ^0x[0-9a-fA-F]{40}$ and preserve other trimmed text. Finally append
+	// asset_id, amount_e18.hi and amount_e18.lo for that leg. Add no leg
+	// count, key, separators or other bytes.
+	ExpectedRequestHash []byte `protobuf:"bytes,3,opt,name=expected_request_hash,json=expectedRequestHash,proto3,oneof" json:"expected_request_hash,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetInternalTransferBatchRequest) Reset() {
@@ -1268,6 +1286,13 @@ func (x *GetInternalTransferBatchRequest) GetIdempotencyKey() string {
 	return ""
 }
 
+func (x *GetInternalTransferBatchRequest) GetExpectedRequestHash() []byte {
+	if x != nil {
+		return x.ExpectedRequestHash
+	}
+	return nil
+}
+
 // GetInternalTransferBatchResponse returns the batch's current outcome and
 // the state of every leg, as BatchCreateInternalTransfers answers them.
 type GetInternalTransferBatchResponse struct {
@@ -1277,7 +1302,10 @@ type GetInternalTransferBatchResponse struct {
 	// Outcome of the batch as a whole.
 	Status InternalTransferBatchStatus `protobuf:"varint,2,opt,name=status,proto3,enum=transfer.v1.InternalTransferBatchStatus" json:"status,omitempty"`
 	// One result per leg, in request order.
-	Legs          []*InternalTransferBatchLegResult `protobuf:"bytes,3,rep,name=legs,proto3" json:"legs,omitempty"`
+	Legs []*InternalTransferBatchLegResult `protobuf:"bytes,3,rep,name=legs,proto3" json:"legs,omitempty"`
+	// The stored create fingerprint, 32 bytes, for a batch read by key.
+	// Absent when reading by request ID or when the key is abandoned.
+	RequestHash   []byte `protobuf:"bytes,4,opt,name=request_hash,json=requestHash,proto3" json:"request_hash,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1333,6 +1361,13 @@ func (x *GetInternalTransferBatchResponse) GetLegs() []*InternalTransferBatchLeg
 	return nil
 }
 
+func (x *GetInternalTransferBatchResponse) GetRequestHash() []byte {
+	if x != nil {
+		return x.RequestHash
+	}
+	return nil
+}
+
 // AbandonInternalTransferBatchRequest names the idempotency key to abandon.
 type AbandonInternalTransferBatchRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1340,8 +1375,13 @@ type AbandonInternalTransferBatchRequest struct {
 	// BatchCreateInternalTransfers, scoped to the authenticated caller as that
 	// request scopes it: the session's account, or the API key.
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Optional 32-byte create fingerprint, computed as documented for
+	// GetInternalTransferBatchRequest.expected_request_hash. A different
+	// existing batch is refused with BATCH_REQUEST_HASH_MISMATCH and stays
+	// unchanged. An unused or already abandoned key answers BATCH_ABANDONED.
+	ExpectedRequestHash []byte `protobuf:"bytes,2,opt,name=expected_request_hash,json=expectedRequestHash,proto3,oneof" json:"expected_request_hash,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *AbandonInternalTransferBatchRequest) Reset() {
@@ -1379,6 +1419,13 @@ func (x *AbandonInternalTransferBatchRequest) GetIdempotencyKey() string {
 		return x.IdempotencyKey
 	}
 	return ""
+}
+
+func (x *AbandonInternalTransferBatchRequest) GetExpectedRequestHash() []byte {
+	if x != nil {
+		return x.ExpectedRequestHash
+	}
+	return nil
 }
 
 // AbandonInternalTransferBatchResponse is the key's current outcome: the
@@ -1692,21 +1739,29 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12@\n" +
 	"\x06status\x18\x02 \x01(\x0e2(.transfer.v1.InternalTransferBatchStatusR\x06status\x12?\n" +
-	"\x04legs\x18\x03 \x03(\v2+.transfer.v1.InternalTransferBatchLegResultR\x04legs\"\xb1\x01\n" +
+	"\x04legs\x18\x03 \x03(\v2+.transfer.v1.InternalTransferBatchLegResultR\x04legs\"\x84\x04\n" +
 	"\x1fGetInternalTransferBatchRequest\x125\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\x16\xbaH\x13r\x11\x18'2\r^[1-9][0-9]*$R\trequestId\x121\n" +
-	"\x0fidempotency_key\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\x0eidempotencyKey:$\xbaH!\"\x1f\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\x0eidempotencyKey\x12\x99\x01\n" +
+	"\x15expected_request_hash\x18\x03 \x01(\fB`\xbaH]\xba\x01Z\n" +
+	"\x16batch.fingerprint_size\x12.expected_request_hash must be exactly 32 bytes\x1a\x10size(this) == 32H\x00R\x13expectedRequestHash\x88\x01\x01:\xc0\x01\xbaH\xbc\x01\x1a\x98\x01\n" +
+	"(batch.expected_request_hash_requires_key\x121expected_request_hash requires an idempotency_key\x1a9!has(this.expected_request_hash) || this.request_id == ''\"\x1f\n" +
 	"\n" +
 	"request_id\n" +
-	"\x0fidempotency_key\x10\x01\"\xc4\x01\n" +
+	"\x0fidempotency_key\x10\x01B\x18\n" +
+	"\x16_expected_request_hash\"\xe7\x01\n" +
 	" GetInternalTransferBatchResponse\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12@\n" +
 	"\x06status\x18\x02 \x01(\x0e2(.transfer.v1.InternalTransferBatchStatusR\x06status\x12?\n" +
-	"\x04legs\x18\x03 \x03(\v2+.transfer.v1.InternalTransferBatchLegResultR\x04legs\"]\n" +
+	"\x04legs\x18\x03 \x03(\v2+.transfer.v1.InternalTransferBatchLegResultR\x04legs\x12!\n" +
+	"\frequest_hash\x18\x04 \x01(\fR\vrequestHash\"\x93\x02\n" +
 	"#AbandonInternalTransferBatchRequest\x126\n" +
-	"\x0fidempotency_key\x18\x01 \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01\x18\x80\x01R\x0eidempotencyKey\"\xc8\x01\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01\x18\x80\x01R\x0eidempotencyKey\x12\x99\x01\n" +
+	"\x15expected_request_hash\x18\x02 \x01(\fB`\xbaH]\xba\x01Z\n" +
+	"\x16batch.fingerprint_size\x12.expected_request_hash must be exactly 32 bytes\x1a\x10size(this) == 32H\x00R\x13expectedRequestHash\x88\x01\x01B\x18\n" +
+	"\x16_expected_request_hash\"\xc8\x01\n" +
 	"$AbandonInternalTransferBatchResponse\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12@\n" +
@@ -1727,8 +1782,7 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\vtransfer_id\x18\x02 \x01(\tR\n" +
 	"transferId\x12\x17\n" +
 	"\aflow_id\x18\x03 \x01(\tR\x06flowId\x12)\n" +
-	"\x11accepted_at_ts_ns\x18\x04 \x01(\x04R\x0eacceptedAtTsNs*\xf2\n" +
-	"\n" +
+	"\x11accepted_at_ts_ns\x18\x04 \x01(\x04R\x0eacceptedAtTsNs*\x9e\v\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_CODE_INSUFFICIENT_FUNDS\x10\x01\x12\x1e\n" +
@@ -1769,7 +1823,8 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\x1fERROR_CODE_DUST_BALANCE_CHANGED\x10#\x12%\n" +
 	"!ERROR_CODE_DUST_CONVERSION_FAILED\x10$\x12%\n" +
 	"!ERROR_CODE_BATCH_TOO_MANY_SOURCES\x10%\x12(\n" +
-	"$ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED\x10&*\xb5\x01\n" +
+	"$ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED\x10&\x12*\n" +
+	"&ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH\x10'*\xb5\x01\n" +
 	"\x16InternalTransferStatus\x12(\n" +
 	"$INTERNAL_TRANSFER_STATUS_UNSPECIFIED\x10\x00\x12%\n" +
 	"!INTERNAL_TRANSFER_STATUS_ACCEPTED\x10\x01\x12%\n" +
@@ -1884,6 +1939,8 @@ func file_transfer_v1_internal_transfer_proto_init() {
 		(*InternalTransferBatchLeg_DestinationSubaccountId)(nil),
 		(*InternalTransferBatchLeg_DestinationSmartAccountAddress)(nil),
 	}
+	file_transfer_v1_internal_transfer_proto_msgTypes[8].OneofWrappers = []any{}
+	file_transfer_v1_internal_transfer_proto_msgTypes[10].OneofWrappers = []any{}
 	file_transfer_v1_internal_transfer_proto_msgTypes[12].OneofWrappers = []any{
 		(*GetInternalTransferRequest_RequestId)(nil),
 		(*GetInternalTransferRequest_TransferId)(nil),

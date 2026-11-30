@@ -88,6 +88,60 @@ func (StatementExportType) EnumDescriptor() ([]byte, []int) {
 	return file_ledger_read_v1_statement_export_proto_rawDescGZIP(), []int{0}
 }
 
+// StatementExportFormat is the file format a statement export produces.
+type StatementExportFormat int32
+
+const (
+	// CSV in a request; never returned.
+	StatementExportFormat_STATEMENT_EXPORT_FORMAT_UNSPECIFIED StatementExportFormat = 0
+	// RFC 4180 CSV, for every type; see StatementExport.
+	StatementExportFormat_CSV StatementExportFormat = 1
+	// PDF, a printable account statement of at most 20,000 rows, for
+	// ACCOUNT_STATEMENT only; see StatementExport.
+	StatementExportFormat_PDF StatementExportFormat = 2
+)
+
+// Enum value maps for StatementExportFormat.
+var (
+	StatementExportFormat_name = map[int32]string{
+		0: "STATEMENT_EXPORT_FORMAT_UNSPECIFIED",
+		1: "CSV",
+		2: "PDF",
+	}
+	StatementExportFormat_value = map[string]int32{
+		"STATEMENT_EXPORT_FORMAT_UNSPECIFIED": 0,
+		"CSV":                                 1,
+		"PDF":                                 2,
+	}
+)
+
+func (x StatementExportFormat) Enum() *StatementExportFormat {
+	p := new(StatementExportFormat)
+	*p = x
+	return p
+}
+
+func (x StatementExportFormat) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (StatementExportFormat) Descriptor() protoreflect.EnumDescriptor {
+	return file_ledger_read_v1_statement_export_proto_enumTypes[1].Descriptor()
+}
+
+func (StatementExportFormat) Type() protoreflect.EnumType {
+	return &file_ledger_read_v1_statement_export_proto_enumTypes[1]
+}
+
+func (x StatementExportFormat) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use StatementExportFormat.Descriptor instead.
+func (StatementExportFormat) EnumDescriptor() ([]byte, []int) {
+	return file_ledger_read_v1_statement_export_proto_rawDescGZIP(), []int{1}
+}
+
 // StatementExportStatus is where a statement export is.
 type StatementExportStatus int32
 
@@ -143,11 +197,11 @@ func (x StatementExportStatus) String() string {
 }
 
 func (StatementExportStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_ledger_read_v1_statement_export_proto_enumTypes[1].Descriptor()
+	return file_ledger_read_v1_statement_export_proto_enumTypes[2].Descriptor()
 }
 
 func (StatementExportStatus) Type() protoreflect.EnumType {
-	return &file_ledger_read_v1_statement_export_proto_enumTypes[1]
+	return &file_ledger_read_v1_statement_export_proto_enumTypes[2]
 }
 
 func (x StatementExportStatus) Number() protoreflect.EnumNumber {
@@ -156,7 +210,7 @@ func (x StatementExportStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StatementExportStatus.Descriptor instead.
 func (StatementExportStatus) EnumDescriptor() ([]byte, []int) {
-	return file_ledger_read_v1_statement_export_proto_rawDescGZIP(), []int{1}
+	return file_ledger_read_v1_statement_export_proto_rawDescGZIP(), []int{2}
 }
 
 // StatementExportFailureReason is why a statement export failed.
@@ -169,13 +223,15 @@ const (
 	// the most one export reads. Every asset's movements count, even for an
 	// export limited to one asset: an entry is built from all of its ledger
 	// operation's movements before the asset's rows are selected. Split the
-	// period into shorter exports.
+	// period into shorter exports. A PDF export also fails so when its file
+	// would hold more than 20,000 rows, or more than a PDF can print: create
+	// a CSV export, or split the period.
 	StatementExportFailureReason_STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE StatementExportFailureReason = 1
 	// The file could not be produced in time. Create a new export.
 	StatementExportFailureReason_STATEMENT_EXPORT_FAILURE_REASON_UNAVAILABLE StatementExportFailureReason = 2
-	// A BALANCES export's period starts before the earliest instant whose
-	// balances the account history holds, which moved later after the export
-	// was created. history_available_from is that instant: create a new
+	// A BALANCES or PDF export's period starts before the earliest instant
+	// whose balances the account history holds, which moved later after the
+	// export was created. history_available_from is that instant: create a new
 	// export that starts at or after it.
 	StatementExportFailureReason_STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE StatementExportFailureReason = 3
 )
@@ -207,11 +263,11 @@ func (x StatementExportFailureReason) String() string {
 }
 
 func (StatementExportFailureReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_ledger_read_v1_statement_export_proto_enumTypes[2].Descriptor()
+	return file_ledger_read_v1_statement_export_proto_enumTypes[3].Descriptor()
 }
 
 func (StatementExportFailureReason) Type() protoreflect.EnumType {
-	return &file_ledger_read_v1_statement_export_proto_enumTypes[2]
+	return &file_ledger_read_v1_statement_export_proto_enumTypes[3]
 }
 
 func (x StatementExportFailureReason) Number() protoreflect.EnumNumber {
@@ -220,11 +276,12 @@ func (x StatementExportFailureReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StatementExportFailureReason.Descriptor instead.
 func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
-	return file_ledger_read_v1_statement_export_proto_rawDescGZIP(), []int{2}
+	return file_ledger_read_v1_statement_export_proto_rawDescGZIP(), []int{3}
 }
 
 // StatementExport is a whole-period account statement, ledger or balances
-// file produced in the background as one CSV file.
+// file produced in the background as one CSV file, or an account statement
+// as one PDF file (format).
 //
 // The file is RFC 4180 CSV in UTF-8 with CRLF line endings: the header row,
 // then the rows of the period up to complete_through. ACCOUNT_STATEMENT and
@@ -325,15 +382,49 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 // Amounts are exact decimal strings with up to 18 fractional digits and no
 // trailing zeros.
 //
+// An export created with reporting_currency also values every row in that
+// currency, with columns appended after the type's own, in order:
+//   - ACCOUNT_STATEMENT: `reporting_currency`, `price`, `value`, `fee_value`,
+//     `price_time`. `value` is `amount` and `fee_value` is `fee` at `price`,
+//     the asset's price at the entry's time.
+//   - LEDGER: `reporting_currency`, `price`, `value`, `price_time`. `value` is
+//     `amount` at `price`, the asset's price at the movement's time.
+//   - BALANCES: `reporting_currency`, `opening_price`, `opening_value`,
+//     `credits_value`, `debits_value`, `closing_price`, `closing_value`,
+//     `revaluation`, `opening_price_time`, `closing_price_time`.
+//     `opening_value` is `opening_balance` at `opening_price`, the asset's
+//     price at start_time, and `closing_value` is `closing_balance` at
+//     `closing_price`, its price at complete_through. `credits_value` and
+//     `debits_value` are the sums of `value` over the LEDGER file's credit and
+//     debit rows of that bucket and asset, `debits_value` as a positive
+//     amount. `revaluation` is the change in value from price moves, so every
+//     row reconciles: `closing_value` equals `opening_value` plus
+//     `credits_value` minus `debits_value` plus `revaluation`.
+//
+// `reporting_currency` is the currency, `USD`, on every row. A price is the
+// asset's index price in that currency for the minute holding the instant:
+// the close of the latest index price minute ending at or before the
+// instant, at most 24 hours old, as an exact decimal. Its time, in
+// `price_time`, `opening_price_time` or `closing_price_time`, is the end of
+// that minute, RFC 3339 in UTC with microseconds; for a price made of two
+// index prices, such as an asset's USDT price times the USDT price in USD,
+// it is the older one's. A value is the amount times the price rounded once
+// to 18 fractional digits: down, or away from zero for a negative amount.
+// When the asset has no price at the instant, its price, value and time are
+// empty, never zero, and so are the sums and the revaluation that include
+// it; a zero amount still values at `0`.
+//
 // A READY file downloads in one of two ways:
 //   - StatementExportService.GetStatementExportDownloadUrl returns a URL valid
 //     for 60 seconds from signing that needs no credentials, so a browser can
 //     save the file straight to disk.
 //   - An authenticated `GET /v1/statements/exports/{exportId}/file` returns the
-//     file as `text/csv` and supports HTTP `Range` requests.
+//     file as `text/csv`, or `application/pdf` for a PDF, and supports HTTP
+//     `Range` requests.
 //
 // Both save the file as `account-statement-<exportId>.csv`,
-// `ledger-<exportId>.csv` or `balances-<exportId>.csv`, by type. Before the file is READY
+// `ledger-<exportId>.csv` or `balances-<exportId>.csv`, by type, or
+// `account-statement-<exportId>.pdf` for a PDF. Before the file is READY
 // both answer FAILED_PRECONDITION with STATEMENT_EXPORT_NOT_READY, REST
 // `409 Conflict`; a FAILED export answers STATEMENT_EXPORT_FAILED, REST `409`;
 // an EXPIRED export, or a file already deleted, answers
@@ -345,6 +436,23 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 // PERMISSION_DENIED` for an API key without READ_STATEMENTS, `404 NOT_FOUND`
 // for an export the caller cannot read, and `503 UPSTREAM_ERROR`, with
 // `Retry-After`, when the request can be retried.
+//
+// A PDF file (format PDF) is an ACCOUNT_STATEMENT as a printable statement.
+// Its movements are the rows of the CSV file of the same export, in the same
+// order: each row's time to the second, type, account bucket, asset, amount,
+// fee and balance, with `entry_id` as its reference, and with the row's price
+// and value when the export has a reporting_currency. A balance summary comes
+// first: the BALANCES rows of the same period, each account bucket and asset
+// with its opening balance, its closing balance and the change between them,
+// and with their prices and values when the export has a reporting_currency.
+// The summary's totals are empty when an asset has no price, never a sum of
+// the priced assets only. The statement names the account by its public
+// account ID, and its subaccount by its public subaccount ID. A PDF period
+// must start inside the account history, as a BALANCES period must. A PDF
+// file holds at most 20,000 rows: an export with more fails with
+// STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE, and a CSV export, or a shorter
+// period, gets its rows. An export's PDF file is the same bytes whenever it is
+// produced.
 //
 // An export belongs to the root account whose session or API key created it.
 // Any session or API key of that root that may read the export's account can
@@ -387,14 +495,20 @@ type StatementExport struct {
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Why the export FAILED; unspecified otherwise.
 	FailureReason StatementExportFailureReason `protobuf:"varint,14,opt,name=failure_reason,json=failureReason,proto3,enum=ledger.read.v1.StatementExportFailureReason" json:"failure_reason,omitempty"`
+	// File format the export produces, as requested: CSV or PDF; CSV for an
+	// export created without one.
+	Format StatementExportFormat `protobuf:"varint,18,opt,name=format,proto3,enum=ledger.read.v1.StatementExportFormat" json:"format,omitempty"`
 	// Kind of file the export produces, as requested.
 	Type StatementExportType `protobuf:"varint,15,opt,name=type,proto3,enum=ledger.read.v1.StatementExportType" json:"type,omitempty"`
 	// Earliest instant whose balances the account history holds, which a
-	// BALANCES export's period must start at or after. Set only when
+	// BALANCES or PDF export's period must start at or after. Set only when
 	// failure_reason is STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE.
 	HistoryAvailableFrom *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=history_available_from,json=historyAvailableFrom,proto3" json:"history_available_from,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Reporting currency the file's rows are valued in, as requested: `USD`,
+	// or empty for none.
+	ReportingCurrency string `protobuf:"bytes,17,opt,name=reporting_currency,json=reportingCurrency,proto3" json:"reporting_currency,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *StatementExport) Reset() {
@@ -525,6 +639,13 @@ func (x *StatementExport) GetFailureReason() StatementExportFailureReason {
 	return StatementExportFailureReason_STATEMENT_EXPORT_FAILURE_REASON_UNSPECIFIED
 }
 
+func (x *StatementExport) GetFormat() StatementExportFormat {
+	if x != nil {
+		return x.Format
+	}
+	return StatementExportFormat_STATEMENT_EXPORT_FORMAT_UNSPECIFIED
+}
+
 func (x *StatementExport) GetType() StatementExportType {
 	if x != nil {
 		return x.Type
@@ -537,6 +658,13 @@ func (x *StatementExport) GetHistoryAvailableFrom() *timestamppb.Timestamp {
 		return x.HistoryAvailableFrom
 	}
 	return nil
+}
+
+func (x *StatementExport) GetReportingCurrency() string {
+	if x != nil {
+		return x.ReportingCurrency
+	}
+	return ""
 }
 
 // CreateStatementExportRequest asks for a whole-period account statement,
@@ -563,12 +691,22 @@ type CreateStatementExportRequest struct {
 	// key returns the same export; the same key with different request fields
 	// is refused.
 	IdempotencyKey string `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// File format to produce: CSV when unset, or PDF for an ACCOUNT_STATEMENT;
+	// PDF with another type is INVALID_ARGUMENT. A PDF file holds at most
+	// 20,000 rows, and an export with more fails with
+	// STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE; its period must start inside
+	// the account history, as a BALANCES period must. See StatementExport.
+	Format StatementExportFormat `protobuf:"varint,8,opt,name=format,proto3,enum=ledger.read.v1.StatementExportFormat" json:"format,omitempty"`
 	// Kind of file to produce; required. Every type has the same period,
 	// asset filter, limits and lifecycle; a BALANCES period must also start
 	// inside the account history.
-	Type          StatementExportType `protobuf:"varint,6,opt,name=type,proto3,enum=ledger.read.v1.StatementExportType" json:"type,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Type StatementExportType `protobuf:"varint,6,opt,name=type,proto3,enum=ledger.read.v1.StatementExportType" json:"type,omitempty"`
+	// Optional reporting currency to value every row in: `USD`, or empty for
+	// none. With it, the file also shows each row's prices and values in that
+	// currency; see StatementExport. Any other currency is INVALID_ARGUMENT.
+	ReportingCurrency string `protobuf:"bytes,7,opt,name=reporting_currency,json=reportingCurrency,proto3" json:"reporting_currency,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CreateStatementExportRequest) Reset() {
@@ -636,11 +774,25 @@ func (x *CreateStatementExportRequest) GetIdempotencyKey() string {
 	return ""
 }
 
+func (x *CreateStatementExportRequest) GetFormat() StatementExportFormat {
+	if x != nil {
+		return x.Format
+	}
+	return StatementExportFormat_STATEMENT_EXPORT_FORMAT_UNSPECIFIED
+}
+
 func (x *CreateStatementExportRequest) GetType() StatementExportType {
 	if x != nil {
 		return x.Type
 	}
 	return StatementExportType_STATEMENT_EXPORT_TYPE_UNSPECIFIED
+}
+
+func (x *CreateStatementExportRequest) GetReportingCurrency() string {
+	if x != nil {
+		return x.ReportingCurrency
+	}
+	return ""
 }
 
 // CreateStatementExportResponse is the created or existing export.
@@ -843,7 +995,7 @@ type GetStatementExportDownloadUrlResponse struct {
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Name the download saves the file as, `account-statement-<exportId>.csv`,
 	// `ledger-<exportId>.csv` or `balances-<exportId>.csv`, by the export's
-	// type.
+	// type, or `account-statement-<exportId>.pdf` for a PDF.
 	Filename      string `protobuf:"bytes,3,opt,name=filename,proto3" json:"filename,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1139,7 +1291,7 @@ var File_ledger_read_v1_statement_export_proto protoreflect.FileDescriptor
 
 const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\n" +
-	"%ledger/read/v1/statement_export.proto\x12\x0eledger.read.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xe7\x06\n" +
+	"%ledger/read/v1/statement_export.proto\x12\x0eledger.read.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xd5\a\n" +
 	"\x0fStatementExport\x12\x1b\n" +
 	"\texport_id\x18\x01 \x01(\x06R\bexportId\x12(\n" +
 	"\rsubaccount_id\x18\x02 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x129\n" +
@@ -1158,19 +1310,24 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\bready_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\areadyAt\x129\n" +
 	"\n" +
 	"expires_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12S\n" +
-	"\x0efailure_reason\x18\x0e \x01(\x0e2,.ledger.read.v1.StatementExportFailureReasonR\rfailureReason\x127\n" +
+	"\x0efailure_reason\x18\x0e \x01(\x0e2,.ledger.read.v1.StatementExportFailureReasonR\rfailureReason\x12=\n" +
+	"\x06format\x18\x12 \x01(\x0e2%.ledger.read.v1.StatementExportFormatR\x06format\x127\n" +
 	"\x04type\x18\x0f \x01(\x0e2#.ledger.read.v1.StatementExportTypeR\x04type\x12P\n" +
-	"\x16history_available_from\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x14historyAvailableFromB\x10\n" +
-	"\x0e_subaccount_id\"\xe2\x04\n" +
+	"\x16history_available_from\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x14historyAvailableFrom\x12-\n" +
+	"\x12reporting_currency\x18\x11 \x01(\tR\x11reportingCurrencyB\x10\n" +
+	"\x0e_subaccount_id\"\xf2\x06\n" +
 	"\x1cCreateStatementExportRequest\x128\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\fsubaccountId\x88\x01\x01\x12A\n" +
 	"\n" +
 	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tstartTime\x12=\n" +
 	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\aendTime\x12\x19\n" +
 	"\basset_id\x18\x04 \x01(\rR\aassetId\x12I\n" +
-	"\x0fidempotency_key\x18\x05 \x01(\tB \xbaH\x1d\xc8\x01\x01r\x18\x10\x01\x18@2\x12^[A-Za-z0-9._:-]+$R\x0eidempotencyKey\x12D\n" +
-	"\x04type\x18\x06 \x01(\x0e2#.ledger.read.v1.StatementExportTypeB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04type:\xc7\x01\xbaH\xc3\x01\x1a\xc0\x01\n" +
-	"$create_statement_export.period_valid\x12?end_time must be after start_time and at most 366 days after it\x1aWthis.end_time > this.start_time && this.end_time - this.start_time <= duration('8784h')B\x10\n" +
+	"\x0fidempotency_key\x18\x05 \x01(\tB \xbaH\x1d\xc8\x01\x01r\x18\x10\x01\x18@2\x12^[A-Za-z0-9._:-]+$R\x0eidempotencyKey\x12G\n" +
+	"\x06format\x18\b \x01(\x0e2%.ledger.read.v1.StatementExportFormatB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06format\x12D\n" +
+	"\x04type\x18\x06 \x01(\x0e2#.ledger.read.v1.StatementExportTypeB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04type\x12;\n" +
+	"\x12reporting_currency\x18\a \x01(\tB\f\xbaH\tr\aR\x00R\x03USDR\x11reportingCurrency:\xd1\x02\xbaH\xcd\x02\x1a\xc0\x01\n" +
+	"$create_statement_export.period_valid\x12?end_time must be after start_time and at most 366 days after it\x1aWthis.end_time > this.start_time && this.end_time - this.start_time <= duration('8784h')\x1a\x87\x01\n" +
+	"2create_statement_export.pdf_account_statement_only\x12-format PDF is for type ACCOUNT_STATEMENT only\x1a\"this.format != 2 || this.type == 1B\x10\n" +
 	"\x0e_subaccount_id\"X\n" +
 	"\x1dCreateStatementExportResponse\x127\n" +
 	"\x06export\x18\x01 \x01(\v2\x1f.ledger.read.v1.StatementExportR\x06export\"H\n" +
@@ -1205,7 +1362,11 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\x11ACCOUNT_STATEMENT\x10\x01\x12\n" +
 	"\n" +
 	"\x06LEDGER\x10\x02\x12\f\n" +
-	"\bBALANCES\x10\x03*\x9e\x02\n" +
+	"\bBALANCES\x10\x03*R\n" +
+	"\x15StatementExportFormat\x12'\n" +
+	"#STATEMENT_EXPORT_FORMAT_UNSPECIFIED\x10\x00\x12\a\n" +
+	"\x03CSV\x10\x01\x12\a\n" +
+	"\x03PDF\x10\x02*\x9e\x02\n" +
 	"\x15StatementExportStatus\x12'\n" +
 	"#STATEMENT_EXPORT_STATUS_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSTATEMENT_EXPORT_STATUS_QUEUED\x10\x01\x12&\n" +
@@ -1218,10 +1379,10 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"+STATEMENT_EXPORT_FAILURE_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE\x10\x01\x12/\n" +
 	"+STATEMENT_EXPORT_FAILURE_REASON_UNAVAILABLE\x10\x02\x127\n" +
-	"3STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE\x10\x032\xbc\f\n" +
-	"\x16StatementExportService\x12\xcd\x02\n" +
-	"\x15CreateStatementExport\x12,.ledger.read.v1.CreateStatementExportRequest\x1a-.ledger.read.v1.CreateStatementExportResponse\"\xd6\x01\xbaG\xab\x01\n" +
-	"\x11Statement Exports\x12\x17Create Statement Export\x1a}Create a whole-period account statement, ledger or balances file, produced in the background. Idempotent per idempotency key.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/statements/exports\x12\x84\x02\n" +
+	"3STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE\x10\x032\xc9\f\n" +
+	"\x16StatementExportService\x12\xda\x02\n" +
+	"\x15CreateStatementExport\x12,.ledger.read.v1.CreateStatementExportRequest\x1a-.ledger.read.v1.CreateStatementExportResponse\"\xe3\x01\xbaG\xb8\x01\n" +
+	"\x11Statement Exports\x12\x17Create Statement Export\x1a\x89\x01Create a whole-period account statement, ledger or balances file, CSV or PDF, produced in the background. Idempotent per idempotency key.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/statements/exports\x12\x84\x02\n" +
 	"\x12GetStatementExport\x12).ledger.read.v1.GetStatementExportRequest\x1a*.ledger.read.v1.GetStatementExportResponse\"\x96\x01\xbaG`\n" +
 	"\x11Statement Exports\x12\x14Get Statement Export\x1a5Get a statement export's status, progress and expiry.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02$\x12\"/v1/statements/exports/{export_id}\x90\x02\x01\x12\xf3\x02\n" +
 	"\x1dGetStatementExportDownloadUrl\x124.ledger.read.v1.GetStatementExportDownloadUrlRequest\x1a5.ledger.read.v1.GetStatementExportDownloadUrlResponse\"\xe4\x01\xbaG\xa0\x01\n" +
@@ -1229,8 +1390,8 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\x15CancelStatementExport\x12,.ledger.read.v1.CancelStatementExportRequest\x1a-.ledger.read.v1.CancelStatementExportResponse\"\xd0\x01\xbaG\x8f\x01\n" +
 	"\x11Statement Exports\x12\x17Cancel Statement Export\x1aaCancel a queued or processing statement export, freeing its place under the root account's limit.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02.:\x01*\")/v1/statements/exports/{export_id}/cancel\x90\x02\x02\x12\xfd\x01\n" +
 	"\x14ListStatementExports\x12+.ledger.read.v1.ListStatementExportsRequest\x1a,.ledger.read.v1.ListStatementExportsResponse\"\x89\x01\xbaG_\n" +
-	"\x11Statement Exports\x12\x16List Statement Exports\x1a2List an account's statement exports, newest first.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/exports\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountB\xc6\x01\xbaG|:z\n" +
-	"\x11Statement Exports\x12eWhole-period account statement, ledger and balances files produced in the background as one CSV file.ZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
+	"\x11Statement Exports\x12\x16List Statement Exports\x1a2List an account's statement exports, newest first.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/exports\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountB\xf2\x01\xbaG\xa7\x01:\xa4\x01\n" +
+	"\x11Statement Exports\x12\x8e\x01Whole-period account statement, ledger and balances files produced in the background as one CSV file, or an account statement as one PDF file.ZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
 
 var (
 	file_ledger_read_v1_statement_export_proto_rawDescOnce sync.Once
@@ -1244,59 +1405,62 @@ func file_ledger_read_v1_statement_export_proto_rawDescGZIP() []byte {
 	return file_ledger_read_v1_statement_export_proto_rawDescData
 }
 
-var file_ledger_read_v1_statement_export_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_ledger_read_v1_statement_export_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
 var file_ledger_read_v1_statement_export_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_ledger_read_v1_statement_export_proto_goTypes = []any{
 	(StatementExportType)(0),                      // 0: ledger.read.v1.StatementExportType
-	(StatementExportStatus)(0),                    // 1: ledger.read.v1.StatementExportStatus
-	(StatementExportFailureReason)(0),             // 2: ledger.read.v1.StatementExportFailureReason
-	(*StatementExport)(nil),                       // 3: ledger.read.v1.StatementExport
-	(*CreateStatementExportRequest)(nil),          // 4: ledger.read.v1.CreateStatementExportRequest
-	(*CreateStatementExportResponse)(nil),         // 5: ledger.read.v1.CreateStatementExportResponse
-	(*GetStatementExportRequest)(nil),             // 6: ledger.read.v1.GetStatementExportRequest
-	(*GetStatementExportResponse)(nil),            // 7: ledger.read.v1.GetStatementExportResponse
-	(*GetStatementExportDownloadUrlRequest)(nil),  // 8: ledger.read.v1.GetStatementExportDownloadUrlRequest
-	(*GetStatementExportDownloadUrlResponse)(nil), // 9: ledger.read.v1.GetStatementExportDownloadUrlResponse
-	(*CancelStatementExportRequest)(nil),          // 10: ledger.read.v1.CancelStatementExportRequest
-	(*CancelStatementExportResponse)(nil),         // 11: ledger.read.v1.CancelStatementExportResponse
-	(*ListStatementExportsRequest)(nil),           // 12: ledger.read.v1.ListStatementExportsRequest
-	(*ListStatementExportsResponse)(nil),          // 13: ledger.read.v1.ListStatementExportsResponse
-	(*timestamppb.Timestamp)(nil),                 // 14: google.protobuf.Timestamp
+	(StatementExportFormat)(0),                    // 1: ledger.read.v1.StatementExportFormat
+	(StatementExportStatus)(0),                    // 2: ledger.read.v1.StatementExportStatus
+	(StatementExportFailureReason)(0),             // 3: ledger.read.v1.StatementExportFailureReason
+	(*StatementExport)(nil),                       // 4: ledger.read.v1.StatementExport
+	(*CreateStatementExportRequest)(nil),          // 5: ledger.read.v1.CreateStatementExportRequest
+	(*CreateStatementExportResponse)(nil),         // 6: ledger.read.v1.CreateStatementExportResponse
+	(*GetStatementExportRequest)(nil),             // 7: ledger.read.v1.GetStatementExportRequest
+	(*GetStatementExportResponse)(nil),            // 8: ledger.read.v1.GetStatementExportResponse
+	(*GetStatementExportDownloadUrlRequest)(nil),  // 9: ledger.read.v1.GetStatementExportDownloadUrlRequest
+	(*GetStatementExportDownloadUrlResponse)(nil), // 10: ledger.read.v1.GetStatementExportDownloadUrlResponse
+	(*CancelStatementExportRequest)(nil),          // 11: ledger.read.v1.CancelStatementExportRequest
+	(*CancelStatementExportResponse)(nil),         // 12: ledger.read.v1.CancelStatementExportResponse
+	(*ListStatementExportsRequest)(nil),           // 13: ledger.read.v1.ListStatementExportsRequest
+	(*ListStatementExportsResponse)(nil),          // 14: ledger.read.v1.ListStatementExportsResponse
+	(*timestamppb.Timestamp)(nil),                 // 15: google.protobuf.Timestamp
 }
 var file_ledger_read_v1_statement_export_proto_depIdxs = []int32{
-	14, // 0: ledger.read.v1.StatementExport.start_time:type_name -> google.protobuf.Timestamp
-	14, // 1: ledger.read.v1.StatementExport.end_time:type_name -> google.protobuf.Timestamp
-	1,  // 2: ledger.read.v1.StatementExport.status:type_name -> ledger.read.v1.StatementExportStatus
-	14, // 3: ledger.read.v1.StatementExport.complete_through:type_name -> google.protobuf.Timestamp
-	14, // 4: ledger.read.v1.StatementExport.created_at:type_name -> google.protobuf.Timestamp
-	14, // 5: ledger.read.v1.StatementExport.ready_at:type_name -> google.protobuf.Timestamp
-	14, // 6: ledger.read.v1.StatementExport.expires_at:type_name -> google.protobuf.Timestamp
-	2,  // 7: ledger.read.v1.StatementExport.failure_reason:type_name -> ledger.read.v1.StatementExportFailureReason
-	0,  // 8: ledger.read.v1.StatementExport.type:type_name -> ledger.read.v1.StatementExportType
-	14, // 9: ledger.read.v1.StatementExport.history_available_from:type_name -> google.protobuf.Timestamp
-	14, // 10: ledger.read.v1.CreateStatementExportRequest.start_time:type_name -> google.protobuf.Timestamp
-	14, // 11: ledger.read.v1.CreateStatementExportRequest.end_time:type_name -> google.protobuf.Timestamp
-	0,  // 12: ledger.read.v1.CreateStatementExportRequest.type:type_name -> ledger.read.v1.StatementExportType
-	3,  // 13: ledger.read.v1.CreateStatementExportResponse.export:type_name -> ledger.read.v1.StatementExport
-	3,  // 14: ledger.read.v1.GetStatementExportResponse.export:type_name -> ledger.read.v1.StatementExport
-	14, // 15: ledger.read.v1.GetStatementExportDownloadUrlResponse.expires_at:type_name -> google.protobuf.Timestamp
-	3,  // 16: ledger.read.v1.CancelStatementExportResponse.export:type_name -> ledger.read.v1.StatementExport
-	3,  // 17: ledger.read.v1.ListStatementExportsResponse.exports:type_name -> ledger.read.v1.StatementExport
-	4,  // 18: ledger.read.v1.StatementExportService.CreateStatementExport:input_type -> ledger.read.v1.CreateStatementExportRequest
-	6,  // 19: ledger.read.v1.StatementExportService.GetStatementExport:input_type -> ledger.read.v1.GetStatementExportRequest
-	8,  // 20: ledger.read.v1.StatementExportService.GetStatementExportDownloadUrl:input_type -> ledger.read.v1.GetStatementExportDownloadUrlRequest
-	10, // 21: ledger.read.v1.StatementExportService.CancelStatementExport:input_type -> ledger.read.v1.CancelStatementExportRequest
-	12, // 22: ledger.read.v1.StatementExportService.ListStatementExports:input_type -> ledger.read.v1.ListStatementExportsRequest
-	5,  // 23: ledger.read.v1.StatementExportService.CreateStatementExport:output_type -> ledger.read.v1.CreateStatementExportResponse
-	7,  // 24: ledger.read.v1.StatementExportService.GetStatementExport:output_type -> ledger.read.v1.GetStatementExportResponse
-	9,  // 25: ledger.read.v1.StatementExportService.GetStatementExportDownloadUrl:output_type -> ledger.read.v1.GetStatementExportDownloadUrlResponse
-	11, // 26: ledger.read.v1.StatementExportService.CancelStatementExport:output_type -> ledger.read.v1.CancelStatementExportResponse
-	13, // 27: ledger.read.v1.StatementExportService.ListStatementExports:output_type -> ledger.read.v1.ListStatementExportsResponse
-	23, // [23:28] is the sub-list for method output_type
-	18, // [18:23] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	15, // 0: ledger.read.v1.StatementExport.start_time:type_name -> google.protobuf.Timestamp
+	15, // 1: ledger.read.v1.StatementExport.end_time:type_name -> google.protobuf.Timestamp
+	2,  // 2: ledger.read.v1.StatementExport.status:type_name -> ledger.read.v1.StatementExportStatus
+	15, // 3: ledger.read.v1.StatementExport.complete_through:type_name -> google.protobuf.Timestamp
+	15, // 4: ledger.read.v1.StatementExport.created_at:type_name -> google.protobuf.Timestamp
+	15, // 5: ledger.read.v1.StatementExport.ready_at:type_name -> google.protobuf.Timestamp
+	15, // 6: ledger.read.v1.StatementExport.expires_at:type_name -> google.protobuf.Timestamp
+	3,  // 7: ledger.read.v1.StatementExport.failure_reason:type_name -> ledger.read.v1.StatementExportFailureReason
+	1,  // 8: ledger.read.v1.StatementExport.format:type_name -> ledger.read.v1.StatementExportFormat
+	0,  // 9: ledger.read.v1.StatementExport.type:type_name -> ledger.read.v1.StatementExportType
+	15, // 10: ledger.read.v1.StatementExport.history_available_from:type_name -> google.protobuf.Timestamp
+	15, // 11: ledger.read.v1.CreateStatementExportRequest.start_time:type_name -> google.protobuf.Timestamp
+	15, // 12: ledger.read.v1.CreateStatementExportRequest.end_time:type_name -> google.protobuf.Timestamp
+	1,  // 13: ledger.read.v1.CreateStatementExportRequest.format:type_name -> ledger.read.v1.StatementExportFormat
+	0,  // 14: ledger.read.v1.CreateStatementExportRequest.type:type_name -> ledger.read.v1.StatementExportType
+	4,  // 15: ledger.read.v1.CreateStatementExportResponse.export:type_name -> ledger.read.v1.StatementExport
+	4,  // 16: ledger.read.v1.GetStatementExportResponse.export:type_name -> ledger.read.v1.StatementExport
+	15, // 17: ledger.read.v1.GetStatementExportDownloadUrlResponse.expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 18: ledger.read.v1.CancelStatementExportResponse.export:type_name -> ledger.read.v1.StatementExport
+	4,  // 19: ledger.read.v1.ListStatementExportsResponse.exports:type_name -> ledger.read.v1.StatementExport
+	5,  // 20: ledger.read.v1.StatementExportService.CreateStatementExport:input_type -> ledger.read.v1.CreateStatementExportRequest
+	7,  // 21: ledger.read.v1.StatementExportService.GetStatementExport:input_type -> ledger.read.v1.GetStatementExportRequest
+	9,  // 22: ledger.read.v1.StatementExportService.GetStatementExportDownloadUrl:input_type -> ledger.read.v1.GetStatementExportDownloadUrlRequest
+	11, // 23: ledger.read.v1.StatementExportService.CancelStatementExport:input_type -> ledger.read.v1.CancelStatementExportRequest
+	13, // 24: ledger.read.v1.StatementExportService.ListStatementExports:input_type -> ledger.read.v1.ListStatementExportsRequest
+	6,  // 25: ledger.read.v1.StatementExportService.CreateStatementExport:output_type -> ledger.read.v1.CreateStatementExportResponse
+	8,  // 26: ledger.read.v1.StatementExportService.GetStatementExport:output_type -> ledger.read.v1.GetStatementExportResponse
+	10, // 27: ledger.read.v1.StatementExportService.GetStatementExportDownloadUrl:output_type -> ledger.read.v1.GetStatementExportDownloadUrlResponse
+	12, // 28: ledger.read.v1.StatementExportService.CancelStatementExport:output_type -> ledger.read.v1.CancelStatementExportResponse
+	14, // 29: ledger.read.v1.StatementExportService.ListStatementExports:output_type -> ledger.read.v1.ListStatementExportsResponse
+	25, // [25:30] is the sub-list for method output_type
+	20, // [20:25] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_ledger_read_v1_statement_export_proto_init() }
@@ -1312,7 +1476,7 @@ func file_ledger_read_v1_statement_export_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ledger_read_v1_statement_export_proto_rawDesc), len(file_ledger_read_v1_statement_export_proto_rawDesc)),
-			NumEnums:      3,
+			NumEnums:      4,
 			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,

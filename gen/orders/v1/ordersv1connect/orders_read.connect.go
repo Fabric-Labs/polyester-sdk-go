@@ -48,12 +48,15 @@ const (
 	// OrdersReadServiceGetBatchReplaceStatusProcedure is the fully-qualified name of the
 	// OrdersReadService's GetBatchReplaceStatus RPC.
 	OrdersReadServiceGetBatchReplaceStatusProcedure = "/orders.v1.OrdersReadService/GetBatchReplaceStatus"
+	// OrdersReadServiceGetModifyOrderResultProcedure is the fully-qualified name of the
+	// OrdersReadService's GetModifyOrderResult RPC.
+	OrdersReadServiceGetModifyOrderResultProcedure = "/orders.v1.OrdersReadService/GetModifyOrderResult"
 )
 
 // OrdersReadServiceClient is a client for the orders.v1.OrdersReadService service.
 type OrdersReadServiceClient interface {
 	// Retrieve non-terminal orders for an account.
-	// Supports optional subaccount, trigger, symbol, and side filters with cursor pagination.
+	// Supports optional subaccount, trigger, logical-order, symbol, and side filters with cursor pagination.
 	// While the current state of an order in scope is temporarily unavailable, the call
 	// fails with a retryable UNAVAILABLE rather than omitting the order or returning a
 	// stale state; retry the same request.
@@ -61,7 +64,7 @@ type OrdersReadServiceClient interface {
 	// limit asks for, rounded up.
 	GetOpenOrders(context.Context, *connect.Request[v1.GetOpenOrdersRequest]) (*connect.Response[v1.GetOpenOrdersResponse], error)
 	// Retrieve terminal order history for an account.
-	// Supports optional subaccount, trigger, symbol, side, status, and time-range filters with cursor pagination.
+	// Supports optional subaccount, trigger, logical-order, symbol, side, status, and time-range filters with cursor pagination.
 	// While the current state of an order on the page is temporarily unavailable, the call
 	// fails with a retryable UNAVAILABLE rather than returning a stale state; retry the
 	// same request.
@@ -86,6 +89,10 @@ type OrdersReadServiceClient interface {
 	// carries no order terms: its pair, side, type, time in force, self-trade
 	// prevention mode and fee asset are unset, and its price and quantities read
 	// 0 as placeholders. The client takes its terms from the batch it sent.
+	// When the item named a new client order ID, a read by that ID returns the
+	// same order for the same 60 seconds, with client_order_id set to it; a
+	// read by its order ID leaves client_order_id unset. A cancel by that ID
+	// answers ERROR_CODE_ORDER_ALREADY_TERMINAL.
 	// After that window it is not found: see BatchReplaceOrdersRequest.
 	// Costs one unit of the account's trading read limit.
 	GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error)
@@ -94,6 +101,12 @@ type OrdersReadServiceClient interface {
 	// request; NOT_FOUND means no retained batch, never a rejected replacement.
 	// Costs one unit of the account's trading read limit.
 	GetBatchReplaceStatus(context.Context, *connect.Request[v1.GetBatchReplaceStatusRequest]) (*connect.Response[v1.GetBatchReplaceStatusResponse], error)
+	// Retrieve the result of one modification by the request_id ModifyOrder
+	// was sent with, retained for 5 minutes after its answer. Retry
+	// UNAVAILABLE with the same request; NOT_FOUND means no modification in
+	// flight or retained, never a rejected one. Costs one unit of the
+	// account's trading read limit.
+	GetModifyOrderResult(context.Context, *connect.Request[v1.GetModifyOrderResultRequest]) (*connect.Response[v1.GetModifyOrderResultResponse], error)
 }
 
 // NewOrdersReadServiceClient constructs a client for the orders.v1.OrdersReadService service. By
@@ -137,6 +150,12 @@ func NewOrdersReadServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(ordersReadServiceMethods.ByName("GetBatchReplaceStatus")),
 			connect.WithClientOptions(opts...),
 		),
+		getModifyOrderResult: connect.NewClient[v1.GetModifyOrderResultRequest, v1.GetModifyOrderResultResponse](
+			httpClient,
+			baseURL+OrdersReadServiceGetModifyOrderResultProcedure,
+			connect.WithSchema(ordersReadServiceMethods.ByName("GetModifyOrderResult")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -147,6 +166,7 @@ type ordersReadServiceClient struct {
 	getUserTrades         *connect.Client[v1.GetUserTradesRequest, v1.GetUserTradesResponse]
 	getOrder              *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
 	getBatchReplaceStatus *connect.Client[v1.GetBatchReplaceStatusRequest, v1.GetBatchReplaceStatusResponse]
+	getModifyOrderResult  *connect.Client[v1.GetModifyOrderResultRequest, v1.GetModifyOrderResultResponse]
 }
 
 // GetOpenOrders calls orders.v1.OrdersReadService.GetOpenOrders.
@@ -174,10 +194,15 @@ func (c *ordersReadServiceClient) GetBatchReplaceStatus(ctx context.Context, req
 	return c.getBatchReplaceStatus.CallUnary(ctx, req)
 }
 
+// GetModifyOrderResult calls orders.v1.OrdersReadService.GetModifyOrderResult.
+func (c *ordersReadServiceClient) GetModifyOrderResult(ctx context.Context, req *connect.Request[v1.GetModifyOrderResultRequest]) (*connect.Response[v1.GetModifyOrderResultResponse], error) {
+	return c.getModifyOrderResult.CallUnary(ctx, req)
+}
+
 // OrdersReadServiceHandler is an implementation of the orders.v1.OrdersReadService service.
 type OrdersReadServiceHandler interface {
 	// Retrieve non-terminal orders for an account.
-	// Supports optional subaccount, trigger, symbol, and side filters with cursor pagination.
+	// Supports optional subaccount, trigger, logical-order, symbol, and side filters with cursor pagination.
 	// While the current state of an order in scope is temporarily unavailable, the call
 	// fails with a retryable UNAVAILABLE rather than omitting the order or returning a
 	// stale state; retry the same request.
@@ -185,7 +210,7 @@ type OrdersReadServiceHandler interface {
 	// limit asks for, rounded up.
 	GetOpenOrders(context.Context, *connect.Request[v1.GetOpenOrdersRequest]) (*connect.Response[v1.GetOpenOrdersResponse], error)
 	// Retrieve terminal order history for an account.
-	// Supports optional subaccount, trigger, symbol, side, status, and time-range filters with cursor pagination.
+	// Supports optional subaccount, trigger, logical-order, symbol, side, status, and time-range filters with cursor pagination.
 	// While the current state of an order on the page is temporarily unavailable, the call
 	// fails with a retryable UNAVAILABLE rather than returning a stale state; retry the
 	// same request.
@@ -210,6 +235,10 @@ type OrdersReadServiceHandler interface {
 	// carries no order terms: its pair, side, type, time in force, self-trade
 	// prevention mode and fee asset are unset, and its price and quantities read
 	// 0 as placeholders. The client takes its terms from the batch it sent.
+	// When the item named a new client order ID, a read by that ID returns the
+	// same order for the same 60 seconds, with client_order_id set to it; a
+	// read by its order ID leaves client_order_id unset. A cancel by that ID
+	// answers ERROR_CODE_ORDER_ALREADY_TERMINAL.
 	// After that window it is not found: see BatchReplaceOrdersRequest.
 	// Costs one unit of the account's trading read limit.
 	GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error)
@@ -218,6 +247,12 @@ type OrdersReadServiceHandler interface {
 	// request; NOT_FOUND means no retained batch, never a rejected replacement.
 	// Costs one unit of the account's trading read limit.
 	GetBatchReplaceStatus(context.Context, *connect.Request[v1.GetBatchReplaceStatusRequest]) (*connect.Response[v1.GetBatchReplaceStatusResponse], error)
+	// Retrieve the result of one modification by the request_id ModifyOrder
+	// was sent with, retained for 5 minutes after its answer. Retry
+	// UNAVAILABLE with the same request; NOT_FOUND means no modification in
+	// flight or retained, never a rejected one. Costs one unit of the
+	// account's trading read limit.
+	GetModifyOrderResult(context.Context, *connect.Request[v1.GetModifyOrderResultRequest]) (*connect.Response[v1.GetModifyOrderResultResponse], error)
 }
 
 // NewOrdersReadServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -257,6 +292,12 @@ func NewOrdersReadServiceHandler(svc OrdersReadServiceHandler, opts ...connect.H
 		connect.WithSchema(ordersReadServiceMethods.ByName("GetBatchReplaceStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ordersReadServiceGetModifyOrderResultHandler := connect.NewUnaryHandler(
+		OrdersReadServiceGetModifyOrderResultProcedure,
+		svc.GetModifyOrderResult,
+		connect.WithSchema(ordersReadServiceMethods.ByName("GetModifyOrderResult")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/orders.v1.OrdersReadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrdersReadServiceGetOpenOrdersProcedure:
@@ -269,6 +310,8 @@ func NewOrdersReadServiceHandler(svc OrdersReadServiceHandler, opts ...connect.H
 			ordersReadServiceGetOrderHandler.ServeHTTP(w, r)
 		case OrdersReadServiceGetBatchReplaceStatusProcedure:
 			ordersReadServiceGetBatchReplaceStatusHandler.ServeHTTP(w, r)
+		case OrdersReadServiceGetModifyOrderResultProcedure:
+			ordersReadServiceGetModifyOrderResultHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -296,4 +339,8 @@ func (UnimplementedOrdersReadServiceHandler) GetOrder(context.Context, *connect.
 
 func (UnimplementedOrdersReadServiceHandler) GetBatchReplaceStatus(context.Context, *connect.Request[v1.GetBatchReplaceStatusRequest]) (*connect.Response[v1.GetBatchReplaceStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orders.v1.OrdersReadService.GetBatchReplaceStatus is not implemented"))
+}
+
+func (UnimplementedOrdersReadServiceHandler) GetModifyOrderResult(context.Context, *connect.Request[v1.GetModifyOrderResultRequest]) (*connect.Response[v1.GetModifyOrderResultResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orders.v1.OrdersReadService.GetModifyOrderResult is not implemented"))
 }

@@ -375,6 +375,8 @@ const (
 	// The Swap converts an auto-withdraw payout and ends only with its
 	// auto-withdraw run.
 	ErrorCode_SWAP_NOT_CANCELABLE ErrorCode = 15
+	// The funding account has reached its open Swap limit.
+	ErrorCode_OPEN_SWAP_LIMIT ErrorCode = 16
 )
 
 // Enum value maps for ErrorCode.
@@ -396,6 +398,7 @@ var (
 		13: "DIRECTION_UNSUPPORTED",
 		14: "SWAP_ALREADY_FINAL",
 		15: "SWAP_NOT_CANCELABLE",
+		16: "OPEN_SWAP_LIMIT",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":       0,
@@ -414,6 +417,7 @@ var (
 		"DIRECTION_UNSUPPORTED":   13,
 		"SWAP_ALREADY_FINAL":      14,
 		"SWAP_NOT_CANCELABLE":     15,
+		"OPEN_SWAP_LIMIT":         16,
 	}
 )
 
@@ -1573,10 +1577,14 @@ type SwapProgress struct {
 	// then.
 	Deadline *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=deadline,proto3" json:"deadline,omitempty"`
 	// A TWAP's slices in index order, at most 50, including future slices.
-	// Empty at market.
+	// A TWAP of 50 slices or fewer lists them all. Longer TWAPs list slices
+	// 0 through 49 until a later slice has executed_at set, then the 50
+	// consecutive slices ending at the highest index with executed_at set.
+	// Skipped slots without executed_at never move the window, including
+	// when the Swap ends. Empty at market.
 	Slices []*SwapSlice `protobuf:"bytes,5,rep,name=slices,proto3" json:"slices,omitempty"`
-	// True when the TWAP has more than 50 slices; only the first 50 are
-	// listed, and completed_slices still counts them all.
+	// True when the TWAP has more than 50 slices; only 50 of them are listed,
+	// and completed_slices still counts them all.
 	SlicesTruncated bool `protobuf:"varint,6,opt,name=slices_truncated,json=slicesTruncated,proto3" json:"slices_truncated,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -1688,7 +1696,10 @@ type Swap struct {
 	UnspentAmountE18 *v1.U128 `protobuf:"bytes,12,opt,name=unspent_amount_e18,json=unspentAmountE18,proto3" json:"unspent_amount_e18,omitempty"`
 	// Destination amount received after fees, in 18-decimal units.
 	ReceivedAmountE18 *v1.U128 `protobuf:"bytes,13,opt,name=received_amount_e18,json=receivedAmountE18,proto3" json:"received_amount_e18,omitempty"`
-	// The Swap's spot orders, in placement order.
+	// The Swap's spot orders, in placement order, at most 50. A Swap that
+	// placed more lists its 50 most recent, with orders_truncated set;
+	// ListSwapOrders pages through all of them. The Swap's amounts, legs and
+	// progress always count every order.
 	Orders []*SwapOrder `protobuf:"bytes,15,rep,name=orders,proto3" json:"orders,omitempty"`
 	// When the Swap was created.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
@@ -1710,8 +1721,16 @@ type Swap struct {
 	// nothing was left to stop leaves the Swap's outcome as it would have been
 	// (for example COMPLETED), with this set.
 	CancelRequestedAt *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=cancel_requested_at,json=cancelRequestedAt,proto3" json:"cancel_requested_at,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// True when the Swap placed more than 50 orders; orders lists only the 50
+	// most recent.
+	OrdersTruncated bool `protobuf:"varint,23,opt,name=orders_truncated,json=ordersTruncated,proto3" json:"orders_truncated,omitempty"`
+	// Positive version of this Swap. Every change to a field raises it. For
+	// the same swap_id, a higher version is newer and equal versions have
+	// identical fields. Later changes to market step sizes or asset scales
+	// leave an ended Swap's outcome unchanged. Versions may skip numbers.
+	Version       uint64 `protobuf:"varint,24,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Swap) Reset() {
@@ -1889,6 +1908,20 @@ func (x *Swap) GetCancelRequestedAt() *timestamppb.Timestamp {
 		return x.CancelRequestedAt
 	}
 	return nil
+}
+
+func (x *Swap) GetOrdersTruncated() bool {
+	if x != nil {
+		return x.OrdersTruncated
+	}
+	return false
+}
+
+func (x *Swap) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
 }
 
 // QuoteSwapRequest asks for a quote of terms.
@@ -2486,6 +2519,129 @@ func (x *ListSwapsResponse) GetNextPageToken() string {
 	return ""
 }
 
+// ListSwapOrdersRequest lists the spot orders of one of the caller's Swaps,
+// newest first.
+type ListSwapOrdersRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Swap ID.
+	SwapId uint64 `protobuf:"fixed64,1,opt,name=swap_id,json=swapId,proto3" json:"swap_id,omitempty"`
+	// Maximum number of orders to return: 0 means 50, at most 200.
+	Limit uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Opaque, exclusive, keyset-backed cursor from a previous response's
+	// next_page_token. It is bound to the caller and swap_id; reuse it only
+	// with the same swap_id. Empty for the first page.
+	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSwapOrdersRequest) Reset() {
+	*x = ListSwapOrdersRequest{}
+	mi := &file_swap_v1_swap_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSwapOrdersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSwapOrdersRequest) ProtoMessage() {}
+
+func (x *ListSwapOrdersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_swap_v1_swap_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSwapOrdersRequest.ProtoReflect.Descriptor instead.
+func (*ListSwapOrdersRequest) Descriptor() ([]byte, []int) {
+	return file_swap_v1_swap_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListSwapOrdersRequest) GetSwapId() uint64 {
+	if x != nil {
+		return x.SwapId
+	}
+	return 0
+}
+
+func (x *ListSwapOrdersRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListSwapOrdersRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+// ListSwapOrdersResponse returns one page of a Swap's orders, newest first.
+type ListSwapOrdersResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Orders most recently placed first: by slice, then leg, then placement
+	// within the leg, all descending. Each is as GetSwap lists it.
+	Orders []*SwapOrder `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
+	// Cursor for the next, older page. Empty when no more orders exist.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSwapOrdersResponse) Reset() {
+	*x = ListSwapOrdersResponse{}
+	mi := &file_swap_v1_swap_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSwapOrdersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSwapOrdersResponse) ProtoMessage() {}
+
+func (x *ListSwapOrdersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_swap_v1_swap_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSwapOrdersResponse.ProtoReflect.Descriptor instead.
+func (*ListSwapOrdersResponse) Descriptor() ([]byte, []int) {
+	return file_swap_v1_swap_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListSwapOrdersResponse) GetOrders() []*SwapOrder {
+	if x != nil {
+		return x.Orders
+	}
+	return nil
+}
+
+func (x *ListSwapOrdersResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 // ErrorDetail is attached to Swap errors as an error detail of type
 // swap.v1.ErrorDetail.
 type ErrorDetail struct {
@@ -2502,14 +2658,16 @@ type ErrorDetail struct {
 	// order within the market's maximum order quantity, in 18-decimal units of
 	// the source asset. A buy above it would buy more than the maximum order
 	// quantity, so it is refused rather than partly executed.
-	MaxAmountE18  *v1.U128 `protobuf:"bytes,4,opt,name=max_amount_e18,json=maxAmountE18,proto3" json:"max_amount_e18,omitempty"`
+	MaxAmountE18 *v1.U128 `protobuf:"bytes,4,opt,name=max_amount_e18,json=maxAmountE18,proto3" json:"max_amount_e18,omitempty"`
+	// OPEN_SWAP_LIMIT only: maximum number of concurrent open Swaps.
+	MaxOpenSwaps  uint32 `protobuf:"varint,5,opt,name=max_open_swaps,json=maxOpenSwaps,proto3" json:"max_open_swaps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ErrorDetail) Reset() {
 	*x = ErrorDetail{}
-	mi := &file_swap_v1_swap_proto_msgTypes[21]
+	mi := &file_swap_v1_swap_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2521,7 +2679,7 @@ func (x *ErrorDetail) String() string {
 func (*ErrorDetail) ProtoMessage() {}
 
 func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_v1_swap_proto_msgTypes[21]
+	mi := &file_swap_v1_swap_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2534,7 +2692,7 @@ func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ErrorDetail.ProtoReflect.Descriptor instead.
 func (*ErrorDetail) Descriptor() ([]byte, []int) {
-	return file_swap_v1_swap_proto_rawDescGZIP(), []int{21}
+	return file_swap_v1_swap_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ErrorDetail) GetCode() ErrorCode {
@@ -2563,6 +2721,13 @@ func (x *ErrorDetail) GetMaxAmountE18() *v1.U128 {
 		return x.MaxAmountE18
 	}
 	return nil
+}
+
+func (x *ErrorDetail) GetMaxOpenSwaps() uint32 {
+	if x != nil {
+		return x.MaxOpenSwaps
+	}
+	return 0
 }
 
 var File_swap_v1_swap_proto protoreflect.FileDescriptor
@@ -2677,7 +2842,7 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"started_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x126\n" +
 	"\bdeadline\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bdeadline\x12*\n" +
 	"\x06slices\x18\x05 \x03(\v2\x12.swap.v1.SwapSliceR\x06slices\x12)\n" +
-	"\x10slices_truncated\x18\x06 \x01(\bR\x0fslicesTruncated\"\xe2\b\n" +
+	"\x10slices_truncated\x18\x06 \x01(\bR\x0fslicesTruncated\"\xa7\t\n" +
 	"\x04Swap\x12\x17\n" +
 	"\aswap_id\x18\x01 \x01(\x06R\x06swapId\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12#\n" +
@@ -2703,7 +2868,9 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\x1aintermediate_remainder_e18\x18\x13 \x01(\v2\x17.polyester.type.v1.U128R\x18intermediateRemainderE18\x12$\n" +
 	"\x04legs\x18\x14 \x03(\v2\x10.swap.v1.SwapLegR\x04legs\x121\n" +
 	"\bprogress\x18\x15 \x01(\v2\x15.swap.v1.SwapProgressR\bprogress\x12J\n" +
-	"\x13cancel_requested_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\x11cancelRequestedAt\"z\n" +
+	"\x13cancel_requested_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\x11cancelRequestedAt\x12)\n" +
+	"\x10orders_truncated\x18\x17 \x01(\bR\x0fordersTruncated\x12\x18\n" +
+	"\aversion\x18\x18 \x01(\x04R\aversion\"z\n" +
 	"\x10QuoteSwapRequest\x120\n" +
 	"\x05terms\x18\x01 \x01(\v2\x12.swap.v1.SwapTermsB\x06\xbaH\x03\xc8\x01\x01R\x05terms\x124\n" +
 	"\x10max_slippage_bps\x18\x02 \x01(\rB\n" +
@@ -2735,12 +2902,21 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"`\n" +
 	"\x11ListSwapsResponse\x12#\n" +
 	"\x05swaps\x18\x01 \x03(\v2\r.swap.v1.SwapR\x05swaps\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xcc\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x89\x01\n" +
+	"\x15ListSwapOrdersRequest\x12'\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x06swapId\x12\x1e\n" +
+	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"l\n" +
+	"\x16ListSwapOrdersResponse\x12*\n" +
+	"\x06orders\x18\x01 \x03(\v2\x12.swap.v1.SwapOrderR\x06orders\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf2\x01\n" +
 	"\vErrorDetail\x12&\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x12.swap.v1.ErrorCodeR\x04code\x12\x17\n" +
 	"\aswap_id\x18\x02 \x01(\x06R\x06swapId\x12=\n" +
 	"\x0emin_amount_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128R\fminAmountE18\x12=\n" +
-	"\x0emax_amount_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128R\fmaxAmountE18*/\n" +
+	"\x0emax_amount_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128R\fmaxAmountE18\x12$\n" +
+	"\x0emax_open_swaps\x18\x05 \x01(\rR\fmaxOpenSwaps*/\n" +
 	"\x04Side\x12\x14\n" +
 	"\x10SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03BUY\x10\x01\x12\b\n" +
@@ -2779,7 +2955,7 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\aREFUSED\x10\x03\x12\x0e\n" +
 	"\n" +
 	"NOT_PLACED\x10\x04\x12\x0f\n" +
-	"\vUNCONFIRMED\x10\x05*\x92\x03\n" +
+	"\vUNCONFIRMED\x10\x05*\xa7\x03\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ROUTE_UNSUPPORTED\x10\x01\x12\x17\n" +
@@ -2797,7 +2973,8 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\x13SERVICE_UNAVAILABLE\x10\f\x12\x19\n" +
 	"\x15DIRECTION_UNSUPPORTED\x10\r\x12\x16\n" +
 	"\x12SWAP_ALREADY_FINAL\x10\x0e\x12\x17\n" +
-	"\x13SWAP_NOT_CANCELABLE\x10\x0f2\xac\a\n" +
+	"\x13SWAP_NOT_CANCELABLE\x10\x0f\x12\x13\n" +
+	"\x0fOPEN_SWAP_LIMIT\x10\x102\xdf\b\n" +
 	"\vSwapService\x12\xaa\x01\n" +
 	"\tQuoteSwap\x12\x19.swap.v1.QuoteSwapRequest\x1a\x1a.swap.v1.QuoteSwapResponse\"f\xbaG]\n" +
 	"\x04Swap\x12\n" +
@@ -2812,7 +2989,9 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\x04Swap\x12\vCancel Swap\x1a`Cancel a Swap that has not ended: no further slice starts, and what already traded stays traded.\xa2\xb5\x18\x02\x01\x02\x12\xbf\x01\n" +
 	"\tListSwaps\x12\x19.swap.v1.ListSwapsRequest\x1a\x1a.swap.v1.ListSwapsResponse\"{\xbaGr\n" +
 	"\x04Swap\x12\n" +
-	"List Swaps\x1a^List the Swaps funded by one account, newest first, optionally only those that have not ended.\xa2\xb5\x18\x02\x01\x02\x1a\v\x8a\xb5\x18\atradingB\xa5\x01\xbaGf:d\n" +
+	"List Swaps\x1a^List the Swaps funded by one account, newest first, optionally only those that have not ended.\xa2\xb5\x18\x02\x01\x02\x12\xb0\x01\n" +
+	"\x0eListSwapOrders\x12\x1e.swap.v1.ListSwapOrdersRequest\x1a\x1f.swap.v1.ListSwapOrdersResponse\"]\xbaGT\n" +
+	"\x04Swap\x12\x10List Swap Orders\x1a:List every spot order of one Swap, newest first, in pages.\xa2\xb5\x18\x02\x01\x02\x1a\v\x8a\xb5\x18\atradingB\xa5\x01\xbaGf:d\n" +
 	"\x04Swap\x12\\Convert one asset of an account's Trading balance into another through the spot order books.Z:github.com/Fabric-Labs/polyester-sdk-go/gen/swap/v1;swapv1b\x06proto3"
 
 var (
@@ -2828,116 +3007,121 @@ func file_swap_v1_swap_proto_rawDescGZIP() []byte {
 }
 
 var file_swap_v1_swap_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_swap_v1_swap_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_swap_v1_swap_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_swap_v1_swap_proto_goTypes = []any{
-	(Side)(0),                     // 0: swap.v1.Side
-	(SwapStatus)(0),               // 1: swap.v1.SwapStatus
-	(SwapReason)(0),               // 2: swap.v1.SwapReason
-	(SwapOrderStatus)(0),          // 3: swap.v1.SwapOrderStatus
-	(ErrorCode)(0),                // 4: swap.v1.ErrorCode
-	(SwapSlice_State)(0),          // 5: swap.v1.SwapSlice.State
-	(SwapSlice_Reason)(0),         // 6: swap.v1.SwapSlice.Reason
-	(*SwapTerms)(nil),             // 7: swap.v1.SwapTerms
-	(*MarketExecution)(nil),       // 8: swap.v1.MarketExecution
-	(*TwapExecution)(nil),         // 9: swap.v1.TwapExecution
-	(*Execution)(nil),             // 10: swap.v1.Execution
-	(*SwapQuoteLeg)(nil),          // 11: swap.v1.SwapQuoteLeg
-	(*SwapQuote)(nil),             // 12: swap.v1.SwapQuote
-	(*SwapOrder)(nil),             // 13: swap.v1.SwapOrder
-	(*SwapLeg)(nil),               // 14: swap.v1.SwapLeg
-	(*SwapSlice)(nil),             // 15: swap.v1.SwapSlice
-	(*SwapProgress)(nil),          // 16: swap.v1.SwapProgress
-	(*Swap)(nil),                  // 17: swap.v1.Swap
-	(*QuoteSwapRequest)(nil),      // 18: swap.v1.QuoteSwapRequest
-	(*QuoteSwapResponse)(nil),     // 19: swap.v1.QuoteSwapResponse
-	(*CreateSwapRequest)(nil),     // 20: swap.v1.CreateSwapRequest
-	(*CreateSwapResponse)(nil),    // 21: swap.v1.CreateSwapResponse
-	(*GetSwapRequest)(nil),        // 22: swap.v1.GetSwapRequest
-	(*GetSwapResponse)(nil),       // 23: swap.v1.GetSwapResponse
-	(*CancelSwapRequest)(nil),     // 24: swap.v1.CancelSwapRequest
-	(*CancelSwapResponse)(nil),    // 25: swap.v1.CancelSwapResponse
-	(*ListSwapsRequest)(nil),      // 26: swap.v1.ListSwapsRequest
-	(*ListSwapsResponse)(nil),     // 27: swap.v1.ListSwapsResponse
-	(*ErrorDetail)(nil),           // 28: swap.v1.ErrorDetail
-	(*v1.U128)(nil),               // 29: polyester.type.v1.U128
-	(*timestamppb.Timestamp)(nil), // 30: google.protobuf.Timestamp
+	(Side)(0),                      // 0: swap.v1.Side
+	(SwapStatus)(0),                // 1: swap.v1.SwapStatus
+	(SwapReason)(0),                // 2: swap.v1.SwapReason
+	(SwapOrderStatus)(0),           // 3: swap.v1.SwapOrderStatus
+	(ErrorCode)(0),                 // 4: swap.v1.ErrorCode
+	(SwapSlice_State)(0),           // 5: swap.v1.SwapSlice.State
+	(SwapSlice_Reason)(0),          // 6: swap.v1.SwapSlice.Reason
+	(*SwapTerms)(nil),              // 7: swap.v1.SwapTerms
+	(*MarketExecution)(nil),        // 8: swap.v1.MarketExecution
+	(*TwapExecution)(nil),          // 9: swap.v1.TwapExecution
+	(*Execution)(nil),              // 10: swap.v1.Execution
+	(*SwapQuoteLeg)(nil),           // 11: swap.v1.SwapQuoteLeg
+	(*SwapQuote)(nil),              // 12: swap.v1.SwapQuote
+	(*SwapOrder)(nil),              // 13: swap.v1.SwapOrder
+	(*SwapLeg)(nil),                // 14: swap.v1.SwapLeg
+	(*SwapSlice)(nil),              // 15: swap.v1.SwapSlice
+	(*SwapProgress)(nil),           // 16: swap.v1.SwapProgress
+	(*Swap)(nil),                   // 17: swap.v1.Swap
+	(*QuoteSwapRequest)(nil),       // 18: swap.v1.QuoteSwapRequest
+	(*QuoteSwapResponse)(nil),      // 19: swap.v1.QuoteSwapResponse
+	(*CreateSwapRequest)(nil),      // 20: swap.v1.CreateSwapRequest
+	(*CreateSwapResponse)(nil),     // 21: swap.v1.CreateSwapResponse
+	(*GetSwapRequest)(nil),         // 22: swap.v1.GetSwapRequest
+	(*GetSwapResponse)(nil),        // 23: swap.v1.GetSwapResponse
+	(*CancelSwapRequest)(nil),      // 24: swap.v1.CancelSwapRequest
+	(*CancelSwapResponse)(nil),     // 25: swap.v1.CancelSwapResponse
+	(*ListSwapsRequest)(nil),       // 26: swap.v1.ListSwapsRequest
+	(*ListSwapsResponse)(nil),      // 27: swap.v1.ListSwapsResponse
+	(*ListSwapOrdersRequest)(nil),  // 28: swap.v1.ListSwapOrdersRequest
+	(*ListSwapOrdersResponse)(nil), // 29: swap.v1.ListSwapOrdersResponse
+	(*ErrorDetail)(nil),            // 30: swap.v1.ErrorDetail
+	(*v1.U128)(nil),                // 31: polyester.type.v1.U128
+	(*timestamppb.Timestamp)(nil),  // 32: google.protobuf.Timestamp
 }
 var file_swap_v1_swap_proto_depIdxs = []int32{
-	29, // 0: swap.v1.SwapTerms.amount_e18:type_name -> polyester.type.v1.U128
+	31, // 0: swap.v1.SwapTerms.amount_e18:type_name -> polyester.type.v1.U128
 	10, // 1: swap.v1.SwapTerms.execution:type_name -> swap.v1.Execution
 	8,  // 2: swap.v1.Execution.market:type_name -> swap.v1.MarketExecution
 	9,  // 3: swap.v1.Execution.twap:type_name -> swap.v1.TwapExecution
 	0,  // 4: swap.v1.SwapQuoteLeg.side:type_name -> swap.v1.Side
-	29, // 5: swap.v1.SwapQuoteLeg.fee_e18:type_name -> polyester.type.v1.U128
+	31, // 5: swap.v1.SwapQuoteLeg.fee_e18:type_name -> polyester.type.v1.U128
 	7,  // 6: swap.v1.SwapQuote.terms:type_name -> swap.v1.SwapTerms
 	11, // 7: swap.v1.SwapQuote.legs:type_name -> swap.v1.SwapQuoteLeg
-	29, // 8: swap.v1.SwapQuote.expected_amount_out_e18:type_name -> polyester.type.v1.U128
-	29, // 9: swap.v1.SwapQuote.min_amount_out_e18:type_name -> polyester.type.v1.U128
-	30, // 10: swap.v1.SwapQuote.quoted_at:type_name -> google.protobuf.Timestamp
-	30, // 11: swap.v1.SwapQuote.expires_at:type_name -> google.protobuf.Timestamp
+	31, // 8: swap.v1.SwapQuote.expected_amount_out_e18:type_name -> polyester.type.v1.U128
+	31, // 9: swap.v1.SwapQuote.min_amount_out_e18:type_name -> polyester.type.v1.U128
+	32, // 10: swap.v1.SwapQuote.quoted_at:type_name -> google.protobuf.Timestamp
+	32, // 11: swap.v1.SwapQuote.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 12: swap.v1.SwapOrder.side:type_name -> swap.v1.Side
 	3,  // 13: swap.v1.SwapOrder.status:type_name -> swap.v1.SwapOrderStatus
-	29, // 14: swap.v1.SwapOrder.spent_e18:type_name -> polyester.type.v1.U128
-	29, // 15: swap.v1.SwapOrder.received_e18:type_name -> polyester.type.v1.U128
-	29, // 16: swap.v1.SwapOrder.fee_e18:type_name -> polyester.type.v1.U128
+	31, // 14: swap.v1.SwapOrder.spent_e18:type_name -> polyester.type.v1.U128
+	31, // 15: swap.v1.SwapOrder.received_e18:type_name -> polyester.type.v1.U128
+	31, // 16: swap.v1.SwapOrder.fee_e18:type_name -> polyester.type.v1.U128
 	0,  // 17: swap.v1.SwapLeg.side:type_name -> swap.v1.Side
-	29, // 18: swap.v1.SwapLeg.spent_e18:type_name -> polyester.type.v1.U128
-	29, // 19: swap.v1.SwapLeg.received_e18:type_name -> polyester.type.v1.U128
-	29, // 20: swap.v1.SwapLeg.fee_e18:type_name -> polyester.type.v1.U128
-	30, // 21: swap.v1.SwapSlice.planned_at:type_name -> google.protobuf.Timestamp
-	30, // 22: swap.v1.SwapSlice.executed_at:type_name -> google.protobuf.Timestamp
-	30, // 23: swap.v1.SwapSlice.finished_at:type_name -> google.protobuf.Timestamp
+	31, // 18: swap.v1.SwapLeg.spent_e18:type_name -> polyester.type.v1.U128
+	31, // 19: swap.v1.SwapLeg.received_e18:type_name -> polyester.type.v1.U128
+	31, // 20: swap.v1.SwapLeg.fee_e18:type_name -> polyester.type.v1.U128
+	32, // 21: swap.v1.SwapSlice.planned_at:type_name -> google.protobuf.Timestamp
+	32, // 22: swap.v1.SwapSlice.executed_at:type_name -> google.protobuf.Timestamp
+	32, // 23: swap.v1.SwapSlice.finished_at:type_name -> google.protobuf.Timestamp
 	5,  // 24: swap.v1.SwapSlice.state:type_name -> swap.v1.SwapSlice.State
 	6,  // 25: swap.v1.SwapSlice.reason:type_name -> swap.v1.SwapSlice.Reason
-	29, // 26: swap.v1.SwapSlice.input_traded_e18:type_name -> polyester.type.v1.U128
-	29, // 27: swap.v1.SwapSlice.output_received_e18:type_name -> polyester.type.v1.U128
-	29, // 28: swap.v1.SwapSlice.second_leg_input_e18:type_name -> polyester.type.v1.U128
-	29, // 29: swap.v1.SwapSlice.intermediate_carried_e18:type_name -> polyester.type.v1.U128
+	31, // 26: swap.v1.SwapSlice.input_traded_e18:type_name -> polyester.type.v1.U128
+	31, // 27: swap.v1.SwapSlice.output_received_e18:type_name -> polyester.type.v1.U128
+	31, // 28: swap.v1.SwapSlice.second_leg_input_e18:type_name -> polyester.type.v1.U128
+	31, // 29: swap.v1.SwapSlice.intermediate_carried_e18:type_name -> polyester.type.v1.U128
 	6,  // 30: swap.v1.SwapSlice.carry_reason:type_name -> swap.v1.SwapSlice.Reason
-	30, // 31: swap.v1.SwapProgress.started_at:type_name -> google.protobuf.Timestamp
-	30, // 32: swap.v1.SwapProgress.deadline:type_name -> google.protobuf.Timestamp
+	32, // 31: swap.v1.SwapProgress.started_at:type_name -> google.protobuf.Timestamp
+	32, // 32: swap.v1.SwapProgress.deadline:type_name -> google.protobuf.Timestamp
 	15, // 33: swap.v1.SwapProgress.slices:type_name -> swap.v1.SwapSlice
-	29, // 34: swap.v1.Swap.amount_e18:type_name -> polyester.type.v1.U128
-	29, // 35: swap.v1.Swap.min_amount_out_e18:type_name -> polyester.type.v1.U128
+	31, // 34: swap.v1.Swap.amount_e18:type_name -> polyester.type.v1.U128
+	31, // 35: swap.v1.Swap.min_amount_out_e18:type_name -> polyester.type.v1.U128
 	1,  // 36: swap.v1.Swap.status:type_name -> swap.v1.SwapStatus
 	2,  // 37: swap.v1.Swap.reason:type_name -> swap.v1.SwapReason
-	29, // 38: swap.v1.Swap.executed_amount_e18:type_name -> polyester.type.v1.U128
-	29, // 39: swap.v1.Swap.unspent_amount_e18:type_name -> polyester.type.v1.U128
-	29, // 40: swap.v1.Swap.received_amount_e18:type_name -> polyester.type.v1.U128
+	31, // 38: swap.v1.Swap.executed_amount_e18:type_name -> polyester.type.v1.U128
+	31, // 39: swap.v1.Swap.unspent_amount_e18:type_name -> polyester.type.v1.U128
+	31, // 40: swap.v1.Swap.received_amount_e18:type_name -> polyester.type.v1.U128
 	13, // 41: swap.v1.Swap.orders:type_name -> swap.v1.SwapOrder
-	30, // 42: swap.v1.Swap.created_at:type_name -> google.protobuf.Timestamp
+	32, // 42: swap.v1.Swap.created_at:type_name -> google.protobuf.Timestamp
 	10, // 43: swap.v1.Swap.execution:type_name -> swap.v1.Execution
-	29, // 44: swap.v1.Swap.intermediate_remainder_e18:type_name -> polyester.type.v1.U128
+	31, // 44: swap.v1.Swap.intermediate_remainder_e18:type_name -> polyester.type.v1.U128
 	14, // 45: swap.v1.Swap.legs:type_name -> swap.v1.SwapLeg
 	16, // 46: swap.v1.Swap.progress:type_name -> swap.v1.SwapProgress
-	30, // 47: swap.v1.Swap.cancel_requested_at:type_name -> google.protobuf.Timestamp
+	32, // 47: swap.v1.Swap.cancel_requested_at:type_name -> google.protobuf.Timestamp
 	7,  // 48: swap.v1.QuoteSwapRequest.terms:type_name -> swap.v1.SwapTerms
 	12, // 49: swap.v1.QuoteSwapResponse.quote:type_name -> swap.v1.SwapQuote
 	7,  // 50: swap.v1.CreateSwapRequest.terms:type_name -> swap.v1.SwapTerms
-	29, // 51: swap.v1.CreateSwapRequest.min_amount_out_e18:type_name -> polyester.type.v1.U128
-	30, // 52: swap.v1.CreateSwapRequest.quote_expires_at:type_name -> google.protobuf.Timestamp
+	31, // 51: swap.v1.CreateSwapRequest.min_amount_out_e18:type_name -> polyester.type.v1.U128
+	32, // 52: swap.v1.CreateSwapRequest.quote_expires_at:type_name -> google.protobuf.Timestamp
 	17, // 53: swap.v1.CreateSwapResponse.swap:type_name -> swap.v1.Swap
 	17, // 54: swap.v1.GetSwapResponse.swap:type_name -> swap.v1.Swap
 	17, // 55: swap.v1.CancelSwapResponse.swap:type_name -> swap.v1.Swap
 	17, // 56: swap.v1.ListSwapsResponse.swaps:type_name -> swap.v1.Swap
-	4,  // 57: swap.v1.ErrorDetail.code:type_name -> swap.v1.ErrorCode
-	29, // 58: swap.v1.ErrorDetail.min_amount_e18:type_name -> polyester.type.v1.U128
-	29, // 59: swap.v1.ErrorDetail.max_amount_e18:type_name -> polyester.type.v1.U128
-	18, // 60: swap.v1.SwapService.QuoteSwap:input_type -> swap.v1.QuoteSwapRequest
-	20, // 61: swap.v1.SwapService.CreateSwap:input_type -> swap.v1.CreateSwapRequest
-	22, // 62: swap.v1.SwapService.GetSwap:input_type -> swap.v1.GetSwapRequest
-	24, // 63: swap.v1.SwapService.CancelSwap:input_type -> swap.v1.CancelSwapRequest
-	26, // 64: swap.v1.SwapService.ListSwaps:input_type -> swap.v1.ListSwapsRequest
-	19, // 65: swap.v1.SwapService.QuoteSwap:output_type -> swap.v1.QuoteSwapResponse
-	21, // 66: swap.v1.SwapService.CreateSwap:output_type -> swap.v1.CreateSwapResponse
-	23, // 67: swap.v1.SwapService.GetSwap:output_type -> swap.v1.GetSwapResponse
-	25, // 68: swap.v1.SwapService.CancelSwap:output_type -> swap.v1.CancelSwapResponse
-	27, // 69: swap.v1.SwapService.ListSwaps:output_type -> swap.v1.ListSwapsResponse
-	65, // [65:70] is the sub-list for method output_type
-	60, // [60:65] is the sub-list for method input_type
-	60, // [60:60] is the sub-list for extension type_name
-	60, // [60:60] is the sub-list for extension extendee
-	0,  // [0:60] is the sub-list for field type_name
+	13, // 57: swap.v1.ListSwapOrdersResponse.orders:type_name -> swap.v1.SwapOrder
+	4,  // 58: swap.v1.ErrorDetail.code:type_name -> swap.v1.ErrorCode
+	31, // 59: swap.v1.ErrorDetail.min_amount_e18:type_name -> polyester.type.v1.U128
+	31, // 60: swap.v1.ErrorDetail.max_amount_e18:type_name -> polyester.type.v1.U128
+	18, // 61: swap.v1.SwapService.QuoteSwap:input_type -> swap.v1.QuoteSwapRequest
+	20, // 62: swap.v1.SwapService.CreateSwap:input_type -> swap.v1.CreateSwapRequest
+	22, // 63: swap.v1.SwapService.GetSwap:input_type -> swap.v1.GetSwapRequest
+	24, // 64: swap.v1.SwapService.CancelSwap:input_type -> swap.v1.CancelSwapRequest
+	26, // 65: swap.v1.SwapService.ListSwaps:input_type -> swap.v1.ListSwapsRequest
+	28, // 66: swap.v1.SwapService.ListSwapOrders:input_type -> swap.v1.ListSwapOrdersRequest
+	19, // 67: swap.v1.SwapService.QuoteSwap:output_type -> swap.v1.QuoteSwapResponse
+	21, // 68: swap.v1.SwapService.CreateSwap:output_type -> swap.v1.CreateSwapResponse
+	23, // 69: swap.v1.SwapService.GetSwap:output_type -> swap.v1.GetSwapResponse
+	25, // 70: swap.v1.SwapService.CancelSwap:output_type -> swap.v1.CancelSwapResponse
+	27, // 71: swap.v1.SwapService.ListSwaps:output_type -> swap.v1.ListSwapsResponse
+	29, // 72: swap.v1.SwapService.ListSwapOrders:output_type -> swap.v1.ListSwapOrdersResponse
+	67, // [67:73] is the sub-list for method output_type
+	61, // [61:67] is the sub-list for method input_type
+	61, // [61:61] is the sub-list for extension type_name
+	61, // [61:61] is the sub-list for extension extendee
+	0,  // [0:61] is the sub-list for field type_name
 }
 
 func init() { file_swap_v1_swap_proto_init() }
@@ -2962,7 +3146,7 @@ func file_swap_v1_swap_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_swap_v1_swap_proto_rawDesc), len(file_swap_v1_swap_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   22,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

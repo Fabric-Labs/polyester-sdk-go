@@ -578,13 +578,10 @@ type StrategiesServiceClient interface {
 	//
 	// Errors:
 	//   - FAILED_PRECONDITION: BOT_NOT_STOPPED while the bot may still trade
-	//     (deploying, running, paused, stopping). If the bot reads STOPPED but an
-	//     API-key call gets BOT_NOT_STOPPED because the bot's access is still
-	//     live, its owner must first call ReturnBotFunds from their own
-	//     interactive session to end that access; retrying with the API key alone
-	//     cannot. Afterwards a root-scoped API key with RETURN_STRATEGY_BOT_FUNDS
-	//     can return the funds; retry a recorded return with the same idempotency
-	//     key. NOTHING_TO_RETURN when the
+	//     (deploying, running, paused, stopping). Shortly after the bot reads
+	//     STOPPED, while its access is still being ended, an API-key call can
+	//     still get BOT_NOT_STOPPED: retry with the same key and the same
+	//     idempotency key after a short backoff. NOTHING_TO_RETURN when the
 	//     subaccount has no available balance, or the return under the key ended
 	//     with nothing moved.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT when the key names another bot's
@@ -598,10 +595,12 @@ type StrategiesServiceClient interface {
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ReturnBotFunds(context.Context, *connect.Request[v1.ReturnBotFundsRequest]) (*connect.Response[v1.ReturnBotFundsResponse], error)
 	// GetBotFundsReturn reads one of the caller's returns of a stopped bot's
-	// funds, by the return ID ReturnBotFunds answered.
+	// funds: by the return ID ReturnBotFunds answered, or, by bot ID, the
+	// bot's latest return, the one requested last.
 	//
 	// Errors:
-	//   - NOT_FOUND: the caller has no such return.
+	//   - INVALID_ARGUMENT: neither or both of return_id and bot_id are set.
+	//   - NOT_FOUND: the caller has no such return, or no return of the bot.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
@@ -615,11 +614,23 @@ type StrategiesServiceClient interface {
 	// deploy before the bot starts. The stop is recorded before the call answers; the bot then
 	// reads STOPPING, with no deadline, until its stop is reported complete to
 	// the service, and STOPPED after. A KEEP_ORDERS stop is complete once the
-	// bot's in-flight orders are settled: the orders it hands over never hold
-	// it in STOPPING. A CANCEL_ORDERS stop is complete once every cancelled
-	// order has ended and its fills are reconciled. On a bot already STOPPING, a call in the same mode
+	// bot's in-flight orders are settled, a trigger or OCO whose result
+	// couldn't be confirmed excepted, which it hands over as it may be: the
+	// orders it hands over never hold it in STOPPING. A CANCEL_ORDERS stop is
+	// complete once every cancelled order has ended and its fills are
+	// reconciled, and waits for such a trigger or OCO until its result is
+	// known (UNCONFIRMED_TRIGGER). On a bot already STOPPING, a call in the same mode
 	// returns the existing stop, its status as it stands now; one in the
-	// other mode is BOT_ALREADY_STOPPING. Stopping takes no MFA.
+	// other mode is BOT_ALREADY_STOPPING, but for KEEP_ORDERS over a
+	// CANCEL_ORDERS stop that waits only for a trigger or OCO whose result
+	// couldn't be confirmed (UNCONFIRMED_TRIGGER, its status_reason saying so):
+	// that asks to take the stop over. The request is durable: once the stop
+	// waits only for that trigger or OCO, it is taken over, keeping the bot's
+	// orders and handing the unconfirmed trigger to the subaccount as it may
+	// be. Until then the call and its replays answer mode CANCEL_ORDERS, the
+	// mode in effect, and if the stop completes in that mode first, the
+	// request ends with it. The bot reads STOPPING until the stop completes.
+	// Stopping takes no MFA.
 	//
 	// Who may stop: the bot's owner, with a session or an API key scoped to
 	// the main account whose policy grants STOP_STRATEGIES; or a member of the
@@ -1669,13 +1680,10 @@ type StrategiesServiceHandler interface {
 	//
 	// Errors:
 	//   - FAILED_PRECONDITION: BOT_NOT_STOPPED while the bot may still trade
-	//     (deploying, running, paused, stopping). If the bot reads STOPPED but an
-	//     API-key call gets BOT_NOT_STOPPED because the bot's access is still
-	//     live, its owner must first call ReturnBotFunds from their own
-	//     interactive session to end that access; retrying with the API key alone
-	//     cannot. Afterwards a root-scoped API key with RETURN_STRATEGY_BOT_FUNDS
-	//     can return the funds; retry a recorded return with the same idempotency
-	//     key. NOTHING_TO_RETURN when the
+	//     (deploying, running, paused, stopping). Shortly after the bot reads
+	//     STOPPED, while its access is still being ended, an API-key call can
+	//     still get BOT_NOT_STOPPED: retry with the same key and the same
+	//     idempotency key after a short backoff. NOTHING_TO_RETURN when the
 	//     subaccount has no available balance, or the return under the key ended
 	//     with nothing moved.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT when the key names another bot's
@@ -1689,10 +1697,12 @@ type StrategiesServiceHandler interface {
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ReturnBotFunds(context.Context, *connect.Request[v1.ReturnBotFundsRequest]) (*connect.Response[v1.ReturnBotFundsResponse], error)
 	// GetBotFundsReturn reads one of the caller's returns of a stopped bot's
-	// funds, by the return ID ReturnBotFunds answered.
+	// funds: by the return ID ReturnBotFunds answered, or, by bot ID, the
+	// bot's latest return, the one requested last.
 	//
 	// Errors:
-	//   - NOT_FOUND: the caller has no such return.
+	//   - INVALID_ARGUMENT: neither or both of return_id and bot_id are set.
+	//   - NOT_FOUND: the caller has no such return, or no return of the bot.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
@@ -1706,11 +1716,23 @@ type StrategiesServiceHandler interface {
 	// deploy before the bot starts. The stop is recorded before the call answers; the bot then
 	// reads STOPPING, with no deadline, until its stop is reported complete to
 	// the service, and STOPPED after. A KEEP_ORDERS stop is complete once the
-	// bot's in-flight orders are settled: the orders it hands over never hold
-	// it in STOPPING. A CANCEL_ORDERS stop is complete once every cancelled
-	// order has ended and its fills are reconciled. On a bot already STOPPING, a call in the same mode
+	// bot's in-flight orders are settled, a trigger or OCO whose result
+	// couldn't be confirmed excepted, which it hands over as it may be: the
+	// orders it hands over never hold it in STOPPING. A CANCEL_ORDERS stop is
+	// complete once every cancelled order has ended and its fills are
+	// reconciled, and waits for such a trigger or OCO until its result is
+	// known (UNCONFIRMED_TRIGGER). On a bot already STOPPING, a call in the same mode
 	// returns the existing stop, its status as it stands now; one in the
-	// other mode is BOT_ALREADY_STOPPING. Stopping takes no MFA.
+	// other mode is BOT_ALREADY_STOPPING, but for KEEP_ORDERS over a
+	// CANCEL_ORDERS stop that waits only for a trigger or OCO whose result
+	// couldn't be confirmed (UNCONFIRMED_TRIGGER, its status_reason saying so):
+	// that asks to take the stop over. The request is durable: once the stop
+	// waits only for that trigger or OCO, it is taken over, keeping the bot's
+	// orders and handing the unconfirmed trigger to the subaccount as it may
+	// be. Until then the call and its replays answer mode CANCEL_ORDERS, the
+	// mode in effect, and if the stop completes in that mode first, the
+	// request ends with it. The bot reads STOPPING until the stop completes.
+	// Stopping takes no MFA.
 	//
 	// Who may stop: the bot's owner, with a session or an API key scoped to
 	// the main account whose policy grants STOP_STRATEGIES; or a member of the

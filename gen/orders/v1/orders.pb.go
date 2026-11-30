@@ -519,7 +519,7 @@ const (
 	ErrorCode_ERROR_CODE_EMPTY_BOOK ErrorCode = 62
 	// FOK order rejected due to insufficient immediate liquidity.
 	ErrorCode_ERROR_CODE_FOK_INSUFFICIENT_LIQUIDITY ErrorCode = 63
-	// The order has already ended (filled, canceled or expired).
+	// The order has already ended (filled, canceled, expired or rejected).
 	ErrorCode_ERROR_CODE_ORDER_ALREADY_TERMINAL ErrorCode = 64
 	// Trigger-specific error codes (40-49 range).
 	// The trigger price is invalid: for example not positive, an attached
@@ -774,7 +774,12 @@ const (
 	// order.
 	ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID ErrorCode = 252
 	// The trigger change was not confirmed within its time bound. Its outcome is
-	// unknown and it may still apply; read the trigger before retrying.
+	// unknown and it may still apply. A cancel is safe to resend; a repeat may
+	// answer ERROR_CODE_TRIGGER_CONTROL_IN_PROGRESS while the first is still
+	// being applied: wait and resend, or read the trigger. Before
+	// retrying a pause, resume or modify, read the trigger: GetTrigger by
+	// trigger ID, or ListTriggers by order_list_id or client_list_id for an
+	// OCO's legs.
 	ErrorCode_ERROR_CODE_TRIGGER_CONTROL_OUTCOME_UNKNOWN ErrorCode = 253
 	// The venue holds its maximum number of triggers across accounts right now.
 	// Retry later.
@@ -3111,7 +3116,11 @@ func (x *PreviewOrderRequest) GetOrder() *OrderIntent {
 type PreviewOrderResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whether the order passed the current validation, policy, risk, and
-	// available-balance checks.
+	// available-balance checks. A post-only limit is checked against a recent
+	// best opposite price, at its limit price or, for a pegged order, at the
+	// price its peg sets, never its cap. The check is skipped when no recent
+	// price is available or a pegged order's price cannot be set from it, and
+	// the market can move, so CreateOrder may still return POST_ONLY_CROSS.
 	Admissible *bool `protobuf:"varint,1,opt,name=admissible,proto3,oneof" json:"admissible,omitempty"`
 	// Typed reason the order is not currently admissible. Omitted when
 	// admissible is true.
@@ -5180,6 +5189,9 @@ type BatchCreateOrdersRequest struct {
 	// CONFLICT_IDEMPOTENCY_KEY_REUSE. After 15 minutes the ID is free: a repeat
 	// is a new request and can place its orders again, so read the items back
 	// instead of repeating an older batch.
+	// A batch in which no item counted against the rate limit (every item was
+	// rate limited, or rejected before reaching admission) keeps no result: a
+	// repeat of it is evaluated as a new request.
 	// 1 to 64 ASCII characters using letters, digits, period, underscore, colon,
 	// slash, or hyphen.
 	RequestId string `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -5359,9 +5371,19 @@ type ModifyOrderRequest struct {
 	// Modify behavior policy.
 	// MODIFY_BEHAVIOR_UNSPECIFIED is treated as AMEND_OR_REPLACE.
 	Behavior ModifyBehavior `protobuf:"varint,8,opt,name=behavior,proto3,enum=orders.v1.ModifyBehavior" json:"behavior,omitempty"`
-	// Optional new client order id when replace path is taken: at most 36 ASCII
-	// characters using letters, digits, period, underscore, colon, slash, or
-	// hyphen.
+	// Optional client order ID for the successor order. An empty value is the
+	// same as omitting it. A value other than the order's client order ID
+	// requires a replacement: under AMEND_OR_REPLACE the modify is a
+	// replacement, and AMEND_ONLY refuses it with
+	// ERROR_CODE_MODIFICATION_REQUIRES_REPLACE.
+	// It is no patch on its own: set new_price_ticks, new_qty_scaled or
+	// new_attached_risk too. When the modify answers REPLACED, the successor,
+	// final_order_id, carries this client order ID when one is sent, and
+	// otherwise keeps the replaced order's client order ID, if it had one. A
+	// new total quantity at or below the order's filled quantity ends the order
+	// with no successor (see ModifyBehavior), so no order takes this client
+	// order ID. At most 36 ASCII characters using letters, digits, period,
+	// underscore, colon, slash, or hyphen.
 	NewClientOrderId string `protobuf:"bytes,9,opt,name=new_client_order_id,json=newClientOrderId,proto3" json:"new_client_order_id,omitempty"`
 	// Trading symbol numeric identifier. Required for API-key market policy and
 	// must match the target order.
@@ -5645,9 +5667,15 @@ type BatchReplaceOrderItem struct {
 	NewQtyScaled *int64 `protobuf:"varint,4,opt,name=new_qty_scaled,json=newQtyScaled,proto3,oneof" json:"new_qty_scaled,omitempty"`
 	// Replacement attached-risk policy for the order.
 	NewAttachedRisk *RiskPolicy `protobuf:"bytes,5,opt,name=new_attached_risk,json=newAttachedRisk,proto3" json:"new_attached_risk,omitempty"`
-	// Optional client order ID for the successor. A value other than the order's
-	// client order ID makes the item a replacement. At most 36 ASCII characters
-	// using letters, digits, period, underscore, colon, slash, or hyphen.
+	// Optional client order ID for the successor. An empty value is the same
+	// as omitting it. A value other than the order's client order ID makes the
+	// item a replacement; it is no patch on its own. A REPLACED item's
+	// successor carries this client order ID when one is sent, and otherwise
+	// keeps the order's client order ID, if it had one. A new total quantity at
+	// or below the order's filled quantity when the item applies ends the order
+	// with no successor, so no order takes this client order ID. At most 36
+	// ASCII characters using letters, digits, period, underscore, colon, slash,
+	// or hyphen.
 	NewClientOrderId string `protobuf:"bytes,6,opt,name=new_client_order_id,json=newClientOrderId,proto3" json:"new_client_order_id,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -5885,8 +5913,14 @@ func (x *BatchReplaceAdmissionItem) GetActionTaken() ModifyActionTaken {
 // order, supplies no patch field or breaks a field rule, or a failed
 // authentication, permission or receive-window check. Once a request reaches
 // admission, each item is admitted or rejected on its own.
-// Identical retries replay the admission result for 60 seconds from acceptance;
-// a different payload under the same key conflicts. Use a fresh key for a new batch.
+// A batch that admitted at least one item keeps its admission result for 60
+// seconds from acceptance: an identical retry returns each item's original
+// status, IDs and code with the batch's accepted_ts, and admits nothing
+// again (a rate-limited item's retry guidance is as of the retry), and a
+// different payload under the same key is refused with
+// CONFLICT_IDEMPOTENCY_KEY_REUSE. A batch in which every item was rejected
+// keeps no result: a repeat of it, or another payload under its key, is
+// evaluated as a new request. Use a fresh key for a new batch.
 // Read the batch's status with GetBatchReplaceStatus within the same window;
 // after it, reconcile the individual orders and never resubmit an accepted batch.
 // The response answers admission, before an admitted item's change completes.
@@ -5895,8 +5929,8 @@ func (x *BatchReplaceAdmissionItem) GetActionTaken() ModifyActionTaken {
 // names the order by client order ID, and ORDER_PLACEMENT_PENDING (or
 // ORDER_MODIFY_IN_PROGRESS) when it names the replacement_order_id returned
 // here. Resend only the rejected items, in a new batch under a fresh key, after
-// a short backoff: the rejected batch's key keeps replaying its rejection, and
-// admitted items must not be sent again.
+// a short backoff: a batch that admitted an item keeps replaying its result
+// under its key, and admitted items must not be sent again.
 // An admitted item that amends or replaces its order can still be refused when
 // it applies: the item changes nothing, leaving the order as it was (at its old
 // price, quantity and client order ID unless it had ended), and a refused
@@ -6253,7 +6287,12 @@ type BatchCancelOrdersRequest struct {
 	// use their bound subaccount; other callers use their authenticated root
 	// account.
 	SubaccountId *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
-	// Idempotency key (required).
+	// Idempotency key (required). Retrying with the same request_id and items
+	// within 2 minutes returns each decided item's original result and retries
+	// the items still unresolved, never canceling an order twice.
+	// A batch in which no item counted against the rate limit (every item was
+	// rate limited, or rejected before reaching admission) keeps no result: a
+	// repeat of it is evaluated as a new request.
 	// 1 to 64 ASCII characters using letters, digits, period, underscore, colon,
 	// slash, or hyphen.
 	RequestId string `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -7031,10 +7070,10 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x1fBatchReplaceItemAdmissionStatus\x123\n" +
 	"/BATCH_REPLACE_ITEM_ADMISSION_STATUS_UNSPECIFIED\x10\x00\x120\n" +
 	",BATCH_REPLACE_ITEM_ADMISSION_STATUS_ADMITTED\x10\x01\x120\n" +
-	",BATCH_REPLACE_ITEM_ADMISSION_STATUS_REJECTED\x10\x022\xd84\n" +
-	"\rOrdersService\x12\x9a\x02\n" +
-	"\fPreviewOrder\x12\x1e.orders.v1.PreviewOrderRequest\x1a\x1f.orders.v1.PreviewOrderResponse\"\xc8\x01\xbaG\xbe\x01\n" +
-	"\x0eOrders Service\x12\rPreview Order\x1a\x9c\x01Check current order eligibility and available balance without creating an order or reservation. Returns resolved sizing and price protection when available.\xa2\xb5\x18\x02\x01\x02\x12\xb0\x02\n" +
+	",BATCH_REPLACE_ITEM_ADMISSION_STATUS_REJECTED\x10\x022\xf96\n" +
+	"\rOrdersService\x12\xbb\x04\n" +
+	"\fPreviewOrder\x12\x1e.orders.v1.PreviewOrderRequest\x1a\x1f.orders.v1.PreviewOrderResponse\"\xe9\x03\xbaG\xdf\x03\n" +
+	"\x0eOrders Service\x12\rPreview Order\x1a\xbd\x03Check current order eligibility and available balance without creating an order or reservation. Returns resolved sizing and price protection when available. A post-only limit is checked against a recent best opposite price, at the price a peg sets for a pegged order; the check is skipped when no recent price is available or a pegged order's price cannot be set from it, and the market can move, so CreateOrder may still return POST_ONLY_CROSS.\xa2\xb5\x18\x02\x01\x02\x12\xb0\x02\n" +
 	"\vCreateOrder\x12\x1d.orders.v1.CreateOrderRequest\x1a\x1e.orders.v1.CreateOrderResponse\"\xe1\x01\xbaG\xd7\x01\n" +
 	"\x0eOrders Service\x12\fCreate Order\x1a\xb6\x01Create a single order with side, type, quantity, and optional price fields. Supports optional client order IDs and attached risk instructions (take-profit, stop-loss, trailing stop).\xa2\xb5\x18\x02\x01\x02\x12\xe4\x01\n" +
 	"\vCancelOrder\x12\x1d.orders.v1.CancelOrderRequest\x1a\x1e.orders.v1.CancelOrderResponse\"\x95\x01\xbaG\x8b\x01\n" +

@@ -326,6 +326,56 @@ func (AutoWithdrawStepState) EnumDescriptor() ([]byte, []int) {
 	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{3}
 }
 
+// AutoWithdrawConversionWaitReason explains a conversion waiting to proceed.
+type AutoWithdrawConversionWaitReason int32
+
+const (
+	// No wait reason is reported.
+	AutoWithdrawConversionWaitReason_WAIT_REASON_UNSPECIFIED AutoWithdrawConversionWaitReason = 0
+	// The funding account has reached its open Swap limit. Conversion retries
+	// automatically as capacity becomes available.
+	AutoWithdrawConversionWaitReason_OPEN_SWAP_LIMIT AutoWithdrawConversionWaitReason = 1
+)
+
+// Enum value maps for AutoWithdrawConversionWaitReason.
+var (
+	AutoWithdrawConversionWaitReason_name = map[int32]string{
+		0: "WAIT_REASON_UNSPECIFIED",
+		1: "OPEN_SWAP_LIMIT",
+	}
+	AutoWithdrawConversionWaitReason_value = map[string]int32{
+		"WAIT_REASON_UNSPECIFIED": 0,
+		"OPEN_SWAP_LIMIT":         1,
+	}
+)
+
+func (x AutoWithdrawConversionWaitReason) Enum() *AutoWithdrawConversionWaitReason {
+	p := new(AutoWithdrawConversionWaitReason)
+	*p = x
+	return p
+}
+
+func (x AutoWithdrawConversionWaitReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AutoWithdrawConversionWaitReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_chain_withdraw_v1_auto_withdraw_proto_enumTypes[4].Descriptor()
+}
+
+func (AutoWithdrawConversionWaitReason) Type() protoreflect.EnumType {
+	return &file_chain_withdraw_v1_auto_withdraw_proto_enumTypes[4]
+}
+
+func (x AutoWithdrawConversionWaitReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AutoWithdrawConversionWaitReason.Descriptor instead.
+func (AutoWithdrawConversionWaitReason) EnumDescriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{4}
+}
+
 // AutoWithdrawPreviewStatus is whether the next run would pay, judged from
 // the account's balances now.
 type AutoWithdrawPreviewStatus int32
@@ -381,11 +431,11 @@ func (x AutoWithdrawPreviewStatus) String() string {
 }
 
 func (AutoWithdrawPreviewStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_chain_withdraw_v1_auto_withdraw_proto_enumTypes[4].Descriptor()
+	return file_chain_withdraw_v1_auto_withdraw_proto_enumTypes[5].Descriptor()
 }
 
 func (AutoWithdrawPreviewStatus) Type() protoreflect.EnumType {
-	return &file_chain_withdraw_v1_auto_withdraw_proto_enumTypes[4]
+	return &file_chain_withdraw_v1_auto_withdraw_proto_enumTypes[5]
 }
 
 func (x AutoWithdrawPreviewStatus) Number() protoreflect.EnumNumber {
@@ -394,7 +444,7 @@ func (x AutoWithdrawPreviewStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AutoWithdrawPreviewStatus.Descriptor instead.
 func (AutoWithdrawPreviewStatus) EnumDescriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{4}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{5}
 }
 
 // AutoWithdrawSchedule is a rule's UTC run slot. Only the fields of its
@@ -1508,7 +1558,9 @@ type AutoWithdrawConversion struct {
 	// above_maximum, conversion_unavailable, price_unavailable,
 	// conversion_refused, rule_superseded or policy_denied); empty otherwise.
 	// Its balance stays on the account.
-	SkipReason    string `protobuf:"bytes,12,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
+	SkipReason string `protobuf:"bytes,12,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
+	// Why the conversion is waiting to place its Swap. Cleared after progress.
+	WaitReason    AutoWithdrawConversionWaitReason `protobuf:"varint,13,opt,name=wait_reason,json=waitReason,proto3,enum=chain.withdraw.v1.AutoWithdrawConversionWaitReason" json:"wait_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1625,6 +1677,13 @@ func (x *AutoWithdrawConversion) GetSkipReason() string {
 		return x.SkipReason
 	}
 	return ""
+}
+
+func (x *AutoWithdrawConversion) GetWaitReason() AutoWithdrawConversionWaitReason {
+	if x != nil {
+		return x.WaitReason
+	}
+	return AutoWithdrawConversionWaitReason_WAIT_REASON_UNSPECIFIED
 }
 
 // ListAutoWithdrawRunsRequest pages through an account's runs, newest first.
@@ -2283,7 +2342,7 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\vfinished_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"finishedAt\x12K\n" +
-	"\vconversions\x18\t \x03(\v2).chain.withdraw.v1.AutoWithdrawConversionR\vconversions\"\xde\x04\n" +
+	"\vconversions\x18\t \x03(\v2).chain.withdraw.v1.AutoWithdrawConversionR\vconversions\"\xb4\x05\n" +
 	"\x16AutoWithdrawConversion\x12&\n" +
 	"\x0fsource_asset_id\x18\x01 \x01(\rR\rsourceAssetId\x126\n" +
 	"\n" +
@@ -2300,7 +2359,9 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	" \x01(\v2\x17.polyester.type.v1.U128R\x11receivedAmountE18\x12$\n" +
 	"\x04legs\x18\v \x03(\v2\x10.swap.v1.SwapLegR\x04legs\x12\x1f\n" +
 	"\vskip_reason\x18\f \x01(\tR\n" +
-	"skipReason\"\x8a\x01\n" +
+	"skipReason\x12T\n" +
+	"\vwait_reason\x18\r \x01(\x0e23.chain.withdraw.v1.AutoWithdrawConversionWaitReasonR\n" +
+	"waitReason\"\x8a\x01\n" +
 	"\x1bListAutoWithdrawRunsRequest\x12#\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\x12\x1d\n" +
 	"\x05limit\x18\x02 \x01(\rB\a\xbaH\x04*\x02\x18dR\x05limit\x12'\n" +
@@ -2388,7 +2449,10 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	"\x0eSTEP_SUBMITTED\x10\x03\x12\x12\n" +
 	"\x0eSTEP_COMPLETED\x10\x04\x12\x0f\n" +
 	"\vSTEP_FAILED\x10\x05\x12\x10\n" +
-	"\fSTEP_SKIPPED\x10\x06*\x86\x01\n" +
+	"\fSTEP_SKIPPED\x10\x06*T\n" +
+	" AutoWithdrawConversionWaitReason\x12\x1b\n" +
+	"\x17WAIT_REASON_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fOPEN_SWAP_LIMIT\x10\x01*\x86\x01\n" +
 	"\x19AutoWithdrawPreviewStatus\x12\x1e\n" +
 	"\x1aPREVIEW_STATUS_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bWILL_PAY\x10\x01\x12\x0e\n" +
@@ -2417,112 +2481,114 @@ func file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP() []byte {
 	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescData
 }
 
-var file_chain_withdraw_v1_auto_withdraw_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_chain_withdraw_v1_auto_withdraw_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
 var file_chain_withdraw_v1_auto_withdraw_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_chain_withdraw_v1_auto_withdraw_proto_goTypes = []any{
 	(AutoWithdrawCadence)(0),                   // 0: chain.withdraw.v1.AutoWithdrawCadence
 	(AutoWithdrawWeekday)(0),                   // 1: chain.withdraw.v1.AutoWithdrawWeekday
 	(AutoWithdrawRunState)(0),                  // 2: chain.withdraw.v1.AutoWithdrawRunState
 	(AutoWithdrawStepState)(0),                 // 3: chain.withdraw.v1.AutoWithdrawStepState
-	(AutoWithdrawPreviewStatus)(0),             // 4: chain.withdraw.v1.AutoWithdrawPreviewStatus
-	(*AutoWithdrawSchedule)(nil),               // 5: chain.withdraw.v1.AutoWithdrawSchedule
-	(*AutoWithdrawDestination)(nil),            // 6: chain.withdraw.v1.AutoWithdrawDestination
-	(*AutoWithdrawPause)(nil),                  // 7: chain.withdraw.v1.AutoWithdrawPause
-	(*AutoWithdrawRule)(nil),                   // 8: chain.withdraw.v1.AutoWithdrawRule
-	(*SetAutoWithdrawRuleRequest)(nil),         // 9: chain.withdraw.v1.SetAutoWithdrawRuleRequest
-	(*SetAutoWithdrawRuleResponse)(nil),        // 10: chain.withdraw.v1.SetAutoWithdrawRuleResponse
-	(*SetAutoWithdrawRuleEnabledRequest)(nil),  // 11: chain.withdraw.v1.SetAutoWithdrawRuleEnabledRequest
-	(*SetAutoWithdrawRuleEnabledResponse)(nil), // 12: chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse
-	(*GetAutoWithdrawRuleRequest)(nil),         // 13: chain.withdraw.v1.GetAutoWithdrawRuleRequest
-	(*GetAutoWithdrawRuleResponse)(nil),        // 14: chain.withdraw.v1.GetAutoWithdrawRuleResponse
-	(*AutoWithdrawStep)(nil),                   // 15: chain.withdraw.v1.AutoWithdrawStep
-	(*AutoWithdrawRun)(nil),                    // 16: chain.withdraw.v1.AutoWithdrawRun
-	(*AutoWithdrawConversion)(nil),             // 17: chain.withdraw.v1.AutoWithdrawConversion
-	(*ListAutoWithdrawRunsRequest)(nil),        // 18: chain.withdraw.v1.ListAutoWithdrawRunsRequest
-	(*ListAutoWithdrawRunsResponse)(nil),       // 19: chain.withdraw.v1.ListAutoWithdrawRunsResponse
-	(*PreviewAutoWithdrawRunRequest)(nil),      // 20: chain.withdraw.v1.PreviewAutoWithdrawRunRequest
-	(*AutoWithdrawPreviewAsset)(nil),           // 21: chain.withdraw.v1.AutoWithdrawPreviewAsset
-	(*AutoWithdrawPreviewConversion)(nil),      // 22: chain.withdraw.v1.AutoWithdrawPreviewConversion
-	(*PreviewAutoWithdrawRunResponse)(nil),     // 23: chain.withdraw.v1.PreviewAutoWithdrawRunResponse
-	(*v1.U128)(nil),                            // 24: polyester.type.v1.U128
-	(*timestamppb.Timestamp)(nil),              // 25: google.protobuf.Timestamp
-	(*v11.Execution)(nil),                      // 26: swap.v1.Execution
-	(v11.SwapStatus)(0),                        // 27: swap.v1.SwapStatus
-	(v11.SwapReason)(0),                        // 28: swap.v1.SwapReason
-	(*v11.SwapLeg)(nil),                        // 29: swap.v1.SwapLeg
+	(AutoWithdrawConversionWaitReason)(0),      // 4: chain.withdraw.v1.AutoWithdrawConversionWaitReason
+	(AutoWithdrawPreviewStatus)(0),             // 5: chain.withdraw.v1.AutoWithdrawPreviewStatus
+	(*AutoWithdrawSchedule)(nil),               // 6: chain.withdraw.v1.AutoWithdrawSchedule
+	(*AutoWithdrawDestination)(nil),            // 7: chain.withdraw.v1.AutoWithdrawDestination
+	(*AutoWithdrawPause)(nil),                  // 8: chain.withdraw.v1.AutoWithdrawPause
+	(*AutoWithdrawRule)(nil),                   // 9: chain.withdraw.v1.AutoWithdrawRule
+	(*SetAutoWithdrawRuleRequest)(nil),         // 10: chain.withdraw.v1.SetAutoWithdrawRuleRequest
+	(*SetAutoWithdrawRuleResponse)(nil),        // 11: chain.withdraw.v1.SetAutoWithdrawRuleResponse
+	(*SetAutoWithdrawRuleEnabledRequest)(nil),  // 12: chain.withdraw.v1.SetAutoWithdrawRuleEnabledRequest
+	(*SetAutoWithdrawRuleEnabledResponse)(nil), // 13: chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse
+	(*GetAutoWithdrawRuleRequest)(nil),         // 14: chain.withdraw.v1.GetAutoWithdrawRuleRequest
+	(*GetAutoWithdrawRuleResponse)(nil),        // 15: chain.withdraw.v1.GetAutoWithdrawRuleResponse
+	(*AutoWithdrawStep)(nil),                   // 16: chain.withdraw.v1.AutoWithdrawStep
+	(*AutoWithdrawRun)(nil),                    // 17: chain.withdraw.v1.AutoWithdrawRun
+	(*AutoWithdrawConversion)(nil),             // 18: chain.withdraw.v1.AutoWithdrawConversion
+	(*ListAutoWithdrawRunsRequest)(nil),        // 19: chain.withdraw.v1.ListAutoWithdrawRunsRequest
+	(*ListAutoWithdrawRunsResponse)(nil),       // 20: chain.withdraw.v1.ListAutoWithdrawRunsResponse
+	(*PreviewAutoWithdrawRunRequest)(nil),      // 21: chain.withdraw.v1.PreviewAutoWithdrawRunRequest
+	(*AutoWithdrawPreviewAsset)(nil),           // 22: chain.withdraw.v1.AutoWithdrawPreviewAsset
+	(*AutoWithdrawPreviewConversion)(nil),      // 23: chain.withdraw.v1.AutoWithdrawPreviewConversion
+	(*PreviewAutoWithdrawRunResponse)(nil),     // 24: chain.withdraw.v1.PreviewAutoWithdrawRunResponse
+	(*v1.U128)(nil),                            // 25: polyester.type.v1.U128
+	(*timestamppb.Timestamp)(nil),              // 26: google.protobuf.Timestamp
+	(*v11.Execution)(nil),                      // 27: swap.v1.Execution
+	(v11.SwapStatus)(0),                        // 28: swap.v1.SwapStatus
+	(v11.SwapReason)(0),                        // 29: swap.v1.SwapReason
+	(*v11.SwapLeg)(nil),                        // 30: swap.v1.SwapLeg
 }
 var file_chain_withdraw_v1_auto_withdraw_proto_depIdxs = []int32{
 	0,  // 0: chain.withdraw.v1.AutoWithdrawSchedule.cadence:type_name -> chain.withdraw.v1.AutoWithdrawCadence
 	1,  // 1: chain.withdraw.v1.AutoWithdrawSchedule.weekday:type_name -> chain.withdraw.v1.AutoWithdrawWeekday
-	24, // 2: chain.withdraw.v1.AutoWithdrawDestination.min_amount_e18:type_name -> polyester.type.v1.U128
-	24, // 3: chain.withdraw.v1.AutoWithdrawDestination.max_amount_e18:type_name -> polyester.type.v1.U128
-	24, // 4: chain.withdraw.v1.AutoWithdrawDestination.min_floor_e18:type_name -> polyester.type.v1.U128
-	25, // 5: chain.withdraw.v1.AutoWithdrawPause.paused_at:type_name -> google.protobuf.Timestamp
-	5,  // 6: chain.withdraw.v1.AutoWithdrawRule.schedule:type_name -> chain.withdraw.v1.AutoWithdrawSchedule
-	6,  // 7: chain.withdraw.v1.AutoWithdrawRule.destinations:type_name -> chain.withdraw.v1.AutoWithdrawDestination
-	25, // 8: chain.withdraw.v1.AutoWithdrawRule.created_at:type_name -> google.protobuf.Timestamp
-	7,  // 9: chain.withdraw.v1.AutoWithdrawRule.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
-	24, // 10: chain.withdraw.v1.AutoWithdrawRule.min_usd_value_e18:type_name -> polyester.type.v1.U128
-	5,  // 11: chain.withdraw.v1.SetAutoWithdrawRuleRequest.schedule:type_name -> chain.withdraw.v1.AutoWithdrawSchedule
-	6,  // 12: chain.withdraw.v1.SetAutoWithdrawRuleRequest.destinations:type_name -> chain.withdraw.v1.AutoWithdrawDestination
-	24, // 13: chain.withdraw.v1.SetAutoWithdrawRuleRequest.min_usd_value_e18:type_name -> polyester.type.v1.U128
-	8,  // 14: chain.withdraw.v1.SetAutoWithdrawRuleResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
-	8,  // 15: chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
-	8,  // 16: chain.withdraw.v1.GetAutoWithdrawRuleResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
-	24, // 17: chain.withdraw.v1.AutoWithdrawStep.available_e18:type_name -> polyester.type.v1.U128
-	24, // 18: chain.withdraw.v1.AutoWithdrawStep.amount_e18:type_name -> polyester.type.v1.U128
+	25, // 2: chain.withdraw.v1.AutoWithdrawDestination.min_amount_e18:type_name -> polyester.type.v1.U128
+	25, // 3: chain.withdraw.v1.AutoWithdrawDestination.max_amount_e18:type_name -> polyester.type.v1.U128
+	25, // 4: chain.withdraw.v1.AutoWithdrawDestination.min_floor_e18:type_name -> polyester.type.v1.U128
+	26, // 5: chain.withdraw.v1.AutoWithdrawPause.paused_at:type_name -> google.protobuf.Timestamp
+	6,  // 6: chain.withdraw.v1.AutoWithdrawRule.schedule:type_name -> chain.withdraw.v1.AutoWithdrawSchedule
+	7,  // 7: chain.withdraw.v1.AutoWithdrawRule.destinations:type_name -> chain.withdraw.v1.AutoWithdrawDestination
+	26, // 8: chain.withdraw.v1.AutoWithdrawRule.created_at:type_name -> google.protobuf.Timestamp
+	8,  // 9: chain.withdraw.v1.AutoWithdrawRule.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
+	25, // 10: chain.withdraw.v1.AutoWithdrawRule.min_usd_value_e18:type_name -> polyester.type.v1.U128
+	6,  // 11: chain.withdraw.v1.SetAutoWithdrawRuleRequest.schedule:type_name -> chain.withdraw.v1.AutoWithdrawSchedule
+	7,  // 12: chain.withdraw.v1.SetAutoWithdrawRuleRequest.destinations:type_name -> chain.withdraw.v1.AutoWithdrawDestination
+	25, // 13: chain.withdraw.v1.SetAutoWithdrawRuleRequest.min_usd_value_e18:type_name -> polyester.type.v1.U128
+	9,  // 14: chain.withdraw.v1.SetAutoWithdrawRuleResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
+	9,  // 15: chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
+	9,  // 16: chain.withdraw.v1.GetAutoWithdrawRuleResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
+	25, // 17: chain.withdraw.v1.AutoWithdrawStep.available_e18:type_name -> polyester.type.v1.U128
+	25, // 18: chain.withdraw.v1.AutoWithdrawStep.amount_e18:type_name -> polyester.type.v1.U128
 	3,  // 19: chain.withdraw.v1.AutoWithdrawStep.state:type_name -> chain.withdraw.v1.AutoWithdrawStepState
-	24, // 20: chain.withdraw.v1.AutoWithdrawStep.value_usd_e18:type_name -> polyester.type.v1.U128
-	24, // 21: chain.withdraw.v1.AutoWithdrawStep.network_fee_e18:type_name -> polyester.type.v1.U128
-	25, // 22: chain.withdraw.v1.AutoWithdrawRun.scheduled_for:type_name -> google.protobuf.Timestamp
+	25, // 20: chain.withdraw.v1.AutoWithdrawStep.value_usd_e18:type_name -> polyester.type.v1.U128
+	25, // 21: chain.withdraw.v1.AutoWithdrawStep.network_fee_e18:type_name -> polyester.type.v1.U128
+	26, // 22: chain.withdraw.v1.AutoWithdrawRun.scheduled_for:type_name -> google.protobuf.Timestamp
 	2,  // 23: chain.withdraw.v1.AutoWithdrawRun.state:type_name -> chain.withdraw.v1.AutoWithdrawRunState
-	15, // 24: chain.withdraw.v1.AutoWithdrawRun.steps:type_name -> chain.withdraw.v1.AutoWithdrawStep
-	25, // 25: chain.withdraw.v1.AutoWithdrawRun.created_at:type_name -> google.protobuf.Timestamp
-	25, // 26: chain.withdraw.v1.AutoWithdrawRun.finished_at:type_name -> google.protobuf.Timestamp
-	17, // 27: chain.withdraw.v1.AutoWithdrawRun.conversions:type_name -> chain.withdraw.v1.AutoWithdrawConversion
-	24, // 28: chain.withdraw.v1.AutoWithdrawConversion.amount_e18:type_name -> polyester.type.v1.U128
-	26, // 29: chain.withdraw.v1.AutoWithdrawConversion.execution:type_name -> swap.v1.Execution
-	27, // 30: chain.withdraw.v1.AutoWithdrawConversion.status:type_name -> swap.v1.SwapStatus
-	28, // 31: chain.withdraw.v1.AutoWithdrawConversion.reason:type_name -> swap.v1.SwapReason
-	24, // 32: chain.withdraw.v1.AutoWithdrawConversion.executed_amount_e18:type_name -> polyester.type.v1.U128
-	24, // 33: chain.withdraw.v1.AutoWithdrawConversion.unspent_amount_e18:type_name -> polyester.type.v1.U128
-	24, // 34: chain.withdraw.v1.AutoWithdrawConversion.received_amount_e18:type_name -> polyester.type.v1.U128
-	29, // 35: chain.withdraw.v1.AutoWithdrawConversion.legs:type_name -> swap.v1.SwapLeg
-	16, // 36: chain.withdraw.v1.ListAutoWithdrawRunsResponse.runs:type_name -> chain.withdraw.v1.AutoWithdrawRun
-	24, // 37: chain.withdraw.v1.AutoWithdrawPreviewAsset.available_e18:type_name -> polyester.type.v1.U128
-	24, // 38: chain.withdraw.v1.AutoWithdrawPreviewAsset.payable_e18:type_name -> polyester.type.v1.U128
-	24, // 39: chain.withdraw.v1.AutoWithdrawPreviewAsset.held_back_e18:type_name -> polyester.type.v1.U128
-	24, // 40: chain.withdraw.v1.AutoWithdrawPreviewAsset.minimum_e18:type_name -> polyester.type.v1.U128
-	24, // 41: chain.withdraw.v1.AutoWithdrawPreviewAsset.value_usd_e18:type_name -> polyester.type.v1.U128
-	25, // 42: chain.withdraw.v1.AutoWithdrawPreviewAsset.priced_at:type_name -> google.protobuf.Timestamp
-	24, // 43: chain.withdraw.v1.AutoWithdrawPreviewAsset.network_fee_e18:type_name -> polyester.type.v1.U128
-	25, // 44: chain.withdraw.v1.AutoWithdrawPreviewAsset.network_fee_sampled_at:type_name -> google.protobuf.Timestamp
-	25, // 45: chain.withdraw.v1.AutoWithdrawPreviewAsset.payable_from:type_name -> google.protobuf.Timestamp
-	22, // 46: chain.withdraw.v1.AutoWithdrawPreviewAsset.conversion:type_name -> chain.withdraw.v1.AutoWithdrawPreviewConversion
-	24, // 47: chain.withdraw.v1.AutoWithdrawPreviewConversion.expected_amount_out_e18:type_name -> polyester.type.v1.U128
-	24, // 48: chain.withdraw.v1.AutoWithdrawPreviewConversion.min_amount_out_e18:type_name -> polyester.type.v1.U128
-	26, // 49: chain.withdraw.v1.AutoWithdrawPreviewConversion.execution:type_name -> swap.v1.Execution
-	4,  // 50: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.status:type_name -> chain.withdraw.v1.AutoWithdrawPreviewStatus
-	25, // 51: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.next_run_at:type_name -> google.protobuf.Timestamp
-	7,  // 52: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
-	24, // 53: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.min_usd_value_e18:type_name -> polyester.type.v1.U128
-	21, // 54: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.assets:type_name -> chain.withdraw.v1.AutoWithdrawPreviewAsset
-	25, // 55: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.computed_at:type_name -> google.protobuf.Timestamp
-	9,  // 56: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRule:input_type -> chain.withdraw.v1.SetAutoWithdrawRuleRequest
-	11, // 57: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRuleEnabled:input_type -> chain.withdraw.v1.SetAutoWithdrawRuleEnabledRequest
-	13, // 58: chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule:input_type -> chain.withdraw.v1.GetAutoWithdrawRuleRequest
-	18, // 59: chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRuns:input_type -> chain.withdraw.v1.ListAutoWithdrawRunsRequest
-	20, // 60: chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRun:input_type -> chain.withdraw.v1.PreviewAutoWithdrawRunRequest
-	10, // 61: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRule:output_type -> chain.withdraw.v1.SetAutoWithdrawRuleResponse
-	12, // 62: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRuleEnabled:output_type -> chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse
-	14, // 63: chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule:output_type -> chain.withdraw.v1.GetAutoWithdrawRuleResponse
-	19, // 64: chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRuns:output_type -> chain.withdraw.v1.ListAutoWithdrawRunsResponse
-	23, // 65: chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRun:output_type -> chain.withdraw.v1.PreviewAutoWithdrawRunResponse
-	61, // [61:66] is the sub-list for method output_type
-	56, // [56:61] is the sub-list for method input_type
-	56, // [56:56] is the sub-list for extension type_name
-	56, // [56:56] is the sub-list for extension extendee
-	0,  // [0:56] is the sub-list for field type_name
+	16, // 24: chain.withdraw.v1.AutoWithdrawRun.steps:type_name -> chain.withdraw.v1.AutoWithdrawStep
+	26, // 25: chain.withdraw.v1.AutoWithdrawRun.created_at:type_name -> google.protobuf.Timestamp
+	26, // 26: chain.withdraw.v1.AutoWithdrawRun.finished_at:type_name -> google.protobuf.Timestamp
+	18, // 27: chain.withdraw.v1.AutoWithdrawRun.conversions:type_name -> chain.withdraw.v1.AutoWithdrawConversion
+	25, // 28: chain.withdraw.v1.AutoWithdrawConversion.amount_e18:type_name -> polyester.type.v1.U128
+	27, // 29: chain.withdraw.v1.AutoWithdrawConversion.execution:type_name -> swap.v1.Execution
+	28, // 30: chain.withdraw.v1.AutoWithdrawConversion.status:type_name -> swap.v1.SwapStatus
+	29, // 31: chain.withdraw.v1.AutoWithdrawConversion.reason:type_name -> swap.v1.SwapReason
+	25, // 32: chain.withdraw.v1.AutoWithdrawConversion.executed_amount_e18:type_name -> polyester.type.v1.U128
+	25, // 33: chain.withdraw.v1.AutoWithdrawConversion.unspent_amount_e18:type_name -> polyester.type.v1.U128
+	25, // 34: chain.withdraw.v1.AutoWithdrawConversion.received_amount_e18:type_name -> polyester.type.v1.U128
+	30, // 35: chain.withdraw.v1.AutoWithdrawConversion.legs:type_name -> swap.v1.SwapLeg
+	4,  // 36: chain.withdraw.v1.AutoWithdrawConversion.wait_reason:type_name -> chain.withdraw.v1.AutoWithdrawConversionWaitReason
+	17, // 37: chain.withdraw.v1.ListAutoWithdrawRunsResponse.runs:type_name -> chain.withdraw.v1.AutoWithdrawRun
+	25, // 38: chain.withdraw.v1.AutoWithdrawPreviewAsset.available_e18:type_name -> polyester.type.v1.U128
+	25, // 39: chain.withdraw.v1.AutoWithdrawPreviewAsset.payable_e18:type_name -> polyester.type.v1.U128
+	25, // 40: chain.withdraw.v1.AutoWithdrawPreviewAsset.held_back_e18:type_name -> polyester.type.v1.U128
+	25, // 41: chain.withdraw.v1.AutoWithdrawPreviewAsset.minimum_e18:type_name -> polyester.type.v1.U128
+	25, // 42: chain.withdraw.v1.AutoWithdrawPreviewAsset.value_usd_e18:type_name -> polyester.type.v1.U128
+	26, // 43: chain.withdraw.v1.AutoWithdrawPreviewAsset.priced_at:type_name -> google.protobuf.Timestamp
+	25, // 44: chain.withdraw.v1.AutoWithdrawPreviewAsset.network_fee_e18:type_name -> polyester.type.v1.U128
+	26, // 45: chain.withdraw.v1.AutoWithdrawPreviewAsset.network_fee_sampled_at:type_name -> google.protobuf.Timestamp
+	26, // 46: chain.withdraw.v1.AutoWithdrawPreviewAsset.payable_from:type_name -> google.protobuf.Timestamp
+	23, // 47: chain.withdraw.v1.AutoWithdrawPreviewAsset.conversion:type_name -> chain.withdraw.v1.AutoWithdrawPreviewConversion
+	25, // 48: chain.withdraw.v1.AutoWithdrawPreviewConversion.expected_amount_out_e18:type_name -> polyester.type.v1.U128
+	25, // 49: chain.withdraw.v1.AutoWithdrawPreviewConversion.min_amount_out_e18:type_name -> polyester.type.v1.U128
+	27, // 50: chain.withdraw.v1.AutoWithdrawPreviewConversion.execution:type_name -> swap.v1.Execution
+	5,  // 51: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.status:type_name -> chain.withdraw.v1.AutoWithdrawPreviewStatus
+	26, // 52: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.next_run_at:type_name -> google.protobuf.Timestamp
+	8,  // 53: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
+	25, // 54: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.min_usd_value_e18:type_name -> polyester.type.v1.U128
+	22, // 55: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.assets:type_name -> chain.withdraw.v1.AutoWithdrawPreviewAsset
+	26, // 56: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.computed_at:type_name -> google.protobuf.Timestamp
+	10, // 57: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRule:input_type -> chain.withdraw.v1.SetAutoWithdrawRuleRequest
+	12, // 58: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRuleEnabled:input_type -> chain.withdraw.v1.SetAutoWithdrawRuleEnabledRequest
+	14, // 59: chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule:input_type -> chain.withdraw.v1.GetAutoWithdrawRuleRequest
+	19, // 60: chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRuns:input_type -> chain.withdraw.v1.ListAutoWithdrawRunsRequest
+	21, // 61: chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRun:input_type -> chain.withdraw.v1.PreviewAutoWithdrawRunRequest
+	11, // 62: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRule:output_type -> chain.withdraw.v1.SetAutoWithdrawRuleResponse
+	13, // 63: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRuleEnabled:output_type -> chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse
+	15, // 64: chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule:output_type -> chain.withdraw.v1.GetAutoWithdrawRuleResponse
+	20, // 65: chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRuns:output_type -> chain.withdraw.v1.ListAutoWithdrawRunsResponse
+	24, // 66: chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRun:output_type -> chain.withdraw.v1.PreviewAutoWithdrawRunResponse
+	62, // [62:67] is the sub-list for method output_type
+	57, // [57:62] is the sub-list for method input_type
+	57, // [57:57] is the sub-list for extension type_name
+	57, // [57:57] is the sub-list for extension extendee
+	0,  // [0:57] is the sub-list for field type_name
 }
 
 func init() { file_chain_withdraw_v1_auto_withdraw_proto_init() }
@@ -2535,7 +2601,7 @@ func file_chain_withdraw_v1_auto_withdraw_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chain_withdraw_v1_auto_withdraw_proto_rawDesc), len(file_chain_withdraw_v1_auto_withdraw_proto_rawDesc)),
-			NumEnums:      5,
+			NumEnums:      6,
 			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,

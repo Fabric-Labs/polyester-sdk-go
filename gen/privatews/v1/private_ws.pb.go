@@ -202,8 +202,9 @@ const (
 	ResyncRequired_REASON_UNSPECIFIED ResyncRequired_Reason = 0
 	// The resume cursor is not from this connection's server or history.
 	ResyncRequired_CURSOR_UNKNOWN ResyncRequired_Reason = 1
-	// The resume cursor is older than the server's replay window (about the
-	// last 1,024 changes or 30 seconds).
+	// The cursor is outside the replay window: up to the last 1,024 changes
+	// for 30 seconds, subject to byte retention. Install the replacement
+	// snapshot atomically when its end frame arrives.
 	ResyncRequired_CURSOR_EXPIRED ResyncRequired_Reason = 2
 	// The account's history restarted.
 	ResyncRequired_HISTORY_RESET ResyncRequired_Reason = 3
