@@ -189,7 +189,10 @@ type OrderLineage struct {
 }
 
 // OrderTransfer is a settlement leg linked to a match on an order or trades page.
-// Identify a match by (SymbolID, MatchID). Deduplicate repeated legs by TxID.
+// Identify a match by (SymbolID, MatchID). TxID is the ledger transfer_id: join
+// a leg to Transfers.List and Transfers.Subscribe on OrderTransfer.TxID =
+// LedgerTransfer.TransferID. A leg is identified by (TxID, AccountCode,
+// IsDebit): deduplicate legs that several pages repeat by that key.
 type OrderTransfer struct {
 	MatchID      string `json:"match_id,omitempty"`
 	SymbolID     uint32 `json:"symbol_id,omitempty"`
@@ -803,7 +806,9 @@ type TransferSide struct {
 // LedgerTransfer is a ledger transfer row.
 type LedgerTransfer struct {
 	// TransferID is the unsigned 128-bit decimal transfer identity shared by
-	// both legs of one transfer. Empty when the server did not send one.
+	// both legs of one transfer; with AccountCode and IsDebit it identifies a
+	// leg. An order's settlement legs carry it as OrderTransfer.TxID. Empty
+	// when the server did not send one.
 	TransferID string `json:"transfer_id,omitempty"`
 	AssetID    uint32 `json:"asset_id,omitempty"`
 	Amount     string `json:"amount,omitempty"`

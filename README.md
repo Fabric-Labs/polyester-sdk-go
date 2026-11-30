@@ -2271,7 +2271,10 @@ order, as its own message. A repeated identity replaces the earlier copy:
 `(MatchID, OrderID)` for a fill, `(TransferID, AccountCode, IsDebit)` for a
 transfer leg, and `(TriggerID, EventType, ChildSeq, TsNs)` for a trigger event.
 `LedgerTransfer.TransferID` is the unsigned 128-bit decimal ID both legs of a
-transfer share. `LedgerTransfer.BalanceAfter` is the account bucket's balance
+transfer share. An order's settlement legs (`models.OrderTransfer`, from
+`Orders.Get` or `Trades.List` with `IncludeTransfers`) join to ledger transfers
+on `OrderTransfer.TxID` = `LedgerTransfer.TransferID`, a leg identified by
+`(TransferID, AccountCode, IsDebit)`. `LedgerTransfer.BalanceAfter` is the account bucket's balance
 after the transfer, an exact integer at the 18-decimal ledger scale like
 `Amount`, or nil when the server sends none. `LedgerTransfer.LinkID` is the
 decimal correlation ID of related legs, empty when there is none.
