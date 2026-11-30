@@ -883,7 +883,10 @@ type LedgerTransfer struct {
 	Destination *TransferSide `json:"destination,omitempty"`
 	// BalanceAfter is the account bucket's balance after this transfer, an
 	// exact decimal integer at the fixed 18-decimal ledger scale, like
-	// Amount. Nil when the server sent none; a zero balance is "0".
+	// Amount. Nil when the server sent none; a zero balance is "0". A leg of
+	// a TRADING balance update that counts the transfer before its balance
+	// after it is final carries none, and does not arrive again: read it
+	// from Transfers.List or the transfer stream by TransferID.
 	BalanceAfter *string `json:"balance_after,omitempty"`
 	// LinkID is the decimal correlation ID that groups related transfer
 	// legs. Empty when the server has none.
