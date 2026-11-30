@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
@@ -186,5 +187,69 @@ func TestInternalTransfersCreateBatchUnderAnAbandonedKeyIsFinal(t *testing.T) {
 	}, "used-key")
 	if err == nil || sdkerrors.IsIdempotencyKeyAbandoned(err) {
 		t.Fatalf("an idempotency conflict is not an abandoned key: %v", err)
+	}
+}
+
+// AbandonBatchMatching sends the fingerprint of the legs, converted exactly as
+// CreateBatch sent them, so the server abandons or answers the key only when
+// its stored batch came from that request.
+func TestInternalTransfersAbandonBatchMatchingSendsTheCreatesFingerprint(t *testing.T) {
+	api := &contractAPI{batch: acceptAll, abandon: abandonAnswer(&transferv1.AbandonInternalTransferBatchResponse{Status: transferv1.InternalTransferBatchStatus_BATCH_ABANDONED})}
+	defaultSub := codecs.FormatID(9000000001)
+	client := newContractClient(t, api, &defaultSub)
+	scale := 6
+	dest, otherSub, destAccount := " 0x2222222222222222222222222222222222222222 ", codecs.FormatID(9000000002), codecs.FormatID(42)
+	legs := []models.InternalTransferBatchLeg{
+		{AssetID: 1, Quantity: models.AssetAmountFromDecimal("1844674407370.955161"), QuantityScale: &scale, DestinationSmartAccountAddress: &dest},
+		{AssetID: 3, Quantity: models.AssetAmountFromDecimal("0.000001"), QuantityScale: &scale, SubAccountID: &otherSub, DestinationAccountID: &destAccount},
+	}
+	if _, err := client.InternalTransfers.CreateBatch(context.Background(), legs, "rebalance-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.InternalTransfers.AbandonBatchMatching(context.Background(), "rebalance-1", legs); err != nil {
+		t.Fatal(err)
+	}
+	sent := api.sent(t)
+	created := sent[0].(*transferv1.BatchCreateInternalTransfersRequest)
+	abandon := sent[1].(*transferv1.AbandonInternalTransferBatchRequest)
+	want := codecs.InternalTransferBatchRequestHash(created.GetLegs())
+	if abandon.GetIdempotencyKey() != "rebalance-1" || abandon.ExpectedRequestHash == nil || string(abandon.GetExpectedRequestHash()) != string(want[:]) {
+		t.Fatalf("abandon = %v, want the key and the create's fingerprint %x", abandon, want)
+	}
+
+	if _, err := client.InternalTransfers.AbandonBatch(context.Background(), "rebalance-1"); err != nil {
+		t.Fatal(err)
+	}
+	if plain := api.sent(t)[2].(*transferv1.AbandonInternalTransferBatchRequest); plain.ExpectedRequestHash != nil {
+		t.Fatalf("AbandonBatch sent a fingerprint: %v", plain)
+	}
+}
+
+// A stored batch from another request is refused with
+// ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH, final and not retryable; legs that
+// CreateBatch would refuse are refused before sending.
+func TestInternalTransfersAbandonBatchMatchingRefusals(t *testing.T) {
+	api := &contractAPI{abandon: func(*transferv1.AbandonInternalTransferBatchRequest) (*transferv1.AbandonInternalTransferBatchResponse, error) {
+		return nil, transferRefusal(connect.CodeFailedPrecondition, transferv1.ErrorCode_ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH)
+	}}
+	client := newContractClient(t, api, nil)
+	scale, dest := 6, "0x2222222222222222222222222222222222222222"
+	leg := models.InternalTransferBatchLeg{AssetID: 1, Quantity: models.AssetAmountFromDecimal("1"), QuantityScale: &scale, DestinationSmartAccountAddress: &dest}
+	_, err := client.InternalTransfers.AbandonBatchMatching(context.Background(), "k", []models.InternalTransferBatchLeg{leg})
+	if !sdkerrors.IsBatchRequestHashMismatch(err) || sdkerrors.IsRetryable(err) || sdkerrors.MutationOutcomeUnknown(err) {
+		t.Fatalf("err = %T %v, want a final BATCH_REQUEST_HASH_MISMATCH", err, err)
+	}
+	before := len(api.sent(t))
+	noAsset := leg
+	noAsset.AssetID = 0
+	for name, legs := range map[string][]models.InternalTransferBatchLeg{"no legs": nil, "leg without an asset": {noAsset}} {
+		_, err := client.InternalTransfers.AbandonBatchMatching(context.Background(), "k", legs)
+		var validation *sdkerrors.ValidationError
+		if !stderrors.As(err, &validation) || len(api.sent(t)) != before {
+			t.Fatalf("%s: err = %T %v, want refused before sending", name, err, err)
+		}
+	}
+	if !strings.Contains(sdkerrors.CodeBatchRequestHashMismatch, "BATCH_REQUEST_HASH_MISMATCH") {
+		t.Fatal(sdkerrors.CodeBatchRequestHashMismatch)
 	}
 }

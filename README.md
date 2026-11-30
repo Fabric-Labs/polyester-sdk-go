@@ -2255,6 +2255,14 @@ refused with an `*errors.APIError` for which
 submit under a new key. Abandoning needs `INTERNAL_TRANSFER` on the API key's
 policy but no MFA, and calling it again with the same key is always safe.
 
+`AbandonBatchMatching(ctx, idempotencyKey, legs)` does the same only for the
+batch those legs created: pass the legs as you gave them to `CreateBatch`, and
+it sends their fingerprint (`codecs.InternalTransferBatchRequestHash`). A batch
+from another request under the key is refused with an `*errors.APIError` for
+which `errors.IsBatchRequestHashMismatch(err)` is true
+(`ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH`); the key and the funds are
+unchanged.
+
 ## Public market data
 
 Public endpoints do not require an API key. Authenticated endpoints use the

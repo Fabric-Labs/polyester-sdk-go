@@ -251,7 +251,10 @@ transfer.v1.GetInternalTransferBatchRequest.idempotency_key	omitted	reading a ba
 transfer.v1.GetInternalTransferBatchResponse.request_id	covered	models.InternalTransferBatchResult.RequestID
 transfer.v1.GetInternalTransferBatchResponse.status	covered	models.InternalTransferBatchResult.Status
 transfer.v1.GetInternalTransferBatchResponse.legs	covered	models.InternalTransferBatchResult.Legs
+transfer.v1.GetInternalTransferBatchRequest.expected_request_hash	omitted	it needs the key selector, and reading a batch by key is not wrapped: GetBatch reads by request ID. AbandonBatchMatching sends the fingerprint with the key
+transfer.v1.GetInternalTransferBatchResponse.request_hash	omitted	set only on a read by idempotency key, which is not wrapped; a read by request ID, the one GetBatch makes, omits it
 transfer.v1.AbandonInternalTransferBatchRequest.idempotency_key	covered	InternalTransfers.AbandonBatch idempotencyKey
+transfer.v1.AbandonInternalTransferBatchRequest.expected_request_hash	covered	InternalTransfers.AbandonBatchMatching legs (codecs.InternalTransferBatchRequestHash)
 transfer.v1.AbandonInternalTransferBatchResponse.request_id	covered	models.InternalTransferBatchResult.RequestID
 transfer.v1.AbandonInternalTransferBatchResponse.status	covered	models.InternalTransferBatchResult.Status
 transfer.v1.AbandonInternalTransferBatchResponse.legs	covered	models.InternalTransferBatchResult.Legs

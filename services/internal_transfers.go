@@ -121,24 +121,15 @@ func (s *InternalTransfersService) Create(ctx context.Context, assetID uint32, q
 // nothing moved under it, and it is not retryable; submit the batch under a
 // new key.
 func (s *InternalTransfersService) CreateBatch(ctx context.Context, legs []models.InternalTransferBatchLeg, idempotencyKey string) (models.InternalTransferBatchResult, error) {
-	if len(legs) < codecs.BatchInternalTransferLegsMin || len(legs) > codecs.BatchInternalTransferLegsMax {
-		return models.InternalTransferBatchResult{}, &errors.ValidationError{Msg: fmt.Sprintf("a batch takes at least %d leg, not %d", codecs.BatchInternalTransferLegsMin, len(legs))}
-	}
-	req := &transferv1.BatchCreateInternalTransfersRequest{IdempotencyKey: idempotencyKey, Legs: make([]*transferv1.InternalTransferBatchLeg, 0, len(legs))}
+	req := &transferv1.BatchCreateInternalTransfersRequest{IdempotencyKey: idempotencyKey}
 	if err := codecs.CheckContractString(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
 		return models.InternalTransferBatchResult{}, err
 	}
-	for i, leg := range legs {
-		wire, err := s.batchLeg(leg)
-		if err != nil {
-			var invalid *errors.ValidationError
-			if stderrors.As(err, &invalid) {
-				return models.InternalTransferBatchResult{}, &errors.ValidationError{Msg: fmt.Sprintf("legs[%d]: %s", i, invalid.Msg)}
-			}
-			return models.InternalTransferBatchResult{}, err
-		}
-		req.Legs = append(req.Legs, wire)
+	wire, err := s.batchLegs(legs)
+	if err != nil {
+		return models.InternalTransferBatchResult{}, err
 	}
+	req.Legs = wire
 	result, err := UnaryAuthDecoded(ctx, s.transport, s.client().BatchCreateInternalTransfers, req, func(msg *transferv1.BatchCreateInternalTransfersResponse) (models.InternalTransferBatchResult, error) {
 		return decode.InternalTransferBatchFromProto(msg, len(legs))
 	})
@@ -248,6 +239,53 @@ func (s *InternalTransfersService) AbandonBatch(ctx context.Context, idempotency
 		return models.InternalTransferBatchResult{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().AbandonInternalTransferBatch, req, decode.InternalTransferBatchFromAbandon)
+}
+
+// AbandonBatchMatching is AbandonBatch that acts only on the batch the given
+// legs created: pass the idempotency key and the legs, in the order
+// CreateBatch was given them. It sends the request's fingerprint
+// (codecs.InternalTransferBatchRequestHash of the legs, converted exactly as
+// CreateBatch converts them) as expected_request_hash. If a batch from
+// another request is stored under the key, the call is refused with an
+// *errors.APIError for which errors.IsBatchRequestHashMismatch is true
+// (ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH): the key and the funds are
+// unchanged, and it is not retryable. Otherwise it answers as AbandonBatch
+// does; a key that is free or already abandoned answers "abandoned", which
+// carries no fingerprint. The legs are refused before sending as CreateBatch
+// refuses them, so convert them with the same catalogs and default
+// sub-account the create used.
+func (s *InternalTransfersService) AbandonBatchMatching(ctx context.Context, idempotencyKey string, legs []models.InternalTransferBatchLeg) (models.InternalTransferBatchResult, error) {
+	req := &transferv1.AbandonInternalTransferBatchRequest{IdempotencyKey: idempotencyKey}
+	if err := codecs.CheckContractString(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
+		return models.InternalTransferBatchResult{}, err
+	}
+	wire, err := s.batchLegs(legs)
+	if err != nil {
+		return models.InternalTransferBatchResult{}, err
+	}
+	hash := codecs.InternalTransferBatchRequestHash(wire)
+	req.ExpectedRequestHash = hash[:]
+	return UnaryAuthDecoded(ctx, s.transport, s.client().AbandonInternalTransferBatch, req, decode.InternalTransferBatchFromAbandon)
+}
+
+// batchLegs converts a batch's legs as the create sends them.
+func (s *InternalTransfersService) batchLegs(legs []models.InternalTransferBatchLeg) ([]*transferv1.InternalTransferBatchLeg, error) {
+	if len(legs) < codecs.BatchInternalTransferLegsMin || len(legs) > codecs.BatchInternalTransferLegsMax {
+		return nil, &errors.ValidationError{Msg: fmt.Sprintf("a batch takes at least %d leg, not %d", codecs.BatchInternalTransferLegsMin, len(legs))}
+	}
+	out := make([]*transferv1.InternalTransferBatchLeg, 0, len(legs))
+	for i, leg := range legs {
+		wire, err := s.batchLeg(leg)
+		if err != nil {
+			var invalid *errors.ValidationError
+			if stderrors.As(err, &invalid) {
+				return nil, &errors.ValidationError{Msg: fmt.Sprintf("legs[%d]: %s", i, invalid.Msg)}
+			}
+			return nil, err
+		}
+		out = append(out, wire)
+	}
+	return out, nil
 }
 
 func (s *InternalTransfersService) batchLeg(leg models.InternalTransferBatchLeg) (*transferv1.InternalTransferBatchLeg, error) {

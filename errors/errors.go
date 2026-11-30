@@ -689,6 +689,22 @@ func IsIdempotencyKeyAbandoned(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.Code == CodeIdempotencyKeyAbandoned
 }
 
+// CodeBatchRequestHashMismatch refuses InternalTransfers.AbandonBatchMatching
+// when the batch stored under the idempotency key came from another create
+// request than the legs given (transfer.v1
+// ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH, Connect failed_precondition). The
+// key and the funds are unchanged. It is final for that request and not
+// retryable: check which legs the key was created with.
+const CodeBatchRequestHashMismatch = "ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH"
+
+// IsBatchRequestHashMismatch reports whether err refuses an internal transfer
+// batch abandon because the stored batch came from another request; see
+// CodeBatchRequestHashMismatch.
+func IsBatchRequestHashMismatch(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.Code == CodeBatchRequestHashMismatch
+}
+
 // CodeDestinationSwapDepositAddress refuses a withdrawal, or an auto-withdraw
 // destination, whose destination address is a deposit address issued for a
 // Quick Swap (chain.withdraw.v1 ERROR_CODE_DESTINATION_SWAP_DEPOSIT_ADDRESS,
