@@ -247,12 +247,12 @@ ledger.read.v1.GetStatementExportDownloadUrlResponse.url	covered	models.Statemen
 ledger.read.v1.GetStatementExportDownloadUrlResponse.expires_at	covered	models.StatementExportDownloadURL.ExpiresAt
 ledger.read.v1.GetStatementExportDownloadUrlResponse.filename	covered	models.StatementExportDownloadURL.Filename
 transfer.v1.GetInternalTransferBatchRequest.request_id	covered	InternalTransfers.GetBatch requestID
-transfer.v1.GetInternalTransferBatchRequest.idempotency_key	omitted	reading a batch by the key CreateBatch sent is not wrapped: GetBatch reads it by request ID. Sending the same key and legs to CreateBatch again recovers the batch's stored outcome only while the caller may still move funds from every source account of the batch; a read by key needs instead the read permission on every source account
+transfer.v1.GetInternalTransferBatchRequest.idempotency_key	covered	InternalTransfers.GetBatchByKey idempotencyKey
 transfer.v1.GetInternalTransferBatchResponse.request_id	covered	models.InternalTransferBatchResult.RequestID
 transfer.v1.GetInternalTransferBatchResponse.status	covered	models.InternalTransferBatchResult.Status
 transfer.v1.GetInternalTransferBatchResponse.legs	covered	models.InternalTransferBatchResult.Legs
-transfer.v1.GetInternalTransferBatchRequest.expected_request_hash	omitted	it needs the key selector, and reading a batch by key is not wrapped: GetBatch reads by request ID. AbandonBatchMatching sends the fingerprint with the key
-transfer.v1.GetInternalTransferBatchResponse.request_hash	omitted	set only on a read by idempotency key, which is not wrapped; a read by request ID, the one GetBatch makes, omits it
+transfer.v1.GetInternalTransferBatchRequest.expected_request_hash	covered	InternalTransfers.GetBatchByKey legs (codecs.InternalTransferBatchRequestHash)
+transfer.v1.GetInternalTransferBatchResponse.request_hash	covered	models.InternalTransferBatchResult.RequestHash
 transfer.v1.AbandonInternalTransferBatchRequest.idempotency_key	covered	InternalTransfers.AbandonBatch idempotencyKey
 transfer.v1.AbandonInternalTransferBatchRequest.expected_request_hash	covered	InternalTransfers.AbandonBatchMatching legs (codecs.InternalTransferBatchRequestHash)
 transfer.v1.AbandonInternalTransferBatchResponse.request_id	covered	models.InternalTransferBatchResult.RequestID

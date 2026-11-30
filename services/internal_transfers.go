@@ -212,6 +212,50 @@ func (s *InternalTransfersService) GetBatch(ctx context.Context, requestID strin
 	})
 }
 
+// GetBatchByKey reads the batch stored under the idempotency key CreateBatch
+// sent, without changing anything: for a CreateBatch whose answer was lost,
+// it reads the batch's outcome ("accepted", "processing" or "refused", as
+// CreateBatch answered it) and the stored request's fingerprint in
+// RequestHash. Unlike AbandonBatch, it never abandons the key: a key no batch
+// was submitted under answers an *errors.APIError with Code
+// ERROR_CODE_NOT_FOUND (Connect not_found), and the key stays free. A key
+// that was abandoned reads Status "abandoned", with no request ID, legs or
+// fingerprint.
+//
+// With legs, it sends their fingerprint (codecs.InternalTransferBatchRequestHash
+// of the legs, converted exactly as CreateBatch converts them) as
+// expected_request_hash: a batch from another request under the key is then
+// refused with an *errors.APIError for which errors.IsBatchRequestHashMismatch
+// is true (ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH). Pass the legs in the
+// order CreateBatch was given them, with the same catalogs and default
+// sub-account. With nil legs it reads the batch unchecked; a non-nil slice is
+// refused before sending as CreateBatch refuses it.
+//
+// The key is scoped to the caller as CreateBatch scopes it: the API key. It
+// needs the read permission on every source account of the batch, not the
+// move permission, and no MFA; a key whose policy may not read one of them is
+// refused with ERROR_CODE_PERMISSION_DENIED. An idempotencyKey outside the
+// contract's limits (an empty one included) is refused with an
+// *errors.ValidationError before sending.
+func (s *InternalTransfersService) GetBatchByKey(ctx context.Context, idempotencyKey string, legs []models.InternalTransferBatchLeg) (models.InternalTransferBatchResult, error) {
+	req := &transferv1.GetInternalTransferBatchRequest{IdempotencyKey: idempotencyKey}
+	if idempotencyKey == "" {
+		return models.InternalTransferBatchResult{}, &errors.ValidationError{Msg: "idempotency_key is required"}
+	}
+	if err := codecs.CheckContractString(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
+		return models.InternalTransferBatchResult{}, err
+	}
+	if legs != nil {
+		wire, err := s.batchLegs(legs)
+		if err != nil {
+			return models.InternalTransferBatchResult{}, err
+		}
+		hash := codecs.InternalTransferBatchRequestHash(wire)
+		req.ExpectedRequestHash = hash[:]
+	}
+	return UnaryAuthDecoded(ctx, s.transport, s.client().GetInternalTransferBatch, req, decode.InternalTransferBatchFromGetByKey)
+}
+
 // AbandonBatch makes the absence of a batch under an idempotency key final,
 // for example after a CreateBatch call whose answer was lost and that may never
 // have reached the server. If a batch was submitted under the key, it answers

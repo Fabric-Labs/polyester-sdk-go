@@ -2272,6 +2272,19 @@ which `errors.IsBatchRequestHashMismatch(err)` is true
 (`ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH`); the key and the funds are
 unchanged.
 
+To only look, without abandoning anything, read the batch by its key:
+
+```go
+// nil reads unchecked; pass the legs given to CreateBatch to check them.
+batch, err := client.InternalTransfers.GetBatchByKey(ctx, "rebalance-2026-11-13-1", nil)
+```
+
+It answers the batch as `CreateBatch` answered it, with the stored request's
+fingerprint in `RequestHash`. With the legs given to `CreateBatch`, a batch from
+another request is refused (`errors.IsBatchRequestHashMismatch`). A key no batch was submitted
+under answers `ERROR_CODE_NOT_FOUND` and stays free, and an abandoned key reads
+`abandoned`.
+
 ## Public market data
 
 Public endpoints do not require an API key. Authenticated endpoints use the
