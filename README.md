@@ -2712,6 +2712,14 @@ if err := sub.Err(); err != nil {
 - **Sharing.** One connection carries every account of the client, and
   subscriptions of the same account share one server subscription. A later
   subscription starts from the current state.
+- **Read-only events.** Every subscription of the same account receives the
+  same event values: their slices (`Orders`, `RemovedOrderIDs`, `Events`,
+  `OrderIDs`) share one backing array, and an order's pointer fields
+  (`AttachedRisk`, `Lineage`, ...) point at the same structs. Changing one in
+  one consumer changes it for the others. Treat events as read-only, and copy
+  before changing one (`slices.Clone(e.Orders)`, and copy what a pointer
+  field points at). The state a later subscription starts from is the
+  stream's own copy, never changed by a consumer.
 - **Ending.** The stream ends, closing `Messages()` with `Err()` set, when the
   server refuses the subscription (`RealtimeError.Code`, for example
   `FORBIDDEN`), when it does not confirm a new subscription within 30 s, when

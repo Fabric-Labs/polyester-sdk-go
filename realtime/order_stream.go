@@ -14,7 +14,11 @@ import (
 // OrderStreamEvent is one delivery on an account's private order stream. It
 // is one of OrderStreamConnected, OrderStreamDisconnected, OrderSnapshot,
 // OrderReady, OrderUnit, OrderStale and OrderStreamError. Events are shared by every
-// subscription of the same account: treat them as read-only.
+// subscription of the same account: their slices share one backing array and
+// an order's pointer fields point at the same structs, so a change one
+// consumer makes reaches the others. Treat them as read-only, and copy before
+// changing one (slices.Clone(e.Orders)). A subscription that joins later
+// starts from the stream's own copy, which no consumer's change reaches.
 type OrderStreamEvent interface {
 	isOrderStreamEvent()
 }
@@ -109,6 +113,9 @@ func (OrderStreamError) isOrderStreamEvent()        {}
 // (QueueOverflowError). Errors arrive as OrderStreamError events, except a
 // queue overflow, and every error also goes to the SetOnError callback.
 // Close or cancel ctx to stop.
+//
+// Every subscription of the same account receives the same event values:
+// treat them as read-only (see OrderStreamEvent).
 func (c *Client) SubscribeOrders(ctx context.Context, accountID string) (*Subscription[OrderStreamEvent], error) {
 	if c == nil {
 		return nil, &sdkerrors.RealtimeError{Msg: "Realtime client is not configured"}
