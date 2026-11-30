@@ -142,10 +142,14 @@ func (s *HeatmapService) Get(ctx context.Context, symbol *string, symbolID *uint
 // "1h", or its enum name such as "INTERVAL_1S") from the channel the server
 // publishes them on. Any other interval is a ValidationError.
 //
-// Key buckets by ts_sec and replace a stored bucket only with one of a higher
-// book_seq_end, final or not: a final bucket can be published again with
-// later updates and a higher book_seq_end, and the same final payload can
-// arrive more than once. Updates of a bucket still open are best effort.
+// Key buckets by ts_sec. Replace a stored bucket with one of a higher
+// book_seq_end, final or not, and at an equal book_seq_end with a final one
+// (is_final) over a provisional one; never replace a bucket with a lower
+// book_seq_end. A bucket's final can arrive after an update for a newer
+// bucket, so keep every ts_sec, not only the latest. A final bucket can be
+// published again with later updates and a higher book_seq_end, and the same
+// final payload can arrive more than once. Updates of a bucket still open are
+// best effort.
 func (s *HeatmapService) SubscribeLive(ctx context.Context, symbol *string, symbolID *uint32, interval string) (*realtime.Subscription[models.ApiData], error) {
 	if namesSymbol(symbol) {
 		if err := awaitCatalogs(ctx, s.catalogs, true); err != nil {
