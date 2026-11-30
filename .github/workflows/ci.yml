@@ -12,6 +12,46 @@ permissions:
   contents: read
 
 jobs:
+  # Fails on any known vulnerability whose affected code the SDK can reach.
+  advisories:
+    name: Advisory scan
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      # setup-go's go-version-file installs go.mod's `go` line (1.26), not its
+      # `toolchain` line (go1.27.4). govulncheck then mixes the two and cannot
+      # type-check the go1.27 standard library ("generic method requires
+      # go1.27 or later"), so install the toolchain go.mod pins and run
+      # everything on that one Go.
+      - name: Read the Go toolchain from go.mod
+        id: toolchain
+        run: |
+          version=$(sed -n 's/^toolchain go//p' go.mod)
+          [ -n "$version" ] || version=$(sed -n 's/^go //p' go.mod)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ steps.toolchain.outputs.version }}
+          cache: true
+
+      # golang/govulncheck-action always installs govulncheck@latest, so
+      # install a pinned release here instead. v1.10.0 reads Go 1.27 code;
+      # older releases (v1.1.4) panic on it.
+      - name: Install govulncheck v1.10.0
+        run: |
+          go version
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          govulncheck -version
+
+      # Symbol scan: exits 3 when a vulnerable function is reachable from
+      # the SDK's packages.
+      - name: govulncheck
+        run: govulncheck ./...
+
   go:
     name: Go checks
     runs-on: blacksmith-4vcpu-ubuntu-2404
