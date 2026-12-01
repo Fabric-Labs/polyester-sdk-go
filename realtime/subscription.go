@@ -30,13 +30,16 @@ type Subscription[T any] struct {
 	closeOnce    sync.Once
 	finishOnce   sync.Once
 	closed       bool
+	finished     bool
 	mu           sync.Mutex
 	cancel       func()
 	err          error
 	onError      func(error)
 	resubscribes atomic.Uint64
 	resubscribed atomic.Bool
-	untrack      func()
+	// untrack removes the subscription from its client's tracked set; it
+	// runs once the subscription has finished, and on Close.
+	untrack func()
 }
 
 func newSubscription[T any](maxQueue int, cancel func()) *Subscription[T] {
@@ -97,14 +100,34 @@ func (s *Subscription[T]) Close() {
 	<-s.done
 }
 
-// markFinished is called by the subscription goroutine when it exits.
+// markFinished is called by the subscription goroutine when it exits. The
+// client lets go of the subscription before Done closes.
 func (s *Subscription[T]) markFinished() {
 	s.finishOnce.Do(func() {
 		s.mu.Lock()
 		s.closed = true
+		s.finished = true
+		untrack := s.untrack
 		s.mu.Unlock()
+		if untrack != nil {
+			untrack()
+		}
 		close(s.done)
 	})
+}
+
+// setUntrack sets how the subscription leaves its client's tracked set, and
+// leaves it at once when it has already finished.
+func (s *Subscription[T]) setUntrack(untrack func()) {
+	s.mu.Lock()
+	finished := s.finished
+	if !finished {
+		s.untrack = untrack
+	}
+	s.mu.Unlock()
+	if finished {
+		untrack()
+	}
 }
 
 // Resubscribes returns how many times this subscription successfully

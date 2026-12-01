@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -228,8 +229,8 @@ type Client struct {
 
 	transport *transport.Factory
 	closeOnce sync.Once
-	// marketStreams are the market-data stream clients MarketStream opened;
-	// Close closes them.
+	// marketStreams are the market-data stream clients MarketStream opened
+	// that have not stopped; Close closes them.
 	marketStreams        []*marketstream.Client
 	marketStreamsMu      sync.Mutex
 	closed               bool
@@ -619,7 +620,17 @@ func (c *Client) MarketStream(ctx context.Context, cfg marketstream.Config) (*ma
 	}
 	c.marketStreams = append(c.marketStreams, stream)
 	c.marketStreamsMu.Unlock()
+	go c.untrackMarketStream(stream)
 	return stream, nil
+}
+
+// untrackMarketStream lets go of a market stream once it has stopped, closed
+// or ended on its own: nothing is left for Close to stop.
+func (c *Client) untrackMarketStream(stream *marketstream.Client) {
+	<-stream.Done()
+	c.marketStreamsMu.Lock()
+	c.marketStreams = slices.DeleteFunc(c.marketStreams, func(s *marketstream.Client) bool { return s == stream })
+	c.marketStreamsMu.Unlock()
 }
 
 // Close releases client resources, including tracked realtime subscriptions
