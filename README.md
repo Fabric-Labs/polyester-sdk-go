@@ -1183,17 +1183,18 @@ strings. Optional qualification metrics, timestamps, and next-tier thresholds st
 when unset. `SettledVolumeQuality` and `AverageAopQuality` report how complete each rolling
 30-day metric is (`complete`, `price_unavailable` or `incomplete_history`, with
 `IncompleteHours`). `policy_class` uses full protobuf enum names
-(`TRADING_RATE_LIMIT_CLASS_PLACE` / `_CANCEL`). Rate-limit rules expose
+(`TRADING_RATE_LIMIT_CLASS_PLACE` / `_CANCEL` / `_READ`). Rate-limit rules expose
 `VIPTier` (`json:"vip_tier"`), matching the proto field rename. Trading
 limits apply per account: the root account and each sub-account have their own,
 and every API key and session trading for an account shares them, so adding a
 key adds no capacity. That includes the read limit: order, fill, trigger,
-trading-limit and fee reads cost units of the read limit of the account they
-read, so reading one sub-account never uses another's budget. Call
-`GetTradingRateLimits` for each sub-account you read and pace its reads to its
-own `READ` rule. Budget against `Rules`. In `APIKeyRules`, the key's `READ`
-rule is enforced on top of the account's (a read is refused when either is
-exhausted); its placement and cancellation rules are informational only.
+trading-limit and fee reads and order previews cost units of the read limit of
+the account they read, so reading one sub-account never uses another's budget.
+Call `GetTradingRateLimits` for each sub-account you read and pace its reads to
+its own `READ` rule. Budget against `Rules`. In `APIKeyRules`, the key's `READ`
+rule is enforced on top of the account's (a read or preview is refused when
+either is exhausted); its placement and cancellation rules are informational
+only.
 
 ```go
 tiers, err := client.VIP.ListVIPTiers(ctx)

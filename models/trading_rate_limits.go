@@ -38,9 +38,9 @@ type TradingRateLimits struct {
 	Rules []TradingRateLimitRule `json:"rules"`
 	// APIKeyRules are the rules resolved for the calling API key, present only
 	// when the caller used one. Its read rule is enforced on top of the
-	// account's: a read is refused when either is exhausted, so pace reads per
-	// API key too when the key has its own read rule. Its placement and
-	// cancellation rules are informational: trading requests are not limited
-	// per API key.
+	// account's: a read or preview is refused when either is exhausted, so
+	// pace reads per API key too when the key has its own read rule. Its
+	// placement and cancellation rules are informational: orders are limited
+	// per account only.
 	APIKeyRules []TradingRateLimitRule `json:"api_key_rules"`
 }
