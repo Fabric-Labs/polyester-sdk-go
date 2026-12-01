@@ -6,6 +6,7 @@ import (
 	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
+	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
@@ -63,6 +64,8 @@ func isPlaceholderDetail(detail any) bool {
 		return d.GetCode() == 0
 	case *ledgerrdv1.ErrorDetail:
 		return d.GetCode() == 0
+	case *claimsv1.ErrorDetail:
+		return d.GetCode() == 0
 	case *ratelimitv1.RateLimitDetail:
 		return proto.Size(d) == 0
 	case *validate.Violations:
@@ -92,6 +95,9 @@ func futureCodeLabel(detail any) string {
 		label = d.GetCode().String()
 	case *ledgerrdv1.ErrorDetail:
 		_, known = ledgerrdv1.ErrorCode_name[int32(d.GetCode())]
+		label = d.GetCode().String()
+	case *claimsv1.ErrorDetail:
+		_, known = claimsv1.ErrorCode_name[int32(d.GetCode())]
 		label = d.GetCode().String()
 	}
 	if known {
@@ -142,6 +148,8 @@ func decodeServiceDetail(detailType string, value []byte) proto.Message {
 		detail = &transferv1.ErrorDetail{}
 	case "ledger.read.v1.ErrorDetail":
 		detail = &ledgerrdv1.ErrorDetail{}
+	case "claims.v1.ErrorDetail":
+		detail = &claimsv1.ErrorDetail{}
 	case "polyester.ratelimit.v1.RateLimitDetail":
 		detail = &ratelimitv1.RateLimitDetail{}
 	case "buf.validate.Violations":

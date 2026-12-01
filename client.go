@@ -223,7 +223,11 @@ type Client struct {
 	RateLimits *services.RateLimitService
 	// ProfitAndLoss reads profit and loss and trading statistics in USD; the
 	// API key's policy needs READ_PNL.
-	ProfitAndLoss    *services.ProfitAndLossService
+	ProfitAndLoss *services.ProfitAndLossService
+	// DailyClaims reads and claims the main account's daily reward; the
+	// API key must be scoped to the main account, with READ_DAILY_CLAIMS to
+	// read the status and CLAIM_DAILY_REWARD to claim.
+	DailyClaims      *services.DailyClaimsService
 	Withdraw         *services.WithdrawService
 	TradingWithdraws *services.WithdrawService
 
@@ -336,6 +340,7 @@ func New(cfg Config) (*Client, error) {
 		Fees:                 services.NewFeeService(factory, cats, cfg.DefaultSubAccountID),
 		RateLimits:           services.NewRateLimitService(factory, cfg.DefaultSubAccountID),
 		ProfitAndLoss:        services.NewProfitAndLossService(factory, cats, cfg.DefaultSubAccountID),
+		DailyClaims:          services.NewDailyClaimsService(factory),
 		Withdraw:             services.NewWithdrawService(factory, cfg.DefaultSubAccountID),
 		catalogHydrationDone: catalogHydrationDone,
 		fundingHydrationDone: make(chan struct{}),
