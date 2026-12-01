@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -57,9 +59,12 @@ type Client struct {
 	// access decides whether a subscription the server ended may resume.
 	access *subaccountAccess
 
-	mu     sync.Mutex
-	subs   []func()
-	closed bool
+	mu sync.Mutex
+	// subs close the open subscriptions, by the order they were tracked in;
+	// a subscription leaves once it is closed.
+	subs    map[uint64]func()
+	nextSub uint64
+	closed  bool
 	// orders carries every account order stream; created on first use.
 	orders *privateOrderStream
 	// quantityScales finds a pair's base quantity scale for the private
@@ -120,22 +125,24 @@ func (c *Client) Close() {
 	subs := c.subs
 	c.subs = nil
 	c.mu.Unlock()
-	for _, closeFn := range subs {
-		closeFn()
+	for _, id := range slices.Sorted(maps.Keys(subs)) {
+		subs[id]()
 	}
 }
 
 // trackSubscriptionLocked registers closeFn for Close; c.mu must be held and
 // the client open.
 func (c *Client) trackSubscriptionLocked(closeFn func()) (untrack func()) {
-	c.subs = append(c.subs, closeFn)
-	idx := len(c.subs) - 1
+	if c.subs == nil {
+		c.subs = map[uint64]func(){}
+	}
+	c.nextSub++
+	id := c.nextSub
+	c.subs[id] = closeFn
 	return func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if idx >= 0 && idx < len(c.subs) {
-			c.subs[idx] = func() {}
-		}
+		delete(c.subs, id)
 	}
 }
 
