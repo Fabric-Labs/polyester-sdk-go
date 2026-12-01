@@ -648,17 +648,20 @@ const CodeClaimUnavailable = "ERROR_CODE_CLAIM_UNAVAILABLE"
 // Nothing was claimed.
 const CodeSocialVerificationRequired = "ERROR_CODE_SOCIAL_VERIFICATION_REQUIRED"
 
-// CodeClaimTemporarilyUnavailable is a *ServerError of DailyClaims (claims.v1
-// ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE, Connect unavailable): the claim
-// reward is temporarily unavailable, try again later. As a status's
-// PayoutDelayReason, today's claim is recorded and its payout is retried
-// automatically.
+// CodeClaimTemporarilyUnavailable is an *APIError of DailyClaims (claims.v1
+// ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE, Connect unavailable): "The claim
+// reward is temporarily unavailable. Please try again later." Nothing was
+// paid: the outcome is known (MutationOutcomeUnknown is false) and it is not
+// retried for you, nor IsRetryable. As a status's PayoutDelayReason, today's
+// claim is recorded and its payout is retried and paid automatically.
 const CodeClaimTemporarilyUnavailable = "ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE"
 
-// CodeClaimPayoutUnavailable is a *ServerError of DailyClaims.Claim (claims.v1
-// ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE, Connect unavailable): reward payouts
-// for the campaign are paused. Today's claim is kept and paid automatically
-// once payouts resume. It is also a status's PayoutDelayReason.
+// CodeClaimPayoutUnavailable is an *APIError of DailyClaims.Claim (claims.v1
+// ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE, Connect unavailable): "Reward payouts
+// for this campaign are paused. Today's claim is kept and paid automatically
+// once payouts resume." Nothing was paid now: the outcome is known
+// (MutationOutcomeUnknown is false) and it is not IsRetryable. It is also a
+// status's PayoutDelayReason.
 const CodeClaimPayoutUnavailable = "ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE"
 
 // CodeClaimOutcomeUnknown is an *APIError of DailyClaims.Claim (claims.v1

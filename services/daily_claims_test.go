@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"sync"
@@ -289,12 +290,18 @@ func TestDailyClaimsServiceErrorsMapToSDKErrors(t *testing.T) {
 			return errors.As(err, &apiErr) && apiErr.Code == sdkerrors.CodeSocialVerificationRequired
 		}},
 		{"payouts paused", connect.CodeUnavailable, claimsv1.ErrorCode_ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE, func(err error) bool {
-			var serverErr *sdkerrors.ServerError
-			return errors.As(err, &serverErr) && serverErr.Code == sdkerrors.CodeClaimPayoutUnavailable
+			var apiErr *sdkerrors.APIError
+			return errors.As(err, &apiErr) && apiErr.Code == sdkerrors.CodeClaimPayoutUnavailable &&
+				!sdkerrors.MutationOutcomeUnknown(err) && !sdkerrors.IsRetryable(err)
 		}},
 		{"temporarily unavailable", connect.CodeUnavailable, claimsv1.ErrorCode_ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE, func(err error) bool {
+			var apiErr *sdkerrors.APIError
+			return errors.As(err, &apiErr) && apiErr.Code == sdkerrors.CodeClaimTemporarilyUnavailable &&
+				!sdkerrors.MutationOutcomeUnknown(err) && !sdkerrors.IsRetryable(err)
+		}},
+		{"service unavailable", connect.CodeUnavailable, claimsv1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE, func(err error) bool {
 			var serverErr *sdkerrors.ServerError
-			return errors.As(err, &serverErr) && serverErr.Code == sdkerrors.CodeClaimTemporarilyUnavailable && sdkerrors.MutationOutcomeUnknown(err)
+			return errors.As(err, &serverErr) && serverErr.Code == "ERROR_CODE_SERVICE_UNAVAILABLE" && sdkerrors.MutationOutcomeUnknown(err)
 		}},
 		{"rate limited", connect.CodeResourceExhausted, claimsv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED, func(err error) bool {
 			var rateErr *sdkerrors.RateLimitError
@@ -317,6 +324,31 @@ func TestDailyClaimsServiceErrorsMapToSDKErrors(t *testing.T) {
 			}
 			if len(handler.claims) != 1 {
 				t.Fatalf("claim requests = %d, want 1", len(handler.claims))
+			}
+		})
+	}
+}
+
+// The payout delay refusals read the same from a REST problem: a known
+// outcome, not retried.
+func TestDailyClaimsRESTPayoutDelayRefusalsHaveAKnownOutcome(t *testing.T) {
+	for _, code := range []string{"CLAIM_TEMPORARILY_UNAVAILABLE", "CLAIM_PAYOUT_UNAVAILABLE"} {
+		t.Run(code, func(t *testing.T) {
+			requests := 0
+			rest := newDailyClaimsServiceBehind(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests++
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = w.Write([]byte(`{"title":"Service Unavailable","status":503,"detail":"refused","code":"` + code + `"}`))
+			}))
+			_, err := rest.Claim(context.Background(), ClaimDailyRewardParams{})
+			var apiErr *sdkerrors.APIError
+			if !errors.As(err, &apiErr) || apiErr.Code != "ERROR_CODE_"+code ||
+				sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) {
+				t.Fatalf("err = %#v", err)
+			}
+			if requests != 1 {
+				t.Fatalf("requests = %d, want 1", requests)
 			}
 		})
 	}
@@ -389,5 +421,75 @@ func TestDailyClaimsClaimRefusesAReplyWithoutItsIDs(t *testing.T) {
 		if !errors.As(err, &contractErr) {
 			t.Fatalf("%s: err = %v", name, err)
 		}
+	}
+}
+
+// CLAIM_OUTCOME_UNKNOWN keeps its claim whatever shape the answer takes: a
+// typed detail under a code-only ConnectRPC message, or a REST problem.
+func TestDailyClaimsOutcomeUnknownKeepsItsClaimOnEveryShape(t *testing.T) {
+	check := func(t *testing.T, err error) {
+		t.Helper()
+		var apiErr *sdkerrors.APIError
+		if !errors.As(err, &apiErr) || apiErr.Code != sdkerrors.CodeClaimOutcomeUnknown || apiErr.ClaimID != "clm_1" ||
+			!sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) {
+			t.Fatalf("err = %#v", err)
+		}
+	}
+	for _, message := range []string{"ERROR_CODE_CLAIM_OUTCOME_UNKNOWN", "CLAIM_OUTCOME_UNKNOWN"} {
+		t.Run("connect "+message, func(t *testing.T) {
+			connectErr := connect.NewError(connect.CodeUnavailable, errors.New(message))
+			detail, err := connect.NewErrorDetail(&claimsv1.ErrorDetail{
+				Code: claimsv1.ErrorCode_ERROR_CODE_CLAIM_OUTCOME_UNKNOWN, ClaimId: "clm_1",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			connectErr.AddDetail(detail)
+			_, err = newDailyClaimsService(t, &claimsHandler{claimErr: connectErr}).Claim(context.Background(), ClaimDailyRewardParams{})
+			check(t, err)
+		})
+	}
+	for _, status := range []int{http.StatusServiceUnavailable, http.StatusGatewayTimeout} {
+		t.Run("rest "+http.StatusText(status), func(t *testing.T) {
+			rest := newDailyClaimsServiceBehind(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(status)
+				_, _ = w.Write([]byte(`{"status":503,"detail":"claim payout result is not confirmed yet","code":"CLAIM_OUTCOME_UNKNOWN","claim_id":"clm_1"}`))
+			}))
+			_, err := rest.Claim(context.Background(), ClaimDailyRewardParams{})
+			check(t, err)
+		})
+	}
+}
+
+// A typed claims detail answered at HTTP 504 keeps its code and claim,
+// whether the ConnectRPC message is human text or the bare code.
+func TestDailyClaimsTypedOutcomeUnknownAt504KeepsItsClaim(t *testing.T) {
+	detail, err := proto.Marshal(&claimsv1.ErrorDetail{
+		Code: claimsv1.ErrorCode_ERROR_CODE_CLAIM_OUTCOME_UNKNOWN, ClaimId: "clm_1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := base64.RawStdEncoding.EncodeToString(detail)
+	for _, message := range []string{"claim payout result is not confirmed yet", "ERROR_CODE_CLAIM_OUTCOME_UNKNOWN"} {
+		t.Run(message, func(t *testing.T) {
+			requests := 0
+			rest := newDailyClaimsServiceBehind(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests++
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusGatewayTimeout)
+				_, _ = w.Write([]byte(`{"code":"unavailable","message":"` + message + `","details":[{"type":"claims.v1.ErrorDetail","value":"` + value + `"}]}`))
+			}))
+			_, err := rest.Claim(context.Background(), ClaimDailyRewardParams{})
+			var apiErr *sdkerrors.APIError
+			if !errors.As(err, &apiErr) || apiErr.Code != sdkerrors.CodeClaimOutcomeUnknown || apiErr.ClaimID != "clm_1" ||
+				!sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) {
+				t.Fatalf("err = %#v", err)
+			}
+			if requests != 1 {
+				t.Fatalf("requests = %d, want 1", requests)
+			}
+		})
 	}
 }

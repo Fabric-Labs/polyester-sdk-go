@@ -119,6 +119,8 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		// Raw: an optional extension of any other JSON type must never fail
 		// the decode of the whole problem; problemInstant reads it.
 		HistoryAvailableFrom json.RawMessage `json:"historyAvailableFrom"`
+		// ClaimID names the claim of a CLAIM_OUTCOME_UNKNOWN problem.
+		ClaimID string `json:"claim_id"`
 	}
 	if isJSON || resp.StatusCode == 504 {
 		if json.Unmarshal(decoded, &detail) != nil {
@@ -135,6 +137,8 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 	// An explicit outcome-unknown code: a problem's code, a ConnectRPC
 	// error's code-only message, or an order detail's code.
 	outcomeCode := ""
+	// The claim a typed claims detail names, kept on a 504 as on any status.
+	typedClaimID := ""
 	switch {
 	case strings.HasSuffix(detail.Code, "_OUTCOME_UNKNOWN"):
 		outcomeCode = wire.ErrorCodeFromREST(detail.Code)
@@ -151,6 +155,9 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		}
 		if code := wire.OutcomeUnknownCode(item.Type, value); code != "" && outcomeCode == "" {
 			outcomeCode = code
+		}
+		if claimID := wire.ClaimID(item.Type, value); claimID != "" && typedClaimID == "" {
+			typedClaimID = claimID
 		}
 		if futureCode == "" {
 			futureCode = wire.FutureCodeLabel(item.Type, value)
@@ -172,6 +179,7 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 				Msg:     firstNonEmpty(detail.Detail, detail.Title, strings.TrimSpace(detail.Message), detail.Code, outcomeCode),
 				Code:    outcomeCode,
 				Problem: sdkerrors.DecodeHTTPProblem(decoded, resp.StatusCode),
+				ClaimID: firstNonEmpty(detail.ClaimID, typedClaimID),
 			}
 		case detail.Code == "deadline_exceeded":
 			// ConnectRPC answers its own deadline_exceeded with 504: the
@@ -228,7 +236,7 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		if msg == "" {
 			msg = detail.Code
 		}
-		mapped = &sdkerrors.APIError{Msg: msg, Code: code}
+		mapped = &sdkerrors.APIError{Msg: msg, Code: code, ClaimID: detail.ClaimID}
 	case isRetryableRESTAdmissionCode(detail.Code):
 		connectErr := connect.NewError(connect.CodeResourceExhausted, errors.New(msg))
 		for name, values := range resp.Header {
@@ -272,6 +280,13 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 			msg = detail.Code
 		}
 		mapped = &sdkerrors.APIError{Msg: msg, Code: sdkerrors.AuthCodeTemporarilyUnavailable}
+	case wire.ClaimPayoutDelayCode(detail.Code) != "":
+		// A daily reward refusal whose outcome the contract states, as its
+		// ConnectRPC detail reads: nothing is paid now.
+		if msg == "" {
+			msg = detail.Code
+		}
+		mapped = &sdkerrors.APIError{Msg: msg, Code: wire.ClaimPayoutDelayCode(detail.Code)}
 	case (resp.StatusCode == http.StatusBadGateway || resp.StatusCode == http.StatusServiceUnavailable) &&
 		detail.Code != "" && detail.Code == strings.ToUpper(detail.Code):
 		// REST problem codes are uppercase; lowercase Connect error bodies

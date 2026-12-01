@@ -1285,8 +1285,14 @@ never retries `Claim` (or `GetStatus`) for you: the contract promises that
 and a retry after the UTC reset claims the next day's reward. When a claim's
 outcome is unknown, `errors.MutationOutcomeUnknown(err)` is true: on
 `errors.CodeClaimOutcomeUnknown` the claim is recorded and never paid twice,
-and `APIError.ClaimID` names it. Read `GetStatus`, or call `Claim` again the
-same UTC day. A day without a reward is refused with
+and `APIError.ClaimID` names it, over ConnectRPC and REST. Read `GetStatus`
+first; call `Claim` again only the same UTC day, since a claim sent after the
+reset claims the next day's reward. `errors.CodeClaimTemporarilyUnavailable` ("The claim reward is
+temporarily unavailable. Please try again later.") and
+`errors.CodeClaimPayoutUnavailable` ("Today's claim is kept and paid
+automatically once payouts resume.") are `*errors.APIError` refusals with a
+known outcome: nothing was paid, `MutationOutcomeUnknown` is false, and they
+are not retryable. A day without a reward is refused with
 `errors.CodeClaimUnavailable`, and a claim before the account has verified an
 X or Discord account with `errors.CodeSocialVerificationRequired`.
 
@@ -1325,8 +1331,14 @@ func main() {
 	}
 	claim, err := client.DailyClaims.Claim(ctx, services.ClaimDailyRewardParams{})
 	if errors.MutationOutcomeUnknown(err) {
-		// Safe the same UTC day: returns the same claim, never pays twice.
-		claim, err = client.DailyClaims.Claim(ctx, services.ClaimDailyRewardParams{})
+		// Read the status back rather than claiming again: a claim sent
+		// after the UTC reset would claim the next day's reward.
+		status, statusErr := client.DailyClaims.GetStatus(ctx)
+		if statusErr != nil {
+			log.Fatal(statusErr)
+		}
+		log.Printf("claim outcome unknown; today's claim %q is %s", status.ClaimID, status.State)
+		return
 	}
 	var apiErr *errors.APIError
 	if stderrors.As(err, &apiErr) && apiErr.Code == errors.CodeClaimUnavailable {

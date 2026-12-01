@@ -118,11 +118,25 @@ func CarriesContractCode(detailType string, value []byte) bool {
 // OutcomeUnknownCode returns the code of an encoded order detail whose code
 // ends in _OUTCOME_UNKNOWN, a write that may have applied, or "".
 func OutcomeUnknownCode(detailType string, value []byte) string {
-	detail, ok := decodeServiceDetail(detailType, value).(*orderv1.ErrorDetail)
-	if !ok || !strings.HasSuffix(detail.GetCode().String(), "_OUTCOME_UNKNOWN") {
+	var code string
+	switch detail := decodeServiceDetail(detailType, value).(type) {
+	case *orderv1.ErrorDetail:
+		code = detail.GetCode().String()
+	case *claimsv1.ErrorDetail:
+		code = detail.GetCode().String()
+	}
+	if !strings.HasSuffix(code, "_OUTCOME_UNKNOWN") {
 		return ""
 	}
-	return detail.GetCode().String()
+	return code
+}
+
+// ClaimID returns the claim an encoded claims.v1.ErrorDetail names, or "".
+func ClaimID(detailType string, value []byte) string {
+	if detail, ok := decodeServiceDetail(detailType, value).(*claimsv1.ErrorDetail); ok {
+		return detail.GetClaimId()
+	}
+	return ""
 }
 
 // FutureCodeLabel returns the label of an encoded detail's code when this SDK's
@@ -229,7 +243,29 @@ func ErrorCodeFromREST(code string) string {
 			return prefixed
 		}
 	}
+	// A claims code reads as its ConnectRPC detail names it; every
+	// service's size refusal stays REQUEST_TOO_LARGE.
+	if _, ok := claimsv1.ErrorCode_value[prefixed]; ok && prefixed != "ERROR_CODE_REQUEST_TOO_LARGE" {
+		return prefixed
+	}
 	return code
+}
+
+// ClaimPayoutDelayCode is the full claims.v1 name of code, with or without
+// its ERROR_CODE_ prefix, when it is ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE
+// or ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE, and "" for any other code. The
+// contract states what happened on both: nothing is paid now, and a claim
+// already recorded is paid automatically ("Today's claim is kept and paid
+// automatically once payouts resume."). So both are refusals with a known
+// outcome, never an unknown one.
+func ClaimPayoutDelayCode(code string) string {
+	prefixed := "ERROR_CODE_" + strings.TrimPrefix(code, "ERROR_CODE_")
+	switch prefixed {
+	case claimsv1.ErrorCode_ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE.String(),
+		claimsv1.ErrorCode_ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE.String():
+		return prefixed
+	}
+	return ""
 }
 
 // IsRouteNotFoundMessage reports whether message is a router's own answer for a
