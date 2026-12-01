@@ -39,6 +39,7 @@ Requires a recent Go toolchain (see `go.mod`).
 | Spot fee rates | Yes |
 | Trading rate limits | Yes |
 | Profit and loss + trading statistics | Yes |
+| Daily rewards (status + claim) | Yes |
 | Product changelog (posts + changes) | Yes |
 | Server build version | Yes |
 | Price alerts (devnet) | Yes |
@@ -733,8 +734,9 @@ cannot read the Guard Signer status of a sub-account another main account
 owns, even one shared with it. The
 other account permissions (`READ_API_POLICIES`, `READ_SUBACCOUNT_POLICIES`,
 `READ_SUBACCOUNT_PERMISSIONS`, `READ_PROFILE`, `READ_ACCOUNT_DIRECTORY`,
-`READ_DAILY_CLAIMS`, `CLAIM_DAILY_REWARD`, `READ_CHECKPOINTS` and
-`READ_REWARDS`) open calls this SDK does not wrap. Each grants only its own
+`READ_CHECKPOINTS` and `READ_REWARDS`) open calls this SDK does not wrap.
+`READ_DAILY_CLAIMS` and `CLAIM_DAILY_REWARD` open `DailyClaims` (see
+[Daily rewards](#daily-rewards)). Each grants only its own
 calls. A key without the permission is refused with `permission_denied` and
 `AUTH_API_KEY_ACCESS_DENIED`, and the message names the permission. Policy
 streams (`Policies.Subscribe`, `Policies.SubscribeAPIPolicies`) report these
@@ -1247,6 +1249,109 @@ for day, err := range client.ProfitAndLoss.AllDaily(ctx, services.ListDailyProfi
 		log.Fatal(err)
 	}
 	fmt.Println(day.Day, day.RealizedPnLUSD)
+}
+```
+
+## Daily rewards
+
+`client.DailyClaims` reads and claims the main account's daily campaign
+reward. The API key must be scoped to the main account: a key scoped to a
+sub-account is refused. `GetStatus` needs `READ_DAILY_CLAIMS` on the key's
+policy and `Claim` needs `CLAIM_DAILY_REWARD`; without it the call is refused
+with `permission_denied` and `AUTH_API_KEY_ACCESS_DENIED`
+(`errors.AuthErrorCode(err)`), and the message names the permission.
+
+- `GetStatus` returns today's `models.DailyClaimStatus`: its `State`
+  (`available`, `processing`, `claimed`, `unavailable` or `payout_delayed`),
+  the `Rewards` available or granted for the current UTC day (asset and exact
+  18-decimal `Amount`; future rewards are never listed), `ClaimID` and the
+  destination `SubaccountID` once today's claim exists, the `Campaign`, and
+  `ResetAt`, the start of the next UTC day. While the payout is delayed,
+  `PayoutDelayReason` is `errors.CodeClaimTemporarilyUnavailable` or
+  `errors.CodeClaimPayoutUnavailable`; the payout is retried and paid
+  automatically.
+- `Claim` claims today's reward and returns the `models.DailyClaim`: its
+  `ClaimID`, `State`, `Rewards`, the `Transfers` made for each asset (empty
+  while processing), `ClaimedAt` and its destination. Every reward asset is
+  paid together, to the main account, or to a sub-account the main account
+  owns when `ClaimDailyRewardParams.SubAccountID` names one (a sub-account
+  shared with it by another main account cannot be chosen). The client's
+  `DefaultSubAccountID` is not applied.
+
+A reward is claimed once per UTC day. Claiming again the same UTC day returns
+the same claim, with its first destination, and pays nothing more. The SDK
+never retries `Claim` (or `GetStatus`) for you: the contract promises that
+"retries return the same claim", but does not declare the call idempotent,
+and a retry after the UTC reset claims the next day's reward. When a claim's
+outcome is unknown, `errors.MutationOutcomeUnknown(err)` is true: on
+`errors.CodeClaimOutcomeUnknown` the claim is recorded and never paid twice,
+and `APIError.ClaimID` names it, over ConnectRPC and REST. Read `GetStatus`
+first; call `Claim` again only the same UTC day, since a claim sent after the
+reset claims the next day's reward. `errors.CodeClaimTemporarilyUnavailable` ("The claim reward is
+temporarily unavailable. Please try again later.") and
+`errors.CodeClaimPayoutUnavailable` ("Today's claim is kept and paid
+automatically once payouts resume.") are `*errors.APIError` refusals with a
+known outcome: nothing was paid, `MutationOutcomeUnknown` is false, and they
+are not retryable. A day without a reward is refused with
+`errors.CodeClaimUnavailable`, and a claim before the account has verified an
+X or Discord account with `errors.CodeSocialVerificationRequired`.
+
+A daily job, run once a day (for example from cron, after 00:00 UTC), with
+`POLYESTER_*` credentials in the environment:
+
+```go
+package main
+
+import (
+	"context"
+	stderrors "errors"
+	"log"
+
+	polyester "github.com/Fabric-Labs/polyester-sdk-go"
+	"github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/services"
+)
+
+func main() {
+	client, err := polyester.FromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+	ctx := context.Background()
+
+	status, err := client.DailyClaims.GetStatus(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if status.State != models.DailyClaimStateAvailable {
+		log.Printf("nothing to claim (%s); next reward after %v", status.State, status.ResetAt)
+		return
+	}
+	claim, err := client.DailyClaims.Claim(ctx, services.ClaimDailyRewardParams{})
+	if errors.MutationOutcomeUnknown(err) {
+		// Read the status back rather than claiming again: a claim sent
+		// after the UTC reset would claim the next day's reward.
+		status, statusErr := client.DailyClaims.GetStatus(ctx)
+		if statusErr != nil {
+			log.Fatal(statusErr)
+		}
+		log.Printf("claim outcome unknown; today's claim %q is %s", status.ClaimID, status.State)
+		return
+	}
+	var apiErr *errors.APIError
+	if stderrors.As(err, &apiErr) && apiErr.Code == errors.CodeClaimUnavailable {
+		log.Print("no reward today")
+		return
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, reward := range claim.Rewards {
+		amount, _ := reward.Amount.Format()
+		log.Printf("claim %s %s: %s %s", claim.ClaimID, claim.State, amount, reward.AssetCode)
+	}
 }
 ```
 

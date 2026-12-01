@@ -14,6 +14,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
+	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	polyesterapiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api/v1"
@@ -231,10 +232,17 @@ func mapConnectError(err error) error {
 	}
 	// Business outcomes take precedence over standalone backoff details.
 	var outcome *orderv1.ErrorDetail
+	// A claims outcome-unknown detail is read by the claims mapping below,
+	// which keeps the claim it names, whatever the message says.
+	claimOutcome := false
 	for _, detail := range connectErr.Details() {
 		value, err := detail.Value()
 		if err != nil {
 			continue
+		}
+		if claim, ok := value.(*claimsv1.ErrorDetail); ok &&
+			claim.GetCode() == claimsv1.ErrorCode_ERROR_CODE_CLAIM_OUTCOME_UNKNOWN {
+			claimOutcome = true
 		}
 		if order, ok := value.(*orderv1.ErrorDetail); ok {
 			if strings.HasSuffix(order.GetCode().String(), "_OUTCOME_UNKNOWN") {
@@ -246,7 +254,8 @@ func mapConnectError(err error) error {
 			}
 		}
 	}
-	if strings.HasSuffix(strings.TrimSpace(msg), "_OUTCOME_UNKNOWN") && (outcome == nil || !strings.HasSuffix(outcome.GetCode().String(), "_OUTCOME_UNKNOWN")) {
+	if strings.HasSuffix(strings.TrimSpace(msg), "_OUTCOME_UNKNOWN") && !claimOutcome &&
+		(outcome == nil || !strings.HasSuffix(outcome.GetCode().String(), "_OUTCOME_UNKNOWN")) {
 		return &sdkerrors.APIError{Msg: msg, Code: ordercode.FromName(strings.TrimSpace(msg))}
 	}
 	if outcome != nil {
@@ -429,6 +438,30 @@ func mapConnectError(err error) error {
 			code := transferDetail.GetCode().String()
 			if code == transferv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED.String() {
 				return rateLimitError(msg, code, nil, headerRetry)
+			}
+			if connectErr.Code() == connect.CodeUnavailable {
+				return &sdkerrors.ServerError{Msg: msg, Code: code}
+			}
+			if isAuthLikeErrorCode(code, connectErr.Code()) {
+				return &sdkerrors.AuthError{Msg: msg, Code: code}
+			}
+			return &sdkerrors.APIError{Msg: msg, Code: code}
+		}
+		if claimDetail, ok := value.(*claimsv1.ErrorDetail); ok {
+			code := claimDetail.GetCode().String()
+			switch claimDetail.GetCode() {
+			case claimsv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED:
+				return rateLimitError(msg, code, nil, headerRetry)
+			case claimsv1.ErrorCode_ERROR_CODE_CLAIM_OUTCOME_UNKNOWN:
+				// Recorded and submitted, result unconfirmed: an unknown
+				// outcome naming its claim, never a retryable unavailable.
+				return &sdkerrors.APIError{Msg: msg, Code: code, ClaimID: claimDetail.GetClaimId()}
+			case claimsv1.ErrorCode_ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE,
+				claimsv1.ErrorCode_ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE:
+				// Answered unavailable, but the contract states the outcome:
+				// nothing is paid now (see ClaimPayoutDelayCode). A known
+				// refusal, not retried.
+				return &sdkerrors.APIError{Msg: msg, Code: code}
 			}
 			if connectErr.Code() == connect.CodeUnavailable {
 				return &sdkerrors.ServerError{Msg: msg, Code: code}

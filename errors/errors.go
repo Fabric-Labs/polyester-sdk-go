@@ -630,8 +630,47 @@ type APIError struct {
 	// LimitBytes is the size limit, in bytes, a request refused with
 	// REQUEST_TOO_LARGE is over, when the refusal names it; 0 otherwise.
 	LimitBytes uint64
+	// ClaimID names today's daily reward claim on a CodeClaimOutcomeUnknown
+	// error; empty otherwise.
+	ClaimID string
 	LadderLevelCause
 }
+
+// CodeClaimUnavailable refuses DailyClaims.Claim on a UTC day with no active
+// reward (claims.v1 ERROR_CODE_CLAIM_UNAVAILABLE, Connect
+// failed_precondition). Nothing was claimed; try again after the status's
+// ResetAt.
+const CodeClaimUnavailable = "ERROR_CODE_CLAIM_UNAVAILABLE"
+
+// CodeSocialVerificationRequired refuses DailyClaims.Claim until the account
+// has verified an X or Discord account (claims.v1
+// ERROR_CODE_SOCIAL_VERIFICATION_REQUIRED, Connect failed_precondition).
+// Nothing was claimed.
+const CodeSocialVerificationRequired = "ERROR_CODE_SOCIAL_VERIFICATION_REQUIRED"
+
+// CodeClaimTemporarilyUnavailable is an *APIError of DailyClaims (claims.v1
+// ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE, Connect unavailable): "The claim
+// reward is temporarily unavailable. Please try again later." Nothing was
+// paid: the outcome is known (MutationOutcomeUnknown is false) and it is not
+// retried for you, nor IsRetryable. As a status's PayoutDelayReason, today's
+// claim is recorded and its payout is retried and paid automatically.
+const CodeClaimTemporarilyUnavailable = "ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE"
+
+// CodeClaimPayoutUnavailable is an *APIError of DailyClaims.Claim (claims.v1
+// ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE, Connect unavailable): "Reward payouts
+// for this campaign are paused. Today's claim is kept and paid automatically
+// once payouts resume." Nothing was paid now: the outcome is known
+// (MutationOutcomeUnknown is false) and it is not IsRetryable. It is also a
+// status's PayoutDelayReason.
+const CodeClaimPayoutUnavailable = "ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE"
+
+// CodeClaimOutcomeUnknown is an *APIError of DailyClaims.Claim (claims.v1
+// ERROR_CODE_CLAIM_OUTCOME_UNKNOWN, Connect unavailable): today's claim is
+// recorded and its payout was submitted, but its result could not be
+// confirmed. The claim is never paid twice. MutationOutcomeUnknown reports
+// it and APIError.ClaimID names the claim: read DailyClaims.GetStatus, or
+// call DailyClaims.Claim again the same UTC day to get its current state.
+const CodeClaimOutcomeUnknown = "ERROR_CODE_CLAIM_OUTCOME_UNKNOWN"
 
 // CodeExternalDestinationCoolingDown refuses a withdrawal from a broker vault
 // to a destination added to its external withdraw whitelist less than 24
