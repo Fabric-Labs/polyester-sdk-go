@@ -164,17 +164,24 @@ func (c *Client) SubscribeOrders(ctx context.Context, accountID string) (*Subscr
 	// Registered under the lock Close takes: a Close either comes first and
 	// this returns ErrClientClosed, or comes after and closes this stream.
 	sub := c.orders.subscribe(ctx, account)
+	if testHookSubscribeOrdersSubscribed != nil {
+		testHookSubscribeOrdersSubscribed(sub.Done())
+	}
 	untrack := c.trackSubscriptionLocked(func() { sub.Close() })
 	c.mu.Unlock()
-	sub.mu.Lock()
-	sub.untrack = untrack
-	sub.mu.Unlock()
+	// The subscription may already have finished, its context cancelled.
+	sub.setUntrack(untrack)
 	return sub, nil
 }
 
 // testHookSubscribeOrdersRegistering, when set by a test, runs between
 // SubscribeOrders' closed check and its registration.
 var testHookSubscribeOrdersRegistering func()
+
+// testHookSubscribeOrdersSubscribed, when set by a test, runs between the
+// stream's subscribe and SubscribeOrders' registration, with the new
+// subscription's Done channel.
+var testHookSubscribeOrdersSubscribed func(done <-chan struct{})
 
 // privateWSURL is the API URL with https → wss (http → ws) and the private
 // WebSocket path.

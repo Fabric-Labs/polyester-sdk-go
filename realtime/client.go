@@ -59,12 +59,17 @@ type Client struct {
 	// access decides whether a subscription the server ended may resume.
 	access *subaccountAccess
 
-	mu sync.Mutex
-	// subs close the open subscriptions, by the order they were tracked in;
-	// a subscription leaves once it is closed.
+	mu     sync.Mutex
+	closed bool
+	// subsMu guards subs and nextSub. It is taken last and holds no other
+	// lock: a subscription leaves subs as it finishes, which can be under
+	// the private order stream's lock.
+	subsMu sync.Mutex
+	// subs close the subscriptions that have not finished, by the order they
+	// were tracked in; a subscription leaves once it has finished, closed,
+	// cancelled, failed or never set up.
 	subs    map[uint64]func()
 	nextSub uint64
-	closed  bool
 	// orders carries every account order stream; created on first use.
 	orders *privateOrderStream
 	// quantityScales finds a pair's base quantity scale for the private
@@ -122,8 +127,10 @@ func (c *Client) Close() {
 	}
 	c.mu.Lock()
 	c.closed = true
+	c.subsMu.Lock()
 	subs := c.subs
 	c.subs = nil
+	c.subsMu.Unlock()
 	c.mu.Unlock()
 	for _, id := range slices.Sorted(maps.Keys(subs)) {
 		subs[id]()
@@ -131,8 +138,11 @@ func (c *Client) Close() {
 }
 
 // trackSubscriptionLocked registers closeFn for Close; c.mu must be held and
-// the client open.
+// the client open. The untrack it returns takes only subsMu, so it may run
+// under any other lock.
 func (c *Client) trackSubscriptionLocked(closeFn func()) (untrack func()) {
+	c.subsMu.Lock()
+	defer c.subsMu.Unlock()
 	if c.subs == nil {
 		c.subs = map[uint64]func(){}
 	}
@@ -140,8 +150,8 @@ func (c *Client) trackSubscriptionLocked(closeFn func()) (untrack func()) {
 	id := c.nextSub
 	c.subs[id] = closeFn
 	return func() {
-		c.mu.Lock()
-		defer c.mu.Unlock()
+		c.subsMu.Lock()
+		defer c.subsMu.Unlock()
 		delete(c.subs, id)
 	}
 }
@@ -234,7 +244,7 @@ func subscribeProto[T any](
 	runCtx, cancel := context.WithCancel(ctx)
 	sub := newSubscription[T](c.maxQueue, cancel)
 	// Register while holding the lock Close takes, so it cannot miss this sub.
-	sub.untrack = c.trackSubscriptionLocked(func() { sub.Close() })
+	sub.setUntrack(c.trackSubscriptionLocked(func() { sub.Close() }))
 	c.mu.Unlock()
 	reconnect := autoReconnectEnabled(opts)
 	readyCh := make(chan error, 1)
