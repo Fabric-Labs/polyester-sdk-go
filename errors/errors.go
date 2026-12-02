@@ -2,6 +2,7 @@ package errors
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"strconv"
@@ -979,6 +980,27 @@ func (e *SubscriptionEndedError) Error() string {
 func (e *SubscriptionEndedError) Unwrap() error { return e.Cause }
 
 func (e *SubscriptionEndedError) Is(target error) bool { return target == ErrPolyester }
+
+// StopAllTradingIncompleteError is returned, with its result, by
+// StopAllTrading when the server accepted its cancel-all but it did not cancel
+// every matched order: FailedCancels of them could not be submitted for
+// cancellation and may still be open, or the answer's Status was not
+// "submitted" (a "dry_run" canceled nothing). The outcome is known, so
+// MutationOutcomeUnknown reports false. Call StopAllTrading again: each call
+// cancels fresh, so a second call covers the orders this one left.
+// errors.Is(err, ErrPolyester) reports true.
+type StopAllTradingIncompleteError struct {
+	Status        string
+	FailedCancels int
+}
+
+func (e *StopAllTradingIncompleteError) Error() string {
+	if e.Status != "submitted" {
+		return fmt.Sprintf("stop all trading was answered %s, not submitted, and canceled nothing; call it again", e.Status)
+	}
+	return fmt.Sprintf("stop all trading could not submit %d matched orders for cancellation, which may still be open; call it again", e.FailedCancels)
+}
+func (e *StopAllTradingIncompleteError) Is(target error) bool { return target == ErrPolyester }
 
 // QueueOverflowError indicates a realtime subscription discarded work because the
 // consumer lagged behind the publication rate. Subscriptions fail instead of

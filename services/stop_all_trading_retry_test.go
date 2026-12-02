@@ -56,8 +56,13 @@ func (e *replayingExchange) CancelAllOrders(_ context.Context, req *connect.Requ
 	id := req.Msg.GetRequestId()
 	e.requestIDs = append(e.requestIDs, id)
 	if e.replies[id] == nil {
+		// A first request covers every order admitted before it, and with
+		// include_triggers every trigger; a replay covers nothing new.
 		canceled := uint32(len(e.openOrders))
 		e.openOrders = map[uint64]bool{}
+		if req.Msg.GetIncludeTriggers() {
+			e.live = map[uint64]bool{}
+		}
 		e.replies[id] = &orderv1.CancelAllOrdersResponse{
 			Status: orderv1.CancelAllOrdersResponse_SUBMITTED, MatchedOrders: canceled, SubmittedCancels: canceled,
 		}
@@ -87,18 +92,17 @@ func TestARetriedStopAllTradingCancelsWhatWasPlacedSinceTheFirstCall(t *testing.
 	cfg.APIURL = srv.URL
 	factory := transport.NewFactory(cfg, creds, nil)
 	cats := catalogs.NewManager()
-	triggers := NewTriggersService(factory, cats, nil, nil, nil, nil, nil)
 	orders := NewOrdersService(factory, cats, nil, nil, nil, nil, nil)
 	ctx := context.Background()
 
-	if _, err := StopAllTrading(ctx, triggers, orders, nil, StopAllTradingScope{}); err != nil {
+	if _, err := StopAllTrading(ctx, orders, nil, StopAllTradingScope{}); err != nil {
 		t.Fatal(err)
 	}
 	exchange.mu.Lock()
 	exchange.openOrders[3] = true
 	exchange.live[12] = true
 	exchange.mu.Unlock()
-	retry, err := StopAllTrading(ctx, triggers, orders, nil, StopAllTradingScope{})
+	retry, err := StopAllTrading(ctx, orders, nil, StopAllTradingScope{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +112,7 @@ func TestARetriedStopAllTradingCancelsWhatWasPlacedSinceTheFirstCall(t *testing.
 	if len(exchange.openOrders) != 0 || len(exchange.live) != 0 {
 		t.Fatalf("the retry left orders %v and triggers %v working", exchange.openOrders, exchange.live)
 	}
-	if len(retry.CanceledTriggers) != 1 || retry.CancelAll.MatchedOrders != 1 {
+	if retry.CancelAll.MatchedOrders != 1 {
 		t.Fatalf("retry result = %+v", retry)
 	}
 	if ids := exchange.requestIDs; len(ids) != 2 || ids[0] == "" || ids[1] == "" || ids[0] == ids[1] {

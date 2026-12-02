@@ -396,9 +396,8 @@ func TestStopAllTradingScopeOnEveryRequest(t *testing.T) {
 			cfg.APIURL = server.URL
 			factory := transport.NewFactory(cfg, creds, server.Client())
 			cats := auditCatalog(t)
-			triggers := NewTriggersService(factory, cats, &defaultSub, nil, nil, nil, nil)
 			orders := NewOrdersService(factory, cats, &defaultSub, nil, nil, nil, nil)
-			_, stopErr := StopAllTrading(context.Background(), triggers, orders, control.account, StopAllTradingScope{SubAccountID: control.sub})
+			_, stopErr := StopAllTrading(context.Background(), orders, control.account, StopAllTradingScope{SubAccountID: control.sub})
 			if control.invalid {
 				var validation *sdkerrors.ValidationError
 				if !stderrors.As(stopErr, &validation) || len(seen) != 0 {
@@ -406,8 +405,8 @@ func TestStopAllTradingScopeOnEveryRequest(t *testing.T) {
 				}
 				return
 			}
-			if len(seen) != 3 {
-				t.Fatalf("captured %+v, want list, cancel and cancel-all", seen)
+			if len(seen) != 1 || seen[0].method != "CancelAllOrders" {
+				t.Fatalf("captured %+v, want one cancel-all", seen)
 			}
 			for _, call := range seen {
 				got := uint64(0)

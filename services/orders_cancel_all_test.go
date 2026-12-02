@@ -176,8 +176,8 @@ func TestStopAllTradingRefusesBlankFiltersBeforeSending(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			handler := &cancelAllHandler{}
-			orders, triggers, sent := newCancelAllOrdersServicesWith(t, handler, catalogsFailed)
-			_, err := StopAllTrading(context.Background(), triggers, orders, nil, scope)
+			orders, _, sent := newCancelAllOrdersServicesWith(t, handler, catalogsFailed)
+			_, err := StopAllTrading(context.Background(), orders, nil, scope)
 			var validation *sdkerrors.ValidationError
 			if !errors.As(err, &validation) {
 				t.Fatalf("err = %v, want a ValidationError", err)
