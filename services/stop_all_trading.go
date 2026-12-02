@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 
+	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
@@ -31,9 +32,18 @@ type StopAllTradingResult struct {
 // StopAllTrading stops all automated and resting trading in scope with one
 // OrdersService.CancelAllWith that sets IncludeTriggers. It stops every
 // matching trigger created before the request is accepted, attached legs and
-// both legs of an OCO included, and cancels every matching open order, those
-// triggers placed included. None of those triggers places an order after the
-// answer. The result confirms admission, not completion.
+// both legs of an OCO included, and requests the cancellation of every
+// matching open order, those triggers placed included. None of those triggers
+// places an order after the answer. The result confirms admission, not
+// completion.
+//
+// A matched order the server could not submit for cancellation is not
+// canceled: when FailedCancels is above 0, or the answer is not "submitted",
+// StopAllTrading returns the result with a *errors.StopAllTradingIncompleteError
+// that names what was left and says to call it again. Per the public
+// contract, every matched trigger is still stopped whenever the request is
+// accepted and is not a dry run, even when some order cancels fail:
+// FailedCancels counts orders only.
 //
 // It lists no triggers first, so no listing can fail before the orders are
 // canceled, and a trigger created while it runs is stopped too.
@@ -52,5 +62,9 @@ func StopAllTrading(ctx context.Context, orders *OrdersService, account AccountS
 	if err != nil {
 		return StopAllTradingResult{}, err
 	}
-	return StopAllTradingResult{CancelAll: cancelAll}, nil
+	result := StopAllTradingResult{CancelAll: cancelAll}
+	if cancelAll.Status != "submitted" || cancelAll.FailedCancels > 0 {
+		return result, &sdkerrors.StopAllTradingIncompleteError{Status: cancelAll.Status, FailedCancels: cancelAll.FailedCancels}
+	}
+	return result, nil
 }

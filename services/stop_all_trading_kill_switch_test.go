@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
+	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
@@ -176,6 +177,13 @@ func TestStopAllTradingReportsAnIncompleteCancelAll(t *testing.T) {
 			}
 			if result.CancelAll.MatchedOrders != 3 {
 				t.Fatalf("result = %+v, want the cancel-all's answer with the error", result)
+			}
+			var incomplete *sdkerrors.StopAllTradingIncompleteError
+			if !errors.As(err, &incomplete) || !errors.Is(err, sdkerrors.ErrPolyester) {
+				t.Fatalf("err = %T, want a StopAllTradingIncompleteError", err)
+			}
+			if sdkerrors.MutationOutcomeUnknown(err) {
+				t.Fatal("the outcome is known: not an unknown outcome")
 			}
 		})
 	}

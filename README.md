@@ -813,8 +813,13 @@ funds. `MatchedOrders` counts orders only. `client.StopAllTrading(ctx,
 account, services.StopAllTradingScope{...})` stops all automated trading in
 scope with one `CancelAllWith` that sets `IncludeTriggers`: it stops every
 trigger created before the request is accepted (attached legs and both legs
-of an OCO included) and cancels every open order, those triggers placed
-included; none of those triggers places an order after the answer. It lists no
+of an OCO included) and requests the cancellation of every open order, those
+triggers placed included; none of those triggers places an order after the
+answer. A matched order the server could not submit for cancellation
+(`FailedCancels` above 0), or an answer other than `submitted`, is returned
+with a `*errors.StopAllTradingIncompleteError` that says to call it again; the
+triggers are still stopped whenever the request is accepted and is not a dry
+run, as `FailedCancels` counts orders only. It lists no
 triggers first, so no listing can fail before the orders are canceled, and a
 trigger created while it runs is stopped too. `result.CancelAll` counts the
 stopped triggers in `MatchedTriggers` and the orders in `MatchedOrders`. It

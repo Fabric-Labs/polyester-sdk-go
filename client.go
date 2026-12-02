@@ -577,8 +577,10 @@ func (c *Client) StatusEvents(ctx context.Context, opts models.ListStatusEventsO
 	return services.NewSystemService(c.transport).StatusEvents(ctx, opts)
 }
 
-// StopAllTrading stops every trigger and cancels every open order in scope,
-// in one cancel-all that sets IncludeTriggers; see services.StopAllTrading.
+// StopAllTrading stops every trigger and requests the cancellation of every
+// open order in scope, in one cancel-all that sets IncludeTriggers; an order
+// it could not submit for cancellation is returned as an error. See
+// services.StopAllTrading.
 func (c *Client) StopAllTrading(ctx context.Context, account services.AccountScope, scope services.StopAllTradingScope) (services.StopAllTradingResult, error) {
 	return services.StopAllTrading(ctx, c.Orders, account, scope)
 }
