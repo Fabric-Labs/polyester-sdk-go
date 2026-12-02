@@ -745,11 +745,16 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 		s.mu.Unlock()
 		return nil
 	}
+	untrack, err := s.track()
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
 	runCtx, cancel := context.WithCancel(ctx)
 	s.cancel = cancel
 	s.mu.Unlock()
 
-	go s.run(runCtx)
+	go s.run(runCtx, untrack)
 	select {
 	case err := <-s.connected:
 		if err != nil {
@@ -773,8 +778,27 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) signalInitialConnection(er
 	})
 }
 
-func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context) {
+// track registers the stream with its client, so Client.Close stops it as
+// Close does: disposed first, so nothing its cancellation interrupts is
+// reported, then cancelled, during a reconnect's handshake or refresh too. A
+// closed client starts none. The returned untrack runs when the worker exits.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) track() (untrack func(), err error) {
+	c := s.client
+	if c == nil {
+		return func() {}, nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return nil, ErrClientClosed
+	}
+	return c.trackSubscriptionLocked(s.Close), nil
+}
+
+func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, untrack func()) {
 	defer close(s.done)
+	// Before done closes: a stopped stream leaves its client.
+	defer untrack()
 	first := true
 	var backoff reconnectBackoff
 	for {
