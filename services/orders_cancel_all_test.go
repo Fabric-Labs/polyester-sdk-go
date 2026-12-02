@@ -167,17 +167,12 @@ func TestOrdersCancelAllWithoutFiltersStillSends(t *testing.T) {
 	}
 }
 
-// StopAllTrading refuses a blank symbol, or a request ID its cancel-all
-// would refuse, before it lists or cancels any trigger.
+// StopAllTrading refuses a blank symbol before it lists or cancels any
+// trigger.
 func TestStopAllTradingRefusesBlankFiltersBeforeSending(t *testing.T) {
 	blank := " "
-	padded := "stop-1 "
 	for name, scope := range map[string]StopAllTradingScope{
-		"blank symbol":      {Symbol: &blank},
-		"padded request id": {RequestID: &padded},
-		"empty request id":  {RequestID: ptrString("")},
-		"bad request id":    {RequestID: ptrString("bad!key")},
-		"long request id":   {RequestID: ptrString(strings.Repeat("r", 65))},
+		"blank symbol": {Symbol: &blank},
 	} {
 		t.Run(name, func(t *testing.T) {
 			handler := &cancelAllHandler{}

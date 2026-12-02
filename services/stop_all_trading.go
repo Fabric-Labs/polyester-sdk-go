@@ -19,15 +19,18 @@ var stopAllLiveTriggerStatuses = []string{"created", "armed", "running", "paused
 
 // StopAllTradingScope selects what StopAllTrading stops. SubAccountID and
 // Symbol narrow both the triggers and the orders; nil means every sub-account
-// the account scope reaches and every market. RequestID is the cancel-all
-// request ID (its idempotency key). A blank Symbol, or a RequestID that is
-// not 1 to 64 characters of [A-Za-z0-9._:/-] exactly as given, is refused
+// the account scope reaches and every market. A blank Symbol is refused
 // before anything is listed or canceled, as OrdersService.CancelAllWith
 // refuses it.
+//
+// It takes no request ID: every StopAllTrading call, a retry included,
+// cancels fresh. The trigger cancels carry no request ID, and the cancel-all
+// is sent with a request ID generated for that call alone. A reused
+// cancel-all request ID would replay the first answer and leave working
+// every order admitted since.
 type StopAllTradingScope struct {
 	SubAccountID *string
 	Symbol       *string
-	RequestID    *string
 }
 
 // StopAllTradingTriggerFailure is a live trigger whose cancel failed: it may
@@ -63,18 +66,23 @@ type StopAllTradingResult struct {
 // it is not a failure. A trigger whose cancel fails otherwise does not stop
 // the others or the cancel-all: it is listed in FailedTriggers and the
 // returned error joins those failures.
+// Every call, a retry included, cancels every trigger and open order live
+// when it runs: its cancel-all gets a fresh request ID (see
+// StopAllTradingScope). After a timeout or an unknown outcome, call it again.
+//
 // A failed listing, a canceled ctx or a failed cancel-all returns at once
 // with what was done so far. A listing fails, before anything is canceled,
 // when ListTriggers answers with a page token it already sent in this run.
 func StopAllTrading(ctx context.Context, triggers *TriggersService, orders *OrdersService, account AccountScope, scope StopAllTradingScope) (StopAllTradingResult, error) {
 	var result StopAllTradingResult
+	// No RequestID: the cancel-all generates a fresh one, so a retried stop
+	// never replays an earlier cancel-all.
 	cancelAllParams := CancelAllParams{
 		SubAccountID: scope.SubAccountID,
 		Symbol:       scope.Symbol,
-		RequestID:    scope.RequestID,
 	}
-	// The final cancel-all refuses a blank symbol or a request ID it would
-	// not send as given: refuse it here, before any trigger is canceled.
+	// The final cancel-all refuses a blank symbol: refuse it here, before any
+	// trigger is canceled.
 	if err := checkCancelAllOrders(cancelAllParams); err != nil {
 		return result, err
 	}
