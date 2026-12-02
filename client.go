@@ -639,6 +639,10 @@ func (c *Client) untrackMarketStream(stream *marketstream.Client) {
 	c.marketStreamsMu.Unlock()
 }
 
+// testHookCloseAfterRefusingCalls, set only by tests, runs inside Close once
+// calls are refused and before anything else is closed.
+var testHookCloseAfterRefusingCalls func()
+
 // Close releases client resources, including tracked realtime subscriptions
 // and market-data streams. From the moment it starts, every call on every
 // service, through service handles taken before it too, returns
@@ -647,6 +651,9 @@ func (c *Client) Close() error {
 	c.closeOnce.Do(func() {
 		// First: no call is signed or sent once the close has begun.
 		c.transport.RefuseCalls()
+		if testHookCloseAfterRefusingCalls != nil {
+			testHookCloseAfterRefusingCalls()
+		}
 		c.marketStreamsMu.Lock()
 		c.closed = true
 		streams := c.marketStreams
