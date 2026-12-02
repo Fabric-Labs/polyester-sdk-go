@@ -201,9 +201,8 @@ func TestStopAllTradingCancelsTriggersThenOrders(t *testing.T) {
 	server := &stopAllServer{}
 	triggers, orders := newStopAllServices(t, server)
 	symbol := "BTC-USDT"
-	requestID := "stop-all-1"
 
-	result, err := StopAllTrading(context.Background(), triggers, orders, nil, StopAllTradingScope{Symbol: &symbol, RequestID: &requestID})
+	result, err := StopAllTrading(context.Background(), triggers, orders, nil, StopAllTradingScope{Symbol: &symbol})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +219,7 @@ func TestStopAllTradingCancelsTriggersThenOrders(t *testing.T) {
 			t.Fatalf("list request = %v", list)
 		}
 	}
-	if got := server.cancelAll[0]; !reflect.DeepEqual(got.GetSymbolIds(), []uint32{5}) || got.GetRequestId() != requestID {
+	if got := server.cancelAll[0]; !reflect.DeepEqual(got.GetSymbolIds(), []uint32{5}) || got.GetRequestId() == "" {
 		t.Fatalf("cancel-all request = %v", got)
 	}
 	if len(result.CanceledTriggers) != 3 || len(result.FailedTriggers) != 0 || result.CancelAll.MatchedOrders != 4 {

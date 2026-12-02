@@ -820,7 +820,11 @@ has ended since the listing (its cancel answers
 stopped, not failed. Any other failed trigger cancel is listed in
 `FailedTriggers` and returned as an error after the cancel-all.
 A failed listing, including one whose page token repeats an earlier page,
-returns its error before anything is canceled.
+returns its error before anything is canceled. It takes no request ID: every
+call, a retry included, cancels the triggers and orders live when it runs,
+with a cancel-all request ID generated for that call, so a retry never
+replays an earlier cancel-all and leaves an order placed since working. After
+a timeout or an unknown outcome, call it again.
 
 A cancel of an order that has already ended, a repeat of the cancel that
 ended it included, fails with `ERROR_CODE_ORDER_ALREADY_TERMINAL`:
