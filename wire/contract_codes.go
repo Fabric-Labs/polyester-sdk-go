@@ -115,8 +115,9 @@ func CarriesContractCode(detailType string, value []byte) bool {
 	return detail != nil && !isPlaceholderDetail(detail) && !hasFutureCode(detail)
 }
 
-// OutcomeUnknownCode returns the code of an encoded order detail whose code
-// ends in _OUTCOME_UNKNOWN, a write that may have applied, or "".
+// OutcomeUnknownCode returns the code of an encoded order or claims detail
+// (orders.v1.ErrorDetail or claims.v1.ErrorDetail) whose code ends in
+// _OUTCOME_UNKNOWN, a write that may have applied, or "".
 func OutcomeUnknownCode(detailType string, value []byte) string {
 	var code string
 	switch detail := decodeServiceDetail(detailType, value).(type) {
