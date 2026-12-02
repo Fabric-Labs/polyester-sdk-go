@@ -1197,6 +1197,11 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshSnapshotWithRetry(c
 }
 
 func (s *SnapshotThenStream[TSnapshot, TPublication]) setErr(err error) {
+	if errors.Is(err, sdkerrors.ErrClientClosed) {
+		// A call refused because the client is closing, before its close
+		// reached this stream: that is the close itself, not a failure.
+		return
+	}
 	s.mu.Lock()
 	if s.disposed {
 		// Stopped or failed closed: what fails now is the shutdown itself,
