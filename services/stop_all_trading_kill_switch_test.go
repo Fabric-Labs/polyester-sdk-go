@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 
@@ -32,7 +33,9 @@ type killSwitchExchange struct {
 	// createdAfterListing, when set, is a trigger the account creates once a
 	// listing has answered.
 	createdAfterListing uint64
-	cancelAlls          []*orderv1.CancelAllOrdersRequest
+	// answer, when set, is the CancelAllOrders answer, whatever was matched.
+	answer     *orderv1.CancelAllOrdersResponse
+	cancelAlls []*orderv1.CancelAllOrdersRequest
 }
 
 func newKillSwitchExchange() *killSwitchExchange {
@@ -68,6 +71,9 @@ func (e *killSwitchExchange) CancelAllOrders(_ context.Context, req *connect.Req
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.cancelAlls = append(e.cancelAlls, req.Msg)
+	if e.answer != nil {
+		return connect.NewResponse(e.answer), nil
+	}
 	canceled, stopped := uint32(len(e.openOrders)), uint32(0)
 	e.openOrders = map[uint64]bool{}
 	if req.Msg.GetIncludeTriggers() {
@@ -133,5 +139,44 @@ func TestStopAllTradingStopsATriggerCreatedWhileItRuns(t *testing.T) {
 	}
 	if len(exchange.cancelAlls) != 1 || !exchange.cancelAlls[0].GetIncludeTriggers() {
 		t.Fatalf("cancel-all requests = %v, want one with include_triggers", exchange.cancelAlls)
+	}
+}
+
+// A cancel-all that could not submit every matched order for cancellation, or
+// that was not submitted at all, is not a successful stop: StopAllTrading
+// returns its result with an error that names what was left and says to call
+// it again. The outcome is known, so it is not an unknown outcome.
+func TestStopAllTradingReportsAnIncompleteCancelAll(t *testing.T) {
+	for name, tc := range map[string]struct {
+		answer *orderv1.CancelAllOrdersResponse
+		want   string
+	}{
+		"failed cancels": {
+			answer: &orderv1.CancelAllOrdersResponse{
+				Status: orderv1.CancelAllOrdersResponse_SUBMITTED, MatchedOrders: 3, SubmittedCancels: 1, FailedCancels: 2, MatchedTriggers: 4,
+			},
+			want: "2",
+		},
+		"dry run": {
+			answer: &orderv1.CancelAllOrdersResponse{Status: orderv1.CancelAllOrdersResponse_DRY_RUN, MatchedOrders: 3},
+			want:   "dry_run",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			exchange := newKillSwitchExchange()
+			exchange.answer = tc.answer
+			orders := killSwitchServices(t, exchange)
+
+			result, err := StopAllTrading(context.Background(), orders, nil, StopAllTradingScope{})
+			if err == nil {
+				t.Fatalf("result %+v reported as a successful stop", result)
+			}
+			if !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "call it again") {
+				t.Fatalf("err = %q, want it to name %q and say to call it again", err, tc.want)
+			}
+			if result.CancelAll.MatchedOrders != 3 {
+				t.Fatalf("result = %+v, want the cancel-all's answer with the error", result)
+			}
+		})
 	}
 }
