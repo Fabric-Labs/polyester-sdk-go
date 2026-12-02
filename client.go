@@ -639,9 +639,13 @@ func (c *Client) untrackMarketStream(stream *marketstream.Client) {
 }
 
 // Close releases client resources, including tracked realtime subscriptions
-// and market-data streams.
+// and market-data streams. From the moment it starts, every call on every
+// service, through service handles taken before it too, returns
+// errors.ErrClientClosed before it is signed or sent. It is idempotent.
 func (c *Client) Close() error {
 	c.closeOnce.Do(func() {
+		// First: no call is signed or sent once the close has begun.
+		c.transport.RefuseCalls()
 		c.marketStreamsMu.Lock()
 		c.closed = true
 		streams := c.marketStreams
