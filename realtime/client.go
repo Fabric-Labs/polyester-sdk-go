@@ -758,18 +758,55 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 	select {
 	case err := <-s.connected:
 		if err != nil {
-			s.Close()
-			return err
+			return s.failStart(ctx, err)
 		}
+	case <-s.stopped:
+		// Stopped, by Client.Close say, before the worker connected.
+		return s.failStart(ctx, nil)
 	case <-ctx.Done():
 		s.Close()
 		return ctx.Err()
 	}
-	if err := s.RefreshSnapshot(ctx); err != nil {
-		s.Close()
-		return err
+	// The run's context: the caller's cancellation and the stream's own stop
+	// both end the initial fetch.
+	err = s.RefreshSnapshot(runCtx)
+	if err == nil && !s.isStopped() {
+		return nil
 	}
-	return nil
+	return s.failStart(ctx, err)
+}
+
+// failStart stops a stream whose Start failed and says why: the caller's
+// cancellation, ErrClientClosed when the client closed, or err.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) failStart(ctx context.Context, err error) error {
+	clientClosed := s.clientClosed()
+	s.Close()
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case clientClosed:
+		return ErrClientClosed
+	case err != nil:
+		return err
+	default:
+		return &sdkerrors.RealtimeError{Msg: "snapshot-then-stream closed during start"}
+	}
+}
+
+func (s *SnapshotThenStream[TSnapshot, TPublication]) isStopped() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.disposed
+}
+
+func (s *SnapshotThenStream[TSnapshot, TPublication]) clientClosed() bool {
+	c := s.client
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.closed
 }
 
 func (s *SnapshotThenStream[TSnapshot, TPublication]) signalInitialConnection(err error) {
@@ -795,10 +832,24 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) track() (untrack func(), e
 	return c.trackSubscriptionLocked(s.Close), nil
 }
 
+// testHookSnapshotRunStarting, when set by a test, runs when a
+// SnapshotThenStream's worker starts, before its loop.
+var testHookSnapshotRunStarting func()
+
 func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, untrack func()) {
 	defer close(s.done)
 	// Before done closes: a stopped stream leaves its client.
 	defer untrack()
+	if testHookSnapshotRunStarting != nil {
+		testHookSnapshotRunStarting()
+	}
+	// The decoder runs on the raw subscription's goroutine, which this worker
+	// waits for: run it as a callback of this stream too, so a Close from it,
+	// Client.Close's included, returns rather than waiting on itself.
+	decode := func(b []byte) (publication TPublication, err error) {
+		s.runCallback(func() { publication, err = s.decode(b) })
+		return publication, err
+	}
 	first := true
 	var backoff reconnectBackoff
 	for {
@@ -813,7 +864,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 		}
 
 		noReconnect := false
-		sub, err := SubscribeProtoWithOptions(ctx, s.client, s.channel, s.decode, &SubscribeProtoOptions{
+		sub, err := SubscribeProtoWithOptions(ctx, s.client, s.channel, decode, &SubscribeProtoOptions{
 			AutoReconnect: &noReconnect,
 		})
 		if err != nil {
