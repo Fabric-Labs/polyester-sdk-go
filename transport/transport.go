@@ -1,9 +1,11 @@
 package transport
 
 import (
+	"context"
 	"encoding/hex"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -60,6 +62,8 @@ type Factory struct {
 	base *http.Client
 	// releaseSecrets forgets the secrets registerClientSecrets registered.
 	releaseSecrets func()
+	// closed refuses every call once set; see RefuseCalls.
+	closed atomic.Bool
 }
 
 // NewFactory builds a transport factory. Its HTTP client is a copy of
@@ -132,9 +136,10 @@ func (f *Factory) FreshHTTP() (*http.Client, func()) {
 
 // ConnectOptions returns client options for generated Connect clients.
 func (f *Factory) ConnectOptions(authenticated bool) []connect.ClientOption {
-	// The answer interceptor is outermost: every attempt inside it records
-	// its answer, and the call's error carries the last one.
-	opts := []connect.ClientOption{connect.WithReadMaxBytes(MaxConnectResponseBytes), connect.WithInterceptors(answerInterceptor{})}
+	// The closed guard is outermost, so a call on a closed client is neither
+	// signed nor sent. The answer interceptor is next: every attempt inside it
+	// records its answer, and the call's error carries the last one.
+	opts := []connect.ClientOption{connect.WithReadMaxBytes(MaxConnectResponseBytes), connect.WithInterceptors(closedGuard{f}, answerInterceptor{})}
 	if f.Config.WireFormat == connectx.WireJSON {
 		opts = append(opts, connect.WithProtoJSON())
 	}
@@ -157,9 +162,38 @@ func MapError(err error) error {
 	return wire.MapConnectError(err)
 }
 
-// Close forgets the client's secrets the factory registered for redaction.
-// It leaves the HTTP client open: it may be caller-owned.
+// RefuseCalls makes every later call through a Connect client built with
+// ConnectOptions, one built before included, return
+// sdkerrors.ErrClientClosed before it is signed or sent.
+func (f *Factory) RefuseCalls() {
+	f.closed.Store(true)
+}
+
+// closedGuard refuses every call once its factory refuses calls.
+type closedGuard struct{ factory *Factory }
+
+func (g closedGuard) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		if g.factory.closed.Load() {
+			return nil, sdkerrors.ErrClientClosed
+		}
+		return next(ctx, req)
+	}
+}
+
+func (closedGuard) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
+	return next
+}
+
+func (closedGuard) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
+	return next
+}
+
+// Close refuses every later call (see RefuseCalls) and forgets the client's
+// secrets the factory registered for redaction. It leaves the HTTP client
+// open: it may be caller-owned. It is idempotent.
 func (f *Factory) Close() error {
+	f.RefuseCalls()
 	if f.releaseSecrets != nil {
 		f.releaseSecrets()
 	}

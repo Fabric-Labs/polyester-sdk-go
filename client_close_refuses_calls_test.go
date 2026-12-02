@@ -85,6 +85,14 @@ func TestCallsAfterCloseAreRefusedBeforeAnythingIsSent(t *testing.T) {
 		if !stderrors.Is(err, sdkerrors.ErrPolyester) {
 			t.Errorf("%s after Close: err %T is not an SDK error", name, err)
 		}
+		if !stderrors.Is(err, sdkerrors.ErrClientClosed) {
+			t.Errorf("%s after Close: err %T is not ErrClientClosed", name, err)
+		}
+		// Nothing was sent: the outcome is known, and this client won't send it.
+		if sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) {
+			t.Errorf("%s after Close: outcome unknown %v, retryable %v; want neither", name,
+				sdkerrors.MutationOutcomeUnknown(err), sdkerrors.IsRetryable(err))
+		}
 	}
 	if n := requests.Load(); n != 0 {
 		t.Fatalf("%d requests reached the server after Close", n)

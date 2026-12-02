@@ -147,6 +147,10 @@ func mapConnectError(err error) error {
 	if err == nil {
 		return nil
 	}
+	// A call on a closed client was refused before it was signed or sent.
+	if errors.Is(err, sdkerrors.ErrClientClosed) {
+		return sdkerrors.ErrClientClosed
+	}
 	// An SDK error mapped from an answer is kept as it is, with the answer's
 	// metadata, never rebuilt.
 	var mappedTransport *sdkerrors.TransportError

@@ -15,6 +15,17 @@ import (
 // ErrPolyester is the root sentinel for SDK errors.
 var ErrPolyester = errors.New("polyester")
 
+// ErrClientClosed is returned by every call on a Client once its Close has
+// started, before the call is signed or sent: nothing reached the server, so
+// the outcome is known (MutationOutcomeUnknown and IsRetryable report false).
+// errors.Is(err, ErrPolyester) reports true.
+var ErrClientClosed error = clientClosedError{}
+
+type clientClosedError struct{}
+
+func (clientClosedError) Error() string        { return "the client is closed" }
+func (clientClosedError) Is(target error) bool { return target == ErrPolyester }
+
 // Stable auth.v1.AuthErrorDetail codes used for MFA control flow and retries.
 // Prefer these over ConnectError message text.
 const (
