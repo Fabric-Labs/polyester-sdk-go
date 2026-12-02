@@ -80,7 +80,7 @@ func (e *killSwitchExchange) CancelAllOrders(_ context.Context, req *connect.Req
 	}), nil
 }
 
-func killSwitchServices(t *testing.T, exchange *killSwitchExchange) (*TriggersService, *OrdersService) {
+func killSwitchServices(t *testing.T, exchange *killSwitchExchange) *OrdersService {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.Handle(triggersv1connect.NewTriggersServiceHandler(exchange))
@@ -95,7 +95,7 @@ func killSwitchServices(t *testing.T, exchange *killSwitchExchange) (*TriggersSe
 	cfg.APIURL = srv.URL
 	factory := transport.NewFactory(cfg, creds, nil)
 	cats := catalogs.NewManager()
-	return NewTriggersService(factory, cats, nil, nil, nil, nil, nil), NewOrdersService(factory, cats, nil, nil, nil, nil, nil)
+	return NewOrdersService(factory, cats, nil, nil, nil, nil, nil)
 }
 
 // StopAllTrading is a kill switch: when the triggers cannot be listed, the
@@ -103,9 +103,9 @@ func killSwitchServices(t *testing.T, exchange *killSwitchExchange) (*TriggersSe
 func TestStopAllTradingCancelsTheOrdersWhenTheTriggersCannotBeListed(t *testing.T) {
 	exchange := newKillSwitchExchange()
 	exchange.listRefused = true
-	triggers, orders := killSwitchServices(t, exchange)
+	orders := killSwitchServices(t, exchange)
 
-	_, _ = StopAllTrading(context.Background(), triggers, orders, nil, StopAllTradingScope{})
+	_, _ = StopAllTrading(context.Background(), orders, nil, StopAllTradingScope{})
 
 	exchange.mu.Lock()
 	defer exchange.mu.Unlock()
@@ -120,9 +120,9 @@ func TestStopAllTradingCancelsTheOrdersWhenTheTriggersCannotBeListed(t *testing.
 func TestStopAllTradingStopsATriggerCreatedWhileItRuns(t *testing.T) {
 	exchange := newKillSwitchExchange()
 	exchange.createdAfterListing = 99
-	triggers, orders := killSwitchServices(t, exchange)
+	orders := killSwitchServices(t, exchange)
 
-	if _, err := StopAllTrading(context.Background(), triggers, orders, nil, StopAllTradingScope{}); err != nil {
+	if _, err := StopAllTrading(context.Background(), orders, nil, StopAllTradingScope{}); err != nil {
 		t.Fatal(err)
 	}
 

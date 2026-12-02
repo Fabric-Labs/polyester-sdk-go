@@ -577,11 +577,10 @@ func (c *Client) StatusEvents(ctx context.Context, opts models.ListStatusEventsO
 	return services.NewSystemService(c.transport).StatusEvents(ctx, opts)
 }
 
-// StopAllTrading cancels every live trigger in scope, then all open orders in
-// scope; see services.StopAllTrading. Orders.CancelAll and the dead-man
-// switch cancel open orders only, never triggers.
+// StopAllTrading stops every trigger and cancels every open order in scope,
+// in one cancel-all that sets IncludeTriggers; see services.StopAllTrading.
 func (c *Client) StopAllTrading(ctx context.Context, account services.AccountScope, scope services.StopAllTradingScope) (services.StopAllTradingResult, error) {
-	return services.StopAllTrading(ctx, c.Triggers, c.Orders, account, scope)
+	return services.StopAllTrading(ctx, c.Orders, account, scope)
 }
 
 // MarketStream connects to the public binary market-data stream of the

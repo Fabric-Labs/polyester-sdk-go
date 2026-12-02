@@ -811,20 +811,17 @@ working exit) are canceled like any other, but untriggered stops stay armed,
 TWAPs keep running and paused triggers stay paused, with their reserved
 funds. `MatchedOrders` counts orders only. `client.StopAllTrading(ctx,
 account, services.StopAllTradingScope{...})` stops all automated trading in
-scope: it lists the live triggers (created, armed, running, paused, every
-page), cancels each, then cancels all orders, in that order so an order a
-trigger places before its cancel is still canceled. The two legs of an OCO
-are canceled once, together, by their `OrderListID`. A trigger or OCO that
-has ended since the listing (its cancel answers
-`ERROR_CODE_TRIGGER_STATUS_INVALID` or `ERROR_CODE_TRIGGER_NOT_FOUND`) is
-stopped, not failed. Any other failed trigger cancel is listed in
-`FailedTriggers` and returned as an error after the cancel-all.
-A failed listing, including one whose page token repeats an earlier page,
-returns its error before anything is canceled. It takes no request ID: every
-call, a retry included, cancels the triggers and orders live when it runs,
-with a cancel-all request ID generated for that call, so a retry never
-replays an earlier cancel-all and leaves an order placed since working. After
-a timeout or an unknown outcome, call it again.
+scope with one `CancelAllWith` that sets `IncludeTriggers`: it stops every
+trigger created before the request is accepted (attached legs and both legs
+of an OCO included) and cancels every open order, those triggers placed
+included; none of those triggers places an order after the answer. It lists no
+triggers first, so no listing can fail before the orders are canceled, and a
+trigger created while it runs is stopped too. `result.CancelAll` counts the
+stopped triggers in `MatchedTriggers` and the orders in `MatchedOrders`. It
+takes no request ID: every call, a retry included, cancels the triggers and
+orders live when it runs, with a cancel-all request ID generated for that
+call, so a retry never replays an earlier cancel-all and leaves an order
+placed since working. After a timeout or an unknown outcome, call it again.
 
 A cancel of an order that has already ended, a repeat of the cancel that
 ended it included, fails with `ERROR_CODE_ORDER_ALREADY_TERMINAL`:
