@@ -797,6 +797,13 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context) {
 				s.signalInitialConnection(ctx.Err())
 				return
 			}
+			if errors.Is(err, ErrClientClosed) {
+				// The client closed: nothing can reconnect, and its own
+				// close is not an error to report. Stopping ends the
+				// subscription's readers.
+				s.signalInitialConnection(err)
+				return
+			}
 			s.setErr(err)
 			if first {
 				s.signalInitialConnection(err)
