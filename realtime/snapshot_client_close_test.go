@@ -388,3 +388,40 @@ func TestClientCloseDuringTheInitialSnapshotEndsStart(t *testing.T) {
 		t.Fatalf("reported %v for the client's own close", got)
 	}
 }
+
+// Start on a client already closed returns ErrClientClosed and leaves the
+// stream stopped: disposed, with Done closed, and Close returns at once.
+func TestStartOnAClosedClientLeavesTheStreamStopped(t *testing.T) {
+	client := NewClient("ws://127.0.0.1:1", "", nil, nil, 10)
+	client.Close()
+	stream := NewSnapshotThenStream[string, string](SnapshotThenStreamConfig[string, string]{
+		Client:                client,
+		Channel:               "public:test:proto",
+		Decode:                func(b []byte) (string, error) { return string(b), nil },
+		FetchSnapshot:         func(context.Context) (string, error) { return "snapshot", nil },
+		ReadPublication:       func(p string) []string { return []string{p} },
+		ApplySnapshot:         func(string, []string) {},
+		ApplyLivePublications: func([]string) {},
+	})
+	if err := stream.Start(context.Background()); !errors.Is(err, ErrClientClosed) {
+		t.Fatalf("Start = %v, want ErrClientClosed", err)
+	}
+	select {
+	case <-stream.Done():
+	case <-time.After(time.Second):
+		t.Fatal("Done stayed open after Start on a closed client")
+	}
+	if !stream.IsDisposed() {
+		t.Fatal("the stream is not disposed after Start on a closed client")
+	}
+	closed := make(chan struct{})
+	go func() {
+		stream.Close()
+		close(closed)
+	}()
+	select {
+	case <-closed:
+	case <-time.After(time.Second):
+		t.Fatal("Close blocked after Start on a closed client")
+	}
+}

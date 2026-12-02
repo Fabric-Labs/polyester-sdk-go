@@ -580,7 +580,8 @@ func centrifugoProtocolError(protocolErr *protocolError) error {
 // called from such a goroutine only signals shutdown and returns. Every other
 // Close waits for the worker.
 //
-// Lock order: refreshSem, then mu, then the callbackmark lock.
+// Lock order: refreshSem, then mu, then the client's mu and its subsMu (Start
+// registers the stream with its client under mu), then the callbackmark lock.
 //   - mu and the callbackmark lock are never held across a callback, a wait
 //     on a channel or another lock acquisition, apart from this order.
 //   - refreshSem is held for a whole refresh, its callbacks included. A refresh
@@ -747,6 +748,12 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 	}
 	untrack, err := s.track()
 	if err != nil {
+		// The client closed before this start: the stream stops without
+		// running, as one the close stopped would, and a later Start or
+		// Close finds it stopped.
+		s.disposeLocked()
+		s.cancel = func() {}
+		close(s.done)
 		s.mu.Unlock()
 		return err
 	}
