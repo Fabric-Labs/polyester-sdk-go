@@ -46,7 +46,8 @@ type CreateTriggerOptions struct {
 	// decimal distance with ParsePriceTicks("50", "trailing distance").
 	TrailingDistanceTicks *int64
 	// TrailingDistanceBps is the trailing distance in basis points of the
-	// price (1 bp = 0.01%), from 1 to 10000.
+	// price (1 bp = 0.01%): 1 to 9999 for a sell, whose trigger price 100%
+	// away would be zero, and 1 to 10000 for a buy.
 	TrailingDistanceBps *int32
 	ActivationPrice     *models.PriceInput
 	MaxSlippageTicks    *int64
@@ -203,7 +204,13 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 			}
 			trailing.TrailingDistance = &triggersv1.TrailingStopTrigger_TrailingDistanceTicks{TrailingDistanceTicks: *opts.TrailingDistanceTicks}
 		case opts.TrailingDistanceBps != nil:
-			if err := validateBps("trailing_distance_bps", *opts.TrailingDistanceBps, false); err != nil {
+			// A SELL 100% away would trigger at a price of zero: it takes at
+			// most 9999 bps. A BUY keeps 10000.
+			maxBps := MaxSlippageBpsLimit
+			if sideEnum == orderv1.Side_SELL {
+				maxBps = MaxSellingSlippageBps
+			}
+			if err := validateBpsAtMost("trailing_distance_bps", *opts.TrailingDistanceBps, false, maxBps); err != nil {
 				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID)
 			}
 			trailing.TrailingDistance = &triggersv1.TrailingStopTrigger_TrailingDistanceBps{TrailingDistanceBps: *opts.TrailingDistanceBps}
@@ -540,10 +547,13 @@ type ModifyTriggerOptions struct {
 	// TrailingDistanceTicks is the new trailing distance as a price delta in
 	// 1e-9 quote-unit ticks, as on CreateTriggerOptions.
 	TrailingDistanceTicks *int64
-	TrailingDistanceBps   *int32
-	ActivationPrice       *models.PriceInput
-	MaxSlippageTicks      *int64
-	MaxSlippageBps        *int32
+	// TrailingDistanceBps is the new trailing distance in basis points, 1 to
+	// 10000. The patch carries no side: the API answers
+	// ERROR_CODE_TRAILING_DISTANCE_INVALID above 9999 for a sell trailing stop.
+	TrailingDistanceBps *int32
+	ActivationPrice     *models.PriceInput
+	MaxSlippageTicks    *int64
+	MaxSlippageBps      *int32
 }
 
 // ModifyTriggerToProto encodes a trigger patch. A zero symbolID targets the

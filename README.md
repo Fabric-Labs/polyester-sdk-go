@@ -1766,8 +1766,11 @@ by the trigger's side and type. A buy stop-loss or take-profit market child
 takes 10000, as at create; a sell, or a trailing stop on either side, answers
 `ERROR_CODE_MAX_SLIPPAGE_INVALID`. Values above 10000 or below 0 are refused
 before sending.
-Create/modify `TrailingDistanceBps` must be 1–10000; zero does not clear a
-trailing distance.
+Create/modify `TrailingDistanceBps` must be 1–10000, and 1–9999 for a sell
+trailing stop, whose trigger price 100% away would be zero; zero does not
+clear a trailing distance. A sell trailing stop created at 10000 is refused
+before sending with `ERROR_CODE_TRAILING_DISTANCE_INVALID`. A modify carries no
+side, so 10000 is sent and the server answers that code for a sell.
 
 `TrailingDistanceTicks` (and `TrailingStopInput.DistanceTicks` on an attached
 trailing stop) is a price delta in 1e-9 quote-unit ticks, the same scale as every

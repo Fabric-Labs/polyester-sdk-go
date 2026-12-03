@@ -98,7 +98,9 @@ func TestTrailingDistanceBpsRange(t *testing.T) {
 			}
 		})
 	}
-	for _, value := range []int32{1, 10_000} {
+	// A sell trailing stop's upper bound is 9999 (see
+	// TestTrailingStopSellDistanceIsBelow100Percent).
+	for _, value := range []int32{1, 9_999} {
 		t.Run(fmt.Sprintf("boundary_%d", value), func(t *testing.T) {
 			if _, err := CreateTriggerToProto(
 				1, "BTC-USDT", "trailing_stop", nil, "sell", models.QtyFromDecimal("0.1"),
