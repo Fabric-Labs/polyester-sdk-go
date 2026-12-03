@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Breaking:** A static entry peg's offset is `models.OrderPeg.OffsetIncrements` (JSON `offset_increments`), renamed from `OffsetTicks` (`offset_ticks`), as the contract's `orders.v1` `StaticPeg.offset_ticks` is now `offset_increments`. It counts the pair's price increments (its tick size), while `Ticks` elsewhere means 1e-9 price units; its meaning and values are unchanged. Affected: `Orders.Create`, `Orders.Preview`, `Orders.BatchCreate`, `models.OrderPeg`, `codecs.OrderIntentToProto`.
 - A gap's snapshot refresh that fails both its attempts now fails the `SnapshotThenStream` closed with that failure. It used to record the error and stop refreshing, leaving the stream running with no snapshot coming.
 - `SnapshotThenStream.RefreshSnapshot`, and the order book's and market overview's, now returns an error when the stream stops while it refreshes or waits for a gap's snapshot. It used to return nil, which read as a snapshot applied. In order of precedence:
   - the caller's ctx error;

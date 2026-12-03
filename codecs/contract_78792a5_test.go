@@ -108,13 +108,13 @@ func TestOrderIntentEncodesStaticPeg(t *testing.T) {
 		req := contractOrder("buy", "limit", "gtc")
 		req.Qty = models.QtyFromDecimal("0.001")
 		req.PostOnly = true
-		req.Peg = &models.OrderPeg{Reference: tc.reference, OffsetTicks: tc.offset}
+		req.Peg = &models.OrderPeg{Reference: tc.reference, OffsetIncrements: tc.offset}
 		intent, err := OrderIntentToProto(req, 8, 6)
 		if err != nil {
 			t.Fatal(err)
 		}
 		peg := intent.GetPeg()
-		if peg.GetReference() != tc.want || peg.GetOffsetTicks() != tc.offset ||
+		if peg.GetReference() != tc.want || peg.GetOffsetIncrements() != tc.offset ||
 			intent.GetLimitGtc().GetPriceTicks() != 61_000_000_000_000 || !intent.GetLimitGtc().GetPostOnly() {
 			t.Fatalf("intent=%+v", intent)
 		}
@@ -254,7 +254,7 @@ func TestBatchCreateCarriesNewOrderInputs(t *testing.T) {
 	iceberg.DisplayQty = &display
 	pegged := contractOrder("buy", "limit", "gtc")
 	pegged.Qty = models.QtyFromDecimal("1")
-	pegged.Peg = &models.OrderPeg{Reference: "best_bid", OffsetTicks: 1}
+	pegged.Peg = &models.OrderPeg{Reference: "best_bid", OffsetIncrements: 1}
 	proceeds := contractOrder("sell", "market", "")
 	proceeds.QuoteProceedsScaled = models.QtyFromQuoteDecimal("100")
 	batch, err := BatchCreateOrdersToProto([]models.CreateOrderRequest{iceberg, pegged, proceeds}, nil, nil, 0, 0,
@@ -264,7 +264,7 @@ func TestBatchCreateCarriesNewOrderInputs(t *testing.T) {
 	}
 	items := batch.GetItems()
 	if items[0].GetLimitGtc().GetDisplayQtyScaled() != 10_000_000 ||
-		items[1].GetPeg().GetReference() != orderv1.PegReference_BEST_BID || items[1].GetPeg().GetOffsetTicks() != 1 ||
+		items[1].GetPeg().GetReference() != orderv1.PegReference_BEST_BID || items[1].GetPeg().GetOffsetIncrements() != 1 ||
 		items[2].GetQuoteProceedsScaled() != 100_000_000 {
 		t.Fatalf("items=%+v", items)
 	}
