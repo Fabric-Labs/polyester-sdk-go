@@ -23,13 +23,20 @@ import (
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 )
 
-// TWAP and ladder ranges, read from the public contract's validation rules
-// on TwapTrigger and LadderTrigger. A bound the contract leaves out is the
-// wire type's own. A value outside them is refused before sending.
+// TWAP, ladder and POV ranges, read from the public contract's validation
+// rules on TwapTrigger, LadderTrigger and PovTrigger. A bound the contract
+// leaves out is the wire type's own. A value outside them is refused before
+// sending.
 var (
 	TwapDurationMsMin, TwapDurationMsMax           = contractInt64Range(&triggersv1.TwapTrigger{}, "duration_ms")
 	TwapSliceIntervalMsMin, TwapSliceIntervalMsMax = contractInt64Range(&triggersv1.TwapTrigger{}, "slice_interval_ms")
 	LadderLevelsMin, LadderLevelsMax               = contractInt32Range(&triggersv1.LadderTrigger{}, "levels")
+	// PovParticipationRateBpsMin and PovParticipationRateBpsMax bound a POV's
+	// target share of the eligible volume, in basis points (100 to 5000).
+	PovParticipationRateBpsMin, PovParticipationRateBpsMax = contractInt32Range(&triggersv1.PovTrigger{}, "participation_rate_bps")
+	// PovDurationMsMin and PovDurationMsMax bound a POV's duration, in
+	// milliseconds (one minute to 24 hours).
+	PovDurationMsMin, PovDurationMsMax = contractInt64Range(&triggersv1.PovTrigger{}, "duration_ms")
 	// TrailingDistanceTicksMin is the smallest trailing stop distance in
 	// ticks the contract takes (its gt 0 rule on trailing_distance_ticks).
 	TrailingDistanceTicksMin, _ = contractInt64Range(&triggersv1.TrailingStopTrigger{}, "trailing_distance_ticks")

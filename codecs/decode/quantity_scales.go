@@ -79,7 +79,7 @@ func ScaleOrderUnitEvents(events []models.OrderUnitEvent, scales BaseQuantitySca
 }
 
 // ScaleTrigger attaches the pair's base quantity scale to a trigger's Qty and
-// to a TWAP or ladder trigger's Details.ExecutedQty.
+// to a TWAP, ladder or POV trigger's Details.ExecutedQty.
 func ScaleTrigger(trigger models.Trigger, scales BaseQuantityScales) models.Trigger {
 	trigger.Qty = scaleQty(trigger.Qty, scales)
 	if trigger.Details != nil {

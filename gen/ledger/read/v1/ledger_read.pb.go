@@ -2375,9 +2375,9 @@ var File_ledger_read_v1_ledger_read_proto protoreflect.FileDescriptor
 
 const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\n" +
-	" ledger/read/v1/ledger_read.proto\x12\x0eledger.read.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17ledger/v1/catalog.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"P\n" +
-	"\x12GetBalancesRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
+	" ledger/read/v1/ledger_read.proto\x12\x0eledger.read.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17ledger/v1/catalog.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"V\n" +
+	"\x12GetBalancesRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
 	"\x0e_subaccount_id\"\xa6\x02\n" +
 	"\fAssetBalance\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x121\n" +
@@ -2398,9 +2398,9 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\bcomplete\x18\x04 \x01(\bR\bcomplete\x128\n" +
 	"\bbalances\x18\x05 \x03(\v2\x1c.ledger.read.v1.AssetBalanceR\bbalances\x129\n" +
 	"\ttransfers\x18\x06 \x03(\v2\x1b.ledger.read.v1.TransferRowR\ttransfers\x12@\n" +
-	"\x1dtrading_applied_through_ts_ns\x18\a \x01(\x04R\x19tradingAppliedThroughTsNs\"\xe9\x01\n" +
-	"\x18GetBalanceHistoryRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12<\n" +
+	"\x1dtrading_applied_through_ts_ns\x18\a \x01(\x04R\x19tradingAppliedThroughTsNs\"\xef\x01\n" +
+	"\x18GetBalanceHistoryRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12<\n" +
 	"\x05range\x18\x02 \x01(\x0e2\x1c.ledger.read.v1.BalanceRangeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05range\x12\x16\n" +
 	"\x06ledger\x18\x03 \x01(\rR\x06ledger\x12;\n" +
 	"\raccount_codes\x18\x04 \x03(\x0e2\x16.ledger.v1.AccountCodeR\faccountCodesB\x10\n" +
@@ -2423,14 +2423,14 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"7\n" +
 	"\rAssetGrouping\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x16\n" +
-	"\x06symbol\x18\x02 \x01(\tR\x06symbol\"k\n" +
-	"\x18PortfolioAccountGrouping\x12\"\n" +
+	"\x06symbol\x18\x02 \x01(\tR\x06symbol\"q\n" +
+	"\x18PortfolioAccountGrouping\x12(\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\x06H\x00R\taccountId\x88\x01\x01\x12\x1c\n" +
+	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\taccountId\x88\x01\x01\x12\x1c\n" +
 	"\tremaining\x18\x02 \x01(\bR\tremainingB\r\n" +
-	"\v_account_id\"\x90\x02\n" +
-	"\x1dGetEquityHistorySeriesRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12<\n" +
+	"\v_account_id\"\x96\x02\n" +
+	"\x1dGetEquityHistorySeriesRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12<\n" +
 	"\x05range\x18\x02 \x01(\x0e2\x1c.ledger.read.v1.BalanceRangeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05range\x12;\n" +
 	"\raccount_codes\x18\x04 \x03(\x0e2\x16.ledger.v1.AccountCodeR\faccountCodes\x128\n" +
 	"\bgroup_by\x18\x05 \x01(\x0e2\x1d.ledger.read.v1.EquityGroupByR\agroupByB\x10\n" +
@@ -2470,10 +2470,10 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\x06points\x18\x06 \x01(\rR\x06points\x124\n" +
 	"\x06series\x18\a \x03(\v2\x1c.ledger.read.v1.EquitySeriesR\x06series\x12 \n" +
 	"\fbtc_prices_q\x18\b \x03(\x03R\n" +
-	"btcPricesQ\"\x80\x01\n" +
-	"\x16PortfolioAccountEquity\x12\x1d\n" +
+	"btcPricesQ\"\x86\x01\n" +
+	"\x16PortfolioAccountEquity\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\x06R\taccountId\x12\x19\n" +
+	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12\x19\n" +
 	"\bequity_q\x18\x02 \x01(\x12R\aequityQ\x12,\n" +
 	"\rtop_asset_ids\x18\x03 \x03(\rB\b\xbaH\x05\x92\x01\x02\x10\x03R\vtopAssetIds\"\x7f\n" +
 	"\x14PortfolioAssetEquity\x12\x19\n" +
@@ -2487,9 +2487,9 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\x0etotal_equity_q\x18\x02 \x01(\x12R\ftotalEquityQ\x12B\n" +
 	"\baccounts\x18\x03 \x03(\v2&.ledger.read.v1.PortfolioAccountEquityR\baccounts\x12<\n" +
 	"\x06assets\x18\x04 \x03(\v2$.ledger.read.v1.PortfolioAssetEquityR\x06assets\x12\x1e\n" +
-	"\vbtc_price_q\x18\x05 \x01(\x03R\tbtcPriceQ\"\x96\x04\n" +
-	"\x14ListTransfersRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12\x1e\n" +
+	"\vbtc_price_q\x18\x05 \x01(\x03R\tbtcPriceQ\"\x9c\x04\n" +
+	"\x14ListTransfersRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xe8\aR\x05limit\x12\x1a\n" +
 	"\breversed\x18\x03 \x01(\bR\breversed\x12\x1a\n" +
 	"\tts_min_us\x18\x04 \x01(\x04R\atsMinUs\x12\x1f\n" +
@@ -2501,15 +2501,15 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"$list_transfers.timestamp_range_valid\x120ts_max_us must be >= ts_min_us when both are set\x1aP!has(this.ts_max_us) || this.ts_max_us == 0u || this.ts_max_us >= this.ts_min_usB\x10\n" +
 	"\x0e_subaccount_idB\f\n" +
 	"\n" +
-	"_ts_max_us\"\xbe\x01\n" +
+	"_ts_max_us\"\xc4\x01\n" +
 	"\fTransferSide\x124\n" +
-	"\x04kind\x18\x01 \x01(\x0e2 .ledger.read.v1.TransferSideKindR\x04kind\x12\"\n" +
+	"\x04kind\x18\x01 \x01(\x0e2 .ledger.read.v1.TransferSideKindR\x04kind\x12(\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06H\x00R\taccountId\x88\x01\x01\x12\x18\n" +
+	"account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\taccountId\x88\x01\x01\x12\x18\n" +
 	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x1e\n" +
 	"\bchain_id\x18\x04 \x01(\rH\x01R\achainId\x88\x01\x01B\r\n" +
 	"\v_account_idB\v\n" +
-	"\t_chain_id\"\xac\x04\n" +
+	"\t_chain_id\"\xb8\x04\n" +
 	"\vTransferRow\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x126\n" +
 	"\n" +
@@ -2520,11 +2520,11 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\x11balance_after_e18\x18\t \x01(\v2\x17.polyester.type.v1.U128R\x0fbalanceAfterE18\x12\x19\n" +
 	"\bis_debit\x18\n" +
 	" \x01(\bR\aisDebit\x12\x17\n" +
-	"\alink_id\x18\v \x01(\x04R\x06linkId\x12\x17\n" +
-	"\aflow_id\x18\f \x01(\tR\x06flowId\x124\n" +
+	"\alink_id\x18\v \x01(\x04R\x06linkId\x12\x1d\n" +
+	"\aflow_id\x18\f \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x124\n" +
 	"\x06source\x18\r \x01(\v2\x1c.ledger.read.v1.TransferSideR\x06source\x12>\n" +
-	"\vdestination\x18\x0e \x01(\v2\x1c.ledger.read.v1.TransferSideR\vdestination\x12\x1f\n" +
-	"\vtransfer_id\x18\x0f \x01(\tR\n" +
+	"\vdestination\x18\x0e \x01(\v2\x1c.ledger.read.v1.TransferSideR\vdestination\x12%\n" +
+	"\vtransfer_id\x18\x0f \x01(\tB\x04\x88\xb5\x18\x06R\n" +
 	"transferId\x12\x13\n" +
 	"\x05ts_ns\x18\x10 \x01(\x04R\x04tsNs\"G\n" +
 	"\x10TransferRowBatch\x123\n" +

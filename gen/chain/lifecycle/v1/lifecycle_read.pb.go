@@ -2593,9 +2593,9 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\n" +
 	"'chain/lifecycle/v1/lifecycle_read.proto\x12\x12chain.lifecycle.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/lifecycle/v1/types.proto\x1a\x1cchain/zipper/v1/reason.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1bpolyester/api/options.proto\x1a9polyester/api/validation/v1/predefined_string_rules.proto\x1a\x1cpolyester/type/v1/u128.proto\"I\n" +
 	"\x0fGetFlowResponse\x126\n" +
-	"\x04flow\x18\x01 \x01(\v2\".chain.lifecycle.v1.FlowDetailViewR\x04flow\"V\n" +
-	"\x12GetFlowByIdRequest\x12@\n" +
-	"\aflow_id\x18\x01 \x01(\tB'\xbaH$r\"\x10\x06\x18@2\x1c^flow_[1-9A-HJ-NP-Za-km-z]+$R\x06flowId\"\xd0\x01\n" +
+	"\x04flow\x18\x01 \x01(\v2\".chain.lifecycle.v1.FlowDetailViewR\x04flow\"Z\n" +
+	"\x12GetFlowByIdRequest\x12D\n" +
+	"\aflow_id\x18\x01 \x01(\tB+\xbaH$r\"\x10\x06\x18@2\x1c^flow_[1-9A-HJ-NP-Za-km-z]+$\x88\xb5\x18'R\x06flowId\"\xd0\x01\n" +
 	"\x14ListFlowsByTxRequest\x12\"\n" +
 	"\atx_hash\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x90\xb5\x18\x01R\x06txHash\x12K\n" +
 	"\vlookup_kind\x18\x02 \x01(\x0e2 .chain.lifecycle.v1.TxLookupKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\n" +
@@ -2627,9 +2627,9 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\x10account_selector\"\x80\x01\n" +
 	"\x11ListFlowsResponse\x129\n" +
 	"\x05flows\x18\x01 \x03(\v2#.chain.lifecycle.v1.FlowSummaryViewR\x05flows\x120\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\xa0\x06\n" +
-	"\x17ListAccountFlowsRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12\x1e\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\xa6\x06\n" +
+	"\x17ListAccountFlowsRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xf4\x03R\x05limit\x126\n" +
 	"\x04sort\x18\x03 \x01(\x0e2\x18.chain.lifecycle.v1.SortB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04sort\x12C\n" +
 	"\tflow_kind\x18\x04 \x01(\x0e2\x1c.chain.lifecycle.v1.FlowKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\bflowKind\x12F\n" +
@@ -2651,15 +2651,15 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\x0e_subaccount_id\"\x87\x01\n" +
 	"\x18ListAccountFlowsResponse\x129\n" +
 	"\x05flows\x18\x01 \x03(\v2#.chain.lifecycle.v1.FlowSummaryViewR\x05flows\x120\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\x95\x01\n" +
-	"\x15GetAccountFlowRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12@\n" +
-	"\aflow_id\x18\x02 \x01(\tB'\xbaH$r\"\x10\x06\x18@2\x1c^flow_[1-9A-HJ-NP-Za-km-z]+$R\x06flowIdB\x10\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\x9f\x01\n" +
+	"\x15GetAccountFlowRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12D\n" +
+	"\aflow_id\x18\x02 \x01(\tB+\xbaH$r\"\x10\x06\x18@2\x1c^flow_[1-9A-HJ-NP-Za-km-z]+$\x88\xb5\x18'R\x06flowIdB\x10\n" +
 	"\x0e_subaccount_id\"P\n" +
 	"\x16GetAccountFlowResponse\x126\n" +
-	"\x04flow\x18\x01 \x01(\v2\".chain.lifecycle.v1.FlowDetailViewR\x04flow\"\xee\a\n" +
-	"\x0fFlowTxMatchView\x12\x17\n" +
-	"\aflow_id\x18\x01 \x01(\tR\x06flowId\x129\n" +
+	"\x04flow\x18\x01 \x01(\v2\".chain.lifecycle.v1.FlowDetailViewR\x04flow\"\xf4\a\n" +
+	"\x0fFlowTxMatchView\x12\x1d\n" +
+	"\aflow_id\x18\x01 \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x129\n" +
 	"\tflow_kind\x18\x03 \x01(\x0e2\x1c.chain.lifecycle.v1.FlowKindR\bflowKind\x12$\n" +
 	"\x0esource_tx_hash\x18\x04 \x01(\tR\fsourceTxHash\x12\"\n" +
 	"\rlatest_tx_ref\x18\x05 \x01(\tR\vlatestTxRef\x12.\n" +
@@ -2684,10 +2684,10 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\x15ListFlowsByTxResponse\x12\x17\n" +
 	"\atx_hash\x18\x01 \x01(\tR\x06txHash\x12=\n" +
 	"\amatches\x18\x02 \x03(\v2#.chain.lifecycle.v1.FlowTxMatchViewR\amatches\x120\n" +
-	"\x0fnext_page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\xb3\r\n" +
+	"\x0fnext_page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\xb9\r\n" +
 	"\x0fFlowSummaryView\x12@\n" +
-	"\x15smart_account_address\x18\" \x01(\tB\f\xbaH\t\xd8\x01\x01r\x04\x88\xb5\x18\x01R\x13smartAccountAddress\x12\x17\n" +
-	"\aflow_id\x18! \x01(\tR\x06flowId\x129\n" +
+	"\x15smart_account_address\x18\" \x01(\tB\f\xbaH\t\xd8\x01\x01r\x04\x88\xb5\x18\x01R\x13smartAccountAddress\x12\x1d\n" +
+	"\aflow_id\x18! \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x129\n" +
 	"\tflow_kind\x18\x04 \x01(\x0e2\x1c.chain.lifecycle.v1.FlowKindR\bflowKind\x12?\n" +
 	"\fcurrent_step\x18\x06 \x01(\x0e2\x1c.chain.lifecycle.v1.FlowStepR\vcurrentStep\x129\n" +
 	"\tasset_ids\x18\a \x01(\v2\x1c.chain.lifecycle.v1.AssetIdsR\bassetIds\x12,\n" +
@@ -2757,7 +2757,7 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\n" +
 	"activities\x18\x15 \x03(\v2(.chain.lifecycle.v1.FlowStepActivityViewR\n" +
 	"activities\x12%\n" +
-	"\x0erefund_address\x18\x1b \x01(\tR\rrefundAddress\"\xe4\x06\n" +
+	"\x0erefund_address\x18\x1b \x01(\tR\rrefundAddress\"\xea\x06\n" +
 	"\x14FlowStepActivityView\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x12\x15\n" +
 	"\x06tx_ref\x18\x02 \x01(\tR\x05txRef\x12\x1e\n" +
@@ -2776,8 +2776,8 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\x12required_approvals\x18\f \x01(\rR\x11requiredApprovals\x12/\n" +
 	"\x13required_rejections\x18\r \x01(\rR\x12requiredRejections\x126\n" +
 	"\n" +
-	"amount_e18\x18\x0e \x01(\v2\x17.polyester.type.v1.U128R\tamountE18\x12,\n" +
-	"\x12ledger_transfer_id\x18\x0f \x01(\tR\x10ledgerTransferId\"\xd6\x01\n" +
+	"amount_e18\x18\x0e \x01(\v2\x17.polyester.type.v1.U128R\tamountE18\x122\n" +
+	"\x12ledger_transfer_id\x18\x0f \x01(\tB\x04\x88\xb5\x18\x06R\x10ledgerTransferId\"\xd6\x01\n" +
 	"\x14FlowTimelineItemView\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\rR\bsequence\x120\n" +
 	"\x04step\x18\x02 \x01(\x0e2\x1c.chain.lifecycle.v1.FlowStepR\x04step\x12>\n" +

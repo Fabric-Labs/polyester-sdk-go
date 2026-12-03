@@ -194,7 +194,7 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 // done": read the trigger for how it ended. Later the same cancel may answer
 // ERROR_CODE_TRIGGER_NOT_FOUND, which Get still resolves for a trigger that
 // ended; treat it as done too for a trigger you know you created. Pause,
-// Resume and Modify of an ended trigger, a ladder or TWAP included, answer the
+// Resume and Modify of an ended trigger, a ladder, TWAP or POV included, answer the
 // same way. Trigger IDs are opaque, account-scoped public IDs: use one only as
 // the API gave it, for the account that owns it.
 func (s *TriggersService) Cancel(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (models.TriggerMutationResult, error) {
@@ -265,6 +265,13 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 // a trigger ID or a leg's ID, is refused with TRIGGER_NOT_FOUND and nothing
 // is canceled. An OCO that has already ended is refused with
 // ERROR_CODE_TRIGGER_STATUS_INVALID (errors.IsTriggerAlreadyEnded).
+//
+// The list ID is an opaque public ID of the account or sub-account, the same
+// on both legs (Trigger.OrderListID) and in every read. A live OCO's list ID
+// changed once when the API moved to these IDs: before canceling by a saved
+// one, read either leg with Get, or List with the OCO's ClientListID, and pass
+// the leg's current OrderListID; an old ID answers TRIGGER_NOT_FOUND and leaves
+// the legs live.
 func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, orderListID string, subAccountID *string) (models.CancelOcoResult, error) {
 	id, err := codecs.IDToInt(orderListID, "order_list_id")
 	if err != nil {
@@ -323,7 +330,7 @@ type CancelAllTriggersParams struct {
 	// side: a sell stop-loss matches "sell". Nil matches both sides.
 	Side *string
 	// TriggerTypes lists up to codecs.MaxCancelAllTriggerTypes types
-	// (stop_loss, take_profit, trailing_stop, twap, ladder), as List reports
+	// (stop_loss, take_profit, trailing_stop, twap, ladder, pov), as List reports
 	// them; empty matches every type.
 	TriggerTypes []string
 	// DryRun counts the matching triggers without canceling any.
@@ -420,7 +427,7 @@ func (s *TriggersService) Pause(ctx context.Context, account AccountScope, trigg
 // stop-loss or take-profit resumes "armed"; a trailing stop "armed", or
 // "created" while its activation price has not activated it; an attached leg
 // "running" once its parent order has a settled fill, else "created"; an OCO
-// leg "running". A TWAP or ladder cannot be paused or resumed. symbol and symbolID are optional: omitted,
+// leg "running". A TWAP, ladder or POV cannot be paused or resumed. symbol and symbolID are optional: omitted,
 // the request targets the trigger's own market; when set, it must be that
 // market. An API key limited to specific markets must pass one.
 func (s *TriggersService) Resume(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32) (models.TriggerMutationResult, error) {
@@ -451,8 +458,8 @@ func (s *TriggersService) Resume(ctx context.Context, account AccountScope, trig
 }
 
 // Modify patches a trigger. An ended trigger is refused with
-// ERROR_CODE_TRIGGER_STATUS_INVALID, as for Cancel; a running ladder or TWAP,
-// which supports only cancel, with ERROR_CODE_TRIGGER_NOT_MODIFIABLE. symbol
+// ERROR_CODE_TRIGGER_STATUS_INVALID, as for Cancel; a running ladder, TWAP or
+// POV, which supports only cancel, with ERROR_CODE_TRIGGER_NOT_MODIFIABLE. symbol
 // and symbolID are optional, as for Resume.
 // When either is given, a price bound to another market is refused.
 func (s *TriggersService) Modify(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32, opts codecs.ModifyTriggerOptions) (models.TriggerMutationResult, error) {

@@ -875,9 +875,9 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x129\n" +
 	"\n" +
-	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xaa\x05\n" +
-	"\vStatusEvent\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x06R\x02id\x12.\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xb0\x05\n" +
+	"\vStatusEvent\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x16R\x02id\x12.\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1a.system.v1.StatusEventKindR\x04kind\x121\n" +
 	"\x05state\x18\x03 \x01(\x0e2\x1b.system.v1.StatusEventStateR\x05state\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x18\n" +

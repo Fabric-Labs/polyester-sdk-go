@@ -174,7 +174,7 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 		}
 		intent.Sizing = &orderv1.OrderIntent_QuoteProceedsScaled{QuoteProceedsScaled: target}
 	}
-	clientOrderID, err := optionalClientID(req.ClientOrderID, "client_order_id")
+	clientOrderID, err := optionalNewClientOrderID(req.ClientOrderID, "client_order_id")
 	if err != nil {
 		return nil, err
 	}

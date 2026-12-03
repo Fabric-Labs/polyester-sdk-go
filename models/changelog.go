@@ -1,6 +1,12 @@
 package models
 
-import "time"
+import (
+	"encoding/json"
+	"strconv"
+	"time"
+
+	"github.com/Fabric-Labs/polyester-sdk-go/errors"
+)
 
 // Changelog change category labels. A category newer than this SDK reads as
 // "unknown(<n>)".
@@ -130,7 +136,8 @@ type ChangelogSection struct {
 // withdraw a change. Its Slug and its changes' IDs stay the same, and a
 // republication does not move PublishedAt; Revision and UpdatedAt tell the
 // versions apart. To follow edits, compare Revision with the one you hold and
-// read the post again when it differs.
+// read the post again when it differs. Artwork can be set, replaced or
+// removed without a new Revision: compare Artwork itself to follow it.
 type ChangelogPostSummary struct {
 	// Slug is the post's coverage cutoff date, YYYY-MM-DD, with a -2 or -3
 	// suffix for a later post on the same day. It never changes when the post
@@ -177,6 +184,57 @@ type ChangelogPostSummary struct {
 	// while the release is pending here and for a post without
 	// ReleaseVersion.
 	DeploymentGroupSlug *string `json:"deployment_group_slug,omitempty"`
+	// Artwork is the post's banner artwork; nil when it has none. Only
+	// release posts carry one, and environments serve it once artwork is
+	// enabled there.
+	Artwork *ChangelogPostArtwork `json:"artwork,omitempty"`
+}
+
+// ChangelogPostArtwork is a post's banner artwork. Draw DocumentJSON when it
+// is set and can be drawn, otherwise the preset PresetID with Seed; show
+// ImageURL, when set, until the artwork is drawn or when it cannot be. Use
+// OgImageURL, when set, as the post's link-preview image.
+type ChangelogPostArtwork struct {
+	// PresetID names the artwork preset, for example "vortex": lowercase
+	// letters, digits and hyphens.
+	PresetID string `json:"preset_id"`
+	// Seed is the seed the preset is drawn with, as published: a whole
+	// number from 0 to 4294967295 in decimal digits. SeedUint32 parses it.
+	Seed string `json:"seed"`
+	// DocumentJSON is the artwork's scene document, a JSON object kept
+	// exactly as published (its version key names its scene format); nil when
+	// the artwork is only a preset. Document parses it.
+	DocumentJSON *string `json:"document_json,omitempty"`
+	// ImageURL is an absolute https URL of a picture of the artwork, cropped
+	// as the banner; nil when absent.
+	ImageURL *string `json:"image_url,omitempty"`
+	// OgImageURL is an absolute https URL of a picture of the artwork cropped
+	// for link previews; nil when absent.
+	OgImageURL *string `json:"og_image_url,omitempty"`
+}
+
+// SeedUint32 parses Seed as an unsigned 32-bit integer. A seed that is not
+// one returns a *errors.ResponseContractError.
+func (a ChangelogPostArtwork) SeedUint32() (uint32, error) {
+	seed, err := strconv.ParseUint(a.Seed, 10, 32)
+	if err != nil {
+		return 0, &errors.ResponseContractError{Operation: "PostArtwork.seed", Msg: "seed is not an unsigned 32-bit integer"}
+	}
+	return uint32(seed), nil
+}
+
+// Document returns DocumentJSON as raw JSON, its keys and numbers exactly as
+// published, for json.Unmarshal into the caller's scene type; nil when the
+// artwork has no document. A document that is not valid JSON returns a
+// *errors.ResponseContractError.
+func (a ChangelogPostArtwork) Document() (json.RawMessage, error) {
+	if a.DocumentJSON == nil {
+		return nil, nil
+	}
+	if !json.Valid([]byte(*a.DocumentJSON)) {
+		return nil, &errors.ResponseContractError{Operation: "PostArtwork.document_json", Msg: "document_json is not valid JSON"}
+	}
+	return json.RawMessage(*a.DocumentJSON), nil
 }
 
 // ChangelogPost is one full changelog post at its current revision.

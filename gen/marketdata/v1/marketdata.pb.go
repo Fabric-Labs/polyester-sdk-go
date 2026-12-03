@@ -3048,14 +3048,14 @@ const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\x03low\x18\x06 \x01(\x03R\x03low\x12\x14\n" +
 	"\x05close\x18\a \x01(\x03R\x05close\x12\x16\n" +
 	"\x06volume\x18\b \x01(\x03R\x06volume\x12!\n" +
-	"\fquote_volume\x18\t \x01(\tR\vquoteVolume\"\xba\x02\n" +
+	"\fquote_volume\x18\t \x01(\tR\vquoteVolume\"\xc3\x02\n" +
 	"\vAssetConfig\x12\x14\n" +
 	"\x05asset\x18\x01 \x01(\tR\x05asset\x12\x1b\n" +
 	"\tledger_id\x18\x02 \x01(\rR\bledgerId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12:\n" +
 	"\x19quantity_display_decimals\x18\x04 \x01(\rR\x17quantityDisplayDecimals\x12%\n" +
-	"\x0equantity_scale\x18\x05 \x01(\rR\rquantityScale\x127\n" +
-	"\x18market_data_volume_scale\x18\x06 \x01(\rR\x15marketDataVolumeScale\x121\n" +
+	"\x0equantity_scale\x18\x05 \x01(\rR\rquantityScale\x12@\n" +
+	"\x18market_data_volume_scale\x18\x06 \x01(\rB\a\xbaH\x04*\x02\x18\x12R\x15marketDataVolumeScale\x121\n" +
 	"\x12included_in_equity\x18\a \x01(\bH\x00R\x10includedInEquity\x88\x01\x01B\x15\n" +
 	"\x13_included_in_equity\"N\n" +
 	"\x14PairMarketdataConfig\x126\n" +

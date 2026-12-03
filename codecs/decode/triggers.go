@@ -288,9 +288,39 @@ func triggerDetailsFromProto(msg *triggersv1.Trigger) (*models.TriggerDetails, e
 		}
 		out.ExecutedQty = executed
 		return out, nil
+	case *triggersv1.Trigger_PovState:
+		return povDetails(msg, d.PovState, symbol, sid)
 	default:
+		// A POV whose progress is not published yet still reads its
+		// configuration.
+		if msg.GetPov() != nil {
+			return povDetails(msg, nil, symbol, sid)
+		}
 		return nil, nil
 	}
+}
+
+// povDetails decodes a POV's configuration and its progress, nil or empty
+// before any.
+func povDetails(msg *triggersv1.Trigger, state *triggersv1.PovDetails, symbol string, sid uint32) (*models.TriggerDetails, error) {
+	cfg := msg.GetPov()
+	out := &models.TriggerDetails{
+		Case:                    "pov",
+		PovParticipationRateBps: cfg.GetParticipationRateBps(),
+		PovDurationMs:           cfg.GetDurationMs(),
+		EligibleVolumeScaled:    u128(state.GetEligibleVolumeScaled()),
+		SlicesPlaced:            state.GetSlicesPlaced(),
+		BeyondLimit:             state.GetBeyondLimit(),
+		ExpiresAt:               timestampTime(state.GetExpiresAt()),
+	}
+	// Zero until the first fill; it names the pair as Qty does, so it takes
+	// the same scale and formats as zero.
+	executed, err := codecs.DecodeQtyScaled(state.GetExecutedQtyScaled(), -1, symbol, &sid, "Trigger.pov_state.executed_qty_scaled")
+	if err != nil {
+		return nil, err
+	}
+	out.ExecutedQty = executed
+	return out, nil
 }
 
 // triggerConfigProjection derives the flat public trigger fields
@@ -348,6 +378,17 @@ func triggerConfigProjection(msg *triggersv1.Trigger) (triggerType, side, orderT
 			orderType = "limit"
 			tif = "gtc"
 			postOnly = l.GetPostOnly()
+		}
+	case *triggersv1.Trigger_Pov:
+		// A POV's slices are IOC limit orders at its limit price.
+		triggerType = "pov"
+		orderType = "limit"
+		tif = "ioc"
+		if p := cfg.Pov; p != nil {
+			side = codecs.OrderSideName(p.GetSide())
+			if p.GetLimitPriceTicks() > 0 {
+				limitPrice = codecs.DecodePriceTicks(p.GetLimitPriceTicks(), symbol)
+			}
 		}
 	}
 	return

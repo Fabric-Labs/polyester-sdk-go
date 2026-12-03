@@ -2804,7 +2804,8 @@ func (x *TextDelta) GetText() string {
 
 // DiscardPartial withdraws answer text that is about to be written again. The
 // assistant was interrupted while writing and regenerates its answer from an
-// earlier point; the regenerated text follows in later TextDelta events.
+// earlier point, or it puts a strategy's not-working status first at the end of
+// a run; the regenerated text follows in later TextDelta events.
 type DiscardPartial struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Drop the text of every TextDelta of this run whose seq is equal to or
@@ -10151,34 +10152,34 @@ var File_ai_v1_assistant_proto protoreflect.FileDescriptor
 
 const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\n" +
-	"\x15ai/v1/assistant.proto\x12\x05ai.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/deposit/v1/deposit.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a ledger/read/v1/ledger_read.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x16orders/v1/orders.proto\x1a\x1borders/v1/orders_read.proto\x1a\x1bpolyester/api/options.proto\x1a\x1atriggers/v1/triggers.proto\"c\n" +
+	"\x15ai/v1/assistant.proto\x12\x05ai.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/deposit/v1/deposit.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a ledger/read/v1/ledger_read.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x16orders/v1/orders.proto\x1a\x1borders/v1/orders_read.proto\x1a\x1bpolyester/api/options.proto\x1a\x1atriggers/v1/triggers.proto\"i\n" +
 	"\vErrorDetail\x12$\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x10.ai.v1.ErrorCodeR\x04code\x12.\n" +
-	"\x13pending_approval_id\x18\x02 \x01(\x06R\x11pendingApprovalId\"\xac\x02\n" +
-	"\fConversation\x12'\n" +
-	"\x0fconversation_id\x18\x01 \x01(\x06R\x0econversationId\x12\x14\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x10.ai.v1.ErrorCodeR\x04code\x124\n" +
+	"\x13pending_approval_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18#R\x11pendingApprovalId\"\xb2\x02\n" +
+	"\fConversation\x12-\n" +
+	"\x0fconversation_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18 R\x0econversationId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x129\n" +
 	"\n" +
 	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12(\n" +
 	"\asubject\x18\x05 \x01(\v2\x0e.ai.v1.SubjectR\asubject\x12=\n" +
-	"\flast_account\x18\x06 \x01(\v2\x1a.ai.v1.ConversationAccountR\vlastAccount\"\x97\x01\n" +
+	"\flast_account\x18\x06 \x01(\v2\x1a.ai.v1.ConversationAccountR\vlastAccount\"\x9d\x01\n" +
 	"\x13ConversationAccount\x12D\n" +
-	"\x11account_selection\x18\x01 \x01(\x0e2\x17.ai.v1.AccountSelectionR\x10accountSelection\x12(\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
-	"\x0e_subaccount_id\"\xe3\x01\n" +
-	"\aMessage\x12\x1d\n" +
+	"\x11account_selection\x18\x01 \x01(\x0e2\x17.ai.v1.AccountSelectionR\x10accountSelection\x12.\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
+	"\x0e_subaccount_id\"\xef\x01\n" +
+	"\aMessage\x12#\n" +
 	"\n" +
-	"message_id\x18\x01 \x01(\x06R\tmessageId\x12&\n" +
+	"message_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18!R\tmessageId\x12&\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x12.ai.v1.MessageRoleR\x04role\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x15\n" +
-	"\x06run_id\x18\x05 \x01(\x06R\x05runId\x12+\n" +
-	"\x06images\x18\x06 \x03(\v2\x13.ai.v1.MessageImageR\x06images\"\x93\x01\n" +
-	"\fMessageImage\x12\x19\n" +
-	"\bimage_id\x18\x01 \x01(\x06R\aimageId\x12\x1b\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1b\n" +
+	"\x06run_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\"R\x05runId\x12+\n" +
+	"\x06images\x18\x06 \x03(\v2\x13.ai.v1.MessageImageR\x06images\"\x99\x01\n" +
+	"\fMessageImage\x12\x1f\n" +
+	"\bimage_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18%R\aimageId\x12\x1b\n" +
 	"\tmime_type\x18\x02 \x01(\tR\bmimeType\x12\x14\n" +
 	"\x05width\x18\x03 \x01(\rR\x05width\x12\x16\n" +
 	"\x06height\x18\x04 \x01(\rR\x06height\x12\x1d\n" +
@@ -10186,33 +10187,33 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"size_bytes\x18\x05 \x01(\rR\tsizeBytes\"B\n" +
 	"\x0fImageAttachment\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1b\n" +
-	"\tmime_type\x18\x02 \x01(\tR\bmimeType\"\xdd\x01\n" +
-	"\x06Memory\x12\x1b\n" +
-	"\tmemory_id\x18\x01 \x01(\x06R\bmemoryId\x12\x12\n" +
+	"\tmime_type\x18\x02 \x01(\tR\bmimeType\"\xe9\x01\n" +
+	"\x06Memory\x12!\n" +
+	"\tmemory_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18$R\bmemoryId\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x129\n" +
 	"\n" +
-	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12,\n" +
-	"\x0fconversation_id\x18\x04 \x01(\x06H\x00R\x0econversationId\x88\x01\x01\x12%\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x122\n" +
+	"\x0fconversation_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18 H\x00R\x0econversationId\x88\x01\x01\x12%\n" +
 	"\x04kind\x18\x05 \x01(\x0e2\x11.ai.v1.MemoryKindR\x04kindB\x12\n" +
 	"\x10_conversation_id\"\x7f\n" +
 	"\x05Usage\x12!\n" +
 	"\finput_tokens\x18\x01 \x01(\x04R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x02 \x01(\x04R\foutputTokens\x12.\n" +
-	"\x13cached_input_tokens\x18\x03 \x01(\x04R\x11cachedInputTokens\"t\n" +
+	"\x13cached_input_tokens\x18\x03 \x01(\x04R\x11cachedInputTokens\"z\n" +
 	"\vOrdersTable\x12(\n" +
 	"\x06orders\x18\x01 \x03(\v2\x10.orders.v1.OrderR\x06orders\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12\x1d\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12#\n" +
 	"\n" +
-	"account_id\x18\x03 \x01(\x06R\taccountId\"~\n" +
+	"account_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"\x84\x01\n" +
 	"\rTriggersTable\x120\n" +
 	"\btriggers\x18\x01 \x03(\v2\x14.triggers.v1.TriggerR\btriggers\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12\x1d\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12#\n" +
 	"\n" +
-	"account_id\x18\x03 \x01(\x06R\taccountId\"h\n" +
+	"account_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"n\n" +
 	"\rBalancesTable\x128\n" +
-	"\bbalances\x18\x01 \x03(\v2\x1c.ledger.read.v1.AssetBalanceR\bbalances\x12\x1d\n" +
+	"\bbalances\x18\x01 \x03(\v2\x1c.ledger.read.v1.AssetBalanceR\bbalances\x12#\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06R\taccountId\"\x92\x01\n" +
+	"account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"\x92\x01\n" +
 	"\n" +
 	"PriceChart\x12\x1b\n" +
 	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\x126\n" +
@@ -10223,26 +10224,26 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\rMarkdownTable\x12\x18\n" +
 	"\acolumns\x18\x01 \x03(\tR\acolumns\x12+\n" +
 	"\x04rows\x18\x02 \x03(\v2\x17.ai.v1.MarkdownTableRowR\x04rows\x12\x1c\n" +
-	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"\xab\x01\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"\xb1\x01\n" +
 	"\x12DepositAddressCard\x12I\n" +
 	"\x0fdeposit_address\x18\x01 \x01(\v2 .chain.deposit.v1.DepositAddressR\x0edepositAddress\x12\x1e\n" +
-	"\basset_id\x18\x02 \x01(\rH\x00R\aassetId\x88\x01\x01\x12\x1d\n" +
+	"\basset_id\x18\x02 \x01(\rH\x00R\aassetId\x88\x01\x01\x12#\n" +
 	"\n" +
-	"account_id\x18\x03 \x01(\x06R\taccountIdB\v\n" +
-	"\t_asset_id\"y\n" +
+	"account_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountIdB\v\n" +
+	"\t_asset_id\"\x7f\n" +
 	"\x13BalanceHistoryChart\x12C\n" +
-	"\ahistory\x18\x01 \x01(\v2).ledger.read.v1.GetBalanceHistoryResponseR\ahistory\x12\x1d\n" +
+	"\ahistory\x18\x01 \x01(\v2).ledger.read.v1.GetBalanceHistoryResponseR\ahistory\x12#\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06R\taccountId\"}\n" +
+	"account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"\x83\x01\n" +
 	"\x12EquityHistoryChart\x12H\n" +
-	"\ahistory\x18\x01 \x01(\v2..ledger.read.v1.GetEquityHistorySeriesResponseR\ahistory\x12\x1d\n" +
+	"\ahistory\x18\x01 \x01(\v2..ledger.read.v1.GetEquityHistorySeriesResponseR\ahistory\x12#\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06R\taccountId\"\x88\x01\n" +
+	"account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"\x8e\x01\n" +
 	"\x0eTransfersTable\x129\n" +
 	"\ttransfers\x18\x01 \x03(\v2\x1b.ledger.read.v1.TransferRowR\ttransfers\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12\x1d\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12#\n" +
 	"\n" +
-	"account_id\x18\x03 \x01(\x06R\taccountId\"\x9d\x05\n" +
+	"account_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"\x9d\x05\n" +
 	"\x04View\x127\n" +
 	"\forders_table\x18\x01 \x01(\v2\x12.ai.v1.OrdersTableH\x00R\vordersTable\x12=\n" +
 	"\x0ebalances_table\x18\x02 \x01(\v2\x14.ai.v1.BalancesTableH\x00R\rbalancesTable\x124\n" +
@@ -10279,9 +10280,9 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\vsubagent_id\x18\x05 \x01(\tH\x01R\n" +
 	"subagentId\x88\x01\x01B\x10\n" +
 	"\x0e_error_messageB\x0e\n" +
-	"\f_subagent_id\"h\n" +
-	"\x0eRecalledMemory\x12\x1b\n" +
-	"\tmemory_id\x18\x01 \x01(\x06R\bmemoryId\x12\x12\n" +
+	"\f_subagent_id\"n\n" +
+	"\x0eRecalledMemory\x12!\n" +
+	"\tmemory_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18$R\bmemoryId\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12%\n" +
 	"\x04kind\x18\x03 \x01(\x0e2\x11.ai.v1.MemoryKindR\x04kind\"g\n" +
 	"\x10MemoriesRecalled\x12 \n" +
@@ -10318,9 +10319,9 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\rdraft_version\x18\x06 \x01(\v2\x13.ai.v1.DraftVersionR\fdraftVersionB\n" +
 	"\n" +
 	"\b_summaryB\r\n" +
-	"\v_deploy_url\"j\n" +
-	"\fDraftVersion\x12\x1f\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06R\n" +
+	"\v_deploy_url\"p\n" +
+	"\fDraftVersion\x12%\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x04R\brevision\x12\x1d\n" +
 	"\n" +
@@ -10506,9 +10507,9 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x04legs\x18\a \x03(\v2\x15.ai.v1.SwapLegPreviewR\x04legs\x127\n" +
 	"\tquoted_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bquotedAt\x129\n" +
 	"\n" +
-	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xd1\x01\n" +
-	"\rOrderToCancel\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\x06R\aorderId\x12\x16\n" +
+	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xd7\x01\n" +
+	"\rOrderToCancel\x12\x1f\n" +
+	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12\x16\n" +
 	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12#\n" +
 	"\x04side\x18\x03 \x01(\x0e2\x0f.orders.v1.SideR\x04side\x12\x19\n" +
 	"\x05price\x18\x04 \x01(\tH\x00R\x05price\x88\x01\x01\x12\x1a\n" +
@@ -10522,10 +10523,10 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\asymbols\x18\x03 \x03(\tR\asymbols\x12#\n" +
 	"\x04side\x18\x04 \x01(\x0e2\x0f.orders.v1.SideR\x04side\x12,\n" +
 	"\x12live_triggers_kept\x18\x05 \x01(\rR\x10liveTriggersKept\x12B\n" +
-	"\x1elive_triggers_kept_lower_bound\x18\x06 \x01(\bR\x1aliveTriggersKeptLowerBound\"\xe5\x04\n" +
-	"\x14CancelTriggerPreview\x12\x1d\n" +
+	"\x1elive_triggers_kept_lower_bound\x18\x06 \x01(\bR\x1aliveTriggersKeptLowerBound\"\xeb\x04\n" +
+	"\x14CancelTriggerPreview\x12#\n" +
 	"\n" +
-	"trigger_id\x18\x01 \x01(\x06R\ttriggerId\x12\x1b\n" +
+	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\rR\bsymbolId\x12\x16\n" +
 	"\x06symbol\x18\x03 \x01(\tR\x06symbol\x12,\n" +
 	"\x04type\x18\x04 \x01(\x0e2\x18.triggers.v1.TriggerTypeR\x04type\x12#\n" +
@@ -10549,9 +10550,9 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x0e_levels_filledB\x0e\n" +
 	"\f_level_count\"P\n" +
 	"\x15CancelTriggersPreview\x127\n" +
-	"\btriggers\x18\x01 \x03(\v2\x1b.ai.v1.CancelTriggerPreviewR\btriggers\"\xad\x02\n" +
-	"\vOrderChange\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\x06R\aorderId\x12#\n" +
+	"\btriggers\x18\x01 \x03(\v2\x1b.ai.v1.CancelTriggerPreviewR\btriggers\"\xb3\x02\n" +
+	"\vOrderChange\x12\x1f\n" +
+	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12#\n" +
 	"\x04side\x18\x02 \x01(\x0e2\x0f.orders.v1.SideR\x04side\x12\x14\n" +
 	"\x05price\x18\x03 \x01(\tR\x05price\x12 \n" +
 	"\tnew_price\x18\x04 \x01(\tH\x00R\bnewPrice\x88\x01\x01\x12\x1a\n" +
@@ -10584,10 +10585,10 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\fmax_slippageB\x10\n" +
 	"\x0e_trigger_priceB\x13\n" +
 	"\x11_activation_priceB\x0e\n" +
-	"\f_limit_price\"\xb4\x05\n" +
-	"\x14TriggerChangePreview\x12\x1d\n" +
+	"\f_limit_price\"\xba\x05\n" +
+	"\x14TriggerChangePreview\x12#\n" +
 	"\n" +
-	"trigger_id\x18\x01 \x01(\x06R\ttriggerId\x12\x1b\n" +
+	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\rR\bsymbolId\x12\x16\n" +
 	"\x06symbol\x18\x03 \x01(\tR\x06symbol\x12\x1d\n" +
 	"\n" +
@@ -10606,18 +10607,18 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x10reserve_increase\x18\x0e \x01(\tH\x00R\x0freserveIncrease\x12)\n" +
 	"\x0freserve_release\x18\x0f \x01(\tH\x00R\x0ereserveRelease\x12&\n" +
 	"\x0ffires_on_resume\x18\x10 \x01(\bR\rfiresOnResumeB\x10\n" +
-	"\x0ereserve_change\"\xeb\x05\n" +
-	"\x11ApprovalRequested\x12\x1f\n" +
-	"\vapproval_id\x18\x01 \x01(\x06R\n" +
+	"\x0ereserve_change\"\xf7\x05\n" +
+	"\x11ApprovalRequested\x12%\n" +
+	"\vapproval_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18#R\n" +
 	"approvalId\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x129\n" +
 	"\n" +
 	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x128\n" +
 	"\n" +
 	"parameters\x18\x04 \x03(\v2\x18.ai.v1.ApprovalParameterR\n" +
-	"parameters\x12\x1d\n" +
+	"parameters\x12#\n" +
 	"\n" +
-	"account_id\x18\v \x01(\x06R\taccountId\x12:\n" +
+	"account_id\x18\v \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12:\n" +
 	"\rorder_preview\x18\x05 \x01(\v2\x13.ai.v1.OrderPreviewH\x00R\forderPreview\x12A\n" +
 	"\rcancel_orders\x18\x06 \x01(\v2\x1a.ai.v1.CancelOrdersPreviewH\x00R\fcancelOrders\x12>\n" +
 	"\forder_change\x18\a \x01(\v2\x19.ai.v1.OrderChangePreviewH\x00R\vorderChange\x12D\n" +
@@ -10627,9 +10628,9 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	" \x01(\v2\x12.ai.v1.SwapPreviewH\x00R\x04swap\x12D\n" +
 	"\x0ecancel_trigger\x18\f \x01(\v2\x1b.ai.v1.CancelTriggerPreviewH\x00R\rcancelTrigger\x12G\n" +
 	"\x0fcancel_triggers\x18\r \x01(\v2\x1c.ai.v1.CancelTriggersPreviewH\x00R\x0ecancelTriggersB\t\n" +
-	"\apreview\"b\n" +
-	"\x10ApprovalResolved\x12\x1f\n" +
-	"\vapproval_id\x18\x01 \x01(\x06R\n" +
+	"\apreview\"h\n" +
+	"\x10ApprovalResolved\x12%\n" +
+	"\vapproval_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18#R\n" +
 	"approvalId\x12-\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x15.ai.v1.ApprovalStatusR\x06status\"2\n" +
 	"\fRunCompleted\x12\"\n" +
@@ -10660,10 +10661,10 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x11memories_recalled\x18\x0f \x01(\v2\x17.ai.v1.MemoriesRecalledH\x00R\x10memoriesRecalled\x12U\n" +
 	"\x16destinations_suggested\x18\x10 \x01(\v2\x1c.ai.v1.DestinationsSuggestedH\x00R\x15destinationsSuggested\x12S\n" +
 	"\x16display_setting_action\x18\x11 \x01(\v2\x1b.ai.v1.DisplaySettingActionH\x00R\x14displaySettingActionB\a\n" +
-	"\x05event\"\xd5\x01\n" +
-	"\fAssistantKey\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12\x15\n" +
-	"\x06key_id\x18\x02 \x01(\tR\x05keyId\x12,\n" +
+	"\x05event\"\xe1\x01\n" +
+	"\fAssistantKey\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x1b\n" +
+	"\x06key_id\x18\x02 \x01(\tB\x04\x88\xb5\x18(R\x05keyId\x12,\n" +
 	"\x12public_key_ed25519\x18\x03 \x01(\fR\x10publicKeyEd25519\x12.\n" +
 	"\x05state\x18\x04 \x01(\x0e2\x18.ai.v1.AssistantKeyStateR\x05state\x12\x14\n" +
 	"\x05label\x18\x05 \x01(\tR\x05labelB\x10\n" +
@@ -10674,12 +10675,12 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\n" +
 	"last_check\x18\x03 \x01(\x0e2\x14.ai.v1.ModelKeyCheckR\tlastCheck\x129\n" +
 	"\n" +
-	"checked_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"a\n" +
-	"\x13AssistantKeyAccount\x128\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
-	"\x0e_subaccount_id\"\x80\x02\n" +
-	"\x14PreparedAssistantKey\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12,\n" +
+	"checked_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"e\n" +
+	"\x13AssistantKeyAccount\x12<\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
+	"\x0e_subaccount_id\"\x86\x02\n" +
+	"\x14PreparedAssistantKey\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12,\n" +
 	"\x12public_key_ed25519\x18\x02 \x01(\fR\x10publicKeyEd25519\x12-\n" +
 	"\x12registration_proof\x18\x03 \x01(\fR\x11registrationProof\x12O\n" +
 	"\x15registration_deadline\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x14registrationDeadlineB\x10\n" +
@@ -10695,21 +10696,21 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x0f_destination_id\"N\n" +
 	"\aSubject\x124\n" +
 	"\bstrategy\x18\x01 \x01(\v2\x16.ai.v1.StrategySubjectH\x00R\bstrategyB\r\n" +
-	"\x04kind\x12\x05\xbaH\x02\b\x01\"B\n" +
-	"\x0fStrategySubject\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
-	"strategyId\"\xc5\n" +
+	"\x04kind\x12\x05\xbaH\x02\b\x01\"F\n" +
+	"\x0fStrategySubject\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
+	"strategyId\"\xd1\n" +
 	"\n" +
-	"\x12SendMessageRequest\x12<\n" +
-	"\x0fconversation_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\x0econversationId\x88\x01\x01\x12\x1c\n" +
+	"\x12SendMessageRequest\x12@\n" +
+	"\x0fconversation_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18 H\x00R\x0econversationId\x88\x01\x01\x12\x1c\n" +
 	"\x04text\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80}R\x04text\x12H\n" +
-	"\x0fidempotency_key\x18\x03 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\x128\n" +
-	"\rsubaccount_id\x18\x04 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x01R\fsubaccountId\x88\x01\x01\x12@\n" +
+	"\x0fidempotency_key\x18\x03 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\x12<\n" +
+	"\rsubaccount_id\x18\x04 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01\x12@\n" +
 	"\fdestinations\x18\x05 \x03(\v2\x12.ai.v1.DestinationB\b\xbaH\x05\x92\x01\x02\x10dR\fdestinations\x12&\n" +
 	"\x04page\x18\x06 \x01(\v2\x12.ai.v1.CurrentPageR\x04page\x12U\n" +
 	"\x10display_settings\x18\a \x03(\x0e2\x15.ai.v1.DisplaySettingB\x13\xbaH\x10\x92\x01\r\x10\b\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\x0fdisplaySettings\x12N\n" +
-	"\x11account_selection\x18\b \x01(\x0e2\x17.ai.v1.AccountSelectionB\b\xbaH\x05\x82\x01\x02\x10\x01R\x10accountSelection\x12H\n" +
-	"\x16expected_latest_run_id\x18\t \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x02R\x13expectedLatestRunId\x88\x01\x01\x12.\n" +
+	"\x11account_selection\x18\b \x01(\x0e2\x17.ai.v1.AccountSelectionB\b\xbaH\x05\x82\x01\x02\x10\x01R\x10accountSelection\x12L\n" +
+	"\x16expected_latest_run_id\x18\t \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\"H\x02R\x13expectedLatestRunId\x88\x01\x01\x12.\n" +
 	"\x06images\x18\n" +
 	" \x03(\v2\x16.ai.v1.ImageAttachmentR\x06images\x12(\n" +
 	"\asubject\x18\v \x01(\v2\x0e.ai.v1.SubjectR\asubject:\xd8\x04\xbaH\xd4\x04\x1ao\n" +
@@ -10719,20 +10720,20 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x1bsend_message.text_or_images\x12+text is required unless images are attached\x1a,size(this.text) > 0 || size(this.images) > 0B\x12\n" +
 	"\x10_conversation_idB\x10\n" +
 	"\x0e_subaccount_idB\x19\n" +
-	"\x17_expected_latest_run_id\"U\n" +
-	"\x13SendMessageResponse\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\x06R\x05runId\x12'\n" +
-	"\x0fconversation_id\x18\x02 \x01(\x06R\x0econversationId\"U\n" +
-	"\x0fWatchRunRequest\x12%\n" +
-	"\x06run_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x05runId\x12\x1b\n" +
+	"\x17_expected_latest_run_id\"a\n" +
+	"\x13SendMessageResponse\x12\x1b\n" +
+	"\x06run_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\"R\x05runId\x12-\n" +
+	"\x0fconversation_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18 R\x0econversationId\"Y\n" +
+	"\x0fWatchRunRequest\x12)\n" +
+	"\x06run_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\"R\x05runId\x12\x1b\n" +
 	"\tafter_seq\x18\x02 \x01(\x04R\bafterSeq\"9\n" +
 	"\x10WatchRunResponse\x12%\n" +
-	"\x05event\x18\x01 \x01(\v2\x0f.ai.v1.RunEventR\x05event\"9\n" +
-	"\x10CancelRunRequest\x12%\n" +
-	"\x06run_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x05runId\"\x13\n" +
-	"\x11CancelRunResponse\"\x8a\x01\n" +
-	"\x15DecideApprovalRequest\x12/\n" +
-	"\vapproval_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\x05event\x18\x01 \x01(\v2\x0f.ai.v1.RunEventR\x05event\"=\n" +
+	"\x10CancelRunRequest\x12)\n" +
+	"\x06run_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\"R\x05runId\"\x13\n" +
+	"\x11CancelRunResponse\"\x8e\x01\n" +
+	"\x15DecideApprovalRequest\x123\n" +
+	"\vapproval_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18#R\n" +
 	"approvalId\x12@\n" +
 	"\bdecision\x18\x02 \x01(\x0e2\x17.ai.v1.ApprovalDecisionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\bdecision\"G\n" +
 	"\x16DecideApprovalResponse\x12-\n" +
@@ -10744,9 +10745,9 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\asubject\x18\x03 \x01(\v2\x0e.ai.v1.SubjectR\asubject\"~\n" +
 	"\x19ListConversationsResponse\x129\n" +
 	"\rconversations\x18\x01 \x03(\v2\x13.ai.v1.ConversationR\rconversations\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x97\x01\n" +
-	"\x13ListMessagesRequest\x127\n" +
-	"\x0fconversation_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x0econversationId\x12\x1e\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x9b\x01\n" +
+	"\x13ListMessagesRequest\x12;\n" +
+	"\x0fconversation_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18 R\x0econversationId\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\"\xd3\x01\n" +
@@ -10754,9 +10755,9 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\bmessages\x18\x01 \x03(\v2\x0e.ai.v1.MessageR\bmessages\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12=\n" +
 	"\flast_account\x18\x03 \x01(\v2\x1a.ai.v1.ConversationAccountR\vlastAccount\x12(\n" +
-	"\asubject\x18\x04 \x01(\v2\x0e.ai.v1.SubjectR\asubject\"C\n" +
-	"\x16GetMessageImageRequest\x12)\n" +
-	"\bimage_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\aimageId\"J\n" +
+	"\asubject\x18\x04 \x01(\v2\x0e.ai.v1.SubjectR\asubject\"G\n" +
+	"\x16GetMessageImageRequest\x12-\n" +
+	"\bimage_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18%R\aimageId\"J\n" +
 	"\x17GetMessageImageResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1b\n" +
 	"\tmime_type\x18\x02 \x01(\tR\bmimeType\"^\n" +
@@ -10766,20 +10767,20 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\"i\n" +
 	"\x14ListMemoriesResponse\x12)\n" +
 	"\bmemories\x18\x01 \x03(\v2\r.ai.v1.MemoryR\bmemories\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"B\n" +
-	"\x13DeleteMemoryRequest\x12+\n" +
-	"\tmemory_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\bmemoryId\"\x16\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"F\n" +
+	"\x13DeleteMemoryRequest\x12/\n" +
+	"\tmemory_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18$R\bmemoryId\"\x16\n" +
 	"\x14DeleteMemoryResponse\"a\n" +
 	"\x1bPrepareAssistantKeysRequest\x12B\n" +
 	"\baccounts\x18\x01 \x03(\v2\x1a.ai.v1.AssistantKeyAccountB\n" +
-	"\xbaH\a\x92\x01\x04\b\x01\x10@R\baccounts\"\xa5\x01\n" +
-	"\x1cPrepareAssistantKeysResponse\x12\x19\n" +
-	"\bsetup_id\x18\x01 \x01(\x06R\asetupId\x12/\n" +
+	"\xbaH\a\x92\x01\x04\b\x01\x10@R\baccounts\"\xab\x01\n" +
+	"\x1cPrepareAssistantKeysResponse\x12\x1f\n" +
+	"\bsetup_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18&R\asetupId\x12/\n" +
 	"\x04keys\x18\x02 \x03(\v2\x1b.ai.v1.PreparedAssistantKeyR\x04keys\x129\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"I\n" +
-	"\x1cCompleteAssistantKeysRequest\x12)\n" +
-	"\bsetup_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\asetupId\"H\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"M\n" +
+	"\x1cCompleteAssistantKeysRequest\x12-\n" +
+	"\bsetup_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18&R\asetupId\"H\n" +
 	"\x1dCompleteAssistantKeysResponse\x12'\n" +
 	"\x04keys\x18\x01 \x03(\v2\x13.ai.v1.AssistantKeyR\x04keys\"Q\n" +
 	"\x18ListAssistantKeysRequest\x125\n" +

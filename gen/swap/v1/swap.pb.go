@@ -372,8 +372,8 @@ const (
 	// The Swap ended before it was canceled; the error carries its swap_id.
 	// Read it with GetSwap.
 	ErrorCode_SWAP_ALREADY_FINAL ErrorCode = 14
-	// The Swap converts an auto-withdraw payout and ends only with its
-	// auto-withdraw run.
+	// The holder cannot cancel an automatic withdrawal conversion, lending
+	// yield conversion or emergency fund disposal sale.
 	ErrorCode_SWAP_NOT_CANCELABLE ErrorCode = 15
 	// The funding account has reached its open Swap limit.
 	ErrorCode_OPEN_SWAP_LIMIT ErrorCode = 16
@@ -792,8 +792,10 @@ type TwapExecution struct {
 	// duration_ms. The slice count is duration_ms / slice_interval_ms, rounded
 	// up.
 	SliceIntervalMs uint64 `protobuf:"varint,2,opt,name=slice_interval_ms,json=sliceIntervalMs,proto3" json:"slice_interval_ms,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Randomize each slice’s earliest start within its own interval. Defaults to false.
+	JitterEnabled bool `protobuf:"varint,3,opt,name=jitter_enabled,json=jitterEnabled,proto3" json:"jitter_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TwapExecution) Reset() {
@@ -838,6 +840,13 @@ func (x *TwapExecution) GetSliceIntervalMs() uint64 {
 		return x.SliceIntervalMs
 	}
 	return 0
+}
+
+func (x *TwapExecution) GetJitterEnabled() bool {
+	if x != nil {
+		return x.JitterEnabled
+	}
+	return false
 }
 
 // Execution selects how a Swap is traded.
@@ -1728,7 +1737,9 @@ type Swap struct {
 	// the same swap_id, a higher version is newer and equal versions have
 	// identical fields. Later changes to market step sizes or asset scales
 	// leave an ended Swap's outcome unchanged. Versions may skip numbers.
-	Version       uint64 `protobuf:"varint,24,opt,name=version,proto3" json:"version,omitempty"`
+	Version uint64 `protobuf:"varint,24,opt,name=version,proto3" json:"version,omitempty"`
+	// Activity that owns this Swap. Yield conversions and emergency fund sales are read-only.
+	Purpose       v1.SwapPurpose `protobuf:"varint,25,opt,name=purpose,proto3,enum=polyester.type.v1.SwapPurpose" json:"purpose,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1922,6 +1933,13 @@ func (x *Swap) GetVersion() uint64 {
 		return x.Version
 	}
 	return 0
+}
+
+func (x *Swap) GetPurpose() v1.SwapPurpose {
+	if x != nil {
+		return x.Purpose
+	}
+	return v1.SwapPurpose(0)
 }
 
 // QuoteSwapRequest asks for a quote of terms.
@@ -2734,9 +2752,9 @@ var File_swap_v1_swap_proto protoreflect.FileDescriptor
 
 const file_swap_v1_swap_proto_rawDesc = "" +
 	"\n" +
-	"\x12swap/v1/swap.proto\x12\aswap.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xa6\x03\n" +
-	"\tSwapTerms\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12/\n" +
+	"\x12swap/v1/swap.proto\x12\aswap.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a$polyester/type/v1/swap_purpose.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xaa\x03\n" +
+	"\tSwapTerms\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12/\n" +
 	"\x0fsource_asset_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\rsourceAssetId\x129\n" +
 	"\x14destination_asset_id\x18\x03 \x01(\rB\a\xbaH\x04*\x02 \x00R\x12destinationAssetId\x128\n" +
 	"\n" +
@@ -2744,11 +2762,12 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\texecution\x18\x05 \x01(\v2\x12.swap.v1.ExecutionR\texecution:x\xbaHu\x1as\n" +
 	"\x1aswap_terms.distinct_assets\x12\"source and destination must differ\x1a1this.source_asset_id != this.destination_asset_idB\x0f\n" +
 	"\x06amount\x12\x05\xbaH\x02\b\x01\"\x11\n" +
-	"\x0fMarketExecution\"\x84\x02\n" +
+	"\x0fMarketExecution\"\xab\x02\n" +
 	"\rTwapExecution\x12/\n" +
 	"\vduration_ms\x18\x01 \x01(\x04B\x0e\xbaH\v2\t\x18\x80\xb8\x99)(\xe0\xd4\x03R\n" +
 	"durationMs\x124\n" +
-	"\x11slice_interval_ms\x18\x02 \x01(\x04B\b\xbaH\x052\x03(\x90NR\x0fsliceIntervalMs:\x8b\x01\xbaH\x87\x01\x1a\x84\x01\n" +
+	"\x11slice_interval_ms\x18\x02 \x01(\x04B\b\xbaH\x052\x03(\x90NR\x0fsliceIntervalMs\x12%\n" +
+	"\x0ejitter_enabled\x18\x03 \x01(\bR\rjitterEnabled:\x8b\x01\xbaH\x87\x01\x1a\x84\x01\n" +
 	"'twap_execution.interval_within_duration\x12-slice_interval_ms must not exceed duration_ms\x1a*this.slice_interval_ms <= this.duration_ms\"\x80\x01\n" +
 	"\tExecution\x122\n" +
 	"\x06market\x18\x01 \x01(\v2\x18.swap.v1.MarketExecutionH\x00R\x06market\x12,\n" +
@@ -2773,9 +2792,9 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x122\n" +
 	"\x15intermediate_asset_id\x18\a \x01(\rR\x13intermediateAssetId\x12(\n" +
 	"\x10price_impact_bps\x18\b \x01(\rR\x0epriceImpactBps\x12!\n" +
-	"\ftotal_slices\x18\t \x01(\rR\vtotalSlices\"\x90\x03\n" +
-	"\tSwapOrder\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\x06R\aorderId\x12\x1b\n" +
+	"\ftotal_slices\x18\t \x01(\rR\vtotalSlices\"\x96\x03\n" +
+	"\tSwapOrder\x12\x1f\n" +
+	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\rR\bsymbolId\x12!\n" +
 	"\x04side\x18\x03 \x01(\x0e2\r.swap.v1.SideR\x04side\x12\x10\n" +
 	"\x03leg\x18\x04 \x01(\rR\x03leg\x120\n" +
@@ -2842,11 +2861,11 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"started_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x126\n" +
 	"\bdeadline\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bdeadline\x12*\n" +
 	"\x06slices\x18\x05 \x03(\v2\x12.swap.v1.SwapSliceR\x06slices\x12)\n" +
-	"\x10slices_truncated\x18\x06 \x01(\bR\x0fslicesTruncated\"\xa7\t\n" +
-	"\x04Swap\x12\x17\n" +
-	"\aswap_id\x18\x01 \x01(\x06R\x06swapId\x12'\n" +
-	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12#\n" +
-	"\rsubaccount_id\x18\x03 \x01(\x06R\fsubaccountId\x12&\n" +
+	"\x10slices_truncated\x18\x06 \x01(\bR\x0fslicesTruncated\"\xed\t\n" +
+	"\x04Swap\x12\x1d\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x0fR\x06swapId\x12'\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12)\n" +
+	"\rsubaccount_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12&\n" +
 	"\x0fsource_asset_id\x18\x04 \x01(\rR\rsourceAssetId\x120\n" +
 	"\x14destination_asset_id\x18\x05 \x01(\rR\x12destinationAssetId\x126\n" +
 	"\n" +
@@ -2870,7 +2889,8 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\bprogress\x18\x15 \x01(\v2\x15.swap.v1.SwapProgressR\bprogress\x12J\n" +
 	"\x13cancel_requested_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\x11cancelRequestedAt\x12)\n" +
 	"\x10orders_truncated\x18\x17 \x01(\bR\x0fordersTruncated\x12\x18\n" +
-	"\aversion\x18\x18 \x01(\x04R\aversion\"z\n" +
+	"\aversion\x18\x18 \x01(\x04R\aversion\x128\n" +
+	"\apurpose\x18\x19 \x01(\x0e2\x1e.polyester.type.v1.SwapPurposeR\apurpose\"z\n" +
 	"\x10QuoteSwapRequest\x120\n" +
 	"\x05terms\x18\x01 \x01(\v2\x12.swap.v1.SwapTermsB\x06\xbaH\x03\xc8\x01\x01R\x05terms\x124\n" +
 	"\x10max_slippage_bps\x18\x02 \x01(\rB\n" +
@@ -2883,37 +2903,37 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\x12min_amount_out_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128B\x06\xbaH\x03\xc8\x01\x01R\x0fminAmountOutE18\x12L\n" +
 	"\x10quote_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\x0equoteExpiresAt\"7\n" +
 	"\x12CreateSwapResponse\x12!\n" +
-	"\x04swap\x18\x01 \x01(\v2\r.swap.v1.SwapR\x04swap\"\x9a\x01\n" +
-	"\x0eGetSwapRequest\x12)\n" +
-	"\aswap_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\x06swapId\x12J\n" +
+	"\x04swap\x18\x01 \x01(\v2\r.swap.v1.SwapR\x04swap\"\x9e\x01\n" +
+	"\x0eGetSwapRequest\x12-\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x0fH\x00R\x06swapId\x12J\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$H\x00R\x0eidempotencyKeyB\x11\n" +
 	"\bselector\x12\x05\xbaH\x02\b\x01\"4\n" +
 	"\x0fGetSwapResponse\x12!\n" +
-	"\x04swap\x18\x01 \x01(\v2\r.swap.v1.SwapR\x04swap\"<\n" +
-	"\x11CancelSwapRequest\x12'\n" +
-	"\aswap_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x06swapId\"7\n" +
+	"\x04swap\x18\x01 \x01(\v2\r.swap.v1.SwapR\x04swap\"@\n" +
+	"\x11CancelSwapRequest\x12+\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x0fR\x06swapId\"7\n" +
 	"\x12CancelSwapResponse\x12!\n" +
-	"\x04swap\x18\x01 \x01(\v2\r.swap.v1.SwapR\x04swap\"\xaf\x01\n" +
-	"\x10ListSwapsRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12\x1b\n" +
+	"\x04swap\x18\x01 \x01(\v2\r.swap.v1.SwapR\x04swap\"\xb3\x01\n" +
+	"\x10ListSwapsRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12\x1b\n" +
 	"\topen_only\x18\x02 \x01(\bR\bopenOnly\x12\x1d\n" +
 	"\x05limit\x18\x03 \x01(\rB\a\xbaH\x04*\x02\x182R\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"`\n" +
 	"\x11ListSwapsResponse\x12#\n" +
 	"\x05swaps\x18\x01 \x03(\v2\r.swap.v1.SwapR\x05swaps\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x89\x01\n" +
-	"\x15ListSwapOrdersRequest\x12'\n" +
-	"\aswap_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x06swapId\x12\x1e\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x8d\x01\n" +
+	"\x15ListSwapOrdersRequest\x12+\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x0fR\x06swapId\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"l\n" +
 	"\x16ListSwapOrdersResponse\x12*\n" +
 	"\x06orders\x18\x01 \x03(\v2\x12.swap.v1.SwapOrderR\x06orders\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf2\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf8\x01\n" +
 	"\vErrorDetail\x12&\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x12.swap.v1.ErrorCodeR\x04code\x12\x17\n" +
-	"\aswap_id\x18\x02 \x01(\x06R\x06swapId\x12=\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x12.swap.v1.ErrorCodeR\x04code\x12\x1d\n" +
+	"\aswap_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x0fR\x06swapId\x12=\n" +
 	"\x0emin_amount_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128R\fminAmountE18\x12=\n" +
 	"\x0emax_amount_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128R\fmaxAmountE18\x12$\n" +
 	"\x0emax_open_swaps\x18\x05 \x01(\rR\fmaxOpenSwaps*/\n" +
@@ -3042,6 +3062,7 @@ var file_swap_v1_swap_proto_goTypes = []any{
 	(*ErrorDetail)(nil),            // 30: swap.v1.ErrorDetail
 	(*v1.U128)(nil),                // 31: polyester.type.v1.U128
 	(*timestamppb.Timestamp)(nil),  // 32: google.protobuf.Timestamp
+	(v1.SwapPurpose)(0),            // 33: polyester.type.v1.SwapPurpose
 }
 var file_swap_v1_swap_proto_depIdxs = []int32{
 	31, // 0: swap.v1.SwapTerms.amount_e18:type_name -> polyester.type.v1.U128
@@ -3092,36 +3113,37 @@ var file_swap_v1_swap_proto_depIdxs = []int32{
 	14, // 45: swap.v1.Swap.legs:type_name -> swap.v1.SwapLeg
 	16, // 46: swap.v1.Swap.progress:type_name -> swap.v1.SwapProgress
 	32, // 47: swap.v1.Swap.cancel_requested_at:type_name -> google.protobuf.Timestamp
-	7,  // 48: swap.v1.QuoteSwapRequest.terms:type_name -> swap.v1.SwapTerms
-	12, // 49: swap.v1.QuoteSwapResponse.quote:type_name -> swap.v1.SwapQuote
-	7,  // 50: swap.v1.CreateSwapRequest.terms:type_name -> swap.v1.SwapTerms
-	31, // 51: swap.v1.CreateSwapRequest.min_amount_out_e18:type_name -> polyester.type.v1.U128
-	32, // 52: swap.v1.CreateSwapRequest.quote_expires_at:type_name -> google.protobuf.Timestamp
-	17, // 53: swap.v1.CreateSwapResponse.swap:type_name -> swap.v1.Swap
-	17, // 54: swap.v1.GetSwapResponse.swap:type_name -> swap.v1.Swap
-	17, // 55: swap.v1.CancelSwapResponse.swap:type_name -> swap.v1.Swap
-	17, // 56: swap.v1.ListSwapsResponse.swaps:type_name -> swap.v1.Swap
-	13, // 57: swap.v1.ListSwapOrdersResponse.orders:type_name -> swap.v1.SwapOrder
-	4,  // 58: swap.v1.ErrorDetail.code:type_name -> swap.v1.ErrorCode
-	31, // 59: swap.v1.ErrorDetail.min_amount_e18:type_name -> polyester.type.v1.U128
-	31, // 60: swap.v1.ErrorDetail.max_amount_e18:type_name -> polyester.type.v1.U128
-	18, // 61: swap.v1.SwapService.QuoteSwap:input_type -> swap.v1.QuoteSwapRequest
-	20, // 62: swap.v1.SwapService.CreateSwap:input_type -> swap.v1.CreateSwapRequest
-	22, // 63: swap.v1.SwapService.GetSwap:input_type -> swap.v1.GetSwapRequest
-	24, // 64: swap.v1.SwapService.CancelSwap:input_type -> swap.v1.CancelSwapRequest
-	26, // 65: swap.v1.SwapService.ListSwaps:input_type -> swap.v1.ListSwapsRequest
-	28, // 66: swap.v1.SwapService.ListSwapOrders:input_type -> swap.v1.ListSwapOrdersRequest
-	19, // 67: swap.v1.SwapService.QuoteSwap:output_type -> swap.v1.QuoteSwapResponse
-	21, // 68: swap.v1.SwapService.CreateSwap:output_type -> swap.v1.CreateSwapResponse
-	23, // 69: swap.v1.SwapService.GetSwap:output_type -> swap.v1.GetSwapResponse
-	25, // 70: swap.v1.SwapService.CancelSwap:output_type -> swap.v1.CancelSwapResponse
-	27, // 71: swap.v1.SwapService.ListSwaps:output_type -> swap.v1.ListSwapsResponse
-	29, // 72: swap.v1.SwapService.ListSwapOrders:output_type -> swap.v1.ListSwapOrdersResponse
-	67, // [67:73] is the sub-list for method output_type
-	61, // [61:67] is the sub-list for method input_type
-	61, // [61:61] is the sub-list for extension type_name
-	61, // [61:61] is the sub-list for extension extendee
-	0,  // [0:61] is the sub-list for field type_name
+	33, // 48: swap.v1.Swap.purpose:type_name -> polyester.type.v1.SwapPurpose
+	7,  // 49: swap.v1.QuoteSwapRequest.terms:type_name -> swap.v1.SwapTerms
+	12, // 50: swap.v1.QuoteSwapResponse.quote:type_name -> swap.v1.SwapQuote
+	7,  // 51: swap.v1.CreateSwapRequest.terms:type_name -> swap.v1.SwapTerms
+	31, // 52: swap.v1.CreateSwapRequest.min_amount_out_e18:type_name -> polyester.type.v1.U128
+	32, // 53: swap.v1.CreateSwapRequest.quote_expires_at:type_name -> google.protobuf.Timestamp
+	17, // 54: swap.v1.CreateSwapResponse.swap:type_name -> swap.v1.Swap
+	17, // 55: swap.v1.GetSwapResponse.swap:type_name -> swap.v1.Swap
+	17, // 56: swap.v1.CancelSwapResponse.swap:type_name -> swap.v1.Swap
+	17, // 57: swap.v1.ListSwapsResponse.swaps:type_name -> swap.v1.Swap
+	13, // 58: swap.v1.ListSwapOrdersResponse.orders:type_name -> swap.v1.SwapOrder
+	4,  // 59: swap.v1.ErrorDetail.code:type_name -> swap.v1.ErrorCode
+	31, // 60: swap.v1.ErrorDetail.min_amount_e18:type_name -> polyester.type.v1.U128
+	31, // 61: swap.v1.ErrorDetail.max_amount_e18:type_name -> polyester.type.v1.U128
+	18, // 62: swap.v1.SwapService.QuoteSwap:input_type -> swap.v1.QuoteSwapRequest
+	20, // 63: swap.v1.SwapService.CreateSwap:input_type -> swap.v1.CreateSwapRequest
+	22, // 64: swap.v1.SwapService.GetSwap:input_type -> swap.v1.GetSwapRequest
+	24, // 65: swap.v1.SwapService.CancelSwap:input_type -> swap.v1.CancelSwapRequest
+	26, // 66: swap.v1.SwapService.ListSwaps:input_type -> swap.v1.ListSwapsRequest
+	28, // 67: swap.v1.SwapService.ListSwapOrders:input_type -> swap.v1.ListSwapOrdersRequest
+	19, // 68: swap.v1.SwapService.QuoteSwap:output_type -> swap.v1.QuoteSwapResponse
+	21, // 69: swap.v1.SwapService.CreateSwap:output_type -> swap.v1.CreateSwapResponse
+	23, // 70: swap.v1.SwapService.GetSwap:output_type -> swap.v1.GetSwapResponse
+	25, // 71: swap.v1.SwapService.CancelSwap:output_type -> swap.v1.CancelSwapResponse
+	27, // 72: swap.v1.SwapService.ListSwaps:output_type -> swap.v1.ListSwapsResponse
+	29, // 73: swap.v1.SwapService.ListSwapOrders:output_type -> swap.v1.ListSwapOrdersResponse
+	68, // [68:74] is the sub-list for method output_type
+	62, // [62:68] is the sub-list for method input_type
+	62, // [62:62] is the sub-list for extension type_name
+	62, // [62:62] is the sub-list for extension extendee
+	0,  // [0:62] is the sub-list for field type_name
 }
 
 func init() { file_swap_v1_swap_proto_init() }

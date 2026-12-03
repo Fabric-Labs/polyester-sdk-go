@@ -2420,9 +2420,9 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"\x12SpotMarketSelector\x12$\n" +
 	"\tsymbol_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\"-\n" +
 	"\x0eSpotMarketRule\x12\x1b\n" +
-	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\"\xd4\x06\n" +
-	"\x14SubaccountPolicyView\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x06R\x02id\x12\x12\n" +
+	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\"\xe0\x06\n" +
+	"\x14SubaccountPolicyView\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12:\n" +
 	"\fspot_markets\x18\x04 \x03(\v2\x17.auth.v1.SpotMarketRuleR\vspotMarkets\x12P\n" +
@@ -2430,8 +2430,8 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"\aactions\x18\b \x03(\x0e2\x15.auth.v1.PolicyActionB\x13\xbaH\x10\x92\x01\r\x10@\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\aactions\x12\x1f\n" +
 	"\vis_template\x18\n" +
 	" \x01(\bR\n" +
-	"isTemplate\x12,\n" +
-	"\x12source_template_id\x18\v \x01(\x06R\x10sourceTemplateId\x128\n" +
+	"isTemplate\x122\n" +
+	"\x12source_template_id\x18\v \x01(\x06B\x04\x88\xb5\x18\bR\x10sourceTemplateId\x128\n" +
 	"\x18source_template_revision\x18\x1f \x01(\x04R\x16sourceTemplateRevision\x12,\n" +
 	"\x12max_order_notional\x18\r \x01(\x04R\x10maxOrderNotional\x12&\n" +
 	"\x0fmax_open_orders\x18\x0e \x01(\rR\rmaxOpenOrders\x12%\n" +
@@ -2444,15 +2444,15 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"created_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1a\n" +
-	"\brevision\x18\x1e \x01(\x04R\brevision\"k\n" +
-	"\x1dListSubaccountPoliciesRequest\x128\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
+	"\brevision\x18\x1e \x01(\x04R\brevision\"o\n" +
+	"\x1dListSubaccountPoliciesRequest\x12<\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
 	"\x0e_subaccount_id\"[\n" +
 	"\x1eListSubaccountPoliciesResponse\x129\n" +
-	"\bpolicies\x18\x01 \x03(\v2\x1d.auth.v1.SubaccountPolicyViewR\bpolicies\"\x95\x01\n" +
-	"\x1aGetSubaccountPolicyRequest\x12+\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\bpolicyId\x128\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
+	"\bpolicies\x18\x01 \x03(\v2\x1d.auth.v1.SubaccountPolicyViewR\bpolicies\"\x9d\x01\n" +
+	"\x1aGetSubaccountPolicyRequest\x12/\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\bR\bpolicyId\x12<\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
 	"\x0e_subaccount_id\"T\n" +
 	"\x1bGetSubaccountPolicyResponse\x125\n" +
 	"\x06policy\x18\x01 \x01(\v2\x1d.auth.v1.SubaccountPolicyViewR\x06policy\"\x8d\a\n" +
@@ -2472,54 +2472,54 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"\vis_template\x18\x1c \x01(\bR\n" +
 	"isTemplate:\xa9\x02\xbaH\xa5\x02\x1a\xa7\x01\n" +
 	"\x1fspot_allowlist_requires_markets\x12Bspot_markets must be non-empty when spot_market_scope is ALLOWLIST\x1a@this.spot_market_scope != 2 ? true : size(this.spot_markets) > 0\x1ay\n" +
-	"\x13spot_markets_unique\x122spot_markets must not contain duplicate symbol IDs\x1a.this.spot_markets.map(m, m.symbol_id).unique()\"\xad\x01\n" +
+	"\x13spot_markets_unique\x122spot_markets must not contain duplicate symbol IDs\x1a.this.spot_markets.map(m, m.symbol_id).unique()\"\xb1\x01\n" +
 	"\x1dCreateSubaccountPolicyRequest\x12@\n" +
-	"\x06policy\x18\x01 \x01(\v2\x1d.auth.v1.SubaccountPolicySpecB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x06policy\x128\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
+	"\x06policy\x18\x01 \x01(\v2\x1d.auth.v1.SubaccountPolicySpecB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x06policy\x12<\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
 	"\x0e_subaccount_id\"W\n" +
 	"\x1eCreateSubaccountPolicyResponse\x125\n" +
-	"\x06policy\x18\x01 \x01(\v2\x1d.auth.v1.SubaccountPolicyViewR\x06policy\"\x92\x02\n" +
-	"\x1dUpdateSubaccountPolicyRequest\x12.\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\bpolicyId\x12@\n" +
+	"\x06policy\x18\x01 \x01(\v2\x1d.auth.v1.SubaccountPolicyViewR\x06policy\"\x96\x02\n" +
+	"\x1dUpdateSubaccountPolicyRequest\x122\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\bR\bpolicyId\x12@\n" +
 	"\x06policy\x18\x02 \x01(\v2\x1d.auth.v1.SubaccountPolicySpecB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x06policy\x12F\n" +
 	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\n" +
 	"updateMask\x127\n" +
 	"\x11expected_revision\x18\x04 \x01(\x04B\n" +
 	"\xe0A\x02\xbaH\x042\x02 \x00R\x10expectedRevision\"W\n" +
 	"\x1eUpdateSubaccountPolicyResponse\x125\n" +
-	"\x06policy\x18\x01 \x01(\v2\x1d.auth.v1.SubaccountPolicyViewR\x06policy\"L\n" +
-	"\x1dDeleteSubaccountPolicyRequest\x12+\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\bpolicyId\" \n" +
-	"\x1eDeleteSubaccountPolicyResponse\"n\n" +
-	"\x1aSetSubaccountPolicyRequest\x123\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12\x1b\n" +
-	"\tpolicy_id\x18\x02 \x01(\x06R\bpolicyId\":\n" +
-	"\x1bSetSubaccountPolicyResponse\x12\x1b\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06R\bpolicyId\"\xc4\x04\n" +
-	"\rApiPolicyView\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x06R\x02id\x12\x12\n" +
+	"\x06policy\x18\x01 \x01(\v2\x1d.auth.v1.SubaccountPolicyViewR\x06policy\"P\n" +
+	"\x1dDeleteSubaccountPolicyRequest\x12/\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\bR\bpolicyId\" \n" +
+	"\x1eDeleteSubaccountPolicyResponse\"x\n" +
+	"\x1aSetSubaccountPolicyRequest\x127\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12!\n" +
+	"\tpolicy_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId\"@\n" +
+	"\x1bSetSubaccountPolicyResponse\x12!\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId\"\xd0\x04\n" +
+	"\rApiPolicyView\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12:\n" +
 	"\fspot_markets\x18\x04 \x03(\v2\x17.auth.v1.SpotMarketRuleR\vspotMarkets\x12D\n" +
 	"\aactions\x18\x06 \x03(\x0e2\x15.auth.v1.PolicyActionB\x13\xbaH\x10\x92\x01\r\x10@\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\aactions\x12P\n" +
 	"\x11spot_market_scope\x18\a \x01(\x0e2\x1a.auth.v1.MarketScope.ValueB\b\xbaH\x05\x82\x01\x02\x10\x01R\x0fspotMarketScope\x12\x1f\n" +
 	"\vis_template\x18\x13 \x01(\bR\n" +
-	"isTemplate\x12,\n" +
-	"\x12source_template_id\x18\x14 \x01(\x06R\x10sourceTemplateId\x128\n" +
+	"isTemplate\x122\n" +
+	"\x12source_template_id\x18\x14 \x01(\x06B\x04\x88\xb5\x18\bR\x10sourceTemplateId\x128\n" +
 	"\x18source_template_revision\x18\x18 \x01(\x04R\x16sourceTemplateRevision\x129\n" +
 	"\n" +
 	"created_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1a\n" +
-	"\brevision\x18\x17 \x01(\x04R\brevision\"Y\n" +
-	"\x16ListApiPoliciesRequest\x124\n" +
-	"\x06key_id\x18\x01 \x01(\tB\x18\xbaH\x15r\x132\x11^ak_[a-f0-9]{32}$H\x00R\x05keyId\x88\x01\x01B\t\n" +
+	"\brevision\x18\x17 \x01(\x04R\brevision\"]\n" +
+	"\x16ListApiPoliciesRequest\x128\n" +
+	"\x06key_id\x18\x01 \x01(\tB\x1c\xbaH\x15r\x132\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(H\x00R\x05keyId\x88\x01\x01B\t\n" +
 	"\a_key_id\"M\n" +
 	"\x17ListApiPoliciesResponse\x122\n" +
-	"\bpolicies\x18\x01 \x03(\v2\x16.auth.v1.ApiPolicyViewR\bpolicies\"\x83\x01\n" +
-	"\x13GetApiPolicyRequest\x12+\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\bpolicyId\x124\n" +
-	"\x06key_id\x18\x02 \x01(\tB\x18\xbaH\x15r\x132\x11^ak_[a-f0-9]{32}$H\x00R\x05keyId\x88\x01\x01B\t\n" +
+	"\bpolicies\x18\x01 \x03(\v2\x16.auth.v1.ApiPolicyViewR\bpolicies\"\x8b\x01\n" +
+	"\x13GetApiPolicyRequest\x12/\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\bR\bpolicyId\x128\n" +
+	"\x06key_id\x18\x02 \x01(\tB\x1c\xbaH\x15r\x132\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(H\x00R\x05keyId\x88\x01\x01B\t\n" +
 	"\a_key_id\"F\n" +
 	"\x14GetApiPolicyResponse\x12.\n" +
 	"\x06policy\x18\x01 \x01(\v2\x16.auth.v1.ApiPolicyViewR\x06policy\"\xfd\x04\n" +
@@ -2532,29 +2532,29 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"\vis_template\x18\x13 \x01(\bR\n" +
 	"isTemplate:\xa9\x02\xbaH\xa5\x02\x1a\xa7\x01\n" +
 	"\x1fspot_allowlist_requires_markets\x12Bspot_markets must be non-empty when spot_market_scope is ALLOWLIST\x1a@this.spot_market_scope != 2 ? true : size(this.spot_markets) > 0\x1ay\n" +
-	"\x13spot_markets_unique\x122spot_markets must not contain duplicate symbol IDs\x1a.this.spot_markets.map(m, m.symbol_id).unique()\"\x99\x01\n" +
+	"\x13spot_markets_unique\x122spot_markets must not contain duplicate symbol IDs\x1a.this.spot_markets.map(m, m.symbol_id).unique()\"\x9d\x01\n" +
 	"\x16CreateApiPolicyRequest\x129\n" +
-	"\x06policy\x18\x01 \x01(\v2\x16.auth.v1.ApiPolicySpecB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x06policy\x12D\n" +
-	"\x10assign_to_key_id\x18\x02 \x01(\tB\x1b\xbaH\x18r\x162\x14^$|^ak_[a-f0-9]{32}$R\rassignToKeyId\"I\n" +
+	"\x06policy\x18\x01 \x01(\v2\x16.auth.v1.ApiPolicySpecB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x06policy\x12H\n" +
+	"\x10assign_to_key_id\x18\x02 \x01(\tB\x1f\xbaH\x18r\x162\x14^$|^ak_[a-f0-9]{32}$\x88\xb5\x18(R\rassignToKeyId\"I\n" +
 	"\x17CreateApiPolicyResponse\x12.\n" +
-	"\x06policy\x18\x01 \x01(\v2\x16.auth.v1.ApiPolicyViewR\x06policy\"\x84\x02\n" +
-	"\x16UpdateApiPolicyRequest\x12.\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\bpolicyId\x129\n" +
+	"\x06policy\x18\x01 \x01(\v2\x16.auth.v1.ApiPolicyViewR\x06policy\"\x88\x02\n" +
+	"\x16UpdateApiPolicyRequest\x122\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\bR\bpolicyId\x129\n" +
 	"\x06policy\x18\x02 \x01(\v2\x16.auth.v1.ApiPolicySpecB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x06policy\x12F\n" +
 	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\n" +
 	"updateMask\x127\n" +
 	"\x11expected_revision\x18\x04 \x01(\x04B\n" +
 	"\xe0A\x02\xbaH\x042\x02 \x00R\x10expectedRevision\"I\n" +
 	"\x17UpdateApiPolicyResponse\x12.\n" +
-	"\x06policy\x18\x01 \x01(\v2\x16.auth.v1.ApiPolicyViewR\x06policy\"E\n" +
-	"\x16DeleteApiPolicyRequest\x12+\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\bpolicyId\"\x19\n" +
-	"\x17DeleteApiPolicyResponse\"k\n" +
-	"\x16SetApiKeyPolicyRequest\x124\n" +
-	"\x06key_id\x18\x01 \x01(\tB\x1d\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$R\x05keyId\x12\x1b\n" +
-	"\tpolicy_id\x18\x02 \x01(\x06R\bpolicyId\"6\n" +
-	"\x17SetApiKeyPolicyResponse\x12\x1b\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06R\bpolicyId*\x9e\t\n" +
+	"\x06policy\x18\x01 \x01(\v2\x16.auth.v1.ApiPolicyViewR\x06policy\"I\n" +
+	"\x16DeleteApiPolicyRequest\x12/\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\bR\bpolicyId\"\x19\n" +
+	"\x17DeleteApiPolicyResponse\"u\n" +
+	"\x16SetApiKeyPolicyRequest\x128\n" +
+	"\x06key_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\x05keyId\x12!\n" +
+	"\tpolicy_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId\"<\n" +
+	"\x17SetApiKeyPolicyResponse\x12!\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId*\x9e\t\n" +
 	"\fPolicyAction\x12\x0f\n" +
 	"\vUNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +

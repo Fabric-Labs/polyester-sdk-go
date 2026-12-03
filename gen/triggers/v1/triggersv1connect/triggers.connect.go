@@ -73,7 +73,7 @@ const (
 
 // TriggersServiceClient is a client for the triggers.v1.TriggersService service.
 type TriggersServiceClient interface {
-	// Create a standalone trigger (stop order, TWAP, ladder).
+	// Create a standalone trigger (stop order, TWAP, ladder, POV).
 	CreateTrigger(context.Context, *connect.Request[v1.CreateTriggerRequest]) (*connect.Response[v1.CreateTriggerResponse], error)
 	// Create an OCO: a take-profit and a stop-loss over a quantity the account
 	// already holds, which cancel each other.
@@ -107,14 +107,15 @@ type TriggersServiceClient interface {
 	// rounded up.
 	ListTriggerEvents(context.Context, *connect.Request[v1.ListTriggerEventsRequest]) (*connect.Response[v1.ListTriggerEventsResponse], error)
 	// Cancel a trigger: a standalone stop-loss, take-profit, trailing stop,
-	// TWAP or ladder, or an order's attached leg. Canceling a TWAP or a ladder
-	// also cancels its open child orders.
+	// TWAP, ladder or POV, or an order's attached leg. Canceling a TWAP or a
+	// ladder also cancels its open child orders; a POV's slices are
+	// immediate-or-cancel and never rest, so it leaves none.
 	// To cancel many triggers in one request, use CancelAllTriggers, which
 	// cancels every trigger matching symbols, side and trigger types and no
 	// order. OrdersService.CancelAllOrders and the dead-man switch
 	// (OrdersService.CancelAllAfter) cancel triggers only with
-	// `include_triggers`; without it, armed stops and running TWAPs can still
-	// place orders after either.
+	// `include_triggers`; without it, armed stops and running TWAPs and POVs
+	// can still place orders after either.
 	// A trigger that has ended (completed, canceled or failed) answers a
 	// cancel with ERROR_CODE_TRIGGER_STATUS_INVALID for at least 60 s after it
 	// ends, including a repeat of a cancel that succeeded and a cancel retried
@@ -342,7 +343,7 @@ func (c *triggersServiceClient) ResumeTrigger(ctx context.Context, req *connect.
 
 // TriggersServiceHandler is an implementation of the triggers.v1.TriggersService service.
 type TriggersServiceHandler interface {
-	// Create a standalone trigger (stop order, TWAP, ladder).
+	// Create a standalone trigger (stop order, TWAP, ladder, POV).
 	CreateTrigger(context.Context, *connect.Request[v1.CreateTriggerRequest]) (*connect.Response[v1.CreateTriggerResponse], error)
 	// Create an OCO: a take-profit and a stop-loss over a quantity the account
 	// already holds, which cancel each other.
@@ -376,14 +377,15 @@ type TriggersServiceHandler interface {
 	// rounded up.
 	ListTriggerEvents(context.Context, *connect.Request[v1.ListTriggerEventsRequest]) (*connect.Response[v1.ListTriggerEventsResponse], error)
 	// Cancel a trigger: a standalone stop-loss, take-profit, trailing stop,
-	// TWAP or ladder, or an order's attached leg. Canceling a TWAP or a ladder
-	// also cancels its open child orders.
+	// TWAP, ladder or POV, or an order's attached leg. Canceling a TWAP or a
+	// ladder also cancels its open child orders; a POV's slices are
+	// immediate-or-cancel and never rest, so it leaves none.
 	// To cancel many triggers in one request, use CancelAllTriggers, which
 	// cancels every trigger matching symbols, side and trigger types and no
 	// order. OrdersService.CancelAllOrders and the dead-man switch
 	// (OrdersService.CancelAllAfter) cancel triggers only with
-	// `include_triggers`; without it, armed stops and running TWAPs can still
-	// place orders after either.
+	// `include_triggers`; without it, armed stops and running TWAPs and POVs
+	// can still place orders after either.
 	// A trigger that has ended (completed, canceled or failed) answers a
 	// cancel with ERROR_CODE_TRIGGER_STATUS_INVALID for at least 60 s after it
 	// ends, including a repeat of a cancel that succeeded and a cancel retried

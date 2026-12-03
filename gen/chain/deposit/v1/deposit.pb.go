@@ -301,14 +301,14 @@ const file_chain_deposit_v1_deposit_proto_rawDesc = "" +
 	"\x1echain/deposit/v1/deposit.proto\x12\x10chain.deposit.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1bpolyester/api/options.proto\"T\n" +
 	"\x0eDepositAddress\x12\x19\n" +
 	"\bchain_id\x18\x01 \x01(\rR\achainId\x12'\n" +
-	"\x0fdeposit_address\x18\x02 \x01(\tR\x0edepositAddress\"y\n" +
-	"\x1bCreateDepositAddressRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12\"\n" +
+	"\x0fdeposit_address\x18\x02 \x01(\tR\x0edepositAddress\"}\n" +
+	"\x1bCreateDepositAddressRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12\"\n" +
 	"\bchain_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\achainId\"i\n" +
 	"\x1cCreateDepositAddressResponse\x12I\n" +
-	"\x0fdeposit_address\x18\x01 \x01(\v2 .chain.deposit.v1.DepositAddressR\x0edepositAddress\"|\n" +
-	"\x1bListDepositAddressesRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12%\n" +
+	"\x0fdeposit_address\x18\x01 \x01(\v2 .chain.deposit.v1.DepositAddressR\x0edepositAddress\"\x80\x01\n" +
+	"\x1bListDepositAddressesRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12%\n" +
 	"\bchain_id\x18\x02 \x01(\rB\n" +
 	"\xbaH\a\xd8\x01\x01*\x02 \x00R\achainId\"m\n" +
 	"\x1cListDepositAddressesResponse\x12M\n" +

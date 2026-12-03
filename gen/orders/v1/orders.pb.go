@@ -479,7 +479,10 @@ const (
 	ErrorCode_ERROR_CODE_MODIFICATION_REQUIRES_REPLACE ErrorCode = 35
 	// Idempotency key was reused with a different payload.
 	ErrorCode_ERROR_CODE_CONFLICT_IDEMPOTENCY_KEY_REUSE ErrorCode = 36
-	// MARKET BUY cannot be reserved because no reference/top-of-book price is available.
+	// No reference/top-of-book price is available: a MARKET BUY cannot be
+	// reserved without a reference price, and a BUY order with an attached
+	// trailing-stop sell exit cannot be valued at preview or submit when there is
+	// no best bid and no activation price.
 	ErrorCode_ERROR_CODE_MARKET_PRICE_UNAVAILABLE ErrorCode = 37
 	// Pair exists but is not listed yet.
 	ErrorCode_ERROR_CODE_PAIR_NOT_LISTED_YET ErrorCode = 50
@@ -615,13 +618,14 @@ const (
 	// smaller quantity, or the same order once less quantity rests at that
 	// price, is accepted.
 	ErrorCode_ERROR_CODE_PRICE_LEVEL_QUANTITY_LIMIT ErrorCode = 127
-	// The market order carried no client reference price, and the pair's reference
-	// quote (top of book) was older than its freshness bound when the order was
-	// admitted.
+	// The pair's reference quote (top of book) was older than its freshness bound
+	// at admission: for a market order without a client reference price, or a BUY
+	// order with an attached trailing-stop sell exit and no activation price.
 	ErrorCode_ERROR_CODE_MARKET_QUOTE_STALE ErrorCode = 200
-	// The market order carried no client reference price, and the pair's reference
-	// quote could not be used to price it, for example because it postdated the
-	// order or carried an invalid price.
+	// The pair's reference quote could not be used to price the order, for
+	// example because it postdated the order or carried an invalid price: for a
+	// market order without a client reference price, or a BUY order with an
+	// attached trailing-stop sell exit and no activation price.
 	ErrorCode_ERROR_CODE_MARKET_QUOTE_UNHEALTHY ErrorCode = 201
 	// The time in force, or its expiry time, is not accepted for this order or for
 	// a trigger's child order type.
@@ -665,7 +669,8 @@ const (
 	// The replacement order identifier equals the identifier of the order it
 	// replaces.
 	ErrorCode_ERROR_CODE_REPLACE_ONTO_OWN_ID ErrorCode = 216
-	// The client order ID is longer than 36 bytes or otherwise not valid.
+	// The client order ID is longer than 36 bytes, starts with the prefix
+	// trg: reserved for orders that triggers place, or is otherwise not valid.
 	ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID ErrorCode = 217
 	// The account used every order identifier available to it in this market.
 	// Retrying does not help; contact support.
@@ -884,8 +889,9 @@ const (
 	// market, attached take-profit, stop-loss and trailing legs included.
 	// Nothing changed; retry once one of them ends.
 	ErrorCode_ERROR_CODE_MARKET_TRIGGER_LIMIT_EXCEEDED ErrorCode = 293
-	// The account already has the most TWAP orders one account may have on
-	// this market. Nothing changed; retry once one of them ends.
+	// The account already has the most TWAP and POV orders, counted together,
+	// one account may have on this market. Nothing changed; retry once one of
+	// them ends.
 	ErrorCode_ERROR_CODE_MARKET_TWAP_LIMIT_EXCEEDED ErrorCode = 294
 	// The account already has the most ladder orders one account may have on
 	// this market. Nothing changed; retry once one of them ends.
@@ -978,7 +984,7 @@ const (
 	ErrorCode_ERROR_CODE_CONDITION_FLAGS_INVALID ErrorCode = 91
 	// The trigger set a condition parameter its condition does not take.
 	ErrorCode_ERROR_CODE_CONDITION_PARAMETER_SET ErrorCode = 92
-	// The market had no room for another TWAP order.
+	// The market had no room for another TWAP or POV order.
 	ErrorCode_ERROR_CODE_TWAP_CAPACITY_REACHED ErrorCode = 93
 	// The trigger's child order did not match the order the trigger requested,
 	// so the trigger failed and the child order was canceled.
@@ -1027,6 +1033,15 @@ const (
 	// left the order as it was, and a replacement's successor never exists.
 	// Send a new batch with the current quote.
 	ErrorCode_ERROR_CODE_MODIFY_APPLY_EXPIRED ErrorCode = 319
+	// A POV trigger's participation rate is outside 100 to 5000 basis points
+	// (1% to 50%). Nothing changed.
+	ErrorCode_ERROR_CODE_POV_RATE_INVALID ErrorCode = 316
+	// A POV trigger's duration is outside 60000 to 86400000 milliseconds
+	// (1 minute to 24 hours). Nothing changed.
+	ErrorCode_ERROR_CODE_POV_DURATION_INVALID ErrorCode = 317
+	// A POV trigger has no positive limit price; both a BUY and a SELL POV
+	// need one. Nothing changed.
+	ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED ErrorCode = 320
 )
 
 // Enum value maps for ErrorCode.
@@ -1240,6 +1255,9 @@ var (
 		315: "ERROR_CODE_TRIGGER_ACTIVATION_PRICE_NOT_MODIFIABLE",
 		318: "ERROR_CODE_CLIENT_LIST_ID_INVALID",
 		319: "ERROR_CODE_MODIFY_APPLY_EXPIRED",
+		316: "ERROR_CODE_POV_RATE_INVALID",
+		317: "ERROR_CODE_POV_DURATION_INVALID",
+		320: "ERROR_CODE_POV_LIMIT_PRICE_REQUIRED",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                             0,
@@ -1450,6 +1468,9 @@ var (
 		"ERROR_CODE_TRIGGER_ACTIVATION_PRICE_NOT_MODIFIABLE": 315,
 		"ERROR_CODE_CLIENT_LIST_ID_INVALID":                  318,
 		"ERROR_CODE_MODIFY_APPLY_EXPIRED":                    319,
+		"ERROR_CODE_POV_RATE_INVALID":                        316,
+		"ERROR_CODE_POV_DURATION_INVALID":                    317,
+		"ERROR_CODE_POV_LIMIT_PRICE_REQUIRED":                320,
 	}
 )
 
@@ -2579,7 +2600,9 @@ type OrderIntent struct {
 	// CONFLICT_DUPLICATE_CLIENT_ORDER_ID for every new submission, even with the
 	// same payload. This identifier enables GetOrder reconciliation after a
 	// timeout; it does not provide exact replay. At most 36 ASCII characters
-	// using letters, digits, period, underscore, colon, slash, or hyphen.
+	// using letters, digits, period, underscore, colon, slash, or hyphen. The
+	// prefix trg: is reserved for orders that triggers place: an identifier
+	// starting with it is refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID.
 	ClientOrderId string `protobuf:"bytes,20,opt,name=client_order_id,json=clientOrderId,proto3" json:"client_order_id,omitempty"`
 	// Asset charged for fees. Defaults to QUOTE. BASE is available only for BUY
 	// orders on a pair whose allow_buy_fee_from_base is true in GetSpotConfig;
@@ -4120,13 +4143,21 @@ func (*TrailingStopPolicy_MaxSlippageBps) isTrailingStopPolicy_MaxSlippage() {}
 // execute: a buy-back at its maximum price (a market exit's slippage bound
 // above its trigger price, a limit exit's limit price, a trailing stop's limit
 // price), a market sell exit at its slippage bound below its trigger price, a
-// limit sell exit at its limit price, and a trailing sell exit by its quantity
-// alone. An order, or a ModifyOrder, whose leg could never meet them is
-// rejected with that check's code (ERROR_CODE_MIN_QTY,
+// limit sell exit at its limit price, and a trailing sell exit at its initial
+// protected exit price on preview and submit (starting from its activation
+// price when set, otherwise the best bid, minus the trailing distance and then
+// its slippage cap or the pair's default sell protection, with the same tick
+// and quantity rounding as the executable exit; ModifyOrder checks it by
+// quantity alone). An order, or a ModifyOrder, whose leg could never meet them
+// is rejected with that check's code (ERROR_CODE_MIN_QTY,
 // ERROR_CODE_QTY_STEP_SIZE or ERROR_CODE_MIN_NOTIONAL), as for the order
 // itself, and its ErrorDetail names the leg with a field violation on its
 // attached-risk field (take_profit, stop_loss or trailing_stop) whose rule is
-// that code. Nothing is placed or changed.
+// that code. On preview and submit, an attached trailing sell exit with neither
+// an activation price nor a best bid is rejected with
+// ERROR_CODE_MARKET_PRICE_UNAVAILABLE on trailing_stop. A fire-time minimum
+// check still applies if prices move after admission. Nothing is placed or
+// changed.
 //
 // A buy's take-profit trigger price must be above its parent's price and its
 // stop-loss trigger price below it, so the take-profit is above the stop-loss;
@@ -4175,9 +4206,9 @@ func (*TrailingStopPolicy_MaxSlippageBps) isTrailingStopPolicy_MaxSlippage() {}
 // below the minimum quantity); its quantity shows the filled quantity,
 // rounded down to the pair's quantity step, that it was checked at. The
 // parent's other legs whose exits meet the minimums stay active and protect
-// that quantity. A trailing sell exit has no price to value it at, so only the
-// minimum quantity is checked when the parent ends; if it would be below
-// the minimum order value when it fires, it ends failed with
+// that quantity. A trailing sell exit has no fixed trigger price once live, so
+// only the minimum quantity is checked when the parent ends; if it would be
+// below the minimum order value when it fires, it ends failed with
 // TRIGGER_FAILURE_REASON_MIN_NOTIONAL then. For example, with a minimum
 // order value of 5, a buy that fills 0.071 at 70 and then ends keeps its
 // take-profit at 90 (an exit worth about 6.39) and fails its stop-loss at
@@ -5383,7 +5414,9 @@ type ModifyOrderRequest struct {
 	// new total quantity at or below the order's filled quantity ends the order
 	// with no successor (see ModifyBehavior), so no order takes this client
 	// order ID. At most 36 ASCII characters using letters, digits, period,
-	// underscore, colon, slash, or hyphen.
+	// underscore, colon, slash, or hyphen. A new identifier starting with the
+	// reserved prefix trg: is refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID;
+	// an order a trigger placed may keep its own.
 	NewClientOrderId string `protobuf:"bytes,9,opt,name=new_client_order_id,json=newClientOrderId,proto3" json:"new_client_order_id,omitempty"`
 	// Trading symbol numeric identifier. Required for API-key market policy and
 	// must match the target order.
@@ -5675,7 +5708,9 @@ type BatchReplaceOrderItem struct {
 	// or below the order's filled quantity when the item applies ends the order
 	// with no successor, so no order takes this client order ID. At most 36
 	// ASCII characters using letters, digits, period, underscore, colon, slash,
-	// or hyphen.
+	// or hyphen. A new identifier starting with the reserved prefix trg: is
+	// refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID; an order a trigger
+	// placed may keep its own.
 	NewClientOrderId string `protobuf:"bytes,6,opt,name=new_client_order_id,json=newClientOrderId,proto3" json:"new_client_order_id,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -6491,30 +6526,30 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"'order_intent.quote_proceeds_eligibility\x12Pquote_proceeds_scaled is valid only for SELL market IOC or SELL limit IOC orders\x1ae!has(this.quote_proceeds_scaled) || (this.side == 2 && (has(this.market_ioc) || has(this.limit_ioc)))\x1a\x85\x01\n" +
 	"\x1border_intent.sell_fee_asset\x12(SELL orders must use the QUOTE fee asset\x1a<this.side != 2 || this.fee_asset == 0 || this.fee_asset == 1B\x0f\n" +
 	"\x06sizing\x12\x05\xbaH\x02\b\x01B\x12\n" +
-	"\texecution\x12\x05\xbaH\x02\b\x01\"\x89\x01\n" +
-	"\x12CreateOrderRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x127\n" +
+	"\texecution\x12\x05\xbaH\x02\b\x01\"\x8f\x01\n" +
+	"\x12CreateOrderRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x127\n" +
 	"\x05order\x18\x02 \x01(\v2\x16.orders.v1.OrderIntentB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x05orderB\x10\n" +
-	"\x0e_subaccount_id\"\xda\x05\n" +
-	"\x13CreateOrderResponse\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\x06R\aorderId\x12&\n" +
+	"\x0e_subaccount_id\"\xf2\x05\n" +
+	"\x13CreateOrderResponse\x12\x1f\n" +
+	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12&\n" +
 	"\x0fclient_order_id\x18\x02 \x01(\tR\rclientOrderId\x12;\n" +
 	"\vaccepted_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"acceptedAt\x12)\n" +
 	"\x11accepted_at_ts_ns\x18\x04 \x01(\x04R\x0eacceptedAtTsNs\x127\n" +
 	"\x18resolved_base_qty_scaled\x18\x05 \x01(\x03R\x15resolvedBaseQtyScaled\x12K\n" +
 	" submitted_max_quote_debit_scaled\x18\x06 \x01(\x03H\x00R\x1csubmittedMaxQuoteDebitScaled\x88\x01\x01\x12J\n" +
-	"\x1fsubmitted_quote_proceeds_scaled\x18\a \x01(\x03H\x01R\x1csubmittedQuoteProceedsScaled\x88\x01\x01\x128\n" +
-	"\x16take_profit_trigger_id\x18\x14 \x01(\x04H\x02R\x13takeProfitTriggerId\x88\x01\x01\x124\n" +
-	"\x14stop_loss_trigger_id\x18\x15 \x01(\x04H\x03R\x11stopLossTriggerId\x88\x01\x01\x12<\n" +
-	"\x18trailing_stop_trigger_id\x18\x16 \x01(\x04H\x04R\x15trailingStopTriggerId\x88\x01\x01B#\n" +
+	"\x1fsubmitted_quote_proceeds_scaled\x18\a \x01(\x03H\x01R\x1csubmittedQuoteProceedsScaled\x88\x01\x01\x12>\n" +
+	"\x16take_profit_trigger_id\x18\x14 \x01(\x04B\x04\x88\xb5\x18\x03H\x02R\x13takeProfitTriggerId\x88\x01\x01\x12:\n" +
+	"\x14stop_loss_trigger_id\x18\x15 \x01(\x04B\x04\x88\xb5\x18\x03H\x03R\x11stopLossTriggerId\x88\x01\x01\x12B\n" +
+	"\x18trailing_stop_trigger_id\x18\x16 \x01(\x04B\x04\x88\xb5\x18\x03H\x04R\x15trailingStopTriggerId\x88\x01\x01B#\n" +
 	"!_submitted_max_quote_debit_scaledB\"\n" +
 	" _submitted_quote_proceeds_scaledB\x19\n" +
 	"\x17_take_profit_trigger_idB\x17\n" +
 	"\x15_stop_loss_trigger_idB\x1b\n" +
-	"\x19_trailing_stop_trigger_id\"\x8a\x01\n" +
-	"\x13PreviewOrderRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x127\n" +
+	"\x19_trailing_stop_trigger_id\"\x90\x01\n" +
+	"\x13PreviewOrderRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x127\n" +
 	"\x05order\x18\x02 \x01(\v2\x16.orders.v1.OrderIntentB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x05orderB\x10\n" +
 	"\x0e_subaccount_id\"\xfe\x02\n" +
 	"\x14PreviewOrderResponse\x12#\n" +
@@ -6527,18 +6562,18 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\fevaluated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vevaluatedAtB\r\n" +
 	"\v_admissibleB\x1b\n" +
 	"\x19_resolved_base_qty_scaledB\x1e\n" +
-	"\x1c_protected_price_bound_ticks\"\xfe\x02\n" +
-	"\x12CancelOrderRequest\x12+\n" +
-	"\border_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\aorderId\x12H\n" +
+	"\x1c_protected_price_bound_ticks\"\x88\x03\n" +
+	"\x12CancelOrderRequest\x12/\n" +
+	"\border_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x02H\x00R\aorderId\x12H\n" +
 	"\x0fclient_order_id\x18\x02 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18$2\x13^[A-Za-z0-9._:/-]+$H\x00R\rclientOrderId\x12\x1b\n" +
-	"\tsymbol_id\x18\x03 \x01(\rR\bsymbolId\x12(\n" +
-	"\rsubaccount_id\x18\x04 \x01(\x06H\x01R\fsubaccountId\x88\x01\x01:\x90\x01\xbaH\x8c\x01\x1a\x89\x01\n" +
+	"\tsymbol_id\x18\x03 \x01(\rR\bsymbolId\x12.\n" +
+	"\rsubaccount_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01:\x90\x01\xbaH\x8c\x01\x1a\x89\x01\n" +
 	"\x19cancel_order.key_required\x126exactly one of order_id or client_order_id must be set\x1a4(this.order_id > 0u) != (this.client_order_id != \"\")B\x05\n" +
 	"\x03keyB\x10\n" +
-	"\x0e_subaccount_id\"\xea\x01\n" +
+	"\x0e_subaccount_id\"\xf0\x01\n" +
 	"\x13CancelOrderResponse\x12G\n" +
-	"\x06status\x18\x01 \x01(\x0e2%.orders.v1.CancelOrderResponse.StatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\x12\x19\n" +
-	"\border_id\x18\x02 \x01(\x06R\aorderId\x12*\n" +
+	"\x06status\x18\x01 \x01(\x0e2%.orders.v1.CancelOrderResponse.StatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\x12\x1f\n" +
+	"\border_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12*\n" +
 	"\x02ts\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
 	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\".\n" +
 	"\x06Status\x12\x16\n" +
@@ -6548,15 +6583,15 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\n" +
 	"field_path\x18\x01 \x01(\tR\tfieldPath\x12\x17\n" +
 	"\arule_id\x18\x02 \x01(\tR\x06ruleId\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"\xc1\x03\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\xc7\x03\n" +
 	"\vErrorDetail\x12(\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x14.orders.v1.ErrorCodeR\x04code\x129\n" +
 	"\n" +
 	"violations\x18\x02 \x03(\v2\x19.orders.v1.FieldViolationR\n" +
 	"violations\x12F\n" +
 	"\n" +
-	"rate_limit\x18\x03 \x01(\v2'.polyester.ratelimit.v1.RateLimitDetailR\trateLimit\x12/\n" +
-	"\x11existing_order_id\x18\x04 \x01(\x06H\x00R\x0fexistingOrderId\x88\x01\x01\x123\n" +
+	"rate_limit\x18\x03 \x01(\v2'.polyester.ratelimit.v1.RateLimitDetailR\trateLimit\x125\n" +
+	"\x11existing_order_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x02H\x00R\x0fexistingOrderId\x88\x01\x01\x123\n" +
 	"\n" +
 	"cause_code\x18\b \x01(\x0e2\x14.orders.v1.ErrorCodeR\tcauseCode\x12$\n" +
 	"\vlevel_index\x18\t \x01(\rH\x01R\n" +
@@ -6605,9 +6640,9 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x03oco\x18\x04 \x01(\bR\x03oco:\xdb\x01\xbaH\xd7\x01\x1a\xd4\x01\n" +
 	"(risk_policy.oco_requires_tp_and_one_stop\x12Noco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)\x1aX!this.oco || (has(this.take_profit) && (has(this.stop_loss) != has(this.trailing_stop)))B\n" +
 	"\n" +
-	"\bstop_leg\"\xb5\x02\n" +
-	"\x16CancelAllOrdersRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12-\n" +
+	"\bstop_leg\"\xbb\x02\n" +
+	"\x16CancelAllOrdersRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12-\n" +
 	"\n" +
 	"symbol_ids\x18\x02 \x03(\rB\x0e\xbaH\v\x92\x01\b\x10d\"\x04*\x02 \x00R\tsymbolIds\x12-\n" +
 	"\x04side\x18\x03 \x01(\x0e2\x0f.orders.v1.SideB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\x12\x17\n" +
@@ -6615,9 +6650,9 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x06 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12)\n" +
 	"\x10include_triggers\x18\a \x01(\bR\x0fincludeTriggersB\x10\n" +
-	"\x0e_subaccount_id\"S\n" +
-	"\x0eCancelledOrder\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\x06R\aorderId\x12&\n" +
+	"\x0e_subaccount_id\"Y\n" +
+	"\x0eCancelledOrder\x12\x1f\n" +
+	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12&\n" +
 	"\x0fclient_order_id\x18\x02 \x01(\tR\rclientOrderId\"\xe1\x05\n" +
 	"\x17CancelAllOrdersResponse\x12K\n" +
 	"\x06status\x18\x01 \x01(\x0e2).orders.v1.CancelAllOrdersResponse.StatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\x12%\n" +
@@ -6639,9 +6674,9 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\rListingStatus\x12\x17\n" +
 	"\x13LISTING_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bINCLUDED\x10\x01\x12!\n" +
-	"\x1dNOT_RETAINED_READ_OPEN_ORDERS\x10\x02\"\xde\x03\n" +
-	"\x15CancelAllAfterRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12\x1f\n" +
+	"\x1dNOT_RETAINED_READ_OPEN_ORDERS\x10\x02\"\xe4\x03\n" +
+	"\x15CancelAllAfterRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x1f\n" +
 	"\vtimeout_sec\x18\x02 \x01(\rR\n" +
 	"timeoutSec\x12'\n" +
 	"\tsymbol_id\x18\x03 \x01(\rB\n" +
@@ -6651,10 +6686,10 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"request_id\x18\x05 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12)\n" +
 	"\x10include_triggers\x18\x06 \x01(\bR\x0fincludeTriggers:\xa5\x01\xbaH\xa1\x01\x1a\x9e\x01\n" +
 	"\x1ecancel_all_after.timeout_range\x12+timeout_sec must be 0 or between 10 and 120\x1aOthis.timeout_sec == 0u || (this.timeout_sec >= 10u && this.timeout_sec <= 120u)B\x10\n" +
-	"\x0e_subaccount_id\"\x7f\n" +
-	"\x12DeadManSwitchScope\x12\x1d\n" +
+	"\x0e_subaccount_id\"\x85\x01\n" +
+	"\x12DeadManSwitchScope\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\x06R\taccountId\x12\x1b\n" +
+	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\rR\bsymbolId\x12-\n" +
 	"\x04side\x18\x03 \x01(\x0e2\x0f.orders.v1.SideB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\"\x85\x03\n" +
 	"\x16CancelAllAfterResponse\x12J\n" +
@@ -6667,12 +6702,12 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05ARMED\x10\x01\x12\f\n" +
-	"\bDISABLED\x10\x02\"\xca\x04\n" +
-	"\x13BatchCreateAccepted\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\x06R\aorderId\x128\n" +
-	"\x16take_profit_trigger_id\x18\x02 \x01(\x04H\x00R\x13takeProfitTriggerId\x88\x01\x01\x124\n" +
-	"\x14stop_loss_trigger_id\x18\x03 \x01(\x04H\x01R\x11stopLossTriggerId\x88\x01\x01\x12<\n" +
-	"\x18trailing_stop_trigger_id\x18\x04 \x01(\x04H\x02R\x15trailingStopTriggerId\x88\x01\x01\x127\n" +
+	"\bDISABLED\x10\x02\"\xe2\x04\n" +
+	"\x13BatchCreateAccepted\x12\x1f\n" +
+	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12>\n" +
+	"\x16take_profit_trigger_id\x18\x02 \x01(\x04B\x04\x88\xb5\x18\x03H\x00R\x13takeProfitTriggerId\x88\x01\x01\x12:\n" +
+	"\x14stop_loss_trigger_id\x18\x03 \x01(\x04B\x04\x88\xb5\x18\x03H\x01R\x11stopLossTriggerId\x88\x01\x01\x12B\n" +
+	"\x18trailing_stop_trigger_id\x18\x04 \x01(\x04B\x04\x88\xb5\x18\x03H\x02R\x15trailingStopTriggerId\x88\x01\x01\x127\n" +
 	"\x18resolved_base_qty_scaled\x18\x05 \x01(\x03R\x15resolvedBaseQtyScaled\x12K\n" +
 	" submitted_max_quote_debit_scaled\x18\x06 \x01(\x03H\x03R\x1csubmittedMaxQuoteDebitScaled\x88\x01\x01\x12J\n" +
 	"\x1fsubmitted_quote_proceeds_scaled\x18\a \x01(\x03H\x04R\x1csubmittedQuoteProceedsScaled\x88\x01\x01B\x19\n" +
@@ -6687,9 +6722,9 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x0fclient_order_id\x18\x01 \x01(\tR\rclientOrderId\x12<\n" +
 	"\baccepted\x18\x02 \x01(\v2\x1e.orders.v1.BatchCreateAcceptedH\x00R\baccepted\x12<\n" +
 	"\brejected\x18\x03 \x01(\v2\x1e.orders.v1.BatchCreateRejectedH\x00R\brejectedB\x10\n" +
-	"\aoutcome\x12\x05\xbaH\x02\b\x01\"\xd2\x01\n" +
-	"\x18BatchCreateOrdersRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12@\n" +
+	"\aoutcome\x12\x05\xbaH\x02\b\x01\"\xd8\x01\n" +
+	"\x18BatchCreateOrdersRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12@\n" +
 	"\n" +
 	"request_id\x18\x02 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x128\n" +
 	"\x05items\x18\x03 \x03(\v2\x16.orders.v1.OrderIntentB\n" +
@@ -6700,10 +6735,10 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x0eaccepted_count\x18\x02 \x01(\rR\racceptedCount\x12%\n" +
 	"\x0erejected_count\x18\x03 \x01(\rR\rrejectedCount\x12*\n" +
 	"\x02ts\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x05 \x01(\x04R\x04tsNs\"\xf2\x06\n" +
-	"\x12ModifyOrderRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x01R\fsubaccountId\x88\x01\x01\x12+\n" +
-	"\border_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\aorderId\x12H\n" +
+	"\x05ts_ns\x18\x05 \x01(\x04R\x04tsNs\"\xfc\x06\n" +
+	"\x12ModifyOrderRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01\x12/\n" +
+	"\border_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x02H\x00R\aorderId\x12H\n" +
 	"\x0fclient_order_id\x18\x03 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18$2\x13^[A-Za-z0-9._:/-]+$H\x00R\rclientOrderId\x12=\n" +
 	"\n" +
 	"request_id\x18\x04 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x124\n" +
@@ -6719,23 +6754,23 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x03key\x12\x05\xbaH\x02\b\x01B\x10\n" +
 	"\x0e_subaccount_idB\x12\n" +
 	"\x10_new_price_ticksB\x11\n" +
-	"\x0f_new_qty_scaled\"\xf2\x03\n" +
+	"\x0f_new_qty_scaled\"\x90\x04\n" +
 	"\x13ModifyOrderResponse\x12?\n" +
-	"\faction_taken\x18\x01 \x01(\x0e2\x1c.orders.v1.ModifyActionTakenR\vactionTaken\x12 \n" +
-	"\fold_order_id\x18\x02 \x01(\x06R\n" +
-	"oldOrderId\x12$\n" +
-	"\x0efinal_order_id\x18\x03 \x01(\x06R\ffinalOrderId\x12\x12\n" +
-	"\x04code\x18\x04 \x01(\tR\x04code\x128\n" +
-	"\x16take_profit_trigger_id\x18\x05 \x01(\x04H\x00R\x13takeProfitTriggerId\x88\x01\x01\x124\n" +
-	"\x14stop_loss_trigger_id\x18\x06 \x01(\x04H\x01R\x11stopLossTriggerId\x88\x01\x01\x12<\n" +
-	"\x18trailing_stop_trigger_id\x18\a \x01(\x04H\x02R\x15trailingStopTriggerId\x88\x01\x01\x12*\n" +
+	"\faction_taken\x18\x01 \x01(\x0e2\x1c.orders.v1.ModifyActionTakenR\vactionTaken\x12&\n" +
+	"\fold_order_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x02R\n" +
+	"oldOrderId\x12*\n" +
+	"\x0efinal_order_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x02R\ffinalOrderId\x12\x12\n" +
+	"\x04code\x18\x04 \x01(\tR\x04code\x12>\n" +
+	"\x16take_profit_trigger_id\x18\x05 \x01(\x04B\x04\x88\xb5\x18\x03H\x00R\x13takeProfitTriggerId\x88\x01\x01\x12:\n" +
+	"\x14stop_loss_trigger_id\x18\x06 \x01(\x04B\x04\x88\xb5\x18\x03H\x01R\x11stopLossTriggerId\x88\x01\x01\x12B\n" +
+	"\x18trailing_stop_trigger_id\x18\a \x01(\x04B\x04\x88\xb5\x18\x03H\x02R\x15trailingStopTriggerId\x88\x01\x01\x12*\n" +
 	"\x02ts\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
 	"\x05ts_ns\x18\t \x01(\x04R\x04tsNsB\x19\n" +
 	"\x17_take_profit_trigger_idB\x17\n" +
 	"\x15_stop_loss_trigger_idB\x1b\n" +
-	"\x19_trailing_stop_trigger_id\"\xe9\x04\n" +
-	"\x15BatchReplaceOrderItem\x12+\n" +
-	"\border_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\aorderId\x12H\n" +
+	"\x19_trailing_stop_trigger_id\"\xed\x04\n" +
+	"\x15BatchReplaceOrderItem\x12/\n" +
+	"\border_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x02H\x00R\aorderId\x12H\n" +
 	"\x0fclient_order_id\x18\x02 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18$2\x13^[A-Za-z0-9._:/-]+$H\x00R\rclientOrderId\x124\n" +
 	"\x0fnew_price_ticks\x18\x03 \x01(\x03B\a\xbaH\x04\"\x02 \x00H\x01R\rnewPriceTicks\x88\x01\x01\x122\n" +
 	"\x0enew_qty_scaled\x18\x04 \x01(\x03B\a\xbaH\x04\"\x02 \x00H\x02R\fnewQtyScaled\x88\x01\x01\x12A\n" +
@@ -6744,53 +6779,54 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"!batch_replace_item.patch_required\x12$at least one patch field must be set\x1aThas(this.new_price_ticks) || has(this.new_qty_scaled) || has(this.new_attached_risk)B\f\n" +
 	"\x03key\x12\x05\xbaH\x02\b\x01B\x12\n" +
 	"\x10_new_price_ticksB\x11\n" +
-	"\x0f_new_qty_scaled\"\xfd\x02\n" +
+	"\x0f_new_qty_scaled\"\x89\x03\n" +
 	"\x19BatchReplaceAdmissionItem\x12\x1d\n" +
 	"\n" +
 	"item_index\x18\x01 \x01(\rR\titemIndex\x12B\n" +
-	"\x06status\x18\x02 \x01(\x0e2*.orders.v1.BatchReplaceItemAdmissionStatusR\x06status\x12 \n" +
-	"\fold_order_id\x18\x03 \x01(\x06R\n" +
-	"oldOrderId\x120\n" +
-	"\x14replacement_order_id\x18\x04 \x01(\x06R\x12replacementOrderId\x12&\n" +
+	"\x06status\x18\x02 \x01(\x0e2*.orders.v1.BatchReplaceItemAdmissionStatusR\x06status\x12&\n" +
+	"\fold_order_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x02R\n" +
+	"oldOrderId\x126\n" +
+	"\x14replacement_order_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x02R\x12replacementOrderId\x12&\n" +
 	"\x0fclient_order_id\x18\x05 \x01(\tR\rclientOrderId\x12\x12\n" +
 	"\x04code\x18\x06 \x01(\tR\x04code\x12,\n" +
 	"\x05error\x18\a \x01(\v2\x16.orders.v1.ErrorDetailR\x05error\x12?\n" +
-	"\faction_taken\x18\b \x01(\x0e2\x1c.orders.v1.ModifyActionTakenR\vactionTaken\"\xc3\x03\n" +
-	"\x19BatchReplaceOrdersRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12$\n" +
+	"\faction_taken\x18\b \x01(\x0e2\x1c.orders.v1.ModifyActionTakenR\vactionTaken\"\xc9\x03\n" +
+	"\x19BatchReplaceOrdersRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12$\n" +
 	"\tsymbol_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\x12=\n" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12B\n" +
 	"\x05items\x18\x04 \x03(\v2 .orders.v1.BatchReplaceOrderItemB\n" +
 	"\xbaH\a\x92\x01\x04\b\x01\x102R\x05items:\xc0\x01\xbaH\xbc\x01\x1a\xb9\x01\n" +
 	"#batch_replace_orders.unique_targets\x12.each item target must be unique within a batch\x1abthis.items.map(i, i.order_id > 0u ? \"o:\" + string(i.order_id) : \"c:\" + i.client_order_id).unique()B\x10\n" +
-	"\x0e_subaccount_id\"\xf7\x02\n" +
-	"\x1aBatchReplaceOrdersResponse\x12(\n" +
-	"\x10batch_request_id\x18\x01 \x01(\x06R\x0ebatchRequestId\x12>\n" +
+	"\x0e_subaccount_id\"\xfd\x02\n" +
+	"\x1aBatchReplaceOrdersResponse\x12.\n" +
+	"\x10batch_request_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x05R\x0ebatchRequestId\x12>\n" +
 	"\x06status\x18\x02 \x01(\x0e2&.orders.v1.BatchReplaceAdmissionStatusR\x06status\x12>\n" +
 	"\aresults\x18\x03 \x03(\v2$.orders.v1.BatchReplaceAdmissionItemR\aresults\x12%\n" +
 	"\x0eaccepted_count\x18\x04 \x01(\rR\racceptedCount\x12%\n" +
 	"\x0erejected_count\x18\x05 \x01(\rR\rrejectedCount\x12;\n" +
 	"\vaccepted_ts\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"acceptedTs\x12$\n" +
-	"\x0eaccepted_ts_ns\x18\a \x01(\x04R\facceptedTsNs\"\xb2\x02\n" +
-	"\x0fBatchCancelItem\x12!\n" +
-	"\border_id\x18\x01 \x01(\x06B\x06\xbaH\x03\xd8\x01\x01R\aorderId\x12G\n" +
+	"\x0eaccepted_ts_ns\x18\a \x01(\x04R\facceptedTsNs\"\xb6\x02\n" +
+	"\x0fBatchCancelItem\x12%\n" +
+	"\border_id\x18\x01 \x01(\x06B\n" +
+	"\xbaH\x03\xd8\x01\x01\x88\xb5\x18\x02R\aorderId\x12G\n" +
 	"\x0fclient_order_id\x18\x02 \x01(\tB\x1f\xbaH\x1c\xd8\x01\x01r\x17\x18$2\x13^[A-Za-z0-9._:/-]*$R\rclientOrderId\x12\x1b\n" +
 	"\tsymbol_id\x18\x03 \x01(\rR\bsymbolId:\x95\x01\xbaH\x91\x01\x1a\x8e\x01\n" +
-	"\x1ebatch_cancel_item.key_required\x126exactly one of order_id or client_order_id must be set\x1a4(this.order_id > 0u) != (this.client_order_id != \"\")\"\xa5\x02\n" +
+	"\x1ebatch_cancel_item.key_required\x126exactly one of order_id or client_order_id must be set\x1a4(this.order_id > 0u) != (this.client_order_id != \"\")\"\xab\x02\n" +
 	"\x15BatchCancelResultItem\x12I\n" +
-	"\x06status\x18\x01 \x01(\x0e2'.orders.v1.BatchCancelResultItem.StatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\x12\x19\n" +
-	"\border_id\x18\x02 \x01(\x06R\aorderId\x12&\n" +
+	"\x06status\x18\x01 \x01(\x0e2'.orders.v1.BatchCancelResultItem.StatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\x12\x1f\n" +
+	"\border_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12&\n" +
 	"\x0fclient_order_id\x18\x03 \x01(\tR\rclientOrderId\x12\x12\n" +
 	"\x04code\x18\x04 \x01(\tR\x04code\x12,\n" +
 	"\x05error\x18\x05 \x01(\v2\x16.orders.v1.ErrorDetailR\x05error\"<\n" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bACCEPTED\x10\x01\x12\f\n" +
-	"\bREJECTED\x10\x02\"\xd3\x01\n" +
-	"\x18BatchCancelOrdersRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12=\n" +
+	"\bREJECTED\x10\x02\"\xd9\x01\n" +
+	"\x18BatchCancelOrdersRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12=\n" +
 	"\n" +
 	"request_id\x18\x02 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12<\n" +
 	"\x05items\x18\x03 \x03(\v2\x1a.orders.v1.BatchCancelItemB\n" +
@@ -6830,7 +6866,7 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\fPegReference\x12\x1d\n" +
 	"\x19PEG_REFERENCE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bBEST_BID\x10\x01\x12\f\n" +
-	"\bBEST_ASK\x10\x02*\xd4@\n" +
+	"\bBEST_ASK\x10\x02*\xc6A\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12\x1f\n" +
@@ -7040,7 +7076,10 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x16ERROR_CODE_INVALID_PEG\x10\xba\x02\x127\n" +
 	"2ERROR_CODE_TRIGGER_ACTIVATION_PRICE_NOT_MODIFIABLE\x10\xbb\x02\x12&\n" +
 	"!ERROR_CODE_CLIENT_LIST_ID_INVALID\x10\xbe\x02\x12$\n" +
-	"\x1fERROR_CODE_MODIFY_APPLY_EXPIRED\x10\xbf\x02*k\n" +
+	"\x1fERROR_CODE_MODIFY_APPLY_EXPIRED\x10\xbf\x02\x12 \n" +
+	"\x1bERROR_CODE_POV_RATE_INVALID\x10\xbc\x02\x12$\n" +
+	"\x1fERROR_CODE_POV_DURATION_INVALID\x10\xbd\x02\x12(\n" +
+	"#ERROR_CODE_POV_LIMIT_PRICE_REQUIRED\x10\xc0\x02*k\n" +
 	"\x12TriggerPriceSource\x12$\n" +
 	" TRIGGER_PRICE_SOURCE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +

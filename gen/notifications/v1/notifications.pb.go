@@ -2023,9 +2023,9 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\n" +
 	"$notifications/v1/notifications.proto\x12\x10notifications.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\">\n" +
 	"\vErrorDetail\x12/\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x1b.notifications.v1.ErrorCodeR\x04code\"\xee\x05\n" +
-	"\fNotification\x12'\n" +
-	"\x0fnotification_id\x18\x01 \x01(\x06R\x0enotificationId\x126\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x1b.notifications.v1.ErrorCodeR\x04code\"\xf4\x05\n" +
+	"\fNotification\x12-\n" +
+	"\x0fnotification_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x15R\x0enotificationId\x126\n" +
 	"\x04type\x18\x02 \x01(\x0e2\".notifications.v1.NotificationTypeR\x04type\x12B\n" +
 	"\bcategory\x18\x03 \x01(\x0e2&.notifications.v1.NotificationCategoryR\bcategory\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x12\n" +
@@ -2040,9 +2040,9 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x10broker_allowlist\x18\f \x01(\v2'.notifications.v1.BrokerAllowlistNoticeH\x00R\x0fbrokerAllowlist\x12K\n" +
 	"\rtelegram_link\x18\r \x01(\v2$.notifications.v1.TelegramLinkNoticeH\x00R\ftelegramLink\x12R\n" +
 	"\x10admin_key_action\x18\x0e \x01(\v2&.notifications.v1.AdminKeyActionNoticeH\x00R\x0eadminKeyActionB\b\n" +
-	"\x06detail\"\xd7\x02\n" +
-	"\x10PriceAlertNotice\x12\x19\n" +
-	"\balert_id\x18\x01 \x01(\x06R\aalertId\x12\x1b\n" +
+	"\x06detail\"\xdd\x02\n" +
+	"\x10PriceAlertNotice\x12\x1f\n" +
+	"\balert_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x14R\aalertId\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\rR\bsymbolId\x127\n" +
 	"\tdirection\x18\x03 \x01(\x0e2\x19.alerts.v1.AlertDirectionR\tdirection\x12>\n" +
 	"\fprice_source\x18\x04 \x01(\x0e2\x1b.alerts.v1.AlertPriceSourceR\vpriceSource\x12\x1f\n" +
@@ -2053,37 +2053,37 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\vNoticeField\x12\x1f\n" +
 	"\x05label\x18\x01 \x01(\tB\t\xbaH\x06r\x04 \x01(@R\x05label\x12 \n" +
 	"\x05value\x18\x02 \x01(\tB\n" +
-	"\xbaH\ar\x05 \x01(\x80\x02R\x05value\"\xfb\x02\n" +
-	"\x16TelegramApprovalNotice\x12/\n" +
-	"\vapproval_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\xbaH\ar\x05 \x01(\x80\x02R\x05value\"\x83\x03\n" +
+	"\x16TelegramApprovalNotice\x123\n" +
+	"\vapproval_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18#R\n" +
 	"approvalId\x12M\n" +
-	"\x06action\x18\x02 \x01(\x0e2(.notifications.v1.TelegramApprovalActionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06action\x12-\n" +
+	"\x06action\x18\x02 \x01(\x0e2(.notifications.v1.TelegramApprovalActionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06action\x121\n" +
 	"\n" +
-	"account_id\x18\x03 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\taccountId\x12$\n" +
+	"account_id\x18\x03 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\taccountId\x12$\n" +
 	"\asummary\x18\x04 \x01(\tB\n" +
 	"\xbaH\ar\x05 \x01(\x80\x04R\asummary\x12G\n" +
 	"\n" +
 	"parameters\x18\x05 \x03(\v2\x1d.notifications.v1.NoticeFieldB\b\xbaH\x05\x92\x01\x02\x10\x10R\n" +
 	"parameters\x12C\n" +
 	"\vapproved_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\n" +
-	"approvedAt\"\xa5\x03\n" +
+	"approvedAt\"\xb7\x03\n" +
 	"\x15BrokerAllowlistNotice\x12\x16\n" +
-	"\x06broker\x18\x01 \x01(\tR\x06broker\x12(\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06R\x0evaultAccountId\x12\x1b\n" +
-	"\tchange_id\x18\x03 \x01(\x06R\bchangeId\x12<\n" +
+	"\x06broker\x18\x01 \x01(\tR\x06broker\x12.\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12!\n" +
+	"\tchange_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x13R\bchangeId\x12<\n" +
 	"\x05event\x18\x04 \x01(\x0e2&.notifications.v1.BrokerAllowlistEventR\x05event\x12?\n" +
 	"\x06action\x18\x05 \x01(\x0e2'.notifications.v1.BrokerAllowlistActionR\x06action\x120\n" +
 	"\x14destination_chain_id\x18\x06 \x01(\x04R\x12destinationChainId\x12/\n" +
 	"\x13destination_address\x18\a \x01(\tR\x12destinationAddress\x12\x14\n" +
-	"\x05label\x18\b \x01(\tR\x05label\x125\n" +
-	"\x17requested_by_account_id\x18\t \x01(\x06R\x14requestedByAccountId\"\xa3\x02\n" +
-	"\x14AdminKeyActionNotice\x12 \n" +
-	"\fadmin_key_id\x18\x01 \x01(\tR\n" +
+	"\x05label\x18\b \x01(\tR\x05label\x12;\n" +
+	"\x17requested_by_account_id\x18\t \x01(\x06B\x04\x88\xb5\x18\x01R\x14requestedByAccountId\"\xbb\x02\n" +
+	"\x14AdminKeyActionNotice\x12&\n" +
+	"\fadmin_key_id\x18\x01 \x01(\tB\x04\x88\xb5\x18(R\n" +
 	"adminKeyId\x128\n" +
-	"\x06action\x18\x02 \x01(\x0e2 .notifications.v1.AdminKeyActionR\x06action\x12\x15\n" +
-	"\x06key_id\x18\x03 \x01(\tR\x05keyId\x12#\n" +
-	"\rsubaccount_id\x18\x04 \x01(\x06R\fsubaccountId\x12\x1b\n" +
-	"\tpolicy_id\x18\x05 \x01(\x06R\bpolicyId\x12\x1b\n" +
+	"\x06action\x18\x02 \x01(\x0e2 .notifications.v1.AdminKeyActionR\x06action\x12\x1b\n" +
+	"\x06key_id\x18\x03 \x01(\tB\x04\x88\xb5\x18(R\x05keyId\x12)\n" +
+	"\rsubaccount_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12!\n" +
+	"\tpolicy_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId\x12\x1b\n" +
 	"\tsource_ip\x18\x06 \x01(\tR\bsourceIp\x129\n" +
 	"\n" +
 	"changed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\"\xf7\x02\n" +
@@ -2101,9 +2101,9 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"page_token\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\x89\x01\n" +
 	"\x19ListNotificationsResponse\x12D\n" +
 	"\rnotifications\x18\x01 \x03(\v2\x1e.notifications.v1.NotificationR\rnotifications\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"Q\n" +
-	"\x16GetNotificationRequest\x127\n" +
-	"\x0fnotification_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x0enotificationId\"]\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"U\n" +
+	"\x16GetNotificationRequest\x12;\n" +
+	"\x0fnotification_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x15R\x0enotificationId\"]\n" +
 	"\x17GetNotificationResponse\x12B\n" +
 	"\fnotification\x18\x01 \x01(\v2\x1e.notifications.v1.NotificationR\fnotification\"\x1e\n" +
 	"\x1cGetNotificationCountsRequest\"\xb5\x01\n" +
@@ -2115,20 +2115,20 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x1dGetNotificationCountsResponse\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x04R\x05total\x12\x16\n" +
 	"\x06unread\x18\x02 \x01(\x04R\x06unread\x121\n" +
-	"\x05types\x18\x03 \x03(\v2\x1b.notifications.v1.TypeCountR\x05types\"d\n" +
-	"\x1cMarkNotificationsReadRequest\x12D\n" +
-	"\x10notification_ids\x18\x01 \x03(\x06B\x19\xbaH\x16\x92\x01\x13\b\x01\x10d\x18\x01\"\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x0fnotificationIds\"9\n" +
+	"\x05types\x18\x03 \x03(\v2\x1b.notifications.v1.TypeCountR\x05types\"h\n" +
+	"\x1cMarkNotificationsReadRequest\x12H\n" +
+	"\x10notification_ids\x18\x01 \x03(\x06B\x1d\xbaH\x16\x92\x01\x13\b\x01\x10d\x18\x01\"\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x15R\x0fnotificationIds\"9\n" +
 	"\x1dMarkNotificationsReadResponse\x12\x18\n" +
-	"\achanged\x18\x01 \x01(\rR\achanged\"f\n" +
-	"\x1eMarkNotificationsUnreadRequest\x12D\n" +
-	"\x10notification_ids\x18\x01 \x03(\x06B\x19\xbaH\x16\x92\x01\x13\b\x01\x10d\x18\x01\"\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x0fnotificationIds\";\n" +
+	"\achanged\x18\x01 \x01(\rR\achanged\"j\n" +
+	"\x1eMarkNotificationsUnreadRequest\x12H\n" +
+	"\x10notification_ids\x18\x01 \x03(\x06B\x1d\xbaH\x16\x92\x01\x13\b\x01\x10d\x18\x01\"\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x15R\x0fnotificationIds\";\n" +
 	"\x1fMarkNotificationsUnreadResponse\x12\x18\n" +
-	"\achanged\x18\x01 \x01(\rR\achanged\"\xb6\x01\n" +
+	"\achanged\x18\x01 \x01(\rR\achanged\"\xbc\x01\n" +
 	"\x1fMarkAllNotificationsReadRequest\x12[\n" +
 	"\n" +
 	"categories\x18\x01 \x03(\x0e2&.notifications.v1.NotificationCategoryB\x13\xbaH\x10\x92\x01\r\x10\b\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\n" +
-	"categories\x126\n" +
-	"\x17through_notification_id\x18\x02 \x01(\x06R\x15throughNotificationId\"<\n" +
+	"categories\x12<\n" +
+	"\x17through_notification_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x15R\x15throughNotificationId\"<\n" +
 	" MarkAllNotificationsReadResponse\x12\x18\n" +
 	"\achanged\x18\x01 \x01(\x04R\achanged\"M\n" +
 	"\x12TelegramLinkNotice\x127\n" +

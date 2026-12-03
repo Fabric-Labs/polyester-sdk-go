@@ -8284,13 +8284,13 @@ var File_swap_quickswap_v1_quickswap_broker_proto protoreflect.FileDescriptor
 
 const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\n" +
-	"(swap/quickswap/v1/quickswap_broker.proto\x12\x11swap.quickswap.v1\x1a\x1bbuf/validate/validate.proto\x1a%chain/withdraw/v1/auto_withdraw.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\x1a!swap/quickswap/v1/quickswap.proto\x1a\x12swap/v1/swap.proto\"\xdd\x03\n" +
+	"(swap/quickswap/v1/quickswap_broker.proto\x12\x11swap.quickswap.v1\x1a\x1bbuf/validate/validate.proto\x1a%chain/withdraw/v1/auto_withdraw.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\x1a!swap/quickswap/v1/quickswap.proto\x1a\x12swap/v1/swap.proto\"\xe9\x03\n" +
 	"\x06Broker\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabled\x12&\n" +
-	"\x0froot_account_id\x18\x04 \x01(\x06R\rrootAccountId\x127\n" +
-	"\x18default_vault_account_id\x18\x05 \x01(\x06R\x15defaultVaultAccountId\x120\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\x12,\n" +
+	"\x0froot_account_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01R\rrootAccountId\x12=\n" +
+	"\x18default_vault_account_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x01R\x15defaultVaultAccountId\x120\n" +
 	"\x14max_affiliate_vaults\x18\x06 \x01(\rR\x12maxAffiliateVaults\x121\n" +
 	"\x04role\x18\a \x01(\x0e2\x1d.swap.quickswap.v1.BrokerRoleR\x04role\x12\x1b\n" +
 	"\tquote_rps\x18\b \x01(\rR\bquoteRps\x12\x1d\n" +
@@ -8303,41 +8303,41 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\vBrokerUsage\x12-\n" +
 	"\x12unfunded_addresses\x18\x01 \x01(\rR\x11unfundedAddresses\x12*\n" +
 	"\x11creates_last_hour\x18\x02 \x01(\rR\x0fcreatesLastHour\x12)\n" +
-	"\x10affiliate_vaults\x18\x03 \x01(\rR\x0faffiliateVaults\"\xf3\x01\n" +
-	"\x0eAffiliateVault\x12\x1d\n" +
+	"\x10affiliate_vaults\x18\x03 \x01(\rR\x0faffiliateVaults\"\xf9\x01\n" +
+	"\x0eAffiliateVault\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\x06R\taccountId\x12\x14\n" +
+	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x126\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x1e.swap.quickswap.v1.VaultStatusR\x06status\x129\n" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xd7\x02\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xdd\x02\n" +
 	"\tBrokerKey\x12\x15\n" +
 	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x129\n" +
 	"\n" +
-	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x121\n" +
-	"\x15created_by_account_id\x18\x04 \x01(\x06R\x12createdByAccountId\x12!\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x127\n" +
+	"\x15created_by_account_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01R\x12createdByAccountId\x12!\n" +
 	"\frotated_from\x18\x05 \x01(\tR\vrotatedFrom\x129\n" +
 	"\n" +
 	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x129\n" +
 	"\n" +
 	"revoked_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x12\x16\n" +
-	"\x06active\x18\b \x01(\bR\x06active\"\x8c\x01\n" +
-	"\x06Member\x12\x1d\n" +
+	"\x06active\x18\b \x01(\bR\x06active\"\x92\x01\n" +
+	"\x06Member\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\x06R\taccountId\x121\n" +
+	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x121\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x1d.swap.quickswap.v1.BrokerRoleR\x04role\x120\n" +
-	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xad\x02\n" +
-	"\x06Invite\x12\x1b\n" +
-	"\tinvite_id\x18\x01 \x01(\x06R\binviteId\x12\x16\n" +
+	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xbf\x02\n" +
+	"\x06Invite\x12!\n" +
+	"\tinvite_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\tR\binviteId\x12\x16\n" +
 	"\x06broker\x18\x02 \x01(\tR\x06broker\x12.\n" +
-	"\x13broker_display_name\x18\x03 \x01(\tR\x11brokerDisplayName\x12\x1d\n" +
+	"\x13broker_display_name\x18\x03 \x01(\tR\x11brokerDisplayName\x12#\n" +
 	"\n" +
-	"account_id\x18\x04 \x01(\x06R\taccountId\x121\n" +
-	"\x04role\x18\x05 \x01(\x0e2\x1d.swap.quickswap.v1.BrokerRoleR\x04role\x121\n" +
-	"\x15invited_by_account_id\x18\x06 \x01(\x06R\x12invitedByAccountId\x129\n" +
+	"account_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x121\n" +
+	"\x04role\x18\x05 \x01(\x0e2\x1d.swap.quickswap.v1.BrokerRoleR\x04role\x127\n" +
+	"\x15invited_by_account_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x01R\x12invitedByAccountId\x129\n" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x87\x01\n" +
 	"\n" +
@@ -8353,9 +8353,9 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x14ListMyBrokersRequest\"\x8d\x01\n" +
 	"\x15ListMyBrokersResponse\x12?\n" +
 	"\vmemberships\x18\x01 \x03(\v2\x1d.swap.quickswap.v1.MembershipR\vmemberships\x123\n" +
-	"\ainvites\x18\x02 \x03(\v2\x19.swap.quickswap.v1.InviteR\ainvites\"]\n" +
-	"\x16RespondToInviteRequest\x12+\n" +
-	"\tinvite_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\binviteId\x12\x16\n" +
+	"\ainvites\x18\x02 \x03(\v2\x19.swap.quickswap.v1.InviteR\ainvites\"a\n" +
+	"\x16RespondToInviteRequest\x12/\n" +
+	"\tinvite_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\tR\binviteId\x12\x16\n" +
 	"\x06accept\x18\x02 \x01(\bR\x06accept\"X\n" +
 	"\x17RespondToInviteResponse\x12=\n" +
 	"\n" +
@@ -8365,31 +8365,31 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\"\x7f\n" +
 	"\x13ListMembersResponse\x123\n" +
 	"\amembers\x18\x01 \x03(\v2\x19.swap.quickswap.v1.MemberR\amembers\x123\n" +
-	"\ainvites\x18\x02 \x03(\v2\x19.swap.quickswap.v1.InviteR\ainvites\"\xc1\x01\n" +
+	"\ainvites\x18\x02 \x03(\v2\x19.swap.quickswap.v1.InviteR\ainvites\"\xc5\x01\n" +
 	"\x13InviteMemberRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12-\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x121\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\taccountId\x12@\n" +
+	"account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\taccountId\x12@\n" +
 	"\x04role\x18\x03 \x01(\x0e2\x1d.swap.quickswap.v1.BrokerRoleB\r\xbaH\n" +
 	"\xc8\x01\x01\x82\x01\x04\x10\x01 \x01R\x04role\"I\n" +
 	"\x14InviteMemberResponse\x121\n" +
-	"\x06invite\x18\x01 \x01(\v2\x19.swap.quickswap.v1.InviteR\x06invite\"\xc2\x01\n" +
+	"\x06invite\x18\x01 \x01(\v2\x19.swap.quickswap.v1.InviteR\x06invite\"\xc6\x01\n" +
 	"\x14SetMemberRoleRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12-\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x121\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\taccountId\x12@\n" +
+	"account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\taccountId\x12@\n" +
 	"\x04role\x18\x03 \x01(\x0e2\x1d.swap.quickswap.v1.BrokerRoleB\r\xbaH\n" +
 	"\xc8\x01\x01\x82\x01\x04\x10\x01 \x01R\x04role\"\x17\n" +
-	"\x15SetMemberRoleResponse\"\x7f\n" +
+	"\x15SetMemberRoleResponse\"\x83\x01\n" +
 	"\x13RemoveMemberRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12-\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x121\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\taccountId\"\x16\n" +
-	"\x14RemoveMemberResponse\"\x84\x01\n" +
+	"account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\taccountId\"\x16\n" +
+	"\x14RemoveMemberResponse\"\x88\x01\n" +
 	"\x18TransferOwnershipRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12-\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x121\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\taccountId\"\x1b\n" +
+	"account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\taccountId\"\x1b\n" +
 	"\x19TransferOwnershipResponse\"\x95\x01\n" +
 	"\x0fListKeysRequest\x129\n" +
 	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12\x1e\n" +
@@ -8432,22 +8432,22 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18@R\tpageToken\"w\n" +
 	"\x12ListVaultsResponse\x129\n" +
 	"\x06vaults\x18\x01 \x03(\v2!.swap.quickswap.v1.AffiliateVaultR\x06vaults\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"{\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x7f\n" +
 	"\x0fGetVaultRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12-\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x121\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\taccountId\"K\n" +
+	"account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\taccountId\"K\n" +
 	"\x10GetVaultResponse\x127\n" +
-	"\x05vault\x18\x01 \x01(\v2!.swap.quickswap.v1.AffiliateVaultR\x05vault\"\xc6\x01\n" +
+	"\x05vault\x18\x01 \x01(\v2!.swap.quickswap.v1.AffiliateVaultR\x05vault\"\xca\x01\n" +
 	"\x15SetVaultStatusRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12-\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x121\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\taccountId\x12C\n" +
+	"account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\taccountId\x12C\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x1e.swap.quickswap.v1.VaultStatusB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06status\"Q\n" +
 	"\x16SetVaultStatusResponse\x127\n" +
-	"\x05vault\x18\x01 \x01(\v2!.swap.quickswap.v1.AffiliateVaultR\x05vault\"\xb4\x05\n" +
-	"\x10QuickSwapSummary\x12\x17\n" +
-	"\aswap_id\x18\x01 \x01(\x06R\x06swapId\x12'\n" +
+	"\x05vault\x18\x01 \x01(\v2!.swap.quickswap.v1.AffiliateVaultR\x05vault\"\xba\x05\n" +
+	"\x10QuickSwapSummary\x12\x1d\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12:\n" +
 	"\x06status\x18\x03 \x01(\x0e2\".swap.quickswap.v1.QuickSwapStatusR\x06status\x12:\n" +
 	"\x06reason\x18\x04 \x01(\x0e2\".swap.quickswap.v1.QuickSwapReasonR\x06reason\x12\x1f\n" +
@@ -8462,16 +8462,16 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"updated_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12N\n" +
 	"\x13deposited_value_usd\x18\v \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x11depositedValueUsd\x12N\n" +
-	"\x13delivered_value_usd\x18\f \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x11deliveredValueUsd\"\x8f\x01\n" +
+	"\x13delivered_value_usd\x18\f \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x11deliveredValueUsd\"\x93\x01\n" +
 	")QuickSwapBrokerServiceGetQuickSwapRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12'\n" +
-	"\aswap_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x06swapId\"i\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12+\n" +
+	"\aswap_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x0eR\x06swapId\"i\n" +
 	"*QuickSwapBrokerServiceGetQuickSwapResponse\x12;\n" +
 	"\n" +
-	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xa8\x04\n" +
+	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xae\x04\n" +
 	"\x15ListQuickSwapsRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12(\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06R\x0evaultAccountId\x12Q\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12.\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12Q\n" +
 	"\bstatuses\x18\x03 \x03(\x0e2\".swap.quickswap.v1.QuickSwapStatusB\x11\xbaH\x0e\x92\x01\v\x10\x10\"\a\x82\x01\x04\x10\x01 \x00R\bstatuses\x129\n" +
 	"\n" +
 	"start_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
@@ -8483,17 +8483,17 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x16ListQuickSwapsResponse\x12D\n" +
 	"\vquick_swaps\x18\x01 \x03(\v2#.swap.quickswap.v1.QuickSwapSummaryR\n" +
 	"quickSwaps\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x8a\x04\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x90\x04\n" +
 	"\x13GetFeeTotalsRequest\x129\n" +
 	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12L\n" +
 	"\bgroup_by\x18\x02 \x01(\x0e2$.swap.quickswap.v1.FeeTotalsGroupingB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\agroupBy\x12A\n" +
 	"\n" +
 	"start_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tstartTime\x12=\n" +
-	"\bend_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\aendTime\x12(\n" +
-	"\x10vault_account_id\x18\x05 \x01(\x06R\x0evaultAccountId:\xbd\x01\xbaH\xb9\x01\x1a\xb6\x01\n" +
-	"\x1dget_fee_totals_request.window\x12<end_time must be after start_time and at most 366 days later\x1aWthis.end_time > this.start_time && this.end_time - this.start_time <= duration('8784h')\"\xc9\x02\n" +
-	"\bFeeTotal\x12(\n" +
-	"\x10vault_account_id\x18\x01 \x01(\x06R\x0evaultAccountId\x12=\n" +
+	"\bend_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\aendTime\x12.\n" +
+	"\x10vault_account_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId:\xbd\x01\xbaH\xb9\x01\x1a\xb6\x01\n" +
+	"\x1dget_fee_totals_request.window\x12<end_time must be after start_time and at most 366 days later\x1aWthis.end_time > this.start_time && this.end_time - this.start_time <= duration('8784h')\"\xcf\x02\n" +
+	"\bFeeTotal\x12.\n" +
+	"\x10vault_account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12=\n" +
 	"\fperiod_start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vperiodStart\x12\x19\n" +
 	"\basset_id\x18\x03 \x01(\rR\aassetId\x126\n" +
 	"\x06amount\x18\x04 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x06amount\x12\x1d\n" +
@@ -8506,7 +8506,7 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\n" +
 	"StatsRoute\x123\n" +
 	"\x16source_zipped_asset_id\x18\x01 \x01(\rR\x13sourceZippedAssetId\x12=\n" +
-	"\x1bdestination_zipped_asset_id\x18\x02 \x01(\rR\x18destinationZippedAssetId\"\xf8\t\n" +
+	"\x1bdestination_zipped_asset_id\x18\x02 \x01(\rR\x18destinationZippedAssetId\"\xfe\t\n" +
 	"\x15GetBrokerStatsRequest\x129\n" +
 	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12F\n" +
 	"\bgroup_by\x18\x02 \x01(\x0e2\x1e.swap.quickswap.v1.StatsPeriodB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\agroupBy\x12A\n" +
@@ -8514,8 +8514,8 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"start_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tstartTime\x12=\n" +
 	"\bend_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\aendTime\x12I\n" +
 	"\tbreakdown\x18\x05 \x01(\x0e2!.swap.quickswap.v1.StatsBreakdownB\b\xbaH\x05\x82\x01\x02\x10\x01R\tbreakdown\x125\n" +
-	"\x05route\x18\x06 \x01(\v2\x1d.swap.quickswap.v1.StatsRouteH\x00R\x05route\x12*\n" +
-	"\x10vault_account_id\x18\a \x01(\x06H\x00R\x0evaultAccountId\x125\n" +
+	"\x05route\x18\x06 \x01(\v2\x1d.swap.quickswap.v1.StatsRouteH\x00R\x05route\x120\n" +
+	"\x10vault_account_id\x18\a \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\x0evaultAccountId\x125\n" +
 	"\x16source_zipped_asset_id\x18\b \x01(\rH\x00R\x13sourceZippedAssetId\x12?\n" +
 	"\x1bdestination_zipped_asset_id\x18\t \x01(\rH\x00R\x18destinationZippedAssetId\x12#\n" +
 	"\rinclude_cells\x18\n" +
@@ -8542,11 +8542,11 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x11affiliate_fee_usd\x18\b \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0faffiliateFeeUsd\x12H\n" +
 	"\x10referral_fee_usd\x18\t \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0ereferralFeeUsd\x12%\n" +
 	"\x0eunvalued_count\x18\n" +
-	" \x01(\x04R\runvaluedCount\"\xdb\v\n" +
+	" \x01(\x04R\runvaluedCount\"\xe1\v\n" +
 	"\x11BrokerStatsSeries\x12\x18\n" +
 	"\x06totals\x18\x01 \x01(\bH\x00R\x06totals\x125\n" +
-	"\x05route\x18\x02 \x01(\v2\x1d.swap.quickswap.v1.StatsRouteH\x00R\x05route\x12*\n" +
-	"\x10vault_account_id\x18\x03 \x01(\x06H\x00R\x0evaultAccountId\x125\n" +
+	"\x05route\x18\x02 \x01(\v2\x1d.swap.quickswap.v1.StatsRouteH\x00R\x05route\x120\n" +
+	"\x10vault_account_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\x0evaultAccountId\x125\n" +
 	"\x16source_zipped_asset_id\x18\x04 \x01(\rH\x00R\x13sourceZippedAssetId\x12?\n" +
 	"\x1bdestination_zipped_asset_id\x18\x05 \x01(\rH\x00R\x18destinationZippedAssetId\x12\x18\n" +
 	"\x06others\x18\x06 \x01(\bH\x00R\x06others\x12#\n" +
@@ -8589,19 +8589,19 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x06points\x18\x03 \x01(\rR\x06points\x12\x1f\n" +
 	"\fas_of_ts_sec\x18\x04 \x01(\aR\tasOfTsSec\x12\x1b\n" +
 	"\tasset_ids\x18\x05 \x03(\rR\bassetIds\x12<\n" +
-	"\x06series\x18\x06 \x03(\v2$.swap.quickswap.v1.BrokerStatsSeriesR\x06series\"\xc8\x01\n" +
+	"\x06series\x18\x06 \x03(\v2$.swap.quickswap.v1.BrokerStatsSeriesR\x06series\"\xce\x01\n" +
 	"\x18ListVaultBalancesRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12(\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06R\x0evaultAccountId\x12\x1e\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12.\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12\x1e\n" +
 	"\x05limit\x18\x03 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\tpageToken\"\xb1\x01\n" +
 	"\x11VaultAssetBalance\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x126\n" +
 	"\x06amount\x18\x02 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x06amount\x12I\n" +
-	"\x10pending_outgoing\x18\x03 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0fpendingOutgoing\"\xa7\x01\n" +
-	"\fVaultBalance\x12(\n" +
-	"\x10vault_account_id\x18\x01 \x01(\x06R\x0evaultAccountId\x12<\n" +
+	"\x10pending_outgoing\x18\x03 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0fpendingOutgoing\"\xad\x01\n" +
+	"\fVaultBalance\x12.\n" +
+	"\x10vault_account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12<\n" +
 	"\x06assets\x18\x02 \x03(\v2$.swap.quickswap.v1.VaultAssetBalanceR\x06assets\x12/\n" +
 	"\x05as_of\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\"|\n" +
 	"\x19ListVaultBalancesResponse\x127\n" +
@@ -8622,10 +8622,10 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	" \x01(\tR\x06txHash\x12N\n" +
 	"\x13charged_network_fee\x18\v \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x11chargedNetworkFee\x124\n" +
 	"\x05close\x18\f \x01(\x0e2\x1e.swap.quickswap.v1.PayoutCloseR\x05close\x12G\n" +
-	"\x0frefunded_amount\x18\r \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0erefundedAmount\"\xec\x04\n" +
-	"\x06Payout\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\x06R\x05runId\x12(\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06R\x0evaultAccountId\x127\n" +
+	"\x0frefunded_amount\x18\r \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0erefundedAmount\"\xf8\x04\n" +
+	"\x06Payout\x12\x1b\n" +
+	"\x06run_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x11R\x05runId\x12.\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x127\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x1f.swap.quickswap.v1.PayoutStatusR\x06status\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x124\n" +
 	"\x05stage\x18\x05 \x01(\x0e2\x1e.swap.quickswap.v1.PayoutStageR\x05stage\x12!\n" +
@@ -8638,12 +8638,12 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\rmin_usd_value\x18\n" +
 	" \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\vminUsdValue\x123\n" +
 	"\x05steps\x18\v \x03(\v2\x1d.swap.quickswap.v1.PayoutStepR\x05steps\x12E\n" +
-	"\vconversions\x18\f \x03(\v2#.swap.quickswap.v1.PayoutConversionR\vconversions\"\xda\x04\n" +
+	"\vconversions\x18\f \x03(\v2#.swap.quickswap.v1.PayoutConversionR\vconversions\"\xe0\x04\n" +
 	"\x10PayoutConversion\x12&\n" +
 	"\x0fsource_asset_id\x18\x01 \x01(\rR\rsourceAssetId\x12&\n" +
 	"\x0fpayout_asset_id\x18\x02 \x01(\rR\rpayoutAssetId\x126\n" +
-	"\x06amount\x18\x03 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x06amount\x12\x17\n" +
-	"\aswap_id\x18\x04 \x01(\x06R\x06swapId\x120\n" +
+	"\x06amount\x18\x03 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x06amount\x12\x1d\n" +
+	"\aswap_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x0fR\x06swapId\x120\n" +
 	"\texecution\x18\x05 \x01(\v2\x12.swap.v1.ExecutionR\texecution\x12+\n" +
 	"\x06status\x18\x06 \x01(\x0e2\x13.swap.v1.SwapStatusR\x06status\x12+\n" +
 	"\x06reason\x18\a \x01(\x0e2\x13.swap.v1.SwapReasonR\x06reason\x12\x1f\n" +
@@ -8654,10 +8654,10 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	" \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\runspentAmount\x12G\n" +
 	"\x0freceived_amount\x18\v \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0ereceivedAmount\x12\x1f\n" +
 	"\vskip_reason\x18\f \x01(\tR\n" +
-	"skipReason\"\x9e\x04\n" +
+	"skipReason\"\xa4\x04\n" +
 	"\x12ListPayoutsRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12(\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06R\x0evaultAccountId\x12N\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12.\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12N\n" +
 	"\bstatuses\x18\x03 \x03(\x0e2\x1f.swap.quickswap.v1.PayoutStatusB\x11\xbaH\x0e\x92\x01\v\x10\x06\"\a\x82\x01\x04\x10\x01 \x00R\bstatuses\x129\n" +
 	"\n" +
 	"start_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
@@ -8668,10 +8668,10 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x1blist_payouts_request.window\x12!end_time must be after start_time\x1aO!has(this.start_time) || !has(this.end_time) || this.end_time > this.start_time\"r\n" +
 	"\x13ListPayoutsResponse\x123\n" +
 	"\apayouts\x18\x01 \x03(\v2\x19.swap.quickswap.v1.PayoutR\apayouts\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"t\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"x\n" +
 	"\x10GetPayoutRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12%\n" +
-	"\x06run_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x05runId\"F\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12)\n" +
+	"\x06run_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x11R\x05runId\"F\n" +
 	"\x11GetPayoutResponse\x121\n" +
 	"\x06payout\x18\x01 \x01(\v2\x19.swap.quickswap.v1.PayoutR\x06payout\"\xdd\x06\n" +
 	"\x13UpcomingPayoutAsset\x12\x19\n" +
@@ -8700,9 +8700,9 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x10price_impact_bps\x18\x04 \x01(\rR\x0epriceImpactBps\x120\n" +
 	"\texecution\x18\x05 \x01(\v2\x12.swap.v1.ExecutionR\texecution\x12\x1f\n" +
 	"\vskip_reason\x18\x06 \x01(\tR\n" +
-	"skipReason\"\xdc\x03\n" +
-	"\x0eUpcomingPayout\x12(\n" +
-	"\x10vault_account_id\x18\x01 \x01(\x06R\x0evaultAccountId\x12D\n" +
+	"skipReason\"\xe2\x03\n" +
+	"\x0eUpcomingPayout\x12.\n" +
+	"\x10vault_account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12D\n" +
 	"\x06status\x18\x02 \x01(\x0e2,.chain.withdraw.v1.AutoWithdrawPreviewStatusR\x06status\x12:\n" +
 	"\vnext_run_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tnextRunAt\x12!\n" +
 	"\frule_version\x18\x04 \x01(\rR\vruleVersion\x12:\n" +
@@ -8710,10 +8710,10 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\rmin_usd_value\x18\x06 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\vminUsdValue\x12>\n" +
 	"\x06assets\x18\a \x03(\v2&.swap.quickswap.v1.UpcomingPayoutAssetR\x06assets\x12;\n" +
 	"\vcomputed_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"computedAt\"\xca\x01\n" +
+	"computedAt\"\xd0\x01\n" +
 	"\x1aListUpcomingPayoutsRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12(\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06R\x0evaultAccountId\x12\x1e\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12.\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12\x1e\n" +
 	"\x05limit\x18\x03 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\tpageToken\"\x93\x01\n" +
@@ -8733,9 +8733,9 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	" estimated_network_fee_sampled_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x1cestimatedNetworkFeeSampledAt\"n\n" +
 	"\x17AssetWithoutDestination\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x128\n" +
-	"\abalance\x18\x02 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\abalance\"\x97\x05\n" +
-	"\x0fVaultPayoutRule\x12(\n" +
-	"\x10vault_account_id\x18\x01 \x01(\x06R\x0evaultAccountId\x12!\n" +
+	"\abalance\x18\x02 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\abalance\"\x9d\x05\n" +
+	"\x0fVaultPayoutRule\x12.\n" +
+	"\x10vault_account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12!\n" +
 	"\frule_version\x18\x02 \x01(\rR\vruleVersion\x12\x18\n" +
 	"\aenabled\x18\x03 \x01(\bR\aenabled\x12C\n" +
 	"\bschedule\x18\x04 \x01(\v2'.chain.withdraw.v1.AutoWithdrawScheduleR\bschedule\x12L\n" +
@@ -8747,19 +8747,19 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x1aassets_without_destination\x18\t \x03(\v2*.swap.quickswap.v1.AssetWithoutDestinationR\x18assetsWithoutDestination\x12&\n" +
 	"\x0fpayout_asset_id\x18\n" +
 	" \x01(\rR\rpayoutAssetId\x12=\n" +
-	"\x1bconversion_twap_duration_ms\x18\v \x01(\x04R\x18conversionTwapDurationMs\"\xcb\x01\n" +
+	"\x1bconversion_twap_duration_ms\x18\v \x01(\x04R\x18conversionTwapDurationMs\"\xd1\x01\n" +
 	"\x1bListVaultPayoutRulesRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12(\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06R\x0evaultAccountId\x12\x1e\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12.\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12\x1e\n" +
 	"\x05limit\x18\x03 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\tpageToken\"\x80\x01\n" +
 	"\x1cListVaultPayoutRulesResponse\x128\n" +
 	"\x05rules\x18\x01 \x03(\v2\".swap.quickswap.v1.VaultPayoutRuleR\x05rules\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xe3\x04\n" +
-	"\x14VaultLedgerFeeCredit\x12\x1b\n" +
-	"\tcredit_id\x18\x01 \x01(\x06R\bcreditId\x12\x17\n" +
-	"\aswap_id\x18\x02 \x01(\x06R\x06swapId\x125\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xef\x04\n" +
+	"\x14VaultLedgerFeeCredit\x12!\n" +
+	"\tcredit_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x12R\bcreditId\x12\x1d\n" +
+	"\aswap_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x125\n" +
 	"\bfee_kind\x18\x03 \x01(\x0e2\x1a.swap.quickswap.v1.FeeKindR\afeeKind\x12\x1c\n" +
 	"\afee_bps\x18\x04 \x01(\rH\x00R\x06feeBps\x88\x01\x01\x123\n" +
 	"\x16source_zipped_asset_id\x18\x05 \x01(\rR\x13sourceZippedAssetId\x12=\n" +
@@ -8770,9 +8770,9 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x12destination_amount\x18\n" +
 	" \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x11destinationAmountB\n" +
 	"\n" +
-	"\b_fee_bps\"\xc9\x03\n" +
-	"\x16VaultLedgerPayoutDebit\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\x06R\x05runId\x12D\n" +
+	"\b_fee_bps\"\xcf\x03\n" +
+	"\x16VaultLedgerPayoutDebit\x12\x1b\n" +
+	"\x06run_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x11R\x05runId\x12D\n" +
 	"\rpayout_status\x18\x02 \x01(\x0e2\x1f.swap.quickswap.v1.PayoutStatusR\fpayoutStatus\x120\n" +
 	"\x14destination_chain_id\x18\x03 \x01(\x04R\x12destinationChainId\x12/\n" +
 	"\x13destination_address\x18\x04 \x01(\tR\x12destinationAddress\x12\x17\n" +
@@ -8780,24 +8780,24 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x05state\x18\x06 \x01(\x0e2\".swap.quickswap.v1.PayoutStepStateR\x05state\x12\x16\n" +
 	"\x06reason\x18\a \x01(\tR\x06reason\x124\n" +
 	"\x05close\x18\b \x01(\x0e2\x1e.swap.quickswap.v1.PayoutCloseR\x05close\x12N\n" +
-	"\x13charged_network_fee\x18\t \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x11chargedNetworkFee\"0\n" +
-	"\x17VaultLedgerPayoutRefund\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\x06R\x05runId\"\x80\x04\n" +
+	"\x13charged_network_fee\x18\t \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x11chargedNetworkFee\"6\n" +
+	"\x17VaultLedgerPayoutRefund\x12\x1b\n" +
+	"\x06run_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x11R\x05runId\"\x86\x04\n" +
 	"\x10VaultLedgerEntry\x12;\n" +
 	"\x04kind\x18\x01 \x01(\x0e2'.swap.quickswap.v1.VaultLedgerEntryKindR\x04kind\x12;\n" +
 	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"occurredAt\x12(\n" +
-	"\x10vault_account_id\x18\x03 \x01(\x06R\x0evaultAccountId\x12\x19\n" +
+	"occurredAt\x12.\n" +
+	"\x10vault_account_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12\x19\n" +
 	"\basset_id\x18\x04 \x01(\rR\aassetId\x126\n" +
 	"\x06amount\x18\x05 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x06amount\x12H\n" +
 	"\n" +
 	"fee_credit\x18\x06 \x01(\v2'.swap.quickswap.v1.VaultLedgerFeeCreditH\x00R\tfeeCredit\x12N\n" +
 	"\fpayout_debit\x18\a \x01(\v2).swap.quickswap.v1.VaultLedgerPayoutDebitH\x00R\vpayoutDebit\x12Q\n" +
 	"\rpayout_refund\x18\b \x01(\v2*.swap.quickswap.v1.VaultLedgerPayoutRefundH\x00R\fpayoutRefundB\b\n" +
-	"\x06detail\"\xd7\x03\n" +
+	"\x06detail\"\xdd\x03\n" +
 	"\x16ListVaultLedgerRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12(\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06R\x0evaultAccountId\x129\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12.\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x129\n" +
 	"\n" +
 	"start_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
 	"\bend_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12\x1d\n" +
@@ -8807,49 +8807,49 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	" list_vault_ledger_request.window\x12!end_time must be after start_time\x1aO!has(this.start_time) || !has(this.end_time) || this.end_time > this.start_time\"\x80\x01\n" +
 	"\x17ListVaultLedgerResponse\x12=\n" +
 	"\aentries\x18\x01 \x03(\v2#.swap.quickswap.v1.VaultLedgerEntryR\aentries\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x8b\x03\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x91\x03\n" +
 	"\x13VaultAllowlistEntry\x120\n" +
 	"\x14destination_chain_id\x18\x01 \x01(\x04R\x12destinationChainId\x12/\n" +
 	"\x13destination_address\x18\x02 \x01(\tR\x12destinationAddress\x12\x14\n" +
-	"\x05label\x18\x03 \x01(\tR\x05label\x121\n" +
-	"\x15created_by_account_id\x18\x04 \x01(\x06R\x12createdByAccountId\x127\n" +
+	"\x05label\x18\x03 \x01(\tR\x05label\x127\n" +
+	"\x15created_by_account_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01R\x12createdByAccountId\x127\n" +
 	"\tlisted_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\blistedAt\x12=\n" +
 	"\fpayable_from\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vpayableFrom\x12!\n" +
 	"\fcooling_down\x18\a \x01(\bR\vcoolingDown\x12-\n" +
-	"\x13used_by_payout_rule\x18\b \x01(\bR\x10usedByPayoutRule\"\x83\x05\n" +
-	"\x14VaultAllowlistChange\x12\x1b\n" +
-	"\tchange_id\x18\x01 \x01(\x06R\bchangeId\x12(\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06R\x0evaultAccountId\x12:\n" +
+	"\x13used_by_payout_rule\x18\b \x01(\bR\x10usedByPayoutRule\"\x95\x05\n" +
+	"\x14VaultAllowlistChange\x12!\n" +
+	"\tchange_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x13R\bchangeId\x12.\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12:\n" +
 	"\x06action\x18\x03 \x01(\x0e2\".swap.quickswap.v1.AllowlistActionR\x06action\x120\n" +
 	"\x14destination_chain_id\x18\x04 \x01(\x04R\x12destinationChainId\x12/\n" +
 	"\x13destination_address\x18\x05 \x01(\tR\x12destinationAddress\x12\x14\n" +
-	"\x05label\x18\x06 \x01(\tR\x05label\x125\n" +
-	"\x17requested_by_account_id\x18\a \x01(\x06R\x14requestedByAccountId\x12=\n" +
+	"\x05label\x18\x06 \x01(\tR\x05label\x12;\n" +
+	"\x17requested_by_account_id\x18\a \x01(\x06B\x04\x88\xb5\x18\x01R\x14requestedByAccountId\x12=\n" +
 	"\frequested_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vrequestedAt\x129\n" +
 	"\n" +
 	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12@\n" +
 	"\x06status\x18\n" +
 	" \x01(\x0e2(.swap.quickswap.v1.AllowlistChangeStatusR\x06status\x12C\n" +
 	"\afailure\x18\v \x01(\x0e2).swap.quickswap.v1.AllowlistChangeFailureR\afailure\x127\n" +
-	"\tclosed_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\bclosedAt\"\xcd\x01\n" +
+	"\tclosed_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\bclosedAt\"\xd1\x01\n" +
 	"\x19ListVaultAllowlistRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x128\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x0evaultAccountId\x12;\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12<\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\x0evaultAccountId\x12;\n" +
 	"\x14destination_chain_id\x18\x03 \x01(\x04B\t\xbaH\x062\x04\x18\xff\xff\x03R\x12destinationChainId\"^\n" +
 	"\x1aListVaultAllowlistResponse\x12@\n" +
-	"\aentries\x18\x01 \x03(\v2&.swap.quickswap.v1.VaultAllowlistEntryR\aentries\"\xdf\x01\n" +
+	"\aentries\x18\x01 \x03(\v2&.swap.quickswap.v1.VaultAllowlistEntryR\aentries\"\xe3\x01\n" +
 	" ListVaultAllowlistChangesRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x128\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x0evaultAccountId\x12\x1d\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12<\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\x0evaultAccountId\x12\x1d\n" +
 	"\x05limit\x18\x03 \x01(\rB\a\xbaH\x04*\x02\x18dR\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\tpageToken\"\x8e\x01\n" +
 	"!ListVaultAllowlistChangesResponse\x12A\n" +
 	"\achanges\x18\x01 \x03(\v2'.swap.quickswap.v1.VaultAllowlistChangeR\achanges\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xac\x04\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xb0\x04\n" +
 	"\"RequestVaultAllowlistChangeRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x128\n" +
-	"\x10vault_account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x0evaultAccountId\x12G\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12<\n" +
+	"\x10vault_account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\x0evaultAccountId\x12G\n" +
 	"\x06action\x18\x03 \x01(\x0e2\".swap.quickswap.v1.AllowlistActionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06action\x12=\n" +
 	"\x14destination_chain_id\x18\x04 \x01(\x04B\v\xbaH\b2\x06\x18\xff\xff\x03 \x00R\x12destinationChainId\x12;\n" +
 	"\x13destination_address\x18\x05 \x01(\tB\n" +

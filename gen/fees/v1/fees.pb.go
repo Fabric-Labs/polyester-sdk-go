@@ -608,9 +608,9 @@ const file_fees_v1_fees_proto_rawDesc = "" +
 	"allMarkets\x12I\n" +
 	"\x0eeffective_from\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\reffectiveFrom\x12B\n" +
 	"\feffective_to\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\veffectiveTo\x88\x01\x01B\x0f\n" +
-	"\r_effective_to\"\x93\x01\n" +
-	"\x16GetSpotFeeRatesRequest\x128\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\fsubaccountId\x88\x01\x01\x12-\n" +
+	"\r_effective_to\"\x97\x01\n" +
+	"\x16GetSpotFeeRatesRequest\x12<\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12-\n" +
 	"\tsymbol_id\x18\x02 \x03(\rB\x10\xbaH\r\x92\x01\n" +
 	"\x10d\x18\x01\"\x04*\x02 \x00R\bsymbolIdB\x10\n" +
 	"\x0e_subaccount_id\"L\n" +

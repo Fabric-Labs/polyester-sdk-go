@@ -1668,11 +1668,11 @@ var File_transfer_v1_internal_transfer_proto protoreflect.FileDescriptor
 
 const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\n" +
-	"#transfer/v1/internal_transfer.proto\x12\vtransfer.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xfb\x03\n" +
-	"\x1dCreateInternalTransferRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12F\n" +
-	"\x16destination_account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\x14destinationAccountId\x12L\n" +
-	"\x19destination_subaccount_id\x18\x03 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\x17destinationSubaccountId\x12W\n" +
+	"#transfer/v1/internal_transfer.proto\x12\vtransfer.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\x87\x04\n" +
+	"\x1dCreateInternalTransferRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12J\n" +
+	"\x16destination_account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\x14destinationAccountId\x12P\n" +
+	"\x19destination_subaccount_id\x18\x03 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\x17destinationSubaccountId\x12W\n" +
 	"!destination_smart_account_address\x18\x04 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\x01H\x00R\x1edestinationSmartAccountAddress\x12%\n" +
 	"\basset_id\x18\x05 \x01(\rB\n" +
@@ -1680,17 +1680,17 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\n" +
 	"amount_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128B\x06\xbaH\x03\xc8\x01\x01R\tamountE18\x126\n" +
 	"\x0fidempotency_key\x18\a \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01\x18\x80\x01R\x0eidempotencyKeyB\x14\n" +
-	"\vdestination\x12\x05\xbaH\x02\b\x01\"\xb0\x01\n" +
-	"\x13ResolvedDestination\x123\n" +
-	"\x16root_account_public_id\x18\x01 \x01(\tR\x13rootAccountPublicId\x120\n" +
-	"\x14subaccount_public_id\x18\x02 \x01(\tR\x12subaccountPublicId\x122\n" +
+	"\vdestination\x12\x05\xbaH\x02\b\x01\"\xbc\x01\n" +
+	"\x13ResolvedDestination\x129\n" +
+	"\x16root_account_public_id\x18\x01 \x01(\tB\x04\x88\xb5\x18\x01R\x13rootAccountPublicId\x126\n" +
+	"\x14subaccount_public_id\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x12subaccountPublicId\x122\n" +
 	"\x15smart_account_address\x18\x03 \x01(\tR\x13smartAccountAddress\"9\n" +
 	"\vErrorDetail\x12*\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x16.transfer.v1.ErrorCodeR\x04code\"\xb5\x03\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x16.transfer.v1.ErrorCodeR\x04code\"\xc1\x03\n" +
 	"\x1eCreateInternalTransferResponse\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1f\n" +
-	"\vtransfer_id\x18\x02 \x01(\tR\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12%\n" +
+	"\vtransfer_id\x18\x02 \x01(\tB\x04\x88\xb5\x18\x06R\n" +
 	"transferId\x12)\n" +
 	"\x11accepted_at_ts_ns\x18\x03 \x01(\x04R\x0eacceptedAtTsNs\x12\x19\n" +
 	"\basset_id\x18\x04 \x01(\rR\aassetId\x12\x1d\n" +
@@ -1701,13 +1701,13 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\n" +
 	"amount_e18\x18\a \x01(\v2\x17.polyester.type.v1.U128R\tamountE18\x12B\n" +
 	"\vdestination\x18\b \x01(\v2 .transfer.v1.ResolvedDestinationR\vdestination\x12;\n" +
-	"\x06status\x18\t \x01(\x0e2#.transfer.v1.InternalTransferStatusR\x06status\x12\x17\n" +
+	"\x06status\x18\t \x01(\x0e2#.transfer.v1.InternalTransferStatusR\x06status\x12\x1d\n" +
 	"\aflow_id\x18\n" +
-	" \x01(\tR\x06flowId\"\xbe\x03\n" +
-	"\x18InternalTransferBatchLeg\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12F\n" +
-	"\x16destination_account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\x14destinationAccountId\x12L\n" +
-	"\x19destination_subaccount_id\x18\x03 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\x17destinationSubaccountId\x12W\n" +
+	" \x01(\tB\x04\x88\xb5\x18'R\x06flowId\"\xca\x03\n" +
+	"\x18InternalTransferBatchLeg\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12J\n" +
+	"\x16destination_account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\x14destinationAccountId\x12P\n" +
+	"\x19destination_subaccount_id\x18\x03 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\x17destinationSubaccountId\x12W\n" +
 	"!destination_smart_account_address\x18\x04 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\x01H\x00R\x1edestinationSmartAccountAddress\x12%\n" +
 	"\basset_id\x18\x05 \x01(\rB\n" +
@@ -1717,13 +1717,13 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\vdestination\x12\x05\xbaH\x02\b\x01\"\xa2\x01\n" +
 	"#BatchCreateInternalTransfersRequest\x12C\n" +
 	"\x04legs\x18\x01 \x03(\v2%.transfer.v1.InternalTransferBatchLegB\b\xbaH\x05\x92\x01\x02\b\x01R\x04legs\x126\n" +
-	"\x0fidempotency_key\x18\x02 \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01\x18\x80\x01R\x0eidempotencyKey\"\xf9\x03\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01\x18\x80\x01R\x0eidempotencyKey\"\x85\x04\n" +
 	"\x1eInternalTransferBatchLegResult\x12\x1b\n" +
 	"\tleg_index\x18\x01 \x01(\rR\blegIndex\x12C\n" +
-	"\x06status\x18\x02 \x01(\x0e2+.transfer.v1.InternalTransferBatchLegStatusR\x06status\x12\x1f\n" +
-	"\vtransfer_id\x18\x04 \x01(\tR\n" +
-	"transferId\x12\x17\n" +
-	"\aflow_id\x18\x05 \x01(\tR\x06flowId\x12)\n" +
+	"\x06status\x18\x02 \x01(\x0e2+.transfer.v1.InternalTransferBatchLegStatusR\x06status\x12%\n" +
+	"\vtransfer_id\x18\x04 \x01(\tB\x04\x88\xb5\x18\x06R\n" +
+	"transferId\x12\x1d\n" +
+	"\aflow_id\x18\x05 \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x12)\n" +
 	"\x11credited_at_ts_ns\x18\x06 \x01(\x04R\x0ecreditedAtTsNs\x12\x19\n" +
 	"\basset_id\x18\a \x01(\rR\aassetId\x12\x1d\n" +
 	"\n" +
@@ -1766,22 +1766,22 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12@\n" +
 	"\x06status\x18\x02 \x01(\x0e2(.transfer.v1.InternalTransferBatchStatusR\x06status\x12?\n" +
-	"\x04legs\x18\x03 \x03(\v2+.transfer.v1.InternalTransferBatchLegResultR\x04legs\"\xc0\x01\n" +
-	"\x1aGetInternalTransferRequest\x12#\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\x12+\n" +
+	"\x04legs\x18\x03 \x03(\v2+.transfer.v1.InternalTransferBatchLegResultR\x04legs\"\xca\x01\n" +
+	"\x1aGetInternalTransferRequest\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12+\n" +
 	"\n" +
 	"request_id\x18\x02 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\x01H\x00R\trequestId\x12;\n" +
-	"\vtransfer_id\x18\x03 \x01(\tB\x18\xbaH\x15r\x13\x10\x01\x18'2\r^[1-9][0-9]*$H\x00R\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01H\x00R\trequestId\x12?\n" +
+	"\vtransfer_id\x18\x03 \x01(\tB\x1c\xbaH\x15r\x13\x10\x01\x18'2\r^[1-9][0-9]*$\x88\xb5\x18\x06H\x00R\n" +
 	"transferIdB\x13\n" +
 	"\n" +
-	"identifier\x12\x05\xbaH\x02\b\x01\"\xa1\x01\n" +
+	"identifier\x12\x05\xbaH\x02\b\x01\"\xad\x01\n" +
 	"\x1bGetInternalTransferResponse\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1f\n" +
-	"\vtransfer_id\x18\x02 \x01(\tR\n" +
-	"transferId\x12\x17\n" +
-	"\aflow_id\x18\x03 \x01(\tR\x06flowId\x12)\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12%\n" +
+	"\vtransfer_id\x18\x02 \x01(\tB\x04\x88\xb5\x18\x06R\n" +
+	"transferId\x12\x1d\n" +
+	"\aflow_id\x18\x03 \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x12)\n" +
 	"\x11accepted_at_ts_ns\x18\x04 \x01(\x04R\x0eacceptedAtTsNs*\x9e\v\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12!\n" +

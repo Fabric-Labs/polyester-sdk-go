@@ -3,7 +3,8 @@
 # replies, of the lifecycle flow views, and of the balance read, profit and
 # loss, trigger cancel-all, activity actor, item and details, and index
 # price candle messages, and of the internal transfer batch abandon request
-# and reply. A guard test walks these messages and fails when a field is missing
+# and reply, and of the POV trigger, POV progress and changelog post artwork
+# messages. A guard test walks these messages and fails when a field is missing
 # here or listed but gone, so no field of them is dropped by accident.
 #
 # covered: the SDK parameter (request) or model field (reply) that carries it.
@@ -99,6 +100,11 @@ chain.lifecycle.v1.RequestFee.amount_e18	covered	models.LifecycleRequestFee.Amou
 chain.lifecycle.v1.RequestFee.asset_ids	covered	models.LifecycleRequestFee.ZippedAssetID, UnifiedAssetID
 chain.lifecycle.v1.RequestFee.recipient_address	covered	models.LifecycleRequestFee.RecipientAddress
 chain.lifecycle.v1.RequestFee.status	covered	models.LifecycleRequestFee.Status
+changelog.v1.PostArtwork.document_json	covered	models.ChangelogPostArtwork.DocumentJSON
+changelog.v1.PostArtwork.image_url	covered	models.ChangelogPostArtwork.ImageURL
+changelog.v1.PostArtwork.og_image_url	covered	models.ChangelogPostArtwork.OgImageURL
+changelog.v1.PostArtwork.preset_id	covered	models.ChangelogPostArtwork.PresetID
+changelog.v1.PostArtwork.seed	covered	models.ChangelogPostArtwork.Seed
 ledger.read.v1.BalanceSeries.account_code	covered	models.BalanceHistorySeries.AccountCode
 ledger.read.v1.BalanceSeries.asset_id	covered	models.BalanceHistorySeries.AssetID
 ledger.read.v1.BalanceSeries.balance	covered	models.BalanceHistorySeries.Balance
@@ -493,6 +499,15 @@ triggers.v1.CancelAllTriggersResponse.matched_triggers	covered	models.CancelAllT
 triggers.v1.CancelAllTriggersResponse.status	covered	models.CancelAllTriggersResult.Status
 triggers.v1.CancelAllTriggersResponse.ts	covered	models.CancelAllTriggersResult.TsNs
 triggers.v1.CancelAllTriggersResponse.ts_ns	covered	models.CancelAllTriggersResult.TsNs
+triggers.v1.PovDetails.beyond_limit	covered	models.TriggerDetails.BeyondLimit
+triggers.v1.PovDetails.eligible_volume_scaled	covered	models.TriggerDetails.EligibleVolumeScaled
+triggers.v1.PovDetails.executed_qty_scaled	covered	models.TriggerDetails.ExecutedQty
+triggers.v1.PovDetails.expires_at	covered	models.TriggerDetails.ExpiresAt
+triggers.v1.PovDetails.slices_placed	covered	models.TriggerDetails.SlicesPlaced
+triggers.v1.PovTrigger.duration_ms	covered	CreateTriggerOptions.PovDurationMs, models.TriggerDetails.PovDurationMs
+triggers.v1.PovTrigger.limit_price_ticks	covered	Triggers.Create limitPrice, models.Trigger.LimitPrice
+triggers.v1.PovTrigger.participation_rate_bps	covered	CreateTriggerOptions.PovParticipationRateBps, models.TriggerDetails.PovParticipationRateBps
+triggers.v1.PovTrigger.side	covered	Triggers.Create side, models.Trigger.Side
 marketdata.v1.GetIndexPriceCandlesRequest.symbol_id	covered	MarketData.GetIndexPriceCandles symbol, symbolID
 marketdata.v1.GetIndexPriceCandlesRequest.timeframe	covered	MarketData.GetIndexPriceCandles timeframe
 marketdata.v1.GetIndexPriceCandlesRequest.limit	covered	MarketData.GetIndexPriceCandles limit
