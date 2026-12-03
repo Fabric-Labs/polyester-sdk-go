@@ -49,7 +49,7 @@ type CreateOrderRequest struct {
 	// place a new iceberg order.
 	DisplayQty *QtyInput `json:"display_qty,omitempty"`
 	// Peg selects a limit order's price once, at entry, from the best bid or
-	// ask plus OffsetTicks; the price stays fixed afterwards. Price is still
+	// ask plus OffsetIncrements; the price stays fixed afterwards. Price is still
 	// required: it is the BUY cap or SELL floor, and a derived price beyond
 	// it is refused ERROR_CODE_PEG_LIMIT_VIOLATION. An empty reference side
 	// is refused ERROR_CODE_PEG_REFERENCE_UNAVAILABLE. A peg is refused before
@@ -102,16 +102,16 @@ type CreateOrderRequest struct {
 }
 
 // OrderPeg is a limit order's static entry peg: the order is priced once, at
-// entry, at the Reference side's best price plus OffsetTicks.
+// entry, at the Reference side's best price plus OffsetIncrements.
 type OrderPeg struct {
 	// Reference is "best_bid" or "best_ask" (any case).
 	Reference string `json:"reference"`
-	// OffsetTicks is a signed number of the pair's configured price
+	// OffsetIncrements is a signed number of the pair's configured price
 	// increments (its tick size, not 1e-9 price ticks) added to the reference
 	// price: -2 on "best_bid" prices two increments below the best bid. It
 	// counts price increments, not occupied book levels. Zero joins the
 	// reference.
-	OffsetTicks int64 `json:"offset_ticks,omitempty"`
+	OffsetIncrements int64 `json:"offset_increments,omitempty"`
 }
 
 // BatchReplaceItem is one item in orders.batch_replace.

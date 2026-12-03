@@ -963,7 +963,7 @@ quantity is above it; otherwise the new order is a plain limit order with
 `DisplayQty` zero, and it stays plain.
 
 `CreateOrderRequest.Peg` prices a limit order once, at entry, from the best
-bid or ask plus `OffsetTicks` tick-size increments. `Price` stays required as
+bid or ask plus `OffsetIncrements` tick-size increments. `Price` stays required as
 the BUY cap or SELL floor (`PEG_LIMIT_VIOLATION` beyond it;
 `PEG_REFERENCE_UNAVAILABLE` for an empty book side). A peg cannot be combined
 with market execution, quote sizing or attached risk. Read the order for the
