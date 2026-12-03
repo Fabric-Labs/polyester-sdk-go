@@ -1533,6 +1533,16 @@ differs from its release's in some environment lists it in `EnvironmentException
 `ahead` (available before its release; `LiveAt` says since when), `pending` or
 `unavailable`. Other posts leave these fields nil or empty.
 
+A release post can carry banner artwork, in lists and single-post reads alike:
+`Artwork` is nil when the post has none. Draw `Artwork.DocumentJSON`, the scene
+document kept exactly as published, when it is set and can be drawn, otherwise
+the preset `PresetID` with `Seed`; show `ImageURL`, when set, until the artwork
+is drawn or when it cannot be, and use `OgImageURL` as the link-preview image.
+`Seed` stays the published decimal string; `SeedUint32()` parses it, and
+`Document()` returns the document as `json.RawMessage` (nil without one). Artwork
+can be set, replaced or removed without a new `Revision`: compare `Artwork` to
+follow it. Environments serve it once artwork is enabled there.
+
 Categories, audiences and surfaces are lowercase labels with constants in `models`
 (`models.ChangelogCategoryBreakingChange`, `models.ChangelogSurfaceAPI`, ...). A value
 newer than this SDK reads as `unknown(<n>)` instead of failing. Surfaces include
@@ -1573,8 +1583,8 @@ return an empty list). Response `Status` uses the same labels, so a canceled
 trigger reads `canceled`, as its `canceled` event does.
 
 An optional trailing `models.ListTriggersOptions` filters as `ListTriggers`
-does: `TriggerType` (`stop_loss`, `take_profit`, `trailing_stop`, `twap` or
-`ladder`) lists one trigger type, and `ParentOrderID` lists the attached
+does: `TriggerType` (`stop_loss`, `take_profit`, `trailing_stop`, `twap`,
+`ladder` or `pov`) lists one trigger type, and `ParentOrderID` lists the attached
 triggers of one parent order. An unknown type or an invalid or zero order ID
 returns a validation error before sending; leaving a field empty sends no
 filter. `ClientTriggerID` lists the triggers created with that client trigger
@@ -1798,9 +1808,59 @@ leave `orderType` empty or pass `limit`. Any other order type, `market`
 included, returns a validation error before sending; it is never sent as a
 limit ladder.
 
+### Percent-of-volume (POV) triggers
+
+A `pov` trigger buys or sells its total quantity by trading a target share of
+the market's eligible volume, never at a price worse than its limit, until
+the quantity is filled, it is canceled or its duration ends. Eligible volume
+is what the market trades in continuous trading from the POV's creation at
+prices it could trade at: at or below the limit for a buy, at or above it for
+a sell. POV slices and auctions do not count, and volume traded beyond the
+limit does not count later either, so a POV does not catch up. It sends its
+slices as IOC limit orders at the limit price, at most one per second. Funds
+are reserved for the whole quantity at the limit price.
+
+`Triggers.Create` with type `pov` takes `side`, the total `qty`, `limitPrice`
+(required on both sides: the most a buy pays, the least a sell takes) and, in
+`CreateTriggerOptions`, `PovParticipationRateBps` (100 to 5000, that is 1% to
+50%) and `PovDurationMs` (60000 to 86400000, one minute to 24 hours). A
+missing or zero limit price is refused before sending with
+`ERROR_CODE_POV_LIMIT_PRICE_REQUIRED`, a rate outside its range with
+`ERROR_CODE_POV_RATE_INVALID` and a duration outside its range with
+`ERROR_CODE_POV_DURATION_INVALID`, the codes the API answers. Leave `orderType`
+empty or pass `limit`, and `tif` empty or `ioc`; `market`, another time in
+force, `postOnly`, a slippage cap, a trigger price or a trigger price source
+is refused, never sent as something else.
+
+```go
+limit := models.PriceFromDecimal("65000")
+rateBps := int32(1000)        // 10% of the eligible volume
+durationMs := int64(3_600_000) // one hour
+pov, err := client.Triggers.Create(ctx, nil, "BTC-USDT", "pov",
+	nil, "buy", models.QtyFromDecimal("1"), "", &limit, "", "",
+	nil, nil, false, codecs.CreateTriggerOptions{
+		PovParticipationRateBps: &rateBps, PovDurationMs: &durationMs,
+	})
+```
+
+A POV is `running` from its creation and supports only cancel: `Modify`,
+`Pause` and `Resume` answer `ERROR_CODE_TRIGGER_NOT_MODIFIABLE`, as for a TWAP.
+A cancel-all ends it only with its triggers included. Reads project it as
+`TriggerType` `pov`, `OrderType` `limit`, `TimeInForce` `ioc` and its
+`LimitPrice`, and `Details` (case `pov`) carries `PovParticipationRateBps`,
+`PovDurationMs`, `ExecutedQty`, `EligibleVolumeScaled` (an exact decimal
+integer string at the pair's base quantity scale; it can pass 64 bits),
+`SlicesPlaced`, `BeyondLimit` (the price is beyond the limit, so it sends
+nothing and counts no volume) and `ExpiresAt`. `Details.Participation()`
+returns its participation so far, executed / (executed + eligible volume),
+to compare with the target rate. Unfilled when its duration ends, it ends
+`canceled` with `CancelReason` `expired`; a disabled market ends it with
+`pair_drain_pov`. Its slices are ordinary orders with `Origin.TriggerType`
+`pov`, `Origin.TriggerID` the POV and `Origin.ChildSeq` the slice.
+
 `Orders.ListOpen` / `Orders.ListHistory` accept an optional trailing
-`triggerID` to return only child orders created by that trigger (TWAP/ladder
-slices). Trigger-event `FirePrice` is nil when the server sends no fire price,
+`triggerID` to return only child orders created by that trigger (TWAP, ladder
+or POV slices). Trigger-event `FirePrice` is nil when the server sends no fire price,
 as for a time-scheduled TWAP slice; read the child order for its execution
 price. Terminal triggers/events expose
 typed `CancelReason` / `FailureReason` labels (empty when the proto oneof is

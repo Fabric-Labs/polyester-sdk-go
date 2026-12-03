@@ -265,6 +265,13 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 // a trigger ID or a leg's ID, is refused with TRIGGER_NOT_FOUND and nothing
 // is canceled. An OCO that has already ended is refused with
 // ERROR_CODE_TRIGGER_STATUS_INVALID (errors.IsTriggerAlreadyEnded).
+//
+// The list ID is an opaque public ID of the account or sub-account, the same
+// on both legs (Trigger.OrderListID) and in every read. A live OCO's list ID
+// changed once when the API moved to these IDs: before canceling by a saved
+// one, read either leg with Get, or List with the OCO's ClientListID, and pass
+// the leg's current OrderListID; an old ID answers TRIGGER_NOT_FOUND and leaves
+// the legs live.
 func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, orderListID string, subAccountID *string) (models.CancelOcoResult, error) {
 	id, err := codecs.IDToInt(orderListID, "order_list_id")
 	if err != nil {
