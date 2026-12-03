@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
@@ -357,12 +358,14 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		if limitPrice == nil || !limitPrice.IsSet() {
 			return nil, &errors.ValidationError{Msg: "a pov requires limit_price", Code: orderv1.ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED.String()}
 		}
-		// A negative decimal price is not positive, as a zero one is; one that
-		// does not parse, sign aside, is BAD_PRICE.
+		// A negative decimal price, a "-" directly followed by a decimal, is
+		// not positive, as a zero one is. Anything else that does not parse,
+		// "- 1" and a lone "-" included, is BAD_PRICE.
 		price, negative := *limitPrice, false
 		if dec, ok := price.Decimal(); ok {
-			if trimmed := strings.TrimSpace(dec); strings.HasPrefix(trimmed, "-") {
-				price, negative = models.PriceFromDecimal(trimmed[1:]), true
+			trimmed := strings.TrimSpace(dec)
+			if rest, signed := strings.CutPrefix(trimmed, "-"); signed && rest != "" && rest == strings.TrimLeftFunc(rest, unicode.IsSpace) {
+				price, negative = models.PriceFromDecimal(rest), true
 			}
 		}
 		ticks, err := ResolvePriceTicks(price, "limit_price", symbol)
