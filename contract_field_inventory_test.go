@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
+	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
@@ -30,7 +31,8 @@ import (
 // replies, the lifecycle flow views every flow read and update decodes, and the
 // balance read, profit and loss, trigger cancel-all, activity actor, item and
 // details, index price candle and internal transfer batch abandon messages,
-// and the ledger read error detail.
+// the ledger read error detail, and the POV trigger, POV progress and
+// changelog post artwork messages.
 var contractFieldMessages = []protoreflect.FullName{
 	"auth.v1.AuthErrorDetail",
 	"chain.lifecycle.v1.FlowSummaryView", "chain.lifecycle.v1.FlowTxMatchView", "chain.lifecycle.v1.AssetIds",
@@ -73,6 +75,7 @@ var contractFieldMessages = []protoreflect.FullName{
 	"pnl.v1.ListDailyProfitAndLossRequest", "pnl.v1.ListDailyProfitAndLossResponse", "pnl.v1.DailyProfitAndLoss",
 	"pnl.v1.GetTradingStatisticsRequest", "pnl.v1.GetTradingStatisticsResponse",
 	"triggers.v1.CancelAllTriggersRequest", "triggers.v1.CancelAllTriggersResponse",
+	"triggers.v1.PovTrigger", "triggers.v1.PovDetails", "changelog.v1.PostArtwork",
 }
 
 // contractFieldTypes resolves the SDK types an inventory line names, so a
@@ -144,6 +147,10 @@ var contractFieldTypes = map[string]reflect.Type{
 	"ProfitAndLossParams":                   reflect.TypeFor[services.ProfitAndLossParams](),
 	"ListDailyProfitAndLossParams":          reflect.TypeFor[services.ListDailyProfitAndLossParams](),
 	"CancelAllTriggersParams":               reflect.TypeFor[services.CancelAllTriggersParams](),
+	"CreateTriggerOptions":                  reflect.TypeFor[codecs.CreateTriggerOptions](),
+	"models.Trigger":                        reflect.TypeFor[models.Trigger](),
+	"models.TriggerDetails":                 reflect.TypeFor[models.TriggerDetails](),
+	"models.ChangelogPostArtwork":           reflect.TypeFor[models.ChangelogPostArtwork](),
 }
 
 // Every field of the contract's new request and reply messages is listed in
