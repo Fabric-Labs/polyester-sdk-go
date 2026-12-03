@@ -150,7 +150,7 @@ func (s *HeatmapService) Get(ctx context.Context, symbol *string, symbolID *uint
 // published again with later updates and a higher book_seq_end, and the same
 // final payload can arrive more than once. Updates of a bucket still open are
 // best effort.
-func (s *HeatmapService) SubscribeLive(ctx context.Context, symbol *string, symbolID *uint32, interval string) (*realtime.Subscription[models.ApiData], error) {
+func (s *HeatmapService) SubscribeLive(ctx context.Context, symbol *string, symbolID *uint32, interval string) (*realtime.Subscription[realtime.Event[models.ApiData]], error) {
 	if namesSymbol(symbol) {
 		if err := awaitCatalogs(ctx, s.catalogs, true); err != nil {
 			return nil, err

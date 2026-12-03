@@ -34,13 +34,13 @@ func NewPoliciesService(realtime RealtimeClient, defaultAccountID *string) *Poli
 // subscription token is issued exactly when the sub-account policy read would answer the
 // caller: an API key needs READ_SUBACCOUNT_POLICIES on its policy, and a refusal returns
 // that read's own error code (for example AUTH_API_KEY_ACCESS_DENIED).
-func (s *PoliciesService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[models.SubaccountPolicy], error) {
+func (s *PoliciesService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.SubaccountPolicy]], error) {
 	return SubscribeAccountProto(ctx, s.realtime, "private:auth:subaccount-policies:{account_id}:proto", accountID, s.defaultAccountID, decode.SubaccountPolicyFromBytes)
 }
 
 // SubscribeSubaccountPolicies is Subscribe: the account's own sub-account
 // policies only.
-func (s *PoliciesService) SubscribeSubaccountPolicies(ctx context.Context, accountID any) (*realtime.Subscription[models.SubaccountPolicy], error) {
+func (s *PoliciesService) SubscribeSubaccountPolicies(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.SubaccountPolicy]], error) {
 	return s.Subscribe(ctx, accountID)
 }
 
@@ -55,6 +55,6 @@ func (s *PoliciesService) SubscribeSubaccountPolicies(ctx context.Context, accou
 // policy read would answer the caller: an API key needs READ_API_POLICIES on
 // its policy, and a refusal returns that read's own error code (for example
 // AUTH_API_KEY_ACCESS_DENIED).
-func (s *PoliciesService) SubscribeAPIPolicies(ctx context.Context, accountID any) (*realtime.Subscription[models.ApiPolicy], error) {
+func (s *PoliciesService) SubscribeAPIPolicies(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.ApiPolicy]], error) {
 	return SubscribeAccountProto(ctx, s.realtime, "private:auth:api-policies:{account_id}:proto", accountID, s.defaultAccountID, decode.ApiPolicyFromBytes)
 }

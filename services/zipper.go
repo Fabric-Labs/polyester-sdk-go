@@ -31,7 +31,7 @@ func (s *ZipperService) GetDepositWithdrawConfig(ctx context.Context) (models.De
 	return UnaryPublicDecoded(ctx, s.transport, s.client().GetDepositWithdrawConfig, &zipperv1.GetDepositWithdrawConfigRequest{}, decode.DepositWithdrawConfigFromProto)
 }
 
-func (s *ZipperService) SubscribeZippedAssetSupply(ctx context.Context, patchCatalog bool) (*realtime.Subscription[models.ZippedAssetSupplyBatch], error) {
+func (s *ZipperService) SubscribeZippedAssetSupply(ctx context.Context, patchCatalog bool) (*realtime.Subscription[realtime.Event[models.ZippedAssetSupplyBatch]], error) {
 	decodeFn := func(payload []byte) (models.ZippedAssetSupplyBatch, error) {
 		scaleFn := func(id uint32) (int, bool) {
 			if s.catalogs == nil {

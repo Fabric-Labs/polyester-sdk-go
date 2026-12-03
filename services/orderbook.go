@@ -526,7 +526,7 @@ func copyTime(ts *time.Time) *time.Time {
 
 // SubscribeDeltas delivers the raw deltas of one published stream depth,
 // codecs.OrderbookStreamDepths; any other depth is a ValidationError.
-func (s *OrderbookService) SubscribeDeltas(ctx context.Context, symbolID uint32, depth int) (*realtime.Subscription[models.OrderBookDeltaUpdate], error) {
+func (s *OrderbookService) SubscribeDeltas(ctx context.Context, symbolID uint32, depth int) (*realtime.Subscription[realtime.Event[models.OrderBookDeltaUpdate]], error) {
 	streamDepth, err := codecs.RequirePublishedStreamDepth(depth)
 	if err != nil {
 		return nil, err

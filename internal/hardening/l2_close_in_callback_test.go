@@ -14,7 +14,7 @@ import (
 
 // The mock completes the handshake and drops the socket, so the subscription
 // reports the drop to OnError from its run goroutine and reconnects.
-func subscribeDropping(t *testing.T) (*realtime.Client, *realtime.Subscription[[]byte]) {
+func subscribeDropping(t *testing.T) (*realtime.Client, *realtime.Subscription[realtime.Event[[]byte]]) {
 	t.Helper()
 	srv := hardening.SpawnCentrifugoDisconnectAfterHandshake(nil)
 	t.Cleanup(srv.Close)
@@ -36,7 +36,7 @@ func awaitClosed(t *testing.T, what string, ch <-chan struct{}, within time.Dura
 	}
 }
 
-func awaitMessagesClosed(t *testing.T, sub *realtime.Subscription[[]byte]) {
+func awaitMessagesClosed(t *testing.T, sub *realtime.Subscription[realtime.Event[[]byte]]) {
 	t.Helper()
 	deadline := time.After(2 * time.Second)
 	for {
@@ -107,14 +107,14 @@ func TestL2CloseFromOtherGoroutineStillWaitsForRunGoroutine(t *testing.T) {
 // subscribePublishing subscribes to a mock that sends each payload of the
 // returned channel as a publication, decoding with decode. sub is set before
 // any publication is sent.
-func subscribePublishing(t *testing.T, decode func(*realtime.Subscription[[]byte], []byte) ([]byte, error)) (*realtime.Subscription[[]byte], chan<- []byte) {
+func subscribePublishing(t *testing.T, decode func(*realtime.Subscription[realtime.Event[[]byte]], []byte) ([]byte, error)) (*realtime.Subscription[realtime.Event[[]byte]], chan<- []byte) {
 	t.Helper()
 	pubs := make(chan []byte, 1)
 	srv := hardening.SpawnCentrifugoPublish(nil, pubs)
 	t.Cleanup(srv.Close)
 	rt := newRT(srv.WSURL(), "", nil, 5*time.Second)
 	t.Cleanup(rt.Close)
-	var current atomic.Pointer[realtime.Subscription[[]byte]]
+	var current atomic.Pointer[realtime.Subscription[realtime.Event[[]byte]]]
 	sub, err := realtime.SubscribeProto(context.Background(), rt, "public:probe", func(b []byte) ([]byte, error) {
 		return decode(current.Load(), b)
 	})
@@ -129,7 +129,7 @@ func subscribePublishing(t *testing.T, decode func(*realtime.Subscription[[]byte
 func TestL2CloseInsideDecoderReturnsAndStopsRunGoroutine(t *testing.T) {
 	var once sync.Once
 	returned := make(chan struct{})
-	sub, pubs := subscribePublishing(t, func(sub *realtime.Subscription[[]byte], b []byte) ([]byte, error) {
+	sub, pubs := subscribePublishing(t, func(sub *realtime.Subscription[realtime.Event[[]byte]], b []byte) ([]byte, error) {
 		once.Do(func() {
 			sub.Close()
 			close(returned)
@@ -145,7 +145,7 @@ func TestL2CloseInsideDecoderReturnsAndStopsRunGoroutine(t *testing.T) {
 
 var errProbeDecode = errors.New("probe: undecodable publication")
 
-func failingDecode(*realtime.Subscription[[]byte], []byte) ([]byte, error) {
+func failingDecode(*realtime.Subscription[realtime.Event[[]byte]], []byte) ([]byte, error) {
 	return nil, errProbeDecode
 }
 

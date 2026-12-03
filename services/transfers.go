@@ -100,6 +100,6 @@ func (s *TransfersService) ListWith(ctx context.Context, params ListTransfersPar
 	return UnaryAuthDecoded(ctx, s.transport, s.client().ListTransfers, req, decode.TransfersListFromProto)
 }
 
-func (s *TransfersService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[models.LedgerTransfer], error) {
+func (s *TransfersService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.LedgerTransfer]], error) {
 	return SubscribeAccountProtoBatch(ctx, s.realtime, "private:ledger:transfers:{account_id}:proto", accountID, s.defaultAccountID, decode.LedgerTransferBatchFromBytes)
 }

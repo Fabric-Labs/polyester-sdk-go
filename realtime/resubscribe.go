@@ -182,12 +182,19 @@ func (a *subaccountAccess) seenRemoved(id uint64) bool {
 	return removed
 }
 
+// resumable reports whether a subscription to channel that the server ended
+// may be resumed: a sub-account channel, on a client that can read the list.
+func (a *subaccountAccess) resumable(channel string) bool {
+	_, ok := subaccountChannelID(channel)
+	return ok && a.client.credentials != nil && a.client.apiURL != ""
+}
+
 // awaitResume waits until channel may be subscribed again, within the bounded
 // budget. It returns the error that ends the subscription, or nil to subscribe;
 // a canceled ctx returns nil and the caller's loop exits.
 func (a *subaccountAccess) awaitResume(ctx context.Context, channel string, attempt *resubscribeAttempt) error {
 	id, ok := subaccountChannelID(channel)
-	if !ok || a.client.credentials == nil || a.client.apiURL == "" {
+	if !ok || !a.resumable(channel) {
 		return attempt.ended.stop(channel, sdkerrors.SubscriptionEndNotResubscribable, nil)
 	}
 	for {

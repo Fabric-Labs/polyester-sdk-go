@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go"
+	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 )
 
 func main() {
@@ -78,12 +79,14 @@ func main() {
 	got := 0
 	for time.Now().Before(deadline) && got < 1 {
 		select {
-		case _, ok := <-sub.Messages():
+		case event, ok := <-sub.Messages():
 			if !ok {
 				fmt.Println("FAIL: trades subscription closed without publications")
 				os.Exit(1)
 			}
-			got++
+			if event.Kind == realtime.EventPublication {
+				got++
+			}
 		case <-time.After(3 * time.Second):
 		}
 	}

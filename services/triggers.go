@@ -541,7 +541,7 @@ func (s *TriggersService) ListEvents(ctx context.Context, account AccountScope, 
 	return UnaryAuthDecoded(ctx, s.transport, retryUnavailable(triggerReadRetry, s.client().ListTriggerEvents), req, decode.TriggerEventsListFromProto)
 }
 
-func (s *TriggersService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[models.Trigger], error) {
+func (s *TriggersService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.Trigger]], error) {
 	return SubscribeAccountProto(ctx, s.realtime, "private:spot:triggers:{account_id}:proto", accountID, s.defaultAccountID, s.decodeStreamTrigger)
 }
 
@@ -610,7 +610,7 @@ func (s *TriggersService) nameTrigger(trigger models.Trigger) models.Trigger {
 	return trigger
 }
 
-func (s *TriggersService) SubscribeEvents(ctx context.Context, accountID any) (*realtime.Subscription[models.TriggerEvent], error) {
+func (s *TriggersService) SubscribeEvents(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.TriggerEvent]], error) {
 	return SubscribeAccountProtoBatch(ctx, s.realtime, "private:spot:triggers:events:{account_id}:proto", accountID, s.defaultAccountID, decode.TriggerEventBatchFromBytes)
 }
 

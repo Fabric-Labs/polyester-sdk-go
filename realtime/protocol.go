@@ -24,6 +24,9 @@ type incomingMessage struct {
 	id   uint32
 	err  *protocolError
 	data []byte
+	// offset is an incomingPublication's offset in the channel's stream, 0
+	// when the channel keeps no stream position.
+	offset uint64
 	// channel, code and reason describe an incomingUnsubscribe.
 	channel string
 	code    uint32
@@ -32,6 +35,26 @@ type incomingMessage struct {
 	// lifetime: the token must be renewed within ttl seconds.
 	expires bool
 	ttl     uint32
+	// subscribed is a subscribe result's stream position and recovery
+	// outcome.
+	subscribed *subscribeResult
+}
+
+// streamPosition is a channel's stream position: the epoch names one run of
+// the stream, and the offset counts publications within it.
+type streamPosition struct {
+	epoch  string
+	offset uint64
+}
+
+// subscribeResult is what a SubscribeResult says about the channel's stream.
+type subscribeResult struct {
+	// position is nil when the channel keeps no stream position (no epoch).
+	position *streamPosition
+	// recovered reports that every publication missed since the position
+	// the subscribe asked to recover from is in publications.
+	recovered    bool
+	publications []incomingMessage
 }
 
 func connectCommand(id uint32, token string) []byte {
@@ -42,10 +65,18 @@ func connectCommand(id uint32, token string) []byte {
 	return command(id, 4, request)
 }
 
-func subscribeCommand(id uint32, channel, token string) []byte {
+// subscribeCommand is Command.subscribe = 5: SubscribeRequest { channel = 1,
+// token = 2, recover = 3, epoch = 6, offset = 7 }. With recover, the server
+// returns the publications after that position when it still has them all.
+func subscribeCommand(id uint32, channel, token string, recover *streamPosition) []byte {
 	request := appendStringField(nil, 1, channel)
 	if token != "" {
 		request = appendStringField(request, 2, token)
+	}
+	if recover != nil {
+		request = appendVarintField(request, 3, 1)
+		request = appendStringField(request, 6, recover.epoch)
+		request = appendVarintField(request, 7, recover.offset)
 	}
 	return command(id, 5, request)
 }
@@ -109,6 +140,7 @@ func decodeReply(data []byte, incoming *[]incomingMessage) error {
 	var replyErr *protocolError
 	var expires bool
 	var ttl uint32
+	var subscribed *subscribeResult
 	sawPush := false
 	for cursor.remaining() > 0 {
 		field, wire, err := cursor.key()
@@ -152,6 +184,12 @@ func decodeReply(data []byte, incoming *[]incomingMessage) error {
 			if err != nil {
 				return err
 			}
+			if field == 6 {
+				subscribed, err = decodeSubscribeResult(value)
+				if err != nil {
+					return err
+				}
+			}
 		default:
 			if err := cursor.skip(wire); err != nil {
 				return err
@@ -159,7 +197,9 @@ func decodeReply(data []byte, incoming *[]incomingMessage) error {
 		}
 	}
 	if id != 0 || replyErr != nil || !sawPush {
-		*incoming = append(*incoming, incomingMessage{kind: incomingReply, id: id, err: replyErr, expires: expires, ttl: ttl})
+		*incoming = append(*incoming, incomingMessage{
+			kind: incomingReply, id: id, err: replyErr, expires: expires, ttl: ttl, subscribed: subscribed,
+		})
 	}
 	return nil
 }
@@ -203,6 +243,56 @@ func decodeExpiry(data []byte, resultField uint32) (bool, uint32, error) {
 		}
 	}
 	return expires, ttl, nil
+}
+
+// decodeSubscribeResult reads SubscribeResult { epoch = 6, publications = 7,
+// recovered = 8, offset = 9 }.
+func decodeSubscribeResult(data []byte) (*subscribeResult, error) {
+	cursor := protoCursor{data: data}
+	result := &subscribeResult{}
+	var epoch string
+	var offset uint64
+	for cursor.remaining() > 0 {
+		field, wire, err := cursor.key()
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case field == 6 && wire == 2:
+			value, err := cursor.lengthDelimited()
+			if err != nil {
+				return nil, err
+			}
+			epoch = string(value)
+		case field == 7 && wire == 2:
+			value, err := cursor.lengthDelimited()
+			if err != nil {
+				return nil, err
+			}
+			if err := decodePublication(value, &result.publications); err != nil {
+				return nil, err
+			}
+		case field == 8 && wire == 0:
+			value, err := cursor.varint()
+			if err != nil {
+				return nil, err
+			}
+			result.recovered = value != 0
+		case field == 9 && wire == 0:
+			offset, err = cursor.varint()
+			if err != nil {
+				return nil, err
+			}
+		default:
+			if err := cursor.skip(wire); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if epoch != "" {
+		result.position = &streamPosition{epoch: epoch, offset: offset}
+	}
+	return result, nil
 }
 
 func decodeProtocolError(data []byte) (*protocolError, error) {
@@ -324,23 +414,37 @@ func decodeUnsubscribe(data []byte) (*incomingMessage, error) {
 	return message, nil
 }
 
+// decodePublication reads Publication { data = 4, offset = 6 }; one without
+// a payload adds nothing.
 func decodePublication(data []byte, incoming *[]incomingMessage) error {
 	cursor := protoCursor{data: data}
+	var payload []byte
+	var offset uint64
 	for cursor.remaining() > 0 {
 		field, wire, err := cursor.key()
 		if err != nil {
 			return err
 		}
-		if field == 4 && wire == 2 {
+		switch {
+		case field == 4 && wire == 2:
 			value, err := cursor.lengthDelimited()
 			if err != nil {
 				return err
 			}
-			payload := append([]byte(nil), value...)
-			*incoming = append(*incoming, incomingMessage{kind: incomingPublication, data: payload})
-		} else if err := cursor.skip(wire); err != nil {
-			return err
+			payload = append([]byte{}, value...)
+		case field == 6 && wire == 0:
+			offset, err = cursor.varint()
+			if err != nil {
+				return err
+			}
+		default:
+			if err := cursor.skip(wire); err != nil {
+				return err
+			}
 		}
+	}
+	if payload != nil {
+		*incoming = append(*incoming, incomingMessage{kind: incomingPublication, data: payload, offset: offset})
 	}
 	return nil
 }

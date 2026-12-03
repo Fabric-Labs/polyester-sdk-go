@@ -110,7 +110,8 @@ func TestHeatmapSubscribeLiveReceivesPublishedBucketsForEveryInterval(t *testing
 			}
 			defer sub.Close()
 			select {
-			case bucket := <-sub.Messages():
+			case event := <-sub.Messages():
+				bucket := event.Publication
 				if got := bucket.Raw["interval"]; got != tc.want {
 					t.Fatalf("bucket interval = %v, want %s", got, tc.want)
 				}

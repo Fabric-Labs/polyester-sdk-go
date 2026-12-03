@@ -20,7 +20,9 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
-func subscribeTransfers(t *testing.T, srv *renewalServer, unit time.Duration) (*Subscription[models.LedgerTransfer], *errorLog) {
+// subscribeTransfers subscribes to the transfers channel and reads it in the
+// background; the counter has the resumes read so far.
+func subscribeTransfers(t *testing.T, srv *renewalServer, unit time.Duration) (*Subscription[Event[models.LedgerTransfer]], *errorLog, *atomic.Int64) {
 	t.Helper()
 	c := srv.client(t)
 	c.renewalUnit = unit
@@ -33,8 +35,9 @@ func subscribeTransfers(t *testing.T, srv *renewalServer, unit time.Duration) (*
 	t.Cleanup(sub.Close)
 	log := &errorLog{}
 	sub.SetOnError(log.add)
-	go drainTransfers(ctx, sub, make(chan time.Time, 1))
-	return sub, log
+	resumes := &atomic.Int64{}
+	go drainTransfers(ctx, sub, make(chan time.Time, 1), resumes)
+	return sub, log, resumes
 }
 
 type errorLog struct {
@@ -56,7 +59,7 @@ func (l *errorLog) snapshot() []error {
 
 // A renewal the token API or the server refuses is reported. The server then
 // ends the subscription at expiry, the client resubscribes with a fresh token,
-// says so through Resubscribes, and renews on the new connection.
+// says so with a resume, and renews on the new connection.
 func TestTransferRenewalRefusedReportsThenResubscribes(t *testing.T) {
 	const unit = 100 * time.Millisecond
 	cases := []struct {
@@ -103,9 +106,9 @@ func TestTransferRenewalRefusedReportsThenResubscribes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := newRenewalServer(t, renewalServerConfig{unit: unit, subTTL: 2})
 			tc.setup(srv)
-			sub, log := subscribeTransfers(t, srv, unit)
+			sub, log, resumes := subscribeTransfers(t, srv, unit)
 
-			hardening.WaitUntil(t, func() bool { return sub.Resubscribes() == 1 && srv.subRenew.Load() >= 2 }, 5*time.Second)
+			hardening.WaitUntil(t, func() bool { return resumes.Load() == 1 && srv.subRenew.Load() >= 2 }, 5*time.Second)
 			if got := srv.subExpiry.Load(); got != 1 {
 				t.Errorf("server ended the subscription %d times, want once for the refused renewal", got)
 			}
@@ -132,7 +135,7 @@ func TestTransferRenewalRefusedReportsThenResubscribes(t *testing.T) {
 func TestTransferRenewalContinuesAfterDisconnect(t *testing.T) {
 	const unit = 100 * time.Millisecond
 	srv := newRenewalServer(t, renewalServerConfig{unit: unit, connTTL: 2, subTTL: 1})
-	sub, _ := subscribeTransfers(t, srv, unit)
+	_, _, resumes := subscribeTransfers(t, srv, unit)
 
 	hardening.WaitUntil(t, func() bool { return srv.subRenew.Load() >= 1 }, 5*time.Second)
 	if dropped := srv.dropAll(); dropped != 1 {
@@ -143,8 +146,8 @@ func TestTransferRenewalContinuesAfterDisconnect(t *testing.T) {
 	hardening.WaitUntil(t, func() bool {
 		return srv.subRenew.Load() >= renewed+2 && srv.refresh.Load() >= refreshed+1
 	}, 5*time.Second)
-	if got := sub.Resubscribes(); got != 1 {
-		t.Errorf("Resubscribes() = %d, want 1 for the dropped connection", got)
+	if got := resumes.Load(); got != 1 {
+		t.Errorf("resumed %d times, want 1 for the dropped connection", got)
 	}
 	if got := srv.subExpiry.Load() + srv.conExpiry.Load(); got != 0 {
 		t.Errorf("%d tokens expired", got)
@@ -214,7 +217,7 @@ func runRenewalInterleaving(t *testing.T, seed uint64) {
 		return answerRenewal
 	}
 	srv.onCommand.Store(&commandHook)
-	sub, _ := subscribeTransfers(t, srv, unit)
+	sub, _, resumes := subscribeTransfers(t, srv, unit)
 
 	drops := 1 + r.IntN(2)
 	for drop := range drops {
@@ -240,8 +243,8 @@ func runRenewalInterleaving(t *testing.T, seed uint64) {
 	if got := srv.accepted.Load(); got != int64(drops+1) {
 		t.Errorf("client opened %d connections for %d drops", got, drops)
 	}
-	if got := sub.Resubscribes(); got != uint64(drops) {
-		t.Errorf("Resubscribes() = %d, want %d", got, drops)
+	if got := resumes.Load(); got != int64(drops) {
+		t.Errorf("resumed %d times, want %d", got, drops)
 	}
 	if sub.Err() != nil {
 		t.Errorf("subscription failed: %v", sub.Err())
@@ -271,7 +274,7 @@ func TestConnectionRenewalCountsFromConnectReply(t *testing.T) {
 		return http.StatusOK
 	}
 	srv.tokenHook.Store(&hook)
-	sub, _ := subscribeTransfers(t, srv, unit)
+	_, _, resumes := subscribeTransfers(t, srv, unit)
 
 	time.Sleep(8 * unit)
 	if got := srv.conExpiry.Load(); got != 0 {
@@ -283,7 +286,7 @@ func TestConnectionRenewalCountsFromConnectReply(t *testing.T) {
 	if got := srv.refresh.Load(); got < 3 {
 		t.Errorf("client renewed the connection token %d times, want at least 3", got)
 	}
-	if got := sub.Resubscribes(); got != 0 {
-		t.Errorf("Resubscribes() = %d, want 0", got)
+	if got := resumes.Load(); got != 0 {
+		t.Errorf("resumed %d times, want 0", got)
 	}
 }

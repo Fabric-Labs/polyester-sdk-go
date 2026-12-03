@@ -2043,6 +2043,8 @@ timeout are retried, and every request and pause ends by the wait's deadline.
 
 Realtime delivery: bounded queues fail with `QueueOverflowError` instead of
 silently dropping. Use `SetOnError` and check `Err()` after `Messages()` closes.
+A lost connection does not close `Messages()`: it yields `EventDisconnected`,
+then `EventResumed` (see [Reconnects and stream recovery](#reconnects-and-stream-recovery)).
 `Close()` called from the subscription's own goroutine, inside the
 `SetOnError` callback or the decoder, signals shutdown and returns; the
 subscription stops once the callback returns. Called from any other goroutine,
@@ -2131,17 +2133,17 @@ To keep exact balances:
      restarted);
    - a sequence is skipped (an update was missed);
    - after an update of E with `Complete` false, E's next sequence does not
-     arrive within 2 seconds (FUNDING updates, repeats and updates of dropped
-     epochs do not stop that timer);
-   - `TakeResubscribed()` reports true: the stream reconnected and may have
-     missed publications.
+     arrive within 2 seconds of connected time (FUNDING updates, repeats and
+     updates of dropped epochs do not stop that timer);
+   - the stream yields `EventResumed` with `Recovered` false: updates were
+     missed while the connection was down. After `EventDisconnected`, hold the
+     balances you show until the resume. With `Recovered` true, every missed
+     update came before it, in order, and you applied them as usual: no
+     reload.
 5. Apply a FUNDING update when its `FundingRevision` is higher than the
    asset's, taking only its Funding fields.
 
-Check `TakeResubscribed()` on a timer of its own, not only when an update
-arrives: an idle account may publish nothing more after the reconnect, and a
-final update lost in the gap would otherwise stay missing. A reload after it
-covers everything the stream missed, so no heartbeat is needed.
+A reload covers everything the stream missed, so no heartbeat is needed.
 
 Show Trading values only after an update with `Complete` set: until then the
 same step continues in the next update. Compare epochs only for equality.
@@ -2149,7 +2151,10 @@ same step continues in the next update. Compare epochs only for equality.
 after an epoch change.
 
 ```go
-import ledgerv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/v1"
+import (
+	ledgerv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
+)
 
 // A sub-account, named the same way in both calls.
 sub, err := client.Balances.Subscribe(ctx, subAccountID)
@@ -2164,21 +2169,27 @@ if err != nil {
 }
 epoch, seq := snapshot.TradingEpoch, snapshot.TradingSequence
 dropped := map[uint64]bool{} // Epochs held before, and others seen before List began.
-resubscribed := time.NewTicker(time.Second)
-defer resubscribed.Stop()
 for {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-resubscribed.C:
-		if sub.TakeResubscribed() {
-			// Reload: buffer, call List again, mark the old epoch dropped,
-			// and continue from the new position.
-		}
-	case update, ok := <-sub.Messages():
+	case event, ok := <-sub.Messages():
 		if !ok {
 			log.Fatal(sub.Err())
 		}
+		switch {
+		case event.Kind == realtime.EventDisconnected:
+			// Hold the shown balances, and the 2 s step timer, until the resume.
+			continue
+		case event.Kind == realtime.EventResumed && event.Recovered:
+			// Every missed update came before this, in order: no gap.
+			continue
+		case event.Kind == realtime.EventResumed:
+			// Updates were missed. Reload: buffer, call List again, mark the
+			// old epoch dropped, and continue from the new position.
+			continue
+		}
+		update := event.Publication
 		if update.GetAccount() != ledgerv1.AccountCode_TRADING {
 			// FUNDING: apply each asset whose FundingRevision is higher.
 			continue
@@ -2509,7 +2520,11 @@ defer sub.Close()
 sub.SetOnError(func(err error) {
 	log.Printf("realtime interruption: %v", err)
 })
-for trade := range sub.Messages() {
+for event := range sub.Messages() {
+	if event.Kind != realtime.EventPublication {
+		continue // EventDisconnected or EventResumed: see Reconnects and stream recovery.
+	}
+	trade := event.Publication
 	fmt.Println(trade.Price.Ticks(), trade.Qty.Scaled())
 	break
 }
@@ -2803,6 +2818,61 @@ decode protobuf publication payloads from `:proto` channels. ConnectRPC's
 optional JSON wire mode does not apply to realtime. Incoming WebSocket messages
 and protobuf record/field lengths are capped at 8 MiB.
 
+### Reconnects and stream recovery
+
+A Centrifugo subscription (`*realtime.Subscription[realtime.Event[T]]`) yields
+`realtime.Event` values in stream order. `Kind` says what each carries:
+`EventPublication` (in `Publication`), and its connection's state in the same
+channel. A lost connection yields `EventDisconnected`, with the cause in
+`Err`, right after the last publication received before it. The subscription
+stays open and reconnects with backoff. Only an error it will not retry, such
+as a refused token or channel, closes `Messages()` with `Err()` set. `Close()`
+closes it with `Err()` nil, also while it reconnects.
+
+On reconnect the subscription asks the server to recover every publication it
+missed, from the stream position (epoch and offset) of the last one it
+delivered. Then it yields one `EventResumed`:
+
+| `Recovered` | Meaning |
+| --- | --- |
+| `true` | Every missed publication was delivered before it, in order: no gap. Keep the state built from the stream |
+| `false` | Publications may have been missed: reload any state built from the stream |
+
+A resume is a gap when the server's history no longer covers the time away,
+when the stream restarted with a new epoch, or when the channel keeps no
+history. A publication is delivered once, even when the server sends it again,
+and a recovered set is delivered whole or not at all: one publication in it
+that does not decode ends the subscription, as a live one does, with none of
+the set delivered. A recovered set whose items do not fit in the
+subscription's free queue space is not delivered either: the resume is a gap,
+as when the server could not recover. A reconnect the token API or Centrifugo refuses for good (an
+error that is neither temporary nor an expired token) ends the subscription
+with that error.
+
+```go
+sub, err := client.Transfers.Subscribe(ctx, subAccountID)
+if err != nil {
+	log.Fatal(err)
+}
+defer sub.Close()
+for event := range sub.Messages() {
+	switch event.Kind {
+	case realtime.EventPublication:
+		fmt.Println(event.Publication.TransferID)
+	case realtime.EventDisconnected:
+		log.Printf("connection lost (%v); holding", event.Err)
+	case realtime.EventResumed:
+		if !event.Recovered {
+			log.Print("gap: reload state built from the stream")
+		}
+	}
+}
+```
+
+Managed order books, market overviews and other snapshot-then-stream
+consumers keep their state across a recovered resume, and load a fresh
+snapshot after a gap.
+
 ### Live orders
 
 `Orders.Subscribe` streams an account's orders over the private WebSocket
@@ -2943,8 +3013,9 @@ queued and closes, and `Err()` and the error callback report
 and `Reason`. The exception is a sub-account's balances, transfers, trades,
 triggers or lifecycle channel: the server can end one of those after access was
 granted again, so the SDK reads `ListSubaccounts` and, while the sub-account is
-listed with a role, subscribes again with a fresh token. `Resubscribes()` and
-`TakeResubscribed()` report the gap. It stops, with the reason, when a
+listed with a role, subscribes again with a fresh token. The subscription
+yields `EventDisconnected`, then `EventResumed`, recovering what it missed when
+the server still has it. It stops, with the reason, when a
 `removed` update for that sub-account arrived on this client, when the list no
 longer has it, when the list or the token is refused (`Cause` holds the
 refusal), or after 6 attempts that did not stay up for a minute. Requests are

@@ -49,16 +49,19 @@ func (b *batchStream) publish(t *testing.T, msg proto.Message) {
 	b.pubs <- payload
 }
 
-func receiveN[T any](t *testing.T, sub *realtime.Subscription[T], n int) []T {
+func receiveN[T any](t *testing.T, sub *realtime.Subscription[realtime.Event[T]], n int) []T {
 	t.Helper()
 	out := make([]T, 0, n)
 	for len(out) < n {
 		select {
-		case item, ok := <-sub.Messages():
+		case event, ok := <-sub.Messages():
 			if !ok {
 				t.Fatalf("subscription ended after %d of %d events: %v", len(out), n, sub.Err())
 			}
-			out = append(out, item)
+			if event.Kind != realtime.EventPublication {
+				t.Fatalf("event %d of %d = %+v, want a publication", len(out)+1, n, event)
+			}
+			out = append(out, event.Publication)
 		case <-time.After(5 * time.Second):
 			t.Fatalf("received %d of %d events", len(out), n)
 		}

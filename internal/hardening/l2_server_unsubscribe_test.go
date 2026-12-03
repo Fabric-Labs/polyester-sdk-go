@@ -34,8 +34,8 @@ func TestL2ServerUnsubscribeEndsSubscriptionInsteadOfStalling(t *testing.T) {
 	frames <- hardening.CentrifugoPublication([]byte("live"))
 	select {
 	case got, ok := <-sub.Messages():
-		if !ok || string(got) != "live" {
-			t.Fatalf("live control: got %q open=%v", got, ok)
+		if !ok || got.Kind != realtime.EventPublication || string(got.Publication) != "live" {
+			t.Fatalf("live control: got %+v open=%v", got, ok)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("live control: publication not delivered")
@@ -55,7 +55,7 @@ func TestL2ServerUnsubscribeEndsSubscriptionInsteadOfStalling(t *testing.T) {
 				open = false
 				break
 			}
-			drained = append(drained, string(got))
+			drained = append(drained, string(got.Publication))
 		case <-deadline:
 			t.Fatalf("subscription stayed open and silent after the server ended it (drained %q)", drained)
 		}
@@ -90,8 +90,8 @@ func TestL2ServerUnsubscribeOfAnotherChannelIsIgnored(t *testing.T) {
 	frames <- hardening.CentrifugoPublication([]byte("after"))
 	select {
 	case got, ok := <-sub.Messages():
-		if !ok || string(got) != "after" {
-			t.Fatalf("got %q open=%v err=%v", got, ok, sub.Err())
+		if !ok || got.Kind != realtime.EventPublication || string(got.Publication) != "after" {
+			t.Fatalf("got %+v open=%v err=%v", got, ok, sub.Err())
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("publication after another channel's unsubscribe not delivered")

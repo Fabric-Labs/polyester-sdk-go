@@ -69,12 +69,14 @@ func TestProtoSubscribeAfterClose(t *testing.T) {
 	default:
 		t.Fatal("Close did not stop normal subscription")
 	}
-	calls := map[string]func() (*Subscription[string], error){
-		"single": func() (*Subscription[string], error) { return SubscribeProto(ctx, client, "public:test:proto", decode) },
-		"batch": func() (*Subscription[string], error) {
+	calls := map[string]func() (*Subscription[Event[string]], error){
+		"single": func() (*Subscription[Event[string]], error) {
+			return SubscribeProto(ctx, client, "public:test:proto", decode)
+		},
+		"batch": func() (*Subscription[Event[string]], error) {
 			return SubscribeProtoBatch(ctx, client, "public:test:proto", func(b []byte) ([]string, error) { return []string{string(b)}, nil })
 		},
-		"options": func() (*Subscription[string], error) {
+		"options": func() (*Subscription[Event[string]], error) {
 			return SubscribeProtoWithOptions(ctx, client, "public:test:proto", decode, &SubscribeProtoOptions{})
 		},
 	}
@@ -173,7 +175,7 @@ func (c *registeringContext) Done() <-chan struct{} {
 func TestProtoCloseWhileRegistering(t *testing.T) {
 	ctx := &registeringContext{Context: context.Background(), reached: make(chan struct{}), release: make(chan struct{})}
 	client := NewClient("ws://127.0.0.1:1", "", nil, nil, 10)
-	result := make(chan *Subscription[string], 1)
+	result := make(chan *Subscription[Event[string]], 1)
 	go func() {
 		sub, _ := SubscribeProto(ctx, client, "public:test:proto", func(b []byte) (string, error) { return string(b), nil })
 		result <- sub

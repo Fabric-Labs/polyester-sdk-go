@@ -138,7 +138,8 @@ func TestL2OrderbookDeltasCarryUpdateTimestamp(t *testing.T) {
 				Ts:   timestampProto(want),
 			})
 			select {
-			case delta := <-sub.Messages():
+			case event := <-sub.Messages():
+				delta := event.Publication
 				assertTimestamp(t, "delta", delta.Ts, want)
 				if delta.BookSeqStart != "7" || delta.BookSeqEnd != "8" || len(delta.Bids) != 1 {
 					t.Fatalf("delta %+v", delta)

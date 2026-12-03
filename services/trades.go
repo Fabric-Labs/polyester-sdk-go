@@ -119,7 +119,7 @@ func (s *TradesService) List(ctx context.Context, account AccountScope, subAccou
 	return UnaryAuthDecoded(ctx, s.transport, s.client().GetUserTrades, req, scaledRead(decode.UserTradesListFromProto, scaleUserTradesList, scales))
 }
 
-func (s *TradesService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[models.UserTrade], error) {
+func (s *TradesService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.UserTrade]], error) {
 	return SubscribeAccountProtoBatch(ctx, s.realtime, "private:spot:trades:{account_id}:proto", accountID, s.defaultAccountID, func(payload []byte) ([]models.UserTrade, error) {
 		trades, err := decode.UserTradeBatchFromBytes(payload)
 		decode.ScaleUserTrades(trades, streamQuantityScales(s.catalogs))

@@ -171,8 +171,8 @@ func isPrivateChannel(channel string) bool {
 // SubscribeProtoOptions configures protobuf subscription behavior.
 type SubscribeProtoOptions struct {
 	// AutoReconnect controls whether the transport reconnects after disconnect.
-	// Default true for raw subscriptions. Snapshot-then-stream sets this false so
-	// it can refresh REST state between reconnect attempts.
+	// Default true. False ends the subscription at the first lost connection,
+	// with Err set, instead of yielding EventDisconnected and resuming.
 	AutoReconnect *bool
 }
 
@@ -183,8 +183,10 @@ func autoReconnectEnabled(opts *SubscribeProtoOptions) bool {
 	return *opts.AutoReconnect
 }
 
-// SubscribeProto subscribes to a protobuf Centrifugo channel.
-func SubscribeProto[T any](ctx context.Context, c *Client, channel string, decode func([]byte) (T, error)) (*Subscription[T], error) {
+// SubscribeProto subscribes to a protobuf Centrifugo channel. The subscription
+// yields an Event per publication, and its connection's drops and resumes in
+// the same order (see Event).
+func SubscribeProto[T any](ctx context.Context, c *Client, channel string, decode func([]byte) (T, error)) (*Subscription[Event[T]], error) {
 	return SubscribeProtoWithOptions(ctx, c, channel, decode, nil)
 }
 
@@ -192,7 +194,7 @@ func SubscribeProto[T any](ctx context.Context, c *Client, channel string, decod
 // publications each carry a batch of events. decode returns the events of one
 // publication in order; each arrives as its own message. A publication that
 // does not decode fails the subscription, as with SubscribeProto.
-func SubscribeProtoBatch[T any](ctx context.Context, c *Client, channel string, decode func([]byte) ([]T, error)) (*Subscription[T], error) {
+func SubscribeProtoBatch[T any](ctx context.Context, c *Client, channel string, decode func([]byte) ([]T, error)) (*Subscription[Event[T]], error) {
 	return subscribeProto(ctx, c, channel, decode, nil)
 }
 
@@ -207,7 +209,7 @@ func SubscribeProtoWithOptions[T any](
 	channel string,
 	decode func([]byte) (T, error),
 	opts *SubscribeProtoOptions,
-) (*Subscription[T], error) {
+) (*Subscription[Event[T]], error) {
 	return subscribeProto(ctx, c, channel, func(payload []byte) ([]T, error) {
 		item, err := decode(payload)
 		if err != nil {
@@ -223,7 +225,7 @@ func subscribeProto[T any](
 	channel string,
 	decode func([]byte) ([]T, error),
 	opts *SubscribeProtoOptions,
-) (*Subscription[T], error) {
+) (*Subscription[Event[T]], error) {
 	if c == nil {
 		return nil, &sdkerrors.RealtimeError{Msg: "Realtime client is not configured"}
 	}
@@ -242,14 +244,13 @@ func subscribeProto[T any](
 		return nil, ErrClientClosed
 	}
 	runCtx, cancel := context.WithCancel(ctx)
-	sub := newSubscription[T](c.maxQueue, cancel)
+	sub := newSubscription[Event[T]](c.maxQueue, cancel)
 	// Register while holding the lock Close takes, so it cannot miss this sub.
 	sub.setUntrack(c.trackSubscriptionLocked(func() { sub.Close() }))
 	c.mu.Unlock()
 	reconnect := autoReconnectEnabled(opts)
 	readyCh := make(chan error, 1)
 	var readySent atomic.Bool
-	var handshakes atomic.Uint64
 	sendReady := func(err error) {
 		if readySent.CompareAndSwap(false, true) {
 			readyCh <- err
@@ -267,14 +268,23 @@ func subscribeProto[T any](
 		callbackmark.Run(sub, func() {
 			var backoff reconnectBackoff
 			var resume *resubscribeAttempt
+			var stream streamState
+			// disconnected tells the consumer the connection dropped, once
+			// per time it was told the subscription is up. False when the
+			// subscription ended instead.
+			disconnected := func(err error) bool {
+				if !stream.up {
+					return true
+				}
+				stream.up = false
+				return sub.enqueue(Event[T]{Kind: EventDisconnected, Err: err})
+			}
 			for {
 				if runCtx.Err() != nil {
 					return
 				}
-				err := runSubscriptionOnce(runCtx, c, channel, decode, sub, func() {
+				err := runSubscriptionOnce(runCtx, c, channel, decode, sub, &stream, func() {
 					backoff.reset()
-					n := handshakes.Add(1)
-					sub.noteHandshakeReady(n == 1)
 					if resume != nil {
 						resume.noteReady(time.Now())
 					}
@@ -302,14 +312,23 @@ func subscribeProto[T any](
 						sub.fail(ended.stop(channel, sdkerrors.SubscriptionEndNotResubscribable, nil))
 						return
 					}
+					// The consumer hears of the drop now, not after the
+					// access check that decides whether it resumes.
+					if c.access.resumable(channel) && !disconnected(err) {
+						return
+					}
 					resume = c.access.attemptAfter(resume, ended, time.Now())
 				}
 				if resume != nil && !resume.ready {
 					// The server ended this subscription: resume, or say why not.
 					resume.note(err)
-					var refused *sdkerrors.AuthError
-					if errors.As(err, &refused) {
+					var authRefused *sdkerrors.AuthError
+					if errors.As(err, &authRefused) {
 						sub.fail(resume.ended.stop(channel, sdkerrors.SubscriptionEndTokenRefused, err))
+						return
+					}
+					if isRefusal(err) {
+						sub.fail(resume.ended.stop(channel, sdkerrors.SubscriptionEndNotResubscribable, err))
 						return
 					}
 					if stop := c.access.awaitResume(runCtx, channel, resume); stop != nil {
@@ -323,11 +342,16 @@ func subscribeProto[T any](
 					sendReady(err)
 					return
 				}
-				if !reconnect {
+				// A refused token, channel or connection does not change by
+				// retrying: it ends the stream.
+				if !reconnect || isRefusal(err) {
 					sub.fail(err)
 					return
 				}
 				sub.notifyError(err)
+				if !disconnected(err) {
+					return
+				}
 				select {
 				case <-runCtx.Done():
 					return
@@ -352,12 +376,25 @@ func subscribeProto[T any](
 	}
 }
 
+// streamState is a Centrifugo subscription's stream across its connections.
+type streamState struct {
+	// position is the stream position of the last publication delivered,
+	// nil when the channel keeps none. A resubscribe recovers from it.
+	position *streamPosition
+	// started is set once the first subscribe succeeded.
+	started bool
+	// up reports that the consumer was last told the subscription is up: by
+	// its first subscribe or an EventResumed.
+	up bool
+}
+
 func runSubscriptionOnce[T any](
 	ctx context.Context,
 	c *Client,
 	channel string,
 	decode func([]byte) ([]T, error),
-	sub *Subscription[T],
+	sub *Subscription[Event[T]],
+	stream *streamState,
 	onReady func(),
 ) error {
 	dialer := websocket.Dialer{
@@ -386,6 +423,13 @@ func runSubscriptionOnce[T any](
 
 	var pending []incomingMessage
 	write := func(frame []byte) error { return conn.WriteMessage(websocket.BinaryMessage, frame) }
+	// A resubscribe asks to recover from the last delivered position.
+	var recoverFrom *streamPosition
+	if stream.position != nil {
+		position := *stream.position
+		recoverFrom = &position
+	}
+	var subscribed incomingMessage
 	var renewer *tokenRenewer
 	if isPrivateChannel(channel) {
 		token, err := fetchConnectionToken(ctx, c.http, c.credentials, c.apiURL)
@@ -402,7 +446,7 @@ func runSubscriptionOnce[T any](
 		if err != nil {
 			return err
 		}
-		subscribed, err := centrifugoSubscribe(ctx, conn, channel, subToken, &pending)
+		subscribed, err = centrifugoSubscribe(ctx, conn, channel, subToken, recoverFrom, &pending)
 		if err != nil {
 			return err
 		}
@@ -421,7 +465,7 @@ func runSubscriptionOnce[T any](
 		if _, err := centrifugoConnect(ctx, conn, "", &pending); err != nil {
 			return err
 		}
-		if _, err := centrifugoSubscribe(ctx, conn, channel, "", &pending); err != nil {
+		if subscribed, err = centrifugoSubscribe(ctx, conn, channel, "", recoverFrom, &pending); err != nil {
 			return err
 		}
 	}
@@ -429,6 +473,117 @@ func runSubscriptionOnce[T any](
 		onReady()
 	}
 	subaccountsChannel := strings.HasPrefix(channel, subaccountsChannelPrefix)
+	// stop is the error that ends this connection when an item is not queued.
+	stop := func() error {
+		if err := sub.Err(); err != nil {
+			return err
+		}
+		return ctx.Err()
+	}
+	// prepare decodes a publication unless the stream delivered it already
+	// (duplicate), and moves position past it.
+	prepare := func(message incomingMessage, position *streamPosition) (items []T, duplicate bool, err error) {
+		if position != nil && message.offset != 0 {
+			if message.offset <= position.offset {
+				return nil, true, nil
+			}
+			position.offset = message.offset
+		}
+		items, err = decode(message.data)
+		if err != nil {
+			return nil, false, terminalRealtimeCause("invalid realtime publication", err)
+		}
+		return items, false, nil
+	}
+	// send queues a publication's items; false when they were not queued.
+	send := func(items []T) bool {
+		for _, item := range items {
+			if !sub.enqueue(Event[T]{Kind: EventPublication, Publication: item}) {
+				return false
+			}
+		}
+		return true
+	}
+	// deliver queues a live publication unless the stream delivered it
+	// already, and moves the stream position past it. False when it was not
+	// queued.
+	deliver := func(message incomingMessage) (bool, error) {
+		items, duplicate, err := prepare(message, stream.position)
+		if err != nil || duplicate {
+			return err == nil, err
+		}
+		if subaccountsChannel {
+			c.access.noteUpdate(message.data)
+		}
+		if !send(items) {
+			return false, stop()
+		}
+		return true, nil
+	}
+	result := subscribed.subscribed
+	if result == nil {
+		result = &subscribeResult{}
+	}
+	if !stream.started {
+		stream.started = true
+		stream.position = result.position
+		stream.up = true
+	} else {
+		// Recovered only when the server returned every publication since
+		// the position asked for, in the same epoch.
+		recovered := result.recovered && recoverFrom != nil && result.position != nil &&
+			result.position.epoch == recoverFrom.epoch
+		if recovered {
+			// A recovered set is delivered whole or not at all: decode every
+			// publication first. One that does not decode ends the
+			// subscription, as a live one does, with none of the set sent.
+			next := *stream.position
+			type decoded struct {
+				data  []byte
+				items []T
+			}
+			var prepared []decoded
+			for _, publication := range result.publications {
+				items, duplicate, err := prepare(publication, &next)
+				if err != nil {
+					return err
+				}
+				if !duplicate {
+					prepared = append(prepared, decoded{data: publication.data, items: items})
+				}
+			}
+			// The set and the resume marker must fit in the queue's free
+			// space: a set that cannot is a gap, not an overflow that ends
+			// the stream.
+			items := 1
+			for _, publication := range prepared {
+				items += len(publication.items)
+			}
+			recovered = items <= sub.room()
+			if recovered {
+				for _, publication := range prepared {
+					if subaccountsChannel {
+						c.access.noteUpdate(publication.data)
+					}
+					if !send(publication.items) {
+						return stop()
+					}
+				}
+				// The server's position covers what it filtered out.
+				next.offset = max(next.offset, result.position.offset)
+				stream.position = &next
+			} else {
+				stream.position = result.position
+			}
+		} else {
+			// A gap: continue from the server's position, if any.
+			stream.position = result.position
+		}
+		if !sub.enqueue(Event[T]{Kind: EventResumed, Recovered: recovered}) {
+			return stop()
+		}
+		stream.up = true
+	}
 
 	for {
 		if ctx.Err() != nil {
@@ -469,20 +624,8 @@ func runSubscriptionOnce[T any](
 					return &sdkerrors.RealtimeError{Msg: err.Error()}
 				}
 			case incomingPublication:
-				if subaccountsChannel {
-					c.access.noteUpdate(message.data)
-				}
-				items, err := decode(message.data)
-				if err != nil {
-					return terminalRealtimeCause("invalid realtime publication", err)
-				}
-				for _, item := range items {
-					if !sub.enqueue(item) {
-						if err := sub.Err(); err != nil {
-							return err
-						}
-						return ctx.Err()
-					}
+				if ok, err := deliver(message); !ok {
+					return err
 				}
 			case incomingUnsubscribe:
 				if message.channel == "" || message.channel == channel {
@@ -507,8 +650,10 @@ func centrifugoConnect(ctx context.Context, conn *websocket.Conn, token string, 
 	return readCentrifugoReply(ctx, conn, 1, pending)
 }
 
-func centrifugoSubscribe(ctx context.Context, conn *websocket.Conn, channel, token string, pending *[]incomingMessage) (incomingMessage, error) {
-	if err := conn.WriteMessage(websocket.BinaryMessage, subscribeCommand(2, channel, token)); err != nil {
+// centrifugoSubscribe subscribes to channel, recovering from recoverFrom when
+// set; its reply carries the subscribe result.
+func centrifugoSubscribe(ctx context.Context, conn *websocket.Conn, channel, token string, recoverFrom *streamPosition, pending *[]incomingMessage) (incomingMessage, error) {
+	if err := conn.WriteMessage(websocket.BinaryMessage, subscribeCommand(2, channel, token, recoverFrom)); err != nil {
 		return incomingMessage{}, &sdkerrors.RealtimeError{Msg: err.Error()}
 	}
 	return readCentrifugoReply(ctx, conn, 2, pending)
@@ -543,7 +688,7 @@ func readCentrifugoReply(ctx context.Context, conn *websocket.Conn, expectedID u
 					return incomingMessage{}, &sdkerrors.RealtimeError{Msg: err.Error()}
 				}
 			case message.kind == incomingReply && message.id == expectedID && message.err != nil:
-				return incomingMessage{}, centrifugoProtocolError(message.err)
+				return incomingMessage{}, centrifugoReplyError(message.err)
 			case message.kind == incomingReply && message.id == expectedID:
 				matched, reply = true, message
 			default:
@@ -557,6 +702,35 @@ func readCentrifugoReply(ctx context.Context, conn *websocket.Conn, expectedID u
 			return reply, nil
 		}
 	}
+}
+
+// centrifugoTokenExpired is Centrifugo error 109: the token expired. A client
+// fetches a new one and subscribes again.
+const centrifugoTokenExpired = 109
+
+// refusedError is a connect or subscribe the server refused for good, as
+// Centrifugo's clients treat one: an error neither temporary nor an expired
+// token. Retrying cannot change it.
+type refusedError struct{ err error }
+
+func (e *refusedError) Error() string { return e.err.Error() }
+func (e *refusedError) Unwrap() error { return e.err }
+
+// centrifugoReplyError is the error of a connect or subscribe error reply.
+func centrifugoReplyError(protocolErr *protocolError) error {
+	err := centrifugoProtocolError(protocolErr)
+	if !protocolErr.temporary && protocolErr.code != centrifugoTokenExpired {
+		return &refusedError{err: err}
+	}
+	return err
+}
+
+// isRefusal reports whether err refuses a reconnect for good: the server
+// refused the connect or subscribe, or the token API refused a token.
+func isRefusal(err error) bool {
+	var refused *refusedError
+	var authRefused *sdkerrors.AuthError
+	return errors.As(err, &refused) || errors.As(err, &authRefused)
 }
 
 func centrifugoProtocolError(protocolErr *protocolError) error {
@@ -641,7 +815,9 @@ type SnapshotThenStreamConfig[TSnapshot any, TPublication any] struct {
 	// to ApplyLivePublications was dispatched live even if a refresh starts
 	// before the callback runs. Nil sends them to ApplyLivePublications.
 	ApplyDrainedPublications func([]TPublication)
-	// OnReconnect is called after a transport disconnect before snapshot rebuild.
+	// OnReconnect is called each time the channel subscription resumes after
+	// a lost connection, before the snapshot refresh a gap needs. A resume
+	// that recovered every missed publication refreshes nothing.
 	OnReconnect func()
 	// OnSnapshotRefresh is called after a successful snapshot rebuild.
 	OnSnapshotRefresh func()
@@ -870,10 +1046,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 			return
 		}
 
-		noReconnect := false
-		sub, err := SubscribeProtoWithOptions(ctx, s.client, s.channel, decode, &SubscribeProtoOptions{
-			AutoReconnect: &noReconnect,
-		})
+		sub, err := SubscribeProto(ctx, s.client, s.channel, decode)
 		if err != nil {
 			if ctx.Err() != nil {
 				s.signalInitialConnection(ctx.Err())
@@ -901,83 +1074,49 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 		backoff.reset()
 		if first {
 			s.signalInitialConnection(nil)
-		}
-
-		if !first {
-			if s.onReconnect != nil {
-				s.runCallback(func() { callSnapshotNotification(s.onReconnect) })
-			}
-			// Drain publications into the pending buffer while refresh runs
-			// (ready=false). Without this, reconnect pubs sit in sub.Messages()
-			// until after ready=true and incorrectly apply as live duplicates.
-			// run owns this refresh: it waits for it on every path, so done
-			// never closes while one of its callbacks may still run. The wait
-			// ends promptly once the stream stops (see the lock order).
-			// refreshErr is written before refreshDone closes and read only
-			// after it has closed.
-			var refreshErr error
-			refreshDone := make(chan struct{})
-			go func() {
-				defer close(refreshDone)
-				refreshErr = s.refreshSnapshotWithRetry(ctx)
-			}()
-		drainRefresh:
-			for {
-				select {
-				case <-ctx.Done():
-					sub.Close()
-					// The stream stopped, so wait for the refresh and drop its
-					// result. RefreshSnapshot has already recorded any failed
-					// fetch or apply itself, and any other error it returns is
-					// this cancellation.
-					<-refreshDone
-					return
-				case <-refreshDone:
-					if refreshErr != nil {
-						s.setErr(refreshErr)
-						// Fail-closed: stop the stream after a failed reconnect refresh.
-						sub.Close()
-						return
-					}
-					break drainRefresh
-				case <-sub.Done():
-					<-refreshDone
-					if refreshErr != nil {
-						s.setErr(refreshErr)
-						return
-					}
-					break drainRefresh
-				case msg, ok := <-sub.Messages():
-					if !ok {
-						<-refreshDone
-						if refreshErr != nil {
-							s.setErr(refreshErr)
-							return
-						}
-						break drainRefresh
-					}
-					s.handlePublication(msg)
-				}
+		} else {
+			// A new subscription after one that ended starts with a gap.
+			s.notifyReconnect()
+			if !s.refreshWhileDraining(ctx, sub) {
+				return
 			}
 		}
 		first = false
 
-		func() {
+		// The subscription reconnects by itself: a resume that recovered
+		// every missed publication continues as is, and only a gap
+		// refreshes the snapshot.
+		stopped := func() bool {
 			defer sub.Close()
 			for {
 				select {
 				case <-ctx.Done():
-					return
+					return false
 				case <-sub.Done():
-					return
-				case msg, ok := <-sub.Messages():
+					return false
+				case event, ok := <-sub.Messages():
 					if !ok {
-						return
+						return false
 					}
-					s.handlePublication(msg)
+					switch event.Kind {
+					case EventPublication:
+						s.handlePublication(event.Publication)
+					case EventDisconnected:
+						s.noteErr(event.Err)
+					case EventResumed:
+						s.notifyReconnect()
+						if event.Recovered {
+							s.clearErrIfReady()
+						} else if !s.refreshWhileDraining(ctx, sub) {
+							return true
+						}
+					}
 				}
 			}
 		}()
+		if stopped {
+			return
+		}
 		if err := sub.Err(); err != nil {
 			var terminal *terminalRealtimeError
 			var overflow *sdkerrors.QueueOverflowError
@@ -1002,6 +1141,74 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 		case <-ctx.Done():
 			return
 		case <-time.After(backoff.next()):
+		}
+	}
+}
+
+// notifyReconnect calls OnReconnect, if set.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) notifyReconnect() {
+	if s.onReconnect != nil {
+		s.runCallback(func() { callSnapshotNotification(s.onReconnect) })
+	}
+}
+
+// refreshWhileDraining refreshes the snapshot while it keeps applying sub's
+// events, so publications that arrive meanwhile are buffered and merged
+// rather than applied as live duplicates after it. A gap reported during the
+// refresh refreshes again. run owns this refresh: it waits for it on every
+// path, so done never closes while one of its callbacks may still run. The
+// wait ends promptly once the stream stops (see the lock order). False when
+// the stream must stop: it stopped, or the refresh failed (fail-closed).
+func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshWhileDraining(ctx context.Context, sub *Subscription[Event[TPublication]]) bool {
+	for {
+		// refreshErr is written before refreshDone closes and read only after
+		// it has closed.
+		var refreshErr error
+		refreshDone := make(chan struct{})
+		go func() {
+			defer close(refreshDone)
+			refreshErr = s.refreshSnapshotWithRetry(ctx)
+		}()
+		again := false
+	drain:
+		for {
+			select {
+			case <-ctx.Done():
+				sub.Close()
+				// The stream stopped, so wait for the refresh and drop its
+				// result. RefreshSnapshot has already recorded any failed
+				// fetch or apply itself, and any other error it returns is
+				// this cancellation.
+				<-refreshDone
+				return false
+			case <-refreshDone:
+				break drain
+			case <-sub.Done():
+				<-refreshDone
+				break drain
+			case event, ok := <-sub.Messages():
+				if !ok {
+					<-refreshDone
+					break drain
+				}
+				switch event.Kind {
+				case EventPublication:
+					s.handlePublication(event.Publication)
+				case EventDisconnected:
+					s.noteErr(event.Err)
+				case EventResumed:
+					s.notifyReconnect()
+					again = again || !event.Recovered
+				}
+			}
+		}
+		if refreshErr != nil {
+			s.setErr(refreshErr)
+			sub.Close()
+			return false
+		}
+		if !again {
+			return true
 		}
 	}
 }
@@ -1214,6 +1421,33 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) setErr(err error) {
 	callback := s.onError
 	s.mu.Unlock()
 	s.runCallback(func() { callErrorCallback(callback, err) })
+}
+
+// noteErr records and reports an error of a stream that continues: its
+// readiness stays as it is, as a dropped connection that will resume.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) noteErr(err error) {
+	if err == nil || errors.Is(err, sdkerrors.ErrClientClosed) {
+		return
+	}
+	s.mu.Lock()
+	if s.disposed {
+		s.mu.Unlock()
+		return
+	}
+	s.lastErr = err
+	callback := s.onError
+	s.mu.Unlock()
+	s.runCallback(func() { callErrorCallback(callback, err) })
+}
+
+// clearErrIfReady clears Err once a resume recovered every missed
+// publication, unless the stream is waiting on a snapshot refresh.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) clearErrIfReady() {
+	s.mu.Lock()
+	if !s.disposed && s.ready {
+		s.lastErr = nil
+	}
+	s.mu.Unlock()
 }
 
 func (s *SnapshotThenStream[TSnapshot, TPublication]) failClosed(err error) {

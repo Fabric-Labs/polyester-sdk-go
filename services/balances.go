@@ -106,9 +106,11 @@ func accountCodesProto(codes []uint32) []ledgerv1.AccountCode {
 }
 
 // Subscribe streams the account's balance updates from
-// private:ledger:balances:{account_id}:proto, each delivered as the generated
-// ledgerrdv1.BalanceUpdate exactly as published. The SDK neither buffers,
-// reorders nor reconciles them: keeping exact balances is the caller's loop.
+// private:ledger:balances:{account_id}:proto, each delivered in an
+// EventPublication as the generated ledgerrdv1.BalanceUpdate exactly as
+// published. The SDK neither buffers, reorders nor reconciles them: keeping
+// exact balances is the caller's loop. Between publications the stream
+// reports its connection's drops and resumes (realtime.Event).
 //
 // Account tells the two kinds apart, never the epoch:
 //
@@ -137,12 +139,13 @@ func accountCodesProto(codes []uint32) []ledgerv1.AccountCode {
 //     restarted);
 //     - its sequence skips a number (an update was missed);
 //     - after an update of E with Complete false, E's next sequence does not
-//     arrive within 2 seconds (FUNDING updates, repeats and updates of
-//     dropped epochs do not stop that timer);
-//     - Subscription.TakeResubscribed reports true: the stream reconnected,
-//     and publications may have been missed in between. Check it on a timer
-//     of its own, not only when an update arrives: an idle account may
-//     publish nothing more after the reconnect.
+//     arrive within 2 seconds of connected time (FUNDING updates, repeats
+//     and updates of dropped epochs do not stop that timer);
+//     - the stream yields EventResumed with Recovered false: updates were
+//     missed while the connection was down. After EventDisconnected, hold
+//     the balances you show until the resume. With Recovered true, every
+//     missed update came before it, in order, and was applied as usual: no
+//     reload.
 //  5. Apply a FUNDING update when its FundingRevision is higher than the
 //     asset's, taking only its Funding fields.
 //
@@ -163,6 +166,6 @@ func accountCodesProto(codes []uint32) []ledgerv1.AccountCode {
 // both: Subscribe(ctx, mainAccountID) with List(ctx, "main", nil) for the
 // main account, Subscribe(ctx, subAccountID) with List(ctx, subAccountID,
 // nil) for a sub-account.
-func (s *BalancesService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[*ledgerrdv1.BalanceUpdate], error) {
+func (s *BalancesService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[*ledgerrdv1.BalanceUpdate]], error) {
 	return SubscribeAccountProto(ctx, s.realtime, "private:ledger:balances:{account_id}:proto", accountID, s.defaultAccountID, decode.BalanceUpdateFromBytes)
 }

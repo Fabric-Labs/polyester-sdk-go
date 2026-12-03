@@ -18,6 +18,6 @@ func NewProfileService(realtime RealtimeClient) *ProfileService {
 	return &ProfileService{realtime: realtime}
 }
 
-func (s *ProfileService) SubscribeIdentity(ctx context.Context) (*realtime.Subscription[models.AccountIdentity], error) {
+func (s *ProfileService) SubscribeIdentity(ctx context.Context) (*realtime.Subscription[realtime.Event[models.AccountIdentity]], error) {
 	return SubscribePublicProto(ctx, s.realtime, "public:identity:updates:proto", decode.AccountIdentityFromBytes)
 }
