@@ -154,7 +154,7 @@ type Order struct {
 // Scope is "direct", "attached_risk", "standalone_trigger" or "system", and
 // "unknown(N)" for a scope newer than this SDK. TriggerType names the trigger
 // strategy that placed the order ("stop_loss", "take_profit",
-// "trailing_stop", "twap" or "ladder") and is empty for a direct order.
+// "trailing_stop", "twap", "ladder" or "pov") and is empty for a direct order.
 // TriggerID is that trigger, ParentOrderID the parent order of an
 // attached-risk child, and ChildSeq the child's sequence number in a
 // multi-child strategy such as a TWAP; each is empty or zero when it does not
@@ -393,7 +393,7 @@ type UserTradesList struct {
 // takes them. Empty or nil sends no filter.
 type ListTriggersOptions struct {
 	// TriggerType lists one trigger type: stop_loss, take_profit,
-	// trailing_stop, twap or ladder.
+	// trailing_stop, twap, ladder or pov.
 	TriggerType string
 	// ParentOrderID lists the attached triggers of one parent order.
 	ParentOrderID *string

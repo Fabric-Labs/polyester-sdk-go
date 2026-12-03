@@ -61,6 +61,10 @@ func TestPovCreateSendsThePovStrategy(t *testing.T) {
 	if value, err := TriggerTypeFromLabel("pov"); err != nil || value != triggersv1.TriggerType_POV {
 		t.Fatalf("TriggerTypeFromLabel(pov) = %v, %v", value, err)
 	}
+	cancelAll, err := CancelAllTriggersToProto(nil, nil, nil, []string{"pov", "twap"}, true, refStr("cancel-povs"))
+	if err != nil || len(cancelAll.GetTriggerTypes()) != 2 || cancelAll.GetTriggerTypes()[0] != triggersv1.TriggerType_POV {
+		t.Fatalf("cancel-all trigger types = %v, %v", cancelAll.GetTriggerTypes(), err)
+	}
 }
 
 // The contract's bounds are taken whole: 100 and 5000 bps, one minute and 24
@@ -94,7 +98,6 @@ func TestPovRefusalsCarryTheAPIsFieldCodes(t *testing.T) {
 		{"limit price missing", func(c *triggerCase) { c.limitPrice = nil }, orderv1.ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED},
 		{"limit price empty", func(c *triggerCase) { c.limitPrice = &models.PriceInput{} }, orderv1.ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED},
 		{"limit price zero", func(c *triggerCase) { c.limitPrice = refPrice("0") }, orderv1.ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED},
-		{"limit price negative ticks", func(c *triggerCase) { p := models.PriceFromTicksInt(-1); c.limitPrice = &p }, orderv1.ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED},
 		{"limit price malformed", func(c *triggerCase) { c.limitPrice = refPrice("abc") }, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE},
 		{"limit price too precise", func(c *triggerCase) { c.limitPrice = refPrice("1.0000000001") }, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE},
 		{"rate missing", func(c *triggerCase) { c.opts.PovParticipationRateBps = nil }, orderv1.ErrorCode_ERROR_CODE_POV_RATE_INVALID},

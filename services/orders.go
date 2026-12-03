@@ -499,7 +499,7 @@ type CancelAllParams struct {
 // attached leg's working exit) are canceled like any other, while the
 // triggers stay live and keep their reserved funds. MatchedOrders counts
 // orders, never triggers. Standalone stop-loss, take-profit and trailing
-// triggers and TWAPs keep running and can place new orders; a ladder stops
+// triggers, TWAPs and POVs keep running and can place new orders; a ladder stops
 // once its levels are canceled. An attached stop-loss, take-profit or
 // trailing leg whose exit order is canceled ends, and so do the parent's
 // other legs when OCO is set, so the position loses that protection. To stop

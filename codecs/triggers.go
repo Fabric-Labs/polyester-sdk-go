@@ -21,6 +21,7 @@ var triggerTypeToProto = map[string]triggersv1.TriggerType{
 	"trailing_stop": triggersv1.TriggerType_TRAILING_STOP,
 	"twap":          triggersv1.TriggerType_TWAP,
 	"ladder":        triggersv1.TriggerType_LADDER,
+	"pov":           triggersv1.TriggerType_POV,
 }
 
 var triggerFeeAssetToProto = map[string]orderv1.FeeAsset{
@@ -65,17 +66,25 @@ type CreateTriggerOptions struct {
 	// LadderLevelsMax (2 to 100).
 	LadderLevels       *int32
 	LadderDistribution *string
+	// PovParticipationRateBps (PovParticipationRateBpsMin to
+	// PovParticipationRateBpsMax, 100 to 5000) and PovDurationMs
+	// (PovDurationMsMin to PovDurationMsMax, one minute to 24 hours) are
+	// required for a POV, with its side and a positive limit price: the most a
+	// buy pays and the least a sell takes. Its slices are IOC limit orders at
+	// that price.
+	PovParticipationRateBps *int32
+	PovDurationMs           *int64
 }
 
 // TriggerTypeFromLabel parses a trigger type label (stop_loss, take_profit,
-// trailing_stop, twap or ladder; case and "-" for "_" are accepted) into its
-// contract value.
+// trailing_stop, twap, ladder or pov; case and "-" for "_" are accepted) into
+// its contract value.
 func TriggerTypeFromLabel(label string) (triggersv1.TriggerType, error) {
 	key := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(label), "-", "_"))
 	if value, ok := triggerTypeToProto[key]; ok {
 		return value, nil
 	}
-	return triggersv1.TriggerType_TRIGGER_TYPE_UNSPECIFIED, &errors.ValidationError{Msg: fmt.Sprintf("trigger_type %q must be stop_loss, take_profit, trailing_stop, twap, or ladder", label)}
+	return triggersv1.TriggerType_TRIGGER_TYPE_UNSPECIFIED, &errors.ValidationError{Msg: fmt.Sprintf("trigger_type %q must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov", label)}
 }
 
 func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, subAccountID *string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
@@ -84,7 +93,7 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	}
 	typeKey := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
 	if _, ok := triggerTypeToProto[typeKey]; !ok {
-		return nil, &errors.ValidationError{Msg: "trigger_type must be stop_loss, take_profit, trailing_stop, twap, or ladder"}
+		return nil, &errors.ValidationError{Msg: "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov"}
 	}
 	if err := validateTriggerOptionApplicability(typeKey, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts); err != nil {
 		return nil, err
@@ -337,6 +346,35 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		}
 		ladder.Levels = levels
 		intent.Strategy = &triggersv1.TriggerIntent_Ladder{Ladder: ladder}
+	case "pov":
+		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
+		if !ok {
+			return nil, &errors.ValidationError{Msg: "side must be buy or sell"}
+		}
+		// The limit is required for both sides: a buy never pays more and a
+		// sell never takes less. Missing or not positive answers the API's
+		// POV_LIMIT_PRICE_REQUIRED; a price that does not parse, BAD_PRICE.
+		if limitPrice == nil || !limitPrice.IsSet() {
+			return nil, &errors.ValidationError{Msg: "a pov requires limit_price", Code: orderv1.ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED.String()}
+		}
+		ticks, err := ResolvePriceTicks(*limitPrice, "limit_price", symbol)
+		if err != nil {
+			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
+		}
+		if ticks <= 0 {
+			return nil, &errors.ValidationError{Msg: "a pov requires a positive limit_price", Code: orderv1.ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED.String()}
+		}
+		rate, err := requiredInRange(opts.PovParticipationRateBps, "pov_participation_rate_bps", "pov", PovParticipationRateBpsMin, PovParticipationRateBpsMax)
+		if err != nil {
+			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_POV_RATE_INVALID)
+		}
+		duration, err := requiredInRange(opts.PovDurationMs, "pov_duration_ms", "pov", PovDurationMsMin, PovDurationMsMax)
+		if err != nil {
+			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_POV_DURATION_INVALID)
+		}
+		intent.Strategy = &triggersv1.TriggerIntent_Pov{Pov: &triggersv1.PovTrigger{
+			Side: sideEnum, LimitPriceTicks: ticks, ParticipationRateBps: rate, DurationMs: duration,
+		}}
 	}
 
 	req := &triggersv1.CreateTriggerRequest{Trigger: intent}
@@ -366,6 +404,8 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 		{opts.LadderPriceMax != nil && opts.LadderPriceMax.IsSet(), "ladder_price_max", "ladder"},
 		{opts.LadderLevels != nil, "ladder_levels", "ladder"},
 		{opts.LadderDistribution != nil, "ladder_distribution", "ladder"},
+		{opts.PovParticipationRateBps != nil, "pov_participation_rate_bps", "pov"},
+		{opts.PovDurationMs != nil, "pov_duration_ms", "pov"},
 	} {
 		if option.present && kind != option.supported {
 			return &errors.ValidationError{Msg: option.name + " applies only to " + option.supported}
@@ -374,7 +414,7 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 	if triggerPrice != nil && triggerPrice.IsSet() && kind != "stop_loss" && kind != "take_profit" {
 		return &errors.ValidationError{Msg: "trigger_price applies only to stop_loss or take_profit"}
 	}
-	if kind == "twap" || kind == "ladder" {
+	if kind == "twap" || kind == "ladder" || kind == "pov" {
 		parsed, err := triggerPriceSourceToProto(source, "trigger_price_source")
 		if err != nil {
 			return err
@@ -385,11 +425,29 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 	}
 	orderType = strings.ToLower(orderType)
 	validOrderType := orderType == "market" || orderType == "limit"
-	if orderType == "" && (kind == "trailing_stop" || kind == "ladder") {
+	if orderType == "" && (kind == "trailing_stop" || kind == "ladder" || kind == "pov") {
 		validOrderType = true
 	}
 	if !validOrderType {
 		return &errors.ValidationError{Msg: "order_type must be limit or market"}
+	}
+	// A POV sends IOC limit slices at its limit price only: a market order
+	// type, another time in force, post_only or a slippage cap is refused,
+	// never sent as something else.
+	if kind == "pov" {
+		if orderType != "" && orderType != "limit" {
+			return &errors.ValidationError{Msg: "order_type=" + orderType + " does not apply to a pov: a pov places IOC limit slices at limit_price"}
+		}
+		if t := strings.ToLower(tif); t != "" && t != "ioc" {
+			return &errors.ValidationError{Msg: "tif=" + t + " does not apply to a pov: a pov places IOC limit slices"}
+		}
+		if postOnly {
+			return &errors.ValidationError{Msg: "post_only does not apply to a pov: a pov places IOC limit slices"}
+		}
+		if opts.MaxSlippageTicks != nil || opts.MaxSlippageBps != nil {
+			return &errors.ValidationError{Msg: "max_slippage_ticks and max_slippage_bps do not apply to a pov: its slices are bounded by limit_price"}
+		}
+		return nil
 	}
 	// A ladder places limit GTC orders only: a market order type is refused,
 	// never sent as limit.
