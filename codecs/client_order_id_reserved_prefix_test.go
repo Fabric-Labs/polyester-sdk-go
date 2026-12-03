@@ -30,9 +30,9 @@ func TestNewClientOrderIDsRefuseTheReservedTriggerPrefix(t *testing.T) {
 
 	newID := "trg:40:3"
 	newQty := models.QtyFromDecimal("0.002")
-	_, err = ModifyOrderToProto(symbol, symbolID, models.OrderKeyByID("100"), nil, nil, nil, &newQty, nil, false, nil, &newID, 8)
+	_, err = ModifyOrderToProto(symbol, symbolID, models.OrderKeyByID(FormatUint64ID(100)), nil, nil, nil, &newQty, nil, false, nil, &newID, 8)
 	requireCode(t, "modify", err, code)
-	_, err = BatchReplaceItemToProto(models.BatchReplaceItem{Key: models.OrderKeyByID("100"), NewQty: &newQty, NewClientOrderID: &newID}, 8)
+	_, err = BatchReplaceItemToProto(models.BatchReplaceItem{Key: models.OrderKeyByID(FormatUint64ID(100)), NewQty: &newQty, NewClientOrderID: &newID}, 8)
 	requireCode(t, "batch replace", err, code)
 
 	// Only the exact lowercase prefix is reserved.
