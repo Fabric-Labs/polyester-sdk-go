@@ -60,9 +60,10 @@ func requiredClientID(value, field string) (string, error) {
 }
 
 // ReservedClientOrderIDPrefix starts the client order ID of every order a
-// trigger places, a name the API assigns. The API refuses a new order, a
-// modify or a replacement that names a client order ID with this prefix, with
-// ERROR_CODE_INVALID_CLIENT_ORDER_ID.
+// trigger places, a name the API assigns. The API refuses a new order that
+// names a client order ID with this prefix, with
+// ERROR_CODE_INVALID_CLIENT_ORDER_ID. An order a trigger placed may keep its
+// own name when modified or replaced.
 const ReservedClientOrderIDPrefix = "trg:"
 
 // ValidateClientOrderID validates and normalizes the required client order ID
@@ -75,8 +76,8 @@ func ValidateClientOrderID(value string) (string, error) {
 	return newClientOrderID(value, "client_order_id")
 }
 
-// newClientOrderID checks a client order ID that names a new order or a new
-// generation: a correlation ID outside the reserved trigger prefix.
+// newClientOrderID checks the client order ID of a new order: a correlation
+// ID outside the reserved trigger prefix.
 func newClientOrderID(value, field string) (string, error) {
 	validated, err := requiredClientID(value, field)
 	if err != nil {
@@ -91,17 +92,33 @@ func newClientOrderID(value, field string) (string, error) {
 	return validated, nil
 }
 
-// optionalNewClientOrderID is newClientOrderID for an optional ID: nil or
-// blank sends none.
-func optionalNewClientOrderID(value *string, field string) (*string, error) {
+// optionalClientID checks an optional client ID: nil or blank sends none. A
+// modify's or replacement's new client order ID goes through it without the
+// reserved-prefix check: an order a trigger placed may keep its own "trg:"
+// name, which only the API can tell.
+func optionalClientID(value *string, field string) (*string, error) {
 	if value == nil || strings.TrimSpace(*value) == "" {
 		return nil, nil
 	}
-	validated, err := newClientOrderID(*value, field)
+	validated, err := validateCorrelationID(*value, field, clientIDMaxLen)
 	if err != nil {
 		return nil, err
 	}
 	return &validated, nil
+}
+
+// optionalNewClientOrderID is newClientOrderID for the optional client order
+// ID of a new order: nil or blank sends none.
+func optionalNewClientOrderID(value *string, field string) (*string, error) {
+	validated, err := optionalClientID(value, field)
+	if err != nil || validated == nil {
+		return nil, err
+	}
+	checked, err := newClientOrderID(*validated, field)
+	if err != nil {
+		return nil, err
+	}
+	return &checked, nil
 }
 
 func coalesceRequestID(requestID *string, prefix string) (string, error) {

@@ -214,7 +214,7 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 		return nil, err
 	}
 	proto.NewAttachedRisk = risk
-	validatedNewID, err := optionalNewClientOrderID(item.NewClientOrderID, "new_client_order_id")
+	validatedNewID, err := optionalClientID(item.NewClientOrderID, "new_client_order_id")
 	if err != nil {
 		return nil, err
 	}

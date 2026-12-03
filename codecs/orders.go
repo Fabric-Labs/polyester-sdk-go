@@ -485,7 +485,7 @@ func ModifyOrderToProto(
 		}
 		proto.Behavior = b
 	}
-	validatedNewID, err := optionalNewClientOrderID(newClientOrderID, "new_client_order_id")
+	validatedNewID, err := optionalClientID(newClientOrderID, "new_client_order_id")
 	if err != nil {
 		return nil, err
 	}
