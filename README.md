@@ -1836,8 +1836,9 @@ are reserved for the whole quantity at the limit price.
 (required on both sides: the most a buy pays, the least a sell takes) and, in
 `CreateTriggerOptions`, `PovParticipationRateBps` (100 to 5000, that is 1% to
 50%) and `PovDurationMs` (60000 to 86400000, one minute to 24 hours). A
-missing or zero limit price is refused before sending with
-`ERROR_CODE_POV_LIMIT_PRICE_REQUIRED`, a rate outside its range with
+missing, zero or negative limit price is refused before sending with
+`ERROR_CODE_POV_LIMIT_PRICE_REQUIRED` (a price that does not parse with
+`ERROR_CODE_BAD_PRICE`), a rate outside its range with
 `ERROR_CODE_POV_RATE_INVALID` and a duration outside its range with
 `ERROR_CODE_POV_DURATION_INVALID`, the codes the API answers. Leave `orderType`
 empty or pass `limit`, and `tif` empty or `ioc`; `market`, another time in

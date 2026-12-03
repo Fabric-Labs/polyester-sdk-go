@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
@@ -357,11 +358,21 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		if limitPrice == nil || !limitPrice.IsSet() {
 			return nil, &errors.ValidationError{Msg: "a pov requires limit_price", Code: orderv1.ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED.String()}
 		}
-		ticks, err := ResolvePriceTicks(*limitPrice, "limit_price", symbol)
+		// A negative decimal price, a "-" directly followed by a decimal, is
+		// not positive, as a zero one is. Anything else that does not parse,
+		// "- 1" and a lone "-" included, is BAD_PRICE.
+		price, negative := *limitPrice, false
+		if dec, ok := price.Decimal(); ok {
+			trimmed := strings.TrimSpace(dec)
+			if rest, signed := strings.CutPrefix(trimmed, "-"); signed && rest != "" && rest == strings.TrimLeftFunc(rest, unicode.IsSpace) {
+				price, negative = models.PriceFromDecimal(rest), true
+			}
+		}
+		ticks, err := ResolvePriceTicks(price, "limit_price", symbol)
 		if err != nil {
 			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 		}
-		if ticks <= 0 {
+		if negative || ticks <= 0 {
 			return nil, &errors.ValidationError{Msg: "a pov requires a positive limit_price", Code: orderv1.ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED.String()}
 		}
 		rate, err := requiredInRange(opts.PovParticipationRateBps, "pov_participation_rate_bps", "pov", PovParticipationRateBpsMin, PovParticipationRateBpsMax)
