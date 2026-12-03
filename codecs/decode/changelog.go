@@ -100,6 +100,21 @@ func ChangelogPostSummaryFromProto(msg *changelogv1.PostSummary) models.Changelo
 		ReleaseVersion:      cloneOptionalString(msg.ReleaseVersion),
 		Environments:        changelogEnvironments(msg.GetEnvironments()),
 		DeploymentGroupSlug: cloneOptionalString(msg.DeploymentGroupSlug),
+		Artwork:             changelogArtwork(msg.GetArtwork()),
+	}
+}
+
+// changelogArtwork decodes a post's banner artwork; nil when it has none.
+func changelogArtwork(msg *changelogv1.PostArtwork) *models.ChangelogPostArtwork {
+	if msg == nil {
+		return nil
+	}
+	return &models.ChangelogPostArtwork{
+		PresetID:     msg.GetPresetId(),
+		Seed:         msg.GetSeed(),
+		DocumentJSON: cloneOptionalString(msg.DocumentJson),
+		ImageURL:     cloneOptionalString(msg.ImageUrl),
+		OgImageURL:   cloneOptionalString(msg.OgImageUrl),
 	}
 }
 
