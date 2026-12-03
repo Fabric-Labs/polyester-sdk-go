@@ -762,11 +762,14 @@ whose role is `OWNER`.
 Client order ids accept 1 to 36 ASCII letters, digits, `.`, `_`, `:`, `/`, and
 `-`. The prefix `trg:` is reserved for the orders a trigger places (a stop's
 order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
-client order IDs the API assigns: a create, batch create, modify or batch
-replace that names a client order ID starting with `trg:` is refused before
-sending with `ERROR_CODE_INVALID_CLIENT_ORDER_ID`, as the API refuses it.
-`codecs.ValidateClientOrderID` applies the same rule. Such an order is still
-read, canceled and modified by its own client order ID
+client order IDs the API assigns: a new order (`Orders.Create`,
+`Orders.Preview`, `Orders.BatchCreate`) whose client order ID starts with
+`trg:` is refused before sending with `ERROR_CODE_INVALID_CLIENT_ORDER_ID`, as
+the API refuses it. `codecs.ValidateClientOrderID` applies the same rule. A
+modify's or batch replace's new client order ID is sent as given: an order a
+trigger placed may keep its own `trg:` name, and the API answers
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID` for any other `trg:` name. Such an order
+is still read, canceled and modified by its own client order ID
 (`models.OrderKeyByClientID("trg:40:1")`). Its middle segment is not the
 trigger ID: join a child to its trigger by `Order.Origin.TriggerID` and
 `Origin.ChildSeq`. Batch create accepts at most 20 items, and batch cancel and replace at most
