@@ -760,7 +760,16 @@ tests for it, and `errors.AuthErrorCode` still reads its code. Show "The
 owner's role can't be changed", and don't offer these actions for the member
 whose role is `OWNER`.
 Client order ids accept 1 to 36 ASCII letters, digits, `.`, `_`, `:`, `/`, and
-`-`. Batch create accepts at most 20 items, and batch cancel and replace at most
+`-`. The prefix `trg:` is reserved for the orders a trigger places (a stop's
+order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
+client order IDs the API assigns: a create, batch create, modify or batch
+replace that names a client order ID starting with `trg:` is refused before
+sending with `ERROR_CODE_INVALID_CLIENT_ORDER_ID`, as the API refuses it.
+`codecs.ValidateClientOrderID` applies the same rule. Such an order is still
+read, canceled and modified by its own client order ID
+(`models.OrderKeyByClientID("trg:40:1")`). Its middle segment is not the
+trigger ID: join a child to its trigger by `Order.Origin.TriggerID` and
+`Origin.ChildSeq`. Batch create accepts at most 20 items, and batch cancel and replace at most
 50 (rejected locally before encoding). `BatchCreate` always sends `request_id` (caller value or a
 generated `batch-create-*` key); that batch-level id is the idempotency
 boundary, so per-item `ClientOrderID` may be omitted. Duplicate non-empty
