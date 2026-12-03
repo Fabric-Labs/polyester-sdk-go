@@ -173,13 +173,13 @@ func (s *AddressBookService) GetView(ctx context.Context, account AccountScope, 
 // book read would answer the caller: an API key needs READ_ADDRESS_BOOK on
 // its policy, and a refusal returns that read's own error code (for
 // example AUTH_API_KEY_ACCESS_DENIED).
-func (s *AddressBookService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[models.AddressBookViewInvalidation], error) {
+func (s *AddressBookService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.AddressBookViewInvalidation]], error) {
 	return SubscribeAccountProto(ctx, s.realtime, "private:auth:address-books:{account_id}:proto", accountID, s.defaultAccountID, decode.AddressBookInvalidationFromBytes)
 }
 
 // SubscribeViewInvalidations is Subscribe: invalidations of the account's
 // own address book only.
-func (s *AddressBookService) SubscribeViewInvalidations(ctx context.Context, rootAccountPublicID any) (*realtime.Subscription[models.AddressBookViewInvalidation], error) {
+func (s *AddressBookService) SubscribeViewInvalidations(ctx context.Context, rootAccountPublicID any) (*realtime.Subscription[realtime.Event[models.AddressBookViewInvalidation]], error) {
 	return s.Subscribe(ctx, rootAccountPublicID)
 }
 

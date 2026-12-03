@@ -2,6 +2,7 @@ package realtime
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,19 +27,25 @@ func transferPublication(t *testing.T) []byte {
 	return payload
 }
 
-// drainTransfers counts transfers until ctx ends.
-func drainTransfers[T any](ctx context.Context, sub *Subscription[T], seen chan<- time.Time) {
+// drainTransfers reads the subscription until ctx ends: it signals each
+// publication on seen and counts the resumes in resumes.
+func drainTransfers[T any](ctx context.Context, sub *Subscription[Event[T]], seen chan<- time.Time, resumes *atomic.Int64) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case _, ok := <-sub.Messages():
+		case event, ok := <-sub.Messages():
 			if !ok {
 				return
 			}
-			select {
-			case seen <- time.Now():
-			default:
+			switch event.Kind {
+			case EventResumed:
+				resumes.Add(1)
+			case EventPublication:
+				select {
+				case seen <- time.Now():
+				default:
+				}
 			}
 		}
 	}
@@ -70,7 +77,8 @@ func TestTransferSubscriptionRenewsShortLivedTokenWithoutReconnect(t *testing.T)
 		}
 	})
 	seen := make(chan time.Time, 1)
-	go drainTransfers(ctx, sub, seen)
+	var resumes atomic.Int64
+	go drainTransfers(ctx, sub, seen, &resumes)
 
 	time.Sleep(3600 * time.Millisecond)
 	if got := srv.subExpiry.Load(); got != 0 {
@@ -88,8 +96,8 @@ func TestTransferSubscriptionRenewsShortLivedTokenWithoutReconnect(t *testing.T)
 	if got := srv.reused.Load(); got != 0 {
 		t.Errorf("client presented %d used or unknown tokens", got)
 	}
-	if got := sub.Resubscribes(); got != 0 {
-		t.Errorf("Resubscribes() = %d, want 0", got)
+	if got := resumes.Load(); got != 0 {
+		t.Errorf("resumed %d times, want 0", got)
 	}
 	select {
 	case err := <-errs:

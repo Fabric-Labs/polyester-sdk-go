@@ -887,7 +887,8 @@ func TestRawDeltasAtPublishedTierAreDelivered(t *testing.T) {
 			}
 			market.publish(t, func(m *tierMarket) { m.bids[tierBestBid] = 7 })
 			select {
-			case delta := <-sub.Messages():
+			case event := <-sub.Messages():
+				delta := event.Publication
 				if delta.BookSeqEnd != "101" || delta.BookSeqStart != "100" || len(delta.Bids) != 1 || delta.Bids[0].QtyScaled != 7 {
 					t.Fatalf("delta %+v", delta)
 				}

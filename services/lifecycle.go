@@ -380,7 +380,7 @@ func (s *LifecycleService) ListFlowsByTx(ctx context.Context, txHash, lookupKind
 	return UnaryPublicDecoded(ctx, s.transport, s.client().ListFlowsByTx, req, decode.FlowsByTxListFromProto)
 }
 
-func (s *LifecycleService) SubscribeOpenFlows(ctx context.Context, accountID any) (*realtime.Subscription[models.LifecycleFlowSummary], error) {
+func (s *LifecycleService) SubscribeOpenFlows(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.LifecycleFlowSummary]], error) {
 	id, set, err := publicID(accountID, "account_id")
 	if err != nil {
 		return nil, err
@@ -396,7 +396,7 @@ func (s *LifecycleService) SubscribeOpenFlows(ctx context.Context, accountID any
 	return SubscribePublicProto(ctx, s.realtime, "public:chain:lifecycle:flows:proto", decode.FlowSummaryFromBytes)
 }
 
-func (s *LifecycleService) SubscribeFlowDetail(ctx context.Context, flowID string) (*realtime.Subscription[models.LifecycleFlowSummary], error) {
+func (s *LifecycleService) SubscribeFlowDetail(ctx context.Context, flowID string) (*realtime.Subscription[realtime.Event[models.LifecycleFlowSummary]], error) {
 	if err := checkFlowID(flowID); err != nil {
 		return nil, err
 	}

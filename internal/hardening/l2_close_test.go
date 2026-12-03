@@ -60,7 +60,7 @@ func TestL2HundredSubCloseReturnsConnCountToBaseline(t *testing.T) {
 	t.Cleanup(ws.Close)
 
 	rt := newRT(ws.WSURL(), "", nil, 10*time.Second)
-	subs := make([]*realtime.Subscription[[]byte], 0, 100)
+	subs := make([]*realtime.Subscription[realtime.Event[[]byte]], 0, 100)
 	for i := 0; i < 100; i++ {
 		sub, err := realtime.SubscribeProto(context.Background(), rt, "public:spot:market:trades:1:proto", identityDecode)
 		if err != nil {

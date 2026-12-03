@@ -60,6 +60,6 @@ func (s *ApiKeysService) GenerateKeypair() models.Ed25519Keypair {
 	return auth.GenerateEd25519Keypair()
 }
 
-func (s *ApiKeysService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[models.ApiKeySummary], error) {
+func (s *ApiKeysService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.ApiKeySummary]], error) {
 	return SubscribeAccountProto(ctx, s.realtime, "private:auth:api-keys:{account_id}:proto", accountID, s.defaultAccountID, decode.ApiKeyFromBytes)
 }

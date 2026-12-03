@@ -80,10 +80,11 @@ func TestSetupPreservesPublicationOrder(t *testing.T) {
 			var got []string
 			for {
 				select {
-				case item, ok := <-sub.Messages():
+				case event, ok := <-sub.Messages():
 					if !ok {
 						t.Fatalf("closed: %v", sub.Err())
 					}
+					item := event.Publication
 					got = append(got, item)
 					if item == "control" {
 						goto complete

@@ -14,6 +14,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/chain/zipper/v1/chainzipperv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
@@ -161,8 +162,9 @@ func TestSupplyStreamEndsWithTheTypedContractError(t *testing.T) {
 	}
 	defer sub.Close()
 	select {
-	case batch := <-sub.Messages():
-		if len(batch.Updates) != 1 || batch.Updates[0].Supply != "1.5" || batch.Updates[0].Status != "available" || !batch.Updates[0].ObservedAt.Equal(observedAt) {
+	case event := <-sub.Messages():
+		batch := event.Publication
+		if event.Kind != realtime.EventPublication || len(batch.Updates) != 1 || batch.Updates[0].Supply != "1.5" || batch.Updates[0].Status != "available" || !batch.Updates[0].ObservedAt.Equal(observedAt) {
 			t.Fatalf("batch = %+v", batch)
 		}
 	case <-ctx.Done():

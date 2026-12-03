@@ -449,7 +449,7 @@ func overviewTradeTsNs(row models.MarketOverviewEntry) uint64 {
 	return ts
 }
 
-func (s *MarketOverviewService) Subscribe(ctx context.Context) (*realtime.Subscription[models.MarketOverviewList], error) {
+func (s *MarketOverviewService) Subscribe(ctx context.Context) (*realtime.Subscription[realtime.Event[models.MarketOverviewList]], error) {
 	// Rows are labelled and scaled from the catalogs.
 	if err := awaitCatalogs(ctx, s.catalogs, false); err != nil {
 		return nil, err

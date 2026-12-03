@@ -133,7 +133,8 @@ func TestL2SubscribeCandlesReportsIsClosed(t *testing.T) {
 	}
 	for _, want := range []bool{false, true} {
 		select {
-		case candle := <-sub.Messages():
+		case event := <-sub.Messages():
+			candle := event.Publication
 			if candle.TsSec != 60 || candle.IsClosed != want {
 				t.Errorf("live update ts %d is_closed %t, want ts 60 is_closed %t", candle.TsSec, candle.IsClosed, want)
 			}

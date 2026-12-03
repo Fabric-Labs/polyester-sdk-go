@@ -252,16 +252,21 @@ func TestResumeAfterStaleUnsubscribeWhileListed(t *testing.T) {
 		t.Fatalf("list reads = %d, want 1", got)
 	}
 	s.push(channel, hardening.CentrifugoPublication([]byte("live again")))
-	select {
-	case got, ok := <-sub.Messages():
-		if !ok || string(got) != "live again" {
-			t.Fatalf("got %q open=%v err=%v", got, ok, sub.Err())
+	// This server keeps no history: resuming raises the gap.
+	for _, want := range []Event[[]byte]{
+		{Kind: EventDisconnected},
+		{Kind: EventResumed, Recovered: false},
+		{Kind: EventPublication, Publication: []byte("live again")},
+	} {
+		select {
+		case got, ok := <-sub.Messages():
+			if !ok || got.Kind != want.Kind || got.Recovered != want.Recovered ||
+				string(got.Publication) != string(want.Publication) {
+				t.Fatalf("got %+v open=%v err=%v, want %+v", got, ok, sub.Err(), want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("no %+v after resuming", want)
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("no live data after resuming")
-	}
-	if !sub.TakeResubscribed() || sub.Resubscribes() != 1 {
-		t.Fatal("resuming must raise the resubscribed gap signal")
 	}
 	if sub.Err() != nil {
 		t.Fatalf("resumed subscription has error %v", sub.Err())
@@ -531,7 +536,7 @@ func TestRevocationBurstCannotFloodRequests(t *testing.T) {
 	client.access = newSubaccountAccess(client, timing)
 	const burst = 25
 	ids := make([]uint64, burst)
-	subs := make([]*Subscription[[]byte], burst)
+	subs := make([]*Subscription[Event[[]byte]], burst)
 	for i := range ids {
 		ids[i] = testResumeSub + uint64(i)
 	}

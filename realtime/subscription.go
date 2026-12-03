@@ -2,22 +2,55 @@ package realtime
 
 import (
 	"sync"
-	"sync/atomic"
 
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/callbackmark"
 )
 
-// Subscription delivers decoded realtime publications.
+// EventKind says what an Event carries.
+type EventKind uint8
+
+const (
+	// EventPublication carries one decoded publication in Event.Publication.
+	EventPublication EventKind = iota
+	// EventDisconnected reports a lost connection, right after the last
+	// publication received before it. The subscription stays open and
+	// reconnects; Event.Err says why it dropped.
+	EventDisconnected
+	// EventResumed reports the subscription back after an EventDisconnected,
+	// or after a subscription the server ended and the SDK resumed. See
+	// Event.Recovered.
+	EventResumed
+)
+
+// Event is one item of a Centrifugo subscription, in stream order: a
+// publication, or a change of the connection carrying it.
+//
+// A dropped connection yields EventDisconnected right after the last
+// publication received before the drop. The subscription reconnects by itself
+// and asks the server for every publication it missed, then yields one
+// EventResumed. With Recovered true, the missed publications came first, in
+// order, so the stream has no gap. With Recovered false, publications may have
+// been missed: reload any state built from the stream.
+type Event[T any] struct {
+	Kind EventKind
+	// Publication is set on EventPublication.
+	Publication T
+	// Recovered is set on EventResumed: every publication missed meanwhile
+	// was delivered before it, and none twice. False when the server could
+	// not return them (its history expired, or the stream restarted with a
+	// new epoch) or the channel keeps no history: a gap.
+	Recovered bool
+	// Err is set on EventDisconnected: why the connection dropped.
+	Err error
+}
+
+// Subscription delivers decoded realtime items: Event values for a
+// Centrifugo subscription, OrderStreamEvent values for the order stream.
 //
 // Delivery contract: the queue is bounded. If the consumer cannot keep up,
 // enqueue fails the subscription with QueueOverflowError instead of silently
 // dropping updates.
-//
-// After a transport reconnect a Centrifugo subscription is re-established
-// without a server-side resume cursor. Resubscribes()/TakeResubscribed()
-// signal that gap: publications may have been lost between disconnect and the
-// new subscribe.
 //
 // Close cancels the subscription context and waits until the run loop has
 // fully stopped (websocket teardown included). Close called from the
@@ -25,18 +58,16 @@ import (
 // calls) or from the SetOnError callback a token renewal failure calls only
 // signals shutdown and returns, as the managed streams' Close does.
 type Subscription[T any] struct {
-	ch           chan T
-	done         chan struct{}
-	closeOnce    sync.Once
-	finishOnce   sync.Once
-	closed       bool
-	finished     bool
-	mu           sync.Mutex
-	cancel       func()
-	err          error
-	onError      func(error)
-	resubscribes atomic.Uint64
-	resubscribed atomic.Bool
+	ch         chan T
+	done       chan struct{}
+	closeOnce  sync.Once
+	finishOnce sync.Once
+	closed     bool
+	finished   bool
+	mu         sync.Mutex
+	cancel     func()
+	err        error
+	onError    func(error)
 	// untrack removes the subscription from its client's tracked set; it
 	// runs once the subscription has finished, and on Close.
 	untrack func()
@@ -53,7 +84,7 @@ func newSubscription[T any](maxQueue int, cancel func()) *Subscription[T] {
 	}
 }
 
-// Messages returns the publication channel. It closes when the subscription ends.
+// Messages returns the channel of items. It closes when the subscription ends.
 func (s *Subscription[T]) Messages() <-chan T {
 	return s.ch
 }
@@ -128,30 +159,6 @@ func (s *Subscription[T]) setUntrack(untrack func()) {
 	if finished {
 		untrack()
 	}
-}
-
-// Resubscribes returns how many times this subscription successfully
-// reconnected after the initial connect. A non-zero value means the stream may
-// have gaps relative to a continuous subscription (possible data loss).
-func (s *Subscription[T]) Resubscribes() uint64 {
-	return s.resubscribes.Load()
-}
-
-// TakeResubscribed reports whether a reconnect/resubscribe happened since the
-// last call and clears the latch. Callers can poll this to refresh REST state
-// after a gap. The initial connect does not set the latch.
-func (s *Subscription[T]) TakeResubscribed() bool {
-	return s.resubscribed.Swap(false)
-}
-
-// noteHandshakeReady records a successful Centrifugo connect/subscribe.
-// first=true is the initial handshake; subsequent calls signal a gap/resubscribe.
-func (s *Subscription[T]) noteHandshakeReady(first bool) {
-	if first {
-		return
-	}
-	s.resubscribes.Add(1)
-	s.resubscribed.Store(true)
 }
 
 func (s *Subscription[T]) failLocked(err error) {

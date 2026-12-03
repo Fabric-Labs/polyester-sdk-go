@@ -411,7 +411,7 @@ func (s *MarketDataService) buildCandlesRequest(ctx context.Context, symbol *str
 	return req, scale, refScale, nil
 }
 
-func (s *MarketDataService) SubscribeTrades(ctx context.Context, symbol *string, symbolID *uint32) (*realtime.Subscription[models.MarketTrade], error) {
+func (s *MarketDataService) SubscribeTrades(ctx context.Context, symbol *string, symbolID *uint32) (*realtime.Subscription[realtime.Event[models.MarketTrade]], error) {
 	// Decoded with the pair's catalog scales.
 	if err := awaitCatalogs(ctx, s.catalogs, true); err != nil {
 		return nil, err
@@ -428,7 +428,7 @@ func (s *MarketDataService) SubscribeTrades(ctx context.Context, symbol *string,
 	return SubscribePublicProtoBatch(ctx, s.realtime, channel, decode.MarketTradeBatchFromBytes(scale))
 }
 
-func (s *MarketDataService) SubscribeCandles(ctx context.Context, symbol *string, symbolID *uint32, timeframe string) (*realtime.Subscription[models.Candle], error) {
+func (s *MarketDataService) SubscribeCandles(ctx context.Context, symbol *string, symbolID *uint32, timeframe string) (*realtime.Subscription[realtime.Event[models.Candle]], error) {
 	// An unknown timeframe is refused before the catalog wait or subscribing.
 	channelTimeframe, err := resolveCandleChannelTimeframe(timeframe)
 	if err != nil {

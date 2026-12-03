@@ -46,11 +46,13 @@ func TestPublicTradesSubscriptionSurvivesCentrifugoPing(t *testing.T) {
 			t.Fatal(ctx.Err())
 		case <-sub.Done():
 			t.Fatalf("public trades subscription closed before Centrifugo heartbeat window elapsed (%s)", realtimeHeartbeatHold)
-		case _, ok := <-sub.Messages():
+		case event, ok := <-sub.Messages():
 			if !ok {
 				t.Fatalf("public trades subscription closed before Centrifugo heartbeat window elapsed (%s)", realtimeHeartbeatHold)
 			}
-			publications++
+			if event.Kind == realtime.EventPublication {
+				publications++
+			}
 		case <-time.After(2 * time.Second):
 		}
 	}

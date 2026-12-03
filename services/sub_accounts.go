@@ -257,10 +257,10 @@ func activityLabels[E ~int32](req *authv1.ListAccountActivityRequest, field prot
 // subscription token is issued exactly when ListSubaccounts would answer the
 // caller: an API key needs READ_SUBACCOUNTS on its policy, and a refusal returns
 // that read's own error code (for example AUTH_API_KEY_ACCESS_DENIED).
-func (s *SubAccountsService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[models.SubAccount], error) {
+func (s *SubAccountsService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.SubAccount]], error) {
 	return SubscribeAccountProto(ctx, s.realtime, "private:auth:subaccounts:{account_id}:proto", accountID, s.defaultAccountID, decode.SubaccountFromBytes)
 }
 
-func (s *SubAccountsService) SubscribeAPIKeys(ctx context.Context, accountID any) (*realtime.Subscription[models.ApiKeySummary], error) {
+func (s *SubAccountsService) SubscribeAPIKeys(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.ApiKeySummary]], error) {
 	return SubscribeAccountProto(ctx, s.realtime, "private:auth:api-keys:{account_id}:proto", accountID, s.defaultAccountID, decode.ApiKeyFromBytes)
 }
