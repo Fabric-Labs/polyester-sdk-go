@@ -1231,10 +1231,10 @@ const file_alerts_v1_price_alerts_proto_rawDesc = "" +
 	"\n" +
 	"\x1calerts/v1/price_alerts.proto\x12\talerts.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"7\n" +
 	"\vErrorDetail\x12(\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x14.alerts.v1.ErrorCodeR\x04code\"\x92\x05\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x14.alerts.v1.ErrorCodeR\x04code\"\x98\x05\n" +
 	"\n" +
-	"PriceAlert\x12\x19\n" +
-	"\balert_id\x18\x01 \x01(\x06R\aalertId\x12\x1b\n" +
+	"PriceAlert\x12\x1f\n" +
+	"\balert_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x14R\aalertId\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\rR\bsymbolId\x127\n" +
 	"\tdirection\x18\x03 \x01(\x0e2\x19.alerts.v1.AlertDirectionR\tdirection\x12>\n" +
 	"\fprice_source\x18\x04 \x01(\x0e2\x1b.alerts.v1.AlertPriceSourceR\vpriceSource\x12\x1f\n" +
@@ -1275,9 +1275,9 @@ const file_alerts_v1_price_alerts_proto_rawDesc = "" +
 	"\tdirection\x18\x01 \x01(\x0e2\x19.alerts.v1.AlertDirectionR\tdirection\x12\x1f\n" +
 	"\vprice_ticks\x18\x02 \x01(\x03R\n" +
 	"priceTicks\x123\n" +
-	"\bchannels\x18\x03 \x03(\x0e2\x17.alerts.v1.AlertChannelR\bchannels\"\xbf\x02\n" +
-	"\x12UpdateAlertRequest\x12)\n" +
-	"\balert_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\aalertId\x126\n" +
+	"\bchannels\x18\x03 \x03(\x0e2\x17.alerts.v1.AlertChannelR\bchannels\"\xc3\x02\n" +
+	"\x12UpdateAlertRequest\x12-\n" +
+	"\balert_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x14R\aalertId\x126\n" +
 	"\x06update\x18\x02 \x01(\v2\x16.alerts.v1.AlertUpdateB\x06\xbaH\x03\xc8\x01\x01R\x06update\x12C\n" +
 	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01R\n" +
 	"updateMask\x124\n" +
@@ -1285,9 +1285,9 @@ const file_alerts_v1_price_alerts_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x05 \x01(\tB\"\xbaH\x1fr\x1d2\x1b^([A-Za-z0-9._:-]{1,128})?$R\x0eidempotencyKey\"v\n" +
 	"\x13UpdateAlertResponse\x12+\n" +
 	"\x05alert\x18\x01 \x01(\v2\x15.alerts.v1.PriceAlertR\x05alert\x122\n" +
-	"\aoutcome\x18\x02 \x01(\x0e2\x18.alerts.v1.UpdateOutcomeR\aoutcome\"?\n" +
-	"\x12CancelAlertRequest\x12)\n" +
-	"\balert_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\aalertId\"B\n" +
+	"\aoutcome\x18\x02 \x01(\x0e2\x18.alerts.v1.UpdateOutcomeR\aoutcome\"C\n" +
+	"\x12CancelAlertRequest\x12-\n" +
+	"\balert_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x14R\aalertId\"B\n" +
 	"\x13CancelAlertResponse\x12+\n" +
 	"\x05alert\x18\x01 \x01(\v2\x15.alerts.v1.PriceAlertR\x05alert*\xfc\x02\n" +
 	"\tErrorCode\x12\x15\n" +

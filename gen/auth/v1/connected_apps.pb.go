@@ -25,14 +25,23 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// An app that asks to use the account, as the OAuth client that registered
-// with Polyester presents itself.
+// An app that asks to use the account, as its OAuth client presents itself:
+// an app registered with Polyester, or an app that describes itself in a
+// client metadata document it publishes at an https URL, which is then its
+// client ID.
 type ConnectedAppClient struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// OAuth client identifier of the app.
+	// OAuth client identifier of the app: a name Polyester registered, or the
+	// https URL of the app's client metadata document.
 	ClientId string `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
-	// Name of the app, as shown on the consent page.
-	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Name of the app, as shown on the consent page. An app that describes
+	// itself chooses this name, so show it together with `client_id_host` and
+	// the redirect host.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Host of `client_id` when it is an https URL, such as "chatgpt.com": where
+	// the app publishes its own description. Empty for an app registered with
+	// Polyester.
+	ClientIdHost  string `protobuf:"bytes,3,opt,name=client_id_host,json=clientIdHost,proto3" json:"client_id_host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -81,6 +90,13 @@ func (x *ConnectedAppClient) GetName() string {
 	return ""
 }
 
+func (x *ConnectedAppClient) GetClientIdHost() string {
+	if x != nil {
+		return x.ClientIdHost
+	}
+	return ""
+}
+
 // A pending request from an app to connect to the account.
 type AppConnectionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -96,12 +112,17 @@ type AppConnectionRequest struct {
 	Scopes []string `protobuf:"bytes,2,rep,name=scopes,proto3" json:"scopes,omitempty"`
 	// The server the app will use the account through, as an absolute URL.
 	Resource string `protobuf:"bytes,3,opt,name=resource,proto3" json:"resource,omitempty"`
-	// Host the app receives the answer on, from its registered redirect URL.
+	// Host the app receives the answer on, with its port when the redirect URL
+	// names one: the host of the redirect URL the app asked for, which is one it
+	// registered.
 	RedirectHost string `protobuf:"bytes,4,opt,name=redirect_host,json=redirectHost,proto3" json:"redirect_host,omitempty"`
 	// Time after which the request can no longer be approved or denied.
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Whether the app receives the answer on the user's own computer, at a
+	// loopback address, as a desktop or command-line app does.
+	RedirectLoopback bool `protobuf:"varint,6,opt,name=redirect_loopback,json=redirectLoopback,proto3" json:"redirect_loopback,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AppConnectionRequest) Reset() {
@@ -169,6 +190,13 @@ func (x *AppConnectionRequest) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *AppConnectionRequest) GetRedirectLoopback() bool {
+	if x != nil {
+		return x.RedirectLoopback
+	}
+	return false
+}
+
 // An app connected to the account.
 type ConnectedApp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -187,9 +215,15 @@ type ConnectedApp struct {
 	LastUsedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
 	// Time when the connection ends unless it is disconnected before. The app
 	// must then be connected again.
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// Host the app received the answer on when the account connected it, with
+	// its port when the redirect URL names one. Empty when it is not known.
+	RedirectHost string `protobuf:"bytes,8,opt,name=redirect_host,json=redirectHost,proto3" json:"redirect_host,omitempty"`
+	// Whether `redirect_host` is a loopback address on the user's own
+	// computer, as for a desktop or command-line app.
+	RedirectLoopback bool `protobuf:"varint,9,opt,name=redirect_loopback,json=redirectLoopback,proto3" json:"redirect_loopback,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ConnectedApp) Reset() {
@@ -269,6 +303,20 @@ func (x *ConnectedApp) GetExpiresAt() *timestamppb.Timestamp {
 		return x.ExpiresAt
 	}
 	return nil
+}
+
+func (x *ConnectedApp) GetRedirectHost() string {
+	if x != nil {
+		return x.RedirectHost
+	}
+	return ""
+}
+
+func (x *ConnectedApp) GetRedirectLoopback() bool {
+	if x != nil {
+		return x.RedirectLoopback
+	}
+	return false
 }
 
 // Request to read a pending app connection request for the consent page.
@@ -721,19 +769,21 @@ var File_auth_v1_connected_apps_proto protoreflect.FileDescriptor
 
 const file_auth_v1_connected_apps_proto_rawDesc = "" +
 	"\n" +
-	"\x1cauth/v1/connected_apps.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"E\n" +
+	"\x1cauth/v1/connected_apps.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"k\n" +
 	"\x12ConnectedAppClient\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xdf\x01\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12$\n" +
+	"\x0eclient_id_host\x18\x03 \x01(\tR\fclientIdHost\"\x8c\x02\n" +
 	"\x14AppConnectionRequest\x123\n" +
 	"\x06client\x18\x01 \x01(\v2\x1b.auth.v1.ConnectedAppClientR\x06client\x12\x16\n" +
 	"\x06scopes\x18\x02 \x03(\tR\x06scopes\x12\x1a\n" +
 	"\bresource\x18\x03 \x01(\tR\bresource\x12#\n" +
 	"\rredirect_host\x18\x04 \x01(\tR\fredirectHost\x129\n" +
 	"\n" +
-	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xd9\x02\n" +
-	"\fConnectedApp\x12(\n" +
-	"\x10connected_app_id\x18\x01 \x01(\x06R\x0econnectedAppId\x123\n" +
+	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12+\n" +
+	"\x11redirect_loopback\x18\x06 \x01(\bR\x10redirectLoopback\"\xb1\x03\n" +
+	"\fConnectedApp\x12.\n" +
+	"\x10connected_app_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x19R\x0econnectedAppId\x123\n" +
 	"\x06client\x18\x02 \x01(\v2\x1b.auth.v1.ConnectedAppClientR\x06client\x12\x16\n" +
 	"\x06scopes\x18\x03 \x03(\tR\x06scopes\x12\x1a\n" +
 	"\bresource\x18\x04 \x01(\tR\bresource\x12=\n" +
@@ -741,7 +791,9 @@ const file_auth_v1_connected_apps_proto_rawDesc = "" +
 	"\flast_used_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastUsedAt\x129\n" +
 	"\n" +
-	"expires_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"M\n" +
+	"expires_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12#\n" +
+	"\rredirect_host\x18\b \x01(\tR\fredirectHost\x12+\n" +
+	"\x11redirect_loopback\x18\t \x01(\bR\x10redirectLoopback\"M\n" +
 	"\x1eGetAppConnectionRequestRequest\x12+\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\f\xe0A\x02\xbaH\x06r\x04\x10\x01\x18@R\trequestId\"o\n" +
@@ -759,9 +811,9 @@ const file_auth_v1_connected_apps_proto_rawDesc = "" +
 	"\fredirect_url\x18\x01 \x01(\tR\vredirectUrl\"\x1a\n" +
 	"\x18ListConnectedAppsRequest\"F\n" +
 	"\x19ListConnectedAppsResponse\x12)\n" +
-	"\x04apps\x18\x01 \x03(\v2\x15.auth.v1.ConnectedAppR\x04apps\"X\n" +
-	"\x19RevokeConnectedAppRequest\x12;\n" +
-	"\x10connected_app_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x0econnectedAppId\"\x1c\n" +
+	"\x04apps\x18\x01 \x03(\v2\x15.auth.v1.ConnectedAppR\x04apps\"\\\n" +
+	"\x19RevokeConnectedAppRequest\x12?\n" +
+	"\x10connected_app_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x19R\x0econnectedAppId\"\x1c\n" +
 	"\x1aRevokeConnectedAppResponse2\xf3\x04\n" +
 	"\x13ConnectedAppService\x12z\n" +
 	"\x17GetAppConnectionRequest\x12'.auth.v1.GetAppConnectionRequestRequest\x1a(.auth.v1.GetAppConnectionRequestResponse\"\f\x90\xb5\x18\x01\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\x87\x01\n" +

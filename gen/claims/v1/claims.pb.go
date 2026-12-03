@@ -808,10 +808,10 @@ var File_claims_v1_claims_proto protoreflect.FileDescriptor
 
 const file_claims_v1_claims_proto_rawDesc = "" +
 	"\n" +
-	"\x16claims/v1/claims.proto\x12\tclaims.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"R\n" +
+	"\x16claims/v1/claims.proto\x12\tclaims.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"X\n" +
 	"\vErrorDetail\x12(\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x14.claims.v1.ErrorCodeR\x04code\x12\x19\n" +
-	"\bclaim_id\x18\x02 \x01(\tR\aclaimId\"\xa1\x01\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x14.claims.v1.ErrorCodeR\x04code\x12\x1f\n" +
+	"\bclaim_id\x18\x02 \x01(\tB\x04\x88\xb5\x18+R\aclaimId\"\xa1\x01\n" +
 	"\rClaimCampaign\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12\x12\n" +
@@ -824,31 +824,31 @@ const file_claims_v1_claims_proto_rawDesc = "" +
 	"asset_code\x18\x02 \x01(\tR\tassetCode\x126\n" +
 	"\n" +
 	"amount_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128R\tamountE18\"\x1c\n" +
-	"\x1aGetDailyClaimStatusRequest\"\xf9\x02\n" +
+	"\x1aGetDailyClaimStatusRequest\"\x85\x03\n" +
 	"\x1bGetDailyClaimStatusResponse\x120\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x1a.claims.v1.DailyClaimStateR\x05state\x125\n" +
 	"\breset_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aresetAt\x125\n" +
-	"\arewards\x18\x03 \x03(\v2\x1b.claims.v1.DailyClaimRewardR\arewards\x12\x19\n" +
-	"\bclaim_id\x18\x04 \x01(\tR\aclaimId\x124\n" +
-	"\bcampaign\x18\x05 \x01(\v2\x18.claims.v1.ClaimCampaignR\bcampaign\x12#\n" +
-	"\rsubaccount_id\x18\x06 \x01(\x06R\fsubaccountId\x12D\n" +
-	"\x13payout_delay_reason\x18\a \x01(\x0e2\x14.claims.v1.ErrorCodeR\x11payoutDelayReason\"Q\n" +
-	"\x17ClaimDailyRewardRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\"P\n" +
+	"\arewards\x18\x03 \x03(\v2\x1b.claims.v1.DailyClaimRewardR\arewards\x12\x1f\n" +
+	"\bclaim_id\x18\x04 \x01(\tB\x04\x88\xb5\x18+R\aclaimId\x124\n" +
+	"\bcampaign\x18\x05 \x01(\v2\x18.claims.v1.ClaimCampaignR\bcampaign\x12)\n" +
+	"\rsubaccount_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12D\n" +
+	"\x13payout_delay_reason\x18\a \x01(\x0e2\x14.claims.v1.ErrorCodeR\x11payoutDelayReason\"U\n" +
+	"\x17ClaimDailyRewardRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\"V\n" +
 	"\x12DailyClaimTransfer\x12\x19\n" +
-	"\basset_id\x18\x01 \x01(\rR\aassetId\x12\x1f\n" +
-	"\vtransfer_id\x18\x02 \x01(\tR\n" +
-	"transferId\"\xa8\x03\n" +
-	"\x18ClaimDailyRewardResponse\x12\x19\n" +
-	"\bclaim_id\x18\x01 \x01(\tR\aclaimId\x120\n" +
+	"\basset_id\x18\x01 \x01(\rR\aassetId\x12%\n" +
+	"\vtransfer_id\x18\x02 \x01(\tB\x04\x88\xb5\x18\x06R\n" +
+	"transferId\"\xb4\x03\n" +
+	"\x18ClaimDailyRewardResponse\x12\x1f\n" +
+	"\bclaim_id\x18\x01 \x01(\tB\x04\x88\xb5\x18+R\aclaimId\x120\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1a.claims.v1.DailyClaimStateR\x05state\x129\n" +
 	"\n" +
 	"claimed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tclaimedAt\x125\n" +
 	"\arewards\x18\x04 \x03(\v2\x1b.claims.v1.DailyClaimRewardR\arewards\x12;\n" +
 	"\ttransfers\x18\x05 \x03(\v2\x1d.claims.v1.DailyClaimTransferR\ttransfers\x125\n" +
 	"\breset_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\aresetAt\x124\n" +
-	"\bcampaign\x18\a \x01(\v2\x18.claims.v1.ClaimCampaignR\bcampaign\x12#\n" +
-	"\rsubaccount_id\x18\b \x01(\x06R\fsubaccountId*\xe4\x04\n" +
+	"\bcampaign\x18\a \x01(\v2\x18.claims.v1.ClaimCampaignR\bcampaign\x12)\n" +
+	"\rsubaccount_id\x18\b \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId*\xe4\x04\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12,\n" +
 	"(ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE\x10\x01\x12\x1e\n" +

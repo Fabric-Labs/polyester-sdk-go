@@ -811,10 +811,10 @@ var File_auth_v1_profile_proto protoreflect.FileDescriptor
 
 const file_auth_v1_profile_proto_rawDesc = "" +
 	"\n" +
-	"\x15auth/v1/profile.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xdf\x01\n" +
-	"\x0fAccountIdentity\x12\x1d\n" +
+	"\x15auth/v1/profile.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xe5\x01\n" +
+	"\x0fAccountIdentity\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\x06R\taccountId\x12>\n" +
+	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12>\n" +
 	"\busername\x18\x02 \x01(\tB\"\xbaH\x1f\xd8\x01\x01r\x1a\x18 2\x16^[a-zA-Z0-9_.-]{3,32}$R\busername\x12'\n" +
 	"\n" +
 	"avatar_url\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tavatarUrl\x12D\n" +

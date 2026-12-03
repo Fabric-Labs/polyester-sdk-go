@@ -1204,28 +1204,28 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\xbaH\a\xd8\x01\x01r\x02\x18@R\x02ip\x123\n" +
 	"\x0fwallet_provider\x18\a \x01(\tB\n" +
 	"\xbaH\a\xd8\x01\x01r\x02\x18 R\x0ewalletProvider\x12'\n" +
-	"\amessage\x18\b \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01(\x80 R\amessage\"\xe2\x01\n" +
+	"\amessage\x18\b \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01(\x80 R\amessage\"\xe8\x01\n" +
 	"\x17LoginWithWalletResponse\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x1d\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12#\n" +
 	"\n" +
 	"account_id\x18\n" +
-	" \x01(\x06R\taccountId\x12\x1a\n" +
+	" \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12\x1a\n" +
 	"\busername\x18\r \x01(\tR\busername\x12.\n" +
 	"\asession\x18\x14 \x01(\v2\x14.auth.v1.SessionInfoR\asession\"\v\n" +
-	"\tMeRequest\"\xfb\x02\n" +
+	"\tMeRequest\"\x8b\x03\n" +
 	"\n" +
-	"MeResponse\x12\x1d\n" +
+	"MeResponse\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\x06R\taccountId\x12;\n" +
+	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12?\n" +
 	"\n" +
 	"api_key_id\x18\n" +
-	" \x01(\tB\x18\xbaH\x15r\x132\x11^ak_[a-f0-9]{32}$H\x00R\bapiKeyId\x88\x01\x01\x12\x1a\n" +
+	" \x01(\tB\x1c\xbaH\x15r\x132\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(H\x00R\bapiKeyId\x88\x01\x01\x12\x1a\n" +
 	"\busername\x18\v \x01(\tR\busername\x12;\n" +
 	"\x1aroot_smart_account_address\x18\f \x01(\tR\x17rootSmartAccountAddress\x12=\n" +
-	"\rapi_key_scope\x18\r \x01(\x0e2\x19.auth.v1.AccountScopeTypeR\vapiKeyScope\x12(\n" +
-	"\rsubaccount_id\x18\x0e \x01(\x06H\x01R\fsubaccountId\x88\x01\x01\x12.\n" +
+	"\rapi_key_scope\x18\r \x01(\x0e2\x19.auth.v1.AccountScopeTypeR\vapiKeyScope\x12.\n" +
+	"\rsubaccount_id\x18\x0e \x01(\x06B\x04\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01\x12.\n" +
 	"\asession\x18\x14 \x01(\v2\x14.auth.v1.SessionInfoR\asessionB\r\n" +
 	"\v_api_key_idB\x10\n" +
 	"\x0e_subaccount_id\"\xd9\x01\n" +

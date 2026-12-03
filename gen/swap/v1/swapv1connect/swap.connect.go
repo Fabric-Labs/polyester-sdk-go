@@ -87,7 +87,7 @@ type SwapServiceClient interface {
 	//     or an unknown outcome; retry the same request.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	CreateSwap(context.Context, *connect.Request[v1.CreateSwapRequest]) (*connect.Response[v1.CreateSwapResponse], error)
-	// GetSwap returns one of the caller's Swaps by swap_id or idempotency key.
+	// GetSwap reads every purpose by swap_id. An idempotency key selects USER.
 	// It needs the SWAP permission on the Swap's funding account; the Swaps of
 	// a sub-account that is not active can still be read.
 	//
@@ -131,8 +131,8 @@ type SwapServiceClient interface {
 	//   - INVALID_ARGUMENT: malformed request.
 	//   - NOT_FOUND: SWAP_NOT_FOUND.
 	//   - FAILED_PRECONDITION: SWAP_ALREADY_FINAL when the Swap ended with no
-	//     cancel recorded (also after its deadline); SWAP_NOT_CANCELABLE for an
-	//     auto-withdraw conversion.
+	//     cancel recorded (also after its deadline); SWAP_NOT_CANCELABLE for a
+	//     conversion managed by automatic withdrawal, yield routing or emergency fund disposal.
 	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	//   - UNAVAILABLE, DEADLINE_EXCEEDED: SERVICE_UNAVAILABLE or an unknown
 	//     outcome; retry the same request.
@@ -308,7 +308,7 @@ type SwapServiceHandler interface {
 	//     or an unknown outcome; retry the same request.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	CreateSwap(context.Context, *connect.Request[v1.CreateSwapRequest]) (*connect.Response[v1.CreateSwapResponse], error)
-	// GetSwap returns one of the caller's Swaps by swap_id or idempotency key.
+	// GetSwap reads every purpose by swap_id. An idempotency key selects USER.
 	// It needs the SWAP permission on the Swap's funding account; the Swaps of
 	// a sub-account that is not active can still be read.
 	//
@@ -352,8 +352,8 @@ type SwapServiceHandler interface {
 	//   - INVALID_ARGUMENT: malformed request.
 	//   - NOT_FOUND: SWAP_NOT_FOUND.
 	//   - FAILED_PRECONDITION: SWAP_ALREADY_FINAL when the Swap ended with no
-	//     cancel recorded (also after its deadline); SWAP_NOT_CANCELABLE for an
-	//     auto-withdraw conversion.
+	//     cancel recorded (also after its deadline); SWAP_NOT_CANCELABLE for a
+	//     conversion managed by automatic withdrawal, yield routing or emergency fund disposal.
 	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	//   - UNAVAILABLE, DEADLINE_EXCEEDED: SERVICE_UNAVAILABLE or an unknown
 	//     outcome; retry the same request.

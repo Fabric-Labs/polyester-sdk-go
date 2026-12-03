@@ -1345,9 +1345,9 @@ const file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc = "" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\"G\n" +
 	"\x12ExplorerWithdrawal\x12\x17\n" +
 	"\atx_hash\x18\x01 \x01(\tR\x06txHash\x12\x18\n" +
-	"\aaddress\x18\x02 \x01(\tR\aaddress\"\xd3\x05\n" +
-	"\x11ExplorerQuickSwap\x12\x17\n" +
-	"\aswap_id\x18\x01 \x01(\x06R\x06swapId\x12=\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"\xd9\x05\n" +
+	"\x11ExplorerQuickSwap\x12\x1d\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x12=\n" +
 	"\fcompleted_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x123\n" +
 	"\x16source_zipped_asset_id\x18\x03 \x01(\rR\x13sourceZippedAssetId\x12=\n" +
 	"\x1bdestination_zipped_asset_id\x18\x04 \x01(\rR\x18destinationZippedAssetId\x12C\n" +
@@ -1378,9 +1378,9 @@ const file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc = "" +
 	"\x1fListCompletedQuickSwapsResponse\x12E\n" +
 	"\vquick_swaps\x18\x01 \x03(\v2$.swap.quickswap.v1.ExplorerQuickSwapR\n" +
 	"quickSwaps\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"7\n" +
-	"\x1cGetCompletedQuickSwapRequest\x12\x17\n" +
-	"\aswap_id\x18\x01 \x01(\x06R\x06swapId\"d\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"=\n" +
+	"\x1cGetCompletedQuickSwapRequest\x12\x1d\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\"d\n" +
 	"\x1dGetCompletedQuickSwapResponse\x12C\n" +
 	"\n" +
 	"quick_swap\x18\x01 \x01(\v2$.swap.quickswap.v1.ExplorerQuickSwapR\tquickSwap\"\x9c\x03\n" +

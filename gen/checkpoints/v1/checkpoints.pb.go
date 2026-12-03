@@ -2056,9 +2056,9 @@ const file_checkpoints_v1_checkpoints_proto_rawDesc = "" +
 	"\x0f_net_inflow_usdB\x12\n" +
 	"\x10_final_value_usdB\x14\n" +
 	"\x12_opening_value_usdB\x14\n" +
-	"\x12_season_result_usd\"f\n" +
-	"\x18ListMyCheckpointsRequest\x128\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
+	"\x12_season_result_usd\"j\n" +
+	"\x18ListMyCheckpointsRequest\x12<\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
 	"\x0e_subaccount_id\"Y\n" +
 	"\x19ListMyCheckpointsResponse\x12<\n" +
 	"\vcheckpoints\x18\x01 \x03(\v2\x1a.checkpoints.v1.CheckpointR\vcheckpoints*\xc9\x01\n" +

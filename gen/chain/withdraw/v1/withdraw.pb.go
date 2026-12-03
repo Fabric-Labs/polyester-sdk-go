@@ -1727,22 +1727,22 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\b \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x0eidempotencyKey\"\xa7\x01\n" +
 	"\x1cCreateTradingWithdrawRequest\x12Q\n" +
 	"\apayload\x18\x01 \x01(\v2/.chain.withdraw.v1.TradingWithdrawIntentPayloadB\x06\xbaH\x03\xc8\x01\x01R\apayload\x124\n" +
-	"\x11payload_signature\x18\x02 \x01(\fB\a\xbaH\x04z\x02\x10\x01R\x10payloadSignature\"\x93\x02\n" +
+	"\x11payload_signature\x18\x02 \x01(\fB\a\xbaH\x04z\x02\x10\x01R\x10payloadSignature\"\x99\x02\n" +
 	"\"CreateWalletTradingWithdrawRequest\x12Q\n" +
-	"\apayload\x18\x01 \x01(\v2/.chain.withdraw.v1.TradingWithdrawIntentPayloadB\x06\xbaH\x03\xc8\x01\x01R\apayload\x12#\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x04R\fsubaccountId\x12?\n" +
+	"\apayload\x18\x01 \x01(\v2/.chain.withdraw.v1.TradingWithdrawIntentPayloadB\x06\xbaH\x03\xc8\x01\x01R\apayload\x12)\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x04B\x04\x88\xb5\x18\x01R\fsubaccountId\x12?\n" +
 	"\rsigner_wallet\x18\x03 \x01(\tB\x1a\xbaH\x17r\x152\x13^0x[0-9a-fA-F]{40}$R\fsignerWallet\x124\n" +
 	"\x11payload_signature\x18\x04 \x01(\fB\a\xbaH\x04z\x02\x10\x01R\x10payloadSignature\"\xb9\x01\n" +
 	"\x18TradingToFundingBatchLeg\x12\"\n" +
 	"\basset_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\aassetId\x12>\n" +
 	"\n" +
 	"amount_e18\x18\x02 \x01(\v2\x17.polyester.type.v1.U128B\x06\xbaH\x03\xc8\x01\x01R\tamountE18\x129\n" +
-	"\x13destination_address\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\x12destinationAddress\"\xb0\x03\n" +
+	"\x13destination_address\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\x12destinationAddress\"\xb6\x03\n" +
 	"(CreateWalletTradingToFundingBatchRequest\x12K\n" +
 	"\x04legs\x18\x01 \x03(\v2+.chain.withdraw.v1.TradingToFundingBatchLegB\n" +
 	"\xbaH\a\x92\x01\x04\b\x01\x10\n" +
-	"R\x04legs\x12#\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x04R\fsubaccountId\x12/\n" +
+	"R\x04legs\x12)\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x04B\x04\x88\xb5\x18\x01R\fsubaccountId\x12/\n" +
 	"\x0fdeadline_ts_sec\x18\x03 \x01(\x04B\a\xbaH\x042\x02 \x00R\rdeadlineTsSec\x125\n" +
 	"\x05nonce\x18\x04 \x01(\v2\x17.polyester.type.v1.U128B\x06\xbaH\x03\xc8\x01\x01R\x05nonce\x123\n" +
 	"\x0fidempotency_key\x18\x05 \x01(\tB\n" +
@@ -1755,9 +1755,9 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\basset_id\x18\x03 \x01(\rR\aassetId\x126\n" +
 	"\n" +
 	"amount_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128R\tamountE18\x12/\n" +
-	"\x13destination_address\x18\x05 \x01(\tR\x12destinationAddress\"\x8d\x01\n" +
-	")CreateWalletTradingToFundingBatchResponse\x12\x19\n" +
-	"\bbatch_id\x18\x01 \x01(\tR\abatchId\x12E\n" +
+	"\x13destination_address\x18\x05 \x01(\tR\x12destinationAddress\"\x93\x01\n" +
+	")CreateWalletTradingToFundingBatchResponse\x12\x1f\n" +
+	"\bbatch_id\x18\x01 \x01(\tB\x04\x88\xb5\x18*R\abatchId\x12E\n" +
 	"\x04legs\x18\x02 \x03(\v21.chain.withdraw.v1.TradingToFundingBatchLegResultR\x04legs\"\x99\x01\n" +
 	"\"ValidateWithdrawDestinationRequest\x129\n" +
 	"\x14destination_chain_id\x18\x01 \x01(\x04B\a\xbaH\x042\x02 \x00R\x12destinationChainId\x128\n" +
@@ -1766,9 +1766,9 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x05valid\x18\x01 \x01(\bR\x05valid\x12H\n" +
 	"\x04code\x18\x02 \x01(\x0e24.chain.withdraw.v1.WithdrawDestinationValidationCodeR\x04code\x12\x18\n" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x12B\n" +
-	"\x1dcanonical_destination_address\x18\x04 \x01(\tR\x1bcanonicalDestinationAddress\"?\n" +
-	"\x18GetWalletBalancesRequest\x12#\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\"\xdb\x01\n" +
+	"\x1dcanonical_destination_address\x18\x04 \x01(\tR\x1bcanonicalDestinationAddress\"E\n" +
+	"\x18GetWalletBalancesRequest\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\"\xdb\x01\n" +
 	"\rWalletBalance\x12&\n" +
 	"\x0fzipped_asset_id\x18\x01 \x01(\rR\rzippedAssetId\x12(\n" +
 	"\x10unified_asset_id\x18\x02 \x01(\rR\x0eunifiedAssetId\x12\x19\n" +

@@ -144,6 +144,223 @@ func (AuthenticationMethod) EnumDescriptor() ([]byte, []int) {
 	return file_polyester_api_options_proto_rawDescGZIP(), []int{1}
 }
 
+// IdKind identifies the resource named by a public ID field.
+type IdKind int32
+
+const (
+	// The field has no public ID kind.
+	IdKind_ID_KIND_UNSPECIFIED IdKind = 0
+	// Root account or subaccount identifier.
+	IdKind_ID_KIND_ACCOUNT IdKind = 1
+	// Order or order lineage identifier.
+	IdKind_ID_KIND_ORDER IdKind = 2
+	// Trigger identifier.
+	IdKind_ID_KIND_TRIGGER IdKind = 3
+	// Order list identifier.
+	IdKind_ID_KIND_ORDER_LIST IdKind = 4
+	// Batch request identifier.
+	IdKind_ID_KIND_BATCH_REQUEST IdKind = 5
+	// Unsigned 128-bit transfer identifier, carried as decimal text.
+	IdKind_ID_KIND_TRANSFER IdKind = 6
+	// Unsigned 128-bit dust conversion identifier, carried as decimal text.
+	IdKind_ID_KIND_DUST_CONVERSION IdKind = 7
+	// API key policy or subaccount policy identifier.
+	IdKind_ID_KIND_POLICY IdKind = 8
+	// Invite identifier.
+	IdKind_ID_KIND_INVITE IdKind = 9
+	// Address book entry identifier.
+	IdKind_ID_KIND_ADDRESS_BOOK_ENTRY IdKind = 10
+	// Address book tag identifier.
+	IdKind_ID_KIND_ADDRESS_BOOK_TAG IdKind = 11
+	// Counterparty identifier.
+	IdKind_ID_KIND_COUNTERPARTY IdKind = 12
+	// Whitelist entry identifier.
+	IdKind_ID_KIND_WHITELIST_ENTRY IdKind = 13
+	// QuickSwap identifier.
+	IdKind_ID_KIND_QUICK_SWAP IdKind = 14
+	// Swap identifier.
+	IdKind_ID_KIND_SWAP IdKind = 15
+	// Referral partner identifier.
+	IdKind_ID_KIND_REFERRAL_PARTNER IdKind = 16
+	// Auto-withdraw payout run identifier.
+	IdKind_ID_KIND_AUTO_WITHDRAW_RUN IdKind = 17
+	// Fee credit identifier.
+	IdKind_ID_KIND_FEE_CREDIT IdKind = 18
+	// Allowlist change identifier.
+	IdKind_ID_KIND_ALLOWLIST_CHANGE IdKind = 19
+	// Price alert identifier.
+	IdKind_ID_KIND_PRICE_ALERT IdKind = 20
+	// Notification identifier.
+	IdKind_ID_KIND_NOTIFICATION IdKind = 21
+	// Status event identifier.
+	IdKind_ID_KIND_STATUS_EVENT IdKind = 22
+	// Changelog change identifier.
+	IdKind_ID_KIND_CHANGELOG_CHANGE IdKind = 23
+	// Statement export identifier.
+	IdKind_ID_KIND_STATEMENT_EXPORT IdKind = 24
+	// Connected app identifier.
+	IdKind_ID_KIND_CONNECTED_APP IdKind = 25
+	// Strategy identifier.
+	IdKind_ID_KIND_STRATEGY IdKind = 26
+	// Proposal identifier.
+	IdKind_ID_KIND_PROPOSAL IdKind = 27
+	// Backtest identifier.
+	IdKind_ID_KIND_BACKTEST IdKind = 28
+	// Bot identifier.
+	IdKind_ID_KIND_BOT IdKind = 29
+	// Listing identifier.
+	IdKind_ID_KIND_LISTING IdKind = 30
+	// Funds return identifier.
+	IdKind_ID_KIND_FUNDS_RETURN IdKind = 31
+	// Conversation identifier.
+	IdKind_ID_KIND_CONVERSATION IdKind = 32
+	// Message identifier.
+	IdKind_ID_KIND_MESSAGE IdKind = 33
+	// Assistant run identifier.
+	IdKind_ID_KIND_ASSISTANT_RUN IdKind = 34
+	// Approval identifier.
+	IdKind_ID_KIND_APPROVAL IdKind = 35
+	// Memory identifier.
+	IdKind_ID_KIND_MEMORY IdKind = 36
+	// Image identifier.
+	IdKind_ID_KIND_IMAGE IdKind = 37
+	// Setup identifier.
+	IdKind_ID_KIND_SETUP IdKind = 38
+	// Lifecycle flow identifier, already carried as flow_ followed by base58.
+	IdKind_ID_KIND_FLOW IdKind = 39
+	// Public identifier of an API key, carried as ak_ followed by 32 lowercase hex digits.
+	IdKind_ID_KIND_API_KEY IdKind = 40
+	// Dust quote identifier, carried as dq_ followed by 32 lowercase hex digits.
+	IdKind_ID_KIND_DUST_QUOTE IdKind = 41
+	// Withdrawal batch identifier, carried as twb_ followed by 32 lowercase hex digits.
+	IdKind_ID_KIND_WITHDRAW_BATCH IdKind = 42
+	// Daily claim identifier, carried as dcl_ followed by 32 lowercase hex digits.
+	IdKind_ID_KIND_DAILY_CLAIM IdKind = 43
+)
+
+// Enum value maps for IdKind.
+var (
+	IdKind_name = map[int32]string{
+		0:  "ID_KIND_UNSPECIFIED",
+		1:  "ID_KIND_ACCOUNT",
+		2:  "ID_KIND_ORDER",
+		3:  "ID_KIND_TRIGGER",
+		4:  "ID_KIND_ORDER_LIST",
+		5:  "ID_KIND_BATCH_REQUEST",
+		6:  "ID_KIND_TRANSFER",
+		7:  "ID_KIND_DUST_CONVERSION",
+		8:  "ID_KIND_POLICY",
+		9:  "ID_KIND_INVITE",
+		10: "ID_KIND_ADDRESS_BOOK_ENTRY",
+		11: "ID_KIND_ADDRESS_BOOK_TAG",
+		12: "ID_KIND_COUNTERPARTY",
+		13: "ID_KIND_WHITELIST_ENTRY",
+		14: "ID_KIND_QUICK_SWAP",
+		15: "ID_KIND_SWAP",
+		16: "ID_KIND_REFERRAL_PARTNER",
+		17: "ID_KIND_AUTO_WITHDRAW_RUN",
+		18: "ID_KIND_FEE_CREDIT",
+		19: "ID_KIND_ALLOWLIST_CHANGE",
+		20: "ID_KIND_PRICE_ALERT",
+		21: "ID_KIND_NOTIFICATION",
+		22: "ID_KIND_STATUS_EVENT",
+		23: "ID_KIND_CHANGELOG_CHANGE",
+		24: "ID_KIND_STATEMENT_EXPORT",
+		25: "ID_KIND_CONNECTED_APP",
+		26: "ID_KIND_STRATEGY",
+		27: "ID_KIND_PROPOSAL",
+		28: "ID_KIND_BACKTEST",
+		29: "ID_KIND_BOT",
+		30: "ID_KIND_LISTING",
+		31: "ID_KIND_FUNDS_RETURN",
+		32: "ID_KIND_CONVERSATION",
+		33: "ID_KIND_MESSAGE",
+		34: "ID_KIND_ASSISTANT_RUN",
+		35: "ID_KIND_APPROVAL",
+		36: "ID_KIND_MEMORY",
+		37: "ID_KIND_IMAGE",
+		38: "ID_KIND_SETUP",
+		39: "ID_KIND_FLOW",
+		40: "ID_KIND_API_KEY",
+		41: "ID_KIND_DUST_QUOTE",
+		42: "ID_KIND_WITHDRAW_BATCH",
+		43: "ID_KIND_DAILY_CLAIM",
+	}
+	IdKind_value = map[string]int32{
+		"ID_KIND_UNSPECIFIED":        0,
+		"ID_KIND_ACCOUNT":            1,
+		"ID_KIND_ORDER":              2,
+		"ID_KIND_TRIGGER":            3,
+		"ID_KIND_ORDER_LIST":         4,
+		"ID_KIND_BATCH_REQUEST":      5,
+		"ID_KIND_TRANSFER":           6,
+		"ID_KIND_DUST_CONVERSION":    7,
+		"ID_KIND_POLICY":             8,
+		"ID_KIND_INVITE":             9,
+		"ID_KIND_ADDRESS_BOOK_ENTRY": 10,
+		"ID_KIND_ADDRESS_BOOK_TAG":   11,
+		"ID_KIND_COUNTERPARTY":       12,
+		"ID_KIND_WHITELIST_ENTRY":    13,
+		"ID_KIND_QUICK_SWAP":         14,
+		"ID_KIND_SWAP":               15,
+		"ID_KIND_REFERRAL_PARTNER":   16,
+		"ID_KIND_AUTO_WITHDRAW_RUN":  17,
+		"ID_KIND_FEE_CREDIT":         18,
+		"ID_KIND_ALLOWLIST_CHANGE":   19,
+		"ID_KIND_PRICE_ALERT":        20,
+		"ID_KIND_NOTIFICATION":       21,
+		"ID_KIND_STATUS_EVENT":       22,
+		"ID_KIND_CHANGELOG_CHANGE":   23,
+		"ID_KIND_STATEMENT_EXPORT":   24,
+		"ID_KIND_CONNECTED_APP":      25,
+		"ID_KIND_STRATEGY":           26,
+		"ID_KIND_PROPOSAL":           27,
+		"ID_KIND_BACKTEST":           28,
+		"ID_KIND_BOT":                29,
+		"ID_KIND_LISTING":            30,
+		"ID_KIND_FUNDS_RETURN":       31,
+		"ID_KIND_CONVERSATION":       32,
+		"ID_KIND_MESSAGE":            33,
+		"ID_KIND_ASSISTANT_RUN":      34,
+		"ID_KIND_APPROVAL":           35,
+		"ID_KIND_MEMORY":             36,
+		"ID_KIND_IMAGE":              37,
+		"ID_KIND_SETUP":              38,
+		"ID_KIND_FLOW":               39,
+		"ID_KIND_API_KEY":            40,
+		"ID_KIND_DUST_QUOTE":         41,
+		"ID_KIND_WITHDRAW_BATCH":     42,
+		"ID_KIND_DAILY_CLAIM":        43,
+	}
+)
+
+func (x IdKind) Enum() *IdKind {
+	p := new(IdKind)
+	*p = x
+	return p
+}
+
+func (x IdKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (IdKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_polyester_api_options_proto_enumTypes[2].Descriptor()
+}
+
+func (IdKind) Type() protoreflect.EnumType {
+	return &file_polyester_api_options_proto_enumTypes[2]
+}
+
+func (x IdKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use IdKind.Descriptor instead.
+func (IdKind) EnumDescriptor() ([]byte, []int) {
+	return file_polyester_api_options_proto_rawDescGZIP(), []int{2}
+}
+
 var file_polyester_api_options_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
@@ -193,6 +410,22 @@ var file_polyester_api_options_proto_extTypes = []protoimpl.ExtensionInfo{
 		Tag:           "bytes,50001,opt,name=docs_group",
 		Filename:      "polyester/api/options.proto",
 	},
+	{
+		ExtendedType:  (*descriptorpb.EnumValueOptions)(nil),
+		ExtensionType: (*string)(nil),
+		Field:         50001,
+		Name:          "polyester.api.id_prefix",
+		Tag:           "bytes,50001,opt,name=id_prefix",
+		Filename:      "polyester/api/options.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
+		ExtensionType: (*IdKind)(nil),
+		Field:         50001,
+		Name:          "polyester.api.id_kind",
+		Tag:           "varint,50001,opt,name=id_kind,enum=polyester.api.IdKind",
+		Filename:      "polyester/api/options.proto",
+	},
 }
 
 // Extension fields to descriptorpb.MethodOptions.
@@ -235,6 +468,22 @@ var (
 	E_DocsGroup = &file_polyester_api_options_proto_extTypes[5]
 )
 
+// Extension fields to descriptorpb.EnumValueOptions.
+var (
+	// Lowercase text prefix for this kind, excluding the separating underscore.
+	//
+	// optional string id_prefix = 50001;
+	E_IdPrefix = &file_polyester_api_options_proto_extTypes[6]
+)
+
+// Extension fields to descriptorpb.FieldOptions.
+var (
+	// Resource identified by the value or by each element of a repeated field.
+	//
+	// optional polyester.api.IdKind id_kind = 50001;
+	E_IdKind = &file_polyester_api_options_proto_extTypes[7]
+)
+
 var File_polyester_api_options_proto protoreflect.FileDescriptor
 
 const file_polyester_api_options_proto_rawDesc = "" +
@@ -251,7 +500,53 @@ const file_polyester_api_options_proto_rawDesc = "" +
 	"\rSESSION_TOKEN\x10\x01\x12\v\n" +
 	"\aAPI_KEY\x10\x02\x12\x12\n" +
 	"\x0eBROKER_API_KEY\x10\x03\x12\x11\n" +
-	"\rADMIN_API_KEY\x10\x04:8\n" +
+	"\rADMIN_API_KEY\x10\x04*\xb6\v\n" +
+	"\x06IdKind\x12\x17\n" +
+	"\x13ID_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x0fID_KIND_ACCOUNT\x10\x01\x1a\a\x8a\xb5\x18\x03acc\x12\x1a\n" +
+	"\rID_KIND_ORDER\x10\x02\x1a\a\x8a\xb5\x18\x03ord\x12\x1c\n" +
+	"\x0fID_KIND_TRIGGER\x10\x03\x1a\a\x8a\xb5\x18\x03trg\x12\x1e\n" +
+	"\x12ID_KIND_ORDER_LIST\x10\x04\x1a\x06\x8a\xb5\x18\x02ol\x12\"\n" +
+	"\x15ID_KIND_BATCH_REQUEST\x10\x05\x1a\a\x8a\xb5\x18\x03bat\x12\x1d\n" +
+	"\x10ID_KIND_TRANSFER\x10\x06\x1a\a\x8a\xb5\x18\x03xfr\x12$\n" +
+	"\x17ID_KIND_DUST_CONVERSION\x10\a\x1a\a\x8a\xb5\x18\x03cnv\x12\x1b\n" +
+	"\x0eID_KIND_POLICY\x10\b\x1a\a\x8a\xb5\x18\x03pol\x12\x1b\n" +
+	"\x0eID_KIND_INVITE\x10\t\x1a\a\x8a\xb5\x18\x03inv\x12'\n" +
+	"\x1aID_KIND_ADDRESS_BOOK_ENTRY\x10\n" +
+	"\x1a\a\x8a\xb5\x18\x03abe\x12%\n" +
+	"\x18ID_KIND_ADDRESS_BOOK_TAG\x10\v\x1a\a\x8a\xb5\x18\x03tag\x12\"\n" +
+	"\x14ID_KIND_COUNTERPARTY\x10\f\x1a\b\x8a\xb5\x18\x04cpty\x12$\n" +
+	"\x17ID_KIND_WHITELIST_ENTRY\x10\r\x1a\a\x8a\xb5\x18\x03wle\x12\x1e\n" +
+	"\x12ID_KIND_QUICK_SWAP\x10\x0e\x1a\x06\x8a\xb5\x18\x02qs\x12\x19\n" +
+	"\fID_KIND_SWAP\x10\x0f\x1a\a\x8a\xb5\x18\x03swp\x12%\n" +
+	"\x18ID_KIND_REFERRAL_PARTNER\x10\x10\x1a\a\x8a\xb5\x18\x03prt\x12&\n" +
+	"\x19ID_KIND_AUTO_WITHDRAW_RUN\x10\x11\x1a\a\x8a\xb5\x18\x03awr\x12\x1f\n" +
+	"\x12ID_KIND_FEE_CREDIT\x10\x12\x1a\a\x8a\xb5\x18\x03fcr\x12%\n" +
+	"\x18ID_KIND_ALLOWLIST_CHANGE\x10\x13\x1a\a\x8a\xb5\x18\x03alc\x12 \n" +
+	"\x13ID_KIND_PRICE_ALERT\x10\x14\x1a\a\x8a\xb5\x18\x03alr\x12!\n" +
+	"\x14ID_KIND_NOTIFICATION\x10\x15\x1a\a\x8a\xb5\x18\x03ntf\x12!\n" +
+	"\x14ID_KIND_STATUS_EVENT\x10\x16\x1a\a\x8a\xb5\x18\x03sev\x12%\n" +
+	"\x18ID_KIND_CHANGELOG_CHANGE\x10\x17\x1a\a\x8a\xb5\x18\x03chg\x12%\n" +
+	"\x18ID_KIND_STATEMENT_EXPORT\x10\x18\x1a\a\x8a\xb5\x18\x03exp\x12\"\n" +
+	"\x15ID_KIND_CONNECTED_APP\x10\x19\x1a\a\x8a\xb5\x18\x03app\x12\x1d\n" +
+	"\x10ID_KIND_STRATEGY\x10\x1a\x1a\a\x8a\xb5\x18\x03stg\x12\x1e\n" +
+	"\x10ID_KIND_PROPOSAL\x10\x1b\x1a\b\x8a\xb5\x18\x04prop\x12\x1c\n" +
+	"\x10ID_KIND_BACKTEST\x10\x1c\x1a\x06\x8a\xb5\x18\x02bt\x12\x18\n" +
+	"\vID_KIND_BOT\x10\x1d\x1a\a\x8a\xb5\x18\x03bot\x12\x1c\n" +
+	"\x0fID_KIND_LISTING\x10\x1e\x1a\a\x8a\xb5\x18\x03lst\x12!\n" +
+	"\x14ID_KIND_FUNDS_RETURN\x10\x1f\x1a\a\x8a\xb5\x18\x03ret\x12\"\n" +
+	"\x14ID_KIND_CONVERSATION\x10 \x1a\b\x8a\xb5\x18\x04conv\x12\x1c\n" +
+	"\x0fID_KIND_MESSAGE\x10!\x1a\a\x8a\xb5\x18\x03msg\x12\"\n" +
+	"\x15ID_KIND_ASSISTANT_RUN\x10\"\x1a\a\x8a\xb5\x18\x03run\x12\x1d\n" +
+	"\x10ID_KIND_APPROVAL\x10#\x1a\a\x8a\xb5\x18\x03apr\x12\x1b\n" +
+	"\x0eID_KIND_MEMORY\x10$\x1a\a\x8a\xb5\x18\x03mem\x12\x1a\n" +
+	"\rID_KIND_IMAGE\x10%\x1a\a\x8a\xb5\x18\x03img\x12\x1c\n" +
+	"\rID_KIND_SETUP\x10&\x1a\t\x8a\xb5\x18\x05setup\x12\x1a\n" +
+	"\fID_KIND_FLOW\x10'\x1a\b\x8a\xb5\x18\x04flow\x12\x1b\n" +
+	"\x0fID_KIND_API_KEY\x10(\x1a\x06\x8a\xb5\x18\x02ak\x12\x1e\n" +
+	"\x12ID_KIND_DUST_QUOTE\x10)\x1a\x06\x8a\xb5\x18\x02dq\x12#\n" +
+	"\x16ID_KIND_WITHDRAW_BATCH\x10*\x1a\a\x8a\xb5\x18\x03twb\x12 \n" +
+	"\x13ID_KIND_DAILY_CLAIM\x10+\x1a\a\x8a\xb5\x18\x03dcl:8\n" +
 	"\x06public\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\bR\x06public:8\n" +
 	"\x06hidden\x12\x1e.google.protobuf.MethodOptions\x18҆\x03 \x01(\bR\x06hidden:h\n" +
 	"\x0fmfa_requirement\x12\x1e.google.protobuf.MethodOptions\x18ӆ\x03 \x01(\x0e2\x1d.polyester.api.MFARequirementR\x0emfaRequirement:|\n" +
@@ -259,7 +554,9 @@ const file_polyester_api_options_proto_rawDesc = "" +
 	"\verror_codes\x12\x1e.google.protobuf.MethodOptions\x18Ն\x03 \x03(\tR\n" +
 	"errorCodes:@\n" +
 	"\n" +
-	"docs_group\x12\x1f.google.protobuf.ServiceOptions\x18ц\x03 \x01(\tR\tdocsGroupBJZHgithub.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api;polyesterapiv1b\x06proto3"
+	"docs_group\x12\x1f.google.protobuf.ServiceOptions\x18ц\x03 \x01(\tR\tdocsGroup:@\n" +
+	"\tid_prefix\x12!.google.protobuf.EnumValueOptions\x18ц\x03 \x01(\tR\bidPrefix:O\n" +
+	"\aid_kind\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\x0e2\x15.polyester.api.IdKindR\x06idKindBJZHgithub.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api;polyesterapiv1b\x06proto3"
 
 var (
 	file_polyester_api_options_proto_rawDescOnce sync.Once
@@ -273,27 +570,33 @@ func file_polyester_api_options_proto_rawDescGZIP() []byte {
 	return file_polyester_api_options_proto_rawDescData
 }
 
-var file_polyester_api_options_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_polyester_api_options_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_polyester_api_options_proto_goTypes = []any{
-	(MFARequirement)(0),                 // 0: polyester.api.MFARequirement
-	(AuthenticationMethod)(0),           // 1: polyester.api.AuthenticationMethod
-	(*descriptorpb.MethodOptions)(nil),  // 2: google.protobuf.MethodOptions
-	(*descriptorpb.ServiceOptions)(nil), // 3: google.protobuf.ServiceOptions
+	(MFARequirement)(0),                   // 0: polyester.api.MFARequirement
+	(AuthenticationMethod)(0),             // 1: polyester.api.AuthenticationMethod
+	(IdKind)(0),                           // 2: polyester.api.IdKind
+	(*descriptorpb.MethodOptions)(nil),    // 3: google.protobuf.MethodOptions
+	(*descriptorpb.ServiceOptions)(nil),   // 4: google.protobuf.ServiceOptions
+	(*descriptorpb.EnumValueOptions)(nil), // 5: google.protobuf.EnumValueOptions
+	(*descriptorpb.FieldOptions)(nil),     // 6: google.protobuf.FieldOptions
 }
 var file_polyester_api_options_proto_depIdxs = []int32{
-	2, // 0: polyester.api.public:extendee -> google.protobuf.MethodOptions
-	2, // 1: polyester.api.hidden:extendee -> google.protobuf.MethodOptions
-	2, // 2: polyester.api.mfa_requirement:extendee -> google.protobuf.MethodOptions
-	2, // 3: polyester.api.authentication_methods:extendee -> google.protobuf.MethodOptions
-	2, // 4: polyester.api.error_codes:extendee -> google.protobuf.MethodOptions
-	3, // 5: polyester.api.docs_group:extendee -> google.protobuf.ServiceOptions
-	0, // 6: polyester.api.mfa_requirement:type_name -> polyester.api.MFARequirement
-	1, // 7: polyester.api.authentication_methods:type_name -> polyester.api.AuthenticationMethod
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	6, // [6:8] is the sub-list for extension type_name
-	0, // [0:6] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	3,  // 0: polyester.api.public:extendee -> google.protobuf.MethodOptions
+	3,  // 1: polyester.api.hidden:extendee -> google.protobuf.MethodOptions
+	3,  // 2: polyester.api.mfa_requirement:extendee -> google.protobuf.MethodOptions
+	3,  // 3: polyester.api.authentication_methods:extendee -> google.protobuf.MethodOptions
+	3,  // 4: polyester.api.error_codes:extendee -> google.protobuf.MethodOptions
+	4,  // 5: polyester.api.docs_group:extendee -> google.protobuf.ServiceOptions
+	5,  // 6: polyester.api.id_prefix:extendee -> google.protobuf.EnumValueOptions
+	6,  // 7: polyester.api.id_kind:extendee -> google.protobuf.FieldOptions
+	0,  // 8: polyester.api.mfa_requirement:type_name -> polyester.api.MFARequirement
+	1,  // 9: polyester.api.authentication_methods:type_name -> polyester.api.AuthenticationMethod
+	2,  // 10: polyester.api.id_kind:type_name -> polyester.api.IdKind
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	8,  // [8:11] is the sub-list for extension type_name
+	0,  // [0:8] is the sub-list for extension extendee
+	0,  // [0:0] is the sub-list for field type_name
 }
 
 func init() { file_polyester_api_options_proto_init() }
@@ -306,9 +609,9 @@ func file_polyester_api_options_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_polyester_api_options_proto_rawDesc), len(file_polyester_api_options_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   0,
-			NumExtensions: 6,
+			NumExtensions: 8,
 			NumServices:   0,
 		},
 		GoTypes:           file_polyester_api_options_proto_goTypes,

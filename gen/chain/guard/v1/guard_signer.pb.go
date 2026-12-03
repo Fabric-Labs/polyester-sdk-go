@@ -1188,37 +1188,37 @@ const file_chain_guard_v1_guard_signer_proto_rawDesc = "" +
 	"\x12external_whitelist\x18\x01 \x01(\v2%.chain.guard.v1.ExternalWhitelistArgsH\x00R\x11externalWhitelist\x12V\n" +
 	"\x12internal_whitelist\x18\x02 \x01(\v2%.chain.guard.v1.InternalWhitelistArgsH\x00R\x11internalWhitelist\x12_\n" +
 	"\x15whitelist_requirement\x18\x03 \x01(\v2(.chain.guard.v1.WhitelistRequirementArgsH\x00R\x14whitelistRequirementB\x06\n" +
-	"\x04args\"X\n" +
-	"\x1eCreateGuardSignerWalletRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\"g\n" +
+	"\x04args\"\\\n" +
+	"\x1eCreateGuardSignerWalletRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\"g\n" +
 	"\x1fCreateGuardSignerWalletResponse\x12D\n" +
-	"\x0esigner_address\x18\x01 \x01(\tB\x1d\xbaH\x1ar\x182\x13^0x[0-9a-fA-F]{40}$\x98\x01*R\rsignerAddress\"U\n" +
-	"\x1bGetGuardSignerStatusRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\"Y\n" +
+	"\x0esigner_address\x18\x01 \x01(\tB\x1d\xbaH\x1ar\x182\x13^0x[0-9a-fA-F]{40}$\x98\x01*R\rsignerAddress\"Y\n" +
+	"\x1bGetGuardSignerStatusRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\"Y\n" +
 	"\x1cGetGuardSignerStatusResponse\x129\n" +
-	"\x06status\x18\x01 \x01(\v2!.chain.guard.v1.GuardSignerStatusR\x06status\"\xd3\x01\n" +
-	"\x1aSignProtectedActionRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12D\n" +
+	"\x06status\x18\x01 \x01(\v2!.chain.guard.v1.GuardSignerStatusR\x06status\"\xd7\x01\n" +
+	"\x1aSignProtectedActionRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12D\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x1f.chain.guard.v1.ProtectedActionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06action\x127\n" +
 	"\x04args\x18\x03 \x01(\v2#.chain.guard.v1.ProtectedActionArgsR\x04args\"X\n" +
 	"\x1bSignProtectedActionResponse\x129\n" +
 	"\bapproval\x18\x01 \x01(\v2\x1d.chain.guard.v1.GuardApprovalR\bapproval\"\x9d\x01\n" +
 	"\x1cBatchSignProtectedActionItem\x12D\n" +
 	"\x06action\x18\x01 \x01(\x0e2\x1f.chain.guard.v1.ProtectedActionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06action\x127\n" +
-	"\x04args\x18\x02 \x01(\v2#.chain.guard.v1.ProtectedActionArgsR\x04args\"\xae\x01\n" +
-	" BatchSignProtectedActionsRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12R\n" +
+	"\x04args\x18\x02 \x01(\v2#.chain.guard.v1.ProtectedActionArgsR\x04args\"\xb2\x01\n" +
+	" BatchSignProtectedActionsRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12R\n" +
 	"\aactions\x18\x02 \x03(\v2,.chain.guard.v1.BatchSignProtectedActionItemB\n" +
 	"\xbaH\a\x92\x01\x04\b\x01\x10\x14R\aactions\"`\n" +
 	"!BatchSignProtectedActionsResponse\x12;\n" +
-	"\tapprovals\x18\x01 \x03(\v2\x1d.chain.guard.v1.GuardApprovalR\tapprovals\"X\n" +
-	"\x1eRotateGuardSignerWalletRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\"\xa9\x01\n" +
+	"\tapprovals\x18\x01 \x03(\v2\x1d.chain.guard.v1.GuardApprovalR\tapprovals\"\\\n" +
+	"\x1eRotateGuardSignerWalletRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\"\xa9\x01\n" +
 	"\x1fRotateGuardSignerWalletResponse\x12K\n" +
 	"\x12new_signer_address\x18\x01 \x01(\tB\x1d\xbaH\x1ar\x182\x13^0x[0-9a-fA-F]{40}$\x98\x01*R\x10newSignerAddress\x129\n" +
-	"\bapproval\x18\x02 \x01(\v2\x1d.chain.guard.v1.GuardApprovalR\bapproval\"X\n" +
-	"\x1eExportGuardSignerWalletRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\"a\n" +
+	"\bapproval\x18\x02 \x01(\v2\x1d.chain.guard.v1.GuardApprovalR\bapproval\"\\\n" +
+	"\x1eExportGuardSignerWalletRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\"a\n" +
 	"\x1fExportGuardSignerWalletResponse\x12>\n" +
 	"\vprivate_key\x18\x01 \x01(\tB\x1d\xbaH\x1ar\x182\x13^0x[0-9a-fA-F]{64}$\x98\x01BR\n" +
 	"privateKey*\x89\x03\n" +

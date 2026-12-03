@@ -26,9 +26,8 @@ const (
 )
 
 // QuoteBasis states which side of the swap the request amount denominates.
-// On a bridge, pricing works at the asset's platform quantity scale (see
-// QuickSwapQuote); a SOURCE_AMOUNT quote still keeps the requested deposit
-// amount.
+// On a bridge, only the fee basis and fee amounts use platform quantity
+// units. See QuickSwapQuote for the output and required deposit.
 type QuoteBasis int32
 
 const (
@@ -1873,19 +1872,15 @@ func (x *QuickSwapTerms) GetExecution() *Execution {
 	return nil
 }
 
-// QuoteFee is one fee component of a quote. Trading fees (SERVICE, BROKER,
-// AFFILIATE and REFERRAL) are charged when each leg settles, in the asset that leg
-// receives: the base asset on a buy, the quote asset on a sell. Each is
-// computed on its own from what the leg receives and rounded down when
-// charged. A bridge has no settlement; its fees are charged at payout, in
-// the destination asset.
+// QuoteFee is one fee component of a quote. On a trading route, SERVICE,
+// BROKER, AFFILIATE and REFERRAL are charged separately on each fill in the
+// asset received (base asset on a buy, quote on a sell).
+// A change in the deposit or fill price can increase or decrease the charge.
 //
-// A quoted fee is an estimate, not a fixed amount. What is fixed is the
-// rate (bps): each trading fee charged is that rate applied to what the leg
-// actually receives once the deposit is credited, which can be hours or days
-// after the quote. The quoted amount is not a cap: the fee charged and the
-// output follow the actual deposit, execution prices and rounding, so they
-// can be higher or lower than quoted.
+// On a same-asset bridge, those fees are charged at payout on the deposit
+// credited after the deposit network fee. If the destination token has too
+// few decimal places to express a fee exactly, the displayed amount rounds
+// up to the nearest representable amount.
 type QuoteFee struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Fee component.
@@ -1898,13 +1893,23 @@ type QuoteFee struct {
 	// of a two-leg route, in the intermediate asset at its trading precision
 	// (amount.decimals). A REFUND_NETWORK fee, though paid in the intermediate
 	// asset, is in the refund route's token units and precision (0.72 USDT on
-	// a 6-decimal route is 720000 with decimals 6). An estimate for
-	// deposit_amount at the quoted prices, with trading fees rounded up; the
-	// fee charged can be higher or lower.
+	// a 6-decimal route is 720000 with decimals 6). Trading quote fee lines
+	// are estimates at the quoted prices, rounded up; the charge is computed
+	// on the filled amount and rounded down. On a bridge, the combined fee
+	// is the credited deposit times the total fee rate, rounded down to the
+	// asset's platform precision. Each recipient gets the increase in that
+	// rounded total as its rate is added: service first, then broker, then
+	// each affiliate in the order its AFFILIATE line appears in fees (or the
+	// referral commission shown as REFERRAL).
+	// For 9,999 platform units at 2, 3 and 1 basis points respectively, the
+	// charges are 1, 3 and 1 units, totaling 5. This field displays the charge in
+	// destination token units, rounding up if necessary. It equals the charge
+	// for the same credited amount and fee terms when those units can express
+	// the charge exactly. A different deposit or deposit network fee changes
+	// the credited amount.
 	Amount *TokenAmount `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
-	// Rate of a trading fee in basis points of what the leg receives; zero for
-	// a network fee. The rate, not amount, is what is charged: bps of what the
-	// leg actually receives.
+	// Fee rate in basis points of what a trading leg receives or, on a
+	// bridge, of the credited deposit. Zero for a network fee.
 	Bps uint32 `protobuf:"varint,4,opt,name=bps,proto3" json:"bps,omitempty"`
 	// AFFILIATE only: public sub-account ID of the affiliate vault credited
 	// with the fee; zero for every other kind, REFERRAL included.
@@ -2049,7 +2054,7 @@ func (x *ReferralPricing) GetCommissionBps() uint32 {
 }
 
 // QuickSwapQuote is the priced view of a QuickSwap's terms. Prices, amounts
-// and fees are estimates at quoted_at; only the protection fields are
+// and fees reflect the terms at quoted_at; only the protection fields are
 // guarantees. A QuickSwap is priced when its deposit is credited, which can
 // be hours or days after the quote: the deposit must be detected before
 // DepositInstructions.funding_expires_at, and its confirmation, credit and
@@ -2064,22 +2069,19 @@ func (x *ReferralPricing) GetCommissionBps() uint32 {
 // The credit is the deposit less the deposit network fee. Every amount below
 // is in token units of its route.
 //
-// On a bridge (the same asset on two networks), pricing books amounts at the
-// asset's platform quantity scale, which can be coarser than the route's token
-// decimals. For SOURCE_AMOUNT the credit is rounded down to that scale, so a
-// source fraction finer than it can leave the estimate unchanged. For
-// DESTINATION_AMOUNT the target plus the withdrawal network fee is rounded up
-// to that scale. Either way the withdrawal principal is then rounded down to
-// destination token units and the withdrawal network fee subtracted, so
-// expected_amount_out can exceed a DESTINATION_AMOUNT target; the deposit it
-// requires is also rounded up to source token units, so a source token of
-// fewer decimals can overshoot further. For example, at scale 6 and with no
-// fees, a 100.000000001 USDT source quotes like 100, and a 100.000000001 target
-// gives an expected_amount_out of 100.000001 from a source token of 6 or more
-// decimals. The amount delivered follows the deposit actually credited, not
-// this quote: bridge fees are charged on that credit at the rates fixed for
-// the swap, and network fees are those charged when the deposit and the
-// withdrawal are processed.
+// On a bridge (the same asset on two networks), fee calculations use the
+// credit rounded down to whole platform quantity units. The output uses the
+// full credit less those charges, rounded down to destination token units,
+// less the withdrawal network fee. For example, on an 18-decimal ETH bridge
+// at platform scale 6, increasing the deposit from 0.003123 to 0.003123456789
+// ETH adds 0.000000456789 ETH to the output when the fee lines stay the same.
+// A fee step can lower the output for a slightly larger deposit.
+// DESTINATION_AMOUNT finds the smallest deposit in source token units for
+// which that deposit and every larger one reach the requested amount at the
+// quoted network fees. The bridge minimum deposit likewise covers every
+// later fee step at the destination withdrawal minimum. Actual
+// delivery follows the credited deposit, the rates fixed for the swap and
+// the network fees charged when the deposit and withdrawal are processed.
 type QuickSwapQuote struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Source amount the quote was computed for, in source token units. Equals
@@ -2141,14 +2143,13 @@ type QuickSwapQuote struct {
 	// bridge. When non-zero, CreateQuickSwap requires a refund address for that
 	// asset. The route is fixed at creation.
 	IntermediateAssetId uint32 `protobuf:"varint,7,opt,name=intermediate_asset_id,json=intermediateAssetId,proto3" json:"intermediate_asset_id,omitempty"`
-	// Estimated fee components for deposit_amount at quoted_at: each leg's
+	// Fee components for deposit_amount at quoted_at: each leg's
 	// service, broker and affiliate or referral fees, in that order, legs in
 	// route order (a bridge has one set, charged at payout), then network fees.
-	// Affiliates are in ascending account_id order. Zero fees are omitted. The fees charged
-	// are each rate applied to the actual execution and can differ from these
-	// amounts; QuickSwap.charged_fees reports the service, broker, affiliate
-	// and referral fees as charged, and Deposit.network_fee and
-	// Withdrawal.network_fee the network fees.
+	// Affiliates are in ascending account_id order. Zero fees are omitted.
+	// See QuoteFee for trading and bridge rounding. QuickSwap.charged_fees
+	// reports the service, broker, affiliate and referral fees as charged,
+	// and Deposit.network_fee and Withdrawal.network_fee report the network fees.
 	Fees []*QuoteFee `protobuf:"bytes,8,rep,name=fees,proto3" json:"fees,omitempty"`
 	// When the quote was priced.
 	QuotedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=quoted_at,json=quotedAt,proto3" json:"quoted_at,omitempty"`
@@ -3308,9 +3309,8 @@ type QuickSwap struct {
 	// Destination tag or memo for refund_address; empty when none.
 	RefundMemo string `protobuf:"bytes,13,opt,name=refund_memo,json=refundMemo,proto3" json:"refund_memo,omitempty"`
 	// Quote and protection fixed at creation. Not refreshed on retries. Its
-	// amounts and fees stay estimates: the QuickSwap is priced when its deposit
-	// is credited, and execution, withdrawals and charged_fees report the
-	// actual output and fees.
+	// amounts and fees reflect the quoted deposit and prices. Execution,
+	// withdrawals and charged_fees report the actual output and fees.
 	Quote *QuickSwapQuote `protobuf:"bytes,14,opt,name=quote,proto3" json:"quote,omitempty"`
 	// Where and until when to deposit; absent while ALLOCATING and on a
 	// QuickSwap that never got an address (REJECTED, or EXPIRED with
@@ -3878,8 +3878,8 @@ func (x *QuoteQuickSwapRequest) GetRefundZippedAssetId() uint32 {
 type QuoteQuickSwapResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Indicative quote, including whether the route needs a refund address.
-	// Its amounts and fees are estimates. Creating a QuickSwap prices the terms
-	// again.
+	// See QuoteFee for how trading and bridge fees are quoted. Creating a
+	// QuickSwap prices the terms again.
 	Quote         *QuickSwapQuote `protobuf:"bytes,1,opt,name=quote,proto3" json:"quote,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4553,14 +4553,14 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"protection\x18\x05 \x01(\v2\x1d.swap.quickswap.v1.ProtectionB\x06\xbaH\x03\xc8\x01\x01R\n" +
 	"protection\x12B\n" +
 	"\texecution\x18\x06 \x01(\v2\x1c.swap.quickswap.v1.ExecutionB\x06\xbaH\x03\xc8\x01\x01R\texecution:\x8d\x01\xbaH\x89\x01\x1a\x86\x01\n" +
-	"\x1fquickswap_terms.distinct_assets\x12\"source and destination must differ\x1a?this.source_zipped_asset_id != this.destination_zipped_asset_id\"\xcb\x01\n" +
+	"\x1fquickswap_terms.distinct_assets\x12\"source and destination must differ\x1a?this.source_zipped_asset_id != this.destination_zipped_asset_id\"\xd1\x01\n" +
 	"\bQuoteFee\x12.\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1a.swap.quickswap.v1.FeeKindR\x04kind\x12&\n" +
 	"\x0fzipped_asset_id\x18\x02 \x01(\rR\rzippedAssetId\x126\n" +
 	"\x06amount\x18\x03 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x06amount\x12\x10\n" +
-	"\x03bps\x18\x04 \x01(\rR\x03bps\x12\x1d\n" +
+	"\x03bps\x18\x04 \x01(\rR\x03bps\x12#\n" +
 	"\n" +
-	"account_id\x18\x05 \x01(\x06R\taccountId\"\x83\x01\n" +
+	"account_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"\x83\x01\n" +
 	"\x0fReferralPricing\x12&\n" +
 	"\x0fbase_broker_bps\x18\x01 \x01(\rR\rbaseBrokerBps\x12!\n" +
 	"\fdiscount_bps\x18\x02 \x01(\rR\vdiscountBps\x12%\n" +
@@ -4590,7 +4590,7 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\x12funding_expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x10fundingExpiresAt\x12H\n" +
 	"\x12address_retires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x10addressRetiresAt\x12K\n" +
 	"\raddress_state\x18\a \x01(\x0e2&.swap.quickswap.v1.DepositAddressStateR\faddressState\x12/\n" +
-	"\x14min_native_gas_limit\x18\b \x01(\x04R\x11minNativeGasLimit\"\xc5\x05\n" +
+	"\x14min_native_gas_limit\x18\b \x01(\x04R\x11minNativeGasLimit\"\xcb\x05\n" +
 	"\aDeposit\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x17\n" +
 	"\atx_hash\x18\x02 \x01(\tR\x06txHash\x12.\n" +
@@ -4605,8 +4605,8 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\vdetected_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"detectedAt\x12;\n" +
 	"\vcredited_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"creditedAt\x12\x17\n" +
-	"\aflow_id\x18\x0e \x01(\tR\x06flowId\x12E\n" +
+	"creditedAt\x12\x1d\n" +
+	"\aflow_id\x18\x0e \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x12E\n" +
 	"\rdirect_return\x18\x0f \x01(\v2 .swap.quickswap.v1.DepositReturnR\fdirectReturn\x12?\n" +
 	"\vnetwork_fee\x18\x10 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\n" +
 	"networkFee\"\xa0\x01\n" +
@@ -4679,7 +4679,7 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\x12PROTECTION_NOT_MET\x10\x06\x12\x12\n" +
 	"\x0eORDER_REJECTED\x10\a\x12\x1a\n" +
 	"\x16INSUFFICIENT_LIQUIDITY\x10\b\x12\x13\n" +
-	"\x0fEXECUTION_ENDED\x10\t\"\xfc\x04\n" +
+	"\x0fEXECUTION_ENDED\x10\t\"\x82\x05\n" +
 	"\n" +
 	"Withdrawal\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x125\n" +
@@ -4695,11 +4695,11 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\atx_hash\x18\n" +
 	" \x01(\tR\x06txHash\x12=\n" +
 	"\fsubmitted_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vsubmittedAt\x12=\n" +
-	"\ffinalized_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vfinalizedAt\x12\x17\n" +
-	"\aflow_id\x18\r \x01(\tR\x06flowId\x12C\n" +
-	"\runsent_amount\x18\x0e \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\funsentAmount\"\xc8\f\n" +
-	"\tQuickSwap\x12\x17\n" +
-	"\aswap_id\x18\x01 \x01(\x06R\x06swapId\x12'\n" +
+	"\ffinalized_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vfinalizedAt\x12\x1d\n" +
+	"\aflow_id\x18\r \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x12C\n" +
+	"\runsent_amount\x18\x0e \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\funsentAmount\"\xce\f\n" +
+	"\tQuickSwap\x12\x1d\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12:\n" +
 	"\x06status\x18\x03 \x01(\x0e2\".swap.quickswap.v1.QuickSwapStatusR\x06status\x12:\n" +
 	"\x06reason\x18\x04 \x01(\x0e2\".swap.quickswap.v1.QuickSwapReasonR\x06reason\x12\x1f\n" +
@@ -4741,12 +4741,12 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"broker_bps\x18\x01 \x01(\rR\tbrokerBps\x12A\n" +
 	"\n" +
 	"affiliates\x18\x02 \x03(\v2!.swap.quickswap.v1.AffiliateShareR\n" +
-	"affiliates\"\xeb\x01\n" +
+	"affiliates\"\xf1\x01\n" +
 	"\n" +
 	"ChargedFee\x12.\n" +
-	"\x04kind\x18\x01 \x01(\x0e2\x1a.swap.quickswap.v1.FeeKindR\x04kind\x12\x1d\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1a.swap.quickswap.v1.FeeKindR\x04kind\x12#\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06R\taccountId\x12\x19\n" +
+	"account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12\x19\n" +
 	"\basset_id\x18\x03 \x01(\rR\aassetId\x126\n" +
 	"\x06amount\x18\x04 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x06amount\x12;\n" +
 	"\tvalue_usd\x18\x05 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\bvalueUsd\"\xa9\a\n" +
@@ -4764,10 +4764,10 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\"quote_quickswap_request.fees_total\x129broker_bps and the affiliates' bps must total at most 300\x1a\xce\x01this.broker_bps + (this.affiliates.size() > 0 ? this.affiliates[0].bps : 0u) + (this.affiliates.size() > 1 ? this.affiliates[1].bps : 0u) + (this.affiliates.size() > 2 ? this.affiliates[2].bps : 0u) <= 300u\x1a\xa0\x01\n" +
 	"3quote_quickswap_request.referral_without_affiliates\x120referral_code cannot be combined with affiliates\x1a7this.referral_code == '' || this.affiliates.size() == 0\"Q\n" +
 	"\x16QuoteQuickSwapResponse\x127\n" +
-	"\x05quote\x18\x01 \x01(\v2!.swap.quickswap.v1.QuickSwapQuoteR\x05quote\"]\n" +
-	"\x0eAffiliateShare\x12-\n" +
+	"\x05quote\x18\x01 \x01(\v2!.swap.quickswap.v1.QuickSwapQuoteR\x05quote\"a\n" +
+	"\x0eAffiliateShare\x121\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\taccountId\x12\x1c\n" +
+	"account_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\taccountId\x12\x1c\n" +
 	"\x03bps\x18\x02 \x01(\rB\n" +
 	"\xbaH\a*\x05\x18\xac\x02(\x01R\x03bps\"\xb3\f\n" +
 	"\x16CreateQuickSwapRequest\x12H\n" +
@@ -4798,17 +4798,17 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"4create_quickswap_request.referral_without_affiliates\x120referral_code cannot be combined with affiliates\x1a7this.referral_code == '' || this.affiliates.size() == 0\"V\n" +
 	"\x17CreateQuickSwapResponse\x12;\n" +
 	"\n" +
-	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\x9f\x01\n" +
-	"\x13GetQuickSwapRequest\x12)\n" +
-	"\aswap_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00H\x00R\x06swapId\x12J\n" +
+	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xa3\x01\n" +
+	"\x13GetQuickSwapRequest\x12-\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x0eH\x00R\x06swapId\x12J\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$H\x00R\x0eidempotencyKeyB\x11\n" +
 	"\bselector\x12\x05\xbaH\x02\b\x01\"S\n" +
 	"\x14GetQuickSwapResponse\x12;\n" +
 	"\n" +
-	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xf4\x01\n" +
+	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xfa\x01\n" +
 	"\vErrorDetail\x120\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x1c.swap.quickswap.v1.ErrorCodeR\x04code\x12\x17\n" +
-	"\aswap_id\x18\x02 \x01(\x06R\x06swapId\x12L\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x1c.swap.quickswap.v1.ErrorCodeR\x04code\x12\x1d\n" +
+	"\aswap_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x12L\n" +
 	"\x12min_deposit_amount\x18\x03 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x10minDepositAmount\x12L\n" +
 	"\x12max_deposit_amount\x18\x04 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x10maxDepositAmount*N\n" +
 	"\n" +

@@ -9,6 +9,8 @@ package privatewsv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
+	v11 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -31,6 +33,8 @@ const (
 	Channel_CHANNEL_UNSPECIFIED Channel = 0
 	// The account's orders.
 	Channel_ORDERS Channel = 1
+	// The caller's swaps on the selected funding account.
+	Channel_SWAPS Channel = 2
 )
 
 // Enum value maps for Channel.
@@ -38,10 +42,12 @@ var (
 	Channel_name = map[int32]string{
 		0: "CHANNEL_UNSPECIFIED",
 		1: "ORDERS",
+		2: "SWAPS",
 	}
 	Channel_value = map[string]int32{
 		"CHANNEL_UNSPECIFIED": 0,
 		"ORDERS":              1,
+		"SWAPS":               2,
 	}
 )
 
@@ -514,7 +520,7 @@ func (CommandOutcome_Kind) EnumDescriptor() ([]byte, []int) {
 }
 
 // ClientMessage is one frame a client sends on the private WebSocket,
-// `GET /v1/ws/private`, which streams the client's own orders.
+// `GET /v1/ws/private`, which streams the client's own orders and swaps.
 //
 // Encoding: the client offers one WebSocket subprotocol.
 // `polyester.v1.proto` (the default when none is offered) sends one binary
@@ -524,10 +530,9 @@ func (CommandOutcome_Kind) EnumDescriptor() ([]byte, []int) {
 // connection with code 4400.
 //
 // Authentication: the first frame is an Auth with the connect token from
-// `GET /v1/rt/token`, within 5 seconds. Each account subscription carries a
-// subscribe token from
-// `GET /v1/rt/subscribe?channel=private:spot:orders:<account>`, where access
-// to the account is checked. `<account>` is the account's public ID written
+// `GET /v1/rt/token`, within 5 seconds. Each subscription carries a token from
+// `GET /v1/rt/subscribe?channel=<channel>`, where access to the selected
+// channel and account is checked. Subscribe describes both channel names. `<account>` is the account's public ID written
 // in base58: its integer value in the Bitcoin alphabet
 // (`123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz`), most
 // significant digit first, with no padding; the same string the REST API
@@ -650,7 +655,7 @@ type ClientMessage_Auth struct {
 }
 
 type ClientMessage_Subscribe struct {
-	// Subscribes one account's orders.
+	// Subscribes to one channel on one account.
 	Subscribe *Subscribe `protobuf:"bytes,2,opt,name=subscribe,proto3,oneof"`
 }
 
@@ -665,8 +670,7 @@ type ClientMessage_Unsubscribe struct {
 }
 
 type ClientMessage_Sync struct {
-	// Asks a subscription to confirm it reflects every acknowledgement given
-	// before the request.
+	// Asks a subscription to reach its channel's read boundary at the request.
 	Sync *Sync `protobuf:"bytes,5,opt,name=sync,proto3,oneof"`
 }
 
@@ -734,7 +738,7 @@ func (x *Auth) GetToken() string {
 	return ""
 }
 
-// Subscribe subscribes one account's orders.
+// Subscribe subscribes to one channel on one account.
 type Subscribe struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Client request ID, echoed in Subscribed or RequestError.
@@ -743,11 +747,11 @@ type Subscribe struct {
 	Channel Channel `protobuf:"varint,2,opt,name=channel,proto3,enum=privatews.v1.Channel" json:"channel,omitempty"`
 	// The sub-account's public ID, or the root account's. The subscribe token
 	// must be for exactly this account's channel,
-	// `private:spot:orders:<account>`, with the ID in base58 as ClientMessage
-	// describes.
+	// `private:spot:orders:<account>` for ORDERS or `private:swap:swaps:<account>`
+	// for SWAPS, with the ID in base58 as ClientMessage describes.
 	Account uint64 `protobuf:"fixed64,3,opt,name=account,proto3" json:"account,omitempty"`
 	// The subscribe token from
-	// `GET /v1/rt/subscribe?channel=private:spot:orders:<account>`, valid for
+	// `GET /v1/rt/subscribe?channel=<channel>`, valid for
 	// 1 minute.
 	Token string `protobuf:"bytes,4,opt,name=token,proto3" json:"token,omitempty"`
 	// Optional resume position: the last cursor the client applied, from
@@ -941,8 +945,8 @@ func (x *Unsubscribe) GetSub() string {
 	return ""
 }
 
-// Sync asks a subscription to catch up with every acknowledgement given
-// before the request.
+// Sync asks an ORDERS subscription to cover prior acknowledgements, or a SWAPS
+// subscription to cover swaps published before the request.
 type Sync struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Client request ID, echoed in Synced or RequestError.
@@ -1382,8 +1386,7 @@ type ServerMessage_Covered struct {
 }
 
 type ServerMessage_Ready struct {
-	// The subscription reflects every acknowledgement given before it
-	// subscribed.
+	// The subscription has reached its channel's Ready boundary.
 	Ready *Ready `protobuf:"bytes,21,opt,name=ready,proto3,oneof"`
 }
 
@@ -1783,7 +1786,7 @@ func (x *SubscribeExpiring) GetExpiresTsSec() int64 {
 type SnapshotBegin struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The account history's generation. A new value means the account's
-	// history restarted.
+	// history restarted. Zero on SWAPS.
 	Epoch         uint64 `protobuf:"varint,1,opt,name=epoch,proto3" json:"epoch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1826,14 +1829,17 @@ func (x *SnapshotBegin) GetEpoch() uint64 {
 	return 0
 }
 
-// SnapshotPage carries up to 256 of a snapshot's orders, ascending by
-// order ID across pages.
+// SnapshotPage carries only orders fields on ORDERS and only swaps fields on SWAPS.
+// ORDERS pages contain up to 256 orders, ascending by order ID.
 type SnapshotPage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Every order the live view holds for the account: open orders, orders
 	// accepted but not yet on the book, and recently ended orders still
 	// retained. Each is complete, with its attached risk in full.
-	Orders        []*v1.Order `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
+	Orders []*v1.Order `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
+	// Up to 50 complete swaps per page, in ListSwaps order across pages:
+	// creation time descending, then the same swap ID tie-break as ListSwaps.
+	Swaps         []*v11.Swap `protobuf:"bytes,2,rep,name=swaps,proto3" json:"swaps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1875,12 +1881,19 @@ func (x *SnapshotPage) GetOrders() []*v1.Order {
 	return nil
 }
 
+func (x *SnapshotPage) GetSwaps() []*v11.Swap {
+	if x != nil {
+		return x.Swaps
+	}
+	return nil
+}
+
 // SnapshotEnd ends a snapshot.
 type SnapshotEnd struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Opaque resume cursor at the snapshot's position.
 	Cursor string `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	// The number of orders in the snapshot's pages.
+	// Total orders on ORDERS or swaps on SWAPS across all staged pages.
 	Count uint32 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
 	// A checksum of the snapshot, for diagnostics.
 	Digest        uint64 `protobuf:"fixed64,3,opt,name=digest,proto3" json:"digest,omitempty"`
@@ -1939,7 +1952,8 @@ func (x *SnapshotEnd) GetDigest() uint64 {
 	return 0
 }
 
-// Unit is one change to the account, applied whole.
+// Unit is one change to the account, applied whole. ORDERS carries only
+// order fields and events. SWAPS carries only swap fields.
 type Unit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The cursor the client held before this unit.
@@ -1961,9 +1975,16 @@ type Unit struct {
 	// with its final revision: apply `orders` first, then these removals.
 	RemovedOrderIds []uint64 `protobuf:"fixed64,4,rep,packed,name=removed_order_ids,json=removedOrderIds,proto3" json:"removed_order_ids,omitempty"`
 	// What caused the change, in order. Never coalesced.
-	Events        []*UnitEvent `protobuf:"bytes,5,rep,name=events,proto3" json:"events,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Events []*UnitEvent `protobuf:"bytes,5,rep,name=events,proto3" json:"events,omitempty"`
+	// Each changed Swap is complete. Apply it only if its version is higher
+	// than the one held. Versions can skip as each copy is cumulative.
+	Swaps []*v11.Swap `protobuf:"bytes,6,rep,name=swaps,proto3" json:"swaps,omitempty"`
+	// IDs leaving the live view after their final state was sent. The view
+	// retains up to 50 ended swaps for about five minutes, oldest ended first
+	// to leave. ListSwaps retains their history.
+	RemovedSwapIds []uint64 `protobuf:"fixed64,7,rep,packed,name=removed_swap_ids,json=removedSwapIds,proto3" json:"removed_swap_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Unit) Reset() {
@@ -2031,6 +2052,20 @@ func (x *Unit) GetEvents() []*UnitEvent {
 	return nil
 }
 
+func (x *Unit) GetSwaps() []*v11.Swap {
+	if x != nil {
+		return x.Swaps
+	}
+	return nil
+}
+
+func (x *Unit) GetRemovedSwapIds() []uint64 {
+	if x != nil {
+		return x.RemovedSwapIds
+	}
+	return nil
+}
+
 // Covered says the account moved on with no change.
 type Covered struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2077,8 +2112,9 @@ func (x *Covered) GetCursor() string {
 	return ""
 }
 
-// Ready says the subscription reflects every acknowledgement given before
-// it subscribed, including every order read made before it.
+// Ready on ORDERS covers every acknowledgement and order read before subscribe.
+// On SWAPS it covers everything published when the subscribe arrived. A CreateSwap
+// that just returned may still be awaiting publication and arrive after Ready.
 type Ready struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2162,7 +2198,7 @@ func (x *Synced) GetId() string {
 }
 
 // ResyncRequired replaces the subscription's state with the snapshot that
-// follows it.
+// follows it. On SWAPS install the staged replacement at SnapshotEnd.
 type ResyncRequired struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Why. The events between the old state and the snapshot are not
@@ -2213,8 +2249,9 @@ func (x *ResyncRequired) GetReason() ResyncRequired_Reason {
 // Unavailable says the account's live view, or some of its orders, is not
 // current for now. Show what it names as stale until Available. A later
 // Unavailable replaces this one's reason and `order_ids`. The subscription
-// stays and always recovers by itself; the client does nothing.
-// Ready and Synced may still arrive meanwhile: they describe the position
+// stays registered while the server recovers.
+// SWAPS reports NOT_READY while loading and VIEW_BEHIND when stale or over capacity.
+// On ORDERS, Ready and Synced may still arrive meanwhile: they describe the position
 // already delivered, which is unchanged.
 type Unavailable struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2837,7 +2874,7 @@ var File_privatews_v1_private_ws_proto protoreflect.FileDescriptor
 
 const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\n" +
-	"\x1dprivatews/v1/private_ws.proto\x12\fprivatews.v1\x1a\x1bbuf/validate/validate.proto\x1a\x16orders/v1/orders.proto\x1a\x1borders/v1/orders_read.proto\"\xda\x02\n" +
+	"\x1dprivatews/v1/private_ws.proto\x12\fprivatews.v1\x1a\x1bpolyester/api/options.proto\x1a\x1bbuf/validate/validate.proto\x1a\x16orders/v1/orders.proto\x1a\x1borders/v1/orders_read.proto\x1a\x12swap/v1/swap.proto\"\xda\x02\n" +
 	"\rClientMessage\x12(\n" +
 	"\x04auth\x18\x01 \x01(\v2\x12.privatews.v1.AuthH\x00R\x04auth\x127\n" +
 	"\tsubscribe\x18\x02 \x01(\v2\x17.privatews.v1.SubscribeH\x00R\tsubscribe\x12M\n" +
@@ -2847,11 +2884,11 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\x04ping\x18\x06 \x01(\v2\x12.privatews.v1.PingH\x00R\x04pingB\x04\n" +
 	"\x02op\"\x1c\n" +
 	"\x04Auth\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\xa1\x01\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\xa7\x01\n" +
 	"\tSubscribe\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12<\n" +
-	"\achannel\x18\x02 \x01(\x0e2\x15.privatews.v1.ChannelB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\achannel\x12\x18\n" +
-	"\aaccount\x18\x03 \x01(\x06R\aaccount\x12\x14\n" +
+	"\achannel\x18\x02 \x01(\x0e2\x15.privatews.v1.ChannelB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\achannel\x12\x1e\n" +
+	"\aaccount\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\aaccount\x12\x14\n" +
 	"\x05token\x18\x04 \x01(\tR\x05token\x12\x16\n" +
 	"\x06cursor\x18\x05 \x01(\tR\x06cursor\"J\n" +
 	"\x10SubscribeRefresh\x12\x0e\n" +
@@ -2895,11 +2932,11 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\rAuthenticated\x12$\n" +
 	"\x0eexpires_ts_sec\x18\x01 \x01(\x03R\fexpiresTsSec\"5\n" +
 	"\rTokenExpiring\x12$\n" +
-	"\x0eexpires_ts_sec\x18\x01 \x01(\x03R\fexpiresTsSec\"\\\n" +
+	"\x0eexpires_ts_sec\x18\x01 \x01(\x03R\fexpiresTsSec\"b\n" +
 	"\n" +
 	"Subscribed\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
-	"\aaccount\x18\x02 \x01(\x06R\aaccount\x12$\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
+	"\aaccount\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\aaccount\x12$\n" +
 	"\x0eexpires_ts_sec\x18\x03 \x01(\x03R\fexpiresTsSec\"J\n" +
 	"\x12SubscribeRefreshed\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12$\n" +
@@ -2914,21 +2951,24 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\x11SubscribeExpiring\x12$\n" +
 	"\x0eexpires_ts_sec\x18\x01 \x01(\x03R\fexpiresTsSec\"%\n" +
 	"\rSnapshotBegin\x12\x14\n" +
-	"\x05epoch\x18\x01 \x01(\x04R\x05epoch\"8\n" +
+	"\x05epoch\x18\x01 \x01(\x04R\x05epoch\"]\n" +
 	"\fSnapshotPage\x12(\n" +
-	"\x06orders\x18\x01 \x03(\v2\x10.orders.v1.OrderR\x06orders\"S\n" +
+	"\x06orders\x18\x01 \x03(\v2\x10.orders.v1.OrderR\x06orders\x12#\n" +
+	"\x05swaps\x18\x02 \x03(\v2\r.swap.v1.SwapR\x05swaps\"S\n" +
 	"\vSnapshotEnd\x12\x16\n" +
 	"\x06cursor\x18\x01 \x01(\tR\x06cursor\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\rR\x05count\x12\x16\n" +
-	"\x06digest\x18\x03 \x01(\x06R\x06digest\"\xcf\x01\n" +
+	"\x06digest\x18\x03 \x01(\x06R\x06digest\"\xaa\x02\n" +
 	"\x04Unit\x12\x1f\n" +
 	"\vprev_cursor\x18\x01 \x01(\tR\n" +
 	"prevCursor\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
 	"nextCursor\x12(\n" +
-	"\x06orders\x18\x03 \x03(\v2\x10.orders.v1.OrderR\x06orders\x12*\n" +
-	"\x11removed_order_ids\x18\x04 \x03(\x06R\x0fremovedOrderIds\x12/\n" +
-	"\x06events\x18\x05 \x03(\v2\x17.privatews.v1.UnitEventR\x06events\"!\n" +
+	"\x06orders\x18\x03 \x03(\v2\x10.orders.v1.OrderR\x06orders\x120\n" +
+	"\x11removed_order_ids\x18\x04 \x03(\x06B\x04\x88\xb5\x18\x02R\x0fremovedOrderIds\x12/\n" +
+	"\x06events\x18\x05 \x03(\v2\x17.privatews.v1.UnitEventR\x06events\x12#\n" +
+	"\x05swaps\x18\x06 \x03(\v2\r.swap.v1.SwapR\x05swaps\x12.\n" +
+	"\x10removed_swap_ids\x18\a \x03(\x06B\x04\x88\xb5\x18\x0fR\x0eremovedSwapIds\"!\n" +
 	"\aCovered\x12\x16\n" +
 	"\x06cursor\x18\x01 \x01(\tR\x06cursor\"\a\n" +
 	"\x05Ready\"\x18\n" +
@@ -2940,10 +2980,10 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eCURSOR_UNKNOWN\x10\x01\x12\x12\n" +
 	"\x0eCURSOR_EXPIRED\x10\x02\x12\x11\n" +
-	"\rHISTORY_RESET\x10\x03\"c\n" +
+	"\rHISTORY_RESET\x10\x03\"i\n" +
 	"\vUnavailable\x127\n" +
-	"\x06reason\x18\x01 \x01(\x0e2\x1f.privatews.v1.UnavailableReasonR\x06reason\x12\x1b\n" +
-	"\torder_ids\x18\x02 \x03(\x06R\borderIds\"\v\n" +
+	"\x06reason\x18\x01 \x01(\x0e2\x1f.privatews.v1.UnavailableReasonR\x06reason\x12!\n" +
+	"\torder_ids\x18\x02 \x03(\x06B\x04\x88\xb5\x18\x02R\borderIds\"\v\n" +
 	"\tAvailable\"\x86\x02\n" +
 	"\fRequestError\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
@@ -2966,15 +3006,15 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\tUnitEvent\x120\n" +
 	"\x05order\x18\x01 \x01(\v2\x18.privatews.v1.OrderEventH\x00R\x05order\x128\n" +
 	"\aoutcome\x18\x02 \x01(\v2\x1c.privatews.v1.CommandOutcomeH\x00R\aoutcomeB\x06\n" +
-	"\x04kind\"\xbc\x03\n" +
+	"\x04kind\"\xc8\x03\n" +
 	"\n" +
-	"OrderEvent\x12\x19\n" +
-	"\border_id\x18\x01 \x01(\x06R\aorderId\x12\x18\n" +
+	"OrderEvent\x12\x1f\n" +
+	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\rR\aversion\x121\n" +
 	"\x04kind\x18\x03 \x01(\x0e2\x1d.privatews.v1.OrderEvent.KindR\x04kind\x129\n" +
 	"\rreject_reason\x18\a \x01(\x0e2\x14.orders.v1.ErrorCodeR\frejectReason\x12<\n" +
-	"\rcancel_reason\x18\b \x01(\x0e2\x17.orders.v1.CancelReasonR\fcancelReason\x120\n" +
-	"\x14replacement_order_id\x18\x05 \x01(\x06R\x12replacementOrderId\x12&\n" +
+	"\rcancel_reason\x18\b \x01(\x0e2\x17.orders.v1.CancelReasonR\fcancelReason\x126\n" +
+	"\x14replacement_order_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x02R\x12replacementOrderId\x12&\n" +
 	"\x04fill\x18\x06 \x01(\v2\x12.privatews.v1.FillR\x04fill\"s\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\f\n" +
@@ -2996,11 +3036,11 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05MAKER\x10\x01\x12\t\n" +
-	"\x05TAKER\x10\x02\"\xda\x02\n" +
+	"\x05TAKER\x10\x02\"\xe6\x02\n" +
 	"\x0eCommandOutcome\x125\n" +
-	"\x04kind\x18\x01 \x01(\x0e2!.privatews.v1.CommandOutcome.KindR\x04kind\x12\x19\n" +
-	"\border_id\x18\x02 \x01(\x06R\aorderId\x12 \n" +
-	"\fnew_order_id\x18\x03 \x01(\x06R\n" +
+	"\x04kind\x18\x01 \x01(\x0e2!.privatews.v1.CommandOutcome.KindR\x04kind\x12\x1f\n" +
+	"\border_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12&\n" +
+	"\fnew_order_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x02R\n" +
 	"newOrderId\x12&\n" +
 	"\x0fclient_order_id\x18\x04 \x01(\tR\rclientOrderId\x12,\n" +
 	"\x06reason\x18\x05 \x01(\x0e2\x14.orders.v1.ErrorCodeR\x06reason\"~\n" +
@@ -3010,11 +3050,12 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\x0fCANCEL_REJECTED\x10\x02\x12\x14\n" +
 	"\x10REPLACE_REJECTED\x10\x03\x12\f\n" +
 	"\bREJECTED\x10\x04\x12\x13\n" +
-	"\x0fCANCEL_ALL_DONE\x10\x05*.\n" +
+	"\x0fCANCEL_ALL_DONE\x10\x05*9\n" +
 	"\aChannel\x12\x17\n" +
 	"\x13CHANNEL_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
-	"\x06ORDERS\x10\x01*\x96\x01\n" +
+	"\x06ORDERS\x10\x01\x12\t\n" +
+	"\x05SWAPS\x10\x02*\x96\x01\n" +
 	"\x11UnavailableReason\x12\"\n" +
 	"\x1eUNAVAILABLE_REASON_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vVIEW_BEHIND\x10\x01\x12\r\n" +
@@ -3078,8 +3119,9 @@ var file_privatews_v1_private_ws_proto_goTypes = []any{
 	(*Fill)(nil),               // 37: privatews.v1.Fill
 	(*CommandOutcome)(nil),     // 38: privatews.v1.CommandOutcome
 	(*v1.Order)(nil),           // 39: orders.v1.Order
-	(v1.ErrorCode)(0),          // 40: orders.v1.ErrorCode
-	(v1.CancelReason)(0),       // 41: orders.v1.CancelReason
+	(*v11.Swap)(nil),           // 40: swap.v1.Swap
+	(v1.ErrorCode)(0),          // 41: orders.v1.ErrorCode
+	(v1.CancelReason)(0),       // 42: orders.v1.CancelReason
 }
 var file_privatews_v1_private_ws_proto_depIdxs = []int32{
 	9,  // 0: privatews.v1.ClientMessage.auth:type_name -> privatews.v1.Auth
@@ -3110,25 +3152,27 @@ var file_privatews_v1_private_ws_proto_depIdxs = []int32{
 	34, // 25: privatews.v1.ServerMessage.pong:type_name -> privatews.v1.Pong
 	2,  // 26: privatews.v1.Unsubscribed.reason:type_name -> privatews.v1.Unsubscribed.Reason
 	39, // 27: privatews.v1.SnapshotPage.orders:type_name -> orders.v1.Order
-	39, // 28: privatews.v1.Unit.orders:type_name -> orders.v1.Order
-	35, // 29: privatews.v1.Unit.events:type_name -> privatews.v1.UnitEvent
-	3,  // 30: privatews.v1.ResyncRequired.reason:type_name -> privatews.v1.ResyncRequired.Reason
-	1,  // 31: privatews.v1.Unavailable.reason:type_name -> privatews.v1.UnavailableReason
-	4,  // 32: privatews.v1.RequestError.code:type_name -> privatews.v1.RequestError.Code
-	36, // 33: privatews.v1.UnitEvent.order:type_name -> privatews.v1.OrderEvent
-	38, // 34: privatews.v1.UnitEvent.outcome:type_name -> privatews.v1.CommandOutcome
-	5,  // 35: privatews.v1.OrderEvent.kind:type_name -> privatews.v1.OrderEvent.Kind
-	40, // 36: privatews.v1.OrderEvent.reject_reason:type_name -> orders.v1.ErrorCode
-	41, // 37: privatews.v1.OrderEvent.cancel_reason:type_name -> orders.v1.CancelReason
-	37, // 38: privatews.v1.OrderEvent.fill:type_name -> privatews.v1.Fill
-	6,  // 39: privatews.v1.Fill.role:type_name -> privatews.v1.Fill.Role
-	7,  // 40: privatews.v1.CommandOutcome.kind:type_name -> privatews.v1.CommandOutcome.Kind
-	40, // 41: privatews.v1.CommandOutcome.reason:type_name -> orders.v1.ErrorCode
-	42, // [42:42] is the sub-list for method output_type
-	42, // [42:42] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	40, // 28: privatews.v1.SnapshotPage.swaps:type_name -> swap.v1.Swap
+	39, // 29: privatews.v1.Unit.orders:type_name -> orders.v1.Order
+	35, // 30: privatews.v1.Unit.events:type_name -> privatews.v1.UnitEvent
+	40, // 31: privatews.v1.Unit.swaps:type_name -> swap.v1.Swap
+	3,  // 32: privatews.v1.ResyncRequired.reason:type_name -> privatews.v1.ResyncRequired.Reason
+	1,  // 33: privatews.v1.Unavailable.reason:type_name -> privatews.v1.UnavailableReason
+	4,  // 34: privatews.v1.RequestError.code:type_name -> privatews.v1.RequestError.Code
+	36, // 35: privatews.v1.UnitEvent.order:type_name -> privatews.v1.OrderEvent
+	38, // 36: privatews.v1.UnitEvent.outcome:type_name -> privatews.v1.CommandOutcome
+	5,  // 37: privatews.v1.OrderEvent.kind:type_name -> privatews.v1.OrderEvent.Kind
+	41, // 38: privatews.v1.OrderEvent.reject_reason:type_name -> orders.v1.ErrorCode
+	42, // 39: privatews.v1.OrderEvent.cancel_reason:type_name -> orders.v1.CancelReason
+	37, // 40: privatews.v1.OrderEvent.fill:type_name -> privatews.v1.Fill
+	6,  // 41: privatews.v1.Fill.role:type_name -> privatews.v1.Fill.Role
+	7,  // 42: privatews.v1.CommandOutcome.kind:type_name -> privatews.v1.CommandOutcome.Kind
+	41, // 43: privatews.v1.CommandOutcome.reason:type_name -> orders.v1.ErrorCode
+	44, // [44:44] is the sub-list for method output_type
+	44, // [44:44] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_privatews_v1_private_ws_proto_init() }

@@ -48,9 +48,9 @@ const (
 type QuickSwapServiceClient interface {
 	// QuoteQuickSwap prices terms without reserving a deposit address.
 	//
-	// Nothing is created. The quote's output and fees are estimates: the fees
-	// charged are their rates applied to the actual execution once the
-	// deposit is credited. The quote states whether the route needs a refund
+	// Nothing is created. The quote estimates the output and itemizes fees for
+	// the quoted deposit. See QuoteFee for how trading and bridge fees are
+	// computed. The quote states whether the route needs a refund
 	// address. A declared source_wallet is risk screened before the quote is
 	// returned.
 	//
@@ -169,9 +169,9 @@ func (c *quickSwapServiceClient) GetQuickSwap(ctx context.Context, req *connect.
 type QuickSwapServiceHandler interface {
 	// QuoteQuickSwap prices terms without reserving a deposit address.
 	//
-	// Nothing is created. The quote's output and fees are estimates: the fees
-	// charged are their rates applied to the actual execution once the
-	// deposit is credited. The quote states whether the route needs a refund
+	// Nothing is created. The quote estimates the output and itemizes fees for
+	// the quoted deposit. See QuoteFee for how trading and bridge fees are
+	// computed. The quote states whether the route needs a refund
 	// address. A declared source_wallet is risk screened before the quote is
 	// returned.
 	//

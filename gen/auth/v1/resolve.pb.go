@@ -349,14 +349,14 @@ var File_auth_v1_resolve_proto protoreflect.FileDescriptor
 
 const file_auth_v1_resolve_proto_rawDesc = "" +
 	"\n" +
-	"\x15auth/v1/resolve.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bpolyester/api/options.proto\"\xa2\x02\n" +
+	"\x15auth/v1/resolve.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bpolyester/api/options.proto\"\xa8\x02\n" +
 	"\x0fResolvedAccount\x122\n" +
 	"\x15smart_account_address\x18\x01 \x01(\tR\x13smartAccountAddress\x12;\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.auth.v1.ResolvedAccount.KindB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04kind\x12#\n" +
 	"\rroot_username\x18\x03 \x01(\tR\frootUsername\x12)\n" +
-	"\x10subaccount_label\x18\x04 \x01(\tR\x0fsubaccountLabel\x12\x1d\n" +
+	"\x10subaccount_label\x18\x04 \x01(\tR\x0fsubaccountLabel\x12#\n" +
 	"\n" +
-	"account_id\x18\x05 \x01(\x06R\taccountId\"/\n" +
+	"account_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"/\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\b\n" +
 	"\x04ROOT\x10\x01\x12\a\n" +

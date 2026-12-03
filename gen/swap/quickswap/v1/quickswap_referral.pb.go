@@ -1962,21 +1962,21 @@ const file_swap_quickswap_v1_quickswap_referral_proto_rawDesc = "" +
 	"\n" +
 	"stablecoin\x18\x02 \x01(\v2 .swap.quickswap.v1.ReferralRatesR\n" +
 	"stablecoin\x12<\n" +
-	"\bbridging\x18\x03 \x01(\v2 .swap.quickswap.v1.ReferralRatesR\bbridging\"\xab\x03\n" +
-	"\x0fReferralPartner\x12\x1d\n" +
+	"\bbridging\x18\x03 \x01(\v2 .swap.quickswap.v1.ReferralRatesR\bbridging\"\xb7\x03\n" +
+	"\x0fReferralPartner\x12#\n" +
 	"\n" +
-	"partner_id\x18\x01 \x01(\x06R\tpartnerId\x12!\n" +
+	"partner_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x10R\tpartnerId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12@\n" +
-	"\x06status\x18\x03 \x01(\x0e2(.swap.quickswap.v1.ReferralPartnerStatusR\x06status\x124\n" +
-	"\x16earnings_subaccount_id\x18\x04 \x01(\x06R\x14earningsSubaccountId\x12\x12\n" +
+	"\x06status\x18\x03 \x01(\x0e2(.swap.quickswap.v1.ReferralPartnerStatusR\x06status\x12:\n" +
+	"\x16earnings_subaccount_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01R\x14earningsSubaccountId\x12\x12\n" +
 	"\x04code\x18\x05 \x01(\tR\x04code\x12\x1b\n" +
 	"\tlink_path\x18\x06 \x01(\tR\blinkPath\x12<\n" +
 	"\aprogram\x18\a \x01(\v2\".swap.quickswap.v1.ReferralProgramR\aprogram\x129\n" +
 	"\n" +
 	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x124\n" +
-	"\x16code_changes_remaining\x18\t \x01(\rR\x14codeChangesRemaining\"\x92\x01\n" +
-	"\x1cEnrollReferralPartnerRequest\x12D\n" +
-	"\x16earnings_subaccount_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x14earningsSubaccountId\x12,\n" +
+	"\x16code_changes_remaining\x18\t \x01(\rR\x14codeChangesRemaining\"\x96\x01\n" +
+	"\x1cEnrollReferralPartnerRequest\x12H\n" +
+	"\x16earnings_subaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\x14earningsSubaccountId\x12,\n" +
 	"\fdisplay_name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\vdisplayName\"]\n" +
 	"\x1dEnrollReferralPartnerResponse\x12<\n" +
 	"\apartner\x18\x01 \x01(\v2\".swap.quickswap.v1.ReferralPartnerR\apartner\"\x1b\n" +
@@ -1999,9 +1999,9 @@ const file_swap_quickswap_v1_quickswap_referral_proto_rawDesc = "" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x126\n" +
 	"\x06amount\x18\x02 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x06amount\x129\n" +
 	"\n" +
-	"accrued_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\taccruedAt\"\xef\x06\n" +
-	"\x11ReferredQuickSwap\x12\x17\n" +
-	"\aswap_id\x18\x01 \x01(\x06R\x06swapId\x12:\n" +
+	"accrued_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\taccruedAt\"\xf5\x06\n" +
+	"\x11ReferredQuickSwap\x12\x1d\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x12:\n" +
 	"\x06status\x18\x02 \x01(\x0e2\".swap.quickswap.v1.QuickSwapStatusR\x06status\x12\x1f\n" +
 	"\vis_terminal\x18\x03 \x01(\bR\n" +
 	"isTerminal\x129\n" +
@@ -2048,9 +2048,9 @@ const file_swap_quickswap_v1_quickswap_referral_proto_rawDesc = "" +
 	"\x1eListReferredQuickSwapsResponse\x12E\n" +
 	"\vquick_swaps\x18\x01 \x03(\v2$.swap.quickswap.v1.ReferredQuickSwapR\n" +
 	"quickSwaps\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"F\n" +
-	"\x1bGetReferredQuickSwapRequest\x12'\n" +
-	"\aswap_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x06swapId\"\xa7\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"J\n" +
+	"\x1bGetReferredQuickSwapRequest\x12+\n" +
+	"\aswap_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x0eR\x06swapId\"\xa7\x01\n" +
 	"\x1cGetReferredQuickSwapResponse\x12C\n" +
 	"\n" +
 	"quick_swap\x18\x01 \x01(\v2$.swap.quickswap.v1.ReferredQuickSwapR\tquickSwap\x12B\n" +

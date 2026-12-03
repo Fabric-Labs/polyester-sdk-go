@@ -6140,20 +6140,20 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x1aListSubaccountRolesRequest\"\xa1\x01\n" +
 	"\x1bListSubaccountRolesResponse\x12I\n" +
 	"\vpermissions\x18\x01 \x03(\v2'.auth.v1.SubaccountPermissionDefinitionR\vpermissions\x127\n" +
-	"\x05roles\x18\x02 \x03(\v2!.auth.v1.SubaccountRoleDefinitionR\x05roles\"b\n" +
-	"(GetEffectiveSubaccountPermissionsRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\"\xe4\x01\n" +
+	"\x05roles\x18\x02 \x03(\v2!.auth.v1.SubaccountRoleDefinitionR\x05roles\"f\n" +
+	"(GetEffectiveSubaccountPermissionsRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\"\xea\x01\n" +
 	")GetEffectiveSubaccountPermissionsResponse\x128\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x17.auth.v1.SubaccountRoleB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04role\x12K\n" +
 	"\vpermissions\x18\x02 \x03(\x0e2\x1d.auth.v1.SubaccountPermissionB\n" +
-	"\xbaH\a\x92\x01\x04\x10@\x18\x01R\vpermissions\x120\n" +
-	"\x14subaccount_policy_id\x18\x03 \x01(\x06R\x12subaccountPolicyId\"p\n" +
-	"\x12SubaccountRoleView\x12#\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\x125\n" +
-	"\x04role\x18\x02 \x01(\x0e2\x17.auth.v1.SubaccountRoleB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04role\"\xb3\x06\n" +
+	"\xbaH\a\x92\x01\x04\x10@\x18\x01R\vpermissions\x126\n" +
+	"\x14subaccount_policy_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\bR\x12subaccountPolicyId\"v\n" +
+	"\x12SubaccountRoleView\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x125\n" +
+	"\x04role\x18\x02 \x01(\x0e2\x17.auth.v1.SubaccountRoleB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04role\"\xbf\x06\n" +
 	"\n" +
-	"Subaccount\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x06R\x02id\x125\n" +
+	"Subaccount\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\x02id\x125\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x17.auth.v1.SubaccountRoleB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04role\x12\x1d\n" +
 	"\x05label\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18@R\x05label\x12\x1b\n" +
 	"\x04icon\x18\n" +
@@ -6163,8 +6163,8 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x15smart_account_address\x18\x05 \x01(\tR\x13smartAccountAddress\x12%\n" +
 	"\x0eowner_username\x18\x06 \x01(\tR\rownerUsername\x12(\n" +
 	"\x10owner_avatar_url\x18\a \x01(\tR\x0eownerAvatarUrl\x12F\n" +
-	" owner_root_smart_account_address\x18\b \x01(\tR\x1cownerRootSmartAccountAddress\x120\n" +
-	"\x14subaccount_policy_id\x18\t \x01(\x06R\x12subaccountPolicyId\x12,\n" +
+	" owner_root_smart_account_address\x18\b \x01(\tR\x1cownerRootSmartAccountAddress\x126\n" +
+	"\x14subaccount_policy_id\x18\t \x01(\x06B\x04\x88\xb5\x18\bR\x12subaccountPolicyId\x12,\n" +
 	"\x12require_member_mfa\x18\f \x01(\bR\x10requireMemberMfa\x12<\n" +
 	"\x18smart_account_salt_nonce\x18\r \x01(\rH\x00R\x15smartAccountSaltNonce\x88\x01\x01\x129\n" +
 	"\n" +
@@ -6195,9 +6195,9 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x15smart_account_address\x18\x02 \x01(\tBM\xe0A\x02\xbaHGrE2\x13^0x[0-9a-fA-F]{40}$\x98\x01*\x92\x02*0x0000000000000000000000000000000000000000R\x13smartAccountAddress\x12'\n" +
 	"\amessage\x18\x03 \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01(\x80 R\amessage\x12+\n" +
 	"\tsignature\x18\x04 \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01\x18\x80@R\tsignature\x12Y\n" +
-	"\x0fidempotency_key\x18\t \x01(\tB0\xbaH-r+2\x1b^([A-Za-z0-9._:-]{1,128})?$\x92\x02\vdeploy-1842R\x0eidempotencyKey\"\xd5\x01\n" +
-	"\x18CreateSubaccountResponse\x12#\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\x12#\n" +
+	"\x0fidempotency_key\x18\t \x01(\tB0\xbaH-r+2\x1b^([A-Za-z0-9._:-]{1,128})?$\x92\x02\vdeploy-1842R\x0eidempotencyKey\"\xdb\x01\n" +
+	"\x18CreateSubaccountResponse\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12#\n" +
 	"\rtotal_created\x18\x02 \x01(\rR\ftotalCreated\x127\n" +
 	"\x18smart_account_salt_nonce\x18\x03 \x01(\rR\x15smartAccountSaltNonce\x12\x1a\n" +
 	"\brevision\x18\x04 \x01(\x04R\brevision\x12\x1a\n" +
@@ -6206,9 +6206,9 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x05label\x18\x01 \x01(\tB\x16\xbaH\x13r\x11\x98\xb5\x18\x01\x18@\x92\x02\bTreasuryR\x05label\x12\x1b\n" +
 	"\x04icon\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18 R\x04icon\x12\x1d\n" +
 	"\x05color\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18 R\x05color\x12;\n" +
-	"\x06status\x18\x04 \x01(\x0e2\x19.auth.v1.SubaccountStatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\"\x9c\x02\n" +
-	"\x17UpdateSubaccountRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12H\n" +
+	"\x06status\x18\x04 \x01(\x0e2\x19.auth.v1.SubaccountStatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\"\xa0\x02\n" +
+	"\x17UpdateSubaccountRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12H\n" +
 	"\n" +
 	"subaccount\x18\x02 \x01(\v2\x1d.auth.v1.SubaccountUpdateSpecB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\n" +
 	"subaccount\x12F\n" +
@@ -6219,38 +6219,38 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x18UpdateSubaccountResponse\x123\n" +
 	"\n" +
 	"subaccount\x18\x01 \x01(\v2\x13.auth.v1.SubaccountR\n" +
-	"subaccount\"\x90\x01\n" +
-	"(SetSubaccountMemberMFARequirementRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12,\n" +
+	"subaccount\"\x94\x01\n" +
+	"(SetSubaccountMemberMFARequirementRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12,\n" +
 	"\x12require_member_mfa\x18\x02 \x01(\bR\x10requireMemberMfa\"+\n" +
-	")SetSubaccountMemberMFARequirementResponse\"\xfe\x01\n" +
-	"\x14SubaccountMemberView\x12\x1d\n" +
+	")SetSubaccountMemberMFARequirementResponse\"\x84\x02\n" +
+	"\x14SubaccountMemberView\x12#\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\x06R\taccountId\x125\n" +
+	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x125\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x17.auth.v1.SubaccountRoleB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04role\x12\x1a\n" +
 	"\busername\x18\x03 \x01(\tR\busername\x122\n" +
 	"\x15smart_account_address\x18\x04 \x01(\tR\x13smartAccountAddress\x12\x1d\n" +
 	"\n" +
 	"avatar_url\x18\x05 \x01(\tR\tavatarUrl\x12!\n" +
-	"\fmfa_enrolled\x18\x06 \x01(\bR\vmfaEnrolled\"V\n" +
-	"\x1cListSubaccountMembersRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\"X\n" +
+	"\fmfa_enrolled\x18\x06 \x01(\bR\vmfaEnrolled\"Z\n" +
+	"\x1cListSubaccountMembersRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\"X\n" +
 	"\x1dListSubaccountMembersResponse\x127\n" +
-	"\amembers\x18\x01 \x03(\v2\x1d.auth.v1.SubaccountMemberViewR\amembers\"\x95\x01\n" +
-	"\x1dRemoveSubaccountMemberRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12<\n" +
-	"\x12grantee_account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x10granteeAccountId\" \n" +
-	"\x1eRemoveSubaccountMemberResponse\"\xd6\x01\n" +
-	"!UpdateSubaccountMemberRoleRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12<\n" +
-	"\x12grantee_account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x10granteeAccountId\x12;\n" +
+	"\amembers\x18\x01 \x03(\v2\x1d.auth.v1.SubaccountMemberViewR\amembers\"\x9d\x01\n" +
+	"\x1dRemoveSubaccountMemberRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12@\n" +
+	"\x12grantee_account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\x10granteeAccountId\" \n" +
+	"\x1eRemoveSubaccountMemberResponse\"\xde\x01\n" +
+	"!UpdateSubaccountMemberRoleRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12@\n" +
+	"\x12grantee_account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\x10granteeAccountId\x12;\n" +
 	"\x04role\x18\x03 \x01(\x0e2\x17.auth.v1.SubaccountRoleB\x0e\xe0A\x02\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04role\"$\n" +
-	"\"UpdateSubaccountMemberRoleResponse\"\xd7\x05\n" +
-	"\x10SubaccountInvite\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x06R\x02id\x12#\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x06R\fsubaccountId\x12,\n" +
-	"\x12grantee_account_id\x18\x03 \x01(\x06R\x10granteeAccountId\x12,\n" +
-	"\x12inviter_account_id\x18\x04 \x01(\x06R\x10inviterAccountId\x128\n" +
+	"\"UpdateSubaccountMemberRoleResponse\"\xef\x05\n" +
+	"\x10SubaccountInvite\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\tR\x02id\x12)\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x122\n" +
+	"\x12grantee_account_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\x10granteeAccountId\x122\n" +
+	"\x12inviter_account_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01R\x10inviterAccountId\x128\n" +
 	"\x04role\x18\x05 \x01(\x0e2\x17.auth.v1.SubaccountRoleB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04role\x127\n" +
 	"\x06status\x18\x06 \x01(\x0e2\x1f.auth.v1.SubaccountInviteStatusR\x06status\x129\n" +
 	"\n" +
@@ -6262,24 +6262,24 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x10subaccount_label\x18\v \x01(\tR\x0fsubaccountLabel\x12J\n" +
 	"\"inviter_root_smart_account_address\x18\f \x01(\tR\x1einviterRootSmartAccountAddress\x12J\n" +
 	"\"grantee_root_smart_account_address\x18\r \x01(\tR\x1egranteeRootSmartAccountAddress\x12,\n" +
-	"\x12require_member_mfa\x18\x0e \x01(\bR\x10requireMemberMfa\"\xd2\x01\n" +
-	"\x1dInviteSubaccountMemberRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12<\n" +
-	"\x12grantee_account_id\x18\x02 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x10granteeAccountId\x12;\n" +
+	"\x12require_member_mfa\x18\x0e \x01(\bR\x10requireMemberMfa\"\xda\x01\n" +
+	"\x1dInviteSubaccountMemberRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12@\n" +
+	"\x12grantee_account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\x10granteeAccountId\x12;\n" +
 	"\x04role\x18\x03 \x01(\x0e2\x17.auth.v1.SubaccountRoleB\x0e\xe0A\x02\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04role\"S\n" +
 	"\x1eInviteSubaccountMemberResponse\x121\n" +
 	"\x06invite\x18\x01 \x01(\v2\x19.auth.v1.SubaccountInviteR\x06invite\"j\n" +
 	"\x1cListSubaccountInvitesRequest\x12J\n" +
 	"\tdirection\x18\x01 \x01(\x0e2\".auth.v1.SubaccountInviteDirectionB\b\xbaH\x05\x82\x01\x02\x10\x01R\tdirection\"T\n" +
 	"\x1dListSubaccountInvitesResponse\x123\n" +
-	"\ainvites\x18\x01 \x03(\v2\x19.auth.v1.SubaccountInviteR\ainvites\"\x86\x01\n" +
-	"\x1eRespondSubaccountInviteRequest\x12\x1b\n" +
-	"\tinvite_id\x18\x01 \x01(\x06R\binviteId\x12G\n" +
+	"\ainvites\x18\x01 \x03(\v2\x19.auth.v1.SubaccountInviteR\ainvites\"\x8c\x01\n" +
+	"\x1eRespondSubaccountInviteRequest\x12!\n" +
+	"\tinvite_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\tR\binviteId\x12G\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x1f.auth.v1.SubaccountInviteActionB\x0e\xe0A\x02\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06action\"T\n" +
 	"\x1fRespondSubaccountInviteResponse\x121\n" +
-	"\x06invite\x18\x01 \x01(\v2\x19.auth.v1.SubaccountInviteR\x06invite\"\xf7\x02\n" +
-	"\x14GetSubaccountRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12(\n" +
+	"\x06invite\x18\x01 \x01(\v2\x19.auth.v1.SubaccountInviteR\x06invite\"\xfb\x02\n" +
+	"\x14GetSubaccountRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12(\n" +
 	"\x10include_api_keys\x18\x02 \x01(\bR\x0eincludeApiKeys\x12'\n" +
 	"\x0finclude_members\x18\x03 \x01(\bR\x0eincludeMembers\x12'\n" +
 	"\x0finclude_invites\x18\x04 \x01(\bR\x0eincludeInvites\x12%\n" +
@@ -6294,32 +6294,33 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\amembers\x18\x03 \x03(\v2\x1d.auth.v1.SubaccountMemberViewR\amembers\x123\n" +
 	"\ainvites\x18\x04 \x03(\v2\x19.auth.v1.SubaccountInviteR\ainvites\x125\n" +
 	"\x06policy\x18\x05 \x01(\v2\x1d.auth.v1.SubaccountPolicyViewR\x06policy\x12?\n" +
-	"\bbalances\x18\x06 \x01(\v2#.ledger.read.v1.GetBalancesResponseR\bbalances\"\xf9\x02\n" +
+	"\bbalances\x18\x06 \x01(\v2#.ledger.read.v1.GetBalancesResponseR\bbalances\"\x83\x03\n" +
 	"\rActivityActor\x128\n" +
-	"\x04kind\x18\x01 \x01(\x0e2\x1a.auth.v1.ActivityActorKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04kind\x12\x1d\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1a.auth.v1.ActivityActorKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04kind\x12#\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06R\taccountId\x12#\n" +
-	"\busername\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18@R\busername\x12%\n" +
+	"account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12#\n" +
+	"\busername\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18@R\busername\x12)\n" +
 	"\n" +
-	"api_key_id\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x18@R\bapiKeyId\x12G\n" +
+	"api_key_id\x18\x04 \x01(\tB\v\xbaH\x04r\x02\x18@\x88\xb5\x18(R\bapiKeyId\x12G\n" +
 	"\fapi_key_kind\x18\x05 \x01(\x0e2\x1b.auth.v1.ActivityApiKeyKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\n" +
 	"apiKeyKind\x12,\n" +
 	"\rapi_key_label\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\vapiKeyLabel\x12L\n" +
-	"\rsystem_reason\x18\a \x01(\x0e2\x1d.auth.v1.ActivitySystemReasonB\b\xbaH\x05\x82\x01\x02\x10\x01R\fsystemReason\"\xeb\x03\n" +
-	"\fActivityItem\x12\x1f\n" +
+	"\rsystem_reason\x18\a \x01(\x0e2\x1d.auth.v1.ActivitySystemReasonB\b\xbaH\x05\x82\x01\x02\x10\x01R\fsystemReason\"\x9f\x04\n" +
+	"\fActivityItem\x12%\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\x06H\x00R\taccountId\x12%\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x06H\x00R\fsubaccountId\x12\x1d\n" +
-	"\tinvite_id\x18\x03 \x01(\x06H\x00R\binviteId\x122\n" +
-	"\x14subaccount_policy_id\x18\x04 \x01(\x06H\x00R\x12subaccountPolicyId\x12$\n" +
-	"\rapi_policy_id\x18\x05 \x01(\x06H\x00R\vapiPolicyId\x12'\n" +
+	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\taccountId\x12+\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x12#\n" +
+	"\tinvite_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\tH\x00R\binviteId\x128\n" +
+	"\x14subaccount_policy_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\bH\x00R\x12subaccountPolicyId\x12*\n" +
+	"\rapi_policy_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\bH\x00R\vapiPolicyId\x12+\n" +
 	"\n" +
-	"api_key_id\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x18@H\x00R\bapiKeyId\x12-\n" +
-	"\rmfa_factor_id\x18\a \x01(\tB\a\xbaH\x04r\x02\x18@H\x00R\vmfaFactorId\x123\n" +
-	"\x15address_book_entry_id\x18\b \x01(\x06H\x00R\x12addressBookEntryId\x12=\n" +
-	"\x1abroker_allowlist_change_id\x18\t \x01(\x06H\x00R\x17brokerAllowlistChangeId\x12*\n" +
+	"api_key_id\x18\x06 \x01(\tB\v\xbaH\x04r\x02\x18@\x88\xb5\x18(H\x00R\bapiKeyId\x12-\n" +
+	"\rmfa_factor_id\x18\a \x01(\tB\a\xbaH\x04r\x02\x18@H\x00R\vmfaFactorId\x129\n" +
+	"\x15address_book_entry_id\x18\b \x01(\x06B\x04\x88\xb5\x18\n" +
+	"H\x00R\x12addressBookEntryId\x12C\n" +
+	"\x1abroker_allowlist_change_id\x18\t \x01(\x06B\x04\x88\xb5\x18\x13H\x00R\x17brokerAllowlistChangeId\x120\n" +
 	"\x10connected_app_id\x18\n" +
-	" \x01(\x06H\x00R\x0econnectedAppId\x12\x1c\n" +
+	" \x01(\x06B\x04\x88\xb5\x18\x19H\x00R\x0econnectedAppId\x12\x1c\n" +
 	"\x04name\x18\v \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\x04nameB\x04\n" +
 	"\x02id\"L\n" +
 	"\x12ActivityTextChange\x12\x1c\n" +
@@ -6333,19 +6334,19 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x02to\x18\x02 \x01(\x04R\x02to\"p\n" +
 	"\x12ActivityTimeChange\x12.\n" +
 	"\x04from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
-	"\x02to\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\"@\n" +
-	"\x10ActivityIdChange\x12\x17\n" +
-	"\afrom_id\x18\x01 \x01(\x06R\x06fromId\x12\x13\n" +
-	"\x05to_id\x18\x02 \x01(\x06R\x04toId\"\x89\x01\n" +
+	"\x02to\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\"L\n" +
+	"\x10ActivityIdChange\x12\x1d\n" +
+	"\afrom_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\x06fromId\x12\x19\n" +
+	"\x05to_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\bR\x04toId\"\x89\x01\n" +
 	"\x15ActivityActionsChange\x125\n" +
 	"\x05added\x18\x01 \x03(\x0e2\x15.auth.v1.PolicyActionB\b\xbaH\x05\x92\x01\x02\x10@R\x05added\x129\n" +
 	"\aremoved\x18\x02 \x03(\x0e2\x15.auth.v1.PolicyActionB\b\xbaH\x05\x92\x01\x02\x10@R\aremoved\"X\n" +
 	"\x12ActivityListChange\x12\x1e\n" +
 	"\x05added\x18\x01 \x03(\tB\b\xbaH\x05\x92\x01\x02\x10@R\x05added\x12\"\n" +
-	"\aremoved\x18\x02 \x03(\tB\b\xbaH\x05\x92\x01\x02\x10@R\aremoved\"h\n" +
-	"\x14ActivityIdListChange\x12%\n" +
-	"\tadded_ids\x18\x01 \x03(\x06B\b\xbaH\x05\x92\x01\x02\x10@R\baddedIds\x12)\n" +
-	"\vremoved_ids\x18\x02 \x03(\x06B\b\xbaH\x05\x92\x01\x02\x10@R\n" +
+	"\aremoved\x18\x02 \x03(\tB\b\xbaH\x05\x92\x01\x02\x10@R\aremoved\"p\n" +
+	"\x14ActivityIdListChange\x12)\n" +
+	"\tadded_ids\x18\x01 \x03(\x06B\f\xbaH\x05\x92\x01\x02\x10@\x88\xb5\x18\vR\baddedIds\x12-\n" +
+	"\vremoved_ids\x18\x02 \x03(\x06B\f\xbaH\x05\x92\x01\x02\x10@\x88\xb5\x18\vR\n" +
 	"removedIds\"n\n" +
 	"\x1aActivityApiKeyStatusChange\x12)\n" +
 	"\x04from\x18\x01 \x01(\x0e2\x15.auth.v1.ApiKeyStatusR\x04from\x12%\n" +
@@ -6373,7 +6374,7 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x0ewallet_address\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\rwalletAddress\x12B\n" +
 	"\afailure\x18\x03 \x01(\x0e2\x1e.auth.v1.ActivitySignInFailureB\b\xbaH\x05\x82\x01\x02\x10\x01R\afailure\x12 \n" +
 	"\x06scopes\x18\x04 \x03(\tB\b\xbaH\x05\x92\x01\x02\x10 R\x06scopes\x12R\n" +
-	"\x0felevated_action\x18\x05 \x01(\x0e2\x1f.auth.v1.ActivityElevatedActionB\b\xbaH\x05\x82\x01\x02\x10\x01R\x0eelevatedAction\"\x8e\x04\n" +
+	"\x0felevated_action\x18\x05 \x01(\x0e2\x1f.auth.v1.ActivityElevatedActionB\b\xbaH\x05\x82\x01\x02\x10\x01R\x0eelevatedAction\"\x94\x04\n" +
 	"\x15ActivityApiKeyDetails\x121\n" +
 	"\x05label\x18\x01 \x01(\v2\x1b.auth.v1.ActivityTextChangeR\x05label\x12;\n" +
 	"\x06status\x18\x02 \x01(\v2#.auth.v1.ActivityApiKeyStatusChangeR\x06status\x12>\n" +
@@ -6383,8 +6384,8 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\fip_allowlist\x18\x06 \x01(\v2\x1b.auth.v1.ActivityListChangeR\vipAllowlist\x12:\n" +
 	"\n" +
 	"expires_at\x18\a \x01(\v2\x1b.auth.v1.ActivityTimeChangeR\texpiresAt\x12=\n" +
-	"\rapi_policy_id\x18\b \x01(\v2\x19.auth.v1.ActivityIdChangeR\vapiPolicyId\x12&\n" +
-	"\x0fstrategy_bot_id\x18\t \x01(\x06R\rstrategyBotId\"\xb6\a\n" +
+	"\rapi_policy_id\x18\b \x01(\v2\x19.auth.v1.ActivityIdChangeR\vapiPolicyId\x12,\n" +
+	"\x0fstrategy_bot_id\x18\t \x01(\x06B\x04\x88\xb5\x18\x1dR\rstrategyBotId\"\xc2\a\n" +
 	"\x15ActivityPolicyDetails\x12/\n" +
 	"\x04name\x18\x01 \x01(\v2\x1b.auth.v1.ActivityTextChangeR\x04name\x12=\n" +
 	"\vdescription\x18\x02 \x01(\v2\x1b.auth.v1.ActivityTextChangeR\vdescription\x128\n" +
@@ -6398,11 +6399,11 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\n" +
 	" \x01(\v2\x1b.auth.v1.ActivityTimeChangeR\texpiresAt\x12P\n" +
-	"\x10assistant_preset\x18\v \x01(\x0e2\x1b.auth.v1.AssistantKeyPresetB\b\xbaH\x05\x82\x01\x02\x10\x01R\x0fassistantPreset\x12,\n" +
-	"\x12source_template_id\x18\f \x01(\x06R\x10sourceTemplateId\x128\n" +
+	"\x10assistant_preset\x18\v \x01(\x0e2\x1b.auth.v1.AssistantKeyPresetB\b\xbaH\x05\x82\x01\x02\x10\x01R\x0fassistantPreset\x122\n" +
+	"\x12source_template_id\x18\f \x01(\x06B\x04\x88\xb5\x18\bR\x10sourceTemplateId\x128\n" +
 	"\x18source_template_revision\x18\r \x01(\x04R\x16sourceTemplateRevision\x12K\n" +
-	"\x14subaccount_policy_id\x18\x0e \x01(\v2\x19.auth.v1.ActivityIdChangeR\x12subaccountPolicyId\x12&\n" +
-	"\x0fstrategy_bot_id\x18\x0f \x01(\x06R\rstrategyBotId\"\xbe\x02\n" +
+	"\x14subaccount_policy_id\x18\x0e \x01(\v2\x19.auth.v1.ActivityIdChangeR\x12subaccountPolicyId\x12,\n" +
+	"\x0fstrategy_bot_id\x18\x0f \x01(\x06B\x04\x88\xb5\x18\x1dR\rstrategyBotId\"\xbe\x02\n" +
 	"\x19ActivitySubaccountDetails\x121\n" +
 	"\x05label\x18\x01 \x01(\v2\x1b.auth.v1.ActivityTextChangeR\x05label\x12?\n" +
 	"\x06status\x18\x02 \x01(\v2'.auth.v1.ActivitySubaccountStatusChangeR\x06status\x12/\n" +
@@ -6413,9 +6414,9 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x04role\x18\x01 \x01(\v2%.auth.v1.ActivitySubaccountRoleChangeR\x04role\x12B\n" +
 	"\vbroker_role\x18\x02 \x01(\v2!.auth.v1.ActivityBrokerRoleChangeR\n" +
 	"brokerRole\x12-\n" +
-	"\x12ownership_transfer\x18\x03 \x01(\bR\x11ownershipTransfer\"\x81\x02\n" +
-	"\x15ActivityInviteDetails\x12,\n" +
-	"\x12grantee_account_id\x18\x01 \x01(\x06R\x10granteeAccountId\x125\n" +
+	"\x12ownership_transfer\x18\x03 \x01(\bR\x11ownershipTransfer\"\x87\x02\n" +
+	"\x15ActivityInviteDetails\x122\n" +
+	"\x12grantee_account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\x10granteeAccountId\x125\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x17.auth.v1.SubaccountRoleB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04role\x12F\n" +
 	"\vbroker_role\x18\x03 \x01(\x0e2\x1b.auth.v1.ActivityBrokerRoleB\b\xbaH\x05\x82\x01\x02\x10\x01R\n" +
 	"brokerRole\x12;\n" +
@@ -6449,7 +6450,7 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x10broker_allowlist\x18\t \x01(\v2'.auth.v1.ActivityBrokerAllowlistDetailsH\x00R\x0fbrokerAllowlist\x12>\n" +
 	"\bsecurity\x18\n" +
 	" \x01(\v2 .auth.v1.ActivitySecurityDetailsH\x00R\bsecurityB\x06\n" +
-	"\x04kind\"\x94\x04\n" +
+	"\x04kind\"\x9a\x04\n" +
 	"\rActivityEvent\x129\n" +
 	"\n" +
 	"created_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12F\n" +
@@ -6460,14 +6461,14 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x02ip\x18\x06 \x01(\tB\n" +
 	"\xbaH\a\xd8\x01\x01r\x02\x18@R\x02ip\x12'\n" +
 	"\n" +
-	"user_agent\x18\a \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tuserAgent\x12#\n" +
+	"user_agent\x18\a \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tuserAgent\x12)\n" +
 	"\rsubaccount_id\x18\n" +
-	" \x01(\x06R\fsubaccountId\x12,\n" +
+	" \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12,\n" +
 	"\x05actor\x18\f \x01(\v2\x16.auth.v1.ActivityActorR\x05actor\x12)\n" +
 	"\x04item\x18\r \x01(\v2\x15.auth.v1.ActivityItemR\x04item\x122\n" +
-	"\adetails\x18\x0e \x01(\v2\x18.auth.v1.ActivityDetailsR\adetails\"\x9e\x01\n" +
-	"\x1bListSubaccountEventsRequest\x126\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x12\x1e\n" +
+	"\adetails\x18\x0e \x01(\v2\x18.auth.v1.ActivityDetailsR\adetails\"\xa2\x01\n" +
+	"\x1bListSubaccountEventsRequest\x12:\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\"\x80\x01\n" +

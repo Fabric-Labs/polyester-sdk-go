@@ -229,18 +229,18 @@ var File_auth_v1_activity_proto protoreflect.FileDescriptor
 
 const file_auth_v1_activity_proto_rawDesc = "" +
 	"\n" +
-	"\x16auth/v1/activity.proto\x12\aauth.v1\x1a\x19auth/v1/subaccounts.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\x9e\x06\n" +
+	"\x16auth/v1/activity.proto\x12\aauth.v1\x1a\x19auth/v1/subaccounts.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xa6\x06\n" +
 	"\x1aListAccountActivityRequest\x12\x1e\n" +
 	"\x05limit\x18\x01 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\x12>\n" +
-	"\x0esubaccount_ids\x18\x03 \x03(\x06B\x17\xbaH\x14\x92\x01\x11\x10d\x18\x01\"\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\rsubaccountIds\x120\n" +
+	"page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\x12B\n" +
+	"\x0esubaccount_ids\x18\x03 \x03(\x06B\x1b\xbaH\x14\x92\x01\x11\x10d\x18\x01\"\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\rsubaccountIds\x120\n" +
 	"\x14include_main_account\x18\x04 \x01(\bR\x12includeMainAccount\x12S\n" +
 	"\fentity_kinds\x18\x05 \x03(\x0e2\x1b.auth.v1.ActivityEntityKindB\x13\xbaH\x10\x92\x01\r\x10\x10\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\ventityKinds\x12V\n" +
 	"\revent_actions\x18\x06 \x03(\x0e2\x1c.auth.v1.ActivityEventActionB\x13\xbaH\x10\x92\x01\r\x10 \x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\feventActions\x12K\n" +
-	"\asources\x18\a \x03(\x0e2\x1c.auth.v1.ActivityEventSourceB\x13\xbaH\x10\x92\x01\r\x10\b\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\asources\x129\n" +
+	"\asources\x18\a \x03(\x0e2\x1c.auth.v1.ActivityEventSourceB\x13\xbaH\x10\x92\x01\r\x10\b\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\asources\x12=\n" +
 	"\n" +
-	"api_key_id\x18\b \x01(\tB\x1b\xbaH\x18\xd8\x01\x01r\x132\x11^ak_[a-f0-9]{32}$R\bapiKeyId\x129\n" +
+	"api_key_id\x18\b \x01(\tB\x1f\xbaH\x18\xd8\x01\x01r\x132\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\bapiKeyId\x129\n" +
 	"\n" +
 	"start_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
 	"\bend_time\x18\n" +

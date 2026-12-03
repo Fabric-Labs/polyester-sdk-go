@@ -1793,17 +1793,17 @@ var File_auth_v1_api_keys_proto protoreflect.FileDescriptor
 
 const file_auth_v1_api_keys_proto_rawDesc = "" +
 	"\n" +
-	"\x16auth/v1/api_keys.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x16auth/v1/policies.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a9polyester/api/validation/v1/predefined_string_rules.proto\"\xb2\x06\n" +
-	"\x06ApiKey\x12/\n" +
-	"\x06key_id\x18\x02 \x01(\tB\x18\xbaH\x15r\x132\x11^ak_[a-f0-9]{32}$R\x05keyId\x12\x14\n" +
+	"\x16auth/v1/api_keys.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x16auth/v1/policies.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a9polyester/api/validation/v1/predefined_string_rules.proto\"\xc8\x06\n" +
+	"\x06ApiKey\x123\n" +
+	"\x06key_id\x18\x02 \x01(\tB\x1c\xbaH\x15r\x132\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\x05keyId\x12\x14\n" +
 	"\x05label\x18\x03 \x01(\tR\x05label\x12\x1b\n" +
 	"\x04icon\x18\t \x01(\tB\a\xbaH\x04r\x02\x18 R\x04icon\x12\x1d\n" +
 	"\x05color\x18\n" +
 	" \x01(\tB\a\xbaH\x04r\x02\x18 R\x05color\x124\n" +
 	"\fip_whitelist\x18\x04 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10 \x18\x01\"\x05r\x03\xd0\x01\x01R\vipWhitelist\x12-\n" +
-	"\x06status\x18\x06 \x01(\x0e2\x15.auth.v1.ApiKeyStatusR\x06status\x12(\n" +
-	"\rsubaccount_id\x18\a \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12 \n" +
-	"\tpolicy_id\x18\b \x01(\x06H\x01R\bpolicyId\x88\x01\x01\x129\n" +
+	"\x06status\x18\x06 \x01(\x0e2\x15.auth.v1.ApiKeyStatusR\x06status\x12.\n" +
+	"\rsubaccount_id\x18\a \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12&\n" +
+	"\tpolicy_id\x18\b \x01(\x06B\x04\x88\xb5\x18\bH\x01R\bpolicyId\x88\x01\x01\x129\n" +
 	"\n" +
 	"created_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n" +
 	"\flast_used_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -1815,16 +1815,16 @@ const file_auth_v1_api_keys_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x19 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1a\n" +
 	"\brevision\x18\x1a \x01(\x04R\brevision\x120\n" +
-	"\apurpose\x18\x1b \x01(\x0e2\x16.auth.v1.ApiKeyPurposeR\apurpose\x12+\n" +
-	"\x0fstrategy_bot_id\x18\x1c \x01(\x06H\x02R\rstrategyBotId\x88\x01\x01B\x10\n" +
+	"\apurpose\x18\x1b \x01(\x0e2\x16.auth.v1.ApiKeyPurposeR\apurpose\x121\n" +
+	"\x0fstrategy_bot_id\x18\x1c \x01(\x06B\x04\x88\xb5\x18\x1dH\x02R\rstrategyBotId\x88\x01\x01B\x10\n" +
 	"\x0e_subaccount_idB\f\n" +
 	"\n" +
 	"_policy_idB\x12\n" +
-	"\x10_strategy_bot_id\"\xe5\x02\n" +
+	"\x10_strategy_bot_id\"\xeb\x02\n" +
 	"\x13CreateApiKeyRequest\x12&\n" +
 	"\x05label\x18\x01 \x01(\tB\x10\xe0A\x02\xbaH\n" +
-	"r\b\x98\xb5\x18\x01\x10\x01\x18@R\x05label\x12(\n" +
-	"\rsubaccount_id\x18\x03 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x12\x1b\n" +
+	"r\b\x98\xb5\x18\x01\x10\x01\x18@R\x05label\x12.\n" +
+	"\rsubaccount_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x1b\n" +
 	"\x04icon\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x18 R\x04icon\x12\x1d\n" +
 	"\x05color\x18\a \x01(\tB\a\xbaH\x04r\x02\x18 R\x05color\x124\n" +
 	"\fip_whitelist\x18\x04 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10 \x18\x01\"\x05r\x03\xd0\x01\x01R\vipWhitelist\x128\n" +
@@ -1833,17 +1833,17 @@ const file_auth_v1_api_keys_proto_rawDesc = "" +
 	"\apurpose\x18\b \x01(\x0e2\x16.auth.v1.ApiKeyPurposeB\f\xbaH\t\x82\x01\x06\x10\x01 \x02 \x04R\apurposeB\x10\n" +
 	"\x0e_subaccount_id\"@\n" +
 	"\x14CreateApiKeyResponse\x12(\n" +
-	"\aapi_key\x18\x01 \x01(\v2\x0f.auth.v1.ApiKeyR\x06apiKey\"P\n" +
-	"\x12ListApiKeysRequest\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
+	"\aapi_key\x18\x01 \x01(\v2\x0f.auth.v1.ApiKeyR\x06apiKey\"V\n" +
+	"\x12ListApiKeysRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
 	"\x0e_subaccount_id\"A\n" +
 	"\x13ListApiKeysResponse\x12*\n" +
-	"\bapi_keys\x18\x01 \x03(\v2\x0f.auth.v1.ApiKeyR\aapiKeys\"K\n" +
-	"\x13DeleteApiKeyRequest\x124\n" +
-	"\x06key_id\x18\x01 \x01(\tB\x1d\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$R\x05keyId\"\x16\n" +
-	"\x14DeleteApiKeyResponse\"H\n" +
-	"\x10GetApiKeyRequest\x124\n" +
-	"\x06key_id\x18\x01 \x01(\tB\x1d\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$R\x05keyId\"=\n" +
+	"\bapi_keys\x18\x01 \x03(\v2\x0f.auth.v1.ApiKeyR\aapiKeys\"O\n" +
+	"\x13DeleteApiKeyRequest\x128\n" +
+	"\x06key_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\x05keyId\"\x16\n" +
+	"\x14DeleteApiKeyResponse\"L\n" +
+	"\x10GetApiKeyRequest\x128\n" +
+	"\x06key_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\x05keyId\"=\n" +
 	"\x11GetApiKeyResponse\x12(\n" +
 	"\aapi_key\x18\x01 \x01(\v2\x0f.auth.v1.ApiKeyR\x06apiKey\"\xa0\x04\n" +
 	"\x10ApiKeyUpdateSpec\x12!\n" +
@@ -1856,21 +1856,21 @@ const file_auth_v1_api_keys_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12>\n" +
 	"\apurpose\x18\a \x01(\x0e2\x16.auth.v1.ApiKeyPurposeB\f\xbaH\t\x82\x01\x06\x10\x01 \x02 \x04R\apurpose:\xc0\x01\xbaH\xbc\x01\x1a\xb9\x01\n" +
-	"\x19expires_at_future_or_zero\x12(expires_at must be in the future or zero\x1ar!has(this.expires_at) ? true : this.expires_at == timestamp('1970-01-01T00:00:00Z') ? true : this.expires_at > now\"\x8b\x02\n" +
-	"\x13UpdateApiKeyRequest\x124\n" +
-	"\x06key_id\x18\x01 \x01(\tB\x1d\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$R\x05keyId\x12=\n" +
+	"\x19expires_at_future_or_zero\x12(expires_at must be in the future or zero\x1ar!has(this.expires_at) ? true : this.expires_at == timestamp('1970-01-01T00:00:00Z') ? true : this.expires_at > now\"\x8f\x02\n" +
+	"\x13UpdateApiKeyRequest\x128\n" +
+	"\x06key_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\x05keyId\x12=\n" +
 	"\aapi_key\x18\x02 \x01(\v2\x19.auth.v1.ApiKeyUpdateSpecB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x06apiKey\x12F\n" +
 	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\n" +
 	"updateMask\x127\n" +
 	"\x11expected_revision\x18\x04 \x01(\x04B\n" +
 	"\xe0A\x02\xbaH\x042\x02 \x00R\x10expectedRevision\"@\n" +
 	"\x14UpdateApiKeyResponse\x12(\n" +
-	"\aapi_key\x18\x01 \x01(\v2\x0f.auth.v1.ApiKeyR\x06apiKey\"\x80\x03\n" +
-	"\x10AssistantKeySpec\x12(\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06H\x00R\fsubaccountId\x88\x01\x01\x128\n" +
+	"\aapi_key\x18\x01 \x01(\v2\x0f.auth.v1.ApiKeyR\x06apiKey\"\x8c\x03\n" +
+	"\x10AssistantKeySpec\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x128\n" +
 	"\x12public_key_ed25519\x18\x02 \x01(\fB\n" +
-	"\xe0A\x02\xbaH\x04z\x02h R\x10publicKeyEd25519\x12\x1b\n" +
-	"\tpolicy_id\x18\x03 \x01(\x06R\bpolicyId\x12O\n" +
+	"\xe0A\x02\xbaH\x04z\x02h R\x10publicKeyEd25519\x12!\n" +
+	"\tpolicy_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId\x12O\n" +
 	"\x15registration_deadline\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x14registrationDeadline\x12-\n" +
 	"\x12registration_proof\x18\x05 \x01(\fR\x11registrationProof\x12=\n" +
 	"\x06preset\x18\x06 \x01(\x0e2\x1b.auth.v1.AssistantKeyPresetB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06preset:\x1a\xbaH\x17\"\x15\n" +
@@ -1884,31 +1884,31 @@ const file_auth_v1_api_keys_proto_rawDesc = "" +
 	"\x18ListAssistantKeysRequest\"G\n" +
 	"\x19ListAssistantKeysResponse\x12*\n" +
 	"\bapi_keys\x18\x01 \x03(\v2\x0f.auth.v1.ApiKeyR\aapiKeys\"\x1c\n" +
-	"\x1aDeleteAssistantKeysRequest\"E\n" +
-	"\x1bDeleteAssistantKeysResponse\x12&\n" +
-	"\x0frevoked_key_ids\x18\x01 \x03(\tR\rrevokedKeyIds\"\xa7\x04\n" +
+	"\x1aDeleteAssistantKeysRequest\"K\n" +
+	"\x1bDeleteAssistantKeysResponse\x12,\n" +
+	"\x0frevoked_key_ids\x18\x01 \x03(\tB\x04\x88\xb5\x18(R\rrevokedKeyIds\"\xa7\x04\n" +
 	"\x11StrategyBotLimits\x12>\n" +
 	"\fspot_markets\x18\x01 \x03(\v2\x1b.auth.v1.SpotMarketSelectorR\vspotMarkets\x12P\n" +
 	"\x11spot_market_scope\x18\x02 \x01(\x0e2\x1a.auth.v1.MarketScope.ValueB\b\xbaH\x05\x82\x01\x02\x10\x01R\x0fspotMarketScope\x12,\n" +
 	"\x12max_order_notional\x18\x03 \x01(\x04R\x10maxOrderNotional\x12&\n" +
 	"\x0fmax_open_orders\x18\x04 \x01(\rR\rmaxOpenOrders:\xa9\x02\xbaH\xa5\x02\x1a\xa7\x01\n" +
 	"\x1fspot_allowlist_requires_markets\x12Bspot_markets must be non-empty when spot_market_scope is ALLOWLIST\x1a@this.spot_market_scope != 2 ? true : size(this.spot_markets) > 0\x1ay\n" +
-	"\x13spot_markets_unique\x122spot_markets must not contain duplicate symbol IDs\x1a.this.spot_markets.map(m, m.symbol_id).unique()\"\xdc\x02\n" +
+	"\x13spot_markets_unique\x122spot_markets must not contain duplicate symbol IDs\x1a.this.spot_markets.map(m, m.symbol_id).unique()\"\xe4\x02\n" +
 	"\x1bSetStrategyBotAccessRequest\x12Q\n" +
-	"\x13deploy_operation_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18\x80\x012\x12^[A-Za-z0-9._:-]+$R\x11deployOperationId\x126\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\fsubaccountId\x128\n" +
+	"\x13deploy_operation_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18\x80\x012\x12^[A-Za-z0-9._:-]+$R\x11deployOperationId\x12:\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x128\n" +
 	"\x12public_key_ed25519\x18\x03 \x01(\fB\n" +
-	"\xe0A\x02\xbaH\x04z\x02h R\x10publicKeyEd25519\x129\n" +
-	"\x0fstrategy_bot_id\x18\x04 \x01(\x06B\x11\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\rstrategyBotId\x12=\n" +
-	"\x06limits\x18\x05 \x01(\v2\x1a.auth.v1.StrategyBotLimitsB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x06limits\"\x8b\x01\n" +
-	"\x1cSetStrategyBotAccessResponse\x12\x15\n" +
-	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\"\n" +
-	"\rapi_policy_id\x18\x02 \x01(\x06R\vapiPolicyId\x120\n" +
-	"\x14subaccount_policy_id\x18\x03 \x01(\x06R\x12subaccountPolicyId\"p\n" +
+	"\xe0A\x02\xbaH\x04z\x02h R\x10publicKeyEd25519\x12=\n" +
+	"\x0fstrategy_bot_id\x18\x04 \x01(\x06B\x15\xe0A\x02\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\rstrategyBotId\x12=\n" +
+	"\x06limits\x18\x05 \x01(\v2\x1a.auth.v1.StrategyBotLimitsB\t\xe0A\x02\xbaH\x03\xc8\x01\x01R\x06limits\"\x9d\x01\n" +
+	"\x1cSetStrategyBotAccessResponse\x12\x1b\n" +
+	"\x06key_id\x18\x01 \x01(\tB\x04\x88\xb5\x18(R\x05keyId\x12(\n" +
+	"\rapi_policy_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\bR\vapiPolicyId\x126\n" +
+	"\x14subaccount_policy_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\bR\x12subaccountPolicyId\"p\n" +
 	"\x1bEndStrategyBotAccessRequest\x12Q\n" +
-	"\x13deploy_operation_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18\x80\x012\x12^[A-Za-z0-9._:-]+$R\x11deployOperationId\"D\n" +
-	"\x1cEndStrategyBotAccessResponse\x12$\n" +
-	"\x0erevoked_key_id\x18\x01 \x01(\tR\frevokedKeyId*U\n" +
+	"\x13deploy_operation_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18\x80\x012\x12^[A-Za-z0-9._:-]+$R\x11deployOperationId\"J\n" +
+	"\x1cEndStrategyBotAccessResponse\x12*\n" +
+	"\x0erevoked_key_id\x18\x01 \x01(\tB\x04\x88\xb5\x18(R\frevokedKeyId*U\n" +
 	"\fApiKeyStatus\x12\x1e\n" +
 	"\x1aAPI_KEY_STATUS_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +

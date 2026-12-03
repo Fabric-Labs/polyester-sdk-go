@@ -737,6 +737,98 @@ func (x *Section) GetSurface() Surface {
 	return Surface_SURFACE_UNSPECIFIED
 }
 
+// PostArtwork is the banner artwork of a post. Draw document_json when it is
+// set and can be drawn, otherwise the preset preset_id with seed. image_url,
+// when set, is a picture of the same artwork to show until it is drawn and
+// whenever it cannot be. og_image_url, when set, is a picture of it cropped
+// for link previews.
+type PostArtwork struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Artwork preset, for example "vortex". Lowercase letters, digits and
+	// hyphens, at most 64 characters.
+	PresetId string `protobuf:"bytes,1,opt,name=preset_id,json=presetId,proto3" json:"preset_id,omitempty"`
+	// Seed the preset is drawn with: a whole number from 0 to 4294967295, in
+	// decimal digits without leading zeros.
+	Seed string `protobuf:"bytes,2,opt,name=seed,proto3" json:"seed,omitempty"`
+	// Scene document of the artwork, a JSON object serialized as a JSON string
+	// of at most 262144 bytes. Parse it to draw it; its version key says which
+	// scene format it uses. Omitted when the artwork is only a preset.
+	DocumentJson *string `protobuf:"bytes,3,opt,name=document_json,json=documentJson,proto3,oneof" json:"document_json,omitempty"`
+	// Absolute https URL of a picture of the artwork, cropped as the banner.
+	// Omitted when absent.
+	ImageUrl *string `protobuf:"bytes,4,opt,name=image_url,json=imageUrl,proto3,oneof" json:"image_url,omitempty"`
+	// Absolute https URL of a picture of the artwork cropped for link previews.
+	// Omitted when absent.
+	OgImageUrl    *string `protobuf:"bytes,5,opt,name=og_image_url,json=ogImageUrl,proto3,oneof" json:"og_image_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PostArtwork) Reset() {
+	*x = PostArtwork{}
+	mi := &file_changelog_v1_changelog_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PostArtwork) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PostArtwork) ProtoMessage() {}
+
+func (x *PostArtwork) ProtoReflect() protoreflect.Message {
+	mi := &file_changelog_v1_changelog_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PostArtwork.ProtoReflect.Descriptor instead.
+func (*PostArtwork) Descriptor() ([]byte, []int) {
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PostArtwork) GetPresetId() string {
+	if x != nil {
+		return x.PresetId
+	}
+	return ""
+}
+
+func (x *PostArtwork) GetSeed() string {
+	if x != nil {
+		return x.Seed
+	}
+	return ""
+}
+
+func (x *PostArtwork) GetDocumentJson() string {
+	if x != nil && x.DocumentJson != nil {
+		return *x.DocumentJson
+	}
+	return ""
+}
+
+func (x *PostArtwork) GetImageUrl() string {
+	if x != nil && x.ImageUrl != nil {
+		return *x.ImageUrl
+	}
+	return ""
+}
+
+func (x *PostArtwork) GetOgImageUrl() string {
+	if x != nil && x.OgImageUrl != nil {
+		return *x.OgImageUrl
+	}
+	return ""
+}
+
 // PostSummary describes one published post without its changes.
 type PostSummary struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -792,13 +884,17 @@ type PostSummary struct {
 	// environment. Omitted while the release is pending here and for posts
 	// without release_version.
 	DeploymentGroupSlug *string `protobuf:"bytes,16,opt,name=deployment_group_slug,json=deploymentGroupSlug,proto3,oneof" json:"deployment_group_slug,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Banner artwork of the post. Omitted when the post has none; only release
+	// posts carry one. It can be set, replaced or removed without a new
+	// revision.
+	Artwork       *PostArtwork `protobuf:"bytes,17,opt,name=artwork,proto3" json:"artwork,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PostSummary) Reset() {
 	*x = PostSummary{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[4]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -810,7 +906,7 @@ func (x *PostSummary) String() string {
 func (*PostSummary) ProtoMessage() {}
 
 func (x *PostSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[4]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -823,7 +919,7 @@ func (x *PostSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostSummary.ProtoReflect.Descriptor instead.
 func (*PostSummary) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{4}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PostSummary) GetSlug() string {
@@ -938,6 +1034,13 @@ func (x *PostSummary) GetDeploymentGroupSlug() string {
 	return ""
 }
 
+func (x *PostSummary) GetArtwork() *PostArtwork {
+	if x != nil {
+		return x.Artwork
+	}
+	return nil
+}
+
 // Post is one complete published post at its current revision.
 type Post struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -951,7 +1054,7 @@ type Post struct {
 
 func (x *Post) Reset() {
 	*x = Post{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[5]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -963,7 +1066,7 @@ func (x *Post) String() string {
 func (*Post) ProtoMessage() {}
 
 func (x *Post) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[5]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -976,7 +1079,7 @@ func (x *Post) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Post.ProtoReflect.Descriptor instead.
 func (*Post) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{5}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Post) GetSummary() *PostSummary {
@@ -1007,7 +1110,7 @@ type ListPostsRequest struct {
 
 func (x *ListPostsRequest) Reset() {
 	*x = ListPostsRequest{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[6]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1019,7 +1122,7 @@ func (x *ListPostsRequest) String() string {
 func (*ListPostsRequest) ProtoMessage() {}
 
 func (x *ListPostsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[6]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1032,7 +1135,7 @@ func (x *ListPostsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPostsRequest.ProtoReflect.Descriptor instead.
 func (*ListPostsRequest) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{6}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListPostsRequest) GetLimit() uint32 {
@@ -1064,7 +1167,7 @@ type ListPostsResponse struct {
 
 func (x *ListPostsResponse) Reset() {
 	*x = ListPostsResponse{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[7]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1076,7 +1179,7 @@ func (x *ListPostsResponse) String() string {
 func (*ListPostsResponse) ProtoMessage() {}
 
 func (x *ListPostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[7]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1089,7 +1192,7 @@ func (x *ListPostsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPostsResponse.ProtoReflect.Descriptor instead.
 func (*ListPostsResponse) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{7}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListPostsResponse) GetPosts() []*PostSummary {
@@ -1117,7 +1220,7 @@ type GetPostRequest struct {
 
 func (x *GetPostRequest) Reset() {
 	*x = GetPostRequest{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[8]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1129,7 +1232,7 @@ func (x *GetPostRequest) String() string {
 func (*GetPostRequest) ProtoMessage() {}
 
 func (x *GetPostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[8]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1142,7 +1245,7 @@ func (x *GetPostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPostRequest.ProtoReflect.Descriptor instead.
 func (*GetPostRequest) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{8}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetPostRequest) GetSlug() string {
@@ -1164,7 +1267,7 @@ type GetPostResponse struct {
 
 func (x *GetPostResponse) Reset() {
 	*x = GetPostResponse{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[9]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1176,7 +1279,7 @@ func (x *GetPostResponse) String() string {
 func (*GetPostResponse) ProtoMessage() {}
 
 func (x *GetPostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[9]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1189,7 +1292,7 @@ func (x *GetPostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPostResponse.ProtoReflect.Descriptor instead.
 func (*GetPostResponse) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{9}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetPostResponse) GetPost() *Post {
@@ -1235,7 +1338,7 @@ type ListChangesRequest struct {
 
 func (x *ListChangesRequest) Reset() {
 	*x = ListChangesRequest{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[10]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1247,7 +1350,7 @@ func (x *ListChangesRequest) String() string {
 func (*ListChangesRequest) ProtoMessage() {}
 
 func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[10]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1260,7 +1363,7 @@ func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesRequest.ProtoReflect.Descriptor instead.
 func (*ListChangesRequest) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{10}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListChangesRequest) GetCategories() []ChangeCategory {
@@ -1351,7 +1454,7 @@ type ChangeEntry struct {
 
 func (x *ChangeEntry) Reset() {
 	*x = ChangeEntry{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[11]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1363,7 +1466,7 @@ func (x *ChangeEntry) String() string {
 func (*ChangeEntry) ProtoMessage() {}
 
 func (x *ChangeEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[11]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1376,7 +1479,7 @@ func (x *ChangeEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeEntry.ProtoReflect.Descriptor instead.
 func (*ChangeEntry) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{11}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ChangeEntry) GetChange() *Change {
@@ -1420,7 +1523,7 @@ type ListChangesResponse struct {
 
 func (x *ListChangesResponse) Reset() {
 	*x = ListChangesResponse{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[12]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1432,7 +1535,7 @@ func (x *ListChangesResponse) String() string {
 func (*ListChangesResponse) ProtoMessage() {}
 
 func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[12]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1445,7 +1548,7 @@ func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesResponse.ProtoReflect.Descriptor instead.
 func (*ListChangesResponse) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{12}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListChangesResponse) GetChanges() []*ChangeEntry {
@@ -1485,7 +1588,7 @@ type DeploymentGroupPost struct {
 
 func (x *DeploymentGroupPost) Reset() {
 	*x = DeploymentGroupPost{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[13]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1497,7 +1600,7 @@ func (x *DeploymentGroupPost) String() string {
 func (*DeploymentGroupPost) ProtoMessage() {}
 
 func (x *DeploymentGroupPost) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[13]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1510,7 +1613,7 @@ func (x *DeploymentGroupPost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploymentGroupPost.ProtoReflect.Descriptor instead.
 func (*DeploymentGroupPost) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{13}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeploymentGroupPost) GetSlug() string {
@@ -1587,7 +1690,7 @@ type DeploymentGroupSummary struct {
 
 func (x *DeploymentGroupSummary) Reset() {
 	*x = DeploymentGroupSummary{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[14]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1599,7 +1702,7 @@ func (x *DeploymentGroupSummary) String() string {
 func (*DeploymentGroupSummary) ProtoMessage() {}
 
 func (x *DeploymentGroupSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[14]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1612,7 +1715,7 @@ func (x *DeploymentGroupSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploymentGroupSummary.ProtoReflect.Descriptor instead.
 func (*DeploymentGroupSummary) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{14}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeploymentGroupSummary) GetSlug() string {
@@ -1687,7 +1790,7 @@ type DeploymentGroupAttention struct {
 
 func (x *DeploymentGroupAttention) Reset() {
 	*x = DeploymentGroupAttention{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[15]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1699,7 +1802,7 @@ func (x *DeploymentGroupAttention) String() string {
 func (*DeploymentGroupAttention) ProtoMessage() {}
 
 func (x *DeploymentGroupAttention) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[15]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1712,7 +1815,7 @@ func (x *DeploymentGroupAttention) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploymentGroupAttention.ProtoReflect.Descriptor instead.
 func (*DeploymentGroupAttention) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{15}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeploymentGroupAttention) GetPostSlug() string {
@@ -1752,7 +1855,7 @@ type DeploymentGroupHighlight struct {
 
 func (x *DeploymentGroupHighlight) Reset() {
 	*x = DeploymentGroupHighlight{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[16]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1764,7 +1867,7 @@ func (x *DeploymentGroupHighlight) String() string {
 func (*DeploymentGroupHighlight) ProtoMessage() {}
 
 func (x *DeploymentGroupHighlight) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[16]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1777,7 +1880,7 @@ func (x *DeploymentGroupHighlight) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploymentGroupHighlight.ProtoReflect.Descriptor instead.
 func (*DeploymentGroupHighlight) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{16}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeploymentGroupHighlight) GetPostSlug() string {
@@ -1817,7 +1920,7 @@ type DeploymentGroup struct {
 
 func (x *DeploymentGroup) Reset() {
 	*x = DeploymentGroup{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[17]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1829,7 +1932,7 @@ func (x *DeploymentGroup) String() string {
 func (*DeploymentGroup) ProtoMessage() {}
 
 func (x *DeploymentGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[17]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1842,7 +1945,7 @@ func (x *DeploymentGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeploymentGroup.ProtoReflect.Descriptor instead.
 func (*DeploymentGroup) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{17}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DeploymentGroup) GetSummary() *DeploymentGroupSummary {
@@ -1881,7 +1984,7 @@ type ListDeploymentGroupsRequest struct {
 
 func (x *ListDeploymentGroupsRequest) Reset() {
 	*x = ListDeploymentGroupsRequest{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[18]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1893,7 +1996,7 @@ func (x *ListDeploymentGroupsRequest) String() string {
 func (*ListDeploymentGroupsRequest) ProtoMessage() {}
 
 func (x *ListDeploymentGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[18]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1906,7 +2009,7 @@ func (x *ListDeploymentGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDeploymentGroupsRequest.ProtoReflect.Descriptor instead.
 func (*ListDeploymentGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{18}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListDeploymentGroupsRequest) GetLimit() uint32 {
@@ -1938,7 +2041,7 @@ type ListDeploymentGroupsResponse struct {
 
 func (x *ListDeploymentGroupsResponse) Reset() {
 	*x = ListDeploymentGroupsResponse{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[19]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1950,7 +2053,7 @@ func (x *ListDeploymentGroupsResponse) String() string {
 func (*ListDeploymentGroupsResponse) ProtoMessage() {}
 
 func (x *ListDeploymentGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[19]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1963,7 +2066,7 @@ func (x *ListDeploymentGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDeploymentGroupsResponse.ProtoReflect.Descriptor instead.
 func (*ListDeploymentGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{19}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListDeploymentGroupsResponse) GetGroups() []*DeploymentGroupSummary {
@@ -1991,7 +2094,7 @@ type GetDeploymentGroupRequest struct {
 
 func (x *GetDeploymentGroupRequest) Reset() {
 	*x = GetDeploymentGroupRequest{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[20]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2003,7 +2106,7 @@ func (x *GetDeploymentGroupRequest) String() string {
 func (*GetDeploymentGroupRequest) ProtoMessage() {}
 
 func (x *GetDeploymentGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[20]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2016,7 +2119,7 @@ func (x *GetDeploymentGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDeploymentGroupRequest.ProtoReflect.Descriptor instead.
 func (*GetDeploymentGroupRequest) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{20}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetDeploymentGroupRequest) GetSlug() string {
@@ -2037,7 +2140,7 @@ type GetDeploymentGroupResponse struct {
 
 func (x *GetDeploymentGroupResponse) Reset() {
 	*x = GetDeploymentGroupResponse{}
-	mi := &file_changelog_v1_changelog_proto_msgTypes[21]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2049,7 +2152,7 @@ func (x *GetDeploymentGroupResponse) String() string {
 func (*GetDeploymentGroupResponse) ProtoMessage() {}
 
 func (x *GetDeploymentGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_changelog_v1_changelog_proto_msgTypes[21]
+	mi := &file_changelog_v1_changelog_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2062,7 +2165,7 @@ func (x *GetDeploymentGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDeploymentGroupResponse.ProtoReflect.Descriptor instead.
 func (*GetDeploymentGroupResponse) Descriptor() ([]byte, []int) {
-	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{21}
+	return file_changelog_v1_changelog_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetDeploymentGroupResponse) GetGroup() *DeploymentGroup {
@@ -2083,9 +2186,9 @@ const file_changelog_v1_changelog_proto_rawDesc = "" +
 	"\x0fChangeException\x12;\n" +
 	"\venvironment\x18\x01 \x01(\x0e2\x19.changelog.v1.EnvironmentR\venvironment\x12D\n" +
 	"\favailability\x18\x02 \x01(\x0e2 .changelog.v1.ChangeAvailabilityR\favailability\x123\n" +
-	"\alive_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06liveAt\"\xe0\x03\n" +
-	"\x06Change\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x06R\x02id\x12\x14\n" +
+	"\alive_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06liveAt\"\xe6\x03\n" +
+	"\x06Change\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x17R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
 	"\asummary\x18\x03 \x01(\tR\asummary\x12\x1d\n" +
 	"\adetails\x18\x04 \x01(\tH\x00R\adetails\x88\x01\x01\x128\n" +
@@ -2105,7 +2208,18 @@ const file_changelog_v1_changelog_proto_rawDesc = "" +
 	"\achanges\x18\x03 \x03(\v2\x14.changelog.v1.ChangeR\achanges\x12/\n" +
 	"\asurface\x18\x04 \x01(\x0e2\x15.changelog.v1.SurfaceR\asurfaceB\n" +
 	"\n" +
-	"\b_summary\"\x98\x06\n" +
+	"\b_summary\"\xe2\x01\n" +
+	"\vPostArtwork\x12\x1b\n" +
+	"\tpreset_id\x18\x01 \x01(\tR\bpresetId\x12\x12\n" +
+	"\x04seed\x18\x02 \x01(\tR\x04seed\x12(\n" +
+	"\rdocument_json\x18\x03 \x01(\tH\x00R\fdocumentJson\x88\x01\x01\x12 \n" +
+	"\timage_url\x18\x04 \x01(\tH\x01R\bimageUrl\x88\x01\x01\x12%\n" +
+	"\fog_image_url\x18\x05 \x01(\tH\x02R\n" +
+	"ogImageUrl\x88\x01\x01B\x10\n" +
+	"\x0e_document_jsonB\f\n" +
+	"\n" +
+	"_image_urlB\x0f\n" +
+	"\r_og_image_url\"\xcd\x06\n" +
 	"\vPostSummary\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\"\n" +
@@ -2124,7 +2238,8 @@ const file_changelog_v1_changelog_proto_rawDesc = "" +
 	"\brevision\x18\r \x01(\rR\brevision\x12,\n" +
 	"\x0frelease_version\x18\x0e \x01(\tH\x00R\x0ereleaseVersion\x88\x01\x01\x12C\n" +
 	"\fenvironments\x18\x0f \x03(\v2\x1f.changelog.v1.EnvironmentStatusR\fenvironments\x127\n" +
-	"\x15deployment_group_slug\x18\x10 \x01(\tH\x01R\x13deploymentGroupSlug\x88\x01\x01B\x12\n" +
+	"\x15deployment_group_slug\x18\x10 \x01(\tH\x01R\x13deploymentGroupSlug\x88\x01\x01\x123\n" +
+	"\aartwork\x18\x11 \x01(\v2\x19.changelog.v1.PostArtworkR\aartworkB\x12\n" +
 	"\x10_release_versionB\x18\n" +
 	"\x16_deployment_group_slug\"n\n" +
 	"\x04Post\x123\n" +
@@ -2284,7 +2399,7 @@ func file_changelog_v1_changelog_proto_rawDescGZIP() []byte {
 }
 
 var file_changelog_v1_changelog_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_changelog_v1_changelog_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_changelog_v1_changelog_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_changelog_v1_changelog_proto_goTypes = []any{
 	(ChangeCategory)(0),                  // 0: changelog.v1.ChangeCategory
 	(Audience)(0),                        // 1: changelog.v1.Audience
@@ -2296,81 +2411,83 @@ var file_changelog_v1_changelog_proto_goTypes = []any{
 	(*ChangeException)(nil),              // 7: changelog.v1.ChangeException
 	(*Change)(nil),                       // 8: changelog.v1.Change
 	(*Section)(nil),                      // 9: changelog.v1.Section
-	(*PostSummary)(nil),                  // 10: changelog.v1.PostSummary
-	(*Post)(nil),                         // 11: changelog.v1.Post
-	(*ListPostsRequest)(nil),             // 12: changelog.v1.ListPostsRequest
-	(*ListPostsResponse)(nil),            // 13: changelog.v1.ListPostsResponse
-	(*GetPostRequest)(nil),               // 14: changelog.v1.GetPostRequest
-	(*GetPostResponse)(nil),              // 15: changelog.v1.GetPostResponse
-	(*ListChangesRequest)(nil),           // 16: changelog.v1.ListChangesRequest
-	(*ChangeEntry)(nil),                  // 17: changelog.v1.ChangeEntry
-	(*ListChangesResponse)(nil),          // 18: changelog.v1.ListChangesResponse
-	(*DeploymentGroupPost)(nil),          // 19: changelog.v1.DeploymentGroupPost
-	(*DeploymentGroupSummary)(nil),       // 20: changelog.v1.DeploymentGroupSummary
-	(*DeploymentGroupAttention)(nil),     // 21: changelog.v1.DeploymentGroupAttention
-	(*DeploymentGroupHighlight)(nil),     // 22: changelog.v1.DeploymentGroupHighlight
-	(*DeploymentGroup)(nil),              // 23: changelog.v1.DeploymentGroup
-	(*ListDeploymentGroupsRequest)(nil),  // 24: changelog.v1.ListDeploymentGroupsRequest
-	(*ListDeploymentGroupsResponse)(nil), // 25: changelog.v1.ListDeploymentGroupsResponse
-	(*GetDeploymentGroupRequest)(nil),    // 26: changelog.v1.GetDeploymentGroupRequest
-	(*GetDeploymentGroupResponse)(nil),   // 27: changelog.v1.GetDeploymentGroupResponse
-	(*timestamppb.Timestamp)(nil),        // 28: google.protobuf.Timestamp
+	(*PostArtwork)(nil),                  // 10: changelog.v1.PostArtwork
+	(*PostSummary)(nil),                  // 11: changelog.v1.PostSummary
+	(*Post)(nil),                         // 12: changelog.v1.Post
+	(*ListPostsRequest)(nil),             // 13: changelog.v1.ListPostsRequest
+	(*ListPostsResponse)(nil),            // 14: changelog.v1.ListPostsResponse
+	(*GetPostRequest)(nil),               // 15: changelog.v1.GetPostRequest
+	(*GetPostResponse)(nil),              // 16: changelog.v1.GetPostResponse
+	(*ListChangesRequest)(nil),           // 17: changelog.v1.ListChangesRequest
+	(*ChangeEntry)(nil),                  // 18: changelog.v1.ChangeEntry
+	(*ListChangesResponse)(nil),          // 19: changelog.v1.ListChangesResponse
+	(*DeploymentGroupPost)(nil),          // 20: changelog.v1.DeploymentGroupPost
+	(*DeploymentGroupSummary)(nil),       // 21: changelog.v1.DeploymentGroupSummary
+	(*DeploymentGroupAttention)(nil),     // 22: changelog.v1.DeploymentGroupAttention
+	(*DeploymentGroupHighlight)(nil),     // 23: changelog.v1.DeploymentGroupHighlight
+	(*DeploymentGroup)(nil),              // 24: changelog.v1.DeploymentGroup
+	(*ListDeploymentGroupsRequest)(nil),  // 25: changelog.v1.ListDeploymentGroupsRequest
+	(*ListDeploymentGroupsResponse)(nil), // 26: changelog.v1.ListDeploymentGroupsResponse
+	(*GetDeploymentGroupRequest)(nil),    // 27: changelog.v1.GetDeploymentGroupRequest
+	(*GetDeploymentGroupResponse)(nil),   // 28: changelog.v1.GetDeploymentGroupResponse
+	(*timestamppb.Timestamp)(nil),        // 29: google.protobuf.Timestamp
 }
 var file_changelog_v1_changelog_proto_depIdxs = []int32{
 	3,  // 0: changelog.v1.EnvironmentStatus.environment:type_name -> changelog.v1.Environment
-	28, // 1: changelog.v1.EnvironmentStatus.live_at:type_name -> google.protobuf.Timestamp
+	29, // 1: changelog.v1.EnvironmentStatus.live_at:type_name -> google.protobuf.Timestamp
 	3,  // 2: changelog.v1.ChangeException.environment:type_name -> changelog.v1.Environment
 	4,  // 3: changelog.v1.ChangeException.availability:type_name -> changelog.v1.ChangeAvailability
-	28, // 4: changelog.v1.ChangeException.live_at:type_name -> google.protobuf.Timestamp
+	29, // 4: changelog.v1.ChangeException.live_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: changelog.v1.Change.category:type_name -> changelog.v1.ChangeCategory
 	1,  // 6: changelog.v1.Change.audiences:type_name -> changelog.v1.Audience
 	2,  // 7: changelog.v1.Change.surfaces:type_name -> changelog.v1.Surface
 	7,  // 8: changelog.v1.Change.environment_exceptions:type_name -> changelog.v1.ChangeException
 	8,  // 9: changelog.v1.Section.changes:type_name -> changelog.v1.Change
 	2,  // 10: changelog.v1.Section.surface:type_name -> changelog.v1.Surface
-	28, // 11: changelog.v1.PostSummary.published_at:type_name -> google.protobuf.Timestamp
-	28, // 12: changelog.v1.PostSummary.coverage_cutoff:type_name -> google.protobuf.Timestamp
-	28, // 13: changelog.v1.PostSummary.updated_at:type_name -> google.protobuf.Timestamp
+	29, // 11: changelog.v1.PostSummary.published_at:type_name -> google.protobuf.Timestamp
+	29, // 12: changelog.v1.PostSummary.coverage_cutoff:type_name -> google.protobuf.Timestamp
+	29, // 13: changelog.v1.PostSummary.updated_at:type_name -> google.protobuf.Timestamp
 	6,  // 14: changelog.v1.PostSummary.environments:type_name -> changelog.v1.EnvironmentStatus
-	10, // 15: changelog.v1.Post.summary:type_name -> changelog.v1.PostSummary
-	9,  // 16: changelog.v1.Post.sections:type_name -> changelog.v1.Section
-	10, // 17: changelog.v1.ListPostsResponse.posts:type_name -> changelog.v1.PostSummary
-	11, // 18: changelog.v1.GetPostResponse.post:type_name -> changelog.v1.Post
-	0,  // 19: changelog.v1.ListChangesRequest.categories:type_name -> changelog.v1.ChangeCategory
-	2,  // 20: changelog.v1.ListChangesRequest.surfaces:type_name -> changelog.v1.Surface
-	1,  // 21: changelog.v1.ListChangesRequest.audiences:type_name -> changelog.v1.Audience
-	28, // 22: changelog.v1.ListChangesRequest.start_time:type_name -> google.protobuf.Timestamp
-	28, // 23: changelog.v1.ListChangesRequest.end_time:type_name -> google.protobuf.Timestamp
-	5,  // 24: changelog.v1.ListChangesRequest.sort:type_name -> changelog.v1.SortDirection
-	8,  // 25: changelog.v1.ChangeEntry.change:type_name -> changelog.v1.Change
-	28, // 26: changelog.v1.ChangeEntry.published_at:type_name -> google.protobuf.Timestamp
-	17, // 27: changelog.v1.ListChangesResponse.changes:type_name -> changelog.v1.ChangeEntry
-	28, // 28: changelog.v1.DeploymentGroupPost.published_at:type_name -> google.protobuf.Timestamp
-	28, // 29: changelog.v1.DeploymentGroupPost.updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 30: changelog.v1.DeploymentGroupSummary.environment:type_name -> changelog.v1.Environment
-	28, // 31: changelog.v1.DeploymentGroupSummary.occurred_at:type_name -> google.protobuf.Timestamp
-	19, // 32: changelog.v1.DeploymentGroupSummary.posts:type_name -> changelog.v1.DeploymentGroupPost
-	8,  // 33: changelog.v1.DeploymentGroupAttention.change:type_name -> changelog.v1.Change
-	20, // 34: changelog.v1.DeploymentGroup.summary:type_name -> changelog.v1.DeploymentGroupSummary
-	21, // 35: changelog.v1.DeploymentGroup.attention:type_name -> changelog.v1.DeploymentGroupAttention
-	22, // 36: changelog.v1.DeploymentGroup.highlights:type_name -> changelog.v1.DeploymentGroupHighlight
-	20, // 37: changelog.v1.ListDeploymentGroupsResponse.groups:type_name -> changelog.v1.DeploymentGroupSummary
-	23, // 38: changelog.v1.GetDeploymentGroupResponse.group:type_name -> changelog.v1.DeploymentGroup
-	12, // 39: changelog.v1.ChangelogService.ListPosts:input_type -> changelog.v1.ListPostsRequest
-	14, // 40: changelog.v1.ChangelogService.GetPost:input_type -> changelog.v1.GetPostRequest
-	16, // 41: changelog.v1.ChangelogService.ListChanges:input_type -> changelog.v1.ListChangesRequest
-	24, // 42: changelog.v1.ChangelogService.ListDeploymentGroups:input_type -> changelog.v1.ListDeploymentGroupsRequest
-	26, // 43: changelog.v1.ChangelogService.GetDeploymentGroup:input_type -> changelog.v1.GetDeploymentGroupRequest
-	13, // 44: changelog.v1.ChangelogService.ListPosts:output_type -> changelog.v1.ListPostsResponse
-	15, // 45: changelog.v1.ChangelogService.GetPost:output_type -> changelog.v1.GetPostResponse
-	18, // 46: changelog.v1.ChangelogService.ListChanges:output_type -> changelog.v1.ListChangesResponse
-	25, // 47: changelog.v1.ChangelogService.ListDeploymentGroups:output_type -> changelog.v1.ListDeploymentGroupsResponse
-	27, // 48: changelog.v1.ChangelogService.GetDeploymentGroup:output_type -> changelog.v1.GetDeploymentGroupResponse
-	44, // [44:49] is the sub-list for method output_type
-	39, // [39:44] is the sub-list for method input_type
-	39, // [39:39] is the sub-list for extension type_name
-	39, // [39:39] is the sub-list for extension extendee
-	0,  // [0:39] is the sub-list for field type_name
+	10, // 15: changelog.v1.PostSummary.artwork:type_name -> changelog.v1.PostArtwork
+	11, // 16: changelog.v1.Post.summary:type_name -> changelog.v1.PostSummary
+	9,  // 17: changelog.v1.Post.sections:type_name -> changelog.v1.Section
+	11, // 18: changelog.v1.ListPostsResponse.posts:type_name -> changelog.v1.PostSummary
+	12, // 19: changelog.v1.GetPostResponse.post:type_name -> changelog.v1.Post
+	0,  // 20: changelog.v1.ListChangesRequest.categories:type_name -> changelog.v1.ChangeCategory
+	2,  // 21: changelog.v1.ListChangesRequest.surfaces:type_name -> changelog.v1.Surface
+	1,  // 22: changelog.v1.ListChangesRequest.audiences:type_name -> changelog.v1.Audience
+	29, // 23: changelog.v1.ListChangesRequest.start_time:type_name -> google.protobuf.Timestamp
+	29, // 24: changelog.v1.ListChangesRequest.end_time:type_name -> google.protobuf.Timestamp
+	5,  // 25: changelog.v1.ListChangesRequest.sort:type_name -> changelog.v1.SortDirection
+	8,  // 26: changelog.v1.ChangeEntry.change:type_name -> changelog.v1.Change
+	29, // 27: changelog.v1.ChangeEntry.published_at:type_name -> google.protobuf.Timestamp
+	18, // 28: changelog.v1.ListChangesResponse.changes:type_name -> changelog.v1.ChangeEntry
+	29, // 29: changelog.v1.DeploymentGroupPost.published_at:type_name -> google.protobuf.Timestamp
+	29, // 30: changelog.v1.DeploymentGroupPost.updated_at:type_name -> google.protobuf.Timestamp
+	3,  // 31: changelog.v1.DeploymentGroupSummary.environment:type_name -> changelog.v1.Environment
+	29, // 32: changelog.v1.DeploymentGroupSummary.occurred_at:type_name -> google.protobuf.Timestamp
+	20, // 33: changelog.v1.DeploymentGroupSummary.posts:type_name -> changelog.v1.DeploymentGroupPost
+	8,  // 34: changelog.v1.DeploymentGroupAttention.change:type_name -> changelog.v1.Change
+	21, // 35: changelog.v1.DeploymentGroup.summary:type_name -> changelog.v1.DeploymentGroupSummary
+	22, // 36: changelog.v1.DeploymentGroup.attention:type_name -> changelog.v1.DeploymentGroupAttention
+	23, // 37: changelog.v1.DeploymentGroup.highlights:type_name -> changelog.v1.DeploymentGroupHighlight
+	21, // 38: changelog.v1.ListDeploymentGroupsResponse.groups:type_name -> changelog.v1.DeploymentGroupSummary
+	24, // 39: changelog.v1.GetDeploymentGroupResponse.group:type_name -> changelog.v1.DeploymentGroup
+	13, // 40: changelog.v1.ChangelogService.ListPosts:input_type -> changelog.v1.ListPostsRequest
+	15, // 41: changelog.v1.ChangelogService.GetPost:input_type -> changelog.v1.GetPostRequest
+	17, // 42: changelog.v1.ChangelogService.ListChanges:input_type -> changelog.v1.ListChangesRequest
+	25, // 43: changelog.v1.ChangelogService.ListDeploymentGroups:input_type -> changelog.v1.ListDeploymentGroupsRequest
+	27, // 44: changelog.v1.ChangelogService.GetDeploymentGroup:input_type -> changelog.v1.GetDeploymentGroupRequest
+	14, // 45: changelog.v1.ChangelogService.ListPosts:output_type -> changelog.v1.ListPostsResponse
+	16, // 46: changelog.v1.ChangelogService.GetPost:output_type -> changelog.v1.GetPostResponse
+	19, // 47: changelog.v1.ChangelogService.ListChanges:output_type -> changelog.v1.ListChangesResponse
+	26, // 48: changelog.v1.ChangelogService.ListDeploymentGroups:output_type -> changelog.v1.ListDeploymentGroupsResponse
+	28, // 49: changelog.v1.ChangelogService.GetDeploymentGroup:output_type -> changelog.v1.GetDeploymentGroupResponse
+	45, // [45:50] is the sub-list for method output_type
+	40, // [40:45] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_changelog_v1_changelog_proto_init() }
@@ -2381,15 +2498,16 @@ func file_changelog_v1_changelog_proto_init() {
 	file_changelog_v1_changelog_proto_msgTypes[2].OneofWrappers = []any{}
 	file_changelog_v1_changelog_proto_msgTypes[3].OneofWrappers = []any{}
 	file_changelog_v1_changelog_proto_msgTypes[4].OneofWrappers = []any{}
-	file_changelog_v1_changelog_proto_msgTypes[10].OneofWrappers = []any{}
-	file_changelog_v1_changelog_proto_msgTypes[14].OneofWrappers = []any{}
+	file_changelog_v1_changelog_proto_msgTypes[5].OneofWrappers = []any{}
+	file_changelog_v1_changelog_proto_msgTypes[11].OneofWrappers = []any{}
+	file_changelog_v1_changelog_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_changelog_v1_changelog_proto_rawDesc), len(file_changelog_v1_changelog_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   22,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

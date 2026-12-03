@@ -1202,10 +1202,10 @@ const file_transfer_v1_dust_conversion_proto_rawDesc = "" +
 	"DustSource\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x126\n" +
 	"\n" +
-	"amount_e18\x18\x02 \x01(\v2\x17.polyester.type.v1.U128R\tamountE18\"\xe0\x04\n" +
-	"\x0eDustConversion\x12#\n" +
-	"\rconversion_id\x18\x01 \x01(\tR\fconversionId\x12\x19\n" +
-	"\bquote_id\x18\x02 \x01(\tR\aquoteId\x126\n" +
+	"amount_e18\x18\x02 \x01(\v2\x17.polyester.type.v1.U128R\tamountE18\"\xec\x04\n" +
+	"\x0eDustConversion\x12)\n" +
+	"\rconversion_id\x18\x01 \x01(\tB\x04\x88\xb5\x18\aR\fconversionId\x12\x1f\n" +
+	"\bquote_id\x18\x02 \x01(\tB\x04\x88\xb5\x18)R\aquoteId\x126\n" +
 	"\x05state\x18\x03 \x01(\x0e2 .transfer.v1.DustConversionStateR\x05state\x129\n" +
 	"\frefusal_code\x18\x04 \x01(\x0e2\x16.transfer.v1.ErrorCodeR\vrefusalCode\x12&\n" +
 	"\x0ftarget_asset_id\x18\x05 \x01(\rR\rtargetAssetId\x121\n" +
@@ -1218,9 +1218,9 @@ const file_transfer_v1_dust_conversion_proto_rawDesc = "" +
 	" \x01(\rR\x06feeBps\x129\n" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12=\n" +
-	"\fcompleted_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\"f\n" +
-	"\x17ListDustBalancesRequest\x12#\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\x12&\n" +
+	"\fcompleted_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\"l\n" +
+	"\x17ListDustBalancesRequest\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12&\n" +
 	"\x0ftarget_asset_id\x18\x02 \x01(\rR\rtargetAssetId\"\xcb\x02\n" +
 	"\x18ListDustBalancesResponse\x12&\n" +
 	"\x0ftarget_asset_id\x18\x01 \x01(\rR\rtargetAssetId\x12\x18\n" +
@@ -1230,12 +1230,12 @@ const file_transfer_v1_dust_conversion_proto_rawDesc = "" +
 	"\rgross_usd_e18\x18\x05 \x01(\v2\x17.polyester.type.v1.U128R\vgrossUsdE18\x126\n" +
 	"\n" +
 	"payout_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\tpayoutE18\x12)\n" +
-	"\x10target_available\x18\a \x01(\bR\x0ftargetAvailable\"r\n" +
-	"\x1aQuoteDustConversionRequest\x12#\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\x12/\n" +
-	"\x0ftarget_asset_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\rtargetAssetId\"\x94\x03\n" +
-	"\x1bQuoteDustConversionResponse\x12\x19\n" +
-	"\bquote_id\x18\x01 \x01(\tR\aquoteId\x129\n" +
+	"\x10target_available\x18\a \x01(\bR\x0ftargetAvailable\"x\n" +
+	"\x1aQuoteDustConversionRequest\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12/\n" +
+	"\x0ftarget_asset_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\rtargetAssetId\"\x9a\x03\n" +
+	"\x1bQuoteDustConversionResponse\x12\x1f\n" +
+	"\bquote_id\x18\x01 \x01(\tB\x04\x88\xb5\x18)R\aquoteId\x129\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12&\n" +
 	"\x0ftarget_asset_id\x18\x03 \x01(\rR\rtargetAssetId\x12\x17\n" +
@@ -1244,25 +1244,25 @@ const file_transfer_v1_dust_conversion_proto_rawDesc = "" +
 	"\n" +
 	"payout_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\tpayoutE18\x124\n" +
 	"\bbalances\x18\a \x03(\v2\x18.transfer.v1.DustBalanceR\bbalances\x123\n" +
-	"\x06prices\x18\b \x03(\v2\x1b.transfer.v1.DustAssetPriceR\x06prices\"\x9d\x01\n" +
-	"\x1bCreateDustConversionRequest\x12#\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\x123\n" +
+	"\x06prices\x18\b \x03(\v2\x1b.transfer.v1.DustAssetPriceR\x06prices\"\xa7\x01\n" +
+	"\x1bCreateDustConversionRequest\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x123\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\x0eidempotencyKey\x12$\n" +
-	"\bquote_id\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\aquoteId\"[\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\x0eidempotencyKey\x12(\n" +
+	"\bquote_id\x18\x03 \x01(\tB\r\xbaH\x06r\x04\x10\x01\x18@\x88\xb5\x18)R\aquoteId\"[\n" +
 	"\x1cCreateDustConversionResponse\x12;\n" +
 	"\n" +
 	"conversion\x18\x01 \x01(\v2\x1b.transfer.v1.DustConversionR\n" +
-	"conversion\"~\n" +
-	"\x18GetDustConversionRequest\x12#\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\x12=\n" +
-	"\rconversion_id\x18\x02 \x01(\tB\x18\xbaH\x15r\x13\x10\x01\x18'2\r^[1-9][0-9]*$R\fconversionId\"X\n" +
+	"conversion\"\x88\x01\n" +
+	"\x18GetDustConversionRequest\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12A\n" +
+	"\rconversion_id\x18\x02 \x01(\tB\x1c\xbaH\x15r\x13\x10\x01\x18'2\r^[1-9][0-9]*$\x88\xb5\x18\aR\fconversionId\"X\n" +
 	"\x19GetDustConversionResponse\x12;\n" +
 	"\n" +
 	"conversion\x18\x01 \x01(\v2\x1b.transfer.v1.DustConversionR\n" +
-	"conversion\"\x89\x01\n" +
-	"\x1aListDustConversionsRequest\x12#\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\x12\x1d\n" +
+	"conversion\"\x8f\x01\n" +
+	"\x1aListDustConversionsRequest\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12\x1d\n" +
 	"\x05limit\x18\x02 \x01(\rB\a\xbaH\x04*\x02\x18dR\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\x84\x01\n" +

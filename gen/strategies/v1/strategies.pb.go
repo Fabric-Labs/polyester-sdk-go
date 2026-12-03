@@ -11859,9 +11859,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x1bwindow_max_drawdown_percent\x18\x12 \x01(\tR\x18windowMaxDrawdownPercent\x12U\n" +
 	"\x19window_max_drawdown_start\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\x16windowMaxDrawdownStart\x12Q\n" +
 	"\x17window_max_drawdown_end\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\x14windowMaxDrawdownEnd\x12$\n" +
-	"\x0eheld_back_seen\x18\x15 \x01(\bR\fheldBackSeen\"\xdf\x04\n" +
-	"\bBacktest\x12\x1f\n" +
-	"\vbacktest_id\x18\x01 \x01(\x06R\n" +
+	"\x0eheld_back_seen\x18\x15 \x01(\bR\fheldBackSeen\"\xe5\x04\n" +
+	"\bBacktest\x12%\n" +
+	"\vbacktest_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1cR\n" +
 	"backtestId\x12\x1d\n" +
 	"\n" +
 	"version_id\x18\x02 \x01(\tR\tversionId\x126\n" +
@@ -11894,19 +11894,19 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12A\n" +
 	"\bsettings\x18\x04 \x03(\v2\x1b.strategies.v1.SettingValueB\b\xbaH\x05\x92\x01\x02\x10@R\bsettings\x12I\n" +
 	"\x10initial_balances\x18\x05 \x03(\v2\x14.strategies.v1.MoneyB\b\xbaH\x05\x92\x01\x02\x10\x10R\x0finitialBalances\x12H\n" +
-	"\x0fidempotency_key\x18\x06 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\"\x9d\x01\n" +
-	"\x15StartBacktestResponse\x12\x1f\n" +
-	"\vbacktest_id\x18\x01 \x01(\x06R\n" +
+	"\x0fidempotency_key\x18\x06 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\"\xa3\x01\n" +
+	"\x15StartBacktestResponse\x12%\n" +
+	"\vbacktest_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1cR\n" +
 	"backtestId\x126\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1e.strategies.v1.Backtest.StatusR\x06status\x12+\n" +
-	"\x11estimated_seconds\x18\x03 \x01(\rR\x10estimatedSeconds\"E\n" +
-	"\x12GetBacktestRequest\x12/\n" +
-	"\vbacktest_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\x11estimated_seconds\x18\x03 \x01(\rR\x10estimatedSeconds\"I\n" +
+	"\x12GetBacktestRequest\x123\n" +
+	"\vbacktest_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1cR\n" +
 	"backtestId\"J\n" +
 	"\x13GetBacktestResponse\x123\n" +
-	"\bbacktest\x18\x01 \x01(\v2\x17.strategies.v1.BacktestR\bbacktest\"\x95\x01\n" +
-	"\x19ListBacktestTradesRequest\x12/\n" +
-	"\vbacktest_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\bbacktest\x18\x01 \x01(\v2\x17.strategies.v1.BacktestR\bbacktest\"\x99\x01\n" +
+	"\x19ListBacktestTradesRequest\x123\n" +
+	"\vbacktest_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1cR\n" +
 	"backtestId\x12'\n" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\x12\x1e\n" +
@@ -11923,9 +11923,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\n" +
 	"\x06PASSED\x10\x02\x12\n" +
 	"\n" +
-	"\x06FAILED\x10\x03\"\x8c\x02\n" +
-	"\x0fBacktestSummary\x12\x1f\n" +
-	"\vbacktest_id\x18\x01 \x01(\x06R\n" +
+	"\x06FAILED\x10\x03\"\x92\x02\n" +
+	"\x0fBacktestSummary\x12%\n" +
+	"\vbacktest_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1cR\n" +
 	"backtestId\x126\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1e.strategies.v1.Backtest.StatusR\x06status\x128\n" +
 	"\ametrics\x18\x03 \x01(\v2\x1e.strategies.v1.BacktestMetricsR\ametrics\x12J\n" +
@@ -11951,48 +11951,48 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\x05value\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x14\n" +
-	"\x05asset\x18\x05 \x01(\tR\x05asset\"\xa9\x04\n" +
+	"\x05asset\x18\x05 \x01(\tR\x05asset\"\xb5\x04\n" +
 	"\x15DeployProposalSummary\x12\x1d\n" +
 	"\n" +
 	"version_id\x18\x01 \x01(\tR\tversionId\x12\x19\n" +
 	"\bbot_name\x18\x02 \x01(\tR\abotName\x127\n" +
 	"\n" +
 	"money_card\x18\x03 \x01(\v2\x18.strategies.v1.MoneyCardR\tmoneyCard\x127\n" +
-	"\bsettings\x18\x04 \x03(\v2\x1b.strategies.v1.SettingValueR\bsettings\x122\n" +
-	"\x15funding_subaccount_id\x18\b \x01(\x06R\x13fundingSubaccountId\x12.\n" +
+	"\bsettings\x18\x04 \x03(\v2\x1b.strategies.v1.SettingValueR\bsettings\x128\n" +
+	"\x15funding_subaccount_id\x18\b \x01(\x06B\x04\x88\xb5\x18\x01R\x13fundingSubaccountId\x12.\n" +
 	"\afunding\x18\x05 \x03(\v2\x14.strategies.v1.MoneyR\afunding\x12)\n" +
 	"\x10scenarios_passed\x18\x06 \x01(\rR\x0fscenariosPassed\x12:\n" +
-	"\bbacktest\x18\a \x01(\v2\x1e.strategies.v1.BacktestSummaryR\bbacktest\x12\x1f\n" +
-	"\vstrategy_id\x18\t \x01(\x06R\n" +
+	"\bbacktest\x18\a \x01(\v2\x1e.strategies.v1.BacktestSummaryR\bbacktest\x12%\n" +
+	"\vstrategy_id\x18\t \x01(\x06B\x04\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x1a\n" +
 	"\brevision\x18\n" +
 	" \x01(\x04R\brevision\x12\\\n" +
-	"\x17not_backtestable_reason\x18\v \x01(\x0e2$.strategies.v1.NotBacktestableReasonR\x15notBacktestableReason\"\x86\x03\n" +
-	"\x14ProposeDeployRequest\x12/\n" +
-	"\vstrategy_id\x18\a \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\x17not_backtestable_reason\x18\v \x01(\x0e2$.strategies.v1.NotBacktestableReasonR\x15notBacktestableReason\"\x90\x03\n" +
+	"\x14ProposeDeployRequest\x123\n" +
+	"\vstrategy_id\x18\a \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x1a\n" +
 	"\brevision\x18\b \x01(\x04R\brevision\x12$\n" +
 	"\bbot_name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\abotName\x12A\n" +
 	"\bsettings\x18\x03 \x03(\v2\x1b.strategies.v1.SettingValueB\b\xbaH\x05\x92\x01\x02\x10@R\bsettings\x12:\n" +
 	"\afunding\x18\x04 \x03(\v2\x14.strategies.v1.MoneyB\n" +
 	"\xbaH\a\x92\x01\x04\b\x01\x10\x10R\afunding\x12H\n" +
-	"\x0fidempotency_key\x18\x05 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\x122\n" +
-	"\x15funding_subaccount_id\x18\x06 \x01(\x06R\x13fundingSubaccountId\"\xd2\x01\n" +
-	"\x15ProposeDeployResponse\x12\x1f\n" +
-	"\vproposal_id\x18\x01 \x01(\x06R\n" +
+	"\x0fidempotency_key\x18\x05 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\x128\n" +
+	"\x15funding_subaccount_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x01R\x13fundingSubaccountId\"\xd8\x01\n" +
+	"\x15ProposeDeployResponse\x12%\n" +
+	"\vproposal_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1bR\n" +
 	"proposalId\x12\x1d\n" +
 	"\n" +
 	"deploy_url\x18\x02 \x01(\tR\tdeployUrl\x12>\n" +
 	"\asummary\x18\x03 \x01(\v2$.strategies.v1.DeployProposalSummaryR\asummary\x129\n" +
 	"\n" +
-	"expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xe2\x04\n" +
-	"\fDeployStatus\x12\x1f\n" +
-	"\vproposal_id\x18\x01 \x01(\x06R\n" +
+	"expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xf4\x04\n" +
+	"\fDeployStatus\x12%\n" +
+	"\vproposal_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1bR\n" +
 	"proposalId\x127\n" +
 	"\x05state\x18\x02 \x01(\x0e2!.strategies.v1.DeployStatus.StateR\x05state\x12\x12\n" +
-	"\x04step\x18\x03 \x01(\tR\x04step\x12\x15\n" +
-	"\x06bot_id\x18\x04 \x01(\x06R\x05botId\x12#\n" +
-	"\rsubaccount_id\x18\x05 \x01(\x06R\fsubaccountId\x12\x18\n" +
+	"\x04step\x18\x03 \x01(\tR\x04step\x12\x1b\n" +
+	"\x06bot_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x1dR\x05botId\x12)\n" +
+	"\rsubaccount_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12\x18\n" +
 	"\afailure\x18\x06 \x01(\tR\afailure\x129\n" +
 	"\n" +
 	"expires_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x129\n" +
@@ -12020,9 +12020,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\"8\n" +
 	"\x06Reason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x16\n" +
-	"\x12WHITELIST_REQUIRED\x10\x01\"I\n" +
-	"\x16GetDeployStatusRequest\x12/\n" +
-	"\vproposal_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\x12WHITELIST_REQUIRED\x10\x01\"M\n" +
+	"\x16GetDeployStatusRequest\x123\n" +
+	"\vproposal_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1bR\n" +
 	"proposalId\"N\n" +
 	"\x17GetDeployStatusResponse\x123\n" +
 	"\x06status\x18\x01 \x01(\v2\x1b.strategies.v1.DeployStatusR\x06status\"\xbc\x01\n" +
@@ -12031,28 +12031,28 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01(\x80 R\amessage\x12(\n" +
 	"\tsignature\x18\x03 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80@R\tsignature\"\xa6\x01\n" +
-	"\x10DeployBotRequest\x12/\n" +
-	"\vproposal_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80@R\tsignature\"\xaa\x01\n" +
+	"\x10DeployBotRequest\x123\n" +
+	"\vproposal_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1bR\n" +
 	"proposalId\x12a\n" +
 	"\x18subaccount_authorization\x18\x02 \x01(\v2&.strategies.v1.SubaccountAuthorizationR\x17subaccountAuthorization\"H\n" +
 	"\x11DeployBotResponse\x123\n" +
-	"\x06status\x18\x01 \x01(\v2\x1b.strategies.v1.DeployStatusR\x06status\"K\n" +
-	"\x18GetDeployProposalRequest\x12/\n" +
-	"\vproposal_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
-	"proposalId\"\xa6\x02\n" +
-	"\x19GetDeployProposalResponse\x12\x1f\n" +
-	"\vproposal_id\x18\x01 \x01(\x06R\n" +
+	"\x06status\x18\x01 \x01(\v2\x1b.strategies.v1.DeployStatusR\x06status\"O\n" +
+	"\x18GetDeployProposalRequest\x123\n" +
+	"\vproposal_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1bR\n" +
+	"proposalId\"\xac\x02\n" +
+	"\x19GetDeployProposalResponse\x12%\n" +
+	"\vproposal_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1bR\n" +
 	"proposalId\x12>\n" +
 	"\asummary\x18\x02 \x01(\v2$.strategies.v1.DeployProposalSummaryR\asummary\x123\n" +
 	"\x06status\x18\x03 \x01(\v2\x1b.strategies.v1.DeployStatusR\x06status\x129\n" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x128\n" +
-	"\x18funding_subaccount_label\x18\x05 \x01(\tR\x16fundingSubaccountLabel\"\xfc\a\n" +
-	"\x03Bot\x12\x15\n" +
-	"\x06bot_id\x18\x01 \x01(\x06R\x05botId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +
-	"\rsubaccount_id\x18\x03 \x01(\x06R\fsubaccountId\x121\n" +
+	"\x18funding_subaccount_label\x18\x05 \x01(\tR\x16fundingSubaccountLabel\"\x8e\b\n" +
+	"\x03Bot\x12\x1b\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1dR\x05botId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
+	"\rsubaccount_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x121\n" +
 	"\x06status\x18\x04 \x01(\x0e2\x19.strategies.v1.Bot.StatusR\x06status\x12#\n" +
 	"\rstatus_reason\x18\x05 \x01(\tR\fstatusReason\x12\x1d\n" +
 	"\n" +
@@ -12068,8 +12068,8 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\fuptime_ratio\x18\r \x01(\tR\vuptimeRatio\x12?\n" +
 	"\rrunning_since\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\frunningSince\x12A\n" +
 	"\fpause_reason\x18\x0f \x01(\x0e2\x1e.strategies.v1.Bot.PauseReasonR\vpauseReason\x12:\n" +
-	"\bactivity\x18\x10 \x03(\v2\x1e.strategies.v1.BotActivityHourR\bactivity\x12\x1f\n" +
-	"\vstrategy_id\x18\x11 \x01(\x06R\n" +
+	"\bactivity\x18\x10 \x03(\v2\x1e.strategies.v1.BotActivityHourR\bactivity\x12%\n" +
+	"\vstrategy_id\x18\x11 \x01(\x06B\x04\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x1a\n" +
 	"\brevision\x18\x12 \x01(\x04R\brevision\"c\n" +
 	"\x06Status\x12\x16\n" +
@@ -12092,10 +12092,10 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x05start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12\x1c\n" +
 	"\tdecisions\x18\x02 \x01(\rR\tdecisions\x12\x14\n" +
 	"\x05fills\x18\x03 \x01(\rR\x05fills\x12\x18\n" +
-	"\aexpired\x18\x04 \x01(\rR\aexpired\"\x9b\x01\n" +
+	"\aexpired\x18\x04 \x01(\rR\aexpired\"\xa1\x01\n" +
 	"\n" +
-	"BotFunding\x12#\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06R\fsubaccountId\x12)\n" +
+	"BotFunding\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12)\n" +
 	"\x10subaccount_label\x18\x02 \x01(\tR\x0fsubaccountLabel\x12=\n" +
 	"\x0finitial_funding\x18\x03 \x03(\v2\x14.strategies.v1.MoneyR\x0einitialFunding\"Y\n" +
 	"\x0eBotStatusCount\x121\n" +
@@ -12118,33 +12118,33 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bBotError\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x14\n" +
 	"\x05event\x18\x02 \x01(\tR\x05event\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"6\n" +
-	"\rGetBotRequest\x12%\n" +
-	"\x06bot_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x05botId\"\xbb\x01\n" +
-	"\x0eStopBotRequest\x12%\n" +
-	"\x06bot_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x05botId\x128\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\":\n" +
+	"\rGetBotRequest\x12)\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\"\xbf\x01\n" +
+	"\x0eStopBotRequest\x12)\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x128\n" +
 	"\x04mode\x18\x02 \x01(\x0e2\x17.strategies.v1.StopModeB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04mode\x12H\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\"d\n" +
 	"\x0fStopBotResponse\x12$\n" +
 	"\x03bot\x18\x01 \x01(\v2\x12.strategies.v1.BotR\x03bot\x12+\n" +
-	"\x04mode\x18\x02 \x01(\x0e2\x17.strategies.v1.StopModeR\x04mode\"\xd5\x02\n" +
-	"\x0eBotFundsReturn\x12\x1b\n" +
-	"\treturn_id\x18\x01 \x01(\x06R\breturnId\x12\x15\n" +
-	"\x06bot_id\x18\x02 \x01(\x06R\x05botId\x12;\n" +
+	"\x04mode\x18\x02 \x01(\x0e2\x17.strategies.v1.StopModeR\x04mode\"\xe1\x02\n" +
+	"\x0eBotFundsReturn\x12!\n" +
+	"\treturn_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1fR\breturnId\x12\x1b\n" +
+	"\x06bot_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x1dR\x05botId\x12;\n" +
 	"\x06status\x18\x03 \x01(\x0e2#.strategies.v1.BotFundsReturnStatusR\x06status\x12,\n" +
 	"\x06assets\x18\x04 \x03(\v2\x14.strategies.v1.MoneyR\x06assets\x12=\n" +
 	"\frequested_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vrequestedAt\x12;\n" +
 	"\vfinished_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"finishedAt\x12(\n" +
-	"\x04held\x18\a \x03(\v2\x14.strategies.v1.MoneyR\x04held\"\x88\x01\n" +
-	"\x15ReturnBotFundsRequest\x12%\n" +
-	"\x06bot_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x05botId\x12H\n" +
+	"\x04held\x18\a \x03(\v2\x14.strategies.v1.MoneyR\x04held\"\x8c\x01\n" +
+	"\x15ReturnBotFundsRequest\x12)\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12H\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\"Z\n" +
 	"\x16ReturnBotFundsResponse\x12@\n" +
-	"\ffunds_return\x18\x01 \x01(\v2\x1d.strategies.v1.BotFundsReturnR\vfundsReturn\"j\n" +
-	"\x18GetBotFundsReturnRequest\x12\x1b\n" +
-	"\treturn_id\x18\x01 \x01(\x06R\breturnId\x12\x15\n" +
-	"\x06bot_id\x18\x02 \x01(\x06R\x05botId:\x1a\xbaH\x17\"\x15\n" +
+	"\ffunds_return\x18\x01 \x01(\v2\x1d.strategies.v1.BotFundsReturnR\vfundsReturn\"v\n" +
+	"\x18GetBotFundsReturnRequest\x12!\n" +
+	"\treturn_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1fR\breturnId\x12\x1b\n" +
+	"\x06bot_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x1dR\x05botId:\x1a\xbaH\x17\"\x15\n" +
 	"\treturn_id\n" +
 	"\x06bot_id\x10\x01\"]\n" +
 	"\x19GetBotFundsReturnResponse\x12@\n" +
@@ -12155,12 +12155,12 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"money_card\x18\x02 \x01(\v2\x18.strategies.v1.MoneyCardR\tmoneyCard\x127\n" +
 	"\bsettings\x18\x03 \x03(\v2\x1b.strategies.v1.SettingValueR\bsettings\x128\n" +
 	"\tdecisions\x18\x06 \x03(\v2\x1a.strategies.v1.BotDecisionR\tdecisions\x12/\n" +
-	"\x06errors\x18\a \x03(\v2\x17.strategies.v1.BotErrorR\x06errors\"\x88\x01\n" +
-	"\x16ListBotVersionsRequest\x12%\n" +
-	"\x06bot_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x05botId\x12\x1e\n" +
+	"\x06errors\x18\a \x03(\v2\x17.strategies.v1.BotErrorR\x06errors\"\x8c\x01\n" +
+	"\x16ListBotVersionsRequest\x12)\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
 	"\n" +
-	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\x9b\x02\n" +
+	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\xa1\x02\n" +
 	"\n" +
 	"BotVersion\x12\x1d\n" +
 	"\n" +
@@ -12170,8 +12170,8 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x129\n" +
 	"\n" +
-	"stopped_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tstoppedAt\x12\x1f\n" +
-	"\vstrategy_id\x18\x06 \x01(\x06R\n" +
+	"stopped_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tstoppedAt\x12%\n" +
+	"\vstrategy_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x1a\n" +
 	"\brevision\x18\a \x01(\x04R\brevision\"x\n" +
 	"\x17ListBotVersionsResponse\x125\n" +
@@ -12226,9 +12226,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"SourceSpan\x12\x1d\n" +
 	"\n" +
 	"start_line\x18\x01 \x01(\rR\tstartLine\x12\x19\n" +
-	"\bend_line\x18\x02 \x01(\rR\aendLine\"\xe2\x03\n" +
-	"\bStrategy\x12\x1f\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06R\n" +
+	"\bend_line\x18\x02 \x01(\rR\aendLine\"\xe8\x03\n" +
+	"\bStrategy\x12%\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\x04R\brevision\x12&\n" +
@@ -12243,10 +12243,10 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\amarkets\x18\n" +
 	" \x03(\tR\amarkets\x12\x18\n" +
 	"\asummary\x18\v \x01(\tR\asummary\x128\n" +
-	"\alisting\x18\f \x01(\v2\x1e.strategies.v1.StrategyListingR\alisting\"\xb5\x02\n" +
-	"\x0fStrategyListing\x12\x1d\n" +
+	"\alisting\x18\f \x01(\v2\x1e.strategies.v1.StrategyListingR\alisting\"\xbb\x02\n" +
+	"\x0fStrategyListing\x12#\n" +
 	"\n" +
-	"listing_id\x18\x01 \x01(\x06R\tlistingId\x12:\n" +
+	"listing_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1eR\tlistingId\x12:\n" +
 	"\x05state\x18\x02 \x01(\x0e2$.strategies.v1.StrategyListing.StateR\x05state\x12\x1d\n" +
 	"\n" +
 	"version_id\x18\x03 \x01(\tR\tversionId\x12=\n" +
@@ -12259,19 +12259,19 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x06PUBLIC\x10\x01\x12\n" +
 	"\n" +
 	"\x06HIDDEN\x10\x02\x12\b\n" +
-	"\x04HELD\x10\x03\"W\n" +
-	"\vStrategyBot\x12\x15\n" +
-	"\x06bot_id\x18\x01 \x01(\x06R\x05botId\x121\n" +
+	"\x04HELD\x10\x03\"]\n" +
+	"\vStrategyBot\x12\x1b\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1dR\x05botId\x121\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x19.strategies.v1.Bot.StatusR\x06status\"\xbe\x01\n" +
 	"\x0eStrategyOrigin\x12!\n" +
 	"\vtemplate_id\x18\x01 \x01(\tH\x00R\n" +
 	"templateId\x12F\n" +
 	"\tduplicate\x18\x02 \x01(\v2&.strategies.v1.StrategyDuplicateOriginH\x00R\tduplicate\x127\n" +
 	"\x04fork\x18\x03 \x01(\v2!.strategies.v1.StrategyForkOriginH\x00R\x04forkB\b\n" +
-	"\x06source\"\x9e\x01\n" +
-	"\x12StrategyForkOrigin\x12\x1d\n" +
+	"\x06source\"\xa4\x01\n" +
+	"\x12StrategyForkOrigin\x12#\n" +
 	"\n" +
-	"listing_id\x18\x01 \x01(\x06R\tlistingId\x12\x14\n" +
+	"listing_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1eR\tlistingId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12'\n" +
 	"\x0fauthor_username\x18\x03 \x01(\tR\x0eauthorUsername\x12*\n" +
 	"\x11source_version_id\x18\x04 \x01(\tR\x0fsourceVersionId\"E\n" +
@@ -12300,9 +12300,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x06source\"\x89\x01\n" +
 	"\x16CreateStrategyResponse\x123\n" +
 	"\bstrategy\x18\x01 \x01(\v2\x17.strategies.v1.StrategyR\bstrategy\x12:\n" +
-	"\aversion\x18\x02 \x01(\v2 .strategies.v1.VersionValidationR\aversion\"\xcc\x03\n" +
-	"\x17SaveDraftVersionRequest\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\aversion\x18\x02 \x01(\v2 .strategies.v1.VersionValidationR\aversion\"\xd0\x03\n" +
+	"\x17SaveDraftVersionRequest\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12+\n" +
 	"\x11expected_revision\x18\x02 \x01(\x04R\x10expectedRevision\x12\x1d\n" +
 	"\x04name\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04name\x12;\n" +
@@ -12314,9 +12314,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x18_expected_notes_revision\"r\n" +
 	"\x18SaveDraftVersionResponse\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x04R\brevision\x12:\n" +
-	"\aversion\x18\x02 \x01(\v2 .strategies.v1.VersionValidationR\aversion\"E\n" +
-	"\x12GetStrategyRequest\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\aversion\x18\x02 \x01(\v2 .strategies.v1.VersionValidationR\aversion\"I\n" +
+	"\x12GetStrategyRequest\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\"\xbd\x01\n" +
 	"\x13GetStrategyResponse\x123\n" +
 	"\bstrategy\x18\x01 \x01(\v2\x17.strategies.v1.StrategyR\bstrategy\x12=\n" +
@@ -12330,41 +12330,41 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\n" +
 	"strategies\x18\x01 \x03(\v2\x17.strategies.v1.StrategyR\n" +
 	"strategies\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x98\x01\n" +
-	"\x1cListStrategyRevisionsRequest\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x9c\x01\n" +
+	"\x1cListStrategyRevisionsRequest\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\x86\x01\n" +
 	"\x1dListStrategyRevisionsResponse\x12=\n" +
 	"\trevisions\x18\x01 \x03(\v2\x1f.strategies.v1.StrategyRevisionR\trevisions\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"g\n" +
-	"\x15RenameStrategyRequest\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"k\n" +
+	"\x15RenameStrategyRequest\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x1d\n" +
 	"\x04name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04name\"M\n" +
 	"\x16RenameStrategyResponse\x123\n" +
-	"\bstrategy\x18\x01 \x01(\v2\x17.strategies.v1.StrategyR\bstrategy\"H\n" +
-	"\x15DeleteStrategyRequest\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\bstrategy\x18\x01 \x01(\v2\x17.strategies.v1.StrategyR\bstrategy\"L\n" +
+	"\x15DeleteStrategyRequest\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\"\x18\n" +
-	"\x16DeleteStrategyResponse\"\x80\x02\n" +
-	"\rStrategyNotes\x12\x1f\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06R\n" +
+	"\x16DeleteStrategyResponse\"\x86\x02\n" +
+	"\rStrategyNotes\x12%\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12%\n" +
 	"\x0enotes_revision\x18\x02 \x01(\x04R\rnotesRevision\x12\x18\n" +
 	"\asummary\x18\x03 \x01(\tR\asummary\x12\x12\n" +
 	"\x04body\x18\x04 \x01(\tR\x04body\x125\n" +
 	"\bsaved_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\asavedAt\x12B\n" +
-	"\bsaved_by\x18\x06 \x01(\x0e2'.strategies.v1.StrategyRevision.SavedByR\asavedBy\"J\n" +
-	"\x17GetStrategyNotesRequest\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\bsaved_by\x18\x06 \x01(\x0e2'.strategies.v1.StrategyRevision.SavedByR\asavedBy\"N\n" +
+	"\x17GetStrategyNotesRequest\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\"N\n" +
 	"\x18GetStrategyNotesResponse\x122\n" +
-	"\x05notes\x18\x01 \x01(\v2\x1c.strategies.v1.StrategyNotesR\x05notes\"\xff\x02\n" +
-	"\x18SaveStrategyNotesRequest\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\x05notes\x18\x01 \x01(\v2\x1c.strategies.v1.StrategyNotesR\x05notes\"\x83\x03\n" +
+	"\x18SaveStrategyNotesRequest\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\x126\n" +
 	"\x17expected_notes_revision\x18\x02 \x01(\x04R\x15expectedNotesRevision\x12G\n" +
 	"\asummary\x18\x03 \x01(\tB-\xbaH*r(\x18x2$^[^\\r\\n\\v\\f\\x{85}\\x{2028}\\x{2029}]*$R\asummary\x12\x1c\n" +
@@ -12373,18 +12373,18 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x11expected_revision\x18\x06 \x01(\x04H\x00R\x10expectedRevision\x88\x01\x01B\x14\n" +
 	"\x12_expected_revision\"O\n" +
 	"\x19SaveStrategyNotesResponse\x122\n" +
-	"\x05notes\x18\x01 \x01(\v2\x1c.strategies.v1.StrategyNotesR\x05notes\"\x9c\x01\n" +
-	"!ListStrategyNotesRevisionsRequest\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\x05notes\x18\x01 \x01(\v2\x1c.strategies.v1.StrategyNotesR\x05notes\"\xa0\x01\n" +
+	"!ListStrategyNotesRevisionsRequest\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x1d\n" +
 	"\x05limit\x18\x02 \x01(\rB\a\xbaH\x04*\x02\x18\x14R\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\x88\x01\n" +
 	"\"ListStrategyNotesRevisionsResponse\x12:\n" +
 	"\trevisions\x18\x01 \x03(\v2\x1c.strategies.v1.StrategyNotesR\trevisions\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x8f\x01\n" +
-	"\x14ListBacktestsRequest\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x93\x01\n" +
+	"\x14ListBacktestsRequest\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x1d\n" +
 	"\x05limit\x18\x02 \x01(\rB\a\xbaH\x04*\x02\x182R\x05limit\x12'\n" +
 	"\n" +
@@ -12411,9 +12411,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03LOG\x10\x01\x12\f\n" +
 	"\bDECISION\x10\x02\x12\t\n" +
-	"\x05ERROR\x10\x03\"\xbf\x01\n" +
-	"\x12ListBotLogsRequest\x12%\n" +
-	"\x06bot_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\x05botId\x129\n" +
+	"\x05ERROR\x10\x03\"\xc3\x01\n" +
+	"\x12ListBotLogsRequest\x12)\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x129\n" +
 	"\n" +
 	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x12\x1e\n" +
 	"\x05limit\x18\x03 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
@@ -12431,25 +12431,25 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\ametrics\x18\x04 \x01(\v2\x1e.strategies.v1.BacktestMetricsR\ametrics\x125\n" +
 	"\x06report\x18\x05 \x01(\v2\x1d.strategies.v1.BacktestReportR\x06report\x12\x18\n" +
 	"\afailure\x18\x06 \x01(\tR\afailure\x128\n" +
-	"\tsparkline\x18\a \x03(\v2\x1a.strategies.v1.EquityPointR\tsparkline\"\xd5\x02\n" +
-	"\x18CommunityStrategySummary\x12\x1d\n" +
+	"\tsparkline\x18\a \x03(\v2\x1a.strategies.v1.EquityPointR\tsparkline\"\xdb\x02\n" +
+	"\x18CommunityStrategySummary\x12#\n" +
 	"\n" +
-	"listing_id\x18\x01 \x01(\x06R\tlistingId\x12\x14\n" +
+	"listing_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1eR\tlistingId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12.\n" +
 	"\x04tags\x18\x03 \x03(\x0e2\x1a.strategies.v1.StrategyTagR\x04tags\x12\x18\n" +
 	"\amarkets\x18\x04 \x03(\tR\amarkets\x12'\n" +
 	"\x0fauthor_username\x18\x05 \x01(\tR\x0eauthorUsername\x12<\n" +
 	"\bbacktest\x18\x06 \x01(\v2 .strategies.v1.CommunityBacktestR\bbacktest\x12=\n" +
 	"\fpublished_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12\x14\n" +
-	"\x05forks\x18\b \x01(\rR\x05forks\"s\n" +
-	"\x13CommunityForkSource\x12\x1d\n" +
+	"\x05forks\x18\b \x01(\rR\x05forks\"y\n" +
+	"\x13CommunityForkSource\x12#\n" +
 	"\n" +
-	"listing_id\x18\x01 \x01(\x06R\tlistingId\x12\x14\n" +
+	"listing_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1eR\tlistingId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12'\n" +
-	"\x0fauthor_username\x18\x03 \x01(\tR\x0eauthorUsername\"\xf2\x05\n" +
-	"\x11CommunityStrategy\x12\x1d\n" +
+	"\x0fauthor_username\x18\x03 \x01(\tR\x0eauthorUsername\"\xf8\x05\n" +
+	"\x11CommunityStrategy\x12#\n" +
 	"\n" +
-	"listing_id\x18\x01 \x01(\x06R\tlistingId\x12\x14\n" +
+	"listing_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1eR\tlistingId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12.\n" +
 	"\x04tags\x18\x04 \x03(\x0e2\x1a.strategies.v1.StrategyTagR\x04tags\x12\x18\n" +
@@ -12469,9 +12469,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bbacktest\x18\x0f \x01(\v2 .strategies.v1.CommunityBacktestR\bbacktest\x12\x14\n" +
 	"\x05forks\x18\x10 \x01(\rR\x05forks\x12C\n" +
 	"\vforked_from\x18\x11 \x01(\v2\".strategies.v1.CommunityForkSourceR\n" +
-	"forkedFrom\"\xd7\x02\n" +
-	"\x1dPublishStrategyVersionRequest\x12/\n" +
-	"\vstrategy_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\n" +
+	"forkedFrom\"\xdb\x02\n" +
+	"\x1dPublishStrategyVersionRequest\x123\n" +
+	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12)\n" +
 	"\n" +
 	"version_id\x18\x02 \x01(\tB\n" +
@@ -12481,10 +12481,10 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x04tags\x18\x05 \x03(\x0e2\x1a.strategies.v1.StrategyTagB\x13\xbaH\x10\x92\x01\r\x10\a\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\x04tags\x12H\n" +
 	"\x0fidempotency_key\x18\x06 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\"Z\n" +
 	"\x1ePublishStrategyVersionResponse\x128\n" +
-	"\alisting\x18\x01 \x01(\v2\x1e.strategies.v1.StrategyListingR\alisting\"I\n" +
-	"\x18UnpublishStrategyRequest\x12-\n" +
+	"\alisting\x18\x01 \x01(\v2\x1e.strategies.v1.StrategyListingR\alisting\"M\n" +
+	"\x18UnpublishStrategyRequest\x121\n" +
 	"\n" +
-	"listing_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\tlistingId\"U\n" +
+	"listing_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1eR\tlistingId\"U\n" +
 	"\x19UnpublishStrategyResponse\x128\n" +
 	"\alisting\x18\x01 \x01(\v2\x1e.strategies.v1.StrategyListingR\alisting\"\xf2\x01\n" +
 	"\x1eListCommunityStrategiesRequest\x12C\n" +
@@ -12497,18 +12497,18 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\n" +
 	"strategies\x18\x01 \x03(\v2'.strategies.v1.CommunityStrategySummaryR\n" +
 	"strategies\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xad\x01\n" +
-	"\x13ForkStrategyRequest\x12-\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xb1\x01\n" +
+	"\x13ForkStrategyRequest\x121\n" +
 	"\n" +
-	"listing_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\tlistingId\x12\x1d\n" +
+	"listing_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1eR\tlistingId\x12\x1d\n" +
 	"\x04name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04name\x12H\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\"\x87\x01\n" +
 	"\x14ForkStrategyResponse\x123\n" +
 	"\bstrategy\x18\x01 \x01(\v2\x17.strategies.v1.StrategyR\bstrategy\x12:\n" +
-	"\aversion\x18\x02 \x01(\v2 .strategies.v1.VersionValidationR\aversion\"\xdb\x02\n" +
-	"\x1eReportCommunityStrategyRequest\x12-\n" +
+	"\aversion\x18\x02 \x01(\v2 .strategies.v1.VersionValidationR\aversion\"\xdf\x02\n" +
+	"\x1eReportCommunityStrategyRequest\x121\n" +
 	"\n" +
-	"listing_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\tlistingId\x12)\n" +
+	"listing_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1eR\tlistingId\x12)\n" +
 	"\n" +
 	"version_id\x18\x02 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\tversionId\x12@\n" +
@@ -12517,10 +12517,10 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"(report_community_strategy.note_for_other\x12%note is required when reason is OTHER\x1a'this.reason != 5 || size(this.note) > 0\"^\n" +
 	"\x1fReportCommunityStrategyResponse\x12;\n" +
 	"\vreported_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"reportedAt\"L\n" +
-	"\x1bGetCommunityStrategyRequest\x12-\n" +
+	"reportedAt\"P\n" +
+	"\x1bGetCommunityStrategyRequest\x121\n" +
 	"\n" +
-	"listing_id\x18\x01 \x01(\x06B\x0e\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00R\tlistingId\"\\\n" +
+	"listing_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1eR\tlistingId\"\\\n" +
 	"\x1cGetCommunityStrategyResponse\x12<\n" +
 	"\bstrategy\x18\x01 \x01(\v2 .strategies.v1.CommunityStrategyR\bstrategy*\x90\t\n" +
 	"\tErrorCode\x12\x15\n" +
