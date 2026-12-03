@@ -8,9 +8,9 @@ import (
 )
 
 // The API reserves the client order ID prefix "trg:" for the orders a
-// trigger places, and refuses a new order, a modify or a replacement that
-// names one with ERROR_CODE_INVALID_CLIENT_ORDER_ID. The SDK refuses it
-// before sending, with the same code.
+// trigger places, and refuses a new order that names one with
+// ERROR_CODE_INVALID_CLIENT_ORDER_ID. The SDK refuses it before sending a
+// create, a preview or a batch create, with the same code.
 func TestNewClientOrderIDsRefuseTheReservedTriggerPrefix(t *testing.T) {
 	code := orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID
 	_, err := ValidateClientOrderID("trg:40:1")
@@ -25,15 +25,10 @@ func TestNewClientOrderIDsRefuseTheReservedTriggerPrefix(t *testing.T) {
 	}
 	_, err = CreateOrderToProto(order("trg:40:1"), 8, 6)
 	requireCode(t, "create", err, code)
+	_, err = PreviewOrderToProto(order("trg:40:1"), 8, 6)
+	requireCode(t, "preview", err, code)
 	_, err = BatchCreateOrdersToProto([]models.CreateOrderRequest{order("mine-1"), order("trg:40:2")}, nil, refStr("batch-1"), 8, 6)
 	requireCode(t, "batch create", err, code)
-
-	newID := "trg:40:3"
-	newQty := models.QtyFromDecimal("0.002")
-	_, err = ModifyOrderToProto(symbol, symbolID, models.OrderKeyByID(FormatUint64ID(100)), nil, nil, nil, &newQty, nil, false, nil, &newID, 8)
-	requireCode(t, "modify", err, code)
-	_, err = BatchReplaceItemToProto(models.BatchReplaceItem{Key: models.OrderKeyByID(FormatUint64ID(100)), NewQty: &newQty, NewClientOrderID: &newID}, 8)
-	requireCode(t, "batch replace", err, code)
 
 	// Only the exact lowercase prefix is reserved.
 	for _, id := range []string{"TRG:40:1", "xtrg:1", "trg", "trg-1", "my:trg:1"} {
@@ -48,6 +43,9 @@ func TestNewClientOrderIDsRefuseTheReservedTriggerPrefix(t *testing.T) {
 
 // A trigger's child keeps its "trg:" name, and reads, cancels, modifies and
 // replacements of that order by its client order ID still send it.
+// A modify or replacement may keep the order's own "trg:" name as its new
+// client order ID: only the API knows whether it is the order's own, so
+// the SDK sends it and leaves the answer to the API.
 func TestTriggerChildrenAreStillAddressedByTheirClientOrderID(t *testing.T) {
 	key := models.OrderKeyByClientID("trg:40:1")
 	if err := ApplyOrderKeyToGet(&orderv1.GetOrderRequest{}, key); err != nil {
@@ -67,5 +65,19 @@ func TestTriggerChildrenAreStillAddressedByTheirClientOrderID(t *testing.T) {
 	replace, err := BatchReplaceItemToProto(models.BatchReplaceItem{Key: key, NewQty: &newQty}, 8)
 	if err != nil || replace.GetClientOrderId() != "trg:40:1" {
 		t.Fatalf("batch replace = %v, %v", replace, err)
+	}
+
+	ownName := "trg:40:1"
+	keep, err := ModifyOrderToProto("BTC-USDT", 1, key, nil, nil, nil, &newQty, nil, false, nil, &ownName, 8)
+	if err != nil || keep.GetNewClientOrderId() != ownName {
+		t.Fatalf("modify keeping its name = %v, %v", keep, err)
+	}
+	keepReplace, err := BatchReplaceItemToProto(models.BatchReplaceItem{Key: key, NewQty: &newQty, NewClientOrderID: &ownName}, 8)
+	if err != nil || keepReplace.GetNewClientOrderId() != ownName {
+		t.Fatalf("batch replace keeping its name = %v, %v", keepReplace, err)
+	}
+	batch, err := BatchReplaceOrdersToProto([]models.BatchReplaceItem{{Key: key, NewQty: &newQty, NewClientOrderID: &ownName}}, 1, nil, refStr("replace-1"), 8)
+	if err != nil || batch.GetItems()[0].GetNewClientOrderId() != ownName {
+		t.Fatalf("batch replace request = %v, %v", batch, err)
 	}
 }
