@@ -1,6 +1,7 @@
 package models
 
 import (
+	"math/big"
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
@@ -1196,13 +1197,14 @@ type Trigger struct {
 	// OrderListID is the OCO this take-profit or stop-loss belongs to and
 	// ClientListID its client OCO ID: both triggers of an OCO created with
 	// CreateOco carry them, and neither has a parent order. Empty for any
-	// other trigger.
+	// other trigger. OrderListID is the opaque public list ID CreateOco
+	// returns; compare it only within the same account or sub-account.
 	OrderListID  string `json:"order_list_id,omitempty"`
 	ClientListID string `json:"client_list_id,omitempty"`
 }
 
 // TriggerDetails is a discriminated trigger strategy payload.
-// Case is one of: "stop", "trailing", "twap", "ladder".
+// Case is one of: "stop", "trailing", "twap", "ladder", "pov".
 type TriggerDetails struct {
 	Case string `json:"case"`
 
@@ -1249,6 +1251,48 @@ type TriggerDetails struct {
 	// "all_admitted", "mixed_rejections" or "all_children_rejected"; "" while
 	// it runs, and "unknown(n)" for an outcome this SDK does not know.
 	LadderOutcome string `json:"ladder_outcome,omitempty"`
+
+	// pov: its configuration, then its progress. ExecutedQty is the filled
+	// quantity of its slices, kept when it ends.
+	PovParticipationRateBps int32 `json:"pov_participation_rate_bps,omitempty"`
+	PovDurationMs           int64 `json:"pov_duration_ms,omitempty"`
+	// EligibleVolumeScaled is the exact volume the market traded since the
+	// POV's creation at prices it could trade at (at or below its limit for a
+	// buy, at or above it for a sell), not counting POV slices and auctions,
+	// as an unsigned decimal integer string in base quantity scaled by the
+	// pair's base_quantity_scale, like ExecutedQty's wire value. It can pass
+	// 64 bits. "0" before any.
+	EligibleVolumeScaled string `json:"eligible_volume_scaled,omitempty"`
+	// SlicesPlaced counts the IOC limit slices the POV placed.
+	SlicesPlaced int32 `json:"slices_placed,omitempty"`
+	// BeyondLimit is true while the market's last eligible price is beyond
+	// the limit: the POV sends no slice and counts no volume meanwhile, and
+	// does not catch up later.
+	BeyondLimit bool `json:"beyond_limit,omitempty"`
+	// ExpiresAt is when the POV's duration ends: its creation plus
+	// PovDurationMs. Unfilled then, it ends canceled with reason "expired".
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+}
+
+// Participation is a POV's participation so far, executed / (executed +
+// eligible volume), from 0 to 1, computed from the exact quantities. Compare
+// it with PovParticipationRateBps / 10000. ok is false for details of another
+// case and before the POV has executed or counted any volume.
+func (d *TriggerDetails) Participation() (participation float64, ok bool) {
+	if d == nil || d.Case != "pov" {
+		return 0, false
+	}
+	executed := new(big.Int).SetInt64(d.ExecutedQty.Scaled())
+	eligible, parsed := parseUnsigned(d.EligibleVolumeScaled)
+	if !parsed {
+		eligible = new(big.Int)
+	}
+	total := new(big.Int).Add(executed, eligible)
+	if executed.Sign() < 0 || total.Sign() == 0 {
+		return 0, false
+	}
+	participation, _ = new(big.Rat).SetFrac(executed, total).Float64()
+	return participation, true
 }
 
 // TriggersList lists triggers.
