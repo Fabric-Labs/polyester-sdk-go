@@ -552,17 +552,29 @@ func runSubscriptionOnce[T any](
 					prepared = append(prepared, decoded{data: publication.data, items: items})
 				}
 			}
+			// The set and the resume marker must fit in the queue's free
+			// space: a set that cannot is a gap, not an overflow that ends
+			// the stream.
+			items := 1
 			for _, publication := range prepared {
-				if subaccountsChannel {
-					c.access.noteUpdate(publication.data)
-				}
-				if !send(publication.items) {
-					return stop()
-				}
+				items += len(publication.items)
 			}
-			// The server's position covers what it filtered out.
-			next.offset = max(next.offset, result.position.offset)
-			stream.position = &next
+			recovered = items <= sub.room()
+			if recovered {
+				for _, publication := range prepared {
+					if subaccountsChannel {
+						c.access.noteUpdate(publication.data)
+					}
+					if !send(publication.items) {
+						return stop()
+					}
+				}
+				// The server's position covers what it filtered out.
+				next.offset = max(next.offset, result.position.offset)
+				stream.position = &next
+			} else {
+				stream.position = result.position
+			}
 		} else {
 			// A gap: continue from the server's position, if any.
 			stream.position = result.position

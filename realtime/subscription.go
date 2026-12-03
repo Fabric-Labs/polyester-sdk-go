@@ -217,6 +217,11 @@ func callErrorCallback(callback func(error), err error) {
 	callback(err)
 }
 
+// room is how many more items the queue holds now; a reader only adds to it.
+func (s *Subscription[T]) room() int {
+	return cap(s.ch) - len(s.ch)
+}
+
 // enqueue delivers an item or fails the subscription on overflow.
 // Returns true when the item was queued. On overflow it records
 // QueueOverflowError, closes the subscription, and returns false.

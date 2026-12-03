@@ -2825,9 +2825,9 @@ A Centrifugo subscription (`*realtime.Subscription[realtime.Event[T]]`) yields
 `EventPublication` (in `Publication`), and its connection's state in the same
 channel. A lost connection yields `EventDisconnected`, with the cause in
 `Err`, right after the last publication received before it. The subscription
-stays open and reconnects with backoff. Only an error it will not retry closes
-`Messages()` with `Err()` set, such as a refused token or channel, or the
-subscription closed.
+stays open and reconnects with backoff. Only an error it will not retry, such
+as a refused token or channel, closes `Messages()` with `Err()` set. `Close()`
+closes it with `Err()` nil, also while it reconnects.
 
 On reconnect the subscription asks the server to recover every publication it
 missed, from the stream position (epoch and offset) of the last one it
@@ -2843,7 +2843,9 @@ when the stream restarted with a new epoch, or when the channel keeps no
 history. A publication is delivered once, even when the server sends it again,
 and a recovered set is delivered whole or not at all: one publication in it
 that does not decode ends the subscription, as a live one does, with none of
-the set delivered. A reconnect the token API or Centrifugo refuses for good (an
+the set delivered. A recovered set whose items do not fit in the
+subscription's free queue space is not delivered either: the resume is a gap,
+as when the server could not recover. A reconnect the token API or Centrifugo refuses for good (an
 error that is neither temporary nor an expired token) ends the subscription
 with that error.
 
