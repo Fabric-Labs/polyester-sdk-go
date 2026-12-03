@@ -229,7 +229,9 @@ func (m *managedRecording) awaitApplied(t *testing.T, want ...string) {
 	}
 }
 
-func startManaged(t *testing.T, ws *hardening.CentrifugoHistory) *managedRecording {
+// startManaged starts a managed stream on ws. Its second snapshot fetch waits
+// for blockSecond to close, when given.
+func startManaged(t *testing.T, ws *hardening.CentrifugoHistory, blockSecond <-chan struct{}) *managedRecording {
 	t.Helper()
 	m := &managedRecording{}
 	asStrings := func(items [][]byte) []string {
@@ -246,7 +248,11 @@ func startManaged(t *testing.T, ws *hardening.CentrifugoHistory) *managedRecordi
 		Channel: recoveryChannel,
 		Decode:  identityDecode,
 		FetchSnapshot: func(context.Context) (string, error) {
-			return fmt.Sprintf("snapshot %d", m.fetches.Add(1)), nil
+			n := m.fetches.Add(1)
+			if n == 2 && blockSecond != nil {
+				<-blockSecond
+			}
+			return fmt.Sprintf("snapshot %d", n), nil
 		},
 		ReadPublication: func(p []byte) [][]byte { return [][]byte{p} },
 		ApplySnapshot: func(snapshot string, pending [][]byte) {
@@ -272,7 +278,7 @@ func TestL2ManagedStreamDoesNotReloadAfterARecoveredResume(t *testing.T) {
 	ws := hardening.SpawnCentrifugoHistory()
 	t.Cleanup(ws.Close)
 	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{})
-	m := startManaged(t, ws)
+	m := startManaged(t, ws, nil)
 
 	ws.Publish(recoveryChannel, []byte("a"))
 	m.awaitApplied(t, "snapshot 1", "a")
@@ -299,7 +305,7 @@ func TestL2ManagedStreamReloadsAfterAGap(t *testing.T) {
 	ws := hardening.SpawnCentrifugoHistory()
 	t.Cleanup(ws.Close)
 	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{Expired: true})
-	m := startManaged(t, ws)
+	m := startManaged(t, ws, nil)
 
 	ws.Publish(recoveryChannel, []byte("a"))
 	m.awaitApplied(t, "snapshot 1", "a")
@@ -450,7 +456,7 @@ func TestL2RefusedChannelOnReconnectEndsTheSubscription(t *testing.T) {
 	sub := subscribeRecovering(t, ws)
 
 	ws.Publish(recoveryChannel, []byte("p1"))
-	ws.RefuseSubscribes(func(string) (uint32, bool) { return 103, true })
+	ws.RefuseSubscribes(func(string) (hardening.Refusal, bool) { return hardening.Refusal{Code: 103}, true })
 	ws.DropConnection(recoveryChannel)
 	expectEventsThenEnd(t, sub, "p1", "disconnected")
 	if err := sub.Err(); err == nil || !strings.Contains(err.Error(), "centrifugo error 103") {
@@ -468,7 +474,9 @@ func TestL2ExpiredTokenReplyOnReconnectIsRetried(t *testing.T) {
 
 	ws.Publish(recoveryChannel, []byte("p1"))
 	var replies atomic.Int64
-	ws.RefuseSubscribes(func(string) (uint32, bool) { return 109, replies.Add(1) == 1 })
+	ws.RefuseSubscribes(func(string) (hardening.Refusal, bool) {
+		return hardening.Refusal{Code: 109}, replies.Add(1) == 1
+	})
 	ws.DropConnection(recoveryChannel)
 	expectEvents(t, sub, "p1", "disconnected", "recovered")
 	if err := sub.Err(); err != nil {
@@ -518,11 +526,104 @@ func TestL2CloseWhileReconnectingEndsCleanly(t *testing.T) {
 	t.Cleanup(ws.Close)
 	sub := subscribeRecovering(t, ws)
 
+	connects := ws.Connects()
 	ws.StopConfirming()
 	ws.DropConnection(recoveryChannel)
 	expectEvents(t, sub, "disconnected")
+	// Close while the reconnect's socket waits for the connect reply, past
+	// the backoff.
+	hardening.WaitUntil(t, func() bool { return ws.Connects() > connects }, 10*time.Second)
 	sub.Close()
 	if err := awaitEnd(t, sub); err != nil {
 		t.Fatalf("Err() = %v after Close, want nil", err)
+	}
+}
+
+// A gap reported while the snapshot refresh of an earlier gap runs refreshes
+// again: the first refresh may predate what the second drop missed.
+func TestL2ManagedStreamRefreshesAgainForAGapDuringARefresh(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{Expired: true})
+	release := make(chan struct{})
+	m := startManaged(t, ws, release)
+
+	ws.Publish(recoveryChannel, []byte("a"))
+	m.awaitApplied(t, "snapshot 1", "a")
+	ws.DropConnection(recoveryChannel)
+	// The first gap's refresh waits on its fetch.
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 2 }, 10*time.Second)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	ws.DropConnection(recoveryChannel)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	// The second gap arrived while the first refresh runs.
+	hardening.WaitUntil(t, func() bool { return m.reconnects.Load() == 2 }, 10*time.Second)
+	ws.Publish(recoveryChannel, []byte("b"))
+	close(release)
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 3 }, 10*time.Second)
+	hardening.WaitUntil(t, func() bool {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return slices.Contains(m.applied, "b") && slices.Contains(m.applied, "snapshot 3")
+	}, 10*time.Second)
+	time.Sleep(200 * time.Millisecond)
+	if got := m.fetches.Load(); got != 3 {
+		t.Fatalf("snapshot fetched %d times, want 3", got)
+	}
+}
+
+// Temporary Centrifugo errors on a reconnect are retried, as Centrifugo's
+// clients do, and the resume recovers.
+func TestL2TemporarySubscribeErrorsOnReconnectAreRetried(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{})
+	sub := subscribeRecovering(t, ws)
+
+	ws.Publish(recoveryChannel, []byte("p1"))
+	var replies atomic.Int64
+	ws.RefuseSubscribes(func(string) (hardening.Refusal, bool) {
+		return hardening.Refusal{Code: 103, Temporary: true}, replies.Add(1) <= 3
+	})
+	ws.DropConnection(recoveryChannel)
+	ws.Publish(recoveryChannel, []byte("p2"))
+	expectEvents(t, sub, "p1", "disconnected", "p2", "recovered")
+	if got := replies.Load(); got != 4 {
+		t.Fatalf("subscribes after the drop = %d, want three refused and one answered", got)
+	}
+	if err := sub.Err(); err != nil {
+		t.Fatalf("Err() = %v", err)
+	}
+}
+
+// A recovered set whose items do not fit in the subscription's free queue
+// space is not delivered: the resume is a gap, not an overflow that ends the
+// stream. A batched channel carries several items per publication.
+func TestL2RecoveredSetLargerThanTheQueueIsAGap(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{})
+	rt := realtime.NewClient(ws.WSURL(), "", nil, &http.Client{Timeout: 5 * time.Second}, 6)
+	t.Cleanup(rt.Close)
+	sub, err := realtime.SubscribeProtoBatch(context.Background(), rt, recoveryChannel, func(b []byte) ([][]byte, error) {
+		return [][]byte{b, b, b}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sub.Close)
+	ws.AwaitSubscribed(t, recoveryChannel)
+
+	ws.Publish(recoveryChannel, []byte("p1"))
+	expectEvents(t, sub, "p1", "p1", "p1")
+	ws.DropConnection(recoveryChannel)
+	ws.Publish(recoveryChannel, []byte("p2"))
+	ws.Publish(recoveryChannel, []byte("p3"))
+	// Six recovered items, a resume marker and the drop's: more than six.
+	expectEvents(t, sub, "disconnected", "gap")
+	ws.Publish(recoveryChannel, []byte("p4"))
+	expectEvents(t, sub, "p4", "p4", "p4")
+	if err := sub.Err(); err != nil {
+		t.Fatalf("Err() = %v", err)
 	}
 }

@@ -51,7 +51,10 @@ type resumeServer struct {
 	subTokens atomic.Int64
 	connToks  atomic.Int64
 	subscribe atomic.Int64
-	subbed    chan string
+	// refuseCode, when set, answers every later subscribe with that
+	// Centrifugo error, not temporary.
+	refuseCode atomic.Uint32
+	subbed     chan string
 }
 
 func newResumeServer(t *testing.T) *resumeServer {
@@ -106,6 +109,14 @@ func (s *resumeServer) serve(conn *websocket.Conn) {
 		if replies == 2 {
 			channel = s.channelIn(raw)
 			s.subscribe.Add(1)
+			if code := s.refuseCode.Load(); code != 0 {
+				_ = conn.WriteMessage(websocket.BinaryMessage, hardening.CentrifugoErrorReply(2, hardening.Refusal{Code: code}))
+				for {
+					if _, _, err := conn.ReadMessage(); err != nil {
+						return
+					}
+				}
+			}
 		}
 		if err := conn.WriteMessage(websocket.BinaryMessage, hardening.CentrifugoOKReply(replies)); err != nil {
 			return
@@ -400,6 +411,33 @@ func TestRefusedTokenStops(t *testing.T) {
 	}
 	if got := s.subTokens.Load(); got != 2 {
 		t.Fatalf("subscribe tokens = %d, want exactly one refused", got)
+	}
+}
+
+// A resume whose subscribe the server refuses for good ends at once, not after
+// the attempt limit: NotResubscribable, with the refusal as its cause.
+func TestRefusedSubscribeOnResumeStops(t *testing.T) {
+	s := newResumeServer(t)
+	channel := resumeChannel(testResumeSub)
+	sub, err := SubscribeProto(context.Background(), s.client(), channel, identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Close()
+	s.awaitSubscribed(channel)
+	s.refuseCode.Store(103)
+
+	s.endSubscription(channel)
+	ended := awaitEnded(t, sub, 5*time.Second)
+	if ended.Reason != sdkerrors.SubscriptionEndNotResubscribable || ended.Code != 2000 {
+		t.Fatalf("ended = %+v", ended)
+	}
+	var refused *refusedError
+	if !errors.As(ended.Cause, &refused) || !strings.Contains(refused.Error(), "centrifugo error 103") {
+		t.Fatalf("cause = %v, want the 103 refusal", ended.Cause)
+	}
+	if got := s.subscribe.Load(); got != 2 {
+		t.Fatalf("subscribes = %d, want exactly one resubscribe", got)
 	}
 }
 

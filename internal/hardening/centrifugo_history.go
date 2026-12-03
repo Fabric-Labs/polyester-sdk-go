@@ -62,8 +62,8 @@ type CentrifugoHistory struct {
 	conns      map[string]chan []byte
 	requests   []SubscribeRequest
 	subscribed chan string
-	// refuse picks the error code a subscribe is refused with, if any.
-	refuse func(channel string) (code uint32, refused bool)
+	// refuse picks the error a subscribe is refused with, if any.
+	refuse func(channel string) (Refusal, bool)
 	// silent connections are accepted but never confirmed.
 	silent atomic.Bool
 }
@@ -110,9 +110,9 @@ func (h *CentrifugoHistory) serve(conn *websocket.Conn) {
 	h.mu.Lock()
 	h.requests = append(h.requests, request)
 	if h.refuse != nil {
-		if code, refused := h.refuse(request.Channel); refused {
+		if refusal, refused := h.refuse(request.Channel); refused {
 			h.mu.Unlock()
-			_ = conn.WriteMessage(websocket.BinaryMessage, centrifugoErrorReply(2, code))
+			_ = conn.WriteMessage(websocket.BinaryMessage, CentrifugoErrorReply(2, refusal))
 			for {
 				if _, _, err := conn.ReadMessage(); err != nil {
 					return
@@ -211,9 +211,15 @@ func (h *CentrifugoHistory) DropConnection(channel string) {
 	delete(h.conns, channel)
 }
 
-// RefuseSubscribes refuses every later subscribe for which refuse names a
-// code, with a Centrifugo error reply of that code (not temporary).
-func (h *CentrifugoHistory) RefuseSubscribes(refuse func(channel string) (code uint32, refused bool)) {
+// Refusal is the Centrifugo error a subscribe is answered with.
+type Refusal struct {
+	Code      uint32
+	Temporary bool
+}
+
+// RefuseSubscribes refuses every later subscribe for which refuse says so,
+// with a Centrifugo error reply of its refusal.
+func (h *CentrifugoHistory) RefuseSubscribes(refuse func(channel string) (Refusal, bool)) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.refuse = refuse
@@ -352,10 +358,14 @@ func subscribeReply(id uint32, stream *historyStream, request SubscribeRequest) 
 	return lengthDelimit(appendBytesField(reply, 6, result))
 }
 
-// centrifugoErrorReply encodes Reply { id, error = 2 { code = 1, message = 2 } }.
-func centrifugoErrorReply(id uint32, code uint32) []byte {
-	protocolErr := appendVarintField(nil, 1, uint64(code))
+// CentrifugoErrorReply encodes Reply { id, error = 2 { code = 1,
+// message = 2, temporary = 3 } }.
+func CentrifugoErrorReply(id uint32, refusal Refusal) []byte {
+	protocolErr := appendVarintField(nil, 1, uint64(refusal.Code))
 	protocolErr = appendBytesField(protocolErr, 2, []byte("refused"))
+	if refusal.Temporary {
+		protocolErr = appendVarintField(protocolErr, 3, 1)
+	}
 	reply := appendVarintField(nil, 1, uint64(id))
 	return lengthDelimit(appendBytesField(reply, 2, protocolErr))
 }
