@@ -53,6 +53,9 @@ var (
 		"decimal string 00023": "00023",
 		"leading space":        " 23",
 		"trailing space":       "23 ",
+		// The REST form is for channel names and REST replies only: an
+		// account is passed as its bare base58 public ID.
+		"REST account ID": "acc_23",
 		// A supplied ID is parsed whatever it holds: empty or blank text is
 		// no ID and never means "unset", the default or the main account.
 		"empty":                       "",
