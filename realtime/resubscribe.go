@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -322,20 +321,14 @@ func fetchListedSubaccounts(ctx context.Context, c *Client) (map[uint64]struct{}
 	return listed, nil
 }
 
+// listedSubaccountID reads a sub-account's ID as the list names it: its REST
+// account ID, "acc_" and the base58 public ID.
 func listedSubaccountID(value any) (uint64, error) {
-	switch id := value.(type) {
-	case string:
-		// The list names a sub-account by its REST account ID, "acc_" and
-		// the base58 public ID; an earlier list wrote it in decimal.
-		if strings.HasPrefix(id, codecs.AccountIDPrefix) {
-			return codecs.ParseRESTAccountID(id, "id")
-		}
-		return strconv.ParseUint(id, 10, 64)
-	case json.Number:
-		return strconv.ParseUint(id.String(), 10, 64)
-	default:
+	id, ok := value.(string)
+	if !ok {
 		return 0, errors.New("missing id")
 	}
+	return codecs.ParseRESTAccountID(id, "id")
 }
 
 func hasSubaccountRole(role any) bool {
