@@ -851,7 +851,10 @@ type TransferSide struct {
 type LedgerTransfer struct {
 	// TransferID is the unsigned 128-bit decimal transfer identity shared by
 	// both legs of one transfer; with AccountCode and IsDebit it identifies a
-	// leg. An order's settlement legs carry it as OrderTransfer.TxID. Empty
+	// leg. An order's settlement legs carry it as OrderTransfer.TxID.
+	// Statement and ledger files from devnet 0.94.2 on spell it "xfr_" and
+	// base58 (StatementRow.EntryID, LedgerRow.TransferID): convert with
+	// codecs.ParseTransferRef or codecs.FormatTransferRef to join them. Empty
 	// when the server did not send one.
 	TransferID string `json:"transfer_id,omitempty"`
 	AssetID    uint32 `json:"asset_id,omitempty"`
