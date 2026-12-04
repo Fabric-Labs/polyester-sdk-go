@@ -1153,15 +1153,19 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 	}
 }
 
-// endsStream reports whether err, which ended the stream's subscription or
-// refused a new one, ends the stream: a failure, the server ending the
-// channel, or a refusal (by Centrifugo or the token API) that reconnecting
-// cannot change.
+// endsStream reports whether err, which ended the stream's subscription, ends
+// the stream: a failure, the server ending the channel, a token request
+// redirected (which the SDK refuses), or a refusal by Centrifugo or the token
+// API. Retrying cannot change any of them. These are every error a
+// subscription ends with once it was up, so the stream never subscribes
+// again after one.
 func endsStream(err error) bool {
 	var terminal *terminalRealtimeError
 	var overflow *sdkerrors.QueueOverflowError
 	var ended *sdkerrors.SubscriptionEndedError
-	return errors.As(err, &terminal) || errors.As(err, &overflow) || errors.As(err, &ended) || isRefusal(err)
+	var redirected *sdkerrors.RedirectRefusedError
+	return errors.As(err, &terminal) || errors.As(err, &overflow) || errors.As(err, &ended) ||
+		errors.As(err, &redirected) || isRefusal(err)
 }
 
 // notifyReconnect calls OnReconnect, if set.
