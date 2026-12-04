@@ -572,6 +572,32 @@ func TestL2ManagedStreamRefreshesAgainForAGapDuringARefresh(t *testing.T) {
 	}
 }
 
+// A second gap while a refresh waits on its fetch discards that refresh's
+// snapshot, which predates the gap: it is never applied, with publications
+// after the gap merged into it. The second gap's refresh takes them.
+func TestL2ManagedStreamDiscardsASnapshotOlderThanASecondGap(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{Expired: true})
+	release := make(chan struct{})
+	m := startManaged(t, ws, release)
+
+	ws.Publish(recoveryChannel, []byte("a"))
+	m.awaitApplied(t, "snapshot 1", "a")
+	ws.DropConnection(recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 2 }, 10*time.Second)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	ws.DropConnection(recoveryChannel)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.reconnects.Load() == 2 }, 10*time.Second)
+	ws.Publish(recoveryChannel, []byte("b"))
+	close(release)
+
+	m.awaitApplied(t, "snapshot 1", "a", "snapshot 3", "b")
+	time.Sleep(200 * time.Millisecond)
+	m.awaitApplied(t, "snapshot 1", "a", "snapshot 3", "b")
+}
+
 // Temporary Centrifugo errors on a reconnect are retried, as Centrifugo's
 // clients do, and the resume recovers.
 func TestL2TemporarySubscribeErrorsOnReconnectAreRetried(t *testing.T) {

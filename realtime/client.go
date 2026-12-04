@@ -1178,7 +1178,8 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) notifyReconnect() {
 // refreshWhileDraining refreshes the snapshot while it keeps applying sub's
 // events, so publications that arrive meanwhile are buffered and merged
 // rather than applied as live duplicates after it. A gap reported during the
-// refresh refreshes again. run owns this refresh: it waits for it on every
+// refresh discards the snapshot in flight, which predates it, and refreshes
+// again. run owns this refresh: it waits for it on every
 // path, so done never closes while one of its callbacks may still run. The
 // wait ends promptly once the stream stops (see the lock order). False when
 // the stream must stop: it stopped, or the refresh failed (fail-closed).
@@ -1223,7 +1224,15 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshWhileDraining(ctx c
 					s.noteErr(event.Err)
 				case EventResumed:
 					s.notifyReconnect()
-					again = again || !event.Recovered
+					if !event.Recovered {
+						// A further gap: the snapshot in flight predates it.
+						// Discard it, and refresh again.
+						s.mu.Lock()
+						s.generation++
+						s.ready = false
+						s.mu.Unlock()
+						again = true
+					}
 				}
 			}
 		}
