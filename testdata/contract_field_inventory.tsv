@@ -450,6 +450,7 @@ pnl.v1.GetProfitAndLossResponse.unrealized_pnl_usd	covered	models.ProfitAndLoss.
 pnl.v1.GetProfitAndLossResponse.volume_usd	covered	models.ProfitAndLoss.VolumeUSD
 pnl.v1.GetProfitAndLossResponse.window_start	covered	models.ProfitAndLoss.WindowStart
 pnl.v1.GetTradingStatisticsRequest.product	covered	ProfitAndLossParams.Product
+pnl.v1.GetTradingStatisticsRequest.range	covered	ProfitAndLossParams.Range
 pnl.v1.GetTradingStatisticsRequest.subaccount_id	covered	ProfitAndLossParams.Account, SubAccountID
 pnl.v1.GetTradingStatisticsRequest.symbol_id	covered	ProfitAndLossParams.Symbol, SymbolID
 pnl.v1.GetTradingStatisticsRequest.window	covered	ProfitAndLossParams.Window
