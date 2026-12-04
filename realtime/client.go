@@ -801,9 +801,12 @@ type SnapshotThenStream[TSnapshot any, TPublication any] struct {
 
 // SnapshotThenStreamConfig configures snapshot-then-stream behavior.
 type SnapshotThenStreamConfig[TSnapshot any, TPublication any] struct {
-	Client                *Client
-	Channel               string
-	Decode                func([]byte) (TPublication, error)
+	Client  *Client
+	Channel string
+	Decode  func([]byte) (TPublication, error)
+	// FetchSnapshot fetches the snapshot. It must return once ctx ends: the
+	// stream ends ctx when it stops or fails, and Start and Close wait for
+	// the fetch in flight.
 	FetchSnapshot         func(context.Context) (TSnapshot, error)
 	ReadPublication       func(TPublication) []TPublication
 	ApplySnapshot         func(TSnapshot, []TPublication)
