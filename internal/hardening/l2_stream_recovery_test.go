@@ -613,13 +613,12 @@ func subscribeBatched(t *testing.T, ws *hardening.CentrifugoHistory, maxQueue in
 	return sub
 }
 
-// awaitResumeUnread waits until the resubscribe was answered, reading nothing
-// meanwhile: the drop marker stays in the queue while the subscription
-// recovers.
-func awaitResumeUnread(t *testing.T, ws *hardening.CentrifugoHistory) {
+// awaitResumeMeasured waits, reading nothing, until the subscription queued an
+// item after the drop marker. It measures its free space after a resubscribe
+// before it queues anything, so that measurement saw just the marker.
+func awaitResumeMeasured(t *testing.T, sub *realtime.Subscription[realtime.Event[[]byte]]) {
 	t.Helper()
-	ws.AwaitSubscribed(t, recoveryChannel)
-	time.Sleep(200 * time.Millisecond)
+	hardening.WaitUntil(t, func() bool { return len(sub.Messages()) >= 2 }, 10*time.Second)
 }
 
 // A recovered set whose items, with the resume marker, need one slot more
@@ -636,7 +635,7 @@ func TestL2RecoveredSetLargerThanTheQueueIsAGap(t *testing.T) {
 	ws.DropConnection(recoveryChannel)
 	ws.Publish(recoveryChannel, []byte("p2"))
 	ws.Publish(recoveryChannel, []byte("p3"))
-	awaitResumeUnread(t, ws)
+	awaitResumeMeasured(t, sub)
 	// The unread drop marker leaves six slots: six recovered items and the
 	// resume marker do not fit.
 	expectEvents(t, sub, "disconnected", "gap")
@@ -660,7 +659,7 @@ func TestL2RecoveredSetThatExactlyFitsTheQueueIsDelivered(t *testing.T) {
 	ws.DropConnection(recoveryChannel)
 	ws.Publish(recoveryChannel, []byte("p2"))
 	ws.Publish(recoveryChannel, []byte("p3"))
-	awaitResumeUnread(t, ws)
+	awaitResumeMeasured(t, sub)
 	// Seven slots: six recovered items and the resume marker fill them.
 	expectEvents(t, sub, "disconnected", "p2", "p2", "p2", "p3", "p3", "p3", "recovered")
 }

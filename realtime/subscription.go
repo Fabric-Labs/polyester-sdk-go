@@ -40,7 +40,8 @@ type Event[T any] struct {
 	// was delivered before it, and none twice. False when the server could
 	// not return them (its history expired, or the stream restarted with a
 	// new epoch), the channel keeps no history, or they did not fit in the
-	// subscription's free queue space: a gap.
+	// subscription's free queue space, which must also hold this marker: a
+	// gap.
 	Recovered bool
 	// Err is set on EventDisconnected: why the connection dropped.
 	Err error

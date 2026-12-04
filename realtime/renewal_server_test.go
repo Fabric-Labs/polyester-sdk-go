@@ -39,11 +39,14 @@ type renewalServer struct {
 	// and decides how the server answers it.
 	onCommand atomic.Pointer[func(kind string) renewalAction]
 
-	mu        sync.Mutex
-	minted    map[string]bool // token -> used
-	conns     []*websocket.Conn
-	connToks  atomic.Int64
-	subToks   atomic.Int64
+	mu       sync.Mutex
+	minted   map[string]bool // token -> used
+	conns    []*websocket.Conn
+	connToks atomic.Int64
+	subToks  atomic.Int64
+	// answered counts the token requests answered to a client still
+	// waiting: one it aborted, as at Close, is not.
+	answered  atomic.Int64
 	accepted  atomic.Int64
 	subscribe atomic.Int64
 	refresh   atomic.Int64
@@ -85,11 +88,11 @@ func newRenewalServer(t *testing.T, cfg renewalServerConfig) *renewalServer {
 		minted:       map[string]bool{},
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /v1/rt/token", func(w http.ResponseWriter, _ *http.Request) {
-		s.serveToken(w, "conn", s.connToks.Add(1))
+	mux.HandleFunc("GET /v1/rt/token", func(w http.ResponseWriter, r *http.Request) {
+		s.serveToken(w, r, "conn", s.connToks.Add(1))
 	})
-	mux.HandleFunc("GET /v1/rt/subscribe", func(w http.ResponseWriter, _ *http.Request) {
-		s.serveToken(w, "sub", s.subToks.Add(1))
+	mux.HandleFunc("GET /v1/rt/subscribe", func(w http.ResponseWriter, r *http.Request) {
+		s.serveToken(w, r, "sub", s.subToks.Add(1))
 	})
 	s.api = httptest.NewServer(mux)
 	t.Cleanup(s.api.Close)
@@ -110,7 +113,14 @@ func newRenewalServer(t *testing.T, cfg renewalServerConfig) *renewalServer {
 	return s
 }
 
-func (s *renewalServer) serveToken(w http.ResponseWriter, kind string, n int64) {
+func (s *renewalServer) serveToken(w http.ResponseWriter, r *http.Request, kind string, n int64) {
+	defer func() {
+		// Checked once answered, as late as the handler can: a request the
+		// client aborted has its context done by then.
+		if r.Context().Err() == nil {
+			s.answered.Add(1)
+		}
+	}()
 	if hook := s.tokenHook.Load(); hook != nil {
 		if status := (*hook)(kind); status != http.StatusOK {
 			w.WriteHeader(status)
