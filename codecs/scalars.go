@@ -178,6 +178,28 @@ func ParseAccountID(value string, label string) (uint64, error) {
 	return IDToInt(value, label)
 }
 
+// AccountIDPrefix starts an account or sub-account ID as REST writes it and
+// as private realtime channel names carry it: "acc_" and the base58 public
+// ID. The SDK takes and returns the bare base58 public ID.
+const AccountIDPrefix = "acc_"
+
+// RESTAccountID writes a canonical base58 account or sub-account public ID
+// as REST and private realtime channel names write it, with AccountIDPrefix.
+func RESTAccountID(publicID string) string {
+	return AccountIDPrefix + publicID
+}
+
+// ParseRESTAccountID reads an account or sub-account ID as REST writes it:
+// AccountIDPrefix and a non-zero canonical base58 public ID. A bare ID, an ID
+// of another kind or a malformed one is refused with *errors.ValidationError.
+func ParseRESTAccountID(value string, label string) (uint64, error) {
+	rest, ok := strings.CutPrefix(value, AccountIDPrefix)
+	if !ok {
+		return 0, &errors.ValidationError{Msg: label + " must be an " + AccountIDPrefix + " account ID"}
+	}
+	return IDToInt(rest, label)
+}
+
 // FormatID encodes a uint64 id as base58.
 func FormatID(value uint64) string {
 	if value == 0 {
