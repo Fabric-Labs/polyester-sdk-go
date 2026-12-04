@@ -87,9 +87,24 @@ func DailyProfitAndLossListFromProto(msg *pnlv1.ListDailyProfitAndLossResponse) 
 			StartEquityUSD:          cloneOptionalString(d.StartEquityUsd),
 			EndEquityUSD:            cloneOptionalString(d.EndEquityUsd),
 			NetFlowUSD:              cloneOptionalString(d.NetFlowUsd),
+
+			ClosedTradeCount:            cloneOptionalUint64(d.ClosedTradeCount),
+			WinningTradeCount:           cloneOptionalUint64(d.WinningTradeCount),
+			UntrackedClosedTradeCount:   cloneOptionalUint64(d.UntrackedClosedTradeCount),
+			PreCoverageClosedTradeCount: cloneOptionalUint64(d.PreCoverageClosedTradeCount),
+			UnvaluedClosedTradeCount:    cloneOptionalUint64(d.UnvaluedClosedTradeCount),
+			WinRatePct:                  cloneOptionalString(d.WinRatePct),
+			MaxDrawdownPct:              cloneOptionalString(d.MaxDrawdownPct),
+			Sharpe:                      cloneOptionalString(d.Sharpe),
+			SharpeDays:                  d.GetSharpeDays(),
 		})
 	}
-	return models.DailyProfitAndLossList{Days: days, NextPageToken: msg.GetNextPageToken(), AsOf: timestampTime(msg.GetAsOf())}
+	return models.DailyProfitAndLossList{
+		Days:             days,
+		NextPageToken:    msg.GetNextPageToken(),
+		AsOf:             timestampTime(msg.GetAsOf()),
+		ClosedTradesAsOf: timestampTime(msg.GetClosedTradesAsOf()),
+	}
 }
 
 // TradingStatisticsFromProto decodes GetTradingStatisticsResponse.
@@ -105,6 +120,27 @@ func TradingStatisticsFromProto(msg *pnlv1.GetTradingStatisticsResponse) models.
 		ReturnPct:      cloneOptionalString(msg.ReturnPct),
 		MaxDrawdownPct: cloneOptionalString(msg.MaxDrawdownPct),
 		Sharpe:         cloneOptionalString(msg.Sharpe),
+		SharpeDays:     msg.GetSharpeDays(),
 		ReturnDays:     msg.GetReturnDays(),
+
+		ClosedTradeCount:            cloneOptionalUint64(msg.ClosedTradeCount),
+		WinningTradeCount:           cloneOptionalUint64(msg.WinningTradeCount),
+		UntrackedClosedTradeCount:   cloneOptionalUint64(msg.UntrackedClosedTradeCount),
+		PreCoverageClosedTradeCount: cloneOptionalUint64(msg.PreCoverageClosedTradeCount),
+		UnvaluedClosedTradeCount:    cloneOptionalUint64(msg.UnvaluedClosedTradeCount),
+		WinRatePct:                  cloneOptionalString(msg.WinRatePct),
+		BestClosedTradePnLUSD:       cloneOptionalString(msg.BestClosedTradePnlUsd),
+		WorstClosedTradePnLUSD:      cloneOptionalString(msg.WorstClosedTradePnlUsd),
+		ClosedTradesAsOf:            timestampTime(msg.GetClosedTradesAsOf()),
+		CoverageStartTime:           timestampTime(msg.GetCoverageStartTime()),
 	}
+}
+
+// cloneOptionalUint64 copies an optional count; nil stays nil, distinct from 0.
+func cloneOptionalUint64(src *uint64) *uint64 {
+	if src == nil {
+		return nil
+	}
+	v := *src
+	return &v
 }

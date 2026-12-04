@@ -10,9 +10,18 @@ import "time"
 //
 // Notices hold the contract's ProfitAndLossNotice values without their
 // prefix: "price_unavailable", "mark_unavailable", "unclassified_transfer",
-// "quantity_shortfall", "equity_unavailable", "flow_unvalued" and
-// "sharpe_insufficient_days"; a value newer than this SDK reads
+// "quantity_shortfall", "equity_unavailable", "flow_unvalued",
+// "sharpe_insufficient_days", "closed_trade_coverage_unavailable" (order
+// history does not cover the period, so the closed-sell figures are
+// omitted) and "closed_trades_pending_publication" (the closed-sell figures
+// await their first publication); a value newer than this SDK reads
 // "unknown(N)". Products read "spot".
+//
+// Closed-sell figures count completed sells: a sell order closes when it
+// fills, or on the day a partly filled one finishes or is canceled. Each
+// count and the win rate is nil when the figures are not available, which is
+// distinct from 0 (no qualifying sells); ClosedTradesAsOf is set exactly
+// when they are.
 
 // ProfitAndLoss is the account's profit and loss over a window, by product
 // and market, with the assets it holds now.
@@ -112,6 +121,35 @@ type DailyProfitAndLoss struct {
 	// NetFlowUSD is deposits and transfers in minus withdrawals and
 	// transfers out, each valued when it settled.
 	NetFlowUSD *string `json:"net_flow_usd,omitempty"`
+	// ClosedTradeCount counts the day's closed sells with a known cost and a
+	// USD value, break-even sells included.
+	ClosedTradeCount *uint64 `json:"closed_trade_count,omitempty"`
+	// WinningTradeCount counts those with a strictly positive profit after
+	// their share of fees.
+	WinningTradeCount *uint64 `json:"winning_trade_count,omitempty"`
+	// UntrackedClosedTradeCount counts completed sells of which every unit
+	// had an unknown cost.
+	UntrackedClosedTradeCount *uint64 `json:"untracked_closed_trade_count,omitempty"`
+	// PreCoverageClosedTradeCount counts completed sells whose earlier orders
+	// precede the available order history.
+	PreCoverageClosedTradeCount *uint64 `json:"pre_coverage_closed_trade_count,omitempty"`
+	// UnvaluedClosedTradeCount counts completed known-cost sells without a
+	// USD price.
+	UnvaluedClosedTradeCount *uint64 `json:"unvalued_closed_trade_count,omitempty"`
+	// WinRatePct is WinningTradeCount as a percentage of ClosedTradeCount
+	// ("75" is 75%); nil when that count is 0 or not available.
+	WinRatePct *string `json:"win_rate_pct,omitempty"`
+	// MaxDrawdownPct is the largest fall in percent of the flow-adjusted
+	// return since the list's first day, through this day's close. Every page
+	// of a list measures from that same first day. Nil before a final close,
+	// before funding, or when equity or net flow is not available.
+	MaxDrawdownPct *string `json:"max_drawdown_pct,omitempty"`
+	// Sharpe is the annualized Sharpe ratio at this day's final close, over
+	// the trailing 30 UTC days from the list's first day on, as for
+	// TradingStatistics.Sharpe.
+	Sharpe *string `json:"sharpe,omitempty"`
+	// SharpeDays counts the usable daily returns of Sharpe's sample, 0 to 30.
+	SharpeDays uint32 `json:"sharpe_days"`
 }
 
 // DailyProfitAndLossList is one page of days, oldest first. Every day of the
@@ -119,16 +157,28 @@ type DailyProfitAndLoss struct {
 type DailyProfitAndLossList struct {
 	Days []DailyProfitAndLoss `json:"days"`
 	// NextPageToken continues the list; empty on the last page.
-	NextPageToken string     `json:"next_page_token"`
-	AsOf          *time.Time `json:"as_of,omitempty"`
+	NextPageToken string `json:"next_page_token"`
+	// AsOf is the time through which the inputs of the latest publication
+	// were observed. A sell closing can advance it even when the amounts stay
+	// the same.
+	AsOf *time.Time `json:"as_of,omitempty"`
+	// ClosedTradesAsOf is the time through which the inputs of the closed-sell
+	// figures were observed, at or before AsOf; nil exactly when those figures
+	// are not available. Sells closed between the two can affect realized PnL
+	// and the win rate differently: show it alongside the win rate.
+	ClosedTradesAsOf *time.Time `json:"closed_trades_as_of,omitempty"`
 }
 
-// TradingStatistics summarizes the account's trading over a window. The
-// trade count, volume, fees and realized PnL cover the window, today
-// included; the return figures cover closed UTC days only, for the whole
-// account whatever symbol and product select.
+// TradingStatistics summarizes the account's trading over a window or an
+// explicit range of UTC days. The trade count, volume, fees, realized PnL and
+// closed-sell figures cover the period, today included; the return figures
+// cover closed UTC days only, for the whole account whatever symbol and
+// product select.
 type TradingStatistics struct {
-	WindowStart    *time.Time `json:"window_start,omitempty"`
+	WindowStart *time.Time `json:"window_start,omitempty"`
+	// AsOf is the time through which the inputs of the latest publication
+	// were observed. A sell closing can advance it even when the amounts stay
+	// the same.
 	AsOf           *time.Time `json:"as_of,omitempty"`
 	TradeCount     uint64     `json:"trade_count"`
 	VolumeUSD      string     `json:"volume_usd"`
@@ -142,9 +192,51 @@ type TradingStatistics struct {
 	// MaxDrawdownPct is the largest fall in percent of the compounded return
 	// from a previous peak, at day closes.
 	MaxDrawdownPct *string `json:"max_drawdown_pct,omitempty"`
-	// Sharpe is the annualized Sharpe ratio of the daily returns, a plain
-	// ratio; nil below 7 daily returns (notice "sharpe_insufficient_days").
+	// Sharpe is the annualized Sharpe ratio of the trailing 30 UTC days
+	// ending at the last final close (a range leaves out the days before its
+	// start): the mean daily return over its sample standard deviation, times
+	// the square root of 365, a plain ratio. Nil below 14 usable daily
+	// returns (notice "sharpe_insufficient_days"), when the returns do not
+	// vary, when equity or flow is not available, and for "today". A fixed
+	// 7-day window can therefore use up to 30 returns.
 	Sharpe *string `json:"sharpe,omitempty"`
-	// ReturnDays counts the daily returns the return figures are based on.
+	// SharpeDays counts the usable daily returns of Sharpe's sample, 0 to 30:
+	// a funded day with a zero return counts, days before the first funding
+	// do not.
+	SharpeDays uint32 `json:"sharpe_days"`
+	// ReturnDays counts the daily returns ReturnPct and MaxDrawdownPct are
+	// based on.
 	ReturnDays uint32 `json:"return_days"`
+	// ClosedTradeCount counts the period's closed sells with a known cost and
+	// a USD value, break-even sells included.
+	ClosedTradeCount *uint64 `json:"closed_trade_count,omitempty"`
+	// WinningTradeCount counts those with a strictly positive profit after
+	// their share of fees.
+	WinningTradeCount *uint64 `json:"winning_trade_count,omitempty"`
+	// UntrackedClosedTradeCount counts completed sells of which every unit
+	// had an unknown cost.
+	UntrackedClosedTradeCount *uint64 `json:"untracked_closed_trade_count,omitempty"`
+	// PreCoverageClosedTradeCount counts completed sells whose earlier orders
+	// precede the available order history.
+	PreCoverageClosedTradeCount *uint64 `json:"pre_coverage_closed_trade_count,omitempty"`
+	// UnvaluedClosedTradeCount counts completed known-cost sells without a
+	// USD price.
+	UnvaluedClosedTradeCount *uint64 `json:"unvalued_closed_trade_count,omitempty"`
+	// WinRatePct is WinningTradeCount as a percentage of ClosedTradeCount
+	// ("75" is 75%); nil when that count is 0 or not available.
+	WinRatePct *string `json:"win_rate_pct,omitempty"`
+	// BestClosedTradePnLUSD and WorstClosedTradePnLUSD are the highest and
+	// lowest realized profit after fees of one qualifying sell, signed; nil
+	// when there was none.
+	BestClosedTradePnLUSD  *string `json:"best_closed_trade_pnl_usd,omitempty"`
+	WorstClosedTradePnLUSD *string `json:"worst_closed_trade_pnl_usd,omitempty"`
+	// ClosedTradesAsOf is the time through which the inputs of the closed-sell
+	// figures were observed, at or before AsOf; nil exactly when those figures
+	// are not available. Sells closed between the two can affect realized PnL
+	// and the win rate differently: show it alongside the win rate.
+	ClosedTradesAsOf *time.Time `json:"closed_trades_as_of,omitempty"`
+	// CoverageStartTime is the earliest time order history covers for the
+	// selected market when the period starts before it; nil for a read of
+	// every market or when the start is not known.
+	CoverageStartTime *time.Time `json:"coverage_start_time,omitempty"`
 }

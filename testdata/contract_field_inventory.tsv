@@ -421,17 +421,26 @@ ledger.read.v1.TransferRow.transfer_code	covered	models.LedgerTransfer.TransferT
 ledger.read.v1.TransferRow.transfer_id	covered	models.LedgerTransfer.TransferID
 ledger.read.v1.TransferRow.ts_ns	covered	models.LedgerTransfer.TsNs
 ledger.read.v1.TransferRow.ts_us	covered	models.LedgerTransfer.Timestamp
+pnl.v1.DailyProfitAndLoss.closed_trade_count	covered	models.DailyProfitAndLoss.ClosedTradeCount
 pnl.v1.DailyProfitAndLoss.day	covered	models.DailyProfitAndLoss.Day
 pnl.v1.DailyProfitAndLoss.end_equity_usd	covered	models.DailyProfitAndLoss.EndEquityUSD
 pnl.v1.DailyProfitAndLoss.fees_usd	covered	models.DailyProfitAndLoss.FeesUSD
+pnl.v1.DailyProfitAndLoss.max_drawdown_pct	covered	models.DailyProfitAndLoss.MaxDrawdownPct
 pnl.v1.DailyProfitAndLoss.net_flow_usd	covered	models.DailyProfitAndLoss.NetFlowUSD
 pnl.v1.DailyProfitAndLoss.notices	covered	models.DailyProfitAndLoss.Notices
 pnl.v1.DailyProfitAndLoss.pnl_usd	covered	models.DailyProfitAndLoss.PnLUSD
+pnl.v1.DailyProfitAndLoss.pre_coverage_closed_trade_count	covered	models.DailyProfitAndLoss.PreCoverageClosedTradeCount
 pnl.v1.DailyProfitAndLoss.realized_pnl_usd	covered	models.DailyProfitAndLoss.RealizedPnLUSD
+pnl.v1.DailyProfitAndLoss.sharpe	covered	models.DailyProfitAndLoss.Sharpe
+pnl.v1.DailyProfitAndLoss.sharpe_days	covered	models.DailyProfitAndLoss.SharpeDays
 pnl.v1.DailyProfitAndLoss.start_equity_usd	covered	models.DailyProfitAndLoss.StartEquityUSD
 pnl.v1.DailyProfitAndLoss.trade_count	covered	models.DailyProfitAndLoss.TradeCount
 pnl.v1.DailyProfitAndLoss.unrealized_pnl_at_close_usd	covered	models.DailyProfitAndLoss.UnrealizedPnLAtCloseUSD
+pnl.v1.DailyProfitAndLoss.untracked_closed_trade_count	covered	models.DailyProfitAndLoss.UntrackedClosedTradeCount
+pnl.v1.DailyProfitAndLoss.unvalued_closed_trade_count	covered	models.DailyProfitAndLoss.UnvaluedClosedTradeCount
 pnl.v1.DailyProfitAndLoss.volume_usd	covered	models.DailyProfitAndLoss.VolumeUSD
+pnl.v1.DailyProfitAndLoss.win_rate_pct	covered	models.DailyProfitAndLoss.WinRatePct
+pnl.v1.DailyProfitAndLoss.winning_trade_count	covered	models.DailyProfitAndLoss.WinningTradeCount
 pnl.v1.GetProfitAndLossRequest.product	covered	ProfitAndLossParams.Product
 pnl.v1.GetProfitAndLossRequest.subaccount_id	covered	ProfitAndLossParams.Account, SubAccountID
 pnl.v1.GetProfitAndLossRequest.symbol_id	covered	ProfitAndLossParams.Symbol, SymbolID
@@ -455,16 +464,27 @@ pnl.v1.GetTradingStatisticsRequest.subaccount_id	covered	ProfitAndLossParams.Acc
 pnl.v1.GetTradingStatisticsRequest.symbol_id	covered	ProfitAndLossParams.Symbol, SymbolID
 pnl.v1.GetTradingStatisticsRequest.window	covered	ProfitAndLossParams.Window
 pnl.v1.GetTradingStatisticsResponse.as_of	covered	models.TradingStatistics.AsOf
+pnl.v1.GetTradingStatisticsResponse.best_closed_trade_pnl_usd	covered	models.TradingStatistics.BestClosedTradePnLUSD
+pnl.v1.GetTradingStatisticsResponse.closed_trade_count	covered	models.TradingStatistics.ClosedTradeCount
+pnl.v1.GetTradingStatisticsResponse.closed_trades_as_of	covered	models.TradingStatistics.ClosedTradesAsOf
+pnl.v1.GetTradingStatisticsResponse.coverage_start_time	covered	models.TradingStatistics.CoverageStartTime
 pnl.v1.GetTradingStatisticsResponse.fees_usd	covered	models.TradingStatistics.FeesUSD
 pnl.v1.GetTradingStatisticsResponse.max_drawdown_pct	covered	models.TradingStatistics.MaxDrawdownPct
 pnl.v1.GetTradingStatisticsResponse.notices	covered	models.TradingStatistics.Notices
+pnl.v1.GetTradingStatisticsResponse.pre_coverage_closed_trade_count	covered	models.TradingStatistics.PreCoverageClosedTradeCount
 pnl.v1.GetTradingStatisticsResponse.realized_pnl_usd	covered	models.TradingStatistics.RealizedPnLUSD
 pnl.v1.GetTradingStatisticsResponse.return_days	covered	models.TradingStatistics.ReturnDays
 pnl.v1.GetTradingStatisticsResponse.return_pct	covered	models.TradingStatistics.ReturnPct
 pnl.v1.GetTradingStatisticsResponse.sharpe	covered	models.TradingStatistics.Sharpe
+pnl.v1.GetTradingStatisticsResponse.sharpe_days	covered	models.TradingStatistics.SharpeDays
 pnl.v1.GetTradingStatisticsResponse.trade_count	covered	models.TradingStatistics.TradeCount
+pnl.v1.GetTradingStatisticsResponse.untracked_closed_trade_count	covered	models.TradingStatistics.UntrackedClosedTradeCount
+pnl.v1.GetTradingStatisticsResponse.unvalued_closed_trade_count	covered	models.TradingStatistics.UnvaluedClosedTradeCount
 pnl.v1.GetTradingStatisticsResponse.volume_usd	covered	models.TradingStatistics.VolumeUSD
+pnl.v1.GetTradingStatisticsResponse.win_rate_pct	covered	models.TradingStatistics.WinRatePct
 pnl.v1.GetTradingStatisticsResponse.window_start	covered	models.TradingStatistics.WindowStart
+pnl.v1.GetTradingStatisticsResponse.winning_trade_count	covered	models.TradingStatistics.WinningTradeCount
+pnl.v1.GetTradingStatisticsResponse.worst_closed_trade_pnl_usd	covered	models.TradingStatistics.WorstClosedTradePnLUSD
 pnl.v1.HoldingProfitAndLoss.asset_id	covered	models.HoldingProfitAndLoss.AssetID
 pnl.v1.HoldingProfitAndLoss.cost_usd	covered	models.HoldingProfitAndLoss.CostUSD
 pnl.v1.HoldingProfitAndLoss.entry_price_usd	covered	models.HoldingProfitAndLoss.EntryPriceUSD
@@ -478,6 +498,7 @@ pnl.v1.ListDailyProfitAndLossRequest.page_token	covered	ListDailyProfitAndLossPa
 pnl.v1.ListDailyProfitAndLossRequest.start_time	covered	ListDailyProfitAndLossParams.StartTime
 pnl.v1.ListDailyProfitAndLossRequest.subaccount_id	covered	ListDailyProfitAndLossParams.Account, SubAccountID
 pnl.v1.ListDailyProfitAndLossResponse.as_of	covered	models.DailyProfitAndLossList.AsOf
+pnl.v1.ListDailyProfitAndLossResponse.closed_trades_as_of	covered	models.DailyProfitAndLossList.ClosedTradesAsOf
 pnl.v1.ListDailyProfitAndLossResponse.days	covered	models.DailyProfitAndLossList.Days
 pnl.v1.ListDailyProfitAndLossResponse.next_page_token	covered	models.DailyProfitAndLossList.NextPageToken
 pnl.v1.MarketProfitAndLoss.fees_usd	covered	models.MarketProfitAndLoss.FeesUSD
