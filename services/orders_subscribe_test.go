@@ -116,7 +116,7 @@ func TestOrdersSubscribeUsesPrivateWebSocket(t *testing.T) {
 	<-serverDone
 	mu.Lock()
 	defer mu.Unlock()
-	if len(channels) != 1 || channels[0] != "private:spot:orders:"+account {
+	if len(channels) != 1 || channels[0] != "private:spot:orders:acc_"+account {
 		t.Fatalf("subscribe token channels %v", channels)
 	}
 }

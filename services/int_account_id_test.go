@@ -249,46 +249,46 @@ func accountSubscribes(rt RealtimeClient, def *string) []accountSubscribe {
 	transfers := NewTransfersService(nil, nil, rt, def)
 	triggers := NewTriggersService(nil, nil, nil, rt, def, nil, nil)
 	return []accountSubscribe{
-		{"ApiKeys.Subscribe", "private:auth:api-keys:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"ApiKeys.Subscribe", "private:auth:api-keys:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(apiKeys.Subscribe(ctx, id))
 		}},
-		{"AddressBook.Subscribe", "private:auth:address-books:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"AddressBook.Subscribe", "private:auth:address-books:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(book.Subscribe(ctx, id))
 		}},
-		{"AddressBook.SubscribeViewInvalidations", "private:auth:address-books:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"AddressBook.SubscribeViewInvalidations", "private:auth:address-books:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(book.SubscribeViewInvalidations(ctx, id))
 		}},
-		{"Balances.Subscribe", "private:ledger:balances:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"Balances.Subscribe", "private:ledger:balances:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(balances.Subscribe(ctx, id))
 		}},
-		{"Lifecycle.SubscribeOpenFlows", "private:chain:lifecycle:flows:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"Lifecycle.SubscribeOpenFlows", "private:chain:lifecycle:flows:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(lifecycle.SubscribeOpenFlows(ctx, id))
 		}},
-		{"Policies.Subscribe", "private:auth:subaccount-policies:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"Policies.Subscribe", "private:auth:subaccount-policies:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(policies.Subscribe(ctx, id))
 		}},
-		{"Policies.SubscribeSubaccountPolicies", "private:auth:subaccount-policies:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"Policies.SubscribeSubaccountPolicies", "private:auth:subaccount-policies:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(policies.SubscribeSubaccountPolicies(ctx, id))
 		}},
-		{"Policies.SubscribeAPIPolicies", "private:auth:api-policies:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"Policies.SubscribeAPIPolicies", "private:auth:api-policies:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(policies.SubscribeAPIPolicies(ctx, id))
 		}},
-		{"SubAccounts.Subscribe", "private:auth:subaccounts:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"SubAccounts.Subscribe", "private:auth:subaccounts:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(subAccounts.Subscribe(ctx, id))
 		}},
-		{"SubAccounts.SubscribeAPIKeys", "private:auth:api-keys:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"SubAccounts.SubscribeAPIKeys", "private:auth:api-keys:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(subAccounts.SubscribeAPIKeys(ctx, id))
 		}},
-		{"Trades.Subscribe", "private:spot:trades:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"Trades.Subscribe", "private:spot:trades:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(trades.Subscribe(ctx, id))
 		}},
-		{"Transfers.Subscribe", "private:ledger:transfers:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"Transfers.Subscribe", "private:ledger:transfers:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(transfers.Subscribe(ctx, id))
 		}},
-		{"Triggers.Subscribe", "private:spot:triggers:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"Triggers.Subscribe", "private:spot:triggers:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(triggers.Subscribe(ctx, id))
 		}},
-		{"Triggers.SubscribeEvents", "private:spot:triggers:events:%s:proto", func(ctx context.Context, id any) (func(), error) {
+		{"Triggers.SubscribeEvents", "private:spot:triggers:events:acc_%s:proto", func(ctx context.Context, id any) (func(), error) {
 			return opened(triggers.SubscribeEvents(ctx, id))
 		}},
 	}
@@ -416,7 +416,7 @@ func TestOrdersSubscribeAddressesTheIntegerAccount(t *testing.T) {
 		}
 		select {
 		case c := <-got:
-			if c.account != tc.account || c.channel != "private:spot:orders:"+codecs.FormatID(tc.account) {
+			if c.account != tc.account || c.channel != "private:spot:orders:acc_"+codecs.FormatID(tc.account) {
 				t.Errorf("%s: subscribed %+v; want account %d", name, c, tc.account)
 			}
 		case <-time.After(5 * time.Second):

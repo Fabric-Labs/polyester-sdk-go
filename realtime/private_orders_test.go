@@ -425,7 +425,7 @@ func TestPrivateOrdersAuthFirstThenBaseChannelSubscribe(t *testing.T) {
 		request.GetToken() != "sub-1" || request.GetCursor() != "" || request.GetId() == "" {
 		t.Fatalf("subscribe %v", request)
 	}
-	wantChannel := "private:spot:orders:" + codecs.FormatID(testAccount)
+	wantChannel := "private:spot:orders:acc_" + codecs.FormatID(testAccount)
 	if got := f.subscribeChannels(); !reflect.DeepEqual(got, []string{wantChannel}) {
 		t.Fatalf("subscribe token channels %v, want %v", got, []string{wantChannel})
 	}
