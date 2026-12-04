@@ -2519,9 +2519,9 @@ type StaticPeg struct {
 	// Signed number of configured price increments added to the reference.
 	// One increment is the pair’s configured price increment in quote units; this count
 	// is not Q9 and does not select occupied price levels. Defaults to zero.
-	OffsetTicks   int64 `protobuf:"varint,2,opt,name=offset_ticks,json=offsetTicks,proto3" json:"offset_ticks,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	OffsetIncrements int64 `protobuf:"varint,2,opt,name=offset_increments,json=offsetIncrements,proto3" json:"offset_increments,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *StaticPeg) Reset() {
@@ -2561,9 +2561,9 @@ func (x *StaticPeg) GetReference() PegReference {
 	return PegReference_PEG_REFERENCE_UNSPECIFIED
 }
 
-func (x *StaticPeg) GetOffsetTicks() int64 {
+func (x *StaticPeg) GetOffsetIncrements() int64 {
 	if x != nil {
-		return x.OffsetTicks
+		return x.OffsetIncrements
 	}
 	return 0
 }
@@ -4091,7 +4091,7 @@ type isTrailingStopPolicy_TrailingDistance interface {
 }
 
 type TrailingStopPolicy_TrailingDistanceTicks struct {
-	// Positive trailing distance as a price delta in 1e-9 quote-unit ticks.
+	// Positive trailing distance in 1e-9 quote units, independent of the pair's tick size.
 	TrailingDistanceTicks int64 `protobuf:"varint,1,opt,name=trailing_distance_ticks,json=trailingDistanceTicks,proto3,oneof"`
 }
 
@@ -6499,10 +6499,10 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"priceTicks\"4\n" +
 	"\bLimitFok\x12(\n" +
 	"\vprice_ticks\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\n" +
-	"priceTicks\"r\n" +
+	"priceTicks\"|\n" +
 	"\tStaticPeg\x12B\n" +
-	"\treference\x18\x01 \x01(\x0e2\x17.orders.v1.PegReferenceB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\treference\x12!\n" +
-	"\foffset_ticks\x18\x02 \x01(\x03R\voffsetTicks\"\xf4\v\n" +
+	"\treference\x18\x01 \x01(\x0e2\x17.orders.v1.PegReferenceB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\treference\x12+\n" +
+	"\x11offset_increments\x18\x02 \x01(\x03R\x10offsetIncrements\"\xf4\v\n" +
 	"\vOrderIntent\x12'\n" +
 	"\tsymbol_id\x18\x01 \x01(\rB\n" +
 	"\xe0A\x02\xbaH\x04*\x02 \x00R\bsymbolId\x123\n" +

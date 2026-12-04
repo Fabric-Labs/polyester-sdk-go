@@ -79,11 +79,11 @@ const (
 	// not carry, such as top-of-book or trade updates, or social signals; it
 	// reads trading volume, which the price history does not include; its
 	// markets have different quote assets; or a market it needs has no
-	// available price history at all. Only bots that trade with market orders,
-	// including exits on watched price levels, are backtested: a bot's first
-	// limit order ends its backtest as NOT_BACKTESTABLE. ExplainStrategy says
-	// so for what is known before a backtest runs: the events, markets and
-	// quote assets the bot reads. A limit order is found only while it runs.
+	// available price history at all. Every order a bot places is
+	// backtested: market and limit orders, exits on watched price levels,
+	// stop-loss, take-profit and trailing stop orders, OCOs and TWAPs.
+	// ExplainStrategy says so before a backtest runs, from the events,
+	// markets and quote assets the bot reads.
 	ErrorCode_NOT_BACKTESTABLE ErrorCode = 16
 	// The caller ran the most behaviour-example runs allowed per minute.
 	// retry_after says when to try again.
@@ -108,10 +108,11 @@ const (
 	ErrorCode_SERVICE_UNAVAILABLE ErrorCode = 21
 	// The funding subaccount is not a subaccount of the caller's main account.
 	ErrorCode_FUNDING_SUBACCOUNT_NOT_FOUND ErrorCode = 22
-	// The bot has already stopped.
+	// The bot has already stopped: it can't be stopped or resumed.
 	ErrorCode_BOT_NOT_RUNNING ErrorCode = 23
-	// The bot is already being stopped with the other stop mode. A bot is
-	// stopped once; its orders can still be cancelled directly.
+	// The bot is being stopped. To StopBot: with the other stop mode; a bot is
+	// stopped once, and its orders can still be cancelled directly. To
+	// ResumeBot: its stop stands, and a bot being stopped is never resumed.
 	ErrorCode_BOT_ALREADY_STOPPING ErrorCode = 24
 	// No strategy of the caller has this ID. Another account's strategy is
 	// reported the same way.
@@ -181,14 +182,21 @@ const (
 	ErrorCode_FUNDING_SOURCE_IS_BOT ErrorCode = 44
 	// The bot may still trade, so its funds can't be returned yet: it is
 	// deploying, running, paused or stopping, or its stop isn't complete.
-	// Retry once the bot reads STOPPED. Shortly after the bot reads STOPPED,
-	// while its access is still being ended, an API-key call can still get
-	// BOT_NOT_STOPPED: retry with the same key and the same idempotency key
-	// after a short backoff.
+	// Retry once the bot reads STOPPED.
 	ErrorCode_BOT_NOT_STOPPED ErrorCode = 45
-	// The bot's subaccount has no available balance to return, or the return
-	// under the idempotency key ended with nothing moved.
-	ErrorCode_NOTHING_TO_RETURN ErrorCode = 46
+	// The bot isn't PAUSED, so there is nothing to resume: it is being
+	// deployed or is running. A bot reads PAUSED only once its pause has been
+	// reported to the service; until then ResumeBot answers this, and a retry
+	// once the bot reads PAUSED resumes it.
+	ErrorCode_BOT_NOT_PAUSED ErrorCode = 46
+	// The funding, or a backtest's starting balances, hold less of the bot's
+	// quote asset than its settings spend, fees included: the total spend
+	// setting's value, or without one the largest per-order spend setting's
+	// value, plus the most an order's fee can hold on the bot's markets,
+	// rounded up. A list without the quote asset holds none of it.
+	// required_funding gives the least amount, and field_path names the
+	// funding or starting balance at fault.
+	ErrorCode_FUNDING_BELOW_SPEND ErrorCode = 47
 )
 
 // Enum value maps for ErrorCode.
@@ -239,7 +247,8 @@ var (
 		43: "REPORT_LIMIT_REACHED",
 		44: "FUNDING_SOURCE_IS_BOT",
 		45: "BOT_NOT_STOPPED",
-		46: "NOTHING_TO_RETURN",
+		46: "BOT_NOT_PAUSED",
+		47: "FUNDING_BELOW_SPEND",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":                 0,
@@ -287,7 +296,8 @@ var (
 		"REPORT_LIMIT_REACHED":              43,
 		"FUNDING_SOURCE_IS_BOT":             44,
 		"BOT_NOT_STOPPED":                   45,
-		"NOTHING_TO_RETURN":                 46,
+		"BOT_NOT_PAUSED":                    46,
+		"FUNDING_BELOW_SPEND":               47,
 	}
 )
 
@@ -339,16 +349,10 @@ const (
 	// it. A window without data for a market that has history elsewhere is
 	// WINDOW_HAS_NO_DATA instead.
 	NotBacktestableReason_NO_REFERENCE_CANDLES NotBacktestableReason = 4
-	// It places limit orders, which are not backtested yet.
-	NotBacktestableReason_PLACES_LIMIT_ORDERS NotBacktestableReason = 5
 	// It reads trading volume, such as a candle's volume or the VWAP
 	// indicator, which the price history a backtest replays does
 	// not include.
 	NotBacktestableReason_READS_VOLUME NotBacktestableReason = 6
-	// It places conditional orders, such as a stop-loss, a take-profit or a
-	// trailing stop, which are not backtested yet. A backtest ends with it at
-	// the bot's first conditional order.
-	NotBacktestableReason_PLACES_TRIGGERS NotBacktestableReason = 7
 )
 
 // Enum value maps for NotBacktestableReason.
@@ -359,9 +363,7 @@ var (
 		2: "READS_SOCIAL_SIGNALS",
 		3: "MIXED_QUOTE_ASSETS",
 		4: "NO_REFERENCE_CANDLES",
-		5: "PLACES_LIMIT_ORDERS",
 		6: "READS_VOLUME",
-		7: "PLACES_TRIGGERS",
 	}
 	NotBacktestableReason_value = map[string]int32{
 		"NOT_BACKTESTABLE_REASON_UNSPECIFIED": 0,
@@ -369,9 +371,7 @@ var (
 		"READS_SOCIAL_SIGNALS":                2,
 		"MIXED_QUOTE_ASSETS":                  3,
 		"NO_REFERENCE_CANDLES":                4,
-		"PLACES_LIMIT_ORDERS":                 5,
 		"READS_VOLUME":                        6,
-		"PLACES_TRIGGERS":                     7,
 	}
 )
 
@@ -777,6 +777,61 @@ func (ReportReason) EnumDescriptor() ([]byte, []int) {
 	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{7}
 }
 
+// Spend is what a setting's amount is, when the bot spends it.
+type SettingField_Spend int32
+
+const (
+	// The setting is not an amount the bot spends.
+	SettingField_SPEND_UNSPECIFIED SettingField_Spend = 0
+	// The amount one order spends, such as an amount per buy. Its maximum
+	// is at most the money card's max_order.
+	SettingField_PER_ORDER SettingField_Spend = 1
+	// The most the bot spends while it runs, such as a total budget. A bot
+	// has at most one, and no per-order default above its default.
+	SettingField_TOTAL SettingField_Spend = 2
+)
+
+// Enum value maps for SettingField_Spend.
+var (
+	SettingField_Spend_name = map[int32]string{
+		0: "SPEND_UNSPECIFIED",
+		1: "PER_ORDER",
+		2: "TOTAL",
+	}
+	SettingField_Spend_value = map[string]int32{
+		"SPEND_UNSPECIFIED": 0,
+		"PER_ORDER":         1,
+		"TOTAL":             2,
+	}
+)
+
+func (x SettingField_Spend) Enum() *SettingField_Spend {
+	p := new(SettingField_Spend)
+	*p = x
+	return p
+}
+
+func (x SettingField_Spend) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SettingField_Spend) Descriptor() protoreflect.EnumDescriptor {
+	return file_strategies_v1_strategies_proto_enumTypes[8].Descriptor()
+}
+
+func (SettingField_Spend) Type() protoreflect.EnumType {
+	return &file_strategies_v1_strategies_proto_enumTypes[8]
+}
+
+func (x SettingField_Spend) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SettingField_Spend.Descriptor instead.
+func (SettingField_Spend) EnumDescriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{21, 0}
+}
+
 // Status is where a backtest is.
 type Backtest_Status int32
 
@@ -792,10 +847,10 @@ const (
 	// Failed: failure says why.
 	Backtest_FAILED Backtest_Status = 4
 	// Ended without a result because the bot cannot be backtested on
-	// candles, for example at its first limit order: not_backtestable_reason
-	// says why. It is not an error, and running it again gives the same
-	// answer. Such a bot can still be proposed and deployed without a
-	// backtest.
+	// candles, for example because it reads trading volume:
+	// not_backtestable_reason says why. It is not an error, and running it
+	// again gives the same answer. Such a bot can still be proposed and
+	// deployed without a backtest.
 	Backtest_NOT_BACKTESTABLE Backtest_Status = 5
 )
 
@@ -830,11 +885,11 @@ func (x Backtest_Status) String() string {
 }
 
 func (Backtest_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[8].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[9].Descriptor()
 }
 
 func (Backtest_Status) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[8]
+	return &file_strategies_v1_strategies_proto_enumTypes[9]
 }
 
 func (x Backtest_Status) Number() protoreflect.EnumNumber {
@@ -887,11 +942,11 @@ func (x ScenarioSummary_Outcome) String() string {
 }
 
 func (ScenarioSummary_Outcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[9].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[10].Descriptor()
 }
 
 func (ScenarioSummary_Outcome) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[9]
+	return &file_strategies_v1_strategies_proto_enumTypes[10]
 }
 
 func (x ScenarioSummary_Outcome) Number() protoreflect.EnumNumber {
@@ -969,11 +1024,11 @@ func (x DeployStatus_State) String() string {
 }
 
 func (DeployStatus_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[10].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[11].Descriptor()
 }
 
 func (DeployStatus_State) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[10]
+	return &file_strategies_v1_strategies_proto_enumTypes[11]
 }
 
 func (x DeployStatus_State) Number() protoreflect.EnumNumber {
@@ -1020,11 +1075,11 @@ func (x DeployWait_Reason) String() string {
 }
 
 func (DeployWait_Reason) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[11].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[12].Descriptor()
 }
 
 func (DeployWait_Reason) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[11]
+	return &file_strategies_v1_strategies_proto_enumTypes[12]
 }
 
 func (x DeployWait_Reason) Number() protoreflect.EnumNumber {
@@ -1056,12 +1111,13 @@ const (
 	// been reported complete to the service; until then the bot reads
 	// STOPPING.
 	Bot_STOPPED Bot_Status = 4
-	// Paused, by itself, after an environment reset, after its calls
-	// failed too many times in a row, because it found one of its own
-	// orders whose placement it hadn't recorded, because a trigger or OCO it
-	// created couldn't be confirmed, or because an order of its was changed
-	// outside it and the replacement couldn't be followed: status_reason
-	// says why. Its orders stay.
+	// Paused by itself, after an environment reset, because it found one of
+	// its own orders whose placement it hadn't recorded, because a trigger or OCO it
+	// created couldn't be confirmed, because an order of its was changed
+	// outside it and the replacement couldn't be followed, because the
+	// exchange reported an update of one of its orders that it couldn't read
+	// reliably, or because it couldn't start: status_reason says why. Its orders stay. ResumeBot runs it
+	// again, StopBot stops it.
 	// Read only once the bot's pause has been reported to the service;
 	// until then a paused bot reads RUNNING. A paused bot that is being
 	// stopped reads STOPPING.
@@ -1099,11 +1155,11 @@ func (x Bot_Status) String() string {
 }
 
 func (Bot_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[12].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[13].Descriptor()
 }
 
 func (Bot_Status) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[12]
+	return &file_strategies_v1_strategies_proto_enumTypes[13]
 }
 
 func (x Bot_Status) Number() protoreflect.EnumNumber {
@@ -1125,27 +1181,37 @@ const (
 	Bot_PAUSE_REASON_UNSPECIFIED Bot_PauseReason = 0
 	// The bot's own code paused it; status_reason carries the bot's message.
 	Bot_BOT_DECIDED Bot_PauseReason = 1
-	// Its calls failed too many times in a row.
-	Bot_FAILURES_IN_A_ROW Bot_PauseReason = 2
 	// The environment was reset, and every bot paused until its user starts
 	// it again.
-	Bot_ENVIRONMENT_RESET Bot_PauseReason = 3
+	Bot_ENVIRONMENT_RESET Bot_PauseReason = 2
 	// The bot found one of its own orders whose placement it hadn't
 	// recorded, for example after a restart, and paused so you can check its
 	// state; status_reason says so.
-	Bot_UNRECORDED_ORDER Bot_PauseReason = 4
+	Bot_UNRECORDED_ORDER Bot_PauseReason = 3
 	// The bot created a trigger or an OCO whose result the exchange could
 	// not confirm, so the bot paused rather than act without knowing whether
 	// it exists; status_reason says so. A stop that keeps the bot's orders
 	// completes, handing it to the subaccount as it may be; a stop that
 	// cancels them waits until its result is known, and the bot reads
 	// STOPPING with this reason meanwhile.
-	Bot_UNCONFIRMED_TRIGGER Bot_PauseReason = 5
+	Bot_UNCONFIRMED_TRIGGER Bot_PauseReason = 4
 	// An order of the bot was changed outside the bot, and its replacement
 	// ended where the bot couldn't follow it, so the bot paused rather than
 	// trade on orders and positions it can't account for; status_reason
 	// says so.
-	Bot_REPLACED_ORDER_UNTRACKED Bot_PauseReason = 6
+	Bot_REPLACED_ORDER_UNTRACKED Bot_PauseReason = 5
+	// The exchange reported an update of one of the bot's orders that the
+	// bot could not read reliably, so the bot paused rather than trade on
+	// orders and positions it can't account for; status_reason says so.
+	Bot_ORDER_UPDATE_UNREADABLE Bot_PauseReason = 6
+	// The bot couldn't start after it was deployed, or couldn't start again
+	// after the platform restarted; status_reason says why. Its code or
+	// manifest couldn't run, and status_reason carries the check's message;
+	// its start-up work ran past its time limit on every try; its runtime
+	// version is no longer supported; or the platform couldn't start it,
+	// for example for lack of capacity.
+	// ResumeBot tries to start it again; StopBot stops it.
+	Bot_START_FAILED Bot_PauseReason = 7
 )
 
 // Enum value maps for Bot_PauseReason.
@@ -1153,20 +1219,22 @@ var (
 	Bot_PauseReason_name = map[int32]string{
 		0: "PAUSE_REASON_UNSPECIFIED",
 		1: "BOT_DECIDED",
-		2: "FAILURES_IN_A_ROW",
-		3: "ENVIRONMENT_RESET",
-		4: "UNRECORDED_ORDER",
-		5: "UNCONFIRMED_TRIGGER",
-		6: "REPLACED_ORDER_UNTRACKED",
+		2: "ENVIRONMENT_RESET",
+		3: "UNRECORDED_ORDER",
+		4: "UNCONFIRMED_TRIGGER",
+		5: "REPLACED_ORDER_UNTRACKED",
+		6: "ORDER_UPDATE_UNREADABLE",
+		7: "START_FAILED",
 	}
 	Bot_PauseReason_value = map[string]int32{
 		"PAUSE_REASON_UNSPECIFIED": 0,
 		"BOT_DECIDED":              1,
-		"FAILURES_IN_A_ROW":        2,
-		"ENVIRONMENT_RESET":        3,
-		"UNRECORDED_ORDER":         4,
-		"UNCONFIRMED_TRIGGER":      5,
-		"REPLACED_ORDER_UNTRACKED": 6,
+		"ENVIRONMENT_RESET":        2,
+		"UNRECORDED_ORDER":         3,
+		"UNCONFIRMED_TRIGGER":      4,
+		"REPLACED_ORDER_UNTRACKED": 5,
+		"ORDER_UPDATE_UNREADABLE":  6,
+		"START_FAILED":             7,
 	}
 )
 
@@ -1181,11 +1249,11 @@ func (x Bot_PauseReason) String() string {
 }
 
 func (Bot_PauseReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[13].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[14].Descriptor()
 }
 
 func (Bot_PauseReason) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[13]
+	return &file_strategies_v1_strategies_proto_enumTypes[14]
 }
 
 func (x Bot_PauseReason) Number() protoreflect.EnumNumber {
@@ -1239,11 +1307,11 @@ func (x FlowNode_Kind) String() string {
 }
 
 func (FlowNode_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[14].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[15].Descriptor()
 }
 
 func (FlowNode_Kind) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[14]
+	return &file_strategies_v1_strategies_proto_enumTypes[15]
 }
 
 func (x FlowNode_Kind) Number() protoreflect.EnumNumber {
@@ -1252,7 +1320,7 @@ func (x FlowNode_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FlowNode_Kind.Descriptor instead.
 func (FlowNode_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{80, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{83, 0}
 }
 
 // State is whether the listing is shown.
@@ -1301,11 +1369,11 @@ func (x StrategyListing_State) String() string {
 }
 
 func (StrategyListing_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[15].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[16].Descriptor()
 }
 
 func (StrategyListing_State) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[15]
+	return &file_strategies_v1_strategies_proto_enumTypes[16]
 }
 
 func (x StrategyListing_State) Number() protoreflect.EnumNumber {
@@ -1314,7 +1382,7 @@ func (x StrategyListing_State) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StrategyListing_State.Descriptor instead.
 func (StrategyListing_State) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{84, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{87, 0}
 }
 
 // SavedBy is how the caller that saved a draft signed in.
@@ -1358,11 +1426,11 @@ func (x StrategyRevision_SavedBy) String() string {
 }
 
 func (StrategyRevision_SavedBy) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[16].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[17].Descriptor()
 }
 
 func (StrategyRevision_SavedBy) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[16]
+	return &file_strategies_v1_strategies_proto_enumTypes[17]
 }
 
 func (x StrategyRevision_SavedBy) Number() protoreflect.EnumNumber {
@@ -1371,7 +1439,7 @@ func (x StrategyRevision_SavedBy) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StrategyRevision_SavedBy.Descriptor instead.
 func (StrategyRevision_SavedBy) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{89, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{92, 0}
 }
 
 // Kind is what a log entry records.
@@ -1415,11 +1483,11 @@ func (x BotLogEntry_Kind) String() string {
 }
 
 func (BotLogEntry_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[17].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[18].Descriptor()
 }
 
 func (BotLogEntry_Kind) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[17]
+	return &file_strategies_v1_strategies_proto_enumTypes[18]
 }
 
 func (x BotLogEntry_Kind) Number() protoreflect.EnumNumber {
@@ -1428,7 +1496,7 @@ func (x BotLogEntry_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BotLogEntry_Kind.Descriptor instead.
 func (BotLogEntry_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{114, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{117, 0}
 }
 
 // BotCapDetail explains BOT_CAP_REACHED.
@@ -1689,7 +1757,7 @@ type ErrorDetail struct {
 	Code ErrorCode `protobuf:"varint,1,opt,name=code,proto3,enum=strategies.v1.ErrorCode" json:"code,omitempty"`
 	// Request field the error is about, as a field path such as
 	// settings[0].value or funding[1].asset. Set only with SETTINGS_INVALID,
-	// FUNDING_INVALID and MANIFEST_TOO_LARGE.
+	// FUNDING_INVALID, FUNDING_BELOW_SPEND and MANIFEST_TOO_LARGE.
 	FieldPath string `protobuf:"bytes,2,opt,name=field_path,json=fieldPath,proto3" json:"field_path,omitempty"`
 	// When the same request may succeed. Set only with
 	// SCENARIO_RUN_LIMIT_REACHED, PUBLISH_LIMIT_REACHED, REPORT_LIMIT_REACHED,
@@ -1715,9 +1783,12 @@ type ErrorDetail struct {
 	// Set only with NOTES_REVISION_CONFLICT.
 	NotesConflict *NotesConflictDetail `protobuf:"bytes,11,opt,name=notes_conflict,json=notesConflict,proto3" json:"notes_conflict,omitempty"`
 	// Set only with LISTING_CAP_REACHED.
-	ListingCap    *ListingCapDetail `protobuf:"bytes,12,opt,name=listing_cap,json=listingCap,proto3" json:"listing_cap,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ListingCap *ListingCapDetail `protobuf:"bytes,12,opt,name=listing_cap,json=listingCap,proto3" json:"listing_cap,omitempty"`
+	// The least funding of the quote asset the settings need, fees included.
+	// Set only with FUNDING_BELOW_SPEND.
+	RequiredFunding *Money `protobuf:"bytes,13,opt,name=required_funding,json=requiredFunding,proto3" json:"required_funding,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ErrorDetail) Reset() {
@@ -1830,6 +1901,13 @@ func (x *ErrorDetail) GetNotesConflict() *NotesConflictDetail {
 func (x *ErrorDetail) GetListingCap() *ListingCapDetail {
 	if x != nil {
 		return x.ListingCap
+	}
+	return nil
+}
+
+func (x *ErrorDetail) GetRequiredFunding() *Money {
+	if x != nil {
+		return x.RequiredFunding
 	}
 	return nil
 }
@@ -2909,9 +2987,9 @@ type MoneyCard struct {
 	MaxOrder *Money `protobuf:"bytes,2,opt,name=max_order,json=maxOrder,proto3" json:"max_order,omitempty"`
 	// Most good-till-cancelled orders the bot may have open at once.
 	MaxOpenGtcOrders uint32 `protobuf:"varint,3,opt,name=max_open_gtc_orders,json=maxOpenGtcOrders,proto3" json:"max_open_gtc_orders,omitempty"`
-	// Loss within one UTC day the manifest declares as the bot's threshold.
-	// Declared only: nothing pauses or stops a bot on it yet. Unset when the
-	// manifest declares none.
+	// Historical daily-loss threshold declared by an earlier saved version.
+	// Daily-loss protection is unavailable. A manifest declaring this field
+	// fails validation and must be edited before a new deployment.
 	DailyLossThreshold *Money `protobuf:"bytes,4,opt,name=daily_loss_threshold,json=dailyLossThreshold,proto3" json:"daily_loss_threshold,omitempty"`
 	// Markets the bot trades, for example BTC-USDT.
 	Markets []string `protobuf:"bytes,5,rep,name=markets,proto3" json:"markets,omitempty"`
@@ -3011,7 +3089,11 @@ type SettingField struct {
 	// Smallest allowed value. Empty when unbounded.
 	Minimum string `protobuf:"bytes,6,opt,name=minimum,proto3" json:"minimum,omitempty"`
 	// Largest allowed value. Empty when unbounded.
-	Maximum       string `protobuf:"bytes,7,opt,name=maximum,proto3" json:"maximum,omitempty"`
+	Maximum string `protobuf:"bytes,7,opt,name=maximum,proto3" json:"maximum,omitempty"`
+	// Whether the bot spends this amount, per order or in total. Set only on
+	// quote settings, which then have a minimum above 0, and a per-order one
+	// a maximum. SPEND_UNSPECIFIED for a setting the bot doesn't spend.
+	Spend         SettingField_Spend `protobuf:"varint,8,opt,name=spend,proto3,enum=strategies.v1.SettingField_Spend" json:"spend,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3093,6 +3175,13 @@ func (x *SettingField) GetMaximum() string {
 		return x.Maximum
 	}
 	return ""
+}
+
+func (x *SettingField) GetSpend() SettingField_Spend {
+	if x != nil {
+		return x.Spend
+	}
+	return SettingField_SPEND_UNSPECIFIED
 }
 
 // VersionValidation is a version's check result: whether the bot is valid,
@@ -4212,8 +4301,20 @@ type Backtest struct {
 	// Why the bot cannot be backtested. Set only when status is
 	// NOT_BACKTESTABLE.
 	NotBacktestableReason NotBacktestableReason `protobuf:"varint,10,opt,name=not_backtestable_reason,json=notBacktestableReason,proto3,enum=strategies.v1.NotBacktestableReason" json:"not_backtestable_reason,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// The settings the backtest was started with, as resolved when it was
+	// started: every setting of the version's settings form, in form order,
+	// with its default where the request left it out, each decimal in
+	// canonical form, without leading zeros or trailing fractional zeros. Set
+	// whatever the status. Only a DONE backtest tested them: whether a deploy's
+	// settings were tested is ExplainStrategyResponse.backtest. Each value
+	// carries name and value only.
+	Settings []*SettingValue `protobuf:"bytes,11,rep,name=settings,proto3" json:"settings,omitempty"`
+	// The simulated account's starting balances, as resolved when the
+	// backtest was started: one per asset, sorted by asset, each amount in
+	// canonical form. Set whatever the status.
+	InitialBalances []*Money `protobuf:"bytes,12,rep,name=initial_balances,json=initialBalances,proto3" json:"initial_balances,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Backtest) Reset() {
@@ -4316,6 +4417,20 @@ func (x *Backtest) GetNotBacktestableReason() NotBacktestableReason {
 	return NotBacktestableReason_NOT_BACKTESTABLE_REASON_UNSPECIFIED
 }
 
+func (x *Backtest) GetSettings() []*SettingValue {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *Backtest) GetInitialBalances() []*Money {
+	if x != nil {
+		return x.InitialBalances
+	}
+	return nil
+}
+
 // StartBacktestRequest starts a backtest of a version.
 //
 // A retry is bound by idempotency_key: the same key and request return the
@@ -4340,7 +4455,8 @@ func (x *Backtest) GetNotBacktestableReason() NotBacktestableReason {
 //   - effective settings: every setting of the version's settings form, by
 //     name, with its default value where the request leaves it out;
 //   - effective initial balances: initial_balances, or when it is empty,
-//     1,000 of the bot's quote asset; one per asset, sorted by asset;
+//     1,000 of the bot's quote asset, or the funding its settings require when
+//     that is more (see initial_balances); one per asset, sorted by asset;
 //   - every decimal in its canonical form, without leading zeros or trailing
 //     fractional zeros, so "50", "50.0" and "050" are the same amount.
 type StartBacktestRequest struct {
@@ -4362,7 +4478,11 @@ type StartBacktestRequest struct {
 	// alone 104, and on an hourly series with an hourly schedule 208, though
 	// either of those alone keeps 365 days. Only those calls are sized: calls
 	// the bot gets from its orders and price levels can still take a backtest
-	// past its calls, as can a bot too busy for even one day.
+	// past its calls, as can a bot too busy for even one day. Unset also keeps
+	// the candles the backtest reads within its 2,000,000, each candle series
+	// keeping 10,000 for its warm-up: a bot called more often than hourly, by
+	// its schedule or on minute candles, fills on minute candles, so on eight
+	// markets a 30-minute schedule gets 166 days.
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// End of the window, exclusive, floored to a whole second. Unset means the
 	// end of that longest window.
@@ -4372,11 +4492,14 @@ type StartBacktestRequest struct {
 	Settings []*SettingValue `protobuf:"bytes,4,rep,name=settings,proto3" json:"settings,omitempty"`
 	// Starting balances of the simulated account, one per asset of the bot's
 	// markets, each amount more than 0: a zero or negative amount is
-	// FUNDING_INVALID. Empty, whether left out or sent as an empty list, means
-	// 1,000 of the bot's quote asset, for example 1000 USDT, whatever its
-	// settings, such as a budget that is the amount of each buy. Part of the
-	// backtest's identity: the same run with other balances is another
-	// backtest.
+	// FUNDING_INVALID. When the settings spend (SettingField.spend), the quote
+	// asset's balance must be at least the funding a deploy of them requires
+	// (ExplainStrategyResponse.required_funding), or it is
+	// FUNDING_BELOW_SPEND; balances without the quote asset hold none of it.
+	// Empty, whether left out or sent as an empty list, means 1,000 of the
+	// bot's quote asset, for example 1000 USDT, or that required funding when
+	// it is more. Part of the backtest's identity: the same run with other
+	// balances is another backtest.
 	InitialBalances []*Money `protobuf:"bytes,5,rep,name=initial_balances,json=initialBalances,proto3" json:"initial_balances,omitempty"`
 	// Client-chosen key, unique per caller, that makes the call idempotent: the
 	// same key and request return the backtest the first call started; another
@@ -4877,11 +5000,16 @@ func (x *BacktestSummary) GetAttempts() uint32 {
 	return 0
 }
 
-// ExplainStrategyRequest asks for the review summary of a version.
+// ExplainStrategyRequest asks for the review summary of a version with
+// given settings.
 type ExplainStrategyRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Version to explain.
-	VersionId     string `protobuf:"bytes,1,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	VersionId string `protobuf:"bytes,1,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	// Values for the version's settings form, at most 64, each setting once,
+	// checked as ProposeDeploy checks them. Settings left out take their
+	// default value, so an empty list explains the default settings.
+	Settings      []*SettingValue `protobuf:"bytes,2,rep,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4923,6 +5051,13 @@ func (x *ExplainStrategyRequest) GetVersionId() string {
 	return ""
 }
 
+func (x *ExplainStrategyRequest) GetSettings() []*SettingValue {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
 // ExplainStrategyResponse is what a user reviews before deploying a version.
 // It is built from the manifest and the recorded results alone, so it states
 // exactly what the user approves.
@@ -4936,9 +5071,13 @@ type ExplainStrategyResponse struct {
 	Settings []*SettingField `protobuf:"bytes,3,rep,name=settings,proto3" json:"settings,omitempty"`
 	// Each behaviour example and its last result, in manifest order.
 	Scenarios []*ScenarioSummary `protobuf:"bytes,4,rep,name=scenarios,proto3" json:"scenarios,omitempty"`
-	// The latest eligible completed backtest with the default settings: the
-	// caller's own, finished and within retention. Omitted when there is none;
-	// backtest_absent_reason then says why.
+	// The latest eligible completed backtest with exactly the effective
+	// settings: the caller's own, of this version, finished and within
+	// retention, whose settings equal effective_settings name for name, each
+	// decimal compared in canonical form. Its starting balances are not part
+	// of the match. It is the backtest ProposeDeploy attaches to a proposal of
+	// these settings. Omitted when there is none; backtest_absent_reason then
+	// says why.
 	Backtest *BacktestSummary `protobuf:"bytes,5,opt,name=backtest,proto3" json:"backtest,omitempty"`
 	// Why there is no backtest, for example that the bot cannot be backtested
 	// on candles. Empty when backtest is set.
@@ -4948,9 +5087,23 @@ type ExplainStrategyResponse struct {
 	Warnings []string `protobuf:"bytes,7,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	// What the bot does not do, for example "stopping the bot does not sell its
 	// holdings".
-	Limitations   []string `protobuf:"bytes,8,rep,name=limitations,proto3" json:"limitations,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Limitations []string `protobuf:"bytes,8,rep,name=limitations,proto3" json:"limitations,omitempty"`
+	// The effective settings explained: every setting of the settings form, in
+	// form order, with its default where the request left it out, each decimal
+	// in canonical form. backtest is the backtest of these settings. Each value
+	// carries name and value only. Empty when a setting has neither a value nor
+	// a default: such settings match no backtest.
+	EffectiveSettings []*SettingValue `protobuf:"bytes,9,rep,name=effective_settings,json=effectiveSettings,proto3" json:"effective_settings,omitempty"`
+	// The least funding of the quote asset the effective settings need: the
+	// total spend setting's value, or without one the largest per-order spend
+	// setting's value (SettingField.spend), plus the most an order's fee can
+	// hold on the bot's markets, rounded up to the quote asset's decimals.
+	// A limit buy holds its value plus that fee, so the funding covers it.
+	// ProposeDeploy refuses less as FUNDING_BELOW_SPEND. Unset when no
+	// setting is a spend, or when a setting has neither a value nor a default.
+	RequiredFunding *Money `protobuf:"bytes,10,opt,name=required_funding,json=requiredFunding,proto3" json:"required_funding,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ExplainStrategyResponse) Reset() {
@@ -5035,6 +5188,20 @@ func (x *ExplainStrategyResponse) GetWarnings() []string {
 func (x *ExplainStrategyResponse) GetLimitations() []string {
 	if x != nil {
 		return x.Limitations
+	}
+	return nil
+}
+
+func (x *ExplainStrategyResponse) GetEffectiveSettings() []*SettingValue {
+	if x != nil {
+		return x.EffectiveSettings
+	}
+	return nil
+}
+
+func (x *ExplainStrategyResponse) GetRequiredFunding() *Money {
+	if x != nil {
+		return x.RequiredFunding
 	}
 	return nil
 }
@@ -5153,8 +5320,12 @@ type DeployProposalSummary struct {
 	// Why the bot was not backtested, when it cannot be: the deploy page tells
 	// the user before they approve. Unset when backtest is set.
 	NotBacktestableReason NotBacktestableReason `protobuf:"varint,11,opt,name=not_backtestable_reason,json=notBacktestableReason,proto3,enum=strategies.v1.NotBacktestableReason" json:"not_backtestable_reason,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// The least funding of the quote asset the proposal's settings need, as
+	// ExplainStrategy computes it; the proposal's funding covers it. Unset when
+	// no setting is a spend.
+	RequiredFunding *Money `protobuf:"bytes,12,opt,name=required_funding,json=requiredFunding,proto3" json:"required_funding,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DeployProposalSummary) Reset() {
@@ -5262,6 +5433,13 @@ func (x *DeployProposalSummary) GetNotBacktestableReason() NotBacktestableReason
 		return x.NotBacktestableReason
 	}
 	return NotBacktestableReason_NOT_BACKTESTABLE_REASON_UNSPECIFIED
+}
+
+func (x *DeployProposalSummary) GetRequiredFunding() *Money {
+	if x != nil {
+		return x.RequiredFunding
+	}
+	return nil
 }
 
 // ProposeDeployRequest records a deploy proposal. It never deploys.
@@ -5382,7 +5560,7 @@ type ProposeDeployResponse struct {
 	ProposalId uint64 `protobuf:"fixed64,1,opt,name=proposal_id,json=proposalId,proto3" json:"proposal_id,omitempty"`
 	// The website page where the user reviews the proposal and deploys it.
 	// Its path names the proposal by its public ID in base58, as the website
-	// shows every ID, for example https://…/bots/deploy/<base58 proposal ID>.
+	// shows every ID, for example /bots/deploy/prop_2L.
 	DeployUrl string `protobuf:"bytes,2,opt,name=deploy_url,json=deployUrl,proto3" json:"deploy_url,omitempty"`
 	// What the proposal binds.
 	Summary *DeployProposalSummary `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
@@ -6075,11 +6253,16 @@ type Bot struct {
 	Funding *BotFunding `protobuf:"bytes,12,opt,name=funding,proto3" json:"funding,omitempty"`
 	// Share of the time since the bot was first deployed during which it was
 	// running, as an exact decimal from 0 to 1 rounded to 6 decimal places,
-	// for example "0.9875". A bot runs from each start to the stop the user
-	// recorded; time it spent paused counts as running. Empty before the bot
-	// first starts.
+	// for example "0.9875". Each deployment of the bot runs from the moment its
+	// start completes and the bot first runs, never from a start that failed
+	// before it ran, until the stop the user recorded. Time it spent paused
+	// after it ran counts as running. A bot whose start failed before it ever
+	// ran has run for no time and reads "0". Empty before the bot first starts.
 	UptimeRatio string `protobuf:"bytes,13,opt,name=uptime_ratio,json=uptimeRatio,proto3" json:"uptime_ratio,omitempty"`
-	// When the bot last started running. Set only while it is RUNNING.
+	// When the bot started running: the moment its current deployment's start
+	// completed and it first ran. After a failed start that a later start
+	// fixed, it is that later start, not the failed one. Set only while it is
+	// RUNNING.
 	RunningSince *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=running_since,json=runningSince,proto3" json:"running_since,omitempty"`
 	// Why the bot paused. Set only with PAUSED, which is read only once the
 	// bot's pause has been reported to the service, and with STOPPING while
@@ -6903,6 +7086,114 @@ func (x *StopBotResponse) GetMode() StopMode {
 	return StopMode_STOP_UNSPECIFIED
 }
 
+// ResumeBotRequest resumes one paused bot.
+type ResumeBotRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public bot ID.
+	BotId uint64 `protobuf:"fixed64,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	// Client-chosen key, unique per caller, that makes the call idempotent: the
+	// same key and request return the same resume, of the bot's run and pause
+	// the first call resumed, with the bot's status as it stands now, and never
+	// resume the bot a second time; another request with the same key, a
+	// StopBot's included, is IDEMPOTENCY_CONFLICT. Required.
+	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ResumeBotRequest) Reset() {
+	*x = ResumeBotRequest{}
+	mi := &file_strategies_v1_strategies_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResumeBotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResumeBotRequest) ProtoMessage() {}
+
+func (x *ResumeBotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_strategies_v1_strategies_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResumeBotRequest.ProtoReflect.Descriptor instead.
+func (*ResumeBotRequest) Descriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *ResumeBotRequest) GetBotId() uint64 {
+	if x != nil {
+		return x.BotId
+	}
+	return 0
+}
+
+func (x *ResumeBotRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+// ResumeBotResponse is the resumed bot.
+type ResumeBotResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The resumed bot: its ID, name, subaccount, version, creation time and
+	// status. It reads PAUSED until the bot's resumption has been reported to
+	// the service, and RUNNING after; STOPPING or STOPPED once a stop
+	// followed. GetBot reads the rest of the bot.
+	Bot           *Bot `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResumeBotResponse) Reset() {
+	*x = ResumeBotResponse{}
+	mi := &file_strategies_v1_strategies_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResumeBotResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResumeBotResponse) ProtoMessage() {}
+
+func (x *ResumeBotResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_strategies_v1_strategies_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResumeBotResponse.ProtoReflect.Descriptor instead.
+func (*ResumeBotResponse) Descriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *ResumeBotResponse) GetBot() *Bot {
+	if x != nil {
+		return x.Bot
+	}
+	return nil
+}
+
 // BotFundsReturn is one return of a stopped bot's available balances to its
 // owner's main account.
 type BotFundsReturn struct {
@@ -6933,7 +7224,7 @@ type BotFundsReturn struct {
 
 func (x *BotFundsReturn) Reset() {
 	*x = BotFundsReturn{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[68]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6945,7 +7236,7 @@ func (x *BotFundsReturn) String() string {
 func (*BotFundsReturn) ProtoMessage() {}
 
 func (x *BotFundsReturn) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[68]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6958,7 +7249,7 @@ func (x *BotFundsReturn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BotFundsReturn.ProtoReflect.Descriptor instead.
 func (*BotFundsReturn) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{68}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *BotFundsReturn) GetReturnId() uint64 {
@@ -7017,7 +7308,7 @@ type ReturnBotFundsRequest struct {
 	// Public bot ID. The bot must belong to the caller's main account.
 	BotId uint64 `protobuf:"fixed64,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
 	// Client-chosen key, unique per caller, that makes the call idempotent: the
-	// same key and bot return the same return, as it stands now, and never
+	// same key and bot return the same processing receipt and never
 	// start a second one; the same key for another bot is
 	// IDEMPOTENCY_CONFLICT. Required.
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
@@ -7027,7 +7318,7 @@ type ReturnBotFundsRequest struct {
 
 func (x *ReturnBotFundsRequest) Reset() {
 	*x = ReturnBotFundsRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[69]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7039,7 +7330,7 @@ func (x *ReturnBotFundsRequest) String() string {
 func (*ReturnBotFundsRequest) ProtoMessage() {}
 
 func (x *ReturnBotFundsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[69]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7052,7 +7343,7 @@ func (x *ReturnBotFundsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReturnBotFundsRequest.ProtoReflect.Descriptor instead.
 func (*ReturnBotFundsRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{69}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ReturnBotFundsRequest) GetBotId() uint64 {
@@ -7072,8 +7363,8 @@ func (x *ReturnBotFundsRequest) GetIdempotencyKey() string {
 // ReturnBotFundsResponse is the return the call started or joined.
 type ReturnBotFundsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The return. It reads RETURN_PROCESSING while anything stays on the bot's
-	// subaccount, then RETURN_COMPLETED.
+	// Receipt issued when the request was recorded, with RETURN_PROCESSING
+	// and a return_id. Read the current outcome with GetBotFundsReturn.
 	FundsReturn   *BotFundsReturn `protobuf:"bytes,1,opt,name=funds_return,json=fundsReturn,proto3" json:"funds_return,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7081,7 +7372,7 @@ type ReturnBotFundsResponse struct {
 
 func (x *ReturnBotFundsResponse) Reset() {
 	*x = ReturnBotFundsResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[70]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7093,7 +7384,7 @@ func (x *ReturnBotFundsResponse) String() string {
 func (*ReturnBotFundsResponse) ProtoMessage() {}
 
 func (x *ReturnBotFundsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[70]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7106,7 +7397,7 @@ func (x *ReturnBotFundsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReturnBotFundsResponse.ProtoReflect.Descriptor instead.
 func (*ReturnBotFundsResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{70}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ReturnBotFundsResponse) GetFundsReturn() *BotFundsReturn {
@@ -7122,8 +7413,11 @@ type GetBotFundsReturnRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public return ID, as ReturnBotFunds answered it.
 	ReturnId uint64 `protobuf:"fixed64,1,opt,name=return_id,json=returnId,proto3" json:"return_id,omitempty"`
-	// Public bot ID: reads the bot's latest return, the one requested last,
-	// such as to show it again after a page reload.
+	// Public bot ID: reads the bot's latest return that has started, the one
+	// requested last, such as to show it again after a page reload. A return
+	// that hasn't started yet, usually for a few seconds after ReturnBotFunds
+	// answers it, or that ended with nothing to return before it started, is
+	// skipped: read it by its return_id.
 	BotId         uint64 `protobuf:"fixed64,2,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7131,7 +7425,7 @@ type GetBotFundsReturnRequest struct {
 
 func (x *GetBotFundsReturnRequest) Reset() {
 	*x = GetBotFundsReturnRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[71]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7143,7 +7437,7 @@ func (x *GetBotFundsReturnRequest) String() string {
 func (*GetBotFundsReturnRequest) ProtoMessage() {}
 
 func (x *GetBotFundsReturnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[71]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7156,7 +7450,7 @@ func (x *GetBotFundsReturnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBotFundsReturnRequest.ProtoReflect.Descriptor instead.
 func (*GetBotFundsReturnRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{71}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *GetBotFundsReturnRequest) GetReturnId() uint64 {
@@ -7184,7 +7478,7 @@ type GetBotFundsReturnResponse struct {
 
 func (x *GetBotFundsReturnResponse) Reset() {
 	*x = GetBotFundsReturnResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[72]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7196,7 +7490,7 @@ func (x *GetBotFundsReturnResponse) String() string {
 func (*GetBotFundsReturnResponse) ProtoMessage() {}
 
 func (x *GetBotFundsReturnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[72]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7209,7 +7503,7 @@ func (x *GetBotFundsReturnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBotFundsReturnResponse.ProtoReflect.Descriptor instead.
 func (*GetBotFundsReturnResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{72}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *GetBotFundsReturnResponse) GetFundsReturn() *BotFundsReturn {
@@ -7239,14 +7533,19 @@ type GetBotResponse struct {
 	// the service, up to about a minute after the bot made it.
 	Decisions []*BotDecision `protobuf:"bytes,6,rep,name=decisions,proto3" json:"decisions,omitempty"`
 	// Its last errors, newest first, from the run it is on now: at most 20.
-	Errors        []*BotError `protobuf:"bytes,7,rep,name=errors,proto3" json:"errors,omitempty"`
+	Errors []*BotError `protobuf:"bytes,7,rep,name=errors,proto3" json:"errors,omitempty"`
+	// The version of the bot as this response shows it. It grows with each
+	// change of the bot, decisions and errors included, and never repeats:
+	// a BotUpdate on the bot's private channel at a higher version is newer
+	// than this response, one at the same or a lower version is not.
+	Version       uint64 `protobuf:"varint,8,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetBotResponse) Reset() {
 	*x = GetBotResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[73]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7258,7 +7557,7 @@ func (x *GetBotResponse) String() string {
 func (*GetBotResponse) ProtoMessage() {}
 
 func (x *GetBotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[73]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7271,7 +7570,7 @@ func (x *GetBotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBotResponse.ProtoReflect.Descriptor instead.
 func (*GetBotResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{73}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *GetBotResponse) GetBot() *Bot {
@@ -7309,6 +7608,96 @@ func (x *GetBotResponse) GetErrors() []*BotError {
 	return nil
 }
 
+func (x *GetBotResponse) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+// BotUpdate is a bot as GetBot shows it, sent on the bot's private channel
+// each time it changes. Each update is the whole of what it carries, not a
+// change to apply: keep the one with the highest version, GetBot's version
+// included, and ignore one at the same or a lower version. The channel is
+// per subaccount, and a later bot can take the subaccount over: an update
+// for another bot_id is not about the bot shown.
+type BotUpdate struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The bot, as GetBotResponse.bot.
+	Bot *Bot `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
+	// Its last decisions, newest first, from the run it is on now: at most 20,
+	// fewer when they are large, as GetBotResponse.decisions, but without
+	// their logs, which are always empty here. A higher version can mean new
+	// log lines: read them with ListBotLogs.
+	Decisions []*BotDecision `protobuf:"bytes,2,rep,name=decisions,proto3" json:"decisions,omitempty"`
+	// Its last errors, newest first, from the run it is on now: at most 20,
+	// as GetBotResponse.errors.
+	Errors []*BotError `protobuf:"bytes,3,rep,name=errors,proto3" json:"errors,omitempty"`
+	// The bot's version, as GetBotResponse.version: it grows with each change
+	// and never repeats.
+	Version       uint64 `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotUpdate) Reset() {
+	*x = BotUpdate{}
+	mi := &file_strategies_v1_strategies_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotUpdate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotUpdate) ProtoMessage() {}
+
+func (x *BotUpdate) ProtoReflect() protoreflect.Message {
+	mi := &file_strategies_v1_strategies_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotUpdate.ProtoReflect.Descriptor instead.
+func (*BotUpdate) Descriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *BotUpdate) GetBot() *Bot {
+	if x != nil {
+		return x.Bot
+	}
+	return nil
+}
+
+func (x *BotUpdate) GetDecisions() []*BotDecision {
+	if x != nil {
+		return x.Decisions
+	}
+	return nil
+}
+
+func (x *BotUpdate) GetErrors() []*BotError {
+	if x != nil {
+		return x.Errors
+	}
+	return nil
+}
+
+func (x *BotUpdate) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
 // ListBotVersionsRequest lists the versions one bot of the caller ran.
 type ListBotVersionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -7326,7 +7715,7 @@ type ListBotVersionsRequest struct {
 
 func (x *ListBotVersionsRequest) Reset() {
 	*x = ListBotVersionsRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[74]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7338,7 +7727,7 @@ func (x *ListBotVersionsRequest) String() string {
 func (*ListBotVersionsRequest) ProtoMessage() {}
 
 func (x *ListBotVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[74]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7351,7 +7740,7 @@ func (x *ListBotVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBotVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListBotVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{74}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ListBotVersionsRequest) GetBotId() uint64 {
@@ -7404,7 +7793,7 @@ type BotVersion struct {
 
 func (x *BotVersion) Reset() {
 	*x = BotVersion{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[75]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7416,7 +7805,7 @@ func (x *BotVersion) String() string {
 func (*BotVersion) ProtoMessage() {}
 
 func (x *BotVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[75]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7429,7 +7818,7 @@ func (x *BotVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BotVersion.ProtoReflect.Descriptor instead.
 func (*BotVersion) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{75}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *BotVersion) GetVersionId() string {
@@ -7495,7 +7884,7 @@ type ListBotVersionsResponse struct {
 
 func (x *ListBotVersionsResponse) Reset() {
 	*x = ListBotVersionsResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[76]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7507,7 +7896,7 @@ func (x *ListBotVersionsResponse) String() string {
 func (*ListBotVersionsResponse) ProtoMessage() {}
 
 func (x *ListBotVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[76]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7520,7 +7909,7 @@ func (x *ListBotVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBotVersionsResponse.ProtoReflect.Descriptor instead.
 func (*ListBotVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{76}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *ListBotVersionsResponse) GetVersions() []*BotVersion {
@@ -7548,7 +7937,7 @@ type GetStrategyVersionRequest struct {
 
 func (x *GetStrategyVersionRequest) Reset() {
 	*x = GetStrategyVersionRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[77]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7560,7 +7949,7 @@ func (x *GetStrategyVersionRequest) String() string {
 func (*GetStrategyVersionRequest) ProtoMessage() {}
 
 func (x *GetStrategyVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[77]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7573,7 +7962,7 @@ func (x *GetStrategyVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStrategyVersionRequest.ProtoReflect.Descriptor instead.
 func (*GetStrategyVersionRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{77}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *GetStrategyVersionRequest) GetVersionId() string {
@@ -7619,7 +8008,7 @@ type GetStrategyVersionResponse struct {
 
 func (x *GetStrategyVersionResponse) Reset() {
 	*x = GetStrategyVersionResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[78]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7631,7 +8020,7 @@ func (x *GetStrategyVersionResponse) String() string {
 func (*GetStrategyVersionResponse) ProtoMessage() {}
 
 func (x *GetStrategyVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[78]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7644,7 +8033,7 @@ func (x *GetStrategyVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStrategyVersionResponse.ProtoReflect.Descriptor instead.
 func (*GetStrategyVersionResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{78}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *GetStrategyVersionResponse) GetVersionId() string {
@@ -7738,7 +8127,7 @@ type StrategyFlow struct {
 
 func (x *StrategyFlow) Reset() {
 	*x = StrategyFlow{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[79]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7750,7 +8139,7 @@ func (x *StrategyFlow) String() string {
 func (*StrategyFlow) ProtoMessage() {}
 
 func (x *StrategyFlow) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[79]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7763,7 +8152,7 @@ func (x *StrategyFlow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyFlow.ProtoReflect.Descriptor instead.
 func (*StrategyFlow) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{79}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *StrategyFlow) GetNodes() []*FlowNode {
@@ -7823,7 +8212,7 @@ type FlowNode struct {
 
 func (x *FlowNode) Reset() {
 	*x = FlowNode{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[80]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7835,7 +8224,7 @@ func (x *FlowNode) String() string {
 func (*FlowNode) ProtoMessage() {}
 
 func (x *FlowNode) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[80]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7848,7 +8237,7 @@ func (x *FlowNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowNode.ProtoReflect.Descriptor instead.
 func (*FlowNode) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{80}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *FlowNode) GetNodeId() string {
@@ -7915,7 +8304,7 @@ type FlowEdge struct {
 
 func (x *FlowEdge) Reset() {
 	*x = FlowEdge{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[81]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7927,7 +8316,7 @@ func (x *FlowEdge) String() string {
 func (*FlowEdge) ProtoMessage() {}
 
 func (x *FlowEdge) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[81]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7940,7 +8329,7 @@ func (x *FlowEdge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowEdge.ProtoReflect.Descriptor instead.
 func (*FlowEdge) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{81}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *FlowEdge) GetFromNodeId() string {
@@ -7978,7 +8367,7 @@ type SourceSpan struct {
 
 func (x *SourceSpan) Reset() {
 	*x = SourceSpan{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[82]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7990,7 +8379,7 @@ func (x *SourceSpan) String() string {
 func (*SourceSpan) ProtoMessage() {}
 
 func (x *SourceSpan) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[82]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8003,7 +8392,7 @@ func (x *SourceSpan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SourceSpan.ProtoReflect.Descriptor instead.
 func (*SourceSpan) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{82}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *SourceSpan) GetStartLine() uint32 {
@@ -8071,7 +8460,7 @@ type Strategy struct {
 
 func (x *Strategy) Reset() {
 	*x = Strategy{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[83]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8083,7 +8472,7 @@ func (x *Strategy) String() string {
 func (*Strategy) ProtoMessage() {}
 
 func (x *Strategy) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[83]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8096,7 +8485,7 @@ func (x *Strategy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Strategy.ProtoReflect.Descriptor instead.
 func (*Strategy) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{83}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *Strategy) GetStrategyId() uint64 {
@@ -8203,7 +8592,7 @@ type StrategyListing struct {
 
 func (x *StrategyListing) Reset() {
 	*x = StrategyListing{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[84]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8215,7 +8604,7 @@ func (x *StrategyListing) String() string {
 func (*StrategyListing) ProtoMessage() {}
 
 func (x *StrategyListing) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[84]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8228,7 +8617,7 @@ func (x *StrategyListing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyListing.ProtoReflect.Descriptor instead.
 func (*StrategyListing) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{84}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *StrategyListing) GetListingId() uint64 {
@@ -8279,7 +8668,7 @@ type StrategyBot struct {
 
 func (x *StrategyBot) Reset() {
 	*x = StrategyBot{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[85]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8291,7 +8680,7 @@ func (x *StrategyBot) String() string {
 func (*StrategyBot) ProtoMessage() {}
 
 func (x *StrategyBot) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[85]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8304,7 +8693,7 @@ func (x *StrategyBot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyBot.ProtoReflect.Descriptor instead.
 func (*StrategyBot) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{85}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *StrategyBot) GetBotId() uint64 {
@@ -8339,7 +8728,7 @@ type StrategyOrigin struct {
 
 func (x *StrategyOrigin) Reset() {
 	*x = StrategyOrigin{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[86]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8351,7 +8740,7 @@ func (x *StrategyOrigin) String() string {
 func (*StrategyOrigin) ProtoMessage() {}
 
 func (x *StrategyOrigin) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[86]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8364,7 +8753,7 @@ func (x *StrategyOrigin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyOrigin.ProtoReflect.Descriptor instead.
 func (*StrategyOrigin) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{86}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *StrategyOrigin) GetSource() isStrategyOrigin_Source {
@@ -8446,7 +8835,7 @@ type StrategyForkOrigin struct {
 
 func (x *StrategyForkOrigin) Reset() {
 	*x = StrategyForkOrigin{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[87]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8458,7 +8847,7 @@ func (x *StrategyForkOrigin) String() string {
 func (*StrategyForkOrigin) ProtoMessage() {}
 
 func (x *StrategyForkOrigin) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[87]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8471,7 +8860,7 @@ func (x *StrategyForkOrigin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyForkOrigin.ProtoReflect.Descriptor instead.
 func (*StrategyForkOrigin) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{87}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *StrategyForkOrigin) GetListingId() uint64 {
@@ -8515,7 +8904,7 @@ type StrategyDuplicateOrigin struct {
 
 func (x *StrategyDuplicateOrigin) Reset() {
 	*x = StrategyDuplicateOrigin{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[88]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8527,7 +8916,7 @@ func (x *StrategyDuplicateOrigin) String() string {
 func (*StrategyDuplicateOrigin) ProtoMessage() {}
 
 func (x *StrategyDuplicateOrigin) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[88]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8540,7 +8929,7 @@ func (x *StrategyDuplicateOrigin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyDuplicateOrigin.ProtoReflect.Descriptor instead.
 func (*StrategyDuplicateOrigin) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{88}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *StrategyDuplicateOrigin) GetSourceVersionId() string {
@@ -8569,7 +8958,7 @@ type StrategyRevision struct {
 
 func (x *StrategyRevision) Reset() {
 	*x = StrategyRevision{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[89]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8581,7 +8970,7 @@ func (x *StrategyRevision) String() string {
 func (*StrategyRevision) ProtoMessage() {}
 
 func (x *StrategyRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[89]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8594,7 +8983,7 @@ func (x *StrategyRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyRevision.ProtoReflect.Descriptor instead.
 func (*StrategyRevision) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{89}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *StrategyRevision) GetRevision() uint64 {
@@ -8656,7 +9045,7 @@ type CreateStrategyRequest struct {
 
 func (x *CreateStrategyRequest) Reset() {
 	*x = CreateStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[90]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8668,7 +9057,7 @@ func (x *CreateStrategyRequest) String() string {
 func (*CreateStrategyRequest) ProtoMessage() {}
 
 func (x *CreateStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[90]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8681,7 +9070,7 @@ func (x *CreateStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateStrategyRequest.ProtoReflect.Descriptor instead.
 func (*CreateStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{90}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *CreateStrategyRequest) GetName() string {
@@ -8756,7 +9145,7 @@ type CreateStrategyResponse struct {
 
 func (x *CreateStrategyResponse) Reset() {
 	*x = CreateStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[91]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8768,7 +9157,7 @@ func (x *CreateStrategyResponse) String() string {
 func (*CreateStrategyResponse) ProtoMessage() {}
 
 func (x *CreateStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[91]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8781,7 +9170,7 @@ func (x *CreateStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateStrategyResponse.ProtoReflect.Descriptor instead.
 func (*CreateStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{91}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *CreateStrategyResponse) GetStrategy() *Strategy {
@@ -8836,7 +9225,7 @@ type SaveDraftVersionRequest struct {
 
 func (x *SaveDraftVersionRequest) Reset() {
 	*x = SaveDraftVersionRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[92]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8848,7 +9237,7 @@ func (x *SaveDraftVersionRequest) String() string {
 func (*SaveDraftVersionRequest) ProtoMessage() {}
 
 func (x *SaveDraftVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[92]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8861,7 +9250,7 @@ func (x *SaveDraftVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveDraftVersionRequest.ProtoReflect.Descriptor instead.
 func (*SaveDraftVersionRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{92}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *SaveDraftVersionRequest) GetStrategyId() uint64 {
@@ -8936,7 +9325,7 @@ type SaveDraftVersionResponse struct {
 
 func (x *SaveDraftVersionResponse) Reset() {
 	*x = SaveDraftVersionResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[93]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8948,7 +9337,7 @@ func (x *SaveDraftVersionResponse) String() string {
 func (*SaveDraftVersionResponse) ProtoMessage() {}
 
 func (x *SaveDraftVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[93]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8961,7 +9350,7 @@ func (x *SaveDraftVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveDraftVersionResponse.ProtoReflect.Descriptor instead.
 func (*SaveDraftVersionResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{93}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *SaveDraftVersionResponse) GetRevision() uint64 {
@@ -8989,7 +9378,7 @@ type GetStrategyRequest struct {
 
 func (x *GetStrategyRequest) Reset() {
 	*x = GetStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[94]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9001,7 +9390,7 @@ func (x *GetStrategyRequest) String() string {
 func (*GetStrategyRequest) ProtoMessage() {}
 
 func (x *GetStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[94]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9014,7 +9403,7 @@ func (x *GetStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStrategyRequest.ProtoReflect.Descriptor instead.
 func (*GetStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{94}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *GetStrategyRequest) GetStrategyId() uint64 {
@@ -9041,7 +9430,7 @@ type GetStrategyResponse struct {
 
 func (x *GetStrategyResponse) Reset() {
 	*x = GetStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[95]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9053,7 +9442,7 @@ func (x *GetStrategyResponse) String() string {
 func (*GetStrategyResponse) ProtoMessage() {}
 
 func (x *GetStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[95]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9066,7 +9455,7 @@ func (x *GetStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStrategyResponse.ProtoReflect.Descriptor instead.
 func (*GetStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{95}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *GetStrategyResponse) GetStrategy() *Strategy {
@@ -9104,7 +9493,7 @@ type ListStrategiesRequest struct {
 
 func (x *ListStrategiesRequest) Reset() {
 	*x = ListStrategiesRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[96]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9116,7 +9505,7 @@ func (x *ListStrategiesRequest) String() string {
 func (*ListStrategiesRequest) ProtoMessage() {}
 
 func (x *ListStrategiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[96]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9129,7 +9518,7 @@ func (x *ListStrategiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStrategiesRequest.ProtoReflect.Descriptor instead.
 func (*ListStrategiesRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{96}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *ListStrategiesRequest) GetLimit() uint32 {
@@ -9160,7 +9549,7 @@ type ListStrategiesResponse struct {
 
 func (x *ListStrategiesResponse) Reset() {
 	*x = ListStrategiesResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[97]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9172,7 +9561,7 @@ func (x *ListStrategiesResponse) String() string {
 func (*ListStrategiesResponse) ProtoMessage() {}
 
 func (x *ListStrategiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[97]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9185,7 +9574,7 @@ func (x *ListStrategiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStrategiesResponse.ProtoReflect.Descriptor instead.
 func (*ListStrategiesResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{97}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *ListStrategiesResponse) GetStrategies() []*Strategy {
@@ -9220,7 +9609,7 @@ type ListStrategyRevisionsRequest struct {
 
 func (x *ListStrategyRevisionsRequest) Reset() {
 	*x = ListStrategyRevisionsRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[98]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9232,7 +9621,7 @@ func (x *ListStrategyRevisionsRequest) String() string {
 func (*ListStrategyRevisionsRequest) ProtoMessage() {}
 
 func (x *ListStrategyRevisionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[98]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9245,7 +9634,7 @@ func (x *ListStrategyRevisionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStrategyRevisionsRequest.ProtoReflect.Descriptor instead.
 func (*ListStrategyRevisionsRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{98}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ListStrategyRevisionsRequest) GetStrategyId() uint64 {
@@ -9282,7 +9671,7 @@ type ListStrategyRevisionsResponse struct {
 
 func (x *ListStrategyRevisionsResponse) Reset() {
 	*x = ListStrategyRevisionsResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[99]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9294,7 +9683,7 @@ func (x *ListStrategyRevisionsResponse) String() string {
 func (*ListStrategyRevisionsResponse) ProtoMessage() {}
 
 func (x *ListStrategyRevisionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[99]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9307,7 +9696,7 @@ func (x *ListStrategyRevisionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStrategyRevisionsResponse.ProtoReflect.Descriptor instead.
 func (*ListStrategyRevisionsResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{99}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *ListStrategyRevisionsResponse) GetRevisions() []*StrategyRevision {
@@ -9337,7 +9726,7 @@ type RenameStrategyRequest struct {
 
 func (x *RenameStrategyRequest) Reset() {
 	*x = RenameStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[100]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9349,7 +9738,7 @@ func (x *RenameStrategyRequest) String() string {
 func (*RenameStrategyRequest) ProtoMessage() {}
 
 func (x *RenameStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[100]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9362,7 +9751,7 @@ func (x *RenameStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameStrategyRequest.ProtoReflect.Descriptor instead.
 func (*RenameStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{100}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *RenameStrategyRequest) GetStrategyId() uint64 {
@@ -9390,7 +9779,7 @@ type RenameStrategyResponse struct {
 
 func (x *RenameStrategyResponse) Reset() {
 	*x = RenameStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[101]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9402,7 +9791,7 @@ func (x *RenameStrategyResponse) String() string {
 func (*RenameStrategyResponse) ProtoMessage() {}
 
 func (x *RenameStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[101]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9415,7 +9804,7 @@ func (x *RenameStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameStrategyResponse.ProtoReflect.Descriptor instead.
 func (*RenameStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{101}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *RenameStrategyResponse) GetStrategy() *Strategy {
@@ -9436,7 +9825,7 @@ type DeleteStrategyRequest struct {
 
 func (x *DeleteStrategyRequest) Reset() {
 	*x = DeleteStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[102]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9448,7 +9837,7 @@ func (x *DeleteStrategyRequest) String() string {
 func (*DeleteStrategyRequest) ProtoMessage() {}
 
 func (x *DeleteStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[102]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9461,7 +9850,7 @@ func (x *DeleteStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteStrategyRequest.ProtoReflect.Descriptor instead.
 func (*DeleteStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{102}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *DeleteStrategyRequest) GetStrategyId() uint64 {
@@ -9480,7 +9869,7 @@ type DeleteStrategyResponse struct {
 
 func (x *DeleteStrategyResponse) Reset() {
 	*x = DeleteStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[103]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9492,7 +9881,7 @@ func (x *DeleteStrategyResponse) String() string {
 func (*DeleteStrategyResponse) ProtoMessage() {}
 
 func (x *DeleteStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[103]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9505,7 +9894,7 @@ func (x *DeleteStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteStrategyResponse.ProtoReflect.Descriptor instead.
 func (*DeleteStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{103}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{106}
 }
 
 // StrategyNotes is the caller's notes about one strategy: what it is meant
@@ -9537,7 +9926,7 @@ type StrategyNotes struct {
 
 func (x *StrategyNotes) Reset() {
 	*x = StrategyNotes{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[104]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9549,7 +9938,7 @@ func (x *StrategyNotes) String() string {
 func (*StrategyNotes) ProtoMessage() {}
 
 func (x *StrategyNotes) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[104]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9562,7 +9951,7 @@ func (x *StrategyNotes) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyNotes.ProtoReflect.Descriptor instead.
 func (*StrategyNotes) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{104}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *StrategyNotes) GetStrategyId() uint64 {
@@ -9618,7 +10007,7 @@ type GetStrategyNotesRequest struct {
 
 func (x *GetStrategyNotesRequest) Reset() {
 	*x = GetStrategyNotesRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[105]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9630,7 +10019,7 @@ func (x *GetStrategyNotesRequest) String() string {
 func (*GetStrategyNotesRequest) ProtoMessage() {}
 
 func (x *GetStrategyNotesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[105]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9643,7 +10032,7 @@ func (x *GetStrategyNotesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStrategyNotesRequest.ProtoReflect.Descriptor instead.
 func (*GetStrategyNotesRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{105}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *GetStrategyNotesRequest) GetStrategyId() uint64 {
@@ -9664,7 +10053,7 @@ type GetStrategyNotesResponse struct {
 
 func (x *GetStrategyNotesResponse) Reset() {
 	*x = GetStrategyNotesResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[106]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9676,7 +10065,7 @@ func (x *GetStrategyNotesResponse) String() string {
 func (*GetStrategyNotesResponse) ProtoMessage() {}
 
 func (x *GetStrategyNotesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[106]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9689,7 +10078,7 @@ func (x *GetStrategyNotesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStrategyNotesResponse.ProtoReflect.Descriptor instead.
 func (*GetStrategyNotesResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{106}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *GetStrategyNotesResponse) GetNotes() *StrategyNotes {
@@ -9732,7 +10121,7 @@ type SaveStrategyNotesRequest struct {
 
 func (x *SaveStrategyNotesRequest) Reset() {
 	*x = SaveStrategyNotesRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[107]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9744,7 +10133,7 @@ func (x *SaveStrategyNotesRequest) String() string {
 func (*SaveStrategyNotesRequest) ProtoMessage() {}
 
 func (x *SaveStrategyNotesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[107]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9757,7 +10146,7 @@ func (x *SaveStrategyNotesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveStrategyNotesRequest.ProtoReflect.Descriptor instead.
 func (*SaveStrategyNotesRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{107}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *SaveStrategyNotesRequest) GetStrategyId() uint64 {
@@ -9814,7 +10203,7 @@ type SaveStrategyNotesResponse struct {
 
 func (x *SaveStrategyNotesResponse) Reset() {
 	*x = SaveStrategyNotesResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[108]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9826,7 +10215,7 @@ func (x *SaveStrategyNotesResponse) String() string {
 func (*SaveStrategyNotesResponse) ProtoMessage() {}
 
 func (x *SaveStrategyNotesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[108]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9839,7 +10228,7 @@ func (x *SaveStrategyNotesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveStrategyNotesResponse.ProtoReflect.Descriptor instead.
 func (*SaveStrategyNotesResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{108}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *SaveStrategyNotesResponse) GetNotes() *StrategyNotes {
@@ -9867,7 +10256,7 @@ type ListStrategyNotesRevisionsRequest struct {
 
 func (x *ListStrategyNotesRevisionsRequest) Reset() {
 	*x = ListStrategyNotesRevisionsRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[109]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9879,7 +10268,7 @@ func (x *ListStrategyNotesRevisionsRequest) String() string {
 func (*ListStrategyNotesRevisionsRequest) ProtoMessage() {}
 
 func (x *ListStrategyNotesRevisionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[109]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9892,7 +10281,7 @@ func (x *ListStrategyNotesRevisionsRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListStrategyNotesRevisionsRequest.ProtoReflect.Descriptor instead.
 func (*ListStrategyNotesRevisionsRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{109}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *ListStrategyNotesRevisionsRequest) GetStrategyId() uint64 {
@@ -9930,7 +10319,7 @@ type ListStrategyNotesRevisionsResponse struct {
 
 func (x *ListStrategyNotesRevisionsResponse) Reset() {
 	*x = ListStrategyNotesRevisionsResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[110]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9942,7 +10331,7 @@ func (x *ListStrategyNotesRevisionsResponse) String() string {
 func (*ListStrategyNotesRevisionsResponse) ProtoMessage() {}
 
 func (x *ListStrategyNotesRevisionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[110]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9955,7 +10344,7 @@ func (x *ListStrategyNotesRevisionsResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ListStrategyNotesRevisionsResponse.ProtoReflect.Descriptor instead.
 func (*ListStrategyNotesRevisionsResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{110}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *ListStrategyNotesRevisionsResponse) GetRevisions() []*StrategyNotes {
@@ -9990,7 +10379,7 @@ type ListBacktestsRequest struct {
 
 func (x *ListBacktestsRequest) Reset() {
 	*x = ListBacktestsRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[111]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10002,7 +10391,7 @@ func (x *ListBacktestsRequest) String() string {
 func (*ListBacktestsRequest) ProtoMessage() {}
 
 func (x *ListBacktestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[111]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10015,7 +10404,7 @@ func (x *ListBacktestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBacktestsRequest.ProtoReflect.Descriptor instead.
 func (*ListBacktestsRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{111}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *ListBacktestsRequest) GetStrategyId() uint64 {
@@ -10054,14 +10443,19 @@ type StrategyBacktest struct {
 	// When the backtest was started.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// When it finished or failed. Omitted before.
-	FinishedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	// The settings the backtest was started with, as Backtest.settings gives
+	// them, whatever its status. Only a DONE backtest tested them.
+	Settings []*SettingValue `protobuf:"bytes,7,rep,name=settings,proto3" json:"settings,omitempty"`
+	// Its starting balances, as Backtest.initial_balances gives them.
+	InitialBalances []*Money `protobuf:"bytes,8,rep,name=initial_balances,json=initialBalances,proto3" json:"initial_balances,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *StrategyBacktest) Reset() {
 	*x = StrategyBacktest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[112]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10073,7 +10467,7 @@ func (x *StrategyBacktest) String() string {
 func (*StrategyBacktest) ProtoMessage() {}
 
 func (x *StrategyBacktest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[112]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10086,7 +10480,7 @@ func (x *StrategyBacktest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyBacktest.ProtoReflect.Descriptor instead.
 func (*StrategyBacktest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{112}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *StrategyBacktest) GetSummary() *BacktestSummary {
@@ -10131,6 +10525,20 @@ func (x *StrategyBacktest) GetFinishedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *StrategyBacktest) GetSettings() []*SettingValue {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *StrategyBacktest) GetInitialBalances() []*Money {
+	if x != nil {
+		return x.InitialBalances
+	}
+	return nil
+}
+
 // ListBacktestsResponse returns one page of a strategy's backtests.
 type ListBacktestsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -10144,7 +10552,7 @@ type ListBacktestsResponse struct {
 
 func (x *ListBacktestsResponse) Reset() {
 	*x = ListBacktestsResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[113]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10156,7 +10564,7 @@ func (x *ListBacktestsResponse) String() string {
 func (*ListBacktestsResponse) ProtoMessage() {}
 
 func (x *ListBacktestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[113]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10169,7 +10577,7 @@ func (x *ListBacktestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBacktestsResponse.ProtoReflect.Descriptor instead.
 func (*ListBacktestsResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{113}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *ListBacktestsResponse) GetBacktests() []*StrategyBacktest {
@@ -10209,7 +10617,7 @@ type BotLogEntry struct {
 
 func (x *BotLogEntry) Reset() {
 	*x = BotLogEntry{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[114]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10221,7 +10629,7 @@ func (x *BotLogEntry) String() string {
 func (*BotLogEntry) ProtoMessage() {}
 
 func (x *BotLogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[114]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10234,7 +10642,7 @@ func (x *BotLogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BotLogEntry.ProtoReflect.Descriptor instead.
 func (*BotLogEntry) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{114}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *BotLogEntry) GetSequence() uint64 {
@@ -10289,7 +10697,7 @@ type ListBotLogsRequest struct {
 
 func (x *ListBotLogsRequest) Reset() {
 	*x = ListBotLogsRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[115]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10301,7 +10709,7 @@ func (x *ListBotLogsRequest) String() string {
 func (*ListBotLogsRequest) ProtoMessage() {}
 
 func (x *ListBotLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[115]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10314,7 +10722,7 @@ func (x *ListBotLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBotLogsRequest.ProtoReflect.Descriptor instead.
 func (*ListBotLogsRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{115}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *ListBotLogsRequest) GetBotId() uint64 {
@@ -10369,7 +10777,7 @@ type ListBotLogsResponse struct {
 
 func (x *ListBotLogsResponse) Reset() {
 	*x = ListBotLogsResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[116]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10381,7 +10789,7 @@ func (x *ListBotLogsResponse) String() string {
 func (*ListBotLogsResponse) ProtoMessage() {}
 
 func (x *ListBotLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[116]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10394,7 +10802,7 @@ func (x *ListBotLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBotLogsResponse.ProtoReflect.Descriptor instead.
 func (*ListBotLogsResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{116}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *ListBotLogsResponse) GetEntries() []*BotLogEntry {
@@ -10467,7 +10875,7 @@ type CommunityBacktest struct {
 
 func (x *CommunityBacktest) Reset() {
 	*x = CommunityBacktest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[117]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10479,7 +10887,7 @@ func (x *CommunityBacktest) String() string {
 func (*CommunityBacktest) ProtoMessage() {}
 
 func (x *CommunityBacktest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[117]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10492,7 +10900,7 @@ func (x *CommunityBacktest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityBacktest.ProtoReflect.Descriptor instead.
 func (*CommunityBacktest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{117}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *CommunityBacktest) GetStatus() Backtest_Status {
@@ -10571,7 +10979,7 @@ type CommunityStrategySummary struct {
 
 func (x *CommunityStrategySummary) Reset() {
 	*x = CommunityStrategySummary{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[118]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10583,7 +10991,7 @@ func (x *CommunityStrategySummary) String() string {
 func (*CommunityStrategySummary) ProtoMessage() {}
 
 func (x *CommunityStrategySummary) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[118]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10596,7 +11004,7 @@ func (x *CommunityStrategySummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityStrategySummary.ProtoReflect.Descriptor instead.
 func (*CommunityStrategySummary) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{118}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *CommunityStrategySummary) GetListingId() uint64 {
@@ -10674,7 +11082,7 @@ type CommunityForkSource struct {
 
 func (x *CommunityForkSource) Reset() {
 	*x = CommunityForkSource{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[119]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10686,7 +11094,7 @@ func (x *CommunityForkSource) String() string {
 func (*CommunityForkSource) ProtoMessage() {}
 
 func (x *CommunityForkSource) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[119]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10699,7 +11107,7 @@ func (x *CommunityForkSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityForkSource.ProtoReflect.Descriptor instead.
 func (*CommunityForkSource) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{119}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *CommunityForkSource) GetListingId() uint64 {
@@ -10773,7 +11181,7 @@ type CommunityStrategy struct {
 
 func (x *CommunityStrategy) Reset() {
 	*x = CommunityStrategy{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[120]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10785,7 +11193,7 @@ func (x *CommunityStrategy) String() string {
 func (*CommunityStrategy) ProtoMessage() {}
 
 func (x *CommunityStrategy) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[120]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10798,7 +11206,7 @@ func (x *CommunityStrategy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityStrategy.ProtoReflect.Descriptor instead.
 func (*CommunityStrategy) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{120}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *CommunityStrategy) GetListingId() uint64 {
@@ -10945,7 +11353,7 @@ type PublishStrategyVersionRequest struct {
 
 func (x *PublishStrategyVersionRequest) Reset() {
 	*x = PublishStrategyVersionRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[121]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10957,7 +11365,7 @@ func (x *PublishStrategyVersionRequest) String() string {
 func (*PublishStrategyVersionRequest) ProtoMessage() {}
 
 func (x *PublishStrategyVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[121]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10970,7 +11378,7 @@ func (x *PublishStrategyVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishStrategyVersionRequest.ProtoReflect.Descriptor instead.
 func (*PublishStrategyVersionRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{121}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *PublishStrategyVersionRequest) GetStrategyId() uint64 {
@@ -11026,7 +11434,7 @@ type PublishStrategyVersionResponse struct {
 
 func (x *PublishStrategyVersionResponse) Reset() {
 	*x = PublishStrategyVersionResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[122]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11038,7 +11446,7 @@ func (x *PublishStrategyVersionResponse) String() string {
 func (*PublishStrategyVersionResponse) ProtoMessage() {}
 
 func (x *PublishStrategyVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[122]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11051,7 +11459,7 @@ func (x *PublishStrategyVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishStrategyVersionResponse.ProtoReflect.Descriptor instead.
 func (*PublishStrategyVersionResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{122}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *PublishStrategyVersionResponse) GetListing() *StrategyListing {
@@ -11073,7 +11481,7 @@ type UnpublishStrategyRequest struct {
 
 func (x *UnpublishStrategyRequest) Reset() {
 	*x = UnpublishStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[123]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11085,7 +11493,7 @@ func (x *UnpublishStrategyRequest) String() string {
 func (*UnpublishStrategyRequest) ProtoMessage() {}
 
 func (x *UnpublishStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[123]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11098,7 +11506,7 @@ func (x *UnpublishStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpublishStrategyRequest.ProtoReflect.Descriptor instead.
 func (*UnpublishStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{123}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *UnpublishStrategyRequest) GetListingId() uint64 {
@@ -11119,7 +11527,7 @@ type UnpublishStrategyResponse struct {
 
 func (x *UnpublishStrategyResponse) Reset() {
 	*x = UnpublishStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[124]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11131,7 +11539,7 @@ func (x *UnpublishStrategyResponse) String() string {
 func (*UnpublishStrategyResponse) ProtoMessage() {}
 
 func (x *UnpublishStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[124]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11144,7 +11552,7 @@ func (x *UnpublishStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpublishStrategyResponse.ProtoReflect.Descriptor instead.
 func (*UnpublishStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{124}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *UnpublishStrategyResponse) GetListing() *StrategyListing {
@@ -11175,7 +11583,7 @@ type ListCommunityStrategiesRequest struct {
 
 func (x *ListCommunityStrategiesRequest) Reset() {
 	*x = ListCommunityStrategiesRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[125]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11187,7 +11595,7 @@ func (x *ListCommunityStrategiesRequest) String() string {
 func (*ListCommunityStrategiesRequest) ProtoMessage() {}
 
 func (x *ListCommunityStrategiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[125]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11200,7 +11608,7 @@ func (x *ListCommunityStrategiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommunityStrategiesRequest.ProtoReflect.Descriptor instead.
 func (*ListCommunityStrategiesRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{125}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *ListCommunityStrategiesRequest) GetTags() []StrategyTag {
@@ -11246,7 +11654,7 @@ type ListCommunityStrategiesResponse struct {
 
 func (x *ListCommunityStrategiesResponse) Reset() {
 	*x = ListCommunityStrategiesResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[126]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11258,7 +11666,7 @@ func (x *ListCommunityStrategiesResponse) String() string {
 func (*ListCommunityStrategiesResponse) ProtoMessage() {}
 
 func (x *ListCommunityStrategiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[126]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11271,7 +11679,7 @@ func (x *ListCommunityStrategiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommunityStrategiesResponse.ProtoReflect.Descriptor instead.
 func (*ListCommunityStrategiesResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{126}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *ListCommunityStrategiesResponse) GetStrategies() []*CommunityStrategySummary {
@@ -11308,7 +11716,7 @@ type ForkStrategyRequest struct {
 
 func (x *ForkStrategyRequest) Reset() {
 	*x = ForkStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[127]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11320,7 +11728,7 @@ func (x *ForkStrategyRequest) String() string {
 func (*ForkStrategyRequest) ProtoMessage() {}
 
 func (x *ForkStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[127]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11333,7 +11741,7 @@ func (x *ForkStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkStrategyRequest.ProtoReflect.Descriptor instead.
 func (*ForkStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{127}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *ForkStrategyRequest) GetListingId() uint64 {
@@ -11371,7 +11779,7 @@ type ForkStrategyResponse struct {
 
 func (x *ForkStrategyResponse) Reset() {
 	*x = ForkStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[128]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11383,7 +11791,7 @@ func (x *ForkStrategyResponse) String() string {
 func (*ForkStrategyResponse) ProtoMessage() {}
 
 func (x *ForkStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[128]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11396,7 +11804,7 @@ func (x *ForkStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkStrategyResponse.ProtoReflect.Descriptor instead.
 func (*ForkStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{128}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *ForkStrategyResponse) GetStrategy() *Strategy {
@@ -11433,7 +11841,7 @@ type ReportCommunityStrategyRequest struct {
 
 func (x *ReportCommunityStrategyRequest) Reset() {
 	*x = ReportCommunityStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[129]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11445,7 +11853,7 @@ func (x *ReportCommunityStrategyRequest) String() string {
 func (*ReportCommunityStrategyRequest) ProtoMessage() {}
 
 func (x *ReportCommunityStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[129]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11458,7 +11866,7 @@ func (x *ReportCommunityStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCommunityStrategyRequest.ProtoReflect.Descriptor instead.
 func (*ReportCommunityStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{129}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *ReportCommunityStrategyRequest) GetListingId() uint64 {
@@ -11501,7 +11909,7 @@ type ReportCommunityStrategyResponse struct {
 
 func (x *ReportCommunityStrategyResponse) Reset() {
 	*x = ReportCommunityStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[130]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11513,7 +11921,7 @@ func (x *ReportCommunityStrategyResponse) String() string {
 func (*ReportCommunityStrategyResponse) ProtoMessage() {}
 
 func (x *ReportCommunityStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[130]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11526,7 +11934,7 @@ func (x *ReportCommunityStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCommunityStrategyResponse.ProtoReflect.Descriptor instead.
 func (*ReportCommunityStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{130}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *ReportCommunityStrategyResponse) GetReportedAt() *timestamppb.Timestamp {
@@ -11547,7 +11955,7 @@ type GetCommunityStrategyRequest struct {
 
 func (x *GetCommunityStrategyRequest) Reset() {
 	*x = GetCommunityStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[131]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11559,7 +11967,7 @@ func (x *GetCommunityStrategyRequest) String() string {
 func (*GetCommunityStrategyRequest) ProtoMessage() {}
 
 func (x *GetCommunityStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[131]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11572,7 +11980,7 @@ func (x *GetCommunityStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommunityStrategyRequest.ProtoReflect.Descriptor instead.
 func (*GetCommunityStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{131}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *GetCommunityStrategyRequest) GetListingId() uint64 {
@@ -11593,7 +12001,7 @@ type GetCommunityStrategyResponse struct {
 
 func (x *GetCommunityStrategyResponse) Reset() {
 	*x = GetCommunityStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[132]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11605,7 +12013,7 @@ func (x *GetCommunityStrategyResponse) String() string {
 func (*GetCommunityStrategyResponse) ProtoMessage() {}
 
 func (x *GetCommunityStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[132]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11618,7 +12026,7 @@ func (x *GetCommunityStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommunityStrategyResponse.ProtoReflect.Descriptor instead.
 func (*GetCommunityStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{132}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *GetCommunityStrategyResponse) GetStrategy() *CommunityStrategy {
@@ -11651,7 +12059,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\blistings\x18\x02 \x01(\rR\blistings\"\\\n" +
 	"\x16RevisionConflictDetail\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x04R\brevision\x12&\n" +
-	"\x0fhead_version_id\x18\x02 \x01(\tR\rheadVersionId\"\xea\x05\n" +
+	"\x0fhead_version_id\x18\x02 \x01(\tR\rheadVersionId\"\xab\x06\n" +
 	"\vErrorDetail\x12,\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x18.strategies.v1.ErrorCodeR\x04code\x12\x1d\n" +
 	"\n" +
@@ -11668,7 +12076,8 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	" \x01(\v2\".strategies.v1.BacktestLimitDetailR\rbacktestLimit\x12I\n" +
 	"\x0enotes_conflict\x18\v \x01(\v2\".strategies.v1.NotesConflictDetailR\rnotesConflict\x12@\n" +
 	"\vlisting_cap\x18\f \x01(\v2\x1f.strategies.v1.ListingCapDetailR\n" +
-	"listingCap\"<\n" +
+	"listingCap\x12?\n" +
+	"\x10required_funding\x18\r \x01(\v2\x14.strategies.v1.MoneyR\x0frequiredFunding\"<\n" +
 	"\x13NotesConflictDetail\x12%\n" +
 	"\x0enotes_revision\x18\x01 \x01(\x04R\rnotesRevision\"\x90\x01\n" +
 	"\x13BacktestLimitDetail\x12\x1f\n" +
@@ -11757,7 +12166,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x13max_open_gtc_orders\x18\x03 \x01(\rR\x10maxOpenGtcOrders\x12F\n" +
 	"\x14daily_loss_threshold\x18\x04 \x01(\v2\x14.strategies.v1.MoneyR\x12dailyLossThreshold\x12\x18\n" +
 	"\amarkets\x18\x05 \x03(\tR\amarkets\x12\x16\n" +
-	"\x06events\x18\x06 \x03(\tR\x06events\"\xc7\x01\n" +
+	"\x06events\x18\x06 \x03(\tR\x06events\"\xba\x02\n" +
 	"\fSettingField\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +
@@ -11765,7 +12174,12 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x05asset\x18\x04 \x01(\tR\x05asset\x12#\n" +
 	"\rdefault_value\x18\x05 \x01(\tR\fdefaultValue\x12\x18\n" +
 	"\aminimum\x18\x06 \x01(\tR\aminimum\x12\x18\n" +
-	"\amaximum\x18\a \x01(\tR\amaximum\"\x91\x03\n" +
+	"\amaximum\x18\a \x01(\tR\amaximum\x127\n" +
+	"\x05spend\x18\b \x01(\x0e2!.strategies.v1.SettingField.SpendR\x05spend\"8\n" +
+	"\x05Spend\x12\x15\n" +
+	"\x11SPEND_UNSPECIFIED\x10\x00\x12\r\n" +
+	"\tPER_ORDER\x10\x01\x12\t\n" +
+	"\x05TOTAL\x10\x02\"\x91\x03\n" +
 	"\x11VersionValidation\x12\x1d\n" +
 	"\n" +
 	"version_id\x18\x01 \x01(\tR\tversionId\x12'\n" +
@@ -11859,7 +12273,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x1bwindow_max_drawdown_percent\x18\x12 \x01(\tR\x18windowMaxDrawdownPercent\x12U\n" +
 	"\x19window_max_drawdown_start\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\x16windowMaxDrawdownStart\x12Q\n" +
 	"\x17window_max_drawdown_end\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\x14windowMaxDrawdownEnd\x12$\n" +
-	"\x0eheld_back_seen\x18\x15 \x01(\bR\fheldBackSeen\"\xe5\x04\n" +
+	"\x0eheld_back_seen\x18\x15 \x01(\bR\fheldBackSeen\"\xdf\x05\n" +
 	"\bBacktest\x12%\n" +
 	"\vbacktest_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1cR\n" +
 	"backtestId\x12\x1d\n" +
@@ -11875,7 +12289,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\afailure\x18\b \x01(\tR\afailure\x12\x1a\n" +
 	"\battempts\x18\t \x01(\rR\battempts\x12\\\n" +
 	"\x17not_backtestable_reason\x18\n" +
-	" \x01(\x0e2$.strategies.v1.NotBacktestableReasonR\x15notBacktestableReason\"e\n" +
+	" \x01(\x0e2$.strategies.v1.NotBacktestableReasonR\x15notBacktestableReason\x127\n" +
+	"\bsettings\x18\v \x03(\v2\x1b.strategies.v1.SettingValueR\bsettings\x12?\n" +
+	"\x10initial_balances\x18\f \x03(\v2\x14.strategies.v1.MoneyR\x0finitialBalances\"e\n" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
@@ -11930,11 +12346,12 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\x0e2\x1e.strategies.v1.Backtest.StatusR\x06status\x128\n" +
 	"\ametrics\x18\x03 \x01(\v2\x1e.strategies.v1.BacktestMetricsR\ametrics\x12J\n" +
 	"\x11held_back_metrics\x18\x04 \x01(\v2\x1e.strategies.v1.BacktestMetricsR\x0fheldBackMetrics\x12\x1a\n" +
-	"\battempts\x18\x05 \x01(\rR\battempts\"C\n" +
+	"\battempts\x18\x05 \x01(\rR\battempts\"\x86\x01\n" +
 	"\x16ExplainStrategyRequest\x12)\n" +
 	"\n" +
 	"version_id\x18\x01 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\tversionId\"\x98\x03\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\tversionId\x12A\n" +
+	"\bsettings\x18\x02 \x03(\v2\x1b.strategies.v1.SettingValueB\b\xbaH\x05\x92\x01\x02\x10@R\bsettings\"\xa5\x04\n" +
 	"\x17ExplainStrategyResponse\x12\x1d\n" +
 	"\n" +
 	"version_id\x18\x01 \x01(\tR\tversionId\x127\n" +
@@ -11945,13 +12362,16 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bbacktest\x18\x05 \x01(\v2\x1e.strategies.v1.BacktestSummaryR\bbacktest\x124\n" +
 	"\x16backtest_absent_reason\x18\x06 \x01(\tR\x14backtestAbsentReason\x12\x1a\n" +
 	"\bwarnings\x18\a \x03(\tR\bwarnings\x12 \n" +
-	"\vlimitations\x18\b \x03(\tR\vlimitations\"\x99\x01\n" +
+	"\vlimitations\x18\b \x03(\tR\vlimitations\x12J\n" +
+	"\x12effective_settings\x18\t \x03(\v2\x1b.strategies.v1.SettingValueR\x11effectiveSettings\x12?\n" +
+	"\x10required_funding\x18\n" +
+	" \x01(\v2\x14.strategies.v1.MoneyR\x0frequiredFunding\"\x99\x01\n" +
 	"\fSettingValue\x12\x1d\n" +
 	"\x04name\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04name\x12\x1e\n" +
 	"\x05value\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\x05value\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x14\n" +
-	"\x05asset\x18\x05 \x01(\tR\x05asset\"\xb5\x04\n" +
+	"\x05asset\x18\x05 \x01(\tR\x05asset\"\xf6\x04\n" +
 	"\x15DeployProposalSummary\x12\x1d\n" +
 	"\n" +
 	"version_id\x18\x01 \x01(\tR\tversionId\x12\x19\n" +
@@ -11967,7 +12387,8 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"strategyId\x12\x1a\n" +
 	"\brevision\x18\n" +
 	" \x01(\x04R\brevision\x12\\\n" +
-	"\x17not_backtestable_reason\x18\v \x01(\x0e2$.strategies.v1.NotBacktestableReasonR\x15notBacktestableReason\"\x90\x03\n" +
+	"\x17not_backtestable_reason\x18\v \x01(\x0e2$.strategies.v1.NotBacktestableReasonR\x15notBacktestableReason\x12?\n" +
+	"\x10required_funding\x18\f \x01(\v2\x14.strategies.v1.MoneyR\x0frequiredFunding\"\x90\x03\n" +
 	"\x14ProposeDeployRequest\x123\n" +
 	"\vstrategy_id\x18\a \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
 	"strategyId\x12\x1a\n" +
@@ -12048,7 +12469,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x06status\x18\x03 \x01(\v2\x1b.strategies.v1.DeployStatusR\x06status\x129\n" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x128\n" +
-	"\x18funding_subaccount_label\x18\x05 \x01(\tR\x16fundingSubaccountLabel\"\x8e\b\n" +
+	"\x18funding_subaccount_label\x18\x05 \x01(\tR\x16fundingSubaccountLabel\"\xa6\b\n" +
 	"\x03Bot\x12\x1b\n" +
 	"\x06bot_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1dR\x05botId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -12079,15 +12500,16 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bSTOPPING\x10\x03\x12\v\n" +
 	"\aSTOPPED\x10\x04\x12\n" +
 	"\n" +
-	"\x06PAUSED\x10\x05\"\xb7\x01\n" +
+	"\x06PAUSED\x10\x05\"\xcf\x01\n" +
 	"\vPauseReason\x12\x1c\n" +
 	"\x18PAUSE_REASON_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vBOT_DECIDED\x10\x01\x12\x15\n" +
-	"\x11FAILURES_IN_A_ROW\x10\x02\x12\x15\n" +
-	"\x11ENVIRONMENT_RESET\x10\x03\x12\x14\n" +
-	"\x10UNRECORDED_ORDER\x10\x04\x12\x17\n" +
-	"\x13UNCONFIRMED_TRIGGER\x10\x05\x12\x1c\n" +
-	"\x18REPLACED_ORDER_UNTRACKED\x10\x06\"\x91\x01\n" +
+	"\x11ENVIRONMENT_RESET\x10\x02\x12\x14\n" +
+	"\x10UNRECORDED_ORDER\x10\x03\x12\x17\n" +
+	"\x13UNCONFIRMED_TRIGGER\x10\x04\x12\x1c\n" +
+	"\x18REPLACED_ORDER_UNTRACKED\x10\x05\x12\x1b\n" +
+	"\x17ORDER_UPDATE_UNREADABLE\x10\x06\x12\x10\n" +
+	"\fSTART_FAILED\x10\a\"\x91\x01\n" +
 	"\x0fBotActivityHour\x120\n" +
 	"\x05start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12\x1c\n" +
 	"\tdecisions\x18\x02 \x01(\rR\tdecisions\x12\x14\n" +
@@ -12127,7 +12549,12 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x03 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\"d\n" +
 	"\x0fStopBotResponse\x12$\n" +
 	"\x03bot\x18\x01 \x01(\v2\x12.strategies.v1.BotR\x03bot\x12+\n" +
-	"\x04mode\x18\x02 \x01(\x0e2\x17.strategies.v1.StopModeR\x04mode\"\xe1\x02\n" +
+	"\x04mode\x18\x02 \x01(\x0e2\x17.strategies.v1.StopModeR\x04mode\"\x87\x01\n" +
+	"\x10ResumeBotRequest\x12)\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12H\n" +
+	"\x0fidempotency_key\x18\x02 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\"9\n" +
+	"\x11ResumeBotResponse\x12$\n" +
+	"\x03bot\x18\x01 \x01(\v2\x12.strategies.v1.BotR\x03bot\"\xe1\x02\n" +
 	"\x0eBotFundsReturn\x12!\n" +
 	"\treturn_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1fR\breturnId\x12\x1b\n" +
 	"\x06bot_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x1dR\x05botId\x12;\n" +
@@ -12148,14 +12575,20 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\treturn_id\n" +
 	"\x06bot_id\x10\x01\"]\n" +
 	"\x19GetBotFundsReturnResponse\x12@\n" +
-	"\ffunds_return\x18\x01 \x01(\v2\x1d.strategies.v1.BotFundsReturnR\vfundsReturn\"\x93\x02\n" +
+	"\ffunds_return\x18\x01 \x01(\v2\x1d.strategies.v1.BotFundsReturnR\vfundsReturn\"\xad\x02\n" +
 	"\x0eGetBotResponse\x12$\n" +
 	"\x03bot\x18\x01 \x01(\v2\x12.strategies.v1.BotR\x03bot\x127\n" +
 	"\n" +
 	"money_card\x18\x02 \x01(\v2\x18.strategies.v1.MoneyCardR\tmoneyCard\x127\n" +
 	"\bsettings\x18\x03 \x03(\v2\x1b.strategies.v1.SettingValueR\bsettings\x128\n" +
 	"\tdecisions\x18\x06 \x03(\v2\x1a.strategies.v1.BotDecisionR\tdecisions\x12/\n" +
-	"\x06errors\x18\a \x03(\v2\x17.strategies.v1.BotErrorR\x06errors\"\x8c\x01\n" +
+	"\x06errors\x18\a \x03(\v2\x17.strategies.v1.BotErrorR\x06errors\x12\x18\n" +
+	"\aversion\x18\b \x01(\x04R\aversion\"\xb6\x01\n" +
+	"\tBotUpdate\x12$\n" +
+	"\x03bot\x18\x01 \x01(\v2\x12.strategies.v1.BotR\x03bot\x128\n" +
+	"\tdecisions\x18\x02 \x03(\v2\x1a.strategies.v1.BotDecisionR\tdecisions\x12/\n" +
+	"\x06errors\x18\x03 \x03(\v2\x17.strategies.v1.BotErrorR\x06errors\x12\x18\n" +
+	"\aversion\x18\x04 \x01(\x04R\aversion\"\x8c\x01\n" +
 	"\x16ListBotVersionsRequest\x12)\n" +
 	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
@@ -12388,7 +12821,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"strategyId\x12\x1d\n" +
 	"\x05limit\x18\x02 \x01(\rB\a\xbaH\x04*\x02\x182R\x05limit\x12'\n" +
 	"\n" +
-	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\xb2\x02\n" +
+	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\xac\x03\n" +
 	"\x10StrategyBacktest\x128\n" +
 	"\asummary\x18\x01 \x01(\v2\x1e.strategies.v1.BacktestSummaryR\asummary\x12\x1d\n" +
 	"\n" +
@@ -12398,7 +12831,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\vfinished_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"finishedAt\"~\n" +
+	"finishedAt\x127\n" +
+	"\bsettings\x18\a \x03(\v2\x1b.strategies.v1.SettingValueR\bsettings\x12?\n" +
+	"\x10initial_balances\x18\b \x03(\v2\x14.strategies.v1.MoneyR\x0finitialBalances\"~\n" +
 	"\x15ListBacktestsResponse\x12=\n" +
 	"\tbacktests\x18\x01 \x03(\v2\x1f.strategies.v1.StrategyBacktestR\tbacktests\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xe8\x01\n" +
@@ -12522,7 +12957,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\n" +
 	"listing_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1eR\tlistingId\"\\\n" +
 	"\x1cGetCommunityStrategyResponse\x12<\n" +
-	"\bstrategy\x18\x01 \x01(\v2 .strategies.v1.CommunityStrategyR\bstrategy*\x90\t\n" +
+	"\bstrategy\x18\x01 \x01(\v2 .strategies.v1.CommunityStrategyR\bstrategy*\xa6\t\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11VERSION_NOT_FOUND\x10\x01\x12\x16\n" +
@@ -12569,17 +13004,16 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x19CANNOT_REPORT_OWN_LISTING\x10*\x12\x18\n" +
 	"\x14REPORT_LIMIT_REACHED\x10+\x12\x19\n" +
 	"\x15FUNDING_SOURCE_IS_BOT\x10,\x12\x13\n" +
-	"\x0fBOT_NOT_STOPPED\x10-\x12\x15\n" +
-	"\x11NOTHING_TO_RETURN\x10.*\xec\x01\n" +
+	"\x0fBOT_NOT_STOPPED\x10-\x12\x12\n" +
+	"\x0eBOT_NOT_PAUSED\x10.\x12\x17\n" +
+	"\x13FUNDING_BELOW_SPEND\x10/*\xbe\x01\n" +
 	"\x15NotBacktestableReason\x12'\n" +
 	"#NOT_BACKTESTABLE_REASON_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aREACTS_TO_TRADES_OR_QUOTES\x10\x01\x12\x18\n" +
 	"\x14READS_SOCIAL_SIGNALS\x10\x02\x12\x16\n" +
 	"\x12MIXED_QUOTE_ASSETS\x10\x03\x12\x18\n" +
-	"\x14NO_REFERENCE_CANDLES\x10\x04\x12\x17\n" +
-	"\x13PLACES_LIMIT_ORDERS\x10\x05\x12\x10\n" +
-	"\fREADS_VOLUME\x10\x06\x12\x13\n" +
-	"\x0fPLACES_TRIGGERS\x10\a*4\n" +
+	"\x14NO_REFERENCE_CANDLES\x10\x04\x12\x10\n" +
+	"\fREADS_VOLUME\x10\x06*4\n" +
 	"\tOrderSide\x12\x14\n" +
 	"\x10SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03BUY\x10\x01\x12\b\n" +
@@ -12616,7 +13050,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\fHARMFUL_CODE\x10\x02\x12\b\n" +
 	"\x04SPAM\x10\x03\x12\x19\n" +
 	"\x15COPIED_WITHOUT_CREDIT\x10\x04\x12\t\n" +
-	"\x05OTHER\x10\x052\xf2Z\n" +
+	"\x05OTHER\x10\x052\x9f^\n" +
 	"\x11StrategiesService\x12\xe2\x02\n" +
 	"\x14GetStrategyReference\x12*.strategies.v1.GetStrategyReferenceRequest\x1a+.strategies.v1.GetStrategyReferenceResponse\"\xf0\x01\xbaG\xe5\x01\n" +
 	"\x12Strategies Service\x12\x16Get Strategy Reference\x1a\xb4\x01Get the bot API reference and the skill pack for writing bots, and the manifest's JSON Schema, the allowed indicators and the limits of one runtime version once they are available.Z\x00\x88\xb5\x18\x01\x90\x02\x01\x12\xf0\x01\n" +
@@ -12651,9 +13085,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\vGetBacktest\x12!.strategies.v1.GetBacktestRequest\x1a\".strategies.v1.GetBacktestResponse\"\xad\x01\xbaG\xa0\x01\n" +
 	"\x12Strategies Service\x12\fGet Backtest\x1a|Read one backtest, with its report once it is done. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xa9\x02\n" +
 	"\x12ListBacktestTrades\x12(.strategies.v1.ListBacktestTradesRequest\x1a).strategies.v1.ListBacktestTradesResponse\"\xbd\x01\xbaG\xb0\x01\n" +
-	"\x12Strategies Service\x12\x14List Backtest Trades\x1a\x83\x01List every trade of a finished backtest, a page at a time. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xd3\x02\n" +
-	"\x0fExplainStrategy\x12%.strategies.v1.ExplainStrategyRequest\x1a&.strategies.v1.ExplainStrategyResponse\"\xf0\x01\xbaG\xe3\x01\n" +
-	"\x12Strategies Service\x12\x10Explain Strategy\x1a\xba\x01Get the review summary of a version: its money rules, settings, behaviour examples, latest backtest and warnings. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xe4\x02\n" +
+	"\x12Strategies Service\x12\x14List Backtest Trades\x1a\x83\x01List every trade of a finished backtest, a page at a time. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x82\x03\n" +
+	"\x0fExplainStrategy\x12%.strategies.v1.ExplainStrategyRequest\x1a&.strategies.v1.ExplainStrategyResponse\"\x9f\x02\xbaG\x92\x02\n" +
+	"\x12Strategies Service\x12\x10Explain Strategy\x1a\xe9\x01Get the review summary of a version with the given settings: its money rules, settings, behaviour examples, the backtest of exactly those settings and warnings. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xe4\x02\n" +
 	"\rProposeDeploy\x12#.strategies.v1.ProposeDeployRequest\x1a$.strategies.v1.ProposeDeployResponse\"\x87\x02\xbaG\xfa\x01\n" +
 	"\x12Strategies Service\x12\x0ePropose Deploy\x1a\xd3\x01Record a deploy proposal for a revision of a strategy and get the link where the user deploys it. It never deploys or moves funds. An API key needs PROPOSE_STRATEGY_DEPLOY and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xcc\x02\n" +
 	"\tDeployBot\x12\x1f.strategies.v1.DeployBotRequest\x1a .strategies.v1.DeployBotResponse\"\xfb\x01\xbaG\xeb\x01\n" +
@@ -12678,7 +13112,10 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x11GetBotFundsReturn\x12'.strategies.v1.GetBotFundsReturnRequest\x1a(.strategies.v1.GetBotFundsReturnResponse\"\x84\x02\xbaG\xf7\x01\n" +
 	"\x12Strategies Service\x12\x14Get Bot Funds Return\x1a\xca\x01Read one return of a stopped bot's funds to the owner's main account, by its return ID, or the bot's latest return by its bot ID. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xd0\x02\n" +
 	"\aStopBot\x12\x1d.strategies.v1.StopBotRequest\x1a\x1e.strategies.v1.StopBotResponse\"\x85\x02\xbaG\xf8\x01\n" +
-	"\x12Strategies Service\x12\bStop Bot\x1a\xd7\x01Stop a bot, handing its open orders to its subaccount or cancelling them. It reads stopping until the stop is reported complete, then stopped. An API key needs STOP_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xc4\x02\n" +
+	"\x12Strategies Service\x12\bStop Bot\x1a\xd7\x01Stop a bot, handing its open orders to its subaccount or cancelling them. It reads stopping until the stop is reported complete, then stopped. An API key needs STOP_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xfb\x02\n" +
+	"\tResumeBot\x12\x1f.strategies.v1.ResumeBotRequest\x1a .strategies.v1.ResumeBotResponse\"\xaa\x02\xbaG\x9d\x02\n" +
+	"\x12Strategies Service\x12\n" +
+	"Resume Bot\x1a\xfa\x01Run a paused bot again, with its state, orders and price levels as it paused. It reads paused until the resumption is reported, then running. Only the bot's owner calls it. An API key needs RESUME_STRATEGY_BOTS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xc4\x02\n" +
 	"\x16PublishStrategyVersion\x12,.strategies.v1.PublishStrategyVersionRequest\x1a-.strategies.v1.PublishStrategyVersionResponse\"\xcc\x01\xbaG\xc0\x01\n" +
 	"\x12Strategies Service\x12\x18Publish Strategy Version\x1a\x8f\x01Publish a version of a strategy as its community listing, with a title, a description and types, and start its platform backtest. Session only.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xf8\x01\n" +
 	"\x11UnpublishStrategy\x12'.strategies.v1.UnpublishStrategyRequest\x1a(.strategies.v1.UnpublishStrategyResponse\"\x8f\x01\xbaG\x83\x01\n" +
@@ -12705,8 +13142,8 @@ func file_strategies_v1_strategies_proto_rawDescGZIP() []byte {
 	return file_strategies_v1_strategies_proto_rawDescData
 }
 
-var file_strategies_v1_strategies_proto_enumTypes = make([]protoimpl.EnumInfo, 18)
-var file_strategies_v1_strategies_proto_msgTypes = make([]protoimpl.MessageInfo, 133)
+var file_strategies_v1_strategies_proto_enumTypes = make([]protoimpl.EnumInfo, 19)
+var file_strategies_v1_strategies_proto_msgTypes = make([]protoimpl.MessageInfo, 136)
 var file_strategies_v1_strategies_proto_goTypes = []any{
 	(ErrorCode)(0),                             // 0: strategies.v1.ErrorCode
 	(NotBacktestableReason)(0),                 // 1: strategies.v1.NotBacktestableReason
@@ -12716,434 +13153,454 @@ var file_strategies_v1_strategies_proto_goTypes = []any{
 	(BotFundsReturnStatus)(0),                  // 5: strategies.v1.BotFundsReturnStatus
 	(StrategyTag)(0),                           // 6: strategies.v1.StrategyTag
 	(ReportReason)(0),                          // 7: strategies.v1.ReportReason
-	(Backtest_Status)(0),                       // 8: strategies.v1.Backtest.Status
-	(ScenarioSummary_Outcome)(0),               // 9: strategies.v1.ScenarioSummary.Outcome
-	(DeployStatus_State)(0),                    // 10: strategies.v1.DeployStatus.State
-	(DeployWait_Reason)(0),                     // 11: strategies.v1.DeployWait.Reason
-	(Bot_Status)(0),                            // 12: strategies.v1.Bot.Status
-	(Bot_PauseReason)(0),                       // 13: strategies.v1.Bot.PauseReason
-	(FlowNode_Kind)(0),                         // 14: strategies.v1.FlowNode.Kind
-	(StrategyListing_State)(0),                 // 15: strategies.v1.StrategyListing.State
-	(StrategyRevision_SavedBy)(0),              // 16: strategies.v1.StrategyRevision.SavedBy
-	(BotLogEntry_Kind)(0),                      // 17: strategies.v1.BotLogEntry.Kind
-	(*BotCapDetail)(nil),                       // 18: strategies.v1.BotCapDetail
-	(*StrategyCapDetail)(nil),                  // 19: strategies.v1.StrategyCapDetail
-	(*ListingCapDetail)(nil),                   // 20: strategies.v1.ListingCapDetail
-	(*RevisionConflictDetail)(nil),             // 21: strategies.v1.RevisionConflictDetail
-	(*ErrorDetail)(nil),                        // 22: strategies.v1.ErrorDetail
-	(*NotesConflictDetail)(nil),                // 23: strategies.v1.NotesConflictDetail
-	(*BacktestLimitDetail)(nil),                // 24: strategies.v1.BacktestLimitDetail
-	(*Money)(nil),                              // 25: strategies.v1.Money
-	(*TimeWindow)(nil),                         // 26: strategies.v1.TimeWindow
-	(*IndicatorLibrary)(nil),                   // 27: strategies.v1.IndicatorLibrary
-	(*IndicatorParameter)(nil),                 // 28: strategies.v1.IndicatorParameter
-	(*Indicator)(nil),                          // 29: strategies.v1.Indicator
-	(*StrategyLimits)(nil),                     // 30: strategies.v1.StrategyLimits
-	(*GetStrategyReferenceRequest)(nil),        // 31: strategies.v1.GetStrategyReferenceRequest
-	(*GetStrategyReferenceResponse)(nil),       // 32: strategies.v1.GetStrategyReferenceResponse
-	(*SkillDocument)(nil),                      // 33: strategies.v1.SkillDocument
-	(*StrategyTemplate)(nil),                   // 34: strategies.v1.StrategyTemplate
-	(*ListStrategyTemplatesRequest)(nil),       // 35: strategies.v1.ListStrategyTemplatesRequest
-	(*ListStrategyTemplatesResponse)(nil),      // 36: strategies.v1.ListStrategyTemplatesResponse
-	(*ValidationIssue)(nil),                    // 37: strategies.v1.ValidationIssue
-	(*MoneyCard)(nil),                          // 38: strategies.v1.MoneyCard
-	(*SettingField)(nil),                       // 39: strategies.v1.SettingField
-	(*VersionValidation)(nil),                  // 40: strategies.v1.VersionValidation
-	(*RunScenariosRequest)(nil),                // 41: strategies.v1.RunScenariosRequest
-	(*ScenarioResult)(nil),                     // 42: strategies.v1.ScenarioResult
-	(*RunScenariosResponse)(nil),               // 43: strategies.v1.RunScenariosResponse
-	(*BacktestMetrics)(nil),                    // 44: strategies.v1.BacktestMetrics
-	(*BacktestScenario)(nil),                   // 45: strategies.v1.BacktestScenario
-	(*EquityPoint)(nil),                        // 46: strategies.v1.EquityPoint
-	(*Baseline)(nil),                           // 47: strategies.v1.Baseline
-	(*BacktestTrade)(nil),                      // 48: strategies.v1.BacktestTrade
-	(*DataGap)(nil),                            // 49: strategies.v1.DataGap
-	(*BacktestReport)(nil),                     // 50: strategies.v1.BacktestReport
-	(*Backtest)(nil),                           // 51: strategies.v1.Backtest
-	(*StartBacktestRequest)(nil),               // 52: strategies.v1.StartBacktestRequest
-	(*StartBacktestResponse)(nil),              // 53: strategies.v1.StartBacktestResponse
-	(*GetBacktestRequest)(nil),                 // 54: strategies.v1.GetBacktestRequest
-	(*GetBacktestResponse)(nil),                // 55: strategies.v1.GetBacktestResponse
-	(*ListBacktestTradesRequest)(nil),          // 56: strategies.v1.ListBacktestTradesRequest
-	(*ListBacktestTradesResponse)(nil),         // 57: strategies.v1.ListBacktestTradesResponse
-	(*ScenarioSummary)(nil),                    // 58: strategies.v1.ScenarioSummary
-	(*BacktestSummary)(nil),                    // 59: strategies.v1.BacktestSummary
-	(*ExplainStrategyRequest)(nil),             // 60: strategies.v1.ExplainStrategyRequest
-	(*ExplainStrategyResponse)(nil),            // 61: strategies.v1.ExplainStrategyResponse
-	(*SettingValue)(nil),                       // 62: strategies.v1.SettingValue
-	(*DeployProposalSummary)(nil),              // 63: strategies.v1.DeployProposalSummary
-	(*ProposeDeployRequest)(nil),               // 64: strategies.v1.ProposeDeployRequest
-	(*ProposeDeployResponse)(nil),              // 65: strategies.v1.ProposeDeployResponse
-	(*DeployStatus)(nil),                       // 66: strategies.v1.DeployStatus
-	(*DeployWait)(nil),                         // 67: strategies.v1.DeployWait
-	(*GetDeployStatusRequest)(nil),             // 68: strategies.v1.GetDeployStatusRequest
-	(*GetDeployStatusResponse)(nil),            // 69: strategies.v1.GetDeployStatusResponse
-	(*SubaccountAuthorization)(nil),            // 70: strategies.v1.SubaccountAuthorization
-	(*DeployBotRequest)(nil),                   // 71: strategies.v1.DeployBotRequest
-	(*DeployBotResponse)(nil),                  // 72: strategies.v1.DeployBotResponse
-	(*GetDeployProposalRequest)(nil),           // 73: strategies.v1.GetDeployProposalRequest
-	(*GetDeployProposalResponse)(nil),          // 74: strategies.v1.GetDeployProposalResponse
-	(*Bot)(nil),                                // 75: strategies.v1.Bot
-	(*BotActivityHour)(nil),                    // 76: strategies.v1.BotActivityHour
-	(*BotFunding)(nil),                         // 77: strategies.v1.BotFunding
-	(*BotStatusCount)(nil),                     // 78: strategies.v1.BotStatusCount
-	(*ListBotsRequest)(nil),                    // 79: strategies.v1.ListBotsRequest
-	(*ListBotsResponse)(nil),                   // 80: strategies.v1.ListBotsResponse
-	(*BotDecision)(nil),                        // 81: strategies.v1.BotDecision
-	(*BotError)(nil),                           // 82: strategies.v1.BotError
-	(*GetBotRequest)(nil),                      // 83: strategies.v1.GetBotRequest
-	(*StopBotRequest)(nil),                     // 84: strategies.v1.StopBotRequest
-	(*StopBotResponse)(nil),                    // 85: strategies.v1.StopBotResponse
-	(*BotFundsReturn)(nil),                     // 86: strategies.v1.BotFundsReturn
-	(*ReturnBotFundsRequest)(nil),              // 87: strategies.v1.ReturnBotFundsRequest
-	(*ReturnBotFundsResponse)(nil),             // 88: strategies.v1.ReturnBotFundsResponse
-	(*GetBotFundsReturnRequest)(nil),           // 89: strategies.v1.GetBotFundsReturnRequest
-	(*GetBotFundsReturnResponse)(nil),          // 90: strategies.v1.GetBotFundsReturnResponse
-	(*GetBotResponse)(nil),                     // 91: strategies.v1.GetBotResponse
-	(*ListBotVersionsRequest)(nil),             // 92: strategies.v1.ListBotVersionsRequest
-	(*BotVersion)(nil),                         // 93: strategies.v1.BotVersion
-	(*ListBotVersionsResponse)(nil),            // 94: strategies.v1.ListBotVersionsResponse
-	(*GetStrategyVersionRequest)(nil),          // 95: strategies.v1.GetStrategyVersionRequest
-	(*GetStrategyVersionResponse)(nil),         // 96: strategies.v1.GetStrategyVersionResponse
-	(*StrategyFlow)(nil),                       // 97: strategies.v1.StrategyFlow
-	(*FlowNode)(nil),                           // 98: strategies.v1.FlowNode
-	(*FlowEdge)(nil),                           // 99: strategies.v1.FlowEdge
-	(*SourceSpan)(nil),                         // 100: strategies.v1.SourceSpan
-	(*Strategy)(nil),                           // 101: strategies.v1.Strategy
-	(*StrategyListing)(nil),                    // 102: strategies.v1.StrategyListing
-	(*StrategyBot)(nil),                        // 103: strategies.v1.StrategyBot
-	(*StrategyOrigin)(nil),                     // 104: strategies.v1.StrategyOrigin
-	(*StrategyForkOrigin)(nil),                 // 105: strategies.v1.StrategyForkOrigin
-	(*StrategyDuplicateOrigin)(nil),            // 106: strategies.v1.StrategyDuplicateOrigin
-	(*StrategyRevision)(nil),                   // 107: strategies.v1.StrategyRevision
-	(*CreateStrategyRequest)(nil),              // 108: strategies.v1.CreateStrategyRequest
-	(*CreateStrategyResponse)(nil),             // 109: strategies.v1.CreateStrategyResponse
-	(*SaveDraftVersionRequest)(nil),            // 110: strategies.v1.SaveDraftVersionRequest
-	(*SaveDraftVersionResponse)(nil),           // 111: strategies.v1.SaveDraftVersionResponse
-	(*GetStrategyRequest)(nil),                 // 112: strategies.v1.GetStrategyRequest
-	(*GetStrategyResponse)(nil),                // 113: strategies.v1.GetStrategyResponse
-	(*ListStrategiesRequest)(nil),              // 114: strategies.v1.ListStrategiesRequest
-	(*ListStrategiesResponse)(nil),             // 115: strategies.v1.ListStrategiesResponse
-	(*ListStrategyRevisionsRequest)(nil),       // 116: strategies.v1.ListStrategyRevisionsRequest
-	(*ListStrategyRevisionsResponse)(nil),      // 117: strategies.v1.ListStrategyRevisionsResponse
-	(*RenameStrategyRequest)(nil),              // 118: strategies.v1.RenameStrategyRequest
-	(*RenameStrategyResponse)(nil),             // 119: strategies.v1.RenameStrategyResponse
-	(*DeleteStrategyRequest)(nil),              // 120: strategies.v1.DeleteStrategyRequest
-	(*DeleteStrategyResponse)(nil),             // 121: strategies.v1.DeleteStrategyResponse
-	(*StrategyNotes)(nil),                      // 122: strategies.v1.StrategyNotes
-	(*GetStrategyNotesRequest)(nil),            // 123: strategies.v1.GetStrategyNotesRequest
-	(*GetStrategyNotesResponse)(nil),           // 124: strategies.v1.GetStrategyNotesResponse
-	(*SaveStrategyNotesRequest)(nil),           // 125: strategies.v1.SaveStrategyNotesRequest
-	(*SaveStrategyNotesResponse)(nil),          // 126: strategies.v1.SaveStrategyNotesResponse
-	(*ListStrategyNotesRevisionsRequest)(nil),  // 127: strategies.v1.ListStrategyNotesRevisionsRequest
-	(*ListStrategyNotesRevisionsResponse)(nil), // 128: strategies.v1.ListStrategyNotesRevisionsResponse
-	(*ListBacktestsRequest)(nil),               // 129: strategies.v1.ListBacktestsRequest
-	(*StrategyBacktest)(nil),                   // 130: strategies.v1.StrategyBacktest
-	(*ListBacktestsResponse)(nil),              // 131: strategies.v1.ListBacktestsResponse
-	(*BotLogEntry)(nil),                        // 132: strategies.v1.BotLogEntry
-	(*ListBotLogsRequest)(nil),                 // 133: strategies.v1.ListBotLogsRequest
-	(*ListBotLogsResponse)(nil),                // 134: strategies.v1.ListBotLogsResponse
-	(*CommunityBacktest)(nil),                  // 135: strategies.v1.CommunityBacktest
-	(*CommunityStrategySummary)(nil),           // 136: strategies.v1.CommunityStrategySummary
-	(*CommunityForkSource)(nil),                // 137: strategies.v1.CommunityForkSource
-	(*CommunityStrategy)(nil),                  // 138: strategies.v1.CommunityStrategy
-	(*PublishStrategyVersionRequest)(nil),      // 139: strategies.v1.PublishStrategyVersionRequest
-	(*PublishStrategyVersionResponse)(nil),     // 140: strategies.v1.PublishStrategyVersionResponse
-	(*UnpublishStrategyRequest)(nil),           // 141: strategies.v1.UnpublishStrategyRequest
-	(*UnpublishStrategyResponse)(nil),          // 142: strategies.v1.UnpublishStrategyResponse
-	(*ListCommunityStrategiesRequest)(nil),     // 143: strategies.v1.ListCommunityStrategiesRequest
-	(*ListCommunityStrategiesResponse)(nil),    // 144: strategies.v1.ListCommunityStrategiesResponse
-	(*ForkStrategyRequest)(nil),                // 145: strategies.v1.ForkStrategyRequest
-	(*ForkStrategyResponse)(nil),               // 146: strategies.v1.ForkStrategyResponse
-	(*ReportCommunityStrategyRequest)(nil),     // 147: strategies.v1.ReportCommunityStrategyRequest
-	(*ReportCommunityStrategyResponse)(nil),    // 148: strategies.v1.ReportCommunityStrategyResponse
-	(*GetCommunityStrategyRequest)(nil),        // 149: strategies.v1.GetCommunityStrategyRequest
-	(*GetCommunityStrategyResponse)(nil),       // 150: strategies.v1.GetCommunityStrategyResponse
-	(*timestamppb.Timestamp)(nil),              // 151: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                    // 152: google.protobuf.Struct
+	(SettingField_Spend)(0),                    // 8: strategies.v1.SettingField.Spend
+	(Backtest_Status)(0),                       // 9: strategies.v1.Backtest.Status
+	(ScenarioSummary_Outcome)(0),               // 10: strategies.v1.ScenarioSummary.Outcome
+	(DeployStatus_State)(0),                    // 11: strategies.v1.DeployStatus.State
+	(DeployWait_Reason)(0),                     // 12: strategies.v1.DeployWait.Reason
+	(Bot_Status)(0),                            // 13: strategies.v1.Bot.Status
+	(Bot_PauseReason)(0),                       // 14: strategies.v1.Bot.PauseReason
+	(FlowNode_Kind)(0),                         // 15: strategies.v1.FlowNode.Kind
+	(StrategyListing_State)(0),                 // 16: strategies.v1.StrategyListing.State
+	(StrategyRevision_SavedBy)(0),              // 17: strategies.v1.StrategyRevision.SavedBy
+	(BotLogEntry_Kind)(0),                      // 18: strategies.v1.BotLogEntry.Kind
+	(*BotCapDetail)(nil),                       // 19: strategies.v1.BotCapDetail
+	(*StrategyCapDetail)(nil),                  // 20: strategies.v1.StrategyCapDetail
+	(*ListingCapDetail)(nil),                   // 21: strategies.v1.ListingCapDetail
+	(*RevisionConflictDetail)(nil),             // 22: strategies.v1.RevisionConflictDetail
+	(*ErrorDetail)(nil),                        // 23: strategies.v1.ErrorDetail
+	(*NotesConflictDetail)(nil),                // 24: strategies.v1.NotesConflictDetail
+	(*BacktestLimitDetail)(nil),                // 25: strategies.v1.BacktestLimitDetail
+	(*Money)(nil),                              // 26: strategies.v1.Money
+	(*TimeWindow)(nil),                         // 27: strategies.v1.TimeWindow
+	(*IndicatorLibrary)(nil),                   // 28: strategies.v1.IndicatorLibrary
+	(*IndicatorParameter)(nil),                 // 29: strategies.v1.IndicatorParameter
+	(*Indicator)(nil),                          // 30: strategies.v1.Indicator
+	(*StrategyLimits)(nil),                     // 31: strategies.v1.StrategyLimits
+	(*GetStrategyReferenceRequest)(nil),        // 32: strategies.v1.GetStrategyReferenceRequest
+	(*GetStrategyReferenceResponse)(nil),       // 33: strategies.v1.GetStrategyReferenceResponse
+	(*SkillDocument)(nil),                      // 34: strategies.v1.SkillDocument
+	(*StrategyTemplate)(nil),                   // 35: strategies.v1.StrategyTemplate
+	(*ListStrategyTemplatesRequest)(nil),       // 36: strategies.v1.ListStrategyTemplatesRequest
+	(*ListStrategyTemplatesResponse)(nil),      // 37: strategies.v1.ListStrategyTemplatesResponse
+	(*ValidationIssue)(nil),                    // 38: strategies.v1.ValidationIssue
+	(*MoneyCard)(nil),                          // 39: strategies.v1.MoneyCard
+	(*SettingField)(nil),                       // 40: strategies.v1.SettingField
+	(*VersionValidation)(nil),                  // 41: strategies.v1.VersionValidation
+	(*RunScenariosRequest)(nil),                // 42: strategies.v1.RunScenariosRequest
+	(*ScenarioResult)(nil),                     // 43: strategies.v1.ScenarioResult
+	(*RunScenariosResponse)(nil),               // 44: strategies.v1.RunScenariosResponse
+	(*BacktestMetrics)(nil),                    // 45: strategies.v1.BacktestMetrics
+	(*BacktestScenario)(nil),                   // 46: strategies.v1.BacktestScenario
+	(*EquityPoint)(nil),                        // 47: strategies.v1.EquityPoint
+	(*Baseline)(nil),                           // 48: strategies.v1.Baseline
+	(*BacktestTrade)(nil),                      // 49: strategies.v1.BacktestTrade
+	(*DataGap)(nil),                            // 50: strategies.v1.DataGap
+	(*BacktestReport)(nil),                     // 51: strategies.v1.BacktestReport
+	(*Backtest)(nil),                           // 52: strategies.v1.Backtest
+	(*StartBacktestRequest)(nil),               // 53: strategies.v1.StartBacktestRequest
+	(*StartBacktestResponse)(nil),              // 54: strategies.v1.StartBacktestResponse
+	(*GetBacktestRequest)(nil),                 // 55: strategies.v1.GetBacktestRequest
+	(*GetBacktestResponse)(nil),                // 56: strategies.v1.GetBacktestResponse
+	(*ListBacktestTradesRequest)(nil),          // 57: strategies.v1.ListBacktestTradesRequest
+	(*ListBacktestTradesResponse)(nil),         // 58: strategies.v1.ListBacktestTradesResponse
+	(*ScenarioSummary)(nil),                    // 59: strategies.v1.ScenarioSummary
+	(*BacktestSummary)(nil),                    // 60: strategies.v1.BacktestSummary
+	(*ExplainStrategyRequest)(nil),             // 61: strategies.v1.ExplainStrategyRequest
+	(*ExplainStrategyResponse)(nil),            // 62: strategies.v1.ExplainStrategyResponse
+	(*SettingValue)(nil),                       // 63: strategies.v1.SettingValue
+	(*DeployProposalSummary)(nil),              // 64: strategies.v1.DeployProposalSummary
+	(*ProposeDeployRequest)(nil),               // 65: strategies.v1.ProposeDeployRequest
+	(*ProposeDeployResponse)(nil),              // 66: strategies.v1.ProposeDeployResponse
+	(*DeployStatus)(nil),                       // 67: strategies.v1.DeployStatus
+	(*DeployWait)(nil),                         // 68: strategies.v1.DeployWait
+	(*GetDeployStatusRequest)(nil),             // 69: strategies.v1.GetDeployStatusRequest
+	(*GetDeployStatusResponse)(nil),            // 70: strategies.v1.GetDeployStatusResponse
+	(*SubaccountAuthorization)(nil),            // 71: strategies.v1.SubaccountAuthorization
+	(*DeployBotRequest)(nil),                   // 72: strategies.v1.DeployBotRequest
+	(*DeployBotResponse)(nil),                  // 73: strategies.v1.DeployBotResponse
+	(*GetDeployProposalRequest)(nil),           // 74: strategies.v1.GetDeployProposalRequest
+	(*GetDeployProposalResponse)(nil),          // 75: strategies.v1.GetDeployProposalResponse
+	(*Bot)(nil),                                // 76: strategies.v1.Bot
+	(*BotActivityHour)(nil),                    // 77: strategies.v1.BotActivityHour
+	(*BotFunding)(nil),                         // 78: strategies.v1.BotFunding
+	(*BotStatusCount)(nil),                     // 79: strategies.v1.BotStatusCount
+	(*ListBotsRequest)(nil),                    // 80: strategies.v1.ListBotsRequest
+	(*ListBotsResponse)(nil),                   // 81: strategies.v1.ListBotsResponse
+	(*BotDecision)(nil),                        // 82: strategies.v1.BotDecision
+	(*BotError)(nil),                           // 83: strategies.v1.BotError
+	(*GetBotRequest)(nil),                      // 84: strategies.v1.GetBotRequest
+	(*StopBotRequest)(nil),                     // 85: strategies.v1.StopBotRequest
+	(*StopBotResponse)(nil),                    // 86: strategies.v1.StopBotResponse
+	(*ResumeBotRequest)(nil),                   // 87: strategies.v1.ResumeBotRequest
+	(*ResumeBotResponse)(nil),                  // 88: strategies.v1.ResumeBotResponse
+	(*BotFundsReturn)(nil),                     // 89: strategies.v1.BotFundsReturn
+	(*ReturnBotFundsRequest)(nil),              // 90: strategies.v1.ReturnBotFundsRequest
+	(*ReturnBotFundsResponse)(nil),             // 91: strategies.v1.ReturnBotFundsResponse
+	(*GetBotFundsReturnRequest)(nil),           // 92: strategies.v1.GetBotFundsReturnRequest
+	(*GetBotFundsReturnResponse)(nil),          // 93: strategies.v1.GetBotFundsReturnResponse
+	(*GetBotResponse)(nil),                     // 94: strategies.v1.GetBotResponse
+	(*BotUpdate)(nil),                          // 95: strategies.v1.BotUpdate
+	(*ListBotVersionsRequest)(nil),             // 96: strategies.v1.ListBotVersionsRequest
+	(*BotVersion)(nil),                         // 97: strategies.v1.BotVersion
+	(*ListBotVersionsResponse)(nil),            // 98: strategies.v1.ListBotVersionsResponse
+	(*GetStrategyVersionRequest)(nil),          // 99: strategies.v1.GetStrategyVersionRequest
+	(*GetStrategyVersionResponse)(nil),         // 100: strategies.v1.GetStrategyVersionResponse
+	(*StrategyFlow)(nil),                       // 101: strategies.v1.StrategyFlow
+	(*FlowNode)(nil),                           // 102: strategies.v1.FlowNode
+	(*FlowEdge)(nil),                           // 103: strategies.v1.FlowEdge
+	(*SourceSpan)(nil),                         // 104: strategies.v1.SourceSpan
+	(*Strategy)(nil),                           // 105: strategies.v1.Strategy
+	(*StrategyListing)(nil),                    // 106: strategies.v1.StrategyListing
+	(*StrategyBot)(nil),                        // 107: strategies.v1.StrategyBot
+	(*StrategyOrigin)(nil),                     // 108: strategies.v1.StrategyOrigin
+	(*StrategyForkOrigin)(nil),                 // 109: strategies.v1.StrategyForkOrigin
+	(*StrategyDuplicateOrigin)(nil),            // 110: strategies.v1.StrategyDuplicateOrigin
+	(*StrategyRevision)(nil),                   // 111: strategies.v1.StrategyRevision
+	(*CreateStrategyRequest)(nil),              // 112: strategies.v1.CreateStrategyRequest
+	(*CreateStrategyResponse)(nil),             // 113: strategies.v1.CreateStrategyResponse
+	(*SaveDraftVersionRequest)(nil),            // 114: strategies.v1.SaveDraftVersionRequest
+	(*SaveDraftVersionResponse)(nil),           // 115: strategies.v1.SaveDraftVersionResponse
+	(*GetStrategyRequest)(nil),                 // 116: strategies.v1.GetStrategyRequest
+	(*GetStrategyResponse)(nil),                // 117: strategies.v1.GetStrategyResponse
+	(*ListStrategiesRequest)(nil),              // 118: strategies.v1.ListStrategiesRequest
+	(*ListStrategiesResponse)(nil),             // 119: strategies.v1.ListStrategiesResponse
+	(*ListStrategyRevisionsRequest)(nil),       // 120: strategies.v1.ListStrategyRevisionsRequest
+	(*ListStrategyRevisionsResponse)(nil),      // 121: strategies.v1.ListStrategyRevisionsResponse
+	(*RenameStrategyRequest)(nil),              // 122: strategies.v1.RenameStrategyRequest
+	(*RenameStrategyResponse)(nil),             // 123: strategies.v1.RenameStrategyResponse
+	(*DeleteStrategyRequest)(nil),              // 124: strategies.v1.DeleteStrategyRequest
+	(*DeleteStrategyResponse)(nil),             // 125: strategies.v1.DeleteStrategyResponse
+	(*StrategyNotes)(nil),                      // 126: strategies.v1.StrategyNotes
+	(*GetStrategyNotesRequest)(nil),            // 127: strategies.v1.GetStrategyNotesRequest
+	(*GetStrategyNotesResponse)(nil),           // 128: strategies.v1.GetStrategyNotesResponse
+	(*SaveStrategyNotesRequest)(nil),           // 129: strategies.v1.SaveStrategyNotesRequest
+	(*SaveStrategyNotesResponse)(nil),          // 130: strategies.v1.SaveStrategyNotesResponse
+	(*ListStrategyNotesRevisionsRequest)(nil),  // 131: strategies.v1.ListStrategyNotesRevisionsRequest
+	(*ListStrategyNotesRevisionsResponse)(nil), // 132: strategies.v1.ListStrategyNotesRevisionsResponse
+	(*ListBacktestsRequest)(nil),               // 133: strategies.v1.ListBacktestsRequest
+	(*StrategyBacktest)(nil),                   // 134: strategies.v1.StrategyBacktest
+	(*ListBacktestsResponse)(nil),              // 135: strategies.v1.ListBacktestsResponse
+	(*BotLogEntry)(nil),                        // 136: strategies.v1.BotLogEntry
+	(*ListBotLogsRequest)(nil),                 // 137: strategies.v1.ListBotLogsRequest
+	(*ListBotLogsResponse)(nil),                // 138: strategies.v1.ListBotLogsResponse
+	(*CommunityBacktest)(nil),                  // 139: strategies.v1.CommunityBacktest
+	(*CommunityStrategySummary)(nil),           // 140: strategies.v1.CommunityStrategySummary
+	(*CommunityForkSource)(nil),                // 141: strategies.v1.CommunityForkSource
+	(*CommunityStrategy)(nil),                  // 142: strategies.v1.CommunityStrategy
+	(*PublishStrategyVersionRequest)(nil),      // 143: strategies.v1.PublishStrategyVersionRequest
+	(*PublishStrategyVersionResponse)(nil),     // 144: strategies.v1.PublishStrategyVersionResponse
+	(*UnpublishStrategyRequest)(nil),           // 145: strategies.v1.UnpublishStrategyRequest
+	(*UnpublishStrategyResponse)(nil),          // 146: strategies.v1.UnpublishStrategyResponse
+	(*ListCommunityStrategiesRequest)(nil),     // 147: strategies.v1.ListCommunityStrategiesRequest
+	(*ListCommunityStrategiesResponse)(nil),    // 148: strategies.v1.ListCommunityStrategiesResponse
+	(*ForkStrategyRequest)(nil),                // 149: strategies.v1.ForkStrategyRequest
+	(*ForkStrategyResponse)(nil),               // 150: strategies.v1.ForkStrategyResponse
+	(*ReportCommunityStrategyRequest)(nil),     // 151: strategies.v1.ReportCommunityStrategyRequest
+	(*ReportCommunityStrategyResponse)(nil),    // 152: strategies.v1.ReportCommunityStrategyResponse
+	(*GetCommunityStrategyRequest)(nil),        // 153: strategies.v1.GetCommunityStrategyRequest
+	(*GetCommunityStrategyResponse)(nil),       // 154: strategies.v1.GetCommunityStrategyResponse
+	(*timestamppb.Timestamp)(nil),              // 155: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                    // 156: google.protobuf.Struct
 }
 var file_strategies_v1_strategies_proto_depIdxs = []int32{
 	0,   // 0: strategies.v1.ErrorDetail.code:type_name -> strategies.v1.ErrorCode
-	151, // 1: strategies.v1.ErrorDetail.retry_after:type_name -> google.protobuf.Timestamp
-	18,  // 2: strategies.v1.ErrorDetail.bot_cap:type_name -> strategies.v1.BotCapDetail
-	25,  // 3: strategies.v1.ErrorDetail.shortfall:type_name -> strategies.v1.Money
-	19,  // 4: strategies.v1.ErrorDetail.strategy_cap:type_name -> strategies.v1.StrategyCapDetail
-	21,  // 5: strategies.v1.ErrorDetail.revision_conflict:type_name -> strategies.v1.RevisionConflictDetail
+	155, // 1: strategies.v1.ErrorDetail.retry_after:type_name -> google.protobuf.Timestamp
+	19,  // 2: strategies.v1.ErrorDetail.bot_cap:type_name -> strategies.v1.BotCapDetail
+	26,  // 3: strategies.v1.ErrorDetail.shortfall:type_name -> strategies.v1.Money
+	20,  // 4: strategies.v1.ErrorDetail.strategy_cap:type_name -> strategies.v1.StrategyCapDetail
+	22,  // 5: strategies.v1.ErrorDetail.revision_conflict:type_name -> strategies.v1.RevisionConflictDetail
 	1,   // 6: strategies.v1.ErrorDetail.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
-	24,  // 7: strategies.v1.ErrorDetail.backtest_limit:type_name -> strategies.v1.BacktestLimitDetail
-	23,  // 8: strategies.v1.ErrorDetail.notes_conflict:type_name -> strategies.v1.NotesConflictDetail
-	20,  // 9: strategies.v1.ErrorDetail.listing_cap:type_name -> strategies.v1.ListingCapDetail
-	151, // 10: strategies.v1.TimeWindow.start_time:type_name -> google.protobuf.Timestamp
-	151, // 11: strategies.v1.TimeWindow.end_time:type_name -> google.protobuf.Timestamp
-	28,  // 12: strategies.v1.Indicator.parameters:type_name -> strategies.v1.IndicatorParameter
-	27,  // 13: strategies.v1.GetStrategyReferenceResponse.indicator_library:type_name -> strategies.v1.IndicatorLibrary
-	152, // 14: strategies.v1.GetStrategyReferenceResponse.manifest_schema:type_name -> google.protobuf.Struct
-	29,  // 15: strategies.v1.GetStrategyReferenceResponse.indicators:type_name -> strategies.v1.Indicator
-	30,  // 16: strategies.v1.GetStrategyReferenceResponse.limits:type_name -> strategies.v1.StrategyLimits
-	33,  // 17: strategies.v1.GetStrategyReferenceResponse.skill_pack:type_name -> strategies.v1.SkillDocument
-	152, // 18: strategies.v1.StrategyTemplate.manifest:type_name -> google.protobuf.Struct
-	38,  // 19: strategies.v1.StrategyTemplate.money_card:type_name -> strategies.v1.MoneyCard
-	34,  // 20: strategies.v1.ListStrategyTemplatesResponse.templates:type_name -> strategies.v1.StrategyTemplate
-	25,  // 21: strategies.v1.MoneyCard.budget:type_name -> strategies.v1.Money
-	25,  // 22: strategies.v1.MoneyCard.max_order:type_name -> strategies.v1.Money
-	25,  // 23: strategies.v1.MoneyCard.daily_loss_threshold:type_name -> strategies.v1.Money
-	37,  // 24: strategies.v1.VersionValidation.errors:type_name -> strategies.v1.ValidationIssue
-	37,  // 25: strategies.v1.VersionValidation.warnings:type_name -> strategies.v1.ValidationIssue
-	38,  // 26: strategies.v1.VersionValidation.money_card:type_name -> strategies.v1.MoneyCard
-	39,  // 27: strategies.v1.VersionValidation.settings_form:type_name -> strategies.v1.SettingField
-	97,  // 28: strategies.v1.VersionValidation.flow:type_name -> strategies.v1.StrategyFlow
-	152, // 29: strategies.v1.ScenarioResult.expected:type_name -> google.protobuf.Struct
-	152, // 30: strategies.v1.ScenarioResult.actual:type_name -> google.protobuf.Struct
-	42,  // 31: strategies.v1.RunScenariosResponse.results:type_name -> strategies.v1.ScenarioResult
-	25,  // 32: strategies.v1.BacktestMetrics.fees:type_name -> strategies.v1.Money
-	151, // 33: strategies.v1.BacktestMetrics.max_drawdown_start:type_name -> google.protobuf.Timestamp
-	151, // 34: strategies.v1.BacktestMetrics.max_drawdown_end:type_name -> google.protobuf.Timestamp
-	44,  // 35: strategies.v1.BacktestScenario.metrics:type_name -> strategies.v1.BacktestMetrics
-	44,  // 36: strategies.v1.BacktestScenario.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
-	151, // 37: strategies.v1.EquityPoint.time:type_name -> google.protobuf.Timestamp
-	44,  // 38: strategies.v1.Baseline.metrics:type_name -> strategies.v1.BacktestMetrics
-	151, // 39: strategies.v1.BacktestTrade.time:type_name -> google.protobuf.Timestamp
-	2,   // 40: strategies.v1.BacktestTrade.side:type_name -> strategies.v1.OrderSide
-	25,  // 41: strategies.v1.BacktestTrade.fee:type_name -> strategies.v1.Money
-	26,  // 42: strategies.v1.DataGap.window:type_name -> strategies.v1.TimeWindow
-	26,  // 43: strategies.v1.BacktestReport.period:type_name -> strategies.v1.TimeWindow
-	26,  // 44: strategies.v1.BacktestReport.held_back_period:type_name -> strategies.v1.TimeWindow
-	44,  // 45: strategies.v1.BacktestReport.metrics:type_name -> strategies.v1.BacktestMetrics
-	44,  // 46: strategies.v1.BacktestReport.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
-	47,  // 47: strategies.v1.BacktestReport.baselines:type_name -> strategies.v1.Baseline
-	48,  // 48: strategies.v1.BacktestReport.trades:type_name -> strategies.v1.BacktestTrade
-	49,  // 49: strategies.v1.BacktestReport.data_gaps:type_name -> strategies.v1.DataGap
-	3,   // 50: strategies.v1.BacktestReport.evidence_grade:type_name -> strategies.v1.EvidenceGrade
-	47,  // 51: strategies.v1.BacktestReport.held_back_baselines:type_name -> strategies.v1.Baseline
-	45,  // 52: strategies.v1.BacktestReport.scenarios:type_name -> strategies.v1.BacktestScenario
-	46,  // 53: strategies.v1.BacktestReport.equity:type_name -> strategies.v1.EquityPoint
-	151, // 54: strategies.v1.BacktestReport.held_back_start:type_name -> google.protobuf.Timestamp
-	151, // 55: strategies.v1.BacktestReport.window_max_drawdown_start:type_name -> google.protobuf.Timestamp
-	151, // 56: strategies.v1.BacktestReport.window_max_drawdown_end:type_name -> google.protobuf.Timestamp
-	8,   // 57: strategies.v1.Backtest.status:type_name -> strategies.v1.Backtest.Status
-	26,  // 58: strategies.v1.Backtest.window:type_name -> strategies.v1.TimeWindow
-	151, // 59: strategies.v1.Backtest.created_at:type_name -> google.protobuf.Timestamp
-	151, // 60: strategies.v1.Backtest.finished_at:type_name -> google.protobuf.Timestamp
-	50,  // 61: strategies.v1.Backtest.report:type_name -> strategies.v1.BacktestReport
-	1,   // 62: strategies.v1.Backtest.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
-	151, // 63: strategies.v1.StartBacktestRequest.start_time:type_name -> google.protobuf.Timestamp
-	151, // 64: strategies.v1.StartBacktestRequest.end_time:type_name -> google.protobuf.Timestamp
-	62,  // 65: strategies.v1.StartBacktestRequest.settings:type_name -> strategies.v1.SettingValue
-	25,  // 66: strategies.v1.StartBacktestRequest.initial_balances:type_name -> strategies.v1.Money
-	8,   // 67: strategies.v1.StartBacktestResponse.status:type_name -> strategies.v1.Backtest.Status
-	51,  // 68: strategies.v1.GetBacktestResponse.backtest:type_name -> strategies.v1.Backtest
-	48,  // 69: strategies.v1.ListBacktestTradesResponse.trades:type_name -> strategies.v1.BacktestTrade
-	9,   // 70: strategies.v1.ScenarioSummary.outcome:type_name -> strategies.v1.ScenarioSummary.Outcome
-	8,   // 71: strategies.v1.BacktestSummary.status:type_name -> strategies.v1.Backtest.Status
-	44,  // 72: strategies.v1.BacktestSummary.metrics:type_name -> strategies.v1.BacktestMetrics
-	44,  // 73: strategies.v1.BacktestSummary.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
-	38,  // 74: strategies.v1.ExplainStrategyResponse.money_card:type_name -> strategies.v1.MoneyCard
-	39,  // 75: strategies.v1.ExplainStrategyResponse.settings:type_name -> strategies.v1.SettingField
-	58,  // 76: strategies.v1.ExplainStrategyResponse.scenarios:type_name -> strategies.v1.ScenarioSummary
-	59,  // 77: strategies.v1.ExplainStrategyResponse.backtest:type_name -> strategies.v1.BacktestSummary
-	38,  // 78: strategies.v1.DeployProposalSummary.money_card:type_name -> strategies.v1.MoneyCard
-	62,  // 79: strategies.v1.DeployProposalSummary.settings:type_name -> strategies.v1.SettingValue
-	25,  // 80: strategies.v1.DeployProposalSummary.funding:type_name -> strategies.v1.Money
-	59,  // 81: strategies.v1.DeployProposalSummary.backtest:type_name -> strategies.v1.BacktestSummary
-	1,   // 82: strategies.v1.DeployProposalSummary.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
-	62,  // 83: strategies.v1.ProposeDeployRequest.settings:type_name -> strategies.v1.SettingValue
-	25,  // 84: strategies.v1.ProposeDeployRequest.funding:type_name -> strategies.v1.Money
-	63,  // 85: strategies.v1.ProposeDeployResponse.summary:type_name -> strategies.v1.DeployProposalSummary
-	151, // 86: strategies.v1.ProposeDeployResponse.expires_at:type_name -> google.protobuf.Timestamp
-	10,  // 87: strategies.v1.DeployStatus.state:type_name -> strategies.v1.DeployStatus.State
-	151, // 88: strategies.v1.DeployStatus.expires_at:type_name -> google.protobuf.Timestamp
-	151, // 89: strategies.v1.DeployStatus.updated_at:type_name -> google.protobuf.Timestamp
-	10,  // 90: strategies.v1.DeployStatus.failed_at:type_name -> strategies.v1.DeployStatus.State
-	67,  // 91: strategies.v1.DeployStatus.wait:type_name -> strategies.v1.DeployWait
-	11,  // 92: strategies.v1.DeployWait.reason:type_name -> strategies.v1.DeployWait.Reason
-	66,  // 93: strategies.v1.GetDeployStatusResponse.status:type_name -> strategies.v1.DeployStatus
-	70,  // 94: strategies.v1.DeployBotRequest.subaccount_authorization:type_name -> strategies.v1.SubaccountAuthorization
-	66,  // 95: strategies.v1.DeployBotResponse.status:type_name -> strategies.v1.DeployStatus
-	63,  // 96: strategies.v1.GetDeployProposalResponse.summary:type_name -> strategies.v1.DeployProposalSummary
-	66,  // 97: strategies.v1.GetDeployProposalResponse.status:type_name -> strategies.v1.DeployStatus
-	151, // 98: strategies.v1.GetDeployProposalResponse.created_at:type_name -> google.protobuf.Timestamp
-	12,  // 99: strategies.v1.Bot.status:type_name -> strategies.v1.Bot.Status
-	151, // 100: strategies.v1.Bot.last_decision_at:type_name -> google.protobuf.Timestamp
-	151, // 101: strategies.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
-	77,  // 102: strategies.v1.Bot.funding:type_name -> strategies.v1.BotFunding
-	151, // 103: strategies.v1.Bot.running_since:type_name -> google.protobuf.Timestamp
-	13,  // 104: strategies.v1.Bot.pause_reason:type_name -> strategies.v1.Bot.PauseReason
-	76,  // 105: strategies.v1.Bot.activity:type_name -> strategies.v1.BotActivityHour
-	151, // 106: strategies.v1.BotActivityHour.start:type_name -> google.protobuf.Timestamp
-	25,  // 107: strategies.v1.BotFunding.initial_funding:type_name -> strategies.v1.Money
-	12,  // 108: strategies.v1.BotStatusCount.status:type_name -> strategies.v1.Bot.Status
-	75,  // 109: strategies.v1.ListBotsResponse.bots:type_name -> strategies.v1.Bot
-	78,  // 110: strategies.v1.ListBotsResponse.status_counts:type_name -> strategies.v1.BotStatusCount
-	151, // 111: strategies.v1.BotDecision.decided_at:type_name -> google.protobuf.Timestamp
-	152, // 112: strategies.v1.BotDecision.orders:type_name -> google.protobuf.Struct
-	151, // 113: strategies.v1.BotError.time:type_name -> google.protobuf.Timestamp
-	4,   // 114: strategies.v1.StopBotRequest.mode:type_name -> strategies.v1.StopMode
-	75,  // 115: strategies.v1.StopBotResponse.bot:type_name -> strategies.v1.Bot
-	4,   // 116: strategies.v1.StopBotResponse.mode:type_name -> strategies.v1.StopMode
-	5,   // 117: strategies.v1.BotFundsReturn.status:type_name -> strategies.v1.BotFundsReturnStatus
-	25,  // 118: strategies.v1.BotFundsReturn.assets:type_name -> strategies.v1.Money
-	151, // 119: strategies.v1.BotFundsReturn.requested_at:type_name -> google.protobuf.Timestamp
-	151, // 120: strategies.v1.BotFundsReturn.finished_at:type_name -> google.protobuf.Timestamp
-	25,  // 121: strategies.v1.BotFundsReturn.held:type_name -> strategies.v1.Money
-	86,  // 122: strategies.v1.ReturnBotFundsResponse.funds_return:type_name -> strategies.v1.BotFundsReturn
-	86,  // 123: strategies.v1.GetBotFundsReturnResponse.funds_return:type_name -> strategies.v1.BotFundsReturn
-	75,  // 124: strategies.v1.GetBotResponse.bot:type_name -> strategies.v1.Bot
-	38,  // 125: strategies.v1.GetBotResponse.money_card:type_name -> strategies.v1.MoneyCard
-	62,  // 126: strategies.v1.GetBotResponse.settings:type_name -> strategies.v1.SettingValue
-	81,  // 127: strategies.v1.GetBotResponse.decisions:type_name -> strategies.v1.BotDecision
-	82,  // 128: strategies.v1.GetBotResponse.errors:type_name -> strategies.v1.BotError
-	151, // 129: strategies.v1.BotVersion.started_at:type_name -> google.protobuf.Timestamp
-	151, // 130: strategies.v1.BotVersion.stopped_at:type_name -> google.protobuf.Timestamp
-	93,  // 131: strategies.v1.ListBotVersionsResponse.versions:type_name -> strategies.v1.BotVersion
-	152, // 132: strategies.v1.GetStrategyVersionResponse.manifest:type_name -> google.protobuf.Struct
-	39,  // 133: strategies.v1.GetStrategyVersionResponse.settings_form:type_name -> strategies.v1.SettingField
-	151, // 134: strategies.v1.GetStrategyVersionResponse.created_at:type_name -> google.protobuf.Timestamp
-	97,  // 135: strategies.v1.GetStrategyVersionResponse.flow:type_name -> strategies.v1.StrategyFlow
-	40,  // 136: strategies.v1.GetStrategyVersionResponse.validation:type_name -> strategies.v1.VersionValidation
-	98,  // 137: strategies.v1.StrategyFlow.nodes:type_name -> strategies.v1.FlowNode
-	99,  // 138: strategies.v1.StrategyFlow.edges:type_name -> strategies.v1.FlowEdge
-	14,  // 139: strategies.v1.FlowNode.kind:type_name -> strategies.v1.FlowNode.Kind
-	100, // 140: strategies.v1.FlowNode.span:type_name -> strategies.v1.SourceSpan
-	104, // 141: strategies.v1.Strategy.origin:type_name -> strategies.v1.StrategyOrigin
-	151, // 142: strategies.v1.Strategy.created_at:type_name -> google.protobuf.Timestamp
-	151, // 143: strategies.v1.Strategy.updated_at:type_name -> google.protobuf.Timestamp
-	103, // 144: strategies.v1.Strategy.bot:type_name -> strategies.v1.StrategyBot
-	102, // 145: strategies.v1.Strategy.listing:type_name -> strategies.v1.StrategyListing
-	15,  // 146: strategies.v1.StrategyListing.state:type_name -> strategies.v1.StrategyListing.State
-	151, // 147: strategies.v1.StrategyListing.published_at:type_name -> google.protobuf.Timestamp
-	12,  // 148: strategies.v1.StrategyBot.status:type_name -> strategies.v1.Bot.Status
-	106, // 149: strategies.v1.StrategyOrigin.duplicate:type_name -> strategies.v1.StrategyDuplicateOrigin
-	105, // 150: strategies.v1.StrategyOrigin.fork:type_name -> strategies.v1.StrategyForkOrigin
-	151, // 151: strategies.v1.StrategyRevision.saved_at:type_name -> google.protobuf.Timestamp
-	16,  // 152: strategies.v1.StrategyRevision.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
-	101, // 153: strategies.v1.CreateStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	40,  // 154: strategies.v1.CreateStrategyResponse.version:type_name -> strategies.v1.VersionValidation
-	152, // 155: strategies.v1.SaveDraftVersionRequest.manifest:type_name -> google.protobuf.Struct
-	40,  // 156: strategies.v1.SaveDraftVersionResponse.version:type_name -> strategies.v1.VersionValidation
-	101, // 157: strategies.v1.GetStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	96,  // 158: strategies.v1.GetStrategyResponse.head:type_name -> strategies.v1.GetStrategyVersionResponse
-	122, // 159: strategies.v1.GetStrategyResponse.notes:type_name -> strategies.v1.StrategyNotes
-	101, // 160: strategies.v1.ListStrategiesResponse.strategies:type_name -> strategies.v1.Strategy
-	107, // 161: strategies.v1.ListStrategyRevisionsResponse.revisions:type_name -> strategies.v1.StrategyRevision
-	101, // 162: strategies.v1.RenameStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	151, // 163: strategies.v1.StrategyNotes.saved_at:type_name -> google.protobuf.Timestamp
-	16,  // 164: strategies.v1.StrategyNotes.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
-	122, // 165: strategies.v1.GetStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
-	122, // 166: strategies.v1.SaveStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
-	122, // 167: strategies.v1.ListStrategyNotesRevisionsResponse.revisions:type_name -> strategies.v1.StrategyNotes
-	59,  // 168: strategies.v1.StrategyBacktest.summary:type_name -> strategies.v1.BacktestSummary
-	26,  // 169: strategies.v1.StrategyBacktest.window:type_name -> strategies.v1.TimeWindow
-	151, // 170: strategies.v1.StrategyBacktest.created_at:type_name -> google.protobuf.Timestamp
-	151, // 171: strategies.v1.StrategyBacktest.finished_at:type_name -> google.protobuf.Timestamp
-	130, // 172: strategies.v1.ListBacktestsResponse.backtests:type_name -> strategies.v1.StrategyBacktest
-	151, // 173: strategies.v1.BotLogEntry.time:type_name -> google.protobuf.Timestamp
-	17,  // 174: strategies.v1.BotLogEntry.kind:type_name -> strategies.v1.BotLogEntry.Kind
-	151, // 175: strategies.v1.ListBotLogsRequest.start_time:type_name -> google.protobuf.Timestamp
-	132, // 176: strategies.v1.ListBotLogsResponse.entries:type_name -> strategies.v1.BotLogEntry
-	8,   // 177: strategies.v1.CommunityBacktest.status:type_name -> strategies.v1.Backtest.Status
-	1,   // 178: strategies.v1.CommunityBacktest.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
-	26,  // 179: strategies.v1.CommunityBacktest.window:type_name -> strategies.v1.TimeWindow
-	44,  // 180: strategies.v1.CommunityBacktest.metrics:type_name -> strategies.v1.BacktestMetrics
-	50,  // 181: strategies.v1.CommunityBacktest.report:type_name -> strategies.v1.BacktestReport
-	46,  // 182: strategies.v1.CommunityBacktest.sparkline:type_name -> strategies.v1.EquityPoint
-	6,   // 183: strategies.v1.CommunityStrategySummary.tags:type_name -> strategies.v1.StrategyTag
-	135, // 184: strategies.v1.CommunityStrategySummary.backtest:type_name -> strategies.v1.CommunityBacktest
-	151, // 185: strategies.v1.CommunityStrategySummary.published_at:type_name -> google.protobuf.Timestamp
-	6,   // 186: strategies.v1.CommunityStrategy.tags:type_name -> strategies.v1.StrategyTag
-	151, // 187: strategies.v1.CommunityStrategy.published_at:type_name -> google.protobuf.Timestamp
-	152, // 188: strategies.v1.CommunityStrategy.manifest:type_name -> google.protobuf.Struct
-	39,  // 189: strategies.v1.CommunityStrategy.settings_form:type_name -> strategies.v1.SettingField
-	38,  // 190: strategies.v1.CommunityStrategy.money_card:type_name -> strategies.v1.MoneyCard
-	97,  // 191: strategies.v1.CommunityStrategy.flow:type_name -> strategies.v1.StrategyFlow
-	135, // 192: strategies.v1.CommunityStrategy.backtest:type_name -> strategies.v1.CommunityBacktest
-	137, // 193: strategies.v1.CommunityStrategy.forked_from:type_name -> strategies.v1.CommunityForkSource
-	6,   // 194: strategies.v1.PublishStrategyVersionRequest.tags:type_name -> strategies.v1.StrategyTag
-	102, // 195: strategies.v1.PublishStrategyVersionResponse.listing:type_name -> strategies.v1.StrategyListing
-	102, // 196: strategies.v1.UnpublishStrategyResponse.listing:type_name -> strategies.v1.StrategyListing
-	6,   // 197: strategies.v1.ListCommunityStrategiesRequest.tags:type_name -> strategies.v1.StrategyTag
-	136, // 198: strategies.v1.ListCommunityStrategiesResponse.strategies:type_name -> strategies.v1.CommunityStrategySummary
-	101, // 199: strategies.v1.ForkStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	40,  // 200: strategies.v1.ForkStrategyResponse.version:type_name -> strategies.v1.VersionValidation
-	7,   // 201: strategies.v1.ReportCommunityStrategyRequest.reason:type_name -> strategies.v1.ReportReason
-	151, // 202: strategies.v1.ReportCommunityStrategyResponse.reported_at:type_name -> google.protobuf.Timestamp
-	138, // 203: strategies.v1.GetCommunityStrategyResponse.strategy:type_name -> strategies.v1.CommunityStrategy
-	31,  // 204: strategies.v1.StrategiesService.GetStrategyReference:input_type -> strategies.v1.GetStrategyReferenceRequest
-	35,  // 205: strategies.v1.StrategiesService.ListStrategyTemplates:input_type -> strategies.v1.ListStrategyTemplatesRequest
-	108, // 206: strategies.v1.StrategiesService.CreateStrategy:input_type -> strategies.v1.CreateStrategyRequest
-	110, // 207: strategies.v1.StrategiesService.SaveDraftVersion:input_type -> strategies.v1.SaveDraftVersionRequest
-	112, // 208: strategies.v1.StrategiesService.GetStrategy:input_type -> strategies.v1.GetStrategyRequest
-	114, // 209: strategies.v1.StrategiesService.ListStrategies:input_type -> strategies.v1.ListStrategiesRequest
-	116, // 210: strategies.v1.StrategiesService.ListStrategyRevisions:input_type -> strategies.v1.ListStrategyRevisionsRequest
-	118, // 211: strategies.v1.StrategiesService.RenameStrategy:input_type -> strategies.v1.RenameStrategyRequest
-	120, // 212: strategies.v1.StrategiesService.DeleteStrategy:input_type -> strategies.v1.DeleteStrategyRequest
-	123, // 213: strategies.v1.StrategiesService.GetStrategyNotes:input_type -> strategies.v1.GetStrategyNotesRequest
-	125, // 214: strategies.v1.StrategiesService.SaveStrategyNotes:input_type -> strategies.v1.SaveStrategyNotesRequest
-	127, // 215: strategies.v1.StrategiesService.ListStrategyNotesRevisions:input_type -> strategies.v1.ListStrategyNotesRevisionsRequest
-	129, // 216: strategies.v1.StrategiesService.ListBacktests:input_type -> strategies.v1.ListBacktestsRequest
-	41,  // 217: strategies.v1.StrategiesService.RunScenarios:input_type -> strategies.v1.RunScenariosRequest
-	52,  // 218: strategies.v1.StrategiesService.StartBacktest:input_type -> strategies.v1.StartBacktestRequest
-	54,  // 219: strategies.v1.StrategiesService.GetBacktest:input_type -> strategies.v1.GetBacktestRequest
-	56,  // 220: strategies.v1.StrategiesService.ListBacktestTrades:input_type -> strategies.v1.ListBacktestTradesRequest
-	60,  // 221: strategies.v1.StrategiesService.ExplainStrategy:input_type -> strategies.v1.ExplainStrategyRequest
-	64,  // 222: strategies.v1.StrategiesService.ProposeDeploy:input_type -> strategies.v1.ProposeDeployRequest
-	71,  // 223: strategies.v1.StrategiesService.DeployBot:input_type -> strategies.v1.DeployBotRequest
-	68,  // 224: strategies.v1.StrategiesService.GetDeployStatus:input_type -> strategies.v1.GetDeployStatusRequest
-	73,  // 225: strategies.v1.StrategiesService.GetDeployProposal:input_type -> strategies.v1.GetDeployProposalRequest
-	79,  // 226: strategies.v1.StrategiesService.ListBots:input_type -> strategies.v1.ListBotsRequest
-	83,  // 227: strategies.v1.StrategiesService.GetBot:input_type -> strategies.v1.GetBotRequest
-	92,  // 228: strategies.v1.StrategiesService.ListBotVersions:input_type -> strategies.v1.ListBotVersionsRequest
-	95,  // 229: strategies.v1.StrategiesService.GetStrategyVersion:input_type -> strategies.v1.GetStrategyVersionRequest
-	133, // 230: strategies.v1.StrategiesService.ListBotLogs:input_type -> strategies.v1.ListBotLogsRequest
-	87,  // 231: strategies.v1.StrategiesService.ReturnBotFunds:input_type -> strategies.v1.ReturnBotFundsRequest
-	89,  // 232: strategies.v1.StrategiesService.GetBotFundsReturn:input_type -> strategies.v1.GetBotFundsReturnRequest
-	84,  // 233: strategies.v1.StrategiesService.StopBot:input_type -> strategies.v1.StopBotRequest
-	139, // 234: strategies.v1.StrategiesService.PublishStrategyVersion:input_type -> strategies.v1.PublishStrategyVersionRequest
-	141, // 235: strategies.v1.StrategiesService.UnpublishStrategy:input_type -> strategies.v1.UnpublishStrategyRequest
-	143, // 236: strategies.v1.StrategiesService.ListCommunityStrategies:input_type -> strategies.v1.ListCommunityStrategiesRequest
-	147, // 237: strategies.v1.StrategiesService.ReportCommunityStrategy:input_type -> strategies.v1.ReportCommunityStrategyRequest
-	145, // 238: strategies.v1.StrategiesService.ForkStrategy:input_type -> strategies.v1.ForkStrategyRequest
-	149, // 239: strategies.v1.StrategiesService.GetCommunityStrategy:input_type -> strategies.v1.GetCommunityStrategyRequest
-	32,  // 240: strategies.v1.StrategiesService.GetStrategyReference:output_type -> strategies.v1.GetStrategyReferenceResponse
-	36,  // 241: strategies.v1.StrategiesService.ListStrategyTemplates:output_type -> strategies.v1.ListStrategyTemplatesResponse
-	109, // 242: strategies.v1.StrategiesService.CreateStrategy:output_type -> strategies.v1.CreateStrategyResponse
-	111, // 243: strategies.v1.StrategiesService.SaveDraftVersion:output_type -> strategies.v1.SaveDraftVersionResponse
-	113, // 244: strategies.v1.StrategiesService.GetStrategy:output_type -> strategies.v1.GetStrategyResponse
-	115, // 245: strategies.v1.StrategiesService.ListStrategies:output_type -> strategies.v1.ListStrategiesResponse
-	117, // 246: strategies.v1.StrategiesService.ListStrategyRevisions:output_type -> strategies.v1.ListStrategyRevisionsResponse
-	119, // 247: strategies.v1.StrategiesService.RenameStrategy:output_type -> strategies.v1.RenameStrategyResponse
-	121, // 248: strategies.v1.StrategiesService.DeleteStrategy:output_type -> strategies.v1.DeleteStrategyResponse
-	124, // 249: strategies.v1.StrategiesService.GetStrategyNotes:output_type -> strategies.v1.GetStrategyNotesResponse
-	126, // 250: strategies.v1.StrategiesService.SaveStrategyNotes:output_type -> strategies.v1.SaveStrategyNotesResponse
-	128, // 251: strategies.v1.StrategiesService.ListStrategyNotesRevisions:output_type -> strategies.v1.ListStrategyNotesRevisionsResponse
-	131, // 252: strategies.v1.StrategiesService.ListBacktests:output_type -> strategies.v1.ListBacktestsResponse
-	43,  // 253: strategies.v1.StrategiesService.RunScenarios:output_type -> strategies.v1.RunScenariosResponse
-	53,  // 254: strategies.v1.StrategiesService.StartBacktest:output_type -> strategies.v1.StartBacktestResponse
-	55,  // 255: strategies.v1.StrategiesService.GetBacktest:output_type -> strategies.v1.GetBacktestResponse
-	57,  // 256: strategies.v1.StrategiesService.ListBacktestTrades:output_type -> strategies.v1.ListBacktestTradesResponse
-	61,  // 257: strategies.v1.StrategiesService.ExplainStrategy:output_type -> strategies.v1.ExplainStrategyResponse
-	65,  // 258: strategies.v1.StrategiesService.ProposeDeploy:output_type -> strategies.v1.ProposeDeployResponse
-	72,  // 259: strategies.v1.StrategiesService.DeployBot:output_type -> strategies.v1.DeployBotResponse
-	69,  // 260: strategies.v1.StrategiesService.GetDeployStatus:output_type -> strategies.v1.GetDeployStatusResponse
-	74,  // 261: strategies.v1.StrategiesService.GetDeployProposal:output_type -> strategies.v1.GetDeployProposalResponse
-	80,  // 262: strategies.v1.StrategiesService.ListBots:output_type -> strategies.v1.ListBotsResponse
-	91,  // 263: strategies.v1.StrategiesService.GetBot:output_type -> strategies.v1.GetBotResponse
-	94,  // 264: strategies.v1.StrategiesService.ListBotVersions:output_type -> strategies.v1.ListBotVersionsResponse
-	96,  // 265: strategies.v1.StrategiesService.GetStrategyVersion:output_type -> strategies.v1.GetStrategyVersionResponse
-	134, // 266: strategies.v1.StrategiesService.ListBotLogs:output_type -> strategies.v1.ListBotLogsResponse
-	88,  // 267: strategies.v1.StrategiesService.ReturnBotFunds:output_type -> strategies.v1.ReturnBotFundsResponse
-	90,  // 268: strategies.v1.StrategiesService.GetBotFundsReturn:output_type -> strategies.v1.GetBotFundsReturnResponse
-	85,  // 269: strategies.v1.StrategiesService.StopBot:output_type -> strategies.v1.StopBotResponse
-	140, // 270: strategies.v1.StrategiesService.PublishStrategyVersion:output_type -> strategies.v1.PublishStrategyVersionResponse
-	142, // 271: strategies.v1.StrategiesService.UnpublishStrategy:output_type -> strategies.v1.UnpublishStrategyResponse
-	144, // 272: strategies.v1.StrategiesService.ListCommunityStrategies:output_type -> strategies.v1.ListCommunityStrategiesResponse
-	148, // 273: strategies.v1.StrategiesService.ReportCommunityStrategy:output_type -> strategies.v1.ReportCommunityStrategyResponse
-	146, // 274: strategies.v1.StrategiesService.ForkStrategy:output_type -> strategies.v1.ForkStrategyResponse
-	150, // 275: strategies.v1.StrategiesService.GetCommunityStrategy:output_type -> strategies.v1.GetCommunityStrategyResponse
-	240, // [240:276] is the sub-list for method output_type
-	204, // [204:240] is the sub-list for method input_type
-	204, // [204:204] is the sub-list for extension type_name
-	204, // [204:204] is the sub-list for extension extendee
-	0,   // [0:204] is the sub-list for field type_name
+	25,  // 7: strategies.v1.ErrorDetail.backtest_limit:type_name -> strategies.v1.BacktestLimitDetail
+	24,  // 8: strategies.v1.ErrorDetail.notes_conflict:type_name -> strategies.v1.NotesConflictDetail
+	21,  // 9: strategies.v1.ErrorDetail.listing_cap:type_name -> strategies.v1.ListingCapDetail
+	26,  // 10: strategies.v1.ErrorDetail.required_funding:type_name -> strategies.v1.Money
+	155, // 11: strategies.v1.TimeWindow.start_time:type_name -> google.protobuf.Timestamp
+	155, // 12: strategies.v1.TimeWindow.end_time:type_name -> google.protobuf.Timestamp
+	29,  // 13: strategies.v1.Indicator.parameters:type_name -> strategies.v1.IndicatorParameter
+	28,  // 14: strategies.v1.GetStrategyReferenceResponse.indicator_library:type_name -> strategies.v1.IndicatorLibrary
+	156, // 15: strategies.v1.GetStrategyReferenceResponse.manifest_schema:type_name -> google.protobuf.Struct
+	30,  // 16: strategies.v1.GetStrategyReferenceResponse.indicators:type_name -> strategies.v1.Indicator
+	31,  // 17: strategies.v1.GetStrategyReferenceResponse.limits:type_name -> strategies.v1.StrategyLimits
+	34,  // 18: strategies.v1.GetStrategyReferenceResponse.skill_pack:type_name -> strategies.v1.SkillDocument
+	156, // 19: strategies.v1.StrategyTemplate.manifest:type_name -> google.protobuf.Struct
+	39,  // 20: strategies.v1.StrategyTemplate.money_card:type_name -> strategies.v1.MoneyCard
+	35,  // 21: strategies.v1.ListStrategyTemplatesResponse.templates:type_name -> strategies.v1.StrategyTemplate
+	26,  // 22: strategies.v1.MoneyCard.budget:type_name -> strategies.v1.Money
+	26,  // 23: strategies.v1.MoneyCard.max_order:type_name -> strategies.v1.Money
+	26,  // 24: strategies.v1.MoneyCard.daily_loss_threshold:type_name -> strategies.v1.Money
+	8,   // 25: strategies.v1.SettingField.spend:type_name -> strategies.v1.SettingField.Spend
+	38,  // 26: strategies.v1.VersionValidation.errors:type_name -> strategies.v1.ValidationIssue
+	38,  // 27: strategies.v1.VersionValidation.warnings:type_name -> strategies.v1.ValidationIssue
+	39,  // 28: strategies.v1.VersionValidation.money_card:type_name -> strategies.v1.MoneyCard
+	40,  // 29: strategies.v1.VersionValidation.settings_form:type_name -> strategies.v1.SettingField
+	101, // 30: strategies.v1.VersionValidation.flow:type_name -> strategies.v1.StrategyFlow
+	156, // 31: strategies.v1.ScenarioResult.expected:type_name -> google.protobuf.Struct
+	156, // 32: strategies.v1.ScenarioResult.actual:type_name -> google.protobuf.Struct
+	43,  // 33: strategies.v1.RunScenariosResponse.results:type_name -> strategies.v1.ScenarioResult
+	26,  // 34: strategies.v1.BacktestMetrics.fees:type_name -> strategies.v1.Money
+	155, // 35: strategies.v1.BacktestMetrics.max_drawdown_start:type_name -> google.protobuf.Timestamp
+	155, // 36: strategies.v1.BacktestMetrics.max_drawdown_end:type_name -> google.protobuf.Timestamp
+	45,  // 37: strategies.v1.BacktestScenario.metrics:type_name -> strategies.v1.BacktestMetrics
+	45,  // 38: strategies.v1.BacktestScenario.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
+	155, // 39: strategies.v1.EquityPoint.time:type_name -> google.protobuf.Timestamp
+	45,  // 40: strategies.v1.Baseline.metrics:type_name -> strategies.v1.BacktestMetrics
+	155, // 41: strategies.v1.BacktestTrade.time:type_name -> google.protobuf.Timestamp
+	2,   // 42: strategies.v1.BacktestTrade.side:type_name -> strategies.v1.OrderSide
+	26,  // 43: strategies.v1.BacktestTrade.fee:type_name -> strategies.v1.Money
+	27,  // 44: strategies.v1.DataGap.window:type_name -> strategies.v1.TimeWindow
+	27,  // 45: strategies.v1.BacktestReport.period:type_name -> strategies.v1.TimeWindow
+	27,  // 46: strategies.v1.BacktestReport.held_back_period:type_name -> strategies.v1.TimeWindow
+	45,  // 47: strategies.v1.BacktestReport.metrics:type_name -> strategies.v1.BacktestMetrics
+	45,  // 48: strategies.v1.BacktestReport.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
+	48,  // 49: strategies.v1.BacktestReport.baselines:type_name -> strategies.v1.Baseline
+	49,  // 50: strategies.v1.BacktestReport.trades:type_name -> strategies.v1.BacktestTrade
+	50,  // 51: strategies.v1.BacktestReport.data_gaps:type_name -> strategies.v1.DataGap
+	3,   // 52: strategies.v1.BacktestReport.evidence_grade:type_name -> strategies.v1.EvidenceGrade
+	48,  // 53: strategies.v1.BacktestReport.held_back_baselines:type_name -> strategies.v1.Baseline
+	46,  // 54: strategies.v1.BacktestReport.scenarios:type_name -> strategies.v1.BacktestScenario
+	47,  // 55: strategies.v1.BacktestReport.equity:type_name -> strategies.v1.EquityPoint
+	155, // 56: strategies.v1.BacktestReport.held_back_start:type_name -> google.protobuf.Timestamp
+	155, // 57: strategies.v1.BacktestReport.window_max_drawdown_start:type_name -> google.protobuf.Timestamp
+	155, // 58: strategies.v1.BacktestReport.window_max_drawdown_end:type_name -> google.protobuf.Timestamp
+	9,   // 59: strategies.v1.Backtest.status:type_name -> strategies.v1.Backtest.Status
+	27,  // 60: strategies.v1.Backtest.window:type_name -> strategies.v1.TimeWindow
+	155, // 61: strategies.v1.Backtest.created_at:type_name -> google.protobuf.Timestamp
+	155, // 62: strategies.v1.Backtest.finished_at:type_name -> google.protobuf.Timestamp
+	51,  // 63: strategies.v1.Backtest.report:type_name -> strategies.v1.BacktestReport
+	1,   // 64: strategies.v1.Backtest.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
+	63,  // 65: strategies.v1.Backtest.settings:type_name -> strategies.v1.SettingValue
+	26,  // 66: strategies.v1.Backtest.initial_balances:type_name -> strategies.v1.Money
+	155, // 67: strategies.v1.StartBacktestRequest.start_time:type_name -> google.protobuf.Timestamp
+	155, // 68: strategies.v1.StartBacktestRequest.end_time:type_name -> google.protobuf.Timestamp
+	63,  // 69: strategies.v1.StartBacktestRequest.settings:type_name -> strategies.v1.SettingValue
+	26,  // 70: strategies.v1.StartBacktestRequest.initial_balances:type_name -> strategies.v1.Money
+	9,   // 71: strategies.v1.StartBacktestResponse.status:type_name -> strategies.v1.Backtest.Status
+	52,  // 72: strategies.v1.GetBacktestResponse.backtest:type_name -> strategies.v1.Backtest
+	49,  // 73: strategies.v1.ListBacktestTradesResponse.trades:type_name -> strategies.v1.BacktestTrade
+	10,  // 74: strategies.v1.ScenarioSummary.outcome:type_name -> strategies.v1.ScenarioSummary.Outcome
+	9,   // 75: strategies.v1.BacktestSummary.status:type_name -> strategies.v1.Backtest.Status
+	45,  // 76: strategies.v1.BacktestSummary.metrics:type_name -> strategies.v1.BacktestMetrics
+	45,  // 77: strategies.v1.BacktestSummary.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
+	63,  // 78: strategies.v1.ExplainStrategyRequest.settings:type_name -> strategies.v1.SettingValue
+	39,  // 79: strategies.v1.ExplainStrategyResponse.money_card:type_name -> strategies.v1.MoneyCard
+	40,  // 80: strategies.v1.ExplainStrategyResponse.settings:type_name -> strategies.v1.SettingField
+	59,  // 81: strategies.v1.ExplainStrategyResponse.scenarios:type_name -> strategies.v1.ScenarioSummary
+	60,  // 82: strategies.v1.ExplainStrategyResponse.backtest:type_name -> strategies.v1.BacktestSummary
+	63,  // 83: strategies.v1.ExplainStrategyResponse.effective_settings:type_name -> strategies.v1.SettingValue
+	26,  // 84: strategies.v1.ExplainStrategyResponse.required_funding:type_name -> strategies.v1.Money
+	39,  // 85: strategies.v1.DeployProposalSummary.money_card:type_name -> strategies.v1.MoneyCard
+	63,  // 86: strategies.v1.DeployProposalSummary.settings:type_name -> strategies.v1.SettingValue
+	26,  // 87: strategies.v1.DeployProposalSummary.funding:type_name -> strategies.v1.Money
+	60,  // 88: strategies.v1.DeployProposalSummary.backtest:type_name -> strategies.v1.BacktestSummary
+	1,   // 89: strategies.v1.DeployProposalSummary.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
+	26,  // 90: strategies.v1.DeployProposalSummary.required_funding:type_name -> strategies.v1.Money
+	63,  // 91: strategies.v1.ProposeDeployRequest.settings:type_name -> strategies.v1.SettingValue
+	26,  // 92: strategies.v1.ProposeDeployRequest.funding:type_name -> strategies.v1.Money
+	64,  // 93: strategies.v1.ProposeDeployResponse.summary:type_name -> strategies.v1.DeployProposalSummary
+	155, // 94: strategies.v1.ProposeDeployResponse.expires_at:type_name -> google.protobuf.Timestamp
+	11,  // 95: strategies.v1.DeployStatus.state:type_name -> strategies.v1.DeployStatus.State
+	155, // 96: strategies.v1.DeployStatus.expires_at:type_name -> google.protobuf.Timestamp
+	155, // 97: strategies.v1.DeployStatus.updated_at:type_name -> google.protobuf.Timestamp
+	11,  // 98: strategies.v1.DeployStatus.failed_at:type_name -> strategies.v1.DeployStatus.State
+	68,  // 99: strategies.v1.DeployStatus.wait:type_name -> strategies.v1.DeployWait
+	12,  // 100: strategies.v1.DeployWait.reason:type_name -> strategies.v1.DeployWait.Reason
+	67,  // 101: strategies.v1.GetDeployStatusResponse.status:type_name -> strategies.v1.DeployStatus
+	71,  // 102: strategies.v1.DeployBotRequest.subaccount_authorization:type_name -> strategies.v1.SubaccountAuthorization
+	67,  // 103: strategies.v1.DeployBotResponse.status:type_name -> strategies.v1.DeployStatus
+	64,  // 104: strategies.v1.GetDeployProposalResponse.summary:type_name -> strategies.v1.DeployProposalSummary
+	67,  // 105: strategies.v1.GetDeployProposalResponse.status:type_name -> strategies.v1.DeployStatus
+	155, // 106: strategies.v1.GetDeployProposalResponse.created_at:type_name -> google.protobuf.Timestamp
+	13,  // 107: strategies.v1.Bot.status:type_name -> strategies.v1.Bot.Status
+	155, // 108: strategies.v1.Bot.last_decision_at:type_name -> google.protobuf.Timestamp
+	155, // 109: strategies.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
+	78,  // 110: strategies.v1.Bot.funding:type_name -> strategies.v1.BotFunding
+	155, // 111: strategies.v1.Bot.running_since:type_name -> google.protobuf.Timestamp
+	14,  // 112: strategies.v1.Bot.pause_reason:type_name -> strategies.v1.Bot.PauseReason
+	77,  // 113: strategies.v1.Bot.activity:type_name -> strategies.v1.BotActivityHour
+	155, // 114: strategies.v1.BotActivityHour.start:type_name -> google.protobuf.Timestamp
+	26,  // 115: strategies.v1.BotFunding.initial_funding:type_name -> strategies.v1.Money
+	13,  // 116: strategies.v1.BotStatusCount.status:type_name -> strategies.v1.Bot.Status
+	76,  // 117: strategies.v1.ListBotsResponse.bots:type_name -> strategies.v1.Bot
+	79,  // 118: strategies.v1.ListBotsResponse.status_counts:type_name -> strategies.v1.BotStatusCount
+	155, // 119: strategies.v1.BotDecision.decided_at:type_name -> google.protobuf.Timestamp
+	156, // 120: strategies.v1.BotDecision.orders:type_name -> google.protobuf.Struct
+	155, // 121: strategies.v1.BotError.time:type_name -> google.protobuf.Timestamp
+	4,   // 122: strategies.v1.StopBotRequest.mode:type_name -> strategies.v1.StopMode
+	76,  // 123: strategies.v1.StopBotResponse.bot:type_name -> strategies.v1.Bot
+	4,   // 124: strategies.v1.StopBotResponse.mode:type_name -> strategies.v1.StopMode
+	76,  // 125: strategies.v1.ResumeBotResponse.bot:type_name -> strategies.v1.Bot
+	5,   // 126: strategies.v1.BotFundsReturn.status:type_name -> strategies.v1.BotFundsReturnStatus
+	26,  // 127: strategies.v1.BotFundsReturn.assets:type_name -> strategies.v1.Money
+	155, // 128: strategies.v1.BotFundsReturn.requested_at:type_name -> google.protobuf.Timestamp
+	155, // 129: strategies.v1.BotFundsReturn.finished_at:type_name -> google.protobuf.Timestamp
+	26,  // 130: strategies.v1.BotFundsReturn.held:type_name -> strategies.v1.Money
+	89,  // 131: strategies.v1.ReturnBotFundsResponse.funds_return:type_name -> strategies.v1.BotFundsReturn
+	89,  // 132: strategies.v1.GetBotFundsReturnResponse.funds_return:type_name -> strategies.v1.BotFundsReturn
+	76,  // 133: strategies.v1.GetBotResponse.bot:type_name -> strategies.v1.Bot
+	39,  // 134: strategies.v1.GetBotResponse.money_card:type_name -> strategies.v1.MoneyCard
+	63,  // 135: strategies.v1.GetBotResponse.settings:type_name -> strategies.v1.SettingValue
+	82,  // 136: strategies.v1.GetBotResponse.decisions:type_name -> strategies.v1.BotDecision
+	83,  // 137: strategies.v1.GetBotResponse.errors:type_name -> strategies.v1.BotError
+	76,  // 138: strategies.v1.BotUpdate.bot:type_name -> strategies.v1.Bot
+	82,  // 139: strategies.v1.BotUpdate.decisions:type_name -> strategies.v1.BotDecision
+	83,  // 140: strategies.v1.BotUpdate.errors:type_name -> strategies.v1.BotError
+	155, // 141: strategies.v1.BotVersion.started_at:type_name -> google.protobuf.Timestamp
+	155, // 142: strategies.v1.BotVersion.stopped_at:type_name -> google.protobuf.Timestamp
+	97,  // 143: strategies.v1.ListBotVersionsResponse.versions:type_name -> strategies.v1.BotVersion
+	156, // 144: strategies.v1.GetStrategyVersionResponse.manifest:type_name -> google.protobuf.Struct
+	40,  // 145: strategies.v1.GetStrategyVersionResponse.settings_form:type_name -> strategies.v1.SettingField
+	155, // 146: strategies.v1.GetStrategyVersionResponse.created_at:type_name -> google.protobuf.Timestamp
+	101, // 147: strategies.v1.GetStrategyVersionResponse.flow:type_name -> strategies.v1.StrategyFlow
+	41,  // 148: strategies.v1.GetStrategyVersionResponse.validation:type_name -> strategies.v1.VersionValidation
+	102, // 149: strategies.v1.StrategyFlow.nodes:type_name -> strategies.v1.FlowNode
+	103, // 150: strategies.v1.StrategyFlow.edges:type_name -> strategies.v1.FlowEdge
+	15,  // 151: strategies.v1.FlowNode.kind:type_name -> strategies.v1.FlowNode.Kind
+	104, // 152: strategies.v1.FlowNode.span:type_name -> strategies.v1.SourceSpan
+	108, // 153: strategies.v1.Strategy.origin:type_name -> strategies.v1.StrategyOrigin
+	155, // 154: strategies.v1.Strategy.created_at:type_name -> google.protobuf.Timestamp
+	155, // 155: strategies.v1.Strategy.updated_at:type_name -> google.protobuf.Timestamp
+	107, // 156: strategies.v1.Strategy.bot:type_name -> strategies.v1.StrategyBot
+	106, // 157: strategies.v1.Strategy.listing:type_name -> strategies.v1.StrategyListing
+	16,  // 158: strategies.v1.StrategyListing.state:type_name -> strategies.v1.StrategyListing.State
+	155, // 159: strategies.v1.StrategyListing.published_at:type_name -> google.protobuf.Timestamp
+	13,  // 160: strategies.v1.StrategyBot.status:type_name -> strategies.v1.Bot.Status
+	110, // 161: strategies.v1.StrategyOrigin.duplicate:type_name -> strategies.v1.StrategyDuplicateOrigin
+	109, // 162: strategies.v1.StrategyOrigin.fork:type_name -> strategies.v1.StrategyForkOrigin
+	155, // 163: strategies.v1.StrategyRevision.saved_at:type_name -> google.protobuf.Timestamp
+	17,  // 164: strategies.v1.StrategyRevision.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
+	105, // 165: strategies.v1.CreateStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	41,  // 166: strategies.v1.CreateStrategyResponse.version:type_name -> strategies.v1.VersionValidation
+	156, // 167: strategies.v1.SaveDraftVersionRequest.manifest:type_name -> google.protobuf.Struct
+	41,  // 168: strategies.v1.SaveDraftVersionResponse.version:type_name -> strategies.v1.VersionValidation
+	105, // 169: strategies.v1.GetStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	100, // 170: strategies.v1.GetStrategyResponse.head:type_name -> strategies.v1.GetStrategyVersionResponse
+	126, // 171: strategies.v1.GetStrategyResponse.notes:type_name -> strategies.v1.StrategyNotes
+	105, // 172: strategies.v1.ListStrategiesResponse.strategies:type_name -> strategies.v1.Strategy
+	111, // 173: strategies.v1.ListStrategyRevisionsResponse.revisions:type_name -> strategies.v1.StrategyRevision
+	105, // 174: strategies.v1.RenameStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	155, // 175: strategies.v1.StrategyNotes.saved_at:type_name -> google.protobuf.Timestamp
+	17,  // 176: strategies.v1.StrategyNotes.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
+	126, // 177: strategies.v1.GetStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
+	126, // 178: strategies.v1.SaveStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
+	126, // 179: strategies.v1.ListStrategyNotesRevisionsResponse.revisions:type_name -> strategies.v1.StrategyNotes
+	60,  // 180: strategies.v1.StrategyBacktest.summary:type_name -> strategies.v1.BacktestSummary
+	27,  // 181: strategies.v1.StrategyBacktest.window:type_name -> strategies.v1.TimeWindow
+	155, // 182: strategies.v1.StrategyBacktest.created_at:type_name -> google.protobuf.Timestamp
+	155, // 183: strategies.v1.StrategyBacktest.finished_at:type_name -> google.protobuf.Timestamp
+	63,  // 184: strategies.v1.StrategyBacktest.settings:type_name -> strategies.v1.SettingValue
+	26,  // 185: strategies.v1.StrategyBacktest.initial_balances:type_name -> strategies.v1.Money
+	134, // 186: strategies.v1.ListBacktestsResponse.backtests:type_name -> strategies.v1.StrategyBacktest
+	155, // 187: strategies.v1.BotLogEntry.time:type_name -> google.protobuf.Timestamp
+	18,  // 188: strategies.v1.BotLogEntry.kind:type_name -> strategies.v1.BotLogEntry.Kind
+	155, // 189: strategies.v1.ListBotLogsRequest.start_time:type_name -> google.protobuf.Timestamp
+	136, // 190: strategies.v1.ListBotLogsResponse.entries:type_name -> strategies.v1.BotLogEntry
+	9,   // 191: strategies.v1.CommunityBacktest.status:type_name -> strategies.v1.Backtest.Status
+	1,   // 192: strategies.v1.CommunityBacktest.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
+	27,  // 193: strategies.v1.CommunityBacktest.window:type_name -> strategies.v1.TimeWindow
+	45,  // 194: strategies.v1.CommunityBacktest.metrics:type_name -> strategies.v1.BacktestMetrics
+	51,  // 195: strategies.v1.CommunityBacktest.report:type_name -> strategies.v1.BacktestReport
+	47,  // 196: strategies.v1.CommunityBacktest.sparkline:type_name -> strategies.v1.EquityPoint
+	6,   // 197: strategies.v1.CommunityStrategySummary.tags:type_name -> strategies.v1.StrategyTag
+	139, // 198: strategies.v1.CommunityStrategySummary.backtest:type_name -> strategies.v1.CommunityBacktest
+	155, // 199: strategies.v1.CommunityStrategySummary.published_at:type_name -> google.protobuf.Timestamp
+	6,   // 200: strategies.v1.CommunityStrategy.tags:type_name -> strategies.v1.StrategyTag
+	155, // 201: strategies.v1.CommunityStrategy.published_at:type_name -> google.protobuf.Timestamp
+	156, // 202: strategies.v1.CommunityStrategy.manifest:type_name -> google.protobuf.Struct
+	40,  // 203: strategies.v1.CommunityStrategy.settings_form:type_name -> strategies.v1.SettingField
+	39,  // 204: strategies.v1.CommunityStrategy.money_card:type_name -> strategies.v1.MoneyCard
+	101, // 205: strategies.v1.CommunityStrategy.flow:type_name -> strategies.v1.StrategyFlow
+	139, // 206: strategies.v1.CommunityStrategy.backtest:type_name -> strategies.v1.CommunityBacktest
+	141, // 207: strategies.v1.CommunityStrategy.forked_from:type_name -> strategies.v1.CommunityForkSource
+	6,   // 208: strategies.v1.PublishStrategyVersionRequest.tags:type_name -> strategies.v1.StrategyTag
+	106, // 209: strategies.v1.PublishStrategyVersionResponse.listing:type_name -> strategies.v1.StrategyListing
+	106, // 210: strategies.v1.UnpublishStrategyResponse.listing:type_name -> strategies.v1.StrategyListing
+	6,   // 211: strategies.v1.ListCommunityStrategiesRequest.tags:type_name -> strategies.v1.StrategyTag
+	140, // 212: strategies.v1.ListCommunityStrategiesResponse.strategies:type_name -> strategies.v1.CommunityStrategySummary
+	105, // 213: strategies.v1.ForkStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	41,  // 214: strategies.v1.ForkStrategyResponse.version:type_name -> strategies.v1.VersionValidation
+	7,   // 215: strategies.v1.ReportCommunityStrategyRequest.reason:type_name -> strategies.v1.ReportReason
+	155, // 216: strategies.v1.ReportCommunityStrategyResponse.reported_at:type_name -> google.protobuf.Timestamp
+	142, // 217: strategies.v1.GetCommunityStrategyResponse.strategy:type_name -> strategies.v1.CommunityStrategy
+	32,  // 218: strategies.v1.StrategiesService.GetStrategyReference:input_type -> strategies.v1.GetStrategyReferenceRequest
+	36,  // 219: strategies.v1.StrategiesService.ListStrategyTemplates:input_type -> strategies.v1.ListStrategyTemplatesRequest
+	112, // 220: strategies.v1.StrategiesService.CreateStrategy:input_type -> strategies.v1.CreateStrategyRequest
+	114, // 221: strategies.v1.StrategiesService.SaveDraftVersion:input_type -> strategies.v1.SaveDraftVersionRequest
+	116, // 222: strategies.v1.StrategiesService.GetStrategy:input_type -> strategies.v1.GetStrategyRequest
+	118, // 223: strategies.v1.StrategiesService.ListStrategies:input_type -> strategies.v1.ListStrategiesRequest
+	120, // 224: strategies.v1.StrategiesService.ListStrategyRevisions:input_type -> strategies.v1.ListStrategyRevisionsRequest
+	122, // 225: strategies.v1.StrategiesService.RenameStrategy:input_type -> strategies.v1.RenameStrategyRequest
+	124, // 226: strategies.v1.StrategiesService.DeleteStrategy:input_type -> strategies.v1.DeleteStrategyRequest
+	127, // 227: strategies.v1.StrategiesService.GetStrategyNotes:input_type -> strategies.v1.GetStrategyNotesRequest
+	129, // 228: strategies.v1.StrategiesService.SaveStrategyNotes:input_type -> strategies.v1.SaveStrategyNotesRequest
+	131, // 229: strategies.v1.StrategiesService.ListStrategyNotesRevisions:input_type -> strategies.v1.ListStrategyNotesRevisionsRequest
+	133, // 230: strategies.v1.StrategiesService.ListBacktests:input_type -> strategies.v1.ListBacktestsRequest
+	42,  // 231: strategies.v1.StrategiesService.RunScenarios:input_type -> strategies.v1.RunScenariosRequest
+	53,  // 232: strategies.v1.StrategiesService.StartBacktest:input_type -> strategies.v1.StartBacktestRequest
+	55,  // 233: strategies.v1.StrategiesService.GetBacktest:input_type -> strategies.v1.GetBacktestRequest
+	57,  // 234: strategies.v1.StrategiesService.ListBacktestTrades:input_type -> strategies.v1.ListBacktestTradesRequest
+	61,  // 235: strategies.v1.StrategiesService.ExplainStrategy:input_type -> strategies.v1.ExplainStrategyRequest
+	65,  // 236: strategies.v1.StrategiesService.ProposeDeploy:input_type -> strategies.v1.ProposeDeployRequest
+	72,  // 237: strategies.v1.StrategiesService.DeployBot:input_type -> strategies.v1.DeployBotRequest
+	69,  // 238: strategies.v1.StrategiesService.GetDeployStatus:input_type -> strategies.v1.GetDeployStatusRequest
+	74,  // 239: strategies.v1.StrategiesService.GetDeployProposal:input_type -> strategies.v1.GetDeployProposalRequest
+	80,  // 240: strategies.v1.StrategiesService.ListBots:input_type -> strategies.v1.ListBotsRequest
+	84,  // 241: strategies.v1.StrategiesService.GetBot:input_type -> strategies.v1.GetBotRequest
+	96,  // 242: strategies.v1.StrategiesService.ListBotVersions:input_type -> strategies.v1.ListBotVersionsRequest
+	99,  // 243: strategies.v1.StrategiesService.GetStrategyVersion:input_type -> strategies.v1.GetStrategyVersionRequest
+	137, // 244: strategies.v1.StrategiesService.ListBotLogs:input_type -> strategies.v1.ListBotLogsRequest
+	90,  // 245: strategies.v1.StrategiesService.ReturnBotFunds:input_type -> strategies.v1.ReturnBotFundsRequest
+	92,  // 246: strategies.v1.StrategiesService.GetBotFundsReturn:input_type -> strategies.v1.GetBotFundsReturnRequest
+	85,  // 247: strategies.v1.StrategiesService.StopBot:input_type -> strategies.v1.StopBotRequest
+	87,  // 248: strategies.v1.StrategiesService.ResumeBot:input_type -> strategies.v1.ResumeBotRequest
+	143, // 249: strategies.v1.StrategiesService.PublishStrategyVersion:input_type -> strategies.v1.PublishStrategyVersionRequest
+	145, // 250: strategies.v1.StrategiesService.UnpublishStrategy:input_type -> strategies.v1.UnpublishStrategyRequest
+	147, // 251: strategies.v1.StrategiesService.ListCommunityStrategies:input_type -> strategies.v1.ListCommunityStrategiesRequest
+	151, // 252: strategies.v1.StrategiesService.ReportCommunityStrategy:input_type -> strategies.v1.ReportCommunityStrategyRequest
+	149, // 253: strategies.v1.StrategiesService.ForkStrategy:input_type -> strategies.v1.ForkStrategyRequest
+	153, // 254: strategies.v1.StrategiesService.GetCommunityStrategy:input_type -> strategies.v1.GetCommunityStrategyRequest
+	33,  // 255: strategies.v1.StrategiesService.GetStrategyReference:output_type -> strategies.v1.GetStrategyReferenceResponse
+	37,  // 256: strategies.v1.StrategiesService.ListStrategyTemplates:output_type -> strategies.v1.ListStrategyTemplatesResponse
+	113, // 257: strategies.v1.StrategiesService.CreateStrategy:output_type -> strategies.v1.CreateStrategyResponse
+	115, // 258: strategies.v1.StrategiesService.SaveDraftVersion:output_type -> strategies.v1.SaveDraftVersionResponse
+	117, // 259: strategies.v1.StrategiesService.GetStrategy:output_type -> strategies.v1.GetStrategyResponse
+	119, // 260: strategies.v1.StrategiesService.ListStrategies:output_type -> strategies.v1.ListStrategiesResponse
+	121, // 261: strategies.v1.StrategiesService.ListStrategyRevisions:output_type -> strategies.v1.ListStrategyRevisionsResponse
+	123, // 262: strategies.v1.StrategiesService.RenameStrategy:output_type -> strategies.v1.RenameStrategyResponse
+	125, // 263: strategies.v1.StrategiesService.DeleteStrategy:output_type -> strategies.v1.DeleteStrategyResponse
+	128, // 264: strategies.v1.StrategiesService.GetStrategyNotes:output_type -> strategies.v1.GetStrategyNotesResponse
+	130, // 265: strategies.v1.StrategiesService.SaveStrategyNotes:output_type -> strategies.v1.SaveStrategyNotesResponse
+	132, // 266: strategies.v1.StrategiesService.ListStrategyNotesRevisions:output_type -> strategies.v1.ListStrategyNotesRevisionsResponse
+	135, // 267: strategies.v1.StrategiesService.ListBacktests:output_type -> strategies.v1.ListBacktestsResponse
+	44,  // 268: strategies.v1.StrategiesService.RunScenarios:output_type -> strategies.v1.RunScenariosResponse
+	54,  // 269: strategies.v1.StrategiesService.StartBacktest:output_type -> strategies.v1.StartBacktestResponse
+	56,  // 270: strategies.v1.StrategiesService.GetBacktest:output_type -> strategies.v1.GetBacktestResponse
+	58,  // 271: strategies.v1.StrategiesService.ListBacktestTrades:output_type -> strategies.v1.ListBacktestTradesResponse
+	62,  // 272: strategies.v1.StrategiesService.ExplainStrategy:output_type -> strategies.v1.ExplainStrategyResponse
+	66,  // 273: strategies.v1.StrategiesService.ProposeDeploy:output_type -> strategies.v1.ProposeDeployResponse
+	73,  // 274: strategies.v1.StrategiesService.DeployBot:output_type -> strategies.v1.DeployBotResponse
+	70,  // 275: strategies.v1.StrategiesService.GetDeployStatus:output_type -> strategies.v1.GetDeployStatusResponse
+	75,  // 276: strategies.v1.StrategiesService.GetDeployProposal:output_type -> strategies.v1.GetDeployProposalResponse
+	81,  // 277: strategies.v1.StrategiesService.ListBots:output_type -> strategies.v1.ListBotsResponse
+	94,  // 278: strategies.v1.StrategiesService.GetBot:output_type -> strategies.v1.GetBotResponse
+	98,  // 279: strategies.v1.StrategiesService.ListBotVersions:output_type -> strategies.v1.ListBotVersionsResponse
+	100, // 280: strategies.v1.StrategiesService.GetStrategyVersion:output_type -> strategies.v1.GetStrategyVersionResponse
+	138, // 281: strategies.v1.StrategiesService.ListBotLogs:output_type -> strategies.v1.ListBotLogsResponse
+	91,  // 282: strategies.v1.StrategiesService.ReturnBotFunds:output_type -> strategies.v1.ReturnBotFundsResponse
+	93,  // 283: strategies.v1.StrategiesService.GetBotFundsReturn:output_type -> strategies.v1.GetBotFundsReturnResponse
+	86,  // 284: strategies.v1.StrategiesService.StopBot:output_type -> strategies.v1.StopBotResponse
+	88,  // 285: strategies.v1.StrategiesService.ResumeBot:output_type -> strategies.v1.ResumeBotResponse
+	144, // 286: strategies.v1.StrategiesService.PublishStrategyVersion:output_type -> strategies.v1.PublishStrategyVersionResponse
+	146, // 287: strategies.v1.StrategiesService.UnpublishStrategy:output_type -> strategies.v1.UnpublishStrategyResponse
+	148, // 288: strategies.v1.StrategiesService.ListCommunityStrategies:output_type -> strategies.v1.ListCommunityStrategiesResponse
+	152, // 289: strategies.v1.StrategiesService.ReportCommunityStrategy:output_type -> strategies.v1.ReportCommunityStrategyResponse
+	150, // 290: strategies.v1.StrategiesService.ForkStrategy:output_type -> strategies.v1.ForkStrategyResponse
+	154, // 291: strategies.v1.StrategiesService.GetCommunityStrategy:output_type -> strategies.v1.GetCommunityStrategyResponse
+	255, // [255:292] is the sub-list for method output_type
+	218, // [218:255] is the sub-list for method input_type
+	218, // [218:218] is the sub-list for extension type_name
+	218, // [218:218] is the sub-list for extension extendee
+	0,   // [0:218] is the sub-list for field type_name
 }
 
 func init() { file_strategies_v1_strategies_proto_init() }
@@ -13152,24 +13609,24 @@ func file_strategies_v1_strategies_proto_init() {
 		return
 	}
 	file_strategies_v1_strategies_proto_msgTypes[26].OneofWrappers = []any{}
-	file_strategies_v1_strategies_proto_msgTypes[86].OneofWrappers = []any{
+	file_strategies_v1_strategies_proto_msgTypes[89].OneofWrappers = []any{
 		(*StrategyOrigin_TemplateId)(nil),
 		(*StrategyOrigin_Duplicate)(nil),
 		(*StrategyOrigin_Fork)(nil),
 	}
-	file_strategies_v1_strategies_proto_msgTypes[90].OneofWrappers = []any{
+	file_strategies_v1_strategies_proto_msgTypes[93].OneofWrappers = []any{
 		(*CreateStrategyRequest_TemplateId)(nil),
 		(*CreateStrategyRequest_VersionId)(nil),
 	}
-	file_strategies_v1_strategies_proto_msgTypes[92].OneofWrappers = []any{}
-	file_strategies_v1_strategies_proto_msgTypes[107].OneofWrappers = []any{}
+	file_strategies_v1_strategies_proto_msgTypes[95].OneofWrappers = []any{}
+	file_strategies_v1_strategies_proto_msgTypes[110].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_strategies_v1_strategies_proto_rawDesc), len(file_strategies_v1_strategies_proto_rawDesc)),
-			NumEnums:      18,
-			NumMessages:   133,
+			NumEnums:      19,
+			NumMessages:   136,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -70,7 +70,7 @@ type WithdrawServiceClient interface {
 	// AUTH_MFA_ELEVATION_REQUIRED). Other external,
 	// cross-owner, and delegated movements require a fresh single-use step-up.
 	CreateWalletTradingWithdraw(context.Context, *connect.Request[v1.CreateWalletTradingWithdrawRequest]) (*connect.Response[v1.CreateWalletTradingWithdrawResponse], error)
-	// Move up to 10 amounts from one Trading account to Funding accounts with
+	// Move up to 100 amounts from one Trading account to Funding accounts with
 	// one wallet signature and one MFA check. All legs are accepted or none:
 	// a leg refused for any reason, for example insufficient funds, refuses the
 	// whole batch, and nothing moves. An accepted batch is paid as one, and if
@@ -181,7 +181,7 @@ type WithdrawServiceHandler interface {
 	// AUTH_MFA_ELEVATION_REQUIRED). Other external,
 	// cross-owner, and delegated movements require a fresh single-use step-up.
 	CreateWalletTradingWithdraw(context.Context, *connect.Request[v1.CreateWalletTradingWithdrawRequest]) (*connect.Response[v1.CreateWalletTradingWithdrawResponse], error)
-	// Move up to 10 amounts from one Trading account to Funding accounts with
+	// Move up to 100 amounts from one Trading account to Funding accounts with
 	// one wallet signature and one MFA check. All legs are accepted or none:
 	// a leg refused for any reason, for example insufficient funds, refuses the
 	// whole batch, and nothing moves. An accepted batch is paid as one, and if

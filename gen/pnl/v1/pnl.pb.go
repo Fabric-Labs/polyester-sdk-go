@@ -161,9 +161,13 @@ const (
 	// No USD price was available for some deposits, withdrawals or transfers,
 	// so the day's net flow and the returns that need it are omitted.
 	ProfitAndLossNotice_PROFIT_AND_LOSS_NOTICE_FLOW_UNVALUED ProfitAndLossNotice = 6
-	// Fewer than 7 daily returns are available in the period, so the Sharpe
-	// ratio is omitted. return_days says how many there are.
+	// Fewer than 14 usable daily returns are available for the Sharpe ratio.
+	// The ratio is omitted; sharpe_days gives its sample size.
 	ProfitAndLossNotice_PROFIT_AND_LOSS_NOTICE_SHARPE_INSUFFICIENT_DAYS ProfitAndLossNotice = 7
+	// Order history does not cover the period. Closed-sell figures are omitted.
+	ProfitAndLossNotice_PROFIT_AND_LOSS_NOTICE_CLOSED_TRADE_COVERAGE_UNAVAILABLE ProfitAndLossNotice = 8
+	// Closed-sell figures are awaiting their first publication.
+	ProfitAndLossNotice_PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION ProfitAndLossNotice = 9
 )
 
 // Enum value maps for ProfitAndLossNotice.
@@ -177,16 +181,20 @@ var (
 		5: "PROFIT_AND_LOSS_NOTICE_EQUITY_UNAVAILABLE",
 		6: "PROFIT_AND_LOSS_NOTICE_FLOW_UNVALUED",
 		7: "PROFIT_AND_LOSS_NOTICE_SHARPE_INSUFFICIENT_DAYS",
+		8: "PROFIT_AND_LOSS_NOTICE_CLOSED_TRADE_COVERAGE_UNAVAILABLE",
+		9: "PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION",
 	}
 	ProfitAndLossNotice_value = map[string]int32{
-		"PROFIT_AND_LOSS_NOTICE_UNSPECIFIED":              0,
-		"PROFIT_AND_LOSS_NOTICE_PRICE_UNAVAILABLE":        1,
-		"PROFIT_AND_LOSS_NOTICE_MARK_UNAVAILABLE":         2,
-		"PROFIT_AND_LOSS_NOTICE_UNCLASSIFIED_TRANSFER":    3,
-		"PROFIT_AND_LOSS_NOTICE_QUANTITY_SHORTFALL":       4,
-		"PROFIT_AND_LOSS_NOTICE_EQUITY_UNAVAILABLE":       5,
-		"PROFIT_AND_LOSS_NOTICE_FLOW_UNVALUED":            6,
-		"PROFIT_AND_LOSS_NOTICE_SHARPE_INSUFFICIENT_DAYS": 7,
+		"PROFIT_AND_LOSS_NOTICE_UNSPECIFIED":                       0,
+		"PROFIT_AND_LOSS_NOTICE_PRICE_UNAVAILABLE":                 1,
+		"PROFIT_AND_LOSS_NOTICE_MARK_UNAVAILABLE":                  2,
+		"PROFIT_AND_LOSS_NOTICE_UNCLASSIFIED_TRANSFER":             3,
+		"PROFIT_AND_LOSS_NOTICE_QUANTITY_SHORTFALL":                4,
+		"PROFIT_AND_LOSS_NOTICE_EQUITY_UNAVAILABLE":                5,
+		"PROFIT_AND_LOSS_NOTICE_FLOW_UNVALUED":                     6,
+		"PROFIT_AND_LOSS_NOTICE_SHARPE_INSUFFICIENT_DAYS":          7,
+		"PROFIT_AND_LOSS_NOTICE_CLOSED_TRADE_COVERAGE_UNAVAILABLE": 8,
+		"PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION": 9,
 	}
 )
 
@@ -781,7 +789,28 @@ type DailyProfitAndLoss struct {
 	// count for a single subaccount and cancel out for the main account.
 	// Signed base-10 decimal string. Omitted when a price it needs is not
 	// available.
-	NetFlowUsd    *string `protobuf:"bytes,11,opt,name=net_flow_usd,json=netFlowUsd,proto3,oneof" json:"net_flow_usd,omitempty"`
+	NetFlowUsd *string `protobuf:"bytes,11,opt,name=net_flow_usd,json=netFlowUsd,proto3,oneof" json:"net_flow_usd,omitempty"`
+	// Closed sells with known cost and a USD value, including break-even sells.
+	ClosedTradeCount *uint64 `protobuf:"varint,12,opt,name=closed_trade_count,json=closedTradeCount,proto3,oneof" json:"closed_trade_count,omitempty"`
+	// Closed sells with strictly positive profit after their share of fees.
+	WinningTradeCount *uint64 `protobuf:"varint,13,opt,name=winning_trade_count,json=winningTradeCount,proto3,oneof" json:"winning_trade_count,omitempty"`
+	// Completed sells for which every unit had unknown cost.
+	UntrackedClosedTradeCount *uint64 `protobuf:"varint,14,opt,name=untracked_closed_trade_count,json=untrackedClosedTradeCount,proto3,oneof" json:"untracked_closed_trade_count,omitempty"`
+	// Completed sells whose earlier orders precede available order history.
+	PreCoverageClosedTradeCount *uint64 `protobuf:"varint,15,opt,name=pre_coverage_closed_trade_count,json=preCoverageClosedTradeCount,proto3,oneof" json:"pre_coverage_closed_trade_count,omitempty"`
+	// Completed known-cost sells for which a USD price was unavailable.
+	UnvaluedClosedTradeCount *uint64 `protobuf:"varint,16,opt,name=unvalued_closed_trade_count,json=unvaluedClosedTradeCount,proto3,oneof" json:"unvalued_closed_trade_count,omitempty"`
+	// Winning sells as a percentage of closed_trade_count. Decimal string, absent when the count is zero or unavailable.
+	WinRatePct *string `protobuf:"bytes,17,opt,name=win_rate_pct,json=winRatePct,proto3,oneof" json:"win_rate_pct,omitempty"`
+	// Largest percentage decline in the flow-adjusted return since the first
+	// requested day, through this UTC close. Omitted before a final close,
+	// before funding, or when equity or net flow is unavailable in the period.
+	MaxDrawdownPct *string `protobuf:"bytes,18,opt,name=max_drawdown_pct,json=maxDrawdownPct,proto3,oneof" json:"max_drawdown_pct,omitempty"`
+	// Annualized Sharpe ratio at this final close, using the trailing 30 UTC
+	// days from start_time onward. See GetTradingStatisticsResponse.sharpe.
+	Sharpe *string `protobuf:"bytes,19,opt,name=sharpe,proto3,oneof" json:"sharpe,omitempty"`
+	// Usable daily returns in this close's Sharpe sample (0 to 30).
+	SharpeDays    uint32 `protobuf:"varint,20,opt,name=sharpe_days,json=sharpeDays,proto3" json:"sharpe_days,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -893,6 +922,69 @@ func (x *DailyProfitAndLoss) GetNetFlowUsd() string {
 	return ""
 }
 
+func (x *DailyProfitAndLoss) GetClosedTradeCount() uint64 {
+	if x != nil && x.ClosedTradeCount != nil {
+		return *x.ClosedTradeCount
+	}
+	return 0
+}
+
+func (x *DailyProfitAndLoss) GetWinningTradeCount() uint64 {
+	if x != nil && x.WinningTradeCount != nil {
+		return *x.WinningTradeCount
+	}
+	return 0
+}
+
+func (x *DailyProfitAndLoss) GetUntrackedClosedTradeCount() uint64 {
+	if x != nil && x.UntrackedClosedTradeCount != nil {
+		return *x.UntrackedClosedTradeCount
+	}
+	return 0
+}
+
+func (x *DailyProfitAndLoss) GetPreCoverageClosedTradeCount() uint64 {
+	if x != nil && x.PreCoverageClosedTradeCount != nil {
+		return *x.PreCoverageClosedTradeCount
+	}
+	return 0
+}
+
+func (x *DailyProfitAndLoss) GetUnvaluedClosedTradeCount() uint64 {
+	if x != nil && x.UnvaluedClosedTradeCount != nil {
+		return *x.UnvaluedClosedTradeCount
+	}
+	return 0
+}
+
+func (x *DailyProfitAndLoss) GetWinRatePct() string {
+	if x != nil && x.WinRatePct != nil {
+		return *x.WinRatePct
+	}
+	return ""
+}
+
+func (x *DailyProfitAndLoss) GetMaxDrawdownPct() string {
+	if x != nil && x.MaxDrawdownPct != nil {
+		return *x.MaxDrawdownPct
+	}
+	return ""
+}
+
+func (x *DailyProfitAndLoss) GetSharpe() string {
+	if x != nil && x.Sharpe != nil {
+		return *x.Sharpe
+	}
+	return ""
+}
+
+func (x *DailyProfitAndLoss) GetSharpeDays() uint32 {
+	if x != nil {
+		return x.SharpeDays
+	}
+	return 0
+}
+
 // ListDailyProfitAndLossRequest selects the account and days.
 type ListDailyProfitAndLossRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -987,11 +1079,18 @@ type ListDailyProfitAndLossResponse struct {
 	Days []*DailyProfitAndLoss `protobuf:"bytes,1,rep,name=days,proto3" json:"days,omitempty"`
 	// Opaque cursor for the next page. Empty when no more results exist.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	// When the figures were last published (UTC). Trades and transfers settled
-	// shortly before may not be included yet.
-	AsOf          *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Time through which the inputs of the latest PnL publication were observed
+	// (UTC). A sell closing can advance it after settlement and transfers are
+	// verified, even when amounts stay the same. A burst can share one update.
+	// Unchanged input positions keep the same timestamp for a history-only update.
+	AsOf *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
+	// Time through which inputs for the closed sells were observed (UTC). Present
+	// exactly when closed counts are present, at or before as_of. Compare both
+	// timestamps: sells closed between them can affect realized PnL and win rate
+	// differently.
+	ClosedTradesAsOf *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=closed_trades_as_of,json=closedTradesAsOf,proto3" json:"closed_trades_as_of,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ListDailyProfitAndLossResponse) Reset() {
@@ -1045,14 +1144,82 @@ func (x *ListDailyProfitAndLossResponse) GetAsOf() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ListDailyProfitAndLossResponse) GetClosedTradesAsOf() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ClosedTradesAsOf
+	}
+	return nil
+}
+
+// TradingStatisticsRange selects UTC days for one run of a trading strategy.
+type TradingStatisticsRange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// First UTC day, inclusive, at 00:00 UTC. Must be today or earlier.
+	StartTime *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	// First UTC day to leave out, at 00:00 UTC and after start_time.
+	// Omit to include the latest published day. A later end is capped there.
+	EndTime       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TradingStatisticsRange) Reset() {
+	*x = TradingStatisticsRange{}
+	mi := &file_pnl_v1_pnl_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TradingStatisticsRange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TradingStatisticsRange) ProtoMessage() {}
+
+func (x *TradingStatisticsRange) ProtoReflect() protoreflect.Message {
+	mi := &file_pnl_v1_pnl_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TradingStatisticsRange.ProtoReflect.Descriptor instead.
+func (*TradingStatisticsRange) Descriptor() ([]byte, []int) {
+	return file_pnl_v1_pnl_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *TradingStatisticsRange) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *TradingStatisticsRange) GetEndTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndTime
+	}
+	return nil
+}
+
 // GetTradingStatisticsRequest selects the account and period.
 type GetTradingStatisticsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional public subaccount ID, selected as for
 	// GetProfitAndLossRequest.subaccount_id.
 	SubaccountId *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
-	// Period to report.
-	Window ProfitAndLossWindow `protobuf:"varint,2,opt,name=window,proto3,enum=pnl.v1.ProfitAndLossWindow" json:"window,omitempty"`
+	// Exactly one fixed window or explicit UTC interval is required.
+	//
+	// Types that are valid to be assigned to Period:
+	//
+	//	*GetTradingStatisticsRequest_Window
+	//	*GetTradingStatisticsRequest_Range
+	Period isGetTradingStatisticsRequest_Period `protobuf_oneof:"period"`
 	// Optional product filter; PROFIT_AND_LOSS_PRODUCT_UNSPECIFIED means every
 	// product.
 	Product ProfitAndLossProduct `protobuf:"varint,3,opt,name=product,proto3,enum=pnl.v1.ProfitAndLossProduct" json:"product,omitempty"`
@@ -1064,7 +1231,7 @@ type GetTradingStatisticsRequest struct {
 
 func (x *GetTradingStatisticsRequest) Reset() {
 	*x = GetTradingStatisticsRequest{}
-	mi := &file_pnl_v1_pnl_proto_msgTypes[8]
+	mi := &file_pnl_v1_pnl_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1076,7 +1243,7 @@ func (x *GetTradingStatisticsRequest) String() string {
 func (*GetTradingStatisticsRequest) ProtoMessage() {}
 
 func (x *GetTradingStatisticsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pnl_v1_pnl_proto_msgTypes[8]
+	mi := &file_pnl_v1_pnl_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1089,7 +1256,7 @@ func (x *GetTradingStatisticsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTradingStatisticsRequest.ProtoReflect.Descriptor instead.
 func (*GetTradingStatisticsRequest) Descriptor() ([]byte, []int) {
-	return file_pnl_v1_pnl_proto_rawDescGZIP(), []int{8}
+	return file_pnl_v1_pnl_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetTradingStatisticsRequest) GetSubaccountId() uint64 {
@@ -1099,11 +1266,29 @@ func (x *GetTradingStatisticsRequest) GetSubaccountId() uint64 {
 	return 0
 }
 
+func (x *GetTradingStatisticsRequest) GetPeriod() isGetTradingStatisticsRequest_Period {
+	if x != nil {
+		return x.Period
+	}
+	return nil
+}
+
 func (x *GetTradingStatisticsRequest) GetWindow() ProfitAndLossWindow {
 	if x != nil {
-		return x.Window
+		if x, ok := x.Period.(*GetTradingStatisticsRequest_Window); ok {
+			return x.Window
+		}
 	}
 	return ProfitAndLossWindow_PROFIT_AND_LOSS_WINDOW_UNSPECIFIED
+}
+
+func (x *GetTradingStatisticsRequest) GetRange() *TradingStatisticsRange {
+	if x != nil {
+		if x, ok := x.Period.(*GetTradingStatisticsRequest_Range); ok {
+			return x.Range
+		}
+	}
+	return nil
 }
 
 func (x *GetTradingStatisticsRequest) GetProduct() ProfitAndLossProduct {
@@ -1120,14 +1305,34 @@ func (x *GetTradingStatisticsRequest) GetSymbolId() uint32 {
 	return 0
 }
 
+type isGetTradingStatisticsRequest_Period interface {
+	isGetTradingStatisticsRequest_Period()
+}
+
+type GetTradingStatisticsRequest_Window struct {
+	// Fixed period ending on the latest day.
+	Window ProfitAndLossWindow `protobuf:"varint,2,opt,name=window,proto3,enum=pnl.v1.ProfitAndLossWindow,oneof"`
+}
+
+type GetTradingStatisticsRequest_Range struct {
+	// Explicit interval for both trading activity and daily returns.
+	Range *TradingStatisticsRange `protobuf:"bytes,5,opt,name=range,proto3,oneof"`
+}
+
+func (*GetTradingStatisticsRequest_Window) isGetTradingStatisticsRequest_Period() {}
+
+func (*GetTradingStatisticsRequest_Range) isGetTradingStatisticsRequest_Period() {}
+
 // GetTradingStatisticsResponse summarizes the account's trading in the
 // period.
 type GetTradingStatisticsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Start of the period (UTC), inclusive.
 	WindowStart *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=window_start,json=windowStart,proto3" json:"window_start,omitempty"`
-	// When the figures were last published (UTC). Trades settled shortly
-	// before may not be included yet.
+	// Time through which the inputs of the latest PnL publication were observed
+	// (UTC). A sell closing can advance it after settlement and transfers are
+	// verified, even when amounts stay the same. A burst can share one update.
+	// Unchanged input positions keep the same timestamp for a history-only update.
 	AsOf *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
 	// Fills of the account in the period.
 	TradeCount uint64 `protobuf:"varint,3,opt,name=trade_count,json=tradeCount,proto3" json:"trade_count,omitempty"`
@@ -1155,22 +1360,49 @@ type GetTradingStatisticsResponse struct {
 	// at day closes. Non-negative base-10 decimal string. Omitted as
 	// return_pct is.
 	MaxDrawdownPct *string `protobuf:"bytes,9,opt,name=max_drawdown_pct,json=maxDrawdownPct,proto3,oneof" json:"max_drawdown_pct,omitempty"`
-	// Annualized Sharpe ratio of the daily returns: their mean divided by
-	// their sample standard deviation, times the square root of 365, with no
-	// risk-free rate. Signed base-10 decimal string. Omitted with notice
-	// SHARPE_INSUFFICIENT_DAYS for fewer than 7 daily returns; omitted also
-	// when the returns do not vary, or as return_pct is.
+	// Annualized Sharpe ratio for the trailing 30 UTC days ending at the last
+	// final close. Explicit ranges exclude days before start_time. The ratio
+	// is the mean daily return divided by the sample standard deviation,
+	// multiplied by the square root of 365 (zero risk-free rate). Signed
+	// decimal string. Fewer than 14 usable returns give SHARPE_INSUFFICIENT_DAYS.
+	// Missing equity or flow, zero deviation, and TODAY also omit the ratio.
 	Sharpe *string `protobuf:"bytes,10,opt,name=sharpe,proto3,oneof" json:"sharpe,omitempty"`
-	// Daily returns the return figures are based on: the closed days of their
-	// period from the account's first deposit on. Today never counts.
-	ReturnDays    uint32 `protobuf:"varint,11,opt,name=return_days,json=returnDays,proto3" json:"return_days,omitempty"`
+	// Daily returns used for the requested period's return and drawdown.
+	ReturnDays uint32 `protobuf:"varint,11,opt,name=return_days,json=returnDays,proto3" json:"return_days,omitempty"`
+	// Closed sells with known cost and a USD value, including break-even sells.
+	ClosedTradeCount *uint64 `protobuf:"varint,12,opt,name=closed_trade_count,json=closedTradeCount,proto3,oneof" json:"closed_trade_count,omitempty"`
+	// Closed sells with strictly positive profit after their share of fees.
+	WinningTradeCount *uint64 `protobuf:"varint,13,opt,name=winning_trade_count,json=winningTradeCount,proto3,oneof" json:"winning_trade_count,omitempty"`
+	// Completed sells for which every unit had unknown cost.
+	UntrackedClosedTradeCount *uint64 `protobuf:"varint,14,opt,name=untracked_closed_trade_count,json=untrackedClosedTradeCount,proto3,oneof" json:"untracked_closed_trade_count,omitempty"`
+	// Completed sells whose earlier orders precede available order history.
+	PreCoverageClosedTradeCount *uint64 `protobuf:"varint,15,opt,name=pre_coverage_closed_trade_count,json=preCoverageClosedTradeCount,proto3,oneof" json:"pre_coverage_closed_trade_count,omitempty"`
+	// Completed known-cost sells for which a USD price was unavailable.
+	UnvaluedClosedTradeCount *uint64 `protobuf:"varint,16,opt,name=unvalued_closed_trade_count,json=unvaluedClosedTradeCount,proto3,oneof" json:"unvalued_closed_trade_count,omitempty"`
+	// Winning sells as a percentage of closed_trade_count. Decimal string, absent when the count is zero or unavailable.
+	WinRatePct *string `protobuf:"bytes,17,opt,name=win_rate_pct,json=winRatePct,proto3,oneof" json:"win_rate_pct,omitempty"`
+	// Highest realized profit after fees among qualifying sells. Signed decimal USD, absent when there were none.
+	BestClosedTradePnlUsd *string `protobuf:"bytes,18,opt,name=best_closed_trade_pnl_usd,json=bestClosedTradePnlUsd,proto3,oneof" json:"best_closed_trade_pnl_usd,omitempty"`
+	// Lowest realized profit after fees among qualifying sells. Signed decimal USD, absent when there were none.
+	WorstClosedTradePnlUsd *string `protobuf:"bytes,19,opt,name=worst_closed_trade_pnl_usd,json=worstClosedTradePnlUsd,proto3,oneof" json:"worst_closed_trade_pnl_usd,omitempty"`
+	// Time through which inputs for the closed sells were observed (UTC). Present
+	// exactly when closed counts are present, at or before as_of. Compare both
+	// timestamps: sells closed between them can affect realized PnL and win rate
+	// differently.
+	ClosedTradesAsOf *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=closed_trades_as_of,json=closedTradesAsOf,proto3" json:"closed_trades_as_of,omitempty"`
+	// Earliest covered time for the requested market when the interval starts
+	// before coverage. Absent for every-market reads or an unknown start.
+	CoverageStartTime *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=coverage_start_time,json=coverageStartTime,proto3" json:"coverage_start_time,omitempty"`
+	// Usable returns in the Sharpe sample (0 to 30). Funded days with zero
+	// return count. Days before first funding do not.
+	SharpeDays    uint32 `protobuf:"varint,22,opt,name=sharpe_days,json=sharpeDays,proto3" json:"sharpe_days,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetTradingStatisticsResponse) Reset() {
 	*x = GetTradingStatisticsResponse{}
-	mi := &file_pnl_v1_pnl_proto_msgTypes[9]
+	mi := &file_pnl_v1_pnl_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1182,7 +1414,7 @@ func (x *GetTradingStatisticsResponse) String() string {
 func (*GetTradingStatisticsResponse) ProtoMessage() {}
 
 func (x *GetTradingStatisticsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_pnl_v1_pnl_proto_msgTypes[9]
+	mi := &file_pnl_v1_pnl_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1195,7 +1427,7 @@ func (x *GetTradingStatisticsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTradingStatisticsResponse.ProtoReflect.Descriptor instead.
 func (*GetTradingStatisticsResponse) Descriptor() ([]byte, []int) {
-	return file_pnl_v1_pnl_proto_rawDescGZIP(), []int{9}
+	return file_pnl_v1_pnl_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetTradingStatisticsResponse) GetWindowStart() *timestamppb.Timestamp {
@@ -1275,6 +1507,83 @@ func (x *GetTradingStatisticsResponse) GetReturnDays() uint32 {
 	return 0
 }
 
+func (x *GetTradingStatisticsResponse) GetClosedTradeCount() uint64 {
+	if x != nil && x.ClosedTradeCount != nil {
+		return *x.ClosedTradeCount
+	}
+	return 0
+}
+
+func (x *GetTradingStatisticsResponse) GetWinningTradeCount() uint64 {
+	if x != nil && x.WinningTradeCount != nil {
+		return *x.WinningTradeCount
+	}
+	return 0
+}
+
+func (x *GetTradingStatisticsResponse) GetUntrackedClosedTradeCount() uint64 {
+	if x != nil && x.UntrackedClosedTradeCount != nil {
+		return *x.UntrackedClosedTradeCount
+	}
+	return 0
+}
+
+func (x *GetTradingStatisticsResponse) GetPreCoverageClosedTradeCount() uint64 {
+	if x != nil && x.PreCoverageClosedTradeCount != nil {
+		return *x.PreCoverageClosedTradeCount
+	}
+	return 0
+}
+
+func (x *GetTradingStatisticsResponse) GetUnvaluedClosedTradeCount() uint64 {
+	if x != nil && x.UnvaluedClosedTradeCount != nil {
+		return *x.UnvaluedClosedTradeCount
+	}
+	return 0
+}
+
+func (x *GetTradingStatisticsResponse) GetWinRatePct() string {
+	if x != nil && x.WinRatePct != nil {
+		return *x.WinRatePct
+	}
+	return ""
+}
+
+func (x *GetTradingStatisticsResponse) GetBestClosedTradePnlUsd() string {
+	if x != nil && x.BestClosedTradePnlUsd != nil {
+		return *x.BestClosedTradePnlUsd
+	}
+	return ""
+}
+
+func (x *GetTradingStatisticsResponse) GetWorstClosedTradePnlUsd() string {
+	if x != nil && x.WorstClosedTradePnlUsd != nil {
+		return *x.WorstClosedTradePnlUsd
+	}
+	return ""
+}
+
+func (x *GetTradingStatisticsResponse) GetClosedTradesAsOf() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ClosedTradesAsOf
+	}
+	return nil
+}
+
+func (x *GetTradingStatisticsResponse) GetCoverageStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CoverageStartTime
+	}
+	return nil
+}
+
+func (x *GetTradingStatisticsResponse) GetSharpeDays() uint32 {
+	if x != nil {
+		return x.SharpeDays
+	}
+	return 0
+}
+
 var File_pnl_v1_pnl_proto protoreflect.FileDescriptor
 
 const file_pnl_v1_pnl_proto_rawDesc = "" +
@@ -1331,7 +1640,7 @@ const file_pnl_v1_pnl_proto_rawDesc = "" +
 	"\n" +
 	"\b_pnl_usdB\x1c\n" +
 	"\x1a_unrealized_pnl_change_usdB\x15\n" +
-	"\x13_unrealized_pnl_usd\"\xc5\x04\n" +
+	"\x13_unrealized_pnl_usd\"\xdb\t\n" +
 	"\x12DailyProfitAndLoss\x12,\n" +
 	"\x03day\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x03day\x12\x1c\n" +
 	"\apnl_usd\x18\x02 \x01(\tH\x00R\x06pnlUsd\x88\x01\x01\x12(\n" +
@@ -1347,13 +1656,33 @@ const file_pnl_v1_pnl_proto_rawDesc = "" +
 	"\x0eend_equity_usd\x18\n" +
 	" \x01(\tH\x03R\fendEquityUsd\x88\x01\x01\x12%\n" +
 	"\fnet_flow_usd\x18\v \x01(\tH\x04R\n" +
-	"netFlowUsd\x88\x01\x01B\n" +
+	"netFlowUsd\x88\x01\x01\x121\n" +
+	"\x12closed_trade_count\x18\f \x01(\x04H\x05R\x10closedTradeCount\x88\x01\x01\x123\n" +
+	"\x13winning_trade_count\x18\r \x01(\x04H\x06R\x11winningTradeCount\x88\x01\x01\x12D\n" +
+	"\x1cuntracked_closed_trade_count\x18\x0e \x01(\x04H\aR\x19untrackedClosedTradeCount\x88\x01\x01\x12I\n" +
+	"\x1fpre_coverage_closed_trade_count\x18\x0f \x01(\x04H\bR\x1bpreCoverageClosedTradeCount\x88\x01\x01\x12B\n" +
+	"\x1bunvalued_closed_trade_count\x18\x10 \x01(\x04H\tR\x18unvaluedClosedTradeCount\x88\x01\x01\x12%\n" +
+	"\fwin_rate_pct\x18\x11 \x01(\tH\n" +
+	"R\n" +
+	"winRatePct\x88\x01\x01\x12-\n" +
+	"\x10max_drawdown_pct\x18\x12 \x01(\tH\vR\x0emaxDrawdownPct\x88\x01\x01\x12\x1b\n" +
+	"\x06sharpe\x18\x13 \x01(\tH\fR\x06sharpe\x88\x01\x01\x12\x1f\n" +
+	"\vsharpe_days\x18\x14 \x01(\rR\n" +
+	"sharpeDaysB\n" +
 	"\n" +
 	"\b_pnl_usdB\x1e\n" +
 	"\x1c_unrealized_pnl_at_close_usdB\x13\n" +
 	"\x11_start_equity_usdB\x11\n" +
 	"\x0f_end_equity_usdB\x0f\n" +
-	"\r_net_flow_usd\"\xba\x02\n" +
+	"\r_net_flow_usdB\x15\n" +
+	"\x13_closed_trade_countB\x16\n" +
+	"\x14_winning_trade_countB\x1f\n" +
+	"\x1d_untracked_closed_trade_countB\"\n" +
+	" _pre_coverage_closed_trade_countB\x1e\n" +
+	"\x1c_unvalued_closed_trade_countB\x0f\n" +
+	"\r_win_rate_pctB\x13\n" +
+	"\x11_max_drawdown_pctB\t\n" +
+	"\a_sharpe\"\xba\x02\n" +
 	"\x1dListDailyProfitAndLossRequest\x12<\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12A\n" +
 	"\n" +
@@ -1362,17 +1691,25 @@ const file_pnl_v1_pnl_proto_rawDesc = "" +
 	"\x05limit\x18\x04 \x01(\rB\b\xbaH\x05*\x03\x18\xee\x02R\x05limit\x12'\n" +
 	"\n" +
 	"page_token\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageTokenB\x10\n" +
-	"\x0e_subaccount_id\"\xb3\x01\n" +
+	"\x0e_subaccount_id\"\xfe\x01\n" +
 	"\x1eListDailyProfitAndLossResponse\x12.\n" +
 	"\x04days\x18\x01 \x03(\v2\x1a.pnl.v1.DailyProfitAndLossR\x04days\x120\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\x12/\n" +
-	"\x05as_of\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\"\x8e\x02\n" +
+	"\x05as_of\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\x12I\n" +
+	"\x13closed_trades_as_of\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x10closedTradesAsOf\"\x92\x01\n" +
+	"\x16TradingStatisticsRange\x12A\n" +
+	"\n" +
+	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tstartTime\x125\n" +
+	"\bend_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\xd8\x02\n" +
 	"\x1bGetTradingStatisticsRequest\x12<\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12@\n" +
-	"\x06window\x18\x02 \x01(\x0e2\x1b.pnl.v1.ProfitAndLossWindowB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06window\x12@\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01\x12A\n" +
+	"\x06window\x18\x02 \x01(\x0e2\x1b.pnl.v1.ProfitAndLossWindowB\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x00H\x00R\x06window\x126\n" +
+	"\x05range\x18\x05 \x01(\v2\x1e.pnl.v1.TradingStatisticsRangeH\x00R\x05range\x12@\n" +
 	"\aproduct\x18\x03 \x01(\x0e2\x1c.pnl.v1.ProfitAndLossProductB\b\xbaH\x05\x82\x01\x02\x10\x01R\aproduct\x12\x1b\n" +
-	"\tsymbol_id\x18\x04 \x01(\rR\bsymbolIdB\x10\n" +
-	"\x0e_subaccount_id\"\x8a\x04\n" +
+	"\tsymbol_id\x18\x04 \x01(\rR\bsymbolIdB\x0f\n" +
+	"\x06period\x12\x05\xbaH\x02\b\x01B\x10\n" +
+	"\x0e_subaccount_id\"\x88\v\n" +
 	"\x1cGetTradingStatisticsResponse\x12=\n" +
 	"\fwindow_start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vwindowStart\x12/\n" +
 	"\x05as_of\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\x12\x1f\n" +
@@ -1389,10 +1726,32 @@ const file_pnl_v1_pnl_proto_rawDesc = "" +
 	"\x06sharpe\x18\n" +
 	" \x01(\tH\x02R\x06sharpe\x88\x01\x01\x12\x1f\n" +
 	"\vreturn_days\x18\v \x01(\rR\n" +
-	"returnDaysB\r\n" +
+	"returnDays\x121\n" +
+	"\x12closed_trade_count\x18\f \x01(\x04H\x03R\x10closedTradeCount\x88\x01\x01\x123\n" +
+	"\x13winning_trade_count\x18\r \x01(\x04H\x04R\x11winningTradeCount\x88\x01\x01\x12D\n" +
+	"\x1cuntracked_closed_trade_count\x18\x0e \x01(\x04H\x05R\x19untrackedClosedTradeCount\x88\x01\x01\x12I\n" +
+	"\x1fpre_coverage_closed_trade_count\x18\x0f \x01(\x04H\x06R\x1bpreCoverageClosedTradeCount\x88\x01\x01\x12B\n" +
+	"\x1bunvalued_closed_trade_count\x18\x10 \x01(\x04H\aR\x18unvaluedClosedTradeCount\x88\x01\x01\x12%\n" +
+	"\fwin_rate_pct\x18\x11 \x01(\tH\bR\n" +
+	"winRatePct\x88\x01\x01\x12=\n" +
+	"\x19best_closed_trade_pnl_usd\x18\x12 \x01(\tH\tR\x15bestClosedTradePnlUsd\x88\x01\x01\x12?\n" +
+	"\x1aworst_closed_trade_pnl_usd\x18\x13 \x01(\tH\n" +
+	"R\x16worstClosedTradePnlUsd\x88\x01\x01\x12I\n" +
+	"\x13closed_trades_as_of\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\x10closedTradesAsOf\x12J\n" +
+	"\x13coverage_start_time\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\x11coverageStartTime\x12\x1f\n" +
+	"\vsharpe_days\x18\x16 \x01(\rR\n" +
+	"sharpeDaysB\r\n" +
 	"\v_return_pctB\x13\n" +
 	"\x11_max_drawdown_pctB\t\n" +
-	"\a_sharpe*\xcb\x01\n" +
+	"\a_sharpeB\x15\n" +
+	"\x13_closed_trade_countB\x16\n" +
+	"\x14_winning_trade_countB\x1f\n" +
+	"\x1d_untracked_closed_trade_countB\"\n" +
+	" _pre_coverage_closed_trade_countB\x1e\n" +
+	"\x1c_unvalued_closed_trade_countB\x0f\n" +
+	"\r_win_rate_pctB\x1c\n" +
+	"\x1a_best_closed_trade_pnl_usdB\x1d\n" +
+	"\x1b_worst_closed_trade_pnl_usd*\xcb\x01\n" +
 	"\x13ProfitAndLossWindow\x12&\n" +
 	"\"PROFIT_AND_LOSS_WINDOW_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cPROFIT_AND_LOSS_WINDOW_TODAY\x10\x01\x12!\n" +
@@ -1401,7 +1760,7 @@ const file_pnl_v1_pnl_proto_rawDesc = "" +
 	"\x1fPROFIT_AND_LOSS_WINDOW_LIFETIME\x10\x04*a\n" +
 	"\x14ProfitAndLossProduct\x12'\n" +
 	"#PROFIT_AND_LOSS_PRODUCT_UNSPECIFIED\x10\x00\x12 \n" +
-	"\x1cPROFIT_AND_LOSS_PRODUCT_SPOT\x10\x01*\x87\x03\n" +
+	"\x1cPROFIT_AND_LOSS_PRODUCT_SPOT\x10\x01*\x83\x04\n" +
 	"\x13ProfitAndLossNotice\x12&\n" +
 	"\"PROFIT_AND_LOSS_NOTICE_UNSPECIFIED\x10\x00\x12,\n" +
 	"(PROFIT_AND_LOSS_NOTICE_PRICE_UNAVAILABLE\x10\x01\x12+\n" +
@@ -1410,7 +1769,9 @@ const file_pnl_v1_pnl_proto_rawDesc = "" +
 	")PROFIT_AND_LOSS_NOTICE_QUANTITY_SHORTFALL\x10\x04\x12-\n" +
 	")PROFIT_AND_LOSS_NOTICE_EQUITY_UNAVAILABLE\x10\x05\x12(\n" +
 	"$PROFIT_AND_LOSS_NOTICE_FLOW_UNVALUED\x10\x06\x123\n" +
-	"/PROFIT_AND_LOSS_NOTICE_SHARPE_INSUFFICIENT_DAYS\x10\a2\x94\a\n" +
+	"/PROFIT_AND_LOSS_NOTICE_SHARPE_INSUFFICIENT_DAYS\x10\a\x12<\n" +
+	"8PROFIT_AND_LOSS_NOTICE_CLOSED_TRADE_COVERAGE_UNAVAILABLE\x10\b\x12<\n" +
+	"8PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION\x10\t2\x94\a\n" +
 	"\x14ProfitAndLossService\x12\xff\x01\n" +
 	"\x10GetProfitAndLoss\x12\x1f.pnl.v1.GetProfitAndLossRequest\x1a .pnl.v1.GetProfitAndLossResponse\"\xa7\x01\xbaG\x8b\x01\n" +
 	"\x0fProfit and Loss\x12\x13Get Profit and Loss\x1acGet realized and unrealized PnL in USD over a period, by product and market, with current holdings.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\t\x12\a/v1/pnl\x90\x02\x01\x12\xac\x02\n" +
@@ -1433,7 +1794,7 @@ func file_pnl_v1_pnl_proto_rawDescGZIP() []byte {
 }
 
 var file_pnl_v1_pnl_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_pnl_v1_pnl_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_pnl_v1_pnl_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_pnl_v1_pnl_proto_goTypes = []any{
 	(ProfitAndLossWindow)(0),               // 0: pnl.v1.ProfitAndLossWindow
 	(ProfitAndLossProduct)(0),              // 1: pnl.v1.ProfitAndLossProduct
@@ -1446,44 +1807,51 @@ var file_pnl_v1_pnl_proto_goTypes = []any{
 	(*DailyProfitAndLoss)(nil),             // 8: pnl.v1.DailyProfitAndLoss
 	(*ListDailyProfitAndLossRequest)(nil),  // 9: pnl.v1.ListDailyProfitAndLossRequest
 	(*ListDailyProfitAndLossResponse)(nil), // 10: pnl.v1.ListDailyProfitAndLossResponse
-	(*GetTradingStatisticsRequest)(nil),    // 11: pnl.v1.GetTradingStatisticsRequest
-	(*GetTradingStatisticsResponse)(nil),   // 12: pnl.v1.GetTradingStatisticsResponse
-	(*timestamppb.Timestamp)(nil),          // 13: google.protobuf.Timestamp
+	(*TradingStatisticsRange)(nil),         // 11: pnl.v1.TradingStatisticsRange
+	(*GetTradingStatisticsRequest)(nil),    // 12: pnl.v1.GetTradingStatisticsRequest
+	(*GetTradingStatisticsResponse)(nil),   // 13: pnl.v1.GetTradingStatisticsResponse
+	(*timestamppb.Timestamp)(nil),          // 14: google.protobuf.Timestamp
 }
 var file_pnl_v1_pnl_proto_depIdxs = []int32{
 	1,  // 0: pnl.v1.MarketProfitAndLoss.product:type_name -> pnl.v1.ProfitAndLossProduct
 	1,  // 1: pnl.v1.ProductProfitAndLoss.product:type_name -> pnl.v1.ProfitAndLossProduct
 	0,  // 2: pnl.v1.GetProfitAndLossRequest.window:type_name -> pnl.v1.ProfitAndLossWindow
 	1,  // 3: pnl.v1.GetProfitAndLossRequest.product:type_name -> pnl.v1.ProfitAndLossProduct
-	13, // 4: pnl.v1.GetProfitAndLossResponse.window_start:type_name -> google.protobuf.Timestamp
-	13, // 5: pnl.v1.GetProfitAndLossResponse.as_of:type_name -> google.protobuf.Timestamp
-	13, // 6: pnl.v1.GetProfitAndLossResponse.mark_time:type_name -> google.protobuf.Timestamp
+	14, // 4: pnl.v1.GetProfitAndLossResponse.window_start:type_name -> google.protobuf.Timestamp
+	14, // 5: pnl.v1.GetProfitAndLossResponse.as_of:type_name -> google.protobuf.Timestamp
+	14, // 6: pnl.v1.GetProfitAndLossResponse.mark_time:type_name -> google.protobuf.Timestamp
 	5,  // 7: pnl.v1.GetProfitAndLossResponse.products:type_name -> pnl.v1.ProductProfitAndLoss
 	3,  // 8: pnl.v1.GetProfitAndLossResponse.markets:type_name -> pnl.v1.MarketProfitAndLoss
 	4,  // 9: pnl.v1.GetProfitAndLossResponse.holdings:type_name -> pnl.v1.HoldingProfitAndLoss
 	2,  // 10: pnl.v1.GetProfitAndLossResponse.notices:type_name -> pnl.v1.ProfitAndLossNotice
-	13, // 11: pnl.v1.DailyProfitAndLoss.day:type_name -> google.protobuf.Timestamp
+	14, // 11: pnl.v1.DailyProfitAndLoss.day:type_name -> google.protobuf.Timestamp
 	2,  // 12: pnl.v1.DailyProfitAndLoss.notices:type_name -> pnl.v1.ProfitAndLossNotice
-	13, // 13: pnl.v1.ListDailyProfitAndLossRequest.start_time:type_name -> google.protobuf.Timestamp
-	13, // 14: pnl.v1.ListDailyProfitAndLossRequest.end_time:type_name -> google.protobuf.Timestamp
+	14, // 13: pnl.v1.ListDailyProfitAndLossRequest.start_time:type_name -> google.protobuf.Timestamp
+	14, // 14: pnl.v1.ListDailyProfitAndLossRequest.end_time:type_name -> google.protobuf.Timestamp
 	8,  // 15: pnl.v1.ListDailyProfitAndLossResponse.days:type_name -> pnl.v1.DailyProfitAndLoss
-	13, // 16: pnl.v1.ListDailyProfitAndLossResponse.as_of:type_name -> google.protobuf.Timestamp
-	0,  // 17: pnl.v1.GetTradingStatisticsRequest.window:type_name -> pnl.v1.ProfitAndLossWindow
-	1,  // 18: pnl.v1.GetTradingStatisticsRequest.product:type_name -> pnl.v1.ProfitAndLossProduct
-	13, // 19: pnl.v1.GetTradingStatisticsResponse.window_start:type_name -> google.protobuf.Timestamp
-	13, // 20: pnl.v1.GetTradingStatisticsResponse.as_of:type_name -> google.protobuf.Timestamp
-	2,  // 21: pnl.v1.GetTradingStatisticsResponse.notices:type_name -> pnl.v1.ProfitAndLossNotice
-	6,  // 22: pnl.v1.ProfitAndLossService.GetProfitAndLoss:input_type -> pnl.v1.GetProfitAndLossRequest
-	9,  // 23: pnl.v1.ProfitAndLossService.ListDailyProfitAndLoss:input_type -> pnl.v1.ListDailyProfitAndLossRequest
-	11, // 24: pnl.v1.ProfitAndLossService.GetTradingStatistics:input_type -> pnl.v1.GetTradingStatisticsRequest
-	7,  // 25: pnl.v1.ProfitAndLossService.GetProfitAndLoss:output_type -> pnl.v1.GetProfitAndLossResponse
-	10, // 26: pnl.v1.ProfitAndLossService.ListDailyProfitAndLoss:output_type -> pnl.v1.ListDailyProfitAndLossResponse
-	12, // 27: pnl.v1.ProfitAndLossService.GetTradingStatistics:output_type -> pnl.v1.GetTradingStatisticsResponse
-	25, // [25:28] is the sub-list for method output_type
-	22, // [22:25] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	14, // 16: pnl.v1.ListDailyProfitAndLossResponse.as_of:type_name -> google.protobuf.Timestamp
+	14, // 17: pnl.v1.ListDailyProfitAndLossResponse.closed_trades_as_of:type_name -> google.protobuf.Timestamp
+	14, // 18: pnl.v1.TradingStatisticsRange.start_time:type_name -> google.protobuf.Timestamp
+	14, // 19: pnl.v1.TradingStatisticsRange.end_time:type_name -> google.protobuf.Timestamp
+	0,  // 20: pnl.v1.GetTradingStatisticsRequest.window:type_name -> pnl.v1.ProfitAndLossWindow
+	11, // 21: pnl.v1.GetTradingStatisticsRequest.range:type_name -> pnl.v1.TradingStatisticsRange
+	1,  // 22: pnl.v1.GetTradingStatisticsRequest.product:type_name -> pnl.v1.ProfitAndLossProduct
+	14, // 23: pnl.v1.GetTradingStatisticsResponse.window_start:type_name -> google.protobuf.Timestamp
+	14, // 24: pnl.v1.GetTradingStatisticsResponse.as_of:type_name -> google.protobuf.Timestamp
+	2,  // 25: pnl.v1.GetTradingStatisticsResponse.notices:type_name -> pnl.v1.ProfitAndLossNotice
+	14, // 26: pnl.v1.GetTradingStatisticsResponse.closed_trades_as_of:type_name -> google.protobuf.Timestamp
+	14, // 27: pnl.v1.GetTradingStatisticsResponse.coverage_start_time:type_name -> google.protobuf.Timestamp
+	6,  // 28: pnl.v1.ProfitAndLossService.GetProfitAndLoss:input_type -> pnl.v1.GetProfitAndLossRequest
+	9,  // 29: pnl.v1.ProfitAndLossService.ListDailyProfitAndLoss:input_type -> pnl.v1.ListDailyProfitAndLossRequest
+	12, // 30: pnl.v1.ProfitAndLossService.GetTradingStatistics:input_type -> pnl.v1.GetTradingStatisticsRequest
+	7,  // 31: pnl.v1.ProfitAndLossService.GetProfitAndLoss:output_type -> pnl.v1.GetProfitAndLossResponse
+	10, // 32: pnl.v1.ProfitAndLossService.ListDailyProfitAndLoss:output_type -> pnl.v1.ListDailyProfitAndLossResponse
+	13, // 33: pnl.v1.ProfitAndLossService.GetTradingStatistics:output_type -> pnl.v1.GetTradingStatisticsResponse
+	31, // [31:34] is the sub-list for method output_type
+	28, // [28:31] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_pnl_v1_pnl_proto_init() }
@@ -1496,15 +1864,18 @@ func file_pnl_v1_pnl_proto_init() {
 	file_pnl_v1_pnl_proto_msgTypes[4].OneofWrappers = []any{}
 	file_pnl_v1_pnl_proto_msgTypes[5].OneofWrappers = []any{}
 	file_pnl_v1_pnl_proto_msgTypes[6].OneofWrappers = []any{}
-	file_pnl_v1_pnl_proto_msgTypes[8].OneofWrappers = []any{}
-	file_pnl_v1_pnl_proto_msgTypes[9].OneofWrappers = []any{}
+	file_pnl_v1_pnl_proto_msgTypes[9].OneofWrappers = []any{
+		(*GetTradingStatisticsRequest_Window)(nil),
+		(*GetTradingStatisticsRequest_Range)(nil),
+	}
+	file_pnl_v1_pnl_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pnl_v1_pnl_proto_rawDesc), len(file_pnl_v1_pnl_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   10,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -1212,7 +1212,7 @@ func (x *AffiliateVault) GetUpdatedAt() *timestamppb.Timestamp {
 // BrokerKey is a broker API key, without its secret.
 type BrokerKey struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Public key ID: the part of the token between "qsk_" and the second "_".
+	// Public key handle: ak_ followed by 32 lowercase hexadecimal digits.
 	KeyId string `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
 	// Label given at creation; empty for a key created by rotation.
 	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
@@ -8312,14 +8312,14 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xdd\x02\n" +
-	"\tBrokerKey\x12\x15\n" +
-	"\x06key_id\x18\x01 \x01(\tR\x05keyId\x12\x14\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x9c\x03\n" +
+	"\tBrokerKey\x123\n" +
+	"\x06key_id\x18\x01 \x01(\tB\x1c\xbaH\x15r\x132\x11^ak_[0-9a-f]{32}$\x88\xb5\x18(R\x05keyId\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x129\n" +
 	"\n" +
 	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x127\n" +
-	"\x15created_by_account_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01R\x12createdByAccountId\x12!\n" +
-	"\frotated_from\x18\x05 \x01(\tR\vrotatedFrom\x129\n" +
+	"\x15created_by_account_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01R\x12createdByAccountId\x12B\n" +
+	"\frotated_from\x18\x05 \x01(\tB\x1f\xbaH\x18\xd8\x01\x01r\x132\x11^ak_[0-9a-f]{32}$\x88\xb5\x18(R\vrotatedFrom\x129\n" +
 	"\n" +
 	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x129\n" +
 	"\n" +
@@ -8404,19 +8404,19 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x05label\x18\x02 \x01(\tBm\xbaHjrh\x10\x01\x18@2b^[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]([\\s\\S]*[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])?$R\x05label\"Y\n" +
 	"\x11CreateKeyResponse\x12.\n" +
 	"\x03key\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.BrokerKeyR\x03key\x12\x14\n" +
-	"\x05token\x18\x02 \x01(\tR\x05token\"\xc8\x01\n" +
+	"\x05token\x18\x02 \x01(\tR\x05token\"\xcf\x01\n" +
 	"\x10RotateKeyRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12,\n" +
-	"\x06key_id\x18\x02 \x01(\tB\x15\xbaH\x12r\x102\x0e^[0-9a-f]{32}$R\x05keyId\x127\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x123\n" +
+	"\x06key_id\x18\x02 \x01(\tB\x1c\xbaH\x15r\x132\x11^ak_[0-9a-f]{32}$\x88\xb5\x18(R\x05keyId\x127\n" +
 	"\x0foverlap_seconds\x18\x03 \x01(\rB\t\xbaH\x06*\x04\x18\x80\xf5$H\x00R\x0eoverlapSeconds\x88\x01\x01B\x12\n" +
 	"\x10_overlap_seconds\"\x9a\x01\n" +
 	"\x11RotateKeyResponse\x12.\n" +
 	"\x03key\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.BrokerKeyR\x03key\x12\x14\n" +
 	"\x05token\x18\x02 \x01(\tR\x05token\x12?\n" +
-	"\fprevious_key\x18\x03 \x01(\v2\x1c.swap.quickswap.v1.BrokerKeyR\vpreviousKey\"{\n" +
+	"\fprevious_key\x18\x03 \x01(\v2\x1c.swap.quickswap.v1.BrokerKeyR\vpreviousKey\"\x82\x01\n" +
 	"\x10RevokeKeyRequest\x129\n" +
-	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12,\n" +
-	"\x06key_id\x18\x02 \x01(\tB\x15\xbaH\x12r\x102\x0e^[0-9a-f]{32}$R\x05keyId\"C\n" +
+	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x123\n" +
+	"\x06key_id\x18\x02 \x01(\tB\x1c\xbaH\x15r\x132\x11^ak_[0-9a-f]{32}$\x88\xb5\x18(R\x05keyId\"C\n" +
 	"\x11RevokeKeyResponse\x12.\n" +
 	"\x03key\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.BrokerKeyR\x03key\"\x8b\x01\n" +
 	"\x1bCreateAffiliateVaultRequest\x129\n" +

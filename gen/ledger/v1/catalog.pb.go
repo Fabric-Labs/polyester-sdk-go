@@ -145,6 +145,46 @@ const (
 	// accounts: credited together with the batch's other legs. Legs of one batch
 	// share its batch reference.
 	TransferCode_INTERNAL_BATCH TransferCode = 1078
+	// Funds borrowed from a lending pool to settle a trade, credited to the Trading
+	// account.
+	TransferCode_LENDING_BORROW TransferCode = 1080
+	// Funds supplied from the Trading account to a lending pool.
+	TransferCode_LENDING_SUPPLY TransferCode = 1083
+	// Funds withdrawn from a lending pool to the Trading account, interest earned
+	// included, whether you asked for them or they were withdrawn for an order or a
+	// liquidation.
+	TransferCode_LENDING_WITHDRAW TransferCode = 1085
+	// Repayment of borrowed funds to a lending pool from the Trading account:
+	// interest first, then principal.
+	TransferCode_LENDING_REPAY TransferCode = 1089
+	// Payment to a lending pool for a lending position bought in a liquidation.
+	TransferCode_LENDING_LIQUIDATION_PURCHASE TransferCode = 1095
+	// Liquidation penalty paid from the Trading account to the lending pool's
+	// emergency fund.
+	TransferCode_LENDING_LIQUIDATION_PENALTY TransferCode = 1096
+	// Funds released from a lending pool's backstop to the Trading account of the
+	// account that provided them.
+	TransferCode_LENDING_BACKSTOP_RELEASE TransferCode = 1099
+	// Funds moved from the Trading account into a lending treasury reserve.
+	TransferCode_LENDING_TREASURY_RESERVE_CREDIT TransferCode = 1100
+	// Lending revenue transferred to the fee treasury's trading account.
+	TransferCode_LENDING_REVENUE_SWEEP TransferCode = 1102
+	// Funds moved from the Trading account into a lending emergency fund.
+	TransferCode_LENDING_EMERGENCY_FUND_CREDIT TransferCode = 1105
+	// Funds drawn on a credit line from a lending pool, credited to the Trading
+	// account.
+	TransferCode_LENDING_CREDIT_LINE_DRAW TransferCode = 1110
+	// Funds moved from the fee treasury's trading account into a lending pool's
+	// yield reserve.
+	TransferCode_LENDING_YIELD_RESERVE_CREDIT TransferCode = 1111
+	// Payment to a lending pool from the Trading account toward a credit line
+	// amount that was written off.
+	TransferCode_LENDING_CREDIT_LINE_RECOVERY TransferCode = 1114
+	// Unused yield reserve funds of a lending pool returned to the fee treasury's
+	// trading account.
+	TransferCode_LENDING_YIELD_RESERVE_RETURN TransferCode = 1116
+	// Collateral moved from the Trading account when a lending position is taken over.
+	TransferCode_LENDING_TAKEOVER_COLLATERAL TransferCode = 1118
 )
 
 // Enum value maps for TransferCode.
@@ -175,33 +215,63 @@ var (
 		1075: "WITHDRAW_FAILED",
 		1077: "DUST_CONVERT",
 		1078: "INTERNAL_BATCH",
+		1080: "LENDING_BORROW",
+		1083: "LENDING_SUPPLY",
+		1085: "LENDING_WITHDRAW",
+		1089: "LENDING_REPAY",
+		1095: "LENDING_LIQUIDATION_PURCHASE",
+		1096: "LENDING_LIQUIDATION_PENALTY",
+		1099: "LENDING_BACKSTOP_RELEASE",
+		1100: "LENDING_TREASURY_RESERVE_CREDIT",
+		1102: "LENDING_REVENUE_SWEEP",
+		1105: "LENDING_EMERGENCY_FUND_CREDIT",
+		1110: "LENDING_CREDIT_LINE_DRAW",
+		1111: "LENDING_YIELD_RESERVE_CREDIT",
+		1114: "LENDING_CREDIT_LINE_RECOVERY",
+		1116: "LENDING_YIELD_RESERVE_RETURN",
+		1118: "LENDING_TAKEOVER_COLLATERAL",
 	}
 	TransferCode_value = map[string]int32{
-		"TRANSFER_CODE_UNSPECIFIED":    0,
-		"DEPOSIT":                      1000,
-		"WITHDRAW":                     1001,
-		"MAKER_FEE":                    1010,
-		"TAKER_FEE":                    1011,
-		"INTERNAL_TRANSFER":            1030,
-		"TRADE_BASE":                   1031,
-		"TRADE_QUOTE":                  1032,
-		"REBATE":                       1041,
-		"FUNDING_TO_TRADING":           1060,
-		"TRADING_TO_FUNDING":           1061,
-		"TRADING_WITHDRAW_RESERVE":     1062,
-		"FUNDING_USER_TRANSFER":        1063,
-		"FUNDING_OPENING_BALANCE":      1064,
-		"TRADING_WITHDRAW_REQUEST_FEE": 1065,
-		"TRADING_WITHDRAW_FEE_LEG":     1066,
-		"QUICKSWAP_POLYESTER_FEE":      1067,
-		"QUICKSWAP_BROKER_FEE":         1068,
-		"QUICKSWAP_AFFILIATE_FEE":      1069,
-		"FEE_SWEEP":                    1072,
-		"FEE_REFILL":                   1073,
-		"SYSTEM_ADJUSTMENT":            1074,
-		"WITHDRAW_FAILED":              1075,
-		"DUST_CONVERT":                 1077,
-		"INTERNAL_BATCH":               1078,
+		"TRANSFER_CODE_UNSPECIFIED":       0,
+		"DEPOSIT":                         1000,
+		"WITHDRAW":                        1001,
+		"MAKER_FEE":                       1010,
+		"TAKER_FEE":                       1011,
+		"INTERNAL_TRANSFER":               1030,
+		"TRADE_BASE":                      1031,
+		"TRADE_QUOTE":                     1032,
+		"REBATE":                          1041,
+		"FUNDING_TO_TRADING":              1060,
+		"TRADING_TO_FUNDING":              1061,
+		"TRADING_WITHDRAW_RESERVE":        1062,
+		"FUNDING_USER_TRANSFER":           1063,
+		"FUNDING_OPENING_BALANCE":         1064,
+		"TRADING_WITHDRAW_REQUEST_FEE":    1065,
+		"TRADING_WITHDRAW_FEE_LEG":        1066,
+		"QUICKSWAP_POLYESTER_FEE":         1067,
+		"QUICKSWAP_BROKER_FEE":            1068,
+		"QUICKSWAP_AFFILIATE_FEE":         1069,
+		"FEE_SWEEP":                       1072,
+		"FEE_REFILL":                      1073,
+		"SYSTEM_ADJUSTMENT":               1074,
+		"WITHDRAW_FAILED":                 1075,
+		"DUST_CONVERT":                    1077,
+		"INTERNAL_BATCH":                  1078,
+		"LENDING_BORROW":                  1080,
+		"LENDING_SUPPLY":                  1083,
+		"LENDING_WITHDRAW":                1085,
+		"LENDING_REPAY":                   1089,
+		"LENDING_LIQUIDATION_PURCHASE":    1095,
+		"LENDING_LIQUIDATION_PENALTY":     1096,
+		"LENDING_BACKSTOP_RELEASE":        1099,
+		"LENDING_TREASURY_RESERVE_CREDIT": 1100,
+		"LENDING_REVENUE_SWEEP":           1102,
+		"LENDING_EMERGENCY_FUND_CREDIT":   1105,
+		"LENDING_CREDIT_LINE_DRAW":        1110,
+		"LENDING_YIELD_RESERVE_CREDIT":    1111,
+		"LENDING_CREDIT_LINE_RECOVERY":    1114,
+		"LENDING_YIELD_RESERVE_RETURN":    1116,
+		"LENDING_TAKEOVER_COLLATERAL":     1118,
 	}
 )
 
@@ -240,7 +310,7 @@ const file_ledger_v1_catalog_proto_rawDesc = "" +
 	"\vAccountCode\x12\x1c\n" +
 	"\x18ACCOUNT_CODE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\aFUNDING\x10\xac\x02\x12\f\n" +
-	"\aTRADING\x10\xad\x02*\xcd\x04\n" +
+	"\aTRADING\x10\xad\x02*\x96\b\n" +
 	"\fTransferCode\x12\x1d\n" +
 	"\x19TRANSFER_CODE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\aDEPOSIT\x10\xe8\a\x12\r\n" +
@@ -268,7 +338,22 @@ const file_ledger_v1_catalog_proto_rawDesc = "" +
 	"\x11SYSTEM_ADJUSTMENT\x10\xb2\b\x12\x14\n" +
 	"\x0fWITHDRAW_FAILED\x10\xb3\b\x12\x11\n" +
 	"\fDUST_CONVERT\x10\xb5\b\x12\x13\n" +
-	"\x0eINTERNAL_BATCH\x10\xb6\bB@Z>github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/v1;ledgerv1b\x06proto3"
+	"\x0eINTERNAL_BATCH\x10\xb6\b\x12\x13\n" +
+	"\x0eLENDING_BORROW\x10\xb8\b\x12\x13\n" +
+	"\x0eLENDING_SUPPLY\x10\xbb\b\x12\x15\n" +
+	"\x10LENDING_WITHDRAW\x10\xbd\b\x12\x12\n" +
+	"\rLENDING_REPAY\x10\xc1\b\x12!\n" +
+	"\x1cLENDING_LIQUIDATION_PURCHASE\x10\xc7\b\x12 \n" +
+	"\x1bLENDING_LIQUIDATION_PENALTY\x10\xc8\b\x12\x1d\n" +
+	"\x18LENDING_BACKSTOP_RELEASE\x10\xcb\b\x12$\n" +
+	"\x1fLENDING_TREASURY_RESERVE_CREDIT\x10\xcc\b\x12\x1a\n" +
+	"\x15LENDING_REVENUE_SWEEP\x10\xce\b\x12\"\n" +
+	"\x1dLENDING_EMERGENCY_FUND_CREDIT\x10\xd1\b\x12\x1d\n" +
+	"\x18LENDING_CREDIT_LINE_DRAW\x10\xd6\b\x12!\n" +
+	"\x1cLENDING_YIELD_RESERVE_CREDIT\x10\xd7\b\x12!\n" +
+	"\x1cLENDING_CREDIT_LINE_RECOVERY\x10\xda\b\x12!\n" +
+	"\x1cLENDING_YIELD_RESERVE_RETURN\x10\xdc\b\x12 \n" +
+	"\x1bLENDING_TAKEOVER_COLLATERAL\x10\xde\bB@Z>github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/v1;ledgerv1b\x06proto3"
 
 var (
 	file_ledger_v1_catalog_proto_rawDescOnce sync.Once

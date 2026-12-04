@@ -106,11 +106,15 @@ type AppConnectionRequest struct {
 	// account as the signed-in website does: balances, orders, trades and
 	// account settings. "strategies:manage", which an app asks for only
 	// together with "account:read": Build, test and propose trading bots, and
-	// stop running bots. It can't deploy a bot or move funds. A connected app
-	// never moves money out of the account and never changes its security
-	// settings.
+	// stop running bots. It can't deploy a bot or move funds. "orders:trade"
+	// lets the app place, modify and cancel spot orders, including trigger
+	// and one-cancels-the-other (OCO) orders. It can pause or resume triggers
+	// and cancel all orders. This scope requires "account:read" and is available
+	// only on /mcp/trade. Connected apps cannot withdraw, transfer funds or
+	// change account security settings.
 	Scopes []string `protobuf:"bytes,2,rep,name=scopes,proto3" json:"scopes,omitempty"`
-	// The server the app will use the account through, as an absolute URL.
+	// Absolute URL the app requests access to. The /mcp resource offers account
+	// reads and strategy management. Only /mcp/trade offers spot trading.
 	Resource string `protobuf:"bytes,3,opt,name=resource,proto3" json:"resource,omitempty"`
 	// Host the app receives the answer on, with its port when the redirect URL
 	// names one: the host of the redirect URL the app asked for, which is one it
@@ -204,9 +208,13 @@ type ConnectedApp struct {
 	ConnectedAppId uint64 `protobuf:"fixed64,1,opt,name=connected_app_id,json=connectedAppId,proto3" json:"connected_app_id,omitempty"`
 	// The connected app.
 	Client *ConnectedAppClient `protobuf:"bytes,2,opt,name=client,proto3" json:"client,omitempty"`
-	// OAuth scopes the account granted the app.
+	// Permissions granted to this app: "account:read" for account reads,
+	// "strategies:manage" for strategy management, and "orders:trade" to place,
+	// modify and cancel spot orders, including trigger and OCO orders and
+	// cancel-all. Both management and trading require "account:read".
 	Scopes []string `protobuf:"bytes,3,rep,name=scopes,proto3" json:"scopes,omitempty"`
-	// The server the app uses the account through, as an absolute URL.
+	// Absolute URL covered by this connection. Only /mcp/trade can carry
+	// "orders:trade". A connection to /mcp cannot trade.
 	Resource string `protobuf:"bytes,4,opt,name=resource,proto3" json:"resource,omitempty"`
 	// Time when the account connected the app.
 	ConnectedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=connected_at,json=connectedAt,proto3" json:"connected_at,omitempty"`
