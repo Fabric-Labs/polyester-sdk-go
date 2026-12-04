@@ -956,11 +956,38 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 	}
 	// The run's context: the caller's cancellation and the stream's own stop
 	// both end the initial fetch.
-	err = s.RefreshSnapshot(runCtx)
-	if err == nil && !s.isStopped() {
-		return nil
+	for {
+		applied, err := s.refresh(runCtx)
+		if err != nil || s.isStopped() {
+			return s.failStart(ctx, err)
+		}
+		if applied {
+			return nil
+		}
+		// A newer refresh, such as a gap's, superseded this one: once the
+		// refreshes in flight are done, the stream is ready with a newer
+		// snapshot, or Start refreshes again.
+		if err := s.awaitRefreshes(runCtx); err != nil || s.isStopped() {
+			return s.failStart(ctx, err)
+		}
+		if s.IsReady() {
+			return nil
+		}
 	}
-	return s.failStart(ctx, err)
+}
+
+// awaitRefreshes waits until no refresh is running, the stream stops or ctx
+// ends.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) awaitRefreshes(ctx context.Context) error {
+	select {
+	case s.refreshSem <- struct{}{}:
+		<-s.refreshSem
+		return nil
+	case <-s.stopped:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // failStart stops a stream whose Start failed and says why: the caller's
@@ -1179,12 +1206,16 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) notifyReconnect() {
 // events, so publications that arrive meanwhile are buffered and merged
 // rather than applied as live duplicates after it. A gap reported during the
 // refresh discards the snapshot in flight, which predates it, and refreshes
-// again. run owns this refresh: it waits for it on every
+// again; so does the gap that starts it, for a refresh Start or
+// RequestSnapshotRefresh began. run owns this refresh: it waits for it on every
 // path, so done never closes while one of its callbacks may still run. The
 // wait ends promptly once the stream stops (see the lock order). False when
 // the stream must stop: it stopped, or the refresh failed (fail-closed).
 func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshWhileDraining(ctx context.Context, sub *Subscription[Event[TPublication]]) bool {
 	for {
+		// Every refresh in flight predates the gap, whoever began it, Start
+		// or RequestSnapshotRefresh included: its snapshot is discarded.
+		s.supersedeRefreshes()
 		// refreshErr is written before refreshDone closes and read only after
 		// it has closed.
 		var refreshErr error
@@ -1227,10 +1258,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshWhileDraining(ctx c
 					if !event.Recovered {
 						// A further gap: the snapshot in flight predates it.
 						// Discard it, and refresh again.
-						s.mu.Lock()
-						s.generation++
-						s.ready = false
-						s.mu.Unlock()
+						s.supersedeRefreshes()
 						again = true
 					}
 				}
@@ -1245,6 +1273,15 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshWhileDraining(ctx c
 			return true
 		}
 	}
+}
+
+// supersedeRefreshes discards the snapshot of every refresh in flight: it
+// returns without applying it. Publications are buffered from now on.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) supersedeRefreshes() {
+	s.mu.Lock()
+	s.generation++
+	s.ready = false
+	s.mu.Unlock()
 }
 
 // failIfEnded fails the stream closed when sub ended with an error that ends
@@ -1320,18 +1357,26 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) applyLive(items []TPublica
 // Refreshes run one at a time. A refresh waiting for another to finish
 // returns nil when the stream stops, and ctx's error when ctx ends.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx context.Context) error {
+	_, err := s.refresh(ctx)
+	return err
+}
+
+// refresh is RefreshSnapshot, telling whether it applied its snapshot: a
+// refresh that stopped, or that a newer one superseded, such as a gap's,
+// applies none and returns no error.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) refresh(ctx context.Context) (bool, error) {
 	select {
 	case s.refreshSem <- struct{}{}:
 	case <-s.stopped:
-		return nil
+		return false, nil
 	case <-ctx.Done():
-		return ctx.Err()
+		return false, ctx.Err()
 	}
 	defer func() { <-s.refreshSem }()
 	s.mu.Lock()
 	if s.disposed {
 		s.mu.Unlock()
-		return nil
+		return false, nil
 	}
 	generation := s.generation + 1
 	s.generation = generation
@@ -1345,13 +1390,13 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx contex
 	s.runCallback(func() { snapshot, err = callSnapshotFetch(ctx, s.fetchSnapshot) })
 	if err != nil {
 		s.setErr(err)
-		return err
+		return false, err
 	}
 
 	s.mu.Lock()
 	if s.disposed || generation != s.generation {
 		s.mu.Unlock()
-		return nil
+		return false, nil
 	}
 	buffered := s.pending
 	s.pending = nil
@@ -1359,7 +1404,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx contex
 	s.runCallback(func() { err = callSnapshotApply(s.applySnapshot, snapshot, buffered) })
 	if err != nil {
 		s.failClosed(err)
-		return err
+		return false, err
 	}
 
 	// Drain publications that arrived after pending was taken but before the
@@ -1369,7 +1414,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx contex
 		s.mu.Lock()
 		if s.disposed || generation != s.generation {
 			s.mu.Unlock()
-			return nil
+			return false, nil
 		}
 		buffered = s.pending
 		s.pending = nil
@@ -1379,12 +1424,12 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx contex
 			onRefresh := s.onSnapshotRefresh
 			s.mu.Unlock()
 			s.runCallback(func() { callSnapshotNotification(onRefresh) })
-			return nil
+			return true, nil
 		}
 		s.mu.Unlock()
 		if err := s.applyDrainedPublications(buffered); err != nil {
 			s.failClosed(err)
-			return err
+			return false, err
 		}
 	}
 }
