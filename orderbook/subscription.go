@@ -150,7 +150,8 @@ func (s *Subscription) SetBucket(bucket string) error {
 
 // RefreshSnapshot refetches the REST snapshot. A gap the stream reports
 // meanwhile discards that snapshot: it then waits for the gap's refresh and
-// returns nil once the subscription is ready with that newer snapshot. See
+// returns nil once the subscription is ready with that newer snapshot. The
+// wait lasts while gaps keep coming: bound it with ctx. See
 // realtime.SnapshotThenStream.RefreshSnapshot.
 func (s *Subscription) RefreshSnapshot(ctx context.Context) error {
 	return s.stream.RefreshSnapshot(ctx)
