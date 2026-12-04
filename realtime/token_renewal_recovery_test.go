@@ -250,14 +250,14 @@ func runRenewalInterleaving(t *testing.T, seed uint64) {
 		t.Errorf("subscription failed: %v", sub.Err())
 	}
 
-	// A request sent just before Close, then aborted, can reach the server
-	// after this snapshot: only token requests the client still waits for
-	// count.
+	// Token requests are counted when the client starts them, not when the
+	// server receives them: one sent just before Close and aborted can reach
+	// the server after this snapshot, but it was counted before Done.
 	sub.Close()
 	<-sub.Done()
-	settled := srv.answered.Load()
+	settled := srv.fetches.Load()
 	time.Sleep(4 * unit)
-	if got := srv.answered.Load(); got != settled {
+	if got := srv.fetches.Load(); got != settled {
 		t.Errorf("client fetched %d tokens after Close", got-settled)
 	}
 }

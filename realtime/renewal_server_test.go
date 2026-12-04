@@ -44,9 +44,10 @@ type renewalServer struct {
 	conns    []*websocket.Conn
 	connToks atomic.Int64
 	subToks  atomic.Int64
-	// answered counts the token requests answered to a client still
-	// waiting: one it aborted, as at Close, is not.
-	answered  atomic.Int64
+	// fetches counts the token requests the client started, at its own
+	// transport: a request aborted in flight counts when it starts, wherever
+	// the server receives it.
+	fetches   atomic.Int64
 	accepted  atomic.Int64
 	subscribe atomic.Int64
 	refresh   atomic.Int64
@@ -88,11 +89,11 @@ func newRenewalServer(t *testing.T, cfg renewalServerConfig) *renewalServer {
 		minted:       map[string]bool{},
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /v1/rt/token", func(w http.ResponseWriter, r *http.Request) {
-		s.serveToken(w, r, "conn", s.connToks.Add(1))
+	mux.HandleFunc("GET /v1/rt/token", func(w http.ResponseWriter, _ *http.Request) {
+		s.serveToken(w, "conn", s.connToks.Add(1))
 	})
-	mux.HandleFunc("GET /v1/rt/subscribe", func(w http.ResponseWriter, r *http.Request) {
-		s.serveToken(w, r, "sub", s.subToks.Add(1))
+	mux.HandleFunc("GET /v1/rt/subscribe", func(w http.ResponseWriter, _ *http.Request) {
+		s.serveToken(w, "sub", s.subToks.Add(1))
 	})
 	s.api = httptest.NewServer(mux)
 	t.Cleanup(s.api.Close)
@@ -113,14 +114,7 @@ func newRenewalServer(t *testing.T, cfg renewalServerConfig) *renewalServer {
 	return s
 }
 
-func (s *renewalServer) serveToken(w http.ResponseWriter, r *http.Request, kind string, n int64) {
-	defer func() {
-		// Checked once answered, as late as the handler can: a request the
-		// client aborted has its context done by then.
-		if r.Context().Err() == nil {
-			s.answered.Add(1)
-		}
-	}()
+func (s *renewalServer) serveToken(w http.ResponseWriter, kind string, n int64) {
 	if hook := s.tokenHook.Load(); hook != nil {
 		if status := (*hook)(kind); status != http.StatusOK {
 			w.WriteHeader(status)
@@ -154,7 +148,11 @@ func (s *renewalServer) client(t *testing.T) *Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := NewClient("ws"+strings.TrimPrefix(s.ws.URL, "http"), s.api.URL, creds, &http.Client{Timeout: 5 * time.Second}, 1000)
+	httpClient := &http.Client{
+		Timeout:   5 * time.Second,
+		Transport: &countingTransport{base: http.DefaultTransport, n: &s.fetches},
+	}
+	c := NewClient("ws"+strings.TrimPrefix(s.ws.URL, "http"), s.api.URL, creds, httpClient, 1000)
 	t.Cleanup(c.Close)
 	return c
 }
@@ -449,4 +447,15 @@ func publicationFrame(data []byte) []byte {
 	reply := protowire.AppendTag(nil, 4, protowire.BytesType)
 	reply = protowire.AppendBytes(reply, push)
 	return lengthDelimitedReply(reply)
+}
+
+// countingTransport counts the requests the client starts.
+type countingTransport struct {
+	base http.RoundTripper
+	n    *atomic.Int64
+}
+
+func (c *countingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	c.n.Add(1)
+	return c.base.RoundTrip(r)
 }
