@@ -596,14 +596,11 @@ func TestL2TemporarySubscribeErrorsOnReconnectAreRetried(t *testing.T) {
 	}
 }
 
-// A recovered set whose items do not fit in the subscription's free queue
-// space is not delivered: the resume is a gap, not an overflow that ends the
-// stream. A batched channel carries several items per publication.
-func TestL2RecoveredSetLargerThanTheQueueIsAGap(t *testing.T) {
-	ws := hardening.SpawnCentrifugoHistory()
-	t.Cleanup(ws.Close)
-	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{})
-	rt := realtime.NewClient(ws.WSURL(), "", nil, &http.Client{Timeout: 5 * time.Second}, 6)
+// subscribeBatched subscribes on a queue of maxQueue items, three items per
+// publication: a batched channel.
+func subscribeBatched(t *testing.T, ws *hardening.CentrifugoHistory, maxQueue int) *realtime.Subscription[realtime.Event[[]byte]] {
+	t.Helper()
+	rt := realtime.NewClient(ws.WSURL(), "", nil, &http.Client{Timeout: 5 * time.Second}, maxQueue)
 	t.Cleanup(rt.Close)
 	sub, err := realtime.SubscribeProtoBatch(context.Background(), rt, recoveryChannel, func(b []byte) ([][]byte, error) {
 		return [][]byte{b, b, b}, nil
@@ -613,17 +610,56 @@ func TestL2RecoveredSetLargerThanTheQueueIsAGap(t *testing.T) {
 	}
 	t.Cleanup(sub.Close)
 	ws.AwaitSubscribed(t, recoveryChannel)
+	return sub
+}
+
+// awaitResumeMeasured waits, reading nothing, until the subscription queued an
+// item after the drop marker. It measures its free space after a resubscribe
+// before it queues anything, so that measurement saw just the marker.
+func awaitResumeMeasured(t *testing.T, sub *realtime.Subscription[realtime.Event[[]byte]]) {
+	t.Helper()
+	hardening.WaitUntil(t, func() bool { return len(sub.Messages()) >= 2 }, 10*time.Second)
+}
+
+// A recovered set whose items, with the resume marker, need one slot more
+// than the subscription's free queue space is not delivered: the resume is a
+// gap, not an overflow that ends the stream.
+func TestL2RecoveredSetLargerThanTheQueueIsAGap(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{})
+	sub := subscribeBatched(t, ws, 7)
 
 	ws.Publish(recoveryChannel, []byte("p1"))
 	expectEvents(t, sub, "p1", "p1", "p1")
 	ws.DropConnection(recoveryChannel)
 	ws.Publish(recoveryChannel, []byte("p2"))
 	ws.Publish(recoveryChannel, []byte("p3"))
-	// Six recovered items, a resume marker and the drop's: more than six.
+	awaitResumeMeasured(t, sub)
+	// The unread drop marker leaves six slots: six recovered items and the
+	// resume marker do not fit.
 	expectEvents(t, sub, "disconnected", "gap")
 	ws.Publish(recoveryChannel, []byte("p4"))
 	expectEvents(t, sub, "p4", "p4", "p4")
 	if err := sub.Err(); err != nil {
 		t.Fatalf("Err() = %v", err)
 	}
+}
+
+// A recovered set that, with its resume marker, exactly fills the free queue
+// space is delivered.
+func TestL2RecoveredSetThatExactlyFitsTheQueueIsDelivered(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{})
+	sub := subscribeBatched(t, ws, 8)
+
+	ws.Publish(recoveryChannel, []byte("p1"))
+	expectEvents(t, sub, "p1", "p1", "p1")
+	ws.DropConnection(recoveryChannel)
+	ws.Publish(recoveryChannel, []byte("p2"))
+	ws.Publish(recoveryChannel, []byte("p3"))
+	awaitResumeMeasured(t, sub)
+	// Seven slots: six recovered items and the resume marker fill them.
+	expectEvents(t, sub, "disconnected", "p2", "p2", "p2", "p3", "p3", "p3", "recovered")
 }

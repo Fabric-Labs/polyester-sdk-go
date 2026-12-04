@@ -39,7 +39,9 @@ type Event[T any] struct {
 	// Recovered is set on EventResumed: every publication missed meanwhile
 	// was delivered before it, and none twice. False when the server could
 	// not return them (its history expired, or the stream restarted with a
-	// new epoch) or the channel keeps no history: a gap.
+	// new epoch), the channel keeps no history, or they did not fit in the
+	// subscription's free queue space, which must also hold this marker: a
+	// gap.
 	Recovered bool
 	// Err is set on EventDisconnected: why the connection dropped.
 	Err error
