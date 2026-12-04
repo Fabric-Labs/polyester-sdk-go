@@ -204,6 +204,8 @@ type managedRecording struct {
 	applied    []string
 	fetches    atomic.Int64
 	reconnects atomic.Int64
+	// reads counts the publications read: buffered or applied.
+	reads atomic.Int64
 }
 
 func (m *managedRecording) record(items ...string) {
@@ -233,6 +235,22 @@ func (m *managedRecording) awaitApplied(t *testing.T, want ...string) {
 // for blockSecond to close, when given.
 func startManaged(t *testing.T, ws *hardening.CentrifugoHistory, blockSecond <-chan struct{}) *managedRecording {
 	t.Helper()
+	holds := map[int64]<-chan struct{}{}
+	if blockSecond != nil {
+		holds[2] = blockSecond
+	}
+	m := newManaged(t, ws, holds)
+	if err := m.stream.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ws.AwaitSubscribed(t, recoveryChannel)
+	return m
+}
+
+// newManaged returns a managed stream, not started, whose snapshot fetch
+// number n, for each n in holds, waits until holds[n] closes.
+func newManaged(t *testing.T, ws *hardening.CentrifugoHistory, holds map[int64]<-chan struct{}) *managedRecording {
+	t.Helper()
 	m := &managedRecording{}
 	asStrings := func(items [][]byte) []string {
 		out := make([]string, len(items))
@@ -249,12 +267,15 @@ func startManaged(t *testing.T, ws *hardening.CentrifugoHistory, blockSecond <-c
 		Decode:  identityDecode,
 		FetchSnapshot: func(context.Context) (string, error) {
 			n := m.fetches.Add(1)
-			if n == 2 && blockSecond != nil {
-				<-blockSecond
+			if release, ok := holds[n]; ok {
+				<-release
 			}
 			return fmt.Sprintf("snapshot %d", n), nil
 		},
-		ReadPublication: func(p []byte) [][]byte { return [][]byte{p} },
+		ReadPublication: func(p []byte) [][]byte {
+			m.reads.Add(1)
+			return [][]byte{p}
+		},
 		ApplySnapshot: func(snapshot string, pending [][]byte) {
 			m.record(snapshot)
 			m.record(asStrings(pending)...)
@@ -264,11 +285,7 @@ func startManaged(t *testing.T, ws *hardening.CentrifugoHistory, blockSecond <-c
 		OnReconnect:              func() { m.reconnects.Add(1) },
 		MaxBuffered:              8,
 	})
-	if err := m.stream.Start(context.Background()); err != nil {
-		t.Fatal(err)
-	}
 	t.Cleanup(m.stream.Close)
-	ws.AwaitSubscribed(t, recoveryChannel)
 	return m
 }
 
@@ -569,6 +586,153 @@ func TestL2ManagedStreamRefreshesAgainForAGapDuringARefresh(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if got := m.fetches.Load(); got != 3 {
 		t.Fatalf("snapshot fetched %d times, want 3", got)
+	}
+}
+
+// A second gap while a refresh waits on its fetch discards that refresh's
+// snapshot, which predates the gap: it is never applied, with publications
+// after the gap merged into it. The second gap's refresh takes them.
+func TestL2ManagedStreamDiscardsASnapshotOlderThanASecondGap(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{Expired: true})
+	release := make(chan struct{})
+	m := startManaged(t, ws, release)
+
+	ws.Publish(recoveryChannel, []byte("a"))
+	m.awaitApplied(t, "snapshot 1", "a")
+	ws.DropConnection(recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 2 }, 10*time.Second)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	ws.DropConnection(recoveryChannel)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.reconnects.Load() == 2 }, 10*time.Second)
+	ws.Publish(recoveryChannel, []byte("b"))
+	close(release)
+
+	m.awaitApplied(t, "snapshot 1", "a", "snapshot 3", "b")
+	time.Sleep(200 * time.Millisecond)
+	m.awaitApplied(t, "snapshot 1", "a", "snapshot 3", "b")
+}
+
+// A gap discards a refresh RequestSnapshotRefresh began before it: its
+// snapshot predates the publications after the gap, which go into the gap's
+// refresh instead.
+func TestL2ManagedStreamGapDiscardsARequestedRefreshInFlight(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{Expired: true})
+	release := make(chan struct{})
+	m := startManaged(t, ws, release)
+	m.stream.RequestSnapshotRefresh(context.Background())
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 2 }, 10*time.Second)
+
+	ws.DropConnection(recoveryChannel)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.reconnects.Load() == 1 }, 10*time.Second)
+	ws.Publish(recoveryChannel, []byte("x"))
+	hardening.WaitUntil(t, func() bool { return m.reads.Load() == 1 }, 10*time.Second)
+	close(release)
+
+	m.awaitApplied(t, "snapshot 1", "snapshot 3", "x")
+	time.Sleep(200 * time.Millisecond)
+	m.awaitApplied(t, "snapshot 1", "snapshot 3", "x")
+}
+
+// A gap during Start's first fetch discards that fetch's snapshot: Start
+// returns ready only once a snapshot newer than the gap is applied.
+func TestL2ManagedStartReturnsReadyWithASnapshotNewerThanAGapDuringItsFetch(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{Expired: true})
+	release := make(chan struct{})
+	m := newManaged(t, ws, map[int64]<-chan struct{}{1: release})
+	started := make(chan error, 1)
+	go func() { started <- m.stream.Start(context.Background()) }()
+	ws.AwaitSubscribed(t, recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 1 }, 10*time.Second)
+
+	ws.DropConnection(recoveryChannel)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.reconnects.Load() == 1 }, 10*time.Second)
+	ws.Publish(recoveryChannel, []byte("x"))
+	hardening.WaitUntil(t, func() bool { return m.reads.Load() == 1 }, 10*time.Second)
+	close(release)
+
+	select {
+	case err := <-started:
+		if err != nil {
+			t.Fatalf("Start returned %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Start did not return")
+	}
+	if !m.stream.IsReady() {
+		t.Fatal("Start returned before the stream was ready")
+	}
+	m.mu.Lock()
+	applied := slices.Clone(m.applied)
+	m.mu.Unlock()
+	if len(applied) < 2 || applied[0] == "snapshot 1" || !strings.HasPrefix(applied[0], "snapshot ") || applied[1] != "x" {
+		t.Fatalf("applied %q when Start returned, want a snapshot newer than the gap, then x", applied)
+	}
+}
+
+// A RefreshSnapshot a gap superseded mid-fetch returns only once the gap's
+// newer snapshot is applied and the stream is ready: nil means a snapshot
+// newer than its call is applied.
+func TestL2ManagedRefreshSnapshotSupersededByAGapReturnsWithTheNewerSnapshot(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{Expired: true})
+	releaseManual := make(chan struct{})
+	releaseGap := make(chan struct{})
+	var manualOnce, gapOnce sync.Once
+	openManual := func() { manualOnce.Do(func() { close(releaseManual) }) }
+	openGap := func() { gapOnce.Do(func() { close(releaseGap) }) }
+	m := newManaged(t, ws, map[int64]<-chan struct{}{2: releaseManual, 3: releaseGap})
+	// Before the stream's Close: a held fetch would keep it waiting.
+	t.Cleanup(func() { openManual(); openGap() })
+	if err := m.stream.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ws.AwaitSubscribed(t, recoveryChannel)
+	refreshed := make(chan error, 1)
+	go func() { refreshed <- m.stream.RefreshSnapshot(context.Background()) }()
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 2 }, 10*time.Second)
+
+	ws.DropConnection(recoveryChannel)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.reconnects.Load() == 1 }, 10*time.Second)
+	ws.Publish(recoveryChannel, []byte("x"))
+	hardening.WaitUntil(t, func() bool { return m.reads.Load() == 1 }, 10*time.Second)
+	openManual()
+	// The manual refresh's snapshot is discarded: it waits for the gap's.
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 3 }, 10*time.Second)
+	time.Sleep(200 * time.Millisecond)
+	select {
+	case err := <-refreshed:
+		t.Fatalf("RefreshSnapshot returned %v before the gap's snapshot", err)
+	default:
+	}
+	openGap()
+
+	select {
+	case err := <-refreshed:
+		if err != nil {
+			t.Fatalf("RefreshSnapshot returned %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("RefreshSnapshot did not return")
+	}
+	if !m.stream.IsReady() || m.stream.Err() != nil {
+		t.Fatalf("ready %v, Err() = %v after RefreshSnapshot", m.stream.IsReady(), m.stream.Err())
+	}
+	m.mu.Lock()
+	applied := slices.Clone(m.applied)
+	m.mu.Unlock()
+	if len(applied) < 3 || !slices.Equal(applied[:3], []string{"snapshot 1", "snapshot 3", "x"}) {
+		t.Fatalf("applied %q, want snapshot 1, snapshot 3, x", applied)
 	}
 }
 

@@ -389,9 +389,11 @@ func runRefreshSchedule(t *testing.T, seed uint64) {
 }
 
 // Cross-SDK parity: a Close from another goroutine while a manual refresh
-// holds the refresh lock in a callback that waits for that Close, and a
-// reconnect's refresh waits for the lock. The reconnect's refresh gives up
-// when the stream stops, so the worker exits and Close returns.
+// holds the refresh lock in a callback, its fetch, that waits for that Close,
+// and a reconnect's refresh waits for the lock. The reconnect's refresh gives
+// up when the stream stops, so the worker exits and Close returns. The
+// reconnect is a gap, which discards the manual refresh's snapshot: that
+// refresh returns without applying it.
 func TestClosingOverviewWhileARefreshCallbackWaitsForIt(t *testing.T) {
 	gate := make(chan struct{})
 	h := newRefreshHarness(t, func(n int32) fetchStep {
@@ -400,26 +402,8 @@ func TestClosingOverviewWhileARefreshCallbackWaitsForIt(t *testing.T) {
 		}
 		return fetchStep{}
 	})
-	var (
-		armed       atomic.Bool
-		inside      = make(chan struct{})
-		closeReturn = make(chan struct{})
-		once        sync.Once
-	)
 	sub, err := h.svc.CreateSubscription(context.Background(), MarketOverviewCreateSubscriptionOptions{
-		OnEvent: func([]models.MarketOverviewEntry) {
-			if !armed.Load() {
-				return
-			}
-			once.Do(func() {
-				close(inside)
-				// Hand the close to another goroutine and wait for it.
-				select {
-				case <-closeReturn:
-				case <-time.After(10 * time.Second):
-				}
-			})
-		},
+		OnEvent: func([]models.MarketOverviewEntry) {},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -427,19 +411,15 @@ func TestClosingOverviewWhileARefreshCallbackWaitsForIt(t *testing.T) {
 	first := h.nextConn(t)
 	manual := make(chan error, 1)
 	go func() { manual <- sub.RefreshSnapshot(context.Background()) }()
+	// The manual refresh's fetch holds the refresh lock until the gate opens,
+	// which this test does only once Close returned.
 	h.awaitFetch(t, 2)
 	close(first.drop)
 	h.nextConn(t)
 	// Let the reconnect's refresh start and wait for the refresh lock.
 	time.Sleep(200 * time.Millisecond)
-	armed.Store(true)
-	close(gate)
-	select {
-	case <-inside:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the manual refresh callback never ran")
-	}
 	started := time.Now()
+	closeReturn := make(chan struct{})
 	go func() { sub.Close(); close(closeReturn) }()
 	select {
 	case <-closeReturn:
@@ -449,9 +429,10 @@ func TestClosingOverviewWhileARefreshCallbackWaitsForIt(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Close waited on a refresh blocked behind the refresh lock")
 	}
+	close(gate)
 	select {
 	case err := <-manual:
-		// Its snapshot applied; the Close it waited for came after.
+		// The stream stopped while its fetch ran.
 		if err != nil {
 			t.Fatalf("the manual refresh returned %v", err)
 		}
