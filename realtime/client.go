@@ -966,21 +966,36 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 // refreshUntilApplied refreshes the snapshot until one is applied: when a
 // newer refresh, such as a gap's, supersedes this one, it waits for the
 // refreshes in flight and returns once the stream is ready with a newer
-// snapshot, or refreshes again. It returns nil when the stream stops, and
-// ctx's error or the failed refresh's otherwise.
+// snapshot, or refreshes again. When the stream stops, it returns the
+// failure that stopped it, nil after a close; otherwise ctx's error or the
+// failed refresh's.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshUntilApplied(ctx context.Context) error {
 	for {
 		applied, err := s.refresh(ctx)
-		if err != nil || applied || s.isStopped() {
+		if err != nil || applied {
 			return err
 		}
-		if err := s.awaitRefreshes(ctx); err != nil || s.isStopped() {
+		if s.isStopped() {
+			return s.stopFailure()
+		}
+		if err := s.awaitRefreshes(ctx); err != nil {
 			return err
+		}
+		if s.isStopped() {
+			return s.stopFailure()
 		}
 		if s.IsReady() {
 			return nil
 		}
 	}
+}
+
+// stopFailure is the failure that stopped the stream closed, or nil when a
+// close stopped it.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) stopFailure() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.failure
 }
 
 // awaitRefreshes waits until no refresh is running, the stream stops or ctx
@@ -1365,8 +1380,9 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) applyLive(items []TPublica
 // predates it: RefreshSnapshot then waits for the gap's refresh and returns
 // nil once the stream is ready with that newer snapshot.
 //
-// Refreshes run one at a time. A refresh waiting for another to finish
-// returns nil when the stream stops, and ctx's error when ctx ends.
+// Refreshes run one at a time. A refresh the stream's stop overtakes, its
+// own or one it waits for, returns the failure that stopped the stream, and
+// nil after a Close; ctx's error when ctx ends.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx context.Context) error {
 	return s.refreshUntilApplied(ctx)
 }

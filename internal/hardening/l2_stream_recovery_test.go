@@ -736,6 +736,93 @@ func TestL2ManagedRefreshSnapshotSupersededByAGapReturnsWithTheNewerSnapshot(t *
 	}
 }
 
+// A RefreshSnapshot waiting for a gap's snapshot returns the failure that
+// stops the stream meanwhile, not nil: nil means a snapshot is applied, or
+// the stream was closed.
+func TestL2ManagedRefreshSnapshotWaitingReturnsTheFailureThatStopsTheStream(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{Expired: true})
+	releaseManual := make(chan struct{})
+	releaseGap := make(chan struct{})
+	var manualOnce, gapOnce sync.Once
+	openManual := func() { manualOnce.Do(func() { close(releaseManual) }) }
+	openGap := func() { gapOnce.Do(func() { close(releaseGap) }) }
+	m := newManaged(t, ws, map[int64]<-chan struct{}{2: releaseManual, 3: releaseGap})
+	// Before the stream's Close: a held fetch would keep it waiting.
+	t.Cleanup(func() { openManual(); openGap() })
+	if err := m.stream.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ws.AwaitSubscribed(t, recoveryChannel)
+	refreshed := make(chan error, 1)
+	go func() { refreshed <- m.stream.RefreshSnapshot(context.Background()) }()
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 2 }, 10*time.Second)
+	ws.DropConnection(recoveryChannel)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.reconnects.Load() == 1 }, 10*time.Second)
+	openManual()
+	// RefreshSnapshot now waits for the gap's refresh, whose fetch is held.
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 3 }, 10*time.Second)
+
+	// More publications than MaxBuffered (8) while not ready: an overflow.
+	for i := range 9 {
+		ws.Publish(recoveryChannel, []byte(fmt.Sprintf("p%d", i)))
+	}
+
+	var err error
+	select {
+	case err = <-refreshed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("RefreshSnapshot did not return")
+	}
+	var overflow *sdkerrors.QueueOverflowError
+	if !errors.As(err, &overflow) {
+		t.Fatalf("RefreshSnapshot returned %v, want the overflow that stopped the stream", err)
+	}
+	if m.stream.Err() != err {
+		t.Fatalf("Err() = %v, want the error RefreshSnapshot returned: %v", m.stream.Err(), err)
+	}
+}
+
+// A RefreshSnapshot waiting for a gap's snapshot returns nil when the stream
+// is closed meanwhile.
+func TestL2ManagedRefreshSnapshotWaitingReturnsNilWhenClosed(t *testing.T) {
+	ws := hardening.SpawnCentrifugoHistory()
+	t.Cleanup(ws.Close)
+	ws.KeepHistory(recoveryChannel, "e1", hardening.Recovery{Expired: true})
+	releaseManual := make(chan struct{})
+	releaseGap := make(chan struct{})
+	var manualOnce, gapOnce sync.Once
+	openManual := func() { manualOnce.Do(func() { close(releaseManual) }) }
+	openGap := func() { gapOnce.Do(func() { close(releaseGap) }) }
+	m := newManaged(t, ws, map[int64]<-chan struct{}{2: releaseManual, 3: releaseGap})
+	t.Cleanup(func() { openManual(); openGap() })
+	if err := m.stream.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	ws.AwaitSubscribed(t, recoveryChannel)
+	refreshed := make(chan error, 1)
+	go func() { refreshed <- m.stream.RefreshSnapshot(context.Background()) }()
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 2 }, 10*time.Second)
+	ws.DropConnection(recoveryChannel)
+	ws.AwaitSubscribed(t, recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.reconnects.Load() == 1 }, 10*time.Second)
+	openManual()
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 3 }, 10*time.Second)
+
+	m.stream.Stop()
+
+	select {
+	case err := <-refreshed:
+		if err != nil {
+			t.Fatalf("RefreshSnapshot returned %v after a close", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("RefreshSnapshot did not return")
+	}
+}
+
 // Temporary Centrifugo errors on a reconnect are retried, as Centrifugo's
 // clients do, and the resume recovers.
 func TestL2TemporarySubscribeErrorsOnReconnectAreRetried(t *testing.T) {
