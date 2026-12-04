@@ -200,7 +200,7 @@ import (
 func main() {
 	accountID := "YOUR_ACCOUNT_ID" // Profile → Account ID
 	client, err := polyester.New(polyester.Config{
-		Environment:      &polyester.DevnetEnvironment,
+		Environment:      &polyester.TestnetEnvironment,
 		APIKeyID:         "ak_...",
 		APIPrivateKey:    auth.NewSecret("..."), // 64-char hex secret from API key creation
 		DefaultAccountID: &accountID,
@@ -317,6 +317,7 @@ order code plus field/rule/message metadata on `ValidationError`.
 ```go
 accountID := "YOUR_ACCOUNT_ID"
 client, err := polyester.New(polyester.Config{
+	Environment:      &polyester.TestnetEnvironment,
 	APIKeyID:         "ak_...",
 	APIPrivateKey:    auth.NewSecret("..."),
 	DefaultAccountID: &accountID,
@@ -329,6 +330,7 @@ application and pass them to `New`:
 ```go
 accountID := os.Getenv("POLYESTER_ACCOUNT_ID")
 client, err := polyester.New(polyester.Config{
+	Environment:      &polyester.TestnetEnvironment,
 	APIKeyID:         os.Getenv("POLYESTER_API_KEY_ID"),
 	APIPrivateKey:    auth.NewSecret(os.Getenv("POLYESTER_API_PRIVATE_KEY")),
 	DefaultAccountID: &accountID,
@@ -356,6 +358,22 @@ unless `environment.CreateEnvironmentParams.AllowInsecure` is set, for a private
 endpoint whose TLS terminates elsewhere; the environment keeps that opt-in
 (`Environment.AllowInsecure`, which `WithURLs` copies), so `New` accepts it.
 Loopback hosts never need it.
+
+Set `APIURL` and `WSURL` to the same environment, or build a custom endpoint
+pair by passing both URLs to `Environment.WithURLs` (an empty argument keeps
+the environment's own URL) or to `CreateEnvironment`. `New` fills each one
+on its own from the selected environment, so overriding only one leaves the
+other on that environment's default:
+
+- Public realtime channels and `MarketStream` connect to `WSURL`.
+- Private realtime channels connect to `WSURL` but fetch their tokens from
+  `APIURL`.
+- The private order stream (`client.Orders.Subscribe`, which calls
+  `Realtime.SubscribeOrders`) connects to the `ws(s)` form of `APIURL`
+  (`https` becomes `wss`, `http` becomes `ws`) plus `/v1/ws/private`, whatever
+  `WSURL` says.
+- `FromEnv` does the same with `POLYESTER_API_URL` and `POLYESTER_WS_URL`;
+  with `POLYESTER_ENV` unset, the environment is Devnet, the `New` default.
 
 The environment types and presets are in package
 `github.com/Fabric-Labs/polyester-sdk-go/environment`; `polyester.Environment`
@@ -1346,7 +1364,7 @@ are not retryable. A day without a reward is refused with
 X or Discord account with `errors.CodeSocialVerificationRequired`.
 
 A daily job, run once a day (for example from cron, after 00:00 UTC), with
-`POLYESTER_*` credentials in the environment:
+`POLYESTER_*` credentials in the environment, on Testnet:
 
 ```go
 package main
@@ -1363,7 +1381,9 @@ import (
 )
 
 func main() {
-	client, err := polyester.FromEnv()
+	client, err := polyester.FromEnv(func(cfg *polyester.Config) {
+		cfg.Environment = &polyester.TestnetEnvironment
+	})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -2046,9 +2066,9 @@ intended source. `CreateWalletTradingWithdraw` supports explicit account
 selection and the configured default subaccount for wallet/JWT withdrawals.
 
 ```go
-account, err := chain.NewSmartAccount(ownerPrivateKeyHex, nil, nil)
+account, err := chain.NewSmartAccount(ownerPrivateKeyHex, &polyester.TestnetEnvironment, nil)
 call, err := chain.EncodeTradingGatewayDeposit(
-    polyester.DevnetEnvironment.Contracts.TradingGatewayAddress,
+    polyester.TestnetEnvironment.Contracts.TradingGatewayAddress,
     uAssetID, quantityScaled,
 )
 receipt, err := account.SendCalls([]chain.ChainCall{call}, true, 60*time.Second)
@@ -2068,7 +2088,7 @@ Never call `SendCalls` again for the same calls: that signs a second operation,
 and both execute. Wait on the hash instead:
 
 ```go
-account, err := chain.NewSmartAccount(ownerPrivateKeyHex, nil, nil)
+account, err := chain.NewSmartAccount(ownerPrivateKeyHex, &polyester.TestnetEnvironment, nil)
 var withdraw chain.ChainCall // from chain.EncodeFundingWithdrawToChain
 receipt, err := account.SendCalls([]chain.ChainCall{withdraw}, true, 60*time.Second)
 if unknown, ok := err.(*chain.UserOperationOutcomeUnknownError); ok && errors.MutationOutcomeUnknown(err) {
