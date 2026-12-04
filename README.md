@@ -2420,6 +2420,35 @@ credit and debit rows of that bucket and asset, over `Movements` movements.
 `FlowID` is the lifecycle flow linked before the export was created, empty for
 trades; a flow linked later shows in `Transfers.List` and in a new export.
 
+A statement's `EntryID` and a ledger's `TransferID` are kept as the file
+writes them. From devnet 0.94.2 on, files spell them as REST does: `xfr_` and
+the base58 of the 128-bit transfer ID (`xfr_1` is 0). Older files write the
+decimal. `Transfers.List` (`models.LedgerTransfer.TransferID`) keeps the
+decimal, so a row never matches a transfer as text. Convert before joining:
+`codecs.ParseTransferRef` turns `xfr_…` into the decimal, and
+`codecs.FormatTransferRef` does the reverse. Both refuse anything else with
+`*errors.ValidationError`.
+
+```go
+var ledgerCSV string          // a downloaded ledger file
+var page models.TransfersList // from client.Transfers.List
+rows, err := models.ParseLedgerCSV(ledgerCSV)
+if err != nil {
+	return err
+}
+byID := map[string]models.LedgerTransfer{}
+for _, transfer := range page.Transfers {
+	byID[transfer.TransferID] = transfer
+}
+for _, row := range rows {
+	id, err := codecs.ParseTransferRef(row.TransferID)
+	if err != nil {
+		return err // a file written before 0.94.2 holds the decimal itself
+	}
+	fmt.Println(row.Side, row.Amount, byID[id].TransferType)
+}
+```
+
 Set `ReportingCurrency: "USD"` to value every row in US dollars (empty, the
 default, leaves the file unchanged). A valued export stays `queued` until the
 prices of its whole period are final, and its file appends valuation columns,

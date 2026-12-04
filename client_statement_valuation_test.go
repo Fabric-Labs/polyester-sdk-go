@@ -111,8 +111,8 @@ func strOrNil(s *string) string {
 // zero. Amounts stay exact decimal strings.
 func TestParseStatementCSVReadsValuationColumns(t *testing.T) {
 	text := "time,entry_id,type,account,asset,amount,fee,balance,link_id,flow_id,reporting_currency,price,value,fee_value,price_time\n" +
-		"2026-11-01T10:00:00.000001Z,1,trade,trading,BTC,0.5,0.0001,0.5,7,,USD,90000.123456789012345678,45000.061728394506172839,9.0000123456789012,2026-11-01T10:00:00Z\n" +
-		"2026-11-01T11:00:00Z,2,deposit,funding,NEW,10,0,10,,f1,USD,,,0,\n"
+		"2026-11-01T10:00:00.000001Z,xfr_2,trade,trading,BTC,0.5,0.0001,0.5,7,,USD,90000.123456789012345678,45000.061728394506172839,9.0000123456789012,2026-11-01T10:00:00Z\n" +
+		"2026-11-01T11:00:00Z,xfr_3,deposit,funding,NEW,10,0,10,,f1,USD,,,0,\n"
 	rows, err := models.ParseStatementCSV(text)
 	if err != nil {
 		t.Fatal(err)
@@ -127,12 +127,12 @@ func TestParseStatementCSVReadsValuationColumns(t *testing.T) {
 	}
 
 	// An unvalued statement reads as before, with no valuation.
-	rows, err = models.ParseStatementCSV("time,entry_id,type,account,asset,amount,fee,balance,link_id\n2026-11-01T10:00:00Z,1,trade,trading,BTC,0.5,0,0.5,\n")
+	rows, err = models.ParseStatementCSV("time,entry_id,type,account,asset,amount,fee,balance,link_id\n2026-11-01T10:00:00Z,xfr_2,trade,trading,BTC,0.5,0,0.5,\n")
 	if err != nil || rows[0].ReportingCurrency != "" || rows[0].Price != nil || rows[0].Value != nil || rows[0].FeeValue != nil || rows[0].PriceTime != nil {
 		t.Fatalf("unvalued = %+v, err = %v", rows, err)
 	}
 
-	_, err = models.ParseStatementCSV("time,entry_id,type,account,asset,amount,fee,balance,link_id,reporting_currency,price,value,fee_value,price_time\n2026-11-01T10:00:00Z,1,trade,trading,BTC,0.5,0,0.5,,USD,1,0.5,0,yesterday\n")
+	_, err = models.ParseStatementCSV("time,entry_id,type,account,asset,amount,fee,balance,link_id,reporting_currency,price,value,fee_value,price_time\n2026-11-01T10:00:00Z,xfr_2,trade,trading,BTC,0.5,0,0.5,,USD,1,0.5,0,yesterday\n")
 	var contract *sdkerrors.ResponseContractError
 	if !stderrors.As(err, &contract) {
 		t.Fatalf("malformed price_time: err = %v, want a ResponseContractError", err)
@@ -142,8 +142,8 @@ func TestParseStatementCSVReadsValuationColumns(t *testing.T) {
 func TestParseLedgerCSVReadsValuationColumns(t *testing.T) {
 	head := "time,transfer_id,account,asset,type,side,amount,counterparty,balance,link_id,flow_id"
 	text := head + ",reporting_currency,price,value,price_time\n" +
-		"2026-11-01T10:00:00Z,5,trading,BTC,trade_base,credit,0.5,trading_account,0.5,7,,USD,90000,45000,2026-11-01T10:00:00Z\n" +
-		"2026-11-01T10:00:00Z,6,trading,NEW,deposit,credit,0,external_address,0,,,USD,,0,\n"
+		"2026-11-01T10:00:00Z,xfr_6,trading,BTC,trade_base,credit,0.5,trading_account,0.5,7,,USD,90000,45000,2026-11-01T10:00:00Z\n" +
+		"2026-11-01T10:00:00Z,xfr_7,trading,NEW,deposit,credit,0,external_address,0,,,USD,,0,\n"
 	rows, err := models.ParseLedgerCSV(text)
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func TestParseLedgerCSVReadsValuationColumns(t *testing.T) {
 	if r := rows[1]; r.Price != nil || strOrNil(r.Value) != "0" || r.PriceTime != nil {
 		t.Fatalf("unpriced zero row = %+v", r)
 	}
-	rows, err = models.ParseLedgerCSV(head + "\n2026-11-01T10:00:00Z,5,trading,BTC,trade_base,credit,0.5,trading_account,0.5,7,\n")
+	rows, err = models.ParseLedgerCSV(head + "\n2026-11-01T10:00:00Z,xfr_6,trading,BTC,trade_base,credit,0.5,trading_account,0.5,7,\n")
 	if err != nil || rows[0].ReportingCurrency != "" || rows[0].Price != nil || rows[0].Value != nil || rows[0].PriceTime != nil {
 		t.Fatalf("unvalued = %+v, err = %v", rows, err)
 	}

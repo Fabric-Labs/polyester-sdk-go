@@ -158,13 +158,18 @@ type StatementExportDownloadURL struct {
 type StatementRow struct {
 	// Time of the entry, in UTC with microseconds.
 	Time time.Time `json:"time"`
-	// EntryID identifies the entry, an unsigned 128-bit decimal: the
-	// TransferID of the entry's first transfer leg on the account within the
-	// export's period, as Transfers.List returns it. It is the same whichever
-	// asset the export keeps. A period boundary can fall between the legs of
-	// one entry: each export then holds its own part of it, under the
-	// TransferID of that part's first leg, so do not join rows of different
-	// periods on EntryID alone.
+	// EntryID identifies the entry: the transfer ID of the entry's first
+	// transfer leg on the account within the export's period, kept as the
+	// file writes it. A file written from devnet 0.94.2 on spells it as REST
+	// does, "xfr_" and the base58 of the 128-bit value ("xfr_26eXRnDcxksa");
+	// an older file writes the decimal. Transfers.List
+	// (LedgerTransfer.TransferID) keeps the decimal, so the two never match
+	// as text: join them through codecs.ParseTransferRef or
+	// codecs.FormatTransferRef. It is the same whichever asset the export
+	// keeps. A period boundary can fall between the legs of one entry: each
+	// export then holds its own part of it, under the transfer ID of that
+	// part's first leg, so do not join rows of different periods on EntryID
+	// alone.
 	EntryID string `json:"entry_id"`
 	// Type is "trade" for a trade's settlement and its fees; otherwise the
 	// entry's transfer reason, such as "deposit", "withdraw",
@@ -345,8 +350,12 @@ func statementError(msg string) error {
 type LedgerRow struct {
 	// Time of the transfer, in UTC with microseconds.
 	Time time.Time `json:"time"`
-	// TransferID identifies the transfer, an unsigned 128-bit decimal, as
-	// Transfers.List returns it. With Account and Side it identifies the row.
+	// TransferID identifies the transfer, kept as the file writes it: from
+	// devnet 0.94.2 on, "xfr_" and the base58 of the 128-bit value, as REST
+	// spells it; in an older file, the decimal. Transfers.List
+	// (LedgerTransfer.TransferID) keeps the decimal, so join the two through
+	// codecs.ParseTransferRef or codecs.FormatTransferRef. With Account and
+	// Side it identifies the row.
 	TransferID string `json:"transfer_id"`
 	// Account is the account bucket: "funding" or "trading".
 	Account string `json:"account"`
