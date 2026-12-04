@@ -786,6 +786,7 @@ type SnapshotThenStream[TSnapshot any, TPublication any] struct {
 	generation  int
 	pending     []TPublication
 	lastErr     error
+	failure     error // what failed the stream closed, if anything did
 	cancel      context.CancelFunc
 	done        chan struct{}
 	connected   chan error
@@ -800,9 +801,12 @@ type SnapshotThenStream[TSnapshot any, TPublication any] struct {
 
 // SnapshotThenStreamConfig configures snapshot-then-stream behavior.
 type SnapshotThenStreamConfig[TSnapshot any, TPublication any] struct {
-	Client                *Client
-	Channel               string
-	Decode                func([]byte) (TPublication, error)
+	Client  *Client
+	Channel string
+	Decode  func([]byte) (TPublication, error)
+	// FetchSnapshot fetches the snapshot. It must return once ctx ends: the
+	// stream ends ctx when it stops or fails, and Start and Close wait for
+	// the fetch in flight.
 	FetchSnapshot         func(context.Context) (TSnapshot, error)
 	ReadPublication       func(TPublication) []TPublication
 	ApplySnapshot         func(TSnapshot, []TPublication)
@@ -960,15 +964,22 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 }
 
 // failStart stops a stream whose Start failed and says why: the caller's
-// cancellation, ErrClientClosed when the client closed, or err.
+// cancellation, ErrClientClosed when the client closed, what failed the
+// stream closed, or err.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) failStart(ctx context.Context, err error) error {
 	clientClosed := s.clientClosed()
 	s.Close()
+	s.mu.Lock()
+	failure := s.failure
+	s.mu.Unlock()
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case clientClosed:
 		return ErrClientClosed
+	case failure != nil:
+		// The failure ended the fetch, which may report only that.
+		return failure
 	case err != nil:
 		return err
 	default:
@@ -1247,6 +1258,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) handlePublication(msg TPub
 			s.disposeLocked()
 			s.generation++
 			s.lastErr = err
+			s.failure = err
 			s.mu.Unlock()
 			s.runCallback(func() { callErrorCallback(callback, err) })
 			if cancel != nil {
@@ -1457,6 +1469,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) failClosed(err error) {
 		return
 	}
 	s.lastErr = err
+	s.failure = err
 	s.ready = false
 	s.disposeLocked()
 	s.generation++
