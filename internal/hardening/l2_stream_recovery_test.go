@@ -206,6 +206,10 @@ type managedRecording struct {
 	reconnects atomic.Int64
 	// reads counts the publications read: buffered or applied.
 	reads atomic.Int64
+	// failFrom, when above 0, makes every snapshot fetch from that number on
+	// fail.
+	failFrom atomic.Int64
+	rt       *realtime.Client
 }
 
 func (m *managedRecording) record(items ...string) {
@@ -261,6 +265,7 @@ func newManaged(t *testing.T, ws *hardening.CentrifugoHistory, holds map[int64]<
 	}
 	rt := newRT(ws.WSURL(), "", nil, 5*time.Second)
 	t.Cleanup(rt.Close)
+	m.rt = rt
 	m.stream = realtime.NewSnapshotThenStream(realtime.SnapshotThenStreamConfig[string, []byte]{
 		Client:  rt,
 		Channel: recoveryChannel,
@@ -269,6 +274,9 @@ func newManaged(t *testing.T, ws *hardening.CentrifugoHistory, holds map[int64]<
 			n := m.fetches.Add(1)
 			if release, ok := holds[n]; ok {
 				<-release
+			}
+			if from := m.failFrom.Load(); from > 0 && n >= from {
+				return "", errors.New("snapshot unavailable")
 			}
 			return fmt.Sprintf("snapshot %d", n), nil
 		},

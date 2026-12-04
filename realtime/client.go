@@ -795,6 +795,9 @@ type SnapshotThenStream[TSnapshot any, TPublication any] struct {
 	refreshNext bool
 	// refreshSem serializes refreshes; see the lock order above.
 	refreshSem chan struct{}
+	// gapRefreshDone, while a gap's refresh runs, closes once it is done,
+	// its retry included.
+	gapRefreshDone chan struct{}
 	// stopped closes when the stream is disposed: stopped or failed closed.
 	stopped chan struct{}
 }
@@ -966,23 +969,25 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 // refreshUntilApplied refreshes the snapshot until one is applied: when a
 // newer refresh, such as a gap's, supersedes this one, it waits for the
 // refreshes in flight and returns once the stream is ready with a newer
-// snapshot, or refreshes again. When the stream stops, it returns the
-// failure that stopped it, nil after a close; otherwise ctx's error or the
-// failed refresh's.
+// snapshot, or refreshes again. When the stream stops, it returns
+// stopResult; otherwise ctx's error or the failed refresh's.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshUntilApplied(ctx context.Context) error {
 	for {
-		applied, err := s.refresh(ctx)
-		if err != nil || applied {
+		applied, err := s.refresh(ctx, false)
+		if applied {
+			return nil
+		}
+		if s.isStopped() {
+			return s.stopResult(ctx)
+		}
+		if err != nil {
+			return err
+		}
+		if err := s.awaitRefreshes(ctx); err != nil && !s.isStopped() {
 			return err
 		}
 		if s.isStopped() {
-			return s.stopFailure()
-		}
-		if err := s.awaitRefreshes(ctx); err != nil {
-			return err
-		}
-		if s.isStopped() {
-			return s.stopFailure()
+			return s.stopResult(ctx)
 		}
 		if s.IsReady() {
 			return nil
@@ -990,17 +995,37 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshUntilApplied(ctx co
 	}
 }
 
-// stopFailure is the failure that stopped the stream closed, or nil when a
-// close stopped it.
-func (s *SnapshotThenStream[TSnapshot, TPublication]) stopFailure() error {
+// stopResult is what a refresh the stream's stop overtook returns: the
+// caller's cancellation first, then ErrClientClosed when the client closed,
+// then the failure that stopped the stream closed; nil when a Close of the
+// stream stopped it.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) stopResult(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.clientClosed() {
+		return ErrClientClosed
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.failure
 }
 
-// awaitRefreshes waits until no refresh is running, the stream stops or ctx
-// ends.
+// awaitRefreshes waits until no refresh is running, a gap's with its retry
+// included, the stream stops or ctx ends.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) awaitRefreshes(ctx context.Context) error {
+	s.mu.Lock()
+	gapDone := s.gapRefreshDone
+	s.mu.Unlock()
+	if gapDone != nil {
+		select {
+		case <-gapDone:
+		case <-s.stopped:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	select {
 	case s.refreshSem <- struct{}{}:
 		<-s.refreshSem
@@ -1242,6 +1267,9 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshWhileDraining(ctx c
 		// it has closed.
 		var refreshErr error
 		refreshDone := make(chan struct{})
+		s.mu.Lock()
+		s.gapRefreshDone = refreshDone
+		s.mu.Unlock()
 		go func() {
 			defer close(refreshDone)
 			refreshErr = s.refreshSnapshotWithRetry(ctx)
@@ -1381,8 +1409,9 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) applyLive(items []TPublica
 // nil once the stream is ready with that newer snapshot.
 //
 // Refreshes run one at a time. A refresh the stream's stop overtakes, its
-// own or one it waits for, returns the failure that stopped the stream, and
-// nil after a Close; ctx's error when ctx ends.
+// own or one it waits for, returns, in this order: ctx's error when ctx
+// ended, ErrClientClosed when the client closed, the failure that stopped
+// the stream, and nil after a Close of the stream.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx context.Context) error {
 	return s.refreshUntilApplied(ctx)
 }
@@ -1390,7 +1419,12 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx contex
 // refresh is RefreshSnapshot, telling whether it applied its snapshot: a
 // refresh that stopped, or that a newer one superseded, such as a gap's,
 // applies none and returns no error.
-func (s *SnapshotThenStream[TSnapshot, TPublication]) refresh(ctx context.Context) (bool, error) {
+//
+// A failed fetch on a refresh's last attempt, final, fails the stream closed
+// while the refresh still holds the refresh lock, so no queued refresh
+// applies a snapshot in between; one refused because a client closed stops
+// the stream instead.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) refresh(ctx context.Context, final bool) (bool, error) {
 	select {
 	case s.refreshSem <- struct{}{}:
 	case <-s.stopped:
@@ -1415,7 +1449,14 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refresh(ctx context.Contex
 	var err error
 	s.runCallback(func() { snapshot, err = callSnapshotFetch(ctx, s.fetchSnapshot) })
 	if err != nil {
-		s.setErr(err)
+		switch {
+		case !final:
+			s.setErr(err)
+		case errors.Is(err, sdkerrors.ErrClientClosed) || errors.Is(err, ErrClientClosed):
+			s.Stop()
+		default:
+			s.failClosed(err)
+		}
 		return false, err
 	}
 
@@ -1507,7 +1548,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) RequestSnapshotRefresh(ctx
 
 // refreshSnapshotWithRetry performs one bounded retry then fail-closes.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshSnapshotWithRetry(ctx context.Context) error {
-	if _, err := s.refresh(ctx); err == nil {
+	if _, err := s.refresh(ctx, false); err == nil {
 		return nil
 	}
 	select {
@@ -1515,7 +1556,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshSnapshotWithRetry(c
 		return ctx.Err()
 	case <-time.After(200 * time.Millisecond):
 	}
-	_, err := s.refresh(ctx)
+	_, err := s.refresh(ctx, true)
 	return err
 }
 
