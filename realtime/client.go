@@ -1407,10 +1407,15 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) applyLive(items []TPublica
 // predates it: RefreshSnapshot then waits for the gap's refresh and returns
 // nil once the stream is ready with that newer snapshot.
 //
-// Refreshes run one at a time. A refresh the stream's stop overtakes, its
-// own or one it waits for, returns, in this order: ctx's error when ctx
-// ended, ErrClientClosed when the client closed, the failure that stopped
-// the stream, and nil after a Close of the stream.
+// The wait lasts while gaps keep coming: bound it with ctx, a deadline say.
+// A ctx that ends during its own fetch leaves the stream not ready, with
+// Err() set, until the next refresh, as a failed fetch does.
+//
+// Refreshes run one at a time. A refresh whose own fetch fails returns that
+// error. One the stream's stop overtakes, during its own fetch or while it
+// waits, returns, in this order: ctx's error when ctx ended, ErrClientClosed
+// when the client closed, the failure that stopped the stream, and nil
+// after a Close of the stream.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx context.Context) error {
 	return s.refreshUntilApplied(ctx, ctx)
 }
