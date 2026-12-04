@@ -2424,7 +2424,8 @@ A statement's `EntryID` and a ledger's `TransferID` are kept as the file
 writes them. From devnet 0.94.2 on, files spell them as REST does: `xfr_` and
 the base58 of the 128-bit transfer ID (`xfr_1` is 0). Older files write the
 decimal. `Transfers.List` (`models.LedgerTransfer.TransferID`) keeps the
-decimal, so a row never matches a transfer as text. Convert before joining:
+decimal, so an `xfr_` row never matches a transfer as text, while an older
+file's row does. Convert before joining:
 `codecs.ParseTransferRef` turns `xfr_…` into the decimal, and
 `codecs.FormatTransferRef` does the reverse. Both refuse anything else with
 `*errors.ValidationError`.
@@ -2443,7 +2444,11 @@ for _, transfer := range page.Transfers {
 for _, row := range rows {
 	id, err := codecs.ParseTransferRef(row.TransferID)
 	if err != nil {
-		return err // a file written before 0.94.2 holds the decimal itself
+		// A file written before 0.94.2 holds the decimal itself.
+		if _, decimalErr := codecs.FormatTransferRef(row.TransferID); decimalErr != nil {
+			return err
+		}
+		id = row.TransferID
 	}
 	fmt.Println(row.Side, row.Amount, byID[id].TransferType)
 }

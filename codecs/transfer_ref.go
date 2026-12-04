@@ -26,15 +26,11 @@ var maxTransferID = new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 128), big.N
 // Anything but decimal digits, a leading zero, and a value above the largest
 // 128-bit transfer ID are refused with *errors.ValidationError.
 func FormatTransferRef(transferID string) (string, error) {
-	canonical := transferID != "" && (transferID[0] != '0' || len(transferID) == 1)
-	for i := 0; canonical && i < len(transferID); i++ {
-		canonical = transferID[i] >= '0' && transferID[i] <= '9'
-	}
-	if !canonical {
+	if !isDecimal(transferID) || (transferID[0] == '0' && len(transferID) > 1) {
 		return "", &errors.ValidationError{Msg: fmt.Sprintf("transfer_id %q must be an unsigned 128-bit decimal, without sign, spaces or a leading zero", transferID)}
 	}
-	value, ok := new(big.Int).SetString(transferID, 10)
-	if !ok || value.Cmp(maxTransferID) > 0 {
+	value, _ := new(big.Int).SetString(transferID, 10)
+	if value.Cmp(maxTransferID) > 0 {
 		return "", &errors.ValidationError{Msg: fmt.Sprintf("transfer_id %q is above the largest 128-bit transfer ID", transferID)}
 	}
 	if value.Sign() == 0 {

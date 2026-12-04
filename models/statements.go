@@ -163,10 +163,10 @@ type StatementRow struct {
 	// file writes it. A file written from devnet 0.94.2 on spells it as REST
 	// does, "xfr_" and the base58 of the 128-bit value ("xfr_26eXRnDcxksa");
 	// an older file writes the decimal. Transfers.List
-	// (LedgerTransfer.TransferID) keeps the decimal, so the two never match
-	// as text: join them through codecs.ParseTransferRef or
-	// codecs.FormatTransferRef. It is the same whichever asset the export
-	// keeps. A period boundary can fall between the legs of one entry: each
+	// (LedgerTransfer.TransferID) keeps the decimal, so an "xfr_" EntryID
+	// never matches it as text, while an older file's decimal does: join
+	// them through codecs.ParseTransferRef or codecs.FormatTransferRef. It is
+	// the same whichever asset the export keeps. A period boundary can fall between the legs of one entry: each
 	// export then holds its own part of it, under the transfer ID of that
 	// part's first leg, so do not join rows of different periods on EntryID
 	// alone.
