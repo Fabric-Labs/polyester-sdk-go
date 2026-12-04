@@ -360,15 +360,18 @@ endpoint whose TLS terminates elsewhere; the environment keeps that opt-in
 Loopback hosts never need it.
 
 Set `APIURL` and `WSURL` to the same environment, or build a custom endpoint
-pair with `Environment.WithURLs` or `CreateEnvironment`. `New` fills each one
+pair by passing both URLs to `Environment.WithURLs` (an empty argument keeps
+the environment's own URL) or to `CreateEnvironment`. `New` fills each one
 on its own from the selected environment, so overriding only one leaves the
 other on that environment's default:
 
 - Public realtime channels and `MarketStream` connect to `WSURL`.
 - Private realtime channels connect to `WSURL` but fetch their tokens from
   `APIURL`.
-- The private order stream (`Realtime.SubscribeOrders`) connects to `APIURL`
-  plus `/v1/ws/private`, whatever `WSURL` says.
+- The private order stream (`client.Orders.Subscribe`, which calls
+  `Realtime.SubscribeOrders`) connects to the `ws(s)` form of `APIURL`
+  (`https` becomes `wss`, `http` becomes `ws`) plus `/v1/ws/private`, whatever
+  `WSURL` says.
 - `FromEnv` does the same with `POLYESTER_API_URL` and `POLYESTER_WS_URL`;
   with `POLYESTER_ENV` unset, the environment is Devnet, the `New` default.
 
