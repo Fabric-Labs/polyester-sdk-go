@@ -702,27 +702,6 @@ func TestTemporaryUnsubscribeCodeReconnects(t *testing.T) {
 	}
 }
 
-// A decimal list ID with no zero digit is also valid base58: it must still read
-// as the decimal the list reports, matching the channel's public ID.
-func TestListedDecimalIDWithoutZeroDigit(t *testing.T) {
-	const id uint64 = 2305843111111111111
-	s := newResumeServer(t)
-	s.listSubaccounts(id)
-	channel := resumeChannel(id)
-	sub, err := SubscribeProto(context.Background(), s.client(), channel, identity)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer sub.Close()
-	s.awaitSubscribed(channel)
-	s.respondList(http.StatusOK, `{"subaccounts":[{"id":"2305843111111111111","role":"VIEWER"}]}`)
-	s.endSubscription(channel)
-	s.awaitSubscribed(channel)
-	if sub.Err() != nil {
-		t.Fatalf("subscription ended: %v", sub.Err())
-	}
-}
-
 // awaitReservedSlot returns once the client has reserved the attempt slot after
 // the one the test occupied: the resume is now in its pacing wait.
 func awaitReservedSlot(t *testing.T, access *subaccountAccess, occupied time.Time) {
@@ -870,16 +849,17 @@ func TestSubaccountChannelID(t *testing.T) {
 }
 
 // The sub-account list names each sub-account by its REST account ID, acc_
-// and the base58 public ID; a decimal ID still reads. Another kind, a bare or
-// malformed ID is refused.
+// and the base58 public ID, and by nothing else: another kind, a bare,
+// decimal or malformed ID is refused.
 func TestListedSubaccountIDReadsTheRESTAccountID(t *testing.T) {
 	bare := codecs.FormatID(testResumeSub)
-	for _, value := range []any{"acc_" + bare, "2305843009213693953", json.Number("2305843009213693953")} {
-		if got, err := listedSubaccountID(value); err != nil || got != testResumeSub {
-			t.Errorf("%#v => %d, %v; want %d", value, got, err, testResumeSub)
-		}
+	if got, err := listedSubaccountID("acc_" + bare); err != nil || got != testResumeSub {
+		t.Errorf("acc_%s => %d, %v; want %d", bare, got, err, testResumeSub)
 	}
-	for _, value := range []any{"acc_", "acc_0", "acc_" + bare + " ", "ord_" + bare, "ACC_" + bare, "acc_1" + bare, bare, nil} {
+	for _, value := range []any{
+		"acc_", "acc_0", "acc_" + bare + " ", "ord_" + bare, "ACC_" + bare, "acc_1" + bare, bare,
+		"2305843009213693953", json.Number("2305843009213693953"), nil,
+	} {
 		if got, err := listedSubaccountID(value); err == nil {
 			t.Errorf("%#v => %d, want an error", value, got)
 		}
