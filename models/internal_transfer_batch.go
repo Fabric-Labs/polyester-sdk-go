@@ -42,9 +42,10 @@ type InternalTransferBatchLeg struct {
 // be: nothing moved, RequestID is empty and Legs is empty.
 type InternalTransferBatchResult struct {
 	// RequestID is the batch's stable server-owned identifier, a decimal
-	// string; set on an accepted or processing batch, and empty when the
-	// batch was refused before it was accepted for processing or its key was
-	// abandoned.
+	// string, assigned when the batch was accepted for processing. It is set
+	// on an accepted or processing batch, and kept on a batch refused after
+	// that; it is empty when the batch was refused before it was accepted for
+	// processing (GetBatchByKey reads that refusal) or its key was abandoned.
 	RequestID string `json:"request_id,omitempty"`
 	// Status is "accepted", "processing", "refused" or "abandoned".
 	Status string `json:"status"`

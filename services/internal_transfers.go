@@ -195,7 +195,12 @@ func answerCode(err error) string {
 // names the action to grant: grant it on the key's policy rather than
 // treating the batch as unknown. A caller allowed to read transfers must be
 // allowed to read those of every source account of the batch; any other
-// batch answers ERROR_CODE_NOT_FOUND, as an unknown one does. A requestID that is
+// batch answers ERROR_CODE_NOT_FOUND, as an unknown one does, and so does a
+// batch with a source sub-account whose owner the server cannot verify for
+// now (read it by key, or again later). A batch that had a request ID keeps
+// it when it is refused later: GetBatch reads its refusal and each leg's
+// ErrorCode. A batch refused before it had one reads only by key, with
+// GetBatchByKey. A requestID that is
 // not a decimal batch ID (1 to 39 digits, no leading zero) is refused with an
 // *errors.ValidationError before sending.
 //
@@ -234,10 +239,17 @@ func (s *InternalTransfersService) GetBatch(ctx context.Context, requestID strin
 // names another fingerprint than the one sent is an
 // *errors.ResponseContractError: it never answers another request's batch.
 //
+// It reads a refused batch with each leg's ErrorCode, also one refused before
+// it had a request ID, the only read that can: RequestID is then empty. A
+// batch refused after it had one keeps it.
+//
 // The key is scoped to the caller as CreateBatch scopes it: the API key. It
 // needs the read permission on every source account of the batch, not the
 // move permission, and no MFA; a key whose policy may not read one of them is
-// refused with ERROR_CODE_PERMISSION_DENIED. An idempotencyKey outside the
+// refused with ERROR_CODE_PERMISSION_DENIED. A batch with a source
+// sub-account whose owner the server cannot verify for now answers an
+// *errors.ServerError with Code ERROR_CODE_SERVICE_UNAVAILABLE: the read
+// changes nothing, so read again with the key or the request ID. An idempotencyKey outside the
 // contract's limits (an empty one included) is refused with an
 // *errors.ValidationError before sending.
 func (s *InternalTransfersService) GetBatchByKey(ctx context.Context, idempotencyKey string, legs []models.InternalTransferBatchLeg) (models.InternalTransferBatchResult, error) {
