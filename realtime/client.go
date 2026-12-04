@@ -805,8 +805,8 @@ type SnapshotThenStreamConfig[TSnapshot any, TPublication any] struct {
 	Channel string
 	Decode  func([]byte) (TPublication, error)
 	// FetchSnapshot fetches the snapshot. It must return once ctx ends: the
-	// stream ends ctx when it stops or fails, and Start and Close wait for
-	// the fetch in flight.
+	// stream ends ctx when it stops or fails. Start waits for the first
+	// fetch, and Close for a refresh fetch in flight.
 	FetchSnapshot         func(context.Context) (TSnapshot, error)
 	ReadPublication       func(TPublication) []TPublication
 	ApplySnapshot         func(TSnapshot, []TPublication)
@@ -1129,10 +1129,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 			return
 		}
 		if err := sub.Err(); err != nil {
-			var terminal *terminalRealtimeError
-			var overflow *sdkerrors.QueueOverflowError
-			var ended *sdkerrors.SubscriptionEndedError
-			if errors.As(err, &terminal) || errors.As(err, &overflow) || errors.As(err, &ended) {
+			if endsStream(err) {
 				s.failClosed(err)
 				return
 			}
@@ -1154,6 +1151,17 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 		case <-time.After(backoff.next()):
 		}
 	}
+}
+
+// endsStream reports whether err, which ended the stream's subscription or
+// refused a new one, ends the stream: a failure, the server ending the
+// channel, or a refusal (by Centrifugo or the token API) that reconnecting
+// cannot change.
+func endsStream(err error) bool {
+	var terminal *terminalRealtimeError
+	var overflow *sdkerrors.QueueOverflowError
+	var ended *sdkerrors.SubscriptionEndedError
+	return errors.As(err, &terminal) || errors.As(err, &overflow) || errors.As(err, &ended) || isRefusal(err)
 }
 
 // notifyReconnect calls OnReconnect, if set.
@@ -1195,10 +1203,12 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshWhileDraining(ctx c
 			case <-refreshDone:
 				break drain
 			case <-sub.Done():
+				s.failIfEnded(sub)
 				<-refreshDone
 				break drain
 			case event, ok := <-sub.Messages():
 				if !ok {
+					s.failIfEnded(sub)
 					<-refreshDone
 					break drain
 				}
@@ -1221,6 +1231,15 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshWhileDraining(ctx c
 		if !again {
 			return true
 		}
+	}
+}
+
+// failIfEnded fails the stream closed when sub ended with an error that ends
+// the stream, which also ends a refresh fetch in flight rather than waiting
+// for it.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) failIfEnded(sub *Subscription[Event[TPublication]]) {
+	if err := sub.Err(); err != nil && endsStream(err) {
+		s.failClosed(err)
 	}
 }
 
