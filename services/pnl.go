@@ -102,7 +102,7 @@ func (s *ProfitAndLossService) GetTradingStatistics(ctx context.Context, params 
 	if err != nil {
 		return models.TradingStatistics{}, err
 	}
-	req := &pnlv1.GetTradingStatisticsRequest{SubaccountId: sub, Window: window, Product: product, SymbolId: symbolID}
+	req := &pnlv1.GetTradingStatisticsRequest{SubaccountId: sub, Period: &pnlv1.GetTradingStatisticsRequest_Window{Window: window}, Product: product, SymbolId: symbolID}
 	return UnaryAuth(ctx, s.transport, s.client().GetTradingStatistics, req, decode.TradingStatisticsFromProto)
 }
 
