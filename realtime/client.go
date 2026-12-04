@@ -959,7 +959,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 	}
 	// The run's context: the caller's cancellation and the stream's own stop
 	// both end the initial fetch.
-	err = s.refreshUntilApplied(runCtx)
+	err = s.refreshUntilApplied(runCtx, ctx)
 	if err == nil && !s.isStopped() {
 		return nil
 	}
@@ -969,25 +969,24 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 // refreshUntilApplied refreshes the snapshot until one is applied: when a
 // newer refresh, such as a gap's, supersedes this one, it waits for the
 // refreshes in flight and returns once the stream is ready with a newer
-// snapshot, or refreshes again. When the stream stops, it returns
-// stopResult; otherwise ctx's error or the failed refresh's.
-func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshUntilApplied(ctx context.Context) error {
+// snapshot, or refreshes again. It fetches under ctx; when the stream stops,
+// it returns stopResult(callerCtx), the caller's own context deciding
+// precedence (Start fetches under its run's context, which the stop itself
+// cancels); otherwise the failed refresh's error.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshUntilApplied(ctx, callerCtx context.Context) error {
 	for {
 		applied, err := s.refresh(ctx, false)
-		if applied {
-			return nil
+		if err != nil || applied {
+			return err
 		}
 		if s.isStopped() {
-			return s.stopResult(ctx)
-		}
-		if err != nil {
-			return err
+			return s.stopResult(callerCtx)
 		}
 		if err := s.awaitRefreshes(ctx); err != nil && !s.isStopped() {
 			return err
 		}
 		if s.isStopped() {
-			return s.stopResult(ctx)
+			return s.stopResult(callerCtx)
 		}
 		if s.IsReady() {
 			return nil
@@ -1413,7 +1412,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) applyLive(items []TPublica
 // ended, ErrClientClosed when the client closed, the failure that stopped
 // the stream, and nil after a Close of the stream.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx context.Context) error {
-	return s.refreshUntilApplied(ctx)
+	return s.refreshUntilApplied(ctx, ctx)
 }
 
 // refresh is RefreshSnapshot, telling whether it applied its snapshot: a

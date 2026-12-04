@@ -200,3 +200,29 @@ func TestManagedRefreshSnapshotReturnsTheFailureDuringItsOwnFetch(t *testing.T) 
 		t.Fatalf("RefreshSnapshot returned %v, want the overflow", err)
 	}
 }
+
+// Start whose stream is closed while it waits for a gap's snapshot reports
+// the close, as it always has, and not the cancellation of its own run.
+func TestManagedStartClosedWhileWaitingForAGapsSnapshotReportsTheClose(t *testing.T) {
+	h := holdFetches(1, 2)
+	ws, m := startedManaged(t, h)
+	started := make(chan error, 1)
+	go func() { started <- m.stream.Start(context.Background()) }()
+	ws.AwaitSubscribed(t, recoveryChannel)
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 1 }, 10*time.Second)
+	gap(t, ws, m, 1)
+	h.open(1)
+	// Start's snapshot is discarded: it waits for the gap's, whose fetch is
+	// held.
+	hardening.WaitUntil(t, func() bool { return m.fetches.Load() == 2 }, 10*time.Second)
+
+	go m.stream.Close()
+	time.Sleep(300 * time.Millisecond)
+	h.open(2)
+
+	err := awaitResult(t, started, "Start")
+	var closed *sdkerrors.RealtimeError
+	if !errors.As(err, &closed) || errors.Is(err, context.Canceled) {
+		t.Fatalf("Start returned %v, want the close (snapshot-then-stream closed during start)", err)
+	}
+}
