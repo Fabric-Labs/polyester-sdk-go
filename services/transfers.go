@@ -44,8 +44,10 @@ type ListTransfersParams struct {
 	Since *int64
 	// TransferCode lists only transfers with this reason, a
 	// ledger.v1.TransferCode value, the same number a row carries in
-	// models.LedgerTransfer.TransferType (for example 1000 for DEPOSIT).
-	// 0 lists every reason.
+	// models.LedgerTransfer.TransferType (for example 1000 for DEPOSIT, or
+	// int(ledgerv1.TransferCode_LENDING_SUPPLY) for funds supplied to a
+	// lending pool). A number the generated enum does not name yet is sent
+	// as given. 0 lists every reason.
 	TransferCode int
 	// PageToken continues from an earlier page's NextPageToken. A token is
 	// bound to the filters it was returned for: send it with the same

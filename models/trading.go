@@ -195,11 +195,14 @@ type OrderLineage struct {
 // LedgerTransfer.TransferID. A leg is identified by (TxID, AccountCode,
 // IsDebit): deduplicate legs that several pages repeat by that key.
 type OrderTransfer struct {
-	MatchID      string `json:"match_id,omitempty"`
-	SymbolID     uint32 `json:"symbol_id,omitempty"`
-	AssetID      uint32 `json:"asset_id,omitempty"`
-	AmountE18    string `json:"amount_e18,omitempty"`
-	IsDebit      bool   `json:"is_debit,omitempty"`
+	MatchID   string `json:"match_id,omitempty"`
+	SymbolID  uint32 `json:"symbol_id,omitempty"`
+	AssetID   uint32 `json:"asset_id,omitempty"`
+	AmountE18 string `json:"amount_e18,omitempty"`
+	IsDebit   bool   `json:"is_debit,omitempty"`
+	// TransferCode is the leg's ledger.v1.TransferCode value, as
+	// LedgerTransfer.TransferType reads it; a number the generated enum does not name
+	// is kept as sent.
 	TransferCode int32  `json:"transfer_code,omitempty"`
 	AccountCode  int32  `json:"account_code,omitempty"`
 	TsNs         string `json:"ts_ns,omitempty"`
@@ -863,6 +866,13 @@ type LedgerTransfer struct {
 	// not refunded. 1064 (FUNDING_OPENING_BALANCE) is the opening balance of
 	// a funding account, credited from a system account when its transfer
 	// history starts: show it as an incoming balance, like a deposit.
+	// 1080 to 1118 (LENDING_BORROW, LENDING_SUPPLY, LENDING_WITHDRAW,
+	// LENDING_REPAY and the other ledgerv1.TransferCode LENDING_ values) move
+	// a Trading balance for lending; the pool, fund or reserve on the other
+	// side is a system account, with no account ID. Lending interest has no
+	// transfer of its own: a lender's arrives inside LENDING_WITHDRAW and a
+	// borrower's is paid inside LENDING_REPAY. A number the generated enum
+	// does not name yet is kept as sent: accept it.
 	TransferType int `json:"transfer_type,omitempty"`
 	AccountCode  int `json:"account_code,omitempty"`
 	// Timestamp is the transfer time in microseconds since the Unix epoch.
