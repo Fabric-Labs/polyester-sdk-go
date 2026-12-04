@@ -956,19 +956,26 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 	}
 	// The run's context: the caller's cancellation and the stream's own stop
 	// both end the initial fetch.
+	err = s.refreshUntilApplied(runCtx)
+	if err == nil && !s.isStopped() {
+		return nil
+	}
+	return s.failStart(ctx, err)
+}
+
+// refreshUntilApplied refreshes the snapshot until one is applied: when a
+// newer refresh, such as a gap's, supersedes this one, it waits for the
+// refreshes in flight and returns once the stream is ready with a newer
+// snapshot, or refreshes again. It returns nil when the stream stops, and
+// ctx's error or the failed refresh's otherwise.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshUntilApplied(ctx context.Context) error {
 	for {
-		applied, err := s.refresh(runCtx)
-		if err != nil || s.isStopped() {
-			return s.failStart(ctx, err)
+		applied, err := s.refresh(ctx)
+		if err != nil || applied || s.isStopped() {
+			return err
 		}
-		if applied {
-			return nil
-		}
-		// A newer refresh, such as a gap's, superseded this one: once the
-		// refreshes in flight are done, the stream is ready with a newer
-		// snapshot, or Start refreshes again.
-		if err := s.awaitRefreshes(runCtx); err != nil || s.isStopped() {
-			return s.failStart(ctx, err)
+		if err := s.awaitRefreshes(ctx); err != nil || s.isStopped() {
+			return err
 		}
 		if s.IsReady() {
 			return nil
@@ -1354,11 +1361,14 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) applyLive(items []TPublica
 // RefreshSnapshot fetches a REST snapshot and merges buffered publications.
 // On failure the stream is marked not-ready and Err() is set. Success clears Err().
 //
+// A gap the stream reports meanwhile discards this refresh's snapshot, which
+// predates it: RefreshSnapshot then waits for the gap's refresh and returns
+// nil once the stream is ready with that newer snapshot.
+//
 // Refreshes run one at a time. A refresh waiting for another to finish
 // returns nil when the stream stops, and ctx's error when ctx ends.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx context.Context) error {
-	_, err := s.refresh(ctx)
-	return err
+	return s.refreshUntilApplied(ctx)
 }
 
 // refresh is RefreshSnapshot, telling whether it applied its snapshot: a
@@ -1481,7 +1491,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) RequestSnapshotRefresh(ctx
 
 // refreshSnapshotWithRetry performs one bounded retry then fail-closes.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshSnapshotWithRetry(ctx context.Context) error {
-	if err := s.RefreshSnapshot(ctx); err == nil {
+	if _, err := s.refresh(ctx); err == nil {
 		return nil
 	}
 	select {
@@ -1489,7 +1499,8 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshSnapshotWithRetry(c
 		return ctx.Err()
 	case <-time.After(200 * time.Millisecond):
 	}
-	return s.RefreshSnapshot(ctx)
+	_, err := s.refresh(ctx)
+	return err
 }
 
 func (s *SnapshotThenStream[TSnapshot, TPublication]) setErr(err error) {
