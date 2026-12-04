@@ -36,6 +36,9 @@ const (
 	// QuickSwapReferralServiceEnrollReferralPartnerProcedure is the fully-qualified name of the
 	// QuickSwapReferralService's EnrollReferralPartner RPC.
 	QuickSwapReferralServiceEnrollReferralPartnerProcedure = "/swap.quickswap.v1.QuickSwapReferralService/EnrollReferralPartner"
+	// QuickSwapReferralServiceSubmitPartnershipApplicationProcedure is the fully-qualified name of the
+	// QuickSwapReferralService's SubmitPartnershipApplication RPC.
+	QuickSwapReferralServiceSubmitPartnershipApplicationProcedure = "/swap.quickswap.v1.QuickSwapReferralService/SubmitPartnershipApplication"
 	// QuickSwapReferralServiceGetReferralPartnerProcedure is the fully-qualified name of the
 	// QuickSwapReferralService's GetReferralPartner RPC.
 	QuickSwapReferralServiceGetReferralPartnerProcedure = "/swap.quickswap.v1.QuickSwapReferralService/GetReferralPartner"
@@ -62,15 +65,27 @@ const (
 // QuickSwapReferralServiceClient is a client for the swap.quickswap.v1.QuickSwapReferralService
 // service.
 type QuickSwapReferralServiceClient interface {
-	// EnrollReferralPartner applies to become a referral partner. The partner
-	// starts pending until Polyester approves it, with a random 8-character
-	// code that can be changed. Repeating the request returns the same
-	// partner.
+	// EnrollReferralPartner applies to become a referral partner: the
+	// caller's affiliate application, with the form's answers for Polyester's
+	// review. The partner starts pending until Polyester approves it, with a
+	// random 8-character code that can be changed. Repeating the request
+	// returns the same partner.
 	//
 	// Errors:
-	// - FAILED_PRECONDITION: EARNINGS_ACCOUNT_INVALID.
-	// - ALREADY_EXISTS: REFERRAL_PARTNER_EXISTS.
+	//   - FAILED_PRECONDITION: EARNINGS_ACCOUNT_INVALID.
+	//   - ALREADY_EXISTS: REFERRAL_PARTNER_EXISTS, or PARTNER_APPLICATION_EXISTS
+	//     when the caller applied for a partnership.
 	EnrollReferralPartner(context.Context, *connect.Request[v1.EnrollReferralPartnerRequest]) (*connect.Response[v1.EnrollReferralPartnerResponse], error)
+	// SubmitPartnershipApplication applies for a business partnership with
+	// Polyester, with the form's answers for Polyester's review. It creates no
+	// referral partner and no referral code; Polyester answers at the email
+	// address. Repeating the request returns the same application.
+	//
+	// Errors:
+	//   - ALREADY_EXISTS: PARTNER_APPLICATION_EXISTS: the caller already applied
+	//     with other details, or enrolled as a referral partner.
+	//   - RESOURCE_EXHAUSTED: the caller's rate limit; retry after Retry-After.
+	SubmitPartnershipApplication(context.Context, *connect.Request[v1.SubmitPartnershipApplicationRequest]) (*connect.Response[v1.SubmitPartnershipApplicationResponse], error)
 	// GetReferralPartner returns the caller's partner record: status, rates,
 	// code and share link.
 	//
@@ -167,6 +182,12 @@ func NewQuickSwapReferralServiceClient(httpClient connect.HTTPClient, baseURL st
 			connect.WithSchema(quickSwapReferralServiceMethods.ByName("EnrollReferralPartner")),
 			connect.WithClientOptions(opts...),
 		),
+		submitPartnershipApplication: connect.NewClient[v1.SubmitPartnershipApplicationRequest, v1.SubmitPartnershipApplicationResponse](
+			httpClient,
+			baseURL+QuickSwapReferralServiceSubmitPartnershipApplicationProcedure,
+			connect.WithSchema(quickSwapReferralServiceMethods.ByName("SubmitPartnershipApplication")),
+			connect.WithClientOptions(opts...),
+		),
 		getReferralPartner: connect.NewClient[v1.GetReferralPartnerRequest, v1.GetReferralPartnerResponse](
 			httpClient,
 			baseURL+QuickSwapReferralServiceGetReferralPartnerProcedure,
@@ -214,19 +235,26 @@ func NewQuickSwapReferralServiceClient(httpClient connect.HTTPClient, baseURL st
 
 // quickSwapReferralServiceClient implements QuickSwapReferralServiceClient.
 type quickSwapReferralServiceClient struct {
-	enrollReferralPartner  *connect.Client[v1.EnrollReferralPartnerRequest, v1.EnrollReferralPartnerResponse]
-	getReferralPartner     *connect.Client[v1.GetReferralPartnerRequest, v1.GetReferralPartnerResponse]
-	checkReferralCode      *connect.Client[v1.CheckReferralCodeRequest, v1.CheckReferralCodeResponse]
-	setReferralCode        *connect.Client[v1.SetReferralCodeRequest, v1.SetReferralCodeResponse]
-	listReferredQuickSwaps *connect.Client[v1.ListReferredQuickSwapsRequest, v1.ListReferredQuickSwapsResponse]
-	getReferredQuickSwap   *connect.Client[v1.GetReferredQuickSwapRequest, v1.GetReferredQuickSwapResponse]
-	listReferralLedger     *connect.Client[v1.ListReferralLedgerRequest, v1.ListReferralLedgerResponse]
-	getReferralStats       *connect.Client[v1.GetReferralStatsRequest, v1.GetReferralStatsResponse]
+	enrollReferralPartner        *connect.Client[v1.EnrollReferralPartnerRequest, v1.EnrollReferralPartnerResponse]
+	submitPartnershipApplication *connect.Client[v1.SubmitPartnershipApplicationRequest, v1.SubmitPartnershipApplicationResponse]
+	getReferralPartner           *connect.Client[v1.GetReferralPartnerRequest, v1.GetReferralPartnerResponse]
+	checkReferralCode            *connect.Client[v1.CheckReferralCodeRequest, v1.CheckReferralCodeResponse]
+	setReferralCode              *connect.Client[v1.SetReferralCodeRequest, v1.SetReferralCodeResponse]
+	listReferredQuickSwaps       *connect.Client[v1.ListReferredQuickSwapsRequest, v1.ListReferredQuickSwapsResponse]
+	getReferredQuickSwap         *connect.Client[v1.GetReferredQuickSwapRequest, v1.GetReferredQuickSwapResponse]
+	listReferralLedger           *connect.Client[v1.ListReferralLedgerRequest, v1.ListReferralLedgerResponse]
+	getReferralStats             *connect.Client[v1.GetReferralStatsRequest, v1.GetReferralStatsResponse]
 }
 
 // EnrollReferralPartner calls swap.quickswap.v1.QuickSwapReferralService.EnrollReferralPartner.
 func (c *quickSwapReferralServiceClient) EnrollReferralPartner(ctx context.Context, req *connect.Request[v1.EnrollReferralPartnerRequest]) (*connect.Response[v1.EnrollReferralPartnerResponse], error) {
 	return c.enrollReferralPartner.CallUnary(ctx, req)
+}
+
+// SubmitPartnershipApplication calls
+// swap.quickswap.v1.QuickSwapReferralService.SubmitPartnershipApplication.
+func (c *quickSwapReferralServiceClient) SubmitPartnershipApplication(ctx context.Context, req *connect.Request[v1.SubmitPartnershipApplicationRequest]) (*connect.Response[v1.SubmitPartnershipApplicationResponse], error) {
+	return c.submitPartnershipApplication.CallUnary(ctx, req)
 }
 
 // GetReferralPartner calls swap.quickswap.v1.QuickSwapReferralService.GetReferralPartner.
@@ -267,15 +295,27 @@ func (c *quickSwapReferralServiceClient) GetReferralStats(ctx context.Context, r
 // QuickSwapReferralServiceHandler is an implementation of the
 // swap.quickswap.v1.QuickSwapReferralService service.
 type QuickSwapReferralServiceHandler interface {
-	// EnrollReferralPartner applies to become a referral partner. The partner
-	// starts pending until Polyester approves it, with a random 8-character
-	// code that can be changed. Repeating the request returns the same
-	// partner.
+	// EnrollReferralPartner applies to become a referral partner: the
+	// caller's affiliate application, with the form's answers for Polyester's
+	// review. The partner starts pending until Polyester approves it, with a
+	// random 8-character code that can be changed. Repeating the request
+	// returns the same partner.
 	//
 	// Errors:
-	// - FAILED_PRECONDITION: EARNINGS_ACCOUNT_INVALID.
-	// - ALREADY_EXISTS: REFERRAL_PARTNER_EXISTS.
+	//   - FAILED_PRECONDITION: EARNINGS_ACCOUNT_INVALID.
+	//   - ALREADY_EXISTS: REFERRAL_PARTNER_EXISTS, or PARTNER_APPLICATION_EXISTS
+	//     when the caller applied for a partnership.
 	EnrollReferralPartner(context.Context, *connect.Request[v1.EnrollReferralPartnerRequest]) (*connect.Response[v1.EnrollReferralPartnerResponse], error)
+	// SubmitPartnershipApplication applies for a business partnership with
+	// Polyester, with the form's answers for Polyester's review. It creates no
+	// referral partner and no referral code; Polyester answers at the email
+	// address. Repeating the request returns the same application.
+	//
+	// Errors:
+	//   - ALREADY_EXISTS: PARTNER_APPLICATION_EXISTS: the caller already applied
+	//     with other details, or enrolled as a referral partner.
+	//   - RESOURCE_EXHAUSTED: the caller's rate limit; retry after Retry-After.
+	SubmitPartnershipApplication(context.Context, *connect.Request[v1.SubmitPartnershipApplicationRequest]) (*connect.Response[v1.SubmitPartnershipApplicationResponse], error)
 	// GetReferralPartner returns the caller's partner record: status, rates,
 	// code and share link.
 	//
@@ -368,6 +408,12 @@ func NewQuickSwapReferralServiceHandler(svc QuickSwapReferralServiceHandler, opt
 		connect.WithSchema(quickSwapReferralServiceMethods.ByName("EnrollReferralPartner")),
 		connect.WithHandlerOptions(opts...),
 	)
+	quickSwapReferralServiceSubmitPartnershipApplicationHandler := connect.NewUnaryHandler(
+		QuickSwapReferralServiceSubmitPartnershipApplicationProcedure,
+		svc.SubmitPartnershipApplication,
+		connect.WithSchema(quickSwapReferralServiceMethods.ByName("SubmitPartnershipApplication")),
+		connect.WithHandlerOptions(opts...),
+	)
 	quickSwapReferralServiceGetReferralPartnerHandler := connect.NewUnaryHandler(
 		QuickSwapReferralServiceGetReferralPartnerProcedure,
 		svc.GetReferralPartner,
@@ -414,6 +460,8 @@ func NewQuickSwapReferralServiceHandler(svc QuickSwapReferralServiceHandler, opt
 		switch r.URL.Path {
 		case QuickSwapReferralServiceEnrollReferralPartnerProcedure:
 			quickSwapReferralServiceEnrollReferralPartnerHandler.ServeHTTP(w, r)
+		case QuickSwapReferralServiceSubmitPartnershipApplicationProcedure:
+			quickSwapReferralServiceSubmitPartnershipApplicationHandler.ServeHTTP(w, r)
 		case QuickSwapReferralServiceGetReferralPartnerProcedure:
 			quickSwapReferralServiceGetReferralPartnerHandler.ServeHTTP(w, r)
 		case QuickSwapReferralServiceCheckReferralCodeProcedure:
@@ -439,6 +487,10 @@ type UnimplementedQuickSwapReferralServiceHandler struct{}
 
 func (UnimplementedQuickSwapReferralServiceHandler) EnrollReferralPartner(context.Context, *connect.Request[v1.EnrollReferralPartnerRequest]) (*connect.Response[v1.EnrollReferralPartnerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("swap.quickswap.v1.QuickSwapReferralService.EnrollReferralPartner is not implemented"))
+}
+
+func (UnimplementedQuickSwapReferralServiceHandler) SubmitPartnershipApplication(context.Context, *connect.Request[v1.SubmitPartnershipApplicationRequest]) (*connect.Response[v1.SubmitPartnershipApplicationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("swap.quickswap.v1.QuickSwapReferralService.SubmitPartnershipApplication is not implemented"))
 }
 
 func (UnimplementedQuickSwapReferralServiceHandler) GetReferralPartner(context.Context, *connect.Request[v1.GetReferralPartnerRequest]) (*connect.Response[v1.GetReferralPartnerResponse], error) {

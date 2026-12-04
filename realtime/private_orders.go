@@ -26,7 +26,7 @@ import (
 const privateWSSubprotocol = "polyester.v1.proto"
 
 // privateOrdersChannelPrefix names the channel the subscribe token is minted
-// for, followed by the account's base58 public ID.
+// for, followed by the account's REST ID ("acc_" and its base58 public ID).
 const privateOrdersChannelPrefix = "private:spot:orders:"
 
 // closeHeartbeatTimeout is the close code sent when the server went silent.
@@ -199,7 +199,7 @@ func newPrivateOrderStream(cfg privateStreamConfig) *privateOrderStream {
 }
 
 func (p *privateOrderStream) subscribe(ctx context.Context, account uint64) *Subscription[OrderStreamEvent] {
-	channel := privateOrdersChannelPrefix + codecs.FormatID(account)
+	channel := privateOrdersChannelPrefix + codecs.RESTAccountID(codecs.FormatID(account))
 	sub := newSubscription[OrderStreamEvent](p.cfg.maxQueue, nil)
 	c := &orderConsumer{sub: sub}
 

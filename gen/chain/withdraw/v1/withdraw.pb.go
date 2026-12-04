@@ -992,7 +992,7 @@ func (x *TradingToFundingBatchLeg) GetDestinationAddress() string {
 	return ""
 }
 
-// CreateWalletTradingToFundingBatchRequest moves up to 10 amounts from one
+// CreateWalletTradingToFundingBatchRequest moves up to 100 amounts from one
 // Trading account to Funding accounts, authorized by one wallet personal_sign
 // signature over the whole batch. The legs move together or not at all.
 //
@@ -1032,7 +1032,7 @@ func (x *TradingToFundingBatchLeg) GetDestinationAddress() string {
 // chain ID or verifying contract is never paid.
 type CreateWalletTradingToFundingBatchRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Moves to make, in order. 1 to 10 legs. Legs may repeat an asset or a
+	// Moves to make, in order. 1 to 100 legs. Legs may repeat an asset or a
 	// destination.
 	Legs []*TradingToFundingBatchLeg `protobuf:"bytes,1,rep,name=legs,proto3" json:"legs,omitempty"`
 	// Optional public subaccount id of the source Trading account. Omit to
@@ -1740,8 +1740,7 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x13destination_address\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\x12destinationAddress\"\xb6\x03\n" +
 	"(CreateWalletTradingToFundingBatchRequest\x12K\n" +
 	"\x04legs\x18\x01 \x03(\v2+.chain.withdraw.v1.TradingToFundingBatchLegB\n" +
-	"\xbaH\a\x92\x01\x04\b\x01\x10\n" +
-	"R\x04legs\x12)\n" +
+	"\xbaH\a\x92\x01\x04\b\x01\x10dR\x04legs\x12)\n" +
 	"\rsubaccount_id\x18\x02 \x01(\x04B\x04\x88\xb5\x18\x01R\fsubaccountId\x12/\n" +
 	"\x0fdeadline_ts_sec\x18\x03 \x01(\x04B\a\xbaH\x042\x02 \x00R\rdeadlineTsSec\x125\n" +
 	"\x05nonce\x18\x04 \x01(\v2\x17.polyester.type.v1.U128B\x06\xbaH\x03\xc8\x01\x01R\x05nonce\x123\n" +
@@ -1858,7 +1857,7 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x17UNAVAILABLE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vNO_CONTRACT\x10\x01\x12\x0f\n" +
 	"\vREAD_FAILED\x10\x02\x12\x13\n" +
-	"\x0fINVALID_BALANCE\x10\x032\xb6\x12\n" +
+	"\x0fINVALID_BALANCE\x10\x032\xb7\x12\n" +
 	"\x0fWithdrawService\x12\xe7\x02\n" +
 	"\x11GetWalletBalances\x12+.chain.withdraw.v1.GetWalletBalancesRequest\x1a,.chain.withdraw.v1.GetWalletBalancesResponse\"\xf6\x01\xbaG\xcb\x01\n" +
 	"\vWithdrawals\x12\x13Get Wallet Balances\x1a\xa6\x01Read the zTokens the account's smart account wallet holds on Polyester Chain, such as a rejected withdrawal's refund. An API key needs READ_BALANCES within its scope.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/chain/wallet/balances\x12\x9f\x03\n" +
@@ -1867,9 +1866,9 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x15CreateTradingWithdraw\x12/.chain.withdraw.v1.CreateTradingWithdrawRequest\x1a0.chain.withdraw.v1.CreateTradingWithdrawResponse\"\xd3\x01\xbaG\xa4\x01\n" +
 	"\x11Trading Withdraws\x12\x17Create Trading Withdraw\x1avCreate or return one durable withdraw from Trading to Funding or to an external chain for the selected account target.\xa2\xb5\x18\x01\x02\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/v1/chain/trading-withdraws\x12\xe4\x04\n" +
 	"\x1bCreateWalletTradingWithdraw\x125.chain.withdraw.v1.CreateWalletTradingWithdrawRequest\x1a6.chain.withdraw.v1.CreateWalletTradingWithdrawResponse\"\xd5\x03\xbaG\x9b\x03\n" +
-	"\x11Trading Withdraws\x12\x1eCreate Wallet Trading Withdraw\x1a\xe5\x02Create or return one durable Trading withdraw intent from typed frontend fields and a wallet personal_sign signature. Root-owner Trading to Funding and root-owner withdrawals to explicitly whitelisted external destinations accept an MFA-elevated session (MFA completed in the last 30 minutes); other interactive movements require a fresh single-use step-up.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/chain/trading-withdraws:wallet\x12\xd1\x04\n" +
-	"!CreateWalletTradingToFundingBatch\x12;.chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest\x1a<.chain.withdraw.v1.CreateWalletTradingToFundingBatchResponse\"\xb0\x03\xbaG\xf0\x02\n" +
-	"\x11Trading Withdraws\x12&Create Wallet Trading To Funding Batch\x1a\xb2\x02Move up to 10 amounts from one Trading account to Funding accounts with one wallet signature and one MFA check. All legs are accepted or none, and an accepted batch is paid as one. Moves between the caller's own accounts accept recent MFA; any other leg requires one fresh single-use step-up for the batch.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/chain/trading-withdraws:wallet-batch\x1a\t\x8a\xb5\x18\x05chainB\xb0\x01\xbaG^:\\\n" +
+	"\x11Trading Withdraws\x12\x1eCreate Wallet Trading Withdraw\x1a\xe5\x02Create or return one durable Trading withdraw intent from typed frontend fields and a wallet personal_sign signature. Root-owner Trading to Funding and root-owner withdrawals to explicitly whitelisted external destinations accept an MFA-elevated session (MFA completed in the last 30 minutes); other interactive movements require a fresh single-use step-up.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/chain/trading-withdraws:wallet\x12\xd2\x04\n" +
+	"!CreateWalletTradingToFundingBatch\x12;.chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest\x1a<.chain.withdraw.v1.CreateWalletTradingToFundingBatchResponse\"\xb1\x03\xbaG\xf1\x02\n" +
+	"\x11Trading Withdraws\x12&Create Wallet Trading To Funding Batch\x1a\xb3\x02Move up to 100 amounts from one Trading account to Funding accounts with one wallet signature and one MFA check. All legs are accepted or none, and an accepted batch is paid as one. Moves between the caller's own accounts accept recent MFA; any other leg requires one fresh single-use step-up for the batch.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/chain/trading-withdraws:wallet-batch\x1a\t\x8a\xb5\x18\x05chainB\xb0\x01\xbaG^:\\\n" +
 	"\x11Trading Withdraws\x12GRequest withdrawals from Trading for a Polyester account or subaccount.ZMgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1;chainwithdrawv1b\x06proto3"
 
 var (

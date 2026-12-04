@@ -358,7 +358,7 @@ func orderPegToProto(peg models.OrderPeg, orderType string, baseSized, hasAttach
 	case hasAttachedRisk:
 		return nil, &errors.ValidationError{Msg: "peg is not valid with attached_risk"}
 	}
-	return &orderv1.StaticPeg{Reference: reference, OffsetTicks: peg.OffsetTicks}, nil
+	return &orderv1.StaticPeg{Reference: reference, OffsetIncrements: peg.OffsetIncrements}, nil
 }
 
 func applyMarketMaxSlippage(market *orderv1.MarketIoc, side orderv1.Side, ticks *int64, bps *int32) error {

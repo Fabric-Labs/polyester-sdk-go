@@ -1297,7 +1297,9 @@ func (x *GetInternalTransferBatchRequest) GetExpectedRequestHash() []byte {
 // the state of every leg, as BatchCreateInternalTransfers answers them.
 type GetInternalTransferBatchResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Stable server-owned identifier of the batch.
+	// Stable request ID assigned when the batch was accepted for processing,
+	// even if it was later refused. Empty when a read by idempotency key
+	// returns a batch refused before processing or an abandoned key.
 	RequestId string `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// Outcome of the batch as a whole.
 	Status InternalTransferBatchStatus `protobuf:"varint,2,opt,name=status,proto3,enum=transfer.v1.InternalTransferBatchStatus" json:"status,omitempty"`

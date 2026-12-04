@@ -963,7 +963,7 @@ quantity is above it; otherwise the new order is a plain limit order with
 `DisplayQty` zero, and it stays plain.
 
 `CreateOrderRequest.Peg` prices a limit order once, at entry, from the best
-bid or ask plus `OffsetTicks` tick-size increments. `Price` stays required as
+bid or ask plus `OffsetIncrements` tick-size increments. `Price` stays required as
 the BUY cap or SELL floor (`PEG_LIMIT_VIOLATION` beyond it;
 `PEG_REFERENCE_UNAVAILABLE` for an empty book side). A peg cannot be combined
 with market execution, quote sizing or attached risk. Read the order for the
@@ -1236,19 +1236,36 @@ sub-account it owns, and a sub-account key its own sub-account.
   volume, by product and by market, and every asset held now with its cost,
   entry price, mark and unrealized PnL.
 - `GetTradingStatistics` returns the trade count, volume, fees and realized
-  PnL over a window, with the time-weighted return (`ReturnPct`), maximum
+  PnL over a window, or over an explicit range of UTC days with `Range`
+  instead of `Window` (to isolate one bot run on a reused sub-account), with
+  the completed sells, the time-weighted return (`ReturnPct`), maximum
   drawdown and Sharpe ratio of its closed UTC days. Percentages are percent
-  strings (`"1.25"` is 1.25%); the Sharpe ratio needs at least 7 daily
-  returns (`ReturnDays`).
+  strings (`"1.25"` is 1.25%). The Sharpe ratio uses the trailing 30 UTC days
+  ending at the last final close and needs at least 14 usable daily returns
+  (`SharpeDays`); a range leaves out the days before its start.
 - `ListDaily` returns one page of days, oldest first, every day of the range
-  included, with each day's equity at its start and end and its net
-  deposits and withdrawals; `AllDaily` iterates every page.
+  included, with each day's equity at its start and end, its net deposits
+  and withdrawals, its completed sells and win rate, and its drawdown and
+  Sharpe ratio at its close; `AllDaily` iterates every page.
+
+Completed sells count a sell when its order closes: when it fills, or on the
+day a partly filled one finishes or is canceled. `ClosedTradeCount` counts
+those with a known cost and a USD value, `WinningTradeCount` those with a
+profit after fees, and `WinRatePct` is their ratio; the untracked,
+pre-coverage and unvalued counts say which sells are left out. These figures
+are nil, not 0, until they are published (notice
+`closed_trades_pending_publication`) or when order history does not cover the
+period (`closed_trade_coverage_unavailable`); 0 means no qualifying sells.
+`ClosedTradesAsOf` is set exactly when they are, at or before `AsOf`: sells
+closed between the two can move realized PnL and the win rate differently,
+so show it alongside the win rate.
 
 Amounts are exact decimal strings: parse them with a decimal type, never a
 float. A figure that needs an unavailable price is nil, which is not `"0"`,
 and `Notices` says why (`mark_unavailable`, `price_unavailable`,
 `equity_unavailable` and so on). Figures follow settled trades within seconds;
-`AsOf` is when they were last published.
+`AsOf` is the time through which the inputs of the latest publication were
+observed.
 
 ```go
 pnl, err := client.ProfitAndLoss.Get(ctx, services.ProfitAndLossParams{Window: "days_7"})
@@ -1259,6 +1276,20 @@ if pnl.PnLUSD != nil {
 	fmt.Println("7-day PnL:", *pnl.PnLUSD, "USD")
 }
 stats, err := client.ProfitAndLoss.GetTradingStatistics(ctx, services.ProfitAndLossParams{Window: "days_30"})
+if err != nil {
+	log.Fatal(err)
+}
+if stats.WinRatePct != nil && stats.ClosedTradesAsOf != nil {
+	fmt.Println("30-day win rate:", *stats.WinRatePct, "% as of", *stats.ClosedTradesAsOf)
+}
+runStart := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+run, err := client.ProfitAndLoss.GetTradingStatistics(ctx, services.ProfitAndLossParams{
+	Range: &services.TradingStatisticsRange{StartTime: runStart}, // to the latest published day
+})
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println("bot run:", run.TradeCount, "trades,", run.RealizedPnLUSD, "USD realized")
 start := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 for day, err := range client.ProfitAndLoss.AllDaily(ctx, services.ListDailyProfitAndLossParams{
 	StartTime: start, EndTime: start.AddDate(0, 1, 0),
@@ -1822,15 +1853,24 @@ limit ladder.
 
 ### Percent-of-volume (POV) triggers
 
-A `pov` trigger buys or sells its total quantity by trading a target share of
-the market's eligible volume, never at a price worse than its limit, until
-the quantity is filled, it is canceled or its duration ends. Eligible volume
+A `pov` trigger buys or sells up to its total quantity by trading a target
+share of the market's eligible volume, never at a price worse than its limit,
+until the quantity is filled, it is canceled or its duration ends. Eligible volume
 is what the market trades in continuous trading from the POV's creation at
 prices it could trade at: at or below the limit for a buy, at or above it for
 a sell. POV slices and auctions do not count, and volume traded beyond the
 limit does not count later either, so a POV does not catch up. It sends its
 slices as IOC limit orders at the limit price, at most one per second. Funds
 are reserved for the whole quantity at the limit price.
+
+A slice's target size is rounded down to the pair's quantity step. When that
+would leave less than the market's smallest order at the limit price and the
+whole remainder fits in one limit order, the slice asks for the whole
+remainder, so the filled quantity can pass what the target share calls for by
+less than one smallest order. When a slice ends with less than the smallest
+order left, after a partial fill or after the market's largest limit order
+filled in full, the POV completes with that remainder unfilled: compare
+`Details.ExecutedQty` with `Qty` to see how much filled.
 
 `Triggers.Create` with type `pov` takes `side`, the total `qty`, `limitPrice`
 (required on both sides: the most a buy pays, the least a sell takes) and, in
@@ -1858,7 +1898,10 @@ pov, err := client.Triggers.Create(ctx, nil, "BTC-USDT", "pov",
 
 A POV is `running` from its creation and supports only cancel: `Modify`,
 `Pause` and `Resume` answer `ERROR_CODE_TRIGGER_NOT_MODIFIABLE`, as for a TWAP.
-A cancel-all ends it only with its triggers included. Reads project it as
+`Triggers.CancelAll` with `TriggerTypes: []string{"pov"}` cancels only POVs
+(with `DryRun`, it counts them). `Orders.CancelAllWith` ends a POV only with
+`IncludeTriggers` set (as `StopAllTrading` sets it), and then ends those
+created before the request was accepted. Reads project it as
 `TriggerType` `pov`, `OrderType` `limit`, `TimeInForce` `ioc` and its
 `LimitPrice`, and `Details` (case `pov`) carries `PovParticipationRateBps`,
 `PovDurationMs`, `ExecutedQty`, `EligibleVolumeScaled` (an exact decimal
@@ -1869,7 +1912,11 @@ returns its participation so far, executed / (executed + eligible volume),
 to compare with the target rate. Unfilled when its duration ends, it ends
 `canceled` with `CancelReason` `expired`; a disabled market ends it with
 `pair_drain_pov`. Its slices are ordinary orders with `Origin.TriggerType`
-`pov`, `Origin.TriggerID` the POV and `Origin.ChildSeq` the slice.
+`pov`, `Origin.TriggerID` the POV and `Origin.ChildSeq` the slice. Trigger
+events (`Triggers.ListEvents`, `Triggers.SubscribeEvents`) carry neither its
+configuration nor its progress: read the POV with `Triggers.Get` by the
+event's `TriggerID` for its current progress. `Triggers.Subscribe` carries
+both.
 
 `Orders.ListOpen` / `Orders.ListHistory` accept an optional trailing
 `triggerID` to return only child orders created by that trigger (TWAP, ladder
@@ -2817,6 +2864,17 @@ WebSocket subprotocol, send binary length-delimited Centrifugo commands, and
 decode protobuf publication payloads from `:proto` channels. ConnectRPC's
 optional JSON wire mode does not apply to realtime. Incoming WebSocket messages
 and protobuf record/field lengths are capped at 8 MiB.
+
+A private channel names its account by the account's REST ID: `acc_` and the
+base58 public ID, as in `private:ledger:balances:acc_6MSXSqCnTag:proto`. The
+API refuses a channel with a bare ID. Pass the account to `Subscribe` methods
+as before, as the bare base58 public ID (an `acc_` ID is refused before
+connecting) or an integer: the SDK writes the channel name. A template given to
+`services.SubscribeAccountProto` or `SubscribeAccountProtoBatch` gets the same
+`acc_` ID for each `{account_id}`; a channel you pass to `realtime.SubscribeProto`
+yourself must spell it. `codecs.RESTAccountID` and `codecs.ParseRESTAccountID`
+convert between the two forms. Earlier SDK versions lose every private
+subscription on a backend that requires the prefix.
 
 ### Reconnects and stream recovery
 

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,7 +28,8 @@ const (
 )
 
 // subaccountChannelPrefixes are the private channels a sub-account's access
-// governs. The ID follows, then an optional ":proto".
+// governs. The REST account ID ("acc_" and the base58 public ID) follows,
+// then an optional ":proto".
 var subaccountChannelPrefixes = []string{
 	"private:ledger:balances:",
 	"private:ledger:transfers:",
@@ -91,7 +91,7 @@ func subaccountChannelID(channel string) (uint64, bool) {
 		if rest == "" || strings.Contains(rest, ":") {
 			return 0, false
 		}
-		id, err := codecs.IDToInt(rest, "account_id")
+		id, err := codecs.ParseRESTAccountID(rest, "account_id")
 		if err != nil {
 			return 0, false
 		}
@@ -321,20 +321,14 @@ func fetchListedSubaccounts(ctx context.Context, c *Client) (map[uint64]struct{}
 	return listed, nil
 }
 
+// listedSubaccountID reads a sub-account's ID as the list names it: its REST
+// account ID, "acc_" and the base58 public ID.
 func listedSubaccountID(value any) (uint64, error) {
-	switch id := value.(type) {
-	case string:
-		// The list reports IDs in decimal; a decimal with no zero digit also
-		// reads as base58, so decimal comes first.
-		if parsed, err := strconv.ParseUint(id, 10, 64); err == nil {
-			return parsed, nil
-		}
-		return codecs.IDToInt(id, "id")
-	case json.Number:
-		return strconv.ParseUint(id.String(), 10, 64)
-	default:
+	id, ok := value.(string)
+	if !ok {
 		return 0, errors.New("missing id")
 	}
+	return codecs.ParseRESTAccountID(id, "id")
 }
 
 func hasSubaccountRole(role any) bool {

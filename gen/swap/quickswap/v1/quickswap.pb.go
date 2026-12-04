@@ -372,6 +372,7 @@ const (
 	// swap_id.
 	QuickSwapReason_WRONG_ASSET QuickSwapReason = 13
 	// The funding window ended without an eligible deposit.
+	// A devnet reset can end the window early.
 	QuickSwapReason_FUNDING_WINDOW_ENDED QuickSwapReason = 15
 	// A withdrawal cannot be completed and is held for review. The broker
 	// contacts Polyester broker support with the swap_id.
@@ -799,7 +800,9 @@ const (
 	// Terminal: the funding window ended without an eligible deposit
 	// (FUNDING_WINDOW_ENDED), or the QuickSwap never got a deposit address
 	// (DEPOSIT_ADDRESS_CONFLICT). With FUNDING_WINDOW_ENDED, terminal_at is
-	// funding_expires_at, also after a dropped or replaced deposit. If such a
+	// funding_expires_at, including after a dropped or replaced deposit.
+	// If a devnet reset ends an unfunded QuickSwap early, terminal_at is the
+	// reset time and the address is RETIRED. If a dropped or replaced
 	// deposit confirms after all, its funds are held for review: the QuickSwap
 	// becomes HELD, with that deposit ON_HOLD, the one change of a terminal
 	// status.
@@ -899,19 +902,24 @@ const (
 	ErrorCode_DECIMALS_MISMATCH ErrorCode = 3
 	// destination_address or destination_memo is not valid on the destination
 	// network, or names a QuickSwap deposit address, which never receives a
-	// payout. A Polyester account's own deposit address is a valid
-	// destination.
+	// payout. Known non-wallet targets are refused. A Polyester account's own
+	// deposit address can receive the payout. For a Polyester XRP deposit
+	// account, destination_memo must contain the destination tag.
 	ErrorCode_DESTINATION_ADDRESS_INVALID ErrorCode = 4
 	// return_address or return_memo is not valid on the source network, or
 	// names a deposit address on Polyester (a QuickSwap deposit address or an
-	// account's own deposit address), which never receives a return.
+	// account's own deposit address), which never receives a return. A known
+	// non-wallet target or a Polyester XRP deposit account without a tag in
+	// return_memo is also refused.
 	ErrorCode_RETURN_ADDRESS_INVALID ErrorCode = 5
 	// The route has an intermediate asset and no refund address was supplied.
 	ErrorCode_REFUND_ADDRESS_REQUIRED ErrorCode = 6
 	// refund_zipped_asset_id is not a withdraw route of the intermediate asset,
 	// or refund_address or refund_memo is not valid on its network, or names a
 	// deposit address on Polyester (a QuickSwap deposit address or an
-	// account's own deposit address), which never receives a refund.
+	// account's own deposit address), which never receives a refund. A known
+	// non-wallet target or a Polyester XRP deposit account without a tag in
+	// refund_memo is also refused.
 	ErrorCode_REFUND_ADDRESS_INVALID ErrorCode = 7
 	// source_wallet is not valid on the source network.
 	ErrorCode_SOURCE_WALLET_INVALID ErrorCode = 8
@@ -1005,7 +1013,7 @@ const (
 	// The caller has not enrolled as a referral partner.
 	ErrorCode_REFERRAL_PARTNER_NOT_FOUND ErrorCode = 38
 	// The caller is already a referral partner with another earnings
-	// sub-account or display name.
+	// sub-account, display name or application.
 	ErrorCode_REFERRAL_PARTNER_EXISTS ErrorCode = 39
 	// The earnings sub-account is not an active sub-account of the caller, or
 	// another referral partner already uses it.
@@ -1066,6 +1074,10 @@ const (
 	// The page_token is malformed or was returned for other filters. Start
 	// again from the first page with an empty page_token.
 	ErrorCode_PAGE_TOKEN_INVALID ErrorCode = 57
+	// The caller already applied to a partner program: for a partnership with
+	// other details, or as a referral partner. An account has one
+	// application.
+	ErrorCode_PARTNER_APPLICATION_EXISTS ErrorCode = 58
 )
 
 // Enum value maps for ErrorCode.
@@ -1125,6 +1137,7 @@ var (
 		55: "INVITE_VOID",
 		56: "SOURCE_WALLET_REJECTED",
 		57: "PAGE_TOKEN_INVALID",
+		58: "PARTNER_APPLICATION_EXISTS",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":                0,
@@ -1181,6 +1194,7 @@ var (
 		"INVITE_VOID":                      55,
 		"SOURCE_WALLET_REJECTED":           56,
 		"PAGE_TOKEN_INVALID":               57,
+		"PARTNER_APPLICATION_EXISTS":       58,
 	}
 )
 
@@ -2352,14 +2366,15 @@ type DepositInstructions struct {
 	// When the address was issued to this QuickSwap; the funding window starts
 	// here. After ADDRESS_UNAVAILABLE it can be long after created_at.
 	IssuedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
-	// End of the funding window, fixed when the address is issued (currently 7
-	// days after issued_at). A deposit can execute only if Polyester detects it
-	// before this time; detection time counts, not block time, and
-	// confirmations may finish later. A deposit detected at or after this time
-	// never executes; it is RETURN_ONLY, and so is a deposit observed after
-	// the address retired. For an unfunded address, address_retires_at equals
-	// this time, so there is no separate scheduled return period. Send
-	// deposits well before this time. Never changes.
+	// Scheduled end of the funding window, fixed when the address is issued
+	// (currently 7 days after issued_at). A deposit can execute only if
+	// Polyester detects it before this time; detection time counts, not block
+	// time, and confirmations may finish later. A deposit detected at or
+	// after this time never executes; it is RETURN_ONLY, and so is a deposit
+	// observed after the address retired. For an unfunded address,
+	// address_retires_at equals this time, so there is no separate scheduled
+	// return period. Send deposits well before this time. A devnet reset can
+	// end an unfunded QuickSwap early. This timestamp stays unchanged.
 	FundingExpiresAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=funding_expires_at,json=fundingExpiresAt,proto3" json:"funding_expires_at,omitempty"`
 	// After this time the deposit address is retired, and a deposit sent to
 	// it later never executes. One that Polyester records on this QuickSwap
@@ -2369,7 +2384,8 @@ type DepositInstructions struct {
 	// records it is not listed in deposits, and nothing on any QuickSwap
 	// reports it or its return; report its transaction to Polyester broker
 	// support with the swap_id. For an unfunded address it equals
-	// funding_expires_at.
+	// funding_expires_at. If a devnet reset retires the address early,
+	// this field keeps its scheduled time and address_state is RETIRED.
 	// After a deposit is accepted it is provisional, a lower bound, until
 	// Polyester releases the deposit address, which can be shortly after the
 	// QuickSwap becomes terminal; from then on it is at least 7 days after all
@@ -4909,7 +4925,7 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\bRETURNED\x10\x0f\x12\v\n" +
 	"\aEXPIRED\x10\x10\x12\n" +
 	"\n" +
-	"\x06CLOSED\x10\x11*\xd7\n" +
+	"\x06CLOSED\x10\x11*\xf7\n" +
 	"\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
@@ -4965,7 +4981,8 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\x0fROUTE_SUSPENDED\x106\x12\x0f\n" +
 	"\vINVITE_VOID\x107\x12\x1a\n" +
 	"\x16SOURCE_WALLET_REJECTED\x108\x12\x16\n" +
-	"\x12PAGE_TOKEN_INVALID\x1092\xa4\r\n" +
+	"\x12PAGE_TOKEN_INVALID\x109\x12\x1e\n" +
+	"\x1aPARTNER_APPLICATION_EXISTS\x10:2\xa4\r\n" +
 	"\x10QuickSwapService\x12\xf0\x04\n" +
 	"\x0eQuoteQuickSwap\x12(.swap.quickswap.v1.QuoteQuickSwapRequest\x1a).swap.quickswap.v1.QuoteQuickSwapResponse\"\x88\x04\xbaG\x91\x01\n" +
 	"\tQuickSwap\x12\x0fQuote QuickSwap\x1a[Price QuickSwap terms, with estimated output and fees, without reserving a deposit address.Z\x16\n" +

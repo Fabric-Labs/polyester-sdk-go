@@ -123,6 +123,9 @@ const (
 	// StrategiesServiceStopBotProcedure is the fully-qualified name of the StrategiesService's StopBot
 	// RPC.
 	StrategiesServiceStopBotProcedure = "/strategies.v1.StrategiesService/StopBot"
+	// StrategiesServiceResumeBotProcedure is the fully-qualified name of the StrategiesService's
+	// ResumeBot RPC.
+	StrategiesServiceResumeBotProcedure = "/strategies.v1.StrategiesService/ResumeBot"
 	// StrategiesServicePublishStrategyVersionProcedure is the fully-qualified name of the
 	// StrategiesService's PublishStrategyVersion RPC.
 	StrategiesServicePublishStrategyVersionProcedure = "/strategies.v1.StrategiesService/PublishStrategyVersion"
@@ -323,6 +326,8 @@ type StrategiesServiceClient interface {
 	//   - INVALID_ARGUMENT: malformed request or page token.
 	//   - NOT_FOUND: STRATEGY_NOT_FOUND, for another account's strategy as for
 	//     an unknown one.
+	//   - DATA_LOSS: a backtest of the page has a record that can't be read; the
+	//     page is not returned, and a retry gives the same answer.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
@@ -362,8 +367,8 @@ type StrategiesServiceClient interface {
 	// bot's family of versions.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID or
-	//     FUNDING_INVALID.
+	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, FUNDING_INVALID
+	//     or FUNDING_BELOW_SPEND.
 	//   - NOT_FOUND: VERSION_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID, WINDOW_HAS_NO_DATA or
 	//     NOT_BACKTESTABLE.
@@ -382,6 +387,8 @@ type StrategiesServiceClient interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request.
 	//   - NOT_FOUND: BACKTEST_NOT_FOUND.
+	//   - DATA_LOSS: the backtest's record can't be read; a retry gives the same
+	//     answer.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
@@ -401,11 +408,12 @@ type StrategiesServiceClient interface {
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListBacktestTrades(context.Context, *connect.Request[v1.ListBacktestTradesRequest]) (*connect.Response[v1.ListBacktestTradesResponse], error)
-	// ExplainStrategy returns the review summary of a version: what a user
-	// approves when deploying it.
+	// ExplainStrategy returns the review summary of a version with the given
+	// settings: what a user approves when deploying it with them, and the
+	// backtest a proposal of those settings attaches.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request.
+	//   - INVALID_ARGUMENT: malformed request or SETTINGS_INVALID.
 	//   - NOT_FOUND: VERSION_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
@@ -419,14 +427,16 @@ type StrategiesServiceClient interface {
 	// creates a subaccount or moves funds. The proposal records the strategy
 	// and revision it came from, and the revision's version. The version must
 	// be valid and have passed every behaviour example
-	// (RunScenarios); its markets must be open to bots; the funding account
-	// must hold the funding; and the caller must be under their bot cap. A
+	// (RunScenarios); its markets must be open to bots; the funding must hold
+	// at least the quote asset its settings spend, fees included
+	// (ExplainStrategyResponse.required_funding); the funding account must hold
+	// the funding; and the caller must be under their bot cap. A
 	// finished backtest will be required once backtests are available. A
 	// proposal expires 24 hours after it is recorded.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID or
-	//     FUNDING_INVALID.
+	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, FUNDING_INVALID
+	//     or FUNDING_BELOW_SPEND.
 	//   - NOT_FOUND: STRATEGY_NOT_FOUND, for another account's strategy as for
 	//     an unknown one; REVISION_NOT_FOUND; or FUNDING_SUBACCOUNT_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID, SCENARIOS_FAILING,
@@ -572,31 +582,31 @@ type StrategiesServiceClient interface {
 	// the bot didn't exist. It never takes what an open order's hold reserves:
 	// while the orders a KEEP_ORDERS stop kept stay open, the return stays
 	// RETURN_PROCESSING, naming what they hold (held), and returns it as they
-	// fill or end. The return completes on its own; GetBotFundsReturn reads it.
+	// fill or end. The call answers as soon as the return is recorded. Replaying
+	// its key gives the original processing receipt, even after completion.
+	// Read GetBotFundsReturn by return_id until RETURN_COMPLETED or
+	// RETURN_NOTHING_MOVED. Funds that arrive later require a new key.
 	// An open return blocks nothing: the bot's subaccount can't be given to
 	// another bot while anything stays on it, whatever the return.
 	//
 	// Errors:
 	//   - FAILED_PRECONDITION: BOT_NOT_STOPPED while the bot may still trade
-	//     (deploying, running, paused, stopping). Shortly after the bot reads
-	//     STOPPED, while its access is still being ended, an API-key call can
-	//     still get BOT_NOT_STOPPED: retry with the same key and the same
-	//     idempotency key after a short backoff. NOTHING_TO_RETURN when the
-	//     subaccount has no available balance, or the return under the key ended
-	//     with nothing moved.
+	//     (deploying, running, paused, stopping). Retry once it reads STOPPED.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT when the key names another bot's
 	//     return.
 	//   - NOT_FOUND: BOT_NOT_FOUND when the caller has no such bot.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant RETURN_STRATEGY_BOT_FUNDS or the key is scoped to a
 	//     subaccount; AUTH_SESSION_KIND_NOT_ALLOWED for a connected app's session.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE when the return can't be decided yet;
-	//     retry with the same key.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE when the receipt could not be
+	//     recorded or read. Retry with the same idempotency key.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ReturnBotFunds(context.Context, *connect.Request[v1.ReturnBotFundsRequest]) (*connect.Response[v1.ReturnBotFundsResponse], error)
 	// GetBotFundsReturn reads one of the caller's returns of a stopped bot's
 	// funds: by the return ID ReturnBotFunds answered, or, by bot ID, the
-	// bot's latest return, the one requested last.
+	// bot's latest return that has started, the one requested last. By bot ID,
+	// a return that hasn't started yet, or that ended with nothing to return
+	// before it started, is skipped.
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: neither or both of return_id and bot_id are set.
@@ -652,6 +662,41 @@ type StrategiesServiceClient interface {
 	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	StopBot(context.Context, *connect.Request[v1.StopBotRequest]) (*connect.Response[v1.StopBotResponse], error)
+	// ResumeBot runs a PAUSED bot again: it goes on with its state, its
+	// orders and its price levels, as they stood when it paused, on the
+	// version, limits and funds its owner approved when deploying it; its start
+	// handler isn't called again. A bot pauses for the reason pause_reason
+	// gives, and resuming tells the service the owner has checked what that
+	// reason asks. The resume is recorded before the call answers; the bot
+	// reads PAUSED until its resumption has been reported to the service, then
+	// RUNNING. Calling again for the same pause, under any key, returns the
+	// resume already recorded and resumes nothing more. A resume ends only the
+	// pause the bot read when it was called: if the bot paused again before it
+	// took the resume, for another reason or its own once more, it stays
+	// PAUSED with the new reason, and the owner resumes it again. A stop
+	// recorded after a resume stands. Resuming takes no MFA.
+	//
+	// Who may resume: the bot's owner only, with a session or an API key
+	// scoped to the main account whose policy grants RESUME_STRATEGY_BOTS. A
+	// member of the bot's subaccount, of any role, is refused as if the bot
+	// didn't exist; an API key scoped to a subaccount, the bot's own included,
+	// is refused.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request.
+	//   - NOT_FOUND: BOT_NOT_FOUND, also for a bot the caller doesn't own.
+	//   - FAILED_PRECONDITION: BOT_NOT_PAUSED while the bot is deploying or
+	//     running, a pause not yet reported to the service included;
+	//     BOT_ALREADY_STOPPING while it is being stopped; BOT_NOT_RUNNING once it
+	//     has stopped.
+	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant RESUME_STRATEGY_BOTS or the key is scoped to a
+	//     subaccount; AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app
+	//     holds on the user's behalf.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	ResumeBot(context.Context, *connect.Request[v1.ResumeBotRequest]) (*connect.Response[v1.ResumeBotResponse], error)
 	// PublishStrategyVersion publishes one version of one of the caller's
 	// strategies as the strategy's community listing, with its title,
 	// description and types: its code, manifest and settings form become
@@ -980,6 +1025,13 @@ func NewStrategiesServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
+		resumeBot: connect.NewClient[v1.ResumeBotRequest, v1.ResumeBotResponse](
+			httpClient,
+			baseURL+StrategiesServiceResumeBotProcedure,
+			connect.WithSchema(strategiesServiceMethods.ByName("ResumeBot")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 		publishStrategyVersion: connect.NewClient[v1.PublishStrategyVersionRequest, v1.PublishStrategyVersionResponse](
 			httpClient,
 			baseURL+StrategiesServicePublishStrategyVersionProcedure,
@@ -1057,6 +1109,7 @@ type strategiesServiceClient struct {
 	returnBotFunds             *connect.Client[v1.ReturnBotFundsRequest, v1.ReturnBotFundsResponse]
 	getBotFundsReturn          *connect.Client[v1.GetBotFundsReturnRequest, v1.GetBotFundsReturnResponse]
 	stopBot                    *connect.Client[v1.StopBotRequest, v1.StopBotResponse]
+	resumeBot                  *connect.Client[v1.ResumeBotRequest, v1.ResumeBotResponse]
 	publishStrategyVersion     *connect.Client[v1.PublishStrategyVersionRequest, v1.PublishStrategyVersionResponse]
 	unpublishStrategy          *connect.Client[v1.UnpublishStrategyRequest, v1.UnpublishStrategyResponse]
 	listCommunityStrategies    *connect.Client[v1.ListCommunityStrategiesRequest, v1.ListCommunityStrategiesResponse]
@@ -1213,6 +1266,11 @@ func (c *strategiesServiceClient) GetBotFundsReturn(ctx context.Context, req *co
 // StopBot calls strategies.v1.StrategiesService.StopBot.
 func (c *strategiesServiceClient) StopBot(ctx context.Context, req *connect.Request[v1.StopBotRequest]) (*connect.Response[v1.StopBotResponse], error) {
 	return c.stopBot.CallUnary(ctx, req)
+}
+
+// ResumeBot calls strategies.v1.StrategiesService.ResumeBot.
+func (c *strategiesServiceClient) ResumeBot(ctx context.Context, req *connect.Request[v1.ResumeBotRequest]) (*connect.Response[v1.ResumeBotResponse], error) {
+	return c.resumeBot.CallUnary(ctx, req)
 }
 
 // PublishStrategyVersion calls strategies.v1.StrategiesService.PublishStrategyVersion.
@@ -1425,6 +1483,8 @@ type StrategiesServiceHandler interface {
 	//   - INVALID_ARGUMENT: malformed request or page token.
 	//   - NOT_FOUND: STRATEGY_NOT_FOUND, for another account's strategy as for
 	//     an unknown one.
+	//   - DATA_LOSS: a backtest of the page has a record that can't be read; the
+	//     page is not returned, and a retry gives the same answer.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
@@ -1464,8 +1524,8 @@ type StrategiesServiceHandler interface {
 	// bot's family of versions.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID or
-	//     FUNDING_INVALID.
+	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, FUNDING_INVALID
+	//     or FUNDING_BELOW_SPEND.
 	//   - NOT_FOUND: VERSION_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID, WINDOW_HAS_NO_DATA or
 	//     NOT_BACKTESTABLE.
@@ -1484,6 +1544,8 @@ type StrategiesServiceHandler interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request.
 	//   - NOT_FOUND: BACKTEST_NOT_FOUND.
+	//   - DATA_LOSS: the backtest's record can't be read; a retry gives the same
+	//     answer.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
@@ -1503,11 +1565,12 @@ type StrategiesServiceHandler interface {
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListBacktestTrades(context.Context, *connect.Request[v1.ListBacktestTradesRequest]) (*connect.Response[v1.ListBacktestTradesResponse], error)
-	// ExplainStrategy returns the review summary of a version: what a user
-	// approves when deploying it.
+	// ExplainStrategy returns the review summary of a version with the given
+	// settings: what a user approves when deploying it with them, and the
+	// backtest a proposal of those settings attaches.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request.
+	//   - INVALID_ARGUMENT: malformed request or SETTINGS_INVALID.
 	//   - NOT_FOUND: VERSION_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
@@ -1521,14 +1584,16 @@ type StrategiesServiceHandler interface {
 	// creates a subaccount or moves funds. The proposal records the strategy
 	// and revision it came from, and the revision's version. The version must
 	// be valid and have passed every behaviour example
-	// (RunScenarios); its markets must be open to bots; the funding account
-	// must hold the funding; and the caller must be under their bot cap. A
+	// (RunScenarios); its markets must be open to bots; the funding must hold
+	// at least the quote asset its settings spend, fees included
+	// (ExplainStrategyResponse.required_funding); the funding account must hold
+	// the funding; and the caller must be under their bot cap. A
 	// finished backtest will be required once backtests are available. A
 	// proposal expires 24 hours after it is recorded.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID or
-	//     FUNDING_INVALID.
+	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, FUNDING_INVALID
+	//     or FUNDING_BELOW_SPEND.
 	//   - NOT_FOUND: STRATEGY_NOT_FOUND, for another account's strategy as for
 	//     an unknown one; REVISION_NOT_FOUND; or FUNDING_SUBACCOUNT_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID, SCENARIOS_FAILING,
@@ -1674,31 +1739,31 @@ type StrategiesServiceHandler interface {
 	// the bot didn't exist. It never takes what an open order's hold reserves:
 	// while the orders a KEEP_ORDERS stop kept stay open, the return stays
 	// RETURN_PROCESSING, naming what they hold (held), and returns it as they
-	// fill or end. The return completes on its own; GetBotFundsReturn reads it.
+	// fill or end. The call answers as soon as the return is recorded. Replaying
+	// its key gives the original processing receipt, even after completion.
+	// Read GetBotFundsReturn by return_id until RETURN_COMPLETED or
+	// RETURN_NOTHING_MOVED. Funds that arrive later require a new key.
 	// An open return blocks nothing: the bot's subaccount can't be given to
 	// another bot while anything stays on it, whatever the return.
 	//
 	// Errors:
 	//   - FAILED_PRECONDITION: BOT_NOT_STOPPED while the bot may still trade
-	//     (deploying, running, paused, stopping). Shortly after the bot reads
-	//     STOPPED, while its access is still being ended, an API-key call can
-	//     still get BOT_NOT_STOPPED: retry with the same key and the same
-	//     idempotency key after a short backoff. NOTHING_TO_RETURN when the
-	//     subaccount has no available balance, or the return under the key ended
-	//     with nothing moved.
+	//     (deploying, running, paused, stopping). Retry once it reads STOPPED.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT when the key names another bot's
 	//     return.
 	//   - NOT_FOUND: BOT_NOT_FOUND when the caller has no such bot.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant RETURN_STRATEGY_BOT_FUNDS or the key is scoped to a
 	//     subaccount; AUTH_SESSION_KIND_NOT_ALLOWED for a connected app's session.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE when the return can't be decided yet;
-	//     retry with the same key.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE when the receipt could not be
+	//     recorded or read. Retry with the same idempotency key.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ReturnBotFunds(context.Context, *connect.Request[v1.ReturnBotFundsRequest]) (*connect.Response[v1.ReturnBotFundsResponse], error)
 	// GetBotFundsReturn reads one of the caller's returns of a stopped bot's
 	// funds: by the return ID ReturnBotFunds answered, or, by bot ID, the
-	// bot's latest return, the one requested last.
+	// bot's latest return that has started, the one requested last. By bot ID,
+	// a return that hasn't started yet, or that ended with nothing to return
+	// before it started, is skipped.
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: neither or both of return_id and bot_id are set.
@@ -1754,6 +1819,41 @@ type StrategiesServiceHandler interface {
 	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	StopBot(context.Context, *connect.Request[v1.StopBotRequest]) (*connect.Response[v1.StopBotResponse], error)
+	// ResumeBot runs a PAUSED bot again: it goes on with its state, its
+	// orders and its price levels, as they stood when it paused, on the
+	// version, limits and funds its owner approved when deploying it; its start
+	// handler isn't called again. A bot pauses for the reason pause_reason
+	// gives, and resuming tells the service the owner has checked what that
+	// reason asks. The resume is recorded before the call answers; the bot
+	// reads PAUSED until its resumption has been reported to the service, then
+	// RUNNING. Calling again for the same pause, under any key, returns the
+	// resume already recorded and resumes nothing more. A resume ends only the
+	// pause the bot read when it was called: if the bot paused again before it
+	// took the resume, for another reason or its own once more, it stays
+	// PAUSED with the new reason, and the owner resumes it again. A stop
+	// recorded after a resume stands. Resuming takes no MFA.
+	//
+	// Who may resume: the bot's owner only, with a session or an API key
+	// scoped to the main account whose policy grants RESUME_STRATEGY_BOTS. A
+	// member of the bot's subaccount, of any role, is refused as if the bot
+	// didn't exist; an API key scoped to a subaccount, the bot's own included,
+	// is refused.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request.
+	//   - NOT_FOUND: BOT_NOT_FOUND, also for a bot the caller doesn't own.
+	//   - FAILED_PRECONDITION: BOT_NOT_PAUSED while the bot is deploying or
+	//     running, a pause not yet reported to the service included;
+	//     BOT_ALREADY_STOPPING while it is being stopped; BOT_NOT_RUNNING once it
+	//     has stopped.
+	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant RESUME_STRATEGY_BOTS or the key is scoped to a
+	//     subaccount; AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app
+	//     holds on the user's behalf.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	ResumeBot(context.Context, *connect.Request[v1.ResumeBotRequest]) (*connect.Response[v1.ResumeBotResponse], error)
 	// PublishStrategyVersion publishes one version of one of the caller's
 	// strategies as the strategy's community listing, with its title,
 	// description and types: its code, manifest and settings form become
@@ -2078,6 +2178,13 @@ func NewStrategiesServiceHandler(svc StrategiesServiceHandler, opts ...connect.H
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
+	strategiesServiceResumeBotHandler := connect.NewUnaryHandler(
+		StrategiesServiceResumeBotProcedure,
+		svc.ResumeBot,
+		connect.WithSchema(strategiesServiceMethods.ByName("ResumeBot")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	strategiesServicePublishStrategyVersionHandler := connect.NewUnaryHandler(
 		StrategiesServicePublishStrategyVersionProcedure,
 		svc.PublishStrategyVersion,
@@ -2182,6 +2289,8 @@ func NewStrategiesServiceHandler(svc StrategiesServiceHandler, opts ...connect.H
 			strategiesServiceGetBotFundsReturnHandler.ServeHTTP(w, r)
 		case StrategiesServiceStopBotProcedure:
 			strategiesServiceStopBotHandler.ServeHTTP(w, r)
+		case StrategiesServiceResumeBotProcedure:
+			strategiesServiceResumeBotHandler.ServeHTTP(w, r)
 		case StrategiesServicePublishStrategyVersionProcedure:
 			strategiesServicePublishStrategyVersionHandler.ServeHTTP(w, r)
 		case StrategiesServiceUnpublishStrategyProcedure:
@@ -2321,6 +2430,10 @@ func (UnimplementedStrategiesServiceHandler) GetBotFundsReturn(context.Context, 
 
 func (UnimplementedStrategiesServiceHandler) StopBot(context.Context, *connect.Request[v1.StopBotRequest]) (*connect.Response[v1.StopBotResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.StopBot is not implemented"))
+}
+
+func (UnimplementedStrategiesServiceHandler) ResumeBot(context.Context, *connect.Request[v1.ResumeBotRequest]) (*connect.Response[v1.ResumeBotResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.ResumeBot is not implemented"))
 }
 
 func (UnimplementedStrategiesServiceHandler) PublishStrategyVersion(context.Context, *connect.Request[v1.PublishStrategyVersionRequest]) (*connect.Response[v1.PublishStrategyVersionResponse], error) {

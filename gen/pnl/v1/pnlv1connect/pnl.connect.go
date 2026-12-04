@@ -67,9 +67,10 @@ type ProfitAndLossServiceClient interface {
 	// ratio of its closed days.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: the window or subaccount is invalid.
-	// - PERMISSION_DENIED, NOT_FOUND: the account cannot be read.
-	// - UNAVAILABLE: retry the same request.
+	//   - INVALID_ARGUMENT: the period selector is missing, the UTC interval
+	//     has invalid boundaries, or the window or subaccount is invalid.
+	//   - PERMISSION_DENIED, NOT_FOUND: the account cannot be read.
+	//   - UNAVAILABLE: retry the same request.
 	GetTradingStatistics(context.Context, *connect.Request[v1.GetTradingStatisticsRequest]) (*connect.Response[v1.GetTradingStatisticsResponse], error)
 }
 
@@ -153,9 +154,10 @@ type ProfitAndLossServiceHandler interface {
 	// ratio of its closed days.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: the window or subaccount is invalid.
-	// - PERMISSION_DENIED, NOT_FOUND: the account cannot be read.
-	// - UNAVAILABLE: retry the same request.
+	//   - INVALID_ARGUMENT: the period selector is missing, the UTC interval
+	//     has invalid boundaries, or the window or subaccount is invalid.
+	//   - PERMISSION_DENIED, NOT_FOUND: the account cannot be read.
+	//   - UNAVAILABLE: retry the same request.
 	GetTradingStatistics(context.Context, *connect.Request[v1.GetTradingStatisticsRequest]) (*connect.Response[v1.GetTradingStatisticsResponse], error)
 }
 

@@ -152,6 +152,61 @@ func (ReferralCodeAvailability) EnumDescriptor() ([]byte, []int) {
 	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{1}
 }
 
+// PartnerApplicationKind is the program a partner application is for.
+type PartnerApplicationKind int32
+
+const (
+	// No kind; never returned.
+	PartnerApplicationKind_APPLICATION_KIND_UNSPECIFIED PartnerApplicationKind = 0
+	// The affiliate program: a referral partner with a referral code, applied
+	// for with EnrollReferralPartner.
+	PartnerApplicationKind_APPLICATION_AFFILIATE PartnerApplicationKind = 1
+	// A business partnership, applied for with SubmitPartnershipApplication.
+	// It creates no referral partner and no referral code.
+	PartnerApplicationKind_APPLICATION_PARTNERSHIP PartnerApplicationKind = 2
+)
+
+// Enum value maps for PartnerApplicationKind.
+var (
+	PartnerApplicationKind_name = map[int32]string{
+		0: "APPLICATION_KIND_UNSPECIFIED",
+		1: "APPLICATION_AFFILIATE",
+		2: "APPLICATION_PARTNERSHIP",
+	}
+	PartnerApplicationKind_value = map[string]int32{
+		"APPLICATION_KIND_UNSPECIFIED": 0,
+		"APPLICATION_AFFILIATE":        1,
+		"APPLICATION_PARTNERSHIP":      2,
+	}
+)
+
+func (x PartnerApplicationKind) Enum() *PartnerApplicationKind {
+	p := new(PartnerApplicationKind)
+	*p = x
+	return p
+}
+
+func (x PartnerApplicationKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PartnerApplicationKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_swap_quickswap_v1_quickswap_referral_proto_enumTypes[2].Descriptor()
+}
+
+func (PartnerApplicationKind) Type() protoreflect.EnumType {
+	return &file_swap_quickswap_v1_quickswap_referral_proto_enumTypes[2]
+}
+
+func (x PartnerApplicationKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PartnerApplicationKind.Descriptor instead.
+func (PartnerApplicationKind) EnumDescriptor() ([]byte, []int) {
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{2}
+}
+
 // ReferralCommissionBasis is what a referral commission is a share of.
 type ReferralCommissionBasis int32
 
@@ -186,11 +241,11 @@ func (x ReferralCommissionBasis) String() string {
 }
 
 func (ReferralCommissionBasis) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_referral_proto_enumTypes[2].Descriptor()
+	return file_swap_quickswap_v1_quickswap_referral_proto_enumTypes[3].Descriptor()
 }
 
 func (ReferralCommissionBasis) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_referral_proto_enumTypes[2]
+	return &file_swap_quickswap_v1_quickswap_referral_proto_enumTypes[3]
 }
 
 func (x ReferralCommissionBasis) Number() protoreflect.EnumNumber {
@@ -199,7 +254,7 @@ func (x ReferralCommissionBasis) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReferralCommissionBasis.Descriptor instead.
 func (ReferralCommissionBasis) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{2}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{3}
 }
 
 // ReferralRates are the referral rates of one route category, in whole basis
@@ -448,7 +503,161 @@ func (x *ReferralPartner) GetCodeChangesRemaining() uint32 {
 	return 0
 }
 
-// EnrollReferralPartnerRequest applies to become a referral partner.
+// PartnerApplicationAnswer is one question of an application form and the
+// applicant's answer, as the form showed and collected them. Leading and
+// trailing spaces are removed from both; at least one other character must
+// remain in each.
+type PartnerApplicationAnswer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The question, at most 100 characters.
+	Label string `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	// The answer, at most 2000 characters. Several choices or links go in one
+	// answer, for example separated by commas or new lines.
+	Value         string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PartnerApplicationAnswer) Reset() {
+	*x = PartnerApplicationAnswer{}
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PartnerApplicationAnswer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PartnerApplicationAnswer) ProtoMessage() {}
+
+func (x *PartnerApplicationAnswer) ProtoReflect() protoreflect.Message {
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PartnerApplicationAnswer.ProtoReflect.Descriptor instead.
+func (*PartnerApplicationAnswer) Descriptor() ([]byte, []int) {
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *PartnerApplicationAnswer) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *PartnerApplicationAnswer) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+// PartnerApplication is an account's application to a partner program.
+// Polyester reviews every application. An account has at most one, for one
+// program.
+type PartnerApplication struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Program applied for.
+	Kind PartnerApplicationKind `protobuf:"varint,1,opt,name=kind,proto3,enum=swap.quickswap.v1.PartnerApplicationKind" json:"kind,omitempty"`
+	// Applicant's name: the referral partner's display name for an affiliate.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Email address Polyester answers the application at.
+	Email string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	// Telegram or Discord handles to reach the applicant; empty when none was
+	// given.
+	Contact string `protobuf:"bytes,4,opt,name=contact,proto3" json:"contact,omitempty"`
+	// The other answers, in the form's order.
+	Answers []*PartnerApplicationAnswer `protobuf:"bytes,5,rep,name=answers,proto3" json:"answers,omitempty"`
+	// When the application was submitted.
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PartnerApplication) Reset() {
+	*x = PartnerApplication{}
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PartnerApplication) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PartnerApplication) ProtoMessage() {}
+
+func (x *PartnerApplication) ProtoReflect() protoreflect.Message {
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PartnerApplication.ProtoReflect.Descriptor instead.
+func (*PartnerApplication) Descriptor() ([]byte, []int) {
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PartnerApplication) GetKind() PartnerApplicationKind {
+	if x != nil {
+		return x.Kind
+	}
+	return PartnerApplicationKind_APPLICATION_KIND_UNSPECIFIED
+}
+
+func (x *PartnerApplication) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PartnerApplication) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *PartnerApplication) GetContact() string {
+	if x != nil {
+		return x.Contact
+	}
+	return ""
+}
+
+func (x *PartnerApplication) GetAnswers() []*PartnerApplicationAnswer {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
+func (x *PartnerApplication) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+// EnrollReferralPartnerRequest applies to become a referral partner: an
+// affiliate application.
 type EnrollReferralPartnerRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public sub-account ID of an active sub-account the caller owns, to be
@@ -457,14 +666,22 @@ type EnrollReferralPartnerRequest struct {
 	EarningsSubaccountId uint64 `protobuf:"fixed64,1,opt,name=earnings_subaccount_id,json=earningsSubaccountId,proto3" json:"earnings_subaccount_id,omitempty"`
 	// Name shown for the partner, at most 64 characters. Leading and trailing
 	// spaces are removed; at least one other character must remain.
-	DisplayName   string `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	DisplayName string `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// Email address Polyester answers the application at, at most 254
+	// characters; required.
+	Email string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	// Telegram or Discord handles to reach the applicant, at most 128
+	// characters; optional.
+	Contact string `protobuf:"bytes,4,opt,name=contact,proto3" json:"contact,omitempty"`
+	// The form's other questions and answers, in its order, at most 20.
+	Answers       []*PartnerApplicationAnswer `protobuf:"bytes,5,rep,name=answers,proto3" json:"answers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EnrollReferralPartnerRequest) Reset() {
 	*x = EnrollReferralPartnerRequest{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[3]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -476,7 +693,7 @@ func (x *EnrollReferralPartnerRequest) String() string {
 func (*EnrollReferralPartnerRequest) ProtoMessage() {}
 
 func (x *EnrollReferralPartnerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[3]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -489,7 +706,7 @@ func (x *EnrollReferralPartnerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrollReferralPartnerRequest.ProtoReflect.Descriptor instead.
 func (*EnrollReferralPartnerRequest) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{3}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *EnrollReferralPartnerRequest) GetEarningsSubaccountId() uint64 {
@@ -506,6 +723,27 @@ func (x *EnrollReferralPartnerRequest) GetDisplayName() string {
 	return ""
 }
 
+func (x *EnrollReferralPartnerRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *EnrollReferralPartnerRequest) GetContact() string {
+	if x != nil {
+		return x.Contact
+	}
+	return ""
+}
+
+func (x *EnrollReferralPartnerRequest) GetAnswers() []*PartnerApplicationAnswer {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
 // EnrollReferralPartnerResponse returns the new partner, pending review, with
 // a random 8-character code.
 type EnrollReferralPartnerResponse struct {
@@ -518,7 +756,7 @@ type EnrollReferralPartnerResponse struct {
 
 func (x *EnrollReferralPartnerResponse) Reset() {
 	*x = EnrollReferralPartnerResponse{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[4]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -530,7 +768,7 @@ func (x *EnrollReferralPartnerResponse) String() string {
 func (*EnrollReferralPartnerResponse) ProtoMessage() {}
 
 func (x *EnrollReferralPartnerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[4]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -543,12 +781,134 @@ func (x *EnrollReferralPartnerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrollReferralPartnerResponse.ProtoReflect.Descriptor instead.
 func (*EnrollReferralPartnerResponse) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{4}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *EnrollReferralPartnerResponse) GetPartner() *ReferralPartner {
 	if x != nil {
 		return x.Partner
+	}
+	return nil
+}
+
+// SubmitPartnershipApplicationRequest applies for a business partnership.
+type SubmitPartnershipApplicationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Applicant's full name, at most 64 characters. Leading and trailing
+	// spaces are removed; at least one other character must remain.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Email address Polyester answers the application at, at most 254
+	// characters; required.
+	Email string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	// Telegram or Discord handles to reach the applicant, at most 128
+	// characters; optional.
+	Contact string `protobuf:"bytes,3,opt,name=contact,proto3" json:"contact,omitempty"`
+	// The form's other questions and answers, in its order, at most 20.
+	Answers       []*PartnerApplicationAnswer `protobuf:"bytes,4,rep,name=answers,proto3" json:"answers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitPartnershipApplicationRequest) Reset() {
+	*x = SubmitPartnershipApplicationRequest{}
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitPartnershipApplicationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitPartnershipApplicationRequest) ProtoMessage() {}
+
+func (x *SubmitPartnershipApplicationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitPartnershipApplicationRequest.ProtoReflect.Descriptor instead.
+func (*SubmitPartnershipApplicationRequest) Descriptor() ([]byte, []int) {
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SubmitPartnershipApplicationRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SubmitPartnershipApplicationRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *SubmitPartnershipApplicationRequest) GetContact() string {
+	if x != nil {
+		return x.Contact
+	}
+	return ""
+}
+
+func (x *SubmitPartnershipApplicationRequest) GetAnswers() []*PartnerApplicationAnswer {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
+// SubmitPartnershipApplicationResponse returns the application.
+type SubmitPartnershipApplicationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The application.
+	Application   *PartnerApplication `protobuf:"bytes,1,opt,name=application,proto3" json:"application,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitPartnershipApplicationResponse) Reset() {
+	*x = SubmitPartnershipApplicationResponse{}
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitPartnershipApplicationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitPartnershipApplicationResponse) ProtoMessage() {}
+
+func (x *SubmitPartnershipApplicationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitPartnershipApplicationResponse.ProtoReflect.Descriptor instead.
+func (*SubmitPartnershipApplicationResponse) Descriptor() ([]byte, []int) {
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SubmitPartnershipApplicationResponse) GetApplication() *PartnerApplication {
+	if x != nil {
+		return x.Application
 	}
 	return nil
 }
@@ -562,7 +922,7 @@ type GetReferralPartnerRequest struct {
 
 func (x *GetReferralPartnerRequest) Reset() {
 	*x = GetReferralPartnerRequest{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[5]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -574,7 +934,7 @@ func (x *GetReferralPartnerRequest) String() string {
 func (*GetReferralPartnerRequest) ProtoMessage() {}
 
 func (x *GetReferralPartnerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[5]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -587,7 +947,7 @@ func (x *GetReferralPartnerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReferralPartnerRequest.ProtoReflect.Descriptor instead.
 func (*GetReferralPartnerRequest) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{5}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{9}
 }
 
 // GetReferralPartnerResponse returns the caller's partner record.
@@ -601,7 +961,7 @@ type GetReferralPartnerResponse struct {
 
 func (x *GetReferralPartnerResponse) Reset() {
 	*x = GetReferralPartnerResponse{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[6]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -613,7 +973,7 @@ func (x *GetReferralPartnerResponse) String() string {
 func (*GetReferralPartnerResponse) ProtoMessage() {}
 
 func (x *GetReferralPartnerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[6]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -626,7 +986,7 @@ func (x *GetReferralPartnerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReferralPartnerResponse.ProtoReflect.Descriptor instead.
 func (*GetReferralPartnerResponse) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{6}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetReferralPartnerResponse) GetPartner() *ReferralPartner {
@@ -647,7 +1007,7 @@ type CheckReferralCodeRequest struct {
 
 func (x *CheckReferralCodeRequest) Reset() {
 	*x = CheckReferralCodeRequest{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[7]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -659,7 +1019,7 @@ func (x *CheckReferralCodeRequest) String() string {
 func (*CheckReferralCodeRequest) ProtoMessage() {}
 
 func (x *CheckReferralCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[7]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -672,7 +1032,7 @@ func (x *CheckReferralCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckReferralCodeRequest.ProtoReflect.Descriptor instead.
 func (*CheckReferralCodeRequest) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{7}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CheckReferralCodeRequest) GetCode() string {
@@ -696,7 +1056,7 @@ type CheckReferralCodeResponse struct {
 
 func (x *CheckReferralCodeResponse) Reset() {
 	*x = CheckReferralCodeResponse{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[8]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -708,7 +1068,7 @@ func (x *CheckReferralCodeResponse) String() string {
 func (*CheckReferralCodeResponse) ProtoMessage() {}
 
 func (x *CheckReferralCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[8]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -721,7 +1081,7 @@ func (x *CheckReferralCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckReferralCodeResponse.ProtoReflect.Descriptor instead.
 func (*CheckReferralCodeResponse) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{8}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CheckReferralCodeResponse) GetCode() string {
@@ -751,7 +1111,7 @@ type SetReferralCodeRequest struct {
 
 func (x *SetReferralCodeRequest) Reset() {
 	*x = SetReferralCodeRequest{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[9]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -763,7 +1123,7 @@ func (x *SetReferralCodeRequest) String() string {
 func (*SetReferralCodeRequest) ProtoMessage() {}
 
 func (x *SetReferralCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[9]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -776,7 +1136,7 @@ func (x *SetReferralCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReferralCodeRequest.ProtoReflect.Descriptor instead.
 func (*SetReferralCodeRequest) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{9}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetReferralCodeRequest) GetCode() string {
@@ -797,7 +1157,7 @@ type SetReferralCodeResponse struct {
 
 func (x *SetReferralCodeResponse) Reset() {
 	*x = SetReferralCodeResponse{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[10]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -809,7 +1169,7 @@ func (x *SetReferralCodeResponse) String() string {
 func (*SetReferralCodeResponse) ProtoMessage() {}
 
 func (x *SetReferralCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[10]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -822,7 +1182,7 @@ func (x *SetReferralCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReferralCodeResponse.ProtoReflect.Descriptor instead.
 func (*SetReferralCodeResponse) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{10}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetReferralCodeResponse) GetPartner() *ReferralPartner {
@@ -846,7 +1206,7 @@ type ReferralCommission struct {
 
 func (x *ReferralCommission) Reset() {
 	*x = ReferralCommission{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[11]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -858,7 +1218,7 @@ func (x *ReferralCommission) String() string {
 func (*ReferralCommission) ProtoMessage() {}
 
 func (x *ReferralCommission) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[11]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -871,7 +1231,7 @@ func (x *ReferralCommission) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferralCommission.ProtoReflect.Descriptor instead.
 func (*ReferralCommission) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{11}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReferralCommission) GetAssetId() uint32 {
@@ -905,7 +1265,7 @@ type ReferralCredit struct {
 
 func (x *ReferralCredit) Reset() {
 	*x = ReferralCredit{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[12]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +1277,7 @@ func (x *ReferralCredit) String() string {
 func (*ReferralCredit) ProtoMessage() {}
 
 func (x *ReferralCredit) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[12]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +1290,7 @@ func (x *ReferralCredit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferralCredit.ProtoReflect.Descriptor instead.
 func (*ReferralCredit) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{12}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ReferralCredit) GetAssetId() uint32 {
@@ -1012,7 +1372,7 @@ type ReferredQuickSwap struct {
 
 func (x *ReferredQuickSwap) Reset() {
 	*x = ReferredQuickSwap{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[13]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1024,7 +1384,7 @@ func (x *ReferredQuickSwap) String() string {
 func (*ReferredQuickSwap) ProtoMessage() {}
 
 func (x *ReferredQuickSwap) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[13]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1037,7 +1397,7 @@ func (x *ReferredQuickSwap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferredQuickSwap.ProtoReflect.Descriptor instead.
 func (*ReferredQuickSwap) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{13}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReferredQuickSwap) GetSwapId() uint64 {
@@ -1162,7 +1522,7 @@ type ReferralCommissionValue struct {
 
 func (x *ReferralCommissionValue) Reset() {
 	*x = ReferralCommissionValue{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[14]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1174,7 +1534,7 @@ func (x *ReferralCommissionValue) String() string {
 func (*ReferralCommissionValue) ProtoMessage() {}
 
 func (x *ReferralCommissionValue) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[14]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1187,7 +1547,7 @@ func (x *ReferralCommissionValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferralCommissionValue.ProtoReflect.Descriptor instead.
 func (*ReferralCommissionValue) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{14}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReferralCommissionValue) GetUsd() string {
@@ -1238,7 +1598,7 @@ type ReferralBreakdown struct {
 
 func (x *ReferralBreakdown) Reset() {
 	*x = ReferralBreakdown{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[15]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1250,7 +1610,7 @@ func (x *ReferralBreakdown) String() string {
 func (*ReferralBreakdown) ProtoMessage() {}
 
 func (x *ReferralBreakdown) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[15]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1263,7 +1623,7 @@ func (x *ReferralBreakdown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferralBreakdown.ProtoReflect.Descriptor instead.
 func (*ReferralBreakdown) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{15}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ReferralBreakdown) GetBaseFeeBps() uint32 {
@@ -1347,7 +1707,7 @@ type ListReferredQuickSwapsRequest struct {
 
 func (x *ListReferredQuickSwapsRequest) Reset() {
 	*x = ListReferredQuickSwapsRequest{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[16]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1359,7 +1719,7 @@ func (x *ListReferredQuickSwapsRequest) String() string {
 func (*ListReferredQuickSwapsRequest) ProtoMessage() {}
 
 func (x *ListReferredQuickSwapsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[16]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1372,7 +1732,7 @@ func (x *ListReferredQuickSwapsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReferredQuickSwapsRequest.ProtoReflect.Descriptor instead.
 func (*ListReferredQuickSwapsRequest) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{16}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListReferredQuickSwapsRequest) GetStartTime() *timestamppb.Timestamp {
@@ -1427,7 +1787,7 @@ type ListReferredQuickSwapsResponse struct {
 
 func (x *ListReferredQuickSwapsResponse) Reset() {
 	*x = ListReferredQuickSwapsResponse{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[17]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1439,7 +1799,7 @@ func (x *ListReferredQuickSwapsResponse) String() string {
 func (*ListReferredQuickSwapsResponse) ProtoMessage() {}
 
 func (x *ListReferredQuickSwapsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[17]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1452,7 +1812,7 @@ func (x *ListReferredQuickSwapsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReferredQuickSwapsResponse.ProtoReflect.Descriptor instead.
 func (*ListReferredQuickSwapsResponse) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{17}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListReferredQuickSwapsResponse) GetQuickSwaps() []*ReferredQuickSwap {
@@ -1480,7 +1840,7 @@ type GetReferredQuickSwapRequest struct {
 
 func (x *GetReferredQuickSwapRequest) Reset() {
 	*x = GetReferredQuickSwapRequest{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[18]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1492,7 +1852,7 @@ func (x *GetReferredQuickSwapRequest) String() string {
 func (*GetReferredQuickSwapRequest) ProtoMessage() {}
 
 func (x *GetReferredQuickSwapRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[18]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1505,7 +1865,7 @@ func (x *GetReferredQuickSwapRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReferredQuickSwapRequest.ProtoReflect.Descriptor instead.
 func (*GetReferredQuickSwapRequest) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{18}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetReferredQuickSwapRequest) GetSwapId() uint64 {
@@ -1529,7 +1889,7 @@ type GetReferredQuickSwapResponse struct {
 
 func (x *GetReferredQuickSwapResponse) Reset() {
 	*x = GetReferredQuickSwapResponse{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[19]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1541,7 +1901,7 @@ func (x *GetReferredQuickSwapResponse) String() string {
 func (*GetReferredQuickSwapResponse) ProtoMessage() {}
 
 func (x *GetReferredQuickSwapResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[19]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1554,7 +1914,7 @@ func (x *GetReferredQuickSwapResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReferredQuickSwapResponse.ProtoReflect.Descriptor instead.
 func (*GetReferredQuickSwapResponse) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{19}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetReferredQuickSwapResponse) GetQuickSwap() *ReferredQuickSwap {
@@ -1596,7 +1956,7 @@ type ListReferralLedgerRequest struct {
 
 func (x *ListReferralLedgerRequest) Reset() {
 	*x = ListReferralLedgerRequest{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[20]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1608,7 +1968,7 @@ func (x *ListReferralLedgerRequest) String() string {
 func (*ListReferralLedgerRequest) ProtoMessage() {}
 
 func (x *ListReferralLedgerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[20]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1621,7 +1981,7 @@ func (x *ListReferralLedgerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReferralLedgerRequest.ProtoReflect.Descriptor instead.
 func (*ListReferralLedgerRequest) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{20}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListReferralLedgerRequest) GetStartTime() *timestamppb.Timestamp {
@@ -1677,7 +2037,7 @@ type ListReferralLedgerResponse struct {
 
 func (x *ListReferralLedgerResponse) Reset() {
 	*x = ListReferralLedgerResponse{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[21]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1689,7 +2049,7 @@ func (x *ListReferralLedgerResponse) String() string {
 func (*ListReferralLedgerResponse) ProtoMessage() {}
 
 func (x *ListReferralLedgerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[21]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1702,7 +2062,7 @@ func (x *ListReferralLedgerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReferralLedgerResponse.ProtoReflect.Descriptor instead.
 func (*ListReferralLedgerResponse) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{21}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListReferralLedgerResponse) GetEntries() []*VaultLedgerEntry {
@@ -1768,7 +2128,7 @@ type GetReferralStatsRequest struct {
 
 func (x *GetReferralStatsRequest) Reset() {
 	*x = GetReferralStatsRequest{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[22]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1780,7 +2140,7 @@ func (x *GetReferralStatsRequest) String() string {
 func (*GetReferralStatsRequest) ProtoMessage() {}
 
 func (x *GetReferralStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[22]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1793,7 +2153,7 @@ func (x *GetReferralStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReferralStatsRequest.ProtoReflect.Descriptor instead.
 func (*GetReferralStatsRequest) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{22}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetReferralStatsRequest) GetGroupBy() StatsPeriod {
@@ -1914,7 +2274,7 @@ type GetReferralStatsResponse struct {
 
 func (x *GetReferralStatsResponse) Reset() {
 	*x = GetReferralStatsResponse{}
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[23]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1926,7 +2286,7 @@ func (x *GetReferralStatsResponse) String() string {
 func (*GetReferralStatsResponse) ProtoMessage() {}
 
 func (x *GetReferralStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[23]
+	mi := &file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1939,7 +2299,7 @@ func (x *GetReferralStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReferralStatsResponse.ProtoReflect.Descriptor instead.
 func (*GetReferralStatsResponse) Descriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{23}
+	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetReferralStatsResponse) GetStats() *GetBrokerStatsResponse {
@@ -1974,12 +2334,36 @@ const file_swap_quickswap_v1_quickswap_referral_proto_rawDesc = "" +
 	"\aprogram\x18\a \x01(\v2\".swap.quickswap.v1.ReferralProgramR\aprogram\x129\n" +
 	"\n" +
 	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x124\n" +
-	"\x16code_changes_remaining\x18\t \x01(\rR\x14codeChangesRemaining\"\x96\x01\n" +
+	"\x16code_changes_remaining\x18\t \x01(\rR\x14codeChangesRemaining\"]\n" +
+	"\x18PartnerApplicationAnswer\x12\x1f\n" +
+	"\x05label\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18dR\x05label\x12 \n" +
+	"\x05value\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\xd0\x0fR\x05value\"\x99\x02\n" +
+	"\x12PartnerApplication\x12=\n" +
+	"\x04kind\x18\x01 \x01(\x0e2).swap.quickswap.v1.PartnerApplicationKindR\x04kind\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\x12\x18\n" +
+	"\acontact\x18\x04 \x01(\tR\acontact\x12E\n" +
+	"\aanswers\x18\x05 \x03(\v2+.swap.quickswap.v1.PartnerApplicationAnswerR\aanswers\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xb0\x02\n" +
 	"\x1cEnrollReferralPartnerRequest\x12H\n" +
 	"\x16earnings_subaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\x14earningsSubaccountId\x12,\n" +
-	"\fdisplay_name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\vdisplayName\"]\n" +
+	"\fdisplay_name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\vdisplayName\x12#\n" +
+	"\x05email\x18\x03 \x01(\tB\r\xbaH\n" +
+	"\xc8\x01\x01r\x05\x18\xfe\x01`\x01R\x05email\x12\"\n" +
+	"\acontact\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\acontact\x12O\n" +
+	"\aanswers\x18\x05 \x03(\v2+.swap.quickswap.v1.PartnerApplicationAnswerB\b\xbaH\x05\x92\x01\x02\x10\x14R\aanswers\"]\n" +
 	"\x1dEnrollReferralPartnerResponse\x12<\n" +
-	"\apartner\x18\x01 \x01(\v2\".swap.quickswap.v1.ReferralPartnerR\apartner\"\x1b\n" +
+	"\apartner\x18\x01 \x01(\v2\".swap.quickswap.v1.ReferralPartnerR\apartner\"\xde\x01\n" +
+	"#SubmitPartnershipApplicationRequest\x12\x1d\n" +
+	"\x04name\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04name\x12#\n" +
+	"\x05email\x18\x02 \x01(\tB\r\xbaH\n" +
+	"\xc8\x01\x01r\x05\x18\xfe\x01`\x01R\x05email\x12\"\n" +
+	"\acontact\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\acontact\x12O\n" +
+	"\aanswers\x18\x04 \x03(\v2+.swap.quickswap.v1.PartnerApplicationAnswerB\b\xbaH\x05\x92\x01\x02\x10\x14R\aanswers\"o\n" +
+	"$SubmitPartnershipApplicationResponse\x12G\n" +
+	"\vapplication\x18\x01 \x01(\v2%.swap.quickswap.v1.PartnerApplicationR\vapplication\"\x1b\n" +
 	"\x19GetReferralPartnerRequest\"Z\n" +
 	"\x1aGetReferralPartnerResponse\x12<\n" +
 	"\apartner\x18\x01 \x01(\v2\".swap.quickswap.v1.ReferralPartnerR\apartner\"7\n" +
@@ -2094,13 +2478,19 @@ const file_swap_quickswap_v1_quickswap_referral_proto_rawDesc = "" +
 	"\n" +
 	"CODE_TAKEN\x10\x03\x12\x11\n" +
 	"\rCODE_RESERVED\x10\x04\x12\x10\n" +
-	"\fCODE_INVALID\x10\x05*Q\n" +
+	"\fCODE_INVALID\x10\x05*r\n" +
+	"\x16PartnerApplicationKind\x12 \n" +
+	"\x1cAPPLICATION_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15APPLICATION_AFFILIATE\x10\x01\x12\x1b\n" +
+	"\x17APPLICATION_PARTNERSHIP\x10\x02*Q\n" +
 	"\x17ReferralCommissionBasis\x12 \n" +
 	"\x1cCOMMISSION_BASIS_UNSPECIFIED\x10\x00\x12\x14\n" +
-	"\x10PRE_DISCOUNT_FEE\x10\x012\xc3\x14\n" +
-	"\x18QuickSwapReferralService\x12\xcb\x02\n" +
-	"\x15EnrollReferralPartner\x12/.swap.quickswap.v1.EnrollReferralPartnerRequest\x1a0.swap.quickswap.v1.EnrollReferralPartnerResponse\"\xce\x01\xbaG~\n" +
-	"\x12QuickSwap Referral\x12\x17Enroll referral partner\x1aOApply to become a referral partner, paid into one of the caller's sub-accounts.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x18EARNINGS_ACCOUNT_INVALID\xaa\xb5\x18\x17REFERRAL_PARTNER_EXISTS\x12\x9c\x02\n" +
+	"\x10PRE_DISCOUNT_FEE\x10\x012\xb9\x17\n" +
+	"\x18QuickSwapReferralService\x12\xe9\x02\n" +
+	"\x15EnrollReferralPartner\x12/.swap.quickswap.v1.EnrollReferralPartnerRequest\x1a0.swap.quickswap.v1.EnrollReferralPartnerResponse\"\xec\x01\xbaG~\n" +
+	"\x12QuickSwap Referral\x12\x17Enroll referral partner\x1aOApply to become a referral partner, paid into one of the caller's sub-accounts.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x18EARNINGS_ACCOUNT_INVALID\xaa\xb5\x18\x1aPARTNER_APPLICATION_EXISTS\xaa\xb5\x18\x17REFERRAL_PARTNER_EXISTS\x12\xd5\x02\n" +
+	"\x1cSubmitPartnershipApplication\x126.swap.quickswap.v1.SubmitPartnershipApplicationRequest\x1a7.swap.quickswap.v1.SubmitPartnershipApplicationResponse\"\xc3\x01\xbaG\x8b\x01\n" +
+	"\x12QuickSwap Referral\x12\x1eSubmit partnership application\x1aUApply for a business partnership with Polyester, with the application form's answers.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aPARTNER_APPLICATION_EXISTS\x12\x9c\x02\n" +
 	"\x12GetReferralPartner\x12,.swap.quickswap.v1.GetReferralPartnerRequest\x1a-.swap.quickswap.v1.GetReferralPartnerResponse\"\xa8\x01\xbaGq\n" +
 	"\x12QuickSwap Referral\x12\x14Get referral partner\x1aEGet the caller's referral partner record, rates, code and share link.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\x85\x02\n" +
 	"\x11CheckReferralCode\x12+.swap.quickswap.v1.CheckReferralCodeRequest\x1a,.swap.quickswap.v1.CheckReferralCodeResponse\"\x94\x01\xbaG]\n" +
@@ -2129,107 +2519,120 @@ func file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP() []byte {
 	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescData
 }
 
-var file_swap_quickswap_v1_quickswap_referral_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_swap_quickswap_v1_quickswap_referral_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_swap_quickswap_v1_quickswap_referral_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_swap_quickswap_v1_quickswap_referral_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_swap_quickswap_v1_quickswap_referral_proto_goTypes = []any{
-	(ReferralPartnerStatus)(0),             // 0: swap.quickswap.v1.ReferralPartnerStatus
-	(ReferralCodeAvailability)(0),          // 1: swap.quickswap.v1.ReferralCodeAvailability
-	(ReferralCommissionBasis)(0),           // 2: swap.quickswap.v1.ReferralCommissionBasis
-	(*ReferralRates)(nil),                  // 3: swap.quickswap.v1.ReferralRates
-	(*ReferralProgram)(nil),                // 4: swap.quickswap.v1.ReferralProgram
-	(*ReferralPartner)(nil),                // 5: swap.quickswap.v1.ReferralPartner
-	(*EnrollReferralPartnerRequest)(nil),   // 6: swap.quickswap.v1.EnrollReferralPartnerRequest
-	(*EnrollReferralPartnerResponse)(nil),  // 7: swap.quickswap.v1.EnrollReferralPartnerResponse
-	(*GetReferralPartnerRequest)(nil),      // 8: swap.quickswap.v1.GetReferralPartnerRequest
-	(*GetReferralPartnerResponse)(nil),     // 9: swap.quickswap.v1.GetReferralPartnerResponse
-	(*CheckReferralCodeRequest)(nil),       // 10: swap.quickswap.v1.CheckReferralCodeRequest
-	(*CheckReferralCodeResponse)(nil),      // 11: swap.quickswap.v1.CheckReferralCodeResponse
-	(*SetReferralCodeRequest)(nil),         // 12: swap.quickswap.v1.SetReferralCodeRequest
-	(*SetReferralCodeResponse)(nil),        // 13: swap.quickswap.v1.SetReferralCodeResponse
-	(*ReferralCommission)(nil),             // 14: swap.quickswap.v1.ReferralCommission
-	(*ReferralCredit)(nil),                 // 15: swap.quickswap.v1.ReferralCredit
-	(*ReferredQuickSwap)(nil),              // 16: swap.quickswap.v1.ReferredQuickSwap
-	(*ReferralCommissionValue)(nil),        // 17: swap.quickswap.v1.ReferralCommissionValue
-	(*ReferralBreakdown)(nil),              // 18: swap.quickswap.v1.ReferralBreakdown
-	(*ListReferredQuickSwapsRequest)(nil),  // 19: swap.quickswap.v1.ListReferredQuickSwapsRequest
-	(*ListReferredQuickSwapsResponse)(nil), // 20: swap.quickswap.v1.ListReferredQuickSwapsResponse
-	(*GetReferredQuickSwapRequest)(nil),    // 21: swap.quickswap.v1.GetReferredQuickSwapRequest
-	(*GetReferredQuickSwapResponse)(nil),   // 22: swap.quickswap.v1.GetReferredQuickSwapResponse
-	(*ListReferralLedgerRequest)(nil),      // 23: swap.quickswap.v1.ListReferralLedgerRequest
-	(*ListReferralLedgerResponse)(nil),     // 24: swap.quickswap.v1.ListReferralLedgerResponse
-	(*GetReferralStatsRequest)(nil),        // 25: swap.quickswap.v1.GetReferralStatsRequest
-	(*GetReferralStatsResponse)(nil),       // 26: swap.quickswap.v1.GetReferralStatsResponse
-	(*timestamppb.Timestamp)(nil),          // 27: google.protobuf.Timestamp
-	(*TokenAmount)(nil),                    // 28: swap.quickswap.v1.TokenAmount
-	(QuickSwapStatus)(0),                   // 29: swap.quickswap.v1.QuickSwapStatus
-	(*VaultLedgerEntry)(nil),               // 30: swap.quickswap.v1.VaultLedgerEntry
-	(StatsPeriod)(0),                       // 31: swap.quickswap.v1.StatsPeriod
-	(StatsBreakdown)(0),                    // 32: swap.quickswap.v1.StatsBreakdown
-	(*StatsRoute)(nil),                     // 33: swap.quickswap.v1.StatsRoute
-	(*GetBrokerStatsResponse)(nil),         // 34: swap.quickswap.v1.GetBrokerStatsResponse
+	(ReferralPartnerStatus)(0),                   // 0: swap.quickswap.v1.ReferralPartnerStatus
+	(ReferralCodeAvailability)(0),                // 1: swap.quickswap.v1.ReferralCodeAvailability
+	(PartnerApplicationKind)(0),                  // 2: swap.quickswap.v1.PartnerApplicationKind
+	(ReferralCommissionBasis)(0),                 // 3: swap.quickswap.v1.ReferralCommissionBasis
+	(*ReferralRates)(nil),                        // 4: swap.quickswap.v1.ReferralRates
+	(*ReferralProgram)(nil),                      // 5: swap.quickswap.v1.ReferralProgram
+	(*ReferralPartner)(nil),                      // 6: swap.quickswap.v1.ReferralPartner
+	(*PartnerApplicationAnswer)(nil),             // 7: swap.quickswap.v1.PartnerApplicationAnswer
+	(*PartnerApplication)(nil),                   // 8: swap.quickswap.v1.PartnerApplication
+	(*EnrollReferralPartnerRequest)(nil),         // 9: swap.quickswap.v1.EnrollReferralPartnerRequest
+	(*EnrollReferralPartnerResponse)(nil),        // 10: swap.quickswap.v1.EnrollReferralPartnerResponse
+	(*SubmitPartnershipApplicationRequest)(nil),  // 11: swap.quickswap.v1.SubmitPartnershipApplicationRequest
+	(*SubmitPartnershipApplicationResponse)(nil), // 12: swap.quickswap.v1.SubmitPartnershipApplicationResponse
+	(*GetReferralPartnerRequest)(nil),            // 13: swap.quickswap.v1.GetReferralPartnerRequest
+	(*GetReferralPartnerResponse)(nil),           // 14: swap.quickswap.v1.GetReferralPartnerResponse
+	(*CheckReferralCodeRequest)(nil),             // 15: swap.quickswap.v1.CheckReferralCodeRequest
+	(*CheckReferralCodeResponse)(nil),            // 16: swap.quickswap.v1.CheckReferralCodeResponse
+	(*SetReferralCodeRequest)(nil),               // 17: swap.quickswap.v1.SetReferralCodeRequest
+	(*SetReferralCodeResponse)(nil),              // 18: swap.quickswap.v1.SetReferralCodeResponse
+	(*ReferralCommission)(nil),                   // 19: swap.quickswap.v1.ReferralCommission
+	(*ReferralCredit)(nil),                       // 20: swap.quickswap.v1.ReferralCredit
+	(*ReferredQuickSwap)(nil),                    // 21: swap.quickswap.v1.ReferredQuickSwap
+	(*ReferralCommissionValue)(nil),              // 22: swap.quickswap.v1.ReferralCommissionValue
+	(*ReferralBreakdown)(nil),                    // 23: swap.quickswap.v1.ReferralBreakdown
+	(*ListReferredQuickSwapsRequest)(nil),        // 24: swap.quickswap.v1.ListReferredQuickSwapsRequest
+	(*ListReferredQuickSwapsResponse)(nil),       // 25: swap.quickswap.v1.ListReferredQuickSwapsResponse
+	(*GetReferredQuickSwapRequest)(nil),          // 26: swap.quickswap.v1.GetReferredQuickSwapRequest
+	(*GetReferredQuickSwapResponse)(nil),         // 27: swap.quickswap.v1.GetReferredQuickSwapResponse
+	(*ListReferralLedgerRequest)(nil),            // 28: swap.quickswap.v1.ListReferralLedgerRequest
+	(*ListReferralLedgerResponse)(nil),           // 29: swap.quickswap.v1.ListReferralLedgerResponse
+	(*GetReferralStatsRequest)(nil),              // 30: swap.quickswap.v1.GetReferralStatsRequest
+	(*GetReferralStatsResponse)(nil),             // 31: swap.quickswap.v1.GetReferralStatsResponse
+	(*timestamppb.Timestamp)(nil),                // 32: google.protobuf.Timestamp
+	(*TokenAmount)(nil),                          // 33: swap.quickswap.v1.TokenAmount
+	(QuickSwapStatus)(0),                         // 34: swap.quickswap.v1.QuickSwapStatus
+	(*VaultLedgerEntry)(nil),                     // 35: swap.quickswap.v1.VaultLedgerEntry
+	(StatsPeriod)(0),                             // 36: swap.quickswap.v1.StatsPeriod
+	(StatsBreakdown)(0),                          // 37: swap.quickswap.v1.StatsBreakdown
+	(*StatsRoute)(nil),                           // 38: swap.quickswap.v1.StatsRoute
+	(*GetBrokerStatsResponse)(nil),               // 39: swap.quickswap.v1.GetBrokerStatsResponse
 }
 var file_swap_quickswap_v1_quickswap_referral_proto_depIdxs = []int32{
-	3,  // 0: swap.quickswap.v1.ReferralProgram.normal:type_name -> swap.quickswap.v1.ReferralRates
-	3,  // 1: swap.quickswap.v1.ReferralProgram.stablecoin:type_name -> swap.quickswap.v1.ReferralRates
-	3,  // 2: swap.quickswap.v1.ReferralProgram.bridging:type_name -> swap.quickswap.v1.ReferralRates
+	4,  // 0: swap.quickswap.v1.ReferralProgram.normal:type_name -> swap.quickswap.v1.ReferralRates
+	4,  // 1: swap.quickswap.v1.ReferralProgram.stablecoin:type_name -> swap.quickswap.v1.ReferralRates
+	4,  // 2: swap.quickswap.v1.ReferralProgram.bridging:type_name -> swap.quickswap.v1.ReferralRates
 	0,  // 3: swap.quickswap.v1.ReferralPartner.status:type_name -> swap.quickswap.v1.ReferralPartnerStatus
-	4,  // 4: swap.quickswap.v1.ReferralPartner.program:type_name -> swap.quickswap.v1.ReferralProgram
-	27, // 5: swap.quickswap.v1.ReferralPartner.created_at:type_name -> google.protobuf.Timestamp
-	5,  // 6: swap.quickswap.v1.EnrollReferralPartnerResponse.partner:type_name -> swap.quickswap.v1.ReferralPartner
-	5,  // 7: swap.quickswap.v1.GetReferralPartnerResponse.partner:type_name -> swap.quickswap.v1.ReferralPartner
-	1,  // 8: swap.quickswap.v1.CheckReferralCodeResponse.availability:type_name -> swap.quickswap.v1.ReferralCodeAvailability
-	5,  // 9: swap.quickswap.v1.SetReferralCodeResponse.partner:type_name -> swap.quickswap.v1.ReferralPartner
-	28, // 10: swap.quickswap.v1.ReferralCommission.amount:type_name -> swap.quickswap.v1.TokenAmount
-	28, // 11: swap.quickswap.v1.ReferralCredit.amount:type_name -> swap.quickswap.v1.TokenAmount
-	27, // 12: swap.quickswap.v1.ReferralCredit.accrued_at:type_name -> google.protobuf.Timestamp
-	29, // 13: swap.quickswap.v1.ReferredQuickSwap.status:type_name -> swap.quickswap.v1.QuickSwapStatus
-	27, // 14: swap.quickswap.v1.ReferredQuickSwap.created_at:type_name -> google.protobuf.Timestamp
-	27, // 15: swap.quickswap.v1.ReferredQuickSwap.terminal_at:type_name -> google.protobuf.Timestamp
-	28, // 16: swap.quickswap.v1.ReferredQuickSwap.quoted_source_amount:type_name -> swap.quickswap.v1.TokenAmount
-	28, // 17: swap.quickswap.v1.ReferredQuickSwap.quoted_destination_amount:type_name -> swap.quickswap.v1.TokenAmount
-	28, // 18: swap.quickswap.v1.ReferredQuickSwap.source_amount:type_name -> swap.quickswap.v1.TokenAmount
-	28, // 19: swap.quickswap.v1.ReferredQuickSwap.destination_amount:type_name -> swap.quickswap.v1.TokenAmount
-	14, // 20: swap.quickswap.v1.ReferredQuickSwap.commission:type_name -> swap.quickswap.v1.ReferralCommission
-	27, // 21: swap.quickswap.v1.ReferralCommissionValue.as_of:type_name -> google.protobuf.Timestamp
-	2,  // 22: swap.quickswap.v1.ReferralBreakdown.basis:type_name -> swap.quickswap.v1.ReferralCommissionBasis
-	15, // 23: swap.quickswap.v1.ReferralBreakdown.credited:type_name -> swap.quickswap.v1.ReferralCredit
-	17, // 24: swap.quickswap.v1.ReferralBreakdown.commission_value:type_name -> swap.quickswap.v1.ReferralCommissionValue
-	27, // 25: swap.quickswap.v1.ListReferredQuickSwapsRequest.start_time:type_name -> google.protobuf.Timestamp
-	27, // 26: swap.quickswap.v1.ListReferredQuickSwapsRequest.end_time:type_name -> google.protobuf.Timestamp
-	29, // 27: swap.quickswap.v1.ListReferredQuickSwapsRequest.statuses:type_name -> swap.quickswap.v1.QuickSwapStatus
-	16, // 28: swap.quickswap.v1.ListReferredQuickSwapsResponse.quick_swaps:type_name -> swap.quickswap.v1.ReferredQuickSwap
-	16, // 29: swap.quickswap.v1.GetReferredQuickSwapResponse.quick_swap:type_name -> swap.quickswap.v1.ReferredQuickSwap
-	18, // 30: swap.quickswap.v1.GetReferredQuickSwapResponse.breakdown:type_name -> swap.quickswap.v1.ReferralBreakdown
-	27, // 31: swap.quickswap.v1.ListReferralLedgerRequest.start_time:type_name -> google.protobuf.Timestamp
-	27, // 32: swap.quickswap.v1.ListReferralLedgerRequest.end_time:type_name -> google.protobuf.Timestamp
-	30, // 33: swap.quickswap.v1.ListReferralLedgerResponse.entries:type_name -> swap.quickswap.v1.VaultLedgerEntry
-	31, // 34: swap.quickswap.v1.GetReferralStatsRequest.group_by:type_name -> swap.quickswap.v1.StatsPeriod
-	27, // 35: swap.quickswap.v1.GetReferralStatsRequest.start_time:type_name -> google.protobuf.Timestamp
-	27, // 36: swap.quickswap.v1.GetReferralStatsRequest.end_time:type_name -> google.protobuf.Timestamp
-	32, // 37: swap.quickswap.v1.GetReferralStatsRequest.breakdown:type_name -> swap.quickswap.v1.StatsBreakdown
-	33, // 38: swap.quickswap.v1.GetReferralStatsRequest.route:type_name -> swap.quickswap.v1.StatsRoute
-	34, // 39: swap.quickswap.v1.GetReferralStatsResponse.stats:type_name -> swap.quickswap.v1.GetBrokerStatsResponse
-	6,  // 40: swap.quickswap.v1.QuickSwapReferralService.EnrollReferralPartner:input_type -> swap.quickswap.v1.EnrollReferralPartnerRequest
-	8,  // 41: swap.quickswap.v1.QuickSwapReferralService.GetReferralPartner:input_type -> swap.quickswap.v1.GetReferralPartnerRequest
-	10, // 42: swap.quickswap.v1.QuickSwapReferralService.CheckReferralCode:input_type -> swap.quickswap.v1.CheckReferralCodeRequest
-	12, // 43: swap.quickswap.v1.QuickSwapReferralService.SetReferralCode:input_type -> swap.quickswap.v1.SetReferralCodeRequest
-	19, // 44: swap.quickswap.v1.QuickSwapReferralService.ListReferredQuickSwaps:input_type -> swap.quickswap.v1.ListReferredQuickSwapsRequest
-	21, // 45: swap.quickswap.v1.QuickSwapReferralService.GetReferredQuickSwap:input_type -> swap.quickswap.v1.GetReferredQuickSwapRequest
-	23, // 46: swap.quickswap.v1.QuickSwapReferralService.ListReferralLedger:input_type -> swap.quickswap.v1.ListReferralLedgerRequest
-	25, // 47: swap.quickswap.v1.QuickSwapReferralService.GetReferralStats:input_type -> swap.quickswap.v1.GetReferralStatsRequest
-	7,  // 48: swap.quickswap.v1.QuickSwapReferralService.EnrollReferralPartner:output_type -> swap.quickswap.v1.EnrollReferralPartnerResponse
-	9,  // 49: swap.quickswap.v1.QuickSwapReferralService.GetReferralPartner:output_type -> swap.quickswap.v1.GetReferralPartnerResponse
-	11, // 50: swap.quickswap.v1.QuickSwapReferralService.CheckReferralCode:output_type -> swap.quickswap.v1.CheckReferralCodeResponse
-	13, // 51: swap.quickswap.v1.QuickSwapReferralService.SetReferralCode:output_type -> swap.quickswap.v1.SetReferralCodeResponse
-	20, // 52: swap.quickswap.v1.QuickSwapReferralService.ListReferredQuickSwaps:output_type -> swap.quickswap.v1.ListReferredQuickSwapsResponse
-	22, // 53: swap.quickswap.v1.QuickSwapReferralService.GetReferredQuickSwap:output_type -> swap.quickswap.v1.GetReferredQuickSwapResponse
-	24, // 54: swap.quickswap.v1.QuickSwapReferralService.ListReferralLedger:output_type -> swap.quickswap.v1.ListReferralLedgerResponse
-	26, // 55: swap.quickswap.v1.QuickSwapReferralService.GetReferralStats:output_type -> swap.quickswap.v1.GetReferralStatsResponse
-	48, // [48:56] is the sub-list for method output_type
-	40, // [40:48] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	5,  // 4: swap.quickswap.v1.ReferralPartner.program:type_name -> swap.quickswap.v1.ReferralProgram
+	32, // 5: swap.quickswap.v1.ReferralPartner.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 6: swap.quickswap.v1.PartnerApplication.kind:type_name -> swap.quickswap.v1.PartnerApplicationKind
+	7,  // 7: swap.quickswap.v1.PartnerApplication.answers:type_name -> swap.quickswap.v1.PartnerApplicationAnswer
+	32, // 8: swap.quickswap.v1.PartnerApplication.created_at:type_name -> google.protobuf.Timestamp
+	7,  // 9: swap.quickswap.v1.EnrollReferralPartnerRequest.answers:type_name -> swap.quickswap.v1.PartnerApplicationAnswer
+	6,  // 10: swap.quickswap.v1.EnrollReferralPartnerResponse.partner:type_name -> swap.quickswap.v1.ReferralPartner
+	7,  // 11: swap.quickswap.v1.SubmitPartnershipApplicationRequest.answers:type_name -> swap.quickswap.v1.PartnerApplicationAnswer
+	8,  // 12: swap.quickswap.v1.SubmitPartnershipApplicationResponse.application:type_name -> swap.quickswap.v1.PartnerApplication
+	6,  // 13: swap.quickswap.v1.GetReferralPartnerResponse.partner:type_name -> swap.quickswap.v1.ReferralPartner
+	1,  // 14: swap.quickswap.v1.CheckReferralCodeResponse.availability:type_name -> swap.quickswap.v1.ReferralCodeAvailability
+	6,  // 15: swap.quickswap.v1.SetReferralCodeResponse.partner:type_name -> swap.quickswap.v1.ReferralPartner
+	33, // 16: swap.quickswap.v1.ReferralCommission.amount:type_name -> swap.quickswap.v1.TokenAmount
+	33, // 17: swap.quickswap.v1.ReferralCredit.amount:type_name -> swap.quickswap.v1.TokenAmount
+	32, // 18: swap.quickswap.v1.ReferralCredit.accrued_at:type_name -> google.protobuf.Timestamp
+	34, // 19: swap.quickswap.v1.ReferredQuickSwap.status:type_name -> swap.quickswap.v1.QuickSwapStatus
+	32, // 20: swap.quickswap.v1.ReferredQuickSwap.created_at:type_name -> google.protobuf.Timestamp
+	32, // 21: swap.quickswap.v1.ReferredQuickSwap.terminal_at:type_name -> google.protobuf.Timestamp
+	33, // 22: swap.quickswap.v1.ReferredQuickSwap.quoted_source_amount:type_name -> swap.quickswap.v1.TokenAmount
+	33, // 23: swap.quickswap.v1.ReferredQuickSwap.quoted_destination_amount:type_name -> swap.quickswap.v1.TokenAmount
+	33, // 24: swap.quickswap.v1.ReferredQuickSwap.source_amount:type_name -> swap.quickswap.v1.TokenAmount
+	33, // 25: swap.quickswap.v1.ReferredQuickSwap.destination_amount:type_name -> swap.quickswap.v1.TokenAmount
+	19, // 26: swap.quickswap.v1.ReferredQuickSwap.commission:type_name -> swap.quickswap.v1.ReferralCommission
+	32, // 27: swap.quickswap.v1.ReferralCommissionValue.as_of:type_name -> google.protobuf.Timestamp
+	3,  // 28: swap.quickswap.v1.ReferralBreakdown.basis:type_name -> swap.quickswap.v1.ReferralCommissionBasis
+	20, // 29: swap.quickswap.v1.ReferralBreakdown.credited:type_name -> swap.quickswap.v1.ReferralCredit
+	22, // 30: swap.quickswap.v1.ReferralBreakdown.commission_value:type_name -> swap.quickswap.v1.ReferralCommissionValue
+	32, // 31: swap.quickswap.v1.ListReferredQuickSwapsRequest.start_time:type_name -> google.protobuf.Timestamp
+	32, // 32: swap.quickswap.v1.ListReferredQuickSwapsRequest.end_time:type_name -> google.protobuf.Timestamp
+	34, // 33: swap.quickswap.v1.ListReferredQuickSwapsRequest.statuses:type_name -> swap.quickswap.v1.QuickSwapStatus
+	21, // 34: swap.quickswap.v1.ListReferredQuickSwapsResponse.quick_swaps:type_name -> swap.quickswap.v1.ReferredQuickSwap
+	21, // 35: swap.quickswap.v1.GetReferredQuickSwapResponse.quick_swap:type_name -> swap.quickswap.v1.ReferredQuickSwap
+	23, // 36: swap.quickswap.v1.GetReferredQuickSwapResponse.breakdown:type_name -> swap.quickswap.v1.ReferralBreakdown
+	32, // 37: swap.quickswap.v1.ListReferralLedgerRequest.start_time:type_name -> google.protobuf.Timestamp
+	32, // 38: swap.quickswap.v1.ListReferralLedgerRequest.end_time:type_name -> google.protobuf.Timestamp
+	35, // 39: swap.quickswap.v1.ListReferralLedgerResponse.entries:type_name -> swap.quickswap.v1.VaultLedgerEntry
+	36, // 40: swap.quickswap.v1.GetReferralStatsRequest.group_by:type_name -> swap.quickswap.v1.StatsPeriod
+	32, // 41: swap.quickswap.v1.GetReferralStatsRequest.start_time:type_name -> google.protobuf.Timestamp
+	32, // 42: swap.quickswap.v1.GetReferralStatsRequest.end_time:type_name -> google.protobuf.Timestamp
+	37, // 43: swap.quickswap.v1.GetReferralStatsRequest.breakdown:type_name -> swap.quickswap.v1.StatsBreakdown
+	38, // 44: swap.quickswap.v1.GetReferralStatsRequest.route:type_name -> swap.quickswap.v1.StatsRoute
+	39, // 45: swap.quickswap.v1.GetReferralStatsResponse.stats:type_name -> swap.quickswap.v1.GetBrokerStatsResponse
+	9,  // 46: swap.quickswap.v1.QuickSwapReferralService.EnrollReferralPartner:input_type -> swap.quickswap.v1.EnrollReferralPartnerRequest
+	11, // 47: swap.quickswap.v1.QuickSwapReferralService.SubmitPartnershipApplication:input_type -> swap.quickswap.v1.SubmitPartnershipApplicationRequest
+	13, // 48: swap.quickswap.v1.QuickSwapReferralService.GetReferralPartner:input_type -> swap.quickswap.v1.GetReferralPartnerRequest
+	15, // 49: swap.quickswap.v1.QuickSwapReferralService.CheckReferralCode:input_type -> swap.quickswap.v1.CheckReferralCodeRequest
+	17, // 50: swap.quickswap.v1.QuickSwapReferralService.SetReferralCode:input_type -> swap.quickswap.v1.SetReferralCodeRequest
+	24, // 51: swap.quickswap.v1.QuickSwapReferralService.ListReferredQuickSwaps:input_type -> swap.quickswap.v1.ListReferredQuickSwapsRequest
+	26, // 52: swap.quickswap.v1.QuickSwapReferralService.GetReferredQuickSwap:input_type -> swap.quickswap.v1.GetReferredQuickSwapRequest
+	28, // 53: swap.quickswap.v1.QuickSwapReferralService.ListReferralLedger:input_type -> swap.quickswap.v1.ListReferralLedgerRequest
+	30, // 54: swap.quickswap.v1.QuickSwapReferralService.GetReferralStats:input_type -> swap.quickswap.v1.GetReferralStatsRequest
+	10, // 55: swap.quickswap.v1.QuickSwapReferralService.EnrollReferralPartner:output_type -> swap.quickswap.v1.EnrollReferralPartnerResponse
+	12, // 56: swap.quickswap.v1.QuickSwapReferralService.SubmitPartnershipApplication:output_type -> swap.quickswap.v1.SubmitPartnershipApplicationResponse
+	14, // 57: swap.quickswap.v1.QuickSwapReferralService.GetReferralPartner:output_type -> swap.quickswap.v1.GetReferralPartnerResponse
+	16, // 58: swap.quickswap.v1.QuickSwapReferralService.CheckReferralCode:output_type -> swap.quickswap.v1.CheckReferralCodeResponse
+	18, // 59: swap.quickswap.v1.QuickSwapReferralService.SetReferralCode:output_type -> swap.quickswap.v1.SetReferralCodeResponse
+	25, // 60: swap.quickswap.v1.QuickSwapReferralService.ListReferredQuickSwaps:output_type -> swap.quickswap.v1.ListReferredQuickSwapsResponse
+	27, // 61: swap.quickswap.v1.QuickSwapReferralService.GetReferredQuickSwap:output_type -> swap.quickswap.v1.GetReferredQuickSwapResponse
+	29, // 62: swap.quickswap.v1.QuickSwapReferralService.ListReferralLedger:output_type -> swap.quickswap.v1.ListReferralLedgerResponse
+	31, // 63: swap.quickswap.v1.QuickSwapReferralService.GetReferralStats:output_type -> swap.quickswap.v1.GetReferralStatsResponse
+	55, // [55:64] is the sub-list for method output_type
+	46, // [46:55] is the sub-list for method input_type
+	46, // [46:46] is the sub-list for extension type_name
+	46, // [46:46] is the sub-list for extension extendee
+	0,  // [0:46] is the sub-list for field type_name
 }
 
 func init() { file_swap_quickswap_v1_quickswap_referral_proto_init() }
@@ -2239,7 +2642,7 @@ func file_swap_quickswap_v1_quickswap_referral_proto_init() {
 	}
 	file_swap_quickswap_v1_quickswap_proto_init()
 	file_swap_quickswap_v1_quickswap_broker_proto_init()
-	file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[22].OneofWrappers = []any{
+	file_swap_quickswap_v1_quickswap_referral_proto_msgTypes[26].OneofWrappers = []any{
 		(*GetReferralStatsRequest_Route)(nil),
 		(*GetReferralStatsRequest_SourceZippedAssetId)(nil),
 		(*GetReferralStatsRequest_DestinationZippedAssetId)(nil),
@@ -2249,8 +2652,8 @@ func file_swap_quickswap_v1_quickswap_referral_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_swap_quickswap_v1_quickswap_referral_proto_rawDesc), len(file_swap_quickswap_v1_quickswap_referral_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   24,
+			NumEnums:      4,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -35,7 +35,7 @@ const (
 	ResolveHint_RESOLVE_HINT_UNSPECIFIED ResolveHint = 0
 	// Treat query as a username. Username lookups resolve root accounts only.
 	ResolveHint_USERNAME ResolveHint = 1
-	// Treat query as an opaque root account or sub-account ID.
+	// Treat query as an acc_-prefixed root account or sub-account ID.
 	ResolveHint_ID ResolveHint = 2
 	// Treat query as an EVM smart-account address.
 	ResolveHint_SMART_ACCOUNT ResolveHint = 3
@@ -230,7 +230,7 @@ type ResolveAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Free-form query typed by the user. Can be:
 	// - a username, 3 to 64 characters using letters, digits, underscore, dot, or hyphen
-	// - an opaque root account or sub-account ID
+	// - an acc_-prefixed root account or sub-account ID
 	// - an EVM smart-account address formatted as 0x plus 40 hex characters
 	// Maximum length is 128 characters.
 	Query string `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`

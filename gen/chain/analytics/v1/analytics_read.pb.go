@@ -187,26 +187,15 @@ type GetZippedAssetSupplyResponse struct {
 	Range ChainAnalyticsRange `protobuf:"varint,2,opt,name=range,proto3,enum=chain.analytics.v1.ChainAnalyticsRange" json:"range,omitempty"`
 	// Resolved bucket duration.
 	Bucket string `protobuf:"bytes,3,opt,name=bucket,proto3" json:"bucket,omitempty"`
-	// First bucket timestamp in seconds since Unix epoch: the window's start
-	// rounded down to a multiple of the bucket duration. Buckets are aligned to
-	// UTC.
+	// First bucket timestamp in seconds since Unix epoch.
 	StartTsSec uint32 `protobuf:"fixed32,4,opt,name=start_ts_sec,json=startTsSec,proto3" json:"start_ts_sec,omitempty"`
-	// Last bucket timestamp in seconds since Unix epoch: the window's inclusive
-	// end, or the time of the request when end_ts_sec was omitted, rounded down
-	// to a multiple of the bucket duration.
+	// Last bucket timestamp in seconds since Unix epoch.
 	EndTsSec uint32 `protobuf:"fixed32,5,opt,name=end_ts_sec,json=endTsSec,proto3" json:"end_ts_sec,omitempty"`
-	// Number of buckets from start_ts_sec to end_ts_sec inclusive:
-	// (end_ts_sec - start_ts_sec) / bucket duration in seconds + 1. Every value
-	// column holds exactly points values, and value i belongs to the bucket
-	// that starts at start_ts_sec + i * bucket duration. No bucket is omitted.
+	// Number of buckets represented by each value column.
 	Points uint32 `protobuf:"varint,6,opt,name=points,proto3" json:"points,omitempty"`
 	// Total zToken supply per bucket scaled by the unified asset's
 	// AssetConfig.quantity_scale from SpotConfig for this zipped asset.
 	// Decode: total_supply_q / 10^quantity_scale.
-	// Each value is the level at the end of its bucket, or at the window's end
-	// for the last bucket: the last value recorded by then. A bucket with no
-	// new record repeats the level before it, including the last one recorded
-	// before the window; a bucket with no record at or before it is 0.
 	TotalSupplyQ  []uint64 `protobuf:"varint,7,rep,packed,name=total_supply_q,json=totalSupplyQ,proto3" json:"total_supply_q,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -298,12 +287,7 @@ type ZippedAssetSupplySeries struct {
 	ZippedAssetId uint32 `protobuf:"varint,1,opt,name=zipped_asset_id,json=zippedAssetId,proto3" json:"zipped_asset_id,omitempty"`
 	// Total zToken supply per bucket scaled by the unified asset's
 	// AssetConfig.quantity_scale from SpotConfig for this zipped asset.
-	// Decode: total_supply_q / 10^quantity_scale. The column holds one value per
-	// bucket of the response's grid, like every other series of the group.
-	// Each value is the level at the end of its bucket, or at the window's end
-	// for the last bucket: the last value recorded by then. A bucket with no
-	// new record repeats the level before it, including the last one recorded
-	// before the window; a bucket with no record at or before it is 0.
+	// Decode: total_supply_q / 10^quantity_scale.
 	TotalSupplyQ  []uint64 `protobuf:"varint,2,rep,packed,name=total_supply_q,json=totalSupplyQ,proto3" json:"total_supply_q,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -446,18 +430,11 @@ type GetZippedAssetSupplyGroupResponse struct {
 	Range ChainAnalyticsRange `protobuf:"varint,2,opt,name=range,proto3,enum=chain.analytics.v1.ChainAnalyticsRange" json:"range,omitempty"`
 	// Resolved bucket duration.
 	Bucket string `protobuf:"bytes,3,opt,name=bucket,proto3" json:"bucket,omitempty"`
-	// First bucket timestamp in seconds since Unix epoch: the window's start
-	// rounded down to a multiple of the bucket duration. Buckets are aligned to
-	// UTC.
+	// First bucket timestamp in seconds since Unix epoch.
 	StartTsSec uint32 `protobuf:"fixed32,4,opt,name=start_ts_sec,json=startTsSec,proto3" json:"start_ts_sec,omitempty"`
-	// Last bucket timestamp in seconds since Unix epoch: the window's inclusive
-	// end, or the time of the request when end_ts_sec was omitted, rounded down
-	// to a multiple of the bucket duration.
+	// Last bucket timestamp in seconds since Unix epoch.
 	EndTsSec uint32 `protobuf:"fixed32,5,opt,name=end_ts_sec,json=endTsSec,proto3" json:"end_ts_sec,omitempty"`
-	// Number of buckets from start_ts_sec to end_ts_sec inclusive:
-	// (end_ts_sec - start_ts_sec) / bucket duration in seconds + 1. Every value
-	// column holds exactly points values, and value i belongs to the bucket
-	// that starts at start_ts_sec + i * bucket duration. No bucket is omitted.
+	// Number of buckets represented by each value column.
 	Points uint32 `protobuf:"varint,6,opt,name=points,proto3" json:"points,omitempty"`
 	// One supply column per zipped asset route in the group.
 	Series        []*ZippedAssetSupplySeries `protobuf:"bytes,7,rep,name=series,proto3" json:"series,omitempty"`
@@ -637,26 +614,15 @@ type GetUnifiedAssetBalancesResponse struct {
 	Range ChainAnalyticsRange `protobuf:"varint,2,opt,name=range,proto3,enum=chain.analytics.v1.ChainAnalyticsRange" json:"range,omitempty"`
 	// Resolved bucket duration.
 	Bucket string `protobuf:"bytes,3,opt,name=bucket,proto3" json:"bucket,omitempty"`
-	// First bucket timestamp in seconds since Unix epoch: the window's start
-	// rounded down to a multiple of the bucket duration. Buckets are aligned to
-	// UTC.
+	// First bucket timestamp in seconds since Unix epoch.
 	StartTsSec uint32 `protobuf:"fixed32,4,opt,name=start_ts_sec,json=startTsSec,proto3" json:"start_ts_sec,omitempty"`
-	// Last bucket timestamp in seconds since Unix epoch: the window's inclusive
-	// end, or the time of the request when end_ts_sec was omitted, rounded down
-	// to a multiple of the bucket duration.
+	// Last bucket timestamp in seconds since Unix epoch.
 	EndTsSec uint32 `protobuf:"fixed32,5,opt,name=end_ts_sec,json=endTsSec,proto3" json:"end_ts_sec,omitempty"`
-	// Number of buckets from start_ts_sec to end_ts_sec inclusive:
-	// (end_ts_sec - start_ts_sec) / bucket duration in seconds + 1. Every value
-	// column holds exactly points values, and value i belongs to the bucket
-	// that starts at start_ts_sec + i * bucket duration. No bucket is omitted.
+	// Number of buckets represented by each value column.
 	Points uint32 `protobuf:"varint,6,opt,name=points,proto3" json:"points,omitempty"`
 	// Total unified balance per bucket across public account surfaces, scaled by
 	// AssetConfig.quantity_scale from SpotConfig for asset_id.
 	// Decode: total_balance_q / 10^quantity_scale.
-	// Each value is the level at the end of its bucket, or at the window's end
-	// for the last bucket: the last value recorded by then. A bucket with no
-	// new record repeats the level before it, including the last one recorded
-	// before the window; a bucket with no record at or before it is 0.
 	TotalBalanceQ []uint64 `protobuf:"varint,7,rep,packed,name=total_balance_q,json=totalBalanceQ,proto3" json:"total_balance_q,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

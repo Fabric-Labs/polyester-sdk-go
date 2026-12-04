@@ -33,7 +33,7 @@ var fastResubscribeTiming = resubscribeTiming{
 }
 
 func resumeChannel(sub uint64) string {
-	return "private:ledger:balances:" + codecs.FormatID(sub) + ":proto"
+	return "private:ledger:balances:acc_" + codecs.FormatID(sub) + ":proto"
 }
 
 // resumeServer is a real Centrifugo-shaped socket and token/list API. Counters
@@ -164,7 +164,7 @@ func (s *resumeServer) client() *Client {
 func (s *resumeServer) listSubaccounts(ids ...uint64) {
 	entries := []map[string]any{}
 	for _, id := range ids {
-		entries = append(entries, map[string]any{"id": codecs.FormatUint64ID(id), "role": "VIEWER"})
+		entries = append(entries, map[string]any{"id": "acc_" + codecs.FormatUint64ID(id), "role": "VIEWER"})
 	}
 	body, _ := json.Marshal(map[string]any{"subaccounts": entries})
 	respond := func() (int, string) { return http.StatusOK, string(body) }
@@ -319,7 +319,7 @@ func TestNoResumeWhenListedWithoutRole(t *testing.T) {
 	}
 	defer sub.Close()
 	s.awaitSubscribed(channel)
-	s.respondList(http.StatusOK, `{"subaccounts":[{"id":"`+codecs.FormatUint64ID(testResumeSub)+`","role":"SUBACCOUNT_ROLE_UNSPECIFIED"}]}`)
+	s.respondList(http.StatusOK, `{"subaccounts":[{"id":"acc_`+codecs.FormatUint64ID(testResumeSub)+`","role":"SUBACCOUNT_ROLE_UNSPECIFIED"}]}`)
 	s.endSubscription(channel)
 	if ended := awaitEnded(t, sub, 5*time.Second); ended.Reason != sdkerrors.SubscriptionEndNotListed {
 		t.Fatalf("ended = %+v", ended)
@@ -490,7 +490,7 @@ func TestTemporaryListFailureRetriesThenResumes(t *testing.T) {
 	defer sub.Close()
 	s.awaitSubscribed(channel)
 	var calls atomic.Int64
-	ok, _ := json.Marshal(map[string]any{"subaccounts": []map[string]any{{"id": codecs.FormatUint64ID(testResumeSub), "role": "VIEWER"}}})
+	ok, _ := json.Marshal(map[string]any{"subaccounts": []map[string]any{{"id": "acc_" + codecs.FormatUint64ID(testResumeSub), "role": "VIEWER"}}})
 	respond := func() (int, string) {
 		if calls.Add(1) == 1 {
 			return http.StatusServiceUnavailable, `{}`
@@ -702,27 +702,6 @@ func TestTemporaryUnsubscribeCodeReconnects(t *testing.T) {
 	}
 }
 
-// A decimal list ID with no zero digit is also valid base58: it must still read
-// as the decimal the list reports, matching the channel's public ID.
-func TestListedDecimalIDWithoutZeroDigit(t *testing.T) {
-	const id uint64 = 2305843111111111111
-	s := newResumeServer(t)
-	s.listSubaccounts(id)
-	channel := resumeChannel(id)
-	sub, err := SubscribeProto(context.Background(), s.client(), channel, identity)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer sub.Close()
-	s.awaitSubscribed(channel)
-	s.respondList(http.StatusOK, `{"subaccounts":[{"id":"2305843111111111111","role":"VIEWER"}]}`)
-	s.endSubscription(channel)
-	s.awaitSubscribed(channel)
-	if sub.Err() != nil {
-		t.Fatalf("subscription ended: %v", sub.Err())
-	}
-}
-
 // awaitReservedSlot returns once the client has reserved the attempt slot after
 // the one the test occupied: the resume is now in its pacing wait.
 func awaitReservedSlot(t *testing.T, access *subaccountAccess, occupied time.Time) {
@@ -776,7 +755,7 @@ func TestRemovalWhileDecidingStopsBeforeAnyToken(t *testing.T) {
 			var once sync.Once
 			defer once.Do(func() { close(release) })
 			if tc.barrier == "list" {
-				body, _ := json.Marshal(map[string]any{"subaccounts": []map[string]any{{"id": codecs.FormatUint64ID(testResumeSub), "role": "VIEWER"}}})
+				body, _ := json.Marshal(map[string]any{"subaccounts": []map[string]any{{"id": "acc_" + codecs.FormatUint64ID(testResumeSub), "role": "VIEWER"}}})
 				held := func() (int, string) {
 					<-release
 					return http.StatusOK, string(body)
@@ -836,8 +815,11 @@ func TestRemovalWhileDecidingStopsBeforeAnyToken(t *testing.T) {
 	}
 }
 
+// A private channel names its account by the REST account ID, acc_ and the
+// base58 public ID.
 func TestSubaccountChannelID(t *testing.T) {
-	id := codecs.FormatID(testResumeSub)
+	bare := codecs.FormatID(testResumeSub)
+	id := "acc_" + bare
 	for _, prefix := range subaccountChannelPrefixes {
 		for _, suffix := range []string{"", ":proto"} {
 			if prefix == "private:spot:triggers:" && suffix == "" {
@@ -855,9 +837,31 @@ func TestSubaccountChannelID(t *testing.T) {
 		"public:spot:trades:1:proto",
 		"private:ledger:balances:",
 		"private:ledger:balances:" + id + ":other",
+		"private:ledger:balances:" + bare + ":proto",
+		"private:ledger:balances:acc_:proto",
+		"private:ledger:balances:ord_" + bare + ":proto",
+		"private:ledger:balances:acc_" + codecs.FormatID(0) + ":proto",
 	} {
 		if _, ok := subaccountChannelID(channel); ok {
 			t.Fatalf("%s must not be governed", channel)
+		}
+	}
+}
+
+// The sub-account list names each sub-account by its REST account ID, acc_
+// and the base58 public ID, and by nothing else: another kind, a bare,
+// decimal or malformed ID is refused.
+func TestListedSubaccountIDReadsTheRESTAccountID(t *testing.T) {
+	bare := codecs.FormatID(testResumeSub)
+	if got, err := listedSubaccountID("acc_" + bare); err != nil || got != testResumeSub {
+		t.Errorf("acc_%s => %d, %v; want %d", bare, got, err, testResumeSub)
+	}
+	for _, value := range []any{
+		"acc_", "acc_0", "acc_" + bare + " ", "ord_" + bare, "ACC_" + bare, "acc_1" + bare, bare,
+		"2305843009213693953", json.Number("2305843009213693953"), nil,
+	} {
+		if got, err := listedSubaccountID(value); err == nil {
+			t.Errorf("%#v => %d, want an error", value, got)
 		}
 	}
 }

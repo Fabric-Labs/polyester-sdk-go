@@ -156,7 +156,7 @@ func TestProfitAndLossTradingStatisticsReadsReturnFigures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &pnlv1.GetTradingStatisticsRequest{Window: pnlv1.ProfitAndLossWindow_PROFIT_AND_LOSS_WINDOW_LIFETIME}
+	want := &pnlv1.GetTradingStatisticsRequest{Period: &pnlv1.GetTradingStatisticsRequest_Window{Window: pnlv1.ProfitAndLossWindow_PROFIT_AND_LOSS_WINDOW_LIFETIME}}
 	if len(handler.stats) != 1 || !proto.Equal(handler.stats[0], want) {
 		t.Fatalf("requests = %v", handler.stats)
 	}

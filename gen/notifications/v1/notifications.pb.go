@@ -292,6 +292,8 @@ const (
 	// Convert dust, balances too small to trade, into one asset within the
 	// trading account.
 	TelegramApprovalAction_CONVERT_DUST TelegramApprovalAction = 10
+	// Cancel a Swap placed by the account holder.
+	TelegramApprovalAction_CANCEL_SWAP TelegramApprovalAction = 11
 )
 
 // Enum value maps for TelegramApprovalAction.
@@ -308,6 +310,7 @@ var (
 		8:  "RESUME_TRIGGER",
 		9:  "SWAP",
 		10: "CONVERT_DUST",
+		11: "CANCEL_SWAP",
 	}
 	TelegramApprovalAction_value = map[string]int32{
 		"ACTION_UNSPECIFIED": 0,
@@ -321,6 +324,7 @@ var (
 		"RESUME_TRIGGER":     8,
 		"SWAP":               9,
 		"CONVERT_DUST":       10,
+		"CANCEL_SWAP":        11,
 	}
 )
 
@@ -2153,7 +2157,7 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x16READ_STATE_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
 	"\x06UNREAD\x10\x01\x12\b\n" +
-	"\x04READ\x10\x02*\xe6\x01\n" +
+	"\x04READ\x10\x02*\xf7\x01\n" +
 	"\x16TelegramApprovalAction\x12\x16\n" +
 	"\x12ACTION_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vPLACE_ORDER\x10\x01\x12\x10\n" +
@@ -2166,7 +2170,8 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0eRESUME_TRIGGER\x10\b\x12\b\n" +
 	"\x04SWAP\x10\t\x12\x10\n" +
 	"\fCONVERT_DUST\x10\n" +
-	"*\x80\x01\n" +
+	"\x12\x0f\n" +
+	"\vCANCEL_SWAP\x10\v*\x80\x01\n" +
 	"\x14BrokerAllowlistEvent\x12&\n" +
 	"\"BROKER_ALLOWLIST_EVENT_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10CHANGE_REQUESTED\x10\x01\x12\x12\n" +

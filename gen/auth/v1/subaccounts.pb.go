@@ -3677,8 +3677,7 @@ type ActivityActor struct {
 	AccountId uint64 `protobuf:"fixed64,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// Username of that account, when it has one.
 	Username string `protobuf:"bytes,3,opt,name=username,proto3" json:"username,omitempty"`
-	// API key the actor signed the request with, as ApiKey.key_id names it, or
-	// a QuickSwap broker key's key_id. Set for an API key actor only.
+	// Public API-key handle of an API key actor, including a QuickSwap broker key.
 	ApiKeyId string `protobuf:"bytes,4,opt,name=api_key_id,json=apiKeyId,proto3" json:"api_key_id,omitempty"`
 	// Kind of that API key when the event was recorded, for example an AI
 	// assistant, a strategy bot or a QuickSwap broker key.
@@ -6294,27 +6293,27 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\amembers\x18\x03 \x03(\v2\x1d.auth.v1.SubaccountMemberViewR\amembers\x123\n" +
 	"\ainvites\x18\x04 \x03(\v2\x19.auth.v1.SubaccountInviteR\ainvites\x125\n" +
 	"\x06policy\x18\x05 \x01(\v2\x1d.auth.v1.SubaccountPolicyViewR\x06policy\x12?\n" +
-	"\bbalances\x18\x06 \x01(\v2#.ledger.read.v1.GetBalancesResponseR\bbalances\"\x83\x03\n" +
+	"\bbalances\x18\x06 \x01(\v2#.ledger.read.v1.GetBalancesResponseR\bbalances\"\x97\x03\n" +
 	"\rActivityActor\x128\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1a.auth.v1.ActivityActorKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04kind\x12#\n" +
 	"\n" +
 	"account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12#\n" +
-	"\busername\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18@R\busername\x12)\n" +
+	"\busername\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x18@R\busername\x12=\n" +
 	"\n" +
-	"api_key_id\x18\x04 \x01(\tB\v\xbaH\x04r\x02\x18@\x88\xb5\x18(R\bapiKeyId\x12G\n" +
+	"api_key_id\x18\x04 \x01(\tB\x1f\xbaH\x18\xd8\x01\x01r\x132\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\bapiKeyId\x12G\n" +
 	"\fapi_key_kind\x18\x05 \x01(\x0e2\x1b.auth.v1.ActivityApiKeyKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\n" +
 	"apiKeyKind\x12,\n" +
 	"\rapi_key_label\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\vapiKeyLabel\x12L\n" +
-	"\rsystem_reason\x18\a \x01(\x0e2\x1d.auth.v1.ActivitySystemReasonB\b\xbaH\x05\x82\x01\x02\x10\x01R\fsystemReason\"\x9f\x04\n" +
+	"\rsystem_reason\x18\a \x01(\x0e2\x1d.auth.v1.ActivitySystemReasonB\b\xbaH\x05\x82\x01\x02\x10\x01R\fsystemReason\"\xb0\x04\n" +
 	"\fActivityItem\x12%\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\taccountId\x12+\n" +
 	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x12#\n" +
 	"\tinvite_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\tH\x00R\binviteId\x128\n" +
 	"\x14subaccount_policy_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\bH\x00R\x12subaccountPolicyId\x12*\n" +
-	"\rapi_policy_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\bH\x00R\vapiPolicyId\x12+\n" +
+	"\rapi_policy_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\bH\x00R\vapiPolicyId\x12<\n" +
 	"\n" +
-	"api_key_id\x18\x06 \x01(\tB\v\xbaH\x04r\x02\x18@\x88\xb5\x18(H\x00R\bapiKeyId\x12-\n" +
+	"api_key_id\x18\x06 \x01(\tB\x1c\xbaH\x15r\x132\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(H\x00R\bapiKeyId\x12-\n" +
 	"\rmfa_factor_id\x18\a \x01(\tB\a\xbaH\x04r\x02\x18@H\x00R\vmfaFactorId\x129\n" +
 	"\x15address_book_entry_id\x18\b \x01(\x06B\x04\x88\xb5\x18\n" +
 	"H\x00R\x12addressBookEntryId\x12C\n" +
