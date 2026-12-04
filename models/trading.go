@@ -1263,7 +1263,12 @@ type TriggerDetails struct {
 	LadderOutcome string `json:"ladder_outcome,omitempty"`
 
 	// pov: its configuration, then its progress. ExecutedQty is the filled
-	// quantity of its slices, kept when it ends.
+	// quantity of its slices, kept when it ends. A slice can ask for the
+	// whole remainder when its target size, rounded down to the quantity
+	// step, would leave less than the smallest order, so ExecutedQty can
+	// pass the target share by less than one smallest order. A POV left with
+	// less than the smallest order completes with that remainder unfilled:
+	// compare ExecutedQty with the trigger's Qty.
 	PovParticipationRateBps int32 `json:"pov_participation_rate_bps,omitempty"`
 	PovDurationMs           int64 `json:"pov_duration_ms,omitempty"`
 	// EligibleVolumeScaled is the exact volume the market traded since the

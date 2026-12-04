@@ -1822,15 +1822,24 @@ limit ladder.
 
 ### Percent-of-volume (POV) triggers
 
-A `pov` trigger buys or sells its total quantity by trading a target share of
-the market's eligible volume, never at a price worse than its limit, until
-the quantity is filled, it is canceled or its duration ends. Eligible volume
+A `pov` trigger buys or sells up to its total quantity by trading a target
+share of the market's eligible volume, never at a price worse than its limit,
+until the quantity is filled, it is canceled or its duration ends. Eligible volume
 is what the market trades in continuous trading from the POV's creation at
 prices it could trade at: at or below the limit for a buy, at or above it for
 a sell. POV slices and auctions do not count, and volume traded beyond the
 limit does not count later either, so a POV does not catch up. It sends its
 slices as IOC limit orders at the limit price, at most one per second. Funds
 are reserved for the whole quantity at the limit price.
+
+A slice's target size is rounded down to the pair's quantity step. When that
+would leave less than the market's smallest order at the limit price and the
+whole remainder fits in one limit order, the slice asks for the whole
+remainder, so the filled quantity can pass what the target share calls for by
+less than one smallest order. When a slice ends with less than the smallest
+order left, after a partial fill or after the market's largest limit order
+filled in full, the POV completes with that remainder unfilled: compare
+`Details.ExecutedQty` with `Qty` to see how much filled.
 
 `Triggers.Create` with type `pov` takes `side`, the total `qty`, `limitPrice`
 (required on both sides: the most a buy pays, the least a sell takes) and, in
@@ -1858,7 +1867,10 @@ pov, err := client.Triggers.Create(ctx, nil, "BTC-USDT", "pov",
 
 A POV is `running` from its creation and supports only cancel: `Modify`,
 `Pause` and `Resume` answer `ERROR_CODE_TRIGGER_NOT_MODIFIABLE`, as for a TWAP.
-A cancel-all ends it only with its triggers included. Reads project it as
+`Triggers.CancelAll` with `TriggerTypes: []string{"pov"}` cancels only POVs
+(with `DryRun`, it counts them). `Orders.CancelAllWith` ends a POV only with
+`IncludeTriggers` set (as `StopAllTrading` sets it), and then ends those
+created before the request was accepted. Reads project it as
 `TriggerType` `pov`, `OrderType` `limit`, `TimeInForce` `ioc` and its
 `LimitPrice`, and `Details` (case `pov`) carries `PovParticipationRateBps`,
 `PovDurationMs`, `ExecutedQty`, `EligibleVolumeScaled` (an exact decimal
@@ -1869,7 +1881,11 @@ returns its participation so far, executed / (executed + eligible volume),
 to compare with the target rate. Unfilled when its duration ends, it ends
 `canceled` with `CancelReason` `expired`; a disabled market ends it with
 `pair_drain_pov`. Its slices are ordinary orders with `Origin.TriggerType`
-`pov`, `Origin.TriggerID` the POV and `Origin.ChildSeq` the slice.
+`pov`, `Origin.TriggerID` the POV and `Origin.ChildSeq` the slice. Trigger
+events (`Triggers.ListEvents`, `Triggers.SubscribeEvents`) carry neither its
+configuration nor its progress: read the POV with `Triggers.Get` by the
+event's `TriggerID` for its current progress. `Triggers.Subscribe` carries
+both.
 
 `Orders.ListOpen` / `Orders.ListHistory` accept an optional trailing
 `triggerID` to return only child orders created by that trigger (TWAP, ladder
