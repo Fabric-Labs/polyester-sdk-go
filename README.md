@@ -1279,13 +1279,17 @@ stats, err := client.ProfitAndLoss.GetTradingStatistics(ctx, services.ProfitAndL
 if err != nil {
 	log.Fatal(err)
 }
-if stats.WinRatePct != nil {
-	fmt.Println("30-day win rate:", *stats.WinRatePct, "% as of", stats.ClosedTradesAsOf)
+if stats.WinRatePct != nil && stats.ClosedTradesAsOf != nil {
+	fmt.Println("30-day win rate:", *stats.WinRatePct, "% as of", *stats.ClosedTradesAsOf)
 }
 runStart := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 run, err := client.ProfitAndLoss.GetTradingStatistics(ctx, services.ProfitAndLossParams{
 	Range: &services.TradingStatisticsRange{StartTime: runStart}, // to the latest published day
 })
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println("bot run:", run.TradeCount, "trades,", run.RealizedPnLUSD, "USD realized")
 start := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 for day, err := range client.ProfitAndLoss.AllDaily(ctx, services.ListDailyProfitAndLossParams{
 	StartTime: start, EndTime: start.AddDate(0, 1, 0),
