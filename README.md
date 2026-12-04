@@ -1236,19 +1236,36 @@ sub-account it owns, and a sub-account key its own sub-account.
   volume, by product and by market, and every asset held now with its cost,
   entry price, mark and unrealized PnL.
 - `GetTradingStatistics` returns the trade count, volume, fees and realized
-  PnL over a window, with the time-weighted return (`ReturnPct`), maximum
+  PnL over a window, or over an explicit range of UTC days with `Range`
+  instead of `Window` (to isolate one bot run on a reused sub-account), with
+  the completed sells, the time-weighted return (`ReturnPct`), maximum
   drawdown and Sharpe ratio of its closed UTC days. Percentages are percent
-  strings (`"1.25"` is 1.25%); the Sharpe ratio needs at least 7 daily
-  returns (`ReturnDays`).
+  strings (`"1.25"` is 1.25%). The Sharpe ratio uses the trailing 30 UTC days
+  ending at the last final close and needs at least 14 usable daily returns
+  (`SharpeDays`); a range leaves out the days before its start.
 - `ListDaily` returns one page of days, oldest first, every day of the range
-  included, with each day's equity at its start and end and its net
-  deposits and withdrawals; `AllDaily` iterates every page.
+  included, with each day's equity at its start and end, its net deposits
+  and withdrawals, its completed sells and win rate, and its drawdown and
+  Sharpe ratio at its close; `AllDaily` iterates every page.
+
+Completed sells count a sell when its order closes: when it fills, or on the
+day a partly filled one finishes or is canceled. `ClosedTradeCount` counts
+those with a known cost and a USD value, `WinningTradeCount` those with a
+profit after fees, and `WinRatePct` is their ratio; the untracked,
+pre-coverage and unvalued counts say which sells are left out. These figures
+are nil, not 0, until they are published (notice
+`closed_trades_pending_publication`) or when order history does not cover the
+period (`closed_trade_coverage_unavailable`); 0 means no qualifying sells.
+`ClosedTradesAsOf` is set exactly when they are, at or before `AsOf`: sells
+closed between the two can move realized PnL and the win rate differently,
+so show it alongside the win rate.
 
 Amounts are exact decimal strings: parse them with a decimal type, never a
 float. A figure that needs an unavailable price is nil, which is not `"0"`,
 and `Notices` says why (`mark_unavailable`, `price_unavailable`,
 `equity_unavailable` and so on). Figures follow settled trades within seconds;
-`AsOf` is when they were last published.
+`AsOf` is the time through which the inputs of the latest publication were
+observed.
 
 ```go
 pnl, err := client.ProfitAndLoss.Get(ctx, services.ProfitAndLossParams{Window: "days_7"})
@@ -1259,6 +1276,16 @@ if pnl.PnLUSD != nil {
 	fmt.Println("7-day PnL:", *pnl.PnLUSD, "USD")
 }
 stats, err := client.ProfitAndLoss.GetTradingStatistics(ctx, services.ProfitAndLossParams{Window: "days_30"})
+if err != nil {
+	log.Fatal(err)
+}
+if stats.WinRatePct != nil {
+	fmt.Println("30-day win rate:", *stats.WinRatePct, "% as of", stats.ClosedTradesAsOf)
+}
+runStart := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+run, err := client.ProfitAndLoss.GetTradingStatistics(ctx, services.ProfitAndLossParams{
+	Range: &services.TradingStatisticsRange{StartTime: runStart}, // to the latest published day
+})
 start := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 for day, err := range client.ProfitAndLoss.AllDaily(ctx, services.ListDailyProfitAndLossParams{
 	StartTime: start, EndTime: start.AddDate(0, 1, 0),
@@ -2833,6 +2860,17 @@ WebSocket subprotocol, send binary length-delimited Centrifugo commands, and
 decode protobuf publication payloads from `:proto` channels. ConnectRPC's
 optional JSON wire mode does not apply to realtime. Incoming WebSocket messages
 and protobuf record/field lengths are capped at 8 MiB.
+
+A private channel names its account by the account's REST ID: `acc_` and the
+base58 public ID, as in `private:ledger:balances:acc_6MSXSqCnTag:proto`. The
+API refuses a channel with a bare ID. Pass the account to `Subscribe` methods
+as before, as the bare base58 public ID (an `acc_` ID is refused before
+connecting) or an integer: the SDK writes the channel name. A template given to
+`services.SubscribeAccountProto` or `SubscribeAccountProtoBatch` gets the same
+`acc_` ID for each `{account_id}`; a channel you pass to `realtime.SubscribeProto`
+yourself must spell it. `codecs.RESTAccountID` and `codecs.ParseRESTAccountID`
+convert between the two forms. Earlier SDK versions lose every private
+subscription on a backend that requires the prefix.
 
 ### Reconnects and stream recovery
 
