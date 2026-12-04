@@ -108,7 +108,13 @@ type ActivitySessionDetails struct {
 	WalletAddress string `json:"wallet_address,omitempty"`
 	// Failure is why the sign-in failed, for a failed one.
 	Failure authv1.ActivitySignInFailure `json:"failure,omitempty"`
-	// Scopes are the scopes the user granted a connected app.
+	// Scopes are the permissions the user granted a connected app, as sent:
+	// "account:read" for account reads, "strategies:manage" for strategy
+	// management and "orders:trade" to place, modify and cancel spot orders,
+	// trigger and OCO orders included, pause or resume triggers and cancel
+	// all orders. Both of the latter come with "account:read", and only a
+	// connection to the /mcp/trade resource can carry "orders:trade". A
+	// permission this SDK does not name is kept: show it as sent.
 	Scopes []string `json:"scopes,omitempty"`
 	// ElevatedAction is the action the session's recent MFA check was used
 	// for.
