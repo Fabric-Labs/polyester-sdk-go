@@ -208,11 +208,13 @@ type StatementRow struct {
 
 // Valuation is a row's value in the export's reporting currency, set when the
 // export was created with a ReportingCurrency; every field is empty or nil in
-// an unvalued file. Price is the close of the asset's USD index price for the
-// latest minute ending at or before the row's Time, at most 24 hours old, and
-// PriceTime is that minute's end, in UTC: an entry at 05:37:02 is priced at
-// the minute ending 05:37:00. A price made of two index prices (the asset's
-// USDT price times USDT's USD price) carries the older one's time. Value is
+// an unvalued file. Price is the latest available close of the asset's USD
+// index price for a minute ending at or before the row's Time and at most 24
+// hours before the start of the UTC minute containing Time, and PriceTime is
+// that minute's end, in UTC: an entry at 05:37:02 is priced at the minute
+// ending 05:37:00 when that close exists, and can use a close that ended at
+// 05:37:00 the day before. A price made of two index prices (the asset's USDT
+// price times USDT's USD price) carries the older one's minute end. Value is
 // the amount times Price, rounded once to 18 fractional digits. With no price
 // in that window, Price, Value and PriceTime are nil, never zero, except that
 // a zero amount values at "0". Prices and values are exact decimal strings;
@@ -489,12 +491,13 @@ type BalancesRow struct {
 	Movements uint64 `json:"movements"`
 	// ReportingCurrency and the fields after it value the row, set when the
 	// export was created with a ReportingCurrency; empty or nil in an
-	// unvalued file. OpeningPrice is the close of the asset's USD index price
-	// for the latest minute ending at or before the export's StartTime, and
-	// ClosingPrice the same at or before its CompleteThrough, each at most 24
-	// hours old. OpeningPriceTime and ClosingPriceTime are those minutes'
-	// ends, in UTC; a price made of two index prices (the asset's USDT price
-	// times USDT's USD price) carries the older one's time. OpeningValue and
+	// unvalued file. OpeningPrice is the latest available close of the
+	// asset's USD index price for a minute ending at or before the export's
+	// StartTime and at most 24 hours before the start of the UTC minute
+	// containing it, and ClosingPrice the same for its CompleteThrough.
+	// OpeningPriceTime and ClosingPriceTime are those minutes' ends, in UTC; a
+	// price made of two index prices (the asset's USDT price times USDT's USD
+	// price) carries the older one's minute end. OpeningValue and
 	// ClosingValue value the balances at those prices; CreditsValue and
 	// DebitsValue sum the valued ledger file's values of the bucket and asset;
 	// Revaluation is the change in value from price moves, so ClosingValue =
