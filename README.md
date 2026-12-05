@@ -2462,10 +2462,17 @@ which the parsers read: an account statement or ledger row's
 account statement), and a balances row's opening and closing prices and values,
 `CreditsValue`, `DebitsValue` and `Revaluation`, so that `ClosingValue` is
 `OpeningValue` plus `CreditsValue` minus `DebitsValue` plus `Revaluation`. A
-price is the asset's USD index price for the minute holding the row's time,
-and a value is the amount times it, rounded once to 18 fractional digits. A
-price the server could not set reads `nil`, never zero, and so do its value and
-any sum including it; a zero amount values at `"0"`. Set `Format:
+price is the latest available close of the asset's USD index price for a minute
+ending at or before the row's time (for a balances row's opening and closing
+prices, the export's `StartTime` and `CompleteThrough`) and at most 24 hours
+before the start of the UTC minute containing that time, and its price time is
+the end of the priced minute, in UTC: an entry at 05:37:02 is priced at the
+minute ending 05:37:00 when that close exists, and can use a close that ended
+at 05:37:00 the day before. A price made of two index prices (the asset's USDT
+price times USDT's USD price) carries the older one's minute end. A value is
+the amount times its price, rounded once to 18 fractional digits. With no price
+in that window, the price and its time read `nil`, never zero, and so do its
+value and any sum including it; a zero amount values at `"0"`. Set `Format:
 models.StatementExportFormatPDF` for an account statement as one PDF file
 (`account-statement-<exportId>.pdf`); CSV is the default and the only format
 of the other types, and a PDF of another type is refused before sending.

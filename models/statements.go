@@ -166,10 +166,10 @@ type StatementRow struct {
 	// (LedgerTransfer.TransferID) keeps the decimal, so an "xfr_" EntryID
 	// never matches it as text, while an older file's decimal does: join
 	// them through codecs.ParseTransferRef or codecs.FormatTransferRef. It is
-	// the same whichever asset the export keeps. A period boundary can fall between the legs of one entry: each
-	// export then holds its own part of it, under the transfer ID of that
-	// part's first leg, so do not join rows of different periods on EntryID
-	// alone.
+	// the same whichever asset the export keeps. A period boundary can fall
+	// between the legs of one entry: each export then holds its own part of
+	// it, under the transfer ID of that part's first leg, so do not join rows
+	// of different periods on EntryID alone.
 	EntryID string `json:"entry_id"`
 	// Type is "trade" for a trade's settlement and its fees; otherwise the
 	// entry's transfer reason, such as "deposit", "withdraw",
@@ -200,19 +200,25 @@ type StatementRow struct {
 	// export shows it.
 	FlowID string `json:"flow_id,omitempty"`
 	Valuation
-	// FeeValue is Fee valued in ReportingCurrency; nil without a price or in
-	// an unvalued file.
+	// FeeValue is Fee valued in ReportingCurrency, rounded once to 18
+	// fractional digits; nil without a price, except that a zero fee values
+	// at "0", and nil in an unvalued file.
 	FeeValue *string `json:"fee_value,omitempty"`
 }
 
 // Valuation is a row's value in the export's reporting currency, set when the
 // export was created with a ReportingCurrency; every field is empty or nil in
-// an unvalued file. Price is the asset's USD index price for the minute
-// holding the row's time, and PriceTime that minute's end; Value is the
-// amount times Price, rounded once to 18 fractional digits. Without a price,
-// Price, Value and PriceTime are nil, never zero, except that a zero amount
-// values at "0". Prices and values are exact decimal strings; never parse
-// them as floats.
+// an unvalued file. Price is the latest available close of the asset's USD
+// index price for a minute ending at or before the row's Time and at most 24
+// hours before the start of the UTC minute containing Time, and PriceTime is
+// the end of the priced minute, in UTC: an entry at 05:37:02 is priced at the
+// minute ending 05:37:00 when that close exists, and can use a close that
+// ended at 05:37:00 the day before. A price made of two index prices (the
+// asset's USDT price times USDT's USD price) carries the older one's minute
+// end. Value is the amount times Price, rounded once to 18 fractional
+// digits. With no price in that window, Price, Value and PriceTime are nil,
+// never zero, except that a zero amount values at "0". Prices and values are
+// exact decimal strings; never parse them as floats.
 type Valuation struct {
 	ReportingCurrency string     `json:"reporting_currency,omitempty"`
 	Price             *string    `json:"price,omitempty"`
@@ -485,15 +491,21 @@ type BalancesRow struct {
 	Movements uint64 `json:"movements"`
 	// ReportingCurrency and the fields after it value the row, set when the
 	// export was created with a ReportingCurrency; empty or nil in an
-	// unvalued file. OpeningPrice and ClosingPrice are the asset's USD index
-	// prices at the period's ends, as of OpeningPriceTime and
-	// ClosingPriceTime; OpeningValue and ClosingValue value the balances at
-	// them; CreditsValue and DebitsValue sum the valued ledger file's values
-	// of the bucket and asset; Revaluation is the change in value from price
-	// moves, so ClosingValue = OpeningValue + CreditsValue - DebitsValue +
-	// Revaluation. Without a price, a price, its value and any sum or
-	// revaluation including it are nil, never zero; a zero balance values at
-	// "0". All are exact decimal strings; never parse them as floats.
+	// unvalued file. OpeningPrice is the latest available close of the
+	// asset's USD index price for a minute ending at or before the export's
+	// StartTime and at most 24 hours before the start of the UTC minute
+	// containing it, and ClosingPrice the same for its CompleteThrough.
+	// OpeningPriceTime and ClosingPriceTime are the ends of the priced
+	// minutes, in UTC; a price made of two index prices (the asset's USDT
+	// price times USDT's USD price) carries the older one's minute end.
+	// OpeningValue and ClosingValue value the balances at those prices;
+	// CreditsValue and DebitsValue sum the valued ledger file's values of the
+	// bucket and asset; Revaluation is the change in value from price moves,
+	// so ClosingValue = OpeningValue + CreditsValue - DebitsValue +
+	// Revaluation. With no price in that window, the price, its time, its
+	// value and any sum or revaluation including it are nil, never zero; a
+	// zero balance values at "0". Prices and values are exact decimal
+	// strings; never parse them as floats.
 	ReportingCurrency string     `json:"reporting_currency,omitempty"`
 	OpeningPrice      *string    `json:"opening_price,omitempty"`
 	OpeningValue      *string    `json:"opening_value,omitempty"`
