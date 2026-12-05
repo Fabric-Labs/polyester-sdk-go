@@ -200,8 +200,9 @@ type StatementRow struct {
 	// export shows it.
 	FlowID string `json:"flow_id,omitempty"`
 	Valuation
-	// FeeValue is Fee valued in ReportingCurrency; nil without a price or in
-	// an unvalued file.
+	// FeeValue is Fee valued in ReportingCurrency, rounded once to 18
+	// fractional digits; nil without a price, except that a zero fee values
+	// at "0", and nil in an unvalued file.
 	FeeValue *string `json:"fee_value,omitempty"`
 }
 
