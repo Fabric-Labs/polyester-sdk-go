@@ -255,6 +255,9 @@ func (s *ProfitAndLossService) ListDaily(ctx context.Context, params ListDailyPr
 
 // AllDaily iterates the days of params from params.PageToken (or the first
 // day), following each page's NextPageToken. It stops at the first error.
+// It yields the days only: a page's AsOf and ClosedTradesAsOf, which can
+// change between pages, are not passed on. To show them, for example beside
+// a day's WinRatePct, page with ListDaily and read each page's timestamps.
 func (s *ProfitAndLossService) AllDaily(ctx context.Context, params ListDailyProfitAndLossParams) iter.Seq2[models.DailyProfitAndLoss, error] {
 	return paginate(params.PageToken, func(token string) ([]models.DailyProfitAndLoss, string, error) {
 		page := params

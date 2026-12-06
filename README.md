@@ -1264,7 +1264,11 @@ sub-account it owns, and a sub-account key its own sub-account.
 - `ListDaily` returns one page of days, oldest first, every day of the range
   included, with each day's equity at its start and end, its net deposits
   and withdrawals, its completed sells and win rate, and its drawdown and
-  Sharpe ratio at its close; `AllDaily` iterates every page.
+  Sharpe ratio at its close, and the page's `AsOf` and `ClosedTradesAsOf`.
+  `AllDaily` iterates the days of every page and yields the days only: it
+  does not pass on a page's `AsOf` or `ClosedTradesAsOf`, which can change
+  between pages. To show how fresh the figures are, page with `ListDaily`
+  (`NextPageToken`) and read each page's timestamps.
 
 Completed sells count a sell when its order closes: when it fills, or on the
 day a partly filled one finishes or is canceled. `ClosedTradeCount` counts
@@ -1274,9 +1278,12 @@ pre-coverage and unvalued counts say which sells are left out. These figures
 are nil, not 0, until they are published (notice
 `closed_trades_pending_publication`) or when order history does not cover the
 period (`closed_trade_coverage_unavailable`); 0 means no qualifying sells.
-`ClosedTradesAsOf` is set exactly when they are, at or before `AsOf`: sells
-closed between the two can move realized PnL and the win rate differently,
-so show it alongside the win rate.
+`ClosedTradesAsOf`, on a `GetTradingStatistics` result and on each
+`ListDaily` page (a day has none), is set exactly when they are, at or before
+`AsOf`: sells closed between the two can move realized PnL and the win rate
+differently, so show it alongside the win rate. A daily win rate takes the
+`ClosedTradesAsOf` of the page that returned the day, so read it from
+`ListDaily`, not `AllDaily`.
 
 Amounts are exact decimal strings: parse them with a decimal type, never a
 float. A figure that needs an unavailable price is nil, which is not `"0"`,
@@ -1309,13 +1316,30 @@ if err != nil {
 }
 fmt.Println("bot run:", run.TradeCount, "trades,", run.RealizedPnLUSD, "USD realized")
 start := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-for day, err := range client.ProfitAndLoss.AllDaily(ctx, services.ListDailyProfitAndLossParams{
-	StartTime: start, EndTime: start.AddDate(0, 1, 0),
-}) {
+november := services.ListDailyProfitAndLossParams{StartTime: start, EndTime: start.AddDate(0, 1, 0)}
+// AllDaily yields the days only, without each page's AsOf and ClosedTradesAsOf.
+for day, err := range client.ProfitAndLoss.AllDaily(ctx, november) {
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println(day.Day, day.RealizedPnLUSD)
+}
+// To show a daily win rate with its freshness, page with ListDaily: the
+// timestamps belong to the page and can change from one page to the next.
+for page := november; ; {
+	list, err := client.ProfitAndLoss.ListDaily(ctx, page)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, day := range list.Days {
+		if day.Day != nil && day.WinRatePct != nil && list.ClosedTradesAsOf != nil {
+			fmt.Println(day.Day.Format(time.DateOnly), "win rate:", *day.WinRatePct, "% as of", *list.ClosedTradesAsOf)
+		}
+	}
+	if list.NextPageToken == "" {
+		break
+	}
+	page.PageToken = list.NextPageToken
 }
 ```
 
