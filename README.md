@@ -434,7 +434,10 @@ Public methods may still accept display `symbol` strings. The SDK resolves them
 through the spot catalog and fails closed on unknown symbols. Connect requests
 send `symbol_id` only (GetSpotConfig still accepts both). A call given both a
 name and a `symbol_id` checks them against the catalog first and refuses a
-pair that names different markets with `*errors.ValidationError`. Empty or omitted
+pair that names different markets with `*errors.ValidationError`. Without a
+loaded spot catalog (`Config.SkipCatalogHydration` set, or before it loads) the
+two cannot be checked, so such a call is refused with `*errors.ValidationError`
+before sending: pass only one of them, or load the catalogs. Empty or omitted
 symbol filters mean all symbols (`symbol_id = 0`). Use
 `Catalogs.PairConstraintsForSymbol` (or `PairConstraintsForSymbolID`) to inspect
 tick size, quantity step, minimums and order limits; order admission stays
