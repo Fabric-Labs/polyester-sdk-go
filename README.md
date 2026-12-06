@@ -629,8 +629,10 @@ body names, a retryable rate-limit or admission code included (only an
 `*_OUTCOME_UNKNOWN` code keeps its `errors.APIError`): `errors.IsRetryable` is
 false and `errors.MutationOutcomeUnknown` is true. Every error that comes from an
 answer carries the delay its `Retry-After` asked for in `RetryAfter`, seconds,
-nil when none; read it with `errors.RetryAfter(err)`. The SDK's own read retries
-wait at least that long.
+nil when none; read it with `errors.RetryAfter(err)`. `Retry-After` can be a
+number of seconds (`30`) or an HTTP date (`Sun, 06 Dec 2026 15:10:30 GMT`): a
+date gives the seconds from when the answer arrived until it, and `0`, retry
+now, once it has passed. The SDK's own read retries wait at least that long.
 The classifier has no operation context. Reads may retry a 504 explicitly;
 writes read back first. A client order ID supports reconciliation, not exact
 replay of a single create. Without one, read open orders before deciding whether
