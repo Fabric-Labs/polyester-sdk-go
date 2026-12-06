@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	stderrors "errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
+	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
@@ -29,6 +31,11 @@ func twoPairCatalogs(t *testing.T) *catalogs.Manager {
 
 func newTwoPairTriggerService(t *testing.T, handler *triggerControlHandler) *TriggersService {
 	t.Helper()
+	return newTriggerServiceWithCatalogs(t, handler, twoPairCatalogs(t))
+}
+
+func newTriggerServiceWithCatalogs(t *testing.T, handler *triggerControlHandler, cats *catalogs.Manager) *TriggersService {
+	t.Helper()
 	mux := http.NewServeMux()
 	path, h := triggersv1connect.NewTriggersServiceHandler(handler)
 	mux.Handle(path, h)
@@ -40,7 +47,7 @@ func newTwoPairTriggerService(t *testing.T, handler *triggerControlHandler) *Tri
 	}
 	cfg := transport.DefaultConfig()
 	cfg.APIURL = srv.URL
-	return NewTriggersService(transport.NewFactory(cfg, creds, nil), twoPairCatalogs(t), nil, nil, nil, nil, nil)
+	return NewTriggersService(transport.NewFactory(cfg, creds, nil), cats, nil, nil, nil, nil, nil)
 }
 
 func TestTriggerControlRefusesANameAndIDOfDifferentMarkets(t *testing.T) {
@@ -119,11 +126,75 @@ func TestResolvingANameAndIDOfDifferentMarketsIsRefused(t *testing.T) {
 	}{
 		{cats, &ltc, &ltcID, 6},
 		{cats, &doge, &unknownID, 7},
-		{nil, &ltc, &btcID, 5},
 	} {
 		got, err := ResolveSymbolID(tc.catalogs, tc.symbol, tc.id, "trades.list")
 		if err != nil || got != tc.want {
 			t.Fatalf("ResolveSymbolID(%s, %d) = %d, %v; want %d", *tc.symbol, *tc.id, got, err, tc.want)
 		}
+	}
+}
+
+// Without a loaded spot catalog a name and an id cannot be checked against
+// each other, so a call given both is refused rather than sending the id,
+// which could be another market's. One of them alone resolves as before.
+func TestResolvingANameAndIDWithoutLoadedCatalogsIsRefused(t *testing.T) {
+	ltc, btc := "LTC-USDT", "BTC-USDT"
+	btcID := uint32(5)
+	for _, tc := range []struct {
+		name     string
+		catalogs *catalogs.Manager
+	}{
+		{"nil", nil},
+		{"unloaded", catalogs.NewManager()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, symbol := range []*string{&ltc, &btc} {
+				for resolver, resolve := range map[string]func(*catalogs.Manager, *string, *uint32, string) (uint32, error){
+					"ResolveSymbolID":         ResolveSymbolID,
+					"ResolveOptionalSymbolID": ResolveOptionalSymbolID,
+				} {
+					got, err := resolve(tc.catalogs, symbol, &btcID, "trades.list")
+					var validation *sdkerrors.ValidationError
+					if !stderrors.As(err, &validation) {
+						t.Fatalf("%s(%s, 5) = %d, %v; want *errors.ValidationError", resolver, *symbol, got, err)
+					}
+					for _, want := range []string{"trades.list", "symbol or symbol_id", "WaitForCatalogs"} {
+						if !strings.Contains(err.Error(), want) {
+							t.Fatalf("%s(%s, 5): %q does not name %q", resolver, *symbol, err, want)
+						}
+					}
+				}
+			}
+			if got, err := ResolveSymbolID(tc.catalogs, nil, &btcID, "trades.list"); err != nil || got != 5 {
+				t.Fatalf("symbol_id alone = %d, %v; want 5", got, err)
+			}
+			if got, err := ResolveOptionalSymbolID(tc.catalogs, nil, &btcID, "trades.list"); err != nil || got != 5 {
+				t.Fatalf("optional symbol_id alone = %d, %v; want 5", got, err)
+			}
+		})
+	}
+}
+
+func TestTriggerControlWithoutLoadedCatalogsRefusesANameAndID(t *testing.T) {
+	handler := &triggerControlHandler{}
+	service := newTriggerServiceWithCatalogs(t, handler, catalogs.NewManager())
+	triggerID := codecs.FormatID(9)
+	bps := int32(50)
+	ltc, btcID := "LTC-USDT", uint32(5)
+
+	if _, err := service.Modify(context.Background(), nil, triggerID, nil, &ltc, &btcID, codecs.ModifyTriggerOptions{MaxSlippageBps: &bps}); err == nil {
+		t.Fatal("modify with LTC-USDT and symbol_id 5 without catalogs succeeded")
+	}
+	if _, err := service.Resume(context.Background(), nil, triggerID, nil, &ltc, &btcID); err == nil {
+		t.Fatal("resume with LTC-USDT and symbol_id 5 without catalogs succeeded")
+	}
+	if len(handler.modify) != 0 || len(handler.resumes) != 0 {
+		t.Fatalf("sent %d modify and %d resume requests", len(handler.modify), len(handler.resumes))
+	}
+	if _, err := service.Resume(context.Background(), nil, triggerID, nil, nil, &btcID); err != nil {
+		t.Fatalf("resume with symbol_id 5 alone: %v", err)
+	}
+	if got := handler.resumes[0].GetSymbolId(); got != 5 {
+		t.Fatalf("resume symbol_id = %d, want 5", got)
 	}
 }
