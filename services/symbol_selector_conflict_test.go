@@ -182,11 +182,18 @@ func TestTriggerControlWithoutLoadedCatalogsRefusesANameAndID(t *testing.T) {
 	bps := int32(50)
 	ltc, btcID := "LTC-USDT", uint32(5)
 
-	if _, err := service.Modify(context.Background(), nil, triggerID, nil, &ltc, &btcID, codecs.ModifyTriggerOptions{MaxSlippageBps: &bps}); err == nil {
-		t.Fatal("modify with LTC-USDT and symbol_id 5 without catalogs succeeded")
-	}
-	if _, err := service.Resume(context.Background(), nil, triggerID, nil, &ltc, &btcID); err == nil {
-		t.Fatal("resume with LTC-USDT and symbol_id 5 without catalogs succeeded")
+	_, modifyErr := service.Modify(context.Background(), nil, triggerID, nil, &ltc, &btcID, codecs.ModifyTriggerOptions{MaxSlippageBps: &bps})
+	_, resumeErr := service.Resume(context.Background(), nil, triggerID, nil, &ltc, &btcID)
+	for name, err := range map[string]error{"triggers.modify": modifyErr, "triggers.resume": resumeErr} {
+		var validation *sdkerrors.ValidationError
+		if !stderrors.As(err, &validation) {
+			t.Fatalf("%s with LTC-USDT and symbol_id 5 without catalogs: %v; want *errors.ValidationError", name, err)
+		}
+		for _, want := range []string{name, "symbol or symbol_id", "WaitForCatalogs"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("%s: %q does not name %q", name, err, want)
+			}
+		}
 	}
 	if len(handler.modify) != 0 || len(handler.resumes) != 0 {
 		t.Fatalf("sent %d modify and %d resume requests", len(handler.modify), len(handler.resumes))

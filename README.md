@@ -435,9 +435,12 @@ through the spot catalog and fails closed on unknown symbols. Connect requests
 send `symbol_id` only (GetSpotConfig still accepts both). A call given both a
 name and a `symbol_id` checks them against the catalog first and refuses a
 pair that names different markets with `*errors.ValidationError`. Without a
-loaded spot catalog (`Config.SkipCatalogHydration` set, or before it loads) the
-two cannot be checked, so such a call is refused with `*errors.ValidationError`
-before sending: pass only one of them, or load the catalogs. Empty or omitted
+spot catalog that lists pairs (`Config.SkipCatalogHydration` set, or a catalog
+without pairs) the two cannot be checked, so such a call is refused with
+`*errors.ValidationError` before sending: pass only one of them, or load the
+catalogs. While the client's own catalog load runs, a call given a symbol
+waits for it, and a failed load returns `*errors.CatalogHydrationError`
+instead. Empty or omitted
 symbol filters mean all symbols (`symbol_id = 0`). Use
 `Catalogs.PairConstraintsForSymbol` (or `PairConstraintsForSymbolID`) to inspect
 tick size, quantity step, minimums and order limits; order admission stays
