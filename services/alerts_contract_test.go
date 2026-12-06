@@ -154,25 +154,30 @@ func wantValidation(t *testing.T, err error, contains string) {
 }
 
 // A price bound to ETH-USDT is never sent for symbol_id 1 when the
-// catalogs can't name that ID: a caller's Symbol beside it proves nothing.
+// catalogs can't name that ID: a caller's Symbol beside it proves nothing,
+// and without catalogs a Symbol beside a SymbolID is refused on its own.
 func TestAlertsCreateRefusesABoundPriceTheCatalogsCannotCheck(t *testing.T) {
-	selectors := map[string]CreateAlertParams{
-		"id only":                  {SymbolID: ptr(uint32(1))},
-		"matching symbol, BTC id":  {Symbol: ptr("ETH-USDT"), SymbolID: ptr(uint32(1))},
-		"other symbol and same id": {Symbol: ptr("BTC-USDT"), SymbolID: ptr(uint32(1))},
+	selectors := map[string]struct {
+		params CreateAlertParams
+		names  string
+	}{
+		"id only":                  {CreateAlertParams{SymbolID: ptr(uint32(1))}, "ETH-USDT"},
+		"matching symbol, BTC id":  {CreateAlertParams{Symbol: ptr("ETH-USDT"), SymbolID: ptr(uint32(1))}, "symbol or symbol_id"},
+		"other symbol and same id": {CreateAlertParams{Symbol: ptr("BTC-USDT"), SymbolID: ptr(uint32(1))}, "symbol or symbol_id"},
 	}
 	managers := map[string]func() *catalogs.Manager{
 		"empty catalogs": catalogs.NewManager,
 		"no catalogs":    func() *catalogs.Manager { return nil },
 	}
 	for managerName, manager := range managers {
-		for name, params := range selectors {
+		for name, selector := range selectors {
 			t.Run(managerName+"/"+name, func(t *testing.T) {
 				fake := &fakeAlerts{}
 				service := newAlertsService(t, fake, manager())
+				params := selector.params
 				params.Direction, params.Price, params.Channels = "below", ethBoundPrice(), []string{"in_app"}
 				_, err := service.Create(context.Background(), params)
-				wantValidation(t, err, "ETH-USDT")
+				wantValidation(t, err, selector.names)
 				if sent := createSent(t, fake); len(sent) != 0 {
 					t.Fatalf("sent %v", sent)
 				}
@@ -273,23 +278,23 @@ func TestAlertsCreateChecksABoundPriceAgainstTheCataloguedMarket(t *testing.T) {
 	}
 }
 
-// Unbound prices keep working without catalogs, by ID or by symbol and ID.
+// Unbound prices keep working without catalogs by ID. A symbol beside the ID
+// can't be checked against it, so that pair is refused before sending: ETH-USDT
+// with BTC-USDT's symbol_id 1 must not create an alert on BTC-USDT.
 func TestAlertsCreateSendsAnUnboundPriceWithEmptyCatalogs(t *testing.T) {
-	for name, params := range map[string]CreateAlertParams{
-		"id only":       {SymbolID: ptr(uint32(1))},
-		"symbol and id": {Symbol: ptr("ETH-USDT"), SymbolID: ptr(uint32(1))},
-	} {
-		t.Run(name, func(t *testing.T) {
-			fake := &fakeAlerts{}
-			service := newAlertsService(t, fake, catalogs.NewManager())
-			params.Direction, params.Price, params.Channels = "below", models.PriceFromTicksInt(3_000_000_000_000), []string{"in_app"}
-			if _, err := service.Create(context.Background(), params); err != nil {
-				t.Fatal(err)
-			}
-			if got := createSent(t, fake); len(got) != 1 || got[0].GetSymbolId() != 1 || got[0].GetPriceTicks() != 3_000_000_000_000 {
-				t.Fatalf("sent %v", got)
-			}
-		})
+	fake := &fakeAlerts{}
+	service := newAlertsService(t, fake, catalogs.NewManager())
+	unbound := models.PriceFromTicksInt(3_000_000_000_000)
+	_, err := service.Create(context.Background(), CreateAlertParams{Symbol: ptr("ETH-USDT"), SymbolID: ptr(uint32(1)), Direction: "below", Price: unbound, Channels: []string{"in_app"}})
+	wantValidation(t, err, "symbol or symbol_id")
+	if got := createSent(t, fake); len(got) != 0 {
+		t.Fatalf("sent %v", got)
+	}
+	if _, err := service.Create(context.Background(), CreateAlertParams{SymbolID: ptr(uint32(1)), Direction: "below", Price: unbound, Channels: []string{"in_app"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := createSent(t, fake); len(got) != 1 || got[0].GetSymbolId() != 1 || got[0].GetPriceTicks() != 3_000_000_000_000 {
+		t.Fatalf("sent %v", got)
 	}
 }
 

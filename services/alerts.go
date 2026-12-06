@@ -59,7 +59,8 @@ func (s *AlertsService) client() alertsv1connect.PriceAlertServiceClient {
 // CreateAlertParams describes a new price alert.
 type CreateAlertParams struct {
 	// Symbol or SymbolID names the market; given both, they must name the
-	// same one. A Symbol is resolved through the loaded catalogs.
+	// same one, which needs the loaded catalogs to check. A Symbol is
+	// resolved through the loaded catalogs.
 	Symbol   *string
 	SymbolID *uint32
 	// Direction is "above" or "below". Both are inclusive: "above" fires at a

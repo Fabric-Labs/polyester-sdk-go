@@ -60,8 +60,9 @@ type ProfitAndLossParams struct {
 	// Product filters by product: "" for every product, or "spot".
 	Product string
 	// Symbol or SymbolID filters by market (given both, they must name the
-	// same market); neither reads every market. Get filters only its Markets
-	// by it, not its totals or holdings.
+	// same market, which needs the loaded catalogs to check); neither reads
+	// every market. Get filters only its Markets by it, not its totals or
+	// holdings.
 	Symbol   *string
 	SymbolID *uint32
 }

@@ -13,10 +13,11 @@ import (
 // never forward a raw display symbol to the API.
 //
 // Given both, they must name one market: a symbol that is not the catalog's
-// name for the id, or that the catalog maps to another id, is refused.
+// name for the id, or that the catalog maps to another id, is refused. Without
+// a loaded spot catalog the two cannot be checked, so both are refused.
 func ResolveSymbolID(catalogs *catalogs.Manager, symbol *string, symbolID *uint32, label string) (uint32, error) {
 	if symbolID != nil {
-		if symbol != nil && strings.TrimSpace(*symbol) != "" && catalogs != nil {
+		if symbol != nil && strings.TrimSpace(*symbol) != "" {
 			if err := checkSymbolMatchesID(catalogs, strings.TrimSpace(*symbol), *symbolID, label); err != nil {
 				return 0, err
 			}
@@ -65,6 +66,9 @@ func checkOptionalSymbol(symbol *string, label string) error {
 }
 
 func checkSymbolMatchesID(catalogs *catalogs.Manager, symbol string, symbolID uint32, label string) error {
+	if catalogs == nil || !catalogs.HasSpotPairs() {
+		return &errors.ValidationError{Msg: fmt.Sprintf("%s got symbol %q and symbol_id %d, but no spot catalog is loaded to check that they name the same market; pass only one of symbol or symbol_id, or load the catalogs: leave Config.SkipCatalogHydration unset and call Client.WaitForCatalogs(ctx)", label, symbol, symbolID)}
+	}
 	canonical := catalogs.SymbolForSymbolID(symbolID)
 	named := catalogs.SymbolIDForSymbol(symbol)
 	if (canonical == nil || *canonical == symbol) && (named == nil || *named == symbolID) {
