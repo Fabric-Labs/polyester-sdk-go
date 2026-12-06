@@ -1180,8 +1180,8 @@ func (e *SubaccountOwnerRoleLockedError) answer() (*int, **float64) {
 // with Retry-After (or Retry-After-Ms, or a rate-limit detail's
 // retry_after_ms), whatever SDK error err is or wraps; nil when the answer
 // named none or there was no answer. A Retry-After HTTP date gives the time
-// from when the answer arrived until that date, or 0 (retry now) for a date
-// already passed. Every error that comes from an answer
+// from when the SDK reads the answer until that date, or 0 (retry now) for a
+// date already passed. Every error that comes from an answer
 // carries it: the SDK captures it once, where it reads the answer, and its
 // own retries of safe reads wait at least this long.
 func RetryAfter(err error) *float64 {
@@ -1225,10 +1225,12 @@ func AttachAnswer(err error, status int, retryAfter *float64) {
 }
 
 // RetryAfterHeader reads the delay an answer's headers ask for, in seconds:
-// Retry-After, then Retry-After-Ms, then Grpc-Retry-Pushback-Ms. Retry-After
-// is a number of seconds or an HTTP date (RFC 9110, section 10.2.3); a date
-// gives the time from now until it, and 0, retry now, once it has come. Nil
-// when no header holds a non-negative number or, for Retry-After, a date.
+// a number of seconds in Retry-After, then Retry-After-Ms, then
+// Grpc-Retry-Pushback-Ms, then an HTTP date in Retry-After (RFC 9110,
+// section 10.2.3). A date comes last because it depends on this host's clock
+// agreeing with the server's: it gives the time from now until it, and 0,
+// retry now, once it has come. Nil when no header holds a non-negative
+// number or, for Retry-After, a date.
 func RetryAfterHeader(header http.Header) *float64 {
 	parse := func(name string, divisor float64) *float64 {
 		raw := strings.TrimSpace(header.Get(name))
@@ -1245,12 +1247,15 @@ func RetryAfterHeader(header http.Header) *float64 {
 	if seconds := parse("Retry-After", 1); seconds != nil {
 		return seconds
 	}
+	if seconds := parse("Retry-After-Ms", 1_000); seconds != nil {
+		return seconds
+	}
+	if seconds := parse("Grpc-Retry-Pushback-Ms", 1_000); seconds != nil {
+		return seconds
+	}
 	if at, err := http.ParseTime(strings.TrimSpace(header.Get("Retry-After"))); err == nil {
 		seconds := max(0, at.Sub(clock.Now()).Seconds())
 		return &seconds
 	}
-	if seconds := parse("Retry-After-Ms", 1_000); seconds != nil {
-		return seconds
-	}
-	return parse("Grpc-Retry-Pushback-Ms", 1_000)
+	return nil
 }

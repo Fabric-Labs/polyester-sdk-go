@@ -10,8 +10,11 @@ import (
 
 // RetryAfterHeader reads Retry-After in both forms RFC 9110 allows. An HTTP
 // date in any of the three formats counts from now, and one that has come
-// gives zero, retry now, which is not the nil of no delay. A Retry-After that
-// is neither form names no delay, so the next header is read, as before.
+// gives zero, retry now, which is not the nil of no delay. A date depends on
+// this host's clock, so it is read last: a number of seconds in Retry-After,
+// Retry-After-Ms and Grpc-Retry-Pushback-Ms each come before it. A
+// Retry-After that is neither form names no delay, so the next header is
+// read, as before.
 func TestRetryAfterHeaderReadsDeltaSecondsAndHTTPDates(t *testing.T) {
 	now := time.Date(2026, time.December, 6, 15, 10, 0, 0, time.UTC)
 	t.Cleanup(clock.Set(func() time.Time { return now }))
@@ -27,8 +30,11 @@ func TestRetryAfterHeaderReadsDeltaSecondsAndHTTPDates(t *testing.T) {
 		{"obsolete asctime date", map[string]string{"Retry-After": "Sun Dec  6 15:10:05 2026"}, new(5.0)},
 		{"date now", map[string]string{"Retry-After": "Sun, 06 Dec 2026 15:10:00 GMT"}, new(0.0)},
 		{"past date", map[string]string{"Retry-After": "Sun, 06 Dec 2026 15:09:00 GMT"}, new(0.0)},
-		{"past date before Retry-After-Ms", map[string]string{"Retry-After": "Sun, 06 Dec 2026 15:09:00 GMT", "Retry-After-Ms": "500"}, new(0.0)},
-		{"date before Retry-After-Ms", map[string]string{"Retry-After": "Sun, 06 Dec 2026 15:10:30 GMT", "Retry-After-Ms": "500"}, new(30.0)},
+		{"Retry-After-Ms before a past date", map[string]string{"Retry-After": "Sun, 06 Dec 2026 15:09:00 GMT", "Retry-After-Ms": "500"}, new(0.5)},
+		{"Retry-After-Ms before a future date", map[string]string{"Retry-After": "Sun, 06 Dec 2026 15:10:30 GMT", "Retry-After-Ms": "1000"}, new(1.0)},
+		{"Grpc-Retry-Pushback-Ms before a date", map[string]string{"Retry-After": "Sun, 06 Dec 2026 15:10:30 GMT", "Grpc-Retry-Pushback-Ms": "250"}, new(0.25)},
+		{"delta seconds before Retry-After-Ms", map[string]string{"Retry-After": "2", "Retry-After-Ms": "500"}, new(2.0)},
+		{"only a date", map[string]string{"Retry-After": "Sun, 06 Dec 2026 15:10:30 GMT"}, new(30.0)},
 		{"no header", nil, nil},
 		{"blank", map[string]string{"Retry-After": "  "}, nil},
 		{"neither form", map[string]string{"Retry-After": "soon"}, nil},
