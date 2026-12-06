@@ -367,6 +367,16 @@ func cloneReferenceVisit(value reflect.Value) cloneVisit {
 	return visit
 }
 
+// HasSpotPairs reports whether the spot config lists any pair, so that a
+// display symbol and a symbol_id can be checked against each other. It is
+// false before the spot config is loaded, with Config.SkipCatalogHydration
+// set, or when the load failed.
+func (m *Manager) HasSpotPairs() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return len(m.pairsLocked()) > 0
+}
+
 // SymbolIDForSymbol resolves symbol id from spot config.
 func (m *Manager) SymbolIDForSymbol(symbol string) *uint32 {
 	m.mu.RLock()
