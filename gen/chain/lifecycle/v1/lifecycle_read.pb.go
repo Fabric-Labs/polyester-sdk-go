@@ -690,11 +690,10 @@ type ListFlowsRequest struct {
 	Limit uint32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Sort direction for the selected ordering timestamp.
 	Sort Sort `protobuf:"varint,2,opt,name=sort,proto3,enum=chain.lifecycle.v1.Sort" json:"sort,omitempty"`
-	// Optional product flow kind filter. Unspecified includes all kinds.
-	FlowKind FlowKind `protobuf:"varint,3,opt,name=flow_kind,json=flowKind,proto3,enum=chain.lifecycle.v1.FlowKind" json:"flow_kind,omitempty"`
-	// Optional lifecycle state filter. Unspecified includes all states permitted
-	// by the selected scope.
-	FlowState FlowState `protobuf:"varint,4,opt,name=flow_state,json=flowState,proto3,enum=chain.lifecycle.v1.FlowState" json:"flow_state,omitempty"`
+	// Match any listed kind. An empty list includes every kind.
+	FlowKinds []FlowKind `protobuf:"varint,3,rep,packed,name=flow_kinds,json=flowKinds,proto3,enum=chain.lifecycle.v1.FlowKind" json:"flow_kinds,omitempty"`
+	// Match any listed state within scope. An empty list includes every state in scope.
+	FlowStates []FlowState `protobuf:"varint,4,rep,packed,name=flow_states,json=flowStates,proto3,enum=chain.lifecycle.v1.FlowState" json:"flow_states,omitempty"`
 	// Optional transaction reference filter. Matches source or latest activity
 	// transaction identifiers across supported chains.
 	TxRef string `protobuf:"bytes,5,opt,name=tx_ref,json=txRef,proto3" json:"tx_ref,omitempty"`
@@ -718,8 +717,8 @@ type ListFlowsRequest struct {
 	// Opaque keyset cursor returned by a previous response. The cursor is
 	// exclusive and bound to the request it was returned for: the account
 	// selector, participation, every filter including scope, sort direction,
-	// and ordering timestamp. Send it with that same request; only `limit` may
-	// change. A cursor sent with any other request is rejected as invalid.
+	// and ordering timestamp. The order and repetition of kinds or states do
+	// not affect the cursor. The page limit may change between requests.
 	PageToken string `protobuf:"bytes,12,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Timestamp used for ordering and pagination. Defaults to last activity.
 	OrderBy ListOrderBy `protobuf:"varint,13,opt,name=order_by,json=orderBy,proto3,enum=chain.lifecycle.v1.ListOrderBy" json:"order_by,omitempty"`
@@ -777,18 +776,18 @@ func (x *ListFlowsRequest) GetSort() Sort {
 	return Sort_SORT_UNSPECIFIED
 }
 
-func (x *ListFlowsRequest) GetFlowKind() FlowKind {
+func (x *ListFlowsRequest) GetFlowKinds() []FlowKind {
 	if x != nil {
-		return x.FlowKind
+		return x.FlowKinds
 	}
-	return FlowKind_KIND_UNSPECIFIED
+	return nil
 }
 
-func (x *ListFlowsRequest) GetFlowState() FlowState {
+func (x *ListFlowsRequest) GetFlowStates() []FlowState {
 	if x != nil {
-		return x.FlowState
+		return x.FlowStates
 	}
-	return FlowState_STATE_UNSPECIFIED
+	return nil
 }
 
 func (x *ListFlowsRequest) GetTxRef() string {
@@ -943,11 +942,10 @@ type ListAccountFlowsRequest struct {
 	Limit uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Sort direction for the selected ordering timestamp.
 	Sort Sort `protobuf:"varint,3,opt,name=sort,proto3,enum=chain.lifecycle.v1.Sort" json:"sort,omitempty"`
-	// Optional product flow kind filter. Unspecified includes all kinds.
-	FlowKind FlowKind `protobuf:"varint,4,opt,name=flow_kind,json=flowKind,proto3,enum=chain.lifecycle.v1.FlowKind" json:"flow_kind,omitempty"`
-	// Optional lifecycle state filter. Unspecified includes all states permitted
-	// by the selected scope.
-	FlowState FlowState `protobuf:"varint,5,opt,name=flow_state,json=flowState,proto3,enum=chain.lifecycle.v1.FlowState" json:"flow_state,omitempty"`
+	// Match any listed kind. An empty list includes every kind.
+	FlowKinds []FlowKind `protobuf:"varint,4,rep,packed,name=flow_kinds,json=flowKinds,proto3,enum=chain.lifecycle.v1.FlowKind" json:"flow_kinds,omitempty"`
+	// Match any listed state within scope. An empty list includes every state in scope.
+	FlowStates []FlowState `protobuf:"varint,5,rep,packed,name=flow_states,json=flowStates,proto3,enum=chain.lifecycle.v1.FlowState" json:"flow_states,omitempty"`
 	// Optional transaction reference filter. Matches source or latest activity
 	// transaction identifiers across supported chains.
 	TxRef string `protobuf:"bytes,6,opt,name=tx_ref,json=txRef,proto3" json:"tx_ref,omitempty"`
@@ -962,9 +960,9 @@ type ListAccountFlowsRequest struct {
 	// Opaque keyset cursor returned by a previous response. The cursor is
 	// exclusive and bound to the authenticated account and the request it was
 	// returned for: the subaccount, participation, every filter including
-	// scope, sort direction, and ordering timestamp. Send it with that same
-	// request; only `limit` may change. A cursor sent with any other request or
-	// by another account is rejected as invalid.
+	// scope, sort direction, and ordering timestamp. The order and repetition
+	// of kinds or states do not affect the cursor. The page limit may change
+	// between requests. Another account cannot use the cursor.
 	PageToken string `protobuf:"bytes,11,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Timestamp used for ordering and pagination. Defaults to last activity.
 	OrderBy ListOrderBy `protobuf:"varint,12,opt,name=order_by,json=orderBy,proto3,enum=chain.lifecycle.v1.ListOrderBy" json:"order_by,omitempty"`
@@ -1028,18 +1026,18 @@ func (x *ListAccountFlowsRequest) GetSort() Sort {
 	return Sort_SORT_UNSPECIFIED
 }
 
-func (x *ListAccountFlowsRequest) GetFlowKind() FlowKind {
+func (x *ListAccountFlowsRequest) GetFlowKinds() []FlowKind {
 	if x != nil {
-		return x.FlowKind
+		return x.FlowKinds
 	}
-	return FlowKind_KIND_UNSPECIFIED
+	return nil
 }
 
-func (x *ListAccountFlowsRequest) GetFlowState() FlowState {
+func (x *ListAccountFlowsRequest) GetFlowStates() []FlowState {
 	if x != nil {
-		return x.FlowState
+		return x.FlowStates
 	}
-	return FlowState_STATE_UNSPECIFIED
+	return nil
 }
 
 func (x *ListAccountFlowsRequest) GetTxRef() string {
@@ -1304,9 +1302,13 @@ type FlowTxMatchView struct {
 	// Smart account address on Polyester Chain when known.
 	SmartAccountAddress string `protobuf:"bytes,20,opt,name=smart_account_address,json=smartAccountAddress,proto3" json:"smart_account_address,omitempty"`
 	// Specific reason details when a notable outcome has a catalog entry.
-	ZipperReason  *v11.ZipperReasonDetails `protobuf:"bytes,21,opt,name=zipper_reason,json=zipperReason,proto3" json:"zipper_reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ZipperReason *v11.ZipperReasonDetails `protobuf:"bytes,21,opt,name=zipper_reason,json=zipperReason,proto3" json:"zipper_reason,omitempty"`
+	// Zipper request ID as an unsigned base-10 integer with no leading zeros.
+	// Absent until the request is known, or for a flow without a Zipper request.
+	// "0" identifies request zero.
+	ZipperRequestId *string `protobuf:"bytes,22,opt,name=zipper_request_id,json=zipperRequestId,proto3,oneof" json:"zipper_request_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *FlowTxMatchView) Reset() {
@@ -1472,6 +1474,13 @@ func (x *FlowTxMatchView) GetZipperReason() *v11.ZipperReasonDetails {
 	return nil
 }
 
+func (x *FlowTxMatchView) GetZipperRequestId() string {
+	if x != nil && x.ZipperRequestId != nil {
+		return *x.ZipperRequestId
+	}
+	return ""
+}
+
 // ListFlowsByTxResponse returns a page of lifecycle flows that reference one
 // transaction hash.
 type ListFlowsByTxResponse struct {
@@ -1632,8 +1641,12 @@ type FlowSummaryView struct {
 	// ListFlows without an account selector, GetFlowById, ListFlowsByTx, and
 	// realtime updates.
 	Participation FlowParticipation `protobuf:"varint,37,opt,name=participation,proto3,enum=chain.lifecycle.v1.FlowParticipation" json:"participation,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Zipper request ID as an unsigned base-10 integer with no leading zeros.
+	// Absent until the request is known, or for a flow without a Zipper request.
+	// "0" identifies request zero.
+	ZipperRequestId *string `protobuf:"bytes,38,opt,name=zipper_request_id,json=zipperRequestId,proto3,oneof" json:"zipper_request_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *FlowSummaryView) Reset() {
@@ -1874,6 +1887,13 @@ func (x *FlowSummaryView) GetParticipation() FlowParticipation {
 		return x.Participation
 	}
 	return FlowParticipation_PARTICIPATION_UNSPECIFIED
+}
+
+func (x *FlowSummaryView) GetZipperRequestId() string {
+	if x != nil && x.ZipperRequestId != nil {
+		return *x.ZipperRequestId
+	}
+	return ""
 }
 
 // FlowSummaryProgressView describes progress within the current visible step.
@@ -2602,13 +2622,14 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"lookupKind\x12\x1e\n" +
 	"\x05limit\x18\x03 \x01(\rB\b\xbaH\x05*\x03\x18\xf4\x03R\x05limit\x12'\n" +
 	"\n" +
-	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\"\xd9\a\n" +
+	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\"\xef\a\n" +
 	"\x10ListFlowsRequest\x12\x1e\n" +
 	"\x05limit\x18\x01 \x01(\rB\b\xbaH\x05*\x03\x18\xf4\x03R\x05limit\x126\n" +
-	"\x04sort\x18\x02 \x01(\x0e2\x18.chain.lifecycle.v1.SortB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04sort\x12C\n" +
-	"\tflow_kind\x18\x03 \x01(\x0e2\x1c.chain.lifecycle.v1.FlowKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\bflowKind\x12F\n" +
+	"\x04sort\x18\x02 \x01(\x0e2\x18.chain.lifecycle.v1.SortB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04sort\x12N\n" +
 	"\n" +
-	"flow_state\x18\x04 \x01(\x0e2\x1d.chain.lifecycle.v1.FlowStateB\b\xbaH\x05\x82\x01\x02\x10\x01R\tflowState\x12#\n" +
+	"flow_kinds\x18\x03 \x03(\x0e2\x1c.chain.lifecycle.v1.FlowKindB\x11\xbaH\x0e\x92\x01\v\x10d\"\a\x82\x01\x04\x10\x01 \x00R\tflowKinds\x12Q\n" +
+	"\vflow_states\x18\x04 \x03(\x0e2\x1d.chain.lifecycle.v1.FlowStateB\x11\xbaH\x0e\x92\x01\v\x10d\"\a\x82\x01\x04\x10\x01 \x00R\n" +
+	"flowStates\x12#\n" +
 	"\x06tx_ref\x18\x05 \x01(\tB\f\xbaH\t\xd8\x01\x01r\x04\x90\xb5\x18\x01R\x05txRef\x12=\n" +
 	"\x05scope\x18\x06 \x01(\x0e2\x1d.chain.lifecycle.v1.ListScopeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05scope\x12?\n" +
 	"\x15smart_account_address\x18\b \x01(\tB\t\xbaH\x06r\x04\x88\xb5\x18\x01H\x00R\x13smartAccountAddress\x12@\n" +
@@ -2627,14 +2648,15 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\x10account_selector\"\x80\x01\n" +
 	"\x11ListFlowsResponse\x129\n" +
 	"\x05flows\x18\x01 \x03(\v2#.chain.lifecycle.v1.FlowSummaryViewR\x05flows\x120\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\xa6\x06\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\xbc\x06\n" +
 	"\x17ListAccountFlowsRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xf4\x03R\x05limit\x126\n" +
-	"\x04sort\x18\x03 \x01(\x0e2\x18.chain.lifecycle.v1.SortB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04sort\x12C\n" +
-	"\tflow_kind\x18\x04 \x01(\x0e2\x1c.chain.lifecycle.v1.FlowKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\bflowKind\x12F\n" +
+	"\x04sort\x18\x03 \x01(\x0e2\x18.chain.lifecycle.v1.SortB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04sort\x12N\n" +
 	"\n" +
-	"flow_state\x18\x05 \x01(\x0e2\x1d.chain.lifecycle.v1.FlowStateB\b\xbaH\x05\x82\x01\x02\x10\x01R\tflowState\x12#\n" +
+	"flow_kinds\x18\x04 \x03(\x0e2\x1c.chain.lifecycle.v1.FlowKindB\x11\xbaH\x0e\x92\x01\v\x10d\"\a\x82\x01\x04\x10\x01 \x00R\tflowKinds\x12Q\n" +
+	"\vflow_states\x18\x05 \x03(\x0e2\x1d.chain.lifecycle.v1.FlowStateB\x11\xbaH\x0e\x92\x01\v\x10d\"\a\x82\x01\x04\x10\x01 \x00R\n" +
+	"flowStates\x12#\n" +
 	"\x06tx_ref\x18\x06 \x01(\tB\f\xbaH\t\xd8\x01\x01r\x04\x90\xb5\x18\x01R\x05txRef\x12=\n" +
 	"\x05scope\x18\a \x01(\x0e2\x1d.chain.lifecycle.v1.ListScopeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05scope\x12@\n" +
 	"\x13polyester_chain_ids\x18\b \x03(\rB\x10\xbaH\r\x92\x01\n" +
@@ -2657,7 +2679,7 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\aflow_id\x18\x02 \x01(\tB+\xbaH$r\"\x10\x06\x18@2\x1c^flow_[1-9A-HJ-NP-Za-km-z]+$\x88\xb5\x18'R\x06flowIdB\x10\n" +
 	"\x0e_subaccount_id\"P\n" +
 	"\x16GetAccountFlowResponse\x126\n" +
-	"\x04flow\x18\x01 \x01(\v2\".chain.lifecycle.v1.FlowDetailViewR\x04flow\"\xf4\a\n" +
+	"\x04flow\x18\x01 \x01(\v2\".chain.lifecycle.v1.FlowDetailViewR\x04flow\"\xbb\b\n" +
 	"\x0fFlowTxMatchView\x12\x1d\n" +
 	"\aflow_id\x18\x01 \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x129\n" +
 	"\tflow_kind\x18\x03 \x01(\x0e2\x1c.chain.lifecycle.v1.FlowKindR\bflowKind\x12$\n" +
@@ -2680,11 +2702,13 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\x10lifecycle_reason\x18\x11 \x01(\x0e2#.chain.lifecycle.v1.LifecycleReasonR\x0flifecycleReason\x126\n" +
 	"\x18last_activity_at_unix_ms\x18\x12 \x01(\x04R\x14lastActivityAtUnixMs\x122\n" +
 	"\x15smart_account_address\x18\x14 \x01(\tR\x13smartAccountAddress\x12I\n" +
-	"\rzipper_reason\x18\x15 \x01(\v2$.chain.zipper.v1.ZipperReasonDetailsR\fzipperReason\"\xa1\x01\n" +
+	"\rzipper_reason\x18\x15 \x01(\v2$.chain.zipper.v1.ZipperReasonDetailsR\fzipperReason\x12/\n" +
+	"\x11zipper_request_id\x18\x16 \x01(\tH\x00R\x0fzipperRequestId\x88\x01\x01B\x14\n" +
+	"\x12_zipper_request_id\"\xa1\x01\n" +
 	"\x15ListFlowsByTxResponse\x12\x17\n" +
 	"\atx_hash\x18\x01 \x01(\tR\x06txHash\x12=\n" +
 	"\amatches\x18\x02 \x03(\v2#.chain.lifecycle.v1.FlowTxMatchViewR\amatches\x120\n" +
-	"\x0fnext_page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\xb9\r\n" +
+	"\x0fnext_page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\x80\x0e\n" +
 	"\x0fFlowSummaryView\x12@\n" +
 	"\x15smart_account_address\x18\" \x01(\tB\f\xbaH\t\xd8\x01\x01r\x04\x88\xb5\x18\x01R\x13smartAccountAddress\x12\x1d\n" +
 	"\aflow_id\x18! \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x129\n" +
@@ -2719,7 +2743,9 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\x1cestimated_completion_unix_ms\x18\x1b \x01(\x04R\x19estimatedCompletionUnixMs\x12\x1d\n" +
 	"\n" +
 	"is_delayed\x18$ \x01(\bR\tisDelayed\x12K\n" +
-	"\rparticipation\x18% \x01(\x0e2%.chain.lifecycle.v1.FlowParticipationR\rparticipation\"\xe5\x03\n" +
+	"\rparticipation\x18% \x01(\x0e2%.chain.lifecycle.v1.FlowParticipationR\rparticipation\x12/\n" +
+	"\x11zipper_request_id\x18& \x01(\tH\x00R\x0fzipperRequestId\x88\x01\x01B\x14\n" +
+	"\x12_zipper_request_id\"\xe5\x03\n" +
 	"\x17FlowSummaryProgressView\x12C\n" +
 	"\x1fcurrent_step_started_at_unix_ms\x18\x01 \x01(\x04R\x1acurrentStepStartedAtUnixMs\x12H\n" +
 	"!current_step_expected_duration_ms\x18\x02 \x01(\x04R\x1dcurrentStepExpectedDurationMs\x123\n" +
@@ -2901,15 +2927,15 @@ var file_chain_lifecycle_v1_lifecycle_read_proto_depIdxs = []int32{
 	24, // 0: chain.lifecycle.v1.GetFlowResponse.flow:type_name -> chain.lifecycle.v1.FlowDetailView
 	0,  // 1: chain.lifecycle.v1.ListFlowsByTxRequest.lookup_kind:type_name -> chain.lifecycle.v1.TxLookupKind
 	2,  // 2: chain.lifecycle.v1.ListFlowsRequest.sort:type_name -> chain.lifecycle.v1.Sort
-	25, // 3: chain.lifecycle.v1.ListFlowsRequest.flow_kind:type_name -> chain.lifecycle.v1.FlowKind
-	26, // 4: chain.lifecycle.v1.ListFlowsRequest.flow_state:type_name -> chain.lifecycle.v1.FlowState
+	25, // 3: chain.lifecycle.v1.ListFlowsRequest.flow_kinds:type_name -> chain.lifecycle.v1.FlowKind
+	26, // 4: chain.lifecycle.v1.ListFlowsRequest.flow_states:type_name -> chain.lifecycle.v1.FlowState
 	1,  // 5: chain.lifecycle.v1.ListFlowsRequest.scope:type_name -> chain.lifecycle.v1.ListScope
 	3,  // 6: chain.lifecycle.v1.ListFlowsRequest.order_by:type_name -> chain.lifecycle.v1.ListOrderBy
 	4,  // 7: chain.lifecycle.v1.ListFlowsRequest.participation:type_name -> chain.lifecycle.v1.FlowParticipation
 	19, // 8: chain.lifecycle.v1.ListFlowsResponse.flows:type_name -> chain.lifecycle.v1.FlowSummaryView
 	2,  // 9: chain.lifecycle.v1.ListAccountFlowsRequest.sort:type_name -> chain.lifecycle.v1.Sort
-	25, // 10: chain.lifecycle.v1.ListAccountFlowsRequest.flow_kind:type_name -> chain.lifecycle.v1.FlowKind
-	26, // 11: chain.lifecycle.v1.ListAccountFlowsRequest.flow_state:type_name -> chain.lifecycle.v1.FlowState
+	25, // 10: chain.lifecycle.v1.ListAccountFlowsRequest.flow_kinds:type_name -> chain.lifecycle.v1.FlowKind
+	26, // 11: chain.lifecycle.v1.ListAccountFlowsRequest.flow_states:type_name -> chain.lifecycle.v1.FlowState
 	1,  // 12: chain.lifecycle.v1.ListAccountFlowsRequest.scope:type_name -> chain.lifecycle.v1.ListScope
 	3,  // 13: chain.lifecycle.v1.ListAccountFlowsRequest.order_by:type_name -> chain.lifecycle.v1.ListOrderBy
 	4,  // 14: chain.lifecycle.v1.ListAccountFlowsRequest.participation:type_name -> chain.lifecycle.v1.FlowParticipation
@@ -2982,6 +3008,8 @@ func file_chain_lifecycle_v1_lifecycle_read_proto_init() {
 	}
 	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[5].OneofWrappers = []any{}
 	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[7].OneofWrappers = []any{}
+	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[9].OneofWrappers = []any{}
+	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

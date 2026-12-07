@@ -401,6 +401,8 @@ const (
 	OrderOriginScope_STANDALONE_TRIGGER OrderOriginScope = 3
 	// System-managed automation, such as liquidation or account-protection actions.
 	OrderOriginScope_SYSTEM OrderOriginScope = 4
+	// Order placed for a user's Swap, including a scheduled slice.
+	OrderOriginScope_SWAP OrderOriginScope = 5
 )
 
 // Enum value maps for OrderOriginScope.
@@ -411,6 +413,7 @@ var (
 		2: "ATTACHED_RISK",
 		3: "STANDALONE_TRIGGER",
 		4: "SYSTEM",
+		5: "SWAP",
 	}
 	OrderOriginScope_value = map[string]int32{
 		"ORDER_ORIGIN_SCOPE_UNSPECIFIED": 0,
@@ -418,6 +421,7 @@ var (
 		"ATTACHED_RISK":                  2,
 		"STANDALONE_TRIGGER":             3,
 		"SYSTEM":                         4,
+		"SWAP":                           5,
 	}
 )
 
@@ -629,7 +633,9 @@ type OrderOrigin struct {
 	// EVENT_FIRE_REFUSED). An order that replaces a trigger's child keeps that
 	// child's child_seq; count logical orders by lineage. 0 for an order no
 	// trigger placed.
-	ChildSeq      uint32 `protobuf:"varint,5,opt,name=child_seq,json=childSeq,proto3" json:"child_seq,omitempty"`
+	ChildSeq uint32 `protobuf:"varint,5,opt,name=child_seq,json=childSeq,proto3" json:"child_seq,omitempty"`
+	// Owning Swap ID. Present exactly when scope is SWAP.
+	SwapId        *uint64 `protobuf:"fixed64,6,opt,name=swap_id,json=swapId,proto3,oneof" json:"swap_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -695,6 +701,13 @@ func (x *OrderOrigin) GetParentOrderId() uint64 {
 func (x *OrderOrigin) GetChildSeq() uint32 {
 	if x != nil {
 		return x.ChildSeq
+	}
+	return 0
+}
+
+func (x *OrderOrigin) GetSwapId() uint64 {
+	if x != nil && x.SwapId != nil {
+		return *x.SwapId
 	}
 	return 0
 }
@@ -1292,9 +1305,11 @@ type Order struct {
 	// For a MARKET order, whatever placed it, its protection price: the worst
 	// price it may fill at, a BUY at or below it and a SELL at or above it. It
 	// is the order's reference price moved by its maximum slippage, or by the
-	// pair's default market slippage for its side (200 basis points if none is
-	// configured), put on the pair's tick grid toward the reference: a BUY's
-	// rounded down and a SELL's up, so it never allows more than the slippage.
+	// pair's default market slippage for its side
+	// (default_market_slippage_bps_buy or default_market_slippage_bps_sell in
+	// GetSpotConfig), put on the pair's tick grid toward the reference: a
+	// BUY's rounded down and a SELL's up, so it never allows more than the
+	// slippage.
 	// The reference and the slippage need not be on the tick grid themselves
 	// (see MarketIoc). A stop-loss's, take-profit's or
 	// trailing stop's market order takes the price that fired it as its
@@ -3329,16 +3344,19 @@ var File_orders_v1_orders_read_proto protoreflect.FileDescriptor
 
 const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\n" +
-	"\x1borders/v1/orders_read.proto\x12\torders.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17ledger/v1/catalog.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xb1\x02\n" +
+	"\x1borders/v1/orders_read.proto\x12\torders.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17ledger/v1/catalog.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xe1\x02\n" +
 	"\vOrderOrigin\x12;\n" +
 	"\x05scope\x18\x01 \x01(\x0e2\x1b.orders.v1.OrderOriginScopeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05scope\x12H\n" +
 	"\ftrigger_type\x18\x02 \x01(\x0e2\x1b.orders.v1.OrderTriggerTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\vtriggerType\x12(\n" +
 	"\n" +
 	"trigger_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x03H\x00R\ttriggerId\x88\x01\x01\x121\n" +
 	"\x0fparent_order_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x02H\x01R\rparentOrderId\x88\x01\x01\x12\x1b\n" +
-	"\tchild_seq\x18\x05 \x01(\rR\bchildSeqB\r\n" +
+	"\tchild_seq\x18\x05 \x01(\rR\bchildSeq\x12\"\n" +
+	"\aswap_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x0fH\x02R\x06swapId\x88\x01\x01B\r\n" +
 	"\v_trigger_idB\x12\n" +
-	"\x10_parent_order_id\"\xb4\x03\n" +
+	"\x10_parent_order_idB\n" +
+	"\n" +
+	"\b_swap_id\"\xb4\x03\n" +
 	"\x14AttachedRiskLegState\x12H\n" +
 	"\x06status\x18\x01 \x01(\x0e2&.orders.v1.AttachedRiskLegState.StatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\x12\x1e\n" +
 	"\varmed_ts_ns\x18\x02 \x01(\x04R\tarmedTsNs\x12$\n" +
@@ -3649,7 +3667,7 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\x16ModifyOrderResultPhase\x12)\n" +
 	"%MODIFY_ORDER_RESULT_PHASE_UNSPECIFIED\x10\x00\x12'\n" +
 	"#MODIFY_ORDER_RESULT_PHASE_IN_FLIGHT\x10\x01\x12&\n" +
-	"\"MODIFY_ORDER_RESULT_PHASE_ANSWERED\x10\x02*y\n" +
+	"\"MODIFY_ORDER_RESULT_PHASE_ANSWERED\x10\x02*\x83\x01\n" +
 	"\x10OrderOriginScope\x12\"\n" +
 	"\x1eORDER_ORIGIN_SCOPE_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
@@ -3657,7 +3675,8 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\rATTACHED_RISK\x10\x02\x12\x16\n" +
 	"\x12STANDALONE_TRIGGER\x10\x03\x12\n" +
 	"\n" +
-	"\x06SYSTEM\x10\x04*\x88\x01\n" +
+	"\x06SYSTEM\x10\x04\x12\b\n" +
+	"\x04SWAP\x10\x05*\x88\x01\n" +
 	"\x10OrderTriggerType\x12\"\n" +
 	"\x1eORDER_TRIGGER_TYPE_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tSTOP_LOSS\x10\x01\x12\x0f\n" +

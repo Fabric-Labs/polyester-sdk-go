@@ -36,19 +36,23 @@ const (
 	DustAssetEligibility_DUST_ASSET_ELIGIBILITY_ELIGIBLE DustAssetEligibility = 1
 	// The asset is the conversion's target; it is never a source.
 	DustAssetEligibility_DUST_ASSET_ELIGIBILITY_TARGET_ASSET DustAssetEligibility = 2
-	// An open market accepts an order for the balance at the current index price:
-	// sell it, or for an asset only quoted, spend it, instead.
+	// The step-rounded balance meets an open market's minimum quantity and
+	// notional for a Market Sell at its default slippage. This estimate uses
+	// current index prices. The live order price may give a different minimum.
 	DustAssetEligibility_DUST_ASSET_ELIGIBILITY_TRADABLE DustAssetEligibility = 3
 	// The balance is worth more than 10 USD.
 	DustAssetEligibility_DUST_ASSET_ELIGIBILITY_ABOVE_VALUE_LIMIT DustAssetEligibility = 4
-	// The asset, or the quote asset of a market it trades on, has no current
-	// index price. A balance without a price is never valued at zero.
+	// The source asset has no current USD index price. Its USD value is unset.
 	DustAssetEligibility_DUST_ASSET_ELIGIBILITY_NO_PRICE DustAssetEligibility = 5
 	// The asset is not convertible.
 	DustAssetEligibility_DUST_ASSET_ELIGIBILITY_UNSUPPORTED_ASSET DustAssetEligibility = 6
 	// One conversion takes at most 20 balances, the highest-valued first; this
-	// one waits for the next conversion.
+	// one waits for the next conversion. It is not a property of the balance:
+	// a quote's source_asset_ids can select it.
 	DustAssetEligibility_DUST_ASSET_ELIGIBILITY_SOURCE_LIMIT DustAssetEligibility = 7
+	// The account has no available Trading balance of the asset. Only a refusal
+	// of a quote's source_asset_ids names it; balance lists never hold it.
+	DustAssetEligibility_DUST_ASSET_ELIGIBILITY_NO_BALANCE DustAssetEligibility = 8
 )
 
 // Enum value maps for DustAssetEligibility.
@@ -62,6 +66,7 @@ var (
 		5: "DUST_ASSET_ELIGIBILITY_NO_PRICE",
 		6: "DUST_ASSET_ELIGIBILITY_UNSUPPORTED_ASSET",
 		7: "DUST_ASSET_ELIGIBILITY_SOURCE_LIMIT",
+		8: "DUST_ASSET_ELIGIBILITY_NO_BALANCE",
 	}
 	DustAssetEligibility_value = map[string]int32{
 		"DUST_ASSET_ELIGIBILITY_UNSPECIFIED":       0,
@@ -72,6 +77,7 @@ var (
 		"DUST_ASSET_ELIGIBILITY_NO_PRICE":          5,
 		"DUST_ASSET_ELIGIBILITY_UNSUPPORTED_ASSET": 6,
 		"DUST_ASSET_ELIGIBILITY_SOURCE_LIMIT":      7,
+		"DUST_ASSET_ELIGIBILITY_NO_BALANCE":        8,
 	}
 )
 
@@ -171,8 +177,8 @@ type DustBalance struct {
 	AmountE18 *v1.U128 `protobuf:"bytes,2,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
 	// Whether the balance converts, and why not otherwise.
 	Eligibility DustAssetEligibility `protobuf:"varint,3,opt,name=eligibility,proto3,enum=transfer.v1.DustAssetEligibility" json:"eligibility,omitempty"`
-	// The balance's USD value in 18-decimal fixed point, rounded down. Unset when
-	// the asset has no current price.
+	// The balance's USD value in 18-decimal fixed point, rounded down. Set for
+	// every asset with a current USD index price, including the target.
 	UsdValueE18   *v1.U128 `protobuf:"bytes,4,opt,name=usd_value_e18,json=usdValueE18,proto3" json:"usd_value_e18,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -683,8 +689,16 @@ type QuoteDustConversionRequest struct {
 	SubaccountId uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
 	// Target asset id, one of ListDustBalances' targets.
 	TargetAssetId uint32 `protobuf:"varint,2,opt,name=target_asset_id,json=targetAssetId,proto3" json:"target_asset_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Optional asset ids of the balances to convert: at most 20 distinct
+	// positive ids. Empty means every eligible balance, the highest-valued 20
+	// first. Each selected balance is judged by the same rules as without a
+	// selection, except the 20-balance limit, which applies to the selection
+	// itself: a balance listed DUST_ASSET_ELIGIBILITY_SOURCE_LIMIT can be
+	// selected. Each selected balance must be eligible; otherwise the quote is
+	// refused with DUST_NOT_ELIGIBLE, naming every selected id that is not.
+	SourceAssetIds []uint32 `protobuf:"varint,3,rep,packed,name=source_asset_ids,json=sourceAssetIds,proto3" json:"source_asset_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *QuoteDustConversionRequest) Reset() {
@@ -731,6 +745,13 @@ func (x *QuoteDustConversionRequest) GetTargetAssetId() uint32 {
 	return 0
 }
 
+func (x *QuoteDustConversionRequest) GetSourceAssetIds() []uint32 {
+	if x != nil {
+		return x.SourceAssetIds
+	}
+	return nil
+}
+
 // QuoteDustConversionResponse is a quote valid for 30 seconds.
 type QuoteDustConversionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -750,7 +771,8 @@ type QuoteDustConversionResponse struct {
 	// to the target's quantity precision.
 	PayoutE18 *v1.U128 `protobuf:"bytes,6,opt,name=payout_e18,json=payoutE18,proto3" json:"payout_e18,omitempty"`
 	// Every nonzero available Trading balance, sources and others, in asset id
-	// order.
+	// order. With source_asset_ids, only the selected balances: every one a
+	// source.
 	Balances []*DustBalance `protobuf:"bytes,7,rep,name=balances,proto3" json:"balances,omitempty"`
 	// Prices of the sources and the target, in asset id order.
 	Prices        []*DustAssetPrice `protobuf:"bytes,8,rep,name=prices,proto3" json:"prices,omitempty"`
@@ -956,6 +978,125 @@ func (x *CreateDustConversionResponse) GetConversion() *DustConversion {
 	return nil
 }
 
+// DustNotEligibleDetail explains a DUST_NOT_ELIGIBLE refusal of
+// CreateDustConversion or QuoteDustConversion. ConnectRPC errors carry it
+// beside ErrorDetail. REST continues to return the DUST_NOT_ELIGIBLE code in
+// its problem response, unchanged.
+type DustNotEligibleDetail struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The quoted balances that no longer convert as dust or, for
+	// QuoteDustConversion, the selected ones that do not, in ascending asset id
+	// order. Empty when payout_rounds_to_zero is true.
+	Sources []*DustIneligibleSource `protobuf:"bytes,1,rep,name=sources,proto3" json:"sources,omitempty"`
+	// True when every quoted balance still converts as dust but their payout,
+	// less the fee, rounds down to zero in the target asset's quantity
+	// precision. Always false for QuoteDustConversion.
+	PayoutRoundsToZero bool `protobuf:"varint,2,opt,name=payout_rounds_to_zero,json=payoutRoundsToZero,proto3" json:"payout_rounds_to_zero,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *DustNotEligibleDetail) Reset() {
+	*x = DustNotEligibleDetail{}
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DustNotEligibleDetail) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DustNotEligibleDetail) ProtoMessage() {}
+
+func (x *DustNotEligibleDetail) ProtoReflect() protoreflect.Message {
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DustNotEligibleDetail.ProtoReflect.Descriptor instead.
+func (*DustNotEligibleDetail) Descriptor() ([]byte, []int) {
+	return file_transfer_v1_dust_conversion_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *DustNotEligibleDetail) GetSources() []*DustIneligibleSource {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+func (x *DustNotEligibleDetail) GetPayoutRoundsToZero() bool {
+	if x != nil {
+		return x.PayoutRoundsToZero
+	}
+	return false
+}
+
+// DustIneligibleSource is one quoted or selected balance that does not
+// convert as dust.
+type DustIneligibleSource struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Canonical public unified asset id.
+	AssetId uint32 `protobuf:"varint,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	// Why the balance does not convert, judged at current index prices: never
+	// DUST_ASSET_ELIGIBILITY_ELIGIBLE or DUST_ASSET_ELIGIBILITY_SOURCE_LIMIT.
+	Eligibility   DustAssetEligibility `protobuf:"varint,2,opt,name=eligibility,proto3,enum=transfer.v1.DustAssetEligibility" json:"eligibility,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DustIneligibleSource) Reset() {
+	*x = DustIneligibleSource{}
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DustIneligibleSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DustIneligibleSource) ProtoMessage() {}
+
+func (x *DustIneligibleSource) ProtoReflect() protoreflect.Message {
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DustIneligibleSource.ProtoReflect.Descriptor instead.
+func (*DustIneligibleSource) Descriptor() ([]byte, []int) {
+	return file_transfer_v1_dust_conversion_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *DustIneligibleSource) GetAssetId() uint32 {
+	if x != nil {
+		return x.AssetId
+	}
+	return 0
+}
+
+func (x *DustIneligibleSource) GetEligibility() DustAssetEligibility {
+	if x != nil {
+		return x.Eligibility
+	}
+	return DustAssetEligibility_DUST_ASSET_ELIGIBILITY_UNSPECIFIED
+}
+
 // GetDustConversionRequest reads one of the account's conversions.
 type GetDustConversionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -970,7 +1111,7 @@ type GetDustConversionRequest struct {
 
 func (x *GetDustConversionRequest) Reset() {
 	*x = GetDustConversionRequest{}
-	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[10]
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -982,7 +1123,7 @@ func (x *GetDustConversionRequest) String() string {
 func (*GetDustConversionRequest) ProtoMessage() {}
 
 func (x *GetDustConversionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[10]
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -995,7 +1136,7 @@ func (x *GetDustConversionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDustConversionRequest.ProtoReflect.Descriptor instead.
 func (*GetDustConversionRequest) Descriptor() ([]byte, []int) {
-	return file_transfer_v1_dust_conversion_proto_rawDescGZIP(), []int{10}
+	return file_transfer_v1_dust_conversion_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetDustConversionRequest) GetSubaccountId() uint64 {
@@ -1023,7 +1164,7 @@ type GetDustConversionResponse struct {
 
 func (x *GetDustConversionResponse) Reset() {
 	*x = GetDustConversionResponse{}
-	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[11]
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +1176,7 @@ func (x *GetDustConversionResponse) String() string {
 func (*GetDustConversionResponse) ProtoMessage() {}
 
 func (x *GetDustConversionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[11]
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +1189,7 @@ func (x *GetDustConversionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDustConversionResponse.ProtoReflect.Descriptor instead.
 func (*GetDustConversionResponse) Descriptor() ([]byte, []int) {
-	return file_transfer_v1_dust_conversion_proto_rawDescGZIP(), []int{11}
+	return file_transfer_v1_dust_conversion_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetDustConversionResponse) GetConversion() *DustConversion {
@@ -1076,7 +1217,7 @@ type ListDustConversionsRequest struct {
 
 func (x *ListDustConversionsRequest) Reset() {
 	*x = ListDustConversionsRequest{}
-	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[12]
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1088,7 +1229,7 @@ func (x *ListDustConversionsRequest) String() string {
 func (*ListDustConversionsRequest) ProtoMessage() {}
 
 func (x *ListDustConversionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[12]
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1101,7 +1242,7 @@ func (x *ListDustConversionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDustConversionsRequest.ProtoReflect.Descriptor instead.
 func (*ListDustConversionsRequest) Descriptor() ([]byte, []int) {
-	return file_transfer_v1_dust_conversion_proto_rawDescGZIP(), []int{12}
+	return file_transfer_v1_dust_conversion_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListDustConversionsRequest) GetSubaccountId() uint64 {
@@ -1138,7 +1279,7 @@ type ListDustConversionsResponse struct {
 
 func (x *ListDustConversionsResponse) Reset() {
 	*x = ListDustConversionsResponse{}
-	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[13]
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1150,7 +1291,7 @@ func (x *ListDustConversionsResponse) String() string {
 func (*ListDustConversionsResponse) ProtoMessage() {}
 
 func (x *ListDustConversionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[13]
+	mi := &file_transfer_v1_dust_conversion_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1163,7 +1304,7 @@ func (x *ListDustConversionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDustConversionsResponse.ProtoReflect.Descriptor instead.
 func (*ListDustConversionsResponse) Descriptor() ([]byte, []int) {
-	return file_transfer_v1_dust_conversion_proto_rawDescGZIP(), []int{13}
+	return file_transfer_v1_dust_conversion_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListDustConversionsResponse) GetConversions() []*DustConversion {
@@ -1230,10 +1371,12 @@ const file_transfer_v1_dust_conversion_proto_rawDesc = "" +
 	"\rgross_usd_e18\x18\x05 \x01(\v2\x17.polyester.type.v1.U128R\vgrossUsdE18\x126\n" +
 	"\n" +
 	"payout_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\tpayoutE18\x12)\n" +
-	"\x10target_available\x18\a \x01(\bR\x0ftargetAvailable\"x\n" +
+	"\x10target_available\x18\a \x01(\bR\x0ftargetAvailable\"\xb4\x01\n" +
 	"\x1aQuoteDustConversionRequest\x12)\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12/\n" +
-	"\x0ftarget_asset_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\rtargetAssetId\"\x9a\x03\n" +
+	"\x0ftarget_asset_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\rtargetAssetId\x12:\n" +
+	"\x10source_asset_ids\x18\x03 \x03(\rB\x10\xbaH\r\x92\x01\n" +
+	"\x10\x14\x18\x01\"\x04*\x02 \x00R\x0esourceAssetIds\"\x9a\x03\n" +
 	"\x1bQuoteDustConversionResponse\x12\x1f\n" +
 	"\bquote_id\x18\x01 \x01(\tB\x04\x88\xb5\x18)R\aquoteId\x129\n" +
 	"\n" +
@@ -1253,7 +1396,13 @@ const file_transfer_v1_dust_conversion_proto_rawDesc = "" +
 	"\x1cCreateDustConversionResponse\x12;\n" +
 	"\n" +
 	"conversion\x18\x01 \x01(\v2\x1b.transfer.v1.DustConversionR\n" +
-	"conversion\"\x88\x01\n" +
+	"conversion\"\x87\x01\n" +
+	"\x15DustNotEligibleDetail\x12;\n" +
+	"\asources\x18\x01 \x03(\v2!.transfer.v1.DustIneligibleSourceR\asources\x121\n" +
+	"\x15payout_rounds_to_zero\x18\x02 \x01(\bR\x12payoutRoundsToZero\"v\n" +
+	"\x14DustIneligibleSource\x12\x19\n" +
+	"\basset_id\x18\x01 \x01(\rR\aassetId\x12C\n" +
+	"\veligibility\x18\x02 \x01(\x0e2!.transfer.v1.DustAssetEligibilityR\veligibility\"\x88\x01\n" +
 	"\x18GetDustConversionRequest\x12)\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12A\n" +
 	"\rconversion_id\x18\x02 \x01(\tB\x1c\xbaH\x15r\x13\x10\x01\x18'2\r^[1-9][0-9]*$\x88\xb5\x18\aR\fconversionId\"X\n" +
@@ -1268,7 +1417,7 @@ const file_transfer_v1_dust_conversion_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\x84\x01\n" +
 	"\x1bListDustConversionsResponse\x12=\n" +
 	"\vconversions\x18\x01 \x03(\v2\x1b.transfer.v1.DustConversionR\vconversions\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\xdb\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\x82\x03\n" +
 	"\x14DustAssetEligibility\x12&\n" +
 	"\"DUST_ASSET_ELIGIBILITY_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fDUST_ASSET_ELIGIBILITY_ELIGIBLE\x10\x01\x12'\n" +
@@ -1277,7 +1426,8 @@ const file_transfer_v1_dust_conversion_proto_rawDesc = "" +
 	"(DUST_ASSET_ELIGIBILITY_ABOVE_VALUE_LIMIT\x10\x04\x12#\n" +
 	"\x1fDUST_ASSET_ELIGIBILITY_NO_PRICE\x10\x05\x12,\n" +
 	"(DUST_ASSET_ELIGIBILITY_UNSUPPORTED_ASSET\x10\x06\x12'\n" +
-	"#DUST_ASSET_ELIGIBILITY_SOURCE_LIMIT\x10\a*\xaa\x01\n" +
+	"#DUST_ASSET_ELIGIBILITY_SOURCE_LIMIT\x10\a\x12%\n" +
+	"!DUST_ASSET_ELIGIBILITY_NO_BALANCE\x10\b*\xaa\x01\n" +
 	"\x13DustConversionState\x12%\n" +
 	"!DUST_CONVERSION_STATE_UNSPECIFIED\x10\x00\x12$\n" +
 	" DUST_CONVERSION_STATE_PROCESSING\x10\x01\x12#\n" +
@@ -1303,7 +1453,7 @@ func file_transfer_v1_dust_conversion_proto_rawDescGZIP() []byte {
 }
 
 var file_transfer_v1_dust_conversion_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_transfer_v1_dust_conversion_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_transfer_v1_dust_conversion_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_transfer_v1_dust_conversion_proto_goTypes = []any{
 	(DustAssetEligibility)(0),            // 0: transfer.v1.DustAssetEligibility
 	(DustConversionState)(0),             // 1: transfer.v1.DustConversionState
@@ -1317,54 +1467,58 @@ var file_transfer_v1_dust_conversion_proto_goTypes = []any{
 	(*QuoteDustConversionResponse)(nil),  // 9: transfer.v1.QuoteDustConversionResponse
 	(*CreateDustConversionRequest)(nil),  // 10: transfer.v1.CreateDustConversionRequest
 	(*CreateDustConversionResponse)(nil), // 11: transfer.v1.CreateDustConversionResponse
-	(*GetDustConversionRequest)(nil),     // 12: transfer.v1.GetDustConversionRequest
-	(*GetDustConversionResponse)(nil),    // 13: transfer.v1.GetDustConversionResponse
-	(*ListDustConversionsRequest)(nil),   // 14: transfer.v1.ListDustConversionsRequest
-	(*ListDustConversionsResponse)(nil),  // 15: transfer.v1.ListDustConversionsResponse
-	(*v1.U128)(nil),                      // 16: polyester.type.v1.U128
-	(*timestamppb.Timestamp)(nil),        // 17: google.protobuf.Timestamp
-	(ErrorCode)(0),                       // 18: transfer.v1.ErrorCode
+	(*DustNotEligibleDetail)(nil),        // 12: transfer.v1.DustNotEligibleDetail
+	(*DustIneligibleSource)(nil),         // 13: transfer.v1.DustIneligibleSource
+	(*GetDustConversionRequest)(nil),     // 14: transfer.v1.GetDustConversionRequest
+	(*GetDustConversionResponse)(nil),    // 15: transfer.v1.GetDustConversionResponse
+	(*ListDustConversionsRequest)(nil),   // 16: transfer.v1.ListDustConversionsRequest
+	(*ListDustConversionsResponse)(nil),  // 17: transfer.v1.ListDustConversionsResponse
+	(*v1.U128)(nil),                      // 18: polyester.type.v1.U128
+	(*timestamppb.Timestamp)(nil),        // 19: google.protobuf.Timestamp
+	(ErrorCode)(0),                       // 20: transfer.v1.ErrorCode
 }
 var file_transfer_v1_dust_conversion_proto_depIdxs = []int32{
-	16, // 0: transfer.v1.DustBalance.amount_e18:type_name -> polyester.type.v1.U128
+	18, // 0: transfer.v1.DustBalance.amount_e18:type_name -> polyester.type.v1.U128
 	0,  // 1: transfer.v1.DustBalance.eligibility:type_name -> transfer.v1.DustAssetEligibility
-	16, // 2: transfer.v1.DustBalance.usd_value_e18:type_name -> polyester.type.v1.U128
-	17, // 3: transfer.v1.DustAssetPrice.as_of:type_name -> google.protobuf.Timestamp
-	16, // 4: transfer.v1.DustSource.amount_e18:type_name -> polyester.type.v1.U128
+	18, // 2: transfer.v1.DustBalance.usd_value_e18:type_name -> polyester.type.v1.U128
+	19, // 3: transfer.v1.DustAssetPrice.as_of:type_name -> google.protobuf.Timestamp
+	18, // 4: transfer.v1.DustSource.amount_e18:type_name -> polyester.type.v1.U128
 	1,  // 5: transfer.v1.DustConversion.state:type_name -> transfer.v1.DustConversionState
-	18, // 6: transfer.v1.DustConversion.refusal_code:type_name -> transfer.v1.ErrorCode
+	20, // 6: transfer.v1.DustConversion.refusal_code:type_name -> transfer.v1.ErrorCode
 	4,  // 7: transfer.v1.DustConversion.sources:type_name -> transfer.v1.DustSource
-	16, // 8: transfer.v1.DustConversion.payout_e18:type_name -> polyester.type.v1.U128
-	16, // 9: transfer.v1.DustConversion.quoted_payout_e18:type_name -> polyester.type.v1.U128
-	16, // 10: transfer.v1.DustConversion.fee_e18:type_name -> polyester.type.v1.U128
-	17, // 11: transfer.v1.DustConversion.created_at:type_name -> google.protobuf.Timestamp
-	17, // 12: transfer.v1.DustConversion.completed_at:type_name -> google.protobuf.Timestamp
+	18, // 8: transfer.v1.DustConversion.payout_e18:type_name -> polyester.type.v1.U128
+	18, // 9: transfer.v1.DustConversion.quoted_payout_e18:type_name -> polyester.type.v1.U128
+	18, // 10: transfer.v1.DustConversion.fee_e18:type_name -> polyester.type.v1.U128
+	19, // 11: transfer.v1.DustConversion.created_at:type_name -> google.protobuf.Timestamp
+	19, // 12: transfer.v1.DustConversion.completed_at:type_name -> google.protobuf.Timestamp
 	2,  // 13: transfer.v1.ListDustBalancesResponse.balances:type_name -> transfer.v1.DustBalance
-	16, // 14: transfer.v1.ListDustBalancesResponse.gross_usd_e18:type_name -> polyester.type.v1.U128
-	16, // 15: transfer.v1.ListDustBalancesResponse.payout_e18:type_name -> polyester.type.v1.U128
-	17, // 16: transfer.v1.QuoteDustConversionResponse.expires_at:type_name -> google.protobuf.Timestamp
-	16, // 17: transfer.v1.QuoteDustConversionResponse.gross_usd_e18:type_name -> polyester.type.v1.U128
-	16, // 18: transfer.v1.QuoteDustConversionResponse.payout_e18:type_name -> polyester.type.v1.U128
+	18, // 14: transfer.v1.ListDustBalancesResponse.gross_usd_e18:type_name -> polyester.type.v1.U128
+	18, // 15: transfer.v1.ListDustBalancesResponse.payout_e18:type_name -> polyester.type.v1.U128
+	19, // 16: transfer.v1.QuoteDustConversionResponse.expires_at:type_name -> google.protobuf.Timestamp
+	18, // 17: transfer.v1.QuoteDustConversionResponse.gross_usd_e18:type_name -> polyester.type.v1.U128
+	18, // 18: transfer.v1.QuoteDustConversionResponse.payout_e18:type_name -> polyester.type.v1.U128
 	2,  // 19: transfer.v1.QuoteDustConversionResponse.balances:type_name -> transfer.v1.DustBalance
 	3,  // 20: transfer.v1.QuoteDustConversionResponse.prices:type_name -> transfer.v1.DustAssetPrice
 	5,  // 21: transfer.v1.CreateDustConversionResponse.conversion:type_name -> transfer.v1.DustConversion
-	5,  // 22: transfer.v1.GetDustConversionResponse.conversion:type_name -> transfer.v1.DustConversion
-	5,  // 23: transfer.v1.ListDustConversionsResponse.conversions:type_name -> transfer.v1.DustConversion
-	6,  // 24: transfer.v1.DustConversionService.ListDustBalances:input_type -> transfer.v1.ListDustBalancesRequest
-	8,  // 25: transfer.v1.DustConversionService.QuoteDustConversion:input_type -> transfer.v1.QuoteDustConversionRequest
-	10, // 26: transfer.v1.DustConversionService.CreateDustConversion:input_type -> transfer.v1.CreateDustConversionRequest
-	12, // 27: transfer.v1.DustConversionService.GetDustConversion:input_type -> transfer.v1.GetDustConversionRequest
-	14, // 28: transfer.v1.DustConversionService.ListDustConversions:input_type -> transfer.v1.ListDustConversionsRequest
-	7,  // 29: transfer.v1.DustConversionService.ListDustBalances:output_type -> transfer.v1.ListDustBalancesResponse
-	9,  // 30: transfer.v1.DustConversionService.QuoteDustConversion:output_type -> transfer.v1.QuoteDustConversionResponse
-	11, // 31: transfer.v1.DustConversionService.CreateDustConversion:output_type -> transfer.v1.CreateDustConversionResponse
-	13, // 32: transfer.v1.DustConversionService.GetDustConversion:output_type -> transfer.v1.GetDustConversionResponse
-	15, // 33: transfer.v1.DustConversionService.ListDustConversions:output_type -> transfer.v1.ListDustConversionsResponse
-	29, // [29:34] is the sub-list for method output_type
-	24, // [24:29] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	13, // 22: transfer.v1.DustNotEligibleDetail.sources:type_name -> transfer.v1.DustIneligibleSource
+	0,  // 23: transfer.v1.DustIneligibleSource.eligibility:type_name -> transfer.v1.DustAssetEligibility
+	5,  // 24: transfer.v1.GetDustConversionResponse.conversion:type_name -> transfer.v1.DustConversion
+	5,  // 25: transfer.v1.ListDustConversionsResponse.conversions:type_name -> transfer.v1.DustConversion
+	6,  // 26: transfer.v1.DustConversionService.ListDustBalances:input_type -> transfer.v1.ListDustBalancesRequest
+	8,  // 27: transfer.v1.DustConversionService.QuoteDustConversion:input_type -> transfer.v1.QuoteDustConversionRequest
+	10, // 28: transfer.v1.DustConversionService.CreateDustConversion:input_type -> transfer.v1.CreateDustConversionRequest
+	14, // 29: transfer.v1.DustConversionService.GetDustConversion:input_type -> transfer.v1.GetDustConversionRequest
+	16, // 30: transfer.v1.DustConversionService.ListDustConversions:input_type -> transfer.v1.ListDustConversionsRequest
+	7,  // 31: transfer.v1.DustConversionService.ListDustBalances:output_type -> transfer.v1.ListDustBalancesResponse
+	9,  // 32: transfer.v1.DustConversionService.QuoteDustConversion:output_type -> transfer.v1.QuoteDustConversionResponse
+	11, // 33: transfer.v1.DustConversionService.CreateDustConversion:output_type -> transfer.v1.CreateDustConversionResponse
+	15, // 34: transfer.v1.DustConversionService.GetDustConversion:output_type -> transfer.v1.GetDustConversionResponse
+	17, // 35: transfer.v1.DustConversionService.ListDustConversions:output_type -> transfer.v1.ListDustConversionsResponse
+	31, // [31:36] is the sub-list for method output_type
+	26, // [26:31] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_transfer_v1_dust_conversion_proto_init() }
@@ -1379,7 +1533,7 @@ func file_transfer_v1_dust_conversion_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_transfer_v1_dust_conversion_proto_rawDesc), len(file_transfer_v1_dust_conversion_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

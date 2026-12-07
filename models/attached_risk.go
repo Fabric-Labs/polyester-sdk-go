@@ -22,6 +22,10 @@ type AttachedRiskInput struct {
 // TriggerPriceSource is "last" (the last traded price) or "index" (the
 // market's index price); empty watches the last traded price. On a market
 // without an index price, an "index" leg is refused by the server.
+//
+// A market exit is protected by the pair's default market slippage for its
+// side. When that leaves no positive protection price at TriggerPrice, the
+// order is refused at creation with ERROR_CODE_MAX_SLIPPAGE_INVALID.
 type RiskLegInput struct {
 	TriggerPrice       PriceInput  `json:"trigger_price"`
 	LimitPrice         *PriceInput `json:"limit_price,omitempty"`

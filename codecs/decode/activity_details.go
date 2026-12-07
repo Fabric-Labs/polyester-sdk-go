@@ -161,9 +161,64 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 			ChallengePurpose:     d.GetChallengePurpose(),
 			RecoveryCodesRotated: d.GetRecoveryCodesRotated(),
 		}}
+	case *authv1.ActivityDetails_GuardSigner:
+		d := kind.GuardSigner
+		return &models.ActivityDetails{GuardSigner: &models.ActivityGuardSignerDetails{
+			SignerAddress:         d.GetSignerAddress(),
+			PreviousSignerAddress: d.GetPreviousSignerAddress(),
+			Chain:                 chainConfirmation(d.GetChain()),
+		}}
+	case *authv1.ActivityDetails_Whitelist:
+		d := kind.Whitelist
+		return &models.ActivityDetails{Whitelist: &models.ActivityWhitelistDetails{
+			Address:            d.GetAddress(),
+			DestinationChainID: d.GetDestinationChainId(),
+			Required:           boolChange(d.GetRequired()),
+			Chain:              chainConfirmation(d.GetChain()),
+		}}
+	case *authv1.ActivityDetails_AutoWithdrawRule:
+		d := kind.AutoWithdrawRule
+		return &models.ActivityDetails{AutoWithdrawRule: &models.ActivityAutoWithdrawRuleDetails{
+			Version:             uintChange(d.GetVersion()),
+			Enabled:             boolChange(d.GetEnabled()),
+			DestinationsAdded:   autoWithdrawDestinations(d.GetDestinationsAdded()),
+			DestinationsRemoved: autoWithdrawDestinations(d.GetDestinationsRemoved()),
+			ScheduleChanged:     d.GetScheduleChanged(),
+			LimitsChanged:       d.GetLimitsChanged(),
+			PauseAssetID:        d.GetPauseAssetId(),
+			PauseReason:         d.GetPauseReason(),
+		}}
+	case *authv1.ActivityDetails_BridgeDeposits:
+		return &models.ActivityDetails{BridgeDeposits: &models.ActivityBridgeDepositsDetails{
+			Chain: chainConfirmation(kind.BridgeDeposits.GetChain()),
+		}}
 	default:
 		return nil
 	}
+}
+
+// chainConfirmation decodes the transaction that confirmed a change; nil
+// when absent.
+func chainConfirmation(c *authv1.ActivityChainConfirmation) *models.ActivityChainConfirmation {
+	if c == nil {
+		return nil
+	}
+	return &models.ActivityChainConfirmation{TransactionHash: c.GetTransactionHash(), BlockTime: timestampTime(c.GetBlockTime())}
+}
+
+func autoWithdrawDestinations(in []*authv1.ActivityAutoWithdrawDestination) []models.ActivityAutoWithdrawDestination {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]models.ActivityAutoWithdrawDestination, len(in))
+	for i, d := range in {
+		out[i] = models.ActivityAutoWithdrawDestination{
+			AssetID:            d.GetAssetId(),
+			DestinationChainID: d.GetDestinationChainId(),
+			DestinationAddress: d.GetDestinationAddress(),
+		}
+	}
+	return out
 }
 
 func textChange(c *authv1.ActivityTextChange) *models.ActivityChange[string] {

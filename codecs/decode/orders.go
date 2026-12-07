@@ -158,6 +158,9 @@ func orderOriginFromProto(msg *orderv1.OrderOrigin) *models.OrderOrigin {
 	if msg.ParentOrderId != nil {
 		out.ParentOrderID = codecs.FormatUint64ID(msg.GetParentOrderId())
 	}
+	if msg.SwapId != nil {
+		out.SwapID = codecs.FormatUint64ID(msg.GetSwapId())
+	}
 	if *out == (models.OrderOrigin{}) {
 		return nil
 	}

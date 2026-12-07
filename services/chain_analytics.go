@@ -12,6 +12,19 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
+// ChainAnalyticsService reads public Polyester chain analytics.
+//
+// GetZippedAssetSupply, GetZippedAssetSupplyGroup and GetUnifiedAssetBalances
+// answer their value columns on a dense grid of UTC-aligned buckets:
+// start_ts_sec is the window's start and end_ts_sec its inclusive end (the
+// time of the request when 0), each rounded down to a multiple of the bucket
+// duration; points is (end_ts_sec - start_ts_sec) / bucket duration + 1, and
+// every value column, of every series of a group, holds exactly points
+// values. Value i is the bucket starting at start_ts_sec + i * bucket
+// duration: the level at the end of that bucket (at the window's end for the
+// last one). A bucket with no new record repeats the level before it, the
+// last one recorded before the window included, and a bucket with no record
+// at or before it is 0.
 type ChainAnalyticsService struct {
 	transport *transport.Factory
 }

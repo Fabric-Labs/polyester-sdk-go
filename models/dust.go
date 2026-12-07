@@ -14,14 +14,24 @@ type DustBalance struct {
 	// ledger scale: what no open order or other reservation holds.
 	Amount AssetAmountScaled `json:"amount"`
 	// Eligibility is "eligible" when the whole balance converts; otherwise
-	// why not: "target_asset", "tradable" (an open market accepts an order
-	// for it: sell or spend it instead), "above_value_limit", "no_price",
-	// "unsupported_asset" or "source_limit" (one conversion takes at most 20
-	// balances; this one waits for the next). "unknown(n)" for a value newer
-	// than this SDK.
+	// why not: "target_asset"; "tradable" (the balance meets the estimated
+	// minimum of an immediate Market Sell on an open market, at the market's
+	// default sell slippage, price tick, quantity step and minimums applied
+	// to current index prices: sell or spend it instead; the live bid or a
+	// recent trade can give another minimum); "above_value_limit";
+	// "no_price" (the asset itself has no current USD index price; a missing
+	// price on another market does not block it); "unsupported_asset"; or
+	// "source_limit" (one conversion takes at most 20 balances, the
+	// highest-valued first; this one waits for the next, or can be selected
+	// with DustConversions.QuoteWith). "no_balance" (no available Trading
+	// balance of a selected asset) names only a refused selection, never a
+	// listed balance. "unknown(n)" for a value newer than this SDK. A
+	// ListBalances preview without a target and a Quote for the target it
+	// returned judge each balance alike at the same prices.
 	Eligibility string `json:"eligibility"`
 	// USDValue is the balance's USD value at the 18-decimal scale, rounded
-	// down; nil when the asset has no current price.
+	// down; nil only when the asset has no current price ("no_price"). Every
+	// priced balance has one, the target's included.
 	USDValue *AssetAmountScaled `json:"usd_value,omitempty"`
 }
 
@@ -77,7 +87,8 @@ type DustQuote struct {
 	// rounded down to the target's quantity precision.
 	Payout AssetAmountScaled `json:"payout"`
 	// Balances holds every nonzero available Trading balance, sources and
-	// others, in asset ID order.
+	// others, in asset ID order; for a quote that selects balances
+	// (QuoteDustParams.SourceAssetIDs), only those, every one a source.
 	Balances []DustBalance `json:"balances"`
 	// Prices holds the prices of the sources and the target, in asset ID
 	// order.

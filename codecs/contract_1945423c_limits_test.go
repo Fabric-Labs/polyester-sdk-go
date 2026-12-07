@@ -69,3 +69,31 @@ func TestCheckContractStringReadsTheContractsRules(t *testing.T) {
 		}
 	}
 }
+
+// ListFlowsFilterValuesMax is read from one field; the contract gives the kind
+// and state filters of both flow lists that same maximum, so the SDK's one
+// check holds for all four. A field whose maximum differs fails here.
+func TestFlowKindAndStateFiltersShareOneLimit(t *testing.T) {
+	for _, filter := range []struct {
+		msg   string
+		field protoreflect.Name
+		max   int
+	}{
+		{"ListFlowsRequest", "flow_kinds", maxItems(&chainlifecyclev1.ListFlowsRequest{}, "flow_kinds")},
+		{"ListFlowsRequest", "flow_states", maxItems(&chainlifecyclev1.ListFlowsRequest{}, "flow_states")},
+		{"ListAccountFlowsRequest", "flow_kinds", maxItems(&chainlifecyclev1.ListAccountFlowsRequest{}, "flow_kinds")},
+		{"ListAccountFlowsRequest", "flow_states", maxItems(&chainlifecyclev1.ListAccountFlowsRequest{}, "flow_states")},
+	} {
+		if filter.max != ListFlowsFilterValuesMax {
+			t.Errorf("%s.%s takes at most %d entries, ListFlowsFilterValuesMax is %d", filter.msg, filter.field, filter.max, ListFlowsFilterValuesMax)
+		}
+	}
+	if ListFlowsFilterValuesMax != 100 {
+		t.Fatalf("ListFlowsFilterValuesMax = %d, want the contract's 100", ListFlowsFilterValuesMax)
+	}
+}
+
+func maxItems(msg interface{ ProtoReflect() protoreflect.Message }, field protoreflect.Name) int {
+	_, high := contractRepeatedItems(msg, field)
+	return high
+}

@@ -1344,15 +1344,18 @@ sub-account it owns, and a sub-account key its own sub-account.
   drawdown and Sharpe ratio of its closed UTC days. Percentages are percent
   strings (`"1.25"` is 1.25%). The Sharpe ratio uses the trailing 30 UTC days
   ending at the last final close and needs at least 14 usable daily returns
-  (`SharpeDays`); a range leaves out the days before its start.
+  (`SharpeDays`, notice `sharpe_insufficient_days`) that are not all equal
+  (notice `sharpe_zero_variance`, an undefined ratio); a range leaves out the
+  days before its start.
 - `ListDaily` returns one page of days, oldest first, every day of the range
-  included, with each day's equity at its start and end, its net deposits
-  and withdrawals, its completed sells and win rate, and its drawdown and
-  Sharpe ratio at its close, and the page's `AsOf` and `ClosedTradesAsOf`.
-  `AllDaily` iterates the days of every page and yields the days only: it
-  does not pass on a page's `AsOf` or `ClosedTradesAsOf`, which can change
-  between pages. To show how fresh the figures are, page with `ListDaily`
-  (`NextPageToken`) and read each page's timestamps.
+  through the current UTC day included (later days are not listed), with each
+  day's equity at its start and end, its net deposits and withdrawals, its
+  completed sells and win rate, and its drawdown and Sharpe ratio at its close,
+  and the page's `AsOf` and `ClosedTradesAsOf`. `AllDaily` iterates the days of
+  every page and yields the days only: it does not pass on a page's `AsOf` or
+  `ClosedTradesAsOf`, which can change between pages. To show how fresh the
+  figures are, page with `ListDaily` (`NextPageToken`) and read each page's
+  timestamps.
 
 Completed sells count a sell when its order closes: when it fills, or on the
 day a partly filled one finishes or is canceled. `ClosedTradeCount` counts
@@ -1372,7 +1375,11 @@ differently, so show it alongside the win rate. A daily win rate takes the
 Amounts are exact decimal strings: parse them with a decimal type, never a
 float. A figure that needs an unavailable price is nil, which is not `"0"`,
 and `Notices` says why (`mark_unavailable`, `price_unavailable`,
-`equity_unavailable` and so on). Figures follow settled trades within seconds;
+`equity_unavailable` and so on). A holding with a mark but no known cost has
+`MarkPriceUSD` and no `UnrealizedPnLUSD`: value it as `PositionQuantity` times
+the mark. A dust conversion counts as a sale of the balances it converts:
+realized PnL and fees include it, net flow does not, and no market lists it.
+Figures follow settled trades within seconds;
 `AsOf` is the time through which the inputs of the latest publication were
 observed.
 
@@ -2611,16 +2618,32 @@ for err == nil && conv.State == "processing" {
 
 A balance is dust when no open market accepts an order for it and it is worth
 at most 10 USD; one conversion takes at most 20 balances worth at most 200 USD
-together. A quote is valid for 30 seconds and reserves nothing. `Convert`
-answers `completed`, or `processing` when the outcome is not known yet; retrying
-it with the same idempotency key returns the same conversion. `ListBalances`
-needs `READ_BALANCES`; `Quote`, `Convert`, `Get`, `List` and `All` need
-`CONVERT_DUST` on an API key's policy (and on a sub-account's policy). The
-refusals `ERROR_CODE_DUST_QUOTE_EXPIRED`, `DUST_PRICE_MOVED`,
-`DUST_BALANCE_CHANGED`, `DUST_NOT_ELIGIBLE`, `DUST_TARGET_UNAVAILABLE` and
-`DUST_CONVERSION_FAILED` mean quote again; `DUST_WINDOW_ACTIVE` (one conversion
-every 6 hours) and `DUST_DAILY_LIMIT` mean try much later and are not
-retryable; `DUST_BUSY` is retryable shortly.
+together. `Quote` takes every eligible balance, the highest-valued 20 first;
+`QuoteWith` converts only the balances you select, up to 20 distinct asset IDs:
+
+```go
+selected, err := client.DustConversions.QuoteWith(ctx, services.QuoteDustParams{
+	TargetAssetID:  1,
+	SourceAssetIDs: []uint32{11, 10},
+})
+```
+
+A selected balance is judged as without a selection, except that a balance
+listed `source_limit` can be selected. When any selected balance does not
+convert, the whole quote is refused with `ERROR_CODE_DUST_NOT_ELIGIBLE`, whose
+message names the refused asset IDs; `no_balance` means the account holds none
+of a selected asset. The per-balance reasons
+(`transfer.v1.DustNotEligibleDetail`) are not exposed on `*errors.APIError`;
+read the refused IDs from the message. A quote is valid for 30 seconds and
+reserves nothing. `Convert` answers `completed`, or `processing` when the
+outcome is not known yet; retrying it with the same idempotency key returns the
+same conversion. `ListBalances` needs `READ_BALANCES`; `Quote`, `Convert`,
+`Get`, `List` and `All` need `CONVERT_DUST` on an API key's policy (and on a
+sub-account's policy). The refusals `ERROR_CODE_DUST_QUOTE_EXPIRED`,
+`DUST_PRICE_MOVED`, `DUST_BALANCE_CHANGED`, `DUST_NOT_ELIGIBLE`,
+`DUST_TARGET_UNAVAILABLE` and `DUST_CONVERSION_FAILED` mean quote again;
+`DUST_WINDOW_ACTIVE` (one conversion every 6 hours) and `DUST_DAILY_LIMIT` mean
+try much later and are not retryable; `DUST_BUSY` is retryable shortly.
 
 ## Batch internal transfers
 
@@ -3485,7 +3508,13 @@ flows it owns and the transfers other accounts sent to it. Each row's
 it sent) or `"recipient"`. For a transfer, the counterparty is
 `DestinationAddress` when the account sent it and `SourceAddress` when it
 received it. `ListFlowsWith` narrows the list to one side; the server refuses
-`Participation` without an account.
+`Participation` without an account. It also selects several kinds and states
+in one request: `FlowKinds` (`deposit`, `withdraw`, `transfer`) and
+`FlowStates` (`pending_source`, `pending_polyester_chain`, `pending_ledger`,
+`completed`, `failed`, `dropped`), each at most 100 labels. A flow must match a
+selected kind, a selected state within the `Scope`, and every other filter, so
+an `open_only` list of `failed` flows is empty; an empty list keeps every value
+the scope allows.
 
 ```go
 address, received := "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed", "recipient"
@@ -3500,13 +3529,17 @@ The caller's own flows, including those no chain transaction started (a
 transfer between Trading accounts, a Trading withdrawal not yet sent to a
 chain), come from the signed `ListAccountFlows`, `AccountFlows` (an iterator)
 and `GetAccountFlow`. They take `Account` or `SubAccountID` like the other
-account reads, and filter by `FlowKind`, `FlowState`, `TxRef`,
+account reads, and filter by `FlowKinds`, `FlowStates`, `TxRef`,
 `PolyesterChainIDs`, `ZippedAssetIDs` and `UnifiedAssetIDs`, ordered by
 `OrderBy` (`last_activity` or `started_at`); an API key needs
 `READ_FUNDING_FLOWS` on its policy.
 
 ```go
-for flow, err := range client.Lifecycle.AccountFlows(ctx, services.ListAccountFlowsParams{Limit: 100}) {
+for flow, err := range client.Lifecycle.AccountFlows(ctx, services.ListAccountFlowsParams{
+	Limit:      100,
+	FlowKinds:  []string{"deposit", "withdraw"},
+	FlowStates: []string{"pending_source", "failed"},
+}) {
 	if err != nil {
 		return err
 	}
@@ -3530,6 +3563,11 @@ while open) and `EstimatedCompletionAt` (nil while `IsDelayed`; read
 `ProgressTimeline`, `CurrentStepSequence` and `CurrentProgress` drive a
 progress bar. A transaction lookup carries the amount, asset, transactions,
 route and `LastActivityAt`, but no fee, progress or other times.
+
+`ZipperRequestID` is the Zipper request behind a deposit or withdrawal, on
+every flow read and transaction match: an unsigned decimal kept as text, which
+can pass 64 bits, `"0"` for request zero and nil before the request exists or
+for a flow without one.
 
 A deposit whose `LifecycleReason` is `zipper_deposit_delivered_to_wallet`
 completed at the account's own Polyester Chain wallet (its

@@ -195,8 +195,8 @@ func TestListAccountActivitySendsItsFilters(t *testing.T) {
 	opts := models.ListAccountActivityOptions{
 		SubAccountIDs:      []string{codecs.FormatID(9000000001), codecs.FormatID(9000000002)},
 		IncludeMainAccount: true,
-		EntityKinds:        []string{"session", "ACTIVITY_ENTITY_API_KEY"},
-		EventActions:       []string{"failed"},
+		EntityKinds:        []string{"session", "ACTIVITY_ENTITY_API_KEY", "guard_signer", "auto_withdraw_rule"},
+		EventActions:       []string{"failed", "exported", "ADDED"},
 		Sources:            []string{"WEB"},
 		APIKeyID:           &key,
 		StartTime:          &start,
@@ -216,10 +216,12 @@ func TestListAccountActivitySendsItsFilters(t *testing.T) {
 	}
 	want := &authv1.ListAccountActivityRequest{
 		Limit: 200, SubaccountIds: []uint64{9000000001, 9000000002}, IncludeMainAccount: true,
-		EntityKinds:  []authv1.ActivityEntityKind{authv1.ActivityEntityKind_ACTIVITY_ENTITY_SESSION, authv1.ActivityEntityKind_ACTIVITY_ENTITY_API_KEY},
-		EventActions: []authv1.ActivityEventAction{authv1.ActivityEventAction_ACTIVITY_ACTION_FAILED},
-		Sources:      []authv1.ActivityEventSource{authv1.ActivityEventSource_ACTIVITY_SOURCE_WEB},
-		ApiKeyId:     activityKeyID,
+		EntityKinds: []authv1.ActivityEntityKind{authv1.ActivityEntityKind_ACTIVITY_ENTITY_SESSION, authv1.ActivityEntityKind_ACTIVITY_ENTITY_API_KEY,
+			authv1.ActivityEntityKind_ACTIVITY_ENTITY_GUARD_SIGNER, authv1.ActivityEntityKind_ACTIVITY_ENTITY_AUTO_WITHDRAW_RULE},
+		EventActions: []authv1.ActivityEventAction{authv1.ActivityEventAction_ACTIVITY_ACTION_FAILED,
+			authv1.ActivityEventAction_ACTIVITY_ACTION_EXPORTED, authv1.ActivityEventAction_ACTIVITY_ACTION_ADDED},
+		Sources:  []authv1.ActivityEventSource{authv1.ActivityEventSource_ACTIVITY_SOURCE_WEB},
+		ApiKeyId: activityKeyID,
 	}
 	sent := fake.requests[0]
 	if !sent.GetStartTime().AsTime().Equal(start) || !sent.GetEndTime().AsTime().Equal(end) {

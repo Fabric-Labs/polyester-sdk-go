@@ -90,6 +90,122 @@ type ActivityDetails struct {
 	BrokerAllowlist *ActivityBrokerAllowlistDetails `json:"broker_allowlist,omitempty"`
 	// Security is an MFA or recovery-code change.
 	Security *ActivitySecurityDetails `json:"security,omitempty"`
+	// GuardSigner is a guard signer change; the signer is the event's
+	// item, named by its address.
+	GuardSigner *ActivityGuardSignerDetails `json:"guard_signer,omitempty"`
+	// Whitelist is a change to the external withdraw whitelist or the
+	// internal transfer whitelist, recorded once the chain confirms it.
+	Whitelist *ActivityWhitelistDetails `json:"whitelist,omitempty"`
+	// AutoWithdrawRule is an auto-withdraw rule change, pause or resume;
+	// the rule belongs to the event's item, the account.
+	AutoWithdrawRule *ActivityAutoWithdrawRuleDetails `json:"auto_withdraw_rule,omitempty"`
+	// BridgeDeposits is the account pausing ("disabled") or resuming
+	// ("enabled") the crediting of its bridge deposits; the account is the
+	// event's item.
+	BridgeDeposits *ActivityBridgeDepositsDetails `json:"bridge_deposits,omitempty"`
+}
+
+// ActivityChainConfirmation is the transaction that confirmed a change on
+// the Polyester chain.
+type ActivityChainConfirmation struct {
+	// TransactionHash is 0x and 64 lowercase hex digits.
+	TransactionHash string `json:"transaction_hash,omitempty"`
+	// BlockTime is the time of the block that holds the transaction, to the
+	// nanosecond; nil when the server sends none. The event's CreatedAt is
+	// when Polyester recorded the change, which can be later.
+	BlockTime *time.Time `json:"block_time,omitempty"`
+}
+
+// ActivityGuardSignerDetails is what a guard signer event recorded: a signer
+// wallet created ("created"), activated on chain ("enabled"), a rotation
+// requested ("requested") or applied ("applied"), or its key exported
+// ("exported").
+type ActivityGuardSignerDetails struct {
+	// SignerAddress is the signer the event is about, lowercase: the wallet
+	// created, the signer activated, the signer a rotation was requested to
+	// or changed to, or the signer whose key was exported.
+	SignerAddress string `json:"signer_address,omitempty"`
+	// PreviousSignerAddress is the signer a rotation replaces, lowercase;
+	// set on a rotation request and a rotation only.
+	PreviousSignerAddress string `json:"previous_signer_address,omitempty"`
+	// Chain is the transaction that confirmed an activation or a rotation;
+	// nil otherwise. A rotation request stays open until its rotation is
+	// confirmed; it does not expire.
+	Chain *ActivityChainConfirmation `json:"chain,omitempty"`
+}
+
+// ActivityWhitelistDetails is what a whitelist event recorded: an address
+// added ("added") or removed ("removed"), or the whitelist requirement
+// turned on ("enabled") or off ("disabled"). Its actor is the system, with
+// SystemReason "chain_confirmed".
+type ActivityWhitelistDetails struct {
+	// Address is the address added or removed: on the external withdraw
+	// whitelist, the destination address in its canonical form on
+	// DestinationChainID; on the internal transfer whitelist, the
+	// destination account's address, lowercase. "" on a requirement change.
+	Address string `json:"address,omitempty"`
+	// DestinationChainID is the Polyester chain ID of the destination
+	// network, for an external withdraw whitelist address only; 0
+	// otherwise.
+	DestinationChainID uint64 `json:"destination_chain_id,omitempty"`
+	// Required is whether movements are restricted to the whitelist, before
+	// and after; set on a requirement change only.
+	Required *ActivityChange[bool] `json:"required,omitempty"`
+	// Chain is the transaction that confirmed the change.
+	Chain *ActivityChainConfirmation `json:"chain,omitempty"`
+}
+
+// ActivityAutoWithdrawDestination is one destination of an auto-withdraw
+// rule.
+type ActivityAutoWithdrawDestination struct {
+	// AssetID is the ledger asset paid.
+	AssetID uint32 `json:"asset_id,omitempty"`
+	// DestinationChainID is the Polyester chain ID of the destination
+	// network, and DestinationAddress the address on it, in its canonical
+	// form.
+	DestinationChainID uint64 `json:"destination_chain_id,omitempty"`
+	DestinationAddress string `json:"destination_address,omitempty"`
+}
+
+// ActivityAutoWithdrawRuleDetails is what an auto-withdraw rule event
+// changed: a rule created ("created"), changed ("updated"), enabled or
+// resumed ("enabled") or paused ("disabled"). Each creates the rule's next
+// version; AutoWithdraw reads return the current one in full. A rule that
+// paused itself has the system actor with SystemReason
+// "auto_withdraw_rule_paused".
+type ActivityAutoWithdrawRuleDetails struct {
+	// Version is the rule's version before and after, from 0 on the
+	// account's first rule; nil when the rule paused itself, which does not
+	// change it.
+	Version *ActivityChange[uint64] `json:"version,omitempty"`
+	// Enabled is whether the rule is enabled, before and after; nil when
+	// the rule paused itself: it stays enabled and carries a pause.
+	Enabled *ActivityChange[bool] `json:"enabled,omitempty"`
+	// DestinationsAdded are the destinations the new version pays and the
+	// previous one did not, and DestinationsRemoved those the previous one
+	// paid and the new one does not. A changed address is one removed and
+	// one added destination.
+	DestinationsAdded   []ActivityAutoWithdrawDestination `json:"destinations_added,omitempty"`
+	DestinationsRemoved []ActivityAutoWithdrawDestination `json:"destinations_removed,omitempty"`
+	// ScheduleChanged is true when the schedule changed, and LimitsChanged
+	// when an amount limit, the USD minimum or the payout asset did. The
+	// values themselves are not shown.
+	ScheduleChanged bool `json:"schedule_changed,omitempty"`
+	LimitsChanged   bool `json:"limits_changed,omitempty"`
+	// PauseAssetID is the asset whose payout paused the rule, and
+	// PauseReason why it paused itself, as the rule's own pause names it
+	// (for example "destination_not_whitelisted"); set when the rule paused
+	// itself, 0 and "" otherwise.
+	PauseAssetID uint32 `json:"pause_asset_id,omitempty"`
+	PauseReason  string `json:"pause_reason,omitempty"`
+}
+
+// ActivityBridgeDepositsDetails is what a bridge deposit pause event
+// recorded. Its actor is the system, with SystemReason "chain_confirmed":
+// the account makes the change on chain.
+type ActivityBridgeDepositsDetails struct {
+	// Chain is the transaction that confirmed the change.
+	Chain *ActivityChainConfirmation `json:"chain,omitempty"`
 }
 
 // ActivityAccountDetails is what an account event changed.

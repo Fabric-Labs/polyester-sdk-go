@@ -323,10 +323,17 @@ func (x *ExplorerWithdrawal) GetAddress() string {
 
 // ExplorerQuickSwap is the public view of one completed QuickSwap. Besides
 // its assets, amounts and markets, it carries the transactions and
-// addresses of its deposit and destination payout. It never carries a
-// destination tag or memo, a return or refund address or transaction, the
-// broker, a fee, an idempotency key or the quote. Fields may be added;
-// clients ignore the ones they do not know.
+// addresses of its deposit and destination payout, and the network fees
+// withheld from them. It never carries a destination tag or memo, a return
+// or refund address or transaction, the broker, a service, broker,
+// affiliate or referral fee, an idempotency key or the quote. Fields may be
+// added; clients ignore the ones they do not know.
+//
+// Each amount and USD value states its basis. The deposit's USD value is
+// after the deposit network fee: source_amount less deposit_network_fee.
+// The delivery's USD value is before the withdrawal network fee, of the
+// amount destination_valued_amount states: pair destination_value_usd with
+// it, not with destination_amount.
 type ExplorerQuickSwap struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public QuickSwap identifier.
@@ -340,10 +347,10 @@ type ExplorerQuickSwap struct {
 	// from GET /v1/chain/deposit-withdraw/config.
 	DestinationZippedAssetId uint32 `protobuf:"varint,4,opt,name=destination_zipped_asset_id,json=destinationZippedAssetId,proto3" json:"destination_zipped_asset_id,omitempty"`
 	// Amount deposited, in source token units, before the deposit network
-	// fee.
+	// fee: what reached the deposit address.
 	SourceAmount *TokenAmount `protobuf:"bytes,5,opt,name=source_amount,json=sourceAmount,proto3" json:"source_amount,omitempty"`
 	// Amount delivered to the destination, in destination token units, after
-	// the withdrawal network fee.
+	// the withdrawal network fee: what the destination address received.
 	DestinationAmount *TokenAmount `protobuf:"bytes,6,opt,name=destination_amount,json=destinationAmount,proto3" json:"destination_amount,omitempty"`
 	// Markets traded, in route order: one for a direct route, two for a route
 	// through an intermediate asset, none for a bridge, which moves one asset
@@ -355,19 +362,47 @@ type ExplorerQuickSwap struct {
 	// The finalized payouts to the destination, oldest first: one in
 	// practice. destination_amount is their total.
 	Withdrawals []*ExplorerWithdrawal `protobuf:"bytes,9,rep,name=withdrawals,proto3" json:"withdrawals,omitempty"`
-	// USD value of the deposit taken into execution, fixed when it was taken
-	// in, as QuickSwap.deposited_value_usd: in base units of 18 decimals,
-	// rounded down, never repriced. Unset when it has none: not valued by a
-	// current price in time, or from before USD values existed; never zero
-	// for unknown.
+	// USD value of the deposit taken into execution, after the deposit
+	// network fee (source_amount less deposit_network_fee, in source token
+	// units rounded down), fixed when it was taken in, as
+	// QuickSwap.deposited_value_usd: in base units of 18 decimals, rounded
+	// down, never repriced. Unset when it has none: not
+	// valued by a current price in time, or from before USD values existed;
+	// never zero for unknown.
 	SourceValueUsd *TokenAmount `protobuf:"bytes,10,opt,name=source_value_usd,json=sourceValueUsd,proto3" json:"source_value_usd,omitempty"`
-	// USD value of what the destination was paid, fixed when its payout was
-	// requested, as QuickSwap.delivered_value_usd. Like source_value_usd, it
-	// is unset when it has none, and can be set a few minutes after
-	// completed_at.
+	// USD value of the destination payout before the withdrawal network fee,
+	// as QuickSwap.delivered_value_usd: the value of the payout amount at the
+	// time the value was recorded, which destination_valued_amount states.
+	// Like source_value_usd, it is unset when it has none, never repriced,
+	// and can be set a few minutes after completed_at.
 	DestinationValueUsd *TokenAmount `protobuf:"bytes,11,opt,name=destination_value_usd,json=destinationValueUsd,proto3" json:"destination_value_usd,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Network fee withheld from the deposit on the source network when it
+	// was taken in, in source token units, as Deposit.network_fee of the
+	// deposit listed in deposits: source_amount less this fee is the amount
+	// source_value_usd values, rounded down to the token's smallest unit.
+	// Zero when none was charged; unset when it was not recorded.
+	DepositNetworkFee *TokenAmount `protobuf:"bytes,12,opt,name=deposit_network_fee,json=depositNetworkFee,proto3" json:"deposit_network_fee,omitempty"`
+	// Network fee withheld from the destination payout on the destination
+	// network, in destination token units: the total of Withdrawal.network_fee
+	// over the payouts destination_amount totals, so destination_amount plus
+	// this fee is what those payouts withdrew. Zero when none was charged;
+	// unset when a payout's fee was not recorded.
+	WithdrawalNetworkFee *TokenAmount `protobuf:"bytes,13,opt,name=withdrawal_network_fee,json=withdrawalNetworkFee,proto3" json:"withdrawal_network_fee,omitempty"`
+	// Amount destination_value_usd values, in destination token units,
+	// rounded down: the destination payout amount before the withdrawal
+	// network fee at the time the USD value was recorded. Usually
+	// destination_amount plus withdrawal_network_fee, up to that rounding. It
+	// differs only when the payout did not pay and was sent again for another
+	// amount after the value was recorded, as destination_value_usd is never
+	// repriced; a payout sent again before then is valued at its new amount.
+	// Unset when destination_value_usd is, and when the amount it valued was
+	// not recorded, as for QuickSwaps valued before this field existed. The
+	// amount destination_value_usd values is then unknown: do not pair that
+	// value with destination_amount plus withdrawal_network_fee or any other
+	// amount, and do not derive a fee from it.
+	DestinationValuedAmount *TokenAmount `protobuf:"bytes,14,opt,name=destination_valued_amount,json=destinationValuedAmount,proto3" json:"destination_valued_amount,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *ExplorerQuickSwap) Reset() {
@@ -473,6 +508,27 @@ func (x *ExplorerQuickSwap) GetSourceValueUsd() *TokenAmount {
 func (x *ExplorerQuickSwap) GetDestinationValueUsd() *TokenAmount {
 	if x != nil {
 		return x.DestinationValueUsd
+	}
+	return nil
+}
+
+func (x *ExplorerQuickSwap) GetDepositNetworkFee() *TokenAmount {
+	if x != nil {
+		return x.DepositNetworkFee
+	}
+	return nil
+}
+
+func (x *ExplorerQuickSwap) GetWithdrawalNetworkFee() *TokenAmount {
+	if x != nil {
+		return x.WithdrawalNetworkFee
+	}
+	return nil
+}
+
+func (x *ExplorerQuickSwap) GetDestinationValuedAmount() *TokenAmount {
+	if x != nil {
+		return x.DestinationValuedAmount
 	}
 	return nil
 }
@@ -793,9 +849,12 @@ type QuickSwapStatsTotals struct {
 	// destination_volume_usd: not valued by a current price in time, or from
 	// before USD values existed.
 	UnvaluedCount uint32 `protobuf:"varint,2,opt,name=unvalued_count,json=unvaluedCount,proto3" json:"unvalued_count,omitempty"`
-	// USD value of the deposited amounts that have one.
+	// USD value of the deposited amounts that have one, after the deposit
+	// network fee, as ExplorerQuickSwap.source_value_usd.
 	SourceVolumeUsd string `protobuf:"bytes,3,opt,name=source_volume_usd,json=sourceVolumeUsd,proto3" json:"source_volume_usd,omitempty"`
-	// USD value of the delivered amounts that have one.
+	// USD value of the delivered amounts that have one, before the withdrawal
+	// network fee, each at the payout amount when its value was recorded, as
+	// ExplorerQuickSwap.destination_value_usd.
 	DestinationVolumeUsd string `protobuf:"bytes,4,opt,name=destination_volume_usd,json=destinationVolumeUsd,proto3" json:"destination_volume_usd,omitempty"`
 	// USD value of the fees that have one.
 	FeesUsd string `protobuf:"bytes,5,opt,name=fees_usd,json=feesUsd,proto3" json:"fees_usd,omitempty"`
@@ -1345,7 +1404,7 @@ const file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc = "" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\"G\n" +
 	"\x12ExplorerWithdrawal\x12\x17\n" +
 	"\atx_hash\x18\x01 \x01(\tR\x06txHash\x12\x18\n" +
-	"\aaddress\x18\x02 \x01(\tR\aaddress\"\xd9\x05\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"\xdb\a\n" +
 	"\x11ExplorerQuickSwap\x12\x1d\n" +
 	"\aswap_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x12=\n" +
 	"\fcompleted_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x123\n" +
@@ -1358,7 +1417,10 @@ const file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc = "" +
 	"\vwithdrawals\x18\t \x03(\v2%.swap.quickswap.v1.ExplorerWithdrawalR\vwithdrawals\x12H\n" +
 	"\x10source_value_usd\x18\n" +
 	" \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0esourceValueUsd\x12R\n" +
-	"\x15destination_value_usd\x18\v \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x13destinationValueUsd\"\xec\b\n" +
+	"\x15destination_value_usd\x18\v \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x13destinationValueUsd\x12N\n" +
+	"\x13deposit_network_fee\x18\f \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x11depositNetworkFee\x12T\n" +
+	"\x16withdrawal_network_fee\x18\r \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x14withdrawalNetworkFee\x12Z\n" +
+	"\x19destination_valued_amount\x18\x0e \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x17destinationValuedAmount\"\xec\b\n" +
 	"\x1eListCompletedQuickSwapsRequest\x12G\n" +
 	"\x17source_zipped_asset_ids\x18\x01 \x03(\rB\x10\xbaH\r\x92\x01\n" +
 	"\x10\x14\x18\x01\"\x04*\x02 \x00R\x14sourceZippedAssetIds\x12Q\n" +
@@ -1498,29 +1560,32 @@ var file_swap_quickswap_v1_quickswap_explorer_proto_depIdxs = []int32{
 	4,  // 5: swap.quickswap.v1.ExplorerQuickSwap.withdrawals:type_name -> swap.quickswap.v1.ExplorerWithdrawal
 	16, // 6: swap.quickswap.v1.ExplorerQuickSwap.source_value_usd:type_name -> swap.quickswap.v1.TokenAmount
 	16, // 7: swap.quickswap.v1.ExplorerQuickSwap.destination_value_usd:type_name -> swap.quickswap.v1.TokenAmount
-	5,  // 8: swap.quickswap.v1.ListCompletedQuickSwapsResponse.quick_swaps:type_name -> swap.quickswap.v1.ExplorerQuickSwap
-	5,  // 9: swap.quickswap.v1.GetCompletedQuickSwapResponse.quick_swap:type_name -> swap.quickswap.v1.ExplorerQuickSwap
-	0,  // 10: swap.quickswap.v1.GetQuickSwapStatsRequest.window:type_name -> swap.quickswap.v1.QuickSwapStatsWindow
-	0,  // 11: swap.quickswap.v1.GetQuickSwapStatsResponse.window:type_name -> swap.quickswap.v1.QuickSwapStatsWindow
-	15, // 12: swap.quickswap.v1.GetQuickSwapStatsResponse.start_time:type_name -> google.protobuf.Timestamp
-	15, // 13: swap.quickswap.v1.GetQuickSwapStatsResponse.end_time:type_name -> google.protobuf.Timestamp
-	1,  // 14: swap.quickswap.v1.GetQuickSwapStatsResponse.bucket_size:type_name -> swap.quickswap.v1.QuickSwapStatsBucketSize
-	10, // 15: swap.quickswap.v1.GetQuickSwapStatsResponse.totals:type_name -> swap.quickswap.v1.QuickSwapStatsTotals
-	10, // 16: swap.quickswap.v1.GetQuickSwapStatsResponse.previous_totals:type_name -> swap.quickswap.v1.QuickSwapStatsTotals
-	11, // 17: swap.quickswap.v1.GetQuickSwapStatsResponse.buckets:type_name -> swap.quickswap.v1.QuickSwapStatsBuckets
-	12, // 18: swap.quickswap.v1.GetQuickSwapStatsResponse.routes:type_name -> swap.quickswap.v1.QuickSwapStatsRoutes
-	15, // 19: swap.quickswap.v1.GetQuickSwapStatsResponse.as_of:type_name -> google.protobuf.Timestamp
-	6,  // 20: swap.quickswap.v1.QuickSwapExplorerService.ListCompletedQuickSwaps:input_type -> swap.quickswap.v1.ListCompletedQuickSwapsRequest
-	8,  // 21: swap.quickswap.v1.QuickSwapExplorerService.GetCompletedQuickSwap:input_type -> swap.quickswap.v1.GetCompletedQuickSwapRequest
-	13, // 22: swap.quickswap.v1.QuickSwapExplorerService.GetQuickSwapStats:input_type -> swap.quickswap.v1.GetQuickSwapStatsRequest
-	7,  // 23: swap.quickswap.v1.QuickSwapExplorerService.ListCompletedQuickSwaps:output_type -> swap.quickswap.v1.ListCompletedQuickSwapsResponse
-	9,  // 24: swap.quickswap.v1.QuickSwapExplorerService.GetCompletedQuickSwap:output_type -> swap.quickswap.v1.GetCompletedQuickSwapResponse
-	14, // 25: swap.quickswap.v1.QuickSwapExplorerService.GetQuickSwapStats:output_type -> swap.quickswap.v1.GetQuickSwapStatsResponse
-	23, // [23:26] is the sub-list for method output_type
-	20, // [20:23] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	16, // 8: swap.quickswap.v1.ExplorerQuickSwap.deposit_network_fee:type_name -> swap.quickswap.v1.TokenAmount
+	16, // 9: swap.quickswap.v1.ExplorerQuickSwap.withdrawal_network_fee:type_name -> swap.quickswap.v1.TokenAmount
+	16, // 10: swap.quickswap.v1.ExplorerQuickSwap.destination_valued_amount:type_name -> swap.quickswap.v1.TokenAmount
+	5,  // 11: swap.quickswap.v1.ListCompletedQuickSwapsResponse.quick_swaps:type_name -> swap.quickswap.v1.ExplorerQuickSwap
+	5,  // 12: swap.quickswap.v1.GetCompletedQuickSwapResponse.quick_swap:type_name -> swap.quickswap.v1.ExplorerQuickSwap
+	0,  // 13: swap.quickswap.v1.GetQuickSwapStatsRequest.window:type_name -> swap.quickswap.v1.QuickSwapStatsWindow
+	0,  // 14: swap.quickswap.v1.GetQuickSwapStatsResponse.window:type_name -> swap.quickswap.v1.QuickSwapStatsWindow
+	15, // 15: swap.quickswap.v1.GetQuickSwapStatsResponse.start_time:type_name -> google.protobuf.Timestamp
+	15, // 16: swap.quickswap.v1.GetQuickSwapStatsResponse.end_time:type_name -> google.protobuf.Timestamp
+	1,  // 17: swap.quickswap.v1.GetQuickSwapStatsResponse.bucket_size:type_name -> swap.quickswap.v1.QuickSwapStatsBucketSize
+	10, // 18: swap.quickswap.v1.GetQuickSwapStatsResponse.totals:type_name -> swap.quickswap.v1.QuickSwapStatsTotals
+	10, // 19: swap.quickswap.v1.GetQuickSwapStatsResponse.previous_totals:type_name -> swap.quickswap.v1.QuickSwapStatsTotals
+	11, // 20: swap.quickswap.v1.GetQuickSwapStatsResponse.buckets:type_name -> swap.quickswap.v1.QuickSwapStatsBuckets
+	12, // 21: swap.quickswap.v1.GetQuickSwapStatsResponse.routes:type_name -> swap.quickswap.v1.QuickSwapStatsRoutes
+	15, // 22: swap.quickswap.v1.GetQuickSwapStatsResponse.as_of:type_name -> google.protobuf.Timestamp
+	6,  // 23: swap.quickswap.v1.QuickSwapExplorerService.ListCompletedQuickSwaps:input_type -> swap.quickswap.v1.ListCompletedQuickSwapsRequest
+	8,  // 24: swap.quickswap.v1.QuickSwapExplorerService.GetCompletedQuickSwap:input_type -> swap.quickswap.v1.GetCompletedQuickSwapRequest
+	13, // 25: swap.quickswap.v1.QuickSwapExplorerService.GetQuickSwapStats:input_type -> swap.quickswap.v1.GetQuickSwapStatsRequest
+	7,  // 26: swap.quickswap.v1.QuickSwapExplorerService.ListCompletedQuickSwaps:output_type -> swap.quickswap.v1.ListCompletedQuickSwapsResponse
+	9,  // 27: swap.quickswap.v1.QuickSwapExplorerService.GetCompletedQuickSwap:output_type -> swap.quickswap.v1.GetCompletedQuickSwapResponse
+	14, // 28: swap.quickswap.v1.QuickSwapExplorerService.GetQuickSwapStats:output_type -> swap.quickswap.v1.GetQuickSwapStatsResponse
+	26, // [26:29] is the sub-list for method output_type
+	23, // [23:26] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_swap_quickswap_v1_quickswap_explorer_proto_init() }

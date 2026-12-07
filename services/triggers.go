@@ -69,6 +69,9 @@ func (s *TriggersService) client() triggersv1connect.TriggersServiceClient {
 // about 2 s (25 ms, doubling, capped at 500 ms): trigger reads answer it until
 // they reflect every answered trigger change.
 //
+// limit is the page size, 1 to 1000; 0 uses the server's default of 100,
+// and a larger one is refused before sending.
+//
 // One optional models.ListTriggersOptions filters by trigger type and by
 // parent order; an invalid filter is refused before sending.
 func (s *TriggersService) List(ctx context.Context, account AccountScope, subAccountID, symbol *string, status []string, limit int, pageToken *string, opts ...models.ListTriggersOptions) (models.TriggersList, error) {
@@ -505,7 +508,9 @@ func (s *TriggersService) Modify(ctx context.Context, account AccountScope, trig
 // ListEvents lists a trigger's events, newest first. eventType (fired,
 // canceled, updated, failed, activated, armed or fire_refused) filters them;
 // nil lists every type. A supplied eventType that names none, "" included,
-// is refused with *errors.ValidationError before sending.
+// is refused with *errors.ValidationError before sending. limit is the page
+// size, 1 to 1000; 0 uses the server's default of 100, and a larger one is
+// refused before sending.
 func (s *TriggersService) ListEvents(ctx context.Context, account AccountScope, triggerID string, subAccountID *string, limit int, eventType *string, pageToken *string) (models.TriggerEventsList, error) {
 	id, err := codecs.IDToInt(triggerID, "trigger_id")
 	if err != nil {

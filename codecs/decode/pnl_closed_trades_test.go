@@ -112,3 +112,35 @@ func TestClosedTradeFiguresAreCopies(t *testing.T) {
 		t.Fatalf("statistics follow the reply: %+v", got)
 	}
 }
+
+// A complete sample of identical daily returns names its own notice, apart
+// from too few days: Sharpe is nil and SharpeDays keeps the sample's size, on
+// trading statistics and on a day alike.
+func TestProfitAndLossNamesAZeroVarianceSharpe(t *testing.T) {
+	notice := []pnlv1.ProfitAndLossNotice{pnlv1.ProfitAndLossNotice_PROFIT_AND_LOSS_NOTICE_SHARPE_ZERO_VARIANCE}
+	stats := TradingStatisticsFromProto(&pnlv1.GetTradingStatisticsResponse{SharpeDays: 30, Notices: notice})
+	if stats.Sharpe != nil || stats.SharpeDays != 30 || len(stats.Notices) != 1 || stats.Notices[0] != "sharpe_zero_variance" {
+		t.Fatalf("statistics = %+v", stats)
+	}
+	days := DailyProfitAndLossListFromProto(&pnlv1.ListDailyProfitAndLossResponse{Days: []*pnlv1.DailyProfitAndLoss{{SharpeDays: 14, Notices: notice}}})
+	if day := days.Days[0]; day.Sharpe != nil || day.SharpeDays != 14 || len(day.Notices) != 1 || day.Notices[0] != "sharpe_zero_variance" {
+		t.Fatalf("day = %+v", day)
+	}
+}
+
+// A holding whose whole cost is unknown keeps its mark, so its value is
+// PositionQuantity times MarkPriceUSD, while its unrealized PnL is absent;
+// a calculated zero stays "0", apart from an absent figure.
+func TestProfitAndLossHoldingKeepsMarkWithoutKnownCost(t *testing.T) {
+	pnl := ProfitAndLossFromProto(&pnlv1.GetProfitAndLossResponse{Holdings: []*pnlv1.HoldingProfitAndLoss{
+		{AssetId: 2, PositionQuantity: "2", UntrackedQuantity: "2", CostUsd: "0", MarkPriceUsd: str("60000")},
+		{AssetId: 3, PositionQuantity: "1", UntrackedQuantity: "0", CostUsd: "10", EntryPriceUsd: str("10"), MarkPriceUsd: str("10"), UnrealizedPnlUsd: str("0")},
+	}})
+	untracked, flat := pnl.Holdings[0], pnl.Holdings[1]
+	if untracked.MarkPriceUSD == nil || *untracked.MarkPriceUSD != "60000" || untracked.UnrealizedPnLUSD != nil || untracked.EntryPriceUSD != nil {
+		t.Fatalf("unknown-cost holding = %+v", untracked)
+	}
+	if flat.UnrealizedPnLUSD == nil || *flat.UnrealizedPnLUSD != "0" {
+		t.Fatalf("calculated zero = %+v", flat)
+	}
+}

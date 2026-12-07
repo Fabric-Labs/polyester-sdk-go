@@ -11,17 +11,32 @@ import "time"
 // Notices hold the contract's ProfitAndLossNotice values without their
 // prefix: "price_unavailable", "mark_unavailable", "unclassified_transfer",
 // "quantity_shortfall", "equity_unavailable", "flow_unvalued",
-// "sharpe_insufficient_days", "closed_trade_coverage_unavailable" (order
-// history does not cover the period, so the closed-sell figures are
-// omitted) and "closed_trades_pending_publication" (the closed-sell figures
-// await their first publication); a value newer than this SDK reads
-// "unknown(N)". Products read "spot".
+// "sharpe_insufficient_days" (fewer than 14 usable daily returns),
+// "sharpe_zero_variance" (a complete sample whose daily returns are all
+// equal: show the Sharpe ratio as undefined),
+// "closed_trade_coverage_unavailable" (order history does not cover the
+// period, so the closed-sell figures are omitted) and
+// "closed_trades_pending_publication" (the closed-sell figures await their
+// first publication); a value newer than this SDK reads "unknown(N)".
+// Products read "spot".
 //
 // Closed-sell figures count completed sells: a sell order closes when it
 // fills, or on the day a partly filled one finishes or is canceled. Each
 // count and the win rate is nil when the figures are not available, which is
 // distinct from 0 (no qualifying sells); ClosedTradesAsOf is set exactly
 // when they are.
+//
+// A dust conversion counts as a sale of the converted balances, in the
+// period and on the day it completed: its proceeds, the asset received plus
+// the conversion's fee valued at the received asset's USD price then, are
+// shared among the converted balances in proportion to their quoted values.
+// RealizedPnLUSD includes each balance's share less its average cost, less
+// the fee; FeesUSD includes the fee; the asset received adds to its
+// holding's cost-known quantity and CostUSD at that value. NetFlowUSD does
+// not change, Markets never include a conversion, and GetTradingStatistics
+// counts it only without a market filter. A converted balance of unknown
+// cost leaves UntrackedQuantity and realizes nothing, but its fee counts in
+// full.
 
 // ProfitAndLoss is the account's profit and loss over a window, by product
 // and market, with the assets it holds now.
@@ -36,7 +51,8 @@ type ProfitAndLoss struct {
 	// PnLUSD is RealizedPnLUSD plus the change in unrealized PnL over the
 	// window, with deposits, withdrawals and transfers neutral.
 	PnLUSD *string `json:"pnl_usd,omitempty"`
-	// RealizedPnLUSD is the realized PnL of the window's trades, after fees.
+	// RealizedPnLUSD is the realized PnL of the window's trades and dust
+	// conversions, after fees.
 	RealizedPnLUSD string `json:"realized_pnl_usd"`
 	// UnrealizedPnLChangeUSD is the change in unrealized PnL from the
 	// window's start to now, net of transfers.
@@ -49,7 +65,8 @@ type ProfitAndLoss struct {
 	// VolumeUSD is the traded volume, non-negative.
 	VolumeUSD string                 `json:"volume_usd"`
 	Products  []ProductProfitAndLoss `json:"products"`
-	// Markets is the realized side per market, ordered by symbol ID.
+	// Markets is the realized side per market, ordered by symbol ID; a dust
+	// conversion is in no market.
 	Markets []MarketProfitAndLoss `json:"markets"`
 	// Holdings are the assets held now, ordered by asset ID.
 	Holdings []HoldingProfitAndLoss `json:"holdings"`
@@ -91,8 +108,14 @@ type HoldingProfitAndLoss struct {
 	// quantity has a known cost.
 	EntryPriceUSD *string `json:"entry_price_usd,omitempty"`
 	// MarkPriceUSD is the current price per unit; nil when not available.
+	// It is set whenever a mark is available, also when no quantity has a
+	// known cost: the holding is worth PositionQuantity times MarkPriceUSD
+	// (decimal arithmetic). Summed over the holdings with a mark, that is a
+	// subtotal when some have none.
 	MarkPriceUSD *string `json:"mark_price_usd,omitempty"`
-	// UnrealizedPnLUSD is nil when MarkPriceUSD is.
+	// UnrealizedPnLUSD covers only the quantity with a known cost. It is nil
+	// when MarkPriceUSD is or when no quantity has a known cost (show a
+	// dash), and "0" is a calculated zero.
 	UnrealizedPnLUSD *string `json:"unrealized_pnl_usd,omitempty"`
 }
 
@@ -119,7 +142,8 @@ type DailyProfitAndLoss struct {
 	// today until the day closes.
 	EndEquityUSD *string `json:"end_equity_usd,omitempty"`
 	// NetFlowUSD is deposits and transfers in minus withdrawals and
-	// transfers out, each valued when it settled.
+	// transfers out, each valued when it settled. A dust conversion is not a
+	// flow.
 	NetFlowUSD *string `json:"net_flow_usd,omitempty"`
 	// ClosedTradeCount counts the day's closed sells with a known cost and a
 	// USD value, break-even sells included.
@@ -153,7 +177,10 @@ type DailyProfitAndLoss struct {
 }
 
 // DailyProfitAndLossList is one page of days, oldest first. Every day of the
-// range is listed, days without activity included.
+// range through the current UTC day is listed, days without activity
+// included; days after it are not, so a range that starts after today has
+// no days and no NextPageToken. Read each row's Day rather than counting
+// rows.
 type DailyProfitAndLossList struct {
 	Days []DailyProfitAndLoss `json:"days"`
 	// NextPageToken continues the list; empty on the last page.
@@ -192,13 +219,14 @@ type TradingStatistics struct {
 	// MaxDrawdownPct is the largest fall in percent of the compounded return
 	// from a previous peak, at day closes.
 	MaxDrawdownPct *string `json:"max_drawdown_pct,omitempty"`
-	// Sharpe is the annualized Sharpe ratio of the trailing 30 UTC days
-	// ending at the last final close (a range leaves out the days before its
-	// start): the mean daily return over its sample standard deviation, times
-	// the square root of 365, a plain ratio. Nil below 14 usable daily
-	// returns (notice "sharpe_insufficient_days"), when the returns do not
-	// vary, when equity or flow is not available, and for "today". A fixed
-	// 7-day window can therefore use up to 30 returns.
+	// Sharpe is the annualized Sharpe ratio of the trailing 30 UTC days ending
+	// at the last final close (a range leaves out the days before its start):
+	// the mean daily return over its sample standard deviation, times the
+	// square root of 365, a plain ratio. Nil below 14 usable daily returns
+	// (notice "sharpe_insufficient_days"), when a complete sample's returns do
+	// not vary (notice "sharpe_zero_variance": the ratio is undefined), when
+	// equity or flow is not available, and for "today". A fixed 7-day window
+	// can therefore use up to 30 returns.
 	Sharpe *string `json:"sharpe,omitempty"`
 	// SharpeDays counts the usable daily returns of Sharpe's sample, 0 to 30:
 	// a funded day with a zero return counts, days before the first funding
