@@ -5,6 +5,7 @@ import (
 	stderrors "errors"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -89,6 +90,15 @@ func (a *contractAPI) ListDustBalances(_ context.Context, req *connect.Request[t
 	return connect.NewResponse(&transferv1.ListDustBalancesResponse{TargetAssetId: 3, Targets: []uint32{3}, FeeBps: 200}), nil
 }
 
+func (a *contractAPI) QuoteDustConversion(_ context.Context, req *connect.Request[transferv1.QuoteDustConversionRequest]) (*connect.Response[transferv1.QuoteDustConversionResponse], error) {
+	a.record(req.Header(), req.Msg)
+	resp := &transferv1.QuoteDustConversionResponse{TargetAssetId: req.Msg.GetTargetAssetId(), QuoteId: "dq_1"}
+	for _, id := range req.Msg.GetSourceAssetIds() {
+		resp.Balances = append(resp.Balances, &transferv1.DustBalance{AssetId: id, Eligibility: transferv1.DustAssetEligibility_DUST_ASSET_ELIGIBILITY_ELIGIBLE})
+	}
+	return connect.NewResponse(resp), nil
+}
+
 func (a *contractAPI) ListDustConversions(_ context.Context, req *connect.Request[transferv1.ListDustConversionsRequest]) (*connect.Response[transferv1.ListDustConversionsResponse], error) {
 	a.record(req.Header(), req.Msg)
 	return connect.NewResponse(&transferv1.ListDustConversionsResponse{}), nil
@@ -129,6 +139,16 @@ func (a *contractAPI) ListAccountFlows(_ context.Context, req *connect.Request[l
 		resp.NextPageToken = "B"
 	}
 	return connect.NewResponse(resp), nil
+}
+
+// ListFlows is public: it records the request without asking for a signature.
+func (a *contractAPI) ListFlows(_ context.Context, req *connect.Request[lifecyclev1.ListFlowsRequest]) (*connect.Response[lifecyclev1.ListFlowsResponse], error) {
+	a.mu.Lock()
+	a.requests = append(a.requests, proto.Clone(req.Msg))
+	a.mu.Unlock()
+	return connect.NewResponse(&lifecyclev1.ListFlowsResponse{Flows: []*lifecyclev1.FlowSummaryView{{
+		FlowId: "flow_L", FlowKind: lifecyclev1.FlowKind_KIND_DEPOSIT, ZipperRequestId: proto.String("0"),
+	}}}), nil
 }
 
 func (a *contractAPI) GetAccountFlow(_ context.Context, req *connect.Request[lifecyclev1.GetAccountFlowRequest]) (*connect.Response[lifecyclev1.GetAccountFlowResponse], error) {
@@ -671,21 +691,124 @@ func TestInternalTransfersCreateBatchReadsEachLegsResolvedDestination(t *testing
 	}
 }
 
+// QuoteWith sends the balances selected, in the order given, and refuses
+// before sending a selection the contract refuses: more than 20 IDs, an ID 0
+// or a repeated one, which the API does not deduplicate. Quote and an empty
+// selection quote every eligible balance.
+func TestDustQuoteWithSendsTheSelectedBalances(t *testing.T) {
+	api := &contractAPI{}
+	client := newContractClient(t, api, nil)
+	ctx := context.Background()
+	quote, err := client.DustConversions.QuoteWith(ctx, services.QuoteDustParams{TargetAssetID: 1, SourceAssetIDs: []uint32{11, 10}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(quote.Balances) != 2 || quote.Balances[0].AssetID != 11 || quote.Balances[1].AssetID != 10 {
+		t.Fatalf("quote = %+v", quote)
+	}
+	if _, err := client.DustConversions.Quote(ctx, 1, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.DustConversions.QuoteWith(ctx, services.QuoteDustParams{TargetAssetID: 1, SourceAssetIDs: []uint32{}}); err != nil {
+		t.Fatal(err)
+	}
+	all := make([]uint32, codecs.DustQuoteSourceAssetIDsMax)
+	for i := range all {
+		all[i] = uint32(i + 1)
+	}
+	if _, err := client.DustConversions.QuoteWith(ctx, services.QuoteDustParams{TargetAssetID: 1, SourceAssetIDs: all}); err != nil {
+		t.Fatalf("20 sources: %v", err)
+	}
+	sent := api.sent(t)
+	if got := sent[0].(*transferv1.QuoteDustConversionRequest).GetSourceAssetIds(); !slices.Equal(got, []uint32{11, 10}) {
+		t.Fatalf("selection sent = %v", got)
+	}
+	for i := 1; i <= 2; i++ {
+		if got := sent[i].(*transferv1.QuoteDustConversionRequest).GetSourceAssetIds(); len(got) != 0 {
+			t.Fatalf("request %d sent a selection %v", i, got)
+		}
+	}
+	if n := len(sent[3].(*transferv1.QuoteDustConversionRequest).GetSourceAssetIds()); n != codecs.DustQuoteSourceAssetIDsMax {
+		t.Fatalf("sent %d sources", n)
+	}
+	for name, params := range map[string]services.QuoteDustParams{
+		"no target":   {SourceAssetIDs: []uint32{11}},
+		"21 sources":  {TargetAssetID: 1, SourceAssetIDs: append(slices.Clone(all), 21)},
+		"asset ID 0":  {TargetAssetID: 1, SourceAssetIDs: []uint32{11, 0}},
+		"repeated ID": {TargetAssetID: 1, SourceAssetIDs: []uint32{11, 10, 11}},
+	} {
+		if _, err := client.DustConversions.QuoteWith(ctx, params); !isValidation(err) {
+			t.Fatalf("%s: err = %T %v", name, err, err)
+		}
+	}
+	if n := len(api.sent(t)); n != 4 {
+		t.Fatalf("refused selections were sent: %d requests", n)
+	}
+	if codecs.DustQuoteSourceAssetIDsMax != 20 {
+		t.Fatalf("contract source maximum = %d", codecs.DustQuoteSourceAssetIDsMax)
+	}
+}
+
+// ListFlowsWith sends several kinds and states, in order and with
+// repeats, and refuses before sending a value no kind or state names; the
+// rows keep their Zipper request ID.
+func TestLifecycleListFlowsSendsKindsAndStates(t *testing.T) {
+	api := &contractAPI{}
+	client := newContractClient(t, api, nil)
+	scope := "all"
+	page, err := client.Lifecycle.ListFlowsWith(context.Background(), services.ListFlowsParams{
+		Scope: &scope, FlowKinds: []string{"deposit", "withdraw"}, FlowStates: []string{"pending_source", "FAILED", "failed"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := api.sent(t)[0].(*lifecyclev1.ListFlowsRequest)
+	if !slices.Equal(req.GetFlowKinds(), []lifecyclev1.FlowKind{lifecyclev1.FlowKind_KIND_DEPOSIT, lifecyclev1.FlowKind_KIND_WITHDRAW}) ||
+		!slices.Equal(req.GetFlowStates(), []lifecyclev1.FlowState{lifecyclev1.FlowState_STATE_PENDING_SOURCE, lifecyclev1.FlowState_STATE_FAILED, lifecyclev1.FlowState_STATE_FAILED}) {
+		t.Fatalf("request = %v", req)
+	}
+	if len(page.Flows) != 1 || page.Flows[0].ZipperRequestID == nil || *page.Flows[0].ZipperRequestID != "0" {
+		t.Fatalf("page = %+v", page)
+	}
+	// No selection sends none: every value the scope allows.
+	if _, err := client.Lifecycle.ListFlowsWith(context.Background(), services.ListFlowsParams{FlowKinds: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if req := api.sent(t)[1].(*lifecyclev1.ListFlowsRequest); len(req.GetFlowKinds()) != 0 || len(req.GetFlowStates()) != 0 {
+		t.Fatalf("empty selection sent %v", req)
+	}
+	for name, params := range map[string]services.ListFlowsParams{
+		"unknown kind":      {FlowKinds: []string{"deposit", "sideways"}},
+		"unspecified state": {FlowStates: []string{"unspecified"}},
+		"101 states":        {FlowStates: slices.Repeat([]string{"failed"}, codecs.ListFlowsFilterValuesMax+1)},
+	} {
+		if _, err := client.Lifecycle.ListFlowsWith(context.Background(), params); !isValidation(err) {
+			t.Fatalf("%s: err = %T %v", name, err, err)
+		}
+	}
+	if n := len(api.sent(t)); n != 2 {
+		t.Fatalf("refused filters were sent: %d requests", n)
+	}
+}
+
 // ListAccountFlows sends every filter the contract has, by label, and
-// refuses an ID filter the contract refuses before sending.
+// refuses a filter the contract refuses before sending.
 func TestLifecycleListAccountFlowsSendsEveryFilter(t *testing.T) {
 	api := &contractAPI{}
 	client := newContractClient(t, api, nil)
-	kind, state, orderBy, tx := "withdraw", "PENDING_LEDGER", "started_at", "0xabc"
+	orderBy, tx := "started_at", "0xabc"
 	_, err := client.Lifecycle.ListAccountFlows(context.Background(), services.ListAccountFlowsParams{
-		FlowKind: &kind, FlowState: &state, OrderBy: &orderBy, TxRef: &tx,
+		FlowKinds: []string{"withdraw", "KIND_DEPOSIT", "withdraw"}, FlowStates: []string{"PENDING_LEDGER", "failed"},
+		OrderBy: &orderBy, TxRef: &tx,
 		PolyesterChainIDs: []uint32{7}, ZippedAssetIDs: []uint32{3, 4}, UnifiedAssetIDs: []uint32{1},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	req := api.sent(t)[0].(*lifecyclev1.ListAccountFlowsRequest)
-	if req.GetFlowKind() != lifecyclev1.FlowKind_KIND_WITHDRAW || req.GetFlowState() != lifecyclev1.FlowState_STATE_PENDING_LEDGER ||
+	wantKinds := []lifecyclev1.FlowKind{lifecyclev1.FlowKind_KIND_WITHDRAW, lifecyclev1.FlowKind_KIND_DEPOSIT, lifecyclev1.FlowKind_KIND_WITHDRAW}
+	wantStates := []lifecyclev1.FlowState{lifecyclev1.FlowState_STATE_PENDING_LEDGER, lifecyclev1.FlowState_STATE_FAILED}
+	if !slices.Equal(req.GetFlowKinds(), wantKinds) || !slices.Equal(req.GetFlowStates(), wantStates) ||
 		req.GetOrderBy() != lifecyclev1.ListOrderBy_ORDER_BY_STARTED_AT || req.GetTxRef() != tx ||
 		len(req.GetPolyesterChainIds()) != 1 || req.GetPolyesterChainIds()[0] != 7 || len(req.GetZippedAssetIds()) != 2 || req.GetUnifiedAssetIds()[0] != 1 {
 		t.Fatalf("request = %v", req)
@@ -696,10 +819,15 @@ func TestLifecycleListAccountFlowsSendsEveryFilter(t *testing.T) {
 	}
 	bad, unspecified := "sideways", "unspecified"
 	for name, params := range map[string]services.ListAccountFlowsParams{
-		"unknown kind":       {FlowKind: &bad},
-		"unknown state":      {FlowState: &bad},
+		"unknown kind":       {FlowKinds: []string{"deposit", bad}},
+		"unknown state":      {FlowStates: []string{bad}},
+		"blank kind":         {FlowKinds: []string{""}},
+		"blank state":        {FlowStates: []string{"completed", " "}},
 		"unknown order":      {OrderBy: &bad},
-		"unspecified kind":   {FlowKind: &unspecified},
+		"unspecified kind":   {FlowKinds: []string{unspecified}},
+		"unspecified state":  {FlowStates: []string{unspecified}},
+		"101 kinds":          {FlowKinds: slices.Repeat([]string{"deposit"}, codecs.ListFlowsFilterValuesMax+1)},
+		"101 states":         {FlowStates: slices.Repeat([]string{"failed"}, codecs.ListFlowsFilterValuesMax+1)},
 		"zero chain ID":      {PolyesterChainIDs: []uint32{0}},
 		"repeated asset ID":  {ZippedAssetIDs: []uint32{3, 3}},
 		"101 unified assets": {UnifiedAssetIDs: tooMany},
@@ -710,6 +838,18 @@ func TestLifecycleListAccountFlowsSendsEveryFilter(t *testing.T) {
 	}
 	if n := len(api.sent(t)); n != 1 {
 		t.Fatalf("refused filters were sent: %d requests", n)
+	}
+	if codecs.ListFlowsFilterValuesMax != 100 {
+		t.Fatalf("contract kind and state filter maximum = %d", codecs.ListFlowsFilterValuesMax)
+	}
+	// 100 entries, duplicates included, is the most the contract takes.
+	if _, err := client.Lifecycle.ListAccountFlows(context.Background(), services.ListAccountFlowsParams{
+		FlowKinds: slices.Repeat([]string{"deposit"}, codecs.ListFlowsFilterValuesMax),
+	}); err != nil {
+		t.Fatalf("100 kinds: %v", err)
+	}
+	if got := len(api.sent(t)[1].(*lifecyclev1.ListAccountFlowsRequest).GetFlowKinds()); got != codecs.ListFlowsFilterValuesMax {
+		t.Fatalf("sent %d kinds", got)
 	}
 	if codecs.ListAccountFlowsFilterIDsMax != 100 {
 		t.Fatalf("contract ID filter maximum = %d", codecs.ListAccountFlowsFilterIDsMax)

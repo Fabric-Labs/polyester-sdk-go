@@ -45,6 +45,9 @@ const (
 	// AssistantServiceDecideApprovalProcedure is the fully-qualified name of the AssistantService's
 	// DecideApproval RPC.
 	AssistantServiceDecideApprovalProcedure = "/ai.v1.AssistantService/DecideApproval"
+	// AssistantServiceSubmitUiToolResultProcedure is the fully-qualified name of the AssistantService's
+	// SubmitUiToolResult RPC.
+	AssistantServiceSubmitUiToolResultProcedure = "/ai.v1.AssistantService/SubmitUiToolResult"
 	// AssistantServiceListConversationsProcedure is the fully-qualified name of the AssistantService's
 	// ListConversations RPC.
 	AssistantServiceListConversationsProcedure = "/ai.v1.AssistantService/ListConversations"
@@ -151,6 +154,22 @@ type AssistantServiceClient interface {
 	//     outcome; retry the same request.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	DecideApproval(context.Context, *connect.Request[v1.DecideApprovalRequest]) (*connect.Response[v1.DecideApprovalResponse], error)
+	// SubmitUiToolResult records the result of a UI tool call the run asked the
+	// caller's browser tab to run (UiToolRequested), and the run continues with
+	// it. The result is recorded once: repeating the same result returns the
+	// recorded status.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request; UI_TOOL_RESULT_TOO_LARGE for a
+	//     result over 24 KiB, which leaves the call waiting for a smaller one.
+	//   - NOT_FOUND: UI_TOOL_CALL_NOT_FOUND.
+	//   - FAILED_PRECONDITION: UI_TOOL_ALREADY_RESOLVED, with the call's status,
+	//     for another result or one that arrived after the call timed out or was
+	//     cancelled; UI_TOOL_SESSION_MISMATCH. Nothing is recorded.
+	//   - UNAVAILABLE, DEADLINE_EXCEEDED: SERVICE_UNAVAILABLE or an unknown
+	//     outcome; retry the same request.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	SubmitUiToolResult(context.Context, *connect.Request[v1.SubmitUiToolResultRequest]) (*connect.Response[v1.SubmitUiToolResultResponse], error)
 	// ListConversations lists the caller's conversations, most recently updated
 	// first.
 	//
@@ -352,6 +371,13 @@ func NewAssistantServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
+		submitUiToolResult: connect.NewClient[v1.SubmitUiToolResultRequest, v1.SubmitUiToolResultResponse](
+			httpClient,
+			baseURL+AssistantServiceSubmitUiToolResultProcedure,
+			connect.WithSchema(assistantServiceMethods.ByName("SubmitUiToolResult")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 		listConversations: connect.NewClient[v1.ListConversationsRequest, v1.ListConversationsResponse](
 			httpClient,
 			baseURL+AssistantServiceListConversationsProcedure,
@@ -457,6 +483,7 @@ type assistantServiceClient struct {
 	watchRun                  *connect.Client[v1.WatchRunRequest, v1.WatchRunResponse]
 	cancelRun                 *connect.Client[v1.CancelRunRequest, v1.CancelRunResponse]
 	decideApproval            *connect.Client[v1.DecideApprovalRequest, v1.DecideApprovalResponse]
+	submitUiToolResult        *connect.Client[v1.SubmitUiToolResultRequest, v1.SubmitUiToolResultResponse]
 	listConversations         *connect.Client[v1.ListConversationsRequest, v1.ListConversationsResponse]
 	listMessages              *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
 	getMessageImage           *connect.Client[v1.GetMessageImageRequest, v1.GetMessageImageResponse]
@@ -491,6 +518,11 @@ func (c *assistantServiceClient) CancelRun(ctx context.Context, req *connect.Req
 // DecideApproval calls ai.v1.AssistantService.DecideApproval.
 func (c *assistantServiceClient) DecideApproval(ctx context.Context, req *connect.Request[v1.DecideApprovalRequest]) (*connect.Response[v1.DecideApprovalResponse], error) {
 	return c.decideApproval.CallUnary(ctx, req)
+}
+
+// SubmitUiToolResult calls ai.v1.AssistantService.SubmitUiToolResult.
+func (c *assistantServiceClient) SubmitUiToolResult(ctx context.Context, req *connect.Request[v1.SubmitUiToolResultRequest]) (*connect.Response[v1.SubmitUiToolResultResponse], error) {
+	return c.submitUiToolResult.CallUnary(ctx, req)
 }
 
 // ListConversations calls ai.v1.AssistantService.ListConversations.
@@ -625,6 +657,22 @@ type AssistantServiceHandler interface {
 	//     outcome; retry the same request.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	DecideApproval(context.Context, *connect.Request[v1.DecideApprovalRequest]) (*connect.Response[v1.DecideApprovalResponse], error)
+	// SubmitUiToolResult records the result of a UI tool call the run asked the
+	// caller's browser tab to run (UiToolRequested), and the run continues with
+	// it. The result is recorded once: repeating the same result returns the
+	// recorded status.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request; UI_TOOL_RESULT_TOO_LARGE for a
+	//     result over 24 KiB, which leaves the call waiting for a smaller one.
+	//   - NOT_FOUND: UI_TOOL_CALL_NOT_FOUND.
+	//   - FAILED_PRECONDITION: UI_TOOL_ALREADY_RESOLVED, with the call's status,
+	//     for another result or one that arrived after the call timed out or was
+	//     cancelled; UI_TOOL_SESSION_MISMATCH. Nothing is recorded.
+	//   - UNAVAILABLE, DEADLINE_EXCEEDED: SERVICE_UNAVAILABLE or an unknown
+	//     outcome; retry the same request.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	SubmitUiToolResult(context.Context, *connect.Request[v1.SubmitUiToolResultRequest]) (*connect.Response[v1.SubmitUiToolResultResponse], error)
 	// ListConversations lists the caller's conversations, most recently updated
 	// first.
 	//
@@ -822,6 +870,13 @@ func NewAssistantServiceHandler(svc AssistantServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
+	assistantServiceSubmitUiToolResultHandler := connect.NewUnaryHandler(
+		AssistantServiceSubmitUiToolResultProcedure,
+		svc.SubmitUiToolResult,
+		connect.WithSchema(assistantServiceMethods.ByName("SubmitUiToolResult")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	assistantServiceListConversationsHandler := connect.NewUnaryHandler(
 		AssistantServiceListConversationsProcedure,
 		svc.ListConversations,
@@ -928,6 +983,8 @@ func NewAssistantServiceHandler(svc AssistantServiceHandler, opts ...connect.Han
 			assistantServiceCancelRunHandler.ServeHTTP(w, r)
 		case AssistantServiceDecideApprovalProcedure:
 			assistantServiceDecideApprovalHandler.ServeHTTP(w, r)
+		case AssistantServiceSubmitUiToolResultProcedure:
+			assistantServiceSubmitUiToolResultHandler.ServeHTTP(w, r)
 		case AssistantServiceListConversationsProcedure:
 			assistantServiceListConversationsHandler.ServeHTTP(w, r)
 		case AssistantServiceListMessagesProcedure:
@@ -979,6 +1036,10 @@ func (UnimplementedAssistantServiceHandler) CancelRun(context.Context, *connect.
 
 func (UnimplementedAssistantServiceHandler) DecideApproval(context.Context, *connect.Request[v1.DecideApprovalRequest]) (*connect.Response[v1.DecideApprovalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ai.v1.AssistantService.DecideApproval is not implemented"))
+}
+
+func (UnimplementedAssistantServiceHandler) SubmitUiToolResult(context.Context, *connect.Request[v1.SubmitUiToolResultRequest]) (*connect.Response[v1.SubmitUiToolResultResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ai.v1.AssistantService.SubmitUiToolResult is not implemented"))
 }
 
 func (UnimplementedAssistantServiceHandler) ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error) {

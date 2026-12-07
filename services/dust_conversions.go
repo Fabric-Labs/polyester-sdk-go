@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"iter"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
@@ -29,7 +30,8 @@ import (
 //
 // Refusals: ERROR_CODE_DUST_QUOTE_EXPIRED, DUST_PRICE_MOVED,
 // DUST_BALANCE_CHANGED, DUST_NOT_ELIGIBLE, DUST_CONVERSION_FAILED and
-// DUST_TARGET_UNAVAILABLE mean quote again; DUST_WINDOW_ACTIVE and
+// DUST_TARGET_UNAVAILABLE (the target has no current price) mean quote
+// again; DUST_WINDOW_ACTIVE and
 // DUST_DAILY_LIMIT mean try much later and are not retryable;
 // ERROR_CODE_DUST_BUSY is retryable shortly (errors.IsRetryable).
 type DustConversionsService struct {
@@ -57,18 +59,80 @@ func (s *DustConversionsService) ListBalances(ctx context.Context, targetAssetID
 	return UnaryAuthDecoded(ctx, s.transport, s.client().ListDustBalances, req, decode.DustBalancesFromProto)
 }
 
-// Quote prices the account's dust into targetAssetID (required, one of
-// ListBalances' Targets) for 30 seconds. It reserves nothing. A quote with no
-// QuoteID converts nothing; its Balances say why.
+// Quote prices every eligible balance of the account into targetAssetID
+// (required, one of ListBalances' Targets) for 30 seconds, the highest-valued
+// 20 first. It reserves nothing. A quote with no QuoteID converts nothing;
+// its Balances say why. QuoteWith selects the balances to convert.
 func (s *DustConversionsService) Quote(ctx context.Context, targetAssetID uint32, account AccountScope, subAccountID *string) (models.DustQuote, error) {
-	if targetAssetID == 0 {
+	return s.QuoteWith(ctx, QuoteDustParams{TargetAssetID: targetAssetID, Account: account, SubAccountID: subAccountID})
+}
+
+// QuoteDustParams selects what DustConversions.QuoteWith prices.
+type QuoteDustParams struct {
+	// TargetAssetID is the asset to convert into: required, one of
+	// ListBalances' Targets.
+	TargetAssetID uint32
+	// SourceAssetIDs selects the balances to convert, by asset ID: at most
+	// codecs.DustQuoteSourceAssetIDsMax distinct positive IDs. Empty quotes
+	// every eligible balance, the highest-valued 20 first, as Quote does.
+	// A selected balance is judged as without a selection, except the
+	// 20-balance limit, which applies to the selection itself: a balance
+	// ListBalances shows "source_limit" can be selected. With a selection,
+	// the quote's Balances, Prices, GrossUSD and Payout cover only the
+	// selected balances, every one a source. When any of them does not
+	// convert, the whole quote is refused with FAILED_PRECONDITION and
+	// ERROR_CODE_DUST_NOT_ELIGIBLE, whose message names the refused asset
+	// IDs. The per-balance reasons (transfer.v1.DustNotEligibleDetail) are
+	// not exposed on *errors.APIError; read the refused IDs from the
+	// message. An asset the account holds no available Trading balance of is
+	// refused as "no_balance". A repeated ID, an ID 0 or more than 20 IDs is
+	// refused before sending (the API refuses them and deduplicates
+	// nothing).
+	SourceAssetIDs []uint32
+	// Account and SubAccountID select the account as for
+	// InternalTransfers.Create.
+	Account      AccountScope
+	SubAccountID *string
+}
+
+// QuoteWith prices the dust params selects for 30 seconds. It reserves
+// nothing. Convert converts exactly the sources the quote holds. A quote
+// with no QuoteID converts nothing: no balance is eligible, or the payout
+// rounds to zero; its Balances say why.
+func (s *DustConversionsService) QuoteWith(ctx context.Context, params QuoteDustParams) (models.DustQuote, error) {
+	if params.TargetAssetID == 0 {
 		return models.DustQuote{}, &errors.ValidationError{Msg: "target_asset_id is required"}
 	}
-	req := &transferv1.QuoteDustConversionRequest{TargetAssetId: targetAssetID}
-	if err := s.scoped.ApplyOptionalSubaccountID(&req.SubaccountId, account, subAccountID); err != nil {
+	if err := checkDustSources(params.SourceAssetIDs); err != nil {
+		return models.DustQuote{}, err
+	}
+	req := &transferv1.QuoteDustConversionRequest{TargetAssetId: params.TargetAssetID}
+	if len(params.SourceAssetIDs) > 0 {
+		req.SourceAssetIds = append([]uint32(nil), params.SourceAssetIDs...)
+	}
+	if err := s.scoped.ApplyOptionalSubaccountID(&req.SubaccountId, params.Account, params.SubAccountID); err != nil {
 		return models.DustQuote{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().QuoteDustConversion, req, decode.DustQuoteFromProto)
+}
+
+// checkDustSources refuses a selection the contract refuses: more than
+// codecs.DustQuoteSourceAssetIDsMax IDs, an ID 0 or a repeated one.
+func checkDustSources(ids []uint32) error {
+	if len(ids) > codecs.DustQuoteSourceAssetIDsMax {
+		return &errors.ValidationError{Msg: fmt.Sprintf("source_asset_ids holds at most %d IDs, not %d", codecs.DustQuoteSourceAssetIDsMax, len(ids))}
+	}
+	seen := make(map[uint32]struct{}, len(ids))
+	for i, id := range ids {
+		if id == 0 {
+			return &errors.ValidationError{Msg: fmt.Sprintf("source_asset_ids[%d] must be a positive asset ID", i)}
+		}
+		if _, dup := seen[id]; dup {
+			return &errors.ValidationError{Msg: fmt.Sprintf("source_asset_ids[%d] repeats asset %d", i, id)}
+		}
+		seen[id] = struct{}{}
+	}
+	return nil
 }
 
 // Convert converts a quote at current index prices, or returns the conversion

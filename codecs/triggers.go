@@ -52,8 +52,15 @@ type CreateTriggerOptions struct {
 	// away would be zero, and 1 to 10000 for a buy.
 	TrailingDistanceBps *int32
 	ActivationPrice     *models.PriceInput
-	MaxSlippageTicks    *int64
-	MaxSlippageBps      *int32
+	// MaxSlippageTicks and MaxSlippageBps cap a market child's slippage
+	// from the price that fires it; without either, the pair's default for
+	// the child's side applies (models.SpotPair.DefaultMarketSlippageBpsBuy
+	// or DefaultMarketSlippageBpsSell). A stop-loss or take-profit with a
+	// market child whose cap leaves no positive protection price at its
+	// trigger price, such as a sell's MaxSlippageTicks at or above it, is
+	// refused at creation with ERROR_CODE_MAX_SLIPPAGE_INVALID.
+	MaxSlippageTicks *int64
+	MaxSlippageBps   *int32
 	// TwapDurationMs (at least TwapDurationMsMin, 1000) and
 	// TwapSliceIntervalMs (at least TwapSliceIntervalMsMin, 100, and no
 	// longer than the duration) are required for a TWAP.

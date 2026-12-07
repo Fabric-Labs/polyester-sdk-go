@@ -55,6 +55,7 @@ chain.lifecycle.v1.FlowSummaryView.terminal_at_unix_ms	covered	models.LifecycleF
 chain.lifecycle.v1.FlowSummaryView.tx_occurrence_index	covered	models.LifecycleFlowSummary.TxOccurrenceIndex
 chain.lifecycle.v1.FlowSummaryView.updated_at_unix_ms	covered	models.LifecycleFlowSummary.UpdatedAt
 chain.lifecycle.v1.FlowSummaryView.zipper_reason	covered	models.LifecycleFlowSummary.ZipperReason
+chain.lifecycle.v1.FlowSummaryView.zipper_request_id	covered	models.LifecycleFlowSummary.ZipperRequestID
 chain.lifecycle.v1.FlowTimelineItemView.expected_duration_ms	covered	models.LifecycleFlowTimelineItem.ExpectedDurationMs
 chain.lifecycle.v1.FlowTimelineItemView.sequence	covered	models.LifecycleFlowTimelineItem.Sequence
 chain.lifecycle.v1.FlowTimelineItemView.status	covered	models.LifecycleFlowTimelineItem.Status
@@ -78,11 +79,12 @@ chain.lifecycle.v1.FlowTxMatchView.source_domain	covered	models.LifecycleFlowSum
 chain.lifecycle.v1.FlowTxMatchView.source_tx_hash	covered	models.LifecycleFlowSummary.SourceTxHash
 chain.lifecycle.v1.FlowTxMatchView.tx_occurrence_index	covered	models.LifecycleFlowSummary.TxOccurrenceIndex
 chain.lifecycle.v1.FlowTxMatchView.zipper_reason	covered	models.LifecycleFlowSummary.ZipperReason
+chain.lifecycle.v1.FlowTxMatchView.zipper_request_id	covered	models.LifecycleFlowSummary.ZipperRequestID
 chain.lifecycle.v1.GetAccountFlowRequest.flow_id	covered	Lifecycle.GetAccountFlow flowID
 chain.lifecycle.v1.GetAccountFlowRequest.subaccount_id	covered	Lifecycle.GetAccountFlow account, subAccountID
 chain.lifecycle.v1.GetAccountFlowResponse.flow	covered	models.LifecycleFlowSummary (the flow's summary; detail steps are not modelled, as for GetFlow)
-chain.lifecycle.v1.ListAccountFlowsRequest.flow_kind	covered	ListAccountFlowsParams.FlowKind
-chain.lifecycle.v1.ListAccountFlowsRequest.flow_state	covered	ListAccountFlowsParams.FlowState
+chain.lifecycle.v1.ListAccountFlowsRequest.flow_kinds	covered	ListAccountFlowsParams.FlowKinds
+chain.lifecycle.v1.ListAccountFlowsRequest.flow_states	covered	ListAccountFlowsParams.FlowStates
 chain.lifecycle.v1.ListAccountFlowsRequest.limit	covered	ListAccountFlowsParams.Limit
 chain.lifecycle.v1.ListAccountFlowsRequest.order_by	covered	ListAccountFlowsParams.OrderBy
 chain.lifecycle.v1.ListAccountFlowsRequest.page_token	covered	ListAccountFlowsParams.PageToken
@@ -233,6 +235,7 @@ transfer.v1.ListDustConversionsResponse.conversions	covered	models.DustConversio
 transfer.v1.ListDustConversionsResponse.next_page_token	covered	models.DustConversionsList.NextPageToken
 transfer.v1.QuoteDustConversionRequest.subaccount_id	covered	DustConversions.Quote account, subAccountID
 transfer.v1.QuoteDustConversionRequest.target_asset_id	covered	DustConversions.Quote targetAssetID
+transfer.v1.QuoteDustConversionRequest.source_asset_ids	covered	QuoteDustParams.SourceAssetIDs
 transfer.v1.QuoteDustConversionResponse.balances	covered	models.DustQuote.Balances
 transfer.v1.QuoteDustConversionResponse.expires_at	covered	models.DustQuote.ExpiresAt
 transfer.v1.QuoteDustConversionResponse.fee_bps	covered	models.DustQuote.FeeBps
@@ -316,6 +319,10 @@ auth.v1.ActivityDetails.invite	covered	models.ActivityDetails.Invite
 auth.v1.ActivityDetails.destination	covered	models.ActivityDetails.Destination
 auth.v1.ActivityDetails.broker_allowlist	covered	models.ActivityDetails.BrokerAllowlist
 auth.v1.ActivityDetails.security	covered	models.ActivityDetails.Security
+auth.v1.ActivityDetails.guard_signer	covered	models.ActivityDetails.GuardSigner
+auth.v1.ActivityDetails.whitelist	covered	models.ActivityDetails.Whitelist
+auth.v1.ActivityDetails.auto_withdraw_rule	covered	models.ActivityDetails.AutoWithdrawRule
+auth.v1.ActivityDetails.bridge_deposits	covered	models.ActivityDetails.BridgeDeposits
 auth.v1.ActivityTextChange.from	covered	models.ActivityChange.From
 auth.v1.ActivityTextChange.to	covered	models.ActivityChange.To
 auth.v1.ActivityBoolChange.from	covered	models.ActivityChange.From
@@ -398,6 +405,27 @@ auth.v1.ActivitySecurityDetails.factor_type	covered	models.ActivitySecurityDetai
 auth.v1.ActivitySecurityDetails.label	covered	models.ActivitySecurityDetails.Label
 auth.v1.ActivitySecurityDetails.challenge_purpose	covered	models.ActivitySecurityDetails.ChallengePurpose
 auth.v1.ActivitySecurityDetails.recovery_codes_rotated	covered	models.ActivitySecurityDetails.RecoveryCodesRotated
+auth.v1.ActivityChainConfirmation.transaction_hash	covered	models.ActivityChainConfirmation.TransactionHash
+auth.v1.ActivityChainConfirmation.block_time	covered	models.ActivityChainConfirmation.BlockTime
+auth.v1.ActivityGuardSignerDetails.signer_address	covered	models.ActivityGuardSignerDetails.SignerAddress
+auth.v1.ActivityGuardSignerDetails.previous_signer_address	covered	models.ActivityGuardSignerDetails.PreviousSignerAddress
+auth.v1.ActivityGuardSignerDetails.chain	covered	models.ActivityGuardSignerDetails.Chain
+auth.v1.ActivityWhitelistDetails.address	covered	models.ActivityWhitelistDetails.Address
+auth.v1.ActivityWhitelistDetails.destination_chain_id	covered	models.ActivityWhitelistDetails.DestinationChainID
+auth.v1.ActivityWhitelistDetails.required	covered	models.ActivityWhitelistDetails.Required
+auth.v1.ActivityWhitelistDetails.chain	covered	models.ActivityWhitelistDetails.Chain
+auth.v1.ActivityAutoWithdrawDestination.asset_id	covered	models.ActivityAutoWithdrawDestination.AssetID
+auth.v1.ActivityAutoWithdrawDestination.destination_chain_id	covered	models.ActivityAutoWithdrawDestination.DestinationChainID
+auth.v1.ActivityAutoWithdrawDestination.destination_address	covered	models.ActivityAutoWithdrawDestination.DestinationAddress
+auth.v1.ActivityAutoWithdrawRuleDetails.version	covered	models.ActivityAutoWithdrawRuleDetails.Version
+auth.v1.ActivityAutoWithdrawRuleDetails.enabled	covered	models.ActivityAutoWithdrawRuleDetails.Enabled
+auth.v1.ActivityAutoWithdrawRuleDetails.destinations_added	covered	models.ActivityAutoWithdrawRuleDetails.DestinationsAdded
+auth.v1.ActivityAutoWithdrawRuleDetails.destinations_removed	covered	models.ActivityAutoWithdrawRuleDetails.DestinationsRemoved
+auth.v1.ActivityAutoWithdrawRuleDetails.schedule_changed	covered	models.ActivityAutoWithdrawRuleDetails.ScheduleChanged
+auth.v1.ActivityAutoWithdrawRuleDetails.limits_changed	covered	models.ActivityAutoWithdrawRuleDetails.LimitsChanged
+auth.v1.ActivityAutoWithdrawRuleDetails.pause_asset_id	covered	models.ActivityAutoWithdrawRuleDetails.PauseAssetID
+auth.v1.ActivityAutoWithdrawRuleDetails.pause_reason	covered	models.ActivityAutoWithdrawRuleDetails.PauseReason
+auth.v1.ActivityBridgeDepositsDetails.chain	covered	models.ActivityBridgeDepositsDetails.Chain
 ledger.read.v1.AssetBalance.asset_id	covered	models.AssetBalance.AssetID
 ledger.read.v1.AssetBalance.available	covered	models.AssetBalance.Available
 ledger.read.v1.AssetBalance.funding	covered	models.AssetBalance.Funding

@@ -174,8 +174,8 @@ type TriggersServiceClient interface {
 	// STATUS_ARMED, and a trailing stop STATUS_ARMED, or STATUS_CREATED while
 	// its activation price has not activated it. An attached leg resumes
 	// STATUS_RUNNING once its parent order has a settled fill, else
-	// STATUS_CREATED; an OCO leg resumes STATUS_RUNNING. A TWAP or ladder cannot be paused or
-	// resumed.
+	// STATUS_CREATED; an OCO leg resumes STATUS_RUNNING. A running ladder,
+	// TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE.
 	ResumeTrigger(context.Context, *connect.Request[v1.ResumeTriggerRequest]) (*connect.Response[v1.ResumeTriggerResponse], error)
 }
 
@@ -444,8 +444,8 @@ type TriggersServiceHandler interface {
 	// STATUS_ARMED, and a trailing stop STATUS_ARMED, or STATUS_CREATED while
 	// its activation price has not activated it. An attached leg resumes
 	// STATUS_RUNNING once its parent order has a settled fill, else
-	// STATUS_CREATED; an OCO leg resumes STATUS_RUNNING. A TWAP or ladder cannot be paused or
-	// resumed.
+	// STATUS_CREATED; an OCO leg resumes STATUS_RUNNING. A running ladder,
+	// TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE.
 	ResumeTrigger(context.Context, *connect.Request[v1.ResumeTriggerRequest]) (*connect.Response[v1.ResumeTriggerResponse], error)
 }
 

@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// QuickSwapBrokerServiceListBrokerActivityProcedure is the fully-qualified name of the
+	// QuickSwapBrokerService's ListBrokerActivity RPC.
+	QuickSwapBrokerServiceListBrokerActivityProcedure = "/swap.quickswap.v1.QuickSwapBrokerService/ListBrokerActivity"
 	// QuickSwapBrokerServiceGetBrokerProcedure is the fully-qualified name of the
 	// QuickSwapBrokerService's GetBroker RPC.
 	QuickSwapBrokerServiceGetBrokerProcedure = "/swap.quickswap.v1.QuickSwapBrokerService/GetBroker"
@@ -125,6 +128,9 @@ const (
 // QuickSwapBrokerServiceClient is a client for the swap.quickswap.v1.QuickSwapBrokerService
 // service.
 type QuickSwapBrokerServiceClient interface {
+	// List recorded broker provisioning, membership, invitation, ownership and
+	// vault allowlist activity. Requires an Owner, Admin or Finance session.
+	ListBrokerActivity(context.Context, *connect.Request[v1.ListBrokerActivityRequest]) (*connect.Response[v1.ListBrokerActivityResponse], error)
 	// GetBroker returns the broker, its limits and current usage of them, and
 	// the caller's role.
 	//
@@ -436,6 +442,12 @@ func NewQuickSwapBrokerServiceClient(httpClient connect.HTTPClient, baseURL stri
 	baseURL = strings.TrimRight(baseURL, "/")
 	quickSwapBrokerServiceMethods := v1.File_swap_quickswap_v1_quickswap_broker_proto.Services().ByName("QuickSwapBrokerService").Methods()
 	return &quickSwapBrokerServiceClient{
+		listBrokerActivity: connect.NewClient[v1.ListBrokerActivityRequest, v1.ListBrokerActivityResponse](
+			httpClient,
+			baseURL+QuickSwapBrokerServiceListBrokerActivityProcedure,
+			connect.WithSchema(quickSwapBrokerServiceMethods.ByName("ListBrokerActivity")),
+			connect.WithClientOptions(opts...),
+		),
 		getBroker: connect.NewClient[v1.GetBrokerRequest, v1.GetBrokerResponse](
 			httpClient,
 			baseURL+QuickSwapBrokerServiceGetBrokerProcedure,
@@ -615,6 +627,7 @@ func NewQuickSwapBrokerServiceClient(httpClient connect.HTTPClient, baseURL stri
 
 // quickSwapBrokerServiceClient implements QuickSwapBrokerServiceClient.
 type quickSwapBrokerServiceClient struct {
+	listBrokerActivity          *connect.Client[v1.ListBrokerActivityRequest, v1.ListBrokerActivityResponse]
 	getBroker                   *connect.Client[v1.GetBrokerRequest, v1.GetBrokerResponse]
 	listVaultBalances           *connect.Client[v1.ListVaultBalancesRequest, v1.ListVaultBalancesResponse]
 	listMyBrokers               *connect.Client[v1.ListMyBrokersRequest, v1.ListMyBrokersResponse]
@@ -644,6 +657,11 @@ type quickSwapBrokerServiceClient struct {
 	listVaultAllowlist          *connect.Client[v1.ListVaultAllowlistRequest, v1.ListVaultAllowlistResponse]
 	listVaultAllowlistChanges   *connect.Client[v1.ListVaultAllowlistChangesRequest, v1.ListVaultAllowlistChangesResponse]
 	requestVaultAllowlistChange *connect.Client[v1.RequestVaultAllowlistChangeRequest, v1.RequestVaultAllowlistChangeResponse]
+}
+
+// ListBrokerActivity calls swap.quickswap.v1.QuickSwapBrokerService.ListBrokerActivity.
+func (c *quickSwapBrokerServiceClient) ListBrokerActivity(ctx context.Context, req *connect.Request[v1.ListBrokerActivityRequest]) (*connect.Response[v1.ListBrokerActivityResponse], error) {
+	return c.listBrokerActivity.CallUnary(ctx, req)
 }
 
 // GetBroker calls swap.quickswap.v1.QuickSwapBrokerService.GetBroker.
@@ -796,6 +814,9 @@ func (c *quickSwapBrokerServiceClient) RequestVaultAllowlistChange(ctx context.C
 // QuickSwapBrokerServiceHandler is an implementation of the
 // swap.quickswap.v1.QuickSwapBrokerService service.
 type QuickSwapBrokerServiceHandler interface {
+	// List recorded broker provisioning, membership, invitation, ownership and
+	// vault allowlist activity. Requires an Owner, Admin or Finance session.
+	ListBrokerActivity(context.Context, *connect.Request[v1.ListBrokerActivityRequest]) (*connect.Response[v1.ListBrokerActivityResponse], error)
 	// GetBroker returns the broker, its limits and current usage of them, and
 	// the caller's role.
 	//
@@ -1103,6 +1124,12 @@ type QuickSwapBrokerServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewQuickSwapBrokerServiceHandler(svc QuickSwapBrokerServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	quickSwapBrokerServiceMethods := v1.File_swap_quickswap_v1_quickswap_broker_proto.Services().ByName("QuickSwapBrokerService").Methods()
+	quickSwapBrokerServiceListBrokerActivityHandler := connect.NewUnaryHandler(
+		QuickSwapBrokerServiceListBrokerActivityProcedure,
+		svc.ListBrokerActivity,
+		connect.WithSchema(quickSwapBrokerServiceMethods.ByName("ListBrokerActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
 	quickSwapBrokerServiceGetBrokerHandler := connect.NewUnaryHandler(
 		QuickSwapBrokerServiceGetBrokerProcedure,
 		svc.GetBroker,
@@ -1279,6 +1306,8 @@ func NewQuickSwapBrokerServiceHandler(svc QuickSwapBrokerServiceHandler, opts ..
 	)
 	return "/swap.quickswap.v1.QuickSwapBrokerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case QuickSwapBrokerServiceListBrokerActivityProcedure:
+			quickSwapBrokerServiceListBrokerActivityHandler.ServeHTTP(w, r)
 		case QuickSwapBrokerServiceGetBrokerProcedure:
 			quickSwapBrokerServiceGetBrokerHandler.ServeHTTP(w, r)
 		case QuickSwapBrokerServiceListVaultBalancesProcedure:
@@ -1345,6 +1374,10 @@ func NewQuickSwapBrokerServiceHandler(svc QuickSwapBrokerServiceHandler, opts ..
 
 // UnimplementedQuickSwapBrokerServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedQuickSwapBrokerServiceHandler struct{}
+
+func (UnimplementedQuickSwapBrokerServiceHandler) ListBrokerActivity(context.Context, *connect.Request[v1.ListBrokerActivityRequest]) (*connect.Response[v1.ListBrokerActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("swap.quickswap.v1.QuickSwapBrokerService.ListBrokerActivity is not implemented"))
+}
 
 func (UnimplementedQuickSwapBrokerServiceHandler) GetBroker(context.Context, *connect.Request[v1.GetBrokerRequest]) (*connect.Response[v1.GetBrokerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("swap.quickswap.v1.QuickSwapBrokerService.GetBroker is not implemented"))

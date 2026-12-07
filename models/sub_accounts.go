@@ -138,7 +138,7 @@ type SubAccountInvitesList struct {
 // SubAccountActivityEvent is one activity event.
 type SubAccountActivityEvent struct {
 	// EventType is the event's entity kind and action, such as
-	// "session:failed" or "api_key:created".
+	// "session:failed", "api_key:created" or "guard_signer:exported".
 	EventType string `json:"event_type,omitempty"`
 	// TsMs is CreatedAt in milliseconds since the Unix epoch; 0 when the
 	// event names no time.
@@ -194,9 +194,11 @@ type SubAccountActivityActor struct {
 	// APIKeyLabel is that key's label, when it has one.
 	APIKeyLabel string `json:"api_key_label,omitempty"`
 	// SystemReason is why Polyester acted, for the system actor only, such
-	// as "assistant_preset_updated" or "strategy_bot_stopped" (a trading bot
-	// stopped, ending its access to its sub-account); "unknown(n)" for a
-	// reason this SDK does not know.
+	// as "assistant_preset_updated", "strategy_bot_stopped" (a trading bot
+	// stopped, ending its access to its sub-account), "chain_confirmed" (the
+	// chain confirmed a whitelist or bridge deposit change the account made
+	// on chain) or "auto_withdraw_rule_paused" (an auto-withdraw rule paused
+	// itself); "unknown(n)" for a reason this SDK does not know.
 	SystemReason string `json:"system_reason,omitempty"`
 }
 

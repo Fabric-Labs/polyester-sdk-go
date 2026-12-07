@@ -3303,8 +3303,8 @@ type ListTriggersRequest struct {
 	// TriggerIntent.client_trigger_id: empty or longer IDs are rejected with
 	// INVALID_ARGUMENT and ERROR_CODE_CLIENT_TRIGGER_ID_INVALID.
 	ClientTriggerId *string `protobuf:"bytes,8,opt,name=client_trigger_id,json=clientTriggerId,proto3,oneof" json:"client_trigger_id,omitempty"`
-	// Maximum number of triggers to return. Defaults to 100 when omitted;
-	// maximum is 1000.
+	// Max number of triggers to return (1-1000, default 100). 0 or omitted means
+	// the default.
 	Limit uint32 `protobuf:"varint,10,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to the authenticated account, sub-account scope, filters, and newest
@@ -3478,8 +3478,8 @@ type ListTriggerEventsRequest struct {
 	// use their bound subaccount; other callers use their authenticated root
 	// account.
 	SubaccountId *uint64 `protobuf:"fixed64,2,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
-	// Maximum number of events to return. Defaults to 100 when omitted; maximum
-	// is 1000.
+	// Max number of events to return (1-1000, default 100). 0 or omitted means
+	// the default.
 	Limit uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Optional event category filter. When unspecified, returns all event
 	// categories. Use EVENT_FIRED to enumerate child-order actions.

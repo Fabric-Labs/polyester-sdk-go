@@ -125,3 +125,18 @@ func TestPrivateOrdersUnavailableReplacesTheStaleOrders(t *testing.T) {
 	expectStaleOrders(t, late, ids(2))
 	expectNoEvent(t, late, 50*time.Millisecond)
 }
+
+// A temporary failure before Ready shows as Unavailable then Available: the
+// Available ends the outage, so the Ready after it finds the view current and
+// nothing turns it stale again.
+func TestPrivateOrdersAvailableBeforeReadyIsCurrentAtReady(t *testing.T) {
+	_, sub, second := staleThenResume(t, 1)
+
+	second.send(t, "s2", 1, orderUnavailableFrame(2))
+	expectStaleOrders(t, sub, ids(2))
+	second.send(t, "s2", 2, availableFrame())
+	expectCurrent(t, sub)
+	second.send(t, "s2", 3, readyFrame())
+	expectEvent[OrderReady](t, sub)
+	expectNoEvent(t, sub, 50*time.Millisecond)
+}

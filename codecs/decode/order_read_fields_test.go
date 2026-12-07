@@ -99,6 +99,24 @@ func TestOrderReadsKeepTerminalTimeOriginAndMarketSlippage(t *testing.T) {
 			},
 		},
 		{
+			name: "slice of a Swap",
+			msg: &orderv1.Order{
+				OrderId: 15, SymbolId: 1, Status: orderv1.OrderStatus_FILLED,
+				TerminalTsNs: 1_700_000_003_000_000_000,
+				Origin: &orderv1.OrderOrigin{
+					Scope:  orderv1.OrderOriginScope_SWAP,
+					SwapId: uint64Ptr(0x7fff_ffff_ffff_fff1),
+				},
+			},
+			want: map[string]any{
+				"terminal_ts_ns": "1700000003000000000",
+				"origin": map[string]any{
+					"scope":   "swap",
+					"swap_id": "NQm6nKp8qEx", // base58 of 0x7fff_ffff_ffff_fff1
+				},
+			},
+		},
+		{
 			name: "direct order",
 			msg: &orderv1.Order{
 				OrderId: 13, SymbolId: 1, Status: orderv1.OrderStatus_FILLED,
@@ -130,5 +148,24 @@ func TestOrderReadsKeepTerminalTimeOriginAndMarketSlippage(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// A Swap's order names its Swap on every read that decodes an order, the
+// private order stream's snapshot and units included, and a scope newer than
+// this SDK keeps its number.
+func TestOrderOriginNamesItsSwap(t *testing.T) {
+	msg := &orderv1.Order{OrderId: 21, SymbolId: 1, Origin: &orderv1.OrderOrigin{Scope: orderv1.OrderOriginScope_SWAP, SwapId: uint64Ptr(42)}}
+	read := mustDecoded(decode.OrderFromProto(msg))
+	stream := mustDecoded(decode.OrdersFromProto([]*orderv1.Order{msg}))
+	for name, origin := range map[string]*models.OrderOrigin{"read": read.Origin, "stream": stream[0].Origin} {
+		if origin == nil || origin.Scope != "swap" || origin.SwapID != "j" /* base58 of 42 */ ||
+			origin.TriggerType != "" || origin.TriggerID != "" || origin.ParentOrderID != "" || origin.ChildSeq != 0 {
+			t.Fatalf("%s: origin = %+v", name, origin)
+		}
+	}
+	newer := mustDecoded(decode.OrderFromProto(&orderv1.Order{OrderId: 22, SymbolId: 1, Origin: &orderv1.OrderOrigin{Scope: orderv1.OrderOriginScope(9)}}))
+	if newer.Origin == nil || newer.Origin.Scope != "unknown(9)" || newer.Origin.SwapID != "" {
+		t.Fatalf("newer scope: origin = %+v", newer.Origin)
 	}
 }

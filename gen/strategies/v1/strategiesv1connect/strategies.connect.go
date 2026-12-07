@@ -120,6 +120,15 @@ const (
 	// StrategiesServiceGetBotFundsReturnProcedure is the fully-qualified name of the
 	// StrategiesService's GetBotFundsReturn RPC.
 	StrategiesServiceGetBotFundsReturnProcedure = "/strategies.v1.StrategiesService/GetBotFundsReturn"
+	// StrategiesServiceAddBotFundsProcedure is the fully-qualified name of the StrategiesService's
+	// AddBotFunds RPC.
+	StrategiesServiceAddBotFundsProcedure = "/strategies.v1.StrategiesService/AddBotFunds"
+	// StrategiesServiceGetBotFundingChangeProcedure is the fully-qualified name of the
+	// StrategiesService's GetBotFundingChange RPC.
+	StrategiesServiceGetBotFundingChangeProcedure = "/strategies.v1.StrategiesService/GetBotFundingChange"
+	// StrategiesServiceListBotFundingChangesProcedure is the fully-qualified name of the
+	// StrategiesService's ListBotFundingChanges RPC.
+	StrategiesServiceListBotFundingChangesProcedure = "/strategies.v1.StrategiesService/ListBotFundingChanges"
 	// StrategiesServiceStopBotProcedure is the fully-qualified name of the StrategiesService's StopBot
 	// RPC.
 	StrategiesServiceStopBotProcedure = "/strategies.v1.StrategiesService/StopBot"
@@ -144,6 +153,15 @@ const (
 	// StrategiesServiceGetCommunityStrategyProcedure is the fully-qualified name of the
 	// StrategiesService's GetCommunityStrategy RPC.
 	StrategiesServiceGetCommunityStrategyProcedure = "/strategies.v1.StrategiesService/GetCommunityStrategy"
+	// StrategiesServiceGetStrategyFilmProcedure is the fully-qualified name of the StrategiesService's
+	// GetStrategyFilm RPC.
+	StrategiesServiceGetStrategyFilmProcedure = "/strategies.v1.StrategiesService/GetStrategyFilm"
+	// StrategiesServiceGetStrategyTemplateFilmProcedure is the fully-qualified name of the
+	// StrategiesService's GetStrategyTemplateFilm RPC.
+	StrategiesServiceGetStrategyTemplateFilmProcedure = "/strategies.v1.StrategiesService/GetStrategyTemplateFilm"
+	// StrategiesServiceGetCommunityStrategyFilmProcedure is the fully-qualified name of the
+	// StrategiesService's GetCommunityStrategyFilm RPC.
+	StrategiesServiceGetCommunityStrategyFilmProcedure = "/strategies.v1.StrategiesService/GetCommunityStrategyFilm"
 )
 
 // StrategiesServiceClient is a client for the strategies.v1.StrategiesService service.
@@ -166,8 +184,10 @@ type StrategiesServiceClient interface {
 	// CreateStrategy creates a strategy of the caller: blank, from a bot
 	// template, or as a copy of one of the caller's own versions. A template
 	// is checked and saved as revision 1, valid or not; a copied version is
-	// saved as revision 1 as it is. A blank strategy has no revision until its
-	// first SaveDraftVersion. An account has at most 100 strategies.
+	// saved as revision 1 as it is; a valid revision 1 has its behaviour
+	// examples run as a SaveDraftVersion's revision does. A blank strategy has
+	// no revision until its first SaveDraftVersion. An account has at most
+	// 100 strategies.
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request, or MANIFEST_TOO_LARGE for a
@@ -189,7 +209,10 @@ type StrategiesServiceClient interface {
 	// revision, so two writers never overwrite each other. A save whose
 	// content is the current revision's adds no revision and returns the
 	// current revision, renaming the strategy if its name is new. Saving a
-	// version the strategy already keeps never checks it again.
+	// version the strategy already keeps never checks it again. When the save
+	// of a version that validates commits, a run of its behaviour examples is
+	// queued and runs asynchronously, without counting in the scenario run
+	// limit: the revision's scenarios state is RUNNING until it has a result.
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request, RUNTIME_VERSION_UNSUPPORTED or
@@ -338,7 +361,10 @@ type StrategiesServiceClient interface {
 	// quantity and minimum notional) are the exchange's when the version first
 	// runs, unless an example's `observe.markets` says otherwise, and the
 	// record keeps them: a version's recorded results stay the same, and a new
-	// version runs on the rules current then.
+	// version runs on the rules current then. Saving a version that validates
+	// queues a run of its examples (SaveDraftVersion). A call while a run of
+	// the version is in progress waits for its result; a call after it
+	// answers from its record without counting toward the per-minute limit.
 	//
 	// One exception: when a call takes longer than allowed or the runtime fails
 	// on a run, its results are returned but not recorded, and the affected
@@ -615,6 +641,85 @@ type StrategiesServiceClient interface {
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	GetBotFundsReturn(context.Context, *connect.Request[v1.GetBotFundsReturnRequest]) (*connect.Response[v1.GetBotFundsReturnResponse], error)
+	// AddBotFunds moves funds from the caller's main account into one of their
+	// bots while it runs or is paused. It records the change and sends its one
+	// transfer in the call, and answers the change: FUNDING_CHANGE_COMPLETED
+	// once the credit is confirmed in the bot's subaccount, else
+	// FUNDING_CHANGE_PROCESSING, which settles by itself, or
+	// FUNDING_CHANGE_REFUSED with its reason. A completed change's delivery
+	// says whether the bot received a balance update covering the credit. One
+	// change of a bot is open at a time, until its funds are final and, when
+	// it completed, its delivery too.
+	//
+	// With total_budget, the change also asks to raise the bot's total
+	// budget setting, the version's one setting whose spend is total: the
+	// quote asset added must cover the raise, fees included, which
+	// required_funding gives. The bot takes the new budget with the balance
+	// update covering the credit, or keeps the one it had if it can no
+	// longer take it. Delivery describes the balance update only: DELIVERED
+	// doesn't confirm the budget, and NOT_DELIVERED leaves it as it was.
+	// GetBot's settings show the budget the bot runs; the change's
+	// total_budget_before and total_budget_requested record the request. Its
+	// other settings don't change. validate_only runs every check, recording
+	// and moving nothing: it answers required_funding when the funding covers
+	// the raise, and fails with FUNDING_BELOW_SPEND, whose ErrorDetail
+	// carries required_funding, when it doesn't.
+	//
+	// Only the bot's owner calls it, on their own session, recently
+	// MFA-elevated (MFA_RECENT). API keys and sessions a connected app holds
+	// are refused. The funds come from the main account only.
+	//
+	// A key used before answers its change as it stands, whatever the bot's
+	// state since, and sends nothing. A refusal by the transfer is a
+	// FUNDING_CHANGE_REFUSED change, not an error.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: a malformed request; FUNDING_INVALID, with
+	//     field_path, for an asset twice, an asset the bot's markets don't trade
+	//     or funds can't move, an amount of zero, or more than 18 decimal places;
+	//     SETTINGS_INVALID at total_budget when the bot has no total budget
+	//     setting, or the value isn't in its quote asset, above its current
+	//     value, within its minimum and maximum, and a plain decimal of at most
+	//     28 digits; FUNDING_BELOW_SPEND, with required_funding, when the quote
+	//     asset added doesn't cover the raise.
+	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT when the key names another
+	//     request.
+	//   - PERMISSION_DENIED: MFA_ELEVATION_REQUIRED; or
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for an API key or a session a connected
+	//     app holds on the user's behalf.
+	//   - NOT_FOUND: BOT_NOT_FOUND when the caller has no such bot.
+	//   - FAILED_PRECONDITION: BOT_NOT_RUNNING when the bot never started, or is
+	//     stopping or stopped; BOT_FUNDING_CLOSED when it can't take added funds;
+	//     FUNDING_CHANGE_IN_PROGRESS while another change of the bot is open, or
+	//     completed with its delivery pending;
+	//     INSUFFICIENT_FUNDS, with shortfall, when the main account's available
+	//     balance is below the amount. Nothing was recorded or moved.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE, also when the bot's total budget
+	//     changed while a raise was checked; retry with the same idempotency
+	//     key.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	AddBotFunds(context.Context, *connect.Request[v1.AddBotFundsRequest]) (*connect.Response[v1.AddBotFundsResponse], error)
+	// GetBotFundingChange reads one of the caller's funding changes: by the
+	// change ID AddBotFunds answered, or, by bot ID, the bot's latest change,
+	// the one requested last.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: neither or both of change_id and bot_id are set.
+	//   - NOT_FOUND: the caller has no such change, or no change of the bot.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	GetBotFundingChange(context.Context, *connect.Request[v1.GetBotFundingChangeRequest]) (*connect.Response[v1.GetBotFundingChangeResponse], error)
+	// ListBotFundingChanges lists one of the caller's bots' funding changes,
+	// newest requested first.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: a malformed request or page token.
+	//   - NOT_FOUND: BOT_NOT_FOUND when the caller has no such bot.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	ListBotFundingChanges(context.Context, *connect.Request[v1.ListBotFundingChangesRequest]) (*connect.Response[v1.ListBotFundingChangesResponse], error)
 	// StopBot stops a bot: it makes no new decisions. KEEP_ORDERS hands its
 	// open orders, protective stop-losses included, to its subaccount: they
 	// stay in the book as the subaccount's own orders, which the bot no longer
@@ -774,8 +879,9 @@ type StrategiesServiceClient interface {
 	// ForkStrategy copies a public community listing's published version into
 	// a new strategy of the caller, as its revision 1, and records the
 	// listing as its origin. The copy is the caller's own: its behaviour
-	// examples and backtests are the caller's to run, and nothing the
-	// listing's author does later changes it. Forking one's own listing makes
+	// examples run for the caller as a SaveDraftVersion's revision's do, its
+	// backtests are the caller's to run, and nothing the listing's author
+	// does later changes it. Forking one's own listing makes
 	// a copy as a duplicate does, and isn't counted as a fork. An account has
 	// at most 100 strategies.
 	//
@@ -802,6 +908,45 @@ type StrategiesServiceClient interface {
 	//     unknown one.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	GetCommunityStrategy(context.Context, *connect.Request[v1.GetCommunityStrategyRequest]) (*connect.Response[v1.GetCommunityStrategyResponse], error)
+	// GetStrategyFilm returns the explanation film of one of the caller's
+	// versions with the given settings, or why there is none. A film is an
+	// illustration on simulated prices, never market history: every figure in
+	// it comes from one simulated run of the bot, and its captions are checked
+	// against that run. Reading a film never starts making one. The answer is
+	// never cached by shared caches.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, or
+	//     RUNTIME_VERSION_UNSUPPORTED.
+	//   - NOT_FOUND: VERSION_NOT_FOUND, for another account's version as for an
+	//     unknown one.
+	//   - FAILED_PRECONDITION: VERSION_INVALID.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	GetStrategyFilm(context.Context, *connect.Request[v1.GetStrategyFilmRequest]) (*connect.Response[v1.GetStrategyFilmResponse], error)
+	// GetStrategyTemplateFilm returns the explanation film of a bot template,
+	// the film a version saved from it unchanged has, or why there is none.
+	// Public: it needs no sign-in. The answer is never cached by shared caches.
+	//
+	// Errors:
+	// - INVALID_ARGUMENT: malformed request.
+	// - NOT_FOUND: TEMPLATE_NOT_FOUND.
+	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	GetStrategyTemplateFilm(context.Context, *connect.Request[v1.GetStrategyTemplateFilmRequest]) (*connect.Response[v1.GetStrategyTemplateFilmResponse], error)
+	// GetCommunityStrategyFilm returns the explanation film of a public
+	// community listing's published version with its default settings, or why
+	// there is none. Public: it needs no sign-in. The answer is never cached by
+	// shared caches, so an unpublished or withdrawn listing's film stops at
+	// once.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request.
+	//   - NOT_FOUND: LISTING_NOT_FOUND, for an unpublished listing as for an
+	//     unknown one.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	GetCommunityStrategyFilm(context.Context, *connect.Request[v1.GetCommunityStrategyFilmRequest]) (*connect.Response[v1.GetCommunityStrategyFilmResponse], error)
 }
 
 // NewStrategiesServiceClient constructs a client for the strategies.v1.StrategiesService service.
@@ -1018,6 +1163,27 @@ func NewStrategiesServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		addBotFunds: connect.NewClient[v1.AddBotFundsRequest, v1.AddBotFundsResponse](
+			httpClient,
+			baseURL+StrategiesServiceAddBotFundsProcedure,
+			connect.WithSchema(strategiesServiceMethods.ByName("AddBotFunds")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		getBotFundingChange: connect.NewClient[v1.GetBotFundingChangeRequest, v1.GetBotFundingChangeResponse](
+			httpClient,
+			baseURL+StrategiesServiceGetBotFundingChangeProcedure,
+			connect.WithSchema(strategiesServiceMethods.ByName("GetBotFundingChange")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listBotFundingChanges: connect.NewClient[v1.ListBotFundingChangesRequest, v1.ListBotFundingChangesResponse](
+			httpClient,
+			baseURL+StrategiesServiceListBotFundingChangesProcedure,
+			connect.WithSchema(strategiesServiceMethods.ByName("ListBotFundingChanges")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		stopBot: connect.NewClient[v1.StopBotRequest, v1.StopBotResponse](
 			httpClient,
 			baseURL+StrategiesServiceStopBotProcedure,
@@ -1074,6 +1240,27 @@ func NewStrategiesServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getStrategyFilm: connect.NewClient[v1.GetStrategyFilmRequest, v1.GetStrategyFilmResponse](
+			httpClient,
+			baseURL+StrategiesServiceGetStrategyFilmProcedure,
+			connect.WithSchema(strategiesServiceMethods.ByName("GetStrategyFilm")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getStrategyTemplateFilm: connect.NewClient[v1.GetStrategyTemplateFilmRequest, v1.GetStrategyTemplateFilmResponse](
+			httpClient,
+			baseURL+StrategiesServiceGetStrategyTemplateFilmProcedure,
+			connect.WithSchema(strategiesServiceMethods.ByName("GetStrategyTemplateFilm")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getCommunityStrategyFilm: connect.NewClient[v1.GetCommunityStrategyFilmRequest, v1.GetCommunityStrategyFilmResponse](
+			httpClient,
+			baseURL+StrategiesServiceGetCommunityStrategyFilmProcedure,
+			connect.WithSchema(strategiesServiceMethods.ByName("GetCommunityStrategyFilm")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1108,6 +1295,9 @@ type strategiesServiceClient struct {
 	listBotLogs                *connect.Client[v1.ListBotLogsRequest, v1.ListBotLogsResponse]
 	returnBotFunds             *connect.Client[v1.ReturnBotFundsRequest, v1.ReturnBotFundsResponse]
 	getBotFundsReturn          *connect.Client[v1.GetBotFundsReturnRequest, v1.GetBotFundsReturnResponse]
+	addBotFunds                *connect.Client[v1.AddBotFundsRequest, v1.AddBotFundsResponse]
+	getBotFundingChange        *connect.Client[v1.GetBotFundingChangeRequest, v1.GetBotFundingChangeResponse]
+	listBotFundingChanges      *connect.Client[v1.ListBotFundingChangesRequest, v1.ListBotFundingChangesResponse]
 	stopBot                    *connect.Client[v1.StopBotRequest, v1.StopBotResponse]
 	resumeBot                  *connect.Client[v1.ResumeBotRequest, v1.ResumeBotResponse]
 	publishStrategyVersion     *connect.Client[v1.PublishStrategyVersionRequest, v1.PublishStrategyVersionResponse]
@@ -1116,6 +1306,9 @@ type strategiesServiceClient struct {
 	reportCommunityStrategy    *connect.Client[v1.ReportCommunityStrategyRequest, v1.ReportCommunityStrategyResponse]
 	forkStrategy               *connect.Client[v1.ForkStrategyRequest, v1.ForkStrategyResponse]
 	getCommunityStrategy       *connect.Client[v1.GetCommunityStrategyRequest, v1.GetCommunityStrategyResponse]
+	getStrategyFilm            *connect.Client[v1.GetStrategyFilmRequest, v1.GetStrategyFilmResponse]
+	getStrategyTemplateFilm    *connect.Client[v1.GetStrategyTemplateFilmRequest, v1.GetStrategyTemplateFilmResponse]
+	getCommunityStrategyFilm   *connect.Client[v1.GetCommunityStrategyFilmRequest, v1.GetCommunityStrategyFilmResponse]
 }
 
 // GetStrategyReference calls strategies.v1.StrategiesService.GetStrategyReference.
@@ -1263,6 +1456,21 @@ func (c *strategiesServiceClient) GetBotFundsReturn(ctx context.Context, req *co
 	return c.getBotFundsReturn.CallUnary(ctx, req)
 }
 
+// AddBotFunds calls strategies.v1.StrategiesService.AddBotFunds.
+func (c *strategiesServiceClient) AddBotFunds(ctx context.Context, req *connect.Request[v1.AddBotFundsRequest]) (*connect.Response[v1.AddBotFundsResponse], error) {
+	return c.addBotFunds.CallUnary(ctx, req)
+}
+
+// GetBotFundingChange calls strategies.v1.StrategiesService.GetBotFundingChange.
+func (c *strategiesServiceClient) GetBotFundingChange(ctx context.Context, req *connect.Request[v1.GetBotFundingChangeRequest]) (*connect.Response[v1.GetBotFundingChangeResponse], error) {
+	return c.getBotFundingChange.CallUnary(ctx, req)
+}
+
+// ListBotFundingChanges calls strategies.v1.StrategiesService.ListBotFundingChanges.
+func (c *strategiesServiceClient) ListBotFundingChanges(ctx context.Context, req *connect.Request[v1.ListBotFundingChangesRequest]) (*connect.Response[v1.ListBotFundingChangesResponse], error) {
+	return c.listBotFundingChanges.CallUnary(ctx, req)
+}
+
 // StopBot calls strategies.v1.StrategiesService.StopBot.
 func (c *strategiesServiceClient) StopBot(ctx context.Context, req *connect.Request[v1.StopBotRequest]) (*connect.Response[v1.StopBotResponse], error) {
 	return c.stopBot.CallUnary(ctx, req)
@@ -1303,6 +1511,21 @@ func (c *strategiesServiceClient) GetCommunityStrategy(ctx context.Context, req 
 	return c.getCommunityStrategy.CallUnary(ctx, req)
 }
 
+// GetStrategyFilm calls strategies.v1.StrategiesService.GetStrategyFilm.
+func (c *strategiesServiceClient) GetStrategyFilm(ctx context.Context, req *connect.Request[v1.GetStrategyFilmRequest]) (*connect.Response[v1.GetStrategyFilmResponse], error) {
+	return c.getStrategyFilm.CallUnary(ctx, req)
+}
+
+// GetStrategyTemplateFilm calls strategies.v1.StrategiesService.GetStrategyTemplateFilm.
+func (c *strategiesServiceClient) GetStrategyTemplateFilm(ctx context.Context, req *connect.Request[v1.GetStrategyTemplateFilmRequest]) (*connect.Response[v1.GetStrategyTemplateFilmResponse], error) {
+	return c.getStrategyTemplateFilm.CallUnary(ctx, req)
+}
+
+// GetCommunityStrategyFilm calls strategies.v1.StrategiesService.GetCommunityStrategyFilm.
+func (c *strategiesServiceClient) GetCommunityStrategyFilm(ctx context.Context, req *connect.Request[v1.GetCommunityStrategyFilmRequest]) (*connect.Response[v1.GetCommunityStrategyFilmResponse], error) {
+	return c.getCommunityStrategyFilm.CallUnary(ctx, req)
+}
+
 // StrategiesServiceHandler is an implementation of the strategies.v1.StrategiesService service.
 type StrategiesServiceHandler interface {
 	// GetStrategyReference returns what bot code is written against for one
@@ -1323,8 +1546,10 @@ type StrategiesServiceHandler interface {
 	// CreateStrategy creates a strategy of the caller: blank, from a bot
 	// template, or as a copy of one of the caller's own versions. A template
 	// is checked and saved as revision 1, valid or not; a copied version is
-	// saved as revision 1 as it is. A blank strategy has no revision until its
-	// first SaveDraftVersion. An account has at most 100 strategies.
+	// saved as revision 1 as it is; a valid revision 1 has its behaviour
+	// examples run as a SaveDraftVersion's revision does. A blank strategy has
+	// no revision until its first SaveDraftVersion. An account has at most
+	// 100 strategies.
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request, or MANIFEST_TOO_LARGE for a
@@ -1346,7 +1571,10 @@ type StrategiesServiceHandler interface {
 	// revision, so two writers never overwrite each other. A save whose
 	// content is the current revision's adds no revision and returns the
 	// current revision, renaming the strategy if its name is new. Saving a
-	// version the strategy already keeps never checks it again.
+	// version the strategy already keeps never checks it again. When the save
+	// of a version that validates commits, a run of its behaviour examples is
+	// queued and runs asynchronously, without counting in the scenario run
+	// limit: the revision's scenarios state is RUNNING until it has a result.
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request, RUNTIME_VERSION_UNSUPPORTED or
@@ -1495,7 +1723,10 @@ type StrategiesServiceHandler interface {
 	// quantity and minimum notional) are the exchange's when the version first
 	// runs, unless an example's `observe.markets` says otherwise, and the
 	// record keeps them: a version's recorded results stay the same, and a new
-	// version runs on the rules current then.
+	// version runs on the rules current then. Saving a version that validates
+	// queues a run of its examples (SaveDraftVersion). A call while a run of
+	// the version is in progress waits for its result; a call after it
+	// answers from its record without counting toward the per-minute limit.
 	//
 	// One exception: when a call takes longer than allowed or the runtime fails
 	// on a run, its results are returned but not recorded, and the affected
@@ -1772,6 +2003,85 @@ type StrategiesServiceHandler interface {
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	GetBotFundsReturn(context.Context, *connect.Request[v1.GetBotFundsReturnRequest]) (*connect.Response[v1.GetBotFundsReturnResponse], error)
+	// AddBotFunds moves funds from the caller's main account into one of their
+	// bots while it runs or is paused. It records the change and sends its one
+	// transfer in the call, and answers the change: FUNDING_CHANGE_COMPLETED
+	// once the credit is confirmed in the bot's subaccount, else
+	// FUNDING_CHANGE_PROCESSING, which settles by itself, or
+	// FUNDING_CHANGE_REFUSED with its reason. A completed change's delivery
+	// says whether the bot received a balance update covering the credit. One
+	// change of a bot is open at a time, until its funds are final and, when
+	// it completed, its delivery too.
+	//
+	// With total_budget, the change also asks to raise the bot's total
+	// budget setting, the version's one setting whose spend is total: the
+	// quote asset added must cover the raise, fees included, which
+	// required_funding gives. The bot takes the new budget with the balance
+	// update covering the credit, or keeps the one it had if it can no
+	// longer take it. Delivery describes the balance update only: DELIVERED
+	// doesn't confirm the budget, and NOT_DELIVERED leaves it as it was.
+	// GetBot's settings show the budget the bot runs; the change's
+	// total_budget_before and total_budget_requested record the request. Its
+	// other settings don't change. validate_only runs every check, recording
+	// and moving nothing: it answers required_funding when the funding covers
+	// the raise, and fails with FUNDING_BELOW_SPEND, whose ErrorDetail
+	// carries required_funding, when it doesn't.
+	//
+	// Only the bot's owner calls it, on their own session, recently
+	// MFA-elevated (MFA_RECENT). API keys and sessions a connected app holds
+	// are refused. The funds come from the main account only.
+	//
+	// A key used before answers its change as it stands, whatever the bot's
+	// state since, and sends nothing. A refusal by the transfer is a
+	// FUNDING_CHANGE_REFUSED change, not an error.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: a malformed request; FUNDING_INVALID, with
+	//     field_path, for an asset twice, an asset the bot's markets don't trade
+	//     or funds can't move, an amount of zero, or more than 18 decimal places;
+	//     SETTINGS_INVALID at total_budget when the bot has no total budget
+	//     setting, or the value isn't in its quote asset, above its current
+	//     value, within its minimum and maximum, and a plain decimal of at most
+	//     28 digits; FUNDING_BELOW_SPEND, with required_funding, when the quote
+	//     asset added doesn't cover the raise.
+	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT when the key names another
+	//     request.
+	//   - PERMISSION_DENIED: MFA_ELEVATION_REQUIRED; or
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for an API key or a session a connected
+	//     app holds on the user's behalf.
+	//   - NOT_FOUND: BOT_NOT_FOUND when the caller has no such bot.
+	//   - FAILED_PRECONDITION: BOT_NOT_RUNNING when the bot never started, or is
+	//     stopping or stopped; BOT_FUNDING_CLOSED when it can't take added funds;
+	//     FUNDING_CHANGE_IN_PROGRESS while another change of the bot is open, or
+	//     completed with its delivery pending;
+	//     INSUFFICIENT_FUNDS, with shortfall, when the main account's available
+	//     balance is below the amount. Nothing was recorded or moved.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE, also when the bot's total budget
+	//     changed while a raise was checked; retry with the same idempotency
+	//     key.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	AddBotFunds(context.Context, *connect.Request[v1.AddBotFundsRequest]) (*connect.Response[v1.AddBotFundsResponse], error)
+	// GetBotFundingChange reads one of the caller's funding changes: by the
+	// change ID AddBotFunds answered, or, by bot ID, the bot's latest change,
+	// the one requested last.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: neither or both of change_id and bot_id are set.
+	//   - NOT_FOUND: the caller has no such change, or no change of the bot.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	GetBotFundingChange(context.Context, *connect.Request[v1.GetBotFundingChangeRequest]) (*connect.Response[v1.GetBotFundingChangeResponse], error)
+	// ListBotFundingChanges lists one of the caller's bots' funding changes,
+	// newest requested first.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: a malformed request or page token.
+	//   - NOT_FOUND: BOT_NOT_FOUND when the caller has no such bot.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	ListBotFundingChanges(context.Context, *connect.Request[v1.ListBotFundingChangesRequest]) (*connect.Response[v1.ListBotFundingChangesResponse], error)
 	// StopBot stops a bot: it makes no new decisions. KEEP_ORDERS hands its
 	// open orders, protective stop-losses included, to its subaccount: they
 	// stay in the book as the subaccount's own orders, which the bot no longer
@@ -1931,8 +2241,9 @@ type StrategiesServiceHandler interface {
 	// ForkStrategy copies a public community listing's published version into
 	// a new strategy of the caller, as its revision 1, and records the
 	// listing as its origin. The copy is the caller's own: its behaviour
-	// examples and backtests are the caller's to run, and nothing the
-	// listing's author does later changes it. Forking one's own listing makes
+	// examples run for the caller as a SaveDraftVersion's revision's do, its
+	// backtests are the caller's to run, and nothing the listing's author
+	// does later changes it. Forking one's own listing makes
 	// a copy as a duplicate does, and isn't counted as a fork. An account has
 	// at most 100 strategies.
 	//
@@ -1959,6 +2270,45 @@ type StrategiesServiceHandler interface {
 	//     unknown one.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	GetCommunityStrategy(context.Context, *connect.Request[v1.GetCommunityStrategyRequest]) (*connect.Response[v1.GetCommunityStrategyResponse], error)
+	// GetStrategyFilm returns the explanation film of one of the caller's
+	// versions with the given settings, or why there is none. A film is an
+	// illustration on simulated prices, never market history: every figure in
+	// it comes from one simulated run of the bot, and its captions are checked
+	// against that run. Reading a film never starts making one. The answer is
+	// never cached by shared caches.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, or
+	//     RUNTIME_VERSION_UNSUPPORTED.
+	//   - NOT_FOUND: VERSION_NOT_FOUND, for another account's version as for an
+	//     unknown one.
+	//   - FAILED_PRECONDITION: VERSION_INVALID.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	GetStrategyFilm(context.Context, *connect.Request[v1.GetStrategyFilmRequest]) (*connect.Response[v1.GetStrategyFilmResponse], error)
+	// GetStrategyTemplateFilm returns the explanation film of a bot template,
+	// the film a version saved from it unchanged has, or why there is none.
+	// Public: it needs no sign-in. The answer is never cached by shared caches.
+	//
+	// Errors:
+	// - INVALID_ARGUMENT: malformed request.
+	// - NOT_FOUND: TEMPLATE_NOT_FOUND.
+	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	GetStrategyTemplateFilm(context.Context, *connect.Request[v1.GetStrategyTemplateFilmRequest]) (*connect.Response[v1.GetStrategyTemplateFilmResponse], error)
+	// GetCommunityStrategyFilm returns the explanation film of a public
+	// community listing's published version with its default settings, or why
+	// there is none. Public: it needs no sign-in. The answer is never cached by
+	// shared caches, so an unpublished or withdrawn listing's film stops at
+	// once.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request.
+	//   - NOT_FOUND: LISTING_NOT_FOUND, for an unpublished listing as for an
+	//     unknown one.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	GetCommunityStrategyFilm(context.Context, *connect.Request[v1.GetCommunityStrategyFilmRequest]) (*connect.Response[v1.GetCommunityStrategyFilmResponse], error)
 }
 
 // NewStrategiesServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -2171,6 +2521,27 @@ func NewStrategiesServiceHandler(svc StrategiesServiceHandler, opts ...connect.H
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	strategiesServiceAddBotFundsHandler := connect.NewUnaryHandler(
+		StrategiesServiceAddBotFundsProcedure,
+		svc.AddBotFunds,
+		connect.WithSchema(strategiesServiceMethods.ByName("AddBotFunds")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategiesServiceGetBotFundingChangeHandler := connect.NewUnaryHandler(
+		StrategiesServiceGetBotFundingChangeProcedure,
+		svc.GetBotFundingChange,
+		connect.WithSchema(strategiesServiceMethods.ByName("GetBotFundingChange")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategiesServiceListBotFundingChangesHandler := connect.NewUnaryHandler(
+		StrategiesServiceListBotFundingChangesProcedure,
+		svc.ListBotFundingChanges,
+		connect.WithSchema(strategiesServiceMethods.ByName("ListBotFundingChanges")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	strategiesServiceStopBotHandler := connect.NewUnaryHandler(
 		StrategiesServiceStopBotProcedure,
 		svc.StopBot,
@@ -2224,6 +2595,27 @@ func NewStrategiesServiceHandler(svc StrategiesServiceHandler, opts ...connect.H
 		StrategiesServiceGetCommunityStrategyProcedure,
 		svc.GetCommunityStrategy,
 		connect.WithSchema(strategiesServiceMethods.ByName("GetCommunityStrategy")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategiesServiceGetStrategyFilmHandler := connect.NewUnaryHandler(
+		StrategiesServiceGetStrategyFilmProcedure,
+		svc.GetStrategyFilm,
+		connect.WithSchema(strategiesServiceMethods.ByName("GetStrategyFilm")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategiesServiceGetStrategyTemplateFilmHandler := connect.NewUnaryHandler(
+		StrategiesServiceGetStrategyTemplateFilmProcedure,
+		svc.GetStrategyTemplateFilm,
+		connect.WithSchema(strategiesServiceMethods.ByName("GetStrategyTemplateFilm")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategiesServiceGetCommunityStrategyFilmHandler := connect.NewUnaryHandler(
+		StrategiesServiceGetCommunityStrategyFilmProcedure,
+		svc.GetCommunityStrategyFilm,
+		connect.WithSchema(strategiesServiceMethods.ByName("GetCommunityStrategyFilm")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -2287,6 +2679,12 @@ func NewStrategiesServiceHandler(svc StrategiesServiceHandler, opts ...connect.H
 			strategiesServiceReturnBotFundsHandler.ServeHTTP(w, r)
 		case StrategiesServiceGetBotFundsReturnProcedure:
 			strategiesServiceGetBotFundsReturnHandler.ServeHTTP(w, r)
+		case StrategiesServiceAddBotFundsProcedure:
+			strategiesServiceAddBotFundsHandler.ServeHTTP(w, r)
+		case StrategiesServiceGetBotFundingChangeProcedure:
+			strategiesServiceGetBotFundingChangeHandler.ServeHTTP(w, r)
+		case StrategiesServiceListBotFundingChangesProcedure:
+			strategiesServiceListBotFundingChangesHandler.ServeHTTP(w, r)
 		case StrategiesServiceStopBotProcedure:
 			strategiesServiceStopBotHandler.ServeHTTP(w, r)
 		case StrategiesServiceResumeBotProcedure:
@@ -2303,6 +2701,12 @@ func NewStrategiesServiceHandler(svc StrategiesServiceHandler, opts ...connect.H
 			strategiesServiceForkStrategyHandler.ServeHTTP(w, r)
 		case StrategiesServiceGetCommunityStrategyProcedure:
 			strategiesServiceGetCommunityStrategyHandler.ServeHTTP(w, r)
+		case StrategiesServiceGetStrategyFilmProcedure:
+			strategiesServiceGetStrategyFilmHandler.ServeHTTP(w, r)
+		case StrategiesServiceGetStrategyTemplateFilmProcedure:
+			strategiesServiceGetStrategyTemplateFilmHandler.ServeHTTP(w, r)
+		case StrategiesServiceGetCommunityStrategyFilmProcedure:
+			strategiesServiceGetCommunityStrategyFilmHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2428,6 +2832,18 @@ func (UnimplementedStrategiesServiceHandler) GetBotFundsReturn(context.Context, 
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.GetBotFundsReturn is not implemented"))
 }
 
+func (UnimplementedStrategiesServiceHandler) AddBotFunds(context.Context, *connect.Request[v1.AddBotFundsRequest]) (*connect.Response[v1.AddBotFundsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.AddBotFunds is not implemented"))
+}
+
+func (UnimplementedStrategiesServiceHandler) GetBotFundingChange(context.Context, *connect.Request[v1.GetBotFundingChangeRequest]) (*connect.Response[v1.GetBotFundingChangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.GetBotFundingChange is not implemented"))
+}
+
+func (UnimplementedStrategiesServiceHandler) ListBotFundingChanges(context.Context, *connect.Request[v1.ListBotFundingChangesRequest]) (*connect.Response[v1.ListBotFundingChangesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.ListBotFundingChanges is not implemented"))
+}
+
 func (UnimplementedStrategiesServiceHandler) StopBot(context.Context, *connect.Request[v1.StopBotRequest]) (*connect.Response[v1.StopBotResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.StopBot is not implemented"))
 }
@@ -2458,4 +2874,16 @@ func (UnimplementedStrategiesServiceHandler) ForkStrategy(context.Context, *conn
 
 func (UnimplementedStrategiesServiceHandler) GetCommunityStrategy(context.Context, *connect.Request[v1.GetCommunityStrategyRequest]) (*connect.Response[v1.GetCommunityStrategyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.GetCommunityStrategy is not implemented"))
+}
+
+func (UnimplementedStrategiesServiceHandler) GetStrategyFilm(context.Context, *connect.Request[v1.GetStrategyFilmRequest]) (*connect.Response[v1.GetStrategyFilmResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.GetStrategyFilm is not implemented"))
+}
+
+func (UnimplementedStrategiesServiceHandler) GetStrategyTemplateFilm(context.Context, *connect.Request[v1.GetStrategyTemplateFilmRequest]) (*connect.Response[v1.GetStrategyTemplateFilmResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.GetStrategyTemplateFilm is not implemented"))
+}
+
+func (UnimplementedStrategiesServiceHandler) GetCommunityStrategyFilm(context.Context, *connect.Request[v1.GetCommunityStrategyFilmRequest]) (*connect.Response[v1.GetCommunityStrategyFilmResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.GetCommunityStrategyFilm is not implemented"))
 }

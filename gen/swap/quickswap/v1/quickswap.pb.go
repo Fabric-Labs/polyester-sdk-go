@@ -192,9 +192,9 @@ const (
 	// or held and never executes. Ends at address_retires_at. An address that
 	// expires unfunded goes from ACTIVE straight to RETIRED.
 	DepositAddressState_REFUND_MODE DepositAddressState = 2
-	// The address is retired. A deposit sent to it is not processed
-	// automatically; it is handled only through support-assisted recovery, and
-	// recovery is not guaranteed.
+	// A deposit recorded after the address retires is RETURN_ONLY with reason
+	// DEPOSIT_ADDRESS_RETIRED. It is returned directly to return_address when
+	// possible. See direct_return for its return status.
 	DepositAddressState_RETIRED DepositAddressState = 3
 )
 
@@ -950,10 +950,11 @@ const (
 	// slot; when the response carries a Retry-After header, retry after that
 	// many seconds.
 	ErrorCode_BROKER_LIMIT ErrorCode = 19
-	// An affiliate names a vault that is not an active affiliate vault of the
-	// broker: unknown, not yet created, disabled, another broker's, or the
-	// default vault. Nothing is bound to the key; create or enable the vault
-	// and repeat the request.
+	// An affiliate names a vault that is not an affiliate vault of the broker:
+	// unknown, not yet created, another broker's (enabled or disabled), or the
+	// default vault. Nothing is bound to the key; correct the affiliate's
+	// account_id, or create the vault, and repeat the request. When affiliates
+	// also name a disabled vault of the broker, this code takes precedence.
 	ErrorCode_AFFILIATE_VAULT_UNKNOWN ErrorCode = 20
 	// No broker with this name has the caller as its key or member.
 	ErrorCode_BROKER_NOT_FOUND ErrorCode = 21
@@ -1078,6 +1079,11 @@ const (
 	// other details, or as a referral partner. An account has one
 	// application.
 	ErrorCode_PARTNER_APPLICATION_EXISTS ErrorCode = 58
+	// An affiliate names an affiliate vault of the broker that is disabled
+	// (QuickSwapBrokerService.SetVaultStatus). Only the broker that owns the
+	// vault receives this code. Nothing is bound to the key; enable the vault,
+	// or remove the affiliate, and repeat the request.
+	ErrorCode_AFFILIATE_VAULT_DISABLED ErrorCode = 59
 )
 
 // Enum value maps for ErrorCode.
@@ -1138,6 +1144,7 @@ var (
 		56: "SOURCE_WALLET_REJECTED",
 		57: "PAGE_TOKEN_INVALID",
 		58: "PARTNER_APPLICATION_EXISTS",
+		59: "AFFILIATE_VAULT_DISABLED",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":                0,
@@ -1195,6 +1202,7 @@ var (
 		"SOURCE_WALLET_REJECTED":           56,
 		"PAGE_TOKEN_INVALID":               57,
 		"PARTNER_APPLICATION_EXISTS":       58,
+		"AFFILIATE_VAULT_DISABLED":         59,
 	}
 )
 
@@ -1892,9 +1900,9 @@ func (x *QuickSwapTerms) GetExecution() *Execution {
 // A change in the deposit or fill price can increase or decrease the charge.
 //
 // On a same-asset bridge, those fees are charged at payout on the deposit
-// credited after the deposit network fee. If the destination token has too
-// few decimal places to express a fee exactly, the displayed amount rounds
-// up to the nearest representable amount.
+// credited after the deposit network fee. If any of those rates is nonzero
+// and the destination token has fewer decimals than the asset's platform
+// precision, the quote request returns QUOTE_UNAVAILABLE.
 type QuoteFee struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Fee component.
@@ -1907,20 +1915,20 @@ type QuoteFee struct {
 	// of a two-leg route, in the intermediate asset at its trading precision
 	// (amount.decimals). A REFUND_NETWORK fee, though paid in the intermediate
 	// asset, is in the refund route's token units and precision (0.72 USDT on
-	// a 6-decimal route is 720000 with decimals 6). Trading quote fee lines
-	// are estimates at the quoted prices, rounded up; the charge is computed
-	// on the filled amount and rounded down. On a bridge, the combined fee
-	// is the credited deposit times the total fee rate, rounded down to the
-	// asset's platform precision. Each recipient gets the increase in that
-	// rounded total as its rate is added: service first, then broker, then
-	// each affiliate in the order its AFFILIATE line appears in fees (or the
-	// referral commission shown as REFERRAL).
+	// a 6-decimal route is 720000 with decimals 6). On a trading route, each
+	// recipient's fee line is an estimate at the quoted prices, rounded up for
+	// display. For each actual fill, each recipient's rate applies to the
+	// amount received and the charge rounds down to 18 decimals. A bridge
+	// rounds the credit down to whole platform units, applies the combined
+	// rate and rounds the total fee down to whole platform units.
+	// Each recipient gets the increase in the rounded total as its rate is
+	// added: first service, then broker, then each affiliate in the order its
+	// AFFILIATE line appears in fees (or the referral shown as REFERRAL).
 	// For 9,999 platform units at 2, 3 and 1 basis points respectively, the
-	// charges are 1, 3 and 1 units, totaling 5. This field displays the charge in
-	// destination token units, rounding up if necessary. It equals the charge
-	// for the same credited amount and fee terms when those units can express
-	// the charge exactly. A different deposit or deposit network fee changes
-	// the credited amount.
+	// charges are 1, 3 and 1 units, totaling 5. For the same credited amount
+	// and fee terms, every quoted bridge fee line (SERVICE, BROKER, AFFILIATE
+	// or REFERRAL) equals its payout charge exactly in destination token units.
+	// A different deposit or deposit network fee changes the credited amount.
 	Amount *TokenAmount `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
 	// Fee rate in basis points of what a trading leg receives or, on a
 	// bridge, of the credited deposit. Zero for a network fee.
@@ -2160,7 +2168,9 @@ type QuickSwapQuote struct {
 	// Fee components for deposit_amount at quoted_at: each leg's
 	// service, broker and affiliate or referral fees, in that order, legs in
 	// route order (a bridge has one set, charged at payout), then network fees.
-	// Affiliates are in ascending account_id order. Zero fees are omitted.
+	// Affiliates are in ascending numeric account ID order. Sorting the acc_
+	// or decimal strings lexicographically can give a different order. Zero
+	// fees are omitted.
 	// See QuoteFee for trading and bridge rounding. QuickSwap.charged_fees
 	// reports the service, broker, affiliate and referral fees as charged,
 	// and Deposit.network_fee and Withdrawal.network_fee report the network fees.
@@ -2748,12 +2758,69 @@ func (x *DepositReturn) GetUpdatedAt() *timestamppb.Timestamp {
 }
 
 // ExecutionProgress is the trading progress of a QuickSwap.
+//
+// Source reconciliation. It applies to a terminal QuickSwap that has an
+// execution and a deposit whose disposition is ELIGIBLE, with deposits and
+// withdrawals not truncated. At most one deposit is ever ELIGIBLE: the
+// consuming deposit, which funded input_amount. Its RETURN withdrawals are
+// those whose deposit_index is that deposit's index in the same response;
+// there is at most one. Except for a return that had to be sent again (see
+// below), every source base unit of input_amount is then accounted for as
+//
+//	input_amount = executed_input
+//	               + for each RETURN withdrawal of the consuming deposit:
+//	                 amount + network_fee when it is FINALIZED, or
+//	                 unsent_amount when it is NOT_SENT
+//	               + rounding
+//
+// Rounding is at least zero and at most one source base unit per trading
+// leg (one on a direct route, two through an intermediate asset). Orders
+// trade whole order steps at tick prices, so the source amount traded can
+// include a fraction of a base unit. executed_input rounds that down, and
+// the rest of the base unit, which no withdrawal can carry, is kept by
+// Polyester with its fees. A FINALIZED withdrawal adds no rounding: its
+// network_fee is a whole number of base units, so its amount plus
+// network_fee is exactly what was withdrawn. Rounding is never owed to the
+// user and is never returned.
+//
+// A terminal QuickSwap owes nothing of input_amount: each of its RETURN
+// withdrawals of the consuming deposit is FINALIZED or NOT_SENT. While one
+// is QUEUED, SUBMITTED or FAILED, its funds are still owed and the QuickSwap
+// is not terminal, so a difference on a terminal QuickSwap is never an
+// outstanding return. If a FINALIZED RETURN counted shows no amount, read
+// what it delivered from its flow (flow_id).
+//
+// Not covered: if a return had to be sent again after the bridge rejected an
+// earlier attempt, the network fee kept for the rejected attempt is not
+// shown and is not part of this rule; that receipt may not reconcile. The
+// RETURN listed is the later attempt alone, FINALIZED, or NOT_SENT when what
+// was left to return was below the withdrawal minimum. A terminal QuickSwap
+// does not show that its return was sent again, and the difference does not
+// show it either: a kept fee can be larger than the rounding bound or fit
+// within it. So a difference within the bound is consistent with rounding,
+// and a larger one is not rounding.
+//
+// A RETURN withdrawal whose deposit_index names another deposit returns that
+// deposit on its own, for example a deposit that confirmed after another
+// deposit consumed the QuickSwap. Its funds were never part of input_amount,
+// so it is left out. It pays that deposit's own credit, rounded down to the
+// token's smallest unit, and its state is its own: it can still be in
+// progress on a terminal QuickSwap.
+//
+// The reconciliation does not apply without an ELIGIBLE deposit or without
+// execution, because nothing was traded. A deposit that was not accepted is
+// RETURN_ONLY: the RETURN withdrawal that names it returns it, or it is
+// returned directly (direct_return). Execution is then absent, or for a TWAP
+// that was refused present with executed_input zero. A bridge trades nothing
+// and has no execution: its DESTINATION withdrawal pays the credited deposit
+// less its fees.
 type ExecutionProgress struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Credited amount committed to execution, in source token units.
 	InputAmount *TokenAmount `protobuf:"bytes,1,opt,name=input_amount,json=inputAmount,proto3" json:"input_amount,omitempty"`
-	// Source amount traded so far, in source token units. On a two-leg route
-	// this counts the first leg. Zero for a bridge, which trades nothing.
+	// Source amount traded so far, in source token units, rounded down to the
+	// token's smallest unit. On a two-leg route this counts the first leg. Zero
+	// for a bridge, which trades nothing.
 	ExecutedInput *TokenAmount `protobuf:"bytes,2,opt,name=executed_input,json=executedInput,proto3" json:"executed_input,omitempty"`
 	// Destination amount acquired so far after service, broker and affiliate
 	// fees and before withdrawal network fees, in destination token units. Zero for a
@@ -3102,16 +3169,18 @@ type Withdrawal struct {
 	// Recipient destination tag or memo; empty when the network uses none,
 	// and on a COMPLIANCE_TRANSFER.
 	Memo string `protobuf:"bytes,6,opt,name=memo,proto3" json:"memo,omitempty"`
-	// Amount delivered to address after the network fee, in zipped_asset_id's
-	// token units; set once FINALIZED. Like tx_hash, it is the amount recorded
-	// for this withdrawal and can be corrected for up to 24 hours after the
+	// Amount delivered to address after the network fee (network_fee), in
+	// zipped_asset_id's token units, rounded down to the token's smallest
+	// unit; set once FINALIZED. Like tx_hash, it is the amount recorded for
+	// this withdrawal and can be corrected for up to 24 hours after the
 	// QuickSwap ends (terminal_at). Unset on the RETURN of a deposit returned
 	// because its risk screen failed (SOURCE_SCREENING_FAILED): that return is
 	// sent from the deposit address and reports no delivered amount. Unset on
 	// a COMPLIANCE_TRANSFER too.
 	Amount *TokenAmount `protobuf:"bytes,7,opt,name=amount,proto3" json:"amount,omitempty"`
-	// Actual network fee withheld from this withdrawal, in the same units; set
-	// once FINALIZED. Can be corrected for up to 24 hours after the QuickSwap
+	// Actual network fee withheld from this withdrawal, in the same units,
+	// rounded down like amount; set once FINALIZED, and unset or zero when
+	// none was withheld. Can be corrected for up to 24 hours after the QuickSwap
 	// ends, like amount. Unset on the RETURN of a deposit returned because its
 	// risk screen failed, and on a COMPLIANCE_TRANSFER, like amount.
 	NetworkFee *TokenAmount `protobuf:"bytes,8,opt,name=network_fee,json=networkFee,proto3" json:"network_fee,omitempty"`
@@ -3368,7 +3437,7 @@ type QuickSwap struct {
 	Fees *RequestedFees `protobuf:"bytes,29,opt,name=fees,proto3" json:"fees,omitempty"`
 	// Service, broker, affiliate and referral fees charged so far, as
 	// settled: one entry per fee kind, credited account and asset, SERVICE
-	// first, then BROKER, then AFFILIATE and REFERRAL by account_id, each
+	// first, then BROKER, then AFFILIATE and REFERRAL by ascending numeric account ID, each
 	// kind and account by asset_id. Grows while the QuickSwap executes or
 	// pays out a bridge. Each is the rate applied to the actual execution, so
 	// it can differ from the quote's fee lines. The SERVICE entries are
@@ -3376,20 +3445,28 @@ type QuickSwap struct {
 	// earnings are its BROKER and AFFILIATE entries.
 	ChargedFees []*ChargedFee `protobuf:"bytes,30,rep,name=charged_fees,json=chargedFees,proto3" json:"charged_fees,omitempty"`
 	// USD value of the credited deposit taken into execution
-	// (execution.input_amount), at the source asset's USD price when it was
-	// taken in, in base units of 18 decimals, rounded down. Set once, within
-	// minutes of that moment, and never repriced. Unset until then, and for
-	// good when no current price valued it in time or the QuickSwap predates
-	// USD values; never zero for unknown.
+	// (execution.input_amount): after the deposit network fee, so the
+	// deposit's Deposit.amount less its Deposit.network_fee, rounded down to
+	// the token's smallest unit. At the source
+	// asset's USD price when it was taken in, in base units of 18 decimals,
+	// rounded down. Set once, within minutes of that moment, and never
+	// repriced. Unset until then, and for good when no current price valued
+	// it in time or the QuickSwap predates USD values; never zero for unknown.
 	// Setting it increments version.
 	DepositedValueUsd *TokenAmount `protobuf:"bytes,31,opt,name=deposited_value_usd,json=depositedValueUsd,proto3" json:"deposited_value_usd,omitempty"`
-	// USD value of what the destination is paid (the DESTINATION withdrawal's
-	// amount: after service, broker and affiliate fees, before its network
-	// fee), at the destination asset's USD price when that payout was
-	// requested, in base units of 18 decimals, rounded down. Set only once
-	// that withdrawal is FINALIZED; unset for good when no current price
-	// valued the payout within minutes of its request or the QuickSwap
-	// predates USD values; never zero for unknown.
+	// USD value of the destination payout before its withdrawal network fee,
+	// after service, broker and affiliate fees, at the payout amount when the
+	// value was recorded: usually the DESTINATION withdrawal's
+	// Withdrawal.amount plus its Withdrawal.network_fee, up to rounding to the
+	// token's smallest unit. A payout that did not pay and was sent again for
+	// another amount after the value was recorded keeps the value of the
+	// earlier amount: it is never repriced. For a completed QuickSwap,
+	// ExplorerQuickSwap.destination_valued_amount states the amount. At the
+	// destination asset's USD price when that payout was requested, in base
+	// units of 18 decimals, rounded down. Set only once that withdrawal is
+	// FINALIZED; unset for good when no current price valued the payout
+	// within minutes of its request or the QuickSwap predates USD values;
+	// never zero for unknown.
 	DeliveredValueUsd *TokenAmount `protobuf:"bytes,32,opt,name=delivered_value_usd,json=deliveredValueUsd,proto3" json:"delivered_value_usd,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -3642,7 +3719,7 @@ type RequestedFees struct {
 	// Broker fee in basis points of what each leg receives, credited to the
 	// broker's default vault.
 	BrokerBps uint32 `protobuf:"varint,1,opt,name=broker_bps,json=brokerBps,proto3" json:"broker_bps,omitempty"`
-	// Affiliate fees, in ascending account_id order.
+	// Affiliate fees, in ascending numeric account ID order.
 	Affiliates    []*AffiliateShare `protobuf:"bytes,2,rep,name=affiliates,proto3" json:"affiliates,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3944,9 +4021,10 @@ type AffiliateShare struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public sub-account ID of an active affiliate vault of the broker
 	// (QuickSwapBrokerService.CreateAffiliateVault). Create the vault first: an
-	// unknown, disabled or other broker's vault, or the default vault, fails
-	// with AFFILIATE_VAULT_UNKNOWN; an ID that is not a public sub-account ID
-	// fails with FEES_INVALID.
+	// unknown or other broker's vault, enabled or disabled, or the default
+	// vault, fails with AFFILIATE_VAULT_UNKNOWN; a disabled affiliate vault of
+	// the broker fails with AFFILIATE_VAULT_DISABLED; an ID that is not a
+	// public sub-account ID fails with FEES_INVALID.
 	AccountId uint64 `protobuf:"fixed64,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// Fee in basis points of what each leg receives, from 1 to 300.
 	Bps           uint32 `protobuf:"varint,2,opt,name=bps,proto3" json:"bps,omitempty"`
@@ -4925,8 +5003,7 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\bRETURNED\x10\x0f\x12\v\n" +
 	"\aEXPIRED\x10\x10\x12\n" +
 	"\n" +
-	"\x06CLOSED\x10\x11*\xf7\n" +
-	"\n" +
+	"\x06CLOSED\x10\x11*\x95\v\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ROUTE_UNSUPPORTED\x10\x01\x12\x17\n" +
@@ -4982,16 +5059,17 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\vINVITE_VOID\x107\x12\x1a\n" +
 	"\x16SOURCE_WALLET_REJECTED\x108\x12\x16\n" +
 	"\x12PAGE_TOKEN_INVALID\x109\x12\x1e\n" +
-	"\x1aPARTNER_APPLICATION_EXISTS\x10:2\xa4\r\n" +
-	"\x10QuickSwapService\x12\xf0\x04\n" +
-	"\x0eQuoteQuickSwap\x12(.swap.quickswap.v1.QuoteQuickSwapRequest\x1a).swap.quickswap.v1.QuoteQuickSwapResponse\"\x88\x04\xbaG\x91\x01\n" +
+	"\x1aPARTNER_APPLICATION_EXISTS\x10:\x12\x1c\n" +
+	"\x18AFFILIATE_VAULT_DISABLED\x10;2\xdc\r\n" +
+	"\x10QuickSwapService\x12\x8c\x05\n" +
+	"\x0eQuoteQuickSwap\x12(.swap.quickswap.v1.QuoteQuickSwapRequest\x1a).swap.quickswap.v1.QuoteQuickSwapResponse\"\xa4\x04\xbaG\x91\x01\n" +
 	"\tQuickSwap\x12\x0fQuote QuickSwap\x1a[Price QuickSwap terms, with estimated output and fees, without reserving a deposit address.Z\x16\n" +
 	"\x14\n" +
-	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\x94\x06\n" +
-	"\x0fCreateQuickSwap\x12).swap.quickswap.v1.CreateQuickSwapRequest\x1a*.swap.quickswap.v1.CreateQuickSwapResponse\"\xa9\x05\xbaG\x81\x01\n" +
+	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x18AFFILIATE_VAULT_DISABLED\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\xb0\x06\n" +
+	"\x0fCreateQuickSwap\x12).swap.quickswap.v1.CreateQuickSwapRequest\x1a*.swap.quickswap.v1.CreateQuickSwapResponse\"\xc5\x05\xbaG\x81\x01\n" +
 	"\tQuickSwap\x12\x10Create QuickSwap\x1aJCreate or return the QuickSwap and deposit address for an idempotency key.Z\x16\n" +
 	"\x14\n" +
-	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x10ADDRESS_CONFLICT\xaa\xb5\x18\x13ADDRESS_UNAVAILABLE\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\x1bDESTINATION_ADDRESS_INVALID\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x16REFUND_ADDRESS_INVALID\xaa\xb5\x18\x17REFUND_ADDRESS_REQUIRED\xaa\xb5\x18\x16RETURN_ADDRESS_INVALID\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\xf6\x01\n" +
+	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x10ADDRESS_CONFLICT\xaa\xb5\x18\x13ADDRESS_UNAVAILABLE\xaa\xb5\x18\x18AFFILIATE_VAULT_DISABLED\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\x1bDESTINATION_ADDRESS_INVALID\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x16REFUND_ADDRESS_INVALID\xaa\xb5\x18\x17REFUND_ADDRESS_REQUIRED\xaa\xb5\x18\x16RETURN_ADDRESS_INVALID\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\xf6\x01\n" +
 	"\fGetQuickSwap\x12&.swap.quickswap.v1.GetQuickSwapRequest\x1a'.swap.quickswap.v1.GetQuickSwapResponse\"\x94\x01\xbaGj\n" +
 	"\tQuickSwap\x12\rGet QuickSwap\x1a6Get one QuickSwap by identifier or by idempotency key.Z\x16\n" +
 	"\x14\n" +

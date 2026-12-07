@@ -531,33 +531,56 @@ const (
 	ActivityEntityKind_ACTIVITY_ENTITY_SECURITY ActivityEntityKind = 8
 	// Saved transfer destination.
 	ActivityEntityKind_ACTIVITY_ENTITY_DESTINATION ActivityEntityKind = 9
+	// Guard signer of an account: the second signer whose approval protected
+	// whitelist changes need. Adding or removing an address needs it, and so
+	// does turning a whitelist requirement off; turning one on does not.
+	ActivityEntityKind_ACTIVITY_ENTITY_GUARD_SIGNER ActivityEntityKind = 10
+	// External withdraw whitelist of an account.
+	ActivityEntityKind_ACTIVITY_ENTITY_WITHDRAW_WHITELIST ActivityEntityKind = 11
+	// Internal transfer whitelist of an account.
+	ActivityEntityKind_ACTIVITY_ENTITY_INTERNAL_TRANSFER_WHITELIST ActivityEntityKind = 12
+	// Auto-withdraw rule of an account.
+	ActivityEntityKind_ACTIVITY_ENTITY_AUTO_WITHDRAW_RULE ActivityEntityKind = 13
+	// Crediting of bridge deposits to an account, which the account can pause
+	// and resume.
+	ActivityEntityKind_ACTIVITY_ENTITY_BRIDGE_DEPOSITS ActivityEntityKind = 14
 )
 
 // Enum value maps for ActivityEntityKind.
 var (
 	ActivityEntityKind_name = map[int32]string{
-		0: "ACTIVITY_ENTITY_UNSPECIFIED",
-		1: "ACTIVITY_ENTITY_ACCOUNT",
-		2: "ACTIVITY_ENTITY_SESSION",
-		3: "ACTIVITY_ENTITY_API_KEY",
-		4: "ACTIVITY_ENTITY_SUBACCOUNT",
-		5: "ACTIVITY_ENTITY_MEMBER",
-		6: "ACTIVITY_ENTITY_POLICY",
-		7: "ACTIVITY_ENTITY_INVITE",
-		8: "ACTIVITY_ENTITY_SECURITY",
-		9: "ACTIVITY_ENTITY_DESTINATION",
+		0:  "ACTIVITY_ENTITY_UNSPECIFIED",
+		1:  "ACTIVITY_ENTITY_ACCOUNT",
+		2:  "ACTIVITY_ENTITY_SESSION",
+		3:  "ACTIVITY_ENTITY_API_KEY",
+		4:  "ACTIVITY_ENTITY_SUBACCOUNT",
+		5:  "ACTIVITY_ENTITY_MEMBER",
+		6:  "ACTIVITY_ENTITY_POLICY",
+		7:  "ACTIVITY_ENTITY_INVITE",
+		8:  "ACTIVITY_ENTITY_SECURITY",
+		9:  "ACTIVITY_ENTITY_DESTINATION",
+		10: "ACTIVITY_ENTITY_GUARD_SIGNER",
+		11: "ACTIVITY_ENTITY_WITHDRAW_WHITELIST",
+		12: "ACTIVITY_ENTITY_INTERNAL_TRANSFER_WHITELIST",
+		13: "ACTIVITY_ENTITY_AUTO_WITHDRAW_RULE",
+		14: "ACTIVITY_ENTITY_BRIDGE_DEPOSITS",
 	}
 	ActivityEntityKind_value = map[string]int32{
-		"ACTIVITY_ENTITY_UNSPECIFIED": 0,
-		"ACTIVITY_ENTITY_ACCOUNT":     1,
-		"ACTIVITY_ENTITY_SESSION":     2,
-		"ACTIVITY_ENTITY_API_KEY":     3,
-		"ACTIVITY_ENTITY_SUBACCOUNT":  4,
-		"ACTIVITY_ENTITY_MEMBER":      5,
-		"ACTIVITY_ENTITY_POLICY":      6,
-		"ACTIVITY_ENTITY_INVITE":      7,
-		"ACTIVITY_ENTITY_SECURITY":    8,
-		"ACTIVITY_ENTITY_DESTINATION": 9,
+		"ACTIVITY_ENTITY_UNSPECIFIED":                 0,
+		"ACTIVITY_ENTITY_ACCOUNT":                     1,
+		"ACTIVITY_ENTITY_SESSION":                     2,
+		"ACTIVITY_ENTITY_API_KEY":                     3,
+		"ACTIVITY_ENTITY_SUBACCOUNT":                  4,
+		"ACTIVITY_ENTITY_MEMBER":                      5,
+		"ACTIVITY_ENTITY_POLICY":                      6,
+		"ACTIVITY_ENTITY_INVITE":                      7,
+		"ACTIVITY_ENTITY_SECURITY":                    8,
+		"ACTIVITY_ENTITY_DESTINATION":                 9,
+		"ACTIVITY_ENTITY_GUARD_SIGNER":                10,
+		"ACTIVITY_ENTITY_WITHDRAW_WHITELIST":          11,
+		"ACTIVITY_ENTITY_INTERNAL_TRANSFER_WHITELIST": 12,
+		"ACTIVITY_ENTITY_AUTO_WITHDRAW_RULE":          13,
+		"ACTIVITY_ENTITY_BRIDGE_DEPOSITS":             14,
 	}
 )
 
@@ -627,6 +650,10 @@ const (
 	ActivityEventAction_ACTIVITY_ACTION_REQUESTED ActivityEventAction = 15
 	// A requested change took effect.
 	ActivityEventAction_ACTIVITY_ACTION_APPLIED ActivityEventAction = 16
+	// Secret material was exported to the actor.
+	ActivityEventAction_ACTIVITY_ACTION_EXPORTED ActivityEventAction = 17
+	// An entry was added to a list.
+	ActivityEventAction_ACTIVITY_ACTION_ADDED ActivityEventAction = 18
 )
 
 // Enum value maps for ActivityEventAction.
@@ -649,6 +676,8 @@ var (
 		14: "ACTIVITY_ACTION_HOLD_RELEASED",
 		15: "ACTIVITY_ACTION_REQUESTED",
 		16: "ACTIVITY_ACTION_APPLIED",
+		17: "ACTIVITY_ACTION_EXPORTED",
+		18: "ACTIVITY_ACTION_ADDED",
 	}
 	ActivityEventAction_value = map[string]int32{
 		"ACTIVITY_ACTION_UNSPECIFIED":   0,
@@ -668,6 +697,8 @@ var (
 		"ACTIVITY_ACTION_HOLD_RELEASED": 14,
 		"ACTIVITY_ACTION_REQUESTED":     15,
 		"ACTIVITY_ACTION_APPLIED":       16,
+		"ACTIVITY_ACTION_EXPORTED":      17,
+		"ACTIVITY_ACTION_ADDED":         18,
 	}
 )
 
@@ -973,6 +1004,12 @@ const (
 	ActivitySystemReason_ACTIVITY_SYSTEM_BROKER_ALLOWLIST_CHANGE_RECONCILING ActivitySystemReason = 5
 	// A trading bot stopped, so its access to its sub-account ended.
 	ActivitySystemReason_ACTIVITY_SYSTEM_STRATEGY_BOT_STOPPED ActivitySystemReason = 6
+	// The change was made on the Polyester chain, and Polyester recorded it
+	// once the chain confirmed it. The event's details name the transaction.
+	ActivitySystemReason_ACTIVITY_SYSTEM_CHAIN_CONFIRMED ActivitySystemReason = 7
+	// An auto-withdraw rule paused itself: a payout found a destination it
+	// may not pay, or the person who set the rule may no longer change it.
+	ActivitySystemReason_ACTIVITY_SYSTEM_AUTO_WITHDRAW_RULE_PAUSED ActivitySystemReason = 8
 )
 
 // Enum value maps for ActivitySystemReason.
@@ -985,6 +1022,8 @@ var (
 		4: "ACTIVITY_SYSTEM_QUICKSWAP_BROKER_PROVISIONED",
 		5: "ACTIVITY_SYSTEM_BROKER_ALLOWLIST_CHANGE_RECONCILING",
 		6: "ACTIVITY_SYSTEM_STRATEGY_BOT_STOPPED",
+		7: "ACTIVITY_SYSTEM_CHAIN_CONFIRMED",
+		8: "ACTIVITY_SYSTEM_AUTO_WITHDRAW_RULE_PAUSED",
 	}
 	ActivitySystemReason_value = map[string]int32{
 		"ACTIVITY_SYSTEM_REASON_UNSPECIFIED":                  0,
@@ -994,6 +1033,8 @@ var (
 		"ACTIVITY_SYSTEM_QUICKSWAP_BROKER_PROVISIONED":        4,
 		"ACTIVITY_SYSTEM_BROKER_ALLOWLIST_CHANGE_RECONCILING": 5,
 		"ACTIVITY_SYSTEM_STRATEGY_BOT_STOPPED":                6,
+		"ACTIVITY_SYSTEM_CHAIN_CONFIRMED":                     7,
+		"ACTIVITY_SYSTEM_AUTO_WITHDRAW_RULE_PAUSED":           8,
 	}
 )
 
@@ -3769,9 +3810,10 @@ func (x *ActivityActor) GetSystemReason() ActivitySystemReason {
 	return ActivitySystemReason_ACTIVITY_SYSTEM_REASON_UNSPECIFIED
 }
 
-// The item an activity event affected. Exactly one ID is set, and which one
+// The item an activity event affected. At most one ID is set, and which one
 // says what the item is. A sign-in session, a failed sign-in and the
-// recovery codes have no ID, only a name.
+// recovery codes have no ID, only a name. A guard signer and a whitelist
+// address have no ID either: name holds the address.
 type ActivityItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// ID of the item (opaque IDs as each item's own APIs return them).
@@ -3791,7 +3833,8 @@ type ActivityItem struct {
 	Id isActivityItem_Id `protobuf_oneof:"id"`
 	// Display name of the item when the event was recorded: a policy name, an
 	// API key or address-book label, a sub-account label, a member's username,
-	// an MFA factor label, a connected app's name, or a session's device.
+	// an MFA factor label, a connected app's name, a session's device, or the
+	// address of a guard signer or a whitelist entry.
 	Name          string `protobuf:"bytes,11,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3937,11 +3980,14 @@ type isActivityItem_Id interface {
 
 type ActivityItem_AccountId struct {
 	// A main account, or the member account of a sub-account membership.
+	// Also the main account a whitelist requirement, an auto-withdraw rule
+	// or a bridge deposit pause belongs to.
 	AccountId uint64 `protobuf:"fixed64,1,opt,name=account_id,json=accountId,proto3,oneof"`
 }
 
 type ActivityItem_SubaccountId struct {
-	// A sub-account.
+	// A sub-account. Also the sub-account a whitelist requirement, an
+	// auto-withdraw rule or a bridge deposit pause belongs to.
 	SubaccountId uint64 `protobuf:"fixed64,2,opt,name=subaccount_id,json=subaccountId,proto3,oneof"`
 }
 
@@ -5638,6 +5684,440 @@ func (x *ActivitySecurityDetails) GetRecoveryCodesRotated() bool {
 	return false
 }
 
+// The transaction that confirmed a change on the Polyester chain.
+type ActivityChainConfirmation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Hash of the transaction: 0x and 64 lowercase hex digits.
+	TransactionHash string `protobuf:"bytes,1,opt,name=transaction_hash,json=transactionHash,proto3" json:"transaction_hash,omitempty"`
+	// Time of the block that holds the transaction. The event's created_at is
+	// when Polyester recorded the change, which can be later.
+	BlockTime     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=block_time,json=blockTime,proto3" json:"block_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActivityChainConfirmation) Reset() {
+	*x = ActivityChainConfirmation{}
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActivityChainConfirmation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActivityChainConfirmation) ProtoMessage() {}
+
+func (x *ActivityChainConfirmation) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActivityChainConfirmation.ProtoReflect.Descriptor instead.
+func (*ActivityChainConfirmation) Descriptor() ([]byte, []int) {
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *ActivityChainConfirmation) GetTransactionHash() string {
+	if x != nil {
+		return x.TransactionHash
+	}
+	return ""
+}
+
+func (x *ActivityChainConfirmation) GetBlockTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.BlockTime
+	}
+	return nil
+}
+
+// What a guard signer event recorded. The guard signer is the event's item,
+// named by its address.
+type ActivityGuardSignerDetails struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Address of the signer the event is about, lowercase: the wallet
+	// created, the signer activated, the signer a rotation was requested to
+	// or changed to, or the signer whose key was exported.
+	SignerAddress string `protobuf:"bytes,1,opt,name=signer_address,json=signerAddress,proto3" json:"signer_address,omitempty"`
+	// Address of the signer a rotation replaces, lowercase. Set on a rotation
+	// request and on a rotation only.
+	PreviousSignerAddress string `protobuf:"bytes,2,opt,name=previous_signer_address,json=previousSignerAddress,proto3" json:"previous_signer_address,omitempty"`
+	// Set on an activation and on a rotation: the transaction that confirmed
+	// it. A rotation request stays open until its rotation is confirmed; it
+	// does not expire.
+	Chain         *ActivityChainConfirmation `protobuf:"bytes,3,opt,name=chain,proto3" json:"chain,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActivityGuardSignerDetails) Reset() {
+	*x = ActivityGuardSignerDetails{}
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActivityGuardSignerDetails) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActivityGuardSignerDetails) ProtoMessage() {}
+
+func (x *ActivityGuardSignerDetails) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActivityGuardSignerDetails.ProtoReflect.Descriptor instead.
+func (*ActivityGuardSignerDetails) Descriptor() ([]byte, []int) {
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *ActivityGuardSignerDetails) GetSignerAddress() string {
+	if x != nil {
+		return x.SignerAddress
+	}
+	return ""
+}
+
+func (x *ActivityGuardSignerDetails) GetPreviousSignerAddress() string {
+	if x != nil {
+		return x.PreviousSignerAddress
+	}
+	return ""
+}
+
+func (x *ActivityGuardSignerDetails) GetChain() *ActivityChainConfirmation {
+	if x != nil {
+		return x.Chain
+	}
+	return nil
+}
+
+// What a whitelist event recorded, for the external withdraw whitelist and
+// the internal transfer whitelist alike. Every whitelist change is made on
+// chain; the event is recorded once the chain confirms it.
+type ActivityWhitelistDetails struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Address added or removed. On the external withdraw whitelist, the
+	// destination address in its canonical form on destination_chain_id. On
+	// the internal transfer whitelist, the destination account's address,
+	// lowercase. Absent on a requirement change.
+	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	// Polyester chain id of the destination network. Set on an external
+	// withdraw whitelist address only.
+	DestinationChainId uint64 `protobuf:"varint,2,opt,name=destination_chain_id,json=destinationChainId,proto3" json:"destination_chain_id,omitempty"`
+	// Whether movements are restricted to the whitelist: before and after.
+	// Set on a requirement change only.
+	Required *ActivityBoolChange `protobuf:"bytes,3,opt,name=required,proto3" json:"required,omitempty"`
+	// The transaction that confirmed the change.
+	Chain         *ActivityChainConfirmation `protobuf:"bytes,4,opt,name=chain,proto3" json:"chain,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActivityWhitelistDetails) Reset() {
+	*x = ActivityWhitelistDetails{}
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActivityWhitelistDetails) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActivityWhitelistDetails) ProtoMessage() {}
+
+func (x *ActivityWhitelistDetails) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActivityWhitelistDetails.ProtoReflect.Descriptor instead.
+func (*ActivityWhitelistDetails) Descriptor() ([]byte, []int) {
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *ActivityWhitelistDetails) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *ActivityWhitelistDetails) GetDestinationChainId() uint64 {
+	if x != nil {
+		return x.DestinationChainId
+	}
+	return 0
+}
+
+func (x *ActivityWhitelistDetails) GetRequired() *ActivityBoolChange {
+	if x != nil {
+		return x.Required
+	}
+	return nil
+}
+
+func (x *ActivityWhitelistDetails) GetChain() *ActivityChainConfirmation {
+	if x != nil {
+		return x.Chain
+	}
+	return nil
+}
+
+// One destination of an auto-withdraw rule.
+type ActivityAutoWithdrawDestination struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Ledger asset paid.
+	AssetId uint32 `protobuf:"varint,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	// Polyester chain id of the destination network.
+	DestinationChainId uint64 `protobuf:"varint,2,opt,name=destination_chain_id,json=destinationChainId,proto3" json:"destination_chain_id,omitempty"`
+	// Destination address on destination_chain_id, in its canonical form.
+	DestinationAddress string `protobuf:"bytes,3,opt,name=destination_address,json=destinationAddress,proto3" json:"destination_address,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ActivityAutoWithdrawDestination) Reset() {
+	*x = ActivityAutoWithdrawDestination{}
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActivityAutoWithdrawDestination) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActivityAutoWithdrawDestination) ProtoMessage() {}
+
+func (x *ActivityAutoWithdrawDestination) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActivityAutoWithdrawDestination.ProtoReflect.Descriptor instead.
+func (*ActivityAutoWithdrawDestination) Descriptor() ([]byte, []int) {
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *ActivityAutoWithdrawDestination) GetAssetId() uint32 {
+	if x != nil {
+		return x.AssetId
+	}
+	return 0
+}
+
+func (x *ActivityAutoWithdrawDestination) GetDestinationChainId() uint64 {
+	if x != nil {
+		return x.DestinationChainId
+	}
+	return 0
+}
+
+func (x *ActivityAutoWithdrawDestination) GetDestinationAddress() string {
+	if x != nil {
+		return x.DestinationAddress
+	}
+	return ""
+}
+
+// What an auto-withdraw rule event changed. The rule belongs to the event's
+// item, the account. Each change, pause or resume creates the rule's next
+// version; GetAutoWithdrawRule returns the current one in full.
+type ActivityAutoWithdrawRuleDetails struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The rule's version: before and after. From 0 on the account's first
+	// rule. Absent when the rule paused itself: its version does not change.
+	Version *ActivityUintChange `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	// Whether the rule is enabled: before and after. Absent when the rule
+	// paused itself: it stays enabled and carries a pause.
+	Enabled *ActivityBoolChange `protobuf:"bytes,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Destinations the new version pays and the previous one did not. A
+	// changed address appears as one removed and one added destination.
+	DestinationsAdded []*ActivityAutoWithdrawDestination `protobuf:"bytes,3,rep,name=destinations_added,json=destinationsAdded,proto3" json:"destinations_added,omitempty"`
+	// Destinations the previous version paid and the new one does not.
+	DestinationsRemoved []*ActivityAutoWithdrawDestination `protobuf:"bytes,4,rep,name=destinations_removed,json=destinationsRemoved,proto3" json:"destinations_removed,omitempty"`
+	// Whether the schedule changed. The schedule itself is not shown.
+	ScheduleChanged bool `protobuf:"varint,5,opt,name=schedule_changed,json=scheduleChanged,proto3" json:"schedule_changed,omitempty"`
+	// Whether an amount limit, the USD minimum or the payout asset changed.
+	// The values themselves are not shown.
+	LimitsChanged bool `protobuf:"varint,6,opt,name=limits_changed,json=limitsChanged,proto3" json:"limits_changed,omitempty"`
+	// Asset whose payout paused the rule; zero when no payout did. Set when
+	// the rule paused itself.
+	PauseAssetId uint32 `protobuf:"varint,7,opt,name=pause_asset_id,json=pauseAssetId,proto3" json:"pause_asset_id,omitempty"`
+	// Why the rule paused itself, with the values of AutoWithdrawPause.reason.
+	PauseReason   string `protobuf:"bytes,8,opt,name=pause_reason,json=pauseReason,proto3" json:"pause_reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActivityAutoWithdrawRuleDetails) Reset() {
+	*x = ActivityAutoWithdrawRuleDetails{}
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActivityAutoWithdrawRuleDetails) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActivityAutoWithdrawRuleDetails) ProtoMessage() {}
+
+func (x *ActivityAutoWithdrawRuleDetails) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActivityAutoWithdrawRuleDetails.ProtoReflect.Descriptor instead.
+func (*ActivityAutoWithdrawRuleDetails) Descriptor() ([]byte, []int) {
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *ActivityAutoWithdrawRuleDetails) GetVersion() *ActivityUintChange {
+	if x != nil {
+		return x.Version
+	}
+	return nil
+}
+
+func (x *ActivityAutoWithdrawRuleDetails) GetEnabled() *ActivityBoolChange {
+	if x != nil {
+		return x.Enabled
+	}
+	return nil
+}
+
+func (x *ActivityAutoWithdrawRuleDetails) GetDestinationsAdded() []*ActivityAutoWithdrawDestination {
+	if x != nil {
+		return x.DestinationsAdded
+	}
+	return nil
+}
+
+func (x *ActivityAutoWithdrawRuleDetails) GetDestinationsRemoved() []*ActivityAutoWithdrawDestination {
+	if x != nil {
+		return x.DestinationsRemoved
+	}
+	return nil
+}
+
+func (x *ActivityAutoWithdrawRuleDetails) GetScheduleChanged() bool {
+	if x != nil {
+		return x.ScheduleChanged
+	}
+	return false
+}
+
+func (x *ActivityAutoWithdrawRuleDetails) GetLimitsChanged() bool {
+	if x != nil {
+		return x.LimitsChanged
+	}
+	return false
+}
+
+func (x *ActivityAutoWithdrawRuleDetails) GetPauseAssetId() uint32 {
+	if x != nil {
+		return x.PauseAssetId
+	}
+	return 0
+}
+
+func (x *ActivityAutoWithdrawRuleDetails) GetPauseReason() string {
+	if x != nil {
+		return x.PauseReason
+	}
+	return ""
+}
+
+// What a bridge deposit pause event recorded. DISABLED is the account
+// pausing the crediting of its bridge deposits, ENABLED resuming it. The
+// account is the event's item.
+type ActivityBridgeDepositsDetails struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The transaction that confirmed the change.
+	Chain         *ActivityChainConfirmation `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActivityBridgeDepositsDetails) Reset() {
+	*x = ActivityBridgeDepositsDetails{}
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActivityBridgeDepositsDetails) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActivityBridgeDepositsDetails) ProtoMessage() {}
+
+func (x *ActivityBridgeDepositsDetails) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActivityBridgeDepositsDetails.ProtoReflect.Descriptor instead.
+func (*ActivityBridgeDepositsDetails) Descriptor() ([]byte, []int) {
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *ActivityBridgeDepositsDetails) GetChain() *ActivityChainConfirmation {
+	if x != nil {
+		return x.Chain
+	}
+	return nil
+}
+
 // What an activity event changed, by the kind of item it affected.
 type ActivityDetails struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -5655,6 +6135,10 @@ type ActivityDetails struct {
 	//	*ActivityDetails_Destination
 	//	*ActivityDetails_BrokerAllowlist
 	//	*ActivityDetails_Security
+	//	*ActivityDetails_GuardSigner
+	//	*ActivityDetails_Whitelist
+	//	*ActivityDetails_AutoWithdrawRule
+	//	*ActivityDetails_BridgeDeposits
 	Kind          isActivityDetails_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5662,7 +6146,7 @@ type ActivityDetails struct {
 
 func (x *ActivityDetails) Reset() {
 	*x = ActivityDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[61]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5674,7 +6158,7 @@ func (x *ActivityDetails) String() string {
 func (*ActivityDetails) ProtoMessage() {}
 
 func (x *ActivityDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[61]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5687,7 +6171,7 @@ func (x *ActivityDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityDetails.ProtoReflect.Descriptor instead.
 func (*ActivityDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{61}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ActivityDetails) GetKind() isActivityDetails_Kind {
@@ -5787,6 +6271,42 @@ func (x *ActivityDetails) GetSecurity() *ActivitySecurityDetails {
 	return nil
 }
 
+func (x *ActivityDetails) GetGuardSigner() *ActivityGuardSignerDetails {
+	if x != nil {
+		if x, ok := x.Kind.(*ActivityDetails_GuardSigner); ok {
+			return x.GuardSigner
+		}
+	}
+	return nil
+}
+
+func (x *ActivityDetails) GetWhitelist() *ActivityWhitelistDetails {
+	if x != nil {
+		if x, ok := x.Kind.(*ActivityDetails_Whitelist); ok {
+			return x.Whitelist
+		}
+	}
+	return nil
+}
+
+func (x *ActivityDetails) GetAutoWithdrawRule() *ActivityAutoWithdrawRuleDetails {
+	if x != nil {
+		if x, ok := x.Kind.(*ActivityDetails_AutoWithdrawRule); ok {
+			return x.AutoWithdrawRule
+		}
+	}
+	return nil
+}
+
+func (x *ActivityDetails) GetBridgeDeposits() *ActivityBridgeDepositsDetails {
+	if x != nil {
+		if x, ok := x.Kind.(*ActivityDetails_BridgeDeposits); ok {
+			return x.BridgeDeposits
+		}
+	}
+	return nil
+}
+
 type isActivityDetails_Kind interface {
 	isActivityDetails_Kind()
 }
@@ -5841,6 +6361,26 @@ type ActivityDetails_Security struct {
 	Security *ActivitySecurityDetails `protobuf:"bytes,10,opt,name=security,proto3,oneof"`
 }
 
+type ActivityDetails_GuardSigner struct {
+	// A guard signer change.
+	GuardSigner *ActivityGuardSignerDetails `protobuf:"bytes,11,opt,name=guard_signer,json=guardSigner,proto3,oneof"`
+}
+
+type ActivityDetails_Whitelist struct {
+	// An external withdraw or internal transfer whitelist change.
+	Whitelist *ActivityWhitelistDetails `protobuf:"bytes,12,opt,name=whitelist,proto3,oneof"`
+}
+
+type ActivityDetails_AutoWithdrawRule struct {
+	// An auto-withdraw rule change.
+	AutoWithdrawRule *ActivityAutoWithdrawRuleDetails `protobuf:"bytes,13,opt,name=auto_withdraw_rule,json=autoWithdrawRule,proto3,oneof"`
+}
+
+type ActivityDetails_BridgeDeposits struct {
+	// A bridge deposit pause or resume.
+	BridgeDeposits *ActivityBridgeDepositsDetails `protobuf:"bytes,14,opt,name=bridge_deposits,json=bridgeDeposits,proto3,oneof"`
+}
+
 func (*ActivityDetails_Account) isActivityDetails_Kind() {}
 
 func (*ActivityDetails_Session) isActivityDetails_Kind() {}
@@ -5861,11 +6401,20 @@ func (*ActivityDetails_BrokerAllowlist) isActivityDetails_Kind() {}
 
 func (*ActivityDetails_Security) isActivityDetails_Kind() {}
 
+func (*ActivityDetails_GuardSigner) isActivityDetails_Kind() {}
+
+func (*ActivityDetails_Whitelist) isActivityDetails_Kind() {}
+
+func (*ActivityDetails_AutoWithdrawRule) isActivityDetails_Kind() {}
+
+func (*ActivityDetails_BridgeDeposits) isActivityDetails_Kind() {}
+
 // Activity or audit event of a main account or one of its sub-accounts: who
 // did what to which item.
 type ActivityEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Time when the event occurred.
+	// Time when Polyester recorded the event. For a change confirmed on chain,
+	// the block time is in the event's details.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Category of entity affected by the event.
 	EntityKind ActivityEntityKind `protobuf:"varint,3,opt,name=entity_kind,json=entityKind,proto3,enum=auth.v1.ActivityEntityKind" json:"entity_kind,omitempty"`
@@ -5896,7 +6445,7 @@ type ActivityEvent struct {
 
 func (x *ActivityEvent) Reset() {
 	*x = ActivityEvent{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[62]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5908,7 +6457,7 @@ func (x *ActivityEvent) String() string {
 func (*ActivityEvent) ProtoMessage() {}
 
 func (x *ActivityEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[62]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5921,7 +6470,7 @@ func (x *ActivityEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityEvent.ProtoReflect.Descriptor instead.
 func (*ActivityEvent) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{62}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ActivityEvent) GetCreatedAt() *timestamppb.Timestamp {
@@ -6011,7 +6560,7 @@ type ListSubaccountEventsRequest struct {
 
 func (x *ListSubaccountEventsRequest) Reset() {
 	*x = ListSubaccountEventsRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[63]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6023,7 +6572,7 @@ func (x *ListSubaccountEventsRequest) String() string {
 func (*ListSubaccountEventsRequest) ProtoMessage() {}
 
 func (x *ListSubaccountEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[63]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6036,7 +6585,7 @@ func (x *ListSubaccountEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubaccountEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListSubaccountEventsRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{63}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ListSubaccountEventsRequest) GetSubaccountId() uint64 {
@@ -6073,7 +6622,7 @@ type ListSubaccountEventsResponse struct {
 
 func (x *ListSubaccountEventsResponse) Reset() {
 	*x = ListSubaccountEventsResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[64]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6085,7 +6634,7 @@ func (x *ListSubaccountEventsResponse) String() string {
 func (*ListSubaccountEventsResponse) ProtoMessage() {}
 
 func (x *ListSubaccountEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[64]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6098,7 +6647,7 @@ func (x *ListSubaccountEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubaccountEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListSubaccountEventsResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{64}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ListSubaccountEventsResponse) GetEvents() []*ActivityEvent {
@@ -6434,7 +6983,35 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"factorType\x121\n" +
 	"\x05label\x18\x02 \x01(\v2\x1b.auth.v1.ActivityTextChangeR\x05label\x12S\n" +
 	"\x11challenge_purpose\x18\x03 \x01(\x0e2\x1c.auth.v1.MFAChallengePurposeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x10challengePurpose\x124\n" +
-	"\x16recovery_codes_rotated\x18\x04 \x01(\bR\x14recoveryCodesRotated\"\xa1\x05\n" +
+	"\x16recovery_codes_rotated\x18\x04 \x01(\bR\x14recoveryCodesRotated\"\x8a\x01\n" +
+	"\x19ActivityChainConfirmation\x122\n" +
+	"\x10transaction_hash\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18BR\x0ftransactionHash\x129\n" +
+	"\n" +
+	"block_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tblockTime\"\xc7\x01\n" +
+	"\x1aActivityGuardSignerDetails\x12.\n" +
+	"\x0esigner_address\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x18*R\rsignerAddress\x12?\n" +
+	"\x17previous_signer_address\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18*R\x15previousSignerAddress\x128\n" +
+	"\x05chain\x18\x03 \x01(\v2\".auth.v1.ActivityChainConfirmationR\x05chain\"\xe3\x01\n" +
+	"\x18ActivityWhitelistDetails\x12\"\n" +
+	"\aaddress\x18\x01 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\aaddress\x120\n" +
+	"\x14destination_chain_id\x18\x02 \x01(\x04R\x12destinationChainId\x127\n" +
+	"\brequired\x18\x03 \x01(\v2\x1b.auth.v1.ActivityBoolChangeR\brequired\x128\n" +
+	"\x05chain\x18\x04 \x01(\v2\".auth.v1.ActivityChainConfirmationR\x05chain\"\xa9\x01\n" +
+	"\x1fActivityAutoWithdrawDestination\x12\x19\n" +
+	"\basset_id\x18\x01 \x01(\rR\aassetId\x120\n" +
+	"\x14destination_chain_id\x18\x02 \x01(\x04R\x12destinationChainId\x129\n" +
+	"\x13destination_address\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x81\x03R\x12destinationAddress\"\xff\x03\n" +
+	"\x1fActivityAutoWithdrawRuleDetails\x125\n" +
+	"\aversion\x18\x01 \x01(\v2\x1b.auth.v1.ActivityUintChangeR\aversion\x125\n" +
+	"\aenabled\x18\x02 \x01(\v2\x1b.auth.v1.ActivityBoolChangeR\aenabled\x12b\n" +
+	"\x12destinations_added\x18\x03 \x03(\v2(.auth.v1.ActivityAutoWithdrawDestinationB\t\xbaH\x06\x92\x01\x03\x10\x80\x02R\x11destinationsAdded\x12f\n" +
+	"\x14destinations_removed\x18\x04 \x03(\v2(.auth.v1.ActivityAutoWithdrawDestinationB\t\xbaH\x06\x92\x01\x03\x10\x80\x02R\x13destinationsRemoved\x12)\n" +
+	"\x10schedule_changed\x18\x05 \x01(\bR\x0fscheduleChanged\x12%\n" +
+	"\x0elimits_changed\x18\x06 \x01(\bR\rlimitsChanged\x12$\n" +
+	"\x0epause_asset_id\x18\a \x01(\rR\fpauseAssetId\x12*\n" +
+	"\fpause_reason\x18\b \x01(\tB\a\xbaH\x04r\x02\x18@R\vpauseReason\"Y\n" +
+	"\x1dActivityBridgeDepositsDetails\x128\n" +
+	"\x05chain\x18\x01 \x01(\v2\".auth.v1.ActivityChainConfirmationR\x05chain\"\xdb\a\n" +
 	"\x0fActivityDetails\x12;\n" +
 	"\aaccount\x18\x01 \x01(\v2\x1f.auth.v1.ActivityAccountDetailsH\x00R\aaccount\x12;\n" +
 	"\asession\x18\x02 \x01(\v2\x1f.auth.v1.ActivitySessionDetailsH\x00R\asession\x129\n" +
@@ -6448,7 +7025,11 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\vdestination\x18\b \x01(\v2#.auth.v1.ActivityDestinationDetailsH\x00R\vdestination\x12T\n" +
 	"\x10broker_allowlist\x18\t \x01(\v2'.auth.v1.ActivityBrokerAllowlistDetailsH\x00R\x0fbrokerAllowlist\x12>\n" +
 	"\bsecurity\x18\n" +
-	" \x01(\v2 .auth.v1.ActivitySecurityDetailsH\x00R\bsecurityB\x06\n" +
+	" \x01(\v2 .auth.v1.ActivitySecurityDetailsH\x00R\bsecurity\x12H\n" +
+	"\fguard_signer\x18\v \x01(\v2#.auth.v1.ActivityGuardSignerDetailsH\x00R\vguardSigner\x12A\n" +
+	"\twhitelist\x18\f \x01(\v2!.auth.v1.ActivityWhitelistDetailsH\x00R\twhitelist\x12X\n" +
+	"\x12auto_withdraw_rule\x18\r \x01(\v2(.auth.v1.ActivityAutoWithdrawRuleDetailsH\x00R\x10autoWithdrawRule\x12Q\n" +
+	"\x0fbridge_deposits\x18\x0e \x01(\v2&.auth.v1.ActivityBridgeDepositsDetailsH\x00R\x0ebridgeDepositsB\x06\n" +
 	"\x04kind\"\x9a\x04\n" +
 	"\rActivityEvent\x129\n" +
 	"\n" +
@@ -6538,7 +7119,7 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"$SUBACCOUNT_INVITE_ACTION_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fSUBACCOUNT_INVITE_ACTION_ACCEPT\x10\x01\x12$\n" +
 	" SUBACCOUNT_INVITE_ACTION_DECLINE\x10\x02\x12#\n" +
-	"\x1fSUBACCOUNT_INVITE_ACTION_CANCEL\x10\x03*\xbf\x02\n" +
+	"\x1fSUBACCOUNT_INVITE_ACTION_CANCEL\x10\x03*\x87\x04\n" +
 	"\x12ActivityEntityKind\x12\x1f\n" +
 	"\x1bACTIVITY_ENTITY_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ACTIVITY_ENTITY_ACCOUNT\x10\x01\x12\x1b\n" +
@@ -6549,7 +7130,13 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x16ACTIVITY_ENTITY_POLICY\x10\x06\x12\x1a\n" +
 	"\x16ACTIVITY_ENTITY_INVITE\x10\a\x12\x1c\n" +
 	"\x18ACTIVITY_ENTITY_SECURITY\x10\b\x12\x1f\n" +
-	"\x1bACTIVITY_ENTITY_DESTINATION\x10\t*\x94\x04\n" +
+	"\x1bACTIVITY_ENTITY_DESTINATION\x10\t\x12 \n" +
+	"\x1cACTIVITY_ENTITY_GUARD_SIGNER\x10\n" +
+	"\x12&\n" +
+	"\"ACTIVITY_ENTITY_WITHDRAW_WHITELIST\x10\v\x12/\n" +
+	"+ACTIVITY_ENTITY_INTERNAL_TRANSFER_WHITELIST\x10\f\x12&\n" +
+	"\"ACTIVITY_ENTITY_AUTO_WITHDRAW_RULE\x10\r\x12#\n" +
+	"\x1fACTIVITY_ENTITY_BRIDGE_DEPOSITS\x10\x0e*\xcd\x04\n" +
 	"\x13ActivityEventAction\x12\x1f\n" +
 	"\x1bACTIVITY_ACTION_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ACTIVITY_ACTION_CREATED\x10\x01\x12\x1b\n" +
@@ -6568,7 +7155,9 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x1bACTIVITY_ACTION_HOLD_PLACED\x10\r\x12!\n" +
 	"\x1dACTIVITY_ACTION_HOLD_RELEASED\x10\x0e\x12\x1d\n" +
 	"\x19ACTIVITY_ACTION_REQUESTED\x10\x0f\x12\x1b\n" +
-	"\x17ACTIVITY_ACTION_APPLIED\x10\x10*\xa0\x01\n" +
+	"\x17ACTIVITY_ACTION_APPLIED\x10\x10\x12\x1c\n" +
+	"\x18ACTIVITY_ACTION_EXPORTED\x10\x11\x12\x19\n" +
+	"\x15ACTIVITY_ACTION_ADDED\x10\x12*\xa0\x01\n" +
 	"\x13ActivityEventSource\x12\x1f\n" +
 	"\x1bACTIVITY_SOURCE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13ACTIVITY_SOURCE_WEB\x10\x01\x12\x1a\n" +
@@ -6594,7 +7183,7 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x15ACTIVITY_BROKER_ADMIN\x10\x02\x12\x1b\n" +
 	"\x17ACTIVITY_BROKER_FINANCE\x10\x03\x12%\n" +
 	"!ACTIVITY_BROKER_AFFILIATE_MANAGER\x10\x04\x12\x1a\n" +
-	"\x16ACTIVITY_BROKER_VIEWER\x10\x05*\xe6\x02\n" +
+	"\x16ACTIVITY_BROKER_VIEWER\x10\x05*\xba\x03\n" +
 	"\x14ActivitySystemReason\x12&\n" +
 	"\"ACTIVITY_SYSTEM_REASON_UNSPECIFIED\x10\x00\x12,\n" +
 	"(ACTIVITY_SYSTEM_ASSISTANT_PRESET_UPDATED\x10\x01\x123\n" +
@@ -6602,7 +7191,9 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"*ACTIVITY_SYSTEM_QUICKSWAP_POOL_PROVISIONED\x10\x03\x120\n" +
 	",ACTIVITY_SYSTEM_QUICKSWAP_BROKER_PROVISIONED\x10\x04\x127\n" +
 	"3ACTIVITY_SYSTEM_BROKER_ALLOWLIST_CHANGE_RECONCILING\x10\x05\x12(\n" +
-	"$ACTIVITY_SYSTEM_STRATEGY_BOT_STOPPED\x10\x06*y\n" +
+	"$ACTIVITY_SYSTEM_STRATEGY_BOT_STOPPED\x10\x06\x12#\n" +
+	"\x1fACTIVITY_SYSTEM_CHAIN_CONFIRMED\x10\a\x12-\n" +
+	")ACTIVITY_SYSTEM_AUTO_WITHDRAW_RULE_PAUSED\x10\b*y\n" +
 	"\x14ActivitySignInMethod\x12 \n" +
 	"\x1cACTIVITY_SIGN_IN_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ACTIVITY_SIGN_IN_WALLET\x10\x01\x12\"\n" +
@@ -6670,7 +7261,7 @@ func file_auth_v1_subaccounts_proto_rawDescGZIP() []byte {
 }
 
 var file_auth_v1_subaccounts_proto_enumTypes = make([]protoimpl.EnumInfo, 17)
-var file_auth_v1_subaccounts_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
+var file_auth_v1_subaccounts_proto_msgTypes = make([]protoimpl.MessageInfo, 71)
 var file_auth_v1_subaccounts_proto_goTypes = []any{
 	(SubaccountStatus)(0),                             // 0: auth.v1.SubaccountStatus
 	(SubaccountRole)(0),                               // 1: auth.v1.SubaccountRole
@@ -6750,25 +7341,31 @@ var file_auth_v1_subaccounts_proto_goTypes = []any{
 	(*ActivityDestinationDetails)(nil),                // 75: auth.v1.ActivityDestinationDetails
 	(*ActivityBrokerAllowlistDetails)(nil),            // 76: auth.v1.ActivityBrokerAllowlistDetails
 	(*ActivitySecurityDetails)(nil),                   // 77: auth.v1.ActivitySecurityDetails
-	(*ActivityDetails)(nil),                           // 78: auth.v1.ActivityDetails
-	(*ActivityEvent)(nil),                             // 79: auth.v1.ActivityEvent
-	(*ListSubaccountEventsRequest)(nil),               // 80: auth.v1.ListSubaccountEventsRequest
-	(*ListSubaccountEventsResponse)(nil),              // 81: auth.v1.ListSubaccountEventsResponse
-	(PolicyAction)(0),                                 // 82: auth.v1.PolicyAction
-	(*timestamppb.Timestamp)(nil),                     // 83: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),                     // 84: google.protobuf.FieldMask
-	(*ApiKey)(nil),                                    // 85: auth.v1.ApiKey
-	(*SubaccountPolicyView)(nil),                      // 86: auth.v1.SubaccountPolicyView
-	(*v1.GetBalancesResponse)(nil),                    // 87: ledger.read.v1.GetBalancesResponse
-	(ApiKeyStatus)(0),                                 // 88: auth.v1.ApiKeyStatus
-	(ApiKeyPurpose)(0),                                // 89: auth.v1.ApiKeyPurpose
-	(AssistantKeyPreset)(0),                           // 90: auth.v1.AssistantKeyPreset
-	(MFAFactorType)(0),                                // 91: auth.v1.MFAFactorType
-	(MFAChallengePurpose)(0),                          // 92: auth.v1.MFAChallengePurpose
+	(*ActivityChainConfirmation)(nil),                 // 78: auth.v1.ActivityChainConfirmation
+	(*ActivityGuardSignerDetails)(nil),                // 79: auth.v1.ActivityGuardSignerDetails
+	(*ActivityWhitelistDetails)(nil),                  // 80: auth.v1.ActivityWhitelistDetails
+	(*ActivityAutoWithdrawDestination)(nil),           // 81: auth.v1.ActivityAutoWithdrawDestination
+	(*ActivityAutoWithdrawRuleDetails)(nil),           // 82: auth.v1.ActivityAutoWithdrawRuleDetails
+	(*ActivityBridgeDepositsDetails)(nil),             // 83: auth.v1.ActivityBridgeDepositsDetails
+	(*ActivityDetails)(nil),                           // 84: auth.v1.ActivityDetails
+	(*ActivityEvent)(nil),                             // 85: auth.v1.ActivityEvent
+	(*ListSubaccountEventsRequest)(nil),               // 86: auth.v1.ListSubaccountEventsRequest
+	(*ListSubaccountEventsResponse)(nil),              // 87: auth.v1.ListSubaccountEventsResponse
+	(PolicyAction)(0),                                 // 88: auth.v1.PolicyAction
+	(*timestamppb.Timestamp)(nil),                     // 89: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),                     // 90: google.protobuf.FieldMask
+	(*ApiKey)(nil),                                    // 91: auth.v1.ApiKey
+	(*SubaccountPolicyView)(nil),                      // 92: auth.v1.SubaccountPolicyView
+	(*v1.GetBalancesResponse)(nil),                    // 93: ledger.read.v1.GetBalancesResponse
+	(ApiKeyStatus)(0),                                 // 94: auth.v1.ApiKeyStatus
+	(ApiKeyPurpose)(0),                                // 95: auth.v1.ApiKeyPurpose
+	(AssistantKeyPreset)(0),                           // 96: auth.v1.AssistantKeyPreset
+	(MFAFactorType)(0),                                // 97: auth.v1.MFAFactorType
+	(MFAChallengePurpose)(0),                          // 98: auth.v1.MFAChallengePurpose
 }
 var file_auth_v1_subaccounts_proto_depIdxs = []int32{
 	2,   // 0: auth.v1.SubaccountPermissionDefinition.permission:type_name -> auth.v1.SubaccountPermission
-	82,  // 1: auth.v1.SubaccountPermissionDefinition.policy_action:type_name -> auth.v1.PolicyAction
+	88,  // 1: auth.v1.SubaccountPermissionDefinition.policy_action:type_name -> auth.v1.PolicyAction
 	1,   // 2: auth.v1.SubaccountRoleDefinition.role:type_name -> auth.v1.SubaccountRole
 	2,   // 3: auth.v1.SubaccountRoleDefinition.permissions:type_name -> auth.v1.SubaccountPermission
 	17,  // 4: auth.v1.ListSubaccountRolesResponse.permissions:type_name -> auth.v1.SubaccountPermissionDefinition
@@ -6778,20 +7375,20 @@ var file_auth_v1_subaccounts_proto_depIdxs = []int32{
 	1,   // 8: auth.v1.SubaccountRoleView.role:type_name -> auth.v1.SubaccountRole
 	1,   // 9: auth.v1.Subaccount.role:type_name -> auth.v1.SubaccountRole
 	0,   // 10: auth.v1.Subaccount.status:type_name -> auth.v1.SubaccountStatus
-	83,  // 11: auth.v1.Subaccount.updated_at:type_name -> google.protobuf.Timestamp
+	89,  // 11: auth.v1.Subaccount.updated_at:type_name -> google.protobuf.Timestamp
 	24,  // 12: auth.v1.ListSubaccountsResponse.subaccounts:type_name -> auth.v1.Subaccount
-	83,  // 13: auth.v1.CreateSubaccountChallengeResponse.expires_at:type_name -> google.protobuf.Timestamp
+	89,  // 13: auth.v1.CreateSubaccountChallengeResponse.expires_at:type_name -> google.protobuf.Timestamp
 	0,   // 14: auth.v1.SubaccountUpdateSpec.status:type_name -> auth.v1.SubaccountStatus
 	31,  // 15: auth.v1.UpdateSubaccountRequest.subaccount:type_name -> auth.v1.SubaccountUpdateSpec
-	84,  // 16: auth.v1.UpdateSubaccountRequest.update_mask:type_name -> google.protobuf.FieldMask
+	90,  // 16: auth.v1.UpdateSubaccountRequest.update_mask:type_name -> google.protobuf.FieldMask
 	24,  // 17: auth.v1.UpdateSubaccountResponse.subaccount:type_name -> auth.v1.Subaccount
 	1,   // 18: auth.v1.SubaccountMemberView.role:type_name -> auth.v1.SubaccountRole
 	36,  // 19: auth.v1.ListSubaccountMembersResponse.members:type_name -> auth.v1.SubaccountMemberView
 	1,   // 20: auth.v1.UpdateSubaccountMemberRoleRequest.role:type_name -> auth.v1.SubaccountRole
 	1,   // 21: auth.v1.SubaccountInvite.role:type_name -> auth.v1.SubaccountRole
 	3,   // 22: auth.v1.SubaccountInvite.status:type_name -> auth.v1.SubaccountInviteStatus
-	83,  // 23: auth.v1.SubaccountInvite.created_at:type_name -> google.protobuf.Timestamp
-	83,  // 24: auth.v1.SubaccountInvite.responded_at:type_name -> google.protobuf.Timestamp
+	89,  // 23: auth.v1.SubaccountInvite.created_at:type_name -> google.protobuf.Timestamp
+	89,  // 24: auth.v1.SubaccountInvite.responded_at:type_name -> google.protobuf.Timestamp
 	1,   // 25: auth.v1.InviteSubaccountMemberRequest.role:type_name -> auth.v1.SubaccountRole
 	43,  // 26: auth.v1.InviteSubaccountMemberResponse.invite:type_name -> auth.v1.SubaccountInvite
 	4,   // 27: auth.v1.ListSubaccountInvitesRequest.direction:type_name -> auth.v1.SubaccountInviteDirection
@@ -6800,22 +7397,22 @@ var file_auth_v1_subaccounts_proto_depIdxs = []int32{
 	43,  // 30: auth.v1.RespondSubaccountInviteResponse.invite:type_name -> auth.v1.SubaccountInvite
 	4,   // 31: auth.v1.GetSubaccountRequest.invites_direction:type_name -> auth.v1.SubaccountInviteDirection
 	24,  // 32: auth.v1.GetSubaccountResponse.subaccount:type_name -> auth.v1.Subaccount
-	85,  // 33: auth.v1.GetSubaccountResponse.api_keys:type_name -> auth.v1.ApiKey
+	91,  // 33: auth.v1.GetSubaccountResponse.api_keys:type_name -> auth.v1.ApiKey
 	36,  // 34: auth.v1.GetSubaccountResponse.members:type_name -> auth.v1.SubaccountMemberView
 	43,  // 35: auth.v1.GetSubaccountResponse.invites:type_name -> auth.v1.SubaccountInvite
-	86,  // 36: auth.v1.GetSubaccountResponse.policy:type_name -> auth.v1.SubaccountPolicyView
-	87,  // 37: auth.v1.GetSubaccountResponse.balances:type_name -> ledger.read.v1.GetBalancesResponse
+	92,  // 36: auth.v1.GetSubaccountResponse.policy:type_name -> auth.v1.SubaccountPolicyView
+	93,  // 37: auth.v1.GetSubaccountResponse.balances:type_name -> ledger.read.v1.GetBalancesResponse
 	9,   // 38: auth.v1.ActivityActor.kind:type_name -> auth.v1.ActivityActorKind
 	10,  // 39: auth.v1.ActivityActor.api_key_kind:type_name -> auth.v1.ActivityApiKeyKind
 	12,  // 40: auth.v1.ActivityActor.system_reason:type_name -> auth.v1.ActivitySystemReason
-	83,  // 41: auth.v1.ActivityTimeChange.from:type_name -> google.protobuf.Timestamp
-	83,  // 42: auth.v1.ActivityTimeChange.to:type_name -> google.protobuf.Timestamp
-	82,  // 43: auth.v1.ActivityActionsChange.added:type_name -> auth.v1.PolicyAction
-	82,  // 44: auth.v1.ActivityActionsChange.removed:type_name -> auth.v1.PolicyAction
-	88,  // 45: auth.v1.ActivityApiKeyStatusChange.from:type_name -> auth.v1.ApiKeyStatus
-	88,  // 46: auth.v1.ActivityApiKeyStatusChange.to:type_name -> auth.v1.ApiKeyStatus
-	89,  // 47: auth.v1.ActivityApiKeyPurposeChange.from:type_name -> auth.v1.ApiKeyPurpose
-	89,  // 48: auth.v1.ActivityApiKeyPurposeChange.to:type_name -> auth.v1.ApiKeyPurpose
+	89,  // 41: auth.v1.ActivityTimeChange.from:type_name -> google.protobuf.Timestamp
+	89,  // 42: auth.v1.ActivityTimeChange.to:type_name -> google.protobuf.Timestamp
+	88,  // 43: auth.v1.ActivityActionsChange.added:type_name -> auth.v1.PolicyAction
+	88,  // 44: auth.v1.ActivityActionsChange.removed:type_name -> auth.v1.PolicyAction
+	94,  // 45: auth.v1.ActivityApiKeyStatusChange.from:type_name -> auth.v1.ApiKeyStatus
+	94,  // 46: auth.v1.ActivityApiKeyStatusChange.to:type_name -> auth.v1.ApiKeyStatus
+	95,  // 47: auth.v1.ActivityApiKeyPurposeChange.from:type_name -> auth.v1.ApiKeyPurpose
+	95,  // 48: auth.v1.ActivityApiKeyPurposeChange.to:type_name -> auth.v1.ApiKeyPurpose
 	0,   // 49: auth.v1.ActivitySubaccountStatusChange.from:type_name -> auth.v1.SubaccountStatus
 	0,   // 50: auth.v1.ActivitySubaccountStatusChange.to:type_name -> auth.v1.SubaccountStatus
 	1,   // 51: auth.v1.ActivitySubaccountRoleChange.from:type_name -> auth.v1.SubaccountRole
@@ -6846,7 +7443,7 @@ var file_auth_v1_subaccounts_proto_depIdxs = []int32{
 	55,  // 76: auth.v1.ActivityPolicyDetails.locked:type_name -> auth.v1.ActivityBoolChange
 	57,  // 77: auth.v1.ActivityPolicyDetails.review_at:type_name -> auth.v1.ActivityTimeChange
 	57,  // 78: auth.v1.ActivityPolicyDetails.expires_at:type_name -> auth.v1.ActivityTimeChange
-	90,  // 79: auth.v1.ActivityPolicyDetails.assistant_preset:type_name -> auth.v1.AssistantKeyPreset
+	96,  // 79: auth.v1.ActivityPolicyDetails.assistant_preset:type_name -> auth.v1.AssistantKeyPreset
 	58,  // 80: auth.v1.ActivityPolicyDetails.subaccount_policy_id:type_name -> auth.v1.ActivityIdChange
 	54,  // 81: auth.v1.ActivitySubaccountDetails.label:type_name -> auth.v1.ActivityTextChange
 	64,  // 82: auth.v1.ActivitySubaccountDetails.status:type_name -> auth.v1.ActivitySubaccountStatusChange
@@ -6861,62 +7458,75 @@ var file_auth_v1_subaccounts_proto_depIdxs = []int32{
 	54,  // 91: auth.v1.ActivityDestinationDetails.label:type_name -> auth.v1.ActivityTextChange
 	61,  // 92: auth.v1.ActivityDestinationDetails.tag_ids:type_name -> auth.v1.ActivityIdListChange
 	16,  // 93: auth.v1.ActivityBrokerAllowlistDetails.action:type_name -> auth.v1.ActivityAllowlistAction
-	91,  // 94: auth.v1.ActivitySecurityDetails.factor_type:type_name -> auth.v1.MFAFactorType
+	97,  // 94: auth.v1.ActivitySecurityDetails.factor_type:type_name -> auth.v1.MFAFactorType
 	54,  // 95: auth.v1.ActivitySecurityDetails.label:type_name -> auth.v1.ActivityTextChange
-	92,  // 96: auth.v1.ActivitySecurityDetails.challenge_purpose:type_name -> auth.v1.MFAChallengePurpose
-	68,  // 97: auth.v1.ActivityDetails.account:type_name -> auth.v1.ActivityAccountDetails
-	69,  // 98: auth.v1.ActivityDetails.session:type_name -> auth.v1.ActivitySessionDetails
-	70,  // 99: auth.v1.ActivityDetails.api_key:type_name -> auth.v1.ActivityApiKeyDetails
-	71,  // 100: auth.v1.ActivityDetails.policy:type_name -> auth.v1.ActivityPolicyDetails
-	72,  // 101: auth.v1.ActivityDetails.subaccount:type_name -> auth.v1.ActivitySubaccountDetails
-	73,  // 102: auth.v1.ActivityDetails.member:type_name -> auth.v1.ActivityMemberDetails
-	74,  // 103: auth.v1.ActivityDetails.invite:type_name -> auth.v1.ActivityInviteDetails
-	75,  // 104: auth.v1.ActivityDetails.destination:type_name -> auth.v1.ActivityDestinationDetails
-	76,  // 105: auth.v1.ActivityDetails.broker_allowlist:type_name -> auth.v1.ActivityBrokerAllowlistDetails
-	77,  // 106: auth.v1.ActivityDetails.security:type_name -> auth.v1.ActivitySecurityDetails
-	83,  // 107: auth.v1.ActivityEvent.created_at:type_name -> google.protobuf.Timestamp
-	6,   // 108: auth.v1.ActivityEvent.entity_kind:type_name -> auth.v1.ActivityEntityKind
-	7,   // 109: auth.v1.ActivityEvent.event_action:type_name -> auth.v1.ActivityEventAction
-	8,   // 110: auth.v1.ActivityEvent.source:type_name -> auth.v1.ActivityEventSource
-	52,  // 111: auth.v1.ActivityEvent.actor:type_name -> auth.v1.ActivityActor
-	53,  // 112: auth.v1.ActivityEvent.item:type_name -> auth.v1.ActivityItem
-	78,  // 113: auth.v1.ActivityEvent.details:type_name -> auth.v1.ActivityDetails
-	79,  // 114: auth.v1.ListSubaccountEventsResponse.events:type_name -> auth.v1.ActivityEvent
-	50,  // 115: auth.v1.SubaccountViewService.GetSubaccount:input_type -> auth.v1.GetSubaccountRequest
-	80,  // 116: auth.v1.SubaccountViewService.ListSubaccountActivity:input_type -> auth.v1.ListSubaccountEventsRequest
-	25,  // 117: auth.v1.SubaccountService.ListSubaccounts:input_type -> auth.v1.ListSubaccountsRequest
-	27,  // 118: auth.v1.SubaccountService.CreateSubaccountChallenge:input_type -> auth.v1.CreateSubaccountChallengeRequest
-	29,  // 119: auth.v1.SubaccountService.CreateSubaccount:input_type -> auth.v1.CreateSubaccountRequest
-	32,  // 120: auth.v1.SubaccountService.UpdateSubaccount:input_type -> auth.v1.UpdateSubaccountRequest
-	34,  // 121: auth.v1.SubaccountService.SetSubaccountMemberMFARequirement:input_type -> auth.v1.SetSubaccountMemberMFARequirementRequest
-	37,  // 122: auth.v1.SubaccountService.ListSubaccountMembers:input_type -> auth.v1.ListSubaccountMembersRequest
-	39,  // 123: auth.v1.SubaccountService.RemoveSubaccountMember:input_type -> auth.v1.RemoveSubaccountMemberRequest
-	41,  // 124: auth.v1.SubaccountService.UpdateSubaccountMemberRole:input_type -> auth.v1.UpdateSubaccountMemberRoleRequest
-	44,  // 125: auth.v1.SubaccountService.InviteSubaccountMember:input_type -> auth.v1.InviteSubaccountMemberRequest
-	46,  // 126: auth.v1.SubaccountService.ListSubaccountInvites:input_type -> auth.v1.ListSubaccountInvitesRequest
-	48,  // 127: auth.v1.SubaccountService.RespondSubaccountInvite:input_type -> auth.v1.RespondSubaccountInviteRequest
-	19,  // 128: auth.v1.SubaccountRoleService.ListSubaccountRoles:input_type -> auth.v1.ListSubaccountRolesRequest
-	21,  // 129: auth.v1.SubaccountRoleService.GetEffectiveSubaccountPermissions:input_type -> auth.v1.GetEffectiveSubaccountPermissionsRequest
-	51,  // 130: auth.v1.SubaccountViewService.GetSubaccount:output_type -> auth.v1.GetSubaccountResponse
-	81,  // 131: auth.v1.SubaccountViewService.ListSubaccountActivity:output_type -> auth.v1.ListSubaccountEventsResponse
-	26,  // 132: auth.v1.SubaccountService.ListSubaccounts:output_type -> auth.v1.ListSubaccountsResponse
-	28,  // 133: auth.v1.SubaccountService.CreateSubaccountChallenge:output_type -> auth.v1.CreateSubaccountChallengeResponse
-	30,  // 134: auth.v1.SubaccountService.CreateSubaccount:output_type -> auth.v1.CreateSubaccountResponse
-	33,  // 135: auth.v1.SubaccountService.UpdateSubaccount:output_type -> auth.v1.UpdateSubaccountResponse
-	35,  // 136: auth.v1.SubaccountService.SetSubaccountMemberMFARequirement:output_type -> auth.v1.SetSubaccountMemberMFARequirementResponse
-	38,  // 137: auth.v1.SubaccountService.ListSubaccountMembers:output_type -> auth.v1.ListSubaccountMembersResponse
-	40,  // 138: auth.v1.SubaccountService.RemoveSubaccountMember:output_type -> auth.v1.RemoveSubaccountMemberResponse
-	42,  // 139: auth.v1.SubaccountService.UpdateSubaccountMemberRole:output_type -> auth.v1.UpdateSubaccountMemberRoleResponse
-	45,  // 140: auth.v1.SubaccountService.InviteSubaccountMember:output_type -> auth.v1.InviteSubaccountMemberResponse
-	47,  // 141: auth.v1.SubaccountService.ListSubaccountInvites:output_type -> auth.v1.ListSubaccountInvitesResponse
-	49,  // 142: auth.v1.SubaccountService.RespondSubaccountInvite:output_type -> auth.v1.RespondSubaccountInviteResponse
-	20,  // 143: auth.v1.SubaccountRoleService.ListSubaccountRoles:output_type -> auth.v1.ListSubaccountRolesResponse
-	22,  // 144: auth.v1.SubaccountRoleService.GetEffectiveSubaccountPermissions:output_type -> auth.v1.GetEffectiveSubaccountPermissionsResponse
-	130, // [130:145] is the sub-list for method output_type
-	115, // [115:130] is the sub-list for method input_type
-	115, // [115:115] is the sub-list for extension type_name
-	115, // [115:115] is the sub-list for extension extendee
-	0,   // [0:115] is the sub-list for field type_name
+	98,  // 96: auth.v1.ActivitySecurityDetails.challenge_purpose:type_name -> auth.v1.MFAChallengePurpose
+	89,  // 97: auth.v1.ActivityChainConfirmation.block_time:type_name -> google.protobuf.Timestamp
+	78,  // 98: auth.v1.ActivityGuardSignerDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
+	55,  // 99: auth.v1.ActivityWhitelistDetails.required:type_name -> auth.v1.ActivityBoolChange
+	78,  // 100: auth.v1.ActivityWhitelistDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
+	56,  // 101: auth.v1.ActivityAutoWithdrawRuleDetails.version:type_name -> auth.v1.ActivityUintChange
+	55,  // 102: auth.v1.ActivityAutoWithdrawRuleDetails.enabled:type_name -> auth.v1.ActivityBoolChange
+	81,  // 103: auth.v1.ActivityAutoWithdrawRuleDetails.destinations_added:type_name -> auth.v1.ActivityAutoWithdrawDestination
+	81,  // 104: auth.v1.ActivityAutoWithdrawRuleDetails.destinations_removed:type_name -> auth.v1.ActivityAutoWithdrawDestination
+	78,  // 105: auth.v1.ActivityBridgeDepositsDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
+	68,  // 106: auth.v1.ActivityDetails.account:type_name -> auth.v1.ActivityAccountDetails
+	69,  // 107: auth.v1.ActivityDetails.session:type_name -> auth.v1.ActivitySessionDetails
+	70,  // 108: auth.v1.ActivityDetails.api_key:type_name -> auth.v1.ActivityApiKeyDetails
+	71,  // 109: auth.v1.ActivityDetails.policy:type_name -> auth.v1.ActivityPolicyDetails
+	72,  // 110: auth.v1.ActivityDetails.subaccount:type_name -> auth.v1.ActivitySubaccountDetails
+	73,  // 111: auth.v1.ActivityDetails.member:type_name -> auth.v1.ActivityMemberDetails
+	74,  // 112: auth.v1.ActivityDetails.invite:type_name -> auth.v1.ActivityInviteDetails
+	75,  // 113: auth.v1.ActivityDetails.destination:type_name -> auth.v1.ActivityDestinationDetails
+	76,  // 114: auth.v1.ActivityDetails.broker_allowlist:type_name -> auth.v1.ActivityBrokerAllowlistDetails
+	77,  // 115: auth.v1.ActivityDetails.security:type_name -> auth.v1.ActivitySecurityDetails
+	79,  // 116: auth.v1.ActivityDetails.guard_signer:type_name -> auth.v1.ActivityGuardSignerDetails
+	80,  // 117: auth.v1.ActivityDetails.whitelist:type_name -> auth.v1.ActivityWhitelistDetails
+	82,  // 118: auth.v1.ActivityDetails.auto_withdraw_rule:type_name -> auth.v1.ActivityAutoWithdrawRuleDetails
+	83,  // 119: auth.v1.ActivityDetails.bridge_deposits:type_name -> auth.v1.ActivityBridgeDepositsDetails
+	89,  // 120: auth.v1.ActivityEvent.created_at:type_name -> google.protobuf.Timestamp
+	6,   // 121: auth.v1.ActivityEvent.entity_kind:type_name -> auth.v1.ActivityEntityKind
+	7,   // 122: auth.v1.ActivityEvent.event_action:type_name -> auth.v1.ActivityEventAction
+	8,   // 123: auth.v1.ActivityEvent.source:type_name -> auth.v1.ActivityEventSource
+	52,  // 124: auth.v1.ActivityEvent.actor:type_name -> auth.v1.ActivityActor
+	53,  // 125: auth.v1.ActivityEvent.item:type_name -> auth.v1.ActivityItem
+	84,  // 126: auth.v1.ActivityEvent.details:type_name -> auth.v1.ActivityDetails
+	85,  // 127: auth.v1.ListSubaccountEventsResponse.events:type_name -> auth.v1.ActivityEvent
+	50,  // 128: auth.v1.SubaccountViewService.GetSubaccount:input_type -> auth.v1.GetSubaccountRequest
+	86,  // 129: auth.v1.SubaccountViewService.ListSubaccountActivity:input_type -> auth.v1.ListSubaccountEventsRequest
+	25,  // 130: auth.v1.SubaccountService.ListSubaccounts:input_type -> auth.v1.ListSubaccountsRequest
+	27,  // 131: auth.v1.SubaccountService.CreateSubaccountChallenge:input_type -> auth.v1.CreateSubaccountChallengeRequest
+	29,  // 132: auth.v1.SubaccountService.CreateSubaccount:input_type -> auth.v1.CreateSubaccountRequest
+	32,  // 133: auth.v1.SubaccountService.UpdateSubaccount:input_type -> auth.v1.UpdateSubaccountRequest
+	34,  // 134: auth.v1.SubaccountService.SetSubaccountMemberMFARequirement:input_type -> auth.v1.SetSubaccountMemberMFARequirementRequest
+	37,  // 135: auth.v1.SubaccountService.ListSubaccountMembers:input_type -> auth.v1.ListSubaccountMembersRequest
+	39,  // 136: auth.v1.SubaccountService.RemoveSubaccountMember:input_type -> auth.v1.RemoveSubaccountMemberRequest
+	41,  // 137: auth.v1.SubaccountService.UpdateSubaccountMemberRole:input_type -> auth.v1.UpdateSubaccountMemberRoleRequest
+	44,  // 138: auth.v1.SubaccountService.InviteSubaccountMember:input_type -> auth.v1.InviteSubaccountMemberRequest
+	46,  // 139: auth.v1.SubaccountService.ListSubaccountInvites:input_type -> auth.v1.ListSubaccountInvitesRequest
+	48,  // 140: auth.v1.SubaccountService.RespondSubaccountInvite:input_type -> auth.v1.RespondSubaccountInviteRequest
+	19,  // 141: auth.v1.SubaccountRoleService.ListSubaccountRoles:input_type -> auth.v1.ListSubaccountRolesRequest
+	21,  // 142: auth.v1.SubaccountRoleService.GetEffectiveSubaccountPermissions:input_type -> auth.v1.GetEffectiveSubaccountPermissionsRequest
+	51,  // 143: auth.v1.SubaccountViewService.GetSubaccount:output_type -> auth.v1.GetSubaccountResponse
+	87,  // 144: auth.v1.SubaccountViewService.ListSubaccountActivity:output_type -> auth.v1.ListSubaccountEventsResponse
+	26,  // 145: auth.v1.SubaccountService.ListSubaccounts:output_type -> auth.v1.ListSubaccountsResponse
+	28,  // 146: auth.v1.SubaccountService.CreateSubaccountChallenge:output_type -> auth.v1.CreateSubaccountChallengeResponse
+	30,  // 147: auth.v1.SubaccountService.CreateSubaccount:output_type -> auth.v1.CreateSubaccountResponse
+	33,  // 148: auth.v1.SubaccountService.UpdateSubaccount:output_type -> auth.v1.UpdateSubaccountResponse
+	35,  // 149: auth.v1.SubaccountService.SetSubaccountMemberMFARequirement:output_type -> auth.v1.SetSubaccountMemberMFARequirementResponse
+	38,  // 150: auth.v1.SubaccountService.ListSubaccountMembers:output_type -> auth.v1.ListSubaccountMembersResponse
+	40,  // 151: auth.v1.SubaccountService.RemoveSubaccountMember:output_type -> auth.v1.RemoveSubaccountMemberResponse
+	42,  // 152: auth.v1.SubaccountService.UpdateSubaccountMemberRole:output_type -> auth.v1.UpdateSubaccountMemberRoleResponse
+	45,  // 153: auth.v1.SubaccountService.InviteSubaccountMember:output_type -> auth.v1.InviteSubaccountMemberResponse
+	47,  // 154: auth.v1.SubaccountService.ListSubaccountInvites:output_type -> auth.v1.ListSubaccountInvitesResponse
+	49,  // 155: auth.v1.SubaccountService.RespondSubaccountInvite:output_type -> auth.v1.RespondSubaccountInviteResponse
+	20,  // 156: auth.v1.SubaccountRoleService.ListSubaccountRoles:output_type -> auth.v1.ListSubaccountRolesResponse
+	22,  // 157: auth.v1.SubaccountRoleService.GetEffectiveSubaccountPermissions:output_type -> auth.v1.GetEffectiveSubaccountPermissionsResponse
+	143, // [143:158] is the sub-list for method output_type
+	128, // [128:143] is the sub-list for method input_type
+	128, // [128:128] is the sub-list for extension type_name
+	128, // [128:128] is the sub-list for extension extendee
+	0,   // [0:128] is the sub-list for field type_name
 }
 
 func init() { file_auth_v1_subaccounts_proto_init() }
@@ -6940,7 +7550,7 @@ func file_auth_v1_subaccounts_proto_init() {
 		(*ActivityItem_BrokerAllowlistChangeId)(nil),
 		(*ActivityItem_ConnectedAppId)(nil),
 	}
-	file_auth_v1_subaccounts_proto_msgTypes[61].OneofWrappers = []any{
+	file_auth_v1_subaccounts_proto_msgTypes[67].OneofWrappers = []any{
 		(*ActivityDetails_Account)(nil),
 		(*ActivityDetails_Session)(nil),
 		(*ActivityDetails_ApiKey)(nil),
@@ -6951,6 +7561,10 @@ func file_auth_v1_subaccounts_proto_init() {
 		(*ActivityDetails_Destination)(nil),
 		(*ActivityDetails_BrokerAllowlist)(nil),
 		(*ActivityDetails_Security)(nil),
+		(*ActivityDetails_GuardSigner)(nil),
+		(*ActivityDetails_Whitelist)(nil),
+		(*ActivityDetails_AutoWithdrawRule)(nil),
+		(*ActivityDetails_BridgeDeposits)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -6958,7 +7572,7 @@ func file_auth_v1_subaccounts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_auth_v1_subaccounts_proto_rawDesc), len(file_auth_v1_subaccounts_proto_rawDesc)),
 			NumEnums:      17,
-			NumMessages:   65,
+			NumMessages:   71,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

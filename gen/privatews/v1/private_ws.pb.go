@@ -2111,6 +2111,9 @@ func (x *Covered) GetCursor() string {
 }
 
 // Ready on ORDERS covers every acknowledgement and order read before subscribe.
+// Any Unavailable that applies when Ready is sent comes before it on the same
+// subscription, so a Ready with no Unavailable outstanding (none, or Available
+// after the last one) means every order the view holds shows its current state.
 // On SWAPS it covers everything published when the subscribe arrived. A CreateSwap
 // that just returned may still be awaiting publication and arrive after Ready.
 type Ready struct {

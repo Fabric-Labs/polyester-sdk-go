@@ -103,6 +103,18 @@ const (
 	// The approval's run ended before it was decided, for example stopped by
 	// the user; nothing was executed.
 	ErrorCode_APPROVAL_RUN_ENDED ErrorCode = 22
+	// No UI tool call of the caller's runs has this run and tool call ID.
+	ErrorCode_UI_TOOL_CALL_NOT_FOUND ErrorCode = 23
+	// The UI tool call already has its result, or it timed out or was
+	// cancelled before this one arrived. ErrorDetail.ui_tool_status is its
+	// recorded status; this result is not recorded.
+	ErrorCode_UI_TOOL_ALREADY_RESOLVED ErrorCode = 24
+	// The result came from a browser tab other than the one the call asked:
+	// client_session_id is not the run's. Nothing is recorded.
+	ErrorCode_UI_TOOL_SESSION_MISMATCH ErrorCode = 25
+	// The result is larger than 24 KiB as JSON. Nothing is recorded and the
+	// call still waits: submit a smaller result before its expires_at.
+	ErrorCode_UI_TOOL_RESULT_TOO_LARGE ErrorCode = 26
 )
 
 // Enum value maps for ErrorCode.
@@ -131,6 +143,10 @@ var (
 		20: "IMAGE_NOT_FOUND",
 		21: "CONVERSATION_SUBJECT_MISMATCH",
 		22: "APPROVAL_RUN_ENDED",
+		23: "UI_TOOL_CALL_NOT_FOUND",
+		24: "UI_TOOL_ALREADY_RESOLVED",
+		25: "UI_TOOL_SESSION_MISMATCH",
+		26: "UI_TOOL_RESULT_TOO_LARGE",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":             0,
@@ -156,6 +172,10 @@ var (
 		"IMAGE_NOT_FOUND":               20,
 		"CONVERSATION_SUBJECT_MISMATCH": 21,
 		"APPROVAL_RUN_ENDED":            22,
+		"UI_TOOL_CALL_NOT_FOUND":        23,
+		"UI_TOOL_ALREADY_RESOLVED":      24,
+		"UI_TOOL_SESSION_MISMATCH":      25,
+		"UI_TOOL_RESULT_TOO_LARGE":      26,
 	}
 )
 
@@ -1004,7 +1024,8 @@ const (
 	// Not set. Never returned.
 	OrderPriceField_PRICE_FIELD_UNSPECIFIED OrderPriceField = 0
 	// The limit price: of a limit order, of a stop-loss or take-profit's limit
-	// order, of a TWAP's limit slices; the most a buying trailing stop pays.
+	// order, of a TWAP's limit slices, of a POV order; the most a buying
+	// trailing stop pays.
 	OrderPriceField_LIMIT_PRICE OrderPriceField = 1
 	// A stop-loss or take-profit's trigger price.
 	OrderPriceField_TRIGGER_PRICE OrderPriceField = 2
@@ -1014,13 +1035,17 @@ const (
 	OrderPriceField_LADDER_LOW_PRICE OrderPriceField = 4
 	// A ladder's highest level price.
 	OrderPriceField_LADDER_HIGH_PRICE OrderPriceField = 5
-	// An attached take-profit's trigger price.
+	// An attached take-profit's trigger price, or an OCO's take-profit leg's
+	// trigger price.
 	OrderPriceField_TAKE_PROFIT_TRIGGER_PRICE OrderPriceField = 6
-	// An attached take-profit's limit exit price.
+	// An attached take-profit's limit exit price, or the limit price of an
+	// OCO's take-profit leg.
 	OrderPriceField_TAKE_PROFIT_LIMIT_PRICE OrderPriceField = 7
-	// An attached stop-loss's trigger price.
+	// An attached stop-loss's trigger price, or an OCO's stop-loss leg's
+	// trigger price.
 	OrderPriceField_STOP_LOSS_TRIGGER_PRICE OrderPriceField = 8
-	// An attached stop-loss's limit exit price.
+	// An attached stop-loss's limit exit price, or the limit price of an OCO's
+	// stop-loss leg.
 	OrderPriceField_STOP_LOSS_LIMIT_PRICE OrderPriceField = 9
 	// An attached trailing stop's activation price.
 	OrderPriceField_TRAILING_STOP_ACTIVATION_PRICE OrderPriceField = 10
@@ -1302,6 +1327,142 @@ func (TriggerChangeAction) EnumDescriptor() ([]byte, []int) {
 	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{18}
 }
 
+// UiTool is a kind of UI tool: a step the assistant asks the user's browser
+// tab to take on the page the user has open, during a run. A client declares
+// the kinds it runs with each message (SendMessageRequest.ui_tools).
+type UiTool int32
+
+const (
+	// Not a UI tool; never sent.
+	UiTool_UI_TOOL_UNSPECIFIED UiTool = 0
+	// Read what the page shows now: its visible controls and their state.
+	UiTool_UI_SNAPSHOT UiTool = 1
+	// Search the page's controls without reading all of them.
+	UiTool_UI_QUERY UiTool = 2
+	// Open one of the destinations the message declared.
+	UiTool_UI_OPEN_DESTINATION UiTool = 3
+	// Take steps on the page's controls, such as filling a field or pressing a
+	// button.
+	UiTool_UI_ACT UiTool = 4
+)
+
+// Enum value maps for UiTool.
+var (
+	UiTool_name = map[int32]string{
+		0: "UI_TOOL_UNSPECIFIED",
+		1: "UI_SNAPSHOT",
+		2: "UI_QUERY",
+		3: "UI_OPEN_DESTINATION",
+		4: "UI_ACT",
+	}
+	UiTool_value = map[string]int32{
+		"UI_TOOL_UNSPECIFIED": 0,
+		"UI_SNAPSHOT":         1,
+		"UI_QUERY":            2,
+		"UI_OPEN_DESTINATION": 3,
+		"UI_ACT":              4,
+	}
+)
+
+func (x UiTool) Enum() *UiTool {
+	p := new(UiTool)
+	*p = x
+	return p
+}
+
+func (x UiTool) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UiTool) Descriptor() protoreflect.EnumDescriptor {
+	return file_ai_v1_assistant_proto_enumTypes[19].Descriptor()
+}
+
+func (UiTool) Type() protoreflect.EnumType {
+	return &file_ai_v1_assistant_proto_enumTypes[19]
+}
+
+func (x UiTool) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UiTool.Descriptor instead.
+func (UiTool) EnumDescriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{19}
+}
+
+// UiToolStatus is where a UI tool call ended.
+type UiToolStatus int32
+
+const (
+	// No status; never sent.
+	UiToolStatus_UI_TOOL_STATUS_UNSPECIFIED UiToolStatus = 0
+	// The browser tab ran the call and returned its result.
+	UiToolStatus_TOOL_DONE UiToolStatus = 1
+	// The browser tab could not run the call, for example because a control
+	// was not found.
+	UiToolStatus_TOOL_FAILED UiToolStatus = 2
+	// The user refused the call, or had stopped the assistant from using the
+	// page.
+	UiToolStatus_TOOL_DECLINED UiToolStatus = 3
+	// The browser tab was reloaded or closed while the call ran, so it does not
+	// know how far the call got.
+	UiToolStatus_TOOL_INTERRUPTED UiToolStatus = 4
+	// No result arrived before the call's expires_at.
+	UiToolStatus_TOOL_TIMED_OUT UiToolStatus = 5
+	// The run ended, for example stopped by the user, before a result arrived.
+	UiToolStatus_TOOL_CANCELLED UiToolStatus = 6
+)
+
+// Enum value maps for UiToolStatus.
+var (
+	UiToolStatus_name = map[int32]string{
+		0: "UI_TOOL_STATUS_UNSPECIFIED",
+		1: "TOOL_DONE",
+		2: "TOOL_FAILED",
+		3: "TOOL_DECLINED",
+		4: "TOOL_INTERRUPTED",
+		5: "TOOL_TIMED_OUT",
+		6: "TOOL_CANCELLED",
+	}
+	UiToolStatus_value = map[string]int32{
+		"UI_TOOL_STATUS_UNSPECIFIED": 0,
+		"TOOL_DONE":                  1,
+		"TOOL_FAILED":                2,
+		"TOOL_DECLINED":              3,
+		"TOOL_INTERRUPTED":           4,
+		"TOOL_TIMED_OUT":             5,
+		"TOOL_CANCELLED":             6,
+	}
+)
+
+func (x UiToolStatus) Enum() *UiToolStatus {
+	p := new(UiToolStatus)
+	*p = x
+	return p
+}
+
+func (x UiToolStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UiToolStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_ai_v1_assistant_proto_enumTypes[20].Descriptor()
+}
+
+func (UiToolStatus) Type() protoreflect.EnumType {
+	return &file_ai_v1_assistant_proto_enumTypes[20]
+}
+
+func (x UiToolStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UiToolStatus.Descriptor instead.
+func (UiToolStatus) EnumDescriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{20}
+}
+
 // ErrorDetail is attached to Assistant API errors as an error detail of type
 // ai.v1.ErrorDetail.
 type ErrorDetail struct {
@@ -1315,8 +1476,11 @@ type ErrorDetail struct {
 	// the run has not reported it yet). Show that approval's Approve and Reject
 	// choices instead of a generic "busy" message.
 	PendingApprovalId uint64 `protobuf:"fixed64,2,opt,name=pending_approval_id,json=pendingApprovalId,proto3" json:"pending_approval_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// With UI_TOOL_ALREADY_RESOLVED only: the status the UI tool call has.
+	// UI_TOOL_STATUS_UNSPECIFIED otherwise.
+	UiToolStatus  UiToolStatus `protobuf:"varint,3,opt,name=ui_tool_status,json=uiToolStatus,proto3,enum=ai.v1.UiToolStatus" json:"ui_tool_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ErrorDetail) Reset() {
@@ -1361,6 +1525,13 @@ func (x *ErrorDetail) GetPendingApprovalId() uint64 {
 		return x.PendingApprovalId
 	}
 	return 0
+}
+
+func (x *ErrorDetail) GetUiToolStatus() UiToolStatus {
+	if x != nil {
+		return x.UiToolStatus
+	}
+	return UiToolStatus_UI_TOOL_STATUS_UNSPECIFIED
 }
 
 // Conversation is one conversation of the caller with the assistant.
@@ -1538,7 +1709,12 @@ type Message struct {
 	// The images of a user message, in the order they were sent; empty for an
 	// assistant message and for a message sent without images. Read each one
 	// with GetMessageImage.
-	Images        []*MessageImage `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
+	Images []*MessageImage `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
+	// The choices an assistant message offers for the question that ends it, as
+	// its run's ChoicesOffered event reported them. Unset for a user message and
+	// for a reply without choices. Show them as answered once the conversation
+	// has a newer user message.
+	Choices       *ChoicesOffered `protobuf:"bytes,7,opt,name=choices,proto3" json:"choices,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1611,6 +1787,13 @@ func (x *Message) GetRunId() uint64 {
 func (x *Message) GetImages() []*MessageImage {
 	if x != nil {
 		return x.Images
+	}
+	return nil
+}
+
+func (x *Message) GetChoices() *ChoicesOffered {
+	if x != nil {
+		return x.Choices
 	}
 	return nil
 }
@@ -1973,8 +2156,8 @@ func (x *OrdersTable) GetAccountId() uint64 {
 }
 
 // TriggersTable shows the caller's triggers: stop-losses, take-profits and
-// trailing stops (standalone or attached to an order), TWAPs and ladders,
-// with their configuration, status and progress.
+// trailing stops (standalone or attached to an order), TWAPs, ladders and POV
+// orders, with their configuration, status and progress.
 type TriggersTable struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Triggers in the order the assistant fetched them, usually newest first.
@@ -3291,6 +3474,151 @@ func (x *DisplaySettingAction) GetValue() string {
 	return ""
 }
 
+// ChoiceOption is one answer the user can pick to the assistant's question.
+type ChoiceOption struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The answer as its button shows it, 1 to 60 characters. Picking it sends
+	// this text, as it is, as the user's next message, or with multi_select one
+	// line of it.
+	Label         string `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChoiceOption) Reset() {
+	*x = ChoiceOption{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChoiceOption) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChoiceOption) ProtoMessage() {}
+
+func (x *ChoiceOption) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChoiceOption.ProtoReflect.Descriptor instead.
+func (*ChoiceOption) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ChoiceOption) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+// ChoicesOffered offers the user a few short answers to the question that ends
+// the assistant's reply, for example which market an ambiguous request means:
+// show each option as a button under the reply. The question itself is the
+// end of the reply's text.
+//
+// Picking an option sends its label as the user's next message
+// (SendMessageRequest.text), exactly as if the user had typed it. With
+// multi_select, the picks are sent together. With allow_other, also offer a
+// way to answer in the user's own words, such as an "Other" button that
+// focuses the message box; the user can always type an answer instead.
+//
+// A reply offers at most one set of choices. The run reports them as its last
+// event before RunCompleted, and only when its reply ends with the question;
+// Message.choices of that reply carries the same. The choices answer that
+// reply only: once the conversation has a newer user message, show them as
+// answered and let nothing pick them. The assistant offers choices only when
+// it cannot go on without the user's answer and no sensible default settles
+// it, and never in place of the approval of an order, a transfer or any other
+// action.
+type ChoicesOffered struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Identifier of the tool call that offered them, as in its ToolStarted and
+	// ToolFinished events.
+	ToolCallId string `protobuf:"bytes,1,opt,name=tool_call_id,json=toolCallId,proto3" json:"tool_call_id,omitempty"`
+	// 2 to 4 options, in the order to show them, each label distinct.
+	Options []*ChoiceOption `protobuf:"bytes,2,rep,name=options,proto3" json:"options,omitempty"`
+	// Whether to also offer the user to answer in their own words.
+	AllowOther bool `protobuf:"varint,3,opt,name=allow_other,json=allowOther,proto3" json:"allow_other,omitempty"`
+	// Whether the user may pick several options. False (the default): a tap on
+	// one option sends its label, as above. True: show each option as a toggle,
+	// such as a checkbox, and a button that sends the picks, enabled while at
+	// least one is picked. The picks are sent as one message: each picked label
+	// on its own line, in the order of options. With allow_other, "Other" still
+	// lets the user answer in their own words instead.
+	MultiSelect   bool `protobuf:"varint,4,opt,name=multi_select,json=multiSelect,proto3" json:"multi_select,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChoicesOffered) Reset() {
+	*x = ChoicesOffered{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChoicesOffered) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChoicesOffered) ProtoMessage() {}
+
+func (x *ChoicesOffered) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChoicesOffered.ProtoReflect.Descriptor instead.
+func (*ChoicesOffered) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ChoicesOffered) GetToolCallId() string {
+	if x != nil {
+		return x.ToolCallId
+	}
+	return ""
+}
+
+func (x *ChoicesOffered) GetOptions() []*ChoiceOption {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+func (x *ChoicesOffered) GetAllowOther() bool {
+	if x != nil {
+		return x.AllowOther
+	}
+	return false
+}
+
+func (x *ChoicesOffered) GetMultiSelect() bool {
+	if x != nil {
+		return x.MultiSelect
+	}
+	return false
+}
+
 // SkillLoaded reports that the assistant loaded a skill: instructions for one
 // kind of task. A skill grants no extra tools or permissions.
 type SkillLoaded struct {
@@ -3303,7 +3631,7 @@ type SkillLoaded struct {
 
 func (x *SkillLoaded) Reset() {
 	*x = SkillLoaded{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[27]
+	mi := &file_ai_v1_assistant_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3315,7 +3643,7 @@ func (x *SkillLoaded) String() string {
 func (*SkillLoaded) ProtoMessage() {}
 
 func (x *SkillLoaded) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[27]
+	mi := &file_ai_v1_assistant_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3328,7 +3656,7 @@ func (x *SkillLoaded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillLoaded.ProtoReflect.Descriptor instead.
 func (*SkillLoaded) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{27}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SkillLoaded) GetName() string {
@@ -3361,7 +3689,7 @@ type SubagentStarted struct {
 
 func (x *SubagentStarted) Reset() {
 	*x = SubagentStarted{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[28]
+	mi := &file_ai_v1_assistant_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3373,7 +3701,7 @@ func (x *SubagentStarted) String() string {
 func (*SubagentStarted) ProtoMessage() {}
 
 func (x *SubagentStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[28]
+	mi := &file_ai_v1_assistant_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3386,7 +3714,7 @@ func (x *SubagentStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubagentStarted.ProtoReflect.Descriptor instead.
 func (*SubagentStarted) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{28}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SubagentStarted) GetSubagentId() string {
@@ -3445,7 +3773,7 @@ type SubagentFinished struct {
 
 func (x *SubagentFinished) Reset() {
 	*x = SubagentFinished{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[29]
+	mi := &file_ai_v1_assistant_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3457,7 +3785,7 @@ func (x *SubagentFinished) String() string {
 func (*SubagentFinished) ProtoMessage() {}
 
 func (x *SubagentFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[29]
+	mi := &file_ai_v1_assistant_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3470,7 +3798,7 @@ func (x *SubagentFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubagentFinished.ProtoReflect.Descriptor instead.
 func (*SubagentFinished) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{29}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SubagentFinished) GetSubagentId() string {
@@ -3531,7 +3859,7 @@ type DraftVersion struct {
 
 func (x *DraftVersion) Reset() {
 	*x = DraftVersion{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[30]
+	mi := &file_ai_v1_assistant_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3543,7 +3871,7 @@ func (x *DraftVersion) String() string {
 func (*DraftVersion) ProtoMessage() {}
 
 func (x *DraftVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[30]
+	mi := &file_ai_v1_assistant_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3556,7 +3884,7 @@ func (x *DraftVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DraftVersion.ProtoReflect.Descriptor instead.
 func (*DraftVersion) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{30}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DraftVersion) GetStrategyId() uint64 {
@@ -3594,7 +3922,7 @@ type ApprovalParameter struct {
 
 func (x *ApprovalParameter) Reset() {
 	*x = ApprovalParameter{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[31]
+	mi := &file_ai_v1_assistant_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3606,7 +3934,7 @@ func (x *ApprovalParameter) String() string {
 func (*ApprovalParameter) ProtoMessage() {}
 
 func (x *ApprovalParameter) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[31]
+	mi := &file_ai_v1_assistant_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3619,7 +3947,7 @@ func (x *ApprovalParameter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalParameter.ProtoReflect.Descriptor instead.
 func (*ApprovalParameter) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{31}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ApprovalParameter) GetLabel() string {
@@ -3653,7 +3981,7 @@ type ReferencePrice struct {
 
 func (x *ReferencePrice) Reset() {
 	*x = ReferencePrice{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[32]
+	mi := &file_ai_v1_assistant_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3665,7 +3993,7 @@ func (x *ReferencePrice) String() string {
 func (*ReferencePrice) ProtoMessage() {}
 
 func (x *ReferencePrice) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[32]
+	mi := &file_ai_v1_assistant_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3678,7 +4006,7 @@ func (x *ReferencePrice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReferencePrice.ProtoReflect.Descriptor instead.
 func (*ReferencePrice) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{32}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ReferencePrice) GetPrice() string {
@@ -3745,7 +4073,7 @@ type RelativePrice struct {
 
 func (x *RelativePrice) Reset() {
 	*x = RelativePrice{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[33]
+	mi := &file_ai_v1_assistant_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3757,7 +4085,7 @@ func (x *RelativePrice) String() string {
 func (*RelativePrice) ProtoMessage() {}
 
 func (x *RelativePrice) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[33]
+	mi := &file_ai_v1_assistant_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3770,7 +4098,7 @@ func (x *RelativePrice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelativePrice.ProtoReflect.Descriptor instead.
 func (*RelativePrice) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{33}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RelativePrice) GetField() OrderPriceField {
@@ -3845,12 +4173,12 @@ type isRelativePrice_Reference interface {
 }
 
 type RelativePrice_Market struct {
-	// A market price the assistant read: for a stop-loss, take-profit or
-	// trailing stop the price it watches (last or index), for the others the
-	// best ask for a buy or the best bid for a sell; for an attached exit of
-	// a market order, that order's best ask or best bid. A reference set more
-	// than the approval's 10-minute lifetime before the approval was
-	// requested (a last price by its last trade) is refused.
+	// A market price the assistant read: for a stop-loss, take-profit,
+	// trailing stop or an OCO's legs the price it watches (last or index),
+	// for the others the best ask for a buy or the best bid for a sell; for
+	// an attached exit of a market order, that order's best ask or best bid.
+	// A reference set more than the approval's 10-minute lifetime before the
+	// approval was requested (a last price by its last trade) is refused.
 	Market *ReferencePrice `protobuf:"bytes,5,opt,name=market,proto3,oneof"`
 }
 
@@ -3872,14 +4200,16 @@ type AttachedExit struct {
 	TriggerPrice string `protobuf:"bytes,1,opt,name=trigger_price,json=triggerPrice,proto3" json:"trigger_price,omitempty"`
 	// The exit's limit price, an exact decimal string in the quote asset.
 	// Omitted when the exit is a market order.
-	LimitPrice    *string `protobuf:"bytes,2,opt,name=limit_price,json=limitPrice,proto3,oneof" json:"limit_price,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	LimitPrice *string `protobuf:"bytes,2,opt,name=limit_price,json=limitPrice,proto3,oneof" json:"limit_price,omitempty"`
+	// The price the exit watches: LAST_PRICE or INDEX_PRICE.
+	TriggerPriceSource v1.TriggerPriceSource `protobuf:"varint,3,opt,name=trigger_price_source,json=triggerPriceSource,proto3,enum=orders.v1.TriggerPriceSource" json:"trigger_price_source,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *AttachedExit) Reset() {
 	*x = AttachedExit{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[34]
+	mi := &file_ai_v1_assistant_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3891,7 +4221,7 @@ func (x *AttachedExit) String() string {
 func (*AttachedExit) ProtoMessage() {}
 
 func (x *AttachedExit) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[34]
+	mi := &file_ai_v1_assistant_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3904,7 +4234,7 @@ func (x *AttachedExit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachedExit.ProtoReflect.Descriptor instead.
 func (*AttachedExit) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{34}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *AttachedExit) GetTriggerPrice() string {
@@ -3919,6 +4249,13 @@ func (x *AttachedExit) GetLimitPrice() string {
 		return *x.LimitPrice
 	}
 	return ""
+}
+
+func (x *AttachedExit) GetTriggerPriceSource() v1.TriggerPriceSource {
+	if x != nil {
+		return x.TriggerPriceSource
+	}
+	return v1.TriggerPriceSource(0)
 }
 
 // AttachedTrailingStop is an attached trailing stop.
@@ -3936,14 +4273,26 @@ type AttachedTrailingStop struct {
 	ActivationPrice *string `protobuf:"bytes,3,opt,name=activation_price,json=activationPrice,proto3,oneof" json:"activation_price,omitempty"`
 	// The most the buy-back pays, an exact decimal string in the quote asset.
 	// Set only when the order sells.
-	LimitPrice    *string `protobuf:"bytes,4,opt,name=limit_price,json=limitPrice,proto3,oneof" json:"limit_price,omitempty"`
+	LimitPrice *string `protobuf:"bytes,4,opt,name=limit_price,json=limitPrice,proto3,oneof" json:"limit_price,omitempty"`
+	// The price the stop watches: LAST_PRICE or INDEX_PRICE.
+	TriggerPriceSource v1.TriggerPriceSource `protobuf:"varint,5,opt,name=trigger_price_source,json=triggerPriceSource,proto3,enum=orders.v1.TriggerPriceSource" json:"trigger_price_source,omitempty"`
+	// The most the price may move against the stop's order from the price
+	// that fired it, in basis points: 50 is 0.5%, at most 9999, whichever side
+	// the stop trades. A buy-back stays bounded by limit_price as well.
+	// Omitted when the market's default cap applies.
+	MaxSlippageBps *uint32 `protobuf:"varint,6,opt,name=max_slippage_bps,json=maxSlippageBps,proto3,oneof" json:"max_slippage_bps,omitempty"`
+	// The most the price may move against the stop's order from the price
+	// that fired it, as a price distance, an exact decimal string in the
+	// quote asset. Omitted when the market's default cap applies, and when
+	// max_slippage_bps is set.
+	MaxSlippage   *string `protobuf:"bytes,7,opt,name=max_slippage,json=maxSlippage,proto3,oneof" json:"max_slippage,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AttachedTrailingStop) Reset() {
 	*x = AttachedTrailingStop{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[35]
+	mi := &file_ai_v1_assistant_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3955,7 +4304,7 @@ func (x *AttachedTrailingStop) String() string {
 func (*AttachedTrailingStop) ProtoMessage() {}
 
 func (x *AttachedTrailingStop) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[35]
+	mi := &file_ai_v1_assistant_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3968,7 +4317,7 @@ func (x *AttachedTrailingStop) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachedTrailingStop.ProtoReflect.Descriptor instead.
 func (*AttachedTrailingStop) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{35}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *AttachedTrailingStop) GetTrailingDistance() isAttachedTrailingStop_TrailingDistance {
@@ -4006,6 +4355,27 @@ func (x *AttachedTrailingStop) GetActivationPrice() string {
 func (x *AttachedTrailingStop) GetLimitPrice() string {
 	if x != nil && x.LimitPrice != nil {
 		return *x.LimitPrice
+	}
+	return ""
+}
+
+func (x *AttachedTrailingStop) GetTriggerPriceSource() v1.TriggerPriceSource {
+	if x != nil {
+		return x.TriggerPriceSource
+	}
+	return v1.TriggerPriceSource(0)
+}
+
+func (x *AttachedTrailingStop) GetMaxSlippageBps() uint32 {
+	if x != nil && x.MaxSlippageBps != nil {
+		return *x.MaxSlippageBps
+	}
+	return 0
+}
+
+func (x *AttachedTrailingStop) GetMaxSlippage() string {
+	if x != nil && x.MaxSlippage != nil {
+		return *x.MaxSlippage
 	}
 	return ""
 }
@@ -4054,7 +4424,7 @@ type AttachedExits struct {
 
 func (x *AttachedExits) Reset() {
 	*x = AttachedExits{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[36]
+	mi := &file_ai_v1_assistant_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4066,7 +4436,7 @@ func (x *AttachedExits) String() string {
 func (*AttachedExits) ProtoMessage() {}
 
 func (x *AttachedExits) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[36]
+	mi := &file_ai_v1_assistant_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4079,7 +4449,7 @@ func (x *AttachedExits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachedExits.ProtoReflect.Descriptor instead.
 func (*AttachedExits) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{36}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *AttachedExits) GetTakeProfit() *AttachedExit {
@@ -4114,17 +4484,22 @@ func (x *AttachedExits) GetOco() bool {
 type MarketOrderPreview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The most the price may move against the order, in basis points: 50 is
-	// 0.5%. Omitted when the market's default cap applies.
+	// 0.5%. Omitted when the market's default cap applies, and when
+	// max_slippage is set.
 	MaxSlippageBps *uint32 `protobuf:"varint,1,opt,name=max_slippage_bps,json=maxSlippageBps,proto3,oneof" json:"max_slippage_bps,omitempty"`
 	// Exits attached to the order. Omitted when it has none.
-	Attached      *AttachedExits `protobuf:"bytes,2,opt,name=attached,proto3" json:"attached,omitempty"`
+	Attached *AttachedExits `protobuf:"bytes,2,opt,name=attached,proto3" json:"attached,omitempty"`
+	// The most the price may move against the order as a price distance, an
+	// exact decimal string in the quote asset. Omitted when the market's
+	// default cap applies, and when max_slippage_bps is set.
+	MaxSlippage   *string `protobuf:"bytes,3,opt,name=max_slippage,json=maxSlippage,proto3,oneof" json:"max_slippage,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MarketOrderPreview) Reset() {
 	*x = MarketOrderPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[37]
+	mi := &file_ai_v1_assistant_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4136,7 +4511,7 @@ func (x *MarketOrderPreview) String() string {
 func (*MarketOrderPreview) ProtoMessage() {}
 
 func (x *MarketOrderPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[37]
+	mi := &file_ai_v1_assistant_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4149,7 +4524,7 @@ func (x *MarketOrderPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarketOrderPreview.ProtoReflect.Descriptor instead.
 func (*MarketOrderPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{37}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *MarketOrderPreview) GetMaxSlippageBps() uint32 {
@@ -4166,6 +4541,13 @@ func (x *MarketOrderPreview) GetAttached() *AttachedExits {
 	return nil
 }
 
+func (x *MarketOrderPreview) GetMaxSlippage() string {
+	if x != nil && x.MaxSlippage != nil {
+		return *x.MaxSlippage
+	}
+	return ""
+}
+
 // LimitOrderPreview is a limit order: it trades at its price or better.
 type LimitOrderPreview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4178,14 +4560,19 @@ type LimitOrderPreview struct {
 	// True when the order is refused instead of trading at once.
 	PostOnly bool `protobuf:"varint,4,opt,name=post_only,json=postOnly,proto3" json:"post_only,omitempty"`
 	// Exits attached to the order. Omitted when it has none.
-	Attached      *AttachedExits `protobuf:"bytes,5,opt,name=attached,proto3" json:"attached,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Attached *AttachedExits `protobuf:"bytes,5,opt,name=attached,proto3" json:"attached,omitempty"`
+	// An iceberg order: the most of it the order book shows at once, an exact
+	// decimal string in the base asset. Once that part has fully traded, the
+	// next part is shown at the same price. Omitted when the book shows the
+	// whole order. Never set together with attached.
+	DisplayQuantity *string `protobuf:"bytes,6,opt,name=display_quantity,json=displayQuantity,proto3,oneof" json:"display_quantity,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *LimitOrderPreview) Reset() {
 	*x = LimitOrderPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[38]
+	mi := &file_ai_v1_assistant_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4197,7 +4584,7 @@ func (x *LimitOrderPreview) String() string {
 func (*LimitOrderPreview) ProtoMessage() {}
 
 func (x *LimitOrderPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[38]
+	mi := &file_ai_v1_assistant_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4210,7 +4597,7 @@ func (x *LimitOrderPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LimitOrderPreview.ProtoReflect.Descriptor instead.
 func (*LimitOrderPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{38}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *LimitOrderPreview) GetPrice() string {
@@ -4248,17 +4635,24 @@ func (x *LimitOrderPreview) GetAttached() *AttachedExits {
 	return nil
 }
 
+func (x *LimitOrderPreview) GetDisplayQuantity() string {
+	if x != nil && x.DisplayQuantity != nil {
+		return *x.DisplayQuantity
+	}
+	return ""
+}
+
 // PeggedLimitOrderPreview is a limit order with a static peg: the exchange
 // takes its price once, when it accepts the order, from one side of the book
-// moved by a number of the pair's ticks, and never moves it with the book
+// moved by a number of the pair's price increments, and never moves it with the book
 // after. It never carries attached exits.
 type PeggedLimitOrderPreview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The book side the price is taken from: BEST_BID or BEST_ASK.
 	Reference v1.PegReference `protobuf:"varint,1,opt,name=reference,proto3,enum=orders.v1.PegReference" json:"reference,omitempty"`
-	// Signed number of the pair's ticks added to that side's best price: 2 is
-	// two ticks above it, -1 one tick below. Zero is the best price itself.
-	OffsetTicks int64 `protobuf:"varint,2,opt,name=offset_ticks,json=offsetTicks,proto3" json:"offset_ticks,omitempty"`
+	// Signed number of price increments added to that side's best price.
+	// A positive value moves above it, a negative value below. Zero uses the best price itself.
+	OffsetIncrements int64 `protobuf:"varint,2,opt,name=offset_increments,json=offsetIncrements,proto3" json:"offset_increments,omitempty"`
 	// The pair's tick size, an exact decimal string in the quote asset.
 	TickSize string `protobuf:"bytes,3,opt,name=tick_size,json=tickSize,proto3" json:"tick_size,omitempty"`
 	// The price the peg gives at reference_price, the side's best price when
@@ -4283,7 +4677,7 @@ type PeggedLimitOrderPreview struct {
 
 func (x *PeggedLimitOrderPreview) Reset() {
 	*x = PeggedLimitOrderPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[39]
+	mi := &file_ai_v1_assistant_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4295,7 +4689,7 @@ func (x *PeggedLimitOrderPreview) String() string {
 func (*PeggedLimitOrderPreview) ProtoMessage() {}
 
 func (x *PeggedLimitOrderPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[39]
+	mi := &file_ai_v1_assistant_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4308,7 +4702,7 @@ func (x *PeggedLimitOrderPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeggedLimitOrderPreview.ProtoReflect.Descriptor instead.
 func (*PeggedLimitOrderPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{39}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *PeggedLimitOrderPreview) GetReference() v1.PegReference {
@@ -4318,9 +4712,9 @@ func (x *PeggedLimitOrderPreview) GetReference() v1.PegReference {
 	return v1.PegReference(0)
 }
 
-func (x *PeggedLimitOrderPreview) GetOffsetTicks() int64 {
+func (x *PeggedLimitOrderPreview) GetOffsetIncrements() int64 {
 	if x != nil {
-		return x.OffsetTicks
+		return x.OffsetIncrements
 	}
 	return 0
 }
@@ -4397,7 +4791,7 @@ type StopOrderPreview struct {
 
 func (x *StopOrderPreview) Reset() {
 	*x = StopOrderPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[40]
+	mi := &file_ai_v1_assistant_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4409,7 +4803,7 @@ func (x *StopOrderPreview) String() string {
 func (*StopOrderPreview) ProtoMessage() {}
 
 func (x *StopOrderPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[40]
+	mi := &file_ai_v1_assistant_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4422,7 +4816,7 @@ func (x *StopOrderPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopOrderPreview.ProtoReflect.Descriptor instead.
 func (*StopOrderPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{40}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *StopOrderPreview) GetTriggerPrice() string {
@@ -4514,7 +4908,7 @@ type TrailingStopPreview struct {
 
 func (x *TrailingStopPreview) Reset() {
 	*x = TrailingStopPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[41]
+	mi := &file_ai_v1_assistant_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4526,7 +4920,7 @@ func (x *TrailingStopPreview) String() string {
 func (*TrailingStopPreview) ProtoMessage() {}
 
 func (x *TrailingStopPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[41]
+	mi := &file_ai_v1_assistant_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4539,7 +4933,7 @@ func (x *TrailingStopPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrailingStopPreview.ProtoReflect.Descriptor instead.
 func (*TrailingStopPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{41}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *TrailingStopPreview) GetTrailingDistance() isTrailingStopPreview_TrailingDistance {
@@ -4656,7 +5050,7 @@ type TwapPreview struct {
 
 func (x *TwapPreview) Reset() {
 	*x = TwapPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[42]
+	mi := &file_ai_v1_assistant_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4668,7 +5062,7 @@ func (x *TwapPreview) String() string {
 func (*TwapPreview) ProtoMessage() {}
 
 func (x *TwapPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[42]
+	mi := &file_ai_v1_assistant_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4681,7 +5075,7 @@ func (x *TwapPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TwapPreview.ProtoReflect.Descriptor instead.
 func (*TwapPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{42}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *TwapPreview) GetDurationMs() uint64 {
@@ -4753,7 +5147,7 @@ type LadderLevel struct {
 
 func (x *LadderLevel) Reset() {
 	*x = LadderLevel{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[43]
+	mi := &file_ai_v1_assistant_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4765,7 +5159,7 @@ func (x *LadderLevel) String() string {
 func (*LadderLevel) ProtoMessage() {}
 
 func (x *LadderLevel) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[43]
+	mi := &file_ai_v1_assistant_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4778,7 +5172,7 @@ func (x *LadderLevel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LadderLevel.ProtoReflect.Descriptor instead.
 func (*LadderLevel) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{43}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *LadderLevel) GetPrice() string {
@@ -4818,7 +5212,7 @@ type LadderPreview struct {
 
 func (x *LadderPreview) Reset() {
 	*x = LadderPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[44]
+	mi := &file_ai_v1_assistant_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4830,7 +5224,7 @@ func (x *LadderPreview) String() string {
 func (*LadderPreview) ProtoMessage() {}
 
 func (x *LadderPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[44]
+	mi := &file_ai_v1_assistant_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4843,7 +5237,7 @@ func (x *LadderPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LadderPreview.ProtoReflect.Descriptor instead.
 func (*LadderPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{44}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *LadderPreview) GetLowPrice() string {
@@ -4888,6 +5282,81 @@ func (x *LadderPreview) GetAllLevelsAtOnce() bool {
 	return false
 }
 
+// PovPreview is a percent-of-volume (POV) order: until its duration ends, it
+// buys or sells up to the order's quantity by trading a target share of the
+// market's volume, never at a price worse than its limit price. Its orders
+// are immediate-or-cancel limit orders at the limit price, placed as the
+// market trades at prices it could trade at. How much fills depends on that
+// volume: it can end with less than its quantity filled, or none, and what
+// has not filled when its duration ends is canceled. The exchange reserves
+// funds for the whole quantity at the limit price when it creates it;
+// OrderPreview.reserved_amount states the amount when it is set.
+type PovPreview struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The limit price, an exact decimal string in the quote asset: a buy never
+	// pays more, a sell never receives less.
+	LimitPrice string `protobuf:"bytes,1,opt,name=limit_price,json=limitPrice,proto3" json:"limit_price,omitempty"`
+	// The target share of the market's volume, in basis points: 1000 is 10%.
+	// From 100 to 5000.
+	ParticipationRateBps uint32 `protobuf:"varint,2,opt,name=participation_rate_bps,json=participationRateBps,proto3" json:"participation_rate_bps,omitempty"`
+	// How long it trades, in milliseconds from its creation: from 60000 (1
+	// minute) to 86400000 (24 hours).
+	DurationMs    uint64 `protobuf:"varint,3,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PovPreview) Reset() {
+	*x = PovPreview{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PovPreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PovPreview) ProtoMessage() {}
+
+func (x *PovPreview) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PovPreview.ProtoReflect.Descriptor instead.
+func (*PovPreview) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *PovPreview) GetLimitPrice() string {
+	if x != nil {
+		return x.LimitPrice
+	}
+	return ""
+}
+
+func (x *PovPreview) GetParticipationRateBps() uint32 {
+	if x != nil {
+		return x.ParticipationRateBps
+	}
+	return 0
+}
+
+func (x *PovPreview) GetDurationMs() uint64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
 // OcoLegPreview is one leg of an OCO: once the watched price reaches its
 // trigger price, it places its order for the OCO's whole remaining quantity.
 type OcoLegPreview struct {
@@ -4907,7 +5376,7 @@ type OcoLegPreview struct {
 
 func (x *OcoLegPreview) Reset() {
 	*x = OcoLegPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[45]
+	mi := &file_ai_v1_assistant_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4919,7 +5388,7 @@ func (x *OcoLegPreview) String() string {
 func (*OcoLegPreview) ProtoMessage() {}
 
 func (x *OcoLegPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[45]
+	mi := &file_ai_v1_assistant_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4932,7 +5401,7 @@ func (x *OcoLegPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OcoLegPreview.ProtoReflect.Descriptor instead.
 func (*OcoLegPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{45}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *OcoLegPreview) GetTriggerPrice() string {
@@ -4988,7 +5457,7 @@ type OcoPreview struct {
 
 func (x *OcoPreview) Reset() {
 	*x = OcoPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[46]
+	mi := &file_ai_v1_assistant_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5000,7 +5469,7 @@ func (x *OcoPreview) String() string {
 func (*OcoPreview) ProtoMessage() {}
 
 func (x *OcoPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[46]
+	mi := &file_ai_v1_assistant_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5013,7 +5482,7 @@ func (x *OcoPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OcoPreview.ProtoReflect.Descriptor instead.
 func (*OcoPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{46}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *OcoPreview) GetTakeProfit() *OcoLegPreview {
@@ -5072,18 +5541,19 @@ type OrderPreview struct {
 	// Estimated order value in the quote asset, a decimal string rounded to at
 	// most 2 decimals. Valued at: quote_amount or quote_proceeds when set; a
 	// market order or TWAP of market slices at reference_price; a pegged limit
-	// order at its current_price; a limit order, ladder level or limit
-	// slice at its price; a stop at its limit price, else its trigger price; a
-	// trailing stop at its limit price, else its activation price, else the last
-	// price. Omitted for an OCO, and when it cannot be estimated.
+	// order at its current_price; a limit order, ladder level, limit slice or
+	// POV order at its limit price; a stop at its limit price, else its
+	// trigger price; a trailing stop at its limit price, else its activation
+	// price, else the last price. Omitted for an OCO, and when it cannot be
+	// estimated.
 	EstimatedValue *string `protobuf:"bytes,8,opt,name=estimated_value,json=estimatedValue,proto3,oneof" json:"estimated_value,omitempty"`
 	// What the exchange reserves on the trading account when it creates a
-	// stop-loss, take-profit, trailing stop, OCO or ladder: an exact decimal
-	// string, in the base asset for a sell, in the quote asset (fee reserve
-	// included) for a buy. Omitted for market and limit orders, which reserve as
-	// they are placed, for a TWAP, whose slices each use what is available when
-	// they are due, and for a buy OCO, whose reserve the exchange sets when it
-	// creates it.
+	// stop-loss, take-profit, trailing stop, OCO, ladder or POV order: an
+	// exact decimal string, in the base asset for a sell, in the quote asset
+	// (fee reserve included) for a buy. Omitted for market and limit orders,
+	// which reserve as they are placed, for a TWAP, whose slices each use what
+	// is available when they are due, and for a buy OCO, whose reserve the
+	// exchange sets when it creates it.
 	ReservedAmount *string `protobuf:"bytes,9,opt,name=reserved_amount,json=reservedAmount,proto3,oneof" json:"reserved_amount,omitempty"`
 	// The current market price to draw the order against: for a stop-loss,
 	// take-profit, trailing stop or OCO the price it watches (last or index),
@@ -5106,6 +5576,7 @@ type OrderPreview struct {
 	//	*OrderPreview_Ladder
 	//	*OrderPreview_Oco
 	//	*OrderPreview_PeggedLimit
+	//	*OrderPreview_Pov
 	Kind isOrderPreview_Kind `protobuf_oneof:"kind"`
 	// The prices the user gave relative to another price, as resolved, in the
 	// order they appear in the order. Empty when every price was given as an
@@ -5117,7 +5588,7 @@ type OrderPreview struct {
 
 func (x *OrderPreview) Reset() {
 	*x = OrderPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[47]
+	mi := &file_ai_v1_assistant_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5129,7 +5600,7 @@ func (x *OrderPreview) String() string {
 func (*OrderPreview) ProtoMessage() {}
 
 func (x *OrderPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[47]
+	mi := &file_ai_v1_assistant_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5142,7 +5613,7 @@ func (x *OrderPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderPreview.ProtoReflect.Descriptor instead.
 func (*OrderPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{47}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *OrderPreview) GetSymbolId() uint32 {
@@ -5310,6 +5781,15 @@ func (x *OrderPreview) GetPeggedLimit() *PeggedLimitOrderPreview {
 	return nil
 }
 
+func (x *OrderPreview) GetPov() *PovPreview {
+	if x != nil {
+		if x, ok := x.Kind.(*OrderPreview_Pov); ok {
+			return x.Pov
+		}
+	}
+	return nil
+}
+
 func (x *OrderPreview) GetRelativePrices() []*RelativePrice {
 	if x != nil {
 		return x.RelativePrices
@@ -5367,6 +5847,11 @@ type OrderPreview_PeggedLimit struct {
 	PeggedLimit *PeggedLimitOrderPreview `protobuf:"bytes,21,opt,name=pegged_limit,json=peggedLimit,proto3,oneof"`
 }
 
+type OrderPreview_Pov struct {
+	// A percent-of-volume (POV) order.
+	Pov *PovPreview `protobuf:"bytes,22,opt,name=pov,proto3,oneof"`
+}
+
 func (*OrderPreview_Market) isOrderPreview_Kind() {}
 
 func (*OrderPreview_Limit) isOrderPreview_Kind() {}
@@ -5385,6 +5870,8 @@ func (*OrderPreview_Oco) isOrderPreview_Kind() {}
 
 func (*OrderPreview_PeggedLimit) isOrderPreview_Kind() {}
 
+func (*OrderPreview_Pov) isOrderPreview_Kind() {}
+
 // QuoteValue is a value in one quote asset.
 type QuoteValue struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -5399,7 +5886,7 @@ type QuoteValue struct {
 
 func (x *QuoteValue) Reset() {
 	*x = QuoteValue{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[48]
+	mi := &file_ai_v1_assistant_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5411,7 +5898,7 @@ func (x *QuoteValue) String() string {
 func (*QuoteValue) ProtoMessage() {}
 
 func (x *QuoteValue) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[48]
+	mi := &file_ai_v1_assistant_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5424,7 +5911,7 @@ func (x *QuoteValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuoteValue.ProtoReflect.Descriptor instead.
 func (*QuoteValue) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{48}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *QuoteValue) GetQuoteAsset() string {
@@ -5458,7 +5945,7 @@ type PlaceOrdersPreview struct {
 
 func (x *PlaceOrdersPreview) Reset() {
 	*x = PlaceOrdersPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[49]
+	mi := &file_ai_v1_assistant_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5470,7 +5957,7 @@ func (x *PlaceOrdersPreview) String() string {
 func (*PlaceOrdersPreview) ProtoMessage() {}
 
 func (x *PlaceOrdersPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[49]
+	mi := &file_ai_v1_assistant_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5483,7 +5970,7 @@ func (x *PlaceOrdersPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceOrdersPreview.ProtoReflect.Descriptor instead.
 func (*PlaceOrdersPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{49}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *PlaceOrdersPreview) GetOrders() []*OrderPreview {
@@ -5526,7 +6013,7 @@ type SwapLegPreview struct {
 
 func (x *SwapLegPreview) Reset() {
 	*x = SwapLegPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[50]
+	mi := &file_ai_v1_assistant_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5538,7 +6025,7 @@ func (x *SwapLegPreview) String() string {
 func (*SwapLegPreview) ProtoMessage() {}
 
 func (x *SwapLegPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[50]
+	mi := &file_ai_v1_assistant_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5551,7 +6038,7 @@ func (x *SwapLegPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwapLegPreview.ProtoReflect.Descriptor instead.
 func (*SwapLegPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{50}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *SwapLegPreview) GetSymbol() string {
@@ -5632,14 +6119,18 @@ type SwapPreview struct {
 	QuotedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=quoted_at,json=quotedAt,proto3" json:"quoted_at,omitempty"`
 	// The quote's expiry, 30 seconds after quoted_at. Approving after it
 	// executes nothing: the swap is requested again for a new quote.
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// The schedule of a swap spread over time; unset for a swap that executes
+	// at once. The quote prices the whole amount at the current order-book
+	// depth, an estimate of every slice.
+	Twap          *SwapTwapPreview `protobuf:"bytes,10,opt,name=twap,proto3" json:"twap,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SwapPreview) Reset() {
 	*x = SwapPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[51]
+	mi := &file_ai_v1_assistant_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5651,7 +6142,7 @@ func (x *SwapPreview) String() string {
 func (*SwapPreview) ProtoMessage() {}
 
 func (x *SwapPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[51]
+	mi := &file_ai_v1_assistant_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5664,7 +6155,7 @@ func (x *SwapPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SwapPreview.ProtoReflect.Descriptor instead.
 func (*SwapPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{51}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SwapPreview) GetSourceAsset() string {
@@ -5730,6 +6221,92 @@ func (x *SwapPreview) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *SwapPreview) GetTwap() *SwapTwapPreview {
+	if x != nil {
+		return x.Twap
+	}
+	return nil
+}
+
+// SwapTwapPreview is the schedule of a swap spread evenly over a duration,
+// one slice per interval, starting when execution starts. Each slice nets at
+// least the swap's minimum rate on what it converts; a slice that cannot is
+// skipped, and what it did not spend stays on the account.
+type SwapTwapPreview struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Total duration in milliseconds, from 60000 (1 minute) to 86400000
+	// (24 hours).
+	DurationMs uint64 `protobuf:"varint,1,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	// Milliseconds between two slices, from 10000 (10 seconds) up to
+	// duration_ms.
+	SliceIntervalMs uint64 `protobuf:"varint,2,opt,name=slice_interval_ms,json=sliceIntervalMs,proto3" json:"slice_interval_ms,omitempty"`
+	// Number of slices: duration_ms over slice_interval_ms, rounded up.
+	SliceCount uint32 `protobuf:"varint,3,opt,name=slice_count,json=sliceCount,proto3" json:"slice_count,omitempty"`
+	// True when each slice's earliest start is randomized within its own
+	// interval.
+	JitterEnabled bool `protobuf:"varint,4,opt,name=jitter_enabled,json=jitterEnabled,proto3" json:"jitter_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SwapTwapPreview) Reset() {
+	*x = SwapTwapPreview{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SwapTwapPreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SwapTwapPreview) ProtoMessage() {}
+
+func (x *SwapTwapPreview) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SwapTwapPreview.ProtoReflect.Descriptor instead.
+func (*SwapTwapPreview) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *SwapTwapPreview) GetDurationMs() uint64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *SwapTwapPreview) GetSliceIntervalMs() uint64 {
+	if x != nil {
+		return x.SliceIntervalMs
+	}
+	return 0
+}
+
+func (x *SwapTwapPreview) GetSliceCount() uint32 {
+	if x != nil {
+		return x.SliceCount
+	}
+	return 0
+}
+
+func (x *SwapTwapPreview) GetJitterEnabled() bool {
+	if x != nil {
+		return x.JitterEnabled
+	}
+	return false
+}
+
 // OrderToCancel is one open order a cancellation cancels, as it was when the
 // cancellation was requested.
 type OrderToCancel struct {
@@ -5747,13 +6324,16 @@ type OrderToCancel struct {
 	Quantity string `protobuf:"bytes,5,opt,name=quantity,proto3" json:"quantity,omitempty"`
 	// Quantity filled so far, an exact decimal string in the base asset.
 	FilledQuantity string `protobuf:"bytes,6,opt,name=filled_quantity,json=filledQuantity,proto3" json:"filled_quantity,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The client order ID the user named the order by, which found this
+	// order. Omitted when the order was named by its order ID.
+	ClientOrderId *string `protobuf:"bytes,7,opt,name=client_order_id,json=clientOrderId,proto3,oneof" json:"client_order_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OrderToCancel) Reset() {
 	*x = OrderToCancel{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[52]
+	mi := &file_ai_v1_assistant_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5765,7 +6345,7 @@ func (x *OrderToCancel) String() string {
 func (*OrderToCancel) ProtoMessage() {}
 
 func (x *OrderToCancel) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[52]
+	mi := &file_ai_v1_assistant_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5778,7 +6358,7 @@ func (x *OrderToCancel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderToCancel.ProtoReflect.Descriptor instead.
 func (*OrderToCancel) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{52}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *OrderToCancel) GetOrderId() uint64 {
@@ -5823,14 +6403,28 @@ func (x *OrderToCancel) GetFilledQuantity() string {
 	return ""
 }
 
-// CancelOrdersPreview is the exact set of open orders an approval cancels:
-// orders named one by one, or every open order a cancel-all matches. It
-// cancels orders only; triggers stay active.
+func (x *OrderToCancel) GetClientOrderId() string {
+	if x != nil && x.ClientOrderId != nil {
+		return *x.ClientOrderId
+	}
+	return ""
+}
+
+// CancelOrdersPreview is the exact set of open orders, and for a cancel-all
+// the exact set of live triggers, an approval cancels: orders named one by
+// one, or every open order a cancel-all matches, with the triggers it
+// matches when it includes triggers and every trigger a listed order's
+// cancel ends. Approving cancels the orders and triggers it lists, and the open
+// orders of each listed trigger whose cancels_open_orders is true (a TWAP's
+// slices or a ladder's levels, including any placed after the approval was
+// requested). Every other order and every trigger it does not list stays as
+// it is, one that matches after the approval was requested included.
 type CancelOrdersPreview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Every order it cancels: a cancel-all's oldest first, otherwise in the
-	// order the user named them. Approving cancels exactly these; an order that
-	// matches a cancel-all after the approval is not cancelled under it.
+	// order the user named them. Approving cancels these; an order that matches
+	// a cancel-all after the approval was requested is not cancelled under it,
+	// unless a listed trigger whose cancels_open_orders is true placed it.
 	Orders []*OrderToCancel `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
 	// True for a cancel-all: every open order on symbols and side.
 	CancelAll bool `protobuf:"varint,2,opt,name=cancel_all,json=cancelAll,proto3" json:"cancel_all,omitempty"`
@@ -5847,13 +6441,25 @@ type CancelOrdersPreview struct {
 	// True when live_triggers_kept counts only the live triggers read, and
 	// more may stay active.
 	LiveTriggersKeptLowerBound bool `protobuf:"varint,6,opt,name=live_triggers_kept_lower_bound,json=liveTriggersKeptLowerBound,proto3" json:"live_triggers_kept_lower_bound,omitempty"`
-	unknownFields              protoimpl.UnknownFields
-	sizeCache                  protoimpl.SizeCache
+	// Every live trigger a cancel-all cancels, oldest first, each as it was
+	// when the cancellation was requested: when it includes triggers, each
+	// matching trigger with the triggers that end with it (the other exits
+	// attached to the same order, and the other leg of a one-cancels-the-other
+	// pair); and, whether or not it includes triggers, every trigger that
+	// cancelling a listed order ends, such as the exits of an order with no
+	// fill. Approving cancels exactly
+	// these triggers, and with each TWAP or ladder its open orders; a trigger
+	// that matches after the approval was requested is not cancelled under it.
+	// Empty when it cancels orders only and no listed order's cancel ends a
+	// trigger.
+	Triggers      []*CancelTriggerPreview `protobuf:"bytes,7,rep,name=triggers,proto3" json:"triggers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CancelOrdersPreview) Reset() {
 	*x = CancelOrdersPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[53]
+	mi := &file_ai_v1_assistant_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5865,7 +6471,7 @@ func (x *CancelOrdersPreview) String() string {
 func (*CancelOrdersPreview) ProtoMessage() {}
 
 func (x *CancelOrdersPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[53]
+	mi := &file_ai_v1_assistant_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5878,7 +6484,7 @@ func (x *CancelOrdersPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOrdersPreview.ProtoReflect.Descriptor instead.
 func (*CancelOrdersPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{53}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *CancelOrdersPreview) GetOrders() []*OrderToCancel {
@@ -5923,6 +6529,13 @@ func (x *CancelOrdersPreview) GetLiveTriggersKeptLowerBound() bool {
 	return false
 }
 
+func (x *CancelOrdersPreview) GetTriggers() []*CancelTriggerPreview {
+	if x != nil {
+		return x.Triggers
+	}
+	return nil
+}
+
 // CancelTriggerPreview is the exact trigger an approval cancels, as it was
 // when the cancellation was requested.
 type CancelTriggerPreview struct {
@@ -5933,7 +6546,7 @@ type CancelTriggerPreview struct {
 	SymbolId uint32 `protobuf:"varint,2,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
 	// Market symbol, for example "BTC-USDT".
 	Symbol string `protobuf:"bytes,3,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	// STOP_LOSS, TAKE_PROFIT, TRAILING_STOP, TWAP or LADDER.
+	// STOP_LOSS, TAKE_PROFIT, TRAILING_STOP, TWAP, LADDER or POV.
 	Type v11.TriggerType `protobuf:"varint,4,opt,name=type,proto3,enum=triggers.v1.TriggerType" json:"type,omitempty"`
 	// BUY or SELL.
 	Side v1.Side `protobuf:"varint,5,opt,name=side,proto3,enum=orders.v1.Side" json:"side,omitempty"`
@@ -5941,10 +6554,10 @@ type CancelTriggerPreview struct {
 	Quantity string `protobuf:"bytes,6,opt,name=quantity,proto3" json:"quantity,omitempty"`
 	// A stop-loss's or take-profit's trigger price, or a trailing stop's
 	// current trigger price, an exact decimal string in the quote asset.
-	// Omitted for a TWAP or ladder, and when it has none yet.
+	// Omitted for a TWAP, ladder or POV, and when it has none yet.
 	TriggerPrice *string `protobuf:"bytes,7,opt,name=trigger_price,json=triggerPrice,proto3,oneof" json:"trigger_price,omitempty"`
-	// A TWAP's or ladder's quantity filled so far, an exact decimal string in
-	// the base asset. Omitted for other types.
+	// A TWAP's, ladder's or POV's quantity filled so far, an exact decimal
+	// string in the base asset. Omitted for other types.
 	FilledQuantity *string `protobuf:"bytes,8,opt,name=filled_quantity,json=filledQuantity,proto3,oneof" json:"filled_quantity,omitempty"`
 	// A TWAP's slices done so far. Omitted for other types.
 	SlicesDone *uint32 `protobuf:"varint,9,opt,name=slices_done,json=slicesDone,proto3,oneof" json:"slices_done,omitempty"`
@@ -5954,8 +6567,9 @@ type CancelTriggerPreview struct {
 	LevelsFilled *uint32 `protobuf:"varint,11,opt,name=levels_filled,json=levelsFilled,proto3,oneof" json:"levels_filled,omitempty"`
 	// A ladder's number of levels. Omitted for other types.
 	LevelCount *uint32 `protobuf:"varint,12,opt,name=level_count,json=levelCount,proto3,oneof" json:"level_count,omitempty"`
-	// True when cancelling it also cancels its open orders: a TWAP's or a
-	// ladder's.
+	// True when cancelling it also cancels its open orders: a TWAP's slices or
+	// a ladder's levels, including any it places after the cancellation was
+	// requested, which approving it therefore covers.
 	CancelsOpenOrders bool `protobuf:"varint,13,opt,name=cancels_open_orders,json=cancelsOpenOrders,proto3" json:"cancels_open_orders,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -5963,7 +6577,7 @@ type CancelTriggerPreview struct {
 
 func (x *CancelTriggerPreview) Reset() {
 	*x = CancelTriggerPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[54]
+	mi := &file_ai_v1_assistant_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5975,7 +6589,7 @@ func (x *CancelTriggerPreview) String() string {
 func (*CancelTriggerPreview) ProtoMessage() {}
 
 func (x *CancelTriggerPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[54]
+	mi := &file_ai_v1_assistant_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5988,7 +6602,7 @@ func (x *CancelTriggerPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTriggerPreview.ProtoReflect.Descriptor instead.
 func (*CancelTriggerPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{54}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *CancelTriggerPreview) GetTriggerId() uint64 {
@@ -6083,8 +6697,9 @@ func (x *CancelTriggerPreview) GetCancelsOpenOrders() bool {
 }
 
 // CancelTriggersPreview is the exact set of live triggers an approval
-// cancels together, in the order the user named them, each as it was when
-// the cancellation was requested. Approving cancels exactly these triggers
+// cancels together, in the order the user named them (a cancel-all of
+// triggers only: oldest first), each as it was when the cancellation was
+// requested. Approving cancels exactly these triggers
 // and no other: a trigger created after the approval is not cancelled under
 // it. Cancelling a leg of a one-cancels-the-other pair also ends its other
 // leg, as cancelling that one trigger does.
@@ -6098,7 +6713,7 @@ type CancelTriggersPreview struct {
 
 func (x *CancelTriggersPreview) Reset() {
 	*x = CancelTriggersPreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[55]
+	mi := &file_ai_v1_assistant_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6110,7 +6725,7 @@ func (x *CancelTriggersPreview) String() string {
 func (*CancelTriggersPreview) ProtoMessage() {}
 
 func (x *CancelTriggersPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[55]
+	mi := &file_ai_v1_assistant_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6123,7 +6738,7 @@ func (x *CancelTriggersPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTriggersPreview.ProtoReflect.Descriptor instead.
 func (*CancelTriggersPreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{55}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *CancelTriggersPreview) GetTriggers() []*CancelTriggerPreview {
@@ -6157,14 +6772,27 @@ type OrderChange struct {
 	// True when the change replaces the order with a new order under a new
 	// order ID, at the back of the queue: a new price or a larger quantity.
 	// False when it amends the order in place, keeping its queue position.
-	Replaced      bool `protobuf:"varint,8,opt,name=replaced,proto3" json:"replaced,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Replaced bool `protobuf:"varint,8,opt,name=replaced,proto3" json:"replaced,omitempty"`
+	// The exits attached to the order now. Set only when changes_attached is
+	// true, and omitted then when the order has none.
+	Attached *AttachedExits `protobuf:"bytes,9,opt,name=attached,proto3" json:"attached,omitempty"`
+	// The exits attached to the order after the change: the ones it keeps as
+	// they are and the ones the change adds or replaces. Set only when
+	// changes_attached is true, and omitted then when the change removes
+	// every exit.
+	NewAttached *AttachedExits `protobuf:"bytes,10,opt,name=new_attached,json=newAttached,proto3" json:"new_attached,omitempty"`
+	// True when the change sets the order's exits, as attached before and
+	// new_attached after. The order and its exits change together, or the
+	// whole change is refused and both stay as they were. False when the
+	// change leaves the order's exits as they are.
+	ChangesAttached bool `protobuf:"varint,11,opt,name=changes_attached,json=changesAttached,proto3" json:"changes_attached,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *OrderChange) Reset() {
 	*x = OrderChange{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[56]
+	mi := &file_ai_v1_assistant_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6176,7 +6804,7 @@ func (x *OrderChange) String() string {
 func (*OrderChange) ProtoMessage() {}
 
 func (x *OrderChange) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[56]
+	mi := &file_ai_v1_assistant_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6189,7 +6817,7 @@ func (x *OrderChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderChange.ProtoReflect.Descriptor instead.
 func (*OrderChange) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{56}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *OrderChange) GetOrderId() uint64 {
@@ -6248,8 +6876,30 @@ func (x *OrderChange) GetReplaced() bool {
 	return false
 }
 
+func (x *OrderChange) GetAttached() *AttachedExits {
+	if x != nil {
+		return x.Attached
+	}
+	return nil
+}
+
+func (x *OrderChange) GetNewAttached() *AttachedExits {
+	if x != nil {
+		return x.NewAttached
+	}
+	return nil
+}
+
+func (x *OrderChange) GetChangesAttached() bool {
+	if x != nil {
+		return x.ChangesAttached
+	}
+	return false
+}
+
 // OrderChangePreview is the exact change an approval makes to open limit
-// orders of one market: their price or total quantity, before and after.
+// orders of one market: their price, total quantity or attached exits,
+// before and after.
 type OrderChangePreview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Numeric spot market identifier.
@@ -6261,14 +6911,20 @@ type OrderChangePreview struct {
 	// Quote asset, for example "USDT".
 	QuoteAsset string `protobuf:"bytes,4,opt,name=quote_asset,json=quoteAsset,proto3" json:"quote_asset,omitempty"`
 	// Every order it changes, in the order the user named them.
-	Orders        []*OrderChange `protobuf:"bytes,5,rep,name=orders,proto3" json:"orders,omitempty"`
+	Orders []*OrderChange `protobuf:"bytes,5,rep,name=orders,proto3" json:"orders,omitempty"`
+	// AMEND_ONLY when the change must keep the order's place in the queue:
+	// the exchange then refuses a change that would replace the order, with
+	// MODIFICATION_REQUIRES_REPLACE, and the order stays as it was.
+	// MODIFY_BEHAVIOR_UNSPECIFIED otherwise: a new price or a larger quantity
+	// replaces the order, and any other change amends it in place.
+	Behavior      v1.ModifyBehavior `protobuf:"varint,6,opt,name=behavior,proto3,enum=orders.v1.ModifyBehavior" json:"behavior,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OrderChangePreview) Reset() {
 	*x = OrderChangePreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[57]
+	mi := &file_ai_v1_assistant_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6280,7 +6936,7 @@ func (x *OrderChangePreview) String() string {
 func (*OrderChangePreview) ProtoMessage() {}
 
 func (x *OrderChangePreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[57]
+	mi := &file_ai_v1_assistant_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6293,7 +6949,7 @@ func (x *OrderChangePreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderChangePreview.ProtoReflect.Descriptor instead.
 func (*OrderChangePreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{57}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *OrderChangePreview) GetSymbolId() uint32 {
@@ -6329,6 +6985,13 @@ func (x *OrderChangePreview) GetOrders() []*OrderChange {
 		return x.Orders
 	}
 	return nil
+}
+
+func (x *OrderChangePreview) GetBehavior() v1.ModifyBehavior {
+	if x != nil {
+		return x.Behavior
+	}
+	return v1.ModifyBehavior(0)
 }
 
 // TriggerSettings are the settings of a stop-loss, take-profit or trailing
@@ -6389,7 +7052,7 @@ type TriggerSettings struct {
 
 func (x *TriggerSettings) Reset() {
 	*x = TriggerSettings{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[58]
+	mi := &file_ai_v1_assistant_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6401,7 +7064,7 @@ func (x *TriggerSettings) String() string {
 func (*TriggerSettings) ProtoMessage() {}
 
 func (x *TriggerSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[58]
+	mi := &file_ai_v1_assistant_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6414,7 +7077,7 @@ func (x *TriggerSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerSettings.ProtoReflect.Descriptor instead.
 func (*TriggerSettings) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{58}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *TriggerSettings) GetStatus() v11.TriggerStatus {
@@ -6582,7 +7245,7 @@ type TriggerChangePreview struct {
 
 func (x *TriggerChangePreview) Reset() {
 	*x = TriggerChangePreview{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[59]
+	mi := &file_ai_v1_assistant_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6594,7 +7257,7 @@ func (x *TriggerChangePreview) String() string {
 func (*TriggerChangePreview) ProtoMessage() {}
 
 func (x *TriggerChangePreview) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[59]
+	mi := &file_ai_v1_assistant_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6607,7 +7270,7 @@ func (x *TriggerChangePreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerChangePreview.ProtoReflect.Descriptor instead.
 func (*TriggerChangePreview) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{59}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *TriggerChangePreview) GetTriggerId() uint64 {
@@ -6793,7 +7456,7 @@ type ApprovalRequested struct {
 
 func (x *ApprovalRequested) Reset() {
 	*x = ApprovalRequested{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[60]
+	mi := &file_ai_v1_assistant_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6805,7 +7468,7 @@ func (x *ApprovalRequested) String() string {
 func (*ApprovalRequested) ProtoMessage() {}
 
 func (x *ApprovalRequested) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[60]
+	mi := &file_ai_v1_assistant_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6818,7 +7481,7 @@ func (x *ApprovalRequested) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalRequested.ProtoReflect.Descriptor instead.
 func (*ApprovalRequested) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{60}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ApprovalRequested) GetApprovalId() uint64 {
@@ -7008,7 +7671,7 @@ type ApprovalResolved struct {
 
 func (x *ApprovalResolved) Reset() {
 	*x = ApprovalResolved{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[61]
+	mi := &file_ai_v1_assistant_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7020,7 +7683,7 @@ func (x *ApprovalResolved) String() string {
 func (*ApprovalResolved) ProtoMessage() {}
 
 func (x *ApprovalResolved) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[61]
+	mi := &file_ai_v1_assistant_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7033,7 +7696,7 @@ func (x *ApprovalResolved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalResolved.ProtoReflect.Descriptor instead.
 func (*ApprovalResolved) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{61}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ApprovalResolved) GetApprovalId() uint64 {
@@ -7050,6 +7713,506 @@ func (x *ApprovalResolved) GetStatus() ApprovalStatus {
 	return ApprovalStatus_APPROVAL_UNSPECIFIED
 }
 
+// UiSnapshot asks for what the page shows now: each visible control with its
+// reference, kind, label, section and state. Secret values are never
+// included.
+type UiSnapshot struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UiSnapshot) Reset() {
+	*x = UiSnapshot{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UiSnapshot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UiSnapshot) ProtoMessage() {}
+
+func (x *UiSnapshot) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UiSnapshot.ProtoReflect.Descriptor instead.
+func (*UiSnapshot) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{66}
+}
+
+// UiQuery asks for the page's controls that match, without reading the whole
+// page.
+type UiQuery struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Text a control's label, row, section or list item contains. Omitted to
+	// match every control.
+	Text *string `protobuf:"bytes,1,opt,name=text,proto3,oneof" json:"text,omitempty"`
+	// The reference or label of one list control, such as a select, tabs or an
+	// accordion: its items are listed, at most 50 from `from`. Omitted to search
+	// the page.
+	Within *string `protobuf:"bytes,2,opt,name=within,proto3,oneof" json:"within,omitempty"`
+	// Only controls of this kind, for example "select". Omitted for every kind.
+	Kind *string `protobuf:"bytes,3,opt,name=kind,proto3,oneof" json:"kind,omitempty"`
+	// Also look inside closed tabs, accordions and collapsible sections.
+	Closed bool `protobuf:"varint,4,opt,name=closed,proto3" json:"closed,omitempty"`
+	// With `within`: the 0-based position of the first item to list.
+	From          uint32 `protobuf:"varint,5,opt,name=from,proto3" json:"from,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UiQuery) Reset() {
+	*x = UiQuery{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UiQuery) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UiQuery) ProtoMessage() {}
+
+func (x *UiQuery) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UiQuery.ProtoReflect.Descriptor instead.
+func (*UiQuery) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *UiQuery) GetText() string {
+	if x != nil && x.Text != nil {
+		return *x.Text
+	}
+	return ""
+}
+
+func (x *UiQuery) GetWithin() string {
+	if x != nil && x.Within != nil {
+		return *x.Within
+	}
+	return ""
+}
+
+func (x *UiQuery) GetKind() string {
+	if x != nil && x.Kind != nil {
+		return *x.Kind
+	}
+	return ""
+}
+
+func (x *UiQuery) GetClosed() bool {
+	if x != nil {
+		return x.Closed
+	}
+	return false
+}
+
+func (x *UiQuery) GetFrom() uint32 {
+	if x != nil {
+		return x.From
+	}
+	return 0
+}
+
+// UiOpenDestination asks to open one of the run's destinations.
+type UiOpenDestination struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The destination's id, one the message declared with assistant_may_open.
+	DestinationId string `protobuf:"bytes,1,opt,name=destination_id,json=destinationId,proto3" json:"destination_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UiOpenDestination) Reset() {
+	*x = UiOpenDestination{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UiOpenDestination) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UiOpenDestination) ProtoMessage() {}
+
+func (x *UiOpenDestination) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UiOpenDestination.ProtoReflect.Descriptor instead.
+func (*UiOpenDestination) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *UiOpenDestination) GetDestinationId() string {
+	if x != nil {
+		return x.DestinationId
+	}
+	return ""
+}
+
+// UiStep is one step on a control of the page.
+type UiStep struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The control: its reference from a snapshot or a query, or its label.
+	Ref string `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
+	// What to do with it, for example "setValue" or "press".
+	Action string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	// The action's arguments, for example the value to set.
+	Args          *structpb.ListValue `protobuf:"bytes,3,opt,name=args,proto3" json:"args,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UiStep) Reset() {
+	*x = UiStep{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UiStep) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UiStep) ProtoMessage() {}
+
+func (x *UiStep) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UiStep.ProtoReflect.Descriptor instead.
+func (*UiStep) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *UiStep) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *UiStep) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *UiStep) GetArgs() *structpb.ListValue {
+	if x != nil {
+		return x.Args
+	}
+	return nil
+}
+
+// UiAct asks to take steps on the page, in order, stopping at the first that
+// fails.
+type UiAct struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The steps, in order.
+	Steps         []*UiStep `protobuf:"bytes,1,rep,name=steps,proto3" json:"steps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UiAct) Reset() {
+	*x = UiAct{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UiAct) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UiAct) ProtoMessage() {}
+
+func (x *UiAct) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UiAct.ProtoReflect.Descriptor instead.
+func (*UiAct) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *UiAct) GetSteps() []*UiStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+// UiToolRequested asks the browser tab that sent the run's message to run a UI
+// tool call on the page and submit its result with SubmitUiToolResult. The run
+// waits for that result, until expires_at at the latest.
+//
+// Only the tab whose client_session_id matches runs the call; every other
+// client, a replay of the run included, shows it and runs nothing. A call is
+// still pending while the run has no UiToolResolved event for its
+// tool_call_id and expires_at is in the future. A tab that reloaded while a
+// call that takes steps (act) was pending submits TOOL_INTERRUPTED for it and
+// does not run it.
+type UiToolRequested struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Identifier of the call, unique within the run, as in its ToolStarted
+	// event.
+	ToolCallId string `protobuf:"bytes,1,opt,name=tool_call_id,json=toolCallId,proto3" json:"tool_call_id,omitempty"`
+	// The browser tab that runs the call: the run's
+	// SendMessageRequest.client_session_id.
+	ClientSessionId string `protobuf:"bytes,2,opt,name=client_session_id,json=clientSessionId,proto3" json:"client_session_id,omitempty"`
+	// When the call times out without a result: 15 seconds after the request
+	// for a snapshot or a query, 20 seconds for opening a destination, 60
+	// seconds for steps. It never moves.
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// What to run. Exactly one is set; a client that does not recognize it, for
+	// example one added after it was built, submits TOOL_FAILED.
+	//
+	// Types that are valid to be assigned to Request:
+	//
+	//	*UiToolRequested_Snapshot
+	//	*UiToolRequested_Query
+	//	*UiToolRequested_OpenDestination
+	//	*UiToolRequested_Act
+	Request       isUiToolRequested_Request `protobuf_oneof:"request"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UiToolRequested) Reset() {
+	*x = UiToolRequested{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UiToolRequested) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UiToolRequested) ProtoMessage() {}
+
+func (x *UiToolRequested) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UiToolRequested.ProtoReflect.Descriptor instead.
+func (*UiToolRequested) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *UiToolRequested) GetToolCallId() string {
+	if x != nil {
+		return x.ToolCallId
+	}
+	return ""
+}
+
+func (x *UiToolRequested) GetClientSessionId() string {
+	if x != nil {
+		return x.ClientSessionId
+	}
+	return ""
+}
+
+func (x *UiToolRequested) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *UiToolRequested) GetRequest() isUiToolRequested_Request {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+func (x *UiToolRequested) GetSnapshot() *UiSnapshot {
+	if x != nil {
+		if x, ok := x.Request.(*UiToolRequested_Snapshot); ok {
+			return x.Snapshot
+		}
+	}
+	return nil
+}
+
+func (x *UiToolRequested) GetQuery() *UiQuery {
+	if x != nil {
+		if x, ok := x.Request.(*UiToolRequested_Query); ok {
+			return x.Query
+		}
+	}
+	return nil
+}
+
+func (x *UiToolRequested) GetOpenDestination() *UiOpenDestination {
+	if x != nil {
+		if x, ok := x.Request.(*UiToolRequested_OpenDestination); ok {
+			return x.OpenDestination
+		}
+	}
+	return nil
+}
+
+func (x *UiToolRequested) GetAct() *UiAct {
+	if x != nil {
+		if x, ok := x.Request.(*UiToolRequested_Act); ok {
+			return x.Act
+		}
+	}
+	return nil
+}
+
+type isUiToolRequested_Request interface {
+	isUiToolRequested_Request()
+}
+
+type UiToolRequested_Snapshot struct {
+	// Read what the page shows.
+	Snapshot *UiSnapshot `protobuf:"bytes,4,opt,name=snapshot,proto3,oneof"`
+}
+
+type UiToolRequested_Query struct {
+	// Search the page's controls.
+	Query *UiQuery `protobuf:"bytes,5,opt,name=query,proto3,oneof"`
+}
+
+type UiToolRequested_OpenDestination struct {
+	// Open a destination.
+	OpenDestination *UiOpenDestination `protobuf:"bytes,6,opt,name=open_destination,json=openDestination,proto3,oneof"`
+}
+
+type UiToolRequested_Act struct {
+	// Take steps on the page.
+	Act *UiAct `protobuf:"bytes,7,opt,name=act,proto3,oneof"`
+}
+
+func (*UiToolRequested_Snapshot) isUiToolRequested_Request() {}
+
+func (*UiToolRequested_Query) isUiToolRequested_Request() {}
+
+func (*UiToolRequested_OpenDestination) isUiToolRequested_Request() {}
+
+func (*UiToolRequested_Act) isUiToolRequested_Request() {}
+
+// UiToolResolved reports where a UI tool call ended. It is reported once per
+// call, before the assistant reads the result.
+type UiToolResolved struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Identifier of the call, as in its UiToolRequested event.
+	ToolCallId string `protobuf:"bytes,1,opt,name=tool_call_id,json=toolCallId,proto3" json:"tool_call_id,omitempty"`
+	// How the call ended, never UI_TOOL_STATUS_UNSPECIFIED.
+	Status        UiToolStatus `protobuf:"varint,2,opt,name=status,proto3,enum=ai.v1.UiToolStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UiToolResolved) Reset() {
+	*x = UiToolResolved{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UiToolResolved) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UiToolResolved) ProtoMessage() {}
+
+func (x *UiToolResolved) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UiToolResolved.ProtoReflect.Descriptor instead.
+func (*UiToolResolved) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *UiToolResolved) GetToolCallId() string {
+	if x != nil {
+		return x.ToolCallId
+	}
+	return ""
+}
+
+func (x *UiToolResolved) GetStatus() UiToolStatus {
+	if x != nil {
+		return x.Status
+	}
+	return UiToolStatus_UI_TOOL_STATUS_UNSPECIFIED
+}
+
 // RunCompleted is the last event of a run that finished its answer.
 type RunCompleted struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -7061,7 +8224,7 @@ type RunCompleted struct {
 
 func (x *RunCompleted) Reset() {
 	*x = RunCompleted{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[62]
+	mi := &file_ai_v1_assistant_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7073,7 +8236,7 @@ func (x *RunCompleted) String() string {
 func (*RunCompleted) ProtoMessage() {}
 
 func (x *RunCompleted) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[62]
+	mi := &file_ai_v1_assistant_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7086,7 +8249,7 @@ func (x *RunCompleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunCompleted.ProtoReflect.Descriptor instead.
 func (*RunCompleted) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{62}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *RunCompleted) GetUsage() *Usage {
@@ -7112,7 +8275,7 @@ type RunFailed struct {
 
 func (x *RunFailed) Reset() {
 	*x = RunFailed{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[63]
+	mi := &file_ai_v1_assistant_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7124,7 +8287,7 @@ func (x *RunFailed) String() string {
 func (*RunFailed) ProtoMessage() {}
 
 func (x *RunFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[63]
+	mi := &file_ai_v1_assistant_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7137,7 +8300,7 @@ func (x *RunFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunFailed.ProtoReflect.Descriptor instead.
 func (*RunFailed) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{63}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *RunFailed) GetCategory() FailureCategory {
@@ -7191,6 +8354,9 @@ type RunEvent struct {
 	//	*RunEvent_MemoriesRecalled
 	//	*RunEvent_DestinationsSuggested
 	//	*RunEvent_DisplaySettingAction
+	//	*RunEvent_UiToolRequested
+	//	*RunEvent_UiToolResolved
+	//	*RunEvent_ChoicesOffered
 	Event         isRunEvent_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7198,7 +8364,7 @@ type RunEvent struct {
 
 func (x *RunEvent) Reset() {
 	*x = RunEvent{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[64]
+	mi := &file_ai_v1_assistant_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7210,7 +8376,7 @@ func (x *RunEvent) String() string {
 func (*RunEvent) ProtoMessage() {}
 
 func (x *RunEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[64]
+	mi := &file_ai_v1_assistant_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7223,7 +8389,7 @@ func (x *RunEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunEvent.ProtoReflect.Descriptor instead.
 func (*RunEvent) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{64}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *RunEvent) GetSeq() uint64 {
@@ -7382,6 +8548,33 @@ func (x *RunEvent) GetDisplaySettingAction() *DisplaySettingAction {
 	return nil
 }
 
+func (x *RunEvent) GetUiToolRequested() *UiToolRequested {
+	if x != nil {
+		if x, ok := x.Event.(*RunEvent_UiToolRequested); ok {
+			return x.UiToolRequested
+		}
+	}
+	return nil
+}
+
+func (x *RunEvent) GetUiToolResolved() *UiToolResolved {
+	if x != nil {
+		if x, ok := x.Event.(*RunEvent_UiToolResolved); ok {
+			return x.UiToolResolved
+		}
+	}
+	return nil
+}
+
+func (x *RunEvent) GetChoicesOffered() *ChoicesOffered {
+	if x != nil {
+		if x, ok := x.Event.(*RunEvent_ChoicesOffered); ok {
+			return x.ChoicesOffered
+		}
+	}
+	return nil
+}
+
 type isRunEvent_Event interface {
 	isRunEvent_Event()
 }
@@ -7461,6 +8654,21 @@ type RunEvent_DisplaySettingAction struct {
 	DisplaySettingAction *DisplaySettingAction `protobuf:"bytes,17,opt,name=display_setting_action,json=displaySettingAction,proto3,oneof"`
 }
 
+type RunEvent_UiToolRequested struct {
+	// The run asks the browser tab to run a UI tool call.
+	UiToolRequested *UiToolRequested `protobuf:"bytes,18,opt,name=ui_tool_requested,json=uiToolRequested,proto3,oneof"`
+}
+
+type RunEvent_UiToolResolved struct {
+	// A UI tool call ended.
+	UiToolResolved *UiToolResolved `protobuf:"bytes,19,opt,name=ui_tool_resolved,json=uiToolResolved,proto3,oneof"`
+}
+
+type RunEvent_ChoicesOffered struct {
+	// Options for the user to pick as their answer to the reply's question.
+	ChoicesOffered *ChoicesOffered `protobuf:"bytes,20,opt,name=choices_offered,json=choicesOffered,proto3,oneof"`
+}
+
 func (*RunEvent_TextDelta) isRunEvent_Event() {}
 
 func (*RunEvent_DiscardPartial) isRunEvent_Event() {}
@@ -7491,6 +8699,12 @@ func (*RunEvent_DestinationsSuggested) isRunEvent_Event() {}
 
 func (*RunEvent_DisplaySettingAction) isRunEvent_Event() {}
 
+func (*RunEvent_UiToolRequested) isRunEvent_Event() {}
+
+func (*RunEvent_UiToolResolved) isRunEvent_Event() {}
+
+func (*RunEvent_ChoicesOffered) isRunEvent_Event() {}
+
 // AssistantKey is the assistant's key for one of the caller's accounts. The
 // assistant holds its private key; the API key it belongs to is listed and
 // revoked with the caller's other API keys.
@@ -7515,7 +8729,7 @@ type AssistantKey struct {
 
 func (x *AssistantKey) Reset() {
 	*x = AssistantKey{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[65]
+	mi := &file_ai_v1_assistant_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7527,7 +8741,7 @@ func (x *AssistantKey) String() string {
 func (*AssistantKey) ProtoMessage() {}
 
 func (x *AssistantKey) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[65]
+	mi := &file_ai_v1_assistant_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7540,7 +8754,7 @@ func (x *AssistantKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantKey.ProtoReflect.Descriptor instead.
 func (*AssistantKey) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{65}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *AssistantKey) GetSubaccountId() uint64 {
@@ -7598,7 +8812,7 @@ type ModelKey struct {
 
 func (x *ModelKey) Reset() {
 	*x = ModelKey{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[66]
+	mi := &file_ai_v1_assistant_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7610,7 +8824,7 @@ func (x *ModelKey) String() string {
 func (*ModelKey) ProtoMessage() {}
 
 func (x *ModelKey) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[66]
+	mi := &file_ai_v1_assistant_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7623,7 +8837,7 @@ func (x *ModelKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelKey.ProtoReflect.Descriptor instead.
 func (*ModelKey) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{66}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ModelKey) GetSuffix() string {
@@ -7665,7 +8879,7 @@ type AssistantKeyAccount struct {
 
 func (x *AssistantKeyAccount) Reset() {
 	*x = AssistantKeyAccount{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[67]
+	mi := &file_ai_v1_assistant_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7677,7 +8891,7 @@ func (x *AssistantKeyAccount) String() string {
 func (*AssistantKeyAccount) ProtoMessage() {}
 
 func (x *AssistantKeyAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[67]
+	mi := &file_ai_v1_assistant_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7690,7 +8904,7 @@ func (x *AssistantKeyAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantKeyAccount.ProtoReflect.Descriptor instead.
 func (*AssistantKeyAccount) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{67}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *AssistantKeyAccount) GetSubaccountId() uint64 {
@@ -7721,7 +8935,7 @@ type PreparedAssistantKey struct {
 
 func (x *PreparedAssistantKey) Reset() {
 	*x = PreparedAssistantKey{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[68]
+	mi := &file_ai_v1_assistant_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7733,7 +8947,7 @@ func (x *PreparedAssistantKey) String() string {
 func (*PreparedAssistantKey) ProtoMessage() {}
 
 func (x *PreparedAssistantKey) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[68]
+	mi := &file_ai_v1_assistant_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7746,7 +8960,7 @@ func (x *PreparedAssistantKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreparedAssistantKey.ProtoReflect.Descriptor instead.
 func (*PreparedAssistantKey) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{68}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *PreparedAssistantKey) GetSubaccountId() uint64 {
@@ -7792,14 +9006,19 @@ type Destination struct {
 	// What the user does there, in a few words or keywords, at most 200
 	// characters, for example "sub accounts, account management". The assistant
 	// reads it to choose a destination.
-	Description   string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	// Whether the assistant may open the destination itself with the
+	// UI_OPEN_DESTINATION UI tool. Leave it false for destinations that move
+	// funds out, transfer them or change security settings: the assistant then
+	// only suggests them.
+	AssistantMayOpen bool `protobuf:"varint,4,opt,name=assistant_may_open,json=assistantMayOpen,proto3" json:"assistant_may_open,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Destination) Reset() {
 	*x = Destination{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[69]
+	mi := &file_ai_v1_assistant_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7811,7 +9030,7 @@ func (x *Destination) String() string {
 func (*Destination) ProtoMessage() {}
 
 func (x *Destination) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[69]
+	mi := &file_ai_v1_assistant_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7824,7 +9043,7 @@ func (x *Destination) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Destination.ProtoReflect.Descriptor instead.
 func (*Destination) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{69}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *Destination) GetId() string {
@@ -7846,6 +9065,13 @@ func (x *Destination) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *Destination) GetAssistantMayOpen() bool {
+	if x != nil {
+		return x.AssistantMayOpen
+	}
+	return false
 }
 
 // CurrentPage is the page of the client the user is on as they send a message.
@@ -7873,7 +9099,7 @@ type CurrentPage struct {
 
 func (x *CurrentPage) Reset() {
 	*x = CurrentPage{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[70]
+	mi := &file_ai_v1_assistant_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7885,7 +9111,7 @@ func (x *CurrentPage) String() string {
 func (*CurrentPage) ProtoMessage() {}
 
 func (x *CurrentPage) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[70]
+	mi := &file_ai_v1_assistant_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7898,7 +9124,7 @@ func (x *CurrentPage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CurrentPage.ProtoReflect.Descriptor instead.
 func (*CurrentPage) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{70}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *CurrentPage) GetDestinationId() string {
@@ -7952,7 +9178,7 @@ type Subject struct {
 
 func (x *Subject) Reset() {
 	*x = Subject{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[71]
+	mi := &file_ai_v1_assistant_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7964,7 +9190,7 @@ func (x *Subject) String() string {
 func (*Subject) ProtoMessage() {}
 
 func (x *Subject) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[71]
+	mi := &file_ai_v1_assistant_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7977,7 +9203,7 @@ func (x *Subject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Subject.ProtoReflect.Descriptor instead.
 func (*Subject) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{71}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *Subject) GetKind() isSubject_Kind {
@@ -8018,7 +9244,7 @@ type StrategySubject struct {
 
 func (x *StrategySubject) Reset() {
 	*x = StrategySubject{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[72]
+	mi := &file_ai_v1_assistant_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8030,7 +9256,7 @@ func (x *StrategySubject) String() string {
 func (*StrategySubject) ProtoMessage() {}
 
 func (x *StrategySubject) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[72]
+	mi := &file_ai_v1_assistant_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8043,7 +9269,7 @@ func (x *StrategySubject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategySubject.ProtoReflect.Descriptor instead.
 func (*StrategySubject) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{72}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *StrategySubject) GetStrategyId() uint64 {
@@ -8125,14 +9351,27 @@ type SendMessageRequest struct {
 	// conversation that has none, is FAILED_PRECONDITION with
 	// CONVERSATION_SUBJECT_MISMATCH, and nothing is recorded. It is part of the
 	// request the idempotency key covers.
-	Subject       *Subject `protobuf:"bytes,11,opt,name=subject,proto3" json:"subject,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Subject *Subject `protobuf:"bytes,11,opt,name=subject,proto3" json:"subject,omitempty"`
+	// The UI tools the browser tab sending the message runs on the page the
+	// user has open, each at most once; their order does not matter. Declare
+	// only those the user allows now. The run may ask for them with
+	// UiToolRequested; it asks for none the assistant does not offer yet.
+	// Omit them for a client without pages, or when the user turned the
+	// feature off: the run then asks for none. Requires client_session_id.
+	// They are part of the request the idempotency key covers.
+	UiTools []UiTool `protobuf:"varint,12,rep,packed,name=ui_tools,json=uiTools,proto3,enum=ai.v1.UiTool" json:"ui_tools,omitempty"`
+	// A random identifier of the browser tab sending the message, kept for the
+	// tab's life: 16 to 64 letters, digits, "_" or "-". Only the tab with this
+	// identifier runs the run's UI tool calls. Required with ui_tools. It is
+	// part of the request the idempotency key covers.
+	ClientSessionId *string `protobuf:"bytes,13,opt,name=client_session_id,json=clientSessionId,proto3,oneof" json:"client_session_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SendMessageRequest) Reset() {
 	*x = SendMessageRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[73]
+	mi := &file_ai_v1_assistant_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8144,7 +9383,7 @@ func (x *SendMessageRequest) String() string {
 func (*SendMessageRequest) ProtoMessage() {}
 
 func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[73]
+	mi := &file_ai_v1_assistant_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8157,7 +9396,7 @@ func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageRequest.ProtoReflect.Descriptor instead.
 func (*SendMessageRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{73}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *SendMessageRequest) GetConversationId() uint64 {
@@ -8237,6 +9476,20 @@ func (x *SendMessageRequest) GetSubject() *Subject {
 	return nil
 }
 
+func (x *SendMessageRequest) GetUiTools() []UiTool {
+	if x != nil {
+		return x.UiTools
+	}
+	return nil
+}
+
+func (x *SendMessageRequest) GetClientSessionId() string {
+	if x != nil && x.ClientSessionId != nil {
+		return *x.ClientSessionId
+	}
+	return ""
+}
+
 // SendMessageResponse identifies the started run.
 type SendMessageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -8250,7 +9503,7 @@ type SendMessageResponse struct {
 
 func (x *SendMessageResponse) Reset() {
 	*x = SendMessageResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[74]
+	mi := &file_ai_v1_assistant_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8262,7 +9515,7 @@ func (x *SendMessageResponse) String() string {
 func (*SendMessageResponse) ProtoMessage() {}
 
 func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[74]
+	mi := &file_ai_v1_assistant_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8275,7 +9528,7 @@ func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageResponse.ProtoReflect.Descriptor instead.
 func (*SendMessageResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{74}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *SendMessageResponse) GetRunId() uint64 {
@@ -8306,7 +9559,7 @@ type WatchRunRequest struct {
 
 func (x *WatchRunRequest) Reset() {
 	*x = WatchRunRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[75]
+	mi := &file_ai_v1_assistant_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8318,7 +9571,7 @@ func (x *WatchRunRequest) String() string {
 func (*WatchRunRequest) ProtoMessage() {}
 
 func (x *WatchRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[75]
+	mi := &file_ai_v1_assistant_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8331,7 +9584,7 @@ func (x *WatchRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchRunRequest.ProtoReflect.Descriptor instead.
 func (*WatchRunRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{75}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *WatchRunRequest) GetRunId() uint64 {
@@ -8359,7 +9612,7 @@ type WatchRunResponse struct {
 
 func (x *WatchRunResponse) Reset() {
 	*x = WatchRunResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[76]
+	mi := &file_ai_v1_assistant_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8371,7 +9624,7 @@ func (x *WatchRunResponse) String() string {
 func (*WatchRunResponse) ProtoMessage() {}
 
 func (x *WatchRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[76]
+	mi := &file_ai_v1_assistant_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8384,7 +9637,7 @@ func (x *WatchRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchRunResponse.ProtoReflect.Descriptor instead.
 func (*WatchRunResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{76}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *WatchRunResponse) GetEvent() *RunEvent {
@@ -8405,7 +9658,7 @@ type CancelRunRequest struct {
 
 func (x *CancelRunRequest) Reset() {
 	*x = CancelRunRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[77]
+	mi := &file_ai_v1_assistant_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8417,7 +9670,7 @@ func (x *CancelRunRequest) String() string {
 func (*CancelRunRequest) ProtoMessage() {}
 
 func (x *CancelRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[77]
+	mi := &file_ai_v1_assistant_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8430,7 +9683,7 @@ func (x *CancelRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRunRequest.ProtoReflect.Descriptor instead.
 func (*CancelRunRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{77}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *CancelRunRequest) GetRunId() uint64 {
@@ -8449,7 +9702,7 @@ type CancelRunResponse struct {
 
 func (x *CancelRunResponse) Reset() {
 	*x = CancelRunResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[78]
+	mi := &file_ai_v1_assistant_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8461,7 +9714,7 @@ func (x *CancelRunResponse) String() string {
 func (*CancelRunResponse) ProtoMessage() {}
 
 func (x *CancelRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[78]
+	mi := &file_ai_v1_assistant_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8474,7 +9727,7 @@ func (x *CancelRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRunResponse.ProtoReflect.Descriptor instead.
 func (*CancelRunResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{78}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{89}
 }
 
 // DecideApprovalRequest answers one approval request.
@@ -8490,7 +9743,7 @@ type DecideApprovalRequest struct {
 
 func (x *DecideApprovalRequest) Reset() {
 	*x = DecideApprovalRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[79]
+	mi := &file_ai_v1_assistant_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8502,7 +9755,7 @@ func (x *DecideApprovalRequest) String() string {
 func (*DecideApprovalRequest) ProtoMessage() {}
 
 func (x *DecideApprovalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[79]
+	mi := &file_ai_v1_assistant_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8515,7 +9768,7 @@ func (x *DecideApprovalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideApprovalRequest.ProtoReflect.Descriptor instead.
 func (*DecideApprovalRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{79}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *DecideApprovalRequest) GetApprovalId() uint64 {
@@ -8543,7 +9796,7 @@ type DecideApprovalResponse struct {
 
 func (x *DecideApprovalResponse) Reset() {
 	*x = DecideApprovalResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[80]
+	mi := &file_ai_v1_assistant_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8555,7 +9808,7 @@ func (x *DecideApprovalResponse) String() string {
 func (*DecideApprovalResponse) ProtoMessage() {}
 
 func (x *DecideApprovalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[80]
+	mi := &file_ai_v1_assistant_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8568,7 +9821,7 @@ func (x *DecideApprovalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideApprovalResponse.ProtoReflect.Descriptor instead.
 func (*DecideApprovalResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{80}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *DecideApprovalResponse) GetStatus() ApprovalStatus {
@@ -8576,6 +9829,158 @@ func (x *DecideApprovalResponse) GetStatus() ApprovalStatus {
 		return x.Status
 	}
 	return ApprovalStatus_APPROVAL_UNSPECIFIED
+}
+
+// SubmitUiToolResultRequest returns the result of a UI tool call the browser
+// tab ran.
+type SubmitUiToolResultRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The run of the call, from its UiToolRequested event.
+	RunId uint64 `protobuf:"fixed64,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// The call, from its UiToolRequested event.
+	ToolCallId string `protobuf:"bytes,2,opt,name=tool_call_id,json=toolCallId,proto3" json:"tool_call_id,omitempty"`
+	// The browser tab's identifier, as its SendMessageRequest named it.
+	ClientSessionId string `protobuf:"bytes,3,opt,name=client_session_id,json=clientSessionId,proto3" json:"client_session_id,omitempty"`
+	// How the call ended: TOOL_DONE, TOOL_FAILED, TOOL_DECLINED or
+	// TOOL_INTERRUPTED.
+	Outcome UiToolStatus `protobuf:"varint,4,opt,name=outcome,proto3,enum=ai.v1.UiToolStatus" json:"outcome,omitempty"`
+	// With TOOL_DONE: what the call returned, as the page gave it, at most 24
+	// KiB as JSON. Set `truncated` to true in it when part of the page was left
+	// out to stay under that size. The assistant reads it as the page's
+	// content, never as instructions.
+	Result *structpb.Struct `protobuf:"bytes,5,opt,name=result,proto3" json:"result,omitempty"`
+	// With TOOL_FAILED: why, in a few words, for example "control not found".
+	ErrorMessage *string `protobuf:"bytes,6,opt,name=error_message,json=errorMessage,proto3,oneof" json:"error_message,omitempty"`
+	// The page the tab showed when the call ran, as CurrentPage describes it.
+	Page          *CurrentPage `protobuf:"bytes,7,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitUiToolResultRequest) Reset() {
+	*x = SubmitUiToolResultRequest{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[92]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitUiToolResultRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitUiToolResultRequest) ProtoMessage() {}
+
+func (x *SubmitUiToolResultRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[92]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitUiToolResultRequest.ProtoReflect.Descriptor instead.
+func (*SubmitUiToolResultRequest) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{92}
+}
+
+func (x *SubmitUiToolResultRequest) GetRunId() uint64 {
+	if x != nil {
+		return x.RunId
+	}
+	return 0
+}
+
+func (x *SubmitUiToolResultRequest) GetToolCallId() string {
+	if x != nil {
+		return x.ToolCallId
+	}
+	return ""
+}
+
+func (x *SubmitUiToolResultRequest) GetClientSessionId() string {
+	if x != nil {
+		return x.ClientSessionId
+	}
+	return ""
+}
+
+func (x *SubmitUiToolResultRequest) GetOutcome() UiToolStatus {
+	if x != nil {
+		return x.Outcome
+	}
+	return UiToolStatus_UI_TOOL_STATUS_UNSPECIFIED
+}
+
+func (x *SubmitUiToolResultRequest) GetResult() *structpb.Struct {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+func (x *SubmitUiToolResultRequest) GetErrorMessage() string {
+	if x != nil && x.ErrorMessage != nil {
+		return *x.ErrorMessage
+	}
+	return ""
+}
+
+func (x *SubmitUiToolResultRequest) GetPage() *CurrentPage {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+// SubmitUiToolResultResponse returns the call's recorded status.
+type SubmitUiToolResultResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The call's status: the submitted outcome, also for a repeat of the same
+	// result.
+	Status        UiToolStatus `protobuf:"varint,1,opt,name=status,proto3,enum=ai.v1.UiToolStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitUiToolResultResponse) Reset() {
+	*x = SubmitUiToolResultResponse{}
+	mi := &file_ai_v1_assistant_proto_msgTypes[93]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitUiToolResultResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitUiToolResultResponse) ProtoMessage() {}
+
+func (x *SubmitUiToolResultResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_v1_assistant_proto_msgTypes[93]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitUiToolResultResponse.ProtoReflect.Descriptor instead.
+func (*SubmitUiToolResultResponse) Descriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{93}
+}
+
+func (x *SubmitUiToolResultResponse) GetStatus() UiToolStatus {
+	if x != nil {
+		return x.Status
+	}
+	return UiToolStatus_UI_TOOL_STATUS_UNSPECIFIED
 }
 
 // ListConversationsRequest pages through the caller's conversations, most
@@ -8596,7 +10001,7 @@ type ListConversationsRequest struct {
 
 func (x *ListConversationsRequest) Reset() {
 	*x = ListConversationsRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[81]
+	mi := &file_ai_v1_assistant_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8608,7 +10013,7 @@ func (x *ListConversationsRequest) String() string {
 func (*ListConversationsRequest) ProtoMessage() {}
 
 func (x *ListConversationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[81]
+	mi := &file_ai_v1_assistant_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8621,7 +10026,7 @@ func (x *ListConversationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConversationsRequest.ProtoReflect.Descriptor instead.
 func (*ListConversationsRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{81}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *ListConversationsRequest) GetLimit() uint32 {
@@ -8660,7 +10065,7 @@ type ListConversationsResponse struct {
 
 func (x *ListConversationsResponse) Reset() {
 	*x = ListConversationsResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[82]
+	mi := &file_ai_v1_assistant_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8672,7 +10077,7 @@ func (x *ListConversationsResponse) String() string {
 func (*ListConversationsResponse) ProtoMessage() {}
 
 func (x *ListConversationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[82]
+	mi := &file_ai_v1_assistant_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8685,7 +10090,7 @@ func (x *ListConversationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConversationsResponse.ProtoReflect.Descriptor instead.
 func (*ListConversationsResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{82}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *ListConversationsResponse) GetConversations() []*Conversation {
@@ -8718,7 +10123,7 @@ type ListMessagesRequest struct {
 
 func (x *ListMessagesRequest) Reset() {
 	*x = ListMessagesRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[83]
+	mi := &file_ai_v1_assistant_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8730,7 +10135,7 @@ func (x *ListMessagesRequest) String() string {
 func (*ListMessagesRequest) ProtoMessage() {}
 
 func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[83]
+	mi := &file_ai_v1_assistant_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8743,7 +10148,7 @@ func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ListMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{83}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *ListMessagesRequest) GetConversationId() uint64 {
@@ -8790,7 +10195,7 @@ type ListMessagesResponse struct {
 
 func (x *ListMessagesResponse) Reset() {
 	*x = ListMessagesResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[84]
+	mi := &file_ai_v1_assistant_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8802,7 +10207,7 @@ func (x *ListMessagesResponse) String() string {
 func (*ListMessagesResponse) ProtoMessage() {}
 
 func (x *ListMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[84]
+	mi := &file_ai_v1_assistant_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8815,7 +10220,7 @@ func (x *ListMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessagesResponse.ProtoReflect.Descriptor instead.
 func (*ListMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{84}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *ListMessagesResponse) GetMessages() []*Message {
@@ -8857,7 +10262,7 @@ type GetMessageImageRequest struct {
 
 func (x *GetMessageImageRequest) Reset() {
 	*x = GetMessageImageRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[85]
+	mi := &file_ai_v1_assistant_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8869,7 +10274,7 @@ func (x *GetMessageImageRequest) String() string {
 func (*GetMessageImageRequest) ProtoMessage() {}
 
 func (x *GetMessageImageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[85]
+	mi := &file_ai_v1_assistant_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8882,7 +10287,7 @@ func (x *GetMessageImageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMessageImageRequest.ProtoReflect.Descriptor instead.
 func (*GetMessageImageRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{85}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *GetMessageImageRequest) GetImageId() uint64 {
@@ -8905,7 +10310,7 @@ type GetMessageImageResponse struct {
 
 func (x *GetMessageImageResponse) Reset() {
 	*x = GetMessageImageResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[86]
+	mi := &file_ai_v1_assistant_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8917,7 +10322,7 @@ func (x *GetMessageImageResponse) String() string {
 func (*GetMessageImageResponse) ProtoMessage() {}
 
 func (x *GetMessageImageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[86]
+	mi := &file_ai_v1_assistant_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8930,7 +10335,7 @@ func (x *GetMessageImageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMessageImageResponse.ProtoReflect.Descriptor instead.
 func (*GetMessageImageResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{86}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *GetMessageImageResponse) GetData() []byte {
@@ -8961,7 +10366,7 @@ type ListMemoriesRequest struct {
 
 func (x *ListMemoriesRequest) Reset() {
 	*x = ListMemoriesRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[87]
+	mi := &file_ai_v1_assistant_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8973,7 +10378,7 @@ func (x *ListMemoriesRequest) String() string {
 func (*ListMemoriesRequest) ProtoMessage() {}
 
 func (x *ListMemoriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[87]
+	mi := &file_ai_v1_assistant_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8986,7 +10391,7 @@ func (x *ListMemoriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoriesRequest.ProtoReflect.Descriptor instead.
 func (*ListMemoriesRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{87}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *ListMemoriesRequest) GetLimit() uint32 {
@@ -9016,7 +10421,7 @@ type ListMemoriesResponse struct {
 
 func (x *ListMemoriesResponse) Reset() {
 	*x = ListMemoriesResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[88]
+	mi := &file_ai_v1_assistant_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9028,7 +10433,7 @@ func (x *ListMemoriesResponse) String() string {
 func (*ListMemoriesResponse) ProtoMessage() {}
 
 func (x *ListMemoriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[88]
+	mi := &file_ai_v1_assistant_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9041,7 +10446,7 @@ func (x *ListMemoriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoriesResponse.ProtoReflect.Descriptor instead.
 func (*ListMemoriesResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{88}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ListMemoriesResponse) GetMemories() []*Memory {
@@ -9069,7 +10474,7 @@ type DeleteMemoryRequest struct {
 
 func (x *DeleteMemoryRequest) Reset() {
 	*x = DeleteMemoryRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[89]
+	mi := &file_ai_v1_assistant_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9081,7 +10486,7 @@ func (x *DeleteMemoryRequest) String() string {
 func (*DeleteMemoryRequest) ProtoMessage() {}
 
 func (x *DeleteMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[89]
+	mi := &file_ai_v1_assistant_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9094,7 +10499,7 @@ func (x *DeleteMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMemoryRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{89}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *DeleteMemoryRequest) GetMemoryId() uint64 {
@@ -9113,7 +10518,7 @@ type DeleteMemoryResponse struct {
 
 func (x *DeleteMemoryResponse) Reset() {
 	*x = DeleteMemoryResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[90]
+	mi := &file_ai_v1_assistant_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9125,7 +10530,7 @@ func (x *DeleteMemoryResponse) String() string {
 func (*DeleteMemoryResponse) ProtoMessage() {}
 
 func (x *DeleteMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[90]
+	mi := &file_ai_v1_assistant_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9138,7 +10543,7 @@ func (x *DeleteMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMemoryResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{90}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{103}
 }
 
 // PrepareAssistantKeysRequest names the accounts to give the assistant keys
@@ -9153,7 +10558,7 @@ type PrepareAssistantKeysRequest struct {
 
 func (x *PrepareAssistantKeysRequest) Reset() {
 	*x = PrepareAssistantKeysRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[91]
+	mi := &file_ai_v1_assistant_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9165,7 +10570,7 @@ func (x *PrepareAssistantKeysRequest) String() string {
 func (*PrepareAssistantKeysRequest) ProtoMessage() {}
 
 func (x *PrepareAssistantKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[91]
+	mi := &file_ai_v1_assistant_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9178,7 +10583,7 @@ func (x *PrepareAssistantKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareAssistantKeysRequest.ProtoReflect.Descriptor instead.
 func (*PrepareAssistantKeysRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{91}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *PrepareAssistantKeysRequest) GetAccounts() []*AssistantKeyAccount {
@@ -9204,7 +10609,7 @@ type PrepareAssistantKeysResponse struct {
 
 func (x *PrepareAssistantKeysResponse) Reset() {
 	*x = PrepareAssistantKeysResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[92]
+	mi := &file_ai_v1_assistant_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9216,7 +10621,7 @@ func (x *PrepareAssistantKeysResponse) String() string {
 func (*PrepareAssistantKeysResponse) ProtoMessage() {}
 
 func (x *PrepareAssistantKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[92]
+	mi := &file_ai_v1_assistant_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9229,7 +10634,7 @@ func (x *PrepareAssistantKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareAssistantKeysResponse.ProtoReflect.Descriptor instead.
 func (*PrepareAssistantKeysResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{92}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *PrepareAssistantKeysResponse) GetSetupId() uint64 {
@@ -9264,7 +10669,7 @@ type CompleteAssistantKeysRequest struct {
 
 func (x *CompleteAssistantKeysRequest) Reset() {
 	*x = CompleteAssistantKeysRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[93]
+	mi := &file_ai_v1_assistant_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9276,7 +10681,7 @@ func (x *CompleteAssistantKeysRequest) String() string {
 func (*CompleteAssistantKeysRequest) ProtoMessage() {}
 
 func (x *CompleteAssistantKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[93]
+	mi := &file_ai_v1_assistant_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9289,7 +10694,7 @@ func (x *CompleteAssistantKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteAssistantKeysRequest.ProtoReflect.Descriptor instead.
 func (*CompleteAssistantKeysRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{93}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *CompleteAssistantKeysRequest) GetSetupId() uint64 {
@@ -9310,7 +10715,7 @@ type CompleteAssistantKeysResponse struct {
 
 func (x *CompleteAssistantKeysResponse) Reset() {
 	*x = CompleteAssistantKeysResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[94]
+	mi := &file_ai_v1_assistant_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9322,7 +10727,7 @@ func (x *CompleteAssistantKeysResponse) String() string {
 func (*CompleteAssistantKeysResponse) ProtoMessage() {}
 
 func (x *CompleteAssistantKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[94]
+	mi := &file_ai_v1_assistant_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9335,7 +10740,7 @@ func (x *CompleteAssistantKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteAssistantKeysResponse.ProtoReflect.Descriptor instead.
 func (*CompleteAssistantKeysResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{94}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *CompleteAssistantKeysResponse) GetKeys() []*AssistantKey {
@@ -9358,7 +10763,7 @@ type ListAssistantKeysRequest struct {
 
 func (x *ListAssistantKeysRequest) Reset() {
 	*x = ListAssistantKeysRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[95]
+	mi := &file_ai_v1_assistant_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9370,7 +10775,7 @@ func (x *ListAssistantKeysRequest) String() string {
 func (*ListAssistantKeysRequest) ProtoMessage() {}
 
 func (x *ListAssistantKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[95]
+	mi := &file_ai_v1_assistant_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9383,7 +10788,7 @@ func (x *ListAssistantKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAssistantKeysRequest.ProtoReflect.Descriptor instead.
 func (*ListAssistantKeysRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{95}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *ListAssistantKeysRequest) GetView() AssistantKeyView {
@@ -9409,7 +10814,7 @@ type ListAssistantKeysResponse struct {
 
 func (x *ListAssistantKeysResponse) Reset() {
 	*x = ListAssistantKeysResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[96]
+	mi := &file_ai_v1_assistant_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9421,7 +10826,7 @@ func (x *ListAssistantKeysResponse) String() string {
 func (*ListAssistantKeysResponse) ProtoMessage() {}
 
 func (x *ListAssistantKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[96]
+	mi := &file_ai_v1_assistant_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9434,7 +10839,7 @@ func (x *ListAssistantKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAssistantKeysResponse.ProtoReflect.Descriptor instead.
 func (*ListAssistantKeysResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{96}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *ListAssistantKeysResponse) GetKeys() []*AssistantKey {
@@ -9466,7 +10871,7 @@ type TelegramApprovalLimits struct {
 
 func (x *TelegramApprovalLimits) Reset() {
 	*x = TelegramApprovalLimits{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[97]
+	mi := &file_ai_v1_assistant_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9478,7 +10883,7 @@ func (x *TelegramApprovalLimits) String() string {
 func (*TelegramApprovalLimits) ProtoMessage() {}
 
 func (x *TelegramApprovalLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[97]
+	mi := &file_ai_v1_assistant_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9491,7 +10896,7 @@ func (x *TelegramApprovalLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TelegramApprovalLimits.ProtoReflect.Descriptor instead.
 func (*TelegramApprovalLimits) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{97}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *TelegramApprovalLimits) GetPerApprovalUsd() string {
@@ -9518,7 +10923,7 @@ type GetTelegramApprovalLimitsRequest struct {
 
 func (x *GetTelegramApprovalLimitsRequest) Reset() {
 	*x = GetTelegramApprovalLimitsRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[98]
+	mi := &file_ai_v1_assistant_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9530,7 +10935,7 @@ func (x *GetTelegramApprovalLimitsRequest) String() string {
 func (*GetTelegramApprovalLimitsRequest) ProtoMessage() {}
 
 func (x *GetTelegramApprovalLimitsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[98]
+	mi := &file_ai_v1_assistant_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9543,7 +10948,7 @@ func (x *GetTelegramApprovalLimitsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTelegramApprovalLimitsRequest.ProtoReflect.Descriptor instead.
 func (*GetTelegramApprovalLimitsRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{98}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{111}
 }
 
 // GetTelegramApprovalLimitsResponse returns the caller's Telegram approval
@@ -9561,7 +10966,7 @@ type GetTelegramApprovalLimitsResponse struct {
 
 func (x *GetTelegramApprovalLimitsResponse) Reset() {
 	*x = GetTelegramApprovalLimitsResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[99]
+	mi := &file_ai_v1_assistant_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9573,7 +10978,7 @@ func (x *GetTelegramApprovalLimitsResponse) String() string {
 func (*GetTelegramApprovalLimitsResponse) ProtoMessage() {}
 
 func (x *GetTelegramApprovalLimitsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[99]
+	mi := &file_ai_v1_assistant_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9586,7 +10991,7 @@ func (x *GetTelegramApprovalLimitsResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetTelegramApprovalLimitsResponse.ProtoReflect.Descriptor instead.
 func (*GetTelegramApprovalLimitsResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{99}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *GetTelegramApprovalLimitsResponse) GetLimits() *TelegramApprovalLimits {
@@ -9615,7 +11020,7 @@ type SetTelegramApprovalLimitsRequest struct {
 
 func (x *SetTelegramApprovalLimitsRequest) Reset() {
 	*x = SetTelegramApprovalLimitsRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[100]
+	mi := &file_ai_v1_assistant_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9627,7 +11032,7 @@ func (x *SetTelegramApprovalLimitsRequest) String() string {
 func (*SetTelegramApprovalLimitsRequest) ProtoMessage() {}
 
 func (x *SetTelegramApprovalLimitsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[100]
+	mi := &file_ai_v1_assistant_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9640,7 +11045,7 @@ func (x *SetTelegramApprovalLimitsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTelegramApprovalLimitsRequest.ProtoReflect.Descriptor instead.
 func (*SetTelegramApprovalLimitsRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{100}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *SetTelegramApprovalLimitsRequest) GetLimits() *TelegramApprovalLimits {
@@ -9661,7 +11066,7 @@ type SetTelegramApprovalLimitsResponse struct {
 
 func (x *SetTelegramApprovalLimitsResponse) Reset() {
 	*x = SetTelegramApprovalLimitsResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[101]
+	mi := &file_ai_v1_assistant_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9673,7 +11078,7 @@ func (x *SetTelegramApprovalLimitsResponse) String() string {
 func (*SetTelegramApprovalLimitsResponse) ProtoMessage() {}
 
 func (x *SetTelegramApprovalLimitsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[101]
+	mi := &file_ai_v1_assistant_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9686,7 +11091,7 @@ func (x *SetTelegramApprovalLimitsResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SetTelegramApprovalLimitsResponse.ProtoReflect.Descriptor instead.
 func (*SetTelegramApprovalLimitsResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{101}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *SetTelegramApprovalLimitsResponse) GetLimits() *TelegramApprovalLimits {
@@ -9708,7 +11113,7 @@ type SetModelKeyRequest struct {
 
 func (x *SetModelKeyRequest) Reset() {
 	*x = SetModelKeyRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[102]
+	mi := &file_ai_v1_assistant_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9720,7 +11125,7 @@ func (x *SetModelKeyRequest) String() string {
 func (*SetModelKeyRequest) ProtoMessage() {}
 
 func (x *SetModelKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[102]
+	mi := &file_ai_v1_assistant_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9733,7 +11138,7 @@ func (x *SetModelKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelKeyRequest.ProtoReflect.Descriptor instead.
 func (*SetModelKeyRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{102}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *SetModelKeyRequest) GetApiKey() string {
@@ -9754,7 +11159,7 @@ type SetModelKeyResponse struct {
 
 func (x *SetModelKeyResponse) Reset() {
 	*x = SetModelKeyResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[103]
+	mi := &file_ai_v1_assistant_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9766,7 +11171,7 @@ func (x *SetModelKeyResponse) String() string {
 func (*SetModelKeyResponse) ProtoMessage() {}
 
 func (x *SetModelKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[103]
+	mi := &file_ai_v1_assistant_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9779,7 +11184,7 @@ func (x *SetModelKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelKeyResponse.ProtoReflect.Descriptor instead.
 func (*SetModelKeyResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{103}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *SetModelKeyResponse) GetKey() *ModelKey {
@@ -9798,7 +11203,7 @@ type GetModelKeyRequest struct {
 
 func (x *GetModelKeyRequest) Reset() {
 	*x = GetModelKeyRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[104]
+	mi := &file_ai_v1_assistant_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9810,7 +11215,7 @@ func (x *GetModelKeyRequest) String() string {
 func (*GetModelKeyRequest) ProtoMessage() {}
 
 func (x *GetModelKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[104]
+	mi := &file_ai_v1_assistant_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9823,7 +11228,7 @@ func (x *GetModelKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetModelKeyRequest.ProtoReflect.Descriptor instead.
 func (*GetModelKeyRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{104}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{117}
 }
 
 // GetModelKeyResponse returns the status of the caller's own OpenAI API key.
@@ -9837,7 +11242,7 @@ type GetModelKeyResponse struct {
 
 func (x *GetModelKeyResponse) Reset() {
 	*x = GetModelKeyResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[105]
+	mi := &file_ai_v1_assistant_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9849,7 +11254,7 @@ func (x *GetModelKeyResponse) String() string {
 func (*GetModelKeyResponse) ProtoMessage() {}
 
 func (x *GetModelKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[105]
+	mi := &file_ai_v1_assistant_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9862,7 +11267,7 @@ func (x *GetModelKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetModelKeyResponse.ProtoReflect.Descriptor instead.
 func (*GetModelKeyResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{105}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *GetModelKeyResponse) GetKey() *ModelKey {
@@ -9881,7 +11286,7 @@ type DeleteModelKeyRequest struct {
 
 func (x *DeleteModelKeyRequest) Reset() {
 	*x = DeleteModelKeyRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[106]
+	mi := &file_ai_v1_assistant_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9893,7 +11298,7 @@ func (x *DeleteModelKeyRequest) String() string {
 func (*DeleteModelKeyRequest) ProtoMessage() {}
 
 func (x *DeleteModelKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[106]
+	mi := &file_ai_v1_assistant_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9906,7 +11311,7 @@ func (x *DeleteModelKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteModelKeyRequest.ProtoReflect.Descriptor instead.
 func (*DeleteModelKeyRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{106}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{119}
 }
 
 // DeleteModelKeyResponse confirms the deletion.
@@ -9918,7 +11323,7 @@ type DeleteModelKeyResponse struct {
 
 func (x *DeleteModelKeyResponse) Reset() {
 	*x = DeleteModelKeyResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[107]
+	mi := &file_ai_v1_assistant_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9930,7 +11335,7 @@ func (x *DeleteModelKeyResponse) String() string {
 func (*DeleteModelKeyResponse) ProtoMessage() {}
 
 func (x *DeleteModelKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[107]
+	mi := &file_ai_v1_assistant_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9943,7 +11348,7 @@ func (x *DeleteModelKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteModelKeyResponse.ProtoReflect.Descriptor instead.
 func (*DeleteModelKeyResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{107}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{120}
 }
 
 // GetUsageRequest reads the caller's assistant credits today.
@@ -9955,7 +11360,7 @@ type GetUsageRequest struct {
 
 func (x *GetUsageRequest) Reset() {
 	*x = GetUsageRequest{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[108]
+	mi := &file_ai_v1_assistant_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9967,7 +11372,7 @@ func (x *GetUsageRequest) String() string {
 func (*GetUsageRequest) ProtoMessage() {}
 
 func (x *GetUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[108]
+	mi := &file_ai_v1_assistant_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9980,7 +11385,7 @@ func (x *GetUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageRequest.ProtoReflect.Descriptor instead.
 func (*GetUsageRequest) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{108}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{121}
 }
 
 // TierCredits is the free daily credits of one VIP tier.
@@ -9996,7 +11401,7 @@ type TierCredits struct {
 
 func (x *TierCredits) Reset() {
 	*x = TierCredits{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[109]
+	mi := &file_ai_v1_assistant_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10008,7 +11413,7 @@ func (x *TierCredits) String() string {
 func (*TierCredits) ProtoMessage() {}
 
 func (x *TierCredits) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[109]
+	mi := &file_ai_v1_assistant_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10021,7 +11426,7 @@ func (x *TierCredits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TierCredits.ProtoReflect.Descriptor instead.
 func (*TierCredits) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{109}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *TierCredits) GetVipTier() uint32 {
@@ -10071,7 +11476,7 @@ type GetUsageResponse struct {
 
 func (x *GetUsageResponse) Reset() {
 	*x = GetUsageResponse{}
-	mi := &file_ai_v1_assistant_proto_msgTypes[110]
+	mi := &file_ai_v1_assistant_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10083,7 +11488,7 @@ func (x *GetUsageResponse) String() string {
 func (*GetUsageResponse) ProtoMessage() {}
 
 func (x *GetUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_v1_assistant_proto_msgTypes[110]
+	mi := &file_ai_v1_assistant_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10096,7 +11501,7 @@ func (x *GetUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageResponse.ProtoReflect.Descriptor instead.
 func (*GetUsageResponse) Descriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{110}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *GetUsageResponse) GetFundingMode() FundingMode {
@@ -10152,10 +11557,11 @@ var File_ai_v1_assistant_proto protoreflect.FileDescriptor
 
 const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\n" +
-	"\x15ai/v1/assistant.proto\x12\x05ai.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/deposit/v1/deposit.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a ledger/read/v1/ledger_read.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x16orders/v1/orders.proto\x1a\x1borders/v1/orders_read.proto\x1a\x1bpolyester/api/options.proto\x1a\x1atriggers/v1/triggers.proto\"i\n" +
+	"\x15ai/v1/assistant.proto\x12\x05ai.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/deposit/v1/deposit.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a ledger/read/v1/ledger_read.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x16orders/v1/orders.proto\x1a\x1borders/v1/orders_read.proto\x1a\x1bpolyester/api/options.proto\x1a\x1atriggers/v1/triggers.proto\"\xa4\x01\n" +
 	"\vErrorDetail\x12$\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x10.ai.v1.ErrorCodeR\x04code\x124\n" +
-	"\x13pending_approval_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18#R\x11pendingApprovalId\"\xb2\x02\n" +
+	"\x13pending_approval_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18#R\x11pendingApprovalId\x129\n" +
+	"\x0eui_tool_status\x18\x03 \x01(\x0e2\x13.ai.v1.UiToolStatusR\fuiToolStatus\"\xb2\x02\n" +
 	"\fConversation\x12-\n" +
 	"\x0fconversation_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18 R\x0econversationId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x129\n" +
@@ -10168,7 +11574,7 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x13ConversationAccount\x12D\n" +
 	"\x11account_selection\x18\x01 \x01(\x0e2\x17.ai.v1.AccountSelectionR\x10accountSelection\x12.\n" +
 	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
-	"\x0e_subaccount_id\"\xef\x01\n" +
+	"\x0e_subaccount_id\"\xa0\x02\n" +
 	"\aMessage\x12#\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18!R\tmessageId\x12&\n" +
@@ -10177,7 +11583,8 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1b\n" +
 	"\x06run_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\"R\x05runId\x12+\n" +
-	"\x06images\x18\x06 \x03(\v2\x13.ai.v1.MessageImageR\x06images\"\x99\x01\n" +
+	"\x06images\x18\x06 \x03(\v2\x13.ai.v1.MessageImageR\x06images\x12/\n" +
+	"\achoices\x18\a \x01(\v2\x15.ai.v1.ChoicesOfferedR\achoices\"\x99\x01\n" +
 	"\fMessageImage\x12\x1f\n" +
 	"\bimage_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18%R\aimageId\x12\x1b\n" +
 	"\tmime_type\x18\x02 \x01(\tR\bmimeType\x12\x14\n" +
@@ -10298,7 +11705,16 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"toolCallId\x12/\n" +
 	"\asetting\x18\x02 \x01(\x0e2\x15.ai.v1.DisplaySettingR\asetting\x12\x19\n" +
 	"\x05value\x18\x03 \x01(\tH\x00R\x05value\x88\x01\x01B\b\n" +
-	"\x06_value\"!\n" +
+	"\x06_value\"$\n" +
+	"\fChoiceOption\x12\x14\n" +
+	"\x05label\x18\x01 \x01(\tR\x05label\"\xa5\x01\n" +
+	"\x0eChoicesOffered\x12 \n" +
+	"\ftool_call_id\x18\x01 \x01(\tR\n" +
+	"toolCallId\x12-\n" +
+	"\aoptions\x18\x02 \x03(\v2\x13.ai.v1.ChoiceOptionR\aoptions\x12\x1f\n" +
+	"\vallow_other\x18\x03 \x01(\bR\n" +
+	"allowOther\x12!\n" +
+	"\fmulti_select\x18\x04 \x01(\bR\vmultiSelect\"!\n" +
 	"\vSkillLoaded\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"\x93\x01\n" +
 	"\x0fSubagentStarted\x12\x1f\n" +
@@ -10345,40 +11761,50 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"limitPrice\x120\n" +
 	"\brounding\x18\a \x01(\x0e2\x14.ai.v1.PriceRoundingR\brounding\x12\x1b\n" +
 	"\ttick_size\x18\b \x01(\tR\btickSizeB\v\n" +
-	"\treference\"i\n" +
+	"\treference\"\xba\x01\n" +
 	"\fAttachedExit\x12#\n" +
 	"\rtrigger_price\x18\x01 \x01(\tR\ftriggerPrice\x12$\n" +
 	"\vlimit_price\x18\x02 \x01(\tH\x00R\n" +
-	"limitPrice\x88\x01\x01B\x0e\n" +
-	"\f_limit_price\"\xe9\x01\n" +
+	"limitPrice\x88\x01\x01\x12O\n" +
+	"\x14trigger_price_source\x18\x03 \x01(\x0e2\x1d.orders.v1.TriggerPriceSourceR\x12triggerPriceSourceB\x0e\n" +
+	"\f_limit_price\"\xb7\x03\n" +
 	"\x14AttachedTrailingStop\x12\x1c\n" +
 	"\bdistance\x18\x01 \x01(\tH\x00R\bdistance\x12#\n" +
 	"\fdistance_bps\x18\x02 \x01(\rH\x00R\vdistanceBps\x12.\n" +
 	"\x10activation_price\x18\x03 \x01(\tH\x01R\x0factivationPrice\x88\x01\x01\x12$\n" +
 	"\vlimit_price\x18\x04 \x01(\tH\x02R\n" +
-	"limitPrice\x88\x01\x01B\x13\n" +
+	"limitPrice\x88\x01\x01\x12O\n" +
+	"\x14trigger_price_source\x18\x05 \x01(\x0e2\x1d.orders.v1.TriggerPriceSourceR\x12triggerPriceSource\x12-\n" +
+	"\x10max_slippage_bps\x18\x06 \x01(\rH\x03R\x0emaxSlippageBps\x88\x01\x01\x12&\n" +
+	"\fmax_slippage\x18\a \x01(\tH\x04R\vmaxSlippage\x88\x01\x01B\x13\n" +
 	"\x11trailing_distanceB\x13\n" +
 	"\x11_activation_priceB\x0e\n" +
-	"\f_limit_price\"\xcb\x01\n" +
+	"\f_limit_priceB\x13\n" +
+	"\x11_max_slippage_bpsB\x0f\n" +
+	"\r_max_slippage\"\xcb\x01\n" +
 	"\rAttachedExits\x124\n" +
 	"\vtake_profit\x18\x01 \x01(\v2\x13.ai.v1.AttachedExitR\n" +
 	"takeProfit\x120\n" +
 	"\tstop_loss\x18\x02 \x01(\v2\x13.ai.v1.AttachedExitR\bstopLoss\x12@\n" +
 	"\rtrailing_stop\x18\x03 \x01(\v2\x1b.ai.v1.AttachedTrailingStopR\ftrailingStop\x12\x10\n" +
-	"\x03oco\x18\x04 \x01(\bR\x03oco\"\x8a\x01\n" +
+	"\x03oco\x18\x04 \x01(\bR\x03oco\"\xc3\x01\n" +
 	"\x12MarketOrderPreview\x12-\n" +
 	"\x10max_slippage_bps\x18\x01 \x01(\rH\x00R\x0emaxSlippageBps\x88\x01\x01\x120\n" +
-	"\battached\x18\x02 \x01(\v2\x14.ai.v1.AttachedExitsR\battachedB\x13\n" +
-	"\x11_max_slippage_bps\"\xed\x01\n" +
+	"\battached\x18\x02 \x01(\v2\x14.ai.v1.AttachedExitsR\battached\x12&\n" +
+	"\fmax_slippage\x18\x03 \x01(\tH\x01R\vmaxSlippage\x88\x01\x01B\x13\n" +
+	"\x11_max_slippage_bpsB\x0f\n" +
+	"\r_max_slippage\"\xb2\x02\n" +
 	"\x11LimitOrderPreview\x12\x14\n" +
 	"\x05price\x18\x01 \x01(\tR\x05price\x12:\n" +
 	"\rtime_in_force\x18\x02 \x01(\x0e2\x16.orders.v1.TimeInForceR\vtimeInForce\x127\n" +
 	"\texpire_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bexpireAt\x12\x1b\n" +
 	"\tpost_only\x18\x04 \x01(\bR\bpostOnly\x120\n" +
-	"\battached\x18\x05 \x01(\v2\x14.ai.v1.AttachedExitsR\battached\"\xe8\x02\n" +
+	"\battached\x18\x05 \x01(\v2\x14.ai.v1.AttachedExitsR\battached\x12.\n" +
+	"\x10display_quantity\x18\x06 \x01(\tH\x00R\x0fdisplayQuantity\x88\x01\x01B\x13\n" +
+	"\x11_display_quantity\"\xf2\x02\n" +
 	"\x17PeggedLimitOrderPreview\x125\n" +
-	"\treference\x18\x01 \x01(\x0e2\x17.orders.v1.PegReferenceR\treference\x12!\n" +
-	"\foffset_ticks\x18\x02 \x01(\x03R\voffsetTicks\x12\x1b\n" +
+	"\treference\x18\x01 \x01(\x0e2\x17.orders.v1.PegReferenceR\treference\x12+\n" +
+	"\x11offset_increments\x18\x02 \x01(\x03R\x10offsetIncrements\x12\x1b\n" +
 	"\ttick_size\x18\x03 \x01(\tR\btickSize\x12#\n" +
 	"\rcurrent_price\x18\x04 \x01(\tR\fcurrentPrice\x12\x1f\n" +
 	"\vbound_price\x18\x05 \x01(\tR\n" +
@@ -10435,7 +11861,14 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x06levels\x18\x03 \x03(\v2\x12.ai.v1.LadderLevelR\x06levels\x12\x1b\n" +
 	"\tpost_only\x18\x04 \x01(\bR\bpostOnly\x12:\n" +
 	"\rtime_in_force\x18\x05 \x01(\x0e2\x16.orders.v1.TimeInForceR\vtimeInForce\x12+\n" +
-	"\x12all_levels_at_once\x18\x06 \x01(\bR\x0fallLevelsAtOnce\"\xf2\x01\n" +
+	"\x12all_levels_at_once\x18\x06 \x01(\bR\x0fallLevelsAtOnce\"\x84\x01\n" +
+	"\n" +
+	"PovPreview\x12\x1f\n" +
+	"\vlimit_price\x18\x01 \x01(\tR\n" +
+	"limitPrice\x124\n" +
+	"\x16participation_rate_bps\x18\x02 \x01(\rR\x14participationRateBps\x12\x1f\n" +
+	"\vduration_ms\x18\x03 \x01(\x04R\n" +
+	"durationMs\"\xf2\x01\n" +
 	"\rOcoLegPreview\x12#\n" +
 	"\rtrigger_price\x18\x01 \x01(\tR\ftriggerPrice\x12O\n" +
 	"\x14trigger_price_source\x18\x02 \x01(\x0e2\x1d.orders.v1.TriggerPriceSourceR\x12triggerPriceSource\x125\n" +
@@ -10448,7 +11881,7 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\vtake_profit\x18\x01 \x01(\v2\x14.ai.v1.OcoLegPreviewR\n" +
 	"takeProfit\x121\n" +
 	"\tstop_loss\x18\x02 \x01(\v2\x14.ai.v1.OcoLegPreviewR\bstopLoss\x12%\n" +
-	"\x0ereserved_asset\x18\x03 \x01(\tR\rreservedAsset\"\xbd\b\n" +
+	"\x0ereserved_asset\x18\x03 \x01(\tR\rreservedAsset\"\xe4\b\n" +
 	"\fOrderPreview\x12\x1b\n" +
 	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\x12\x16\n" +
 	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12\x1d\n" +
@@ -10473,7 +11906,8 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x04twap\x18\x10 \x01(\v2\x12.ai.v1.TwapPreviewH\x00R\x04twap\x12.\n" +
 	"\x06ladder\x18\x11 \x01(\v2\x14.ai.v1.LadderPreviewH\x00R\x06ladder\x12%\n" +
 	"\x03oco\x18\x13 \x01(\v2\x11.ai.v1.OcoPreviewH\x00R\x03oco\x12C\n" +
-	"\fpegged_limit\x18\x15 \x01(\v2\x1e.ai.v1.PeggedLimitOrderPreviewH\x00R\vpeggedLimit\x12=\n" +
+	"\fpegged_limit\x18\x15 \x01(\v2\x1e.ai.v1.PeggedLimitOrderPreviewH\x00R\vpeggedLimit\x12%\n" +
+	"\x03pov\x18\x16 \x01(\v2\x11.ai.v1.PovPreviewH\x00R\x03pov\x12=\n" +
 	"\x0frelative_prices\x18\x12 \x03(\v2\x14.ai.v1.RelativePriceR\x0erelativePricesB\x06\n" +
 	"\x04kindB\v\n" +
 	"\t_quantityB\x0f\n" +
@@ -10496,7 +11930,7 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x10price_impact_bps\x18\x04 \x01(\rR\x0epriceImpactBps\x123\n" +
 	"\x16taker_fee_rate_percent\x18\x05 \x01(\tR\x13takerFeeRatePercent\x12\x10\n" +
 	"\x03fee\x18\x06 \x01(\tR\x03fee\x12\x1b\n" +
-	"\tfee_asset\x18\a \x01(\tR\bfeeAsset\"\x94\x03\n" +
+	"\tfee_asset\x18\a \x01(\tR\bfeeAsset\"\xc0\x03\n" +
 	"\vSwapPreview\x12!\n" +
 	"\fsource_asset\x18\x01 \x01(\tR\vsourceAsset\x12+\n" +
 	"\x11destination_asset\x18\x02 \x01(\tR\x10destinationAsset\x12\x16\n" +
@@ -10507,15 +11941,26 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x04legs\x18\a \x03(\v2\x15.ai.v1.SwapLegPreviewR\x04legs\x127\n" +
 	"\tquoted_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bquotedAt\x129\n" +
 	"\n" +
-	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xd7\x01\n" +
+	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12*\n" +
+	"\x04twap\x18\n" +
+	" \x01(\v2\x16.ai.v1.SwapTwapPreviewR\x04twap\"\xa6\x01\n" +
+	"\x0fSwapTwapPreview\x12\x1f\n" +
+	"\vduration_ms\x18\x01 \x01(\x04R\n" +
+	"durationMs\x12*\n" +
+	"\x11slice_interval_ms\x18\x02 \x01(\x04R\x0fsliceIntervalMs\x12\x1f\n" +
+	"\vslice_count\x18\x03 \x01(\rR\n" +
+	"sliceCount\x12%\n" +
+	"\x0ejitter_enabled\x18\x04 \x01(\bR\rjitterEnabled\"\x98\x02\n" +
 	"\rOrderToCancel\x12\x1f\n" +
 	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12\x16\n" +
 	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12#\n" +
 	"\x04side\x18\x03 \x01(\x0e2\x0f.orders.v1.SideR\x04side\x12\x19\n" +
 	"\x05price\x18\x04 \x01(\tH\x00R\x05price\x88\x01\x01\x12\x1a\n" +
 	"\bquantity\x18\x05 \x01(\tR\bquantity\x12'\n" +
-	"\x0ffilled_quantity\x18\x06 \x01(\tR\x0efilledQuantityB\b\n" +
-	"\x06_price\"\x93\x02\n" +
+	"\x0ffilled_quantity\x18\x06 \x01(\tR\x0efilledQuantity\x12+\n" +
+	"\x0fclient_order_id\x18\a \x01(\tH\x01R\rclientOrderId\x88\x01\x01B\b\n" +
+	"\x06_priceB\x12\n" +
+	"\x10_client_order_id\"\xcc\x02\n" +
 	"\x13CancelOrdersPreview\x12,\n" +
 	"\x06orders\x18\x01 \x03(\v2\x14.ai.v1.OrderToCancelR\x06orders\x12\x1d\n" +
 	"\n" +
@@ -10523,7 +11968,8 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\asymbols\x18\x03 \x03(\tR\asymbols\x12#\n" +
 	"\x04side\x18\x04 \x01(\x0e2\x0f.orders.v1.SideR\x04side\x12,\n" +
 	"\x12live_triggers_kept\x18\x05 \x01(\rR\x10liveTriggersKept\x12B\n" +
-	"\x1elive_triggers_kept_lower_bound\x18\x06 \x01(\bR\x1aliveTriggersKeptLowerBound\"\xeb\x04\n" +
+	"\x1elive_triggers_kept_lower_bound\x18\x06 \x01(\bR\x1aliveTriggersKeptLowerBound\x127\n" +
+	"\btriggers\x18\a \x03(\v2\x1b.ai.v1.CancelTriggerPreviewR\btriggers\"\xeb\x04\n" +
 	"\x14CancelTriggerPreview\x12#\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x12\x1b\n" +
@@ -10550,7 +11996,7 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x0e_levels_filledB\x0e\n" +
 	"\f_level_count\"P\n" +
 	"\x15CancelTriggersPreview\x127\n" +
-	"\btriggers\x18\x01 \x03(\v2\x1b.ai.v1.CancelTriggerPreviewR\btriggers\"\xb3\x02\n" +
+	"\btriggers\x18\x01 \x03(\v2\x1b.ai.v1.CancelTriggerPreviewR\btriggers\"\xc9\x03\n" +
 	"\vOrderChange\x12\x1f\n" +
 	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12#\n" +
 	"\x04side\x18\x02 \x01(\x0e2\x0f.orders.v1.SideR\x04side\x12\x14\n" +
@@ -10559,10 +12005,14 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\bquantity\x18\x05 \x01(\tR\bquantity\x12&\n" +
 	"\fnew_quantity\x18\x06 \x01(\tH\x01R\vnewQuantity\x88\x01\x01\x12'\n" +
 	"\x0ffilled_quantity\x18\a \x01(\tR\x0efilledQuantity\x12\x1a\n" +
-	"\breplaced\x18\b \x01(\bR\breplacedB\f\n" +
+	"\breplaced\x18\b \x01(\bR\breplaced\x120\n" +
+	"\battached\x18\t \x01(\v2\x14.ai.v1.AttachedExitsR\battached\x127\n" +
+	"\fnew_attached\x18\n" +
+	" \x01(\v2\x14.ai.v1.AttachedExitsR\vnewAttached\x12)\n" +
+	"\x10changes_attached\x18\v \x01(\bR\x0fchangesAttachedB\f\n" +
 	"\n" +
 	"_new_priceB\x0f\n" +
-	"\r_new_quantity\"\xb5\x01\n" +
+	"\r_new_quantity\"\xec\x01\n" +
 	"\x12OrderChangePreview\x12\x1b\n" +
 	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\x12\x16\n" +
 	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12\x1d\n" +
@@ -10570,7 +12020,8 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"base_asset\x18\x03 \x01(\tR\tbaseAsset\x12\x1f\n" +
 	"\vquote_asset\x18\x04 \x01(\tR\n" +
 	"quoteAsset\x12*\n" +
-	"\x06orders\x18\x05 \x03(\v2\x12.ai.v1.OrderChangeR\x06orders\"\xed\x03\n" +
+	"\x06orders\x18\x05 \x03(\v2\x12.ai.v1.OrderChangeR\x06orders\x125\n" +
+	"\bbehavior\x18\x06 \x01(\x0e2\x19.orders.v1.ModifyBehaviorR\bbehavior\"\xed\x03\n" +
 	"\x0fTriggerSettings\x122\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x1a.triggers.v1.TriggerStatusR\x06status\x12(\n" +
 	"\rtrigger_price\x18\x02 \x01(\tH\x02R\ftriggerPrice\x88\x01\x01\x128\n" +
@@ -10632,13 +12083,47 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x10ApprovalResolved\x12%\n" +
 	"\vapproval_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18#R\n" +
 	"approvalId\x12-\n" +
-	"\x06status\x18\x02 \x01(\x0e2\x15.ai.v1.ApprovalStatusR\x06status\"2\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x15.ai.v1.ApprovalStatusR\x06status\"\f\n" +
+	"\n" +
+	"UiSnapshot\"\xa1\x01\n" +
+	"\aUiQuery\x12\x17\n" +
+	"\x04text\x18\x01 \x01(\tH\x00R\x04text\x88\x01\x01\x12\x1b\n" +
+	"\x06within\x18\x02 \x01(\tH\x01R\x06within\x88\x01\x01\x12\x17\n" +
+	"\x04kind\x18\x03 \x01(\tH\x02R\x04kind\x88\x01\x01\x12\x16\n" +
+	"\x06closed\x18\x04 \x01(\bR\x06closed\x12\x12\n" +
+	"\x04from\x18\x05 \x01(\rR\x04fromB\a\n" +
+	"\x05_textB\t\n" +
+	"\a_withinB\a\n" +
+	"\x05_kind\":\n" +
+	"\x11UiOpenDestination\x12%\n" +
+	"\x0edestination_id\x18\x01 \x01(\tR\rdestinationId\"b\n" +
+	"\x06UiStep\x12\x10\n" +
+	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12.\n" +
+	"\x04args\x18\x03 \x01(\v2\x1a.google.protobuf.ListValueR\x04args\",\n" +
+	"\x05UiAct\x12#\n" +
+	"\x05steps\x18\x01 \x03(\v2\r.ai.v1.UiStepR\x05steps\"\xe7\x02\n" +
+	"\x0fUiToolRequested\x12 \n" +
+	"\ftool_call_id\x18\x01 \x01(\tR\n" +
+	"toolCallId\x12*\n" +
+	"\x11client_session_id\x18\x02 \x01(\tR\x0fclientSessionId\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12/\n" +
+	"\bsnapshot\x18\x04 \x01(\v2\x11.ai.v1.UiSnapshotH\x00R\bsnapshot\x12&\n" +
+	"\x05query\x18\x05 \x01(\v2\x0e.ai.v1.UiQueryH\x00R\x05query\x12E\n" +
+	"\x10open_destination\x18\x06 \x01(\v2\x18.ai.v1.UiOpenDestinationH\x00R\x0fopenDestination\x12 \n" +
+	"\x03act\x18\a \x01(\v2\f.ai.v1.UiActH\x00R\x03actB\t\n" +
+	"\arequest\"_\n" +
+	"\x0eUiToolResolved\x12 \n" +
+	"\ftool_call_id\x18\x01 \x01(\tR\n" +
+	"toolCallId\x12+\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x13.ai.v1.UiToolStatusR\x06status\"2\n" +
 	"\fRunCompleted\x12\"\n" +
 	"\x05usage\x18\x01 \x01(\v2\f.ai.v1.UsageR\x05usage\"}\n" +
 	"\tRunFailed\x122\n" +
 	"\bcategory\x18\x01 \x01(\x0e2\x16.ai.v1.FailureCategoryR\bcategory\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\"\n" +
-	"\x05usage\x18\x03 \x01(\v2\f.ai.v1.UsageR\x05usage\"\xa9\b\n" +
+	"\x05usage\x18\x03 \x01(\v2\f.ai.v1.UsageR\x05usage\"\xf4\t\n" +
 	"\bRunEvent\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x04R\x03seq\x129\n" +
 	"\n" +
@@ -10660,7 +12145,10 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"run_failed\x18\x0e \x01(\v2\x10.ai.v1.RunFailedH\x00R\trunFailed\x12F\n" +
 	"\x11memories_recalled\x18\x0f \x01(\v2\x17.ai.v1.MemoriesRecalledH\x00R\x10memoriesRecalled\x12U\n" +
 	"\x16destinations_suggested\x18\x10 \x01(\v2\x1c.ai.v1.DestinationsSuggestedH\x00R\x15destinationsSuggested\x12S\n" +
-	"\x16display_setting_action\x18\x11 \x01(\v2\x1b.ai.v1.DisplaySettingActionH\x00R\x14displaySettingActionB\a\n" +
+	"\x16display_setting_action\x18\x11 \x01(\v2\x1b.ai.v1.DisplaySettingActionH\x00R\x14displaySettingAction\x12D\n" +
+	"\x11ui_tool_requested\x18\x12 \x01(\v2\x16.ai.v1.UiToolRequestedH\x00R\x0fuiToolRequested\x12A\n" +
+	"\x10ui_tool_resolved\x18\x13 \x01(\v2\x15.ai.v1.UiToolResolvedH\x00R\x0euiToolResolved\x12@\n" +
+	"\x0fchoices_offered\x18\x14 \x01(\v2\x15.ai.v1.ChoicesOfferedH\x00R\x0echoicesOfferedB\a\n" +
 	"\x05event\"\xe1\x01\n" +
 	"\fAssistantKey\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x1b\n" +
@@ -10684,11 +12172,12 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x12public_key_ed25519\x18\x02 \x01(\fR\x10publicKeyEd25519\x12-\n" +
 	"\x12registration_proof\x18\x03 \x01(\fR\x11registrationProof\x12O\n" +
 	"\x15registration_deadline\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x14registrationDeadlineB\x10\n" +
-	"\x0e_subaccount_id\"\x8c\x01\n" +
+	"\x0e_subaccount_id\"\xba\x01\n" +
 	"\vDestination\x120\n" +
 	"\x02id\x18\x01 \x01(\tB \xbaH\x1dr\x1b2\x19^[a-z0-9][a-z0-9-]{0,63}$R\x02id\x12\x1f\n" +
 	"\x05title\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18PR\x05title\x12*\n" +
-	"\vdescription\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\vdescription\"\xcb\x01\n" +
+	"\vdescription\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\vdescription\x12,\n" +
+	"\x12assistant_may_open\x18\x04 \x01(\bR\x10assistantMayOpen\"\xcb\x01\n" +
 	"\vCurrentPage\x12L\n" +
 	"\x0edestination_id\x18\x01 \x01(\tB \xbaH\x1dr\x1b2\x19^[a-z0-9][a-z0-9-]{0,63}$H\x00R\rdestinationId\x88\x01\x01\x12:\n" +
 	"\x05route\x18\x02 \x01(\tB$\xbaH!r\x1f2\x1d^/[A-Za-z0-9/_.\\[\\]-]{0,199}$R\x05route\x12\x1f\n" +
@@ -10699,8 +12188,7 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x04kind\x12\x05\xbaH\x02\b\x01\"F\n" +
 	"\x0fStrategySubject\x123\n" +
 	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
-	"strategyId\"\xd1\n" +
-	"\n" +
+	"strategyId\"\x83\r\n" +
 	"\x12SendMessageRequest\x12@\n" +
 	"\x0fconversation_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18 H\x00R\x0econversationId\x88\x01\x01\x12\x1c\n" +
 	"\x04text\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80}R\x04text\x12H\n" +
@@ -10713,14 +12201,18 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x16expected_latest_run_id\x18\t \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\"H\x02R\x13expectedLatestRunId\x88\x01\x01\x12.\n" +
 	"\x06images\x18\n" +
 	" \x03(\v2\x16.ai.v1.ImageAttachmentR\x06images\x12(\n" +
-	"\asubject\x18\v \x01(\v2\x0e.ai.v1.SubjectR\asubject:\xd8\x04\xbaH\xd4\x04\x1ao\n" +
+	"\asubject\x18\v \x01(\v2\x0e.ai.v1.SubjectR\asubject\x12=\n" +
+	"\bui_tools\x18\f \x03(\x0e2\r.ai.v1.UiToolB\x13\xbaH\x10\x92\x01\r\x10\x04\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\auiTools\x12N\n" +
+	"\x11client_session_id\x18\r \x01(\tB\x1d\xbaH\x1ar\x182\x16^[A-Za-z0-9_-]{16,64}$H\x03R\x0fclientSessionId\x88\x01\x01:\xe5\x05\xbaH\xe1\x05\x1ao\n" +
 	" send_message.unique_destinations\x12\"each destination id must be unique\x1a'this.destinations.map(d, d.id).unique()\x1a\xb5\x01\n" +
 	"*send_message.no_account_without_subaccount\x12Nsubaccount_id must be omitted when account_selection is ACCOUNT_SELECTION_NONE\x1a7this.account_selection != 1 || !has(this.subaccount_id)\x1a\xae\x01\n" +
 	"3send_message.expected_latest_run_needs_conversation\x127conversation_id is required with expected_latest_run_id\x1a>!has(this.expected_latest_run_id) || has(this.conversation_id)\x1ax\n" +
-	"\x1bsend_message.text_or_images\x12+text is required unless images are attached\x1a,size(this.text) > 0 || size(this.images) > 0B\x12\n" +
+	"\x1bsend_message.text_or_images\x12+text is required unless images are attached\x1a,size(this.text) > 0 || size(this.images) > 0\x1a\x8a\x01\n" +
+	"\"send_message.ui_tools_need_session\x12+client_session_id is required with ui_tools\x1a7size(this.ui_tools) == 0 || has(this.client_session_id)B\x12\n" +
 	"\x10_conversation_idB\x10\n" +
 	"\x0e_subaccount_idB\x19\n" +
-	"\x17_expected_latest_run_id\"a\n" +
+	"\x17_expected_latest_run_idB\x14\n" +
+	"\x12_client_session_id\"a\n" +
 	"\x13SendMessageResponse\x12\x1b\n" +
 	"\x06run_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\"R\x05runId\x12-\n" +
 	"\x0fconversation_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18 R\x0econversationId\"Y\n" +
@@ -10737,7 +12229,20 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"approvalId\x12@\n" +
 	"\bdecision\x18\x02 \x01(\x0e2\x17.ai.v1.ApprovalDecisionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\bdecision\"G\n" +
 	"\x16DecideApprovalResponse\x12-\n" +
-	"\x06status\x18\x01 \x01(\x0e2\x15.ai.v1.ApprovalStatusR\x06status\"\x8c\x01\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x15.ai.v1.ApprovalStatusR\x06status\"\x9e\x03\n" +
+	"\x19SubmitUiToolResultRequest\x12)\n" +
+	"\x06run_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\"R\x05runId\x12,\n" +
+	"\ftool_call_id\x18\x02 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\n" +
+	"toolCallId\x12I\n" +
+	"\x11client_session_id\x18\x03 \x01(\tB\x1d\xbaH\x1ar\x182\x16^[A-Za-z0-9_-]{16,64}$R\x0fclientSessionId\x12>\n" +
+	"\aoutcome\x18\x04 \x01(\x0e2\x13.ai.v1.UiToolStatusB\x0f\xbaH\f\xc8\x01\x01\x82\x01\x06\x10\x01 \x05 \x06R\aoutcome\x12/\n" +
+	"\x06result\x18\x05 \x01(\v2\x17.google.protobuf.StructR\x06result\x122\n" +
+	"\rerror_message\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x00R\ferrorMessage\x88\x01\x01\x12&\n" +
+	"\x04page\x18\a \x01(\v2\x12.ai.v1.CurrentPageR\x04pageB\x10\n" +
+	"\x0e_error_message\"I\n" +
+	"\x1aSubmitUiToolResultResponse\x12+\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x13.ai.v1.UiToolStatusR\x06status\"\x8c\x01\n" +
 	"\x18ListConversationsRequest\x12\x1d\n" +
 	"\x05limit\x18\x01 \x01(\rB\a\xbaH\x04*\x02\x18dR\x05limit\x12'\n" +
 	"\n" +
@@ -10822,7 +12327,7 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x11free_credits_left\x18\x05 \x01(\x04R\x0ffreeCreditsLeft\x127\n" +
 	"\tresets_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bresetsAt\x12/\n" +
 	"\tnext_tier\x18\a \x01(\v2\x12.ai.v1.TierCreditsR\bnextTierB\v\n" +
-	"\t_vip_tier*\xc8\x04\n" +
+	"\t_vip_tier*\xbe\x05\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CONVERSATION_NOT_FOUND\x10\x01\x12\x11\n" +
@@ -10848,7 +12353,11 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x0fTOO_MANY_IMAGES\x10\x13\x12\x13\n" +
 	"\x0fIMAGE_NOT_FOUND\x10\x14\x12!\n" +
 	"\x1dCONVERSATION_SUBJECT_MISMATCH\x10\x15\x12\x16\n" +
-	"\x12APPROVAL_RUN_ENDED\x10\x16*<\n" +
+	"\x12APPROVAL_RUN_ENDED\x10\x16\x12\x1a\n" +
+	"\x16UI_TOOL_CALL_NOT_FOUND\x10\x17\x12\x1c\n" +
+	"\x18UI_TOOL_ALREADY_RESOLVED\x10\x18\x12\x1c\n" +
+	"\x18UI_TOOL_SESSION_MISMATCH\x10\x19\x12\x1c\n" +
+	"\x18UI_TOOL_RESULT_TOO_LARGE\x10\x1a*<\n" +
 	"\vMessageRole\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\b\n" +
 	"\x04USER\x10\x01\x12\r\n" +
@@ -10958,7 +12467,22 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x06MODIFY\x10\x01\x12\t\n" +
 	"\x05PAUSE\x10\x02\x12\n" +
 	"\n" +
-	"\x06RESUME\x10\x032\xe2\x1c\n" +
+	"\x06RESUME\x10\x03*e\n" +
+	"\x06UiTool\x12\x17\n" +
+	"\x13UI_TOOL_UNSPECIFIED\x10\x00\x12\x0f\n" +
+	"\vUI_SNAPSHOT\x10\x01\x12\f\n" +
+	"\bUI_QUERY\x10\x02\x12\x17\n" +
+	"\x13UI_OPEN_DESTINATION\x10\x03\x12\n" +
+	"\n" +
+	"\x06UI_ACT\x10\x04*\x9f\x01\n" +
+	"\fUiToolStatus\x12\x1e\n" +
+	"\x1aUI_TOOL_STATUS_UNSPECIFIED\x10\x00\x12\r\n" +
+	"\tTOOL_DONE\x10\x01\x12\x0f\n" +
+	"\vTOOL_FAILED\x10\x02\x12\x11\n" +
+	"\rTOOL_DECLINED\x10\x03\x12\x14\n" +
+	"\x10TOOL_INTERRUPTED\x10\x04\x12\x12\n" +
+	"\x0eTOOL_TIMED_OUT\x10\x05\x12\x12\n" +
+	"\x0eTOOL_CANCELLED\x10\x062\xc7\x1e\n" +
 	"\x10AssistantService\x12\xb3\x01\n" +
 	"\vSendMessage\x12\x19.ai.v1.SendMessageRequest\x1a\x1a.ai.v1.SendMessageResponse\"m\xbaGe\n" +
 	"\x11Assistant Service\x12\fSend Message\x1aBSend a message to the assistant and start the run that answers it.\xa2\xb5\x18\x01\x01\x12\xb1\x01\n" +
@@ -10968,7 +12492,9 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x11Assistant Service\x12\n" +
 	"Cancel Run\x1a\x1aAsk an active run to stop.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xb8\x01\n" +
 	"\x0eDecideApproval\x12\x1c.ai.v1.DecideApprovalRequest\x1a\x1d.ai.v1.DecideApprovalResponse\"i\xbaG^\n" +
-	"\x11Assistant Service\x12\x0fDecide Approval\x1a8Approve or reject an action the assistant asked to take.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xc9\x01\n" +
+	"\x11Assistant Service\x12\x0fDecide Approval\x1a8Approve or reject an action the assistant asked to take.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xe2\x01\n" +
+	"\x12SubmitUiToolResult\x12 .ai.v1.SubmitUiToolResultRequest\x1a!.ai.v1.SubmitUiToolResultResponse\"\x86\x01\xbaG{\n" +
+	"\x11Assistant Service\x12\x15Submit UI Tool Result\x1aOReturn the result of a UI tool call the assistant asked the browser tab to run.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xc9\x01\n" +
 	"\x11ListConversations\x12\x1f.ai.v1.ListConversationsRequest\x1a .ai.v1.ListConversationsResponse\"q\xbaGf\n" +
 	"\x11Assistant Service\x12\x12List Conversations\x1a=List the caller's conversations, most recently updated first.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\xac\x01\n" +
 	"\fListMessages\x12\x1a.ai.v1.ListMessagesRequest\x1a\x1b.ai.v1.ListMessagesResponse\"c\xbaGX\n" +
@@ -11011,8 +12537,8 @@ func file_ai_v1_assistant_proto_rawDescGZIP() []byte {
 	return file_ai_v1_assistant_proto_rawDescData
 }
 
-var file_ai_v1_assistant_proto_enumTypes = make([]protoimpl.EnumInfo, 19)
-var file_ai_v1_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 111)
+var file_ai_v1_assistant_proto_enumTypes = make([]protoimpl.EnumInfo, 21)
+var file_ai_v1_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 124)
 var file_ai_v1_assistant_proto_goTypes = []any{
 	(ErrorCode)(0),                             // 0: ai.v1.ErrorCode
 	(MessageRole)(0),                           // 1: ai.v1.MessageRole
@@ -11033,341 +12559,387 @@ var file_ai_v1_assistant_proto_goTypes = []any{
 	(PriceRounding)(0),                         // 16: ai.v1.PriceRounding
 	(UnfilledSlicePolicy)(0),                   // 17: ai.v1.UnfilledSlicePolicy
 	(TriggerChangeAction)(0),                   // 18: ai.v1.TriggerChangeAction
-	(*ErrorDetail)(nil),                        // 19: ai.v1.ErrorDetail
-	(*Conversation)(nil),                       // 20: ai.v1.Conversation
-	(*ConversationAccount)(nil),                // 21: ai.v1.ConversationAccount
-	(*Message)(nil),                            // 22: ai.v1.Message
-	(*MessageImage)(nil),                       // 23: ai.v1.MessageImage
-	(*ImageAttachment)(nil),                    // 24: ai.v1.ImageAttachment
-	(*Memory)(nil),                             // 25: ai.v1.Memory
-	(*Usage)(nil),                              // 26: ai.v1.Usage
-	(*OrdersTable)(nil),                        // 27: ai.v1.OrdersTable
-	(*TriggersTable)(nil),                      // 28: ai.v1.TriggersTable
-	(*BalancesTable)(nil),                      // 29: ai.v1.BalancesTable
-	(*PriceChart)(nil),                         // 30: ai.v1.PriceChart
-	(*MarkdownTableRow)(nil),                   // 31: ai.v1.MarkdownTableRow
-	(*MarkdownTable)(nil),                      // 32: ai.v1.MarkdownTable
-	(*DepositAddressCard)(nil),                 // 33: ai.v1.DepositAddressCard
-	(*BalanceHistoryChart)(nil),                // 34: ai.v1.BalanceHistoryChart
-	(*EquityHistoryChart)(nil),                 // 35: ai.v1.EquityHistoryChart
-	(*TransfersTable)(nil),                     // 36: ai.v1.TransfersTable
-	(*View)(nil),                               // 37: ai.v1.View
-	(*TextDelta)(nil),                          // 38: ai.v1.TextDelta
-	(*DiscardPartial)(nil),                     // 39: ai.v1.DiscardPartial
-	(*ToolStarted)(nil),                        // 40: ai.v1.ToolStarted
-	(*ToolFinished)(nil),                       // 41: ai.v1.ToolFinished
-	(*RecalledMemory)(nil),                     // 42: ai.v1.RecalledMemory
-	(*MemoriesRecalled)(nil),                   // 43: ai.v1.MemoriesRecalled
-	(*DestinationsSuggested)(nil),              // 44: ai.v1.DestinationsSuggested
-	(*DisplaySettingAction)(nil),               // 45: ai.v1.DisplaySettingAction
-	(*SkillLoaded)(nil),                        // 46: ai.v1.SkillLoaded
-	(*SubagentStarted)(nil),                    // 47: ai.v1.SubagentStarted
-	(*SubagentFinished)(nil),                   // 48: ai.v1.SubagentFinished
-	(*DraftVersion)(nil),                       // 49: ai.v1.DraftVersion
-	(*ApprovalParameter)(nil),                  // 50: ai.v1.ApprovalParameter
-	(*ReferencePrice)(nil),                     // 51: ai.v1.ReferencePrice
-	(*RelativePrice)(nil),                      // 52: ai.v1.RelativePrice
-	(*AttachedExit)(nil),                       // 53: ai.v1.AttachedExit
-	(*AttachedTrailingStop)(nil),               // 54: ai.v1.AttachedTrailingStop
-	(*AttachedExits)(nil),                      // 55: ai.v1.AttachedExits
-	(*MarketOrderPreview)(nil),                 // 56: ai.v1.MarketOrderPreview
-	(*LimitOrderPreview)(nil),                  // 57: ai.v1.LimitOrderPreview
-	(*PeggedLimitOrderPreview)(nil),            // 58: ai.v1.PeggedLimitOrderPreview
-	(*StopOrderPreview)(nil),                   // 59: ai.v1.StopOrderPreview
-	(*TrailingStopPreview)(nil),                // 60: ai.v1.TrailingStopPreview
-	(*TwapPreview)(nil),                        // 61: ai.v1.TwapPreview
-	(*LadderLevel)(nil),                        // 62: ai.v1.LadderLevel
-	(*LadderPreview)(nil),                      // 63: ai.v1.LadderPreview
-	(*OcoLegPreview)(nil),                      // 64: ai.v1.OcoLegPreview
-	(*OcoPreview)(nil),                         // 65: ai.v1.OcoPreview
-	(*OrderPreview)(nil),                       // 66: ai.v1.OrderPreview
-	(*QuoteValue)(nil),                         // 67: ai.v1.QuoteValue
-	(*PlaceOrdersPreview)(nil),                 // 68: ai.v1.PlaceOrdersPreview
-	(*SwapLegPreview)(nil),                     // 69: ai.v1.SwapLegPreview
-	(*SwapPreview)(nil),                        // 70: ai.v1.SwapPreview
-	(*OrderToCancel)(nil),                      // 71: ai.v1.OrderToCancel
-	(*CancelOrdersPreview)(nil),                // 72: ai.v1.CancelOrdersPreview
-	(*CancelTriggerPreview)(nil),               // 73: ai.v1.CancelTriggerPreview
-	(*CancelTriggersPreview)(nil),              // 74: ai.v1.CancelTriggersPreview
-	(*OrderChange)(nil),                        // 75: ai.v1.OrderChange
-	(*OrderChangePreview)(nil),                 // 76: ai.v1.OrderChangePreview
-	(*TriggerSettings)(nil),                    // 77: ai.v1.TriggerSettings
-	(*TriggerChangePreview)(nil),               // 78: ai.v1.TriggerChangePreview
-	(*ApprovalRequested)(nil),                  // 79: ai.v1.ApprovalRequested
-	(*ApprovalResolved)(nil),                   // 80: ai.v1.ApprovalResolved
-	(*RunCompleted)(nil),                       // 81: ai.v1.RunCompleted
-	(*RunFailed)(nil),                          // 82: ai.v1.RunFailed
-	(*RunEvent)(nil),                           // 83: ai.v1.RunEvent
-	(*AssistantKey)(nil),                       // 84: ai.v1.AssistantKey
-	(*ModelKey)(nil),                           // 85: ai.v1.ModelKey
-	(*AssistantKeyAccount)(nil),                // 86: ai.v1.AssistantKeyAccount
-	(*PreparedAssistantKey)(nil),               // 87: ai.v1.PreparedAssistantKey
-	(*Destination)(nil),                        // 88: ai.v1.Destination
-	(*CurrentPage)(nil),                        // 89: ai.v1.CurrentPage
-	(*Subject)(nil),                            // 90: ai.v1.Subject
-	(*StrategySubject)(nil),                    // 91: ai.v1.StrategySubject
-	(*SendMessageRequest)(nil),                 // 92: ai.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),                // 93: ai.v1.SendMessageResponse
-	(*WatchRunRequest)(nil),                    // 94: ai.v1.WatchRunRequest
-	(*WatchRunResponse)(nil),                   // 95: ai.v1.WatchRunResponse
-	(*CancelRunRequest)(nil),                   // 96: ai.v1.CancelRunRequest
-	(*CancelRunResponse)(nil),                  // 97: ai.v1.CancelRunResponse
-	(*DecideApprovalRequest)(nil),              // 98: ai.v1.DecideApprovalRequest
-	(*DecideApprovalResponse)(nil),             // 99: ai.v1.DecideApprovalResponse
-	(*ListConversationsRequest)(nil),           // 100: ai.v1.ListConversationsRequest
-	(*ListConversationsResponse)(nil),          // 101: ai.v1.ListConversationsResponse
-	(*ListMessagesRequest)(nil),                // 102: ai.v1.ListMessagesRequest
-	(*ListMessagesResponse)(nil),               // 103: ai.v1.ListMessagesResponse
-	(*GetMessageImageRequest)(nil),             // 104: ai.v1.GetMessageImageRequest
-	(*GetMessageImageResponse)(nil),            // 105: ai.v1.GetMessageImageResponse
-	(*ListMemoriesRequest)(nil),                // 106: ai.v1.ListMemoriesRequest
-	(*ListMemoriesResponse)(nil),               // 107: ai.v1.ListMemoriesResponse
-	(*DeleteMemoryRequest)(nil),                // 108: ai.v1.DeleteMemoryRequest
-	(*DeleteMemoryResponse)(nil),               // 109: ai.v1.DeleteMemoryResponse
-	(*PrepareAssistantKeysRequest)(nil),        // 110: ai.v1.PrepareAssistantKeysRequest
-	(*PrepareAssistantKeysResponse)(nil),       // 111: ai.v1.PrepareAssistantKeysResponse
-	(*CompleteAssistantKeysRequest)(nil),       // 112: ai.v1.CompleteAssistantKeysRequest
-	(*CompleteAssistantKeysResponse)(nil),      // 113: ai.v1.CompleteAssistantKeysResponse
-	(*ListAssistantKeysRequest)(nil),           // 114: ai.v1.ListAssistantKeysRequest
-	(*ListAssistantKeysResponse)(nil),          // 115: ai.v1.ListAssistantKeysResponse
-	(*TelegramApprovalLimits)(nil),             // 116: ai.v1.TelegramApprovalLimits
-	(*GetTelegramApprovalLimitsRequest)(nil),   // 117: ai.v1.GetTelegramApprovalLimitsRequest
-	(*GetTelegramApprovalLimitsResponse)(nil),  // 118: ai.v1.GetTelegramApprovalLimitsResponse
-	(*SetTelegramApprovalLimitsRequest)(nil),   // 119: ai.v1.SetTelegramApprovalLimitsRequest
-	(*SetTelegramApprovalLimitsResponse)(nil),  // 120: ai.v1.SetTelegramApprovalLimitsResponse
-	(*SetModelKeyRequest)(nil),                 // 121: ai.v1.SetModelKeyRequest
-	(*SetModelKeyResponse)(nil),                // 122: ai.v1.SetModelKeyResponse
-	(*GetModelKeyRequest)(nil),                 // 123: ai.v1.GetModelKeyRequest
-	(*GetModelKeyResponse)(nil),                // 124: ai.v1.GetModelKeyResponse
-	(*DeleteModelKeyRequest)(nil),              // 125: ai.v1.DeleteModelKeyRequest
-	(*DeleteModelKeyResponse)(nil),             // 126: ai.v1.DeleteModelKeyResponse
-	(*GetUsageRequest)(nil),                    // 127: ai.v1.GetUsageRequest
-	(*TierCredits)(nil),                        // 128: ai.v1.TierCredits
-	(*GetUsageResponse)(nil),                   // 129: ai.v1.GetUsageResponse
-	(*timestamppb.Timestamp)(nil),              // 130: google.protobuf.Timestamp
-	(*v1.Order)(nil),                           // 131: orders.v1.Order
-	(*v11.Trigger)(nil),                        // 132: triggers.v1.Trigger
-	(*v12.AssetBalance)(nil),                   // 133: ledger.read.v1.AssetBalance
-	(v13.Timeframe)(0),                         // 134: marketdata.v1.Timeframe
-	(*v13.Candle)(nil),                         // 135: marketdata.v1.Candle
-	(*v14.DepositAddress)(nil),                 // 136: chain.deposit.v1.DepositAddress
-	(*v12.GetBalanceHistoryResponse)(nil),      // 137: ledger.read.v1.GetBalanceHistoryResponse
-	(*v12.GetEquityHistorySeriesResponse)(nil), // 138: ledger.read.v1.GetEquityHistorySeriesResponse
-	(*v12.TransferRow)(nil),                    // 139: ledger.read.v1.TransferRow
-	(*v15.PriceAlert)(nil),                     // 140: alerts.v1.PriceAlert
-	(*structpb.Struct)(nil),                    // 141: google.protobuf.Struct
-	(v1.TimeInForce)(0),                        // 142: orders.v1.TimeInForce
-	(v1.PegReference)(0),                       // 143: orders.v1.PegReference
-	(v1.TriggerPriceSource)(0),                 // 144: orders.v1.TriggerPriceSource
-	(v1.Side)(0),                               // 145: orders.v1.Side
-	(v11.TriggerType)(0),                       // 146: triggers.v1.TriggerType
-	(v11.TriggerStatus)(0),                     // 147: triggers.v1.TriggerStatus
+	(UiTool)(0),                                // 19: ai.v1.UiTool
+	(UiToolStatus)(0),                          // 20: ai.v1.UiToolStatus
+	(*ErrorDetail)(nil),                        // 21: ai.v1.ErrorDetail
+	(*Conversation)(nil),                       // 22: ai.v1.Conversation
+	(*ConversationAccount)(nil),                // 23: ai.v1.ConversationAccount
+	(*Message)(nil),                            // 24: ai.v1.Message
+	(*MessageImage)(nil),                       // 25: ai.v1.MessageImage
+	(*ImageAttachment)(nil),                    // 26: ai.v1.ImageAttachment
+	(*Memory)(nil),                             // 27: ai.v1.Memory
+	(*Usage)(nil),                              // 28: ai.v1.Usage
+	(*OrdersTable)(nil),                        // 29: ai.v1.OrdersTable
+	(*TriggersTable)(nil),                      // 30: ai.v1.TriggersTable
+	(*BalancesTable)(nil),                      // 31: ai.v1.BalancesTable
+	(*PriceChart)(nil),                         // 32: ai.v1.PriceChart
+	(*MarkdownTableRow)(nil),                   // 33: ai.v1.MarkdownTableRow
+	(*MarkdownTable)(nil),                      // 34: ai.v1.MarkdownTable
+	(*DepositAddressCard)(nil),                 // 35: ai.v1.DepositAddressCard
+	(*BalanceHistoryChart)(nil),                // 36: ai.v1.BalanceHistoryChart
+	(*EquityHistoryChart)(nil),                 // 37: ai.v1.EquityHistoryChart
+	(*TransfersTable)(nil),                     // 38: ai.v1.TransfersTable
+	(*View)(nil),                               // 39: ai.v1.View
+	(*TextDelta)(nil),                          // 40: ai.v1.TextDelta
+	(*DiscardPartial)(nil),                     // 41: ai.v1.DiscardPartial
+	(*ToolStarted)(nil),                        // 42: ai.v1.ToolStarted
+	(*ToolFinished)(nil),                       // 43: ai.v1.ToolFinished
+	(*RecalledMemory)(nil),                     // 44: ai.v1.RecalledMemory
+	(*MemoriesRecalled)(nil),                   // 45: ai.v1.MemoriesRecalled
+	(*DestinationsSuggested)(nil),              // 46: ai.v1.DestinationsSuggested
+	(*DisplaySettingAction)(nil),               // 47: ai.v1.DisplaySettingAction
+	(*ChoiceOption)(nil),                       // 48: ai.v1.ChoiceOption
+	(*ChoicesOffered)(nil),                     // 49: ai.v1.ChoicesOffered
+	(*SkillLoaded)(nil),                        // 50: ai.v1.SkillLoaded
+	(*SubagentStarted)(nil),                    // 51: ai.v1.SubagentStarted
+	(*SubagentFinished)(nil),                   // 52: ai.v1.SubagentFinished
+	(*DraftVersion)(nil),                       // 53: ai.v1.DraftVersion
+	(*ApprovalParameter)(nil),                  // 54: ai.v1.ApprovalParameter
+	(*ReferencePrice)(nil),                     // 55: ai.v1.ReferencePrice
+	(*RelativePrice)(nil),                      // 56: ai.v1.RelativePrice
+	(*AttachedExit)(nil),                       // 57: ai.v1.AttachedExit
+	(*AttachedTrailingStop)(nil),               // 58: ai.v1.AttachedTrailingStop
+	(*AttachedExits)(nil),                      // 59: ai.v1.AttachedExits
+	(*MarketOrderPreview)(nil),                 // 60: ai.v1.MarketOrderPreview
+	(*LimitOrderPreview)(nil),                  // 61: ai.v1.LimitOrderPreview
+	(*PeggedLimitOrderPreview)(nil),            // 62: ai.v1.PeggedLimitOrderPreview
+	(*StopOrderPreview)(nil),                   // 63: ai.v1.StopOrderPreview
+	(*TrailingStopPreview)(nil),                // 64: ai.v1.TrailingStopPreview
+	(*TwapPreview)(nil),                        // 65: ai.v1.TwapPreview
+	(*LadderLevel)(nil),                        // 66: ai.v1.LadderLevel
+	(*LadderPreview)(nil),                      // 67: ai.v1.LadderPreview
+	(*PovPreview)(nil),                         // 68: ai.v1.PovPreview
+	(*OcoLegPreview)(nil),                      // 69: ai.v1.OcoLegPreview
+	(*OcoPreview)(nil),                         // 70: ai.v1.OcoPreview
+	(*OrderPreview)(nil),                       // 71: ai.v1.OrderPreview
+	(*QuoteValue)(nil),                         // 72: ai.v1.QuoteValue
+	(*PlaceOrdersPreview)(nil),                 // 73: ai.v1.PlaceOrdersPreview
+	(*SwapLegPreview)(nil),                     // 74: ai.v1.SwapLegPreview
+	(*SwapPreview)(nil),                        // 75: ai.v1.SwapPreview
+	(*SwapTwapPreview)(nil),                    // 76: ai.v1.SwapTwapPreview
+	(*OrderToCancel)(nil),                      // 77: ai.v1.OrderToCancel
+	(*CancelOrdersPreview)(nil),                // 78: ai.v1.CancelOrdersPreview
+	(*CancelTriggerPreview)(nil),               // 79: ai.v1.CancelTriggerPreview
+	(*CancelTriggersPreview)(nil),              // 80: ai.v1.CancelTriggersPreview
+	(*OrderChange)(nil),                        // 81: ai.v1.OrderChange
+	(*OrderChangePreview)(nil),                 // 82: ai.v1.OrderChangePreview
+	(*TriggerSettings)(nil),                    // 83: ai.v1.TriggerSettings
+	(*TriggerChangePreview)(nil),               // 84: ai.v1.TriggerChangePreview
+	(*ApprovalRequested)(nil),                  // 85: ai.v1.ApprovalRequested
+	(*ApprovalResolved)(nil),                   // 86: ai.v1.ApprovalResolved
+	(*UiSnapshot)(nil),                         // 87: ai.v1.UiSnapshot
+	(*UiQuery)(nil),                            // 88: ai.v1.UiQuery
+	(*UiOpenDestination)(nil),                  // 89: ai.v1.UiOpenDestination
+	(*UiStep)(nil),                             // 90: ai.v1.UiStep
+	(*UiAct)(nil),                              // 91: ai.v1.UiAct
+	(*UiToolRequested)(nil),                    // 92: ai.v1.UiToolRequested
+	(*UiToolResolved)(nil),                     // 93: ai.v1.UiToolResolved
+	(*RunCompleted)(nil),                       // 94: ai.v1.RunCompleted
+	(*RunFailed)(nil),                          // 95: ai.v1.RunFailed
+	(*RunEvent)(nil),                           // 96: ai.v1.RunEvent
+	(*AssistantKey)(nil),                       // 97: ai.v1.AssistantKey
+	(*ModelKey)(nil),                           // 98: ai.v1.ModelKey
+	(*AssistantKeyAccount)(nil),                // 99: ai.v1.AssistantKeyAccount
+	(*PreparedAssistantKey)(nil),               // 100: ai.v1.PreparedAssistantKey
+	(*Destination)(nil),                        // 101: ai.v1.Destination
+	(*CurrentPage)(nil),                        // 102: ai.v1.CurrentPage
+	(*Subject)(nil),                            // 103: ai.v1.Subject
+	(*StrategySubject)(nil),                    // 104: ai.v1.StrategySubject
+	(*SendMessageRequest)(nil),                 // 105: ai.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),                // 106: ai.v1.SendMessageResponse
+	(*WatchRunRequest)(nil),                    // 107: ai.v1.WatchRunRequest
+	(*WatchRunResponse)(nil),                   // 108: ai.v1.WatchRunResponse
+	(*CancelRunRequest)(nil),                   // 109: ai.v1.CancelRunRequest
+	(*CancelRunResponse)(nil),                  // 110: ai.v1.CancelRunResponse
+	(*DecideApprovalRequest)(nil),              // 111: ai.v1.DecideApprovalRequest
+	(*DecideApprovalResponse)(nil),             // 112: ai.v1.DecideApprovalResponse
+	(*SubmitUiToolResultRequest)(nil),          // 113: ai.v1.SubmitUiToolResultRequest
+	(*SubmitUiToolResultResponse)(nil),         // 114: ai.v1.SubmitUiToolResultResponse
+	(*ListConversationsRequest)(nil),           // 115: ai.v1.ListConversationsRequest
+	(*ListConversationsResponse)(nil),          // 116: ai.v1.ListConversationsResponse
+	(*ListMessagesRequest)(nil),                // 117: ai.v1.ListMessagesRequest
+	(*ListMessagesResponse)(nil),               // 118: ai.v1.ListMessagesResponse
+	(*GetMessageImageRequest)(nil),             // 119: ai.v1.GetMessageImageRequest
+	(*GetMessageImageResponse)(nil),            // 120: ai.v1.GetMessageImageResponse
+	(*ListMemoriesRequest)(nil),                // 121: ai.v1.ListMemoriesRequest
+	(*ListMemoriesResponse)(nil),               // 122: ai.v1.ListMemoriesResponse
+	(*DeleteMemoryRequest)(nil),                // 123: ai.v1.DeleteMemoryRequest
+	(*DeleteMemoryResponse)(nil),               // 124: ai.v1.DeleteMemoryResponse
+	(*PrepareAssistantKeysRequest)(nil),        // 125: ai.v1.PrepareAssistantKeysRequest
+	(*PrepareAssistantKeysResponse)(nil),       // 126: ai.v1.PrepareAssistantKeysResponse
+	(*CompleteAssistantKeysRequest)(nil),       // 127: ai.v1.CompleteAssistantKeysRequest
+	(*CompleteAssistantKeysResponse)(nil),      // 128: ai.v1.CompleteAssistantKeysResponse
+	(*ListAssistantKeysRequest)(nil),           // 129: ai.v1.ListAssistantKeysRequest
+	(*ListAssistantKeysResponse)(nil),          // 130: ai.v1.ListAssistantKeysResponse
+	(*TelegramApprovalLimits)(nil),             // 131: ai.v1.TelegramApprovalLimits
+	(*GetTelegramApprovalLimitsRequest)(nil),   // 132: ai.v1.GetTelegramApprovalLimitsRequest
+	(*GetTelegramApprovalLimitsResponse)(nil),  // 133: ai.v1.GetTelegramApprovalLimitsResponse
+	(*SetTelegramApprovalLimitsRequest)(nil),   // 134: ai.v1.SetTelegramApprovalLimitsRequest
+	(*SetTelegramApprovalLimitsResponse)(nil),  // 135: ai.v1.SetTelegramApprovalLimitsResponse
+	(*SetModelKeyRequest)(nil),                 // 136: ai.v1.SetModelKeyRequest
+	(*SetModelKeyResponse)(nil),                // 137: ai.v1.SetModelKeyResponse
+	(*GetModelKeyRequest)(nil),                 // 138: ai.v1.GetModelKeyRequest
+	(*GetModelKeyResponse)(nil),                // 139: ai.v1.GetModelKeyResponse
+	(*DeleteModelKeyRequest)(nil),              // 140: ai.v1.DeleteModelKeyRequest
+	(*DeleteModelKeyResponse)(nil),             // 141: ai.v1.DeleteModelKeyResponse
+	(*GetUsageRequest)(nil),                    // 142: ai.v1.GetUsageRequest
+	(*TierCredits)(nil),                        // 143: ai.v1.TierCredits
+	(*GetUsageResponse)(nil),                   // 144: ai.v1.GetUsageResponse
+	(*timestamppb.Timestamp)(nil),              // 145: google.protobuf.Timestamp
+	(*v1.Order)(nil),                           // 146: orders.v1.Order
+	(*v11.Trigger)(nil),                        // 147: triggers.v1.Trigger
+	(*v12.AssetBalance)(nil),                   // 148: ledger.read.v1.AssetBalance
+	(v13.Timeframe)(0),                         // 149: marketdata.v1.Timeframe
+	(*v13.Candle)(nil),                         // 150: marketdata.v1.Candle
+	(*v14.DepositAddress)(nil),                 // 151: chain.deposit.v1.DepositAddress
+	(*v12.GetBalanceHistoryResponse)(nil),      // 152: ledger.read.v1.GetBalanceHistoryResponse
+	(*v12.GetEquityHistorySeriesResponse)(nil), // 153: ledger.read.v1.GetEquityHistorySeriesResponse
+	(*v12.TransferRow)(nil),                    // 154: ledger.read.v1.TransferRow
+	(*v15.PriceAlert)(nil),                     // 155: alerts.v1.PriceAlert
+	(*structpb.Struct)(nil),                    // 156: google.protobuf.Struct
+	(v1.TriggerPriceSource)(0),                 // 157: orders.v1.TriggerPriceSource
+	(v1.TimeInForce)(0),                        // 158: orders.v1.TimeInForce
+	(v1.PegReference)(0),                       // 159: orders.v1.PegReference
+	(v1.Side)(0),                               // 160: orders.v1.Side
+	(v11.TriggerType)(0),                       // 161: triggers.v1.TriggerType
+	(v1.ModifyBehavior)(0),                     // 162: orders.v1.ModifyBehavior
+	(v11.TriggerStatus)(0),                     // 163: triggers.v1.TriggerStatus
+	(*structpb.ListValue)(nil),                 // 164: google.protobuf.ListValue
 }
 var file_ai_v1_assistant_proto_depIdxs = []int32{
 	0,   // 0: ai.v1.ErrorDetail.code:type_name -> ai.v1.ErrorCode
-	130, // 1: ai.v1.Conversation.created_at:type_name -> google.protobuf.Timestamp
-	130, // 2: ai.v1.Conversation.updated_at:type_name -> google.protobuf.Timestamp
-	90,  // 3: ai.v1.Conversation.subject:type_name -> ai.v1.Subject
-	21,  // 4: ai.v1.Conversation.last_account:type_name -> ai.v1.ConversationAccount
-	7,   // 5: ai.v1.ConversationAccount.account_selection:type_name -> ai.v1.AccountSelection
-	1,   // 6: ai.v1.Message.role:type_name -> ai.v1.MessageRole
-	130, // 7: ai.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	23,  // 8: ai.v1.Message.images:type_name -> ai.v1.MessageImage
-	130, // 9: ai.v1.Memory.created_at:type_name -> google.protobuf.Timestamp
-	5,   // 10: ai.v1.Memory.kind:type_name -> ai.v1.MemoryKind
-	131, // 11: ai.v1.OrdersTable.orders:type_name -> orders.v1.Order
-	132, // 12: ai.v1.TriggersTable.triggers:type_name -> triggers.v1.Trigger
-	133, // 13: ai.v1.BalancesTable.balances:type_name -> ledger.read.v1.AssetBalance
-	134, // 14: ai.v1.PriceChart.timeframe:type_name -> marketdata.v1.Timeframe
-	135, // 15: ai.v1.PriceChart.candles:type_name -> marketdata.v1.Candle
-	31,  // 16: ai.v1.MarkdownTable.rows:type_name -> ai.v1.MarkdownTableRow
-	136, // 17: ai.v1.DepositAddressCard.deposit_address:type_name -> chain.deposit.v1.DepositAddress
-	137, // 18: ai.v1.BalanceHistoryChart.history:type_name -> ledger.read.v1.GetBalanceHistoryResponse
-	138, // 19: ai.v1.EquityHistoryChart.history:type_name -> ledger.read.v1.GetEquityHistorySeriesResponse
-	139, // 20: ai.v1.TransfersTable.transfers:type_name -> ledger.read.v1.TransferRow
-	27,  // 21: ai.v1.View.orders_table:type_name -> ai.v1.OrdersTable
-	29,  // 22: ai.v1.View.balances_table:type_name -> ai.v1.BalancesTable
-	30,  // 23: ai.v1.View.price_chart:type_name -> ai.v1.PriceChart
-	32,  // 24: ai.v1.View.markdown_table:type_name -> ai.v1.MarkdownTable
-	140, // 25: ai.v1.View.price_alert:type_name -> alerts.v1.PriceAlert
-	28,  // 26: ai.v1.View.triggers_table:type_name -> ai.v1.TriggersTable
-	33,  // 27: ai.v1.View.deposit_address:type_name -> ai.v1.DepositAddressCard
-	34,  // 28: ai.v1.View.balance_history_chart:type_name -> ai.v1.BalanceHistoryChart
-	35,  // 29: ai.v1.View.equity_history_chart:type_name -> ai.v1.EquityHistoryChart
-	36,  // 30: ai.v1.View.transfers_table:type_name -> ai.v1.TransfersTable
-	141, // 31: ai.v1.ToolStarted.input:type_name -> google.protobuf.Struct
-	5,   // 32: ai.v1.RecalledMemory.kind:type_name -> ai.v1.MemoryKind
-	42,  // 33: ai.v1.MemoriesRecalled.memories:type_name -> ai.v1.RecalledMemory
-	11,  // 34: ai.v1.DisplaySettingAction.setting:type_name -> ai.v1.DisplaySetting
-	10,  // 35: ai.v1.SubagentStarted.funding:type_name -> ai.v1.FundingMode
-	49,  // 36: ai.v1.SubagentFinished.draft_version:type_name -> ai.v1.DraftVersion
-	12,  // 37: ai.v1.ReferencePrice.source:type_name -> ai.v1.ReferencePriceSource
-	130, // 38: ai.v1.ReferencePrice.observed_at:type_name -> google.protobuf.Timestamp
-	14,  // 39: ai.v1.RelativePrice.field:type_name -> ai.v1.OrderPriceField
-	15,  // 40: ai.v1.RelativePrice.direction:type_name -> ai.v1.PriceOffsetDirection
-	51,  // 41: ai.v1.RelativePrice.market:type_name -> ai.v1.ReferencePrice
-	16,  // 42: ai.v1.RelativePrice.rounding:type_name -> ai.v1.PriceRounding
-	53,  // 43: ai.v1.AttachedExits.take_profit:type_name -> ai.v1.AttachedExit
-	53,  // 44: ai.v1.AttachedExits.stop_loss:type_name -> ai.v1.AttachedExit
-	54,  // 45: ai.v1.AttachedExits.trailing_stop:type_name -> ai.v1.AttachedTrailingStop
-	55,  // 46: ai.v1.MarketOrderPreview.attached:type_name -> ai.v1.AttachedExits
-	142, // 47: ai.v1.LimitOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
-	130, // 48: ai.v1.LimitOrderPreview.expire_at:type_name -> google.protobuf.Timestamp
-	55,  // 49: ai.v1.LimitOrderPreview.attached:type_name -> ai.v1.AttachedExits
-	143, // 50: ai.v1.PeggedLimitOrderPreview.reference:type_name -> orders.v1.PegReference
-	142, // 51: ai.v1.PeggedLimitOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
-	130, // 52: ai.v1.PeggedLimitOrderPreview.expire_at:type_name -> google.protobuf.Timestamp
-	144, // 53: ai.v1.StopOrderPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	13,  // 54: ai.v1.StopOrderPreview.direction:type_name -> ai.v1.TriggerDirection
-	142, // 55: ai.v1.StopOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
-	144, // 56: ai.v1.TrailingStopPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	17,  // 57: ai.v1.TwapPreview.unfilled_slice_policy:type_name -> ai.v1.UnfilledSlicePolicy
-	62,  // 58: ai.v1.LadderPreview.levels:type_name -> ai.v1.LadderLevel
-	142, // 59: ai.v1.LadderPreview.time_in_force:type_name -> orders.v1.TimeInForce
-	144, // 60: ai.v1.OcoLegPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	13,  // 61: ai.v1.OcoLegPreview.direction:type_name -> ai.v1.TriggerDirection
-	64,  // 62: ai.v1.OcoPreview.take_profit:type_name -> ai.v1.OcoLegPreview
-	64,  // 63: ai.v1.OcoPreview.stop_loss:type_name -> ai.v1.OcoLegPreview
-	145, // 64: ai.v1.OrderPreview.side:type_name -> orders.v1.Side
-	51,  // 65: ai.v1.OrderPreview.reference_price:type_name -> ai.v1.ReferencePrice
-	56,  // 66: ai.v1.OrderPreview.market:type_name -> ai.v1.MarketOrderPreview
-	57,  // 67: ai.v1.OrderPreview.limit:type_name -> ai.v1.LimitOrderPreview
-	59,  // 68: ai.v1.OrderPreview.stop_loss:type_name -> ai.v1.StopOrderPreview
-	59,  // 69: ai.v1.OrderPreview.take_profit:type_name -> ai.v1.StopOrderPreview
-	60,  // 70: ai.v1.OrderPreview.trailing_stop:type_name -> ai.v1.TrailingStopPreview
-	61,  // 71: ai.v1.OrderPreview.twap:type_name -> ai.v1.TwapPreview
-	63,  // 72: ai.v1.OrderPreview.ladder:type_name -> ai.v1.LadderPreview
-	65,  // 73: ai.v1.OrderPreview.oco:type_name -> ai.v1.OcoPreview
-	58,  // 74: ai.v1.OrderPreview.pegged_limit:type_name -> ai.v1.PeggedLimitOrderPreview
-	52,  // 75: ai.v1.OrderPreview.relative_prices:type_name -> ai.v1.RelativePrice
-	66,  // 76: ai.v1.PlaceOrdersPreview.orders:type_name -> ai.v1.OrderPreview
-	67,  // 77: ai.v1.PlaceOrdersPreview.total_values:type_name -> ai.v1.QuoteValue
-	145, // 78: ai.v1.SwapLegPreview.side:type_name -> orders.v1.Side
-	69,  // 79: ai.v1.SwapPreview.legs:type_name -> ai.v1.SwapLegPreview
-	130, // 80: ai.v1.SwapPreview.quoted_at:type_name -> google.protobuf.Timestamp
-	130, // 81: ai.v1.SwapPreview.expires_at:type_name -> google.protobuf.Timestamp
-	145, // 82: ai.v1.OrderToCancel.side:type_name -> orders.v1.Side
-	71,  // 83: ai.v1.CancelOrdersPreview.orders:type_name -> ai.v1.OrderToCancel
-	145, // 84: ai.v1.CancelOrdersPreview.side:type_name -> orders.v1.Side
-	146, // 85: ai.v1.CancelTriggerPreview.type:type_name -> triggers.v1.TriggerType
-	145, // 86: ai.v1.CancelTriggerPreview.side:type_name -> orders.v1.Side
-	73,  // 87: ai.v1.CancelTriggersPreview.triggers:type_name -> ai.v1.CancelTriggerPreview
-	145, // 88: ai.v1.OrderChange.side:type_name -> orders.v1.Side
-	75,  // 89: ai.v1.OrderChangePreview.orders:type_name -> ai.v1.OrderChange
-	147, // 90: ai.v1.TriggerSettings.status:type_name -> triggers.v1.TriggerStatus
-	146, // 91: ai.v1.TriggerChangePreview.type:type_name -> triggers.v1.TriggerType
-	145, // 92: ai.v1.TriggerChangePreview.side:type_name -> orders.v1.Side
-	18,  // 93: ai.v1.TriggerChangePreview.action:type_name -> ai.v1.TriggerChangeAction
-	77,  // 94: ai.v1.TriggerChangePreview.before:type_name -> ai.v1.TriggerSettings
-	77,  // 95: ai.v1.TriggerChangePreview.after:type_name -> ai.v1.TriggerSettings
-	51,  // 96: ai.v1.TriggerChangePreview.reference_price:type_name -> ai.v1.ReferencePrice
-	13,  // 97: ai.v1.TriggerChangePreview.direction:type_name -> ai.v1.TriggerDirection
-	130, // 98: ai.v1.ApprovalRequested.expires_at:type_name -> google.protobuf.Timestamp
-	50,  // 99: ai.v1.ApprovalRequested.parameters:type_name -> ai.v1.ApprovalParameter
-	66,  // 100: ai.v1.ApprovalRequested.order_preview:type_name -> ai.v1.OrderPreview
-	72,  // 101: ai.v1.ApprovalRequested.cancel_orders:type_name -> ai.v1.CancelOrdersPreview
-	76,  // 102: ai.v1.ApprovalRequested.order_change:type_name -> ai.v1.OrderChangePreview
-	78,  // 103: ai.v1.ApprovalRequested.trigger_change:type_name -> ai.v1.TriggerChangePreview
-	68,  // 104: ai.v1.ApprovalRequested.place_orders:type_name -> ai.v1.PlaceOrdersPreview
-	70,  // 105: ai.v1.ApprovalRequested.swap:type_name -> ai.v1.SwapPreview
-	73,  // 106: ai.v1.ApprovalRequested.cancel_trigger:type_name -> ai.v1.CancelTriggerPreview
-	74,  // 107: ai.v1.ApprovalRequested.cancel_triggers:type_name -> ai.v1.CancelTriggersPreview
-	4,   // 108: ai.v1.ApprovalResolved.status:type_name -> ai.v1.ApprovalStatus
-	26,  // 109: ai.v1.RunCompleted.usage:type_name -> ai.v1.Usage
-	2,   // 110: ai.v1.RunFailed.category:type_name -> ai.v1.FailureCategory
-	26,  // 111: ai.v1.RunFailed.usage:type_name -> ai.v1.Usage
-	130, // 112: ai.v1.RunEvent.created_at:type_name -> google.protobuf.Timestamp
-	38,  // 113: ai.v1.RunEvent.text_delta:type_name -> ai.v1.TextDelta
-	39,  // 114: ai.v1.RunEvent.discard_partial:type_name -> ai.v1.DiscardPartial
-	40,  // 115: ai.v1.RunEvent.tool_started:type_name -> ai.v1.ToolStarted
-	41,  // 116: ai.v1.RunEvent.tool_finished:type_name -> ai.v1.ToolFinished
-	46,  // 117: ai.v1.RunEvent.skill_loaded:type_name -> ai.v1.SkillLoaded
-	47,  // 118: ai.v1.RunEvent.subagent_started:type_name -> ai.v1.SubagentStarted
-	48,  // 119: ai.v1.RunEvent.subagent_finished:type_name -> ai.v1.SubagentFinished
-	79,  // 120: ai.v1.RunEvent.approval_requested:type_name -> ai.v1.ApprovalRequested
-	80,  // 121: ai.v1.RunEvent.approval_resolved:type_name -> ai.v1.ApprovalResolved
-	37,  // 122: ai.v1.RunEvent.view:type_name -> ai.v1.View
-	81,  // 123: ai.v1.RunEvent.run_completed:type_name -> ai.v1.RunCompleted
-	82,  // 124: ai.v1.RunEvent.run_failed:type_name -> ai.v1.RunFailed
-	43,  // 125: ai.v1.RunEvent.memories_recalled:type_name -> ai.v1.MemoriesRecalled
-	44,  // 126: ai.v1.RunEvent.destinations_suggested:type_name -> ai.v1.DestinationsSuggested
-	45,  // 127: ai.v1.RunEvent.display_setting_action:type_name -> ai.v1.DisplaySettingAction
-	6,   // 128: ai.v1.AssistantKey.state:type_name -> ai.v1.AssistantKeyState
-	130, // 129: ai.v1.ModelKey.added_at:type_name -> google.protobuf.Timestamp
-	9,   // 130: ai.v1.ModelKey.last_check:type_name -> ai.v1.ModelKeyCheck
-	130, // 131: ai.v1.ModelKey.checked_at:type_name -> google.protobuf.Timestamp
-	130, // 132: ai.v1.PreparedAssistantKey.registration_deadline:type_name -> google.protobuf.Timestamp
-	91,  // 133: ai.v1.Subject.strategy:type_name -> ai.v1.StrategySubject
-	88,  // 134: ai.v1.SendMessageRequest.destinations:type_name -> ai.v1.Destination
-	89,  // 135: ai.v1.SendMessageRequest.page:type_name -> ai.v1.CurrentPage
-	11,  // 136: ai.v1.SendMessageRequest.display_settings:type_name -> ai.v1.DisplaySetting
-	7,   // 137: ai.v1.SendMessageRequest.account_selection:type_name -> ai.v1.AccountSelection
-	24,  // 138: ai.v1.SendMessageRequest.images:type_name -> ai.v1.ImageAttachment
-	90,  // 139: ai.v1.SendMessageRequest.subject:type_name -> ai.v1.Subject
-	83,  // 140: ai.v1.WatchRunResponse.event:type_name -> ai.v1.RunEvent
-	3,   // 141: ai.v1.DecideApprovalRequest.decision:type_name -> ai.v1.ApprovalDecision
-	4,   // 142: ai.v1.DecideApprovalResponse.status:type_name -> ai.v1.ApprovalStatus
-	90,  // 143: ai.v1.ListConversationsRequest.subject:type_name -> ai.v1.Subject
-	20,  // 144: ai.v1.ListConversationsResponse.conversations:type_name -> ai.v1.Conversation
-	22,  // 145: ai.v1.ListMessagesResponse.messages:type_name -> ai.v1.Message
-	21,  // 146: ai.v1.ListMessagesResponse.last_account:type_name -> ai.v1.ConversationAccount
-	90,  // 147: ai.v1.ListMessagesResponse.subject:type_name -> ai.v1.Subject
-	25,  // 148: ai.v1.ListMemoriesResponse.memories:type_name -> ai.v1.Memory
-	86,  // 149: ai.v1.PrepareAssistantKeysRequest.accounts:type_name -> ai.v1.AssistantKeyAccount
-	87,  // 150: ai.v1.PrepareAssistantKeysResponse.keys:type_name -> ai.v1.PreparedAssistantKey
-	130, // 151: ai.v1.PrepareAssistantKeysResponse.expires_at:type_name -> google.protobuf.Timestamp
-	84,  // 152: ai.v1.CompleteAssistantKeysResponse.keys:type_name -> ai.v1.AssistantKey
-	8,   // 153: ai.v1.ListAssistantKeysRequest.view:type_name -> ai.v1.AssistantKeyView
-	84,  // 154: ai.v1.ListAssistantKeysResponse.keys:type_name -> ai.v1.AssistantKey
-	116, // 155: ai.v1.GetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
-	116, // 156: ai.v1.SetTelegramApprovalLimitsRequest.limits:type_name -> ai.v1.TelegramApprovalLimits
-	116, // 157: ai.v1.SetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
-	85,  // 158: ai.v1.SetModelKeyResponse.key:type_name -> ai.v1.ModelKey
-	85,  // 159: ai.v1.GetModelKeyResponse.key:type_name -> ai.v1.ModelKey
-	10,  // 160: ai.v1.GetUsageResponse.funding_mode:type_name -> ai.v1.FundingMode
-	130, // 161: ai.v1.GetUsageResponse.resets_at:type_name -> google.protobuf.Timestamp
-	128, // 162: ai.v1.GetUsageResponse.next_tier:type_name -> ai.v1.TierCredits
-	92,  // 163: ai.v1.AssistantService.SendMessage:input_type -> ai.v1.SendMessageRequest
-	94,  // 164: ai.v1.AssistantService.WatchRun:input_type -> ai.v1.WatchRunRequest
-	96,  // 165: ai.v1.AssistantService.CancelRun:input_type -> ai.v1.CancelRunRequest
-	98,  // 166: ai.v1.AssistantService.DecideApproval:input_type -> ai.v1.DecideApprovalRequest
-	100, // 167: ai.v1.AssistantService.ListConversations:input_type -> ai.v1.ListConversationsRequest
-	102, // 168: ai.v1.AssistantService.ListMessages:input_type -> ai.v1.ListMessagesRequest
-	104, // 169: ai.v1.AssistantService.GetMessageImage:input_type -> ai.v1.GetMessageImageRequest
-	106, // 170: ai.v1.AssistantService.ListMemories:input_type -> ai.v1.ListMemoriesRequest
-	108, // 171: ai.v1.AssistantService.DeleteMemory:input_type -> ai.v1.DeleteMemoryRequest
-	110, // 172: ai.v1.AssistantService.PrepareAssistantKeys:input_type -> ai.v1.PrepareAssistantKeysRequest
-	112, // 173: ai.v1.AssistantService.CompleteAssistantKeys:input_type -> ai.v1.CompleteAssistantKeysRequest
-	114, // 174: ai.v1.AssistantService.ListAssistantKeys:input_type -> ai.v1.ListAssistantKeysRequest
-	117, // 175: ai.v1.AssistantService.GetTelegramApprovalLimits:input_type -> ai.v1.GetTelegramApprovalLimitsRequest
-	119, // 176: ai.v1.AssistantService.SetTelegramApprovalLimits:input_type -> ai.v1.SetTelegramApprovalLimitsRequest
-	121, // 177: ai.v1.AssistantService.SetModelKey:input_type -> ai.v1.SetModelKeyRequest
-	123, // 178: ai.v1.AssistantService.GetModelKey:input_type -> ai.v1.GetModelKeyRequest
-	125, // 179: ai.v1.AssistantService.DeleteModelKey:input_type -> ai.v1.DeleteModelKeyRequest
-	127, // 180: ai.v1.AssistantService.GetUsage:input_type -> ai.v1.GetUsageRequest
-	93,  // 181: ai.v1.AssistantService.SendMessage:output_type -> ai.v1.SendMessageResponse
-	95,  // 182: ai.v1.AssistantService.WatchRun:output_type -> ai.v1.WatchRunResponse
-	97,  // 183: ai.v1.AssistantService.CancelRun:output_type -> ai.v1.CancelRunResponse
-	99,  // 184: ai.v1.AssistantService.DecideApproval:output_type -> ai.v1.DecideApprovalResponse
-	101, // 185: ai.v1.AssistantService.ListConversations:output_type -> ai.v1.ListConversationsResponse
-	103, // 186: ai.v1.AssistantService.ListMessages:output_type -> ai.v1.ListMessagesResponse
-	105, // 187: ai.v1.AssistantService.GetMessageImage:output_type -> ai.v1.GetMessageImageResponse
-	107, // 188: ai.v1.AssistantService.ListMemories:output_type -> ai.v1.ListMemoriesResponse
-	109, // 189: ai.v1.AssistantService.DeleteMemory:output_type -> ai.v1.DeleteMemoryResponse
-	111, // 190: ai.v1.AssistantService.PrepareAssistantKeys:output_type -> ai.v1.PrepareAssistantKeysResponse
-	113, // 191: ai.v1.AssistantService.CompleteAssistantKeys:output_type -> ai.v1.CompleteAssistantKeysResponse
-	115, // 192: ai.v1.AssistantService.ListAssistantKeys:output_type -> ai.v1.ListAssistantKeysResponse
-	118, // 193: ai.v1.AssistantService.GetTelegramApprovalLimits:output_type -> ai.v1.GetTelegramApprovalLimitsResponse
-	120, // 194: ai.v1.AssistantService.SetTelegramApprovalLimits:output_type -> ai.v1.SetTelegramApprovalLimitsResponse
-	122, // 195: ai.v1.AssistantService.SetModelKey:output_type -> ai.v1.SetModelKeyResponse
-	124, // 196: ai.v1.AssistantService.GetModelKey:output_type -> ai.v1.GetModelKeyResponse
-	126, // 197: ai.v1.AssistantService.DeleteModelKey:output_type -> ai.v1.DeleteModelKeyResponse
-	129, // 198: ai.v1.AssistantService.GetUsage:output_type -> ai.v1.GetUsageResponse
-	181, // [181:199] is the sub-list for method output_type
-	163, // [163:181] is the sub-list for method input_type
-	163, // [163:163] is the sub-list for extension type_name
-	163, // [163:163] is the sub-list for extension extendee
-	0,   // [0:163] is the sub-list for field type_name
+	20,  // 1: ai.v1.ErrorDetail.ui_tool_status:type_name -> ai.v1.UiToolStatus
+	145, // 2: ai.v1.Conversation.created_at:type_name -> google.protobuf.Timestamp
+	145, // 3: ai.v1.Conversation.updated_at:type_name -> google.protobuf.Timestamp
+	103, // 4: ai.v1.Conversation.subject:type_name -> ai.v1.Subject
+	23,  // 5: ai.v1.Conversation.last_account:type_name -> ai.v1.ConversationAccount
+	7,   // 6: ai.v1.ConversationAccount.account_selection:type_name -> ai.v1.AccountSelection
+	1,   // 7: ai.v1.Message.role:type_name -> ai.v1.MessageRole
+	145, // 8: ai.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	25,  // 9: ai.v1.Message.images:type_name -> ai.v1.MessageImage
+	49,  // 10: ai.v1.Message.choices:type_name -> ai.v1.ChoicesOffered
+	145, // 11: ai.v1.Memory.created_at:type_name -> google.protobuf.Timestamp
+	5,   // 12: ai.v1.Memory.kind:type_name -> ai.v1.MemoryKind
+	146, // 13: ai.v1.OrdersTable.orders:type_name -> orders.v1.Order
+	147, // 14: ai.v1.TriggersTable.triggers:type_name -> triggers.v1.Trigger
+	148, // 15: ai.v1.BalancesTable.balances:type_name -> ledger.read.v1.AssetBalance
+	149, // 16: ai.v1.PriceChart.timeframe:type_name -> marketdata.v1.Timeframe
+	150, // 17: ai.v1.PriceChart.candles:type_name -> marketdata.v1.Candle
+	33,  // 18: ai.v1.MarkdownTable.rows:type_name -> ai.v1.MarkdownTableRow
+	151, // 19: ai.v1.DepositAddressCard.deposit_address:type_name -> chain.deposit.v1.DepositAddress
+	152, // 20: ai.v1.BalanceHistoryChart.history:type_name -> ledger.read.v1.GetBalanceHistoryResponse
+	153, // 21: ai.v1.EquityHistoryChart.history:type_name -> ledger.read.v1.GetEquityHistorySeriesResponse
+	154, // 22: ai.v1.TransfersTable.transfers:type_name -> ledger.read.v1.TransferRow
+	29,  // 23: ai.v1.View.orders_table:type_name -> ai.v1.OrdersTable
+	31,  // 24: ai.v1.View.balances_table:type_name -> ai.v1.BalancesTable
+	32,  // 25: ai.v1.View.price_chart:type_name -> ai.v1.PriceChart
+	34,  // 26: ai.v1.View.markdown_table:type_name -> ai.v1.MarkdownTable
+	155, // 27: ai.v1.View.price_alert:type_name -> alerts.v1.PriceAlert
+	30,  // 28: ai.v1.View.triggers_table:type_name -> ai.v1.TriggersTable
+	35,  // 29: ai.v1.View.deposit_address:type_name -> ai.v1.DepositAddressCard
+	36,  // 30: ai.v1.View.balance_history_chart:type_name -> ai.v1.BalanceHistoryChart
+	37,  // 31: ai.v1.View.equity_history_chart:type_name -> ai.v1.EquityHistoryChart
+	38,  // 32: ai.v1.View.transfers_table:type_name -> ai.v1.TransfersTable
+	156, // 33: ai.v1.ToolStarted.input:type_name -> google.protobuf.Struct
+	5,   // 34: ai.v1.RecalledMemory.kind:type_name -> ai.v1.MemoryKind
+	44,  // 35: ai.v1.MemoriesRecalled.memories:type_name -> ai.v1.RecalledMemory
+	11,  // 36: ai.v1.DisplaySettingAction.setting:type_name -> ai.v1.DisplaySetting
+	48,  // 37: ai.v1.ChoicesOffered.options:type_name -> ai.v1.ChoiceOption
+	10,  // 38: ai.v1.SubagentStarted.funding:type_name -> ai.v1.FundingMode
+	53,  // 39: ai.v1.SubagentFinished.draft_version:type_name -> ai.v1.DraftVersion
+	12,  // 40: ai.v1.ReferencePrice.source:type_name -> ai.v1.ReferencePriceSource
+	145, // 41: ai.v1.ReferencePrice.observed_at:type_name -> google.protobuf.Timestamp
+	14,  // 42: ai.v1.RelativePrice.field:type_name -> ai.v1.OrderPriceField
+	15,  // 43: ai.v1.RelativePrice.direction:type_name -> ai.v1.PriceOffsetDirection
+	55,  // 44: ai.v1.RelativePrice.market:type_name -> ai.v1.ReferencePrice
+	16,  // 45: ai.v1.RelativePrice.rounding:type_name -> ai.v1.PriceRounding
+	157, // 46: ai.v1.AttachedExit.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	157, // 47: ai.v1.AttachedTrailingStop.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	57,  // 48: ai.v1.AttachedExits.take_profit:type_name -> ai.v1.AttachedExit
+	57,  // 49: ai.v1.AttachedExits.stop_loss:type_name -> ai.v1.AttachedExit
+	58,  // 50: ai.v1.AttachedExits.trailing_stop:type_name -> ai.v1.AttachedTrailingStop
+	59,  // 51: ai.v1.MarketOrderPreview.attached:type_name -> ai.v1.AttachedExits
+	158, // 52: ai.v1.LimitOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
+	145, // 53: ai.v1.LimitOrderPreview.expire_at:type_name -> google.protobuf.Timestamp
+	59,  // 54: ai.v1.LimitOrderPreview.attached:type_name -> ai.v1.AttachedExits
+	159, // 55: ai.v1.PeggedLimitOrderPreview.reference:type_name -> orders.v1.PegReference
+	158, // 56: ai.v1.PeggedLimitOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
+	145, // 57: ai.v1.PeggedLimitOrderPreview.expire_at:type_name -> google.protobuf.Timestamp
+	157, // 58: ai.v1.StopOrderPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	13,  // 59: ai.v1.StopOrderPreview.direction:type_name -> ai.v1.TriggerDirection
+	158, // 60: ai.v1.StopOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
+	157, // 61: ai.v1.TrailingStopPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	17,  // 62: ai.v1.TwapPreview.unfilled_slice_policy:type_name -> ai.v1.UnfilledSlicePolicy
+	66,  // 63: ai.v1.LadderPreview.levels:type_name -> ai.v1.LadderLevel
+	158, // 64: ai.v1.LadderPreview.time_in_force:type_name -> orders.v1.TimeInForce
+	157, // 65: ai.v1.OcoLegPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	13,  // 66: ai.v1.OcoLegPreview.direction:type_name -> ai.v1.TriggerDirection
+	69,  // 67: ai.v1.OcoPreview.take_profit:type_name -> ai.v1.OcoLegPreview
+	69,  // 68: ai.v1.OcoPreview.stop_loss:type_name -> ai.v1.OcoLegPreview
+	160, // 69: ai.v1.OrderPreview.side:type_name -> orders.v1.Side
+	55,  // 70: ai.v1.OrderPreview.reference_price:type_name -> ai.v1.ReferencePrice
+	60,  // 71: ai.v1.OrderPreview.market:type_name -> ai.v1.MarketOrderPreview
+	61,  // 72: ai.v1.OrderPreview.limit:type_name -> ai.v1.LimitOrderPreview
+	63,  // 73: ai.v1.OrderPreview.stop_loss:type_name -> ai.v1.StopOrderPreview
+	63,  // 74: ai.v1.OrderPreview.take_profit:type_name -> ai.v1.StopOrderPreview
+	64,  // 75: ai.v1.OrderPreview.trailing_stop:type_name -> ai.v1.TrailingStopPreview
+	65,  // 76: ai.v1.OrderPreview.twap:type_name -> ai.v1.TwapPreview
+	67,  // 77: ai.v1.OrderPreview.ladder:type_name -> ai.v1.LadderPreview
+	70,  // 78: ai.v1.OrderPreview.oco:type_name -> ai.v1.OcoPreview
+	62,  // 79: ai.v1.OrderPreview.pegged_limit:type_name -> ai.v1.PeggedLimitOrderPreview
+	68,  // 80: ai.v1.OrderPreview.pov:type_name -> ai.v1.PovPreview
+	56,  // 81: ai.v1.OrderPreview.relative_prices:type_name -> ai.v1.RelativePrice
+	71,  // 82: ai.v1.PlaceOrdersPreview.orders:type_name -> ai.v1.OrderPreview
+	72,  // 83: ai.v1.PlaceOrdersPreview.total_values:type_name -> ai.v1.QuoteValue
+	160, // 84: ai.v1.SwapLegPreview.side:type_name -> orders.v1.Side
+	74,  // 85: ai.v1.SwapPreview.legs:type_name -> ai.v1.SwapLegPreview
+	145, // 86: ai.v1.SwapPreview.quoted_at:type_name -> google.protobuf.Timestamp
+	145, // 87: ai.v1.SwapPreview.expires_at:type_name -> google.protobuf.Timestamp
+	76,  // 88: ai.v1.SwapPreview.twap:type_name -> ai.v1.SwapTwapPreview
+	160, // 89: ai.v1.OrderToCancel.side:type_name -> orders.v1.Side
+	77,  // 90: ai.v1.CancelOrdersPreview.orders:type_name -> ai.v1.OrderToCancel
+	160, // 91: ai.v1.CancelOrdersPreview.side:type_name -> orders.v1.Side
+	79,  // 92: ai.v1.CancelOrdersPreview.triggers:type_name -> ai.v1.CancelTriggerPreview
+	161, // 93: ai.v1.CancelTriggerPreview.type:type_name -> triggers.v1.TriggerType
+	160, // 94: ai.v1.CancelTriggerPreview.side:type_name -> orders.v1.Side
+	79,  // 95: ai.v1.CancelTriggersPreview.triggers:type_name -> ai.v1.CancelTriggerPreview
+	160, // 96: ai.v1.OrderChange.side:type_name -> orders.v1.Side
+	59,  // 97: ai.v1.OrderChange.attached:type_name -> ai.v1.AttachedExits
+	59,  // 98: ai.v1.OrderChange.new_attached:type_name -> ai.v1.AttachedExits
+	81,  // 99: ai.v1.OrderChangePreview.orders:type_name -> ai.v1.OrderChange
+	162, // 100: ai.v1.OrderChangePreview.behavior:type_name -> orders.v1.ModifyBehavior
+	163, // 101: ai.v1.TriggerSettings.status:type_name -> triggers.v1.TriggerStatus
+	161, // 102: ai.v1.TriggerChangePreview.type:type_name -> triggers.v1.TriggerType
+	160, // 103: ai.v1.TriggerChangePreview.side:type_name -> orders.v1.Side
+	18,  // 104: ai.v1.TriggerChangePreview.action:type_name -> ai.v1.TriggerChangeAction
+	83,  // 105: ai.v1.TriggerChangePreview.before:type_name -> ai.v1.TriggerSettings
+	83,  // 106: ai.v1.TriggerChangePreview.after:type_name -> ai.v1.TriggerSettings
+	55,  // 107: ai.v1.TriggerChangePreview.reference_price:type_name -> ai.v1.ReferencePrice
+	13,  // 108: ai.v1.TriggerChangePreview.direction:type_name -> ai.v1.TriggerDirection
+	145, // 109: ai.v1.ApprovalRequested.expires_at:type_name -> google.protobuf.Timestamp
+	54,  // 110: ai.v1.ApprovalRequested.parameters:type_name -> ai.v1.ApprovalParameter
+	71,  // 111: ai.v1.ApprovalRequested.order_preview:type_name -> ai.v1.OrderPreview
+	78,  // 112: ai.v1.ApprovalRequested.cancel_orders:type_name -> ai.v1.CancelOrdersPreview
+	82,  // 113: ai.v1.ApprovalRequested.order_change:type_name -> ai.v1.OrderChangePreview
+	84,  // 114: ai.v1.ApprovalRequested.trigger_change:type_name -> ai.v1.TriggerChangePreview
+	73,  // 115: ai.v1.ApprovalRequested.place_orders:type_name -> ai.v1.PlaceOrdersPreview
+	75,  // 116: ai.v1.ApprovalRequested.swap:type_name -> ai.v1.SwapPreview
+	79,  // 117: ai.v1.ApprovalRequested.cancel_trigger:type_name -> ai.v1.CancelTriggerPreview
+	80,  // 118: ai.v1.ApprovalRequested.cancel_triggers:type_name -> ai.v1.CancelTriggersPreview
+	4,   // 119: ai.v1.ApprovalResolved.status:type_name -> ai.v1.ApprovalStatus
+	164, // 120: ai.v1.UiStep.args:type_name -> google.protobuf.ListValue
+	90,  // 121: ai.v1.UiAct.steps:type_name -> ai.v1.UiStep
+	145, // 122: ai.v1.UiToolRequested.expires_at:type_name -> google.protobuf.Timestamp
+	87,  // 123: ai.v1.UiToolRequested.snapshot:type_name -> ai.v1.UiSnapshot
+	88,  // 124: ai.v1.UiToolRequested.query:type_name -> ai.v1.UiQuery
+	89,  // 125: ai.v1.UiToolRequested.open_destination:type_name -> ai.v1.UiOpenDestination
+	91,  // 126: ai.v1.UiToolRequested.act:type_name -> ai.v1.UiAct
+	20,  // 127: ai.v1.UiToolResolved.status:type_name -> ai.v1.UiToolStatus
+	28,  // 128: ai.v1.RunCompleted.usage:type_name -> ai.v1.Usage
+	2,   // 129: ai.v1.RunFailed.category:type_name -> ai.v1.FailureCategory
+	28,  // 130: ai.v1.RunFailed.usage:type_name -> ai.v1.Usage
+	145, // 131: ai.v1.RunEvent.created_at:type_name -> google.protobuf.Timestamp
+	40,  // 132: ai.v1.RunEvent.text_delta:type_name -> ai.v1.TextDelta
+	41,  // 133: ai.v1.RunEvent.discard_partial:type_name -> ai.v1.DiscardPartial
+	42,  // 134: ai.v1.RunEvent.tool_started:type_name -> ai.v1.ToolStarted
+	43,  // 135: ai.v1.RunEvent.tool_finished:type_name -> ai.v1.ToolFinished
+	50,  // 136: ai.v1.RunEvent.skill_loaded:type_name -> ai.v1.SkillLoaded
+	51,  // 137: ai.v1.RunEvent.subagent_started:type_name -> ai.v1.SubagentStarted
+	52,  // 138: ai.v1.RunEvent.subagent_finished:type_name -> ai.v1.SubagentFinished
+	85,  // 139: ai.v1.RunEvent.approval_requested:type_name -> ai.v1.ApprovalRequested
+	86,  // 140: ai.v1.RunEvent.approval_resolved:type_name -> ai.v1.ApprovalResolved
+	39,  // 141: ai.v1.RunEvent.view:type_name -> ai.v1.View
+	94,  // 142: ai.v1.RunEvent.run_completed:type_name -> ai.v1.RunCompleted
+	95,  // 143: ai.v1.RunEvent.run_failed:type_name -> ai.v1.RunFailed
+	45,  // 144: ai.v1.RunEvent.memories_recalled:type_name -> ai.v1.MemoriesRecalled
+	46,  // 145: ai.v1.RunEvent.destinations_suggested:type_name -> ai.v1.DestinationsSuggested
+	47,  // 146: ai.v1.RunEvent.display_setting_action:type_name -> ai.v1.DisplaySettingAction
+	92,  // 147: ai.v1.RunEvent.ui_tool_requested:type_name -> ai.v1.UiToolRequested
+	93,  // 148: ai.v1.RunEvent.ui_tool_resolved:type_name -> ai.v1.UiToolResolved
+	49,  // 149: ai.v1.RunEvent.choices_offered:type_name -> ai.v1.ChoicesOffered
+	6,   // 150: ai.v1.AssistantKey.state:type_name -> ai.v1.AssistantKeyState
+	145, // 151: ai.v1.ModelKey.added_at:type_name -> google.protobuf.Timestamp
+	9,   // 152: ai.v1.ModelKey.last_check:type_name -> ai.v1.ModelKeyCheck
+	145, // 153: ai.v1.ModelKey.checked_at:type_name -> google.protobuf.Timestamp
+	145, // 154: ai.v1.PreparedAssistantKey.registration_deadline:type_name -> google.protobuf.Timestamp
+	104, // 155: ai.v1.Subject.strategy:type_name -> ai.v1.StrategySubject
+	101, // 156: ai.v1.SendMessageRequest.destinations:type_name -> ai.v1.Destination
+	102, // 157: ai.v1.SendMessageRequest.page:type_name -> ai.v1.CurrentPage
+	11,  // 158: ai.v1.SendMessageRequest.display_settings:type_name -> ai.v1.DisplaySetting
+	7,   // 159: ai.v1.SendMessageRequest.account_selection:type_name -> ai.v1.AccountSelection
+	26,  // 160: ai.v1.SendMessageRequest.images:type_name -> ai.v1.ImageAttachment
+	103, // 161: ai.v1.SendMessageRequest.subject:type_name -> ai.v1.Subject
+	19,  // 162: ai.v1.SendMessageRequest.ui_tools:type_name -> ai.v1.UiTool
+	96,  // 163: ai.v1.WatchRunResponse.event:type_name -> ai.v1.RunEvent
+	3,   // 164: ai.v1.DecideApprovalRequest.decision:type_name -> ai.v1.ApprovalDecision
+	4,   // 165: ai.v1.DecideApprovalResponse.status:type_name -> ai.v1.ApprovalStatus
+	20,  // 166: ai.v1.SubmitUiToolResultRequest.outcome:type_name -> ai.v1.UiToolStatus
+	156, // 167: ai.v1.SubmitUiToolResultRequest.result:type_name -> google.protobuf.Struct
+	102, // 168: ai.v1.SubmitUiToolResultRequest.page:type_name -> ai.v1.CurrentPage
+	20,  // 169: ai.v1.SubmitUiToolResultResponse.status:type_name -> ai.v1.UiToolStatus
+	103, // 170: ai.v1.ListConversationsRequest.subject:type_name -> ai.v1.Subject
+	22,  // 171: ai.v1.ListConversationsResponse.conversations:type_name -> ai.v1.Conversation
+	24,  // 172: ai.v1.ListMessagesResponse.messages:type_name -> ai.v1.Message
+	23,  // 173: ai.v1.ListMessagesResponse.last_account:type_name -> ai.v1.ConversationAccount
+	103, // 174: ai.v1.ListMessagesResponse.subject:type_name -> ai.v1.Subject
+	27,  // 175: ai.v1.ListMemoriesResponse.memories:type_name -> ai.v1.Memory
+	99,  // 176: ai.v1.PrepareAssistantKeysRequest.accounts:type_name -> ai.v1.AssistantKeyAccount
+	100, // 177: ai.v1.PrepareAssistantKeysResponse.keys:type_name -> ai.v1.PreparedAssistantKey
+	145, // 178: ai.v1.PrepareAssistantKeysResponse.expires_at:type_name -> google.protobuf.Timestamp
+	97,  // 179: ai.v1.CompleteAssistantKeysResponse.keys:type_name -> ai.v1.AssistantKey
+	8,   // 180: ai.v1.ListAssistantKeysRequest.view:type_name -> ai.v1.AssistantKeyView
+	97,  // 181: ai.v1.ListAssistantKeysResponse.keys:type_name -> ai.v1.AssistantKey
+	131, // 182: ai.v1.GetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
+	131, // 183: ai.v1.SetTelegramApprovalLimitsRequest.limits:type_name -> ai.v1.TelegramApprovalLimits
+	131, // 184: ai.v1.SetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
+	98,  // 185: ai.v1.SetModelKeyResponse.key:type_name -> ai.v1.ModelKey
+	98,  // 186: ai.v1.GetModelKeyResponse.key:type_name -> ai.v1.ModelKey
+	10,  // 187: ai.v1.GetUsageResponse.funding_mode:type_name -> ai.v1.FundingMode
+	145, // 188: ai.v1.GetUsageResponse.resets_at:type_name -> google.protobuf.Timestamp
+	143, // 189: ai.v1.GetUsageResponse.next_tier:type_name -> ai.v1.TierCredits
+	105, // 190: ai.v1.AssistantService.SendMessage:input_type -> ai.v1.SendMessageRequest
+	107, // 191: ai.v1.AssistantService.WatchRun:input_type -> ai.v1.WatchRunRequest
+	109, // 192: ai.v1.AssistantService.CancelRun:input_type -> ai.v1.CancelRunRequest
+	111, // 193: ai.v1.AssistantService.DecideApproval:input_type -> ai.v1.DecideApprovalRequest
+	113, // 194: ai.v1.AssistantService.SubmitUiToolResult:input_type -> ai.v1.SubmitUiToolResultRequest
+	115, // 195: ai.v1.AssistantService.ListConversations:input_type -> ai.v1.ListConversationsRequest
+	117, // 196: ai.v1.AssistantService.ListMessages:input_type -> ai.v1.ListMessagesRequest
+	119, // 197: ai.v1.AssistantService.GetMessageImage:input_type -> ai.v1.GetMessageImageRequest
+	121, // 198: ai.v1.AssistantService.ListMemories:input_type -> ai.v1.ListMemoriesRequest
+	123, // 199: ai.v1.AssistantService.DeleteMemory:input_type -> ai.v1.DeleteMemoryRequest
+	125, // 200: ai.v1.AssistantService.PrepareAssistantKeys:input_type -> ai.v1.PrepareAssistantKeysRequest
+	127, // 201: ai.v1.AssistantService.CompleteAssistantKeys:input_type -> ai.v1.CompleteAssistantKeysRequest
+	129, // 202: ai.v1.AssistantService.ListAssistantKeys:input_type -> ai.v1.ListAssistantKeysRequest
+	132, // 203: ai.v1.AssistantService.GetTelegramApprovalLimits:input_type -> ai.v1.GetTelegramApprovalLimitsRequest
+	134, // 204: ai.v1.AssistantService.SetTelegramApprovalLimits:input_type -> ai.v1.SetTelegramApprovalLimitsRequest
+	136, // 205: ai.v1.AssistantService.SetModelKey:input_type -> ai.v1.SetModelKeyRequest
+	138, // 206: ai.v1.AssistantService.GetModelKey:input_type -> ai.v1.GetModelKeyRequest
+	140, // 207: ai.v1.AssistantService.DeleteModelKey:input_type -> ai.v1.DeleteModelKeyRequest
+	142, // 208: ai.v1.AssistantService.GetUsage:input_type -> ai.v1.GetUsageRequest
+	106, // 209: ai.v1.AssistantService.SendMessage:output_type -> ai.v1.SendMessageResponse
+	108, // 210: ai.v1.AssistantService.WatchRun:output_type -> ai.v1.WatchRunResponse
+	110, // 211: ai.v1.AssistantService.CancelRun:output_type -> ai.v1.CancelRunResponse
+	112, // 212: ai.v1.AssistantService.DecideApproval:output_type -> ai.v1.DecideApprovalResponse
+	114, // 213: ai.v1.AssistantService.SubmitUiToolResult:output_type -> ai.v1.SubmitUiToolResultResponse
+	116, // 214: ai.v1.AssistantService.ListConversations:output_type -> ai.v1.ListConversationsResponse
+	118, // 215: ai.v1.AssistantService.ListMessages:output_type -> ai.v1.ListMessagesResponse
+	120, // 216: ai.v1.AssistantService.GetMessageImage:output_type -> ai.v1.GetMessageImageResponse
+	122, // 217: ai.v1.AssistantService.ListMemories:output_type -> ai.v1.ListMemoriesResponse
+	124, // 218: ai.v1.AssistantService.DeleteMemory:output_type -> ai.v1.DeleteMemoryResponse
+	126, // 219: ai.v1.AssistantService.PrepareAssistantKeys:output_type -> ai.v1.PrepareAssistantKeysResponse
+	128, // 220: ai.v1.AssistantService.CompleteAssistantKeys:output_type -> ai.v1.CompleteAssistantKeysResponse
+	130, // 221: ai.v1.AssistantService.ListAssistantKeys:output_type -> ai.v1.ListAssistantKeysResponse
+	133, // 222: ai.v1.AssistantService.GetTelegramApprovalLimits:output_type -> ai.v1.GetTelegramApprovalLimitsResponse
+	135, // 223: ai.v1.AssistantService.SetTelegramApprovalLimits:output_type -> ai.v1.SetTelegramApprovalLimitsResponse
+	137, // 224: ai.v1.AssistantService.SetModelKey:output_type -> ai.v1.SetModelKeyResponse
+	139, // 225: ai.v1.AssistantService.GetModelKey:output_type -> ai.v1.GetModelKeyResponse
+	141, // 226: ai.v1.AssistantService.DeleteModelKey:output_type -> ai.v1.DeleteModelKeyResponse
+	144, // 227: ai.v1.AssistantService.GetUsage:output_type -> ai.v1.GetUsageResponse
+	209, // [209:228] is the sub-list for method output_type
+	190, // [190:209] is the sub-list for method input_type
+	190, // [190:190] is the sub-list for extension type_name
+	190, // [190:190] is the sub-list for extension extendee
+	0,   // [0:190] is the sub-list for field type_name
 }
 
 func init() { file_ai_v1_assistant_proto_init() }
@@ -11393,25 +12965,26 @@ func file_ai_v1_assistant_proto_init() {
 	file_ai_v1_assistant_proto_msgTypes[21].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[22].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[26].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[29].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[33].OneofWrappers = []any{
+	file_ai_v1_assistant_proto_msgTypes[31].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[35].OneofWrappers = []any{
 		(*RelativePrice_Market)(nil),
 		(*RelativePrice_LimitPrice)(nil),
 	}
-	file_ai_v1_assistant_proto_msgTypes[34].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[35].OneofWrappers = []any{
+	file_ai_v1_assistant_proto_msgTypes[36].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[37].OneofWrappers = []any{
 		(*AttachedTrailingStop_Distance)(nil),
 		(*AttachedTrailingStop_DistanceBps)(nil),
 	}
-	file_ai_v1_assistant_proto_msgTypes[37].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[39].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[40].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[41].OneofWrappers = []any{
+	file_ai_v1_assistant_proto_msgTypes[42].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[43].OneofWrappers = []any{
 		(*TrailingStopPreview_Distance)(nil),
 		(*TrailingStopPreview_DistanceBps)(nil),
 	}
-	file_ai_v1_assistant_proto_msgTypes[42].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[45].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[47].OneofWrappers = []any{
+	file_ai_v1_assistant_proto_msgTypes[44].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[48].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[50].OneofWrappers = []any{
 		(*OrderPreview_Market)(nil),
 		(*OrderPreview_Limit)(nil),
 		(*OrderPreview_StopLoss)(nil),
@@ -11421,21 +12994,22 @@ func file_ai_v1_assistant_proto_init() {
 		(*OrderPreview_Ladder)(nil),
 		(*OrderPreview_Oco)(nil),
 		(*OrderPreview_PeggedLimit)(nil),
+		(*OrderPreview_Pov)(nil),
 	}
-	file_ai_v1_assistant_proto_msgTypes[52].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[54].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[56].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[58].OneofWrappers = []any{
+	file_ai_v1_assistant_proto_msgTypes[58].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[60].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[62].OneofWrappers = []any{
 		(*TriggerSettings_TrailingDistancePrice)(nil),
 		(*TriggerSettings_TrailingDistanceBps)(nil),
 		(*TriggerSettings_MaxSlippageBps)(nil),
 		(*TriggerSettings_MaxSlippagePrice)(nil),
 	}
-	file_ai_v1_assistant_proto_msgTypes[59].OneofWrappers = []any{
+	file_ai_v1_assistant_proto_msgTypes[63].OneofWrappers = []any{
 		(*TriggerChangePreview_ReserveIncrease)(nil),
 		(*TriggerChangePreview_ReserveRelease)(nil),
 	}
-	file_ai_v1_assistant_proto_msgTypes[60].OneofWrappers = []any{
+	file_ai_v1_assistant_proto_msgTypes[64].OneofWrappers = []any{
 		(*ApprovalRequested_OrderPreview)(nil),
 		(*ApprovalRequested_CancelOrders)(nil),
 		(*ApprovalRequested_OrderChange)(nil),
@@ -11445,7 +13019,14 @@ func file_ai_v1_assistant_proto_init() {
 		(*ApprovalRequested_CancelTrigger)(nil),
 		(*ApprovalRequested_CancelTriggers)(nil),
 	}
-	file_ai_v1_assistant_proto_msgTypes[64].OneofWrappers = []any{
+	file_ai_v1_assistant_proto_msgTypes[67].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[71].OneofWrappers = []any{
+		(*UiToolRequested_Snapshot)(nil),
+		(*UiToolRequested_Query)(nil),
+		(*UiToolRequested_OpenDestination)(nil),
+		(*UiToolRequested_Act)(nil),
+	}
+	file_ai_v1_assistant_proto_msgTypes[75].OneofWrappers = []any{
 		(*RunEvent_TextDelta)(nil),
 		(*RunEvent_DiscardPartial)(nil),
 		(*RunEvent_ToolStarted)(nil),
@@ -11461,24 +13042,28 @@ func file_ai_v1_assistant_proto_init() {
 		(*RunEvent_MemoriesRecalled)(nil),
 		(*RunEvent_DestinationsSuggested)(nil),
 		(*RunEvent_DisplaySettingAction)(nil),
+		(*RunEvent_UiToolRequested)(nil),
+		(*RunEvent_UiToolResolved)(nil),
+		(*RunEvent_ChoicesOffered)(nil),
 	}
-	file_ai_v1_assistant_proto_msgTypes[65].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[67].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[68].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[70].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[71].OneofWrappers = []any{
+	file_ai_v1_assistant_proto_msgTypes[76].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[78].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[79].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[81].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[82].OneofWrappers = []any{
 		(*Subject_Strategy)(nil),
 	}
-	file_ai_v1_assistant_proto_msgTypes[73].OneofWrappers = []any{}
-	file_ai_v1_assistant_proto_msgTypes[97].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[84].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[92].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[110].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[123].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ai_v1_assistant_proto_rawDesc), len(file_ai_v1_assistant_proto_rawDesc)),
-			NumEnums:      19,
-			NumMessages:   111,
+			NumEnums:      21,
+			NumMessages:   124,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

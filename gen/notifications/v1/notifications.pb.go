@@ -10,6 +10,7 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
+	v11 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -109,6 +110,21 @@ const (
 	// Category SECURITY; detail admin_key_action. If nobody on the account
 	// made the change, revoke the admin key and review the account's API keys.
 	NotificationType_ADMIN_KEY_ACTION NotificationType = 5
+	// An auto-withdraw payout completed on chain. Category AUTO_WITHDRAW;
+	// detail auto_withdraw.
+	NotificationType_AUTO_WITHDRAW_PAYOUT_SENT NotificationType = 6
+	// An auto-withdraw payout failed. Category AUTO_WITHDRAW; detail
+	// auto_withdraw, whose funds_location says where its funds are.
+	NotificationType_AUTO_WITHDRAW_PAYOUT_FAILED NotificationType = 7
+	// An auto-withdraw rule paused itself and pays nothing until it is
+	// resumed. Category AUTO_WITHDRAW; detail auto_withdraw, whose reason says
+	// why. A person who may manage the account's auto-withdraw rules resumes
+	// it with a fresh step-up, after fixing what paused it.
+	NotificationType_AUTO_WITHDRAW_RULE_PAUSED NotificationType = 8
+	// A fixed-amount auto-withdraw payout was skipped: the account's balance
+	// could not cover the amount, and nothing was paid. Category
+	// AUTO_WITHDRAW; detail auto_withdraw.
+	NotificationType_AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE NotificationType = 9
 )
 
 // Enum value maps for NotificationType.
@@ -120,14 +136,22 @@ var (
 		3: "BROKER_ALLOWLIST_CHANGE",
 		4: "TELEGRAM_LINKED",
 		5: "ADMIN_KEY_ACTION",
+		6: "AUTO_WITHDRAW_PAYOUT_SENT",
+		7: "AUTO_WITHDRAW_PAYOUT_FAILED",
+		8: "AUTO_WITHDRAW_RULE_PAUSED",
+		9: "AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE",
 	}
 	NotificationType_value = map[string]int32{
-		"TYPE_UNSPECIFIED":        0,
-		"PRICE_ALERT":             1,
-		"TELEGRAM_APPROVAL":       2,
-		"BROKER_ALLOWLIST_CHANGE": 3,
-		"TELEGRAM_LINKED":         4,
-		"ADMIN_KEY_ACTION":        5,
+		"TYPE_UNSPECIFIED":                                  0,
+		"PRICE_ALERT":                                       1,
+		"TELEGRAM_APPROVAL":                                 2,
+		"BROKER_ALLOWLIST_CHANGE":                           3,
+		"TELEGRAM_LINKED":                                   4,
+		"ADMIN_KEY_ACTION":                                  5,
+		"AUTO_WITHDRAW_PAYOUT_SENT":                         6,
+		"AUTO_WITHDRAW_PAYOUT_FAILED":                       7,
+		"AUTO_WITHDRAW_RULE_PAUSED":                         8,
+		"AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE": 9,
 	}
 )
 
@@ -169,6 +193,9 @@ const (
 	// Security of the account, such as actions approved from a linked
 	// Telegram account.
 	NotificationCategory_SECURITY NotificationCategory = 2
+	// Auto-withdraw payouts and rules of the account, its sub-accounts and the
+	// QuickSwap broker vaults the caller manages payouts of.
+	NotificationCategory_AUTO_WITHDRAW NotificationCategory = 3
 )
 
 // Enum value maps for NotificationCategory.
@@ -177,11 +204,13 @@ var (
 		0: "CATEGORY_UNSPECIFIED",
 		1: "ALERTS",
 		2: "SECURITY",
+		3: "AUTO_WITHDRAW",
 	}
 	NotificationCategory_value = map[string]int32{
 		"CATEGORY_UNSPECIFIED": 0,
 		"ALERTS":               1,
 		"SECURITY":             2,
+		"AUTO_WITHDRAW":        3,
 	}
 )
 
@@ -294,6 +323,16 @@ const (
 	TelegramApprovalAction_CONVERT_DUST TelegramApprovalAction = 10
 	// Cancel a Swap placed by the account holder.
 	TelegramApprovalAction_CANCEL_SWAP TelegramApprovalAction = 11
+	// Stop a trading bot, keeping or cancelling its open orders as approved.
+	TelegramApprovalAction_STOP_BOT TelegramApprovalAction = 12
+	// Resume a paused trading bot, which trades again with its configuration
+	// and allocated funds.
+	TelegramApprovalAction_RESUME_BOT TelegramApprovalAction = 13
+	// Return a stopped trading bot's available balances to the main account.
+	TelegramApprovalAction_RETURN_BOT_FUNDS TelegramApprovalAction = 14
+	// Claim today's daily reward, paid to the main account or a sub-account it
+	// owns.
+	TelegramApprovalAction_CLAIM_DAILY_REWARD TelegramApprovalAction = 15
 )
 
 // Enum value maps for TelegramApprovalAction.
@@ -311,6 +350,10 @@ var (
 		9:  "SWAP",
 		10: "CONVERT_DUST",
 		11: "CANCEL_SWAP",
+		12: "STOP_BOT",
+		13: "RESUME_BOT",
+		14: "RETURN_BOT_FUNDS",
+		15: "CLAIM_DAILY_REWARD",
 	}
 	TelegramApprovalAction_value = map[string]int32{
 		"ACTION_UNSPECIFIED": 0,
@@ -325,6 +368,10 @@ var (
 		"SWAP":               9,
 		"CONVERT_DUST":       10,
 		"CANCEL_SWAP":        11,
+		"STOP_BOT":           12,
+		"RESUME_BOT":         13,
+		"RETURN_BOT_FUNDS":   14,
+		"CLAIM_DAILY_REWARD": 15,
 	}
 )
 
@@ -535,6 +582,70 @@ func (AdminKeyAction) EnumDescriptor() ([]byte, []int) {
 	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{7}
 }
 
+// AutoWithdrawFundsLocation is where the funds of a failed auto-withdraw
+// payout are, as chain.withdraw.v1.AutoWithdrawStepState STEP_FAILED
+// describes it.
+type AutoWithdrawFundsLocation int32
+
+const (
+	// Not set: the notice is not of a failed payout.
+	AutoWithdrawFundsLocation_FUNDS_LOCATION_UNSPECIFIED AutoWithdrawFundsLocation = 0
+	// The payout failed before it left the account: the funds stay on the
+	// account.
+	AutoWithdrawFundsLocation_FUNDS_ON_ACCOUNT AutoWithdrawFundsLocation = 1
+	// Zipper rejected the withdrawal: amount_e18 less its network fee is
+	// refunded, as zTokens, to the account's smart account wallet, not to the
+	// account's balance, and the network fee is not refunded.
+	AutoWithdrawFundsLocation_FUNDS_REFUNDED_TO_SMART_ACCOUNT_WALLET AutoWithdrawFundsLocation = 2
+	// The withdrawal's execution failed after its destination transaction was
+	// sent: Zipper reviews it and settles it outside Polyester Chain; nothing
+	// is returned to the account.
+	AutoWithdrawFundsLocation_FUNDS_SETTLED_OUTSIDE_POLYESTER_CHAIN AutoWithdrawFundsLocation = 3
+)
+
+// Enum value maps for AutoWithdrawFundsLocation.
+var (
+	AutoWithdrawFundsLocation_name = map[int32]string{
+		0: "FUNDS_LOCATION_UNSPECIFIED",
+		1: "FUNDS_ON_ACCOUNT",
+		2: "FUNDS_REFUNDED_TO_SMART_ACCOUNT_WALLET",
+		3: "FUNDS_SETTLED_OUTSIDE_POLYESTER_CHAIN",
+	}
+	AutoWithdrawFundsLocation_value = map[string]int32{
+		"FUNDS_LOCATION_UNSPECIFIED":             0,
+		"FUNDS_ON_ACCOUNT":                       1,
+		"FUNDS_REFUNDED_TO_SMART_ACCOUNT_WALLET": 2,
+		"FUNDS_SETTLED_OUTSIDE_POLYESTER_CHAIN":  3,
+	}
+)
+
+func (x AutoWithdrawFundsLocation) Enum() *AutoWithdrawFundsLocation {
+	p := new(AutoWithdrawFundsLocation)
+	*p = x
+	return p
+}
+
+func (x AutoWithdrawFundsLocation) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AutoWithdrawFundsLocation) Descriptor() protoreflect.EnumDescriptor {
+	return file_notifications_v1_notifications_proto_enumTypes[8].Descriptor()
+}
+
+func (AutoWithdrawFundsLocation) Type() protoreflect.EnumType {
+	return &file_notifications_v1_notifications_proto_enumTypes[8]
+}
+
+func (x AutoWithdrawFundsLocation) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AutoWithdrawFundsLocation.Descriptor instead.
+func (AutoWithdrawFundsLocation) EnumDescriptor() ([]byte, []int) {
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{8}
+}
+
 // ErrorDetail is attached to Notification API errors as an error detail of
 // type notifications.v1.ErrorDetail.
 type ErrorDetail struct {
@@ -612,6 +723,7 @@ type Notification struct {
 	//	*Notification_BrokerAllowlist
 	//	*Notification_TelegramLink
 	//	*Notification_AdminKeyAction
+	//	*Notification_AutoWithdraw
 	Detail        isNotification_Detail `protobuf_oneof:"detail"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -748,6 +860,15 @@ func (x *Notification) GetAdminKeyAction() *AdminKeyActionNotice {
 	return nil
 }
 
+func (x *Notification) GetAutoWithdraw() *AutoWithdrawNotice {
+	if x != nil {
+		if x, ok := x.Detail.(*Notification_AutoWithdraw); ok {
+			return x.AutoWithdraw
+		}
+	}
+	return nil
+}
+
 type isNotification_Detail interface {
 	isNotification_Detail()
 }
@@ -777,6 +898,11 @@ type Notification_AdminKeyAction struct {
 	AdminKeyAction *AdminKeyActionNotice `protobuf:"bytes,14,opt,name=admin_key_action,json=adminKeyAction,proto3,oneof"`
 }
 
+type Notification_AutoWithdraw struct {
+	// The auto-withdraw payout or rule pause.
+	AutoWithdraw *AutoWithdrawNotice `protobuf:"bytes,15,opt,name=auto_withdraw,json=autoWithdraw,proto3,oneof"`
+}
+
 func (*Notification_PriceAlert) isNotification_Detail() {}
 
 func (*Notification_TelegramApproval) isNotification_Detail() {}
@@ -786,6 +912,8 @@ func (*Notification_BrokerAllowlist) isNotification_Detail() {}
 func (*Notification_TelegramLink) isNotification_Detail() {}
 
 func (*Notification_AdminKeyAction) isNotification_Detail() {}
+
+func (*Notification_AutoWithdraw) isNotification_Detail() {}
 
 // PriceAlertNotice is a price alert that fired, as it was when it fired.
 type PriceAlertNotice struct {
@@ -1974,6 +2102,202 @@ func (x *MarkAllNotificationsReadResponse) GetChanged() uint64 {
 	return 0
 }
 
+// AutoWithdrawNotice is one auto-withdraw payout outcome or rule pause, as
+// the auto-withdraw records show it. The notification's type says which.
+// Read the rule with chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule
+// for the account it belongs to (subaccount_id, or the main account) and its
+// runs with ListAutoWithdrawRuns; for a QuickSwap broker vault, read the run
+// with swap.quickswap.v1.QuickSwapBrokerService.GetPayout (broker and run_id)
+// and the rule with ListVaultPayoutRules.
+type AutoWithdrawNotice struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public ID of the main account the rule belongs to, or that owns the
+	// sub-account it belongs to. For a QuickSwap broker vault, the broker's
+	// main account.
+	AccountId uint64 `protobuf:"fixed64,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Public ID of the sub-account the rule belongs to, such as a QuickSwap
+	// broker vault; 0 when the rule belongs to the main account.
+	SubaccountId uint64 `protobuf:"fixed64,2,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
+	// Broker name when the rule belongs to a QuickSwap broker vault; empty
+	// otherwise.
+	Broker string `protobuf:"bytes,3,opt,name=broker,proto3" json:"broker,omitempty"`
+	// Public ID of the rule.
+	RuleId uint64 `protobuf:"fixed64,4,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	// The rule version: the version the run executed, or the version that
+	// paused.
+	RuleVersion uint32 `protobuf:"varint,5,opt,name=rule_version,json=ruleVersion,proto3" json:"rule_version,omitempty"`
+	// Public ID of the run; 0 for a pause no payout caused.
+	RunId uint64 `protobuf:"fixed64,6,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// Ledger asset of the payout; for a pause, the asset whose payout paused
+	// the rule, zero when no payout did.
+	AssetId uint32 `protobuf:"varint,7,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	// The payout's amount, in 18-decimal asset units. For
+	// AUTO_WITHDRAW_PAYOUT_SENT, the gross amount withdrawn from the account,
+	// network fee included, as chain.withdraw.v1.AutoWithdrawStep.amount_e18:
+	// the destination receives it less the network fee. For
+	// AUTO_WITHDRAW_PAYOUT_FAILED, the gross amount of the attempted payout,
+	// network fee included; funds_location says where those funds are. For
+	// AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE, the fixed amount the
+	// destination was to receive; the network fee comes on top of it. Unset for
+	// AUTO_WITHDRAW_RULE_PAUSED.
+	AmountE18 *v11.U128 `protobuf:"bytes,8,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
+	// External destination chain identifier of the payout; 0 for a pause no
+	// payout caused.
+	DestinationChainId uint64 `protobuf:"varint,9,opt,name=destination_chain_id,json=destinationChainId,proto3" json:"destination_chain_id,omitempty"`
+	// Canonical destination address of the payout; empty for a pause no payout
+	// caused.
+	DestinationAddress string `protobuf:"bytes,10,opt,name=destination_address,json=destinationAddress,proto3" json:"destination_address,omitempty"`
+	// Destination-network transaction hash: the delivery for
+	// AUTO_WITHDRAW_PAYOUT_SENT, and for AUTO_WITHDRAW_PAYOUT_FAILED the
+	// destination transaction of a withdrawal whose execution failed after it
+	// was sent; empty otherwise.
+	TxHash string `protobuf:"bytes,11,opt,name=tx_hash,json=txHash,proto3" json:"tx_hash,omitempty"`
+	// Where the funds are; set only for AUTO_WITHDRAW_PAYOUT_FAILED.
+	FundsLocation AutoWithdrawFundsLocation `protobuf:"varint,12,opt,name=funds_location,json=fundsLocation,proto3,enum=notifications.v1.AutoWithdrawFundsLocation" json:"funds_location,omitempty"`
+	// Machine-readable reason: for AUTO_WITHDRAW_PAYOUT_FAILED, the failed
+	// step's reason (chain.withdraw.v1.AutoWithdrawStep.reason), such as
+	// withdrawal_refused, withdrawal_released or withdrawal_failed; for
+	// AUTO_WITHDRAW_RULE_PAUSED, the pause's reason
+	// (chain.withdraw.v1.AutoWithdrawPause.reason): destination_not_whitelisted,
+	// destination_invalid, authority_revoked, or reauthorization_required when
+	// the rule's signed authorization expired and a person who may manage the
+	// rule must sign it again with a fresh step-up; empty otherwise.
+	Reason string `protobuf:"bytes,13,opt,name=reason,proto3" json:"reason,omitempty"`
+	// When it happened: when the payout completed, failed or was skipped, or
+	// when the rule paused.
+	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AutoWithdrawNotice) Reset() {
+	*x = AutoWithdrawNotice{}
+	mi := &file_notifications_v1_notifications_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutoWithdrawNotice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutoWithdrawNotice) ProtoMessage() {}
+
+func (x *AutoWithdrawNotice) ProtoReflect() protoreflect.Message {
+	mi := &file_notifications_v1_notifications_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutoWithdrawNotice.ProtoReflect.Descriptor instead.
+func (*AutoWithdrawNotice) Descriptor() ([]byte, []int) {
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *AutoWithdrawNotice) GetAccountId() uint64 {
+	if x != nil {
+		return x.AccountId
+	}
+	return 0
+}
+
+func (x *AutoWithdrawNotice) GetSubaccountId() uint64 {
+	if x != nil {
+		return x.SubaccountId
+	}
+	return 0
+}
+
+func (x *AutoWithdrawNotice) GetBroker() string {
+	if x != nil {
+		return x.Broker
+	}
+	return ""
+}
+
+func (x *AutoWithdrawNotice) GetRuleId() uint64 {
+	if x != nil {
+		return x.RuleId
+	}
+	return 0
+}
+
+func (x *AutoWithdrawNotice) GetRuleVersion() uint32 {
+	if x != nil {
+		return x.RuleVersion
+	}
+	return 0
+}
+
+func (x *AutoWithdrawNotice) GetRunId() uint64 {
+	if x != nil {
+		return x.RunId
+	}
+	return 0
+}
+
+func (x *AutoWithdrawNotice) GetAssetId() uint32 {
+	if x != nil {
+		return x.AssetId
+	}
+	return 0
+}
+
+func (x *AutoWithdrawNotice) GetAmountE18() *v11.U128 {
+	if x != nil {
+		return x.AmountE18
+	}
+	return nil
+}
+
+func (x *AutoWithdrawNotice) GetDestinationChainId() uint64 {
+	if x != nil {
+		return x.DestinationChainId
+	}
+	return 0
+}
+
+func (x *AutoWithdrawNotice) GetDestinationAddress() string {
+	if x != nil {
+		return x.DestinationAddress
+	}
+	return ""
+}
+
+func (x *AutoWithdrawNotice) GetTxHash() string {
+	if x != nil {
+		return x.TxHash
+	}
+	return ""
+}
+
+func (x *AutoWithdrawNotice) GetFundsLocation() AutoWithdrawFundsLocation {
+	if x != nil {
+		return x.FundsLocation
+	}
+	return AutoWithdrawFundsLocation_FUNDS_LOCATION_UNSPECIFIED
+}
+
+func (x *AutoWithdrawNotice) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *AutoWithdrawNotice) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
 // TelegramLinkNotice is a Telegram account linked to the caller's account, as
 // the link was confirmed.
 type TelegramLinkNotice struct {
@@ -1986,7 +2310,7 @@ type TelegramLinkNotice struct {
 
 func (x *TelegramLinkNotice) Reset() {
 	*x = TelegramLinkNotice{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[20]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1998,7 +2322,7 @@ func (x *TelegramLinkNotice) String() string {
 func (*TelegramLinkNotice) ProtoMessage() {}
 
 func (x *TelegramLinkNotice) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[20]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2011,7 +2335,7 @@ func (x *TelegramLinkNotice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TelegramLinkNotice.ProtoReflect.Descriptor instead.
 func (*TelegramLinkNotice) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{20}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *TelegramLinkNotice) GetLinkedAt() *timestamppb.Timestamp {
@@ -2025,9 +2349,9 @@ var File_notifications_v1_notifications_proto protoreflect.FileDescriptor
 
 const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\n" +
-	"$notifications/v1/notifications.proto\x12\x10notifications.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\">\n" +
+	"$notifications/v1/notifications.proto\x12\x10notifications.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\">\n" +
 	"\vErrorDetail\x12/\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x1b.notifications.v1.ErrorCodeR\x04code\"\xf4\x05\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x1b.notifications.v1.ErrorCodeR\x04code\"\xc1\x06\n" +
 	"\fNotification\x12-\n" +
 	"\x0fnotification_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x15R\x0enotificationId\x126\n" +
 	"\x04type\x18\x02 \x01(\x0e2\".notifications.v1.NotificationTypeR\x04type\x12B\n" +
@@ -2043,7 +2367,8 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x11telegram_approval\x18\v \x01(\v2(.notifications.v1.TelegramApprovalNoticeH\x00R\x10telegramApproval\x12T\n" +
 	"\x10broker_allowlist\x18\f \x01(\v2'.notifications.v1.BrokerAllowlistNoticeH\x00R\x0fbrokerAllowlist\x12K\n" +
 	"\rtelegram_link\x18\r \x01(\v2$.notifications.v1.TelegramLinkNoticeH\x00R\ftelegramLink\x12R\n" +
-	"\x10admin_key_action\x18\x0e \x01(\v2&.notifications.v1.AdminKeyActionNoticeH\x00R\x0eadminKeyActionB\b\n" +
+	"\x10admin_key_action\x18\x0e \x01(\v2&.notifications.v1.AdminKeyActionNoticeH\x00R\x0eadminKeyAction\x12K\n" +
+	"\rauto_withdraw\x18\x0f \x01(\v2$.notifications.v1.AutoWithdrawNoticeH\x00R\fautoWithdrawB\b\n" +
 	"\x06detail\"\xdd\x02\n" +
 	"\x10PriceAlertNotice\x12\x1f\n" +
 	"\balert_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x14R\aalertId\x12\x1b\n" +
@@ -2134,30 +2459,54 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"categories\x12<\n" +
 	"\x17through_notification_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x15R\x15throughNotificationId\"<\n" +
 	" MarkAllNotificationsReadResponse\x12\x18\n" +
-	"\achanged\x18\x01 \x01(\x04R\achanged\"M\n" +
+	"\achanged\x18\x01 \x01(\x04R\achanged\"\xd3\x04\n" +
+	"\x12AutoWithdrawNotice\x12#\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12)\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12\x16\n" +
+	"\x06broker\x18\x03 \x01(\tR\x06broker\x12\x1d\n" +
+	"\arule_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18-R\x06ruleId\x12!\n" +
+	"\frule_version\x18\x05 \x01(\rR\vruleVersion\x12\x1b\n" +
+	"\x06run_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x11R\x05runId\x12\x19\n" +
+	"\basset_id\x18\a \x01(\rR\aassetId\x126\n" +
+	"\n" +
+	"amount_e18\x18\b \x01(\v2\x17.polyester.type.v1.U128R\tamountE18\x120\n" +
+	"\x14destination_chain_id\x18\t \x01(\x04R\x12destinationChainId\x12/\n" +
+	"\x13destination_address\x18\n" +
+	" \x01(\tR\x12destinationAddress\x12\x17\n" +
+	"\atx_hash\x18\v \x01(\tR\x06txHash\x12R\n" +
+	"\x0efunds_location\x18\f \x01(\x0e2+.notifications.v1.AutoWithdrawFundsLocationR\rfundsLocation\x12\x16\n" +
+	"\x06reason\x18\r \x01(\tR\x06reason\x12;\n" +
+	"\voccurred_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\"M\n" +
 	"\x12TelegramLinkNotice\x127\n" +
 	"\tlinked_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\blinkedAt*W\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16NOTIFICATION_NOT_FOUND\x10\x01\x12\x17\n" +
-	"\x13SERVICE_UNAVAILABLE\x10\x02*\x98\x01\n" +
+	"\x13SERVICE_UNAVAILABLE\x10\x02*\xae\x02\n" +
 	"\x10NotificationType\x12\x14\n" +
 	"\x10TYPE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vPRICE_ALERT\x10\x01\x12\x15\n" +
 	"\x11TELEGRAM_APPROVAL\x10\x02\x12\x1b\n" +
 	"\x17BROKER_ALLOWLIST_CHANGE\x10\x03\x12\x13\n" +
 	"\x0fTELEGRAM_LINKED\x10\x04\x12\x14\n" +
-	"\x10ADMIN_KEY_ACTION\x10\x05*J\n" +
+	"\x10ADMIN_KEY_ACTION\x10\x05\x12\x1d\n" +
+	"\x19AUTO_WITHDRAW_PAYOUT_SENT\x10\x06\x12\x1f\n" +
+	"\x1bAUTO_WITHDRAW_PAYOUT_FAILED\x10\a\x12\x1d\n" +
+	"\x19AUTO_WITHDRAW_RULE_PAUSED\x10\b\x125\n" +
+	"1AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE\x10\t*]\n" +
 	"\x14NotificationCategory\x12\x18\n" +
 	"\x14CATEGORY_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
 	"\x06ALERTS\x10\x01\x12\f\n" +
-	"\bSECURITY\x10\x02*=\n" +
+	"\bSECURITY\x10\x02\x12\x11\n" +
+	"\rAUTO_WITHDRAW\x10\x03*=\n" +
 	"\tReadState\x12\x1a\n" +
 	"\x16READ_STATE_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
 	"\x06UNREAD\x10\x01\x12\b\n" +
-	"\x04READ\x10\x02*\xf7\x01\n" +
+	"\x04READ\x10\x02*\xc3\x02\n" +
 	"\x16TelegramApprovalAction\x12\x16\n" +
 	"\x12ACTION_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vPLACE_ORDER\x10\x01\x12\x10\n" +
@@ -2171,7 +2520,12 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x04SWAP\x10\t\x12\x10\n" +
 	"\fCONVERT_DUST\x10\n" +
 	"\x12\x0f\n" +
-	"\vCANCEL_SWAP\x10\v*\x80\x01\n" +
+	"\vCANCEL_SWAP\x10\v\x12\f\n" +
+	"\bSTOP_BOT\x10\f\x12\x0e\n" +
+	"\n" +
+	"RESUME_BOT\x10\r\x12\x14\n" +
+	"\x10RETURN_BOT_FUNDS\x10\x0e\x12\x16\n" +
+	"\x12CLAIM_DAILY_REWARD\x10\x0f*\x80\x01\n" +
 	"\x14BrokerAllowlistEvent\x12&\n" +
 	"\"BROKER_ALLOWLIST_EVENT_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10CHANGE_REQUESTED\x10\x01\x12\x12\n" +
@@ -2188,7 +2542,12 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0eDELETE_API_KEY\x10\x03\x12\x16\n" +
 	"\x12SET_API_KEY_POLICY\x10\x04\x12\x19\n" +
 	"\x15SET_SUBACCOUNT_POLICY\x10\x05\x12\x1c\n" +
-	"\x18UPDATE_SUBACCOUNT_POLICY\x10\x062\xe6\f\n" +
+	"\x18UPDATE_SUBACCOUNT_POLICY\x10\x06*\xa8\x01\n" +
+	"\x19AutoWithdrawFundsLocation\x12\x1e\n" +
+	"\x1aFUNDS_LOCATION_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10FUNDS_ON_ACCOUNT\x10\x01\x12*\n" +
+	"&FUNDS_REFUNDED_TO_SMART_ACCOUNT_WALLET\x10\x02\x12)\n" +
+	"%FUNDS_SETTLED_OUTSIDE_POLYESTER_CHAIN\x10\x032\xe6\f\n" +
 	"\x13NotificationService\x12\xa2\x02\n" +
 	"\x11ListNotifications\x12*.notifications.v1.ListNotificationsRequest\x1a+.notifications.v1.ListNotificationsResponse\"\xb3\x01\xbaG\xa6\x01\n" +
 	"\x14Notification Service\x12\x12List Notifications\x1azList the caller's notifications, newest first. An API key needs READ_NOTIFICATIONS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x90\x02\n" +
@@ -2216,8 +2575,8 @@ func file_notifications_v1_notifications_proto_rawDescGZIP() []byte {
 	return file_notifications_v1_notifications_proto_rawDescData
 }
 
-var file_notifications_v1_notifications_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_notifications_v1_notifications_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_notifications_v1_notifications_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_notifications_v1_notifications_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_notifications_v1_notifications_proto_goTypes = []any{
 	(ErrorCode)(0),                           // 0: notifications.v1.ErrorCode
 	(NotificationType)(0),                    // 1: notifications.v1.NotificationType
@@ -2227,80 +2586,87 @@ var file_notifications_v1_notifications_proto_goTypes = []any{
 	(BrokerAllowlistEvent)(0),                // 5: notifications.v1.BrokerAllowlistEvent
 	(BrokerAllowlistAction)(0),               // 6: notifications.v1.BrokerAllowlistAction
 	(AdminKeyAction)(0),                      // 7: notifications.v1.AdminKeyAction
-	(*ErrorDetail)(nil),                      // 8: notifications.v1.ErrorDetail
-	(*Notification)(nil),                     // 9: notifications.v1.Notification
-	(*PriceAlertNotice)(nil),                 // 10: notifications.v1.PriceAlertNotice
-	(*NoticeField)(nil),                      // 11: notifications.v1.NoticeField
-	(*TelegramApprovalNotice)(nil),           // 12: notifications.v1.TelegramApprovalNotice
-	(*BrokerAllowlistNotice)(nil),            // 13: notifications.v1.BrokerAllowlistNotice
-	(*AdminKeyActionNotice)(nil),             // 14: notifications.v1.AdminKeyActionNotice
-	(*ListNotificationsRequest)(nil),         // 15: notifications.v1.ListNotificationsRequest
-	(*ListNotificationsResponse)(nil),        // 16: notifications.v1.ListNotificationsResponse
-	(*GetNotificationRequest)(nil),           // 17: notifications.v1.GetNotificationRequest
-	(*GetNotificationResponse)(nil),          // 18: notifications.v1.GetNotificationResponse
-	(*GetNotificationCountsRequest)(nil),     // 19: notifications.v1.GetNotificationCountsRequest
-	(*TypeCount)(nil),                        // 20: notifications.v1.TypeCount
-	(*GetNotificationCountsResponse)(nil),    // 21: notifications.v1.GetNotificationCountsResponse
-	(*MarkNotificationsReadRequest)(nil),     // 22: notifications.v1.MarkNotificationsReadRequest
-	(*MarkNotificationsReadResponse)(nil),    // 23: notifications.v1.MarkNotificationsReadResponse
-	(*MarkNotificationsUnreadRequest)(nil),   // 24: notifications.v1.MarkNotificationsUnreadRequest
-	(*MarkNotificationsUnreadResponse)(nil),  // 25: notifications.v1.MarkNotificationsUnreadResponse
-	(*MarkAllNotificationsReadRequest)(nil),  // 26: notifications.v1.MarkAllNotificationsReadRequest
-	(*MarkAllNotificationsReadResponse)(nil), // 27: notifications.v1.MarkAllNotificationsReadResponse
-	(*TelegramLinkNotice)(nil),               // 28: notifications.v1.TelegramLinkNotice
-	(*timestamppb.Timestamp)(nil),            // 29: google.protobuf.Timestamp
-	(v1.AlertDirection)(0),                   // 30: alerts.v1.AlertDirection
-	(v1.AlertPriceSource)(0),                 // 31: alerts.v1.AlertPriceSource
+	(AutoWithdrawFundsLocation)(0),           // 8: notifications.v1.AutoWithdrawFundsLocation
+	(*ErrorDetail)(nil),                      // 9: notifications.v1.ErrorDetail
+	(*Notification)(nil),                     // 10: notifications.v1.Notification
+	(*PriceAlertNotice)(nil),                 // 11: notifications.v1.PriceAlertNotice
+	(*NoticeField)(nil),                      // 12: notifications.v1.NoticeField
+	(*TelegramApprovalNotice)(nil),           // 13: notifications.v1.TelegramApprovalNotice
+	(*BrokerAllowlistNotice)(nil),            // 14: notifications.v1.BrokerAllowlistNotice
+	(*AdminKeyActionNotice)(nil),             // 15: notifications.v1.AdminKeyActionNotice
+	(*ListNotificationsRequest)(nil),         // 16: notifications.v1.ListNotificationsRequest
+	(*ListNotificationsResponse)(nil),        // 17: notifications.v1.ListNotificationsResponse
+	(*GetNotificationRequest)(nil),           // 18: notifications.v1.GetNotificationRequest
+	(*GetNotificationResponse)(nil),          // 19: notifications.v1.GetNotificationResponse
+	(*GetNotificationCountsRequest)(nil),     // 20: notifications.v1.GetNotificationCountsRequest
+	(*TypeCount)(nil),                        // 21: notifications.v1.TypeCount
+	(*GetNotificationCountsResponse)(nil),    // 22: notifications.v1.GetNotificationCountsResponse
+	(*MarkNotificationsReadRequest)(nil),     // 23: notifications.v1.MarkNotificationsReadRequest
+	(*MarkNotificationsReadResponse)(nil),    // 24: notifications.v1.MarkNotificationsReadResponse
+	(*MarkNotificationsUnreadRequest)(nil),   // 25: notifications.v1.MarkNotificationsUnreadRequest
+	(*MarkNotificationsUnreadResponse)(nil),  // 26: notifications.v1.MarkNotificationsUnreadResponse
+	(*MarkAllNotificationsReadRequest)(nil),  // 27: notifications.v1.MarkAllNotificationsReadRequest
+	(*MarkAllNotificationsReadResponse)(nil), // 28: notifications.v1.MarkAllNotificationsReadResponse
+	(*AutoWithdrawNotice)(nil),               // 29: notifications.v1.AutoWithdrawNotice
+	(*TelegramLinkNotice)(nil),               // 30: notifications.v1.TelegramLinkNotice
+	(*timestamppb.Timestamp)(nil),            // 31: google.protobuf.Timestamp
+	(v1.AlertDirection)(0),                   // 32: alerts.v1.AlertDirection
+	(v1.AlertPriceSource)(0),                 // 33: alerts.v1.AlertPriceSource
+	(*v11.U128)(nil),                         // 34: polyester.type.v1.U128
 }
 var file_notifications_v1_notifications_proto_depIdxs = []int32{
 	0,  // 0: notifications.v1.ErrorDetail.code:type_name -> notifications.v1.ErrorCode
 	1,  // 1: notifications.v1.Notification.type:type_name -> notifications.v1.NotificationType
 	2,  // 2: notifications.v1.Notification.category:type_name -> notifications.v1.NotificationCategory
-	29, // 3: notifications.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
-	29, // 4: notifications.v1.Notification.read_at:type_name -> google.protobuf.Timestamp
-	10, // 5: notifications.v1.Notification.price_alert:type_name -> notifications.v1.PriceAlertNotice
-	12, // 6: notifications.v1.Notification.telegram_approval:type_name -> notifications.v1.TelegramApprovalNotice
-	13, // 7: notifications.v1.Notification.broker_allowlist:type_name -> notifications.v1.BrokerAllowlistNotice
-	28, // 8: notifications.v1.Notification.telegram_link:type_name -> notifications.v1.TelegramLinkNotice
-	14, // 9: notifications.v1.Notification.admin_key_action:type_name -> notifications.v1.AdminKeyActionNotice
-	30, // 10: notifications.v1.PriceAlertNotice.direction:type_name -> alerts.v1.AlertDirection
-	31, // 11: notifications.v1.PriceAlertNotice.price_source:type_name -> alerts.v1.AlertPriceSource
-	29, // 12: notifications.v1.PriceAlertNotice.triggered_at:type_name -> google.protobuf.Timestamp
-	4,  // 13: notifications.v1.TelegramApprovalNotice.action:type_name -> notifications.v1.TelegramApprovalAction
-	11, // 14: notifications.v1.TelegramApprovalNotice.parameters:type_name -> notifications.v1.NoticeField
-	29, // 15: notifications.v1.TelegramApprovalNotice.approved_at:type_name -> google.protobuf.Timestamp
-	5,  // 16: notifications.v1.BrokerAllowlistNotice.event:type_name -> notifications.v1.BrokerAllowlistEvent
-	6,  // 17: notifications.v1.BrokerAllowlistNotice.action:type_name -> notifications.v1.BrokerAllowlistAction
-	7,  // 18: notifications.v1.AdminKeyActionNotice.action:type_name -> notifications.v1.AdminKeyAction
-	29, // 19: notifications.v1.AdminKeyActionNotice.changed_at:type_name -> google.protobuf.Timestamp
-	2,  // 20: notifications.v1.ListNotificationsRequest.categories:type_name -> notifications.v1.NotificationCategory
-	3,  // 21: notifications.v1.ListNotificationsRequest.read_state:type_name -> notifications.v1.ReadState
-	29, // 22: notifications.v1.ListNotificationsRequest.start_time:type_name -> google.protobuf.Timestamp
-	29, // 23: notifications.v1.ListNotificationsRequest.end_time:type_name -> google.protobuf.Timestamp
-	9,  // 24: notifications.v1.ListNotificationsResponse.notifications:type_name -> notifications.v1.Notification
-	9,  // 25: notifications.v1.GetNotificationResponse.notification:type_name -> notifications.v1.Notification
-	1,  // 26: notifications.v1.TypeCount.type:type_name -> notifications.v1.NotificationType
-	2,  // 27: notifications.v1.TypeCount.category:type_name -> notifications.v1.NotificationCategory
-	20, // 28: notifications.v1.GetNotificationCountsResponse.types:type_name -> notifications.v1.TypeCount
-	2,  // 29: notifications.v1.MarkAllNotificationsReadRequest.categories:type_name -> notifications.v1.NotificationCategory
-	29, // 30: notifications.v1.TelegramLinkNotice.linked_at:type_name -> google.protobuf.Timestamp
-	15, // 31: notifications.v1.NotificationService.ListNotifications:input_type -> notifications.v1.ListNotificationsRequest
-	17, // 32: notifications.v1.NotificationService.GetNotification:input_type -> notifications.v1.GetNotificationRequest
-	19, // 33: notifications.v1.NotificationService.GetNotificationCounts:input_type -> notifications.v1.GetNotificationCountsRequest
-	22, // 34: notifications.v1.NotificationService.MarkNotificationsRead:input_type -> notifications.v1.MarkNotificationsReadRequest
-	24, // 35: notifications.v1.NotificationService.MarkNotificationsUnread:input_type -> notifications.v1.MarkNotificationsUnreadRequest
-	26, // 36: notifications.v1.NotificationService.MarkAllNotificationsRead:input_type -> notifications.v1.MarkAllNotificationsReadRequest
-	16, // 37: notifications.v1.NotificationService.ListNotifications:output_type -> notifications.v1.ListNotificationsResponse
-	18, // 38: notifications.v1.NotificationService.GetNotification:output_type -> notifications.v1.GetNotificationResponse
-	21, // 39: notifications.v1.NotificationService.GetNotificationCounts:output_type -> notifications.v1.GetNotificationCountsResponse
-	23, // 40: notifications.v1.NotificationService.MarkNotificationsRead:output_type -> notifications.v1.MarkNotificationsReadResponse
-	25, // 41: notifications.v1.NotificationService.MarkNotificationsUnread:output_type -> notifications.v1.MarkNotificationsUnreadResponse
-	27, // 42: notifications.v1.NotificationService.MarkAllNotificationsRead:output_type -> notifications.v1.MarkAllNotificationsReadResponse
-	37, // [37:43] is the sub-list for method output_type
-	31, // [31:37] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	31, // 3: notifications.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
+	31, // 4: notifications.v1.Notification.read_at:type_name -> google.protobuf.Timestamp
+	11, // 5: notifications.v1.Notification.price_alert:type_name -> notifications.v1.PriceAlertNotice
+	13, // 6: notifications.v1.Notification.telegram_approval:type_name -> notifications.v1.TelegramApprovalNotice
+	14, // 7: notifications.v1.Notification.broker_allowlist:type_name -> notifications.v1.BrokerAllowlistNotice
+	30, // 8: notifications.v1.Notification.telegram_link:type_name -> notifications.v1.TelegramLinkNotice
+	15, // 9: notifications.v1.Notification.admin_key_action:type_name -> notifications.v1.AdminKeyActionNotice
+	29, // 10: notifications.v1.Notification.auto_withdraw:type_name -> notifications.v1.AutoWithdrawNotice
+	32, // 11: notifications.v1.PriceAlertNotice.direction:type_name -> alerts.v1.AlertDirection
+	33, // 12: notifications.v1.PriceAlertNotice.price_source:type_name -> alerts.v1.AlertPriceSource
+	31, // 13: notifications.v1.PriceAlertNotice.triggered_at:type_name -> google.protobuf.Timestamp
+	4,  // 14: notifications.v1.TelegramApprovalNotice.action:type_name -> notifications.v1.TelegramApprovalAction
+	12, // 15: notifications.v1.TelegramApprovalNotice.parameters:type_name -> notifications.v1.NoticeField
+	31, // 16: notifications.v1.TelegramApprovalNotice.approved_at:type_name -> google.protobuf.Timestamp
+	5,  // 17: notifications.v1.BrokerAllowlistNotice.event:type_name -> notifications.v1.BrokerAllowlistEvent
+	6,  // 18: notifications.v1.BrokerAllowlistNotice.action:type_name -> notifications.v1.BrokerAllowlistAction
+	7,  // 19: notifications.v1.AdminKeyActionNotice.action:type_name -> notifications.v1.AdminKeyAction
+	31, // 20: notifications.v1.AdminKeyActionNotice.changed_at:type_name -> google.protobuf.Timestamp
+	2,  // 21: notifications.v1.ListNotificationsRequest.categories:type_name -> notifications.v1.NotificationCategory
+	3,  // 22: notifications.v1.ListNotificationsRequest.read_state:type_name -> notifications.v1.ReadState
+	31, // 23: notifications.v1.ListNotificationsRequest.start_time:type_name -> google.protobuf.Timestamp
+	31, // 24: notifications.v1.ListNotificationsRequest.end_time:type_name -> google.protobuf.Timestamp
+	10, // 25: notifications.v1.ListNotificationsResponse.notifications:type_name -> notifications.v1.Notification
+	10, // 26: notifications.v1.GetNotificationResponse.notification:type_name -> notifications.v1.Notification
+	1,  // 27: notifications.v1.TypeCount.type:type_name -> notifications.v1.NotificationType
+	2,  // 28: notifications.v1.TypeCount.category:type_name -> notifications.v1.NotificationCategory
+	21, // 29: notifications.v1.GetNotificationCountsResponse.types:type_name -> notifications.v1.TypeCount
+	2,  // 30: notifications.v1.MarkAllNotificationsReadRequest.categories:type_name -> notifications.v1.NotificationCategory
+	34, // 31: notifications.v1.AutoWithdrawNotice.amount_e18:type_name -> polyester.type.v1.U128
+	8,  // 32: notifications.v1.AutoWithdrawNotice.funds_location:type_name -> notifications.v1.AutoWithdrawFundsLocation
+	31, // 33: notifications.v1.AutoWithdrawNotice.occurred_at:type_name -> google.protobuf.Timestamp
+	31, // 34: notifications.v1.TelegramLinkNotice.linked_at:type_name -> google.protobuf.Timestamp
+	16, // 35: notifications.v1.NotificationService.ListNotifications:input_type -> notifications.v1.ListNotificationsRequest
+	18, // 36: notifications.v1.NotificationService.GetNotification:input_type -> notifications.v1.GetNotificationRequest
+	20, // 37: notifications.v1.NotificationService.GetNotificationCounts:input_type -> notifications.v1.GetNotificationCountsRequest
+	23, // 38: notifications.v1.NotificationService.MarkNotificationsRead:input_type -> notifications.v1.MarkNotificationsReadRequest
+	25, // 39: notifications.v1.NotificationService.MarkNotificationsUnread:input_type -> notifications.v1.MarkNotificationsUnreadRequest
+	27, // 40: notifications.v1.NotificationService.MarkAllNotificationsRead:input_type -> notifications.v1.MarkAllNotificationsReadRequest
+	17, // 41: notifications.v1.NotificationService.ListNotifications:output_type -> notifications.v1.ListNotificationsResponse
+	19, // 42: notifications.v1.NotificationService.GetNotification:output_type -> notifications.v1.GetNotificationResponse
+	22, // 43: notifications.v1.NotificationService.GetNotificationCounts:output_type -> notifications.v1.GetNotificationCountsResponse
+	24, // 44: notifications.v1.NotificationService.MarkNotificationsRead:output_type -> notifications.v1.MarkNotificationsReadResponse
+	26, // 45: notifications.v1.NotificationService.MarkNotificationsUnread:output_type -> notifications.v1.MarkNotificationsUnreadResponse
+	28, // 46: notifications.v1.NotificationService.MarkAllNotificationsRead:output_type -> notifications.v1.MarkAllNotificationsReadResponse
+	41, // [41:47] is the sub-list for method output_type
+	35, // [35:41] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_notifications_v1_notifications_proto_init() }
@@ -2314,14 +2680,15 @@ func file_notifications_v1_notifications_proto_init() {
 		(*Notification_BrokerAllowlist)(nil),
 		(*Notification_TelegramLink)(nil),
 		(*Notification_AdminKeyAction)(nil),
+		(*Notification_AutoWithdraw)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_notifications_v1_notifications_proto_rawDesc), len(file_notifications_v1_notifications_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   21,
+			NumEnums:      9,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

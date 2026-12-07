@@ -134,6 +134,8 @@ type activityDetailsCase struct {
 }
 
 func activityDetailsCases() []activityDetailsCase {
+	blockTimeProto, blockTime := activityTime(1_796_108_400, 123_456_789)
+	const txHash = "0x6bb813ce477bf3aa09eb66315f10b2ae365a4d78285eba5e5cb6e09067f3a9b0"
 	keyExpiryFromPB, keyExpiryFrom := activityTime(1_794_700_000, 250_000_001)
 	keyExpiryToPB, keyExpiryTo := activityTime(1_797_300_000, 999_999_999)
 	reviewFromPB, reviewFrom := activityTime(1_794_800_000, 1)
@@ -319,6 +321,98 @@ func activityDetailsCases() []activityDetailsCase {
 				RecoveryCodesRotated: true,
 			}},
 		},
+		{
+			name: "guard_signer",
+			msg: &authv1.ActivityDetails{Kind: &authv1.ActivityDetails_GuardSigner{GuardSigner: &authv1.ActivityGuardSignerDetails{
+				SignerAddress:         "0x2222222222222222222222222222222222222222",
+				PreviousSignerAddress: "0x3333333333333333333333333333333333333333",
+				Chain:                 &authv1.ActivityChainConfirmation{TransactionHash: txHash, BlockTime: blockTimeProto},
+			}}},
+			want: &models.ActivityDetails{GuardSigner: &models.ActivityGuardSignerDetails{
+				SignerAddress:         "0x2222222222222222222222222222222222222222",
+				PreviousSignerAddress: "0x3333333333333333333333333333333333333333",
+				Chain:                 &models.ActivityChainConfirmation{TransactionHash: txHash, BlockTime: blockTime},
+			}},
+		},
+		{
+			name: "whitelist",
+			msg: &authv1.ActivityDetails{Kind: &authv1.ActivityDetails_Whitelist{Whitelist: &authv1.ActivityWhitelistDetails{
+				Address:            "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+				DestinationChainId: 18446744073709551615,
+				Required:           &authv1.ActivityBoolChange{From: false, To: true},
+				Chain:              &authv1.ActivityChainConfirmation{TransactionHash: txHash, BlockTime: blockTimeProto},
+			}}},
+			want: &models.ActivityDetails{Whitelist: &models.ActivityWhitelistDetails{
+				Address:            "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+				DestinationChainID: 18446744073709551615,
+				Required:           &models.ActivityChange[bool]{From: false, To: true},
+				Chain:              &models.ActivityChainConfirmation{TransactionHash: txHash, BlockTime: blockTime},
+			}},
+		},
+		{
+			name: "auto_withdraw_rule",
+			msg: &authv1.ActivityDetails{Kind: &authv1.ActivityDetails_AutoWithdrawRule{AutoWithdrawRule: &authv1.ActivityAutoWithdrawRuleDetails{
+				Version: &authv1.ActivityUintChange{From: 3, To: 4},
+				Enabled: &authv1.ActivityBoolChange{From: true, To: false},
+				DestinationsAdded: []*authv1.ActivityAutoWithdrawDestination{
+					{AssetId: 1, DestinationChainId: 8453, DestinationAddress: "0x4444444444444444444444444444444444444444"},
+					{AssetId: 2, DestinationChainId: 1, DestinationAddress: "0x5555555555555555555555555555555555555555"},
+				},
+				DestinationsRemoved: []*authv1.ActivityAutoWithdrawDestination{
+					{AssetId: 1, DestinationChainId: 8453, DestinationAddress: "0x6666666666666666666666666666666666666666"},
+				},
+				ScheduleChanged: true,
+				LimitsChanged:   true,
+				PauseAssetId:    7,
+				PauseReason:     "destination_not_whitelisted",
+			}}},
+			want: &models.ActivityDetails{AutoWithdrawRule: &models.ActivityAutoWithdrawRuleDetails{
+				Version: &models.ActivityChange[uint64]{From: 3, To: 4},
+				Enabled: &models.ActivityChange[bool]{From: true, To: false},
+				DestinationsAdded: []models.ActivityAutoWithdrawDestination{
+					{AssetID: 1, DestinationChainID: 8453, DestinationAddress: "0x4444444444444444444444444444444444444444"},
+					{AssetID: 2, DestinationChainID: 1, DestinationAddress: "0x5555555555555555555555555555555555555555"},
+				},
+				DestinationsRemoved: []models.ActivityAutoWithdrawDestination{
+					{AssetID: 1, DestinationChainID: 8453, DestinationAddress: "0x6666666666666666666666666666666666666666"},
+				},
+				ScheduleChanged: true,
+				LimitsChanged:   true,
+				PauseAssetID:    7,
+				PauseReason:     "destination_not_whitelisted",
+			}},
+		},
+		{
+			name: "bridge_deposits",
+			msg: &authv1.ActivityDetails{Kind: &authv1.ActivityDetails_BridgeDeposits{BridgeDeposits: &authv1.ActivityBridgeDepositsDetails{
+				Chain: &authv1.ActivityChainConfirmation{TransactionHash: txHash, BlockTime: blockTimeProto},
+			}}},
+			want: &models.ActivityDetails{BridgeDeposits: &models.ActivityBridgeDepositsDetails{
+				Chain: &models.ActivityChainConfirmation{TransactionHash: txHash, BlockTime: blockTime},
+			}},
+		},
+	}
+}
+
+// A chain-confirmed details kind with nothing recorded reads as empty
+// details, not nil, so the event's kind still shows; a confirmation without
+// its block time keeps a nil BlockTime.
+func TestActivityChainConfirmedDetailsWithoutValues(t *testing.T) {
+	got := decodeActivityBothWays(t, &authv1.ActivityEvent{
+		Details: &authv1.ActivityDetails{Kind: &authv1.ActivityDetails_BridgeDeposits{BridgeDeposits: &authv1.ActivityBridgeDepositsDetails{
+			Chain: &authv1.ActivityChainConfirmation{TransactionHash: "0x01"},
+		}}},
+	})
+	if got.Details == nil || got.Details.BridgeDeposits == nil || got.Details.BridgeDeposits.Chain == nil ||
+		got.Details.BridgeDeposits.Chain.TransactionHash != "0x01" || got.Details.BridgeDeposits.Chain.BlockTime != nil {
+		t.Fatalf("details = %+v", got.Details)
+	}
+	got = decodeActivityBothWays(t, &authv1.ActivityEvent{
+		Details: &authv1.ActivityDetails{Kind: &authv1.ActivityDetails_AutoWithdrawRule{AutoWithdrawRule: &authv1.ActivityAutoWithdrawRuleDetails{}}},
+	})
+	if got.Details == nil || got.Details.AutoWithdrawRule == nil || got.Details.AutoWithdrawRule.Version != nil ||
+		got.Details.AutoWithdrawRule.Enabled != nil || got.Details.AutoWithdrawRule.DestinationsAdded != nil {
+		t.Fatalf("details = %+v", got.Details)
 	}
 }
 
@@ -426,5 +520,35 @@ func TestActivityDetailsKeepUnsetAndUnknownValues(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got.Details.Member, wantMember) {
 		t.Fatalf("Member = %+v, want %+v", got.Details.Member, wantMember)
+	}
+}
+
+// The security event kinds of devnet 0.94.3 read by name: the guard signer,
+// both whitelists, the auto-withdraw rule and the bridge deposit pause, the
+// exported and added actions, and the system reasons a chain confirmation
+// or a rule's own pause gives.
+func TestActivityEventNamesChainConfirmedKinds(t *testing.T) {
+	cases := []struct {
+		entity authv1.ActivityEntityKind
+		action authv1.ActivityEventAction
+		reason authv1.ActivitySystemReason
+		want   string
+		system string
+	}{
+		{authv1.ActivityEntityKind_ACTIVITY_ENTITY_GUARD_SIGNER, authv1.ActivityEventAction_ACTIVITY_ACTION_EXPORTED, 0, "guard_signer:exported", ""},
+		{authv1.ActivityEntityKind_ACTIVITY_ENTITY_WITHDRAW_WHITELIST, authv1.ActivityEventAction_ACTIVITY_ACTION_ADDED, authv1.ActivitySystemReason_ACTIVITY_SYSTEM_CHAIN_CONFIRMED, "withdraw_whitelist:added", "chain_confirmed"},
+		{authv1.ActivityEntityKind_ACTIVITY_ENTITY_INTERNAL_TRANSFER_WHITELIST, authv1.ActivityEventAction_ACTIVITY_ACTION_REMOVED, authv1.ActivitySystemReason_ACTIVITY_SYSTEM_CHAIN_CONFIRMED, "internal_transfer_whitelist:removed", "chain_confirmed"},
+		{authv1.ActivityEntityKind_ACTIVITY_ENTITY_AUTO_WITHDRAW_RULE, authv1.ActivityEventAction_ACTIVITY_ACTION_DISABLED, authv1.ActivitySystemReason_ACTIVITY_SYSTEM_AUTO_WITHDRAW_RULE_PAUSED, "auto_withdraw_rule:disabled", "auto_withdraw_rule_paused"},
+		{authv1.ActivityEntityKind_ACTIVITY_ENTITY_BRIDGE_DEPOSITS, authv1.ActivityEventAction_ACTIVITY_ACTION_ENABLED, authv1.ActivitySystemReason_ACTIVITY_SYSTEM_CHAIN_CONFIRMED, "bridge_deposits:enabled", "chain_confirmed"},
+	}
+	for _, tc := range cases {
+		actor := &authv1.ActivityActor{Kind: authv1.ActivityActorKind_ACTIVITY_ACTOR_USER, AccountId: 9000000001}
+		if tc.reason != 0 {
+			actor = &authv1.ActivityActor{Kind: authv1.ActivityActorKind_ACTIVITY_ACTOR_SYSTEM, SystemReason: tc.reason}
+		}
+		got := decodeActivityBothWays(t, &authv1.ActivityEvent{EntityKind: tc.entity, EventAction: tc.action, Actor: actor})
+		if got.EventType != tc.want || (tc.system != "" && got.Actor.SystemReason != tc.system) {
+			t.Errorf("%s: event type %q, system reason %q", tc.want, got.EventType, got.Actor.SystemReason)
+		}
 	}
 }
