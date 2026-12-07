@@ -362,6 +362,7 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		// (ERROR_CODE_MIN_QTY), as the APIError below does.
 		mapped = &sdkerrors.ValidationError{
 			Msg: msg, Code: wire.ErrorCodeFromREST(detail.Code), Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations,
+			Retryable: serviceCode && wire.ClassifyCode(servicePkg, detail.Code, wire.AnswerCode(resp.StatusCode)) == wire.CodeRetryLater,
 		}
 	case recognised && resp.StatusCode == http.StatusNotImplemented:
 		if msg == "" {

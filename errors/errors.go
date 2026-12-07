@@ -366,6 +366,12 @@ type ValidationError struct {
 	Code       string
 	Metadata   map[string]string
 	Violations []FieldViolation
+	// Retryable is true for a refusal that changed nothing and may be sent
+	// again, from the service that defines its code: orders
+	// ERROR_CODE_ACCOUNT_REPAIRING and CodeRequestDeadlineExceeded. The
+	// same code from another service is not retryable. IsRetryable reports
+	// it.
+	Retryable bool
 	LadderLevelCause
 }
 
@@ -657,11 +663,14 @@ type APIError struct {
 	// ClaimID names today's daily reward claim on a CodeClaimOutcomeUnknown
 	// error; empty otherwise.
 	ClaimID string
-	// Retryable is true for a refusal the contract says to retry, where
-	// IsRetryable can't tell from the code's name: claims
-	// ERROR_CODE_CONFLICT answered aborted ("Retry the request.") and
+	// Retryable is true for a refusal that changed nothing and may be sent
+	// again, read from the service that answered it: orders
+	// ERROR_CODE_ACCOUNT_REPAIRING and CodeRequestDeadlineExceeded,
+	// internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
+	// aborted ("Retry the request.") and
 	// ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again later.").
-	// The withdraw and internal transfer ERROR_CODE_CONFLICT are not
+	// The same code from a service that does not define it, and the
+	// withdraw and internal transfer ERROR_CODE_CONFLICT, are not
 	// retryable. IsRetryable reports it.
 	Retryable bool
 	LadderLevelCause
@@ -1043,12 +1052,13 @@ func (e *QueueOverflowError) Is(target error) bool { return target == ErrPolyest
 //     ConnectRPC unavailable or HTTP 503 by an orders, triggers, withdraw,
 //     internal transfer, ledger or alerts call, other than the generic codes
 //     MutationOutcomeUnknown names and ERROR_CODE_ACCOUNT_ROUTING_INVALID;
-//   - claims ERROR_CODE_CONFLICT answered aborted, and
-//     CodeClaimTemporarilyUnavailable (APIError.Retryable);
+//   - from the service that defines the code (APIError.Retryable,
+//     ValidationError.Retryable): orders account repairing and a request
+//     deadline exceeded before admission (CodeRequestDeadlineExceeded),
+//     internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
+//     aborted, and CodeClaimTemporarilyUnavailable;
 //   - rate refusals (including replay capacity), timestamp skew,
-//     AUTH_TEMPORARILY_UNAVAILABLE, a request deadline exceeded before
-//     admission, account repairing and a busy dust conversion (CodeDustBusy),
-//     and alerts PRICE_UNAVAILABLE.
+//     AUTH_TEMPORARILY_UNAVAILABLE, and alerts PRICE_UNAVAILABLE.
 //
 // An unknown outcome (see MutationOutcomeUnknown) is never retryable: read
 // the mutation back, or send the same request or idempotency key again; a
@@ -1064,18 +1074,17 @@ func IsRetryable(err error) bool {
 	var serverErr *ServerError
 	var skewErr *TimestampSkewError
 	var apiErr *APIError
+	var validationErr *ValidationError
 	code := apiErrorCode(err)
 	if MutationOutcomeUnknown(err) {
 		return false
 	}
 	return (errors.As(err, &apiErr) && apiErr.Retryable) ||
+		(errors.As(err, &validationErr) && validationErr.Retryable) ||
 		errors.As(err, &transportErr) ||
 		errors.As(err, &rateLimitErr) ||
 		errors.As(err, &serverErr) ||
 		errors.As(err, &skewErr) ||
-		code == "ERROR_CODE_ACCOUNT_REPAIRING" ||
-		code == CodeDustBusy ||
-		code == CodeRequestDeadlineExceeded ||
 		code == AuthCodeTemporarilyUnavailable
 }
 

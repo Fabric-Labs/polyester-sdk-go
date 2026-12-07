@@ -27,7 +27,8 @@ func TestOrderOutcomeUnknownCodesRequireReconciliation(t *testing.T) {
 	} {
 		assertOutcomeUnknown(t, code)
 	}
-	repairing := &APIError{Msg: "try again shortly", Code: "ERROR_CODE_ACCOUNT_REPAIRING"}
+	// Read from the orders service, which defines it.
+	repairing := &APIError{Msg: "try again shortly", Code: "ERROR_CODE_ACCOUNT_REPAIRING", Retryable: true}
 	if !IsRetryable(repairing) || MutationOutcomeUnknown(repairing) {
 		t.Fatal("ERROR_CODE_ACCOUNT_REPAIRING changed nothing and is retryable")
 	}

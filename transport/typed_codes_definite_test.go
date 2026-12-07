@@ -310,3 +310,29 @@ func TestAuthCodeAnswered503KeepsItsReading(t *testing.T) {
 		}
 	}
 }
+
+// A code IsRetryable reads as retryable is retryable only from a service that
+// defines it: ACCOUNT_REPAIRING and REQUEST_DEADLINE_EXCEEDED from orders and
+// triggers, DUST_BUSY from internal transfers. From any other service it is
+// unrecognised: definite and not retryable at a 4xx, unknown at a 5xx.
+func TestRESTRetryableCodeOnlyFromItsOwnService(t *testing.T) {
+	const dustWrite = "/transfer.v1.DustConversionService/CreateDustConversion"
+	for _, tc := range []struct {
+		procedure, code string
+		status          int
+		want            restOutcome
+	}{
+		{ordersWrite, "ACCOUNT_REPAIRING", http.StatusBadRequest, restRetryLater},
+		{triggersWrite, "REQUEST_DEADLINE_EXCEEDED", http.StatusBadRequest, restRetryLater},
+		{dustWrite, "DUST_BUSY", http.StatusTooManyRequests, restRetryLater},
+		{withdrawWrite, "ACCOUNT_REPAIRING", http.StatusBadRequest, restDefinite},
+		{transferWrite, "ACCOUNT_REPAIRING", http.StatusBadRequest, restDefinite},
+		{withdrawWrite, "REQUEST_DEADLINE_EXCEEDED", http.StatusBadRequest, restDefinite},
+		{ordersWrite, "DUST_BUSY", http.StatusTooManyRequests, restDefinite},
+		{withdrawWrite, "ACCOUNT_REPAIRING", http.StatusServiceUnavailable, restUnknown},
+	} {
+		if got := classifiedAs(t, problemAt(t, tc.procedure, tc.status, tc.code)); got != tc.want {
+			t.Fatalf("%d %s at %s classifies %s, want %s", tc.status, tc.code, tc.procedure, got, tc.want)
+		}
+	}
+}

@@ -40,7 +40,10 @@ func TestRetryContractCatalog(t *testing.T) {
 	for _, tc := range catalog.BadRequests {
 		t.Run("400/"+tc.Catalog+"/"+tc.Code, func(t *testing.T) {
 			body, _ := json.Marshal(map[string]string{"code": tc.Code, "detail": "refused"})
-			e := callMeAgainst(t, 400, "application/problem+json", string(body))
+			// Every catalog's code sent to an order write: the orders codes
+			// read as the orders service defines them, and any other is a
+			// refusal it does not define, not retryable.
+			e := callOrdersAgainst(t, 400, "application/problem+json", string(body))
 			if sdkerrors.IsRetryable(e) != tc.Retryable || sdkerrors.MutationOutcomeUnknown(e) {
 				t.Fatalf("%T %v retryable=%v unknown=%v", e, e, sdkerrors.IsRetryable(e), sdkerrors.MutationOutcomeUnknown(e))
 			}

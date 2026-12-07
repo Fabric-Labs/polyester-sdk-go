@@ -133,6 +133,13 @@ var unavailableRefusalServices = map[string]bool{
 	alertsPackage:   true,
 }
 
+// retryableRefusalCodes are refusals that changed nothing and may be retried,
+// read so only from the service that defines them.
+var retryableRefusalCodes = map[string]map[string]bool{
+	ordersPackage:   {"ACCOUNT_REPAIRING": true, "REQUEST_DEADLINE_EXCEEDED": true},
+	transferPackage: {"DUST_BUSY": true},
+}
+
 // ClassifyCode says what a reply carrying code, a code that the error enums
 // of the service whose details are in proto package pkg name, says about the
 // call, where the code alone decides it. status is the ConnectRPC code of the
@@ -145,7 +152,8 @@ var unavailableRefusalServices = map[string]bool{
 //     which the contract marks not retryable.
 //   - Claims CONFLICT answered aborted ("Retry the request.") and
 //     CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again later.") may be
-//     retried.
+//     retried, as may a code of retryableRefusalCodes answered with any
+//     status but unavailable.
 //
 // Any other code, and any code under another status, reads as its service's
 // mapping reads it (CodeServiceReading).
@@ -158,6 +166,8 @@ func ClassifyCode(pkg, code string, status connect.Code) CodeOutcome {
 		unavailableStatusCodes[name] && name != "ACCOUNT_ROUTING_INVALID":
 		return CodeRetryLater
 	case pkg == claimsPackage && (name == "CLAIM_TEMPORARILY_UNAVAILABLE" || (name == "CONFLICT" && status == connect.CodeAborted)):
+		return CodeRetryLater
+	case status != connect.CodeUnavailable && retryableRefusalCodes[pkg][name]:
 		return CodeRetryLater
 	}
 	return CodeServiceReading

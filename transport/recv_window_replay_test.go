@@ -108,7 +108,8 @@ func TestRequestDeadlineExceededIsRetryableAndKnown(t *testing.T) {
 		{"rest", "application/problem+json", `{"status":400,"code":"REQUEST_DEADLINE_EXCEEDED","title":"Bad Request","detail":"` + message + `"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			mapped := callMeAgainst(t, http.StatusBadRequest, tc.contentType, tc.body)
+			// An order write: the orders service defines the code.
+			mapped := callOrdersAgainst(t, http.StatusBadRequest, tc.contentType, tc.body)
 			var api *sdkerrors.APIError
 			if !errors.As(mapped, &api) || api.Code != sdkerrors.CodeRequestDeadlineExceeded || !sdkerrors.IsRequestDeadlineExceeded(mapped) {
 				t.Fatalf("error = %T %+v, want *errors.APIError ERROR_CODE_REQUEST_DEADLINE_EXCEEDED", mapped, mapped)

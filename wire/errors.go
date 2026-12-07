@@ -371,12 +371,13 @@ func mapConnectError(err error) error {
 				}
 				return &sdkerrors.ValidationError{
 					Msg: msg, Code: code, Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations, LadderLevelCause: cause,
+					Retryable: retryLater(ordersPackage, code, connectErr.Code()),
 				}
 			}
 			if isAuthLikeErrorCode(code, connectErr.Code()) {
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
-			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, LadderLevelCause: cause}
+			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, LadderLevelCause: cause, Retryable: retryLater(ordersPackage, code, connectErr.Code())}
 			if orderDetail.ExistingOrderId != nil {
 				apiErr.ExistingOrderID = codecs.FormatUint64ID(orderDetail.GetExistingOrderId())
 			}
@@ -467,7 +468,7 @@ func mapConnectError(err error) error {
 			if isAuthLikeErrorCode(code, connectErr.Code()) {
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
-			return &sdkerrors.APIError{Msg: msg, Code: code}
+			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(transferPackage, code, connectErr.Code())}
 		}
 		if claimDetail, ok := value.(*claimsv1.ErrorDetail); ok {
 			code := claimDetail.GetCode().String()
@@ -559,7 +560,7 @@ func mapByStatus(connectErr *connect.Error, msg string, headerRetry *float64, fu
 		// Only the typed RequestErrorDetail or the REST problem is the size
 		// refusal: a message that reads REQUEST_TOO_LARGE stays a rate refusal.
 		if _, known := orderv1.ErrorCode_value[namedCode]; known || (isServiceCodeMessage(messageCode) && messageCode != sdkerrors.CodeRequestTooLarge) {
-			return &sdkerrors.APIError{Msg: msg, Code: namedCode}
+			return &sdkerrors.APIError{Msg: msg, Code: namedCode, Retryable: known && retryLater(ordersPackage, namedCode, connectErr.Code())}
 		}
 	}
 
