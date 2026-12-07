@@ -14,6 +14,15 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+// genericOutcomeUnknown are the cases below whose generic code can still
+// follow a write the service forwarded.
+var genericOutcomeUnknown = map[string]bool{
+	"orders/UNAVAILABLE":           true,
+	"orders/UPSTREAM_ERROR":        true,
+	"withdraw/SERVICE_UNAVAILABLE": true,
+	"transfer/SERVICE_UNAVAILABLE": true,
+}
+
 func TestServiceUnavailableClassification(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -67,7 +76,10 @@ func TestServiceUnavailableClassification(t *testing.T) {
 			}
 			code := tc.detail.ProtoReflect().Descriptor().Fields().ByName("code")
 			wantCode := string(code.Enum().Values().ByNumber(tc.detail.ProtoReflect().Get(code).Enum()).Name())
-			known := strings.HasPrefix(tc.name, "orders/") && tc.name != "orders/ACCOUNT_ROUTING_INVALID" && tc.name != "orders/UPSTREAM_ERROR"
+			// A typed code answered unavailable changed nothing and may be
+			// retried, except the generic codes that can still follow a
+			// forwarded write.
+			known := !genericOutcomeUnknown[tc.name]
 			if sdkerrors.IsRetryable(mapped) != known || sdkerrors.MutationOutcomeUnknown(mapped) == known {
 				t.Fatalf("retryable=%v unknown=%v for %s", sdkerrors.IsRetryable(mapped), sdkerrors.MutationOutcomeUnknown(mapped), wantCode)
 			}

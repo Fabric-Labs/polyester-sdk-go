@@ -34,8 +34,11 @@ func TestGetBatchReplaceStatusErrorsAndExactBatchID(t *testing.T) {
 
 	svc := newBatchStatusService(t, &batchStatusHandler{responses: []func() (*orderv1.GetBatchReplaceStatusResponse, error){unavailable}})
 	_, err := svc.GetBatchReplaceStatus(ctx, nil, maxID, nil)
+	// ERROR_CODE_UNAVAILABLE is a generic code that can follow a forwarded
+	// write, so it reads as an unknown outcome on any call; on this read
+	// nothing was written, and the same request can be sent again.
 	var serverErr *sdkerrors.ServerError
-	if !errors.As(err, &serverErr) || !sdkerrors.IsRetryable(err) || sdkerrors.MutationOutcomeUnknown(err) {
+	if !errors.As(err, &serverErr) || sdkerrors.IsRetryable(err) || !sdkerrors.MutationOutcomeUnknown(err) {
 		t.Fatalf("UNAVAILABLE = %T %v, retryable=%v", err, err, sdkerrors.IsRetryable(err))
 	}
 

@@ -112,7 +112,10 @@ func TestRetryContractUnavailableRefusal(t *testing.T) {
 					status = 502
 				}
 				e := callMeAgainst(t, status, "application/json", string(raw))
-				unknown := shape == "rest502" || (tc.Code == "UNAVAILABLE" && shape != "detail")
+				// UNAVAILABLE is a generic code orders can answer after it
+				// forwarded a write: an unknown outcome on any shape, whatever
+				// the catalog's retryable says, until the contract splits it.
+				unknown := shape == "rest502" || tc.Code == "UNAVAILABLE"
 				if sdkerrors.IsRetryable(e) != (tc.Retryable && !unknown) || sdkerrors.MutationOutcomeUnknown(e) != unknown {
 					t.Fatalf("%T %+v retryable=%v unknown=%v", e, e, sdkerrors.IsRetryable(e), sdkerrors.MutationOutcomeUnknown(e))
 				}

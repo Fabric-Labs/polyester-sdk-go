@@ -298,8 +298,8 @@ func (s *WithdrawService) ValidateDestination(ctx context.Context, destinationCh
 // READ_BALANCES on its policy. A zToken whose balance could not be read is
 // listed in UnavailableAssets instead of failing the read, so check
 // models.WalletBalances.Complete before reading a missing asset as zero.
-// When no balance can be read at all, the read fails with a retryable
-// unavailable error; an account with no smart account wallet is refused
+// When no balance can be read at all, the read fails answered unavailable:
+// read again later, since a read writes nothing; an account with no smart account wallet is refused
 // with failed_precondition (SOURCE_SMART_ACCOUNT_UNAVAILABLE).
 func (s *WithdrawService) GetWalletBalances(ctx context.Context, account AccountScope, subAccountID *string) (models.WalletBalances, error) {
 	req := &chainwithdrawv1.GetWalletBalancesRequest{}

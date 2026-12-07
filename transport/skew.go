@@ -48,7 +48,12 @@ var restCodeForm = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 //   - an outcome-unknown mutation problem as *errors.APIError, including
 //     codes introduced by a newer server before SDK regeneration;
 //   - a problem that lists field violations as *errors.ValidationError;
-//   - an answer with no recognised code as *errors.ServerError, by its status.
+//   - a 503 problem with a typed code as its service's ConnectRPC detail
+//     answered unavailable reads, the service named by the request path;
+//   - a problem at a 4xx other than 401 and 403 whose code has the
+//     contract's form as *errors.APIError, even a code this SDK can't name;
+//   - an answer with no code in the contract's form as *errors.ServerError,
+//     by its status.
 type timestampSkewRoundTripper struct {
 	base http.RoundTripper
 }
@@ -286,9 +291,28 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		if msg == "" {
 			msg = detail.Code
 		}
-		mapped = &sdkerrors.APIError{Msg: msg, Code: wire.ClaimPayoutDelayCode(detail.Code)}
-	case (resp.StatusCode == http.StatusBadGateway || resp.StatusCode == http.StatusServiceUnavailable) &&
-		detail.Code != "" && detail.Code == strings.ToUpper(detail.Code):
+		mapped = &sdkerrors.APIError{
+			Msg: msg, Code: wire.ClaimPayoutDelayCode(detail.Code),
+			Retryable: wire.ClassifyRESTCode(req.URL.Path, detail.Code, resp.StatusCode) == wire.CodeRetryLater,
+		}
+	case resp.StatusCode == http.StatusServiceUnavailable && restCodeForm.MatchString(detail.Code):
+		// A typed code answered 503 reads as the called service's
+		// ConnectRPC detail answered unavailable does: the service is the
+		// request path's, so a name several services use reads as its own.
+		// Keep the status; an order code reads as its ConnectRPC detail
+		// names it (ERROR_CODE_POLICY_UNAVAILABLE).
+		if msg == "" {
+			msg = detail.Code
+		}
+		switch wire.ClassifyRESTCode(req.URL.Path, detail.Code, resp.StatusCode) {
+		case wire.CodeOutcomeUnknown:
+			mapped = &sdkerrors.ServerError{Msg: msg, Code: ordercode.FromName(detail.Code), Status: resp.StatusCode, OutcomeUnknown: true}
+		case wire.CodeRetryLater:
+			mapped = &sdkerrors.ServerError{Msg: msg, Code: ordercode.FromName(detail.Code), Status: resp.StatusCode, AdmissionRefused: true}
+		default:
+			mapped = &sdkerrors.APIError{Msg: msg, Code: wire.ErrorCodeFromREST(detail.Code)}
+		}
+	case resp.StatusCode == http.StatusBadGateway && detail.Code != "" && detail.Code == strings.ToUpper(detail.Code):
 		// REST problem codes are uppercase; lowercase Connect error bodies
 		// remain with Connect's decoder. Keep the status; an order code reads
 		// as its ConnectRPC detail names it (ERROR_CODE_POLICY_UNAVAILABLE).
@@ -337,12 +361,22 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		}
 		mapped = &sdkerrors.ServerError{Msg: msg, Code: ordercode.FromName(detail.Code), Status: resp.StatusCode}
 	case (recognised && resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusForbidden) ||
-		(resp.StatusCode == http.StatusTooManyRequests && restCodeForm.MatchString(detail.Code)):
+		(resp.StatusCode >= 400 && resp.StatusCode < 500 && resp.StatusCode != http.StatusUnauthorized &&
+			resp.StatusCode != http.StatusForbidden && restCodeForm.MatchString(detail.Code)):
+		// A code in the contract's form at a 4xx other than 401 and 403 is
+		// the server's decision, even one this SDK version can't name yet:
+		// kept as sent.
 		code := wire.ErrorCodeFromREST(detail.Code)
 		if msg == "" {
 			msg = detail.Code
 		}
-		apiErr := &sdkerrors.APIError{Msg: msg, Code: code}
+		outcome := wire.ClassifyRESTCode(req.URL.Path, detail.Code, resp.StatusCode)
+		if outcome == wire.CodeOutcomeUnknown {
+			// A generic code that can still follow a forwarded write.
+			mapped = &sdkerrors.ServerError{Msg: msg, Code: code, Status: resp.StatusCode, OutcomeUnknown: true}
+			break
+		}
+		apiErr := &sdkerrors.APIError{Msg: msg, Code: code, Retryable: outcome == wire.CodeRetryLater}
 		if code == sdkerrors.CodeStatementHistoryUnavailable {
 			// The problem names where the account history starts, as the
 			// ConnectRPC detail's history_available_from does.

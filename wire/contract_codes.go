@@ -1,19 +1,254 @@
 package wire
 
 import (
+	"strconv"
 	"strings"
 
 	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	aiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1"
+	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	marketoverviewv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
+	notificationsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
+	strategiesv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1"
+	quickswapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1"
+	swapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/v1"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
+
+// CodeOutcome is what a reply carrying a service's typed error code says
+// about the call.
+type CodeOutcome int
+
+const (
+	// CodeDefinite: the server decided, and retrying the same request does
+	// not help.
+	CodeDefinite CodeOutcome = iota
+	// CodeRetryLater: the server decided, and changed nothing; the same
+	// request may succeed later.
+	CodeRetryLater
+	// CodeOutcomeUnknown: the call may have been applied.
+	CodeOutcomeUnknown
+)
+
+// Proto packages whose ErrorDetail names a service's error code. The triggers
+// service answers with orders.v1 details.
+const (
+	ordersPackage         = "orders.v1"
+	withdrawPackage       = "chain.withdraw.v1"
+	transferPackage       = "transfer.v1"
+	ledgerPackage         = "ledger.read.v1"
+	claimsPackage         = "claims.v1"
+	alertsPackage         = "alerts.v1"
+	aiPackage             = "ai.v1"
+	swapPackage           = "swap.v1"
+	quickSwapPackage      = "swap.quickswap.v1"
+	strategiesPackage     = "strategies.v1"
+	notificationsPackage  = "notifications.v1"
+	marketOverviewPackage = "marketoverview.v1"
+	authPackage           = "auth.v1"
+)
+
+// serviceCodes holds every code each package's error enums name.
+var serviceCodes = map[string][]map[string]int32{
+	ordersPackage:         {orderv1.ErrorCode_value},
+	withdrawPackage:       {withdrawv1.ErrorCode_value},
+	transferPackage:       {transferv1.ErrorCode_value},
+	ledgerPackage:         {ledgerrdv1.ErrorCode_value},
+	claimsPackage:         {claimsv1.ErrorCode_value},
+	alertsPackage:         {alertsv1.ErrorCode_value},
+	aiPackage:             {aiv1.ErrorCode_value},
+	swapPackage:           {swapv1.ErrorCode_value},
+	quickSwapPackage:      {quickswapv1.ErrorCode_value},
+	strategiesPackage:     {strategiesv1.ErrorCode_value},
+	notificationsPackage:  {notificationsv1.ErrorCode_value},
+	marketOverviewPackage: {marketoverviewv1.ErrorCode_value},
+	authPackage:           {authv1.AuthErrorCode_value, authv1.ProfileErrorCode_value},
+}
+
+// genericOutcomeUnknownCodes are generic codes a service still answers after
+// it may already have forwarded a write: an unknown outcome on any call,
+// whatever status they arrive with. Send the same request, or the same
+// idempotency key, again; never a new one. The contract will split them into
+// precise outcome-unknown codes and definite refusals; until then they are
+// named here, per service, by their names without the ERROR_CODE_ prefix.
+var genericOutcomeUnknownCodes = map[string]map[string]bool{
+	ordersPackage:     {"UPSTREAM_ERROR": true, "UNAVAILABLE": true},
+	withdrawPackage:   {"SERVICE_UNAVAILABLE": true},
+	transferPackage:   {"SERVICE_UNAVAILABLE": true},
+	swapPackage:       {"SERVICE_UNAVAILABLE": true},
+	aiPackage:         {"SERVICE_UNAVAILABLE": true},
+	strategiesPackage: {"SERVICE_UNAVAILABLE": true},
+}
+
+// notRetryableWhenUnavailable are typed codes answered unavailable whose
+// contract says the request was applied, or that retrying it does not help.
+// Every other typed code answered unavailable changed nothing and may be
+// retried.
+var notRetryableWhenUnavailable = map[string]map[string]bool{
+	// errors.json: retryable false.
+	ordersPackage: {"ACCOUNT_ROUTING_INVALID": true},
+	// "Today's claim is kept and paid automatically once payouts resume."
+	claimsPackage: {"CLAIM_PAYOUT_UNAVAILABLE": true},
+	// "The QuickSwap (swap_id in the error) is kept".
+	quickSwapPackage: {"ADDRESS_UNAVAILABLE": true},
+}
+
+// retryLaterCodes are typed codes whose contract says to retry the same
+// request later, whatever status they arrive with.
+var retryLaterCodes = map[string]map[string]bool{
+	// "Retry the request."; "Please try again later."; "temporarily unable".
+	claimsPackage: {"CONFLICT": true, "CLAIM_TEMPORARILY_UNAVAILABLE": true, "SERVICE_UNAVAILABLE": true},
+	// "Retry shortly."; "retry the same request."
+	alertsPackage:        {"PRICE_UNAVAILABLE": true, "SERVICE_UNAVAILABLE": true},
+	notificationsPackage: {"SERVICE_UNAVAILABLE": true},
+	// "retry later."
+	swapPackage:      {"QUOTE_UNAVAILABLE": true},
+	quickSwapPackage: {"QUOTE_UNAVAILABLE": true},
+	// "Retry later."; "retry once the status is AVAILABLE again."
+	withdrawPackage: {"ACCOUNT_SHARD_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true, "SUPPLY_UNAVAILABLE": true},
+	transferPackage: {"ACCOUNT_SHARD_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true},
+	ledgerPackage:   {"UPSTREAM_ERROR": true},
+	// "retry shortly."
+	ordersPackage: {"QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE": true, "QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE": true},
+}
+
+// ClassifyCode says what a reply carrying code, a typed code of the service
+// whose error details are in proto package pkg, says about the call. A typed
+// code is the server's decision whatever status it arrives with: an unknown
+// outcome only when it ends in _OUTCOME_UNKNOWN or is one of the generic
+// codes above. Answered unavailable (ConnectRPC unavailable, HTTP 503), it
+// changed nothing and may be retried, unless its contract says otherwise.
+// Under any other status, it is retryable only where its contract says to
+// retry later.
+func ClassifyCode(pkg, code string, unavailable bool) CodeOutcome {
+	name := strings.TrimPrefix(code, "ERROR_CODE_")
+	switch {
+	case strings.HasSuffix(name, "_OUTCOME_UNKNOWN") || genericOutcomeUnknownCodes[pkg][name]:
+		return CodeOutcomeUnknown
+	case unavailable && !notRetryableWhenUnavailable[pkg][name]:
+		return CodeRetryLater
+	case retryLaterCodes[pkg][name]:
+		return CodeRetryLater
+	}
+	return CodeDefinite
+}
+
+// ClassifyRESTCode says what a REST problem code, answered with status to a
+// call of procedure, says about the call. The called service is read from
+// the procedure, so a name several services use reads as that service's own
+// code. A code the called service does not name, or a procedure of no known
+// service, reads as any service that names it could, the least certain
+// reading first: so a 503 UNAVAILABLE from a service with no such code of
+// its own, the generic echo of its status, is an unknown outcome. A code no
+// service names is a typed code of its own, unless it only echoes a
+// transient status (see statusEchoCodes).
+func ClassifyRESTCode(procedure, code string, status int) CodeOutcome {
+	unavailable := status == 503
+	if pkg := ProcedurePackage(procedure); pkg != "" && namesCode(pkg, code) {
+		return ClassifyCode(pkg, code, unavailable)
+	}
+	outcome, named := CodeOutcomeUnknown, false
+	for pkg := range serviceCodes {
+		if !namesCode(pkg, code) {
+			continue
+		}
+		named = true
+		classified := ClassifyCode(pkg, code, unavailable)
+		if classified == CodeOutcomeUnknown {
+			return CodeOutcomeUnknown
+		}
+		outcome = min(outcome, classified)
+	}
+	if !named {
+		if statusEchoCodes[code] {
+			return CodeOutcomeUnknown
+		}
+		return ClassifyCode("", code, unavailable)
+	}
+	return outcome
+}
+
+// statusEchoCodes are status names a REST problem can carry as its code
+// without naming any service's code: the generic echo of a transient or
+// failed status, which says no more than the status does.
+var statusEchoCodes = map[string]bool{
+	"UNAVAILABLE":       true,
+	"DEADLINE_EXCEEDED": true,
+	"ABORTED":           true,
+	"INTERNAL":          true,
+	"UNKNOWN":           true,
+	"DATA_LOSS":         true,
+}
+
+// namesCode reports whether one of pkg's error enums names code, with or
+// without its ERROR_CODE_ or AUTH_ prefix.
+func namesCode(pkg, code string) bool {
+	name := strings.TrimPrefix(code, "ERROR_CODE_")
+	for _, enum := range serviceCodes[pkg] {
+		for _, candidate := range []string{name, "ERROR_CODE_" + name, "AUTH_" + name} {
+			if _, ok := enum[candidate]; ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ProcedurePackage returns the proto package whose ErrorDetail the service
+// of procedure (a URL path ending "/package.Service/Method") answers with,
+// or "" for a service with no typed error code.
+func ProcedurePackage(procedure string) string {
+	parts := strings.Split(strings.TrimRight(procedure, "/"), "/")
+	if len(parts) < 2 {
+		return ""
+	}
+	service := parts[len(parts)-2]
+	dot := strings.LastIndexByte(service, '.')
+	if dot < 0 {
+		return ""
+	}
+	pkg := service[:dot]
+	if pkg == "triggers.v1" {
+		return ordersPackage
+	}
+	if _, ok := serviceCodes[pkg]; !ok {
+		return ""
+	}
+	return pkg
+}
+
+// serviceDetailCode reads the code of an ErrorDetail this package has no
+// dedicated mapping for (ai, swap, QuickSwap, strategies, notifications,
+// market overview and profile details): the proto package it belongs to, and
+// the code's enum name, or its number for a code this SDK cannot name.
+func serviceDetailCode(detail any) (pkg, code string, ok bool) {
+	switch detail.(type) {
+	case *aiv1.ErrorDetail, *swapv1.ErrorDetail, *quickswapv1.ErrorDetail, *strategiesv1.ErrorDetail,
+		*notificationsv1.ErrorDetail, *marketoverviewv1.ErrorDetail, *authv1.ProfileErrorDetail:
+	default:
+		return "", "", false
+	}
+	message := detail.(proto.Message).ProtoReflect()
+	field := message.Descriptor().Fields().ByName("code")
+	if field == nil || field.Kind() != protoreflect.EnumKind {
+		return "", "", false
+	}
+	number := message.Get(field).Enum()
+	code = strconv.Itoa(int(number))
+	if value := field.Enum().Values().ByNumber(number); value != nil {
+		code = string(value.Name())
+	}
+	return string(message.Descriptor().ParentFile().Package()), code, true
+}
 
 // restOnlyCodes are contract REST codes that no generated error enum names.
 var restOnlyCodes = map[string]struct{}{
@@ -66,10 +301,15 @@ func isPlaceholderDetail(detail any) bool {
 		return d.GetCode() == 0
 	case *claimsv1.ErrorDetail:
 		return d.GetCode() == 0
+	case *alertsv1.ErrorDetail:
+		return d.GetCode() == 0
 	case *ratelimitv1.RateLimitDetail:
 		return proto.Size(d) == 0
 	case *validate.Violations:
 		return len(d.GetViolations()) == 0
+	}
+	if _, code, ok := serviceDetailCode(detail); ok {
+		return code == "0" || strings.HasSuffix(code, "UNSPECIFIED")
 	}
 	return false
 }
@@ -99,6 +339,15 @@ func futureCodeLabel(detail any) string {
 	case *claimsv1.ErrorDetail:
 		_, known = claimsv1.ErrorCode_name[int32(d.GetCode())]
 		label = d.GetCode().String()
+	case *alertsv1.ErrorDetail:
+		_, known = alertsv1.ErrorCode_name[int32(d.GetCode())]
+		label = d.GetCode().String()
+	default:
+		if _, code, ok := serviceDetailCode(detail); ok {
+			if _, err := strconv.Atoi(code); err == nil {
+				known, label = false, code
+			}
+		}
 	}
 	if known {
 		return ""
@@ -165,6 +414,22 @@ func decodeServiceDetail(detailType string, value []byte) proto.Message {
 		detail = &ledgerrdv1.ErrorDetail{}
 	case "claims.v1.ErrorDetail":
 		detail = &claimsv1.ErrorDetail{}
+	case "alerts.v1.ErrorDetail":
+		detail = &alertsv1.ErrorDetail{}
+	case "ai.v1.ErrorDetail":
+		detail = &aiv1.ErrorDetail{}
+	case "swap.v1.ErrorDetail":
+		detail = &swapv1.ErrorDetail{}
+	case "swap.quickswap.v1.ErrorDetail":
+		detail = &quickswapv1.ErrorDetail{}
+	case "strategies.v1.ErrorDetail":
+		detail = &strategiesv1.ErrorDetail{}
+	case "notifications.v1.ErrorDetail":
+		detail = &notificationsv1.ErrorDetail{}
+	case "marketoverview.v1.ErrorDetail":
+		detail = &marketoverviewv1.ErrorDetail{}
+	case "auth.v1.ProfileErrorDetail":
+		detail = &authv1.ProfileErrorDetail{}
 	case "polyester.ratelimit.v1.RateLimitDetail":
 		detail = &ratelimitv1.RateLimitDetail{}
 	case "buf.validate.Violations":
@@ -179,8 +444,11 @@ func decodeServiceDetail(detailType string, value []byte) proto.Message {
 }
 
 // IsRecognisedRESTCode reports whether the contract defines this REST problem
-// code. A mutation's unknown outcome is recognised by its suffix, including one
-// added to the contract after this SDK was generated.
+// code: a REST-only code, or a code one of the published services' error
+// enums names. A mutation's unknown outcome is recognised by its suffix,
+// including one added to the contract after this SDK was generated. A code
+// in the contract's form that this SDK does not recognise is still the
+// server's decision at a 4xx (see the transport).
 func IsRecognisedRESTCode(code string) bool {
 	if code == "" || IsPlaceholderCode(code) {
 		return false
@@ -188,15 +456,8 @@ func IsRecognisedRESTCode(code string) bool {
 	if _, ok := restOnlyCodes[code]; ok || strings.HasSuffix(code, "_OUTCOME_UNKNOWN") {
 		return true
 	}
-	for _, name := range []string{code, "ERROR_CODE_" + code} {
-		for _, enum := range []map[string]int32{orderv1.ErrorCode_value, withdrawv1.ErrorCode_value, transferv1.ErrorCode_value, ledgerrdv1.ErrorCode_value} {
-			if _, ok := enum[name]; ok {
-				return true
-			}
-		}
-	}
-	for _, name := range []string{code, "AUTH_" + code} {
-		if _, ok := authv1.AuthErrorCode_value[name]; ok {
+	for pkg := range serviceCodes {
+		if namesCode(pkg, code) {
 			return true
 		}
 	}

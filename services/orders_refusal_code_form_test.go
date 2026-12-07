@@ -333,7 +333,8 @@ func belowMinimum() models.CreateOrderRequest {
 }
 
 // A server failure carrying an order code this SDK cannot name reads it as
-// every order path does, and keeps its error type and retry classification.
+// every order path does. Under internal it may be a newer unknown outcome;
+// answered unavailable, it is a typed code that changed nothing.
 func TestCreateFailureWithAnUnknownOrderCodeNamesItAsEveryPathDoes(t *testing.T) {
 	for _, status := range []connect.Code{connect.CodeUnavailable, connect.CodeInternal} {
 		t.Run(status.String(), func(t *testing.T) {
@@ -349,9 +350,11 @@ func TestCreateFailureWithAnUnknownOrderCodeNamesItAsEveryPathDoes(t *testing.T)
 			if want := fmt.Sprintf("UNKNOWN_ERROR_CODE(%d)", unknownRefusal); serverErr.Code != want {
 				t.Fatalf("Code = %q, want %q", serverErr.Code, want)
 			}
-			// A failed create may have applied: read it back, never resend.
-			if sdkerrors.IsRetryable(err) || !sdkerrors.MutationOutcomeUnknown(err) {
-				t.Fatalf("retryable=%v outcomeUnknown=%v, want false and true", sdkerrors.IsRetryable(err), sdkerrors.MutationOutcomeUnknown(err))
+			// Under internal, a failed create may have applied: read it
+			// back, never resend. Answered unavailable, it was refused.
+			unavailable := status == connect.CodeUnavailable
+			if sdkerrors.IsRetryable(err) != unavailable || sdkerrors.MutationOutcomeUnknown(err) == unavailable {
+				t.Fatalf("retryable=%v outcomeUnknown=%v", sdkerrors.IsRetryable(err), sdkerrors.MutationOutcomeUnknown(err))
 			}
 		})
 	}

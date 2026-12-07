@@ -147,6 +147,12 @@ func TestNoRecognisedCodeIsAServerErrorWithOutcomeUnknown(t *testing.T) {
 		for _, body := range bodies {
 			eachOp(t, fmt.Sprintf("%d/%s", status, body.name), func(t *testing.T, op string) {
 				calls, err := callWithErrorBody(t, op, status, body, -1)
+				if body.name == "unrecognised" && status < 500 {
+					// A code in the contract's form at a 4xx is the server's
+					// decision, even one this SDK can't name.
+					wantUnrecognisedRefusal(t, err, calls, status)
+					return
+				}
 				var server *sdkerrors.ServerError
 				if !errors.As(err, &server) {
 					t.Fatalf("got %T %v", err, err)
@@ -174,8 +180,26 @@ func TestCanceledConnectCodeStaysAnUnknownOutcome(t *testing.T) {
 	})
 }
 
+// wantUnrecognisedRefusal asserts err refused the call with unrecognisedBody's
+// code at status: a definite *errors.APIError, sent once.
+func wantUnrecognisedRefusal(t *testing.T, err error, calls int32, status int) {
+	t.Helper()
+	var api *sdkerrors.APIError
+	if !errors.As(err, &api) || api.Code != "NOPE_NOT_A_CODE" || api.Status != status {
+		t.Fatalf("got %T %+v", err, err)
+	}
+	assertErrorFlags(t, err, false, false)
+	if calls != 1 {
+		t.Fatalf("calls=%d", calls)
+	}
+}
+
 func TestJSON404WithoutACodeIsNotAMissingRoute(t *testing.T) {
-	for _, body := range append(append([]errorBody{}, noCodeBodies...), unrecognisedBody) {
+	eachOp(t, unrecognisedBody.name, func(t *testing.T, op string) {
+		calls, err := callWithErrorBody(t, op, 404, unrecognisedBody, -1)
+		wantUnrecognisedRefusal(t, err, calls, 404)
+	})
+	for _, body := range noCodeBodies {
 		eachOp(t, body.name, func(t *testing.T, op string) {
 			calls, err := callWithErrorBody(t, op, 404, body, -1)
 			var server *sdkerrors.ServerError
@@ -655,7 +679,7 @@ func TestFutureTypedCodeDoesNotTurnAServerFailureIntoARefusal(t *testing.T) {
 		for _, tc := range []struct {
 			status int
 			code   string
-		}{{500, "internal"}, {500, "unknown"}, {500, "data_loss"}, {500, "canceled"}, {503, "unavailable"}, {504, "deadline_exceeded"}} {
+		}{{500, "internal"}, {500, "unknown"}, {500, "data_loss"}, {500, "canceled"}, {504, "deadline_exceeded"}} {
 			t.Run(fmt.Sprintf("%s/%s", detailType, tc.code), func(t *testing.T) {
 				calls, err := callWithErrorBody(t, "write", tc.status, detailBody("future", detailType, futureCode, tc.code), -1)
 				var api *sdkerrors.APIError
@@ -669,6 +693,24 @@ func TestFutureTypedCodeDoesNotTurnAServerFailureIntoARefusal(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Answered unavailable, a typed code this SDK can't name is the server's
+// decision all the same: nothing happened, and it may be retried later.
+func TestFutureTypedCodeAnsweredUnavailableIsARetryableRefusal(t *testing.T) {
+	for _, detailType := range codedDetailTypes {
+		t.Run(detailType, func(t *testing.T) {
+			calls, err := callWithErrorBody(t, "write", 503, detailBody("future", detailType, futureCode, "unavailable"), -1)
+			var server *sdkerrors.ServerError
+			if !errors.As(err, &server) || !strings.Contains(server.Code, "999999") {
+				t.Fatalf("got %T %+v", err, err)
+			}
+			assertErrorFlags(t, err, true, false)
+			if calls != 1 {
+				t.Fatalf("calls=%d", calls)
+			}
+		})
 	}
 }
 

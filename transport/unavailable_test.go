@@ -50,7 +50,11 @@ func TestRESTOrderUnavailableClassification(t *testing.T) {
 		if !errors.As(err, &server) || errors.As(err, &auth) {
 			t.Fatalf("%s mapped=%T retryable=%v: %v", code, err, sdkerrors.IsRetryable(err), err)
 		}
-		known := map[string]bool{"FEE_SCHEDULE_UNAVAILABLE": true, "POLICY_UNAVAILABLE": true, "RATE_LIMIT_POLICY_UNAVAILABLE": true, "PAIR_BACKLOGGED": true, "SETTLEMENT_BACKLOGGED": true, "ORDER_MODIFY_IN_PROGRESS": true, "ORDER_PLACEMENT_PENDING": true, "TRIGGER_CONTROLS_BUSY": true, "TRIGGER_CONTROL_IN_PROGRESS": true}[code]
+		// A typed code answered 503 changed nothing and may be retried,
+		// except a generic code that can follow a forwarded write
+		// (UNAVAILABLE, and SERVICE_UNAVAILABLE, which the called service
+		// does not name) and a 502.
+		known := tc.status == 503 && code != "UNAVAILABLE" && code != "SERVICE_UNAVAILABLE"
 		if sdkerrors.IsRetryable(err) != known || sdkerrors.MutationOutcomeUnknown(err) == known {
 			t.Fatalf("%s retryable=%v unknown=%v", code, sdkerrors.IsRetryable(err), sdkerrors.MutationOutcomeUnknown(err))
 		}

@@ -39,9 +39,14 @@ func rawMeAgainst(t *testing.T, status int, contentType, body string) error {
 // A REST temporary failure answers 503 with its problem code, where it
 // answered 502 or 504: a dependency unavailable or too slow, or a deadline.
 // It reads as ConnectRPC unavailable does: a *errors.ServerError keeping the
-// code and status, which reads retry and whose write outcome is unknown.
+// code and status, which reads retry. A generic code that can follow a
+// forwarded write (SERVICE_UNAVAILABLE, UPSTREAM_ERROR) or a status echo
+// (DEADLINE_EXCEEDED) leaves a write's outcome unknown; a typed code that
+// changed nothing (WALLET_RESOLUTION_UNAVAILABLE) is the server's decision,
+// to retry later.
 func TestREST503TemporaryFailureReadsAsConnectUnavailable(t *testing.T) {
 	for _, code := range []string{"SERVICE_UNAVAILABLE", "UPSTREAM_ERROR", "WALLET_RESOLUTION_UNAVAILABLE", "DEADLINE_EXCEEDED"} {
+		definite := code == "WALLET_RESOLUTION_UNAVAILABLE"
 		body := fmt.Sprintf(`{"type":"https://polyester.dev/problems/service-unavailable","title":"Service Unavailable","status":503,"detail":"request_deadline_exceeded","code":%q}`, code)
 		if raw := rawMeAgainst(t, http.StatusServiceUnavailable, "application/problem+json", body); connect.CodeOf(raw) != connect.CodeUnavailable {
 			t.Fatalf("%s: Connect code %v, want unavailable so reads retry it", code, connect.CodeOf(raw))
@@ -53,8 +58,8 @@ func TestREST503TemporaryFailureReadsAsConnectUnavailable(t *testing.T) {
 		if !errors.As(err, &server) || server.Code != ordercode.FromName(code) || server.Status != http.StatusServiceUnavailable {
 			t.Fatalf("%s: %T %+v", code, err, err)
 		}
-		if sdkerrors.IsRetryable(err) || !sdkerrors.MutationOutcomeUnknown(err) {
-			t.Fatalf("%s: retryable=%v unknown=%v, want the outcome of a write unknown", code, sdkerrors.IsRetryable(err), sdkerrors.MutationOutcomeUnknown(err))
+		if sdkerrors.IsRetryable(err) != definite || sdkerrors.MutationOutcomeUnknown(err) == definite {
+			t.Fatalf("%s: retryable=%v unknown=%v", code, sdkerrors.IsRetryable(err), sdkerrors.MutationOutcomeUnknown(err))
 		}
 	}
 	// A lowercase Connect code in the body is Connect's: deadline_exceeded
