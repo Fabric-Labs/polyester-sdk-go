@@ -41,6 +41,11 @@ type fakePrivateServer struct {
 	wsPaths     []string
 	subprotocol []string
 	all         []*fakeWS
+	// upgrades holds when each upgrade request arrived, refused ones included.
+	upgrades []time.Time
+	// refuseUpgrade, when set, answers an upgrade request itself and reports
+	// whether it did, so the request is not upgraded.
+	refuseUpgrade func(w http.ResponseWriter) bool
 }
 
 func newFakePrivateServer(t *testing.T) *fakePrivateServer {
@@ -65,7 +70,12 @@ func newFakePrivateServer(t *testing.T) *fakePrivateServer {
 		f.mu.Lock()
 		f.wsPaths = append(f.wsPaths, r.URL.Path)
 		f.subprotocol = append(f.subprotocol, r.Header.Get("Sec-Websocket-Protocol"))
+		f.upgrades = append(f.upgrades, time.Now())
+		refuse := f.refuseUpgrade
 		f.mu.Unlock()
+		if refuse != nil && refuse(w) {
+			return
+		}
 		ws, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			return
@@ -107,6 +117,13 @@ func (f *fakePrivateServer) expectNoConnection(t *testing.T, wait time.Duration)
 		t.Fatal("unexpected private WebSocket connection")
 	case <-time.After(wait):
 	}
+}
+
+// upgradeTimes returns when each upgrade request arrived.
+func (f *fakePrivateServer) upgradeTimes() []time.Time {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]time.Time(nil), f.upgrades...)
 }
 
 func (f *fakePrivateServer) subscribeChannels() []string {

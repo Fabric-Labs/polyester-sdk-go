@@ -116,6 +116,11 @@ func (OrderStreamError) isOrderStreamEvent()        {}
 // one server subscription: a later one starts from the current state.
 // Sequence gaps, expiring tokens and reconnects resume from the last applied
 // position: consumers get OrderStreamDisconnected, then OrderStreamConnected.
+// Reconnects back off from 0.5 s, doubling to 10 s, with jitter. A connect
+// token or WebSocket upgrade refused with Retry-After (such as 503 from a
+// server at capacity, reported as an OrderStreamError) waits at least that
+// long, up to 24 hours, and a connection the server closed with 1013 (try
+// again later) waits at least 1 s.
 //
 // The subscription ends, closing Messages with Err set, when the server
 // refuses it (for example FORBIDDEN), when the API key is refused, on close
