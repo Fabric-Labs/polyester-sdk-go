@@ -438,8 +438,9 @@ func TestAlertsRefusalsKeepTheirCodes(t *testing.T) {
 		{connect.CodeFailedPrecondition, alertsv1.ErrorCode_ALERT_CANCELLED, sdkerrors.AlertCodeCancelled, false, false},
 		{connect.CodeInvalidArgument, alertsv1.ErrorCode_UNKNOWN_SYMBOL, sdkerrors.AlertCodeUnknownSymbol, false, false},
 		{connect.CodeUnavailable, alertsv1.ErrorCode_PRICE_UNAVAILABLE, sdkerrors.AlertCodePriceUnavailable, true, false},
-		// Cancel is a mutation: an unavailable service leaves its outcome unknown.
-		{connect.CodeUnavailable, alertsv1.ErrorCode_SERVICE_UNAVAILABLE, sdkerrors.AlertCodeServiceUnavailable, false, false},
+		// A typed code answered unavailable changed nothing: "retry the same
+		// request".
+		{connect.CodeUnavailable, alertsv1.ErrorCode_SERVICE_UNAVAILABLE, sdkerrors.AlertCodeServiceUnavailable, true, false},
 		{connect.CodePermissionDenied, alertsv1.ErrorCode_SUBACCOUNT_KEY_REFUSED, sdkerrors.AlertCodeSubaccountKeyRefused, false, true},
 	} {
 		fake := &fakeAlerts{err: alertRefusal(t, tc.code, tc.detail)}

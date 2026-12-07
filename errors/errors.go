@@ -366,6 +366,12 @@ type ValidationError struct {
 	Code       string
 	Metadata   map[string]string
 	Violations []FieldViolation
+	// Retryable is true for a refusal that changed nothing and may be sent
+	// again, from the service that defines its code: orders
+	// ERROR_CODE_ACCOUNT_REPAIRING and CodeRequestDeadlineExceeded. The
+	// same code from another service is not retryable. IsRetryable reports
+	// it.
+	Retryable bool
 	LadderLevelCause
 }
 
@@ -577,15 +583,26 @@ func (e *RateLimitError) Error() string        { return e.Msg }
 func (e *RateLimitError) Is(target error) bool { return target == ErrPolyester }
 
 // ServerError indicates a server-side failure, or any HTTP error that can't
-// prove a refusal: a 5xx, or a 4xx other than 401 and 403 with no code the
-// contract defines. A gateway or an edge can send those too.
+// prove a refusal: a 5xx, or a 4xx other than 401 and 403 with no code in
+// the contract's form. A gateway or an edge can send those too. A service
+// code answered unavailable can also be a *ServerError, whose flags say what
+// it means.
 type ServerError struct {
-	// AdmissionRefused is true only for a typed refusal that changed nothing:
-	// an orders-service admission refusal, or a price alert refused for want
-	// of a current price.
+	// AdmissionRefused is true for a refusal that changed nothing and may be
+	// retried later: a service code whose own contract status is
+	// unavailable, answered unavailable (ConnectRPC unavailable, HTTP 503),
+	// such as an orders admission refusal (ERROR_CODE_POLICY_UNAVAILABLE) or
+	// withdraw ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE, and a price alert
+	// refused for want of a current price. MutationOutcomeUnknown reports
+	// false and IsRetryable true.
 	AdmissionRefused bool
 	// OutcomeUnknown is true when the call's outcome is unknown whatever
-	// Code says, as for every 5xx answer to InternalTransfers.CreateBatch:
+	// Code says: for a generic code with which a service can answer a write
+	// it may have applied (orders ERROR_CODE_UPSTREAM_ERROR and
+	// ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
+	// withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
+	// withdraw, internal transfers, swap, the assistant and strategies), and
+	// for every 5xx answer to InternalTransfers.CreateBatch.
 	// MutationOutcomeUnknown reports it and IsRetryable does not.
 	OutcomeUnknown bool
 	Msg            string
@@ -646,6 +663,17 @@ type APIError struct {
 	// ClaimID names today's daily reward claim on a CodeClaimOutcomeUnknown
 	// error; empty otherwise.
 	ClaimID string
+	// Retryable is true for a refusal that changed nothing and may be sent
+	// again, read from the service that answered it: orders
+	// ERROR_CODE_ACCOUNT_REPAIRING and CodeRequestDeadlineExceeded,
+	// internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
+	// aborted or HTTP 409 and under no other status ("Retry the request."),
+	// and ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again
+	// later.").
+	// The same code from a service that does not define it, and the
+	// withdraw and internal transfer ERROR_CODE_CONFLICT, are not
+	// retryable. IsRetryable reports it.
+	Retryable bool
 	LadderLevelCause
 }
 
@@ -664,8 +692,9 @@ const CodeSocialVerificationRequired = "ERROR_CODE_SOCIAL_VERIFICATION_REQUIRED"
 // CodeClaimTemporarilyUnavailable is an *APIError of DailyClaims (claims.v1
 // ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE, Connect unavailable): "The claim
 // reward is temporarily unavailable. Please try again later." Nothing was
-// paid: the outcome is known (MutationOutcomeUnknown is false) and it is not
-// retried for you, nor IsRetryable. As a status's PayoutDelayReason, today's
+// paid: the outcome is known (MutationOutcomeUnknown is false) and, as the
+// contract says, IsRetryable reports it; the SDK does not retry it for you.
+// As a status's PayoutDelayReason, today's
 // claim is recorded and its payout is retried and paid automatically.
 const CodeClaimTemporarilyUnavailable = "ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE"
 
@@ -1016,14 +1045,28 @@ func (e *QueueOverflowError) Error() string {
 }
 func (e *QueueOverflowError) Is(target error) bool { return target == ErrPolyester }
 
-// IsRetryable reports whether retrying may succeed with a known outcome.
-// Unknown mutation outcomes always return false, including bare server and
-// transport failures. Read back before sending a mutation again; safe reads
-// may retry explicitly. A client order ID enables lookup, not exact replay.
-// Explicit admission refusals, rate refusals (including replay capacity),
-// timestamp skew, a request deadline exceeded before admission, account
-// repairing and a busy dust conversion (CodeDustBusy) may retry. A *CatalogHydrationError is never retryable, whatever
-// the catalog load failed with: create a new client.
+// IsRetryable reports whether the server decided the call changed nothing
+// and the same request may succeed if sent again, after RetryAfter when the
+// answer names one. It is true for:
+//
+//   - a service code whose own contract status is unavailable, answered
+//     ConnectRPC unavailable or HTTP 503 by an orders, triggers, withdraw,
+//     internal transfer, ledger or alerts call, other than the generic codes
+//     MutationOutcomeUnknown names and ERROR_CODE_ACCOUNT_ROUTING_INVALID;
+//   - from the service that defines the code (APIError.Retryable,
+//     ValidationError.Retryable): orders account repairing and a request
+//     deadline exceeded before admission (CodeRequestDeadlineExceeded),
+//     internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
+//     aborted or HTTP 409 and under no other status, and
+//     CodeClaimTemporarilyUnavailable;
+//   - rate refusals (including replay capacity), timestamp skew,
+//     AUTH_TEMPORARILY_UNAVAILABLE, and alerts PRICE_UNAVAILABLE.
+//
+// An unknown outcome (see MutationOutcomeUnknown) is never retryable: read
+// the mutation back, or send the same request or idempotency key again; a
+// safe read may retry it on its own. A client order ID enables lookup, not
+// exact replay. A *CatalogHydrationError is never retryable, whatever the
+// catalog load failed with: create a new client.
 func IsRetryable(err error) bool {
 	if isCatalogHydrationFailure(err) {
 		return false
@@ -1032,30 +1075,62 @@ func IsRetryable(err error) bool {
 	var rateLimitErr *RateLimitError
 	var serverErr *ServerError
 	var skewErr *TimestampSkewError
+	var apiErr *APIError
+	var validationErr *ValidationError
 	code := apiErrorCode(err)
 	if MutationOutcomeUnknown(err) {
 		return false
 	}
-	return errors.As(err, &transportErr) ||
+	return (errors.As(err, &apiErr) && apiErr.Retryable) ||
+		(errors.As(err, &validationErr) && validationErr.Retryable) ||
+		errors.As(err, &transportErr) ||
 		errors.As(err, &rateLimitErr) ||
 		errors.As(err, &serverErr) ||
 		errors.As(err, &skewErr) ||
-		code == "ERROR_CODE_ACCOUNT_REPAIRING" ||
-		code == CodeDustBusy ||
-		code == CodeRequestDeadlineExceeded ||
 		code == AuthCodeTemporarilyUnavailable
 }
 
 // MutationOutcomeUnknown reports whether the server may have applied a failed
-// mutation before the error became visible to the caller. It includes every
-// order error code ending in _OUTCOME_UNKNOWN: an order create, cancel or
-// modify, or a trigger create, cancel, pause, resume or modify, that was sent
-// but not confirmed in time. It also includes any HTTP error with no recognised
-// code except a 401 or 403, and a bare 404, and a *RedirectRefusedError: the
-// origin that answered with the redirect may have applied the request. Read
-// the order or trigger back before retrying. A *CatalogHydrationError never
-// has an unknown outcome, whatever the catalog load failed with: the call
-// failed before it sent anything.
+// mutation before the error became visible to the caller. It is a property of
+// the error alone: on a read, nothing was written. It is true for:
+//
+//   - every code ending in _OUTCOME_UNKNOWN: for example an order create,
+//     cancel or modify, or a trigger create, cancel, pause, resume or
+//     modify, that was sent but not confirmed in time;
+//   - a generic code with which a service can answer a write it may have
+//     applied, under any status: orders ERROR_CODE_UPSTREAM_ERROR and
+//     ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
+//     withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
+//     withdraw, internal transfers, swap, the assistant and strategies. The
+//     triggers service answers with the orders codes. Such a code is read
+//     before anything else the answer carries, so a rate-limit hint, field
+//     violations or an HTTP 401, 403 or 501 does not change it. Send the
+//     same request or idempotency key again, or read the mutation back;
+//     never a new one;
+//   - a code the called service does not define (an enum number this SDK
+//     cannot name, or a REST code that the service the request path names
+//     does not define, or any code of a path naming none) answered with a
+//     server failure: ConnectRPC unavailable or internal, or any HTTP 5xx;
+//   - any other answer that proves no refusal: a transport failure or a
+//     deadline, ConnectRPC unavailable or internal with no code, an orders,
+//     withdraw, internal transfer, ledger or claims code answered
+//     unavailable whose own contract status is another, any HTTP error with
+//     no code in the contract's form other than a 401 or 403, a 502 problem
+//     whose code is no rate, final or claims payout code, a 504, a bare 404,
+//     a reply that breaks the contract, and a *RedirectRefusedError (the
+//     origin that answered with the redirect may have applied the request).
+//
+// It is false for the five order codes the contract marks final
+// (ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED, ERROR_CODE_TRIGGER_FIRE_LIMIT_REACHED,
+// ERROR_CODE_QUICKSWAP_CAPACITY_REACHED,
+// ERROR_CODE_ACCOUNT_RESERVATION_LIMIT_REACHED and
+// ERROR_CODE_TRIGGER_LIMIT_EXCEEDED) whenever an orders or triggers call
+// answers them: a refusal that is not retryable under every ConnectRPC code
+// and at every HTTP status, 504 included.
+// A code the called service does not define, answered aborted or with an
+// HTTP 4xx other than 401 and 403, is a refusal: false. A
+// *CatalogHydrationError never has an unknown outcome, whatever the catalog
+// load failed with: the call failed before it sent anything.
 func MutationOutcomeUnknown(err error) bool {
 	if isCatalogHydrationFailure(err) {
 		return false
@@ -1066,9 +1141,9 @@ func MutationOutcomeUnknown(err error) bool {
 	var routeErr *RouteNotFoundError
 	var redirectErr *RedirectRefusedError
 	serverUnknown := errors.As(err, &serverErr)
-	// A ConnectRPC admission refusal reads from its code (AdmissionRefused);
-	// a REST problem proves one only at 503.
-	if serverUnknown && !serverErr.OutcomeUnknown && (serverErr.AdmissionRefused || (serverErr.Status == 503 && isKnownAdmissionRefusal(serverErr.Code))) {
+	// A typed refusal that changed nothing says so (AdmissionRefused), on
+	// either protocol.
+	if serverUnknown && !serverErr.OutcomeUnknown && serverErr.AdmissionRefused {
 		serverUnknown = false
 	}
 	return errors.As(err, &transportErr) || serverUnknown ||
@@ -1139,17 +1214,6 @@ func apiErrorCode(err error) string {
 		return validationErr.Code
 	}
 	return ""
-}
-
-// isKnownAdmissionRefusal reports an explicit orders-service admission refusal.
-// A bare status or an unrecognized service code does not establish this.
-func isKnownAdmissionRefusal(code string) bool {
-	switch strings.TrimPrefix(code, "ERROR_CODE_") {
-	case "QUICKSWAP_ACCOUNT_OWNER_UNKNOWN", "FEE_SCHEDULE_UNAVAILABLE", "POLICY_UNAVAILABLE", "RATE_LIMIT_POLICY_UNAVAILABLE", "PAIR_BACKLOGGED", "SETTLEMENT_BACKLOGGED", "ORDER_MODIFY_IN_PROGRESS", "ORDER_PLACEMENT_PENDING", "TRIGGER_CONTROLS_BUSY", "TRIGGER_CONTROL_IN_PROGRESS":
-		return true
-	default:
-		return false
-	}
 }
 
 // answered is an error that came from an HTTP answer and keeps that answer's

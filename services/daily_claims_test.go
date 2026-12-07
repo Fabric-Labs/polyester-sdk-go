@@ -297,7 +297,7 @@ func TestDailyClaimsServiceErrorsMapToSDKErrors(t *testing.T) {
 		{"temporarily unavailable", connect.CodeUnavailable, claimsv1.ErrorCode_ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE, func(err error) bool {
 			var apiErr *sdkerrors.APIError
 			return errors.As(err, &apiErr) && apiErr.Code == sdkerrors.CodeClaimTemporarilyUnavailable &&
-				!sdkerrors.MutationOutcomeUnknown(err) && !sdkerrors.IsRetryable(err)
+				!sdkerrors.MutationOutcomeUnknown(err) && sdkerrors.IsRetryable(err)
 		}},
 		{"service unavailable", connect.CodeUnavailable, claimsv1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE, func(err error) bool {
 			var serverErr *sdkerrors.ServerError
@@ -330,7 +330,8 @@ func TestDailyClaimsServiceErrorsMapToSDKErrors(t *testing.T) {
 }
 
 // The payout delay refusals read the same from a REST problem: a known
-// outcome, not retried.
+// outcome. CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again later.") is
+// retryable; CLAIM_PAYOUT_UNAVAILABLE, whose claim is kept, is not.
 func TestDailyClaimsRESTPayoutDelayRefusalsHaveAKnownOutcome(t *testing.T) {
 	for _, code := range []string{"CLAIM_TEMPORARILY_UNAVAILABLE", "CLAIM_PAYOUT_UNAVAILABLE"} {
 		t.Run(code, func(t *testing.T) {
@@ -344,7 +345,7 @@ func TestDailyClaimsRESTPayoutDelayRefusalsHaveAKnownOutcome(t *testing.T) {
 			_, err := rest.Claim(context.Background(), ClaimDailyRewardParams{})
 			var apiErr *sdkerrors.APIError
 			if !errors.As(err, &apiErr) || apiErr.Code != "ERROR_CODE_"+code ||
-				sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) {
+				sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) != (code == "CLAIM_TEMPORARILY_UNAVAILABLE") {
 				t.Fatalf("err = %#v", err)
 			}
 			if requests != 1 {

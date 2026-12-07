@@ -138,8 +138,9 @@ func TestGetModifyResultRefusesABadRequestIDBeforeSending(t *testing.T) {
 	}
 }
 
-// NOT_FOUND stays a not-found answer, never read as a rejection; UNAVAILABLE
-// is retryable. A reply that breaks the contract is a ResponseContractError.
+// NOT_FOUND stays a not-found answer, never read as a rejection; UNAVAILABLE,
+// a generic code that can follow a forwarded write, reads as an unknown
+// outcome on any call (on this read nothing was written). A reply that breaks the contract is a ResponseContractError.
 func TestGetModifyResultErrorsAndContract(t *testing.T) {
 	ctx := context.Background()
 	svc, _ := newModifyResultService(t, func() (*orderv1.GetModifyOrderResultResponse, error) {
@@ -160,8 +161,8 @@ func TestGetModifyResultErrorsAndContract(t *testing.T) {
 		err.AddDetail(detail)
 		return nil, err
 	})
-	if _, err = svc.GetModifyResult(ctx, nil, "r-1", nil); !sdkerrors.IsRetryable(err) {
-		t.Fatalf("UNAVAILABLE = %T %v, want retryable", err, err)
+	if _, err = svc.GetModifyResult(ctx, nil, "r-1", nil); sdkerrors.IsRetryable(err) || !sdkerrors.MutationOutcomeUnknown(err) {
+		t.Fatalf("UNAVAILABLE = %T %v, want an unknown outcome", err, err)
 	}
 
 	for name, reply := range map[string]func() (*orderv1.GetModifyOrderResultResponse, error){

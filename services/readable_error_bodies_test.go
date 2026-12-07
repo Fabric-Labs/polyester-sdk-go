@@ -147,6 +147,12 @@ func TestNoRecognisedCodeIsAServerErrorWithOutcomeUnknown(t *testing.T) {
 		for _, body := range bodies {
 			eachOp(t, fmt.Sprintf("%d/%s", status, body.name), func(t *testing.T, op string) {
 				calls, err := callWithErrorBody(t, op, status, body, -1)
+				if body.name == "unrecognised" && status < 500 {
+					// A code in the contract's form at a 4xx is the server's
+					// decision, even one this SDK can't name.
+					wantUnrecognisedRefusal(t, err, calls, status)
+					return
+				}
 				var server *sdkerrors.ServerError
 				if !errors.As(err, &server) {
 					t.Fatalf("got %T %v", err, err)
@@ -174,8 +180,26 @@ func TestCanceledConnectCodeStaysAnUnknownOutcome(t *testing.T) {
 	})
 }
 
+// wantUnrecognisedRefusal asserts err refused the call with unrecognisedBody's
+// code at status: a definite *errors.APIError, sent once.
+func wantUnrecognisedRefusal(t *testing.T, err error, calls int32, status int) {
+	t.Helper()
+	var api *sdkerrors.APIError
+	if !errors.As(err, &api) || api.Code != "NOPE_NOT_A_CODE" || api.Status != status {
+		t.Fatalf("got %T %+v", err, err)
+	}
+	assertErrorFlags(t, err, false, false)
+	if calls != 1 {
+		t.Fatalf("calls=%d", calls)
+	}
+}
+
 func TestJSON404WithoutACodeIsNotAMissingRoute(t *testing.T) {
-	for _, body := range append(append([]errorBody{}, noCodeBodies...), unrecognisedBody) {
+	eachOp(t, unrecognisedBody.name, func(t *testing.T, op string) {
+		calls, err := callWithErrorBody(t, op, 404, unrecognisedBody, -1)
+		wantUnrecognisedRefusal(t, err, calls, 404)
+	})
+	for _, body := range noCodeBodies {
 		eachOp(t, body.name, func(t *testing.T, op string) {
 			calls, err := callWithErrorBody(t, op, 404, body, -1)
 			var server *sdkerrors.ServerError

@@ -27,10 +27,12 @@ const (
 	// AlertCodeIdempotencyConflict: the idempotency key was already used for
 	// another request (Connect already_exists).
 	AlertCodeIdempotencyConflict = "IDEMPOTENCY_CONFLICT"
-	// AlertCodeServiceUnavailable: the alert service cannot answer now. A
-	// *ServerError whose outcome is unknown, as for other services: after a
-	// while, send a read again, send Create or Update again with the same
-	// idempotency key, or Cancel again (it is idempotent).
+	// AlertCodeServiceUnavailable: the alert service cannot answer now ("A
+	// required service is temporarily unavailable; retry the same request").
+	// A *ServerError. Answered unavailable, its own status, it changed
+	// nothing and IsRetryable reports it; under any other status its outcome
+	// is unknown. Send the same request again after a while: Create or
+	// Update with the same idempotency key.
 	AlertCodeServiceUnavailable = "SERVICE_UNAVAILABLE"
 	// AlertCodeSubaccountKeyRefused: alerts belong to the main account; an API
 	// key scoped to a sub-account is refused (permission_denied). An

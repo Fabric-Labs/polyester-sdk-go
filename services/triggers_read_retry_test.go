@@ -144,8 +144,10 @@ func TestTriggerReadRetryGivesUpAfterItsBudget(t *testing.T) {
 	service := newTriggerReadService(t, handler)
 
 	_, err := service.Get(context.Background(), nil, codecs.FormatID(9), nil)
+	// The read retried it on its own; what it returns is the generic code,
+	// an unknown outcome on any call and never reported retryable.
 	var serverErr *sdkerrors.ServerError
-	if !errors.As(err, &serverErr) || serverErr.Code != "ERROR_CODE_UNAVAILABLE" || !sdkerrors.IsRetryable(err) {
+	if !errors.As(err, &serverErr) || serverErr.Code != "ERROR_CODE_UNAVAILABLE" || sdkerrors.IsRetryable(err) || !sdkerrors.MutationOutcomeUnknown(err) {
 		t.Fatalf("err=%T %v", err, err)
 	}
 	// 25 ms doubling to a 500 ms cap: the waits add up to 1.775 s, and the

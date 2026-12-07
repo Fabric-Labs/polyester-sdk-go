@@ -14,6 +14,15 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+// genericOutcomeUnknown are the cases below whose generic code can still
+// follow a write the service forwarded.
+var genericOutcomeUnknown = map[string]bool{
+	"orders/UNAVAILABLE":           true,
+	"orders/UPSTREAM_ERROR":        true,
+	"withdraw/SERVICE_UNAVAILABLE": true,
+	"transfer/SERVICE_UNAVAILABLE": true,
+}
+
 func TestServiceUnavailableClassification(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -67,7 +76,10 @@ func TestServiceUnavailableClassification(t *testing.T) {
 			}
 			code := tc.detail.ProtoReflect().Descriptor().Fields().ByName("code")
 			wantCode := string(code.Enum().Values().ByNumber(tc.detail.ProtoReflect().Get(code).Enum()).Name())
-			known := strings.HasPrefix(tc.name, "orders/") && tc.name != "orders/ACCOUNT_ROUTING_INVALID" && tc.name != "orders/UPSTREAM_ERROR"
+			// A typed code answered unavailable changed nothing and may be
+			// retried, except the generic codes that can still follow a
+			// forwarded write.
+			known := !genericOutcomeUnknown[tc.name]
 			if sdkerrors.IsRetryable(mapped) != known || sdkerrors.MutationOutcomeUnknown(mapped) == known {
 				t.Fatalf("retryable=%v unknown=%v for %s", sdkerrors.IsRetryable(mapped), sdkerrors.MutationOutcomeUnknown(mapped), wantCode)
 			}
@@ -172,7 +184,10 @@ func TestUnavailableKeepsRateLimitClassification(t *testing.T) {
 		{"withdraw/code", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED}, 0},
 		{"transfer/code", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED}, 0},
 	}
-	for _, code := range []orderv1.ErrorCode{orderv1.ErrorCode_ERROR_CODE_UNAVAILABLE, orderv1.ErrorCode_ERROR_CODE_RATE_LIMIT_POLICY_UNAVAILABLE, orderv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED} {
+	// A generic code is read before its rate_limit hint, so orders
+	// ERROR_CODE_UNAVAILABLE is not among these: see
+	// TestGenericCodeIsAnUnknownOutcomeBeforeEveryShortcut.
+	for _, code := range []orderv1.ErrorCode{orderv1.ErrorCode_ERROR_CODE_RATE_LIMIT_POLICY_UNAVAILABLE, orderv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED} {
 		cases = append(cases, struct {
 			name      string
 			detail    proto.Message

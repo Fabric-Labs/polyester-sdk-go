@@ -788,8 +788,11 @@ func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, 
 // asynchronously. batchRequestID is the exact 64-bit BatchRequestID that
 // BatchReplace returned.
 //
-//   - UNAVAILABLE (*errors.ServerError, retryable) means the status can't be
-//     established yet: send the same request again within the window.
+//   - UNAVAILABLE (*errors.ServerError) means the status can't be
+//     established yet: send the same request again within the window. A
+//     read writes nothing, so reading again is safe, although
+//     errors.MutationOutcomeUnknown reports the generic code and
+//     errors.IsRetryable does not (see errors.MutationOutcomeUnknown).
 //   - Not found (*errors.APIError with Code "not_found") means the account has
 //     no retained batch with this ID: none was accepted for it, or the window
 //     ended. It never proves that a replacement was rejected.
@@ -822,8 +825,10 @@ func (s *OrdersService) GetBatchReplaceStatus(ctx context.Context, account Accou
 //
 // The result's Phase is "in_flight" while the modification was accepted and
 // has no final answer: read again shortly. Once "answered", Result is the
-// final answer, applied or rejected. A read answered UNAVAILABLE is retryable:
-// the result cannot be established yet. NOT_FOUND means no modification is in
+// final answer, applied or rejected. A read answered UNAVAILABLE can be sent
+// again: the result cannot be established yet, and a read writes nothing
+// (errors.MutationOutcomeUnknown reports the generic code, and
+// errors.IsRetryable does not). NOT_FOUND means no modification is in
 // flight and none is kept under requestID: none was accepted with it,
 // ModifyOrder itself returned the rejection, or the 5 minutes a result is kept
 // ended. It never proves a rejection: reconcile the order itself, and never
