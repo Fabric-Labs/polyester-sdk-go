@@ -59,6 +59,12 @@ var (
 	// ListAccountFlowsFilterIDsMax is the most IDs one ListAccountFlows ID
 	// filter (Polyester Chain, zipped asset or unified asset IDs) takes.
 	_, ListAccountFlowsFilterIDsMax = contractRepeatedItems(&chainlifecyclev1.ListAccountFlowsRequest{}, "unified_asset_ids")
+	// ListFlowsFilterValuesMax is the most entries one ListFlows or
+	// ListAccountFlows kind or state filter takes, repeats included.
+	_, ListFlowsFilterValuesMax = contractRepeatedItems(&chainlifecyclev1.ListAccountFlowsRequest{}, "flow_kinds")
+	// DustQuoteSourceAssetIDsMax is the most balances one dust quote can
+	// select (QuoteDustConversionRequest.source_asset_ids).
+	_, DustQuoteSourceAssetIDsMax = contractRepeatedItems(&transferv1.QuoteDustConversionRequest{}, "source_asset_ids")
 	// ListDustConversionsLimitMax is the largest ListDustConversions page.
 	ListDustConversionsLimitMax = contractUint32Max(&transferv1.ListDustConversionsRequest{}, "limit")
 	// ListStatementExportsLimitMax is the largest ListStatementExports page.

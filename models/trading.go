@@ -64,7 +64,8 @@ type Order struct {
 	// its protection price: the worst price it may fill at, a buy at or below
 	// it and a sell at or above it. That is the order's reference price moved
 	// by its maximum slippage, or by the pair's default market slippage for
-	// its side (200 basis points if none is configured), on the pair's tick
+	// its side (SpotPair.DefaultMarketSlippageBpsBuy or
+	// DefaultMarketSlippageBpsSell, which every pair carries), on the pair's tick
 	// grid; a stop-loss's, take-profit's or trailing stop's market order takes
 	// the price that fired it as its reference. Order reads and private
 	// stream order updates carry the same value. Tell a market order by
@@ -152,20 +153,30 @@ type Order struct {
 
 // OrderOrigin is how an order was created.
 //
-// Scope is "direct", "attached_risk", "standalone_trigger" or "system", and
-// "unknown(N)" for a scope newer than this SDK. TriggerType names the trigger
-// strategy that placed the order ("stop_loss", "take_profit",
+// Scope is "direct", "attached_risk", "standalone_trigger", "system" or
+// "swap", and "unknown(N)" for a scope newer than this SDK; treat an unknown
+// scope as an order the user did not place by hand. TriggerType names the
+// trigger strategy that placed the order ("stop_loss", "take_profit",
 // "trailing_stop", "twap", "ladder" or "pov") and is empty for a direct order.
 // TriggerID is that trigger, ParentOrderID the parent order of an
 // attached-risk child, and ChildSeq the child's sequence number in a
 // multi-child strategy such as a TWAP; each is empty or zero when it does not
 // apply.
+//
+// SwapID is the user's Swap the order was placed for, set exactly when Scope
+// is "swap": every leg of a routed Swap and every scheduled slice of a TWAP
+// Swap, from the order's first, pending version. It is the Swap's public ID
+// without its swp_ prefix, as the API's swap ID. Such an order has no
+// TriggerType, TriggerID or ParentOrderID, and ChildSeq is 0. Orders placed
+// before devnet 0.94.3 keep their earlier origin, and the scope is never
+// derived from the client order ID.
 type OrderOrigin struct {
 	Scope         string `json:"scope,omitempty"`
 	TriggerType   string `json:"trigger_type,omitempty"`
 	TriggerID     string `json:"trigger_id,omitempty"`
 	ParentOrderID string `json:"parent_order_id,omitempty"`
 	ChildSeq      uint32 `json:"child_seq,omitempty"`
+	SwapID        string `json:"swap_id,omitempty"`
 }
 
 // OrderFeeTotal is the net fee of an order's fills in the order's FeeAsset.
@@ -1002,6 +1013,12 @@ type LifecycleFlowSummary struct {
 	// failure and not as credited to Funding or Trading.
 	LifecycleReason string               `json:"lifecycle_reason,omitempty"`
 	ZipperReason    *ZipperReasonDetails `json:"zipper_reason,omitempty"`
+	// ZipperRequestID is the flow's Zipper request ID, an unsigned base-10
+	// integer kept as the text the API sends, which can exceed 64 bits: use
+	// it to match a deposit or withdrawal with its Zipper request. "0" is
+	// request zero. nil before the request is created and for a flow without
+	// a Zipper request.
+	ZipperRequestID *string `json:"zipper_request_id,omitempty"`
 	// Participation is how the selected account takes part in the flow, on a
 	// ListFlows row of a list that selects an account: "owner" (its deposit,
 	// withdrawal or a transfer it sent, including a move between its own

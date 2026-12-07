@@ -21,7 +21,9 @@ import (
 // sub-account, in USD (pnl.v1.ProfitAndLossService). Spot PnL uses the
 // weighted average cost of each asset; every trade is valued at its execution
 // time and every fee is a realized expense; deposits, withdrawals and
-// transfers are never PnL. Every read needs READ_PNL in the API key's policy.
+// transfers are never PnL. A dust conversion counts as a sale of the
+// balances it converts (see models.ProfitAndLoss). Every read needs READ_PNL
+// in the API key's policy.
 //
 // Without a sub-account, a main-account key reads the main account together
 // with every sub-account it owns, and a sub-account key its own sub-account.
@@ -226,8 +228,12 @@ func checkUTCDay(label, name string, value time.Time) error {
 }
 
 // ListDaily reads one page of the account's PnL per UTC day, oldest first
-// (ListDailyProfitAndLoss). Every day of the range is listed, days without
-// activity included.
+// (ListDailyProfitAndLoss). Every day of the range through the current UTC
+// day is listed, days without activity included; days after it are not, and
+// a range that starts after today returns no days, no NextPageToken and its
+// AsOf, without an error. The range is checked as sent, so a request is
+// valid or not whatever day it is sent. A page token stays valid across a
+// change of UTC day, and the list then runs through the new current day.
 func (s *ProfitAndLossService) ListDaily(ctx context.Context, params ListDailyProfitAndLossParams) (models.DailyProfitAndLossList, error) {
 	if err := checkDailyProfitAndLossRange(params.StartTime, params.EndTime); err != nil {
 		return models.DailyProfitAndLossList{}, err

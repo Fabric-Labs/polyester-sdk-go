@@ -241,10 +241,17 @@ type SpotPair struct {
 	DelistingAt           *time.Time `json:"delisting_at,omitempty"`
 	// Status is enabled, disabled, cancel_only, post_only, reduce_only, halted,
 	// or unknown.
-	Status                       string `json:"status"`
-	DefaultMarketSlippageBpsBuy  int32  `json:"default_market_slippage_bps_buy"`
-	DefaultMarketSlippageBpsSell int32  `json:"default_market_slippage_bps_sell"`
-	MaxClientRefDriftBps         int32  `json:"max_client_ref_drift_bps"`
+	Status string `json:"status"`
+	// DefaultMarketSlippageBpsBuy and DefaultMarketSlippageBpsSell are the
+	// slippage, in basis points (1 bp = 0.01%), that protects a market order
+	// of that side, or a trigger's market child, that sets none of its own;
+	// MaxClientRefDriftBps is how far a market order's client reference
+	// price may be from the pair's. Each is 1 to 10000, never 0, and exactly
+	// what the exchange applies: there is no separate exchange-wide
+	// fallback.
+	DefaultMarketSlippageBpsBuy  int32 `json:"default_market_slippage_bps_buy"`
+	DefaultMarketSlippageBpsSell int32 `json:"default_market_slippage_bps_sell"`
+	MaxClientRefDriftBps         int32 `json:"max_client_ref_drift_bps"`
 	// MaxLimitQtyBase is the largest quantity of one limit order; a replace is
 	// checked on its new total less the quantity already filled. Larger orders
 	// are rejected with ERROR_CODE_MAX_QTY. Empty when the pair has no maximum.

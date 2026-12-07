@@ -279,3 +279,49 @@ func TestFlowSummaryStaysComparable(t *testing.T) {
 		t.Fatalf("comparison: seen=%v flow=%+v", seen[flow], flow)
 	}
 }
+
+// Every flow read keeps the Zipper request ID as the text the API sends: a
+// flow list row, a flow detail's summary, an account flow, a realtime summary
+// and a transaction match. "0" is request zero and stays apart from an absent
+// ID, which is nil. A value past 2^64 keeps every digit.
+func TestFlowsKeepTheZipperRequestID(t *testing.T) {
+	const big = "340282366920938463463374607431768211455"
+	for _, id := range []string{"0", "18446744073709551616", big} {
+		summary := &lifecyclev1.FlowSummaryView{FlowId: "flow_z", ZipperRequestId: proto.String(id)}
+		detail := &lifecyclev1.FlowDetailView{Summary: summary}
+		reads := map[string]models.LifecycleFlowSummary{
+			"ListFlows":        mustReply(decode.FlowsListFromProto(&lifecyclev1.ListFlowsResponse{Flows: []*lifecyclev1.FlowSummaryView{summary}})).Flows[0],
+			"ListAccountFlows": mustReply(decode.AccountFlowsListFromProto(&lifecyclev1.ListAccountFlowsResponse{Flows: []*lifecyclev1.FlowSummaryView{summary}})).Flows[0],
+			"GetFlowById":      mustReply(decode.FlowFromGetResponse(&lifecyclev1.GetFlowResponse{Flow: detail})),
+			"GetAccountFlow":   mustReply(decode.AccountFlowFromGetResponse(&lifecyclev1.GetAccountFlowResponse{Flow: detail})),
+			"realtime":         decode.FlowSummaryMessageFromProto(summary),
+			"ListFlowsByTx": mustReply(decode.FlowsByTxListFromProto(&lifecyclev1.ListFlowsByTxResponse{Matches: []*lifecyclev1.FlowTxMatchView{{
+				FlowId: "flow_z", ZipperRequestId: proto.String(id),
+			}}})).Flows[0],
+		}
+		for read, flow := range reads {
+			if flow.ZipperRequestID == nil || *flow.ZipperRequestID != id {
+				t.Errorf("%s: ZipperRequestID = %v, want %q", read, flow.ZipperRequestID, id)
+			}
+		}
+	}
+	absent := map[string]models.LifecycleFlowSummary{
+		"summary": decode.FlowSummaryMessageFromProto(&lifecyclev1.FlowSummaryView{FlowId: "flow_z"}),
+		"match": mustReply(decode.FlowsByTxListFromProto(&lifecyclev1.ListFlowsByTxResponse{Matches: []*lifecyclev1.FlowTxMatchView{{
+			FlowId: "flow_z",
+		}}})).Flows[0],
+	}
+	for read, flow := range absent {
+		if flow.ZipperRequestID != nil {
+			t.Errorf("%s: ZipperRequestID = %q without one", read, *flow.ZipperRequestID)
+		}
+	}
+	// The JSON answer spells it zipperRequestId.
+	var view lifecyclev1.FlowSummaryView
+	if err := protojson.Unmarshal([]byte(`{"flowId":"flow_z","zipperRequestId":"`+big+`"}`), &view); err != nil {
+		t.Fatal(err)
+	}
+	if got := decode.FlowSummaryMessageFromProto(&view).ZipperRequestID; got == nil || *got != big {
+		t.Fatalf("from JSON: ZipperRequestID = %v", got)
+	}
+}
