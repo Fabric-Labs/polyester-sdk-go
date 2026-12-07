@@ -163,7 +163,7 @@ func TestREST503TypedCodeClassifiesAsItsServicesDetail(t *testing.T) {
 		{quickSwapWrite, "ADDRESS_UNAVAILABLE", restUnknown},
 		{quickSwapWrite, "QUOTE_UNAVAILABLE", restUnknown},
 
-		// R1: a code the called service does not define is unrecognised.
+		// A code the called service does not define is unrecognised.
 		{ordersWrite, "CONFLICT", restUnknown},
 		{triggersWrite, "CONFLICT", restUnknown},
 		{ordersWrite, "ACCOUNT_SHARD_UNAVAILABLE", restUnknown},
@@ -197,7 +197,7 @@ func TestREST503TypedCodeClassifiesAsItsServicesDetail(t *testing.T) {
 	}
 }
 
-// R1 at other server failures: a code the called service does not define,
+// At other server failures, a code the called service does not define,
 // or any code of a path naming no service with typed codes, is an unknown
 // outcome at a 5xx, and INTERNAL_ERROR is one in every service that defines
 // it.
