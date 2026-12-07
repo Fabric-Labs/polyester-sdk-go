@@ -184,7 +184,10 @@ func TestUnavailableKeepsRateLimitClassification(t *testing.T) {
 		{"withdraw/code", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED}, 0},
 		{"transfer/code", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED}, 0},
 	}
-	for _, code := range []orderv1.ErrorCode{orderv1.ErrorCode_ERROR_CODE_UNAVAILABLE, orderv1.ErrorCode_ERROR_CODE_RATE_LIMIT_POLICY_UNAVAILABLE, orderv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED} {
+	// A generic code is read before its rate_limit hint, so orders
+	// ERROR_CODE_UNAVAILABLE is not among these: see
+	// TestGenericCodeIsAnUnknownOutcomeBeforeEveryShortcut.
+	for _, code := range []orderv1.ErrorCode{orderv1.ErrorCode_ERROR_CODE_RATE_LIMIT_POLICY_UNAVAILABLE, orderv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED} {
 		cases = append(cases, struct {
 			name      string
 			detail    proto.Message

@@ -75,9 +75,12 @@ var serviceCodes = map[string][]map[string]int32{
 	authPackage:           {authv1.AuthErrorCode_value, authv1.ProfileErrorCode_value},
 }
 
-// genericOutcomeUnknownCodes are generic codes with which a service can
-// answer a write it may already have applied: an unknown outcome under any
-// status. Named per service, without the ERROR_CODE_ prefix.
+// genericOutcomeUnknownCodes are the generic set: generic codes with which a
+// service can answer a write it may already have applied. From its own
+// service such a code is an unknown outcome under any status, over ConnectRPC
+// and REST alike, and both mappings read it before anything else an answer
+// carries (see IsGenericOutcomeUnknownCode). Named per service, without the
+// ERROR_CODE_ prefix; the triggers service answers with the orders codes.
 var genericOutcomeUnknownCodes = map[string]map[string]bool{
 	ordersPackage:     {"UPSTREAM_ERROR": true, "UNAVAILABLE": true, "INTERNAL_ERROR": true},
 	withdrawPackage:   {"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true},
@@ -86,6 +89,59 @@ var genericOutcomeUnknownCodes = map[string]map[string]bool{
 	swapPackage:       {"SERVICE_UNAVAILABLE": true},
 	aiPackage:         {"SERVICE_UNAVAILABLE": true},
 	strategiesPackage: {"SERVICE_UNAVAILABLE": true},
+}
+
+// IsGenericOutcomeUnknownCode reports whether code, with or without its
+// ERROR_CODE_ prefix, is in the generic set of the service whose details are
+// in proto package pkg: an unknown outcome whatever status answered it and
+// whatever else the answer carries. Over ConnectRPC pkg is the typed
+// detail's package; over REST it is the service the request path names
+// (see RESTCodeService). The same name from any other service is not
+// generic.
+func IsGenericOutcomeUnknownCode(pkg, code string) bool {
+	return genericOutcomeUnknownCodes[pkg][strings.TrimPrefix(code, "ERROR_CODE_")]
+}
+
+// IsFinalOrderCode reports whether code, with or without its ERROR_CODE_
+// prefix, is one of the five order codes the contract marks final, answered
+// by the service whose details are in proto package pkg: the orders service
+// or the triggers service, which shares its codes. From them such a code is
+// the server's refusal, not retryable, under any status and over ConnectRPC
+// and REST alike: an admission limit the service checks before it writes
+// anything, so no status makes it an unknown outcome. From any other
+// service the name is unrecognised.
+func IsFinalOrderCode(pkg, code string) bool {
+	return pkg == ordersPackage && isFinalResourceCode(code)
+}
+
+// FinalOrderCode returns the code of an encoded orders.v1.ErrorDetail when
+// it is one of the five final order codes (see IsFinalOrderCode), or "".
+func FinalOrderCode(detailType string, value []byte) string {
+	if detail, ok := decodeServiceDetail(detailType, value).(*orderv1.ErrorDetail); ok && isFinalResourceCode(detail.GetCode().String()) {
+		return detail.GetCode().String()
+	}
+	return ""
+}
+
+// typedDetailCode reads the code of a decoded service ErrorDetail: the proto
+// package of the service that answers with it, and the code as the mapped
+// error carries it.
+func typedDetailCode(detail any) (pkg, code string, ok bool) {
+	switch d := detail.(type) {
+	case *orderv1.ErrorDetail:
+		return ordersPackage, ordercode.Name(d.GetCode()), true
+	case *withdrawv1.ErrorDetail:
+		return withdrawPackage, d.GetCode().String(), true
+	case *transferv1.ErrorDetail:
+		return transferPackage, d.GetCode().String(), true
+	case *ledgerrdv1.ErrorDetail:
+		return ledgerPackage, d.GetCode().String(), true
+	case *claimsv1.ErrorDetail:
+		return claimsPackage, d.GetCode().String(), true
+	case *alertsv1.ErrorDetail:
+		return alertsPackage, d.GetCode().String(), true
+	}
+	return serviceDetailCode(detail)
 }
 
 // unavailableStatusCodes are the codes whose contract status is HTTP 503,
@@ -147,6 +203,7 @@ var retryableRefusalCodes = map[string]map[string]bool{
 //
 //   - A code ending in _OUTCOME_UNKNOWN, or a generic code of
 //     genericOutcomeUnknownCodes, is an unknown outcome under any status.
+//     Both mappings read these first, before they ask anything else.
 //   - A code whose own contract status is unavailable, answered unavailable,
 //     changed nothing and may be retried, except ACCOUNT_ROUTING_INVALID,
 //     which the contract marks not retryable.

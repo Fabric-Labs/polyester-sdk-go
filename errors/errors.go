@@ -667,8 +667,9 @@ type APIError struct {
 	// again, read from the service that answered it: orders
 	// ERROR_CODE_ACCOUNT_REPAIRING and CodeRequestDeadlineExceeded,
 	// internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
-	// aborted ("Retry the request.") and
-	// ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again later.").
+	// aborted or HTTP 409 and under no other status ("Retry the request."),
+	// and ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again
+	// later.").
 	// The same code from a service that does not define it, and the
 	// withdraw and internal transfer ERROR_CODE_CONFLICT, are not
 	// retryable. IsRetryable reports it.
@@ -1056,7 +1057,8 @@ func (e *QueueOverflowError) Is(target error) bool { return target == ErrPolyest
 //     ValidationError.Retryable): orders account repairing and a request
 //     deadline exceeded before admission (CodeRequestDeadlineExceeded),
 //     internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
-//     aborted, and CodeClaimTemporarilyUnavailable;
+//     aborted or HTTP 409 and under no other status, and
+//     CodeClaimTemporarilyUnavailable;
 //   - rate refusals (including replay capacity), timestamp skew,
 //     AUTH_TEMPORARILY_UNAVAILABLE, and alerts PRICE_UNAVAILABLE.
 //
@@ -1099,9 +1101,12 @@ func IsRetryable(err error) bool {
 //     applied, under any status: orders ERROR_CODE_UPSTREAM_ERROR and
 //     ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
 //     withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
-//     withdraw, internal transfers, swap, the assistant and strategies.
-//     Send the same request or idempotency key again, or read the mutation
-//     back; never a new one;
+//     withdraw, internal transfers, swap, the assistant and strategies. The
+//     triggers service answers with the orders codes. Such a code is read
+//     before anything else the answer carries, so a rate-limit hint, field
+//     violations or an HTTP 401, 403 or 501 does not change it. Send the
+//     same request or idempotency key again, or read the mutation back;
+//     never a new one;
 //   - a code the called service does not define (an enum number this SDK
 //     cannot name, or a REST code that the service the request path names
 //     does not define, or any code of a path naming none) answered with a
@@ -1110,11 +1115,18 @@ func IsRetryable(err error) bool {
 //     deadline, ConnectRPC unavailable or internal with no code, an orders,
 //     withdraw, internal transfer, ledger or claims code answered
 //     unavailable whose own contract status is another, any HTTP error with
-//     no code in the contract's form other than a 401 or 403, a 502 problem,
-//     any 504, a bare 404, a reply that breaks the contract, and a
-//     *RedirectRefusedError (the origin that answered with the redirect may
-//     have applied the request).
+//     no code in the contract's form other than a 401 or 403, a 502 problem
+//     whose code is no rate, final or claims payout code, a 504, a bare 404,
+//     a reply that breaks the contract, and a *RedirectRefusedError (the
+//     origin that answered with the redirect may have applied the request).
 //
+// It is false for the five order codes the contract marks final
+// (ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED, ERROR_CODE_TRIGGER_FIRE_LIMIT_REACHED,
+// ERROR_CODE_QUICKSWAP_CAPACITY_REACHED,
+// ERROR_CODE_ACCOUNT_RESERVATION_LIMIT_REACHED and
+// ERROR_CODE_TRIGGER_LIMIT_EXCEEDED) whenever an orders or triggers call
+// answers them: a refusal that is not retryable under every ConnectRPC code
+// and at every HTTP status, 504 included.
 // A code the called service does not define, answered aborted or with an
 // HTTP 4xx other than 401 and 403, is a refusal: false. A
 // *CatalogHydrationError never has an unknown outcome, whatever the catalog
