@@ -236,6 +236,10 @@ const (
 	IdKind_ID_KIND_WITHDRAW_BATCH IdKind = 42
 	// Daily claim identifier, carried as dcl_ followed by 32 lowercase hex digits.
 	IdKind_ID_KIND_DAILY_CLAIM IdKind = 43
+	// Bot funding change identifier.
+	IdKind_ID_KIND_FUNDING_CHANGE IdKind = 44
+	// Auto-withdraw rule identifier.
+	IdKind_ID_KIND_AUTO_WITHDRAW_RULE IdKind = 45
 )
 
 // Enum value maps for IdKind.
@@ -285,6 +289,8 @@ var (
 		41: "ID_KIND_DUST_QUOTE",
 		42: "ID_KIND_WITHDRAW_BATCH",
 		43: "ID_KIND_DAILY_CLAIM",
+		44: "ID_KIND_FUNDING_CHANGE",
+		45: "ID_KIND_AUTO_WITHDRAW_RULE",
 	}
 	IdKind_value = map[string]int32{
 		"ID_KIND_UNSPECIFIED":        0,
@@ -331,6 +337,8 @@ var (
 		"ID_KIND_DUST_QUOTE":         41,
 		"ID_KIND_WITHDRAW_BATCH":     42,
 		"ID_KIND_DAILY_CLAIM":        43,
+		"ID_KIND_FUNDING_CHANGE":     44,
+		"ID_KIND_AUTO_WITHDRAW_RULE": 45,
 	}
 )
 
@@ -500,7 +508,7 @@ const file_polyester_api_options_proto_rawDesc = "" +
 	"\rSESSION_TOKEN\x10\x01\x12\v\n" +
 	"\aAPI_KEY\x10\x02\x12\x12\n" +
 	"\x0eBROKER_API_KEY\x10\x03\x12\x11\n" +
-	"\rADMIN_API_KEY\x10\x04*\xb6\v\n" +
+	"\rADMIN_API_KEY\x10\x04*\x85\f\n" +
 	"\x06IdKind\x12\x17\n" +
 	"\x13ID_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x0fID_KIND_ACCOUNT\x10\x01\x1a\a\x8a\xb5\x18\x03acc\x12\x1a\n" +
@@ -546,7 +554,9 @@ const file_polyester_api_options_proto_rawDesc = "" +
 	"\x0fID_KIND_API_KEY\x10(\x1a\x06\x8a\xb5\x18\x02ak\x12\x1e\n" +
 	"\x12ID_KIND_DUST_QUOTE\x10)\x1a\x06\x8a\xb5\x18\x02dq\x12#\n" +
 	"\x16ID_KIND_WITHDRAW_BATCH\x10*\x1a\a\x8a\xb5\x18\x03twb\x12 \n" +
-	"\x13ID_KIND_DAILY_CLAIM\x10+\x1a\a\x8a\xb5\x18\x03dcl:8\n" +
+	"\x13ID_KIND_DAILY_CLAIM\x10+\x1a\a\x8a\xb5\x18\x03dcl\x12#\n" +
+	"\x16ID_KIND_FUNDING_CHANGE\x10,\x1a\a\x8a\xb5\x18\x03fch\x12(\n" +
+	"\x1aID_KIND_AUTO_WITHDRAW_RULE\x10-\x1a\b\x8a\xb5\x18\x04awrl:8\n" +
 	"\x06public\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\bR\x06public:8\n" +
 	"\x06hidden\x12\x1e.google.protobuf.MethodOptions\x18҆\x03 \x01(\bR\x06hidden:h\n" +
 	"\x0fmfa_requirement\x12\x1e.google.protobuf.MethodOptions\x18ӆ\x03 \x01(\x0e2\x1d.polyester.api.MFARequirementR\x0emfaRequirement:|\n" +

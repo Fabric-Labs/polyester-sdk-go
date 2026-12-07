@@ -2104,14 +2104,20 @@ type PairConfig struct {
 	// Current trading status.
 	Status PairStatus `protobuf:"varint,15,opt,name=status,proto3,enum=marketdata.v1.PairStatus" json:"status,omitempty"`
 	// Default MARKET order slippage cap for BUY orders, in basis points
-	// (1 bp = 0.01%). A request-level slippage setting can override this value.
+	// (1 bp = 0.01%), from 1 to 10000. Always set: it is the cap the exchange
+	// applies to a BUY market order, or a BUY market child of a trigger, that
+	// sets no slippage of its own. A request-level slippage setting can
+	// override this value.
 	DefaultMarketSlippageBpsBuy int32 `protobuf:"varint,16,opt,name=default_market_slippage_bps_buy,json=defaultMarketSlippageBpsBuy,proto3" json:"default_market_slippage_bps_buy,omitempty"`
 	// Default MARKET order slippage cap for SELL orders, in basis points
-	// (1 bp = 0.01%). A request-level slippage setting can override this value.
+	// (1 bp = 0.01%), from 1 to 10000. Always set: it is the cap the exchange
+	// applies to a SELL market order, or a SELL market child of a trigger, that
+	// sets no slippage of its own. A request-level slippage setting can
+	// override this value.
 	DefaultMarketSlippageBpsSell int32 `protobuf:"varint,17,opt,name=default_market_slippage_bps_sell,json=defaultMarketSlippageBpsSell,proto3" json:"default_market_slippage_bps_sell,omitempty"`
 	// Maximum allowed drift between client reference price and server reference
-	// price for MARKET orders, in basis points (1 bp = 0.01%), when client
-	// reference pricing is used.
+	// price for MARKET orders, in basis points (1 bp = 0.01%), from 1 to 10000,
+	// when client reference pricing is used. Always set.
 	MaxClientRefDriftBps int32 `protobuf:"varint,18,opt,name=max_client_ref_drift_bps,json=maxClientRefDriftBps,proto3" json:"max_client_ref_drift_bps,omitempty"`
 	// Integer scale for composite reference prices in candle responses (0..18).
 	// Primary market and execution prices use the fixed scale 9.

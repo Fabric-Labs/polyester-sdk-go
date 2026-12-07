@@ -168,21 +168,24 @@ const (
 	ProfitAndLossNotice_PROFIT_AND_LOSS_NOTICE_CLOSED_TRADE_COVERAGE_UNAVAILABLE ProfitAndLossNotice = 8
 	// Closed-sell figures are awaiting their first publication.
 	ProfitAndLossNotice_PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION ProfitAndLossNotice = 9
+	// The Sharpe ratio is undefined because the account's daily returns did not vary.
+	ProfitAndLossNotice_PROFIT_AND_LOSS_NOTICE_SHARPE_ZERO_VARIANCE ProfitAndLossNotice = 10
 )
 
 // Enum value maps for ProfitAndLossNotice.
 var (
 	ProfitAndLossNotice_name = map[int32]string{
-		0: "PROFIT_AND_LOSS_NOTICE_UNSPECIFIED",
-		1: "PROFIT_AND_LOSS_NOTICE_PRICE_UNAVAILABLE",
-		2: "PROFIT_AND_LOSS_NOTICE_MARK_UNAVAILABLE",
-		3: "PROFIT_AND_LOSS_NOTICE_UNCLASSIFIED_TRANSFER",
-		4: "PROFIT_AND_LOSS_NOTICE_QUANTITY_SHORTFALL",
-		5: "PROFIT_AND_LOSS_NOTICE_EQUITY_UNAVAILABLE",
-		6: "PROFIT_AND_LOSS_NOTICE_FLOW_UNVALUED",
-		7: "PROFIT_AND_LOSS_NOTICE_SHARPE_INSUFFICIENT_DAYS",
-		8: "PROFIT_AND_LOSS_NOTICE_CLOSED_TRADE_COVERAGE_UNAVAILABLE",
-		9: "PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION",
+		0:  "PROFIT_AND_LOSS_NOTICE_UNSPECIFIED",
+		1:  "PROFIT_AND_LOSS_NOTICE_PRICE_UNAVAILABLE",
+		2:  "PROFIT_AND_LOSS_NOTICE_MARK_UNAVAILABLE",
+		3:  "PROFIT_AND_LOSS_NOTICE_UNCLASSIFIED_TRANSFER",
+		4:  "PROFIT_AND_LOSS_NOTICE_QUANTITY_SHORTFALL",
+		5:  "PROFIT_AND_LOSS_NOTICE_EQUITY_UNAVAILABLE",
+		6:  "PROFIT_AND_LOSS_NOTICE_FLOW_UNVALUED",
+		7:  "PROFIT_AND_LOSS_NOTICE_SHARPE_INSUFFICIENT_DAYS",
+		8:  "PROFIT_AND_LOSS_NOTICE_CLOSED_TRADE_COVERAGE_UNAVAILABLE",
+		9:  "PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION",
+		10: "PROFIT_AND_LOSS_NOTICE_SHARPE_ZERO_VARIANCE",
 	}
 	ProfitAndLossNotice_value = map[string]int32{
 		"PROFIT_AND_LOSS_NOTICE_UNSPECIFIED":                       0,
@@ -195,6 +198,7 @@ var (
 		"PROFIT_AND_LOSS_NOTICE_SHARPE_INSUFFICIENT_DAYS":          7,
 		"PROFIT_AND_LOSS_NOTICE_CLOSED_TRADE_COVERAGE_UNAVAILABLE": 8,
 		"PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION": 9,
+		"PROFIT_AND_LOSS_NOTICE_SHARPE_ZERO_VARIANCE":              10,
 	}
 )
 
@@ -339,12 +343,13 @@ type HoldingProfitAndLoss struct {
 	// Average entry price in USD per unit: cost_usd divided by the quantity with
 	// a known cost. Omitted when no quantity has a known cost.
 	EntryPriceUsd *string `protobuf:"bytes,5,opt,name=entry_price_usd,json=entryPriceUsd,proto3,oneof" json:"entry_price_usd,omitempty"`
-	// Current USD price per unit used for unrealized PnL. Omitted when not
-	// available.
+	// Current USD price per unit at mark_time, including for holdings with
+	// unknown cost. Multiply by position_quantity to value the whole holding.
+	// Omitted when the price is unavailable.
 	MarkPriceUsd *string `protobuf:"bytes,6,opt,name=mark_price_usd,json=markPriceUsd,proto3,oneof" json:"mark_price_usd,omitempty"`
 	// Unrealized PnL in USD: the quantity with a known cost valued at
 	// mark_price_usd, minus cost_usd. Signed base-10 decimal string. Omitted
-	// when mark_price_usd is.
+	// when the mark is unavailable or no quantity has a known cost.
 	UnrealizedPnlUsd *string `protobuf:"bytes,7,opt,name=unrealized_pnl_usd,json=unrealizedPnlUsd,proto3,oneof" json:"unrealized_pnl_usd,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -434,10 +439,11 @@ type ProductProfitAndLoss struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Product.
 	Product ProfitAndLossProduct `protobuf:"varint,1,opt,name=product,proto3,enum=pnl.v1.ProfitAndLossProduct" json:"product,omitempty"`
-	// Realized PnL in USD of the product's trades in the period, after fees.
-	// Signed base-10 decimal string.
+	// Realized PnL in USD of the product's trades and dust conversions in the
+	// period, after fees. Signed base-10 decimal string.
 	RealizedPnlUsd string `protobuf:"bytes,2,opt,name=realized_pnl_usd,json=realizedPnlUsd,proto3" json:"realized_pnl_usd,omitempty"`
-	// Fees paid net of rebates in USD. Signed base-10 decimal string.
+	// Fees paid net of rebates in USD, dust conversion fees included. Signed
+	// base-10 decimal string.
 	FeesUsd string `protobuf:"bytes,3,opt,name=fees_usd,json=feesUsd,proto3" json:"fees_usd,omitempty"`
 	// Traded volume in USD. Non-negative base-10 decimal string.
 	VolumeUsd     string `protobuf:"bytes,4,opt,name=volume_usd,json=volumeUsd,proto3" json:"volume_usd,omitempty"`
@@ -597,8 +603,8 @@ type GetProfitAndLossResponse struct {
 	// withdrawals and transfers neutral. Signed base-10 decimal string.
 	// Omitted when a price it needs is not available.
 	PnlUsd *string `protobuf:"bytes,4,opt,name=pnl_usd,json=pnlUsd,proto3,oneof" json:"pnl_usd,omitempty"`
-	// Realized PnL in USD of the period's trades, after fees. Signed base-10
-	// decimal string.
+	// Realized PnL in USD of the period's trades and dust conversions, after
+	// fees. Signed base-10 decimal string.
 	RealizedPnlUsd string `protobuf:"bytes,5,opt,name=realized_pnl_usd,json=realizedPnlUsd,proto3" json:"realized_pnl_usd,omitempty"`
 	// Change in unrealized PnL in USD from the period's start to now, net of
 	// transfers in and out. Signed base-10 decimal string. Omitted when a
@@ -607,15 +613,16 @@ type GetProfitAndLossResponse struct {
 	// Unrealized PnL in USD of the holdings now. Signed base-10 decimal
 	// string. Omitted when a price it needs is not available.
 	UnrealizedPnlUsd *string `protobuf:"bytes,7,opt,name=unrealized_pnl_usd,json=unrealizedPnlUsd,proto3,oneof" json:"unrealized_pnl_usd,omitempty"`
-	// Fees paid in the period net of rebates, in USD. Signed base-10 decimal
-	// string.
+	// Fees paid in the period net of rebates, in USD, dust conversion fees
+	// included. Signed base-10 decimal string.
 	FeesUsd string `protobuf:"bytes,8,opt,name=fees_usd,json=feesUsd,proto3" json:"fees_usd,omitempty"`
 	// Traded volume in the period, in USD. Non-negative base-10 decimal
 	// string.
 	VolumeUsd string `protobuf:"bytes,9,opt,name=volume_usd,json=volumeUsd,proto3" json:"volume_usd,omitempty"`
 	// PnL by product.
 	Products []*ProductProfitAndLoss `protobuf:"bytes,10,rep,name=products,proto3" json:"products,omitempty"`
-	// Realized PnL by market, ordered by symbol_id.
+	// Realized PnL by market, ordered by symbol_id. A dust conversion is in no
+	// market.
 	Markets []*MarketProfitAndLoss `protobuf:"bytes,11,rep,name=markets,proto3" json:"markets,omitempty"`
 	// Assets held now, ordered by asset_id.
 	Holdings []*HoldingProfitAndLoss `protobuf:"bytes,12,rep,name=holdings,proto3" json:"holdings,omitempty"`
@@ -756,15 +763,15 @@ type DailyProfitAndLoss struct {
 	// neutral. Signed base-10 decimal string. Omitted when a price it needs is
 	// not available.
 	PnlUsd *string `protobuf:"bytes,2,opt,name=pnl_usd,json=pnlUsd,proto3,oneof" json:"pnl_usd,omitempty"`
-	// Realized PnL in USD of the day's trades, after fees. Signed base-10
-	// decimal string.
+	// Realized PnL in USD of the day's trades and dust conversions, after
+	// fees. Signed base-10 decimal string.
 	RealizedPnlUsd string `protobuf:"bytes,3,opt,name=realized_pnl_usd,json=realizedPnlUsd,proto3" json:"realized_pnl_usd,omitempty"`
 	// Unrealized PnL in USD of the holdings at the day's close. Signed base-10
 	// decimal string. Omitted when a price it needs is not available, as for
 	// today before it closes.
 	UnrealizedPnlAtCloseUsd *string `protobuf:"bytes,4,opt,name=unrealized_pnl_at_close_usd,json=unrealizedPnlAtCloseUsd,proto3,oneof" json:"unrealized_pnl_at_close_usd,omitempty"`
-	// Fees paid in the day net of rebates, in USD. Signed base-10 decimal
-	// string.
+	// Fees paid in the day net of rebates, in USD, dust conversion fees
+	// included. Signed base-10 decimal string.
 	FeesUsd string `protobuf:"bytes,5,opt,name=fees_usd,json=feesUsd,proto3" json:"fees_usd,omitempty"`
 	// Traded volume in the day, in USD. Non-negative base-10 decimal string.
 	VolumeUsd string `protobuf:"bytes,6,opt,name=volume_usd,json=volumeUsd,proto3" json:"volume_usd,omitempty"`
@@ -786,9 +793,9 @@ type DailyProfitAndLoss struct {
 	// Net external flows of the day in USD: deposits and transfers in, minus
 	// withdrawals and transfers out, each valued at the USD price when it
 	// settled. Transfers between the main account and its own subaccounts
-	// count for a single subaccount and cancel out for the main account.
-	// Signed base-10 decimal string. Omitted when a price it needs is not
-	// available.
+	// count for a single subaccount and cancel out for the main account. A
+	// dust conversion is not a flow. Signed base-10 decimal string. Omitted
+	// when a price it needs is not available.
 	NetFlowUsd *string `protobuf:"bytes,11,opt,name=net_flow_usd,json=netFlowUsd,proto3,oneof" json:"net_flow_usd,omitempty"`
 	// Closed sells with known cost and a USD value, including break-even sells.
 	ClosedTradeCount *uint64 `protobuf:"varint,12,opt,name=closed_trade_count,json=closedTradeCount,proto3,oneof" json:"closed_trade_count,omitempty"`
@@ -994,7 +1001,9 @@ type ListDailyProfitAndLossRequest struct {
 	// First day (UTC), inclusive: 00:00 UTC of a day.
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// Day after the last one (UTC), exclusive: 00:00 UTC of a day, at most 366
-	// days after start_time.
+	// days after start_time. Days after the current UTC day are not listed: a
+	// range that runs past today ends with today, and a range that starts after
+	// today returns no days.
 	EndTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	// Maximum days to return; 0 means 31. At most 366.
 	Limit uint32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
@@ -1072,7 +1081,8 @@ func (x *ListDailyProfitAndLossRequest) GetPageToken() string {
 }
 
 // ListDailyProfitAndLossResponse is a page of days, oldest first. Every day
-// of the range is listed, days without activity included.
+// of the range through the current UTC day is listed, days without activity
+// included. Days after the current UTC day are not listed.
 type ListDailyProfitAndLossResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Days, oldest first.
@@ -1338,10 +1348,11 @@ type GetTradingStatisticsResponse struct {
 	TradeCount uint64 `protobuf:"varint,3,opt,name=trade_count,json=tradeCount,proto3" json:"trade_count,omitempty"`
 	// Traded volume in USD. Non-negative base-10 decimal string.
 	VolumeUsd string `protobuf:"bytes,4,opt,name=volume_usd,json=volumeUsd,proto3" json:"volume_usd,omitempty"`
-	// Fees paid net of rebates in USD. Signed base-10 decimal string.
+	// Fees paid net of rebates in USD. Signed base-10 decimal string. Without
+	// a market filter, dust conversion fees are included.
 	FeesUsd string `protobuf:"bytes,5,opt,name=fees_usd,json=feesUsd,proto3" json:"fees_usd,omitempty"`
 	// Realized PnL in USD of the period's trades, after fees. Signed base-10
-	// decimal string.
+	// decimal string. Without a market filter, dust conversions are included.
 	RealizedPnlUsd string `protobuf:"bytes,6,opt,name=realized_pnl_usd,json=realizedPnlUsd,proto3" json:"realized_pnl_usd,omitempty"`
 	// What the figures leave out, if anything.
 	Notices []ProfitAndLossNotice `protobuf:"varint,7,rep,packed,name=notices,proto3,enum=pnl.v1.ProfitAndLossNotice" json:"notices,omitempty"`
@@ -1365,7 +1376,8 @@ type GetTradingStatisticsResponse struct {
 	// is the mean daily return divided by the sample standard deviation,
 	// multiplied by the square root of 365 (zero risk-free rate). Signed
 	// decimal string. Fewer than 14 usable returns give SHARPE_INSUFFICIENT_DAYS.
-	// Missing equity or flow, zero deviation, and TODAY also omit the ratio.
+	// A complete sample of at least 14 returns with zero deviation gives
+	// SHARPE_ZERO_VARIANCE. Missing equity or flow and TODAY also omit the ratio.
 	Sharpe *string `protobuf:"bytes,10,opt,name=sharpe,proto3,oneof" json:"sharpe,omitempty"`
 	// Daily returns used for the requested period's return and drawdown.
 	ReturnDays uint32 `protobuf:"varint,11,opt,name=return_days,json=returnDays,proto3" json:"return_days,omitempty"`
@@ -1394,7 +1406,8 @@ type GetTradingStatisticsResponse struct {
 	// before coverage. Absent for every-market reads or an unknown start.
 	CoverageStartTime *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=coverage_start_time,json=coverageStartTime,proto3" json:"coverage_start_time,omitempty"`
 	// Usable returns in the Sharpe sample (0 to 30). Funded days with zero
-	// return count. Days before first funding do not.
+	// return count. Days before first funding do not. For TODAY the sample is
+	// not computed and the count is zero.
 	SharpeDays    uint32 `protobuf:"varint,22,opt,name=sharpe_days,json=sharpeDays,proto3" json:"sharpe_days,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1760,7 +1773,7 @@ const file_pnl_v1_pnl_proto_rawDesc = "" +
 	"\x1fPROFIT_AND_LOSS_WINDOW_LIFETIME\x10\x04*a\n" +
 	"\x14ProfitAndLossProduct\x12'\n" +
 	"#PROFIT_AND_LOSS_PRODUCT_UNSPECIFIED\x10\x00\x12 \n" +
-	"\x1cPROFIT_AND_LOSS_PRODUCT_SPOT\x10\x01*\x83\x04\n" +
+	"\x1cPROFIT_AND_LOSS_PRODUCT_SPOT\x10\x01*\xb4\x04\n" +
 	"\x13ProfitAndLossNotice\x12&\n" +
 	"\"PROFIT_AND_LOSS_NOTICE_UNSPECIFIED\x10\x00\x12,\n" +
 	"(PROFIT_AND_LOSS_NOTICE_PRICE_UNAVAILABLE\x10\x01\x12+\n" +
@@ -1771,7 +1784,9 @@ const file_pnl_v1_pnl_proto_rawDesc = "" +
 	"$PROFIT_AND_LOSS_NOTICE_FLOW_UNVALUED\x10\x06\x123\n" +
 	"/PROFIT_AND_LOSS_NOTICE_SHARPE_INSUFFICIENT_DAYS\x10\a\x12<\n" +
 	"8PROFIT_AND_LOSS_NOTICE_CLOSED_TRADE_COVERAGE_UNAVAILABLE\x10\b\x12<\n" +
-	"8PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION\x10\t2\x94\a\n" +
+	"8PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION\x10\t\x12/\n" +
+	"+PROFIT_AND_LOSS_NOTICE_SHARPE_ZERO_VARIANCE\x10\n" +
+	"2\x94\a\n" +
 	"\x14ProfitAndLossService\x12\xff\x01\n" +
 	"\x10GetProfitAndLoss\x12\x1f.pnl.v1.GetProfitAndLossRequest\x1a .pnl.v1.GetProfitAndLossResponse\"\xa7\x01\xbaG\x8b\x01\n" +
 	"\x0fProfit and Loss\x12\x13Get Profit and Loss\x1acGet realized and unrealized PnL in USD over a period, by product and market, with current holdings.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\t\x12\a/v1/pnl\x90\x02\x01\x12\xac\x02\n" +
