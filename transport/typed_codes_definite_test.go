@@ -16,10 +16,15 @@ import (
 
 // callProcedureAgainst calls procedure against a server that answers status
 // with body, and returns the mapped error.
-func callProcedureAgainst(t *testing.T, procedure string, status int, body string) error {
+func callProcedureAgainst(t *testing.T, procedure string, status int, contentType, body string, headers ...map[string]string) error {
 	t.Helper()
 	srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/problem+json")
+		w.Header().Set("Content-Type", contentType)
+		for _, values := range headers {
+			for k, v := range values {
+				w.Header().Set(k, v)
+			}
+		}
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
 	}))
@@ -37,7 +42,14 @@ func callProcedureAgainst(t *testing.T, procedure string, status int, body strin
 
 func problemAt(t *testing.T, procedure string, status int, code string) error {
 	t.Helper()
-	return callProcedureAgainst(t, procedure, status, fmt.Sprintf(`{"status":%d,"code":%q,"detail":"refused"}`, status, code))
+	return callProcedureAgainst(t, procedure, status, "application/problem+json", fmt.Sprintf(`{"status":%d,"code":%q,"detail":"refused"}`, status, code))
+}
+
+// callOrdersAgainst calls Orders.CreateOrder, whose service defines the
+// orders codes, against a server that answers status with body.
+func callOrdersAgainst(t *testing.T, status int, contentType, body string, headers ...map[string]string) error {
+	t.Helper()
+	return callProcedureAgainst(t, ordersWrite, status, contentType, body, headers...)
 }
 
 type restOutcome int
@@ -85,47 +97,41 @@ const (
 	ledgerRead       = "/ledger.read.v1.LedgerReadService/GetBalances"
 	overviewRead     = "/marketoverview.v1.MarketOverviewService/ListMarketOverview"
 	quickSwapWrite   = "/swap.quickswap.v1.QuickSwapService/CreateQuickSwap"
+	feesRead         = "/fees.v1.FeeService/GetSpotFeeRates"
 )
 
 // A REST 503 problem classifies as the ConnectRPC detail of the same service
-// does: the service is resolved from the request path, so a name several
-// services use (SERVICE_UNAVAILABLE, UPSTREAM_ERROR, UNAVAILABLE) reads as
-// the called service's own code.
+// does. The service is the one the request path names: a code it does not
+// define is unrecognised, never read as another service's code, and at a
+// 5xx an unrecognised code is an unknown outcome.
 func TestREST503TypedCodeClassifiesAsItsServicesDetail(t *testing.T) {
 	for _, tc := range []struct {
 		procedure, code string
 		want            restOutcome
 	}{
-		// The generic codes still unknown on a write, on any call.
+		// (c) The generic codes, on any call.
 		{ordersWrite, "UNAVAILABLE", restUnknown},
 		{ordersRead, "UNAVAILABLE", restUnknown},
 		{ordersWrite, "UPSTREAM_ERROR", restUnknown},
 		{ordersRead, "UPSTREAM_ERROR", restUnknown},
+		{ordersWrite, "INTERNAL_ERROR", restUnknown},
 		{triggersWrite, "UNAVAILABLE", restUnknown},
 		{triggersRead, "UPSTREAM_ERROR", restUnknown},
 		{withdrawWrite, "SERVICE_UNAVAILABLE", restUnknown},
 		{withdrawRead, "SERVICE_UNAVAILABLE", restUnknown},
+		{withdrawWrite, "INTERNAL_ERROR", restUnknown},
 		{transferWrite, "SERVICE_UNAVAILABLE", restUnknown},
 		{transferRead, "SERVICE_UNAVAILABLE", restUnknown},
+		{transferWrite, "INTERNAL_ERROR", restUnknown},
+		{claimsWrite, "INTERNAL_ERROR", restUnknown},
 		{swapWrite, "SERVICE_UNAVAILABLE", restUnknown},
 		{aiWrite, "SERVICE_UNAVAILABLE", restUnknown},
 		{strategiesWrite, "SERVICE_UNAVAILABLE", restUnknown},
 
-		// The same names in other services: definite and retryable.
-		{alertsWrite, "SERVICE_UNAVAILABLE", restRetryLater},
-		{notificationsRPC, "SERVICE_UNAVAILABLE", restRetryLater},
-		{claimsWrite, "SERVICE_UNAVAILABLE", restRetryLater},
-		{ledgerRead, "UPSTREAM_ERROR", restRetryLater},
-		{overviewRead, "UPSTREAM_ERROR", restRetryLater},
-		{overviewRead, "UNAVAILABLE", restRetryLater},
-
-		// A generic status echo on a service with no UNAVAILABLE code of
-		// its own names no code: unknown.
-		{alertsWrite, "UNAVAILABLE", restUnknown},
-		{ledgerRead, "UNAVAILABLE", restUnknown},
-
-		// Any other typed code answered 503: definite and retryable.
+		// (a) A code whose own contract status is 503, from a service that
+		// defines it: definite and retryable.
 		{ordersWrite, "FEE_SCHEDULE_UNAVAILABLE", restRetryLater},
+		{triggersWrite, "TRIGGER_CONTROLS_BUSY", restRetryLater},
 		{ordersWrite, "QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE", restRetryLater},
 		{ordersWrite, "QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE", restRetryLater},
 		{withdrawWrite, "ACCOUNT_SHARD_UNAVAILABLE", restRetryLater},
@@ -138,20 +144,43 @@ func TestREST503TypedCodeClassifiesAsItsServicesDetail(t *testing.T) {
 		{transferWrite, "ACCOUNT_SHARD_UNAVAILABLE", restRetryLater},
 		{transferWrite, "CAPITAL_VIEW_UNAVAILABLE", restRetryLater},
 		{transferWrite, "STEP_UP_UNAVAILABLE", restRetryLater},
+		{ledgerRead, "UPSTREAM_ERROR", restRetryLater},
 		{ledgerRead, "WALLET_RESOLUTION_UNAVAILABLE", restRetryLater},
+		{alertsWrite, "SERVICE_UNAVAILABLE", restRetryLater},
+		// (d) "Please try again later."
 		{claimsWrite, "CLAIM_TEMPORARILY_UNAVAILABLE", restRetryLater},
 
-		// A code no service names may be a newer outcome-unknown code: at
-		// a 5xx its meaning can't be known, so it stays unknown.
-		{ledgerRead, "A_CODE_PUBLISHED_LATER", restUnknown},
-		{withdrawWrite, "A_WITHDRAW_CODE_PUBLISHED_LATER", restUnknown},
-		{transferWrite, "A_TRANSFER_CODE_PUBLISHED_LATER", restUnknown},
-
-		// Definite and not retried: the request was applied, or retrying
-		// does not help.
-		{quickSwapWrite, "ADDRESS_UNAVAILABLE", restDefinite},
+		// As before: definite and not retried.
 		{claimsWrite, "CLAIM_PAYOUT_UNAVAILABLE", restDefinite},
 		{ordersWrite, "ACCOUNT_ROUTING_INVALID", restDefinite},
+
+		// As before: no documented 503 status of their own, or a service
+		// whose codes read as before.
+		{claimsWrite, "SERVICE_UNAVAILABLE", restUnknown},
+		{notificationsRPC, "SERVICE_UNAVAILABLE", restUnknown},
+		{overviewRead, "UPSTREAM_ERROR", restUnknown},
+		{overviewRead, "UNAVAILABLE", restUnknown},
+		{quickSwapWrite, "ADDRESS_UNAVAILABLE", restUnknown},
+		{quickSwapWrite, "QUOTE_UNAVAILABLE", restUnknown},
+
+		// R1: a code the called service does not define is unrecognised.
+		{ordersWrite, "CONFLICT", restUnknown},
+		{triggersWrite, "CONFLICT", restUnknown},
+		{ordersWrite, "ACCOUNT_SHARD_UNAVAILABLE", restUnknown},
+		{ordersWrite, "SERVICE_UNAVAILABLE", restUnknown},
+		{withdrawWrite, "QUOTE_UNAVAILABLE", restUnknown},
+		{withdrawWrite, "ADDRESS_UNAVAILABLE", restUnknown},
+		{transferWrite, "QUOTE_UNAVAILABLE", restUnknown},
+		{transferWrite, "ADDRESS_UNAVAILABLE", restUnknown},
+		{transferWrite, "FEE_SCHEDULE_UNAVAILABLE", restUnknown},
+		{alertsWrite, "UNAVAILABLE", restUnknown},
+		{ledgerRead, "UNAVAILABLE", restUnknown},
+		{feesRead, "SERVICE_UNAVAILABLE", restUnknown},
+		{feesRead, "FEE_SCHEDULE_UNAVAILABLE", restUnknown},
+		// A code no service names: its meaning can't be known.
+		{ledgerRead, "A_CODE_NO_SERVICE_DEFINES", restUnknown},
+		{withdrawWrite, "A_WITHDRAW_CODE_NOT_DEFINED", restUnknown},
+		{transferWrite, "A_TRANSFER_CODE_NOT_DEFINED", restUnknown},
 	} {
 		t.Run(tc.procedure+"/"+tc.code, func(t *testing.T) {
 			err := problemAt(t, tc.procedure, http.StatusServiceUnavailable, tc.code)
@@ -168,6 +197,28 @@ func TestREST503TypedCodeClassifiesAsItsServicesDetail(t *testing.T) {
 	}
 }
 
+// R1 at other server failures: a code the called service does not define,
+// or any code of a path naming no service with typed codes, is an unknown
+// outcome at a 5xx, and INTERNAL_ERROR is one in every service that defines
+// it.
+func TestREST5xxUnrecognisedCodeIsUnknown(t *testing.T) {
+	for _, tc := range []struct {
+		procedure, code string
+		status          int
+	}{
+		{ordersWrite, "CONFLICT", http.StatusInternalServerError},
+		{withdrawWrite, "QUOTE_UNAVAILABLE", http.StatusInternalServerError},
+		{transferWrite, "ORDER_SEQUENCE_EXHAUSTED", http.StatusInternalServerError},
+		{feesRead, "INTERNAL_ERROR", http.StatusInternalServerError},
+		{ordersWrite, "INTERNAL_ERROR", http.StatusInternalServerError},
+		{withdrawWrite, "INTERNAL_ERROR", http.StatusInternalServerError},
+	} {
+		if got := classifiedAs(t, problemAt(t, tc.procedure, tc.status, tc.code)); got != restUnknown {
+			t.Fatalf("%d %s at %s classifies %s", tc.status, tc.code, tc.procedure, got)
+		}
+	}
+}
+
 // A REST problem at a 4xx other than 401 and 403 whose code has the
 // contract's form is the server's decision, even when this SDK version does
 // not know the code yet: an *errors.APIError carrying the code as sent.
@@ -179,9 +230,9 @@ func TestREST4xxUnrecognisedContractCodeIsADefiniteRefusal(t *testing.T) {
 		{triggersWrite, "TRIGGER_WRITE_VERSION_MISMATCH", http.StatusConflict},
 		{strategiesWrite, "BOT_PAUSE_ID_MISMATCH", http.StatusConflict},
 		{quickSwapWrite, "ADDRESS_CONFLICT", http.StatusConflict},
-		{ordersWrite, "A_REFUSAL_PUBLISHED_LATER", http.StatusBadRequest},
-		{ordersWrite, "A_REFUSAL_PUBLISHED_LATER", http.StatusUnprocessableEntity},
-		{ordersWrite, "A_REFUSAL_PUBLISHED_LATER", http.StatusPreconditionFailed},
+		{ordersWrite, "A_REFUSAL_NOT_DEFINED", http.StatusBadRequest},
+		{ordersWrite, "A_REFUSAL_NOT_DEFINED", http.StatusUnprocessableEntity},
+		{ordersWrite, "A_REFUSAL_NOT_DEFINED", http.StatusPreconditionFailed},
 	} {
 		t.Run(fmt.Sprintf("%d/%s", tc.status, tc.code), func(t *testing.T) {
 			err := problemAt(t, tc.procedure, tc.status, tc.code)

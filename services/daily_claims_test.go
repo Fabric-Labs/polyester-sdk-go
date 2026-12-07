@@ -299,12 +299,9 @@ func TestDailyClaimsServiceErrorsMapToSDKErrors(t *testing.T) {
 			return errors.As(err, &apiErr) && apiErr.Code == sdkerrors.CodeClaimTemporarilyUnavailable &&
 				!sdkerrors.MutationOutcomeUnknown(err) && sdkerrors.IsRetryable(err)
 		}},
-		// A typed code answered unavailable changed nothing: the server's
-		// decision, to retry later.
 		{"service unavailable", connect.CodeUnavailable, claimsv1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE, func(err error) bool {
 			var serverErr *sdkerrors.ServerError
-			return errors.As(err, &serverErr) && serverErr.Code == "ERROR_CODE_SERVICE_UNAVAILABLE" &&
-				!sdkerrors.MutationOutcomeUnknown(err) && sdkerrors.IsRetryable(err)
+			return errors.As(err, &serverErr) && serverErr.Code == "ERROR_CODE_SERVICE_UNAVAILABLE" && sdkerrors.MutationOutcomeUnknown(err)
 		}},
 		{"rate limited", connect.CodeResourceExhausted, claimsv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED, func(err error) bool {
 			var rateErr *sdkerrors.RateLimitError

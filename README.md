@@ -594,48 +594,49 @@ bodies, bare or HTML 429 responses and client timeouts. Read back after an unkno
 trigger reads, status waits and snapshot refresh use read context and can retry these
 failures within their existing budgets. Creates are never automatically resent.
 
-A reply that carries one of the contract's typed error codes is the server's
-decision, whatever its Connect or HTTP status: `errors.MutationOutcomeUnknown`
-reports false for it, and it is never retried for you. A code this SDK version
-cannot name yet, an unknown enum number in a ConnectRPC detail or a REST
-problem code in the contract's form, is a refusal too when it is answered
-`aborted` or with a 4xx other than 401 and 403, such as a version or ID
-mismatch answered 409: re-read, then decide. Only these stay unknown outcomes:
+A service error code is read with the service that answered it: over
+ConnectRPC its typed detail names the service, and over REST the service is
+the one the request path names (the triggers service shares the orders
+service's codes). A REST code that service does not define, or any code of a
+path naming no service with typed codes, is unrecognised, never read as
+another service's code. These readings follow:
 
-- every code ending in `_OUTCOME_UNKNOWN`, which says so;
-- the generic codes a service can still answer after it forwarded a write,
-  until the contract splits them into precise codes: orders
-  `ERROR_CODE_UPSTREAM_ERROR` and `ERROR_CODE_UNAVAILABLE`, and
-  `SERVICE_UNAVAILABLE` from withdraw, internal transfers, swap, the assistant
-  and strategies. They are unknown on any call and `errors.IsRetryable` is
-  false: send the same request or idempotency key again, or read back. On a
-  read nothing was written, and the SDK's own read retries still retry them;
-- a code this SDK cannot name answered with a server failure (Connect
-  `unavailable` or `internal`, any HTTP 5xx): it may be a newer outcome-unknown
-  code, so its meaning can't be known;
-- a reply with no typed code: a transport failure or deadline, a bare
-  `unavailable`, a gateway problem, any 504.
-
-A recognised typed code answered unavailable (Connect `unavailable`, REST 503)
-changed nothing, and `errors.IsRetryable` reports true: retry later, after any
-`RetryAfter`. Examples are `FEE_SCHEDULE_UNAVAILABLE`, `POLICY_UNAVAILABLE`,
-`ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE`,
-`CHAIN_METADATA_UNAVAILABLE`, `STEP_UP_UNAVAILABLE` and the alerts, claims and
-notifications `SERVICE_UNAVAILABLE`. Three exceptions are definite and not
-retryable, because their contract says the request was applied or that
-retrying does not help: `ACCOUNT_ROUTING_INVALID` (the trigger was not
-admitted; contact support if it persists), `CLAIM_PAYOUT_UNAVAILABLE` (today's
-claim is kept) and QuickSwap `ADDRESS_UNAVAILABLE` (the QuickSwap is kept).
-Auth codes keep their reading: of those only `AUTH_TEMPORARILY_UNAVAILABLE` is
-retryable. A REST 503 problem is read as the ConnectRPC detail of the service its request
-path names, so a name several services use reads as that service's code; a
-code that service does not name reads as the least certain of the services
-that do, and a bare `UNAVAILABLE` or `DEADLINE_EXCEEDED` that only echoes the
-status stays an unknown outcome. A REST 502 cannot establish a refusal. Under
-any other status a typed code is retryable only where its contract says to
-retry, such as claims `ERROR_CODE_CONFLICT` ("Retry the request.") and
-`CLAIM_TEMPORARILY_UNAVAILABLE`; `APIError.Retryable` marks a code whose name
-alone, shared with another service, doesn't say so.
+- Unknown outcome, never retryable, under any status: every code ending in
+  `_OUTCOME_UNKNOWN`, and the generic codes with which a service can answer a
+  write it may have applied: orders `ERROR_CODE_UPSTREAM_ERROR` and
+  `ERROR_CODE_UNAVAILABLE`; `ERROR_CODE_INTERNAL_ERROR` from orders, withdraw,
+  internal transfers and claims; `SERVICE_UNAVAILABLE` from withdraw, internal
+  transfers, swap, the assistant and strategies. Send the same request or
+  idempotency key again, or read back. On a read nothing was written, and the
+  SDK's own read retries still retry them.
+- Definite and retryable: a code whose own contract status is unavailable
+  (HTTP 503), answered ConnectRPC `unavailable` or HTTP 503 by an orders,
+  triggers, withdraw, internal transfer, ledger or alerts call. For example
+  `FEE_SCHEDULE_UNAVAILABLE`, `POLICY_UNAVAILABLE`,
+  `QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE`, `ACCOUNT_SHARD_UNAVAILABLE`,
+  `CAPITAL_VIEW_UNAVAILABLE`, `CHAIN_METADATA_UNAVAILABLE`,
+  `STEP_UP_UNAVAILABLE`, `WALLET_RESOLUTION_UNAVAILABLE`, ledger
+  `UPSTREAM_ERROR` and alerts `SERVICE_UNAVAILABLE`. Retry later, after any
+  `RetryAfter`. `ACCOUNT_ROUTING_INVALID` is the exception: the trigger was
+  not admitted, it is not retryable; contact support if it persists. Claims
+  `ERROR_CODE_CONFLICT` answered `aborted` ("Retry the request.") and
+  `CLAIM_TEMPORARILY_UNAVAILABLE` ("Please try again later.") are retryable
+  too; `APIError.Retryable` marks them, since the withdraw and internal
+  transfer `ERROR_CODE_CONFLICT` are not.
+- An unrecognised code (an enum number this SDK cannot name, or a REST code
+  the called service does not define) is an unknown outcome when answered
+  with a server failure (ConnectRPC `unavailable` or `internal`, any HTTP
+  5xx), and a definite, non-retryable refusal when answered `aborted` or with
+  a 4xx other than 401 and 403, such as a version or ID mismatch answered 409:
+  re-read, then decide. A 4xx code that only echoes a status (`ABORTED`)
+  names no code and proves no refusal.
+- Any other code reads as it did before: a code answered with a status other
+  than its own (for example `NOT_FOUND` answered `unavailable`), any code
+  answered `internal`, a code of the assistant, swap, QuickSwap, strategies,
+  notifications, market overview or profile services (whose details are now
+  decoded, so `Code` names the code), claims and notifications
+  `SERVICE_UNAVAILABLE`, auth codes (of which only
+  `AUTH_TEMPORARILY_UNAVAILABLE` is retryable), every 502 and 504.
 
 `RATE_LIMIT_EXCEEDED`, `PRICE_LEVELS_EXHAUSTED` and retry-later capacity codes
 are known, retryable admission refusals; preserve and respect any server delay.
@@ -702,9 +703,10 @@ gateway or an edge, so it doesn't prove a request was refused. Only a 401 or
 returns `errors.ServerError` with `errors.MutationOutcomeUnknown` true and
 `errors.IsRetryable` false, and keeps any code it did send in `Code`; read back
 before sending a mutation again. A 4xx problem whose code has the contract's
-form (`^[A-Z][A-Z0-9_]*$`) is the server's refusal even when this SDK version
-does not know the code: an `errors.APIError` carrying the code as sent, known
-and not retryable. Trigger reads retry 429, 502, 503 and 504 for you; retry other reads yourself if you want to. A
+form (`^[A-Z][A-Z0-9_]*$`), other than a bare status name such as `ABORTED`,
+is the server's refusal even when this SDK version does not know the code: an
+`errors.APIError` carrying the code as sent, with a known outcome; one this
+SDK does not know is not retryable. Trigger reads retry 429, 502, 503 and 504 for you; retry other reads yourself if you want to. A
 bare 404 stays `errors.RouteNotFoundError`, also with an unknown outcome, as
 does a redirect of a signed request, `*errors.RedirectRefusedError` (see
 Transport).

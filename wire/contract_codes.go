@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	"connectrpc.com/connect"
 	aiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1"
 	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
@@ -25,13 +26,13 @@ import (
 )
 
 // CodeOutcome is what a reply carrying a service's typed error code says
-// about the call.
+// about the call, where the code alone decides it.
 type CodeOutcome int
 
 const (
-	// CodeDefinite: the server decided, and retrying the same request does
-	// not help.
-	CodeDefinite CodeOutcome = iota
+	// CodeServiceReading: the code's own service mapping decides, as it
+	// does for any other code.
+	CodeServiceReading CodeOutcome = iota
 	// CodeRetryLater: the server decided, and changed nothing; the same
 	// request may succeed later.
 	CodeRetryLater
@@ -74,120 +75,123 @@ var serviceCodes = map[string][]map[string]int32{
 	authPackage:           {authv1.AuthErrorCode_value, authv1.ProfileErrorCode_value},
 }
 
-// genericOutcomeUnknownCodes are generic codes a service still answers after
-// it may already have forwarded a write: an unknown outcome on any call,
-// whatever status they arrive with. Send the same request, or the same
-// idempotency key, again; never a new one. The contract will split them into
-// precise outcome-unknown codes and definite refusals; until then they are
-// named here, per service, by their names without the ERROR_CODE_ prefix.
+// genericOutcomeUnknownCodes are generic codes with which a service can
+// answer a write it may already have applied: an unknown outcome under any
+// status. Named per service, without the ERROR_CODE_ prefix.
 var genericOutcomeUnknownCodes = map[string]map[string]bool{
-	ordersPackage:     {"UPSTREAM_ERROR": true, "UNAVAILABLE": true},
-	withdrawPackage:   {"SERVICE_UNAVAILABLE": true},
-	transferPackage:   {"SERVICE_UNAVAILABLE": true},
+	ordersPackage:     {"UPSTREAM_ERROR": true, "UNAVAILABLE": true, "INTERNAL_ERROR": true},
+	withdrawPackage:   {"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true},
+	transferPackage:   {"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true},
+	claimsPackage:     {"INTERNAL_ERROR": true},
 	swapPackage:       {"SERVICE_UNAVAILABLE": true},
 	aiPackage:         {"SERVICE_UNAVAILABLE": true},
 	strategiesPackage: {"SERVICE_UNAVAILABLE": true},
 }
 
-// notRetryableWhenUnavailable are typed codes answered unavailable whose
-// contract says the request was applied, or that retrying it does not help.
-// Every other typed code answered unavailable changed nothing and may be
-// retried.
-var notRetryableWhenUnavailable = map[string]map[string]bool{
-	// errors.json: retryable false.
-	ordersPackage: {"ACCOUNT_ROUTING_INVALID": true},
-	// "Today's claim is kept and paid automatically once payouts resume."
-	claimsPackage: {"CLAIM_PAYOUT_UNAVAILABLE": true},
-	// "The QuickSwap (swap_id in the error) is kept".
-	quickSwapPackage: {"ADDRESS_UNAVAILABLE": true},
+// unavailableStatusCodes are the codes whose contract status is HTTP 503,
+// ConnectRPC unavailable. TestUnavailableStatusCodesAreTheContracts checks
+// them against the contract's code table.
+var unavailableStatusCodes = map[string]bool{
+	"ACCOUNT_ROUTING_INVALID":                true,
+	"ACCOUNT_SHARD_UNAVAILABLE":              true,
+	"CAPITAL_VIEW_UNAVAILABLE":               true,
+	"CHAIN_METADATA_UNAVAILABLE":             true,
+	"DESTINATION_VALIDATION_UNAVAILABLE":     true,
+	"FEE_SCHEDULE_UNAVAILABLE":               true,
+	"FEE_UNAVAILABLE":                        true,
+	"ORDER_MODIFY_IN_PROGRESS":               true,
+	"ORDER_PLACEMENT_PENDING":                true,
+	"PAIR_BACKLOGGED":                        true,
+	"POLICY_UNAVAILABLE":                     true,
+	"QUICKSWAP_ACCOUNT_OWNER_UNKNOWN":        true,
+	"QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE":   true,
+	"QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE": true,
+	"RATE_LIMIT_POLICY_UNAVAILABLE":          true,
+	"SERVICE_UNAVAILABLE":                    true,
+	"SETTLEMENT_BACKLOGGED":                  true,
+	"STEP_UP_UNAVAILABLE":                    true,
+	"SUPPLY_UNAVAILABLE":                     true,
+	"TRIGGER_CONTROLS_BUSY":                  true,
+	"TRIGGER_CONTROL_IN_PROGRESS":            true,
+	"UNAVAILABLE":                            true,
+	"UPSTREAM_ERROR":                         true,
+	"WALLET_RESOLUTION_UNAVAILABLE":          true,
 }
 
-// retryLaterCodes are typed codes whose contract says to retry the same
-// request later, whatever status they arrive with.
-var retryLaterCodes = map[string]map[string]bool{
-	// "Retry the request."; "Please try again later."; "temporarily unable".
-	claimsPackage: {"CONFLICT": true, "CLAIM_TEMPORARILY_UNAVAILABLE": true, "SERVICE_UNAVAILABLE": true},
-	// "Retry shortly."; "retry the same request."
-	alertsPackage:        {"PRICE_UNAVAILABLE": true, "SERVICE_UNAVAILABLE": true},
-	notificationsPackage: {"SERVICE_UNAVAILABLE": true},
-	// "retry later."
-	swapPackage:      {"QUOTE_UNAVAILABLE": true},
-	quickSwapPackage: {"QUOTE_UNAVAILABLE": true},
-	// "Retry later."; "retry once the status is AVAILABLE again."
-	withdrawPackage: {"ACCOUNT_SHARD_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true, "SUPPLY_UNAVAILABLE": true},
-	transferPackage: {"ACCOUNT_SHARD_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true},
-	ledgerPackage:   {"UPSTREAM_ERROR": true},
-	// "retry shortly."
-	ordersPackage: {"QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE": true, "QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE": true},
+// unavailableRefusalServices are the services whose code, answered with its
+// own unavailable status, is a refusal that changed nothing: those whose
+// codes the contract's code table gives a status (orders and triggers,
+// withdraw, internal transfers, ledger), and alerts, whose
+// SERVICE_UNAVAILABLE the contract documents as unavailable. The other
+// services' codes, auth and claims codes included, read as their mappings
+// read them.
+var unavailableRefusalServices = map[string]bool{
+	ordersPackage:   true,
+	withdrawPackage: true,
+	transferPackage: true,
+	ledgerPackage:   true,
+	alertsPackage:   true,
 }
 
-// ClassifyCode says what a reply carrying code, a typed code of the service
-// whose error details are in proto package pkg, says about the call. A typed
-// code this SDK recognises is the server's decision whatever status it
-// arrives with: an unknown outcome only when it ends in _OUTCOME_UNKNOWN or
-// is one of the generic codes above. Answered unavailable (ConnectRPC
-// unavailable, HTTP 503), it changed nothing and may be retried, unless its
-// contract says otherwise. Under any other status, it is retryable only where
-// its contract says to retry later. A code this SDK cannot name, answered
-// with a server failure, is read before this as an unknown outcome.
-func ClassifyCode(pkg, code string, unavailable bool) CodeOutcome {
+// ClassifyCode says what a reply carrying code, a code that the error enums
+// of the service whose details are in proto package pkg name, says about the
+// call, where the code alone decides it. status is the ConnectRPC code of the
+// reply (for REST, as AnswerCode names the HTTP status).
+//
+//   - A code ending in _OUTCOME_UNKNOWN, or a generic code of
+//     genericOutcomeUnknownCodes, is an unknown outcome under any status.
+//   - A code whose own contract status is unavailable, answered unavailable,
+//     changed nothing and may be retried, except ACCOUNT_ROUTING_INVALID,
+//     which the contract marks not retryable.
+//   - Claims CONFLICT answered aborted ("Retry the request.") and
+//     CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again later.") may be
+//     retried.
+//
+// Any other code, and any code under another status, reads as its service's
+// mapping reads it (CodeServiceReading).
+func ClassifyCode(pkg, code string, status connect.Code) CodeOutcome {
 	name := strings.TrimPrefix(code, "ERROR_CODE_")
 	switch {
 	case strings.HasSuffix(name, "_OUTCOME_UNKNOWN") || genericOutcomeUnknownCodes[pkg][name]:
 		return CodeOutcomeUnknown
-	case pkg == authPackage && unavailable:
-		// Auth codes answered unavailable keep their reading: a REST 503
-		// naming one proves no refusal (AUTH_TEMPORARILY_UNAVAILABLE, the
-		// one the contract says to retry, is read before this), and their
-		// ConnectRPC details are read by their own mapping.
-		return CodeOutcomeUnknown
-	case unavailable && !notRetryableWhenUnavailable[pkg][name]:
+	case status == connect.CodeUnavailable && unavailableRefusalServices[pkg] &&
+		unavailableStatusCodes[name] && name != "ACCOUNT_ROUTING_INVALID":
 		return CodeRetryLater
-	case retryLaterCodes[pkg][name]:
+	case pkg == claimsPackage && (name == "CLAIM_TEMPORARILY_UNAVAILABLE" || (name == "CONFLICT" && status == connect.CodeAborted)):
 		return CodeRetryLater
 	}
-	return CodeDefinite
+	return CodeServiceReading
 }
 
-// ClassifyRESTCode says what a REST problem code, answered with status to a
-// call of procedure, says about the call. The called service is read from
-// the procedure, so a name several services use reads as that service's own
-// code. A code the called service does not name, or a procedure of no known
-// service, reads as any service that names it could, the least certain
-// reading first: so a 503 UNAVAILABLE from a service with no such code of
-// its own, the generic echo of its status, is an unknown outcome. A code no
-// service names may be a newer outcome-unknown code: at a 5xx its meaning
-// can't be known, so it is an unknown outcome; at a 4xx it is the server's
-// refusal, unless it only echoes a status (see statusEchoCodes).
-func ClassifyRESTCode(procedure, code string, status int) CodeOutcome {
-	unavailable := status == 503
-	if pkg := ProcedurePackage(procedure); pkg != "" && namesCode(pkg, code) {
-		return ClassifyCode(pkg, code, unavailable)
+// AnswerCode is the ConnectRPC code ClassifyCode reads for an HTTP status:
+// unavailable for 503, aborted for 409, and internal for any other 5xx.
+// Any other status names none (0).
+func AnswerCode(status int) connect.Code {
+	switch {
+	case status == 503:
+		return connect.CodeUnavailable
+	case status == 409:
+		return connect.CodeAborted
+	case status >= 500:
+		return connect.CodeInternal
 	}
-	outcome, named := CodeOutcomeUnknown, false
-	for pkg := range serviceCodes {
-		if !namesCode(pkg, code) {
-			continue
-		}
-		named = true
-		classified := ClassifyCode(pkg, code, unavailable)
-		if classified == CodeOutcomeUnknown {
-			return CodeOutcomeUnknown
-		}
-		outcome = min(outcome, classified)
-	}
-	if !named {
-		if statusEchoCodes[code] || status >= 500 {
-			return CodeOutcomeUnknown
-		}
-		return ClassifyCode("", code, unavailable)
-	}
-	return outcome
+	return 0
+}
+
+// RESTCodeService resolves a REST problem code from the request path: the
+// proto package of the service procedure names (a URL path ending
+// "/package.Service/Method"), and whether that service's error enums name
+// the code. A code the service does not name, or any code of a path that
+// names no service with typed codes, is unrecognised: never read as another
+// service's code. The triggers service shares the orders service's codes.
+func RESTCodeService(procedure, code string) (pkg string, recognised bool) {
+	pkg = ProcedurePackage(procedure)
+	return pkg, pkg != "" && namesCode(pkg, code)
 }
 
 // statusEchoCodes are status names a REST problem can carry as its code
-// without naming any service's code: the generic echo of a transient or
-// failed status, which says no more than the status does.
+// without naming any service's code: the generic echo of its status, which
+// says no more than the status does.
 var statusEchoCodes = map[string]bool{
 	"UNAVAILABLE":       true,
 	"DEADLINE_EXCEEDED": true,
@@ -196,6 +200,9 @@ var statusEchoCodes = map[string]bool{
 	"UNKNOWN":           true,
 	"DATA_LOSS":         true,
 }
+
+// IsStatusEchoCode reports whether a REST problem code only echoes a status.
+func IsStatusEchoCode(code string) bool { return statusEchoCodes[code] }
 
 // namesCode reports whether one of pkg's error enums names code, with or
 // without its ERROR_CODE_ or AUTH_ prefix.
@@ -452,11 +459,8 @@ func decodeServiceDetail(detailType string, value []byte) proto.Message {
 }
 
 // IsRecognisedRESTCode reports whether the contract defines this REST problem
-// code: a REST-only code, or a code one of the published services' error
-// enums names. A mutation's unknown outcome is recognised by its suffix,
-// including one added to the contract after this SDK was generated. A code
-// in the contract's form that this SDK does not recognise is still the
-// server's decision at a 4xx (see the transport).
+// code. A mutation's unknown outcome is recognised by its suffix, including one
+// added to the contract after this SDK was generated.
 func IsRecognisedRESTCode(code string) bool {
 	if code == "" || IsPlaceholderCode(code) {
 		return false
@@ -464,12 +468,26 @@ func IsRecognisedRESTCode(code string) bool {
 	if _, ok := restOnlyCodes[code]; ok || strings.HasSuffix(code, "_OUTCOME_UNKNOWN") {
 		return true
 	}
-	for pkg := range serviceCodes {
-		if namesCode(pkg, code) {
+	for _, name := range []string{code, "ERROR_CODE_" + code} {
+		for _, enum := range []map[string]int32{orderv1.ErrorCode_value, withdrawv1.ErrorCode_value, transferv1.ErrorCode_value, ledgerrdv1.ErrorCode_value} {
+			if _, ok := enum[name]; ok {
+				return true
+			}
+		}
+	}
+	for _, name := range []string{code, "AUTH_" + code} {
+		if _, ok := authv1.AuthErrorCode_value[name]; ok {
 			return true
 		}
 	}
 	return false
+}
+
+// IsAuthCode reports whether code, with or without its AUTH_ prefix, is an
+// auth.v1 code: an authentication answer any service can give.
+func IsAuthCode(code string) bool {
+	_, ok := authv1.AuthErrorCode_value["AUTH_"+strings.TrimPrefix(code, "AUTH_")]
+	return ok
 }
 
 // OrderPermissionCodeFromREST names a REST 401 or 403 problem code as the

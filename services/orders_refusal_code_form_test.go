@@ -333,8 +333,7 @@ func belowMinimum() models.CreateOrderRequest {
 }
 
 // A server failure carrying an order code this SDK cannot name reads it as
-// every order path does, and keeps its error type and retry classification:
-// it may be a newer unknown outcome.
+// every order path does, and keeps its error type and retry classification.
 func TestCreateFailureWithAnUnknownOrderCodeNamesItAsEveryPathDoes(t *testing.T) {
 	for _, status := range []connect.Code{connect.CodeUnavailable, connect.CodeInternal} {
 		t.Run(status.String(), func(t *testing.T) {

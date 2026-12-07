@@ -1,7 +1,10 @@
 package wire
 
 import (
+	"encoding/json"
 	"errors"
+	"maps"
+	"os"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -94,10 +97,11 @@ func assertTypedOutcome(t *testing.T, err error, want typedOutcome, wantCode str
 	}
 }
 
-// A reply whose ConnectRPC detail carries a typed code under unavailable is a
-// definite server decision. Only the generic codes a service can still answer
-// after it forwarded a write are unknown outcomes, and only the codes whose
-// contract says to retry later are retryable.
+// A ConnectRPC detail answered unavailable: (a) a code whose own contract
+// status is unavailable changed nothing and may be retried, with three
+// exceptions; (c) the generic codes are unknown outcomes; every other code,
+// and every code of a newly decoded service, reads as it did before, with its
+// code kept.
 func TestTypedUnavailableCodeIsADefiniteDecision(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -105,47 +109,67 @@ func TestTypedUnavailableCodeIsADefiniteDecision(t *testing.T) {
 		want   typedOutcome
 		code   string
 	}{
-		// Generic codes still unknown on a write, until the contract splits them.
+		// (c) Generic codes with which a service can answer a write it may
+		// have applied.
 		{"orders/UPSTREAM_ERROR", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}, outcomeUnknown, "ERROR_CODE_UPSTREAM_ERROR"},
 		{"orders/UNAVAILABLE", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_UNAVAILABLE"},
+		{"orders/INTERNAL_ERROR", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR}, outcomeUnknown, "ERROR_CODE_INTERNAL_ERROR"},
 		{"withdraw/SERVICE_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_SERVICE_UNAVAILABLE"},
+		{"withdraw/INTERNAL_ERROR", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR}, outcomeUnknown, "ERROR_CODE_INTERNAL_ERROR"},
 		{"transfer/SERVICE_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_SERVICE_UNAVAILABLE"},
+		{"transfer/INTERNAL_ERROR", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR}, outcomeUnknown, "ERROR_CODE_INTERNAL_ERROR"},
+		{"claims/INTERNAL_ERROR", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR}, outcomeUnknown, "ERROR_CODE_INTERNAL_ERROR"},
 		{"swap/SERVICE_UNAVAILABLE", &swapv1.ErrorDetail{Code: swapv1.ErrorCode_SERVICE_UNAVAILABLE}, outcomeUnknown, "SERVICE_UNAVAILABLE"},
 		{"ai/SERVICE_UNAVAILABLE", &aiv1.ErrorDetail{Code: aiv1.ErrorCode_SERVICE_UNAVAILABLE}, outcomeUnknown, "SERVICE_UNAVAILABLE"},
 		{"strategies/SERVICE_UNAVAILABLE", &strategiesv1.ErrorDetail{Code: strategiesv1.ErrorCode_SERVICE_UNAVAILABLE}, outcomeUnknown, "SERVICE_UNAVAILABLE"},
 
-		// The contract says to retry later.
+		// (a) The code's own contract status is unavailable.
 		{"orders/FEE_SCHEDULE_UNAVAILABLE", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_FEE_SCHEDULE_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_FEE_SCHEDULE_UNAVAILABLE"},
 		{"orders/QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE"},
 		{"orders/QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE"},
 		{"withdraw/ACCOUNT_SHARD_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE"},
 		{"withdraw/CAPITAL_VIEW_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE"},
-		{"withdraw/SUPPLY_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_SUPPLY_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_SUPPLY_UNAVAILABLE"},
-		{"transfer/ACCOUNT_SHARD_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE"},
-		{"transfer/CAPITAL_VIEW_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE"},
-		{"ledger/UPSTREAM_ERROR", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}, definiteRetryLater, "ERROR_CODE_UPSTREAM_ERROR"},
-		{"claims/SERVICE_UNAVAILABLE", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_SERVICE_UNAVAILABLE"},
-		{"alerts/SERVICE_UNAVAILABLE", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_SERVICE_UNAVAILABLE}, definiteRetryLater, "SERVICE_UNAVAILABLE"},
-		{"alerts/PRICE_UNAVAILABLE", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_PRICE_UNAVAILABLE}, definiteRetryLater, "PRICE_UNAVAILABLE"},
-		{"notifications/SERVICE_UNAVAILABLE", &notificationsv1.ErrorDetail{Code: notificationsv1.ErrorCode_SERVICE_UNAVAILABLE}, definiteRetryLater, "SERVICE_UNAVAILABLE"},
-		{"swap/QUOTE_UNAVAILABLE", &swapv1.ErrorDetail{Code: swapv1.ErrorCode_QUOTE_UNAVAILABLE}, definiteRetryLater, "QUOTE_UNAVAILABLE"},
-		{"quickswap/QUOTE_UNAVAILABLE", &quickswapv1.ErrorDetail{Code: quickswapv1.ErrorCode_QUOTE_UNAVAILABLE}, definiteRetryLater, "QUOTE_UNAVAILABLE"},
-
-		{"claims/CLAIM_TEMPORARILY_UNAVAILABLE", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE"},
-
-		// The unavailable status says to try again later, and the typed code
-		// that nothing happened: definite and retryable.
 		{"withdraw/CHAIN_METADATA_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CHAIN_METADATA_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CHAIN_METADATA_UNAVAILABLE"},
 		{"withdraw/DESTINATION_VALIDATION_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE"},
 		{"withdraw/FEE_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_FEE_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_FEE_UNAVAILABLE"},
 		{"withdraw/STEP_UP_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_STEP_UP_UNAVAILABLE"},
+		{"withdraw/SUPPLY_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_SUPPLY_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_SUPPLY_UNAVAILABLE"},
+		{"transfer/ACCOUNT_SHARD_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE"},
+		{"transfer/CAPITAL_VIEW_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE"},
 		{"transfer/STEP_UP_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_STEP_UP_UNAVAILABLE"},
+		{"ledger/UPSTREAM_ERROR", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}, definiteRetryLater, "ERROR_CODE_UPSTREAM_ERROR"},
 		{"ledger/WALLET_RESOLUTION_UNAVAILABLE", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE"},
-		{"marketoverview/UNAVAILABLE", &marketoverviewv1.ErrorDetail{Code: marketoverviewv1.ErrorCode_ERROR_CODE_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_UNAVAILABLE"},
-		{"marketoverview/UPSTREAM_ERROR", &marketoverviewv1.ErrorDetail{Code: marketoverviewv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}, definiteRetryLater, "ERROR_CODE_UPSTREAM_ERROR"},
-		// A code number this SDK cannot name, answered unavailable, may be a
-		// newer outcome-unknown code: its meaning can't be known, so it stays
-		// an unknown outcome, the number kept for diagnosis.
+		{"alerts/SERVICE_UNAVAILABLE", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_SERVICE_UNAVAILABLE}, definiteRetryLater, "SERVICE_UNAVAILABLE"},
+		// (d) "Please try again later."
+		{"claims/CLAIM_TEMPORARILY_UNAVAILABLE", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE"},
+		// As before: a refusal answered unavailable that the SDK already
+		// read as one.
+		{"alerts/PRICE_UNAVAILABLE", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_PRICE_UNAVAILABLE}, definiteRetryLater, "PRICE_UNAVAILABLE"},
+		{"orders/ACCOUNT_ROUTING_INVALID", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ACCOUNT_ROUTING_INVALID}, definite, "ERROR_CODE_ACCOUNT_ROUTING_INVALID"},
+		{"claims/CLAIM_PAYOUT_UNAVAILABLE", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE}, definite, "ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE"},
+
+		// As before: a code whose own status is another proves nothing
+		// answered unavailable, or is the refusal it was.
+		// Claims SERVICE_UNAVAILABLE has no documented status of its own.
+		{"claims/SERVICE_UNAVAILABLE", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_SERVICE_UNAVAILABLE"},
+		{"orders/MIN_QTY", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_MIN_QTY}, outcomeUnknown, "ERROR_CODE_MIN_QTY"},
+		{"withdraw/CONFLICT", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CONFLICT}, outcomeUnknown, "ERROR_CODE_CONFLICT"},
+		{"withdraw/NOT_FOUND", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_NOT_FOUND}, outcomeUnknown, "ERROR_CODE_NOT_FOUND"},
+		{"transfer/NOT_FOUND", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_NOT_FOUND}, outcomeUnknown, "ERROR_CODE_NOT_FOUND"},
+		{"alerts/ALERT_NOT_FOUND", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_ALERT_NOT_FOUND}, definite, "ALERT_NOT_FOUND"},
+		{"orders/ORDER_SEQUENCE_EXHAUSTED", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED}, definite, "ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED"},
+
+		// (e) A newly decoded service's code reads as before, its code kept.
+		{"notifications/SERVICE_UNAVAILABLE", &notificationsv1.ErrorDetail{Code: notificationsv1.ErrorCode_SERVICE_UNAVAILABLE}, outcomeUnknown, "SERVICE_UNAVAILABLE"},
+		{"swap/QUOTE_UNAVAILABLE", &swapv1.ErrorDetail{Code: swapv1.ErrorCode_QUOTE_UNAVAILABLE}, outcomeUnknown, "QUOTE_UNAVAILABLE"},
+		{"quickswap/QUOTE_UNAVAILABLE", &quickswapv1.ErrorDetail{Code: quickswapv1.ErrorCode_QUOTE_UNAVAILABLE}, outcomeUnknown, "QUOTE_UNAVAILABLE"},
+		{"quickswap/ADDRESS_UNAVAILABLE", &quickswapv1.ErrorDetail{Code: quickswapv1.ErrorCode_ADDRESS_UNAVAILABLE}, outcomeUnknown, "ADDRESS_UNAVAILABLE"},
+		{"marketoverview/UNAVAILABLE", &marketoverviewv1.ErrorDetail{Code: marketoverviewv1.ErrorCode_ERROR_CODE_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_UNAVAILABLE"},
+		{"marketoverview/UPSTREAM_ERROR", &marketoverviewv1.ErrorDetail{Code: marketoverviewv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}, outcomeUnknown, "ERROR_CODE_UPSTREAM_ERROR"},
+
+		// A code number this SDK cannot name, answered unavailable: its
+		// meaning can't be known, so it stays an unknown outcome, the number
+		// kept for diagnosis.
 		{"orders/unknown number", &orderv1.ErrorDetail{Code: orderv1.ErrorCode(9999)}, outcomeUnknown, "UNKNOWN_ERROR_CODE(9999)"},
 		{"withdraw/unknown number", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
 		{"transfer/unknown number", &transferv1.ErrorDetail{Code: transferv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
@@ -154,16 +178,106 @@ func TestTypedUnavailableCodeIsADefiniteDecision(t *testing.T) {
 		{"strategies/unknown number", &strategiesv1.ErrorDetail{Code: strategiesv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
 		{"ai/unknown number", &aiv1.ErrorDetail{Code: aiv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
 		{"alerts/unknown number", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
-
-		// Definite, not retried: the write was applied, or the contract says
-		// retrying does not help.
-		{"quickswap/ADDRESS_UNAVAILABLE", &quickswapv1.ErrorDetail{Code: quickswapv1.ErrorCode_ADDRESS_UNAVAILABLE}, definite, "ADDRESS_UNAVAILABLE"},
-		{"claims/CLAIM_PAYOUT_UNAVAILABLE", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE}, definite, "ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE"},
-		{"orders/ACCOUNT_ROUTING_INVALID", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ACCOUNT_ROUTING_INVALID}, definite, "ERROR_CODE_ACCOUNT_ROUTING_INVALID"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			assertTypedOutcome(t, mappedWithDetail(t, connect.CodeUnavailable, tc.detail), tc.want, tc.code)
 		})
+	}
+}
+
+// Alerts codes answered unavailable keep their error type: an *APIError,
+// except SERVICE_UNAVAILABLE and PRICE_UNAVAILABLE (*ServerError) and
+// SUBACCOUNT_KEY_REFUSED (*AuthError).
+func TestAlertsCodesAnsweredUnavailableKeepTheirType(t *testing.T) {
+	for number, name := range alertsv1.ErrorCode_name {
+		if number == 0 {
+			continue
+		}
+		err := mappedWithDetail(t, connect.CodeUnavailable, &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode(number)})
+		var (
+			api    *sdkerrors.APIError
+			server *sdkerrors.ServerError
+			auth   *sdkerrors.AuthError
+		)
+		switch name {
+		case "SERVICE_UNAVAILABLE", "PRICE_UNAVAILABLE":
+			if !errors.As(err, &server) {
+				t.Fatalf("%s: %T", name, err)
+			}
+		case "SUBACCOUNT_KEY_REFUSED":
+			if !errors.As(err, &auth) {
+				t.Fatalf("%s: %T", name, err)
+			}
+		default:
+			if !errors.As(err, &api) || sdkerrors.IsRetryable(err) || sdkerrors.MutationOutcomeUnknown(err) {
+				t.Fatalf("%s: %T %+v", name, err, err)
+			}
+		}
+	}
+}
+
+// INTERNAL_ERROR ("the request failed because of an unexpected server
+// error") can't say whether a write was applied: an unknown outcome under
+// any status, in every service that defines it.
+func TestInternalErrorIsAnUnknownOutcomeUnderAnyStatus(t *testing.T) {
+	for _, status := range []connect.Code{connect.CodeInternal, connect.CodeUnavailable, connect.CodeUnknown, connect.CodeFailedPrecondition, connect.CodeAborted} {
+		for _, detail := range []proto.Message{
+			&orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR},
+			&withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR},
+			&transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR},
+			&claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_INTERNAL_ERROR},
+		} {
+			err := mappedWithDetail(t, status, detail)
+			if !sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) || typedCode(err) != "ERROR_CODE_INTERNAL_ERROR" {
+				t.Fatalf("%s %v: %T %+v", status, detail, err, err)
+			}
+		}
+	}
+}
+
+// The five order codes read as final keep that reading, under any status:
+// the contract marks each not retryable.
+func TestFinalOrderCodesStayFinal(t *testing.T) {
+	for _, code := range []orderv1.ErrorCode{
+		orderv1.ErrorCode_ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED, orderv1.ErrorCode_ERROR_CODE_TRIGGER_FIRE_LIMIT_REACHED,
+		orderv1.ErrorCode_ERROR_CODE_QUICKSWAP_CAPACITY_REACHED, orderv1.ErrorCode_ERROR_CODE_ACCOUNT_RESERVATION_LIMIT_REACHED,
+		orderv1.ErrorCode_ERROR_CODE_TRIGGER_LIMIT_EXCEEDED,
+	} {
+		for _, status := range []connect.Code{connect.CodeResourceExhausted, connect.CodeUnavailable, connect.CodeInternal} {
+			assertTypedOutcome(t, mappedWithDetail(t, status, &orderv1.ErrorDetail{Code: code}), definite, code.String())
+		}
+	}
+}
+
+// The codes read as answered with their own unavailable status are the
+// contract's: every code its table gives HTTP 503 and ConnectRPC
+// unavailable.
+func TestUnavailableStatusCodesAreTheContracts(t *testing.T) {
+	raw, err := os.ReadFile("../transport/testdata/rest_error_codes.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var table struct {
+		Codes []struct {
+			Code    string `json:"code"`
+			Status  int    `json:"status"`
+			Connect string `json:"connect"`
+		} `json:"codes"`
+	}
+	if err := json.Unmarshal(raw, &table); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{}
+	for _, entry := range table.Codes {
+		if entry.Connect == "unavailable" {
+			if entry.Status != 503 {
+				t.Fatalf("%s: unavailable at HTTP %d", entry.Code, entry.Status)
+			}
+			want[entry.Code] = true
+		}
+	}
+	if !maps.Equal(want, unavailableStatusCodes) {
+		t.Fatalf("unavailableStatusCodes = %v, want %v", unavailableStatusCodes, want)
 	}
 }
 
@@ -267,4 +381,15 @@ func TestAuthCodeAnsweredUnavailableKeepsItsReading(t *testing.T) {
 	}
 	assertTypedOutcome(t, err, definite, "AUTH_STEP_UP_PROOF_UNAVAILABLE")
 	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeUnavailable, &authv1.AuthErrorDetail{Code: authv1.AuthErrorCode_AUTH_TEMPORARILY_UNAVAILABLE}), definiteRetryLater, "AUTH_TEMPORARILY_UNAVAILABLE")
+}
+
+// Alerts SERVICE_UNAVAILABLE is definite and retryable only answered
+// unavailable, its own status; under any other status it reads as before, an
+// unknown outcome.
+func TestAlertsServiceUnavailableIsRetryableOnlyUnderItsOwnStatus(t *testing.T) {
+	detail := &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_SERVICE_UNAVAILABLE}
+	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeUnavailable, detail), definiteRetryLater, "SERVICE_UNAVAILABLE")
+	for _, status := range []connect.Code{connect.CodeInternal, connect.CodeFailedPrecondition, connect.CodeAborted} {
+		assertTypedOutcome(t, mappedWithDetail(t, status, detail), outcomeUnknown, "SERVICE_UNAVAILABLE")
+	}
 }

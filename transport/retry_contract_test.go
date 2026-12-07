@@ -66,7 +66,7 @@ func TestRetryContractCatalog(t *testing.T) {
 					body["details"] = []map[string]string{{"type": "orders.v1.ErrorDetail", "value": base64.StdEncoding.EncodeToString(data)}}
 				}
 				raw, _ := json.Marshal(body)
-				e := callMeAgainst(t, tc.Status, "application/json", string(raw), map[string]string{"Retry-After": "1.25"})
+				e := callOrdersAgainst(t, tc.Status, "application/json", string(raw), map[string]string{"Retry-After": "1.25"})
 				if tc.Retryable {
 					var rate *sdkerrors.RateLimitError
 					if !errors.As(e, &rate) || rate.RetryAfter == nil || *rate.RetryAfter != 1.25 {
@@ -111,10 +111,10 @@ func TestRetryContractUnavailableRefusal(t *testing.T) {
 				if shape == "rest502" {
 					status = 502
 				}
-				e := callMeAgainst(t, status, "application/json", string(raw))
-				// UNAVAILABLE is a generic code orders can answer after it
-				// forwarded a write: an unknown outcome on any shape, whatever
-				// the catalog's retryable says, until the contract splits it.
+				e := callOrdersAgainst(t, status, "application/json", string(raw))
+				// UNAVAILABLE is a generic code with which orders can answer
+				// a write it may have applied: an unknown outcome on any
+				// shape, although the catalog marks it retryable.
 				unknown := shape == "rest502" || tc.Code == "UNAVAILABLE"
 				if sdkerrors.IsRetryable(e) != (tc.Retryable && !unknown) || sdkerrors.MutationOutcomeUnknown(e) != unknown {
 					t.Fatalf("%T %+v retryable=%v unknown=%v", e, e, sdkerrors.IsRetryable(e), sdkerrors.MutationOutcomeUnknown(e))

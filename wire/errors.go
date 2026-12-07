@@ -273,6 +273,9 @@ func mapConnectError(err error) error {
 	// violations still name what to fix on a recognised Connect code.
 	var placeholderViolations []sdkerrors.FieldViolation
 	futureCode := ""
+	// The code of a detail that reads by the reply's status, kept on the
+	// error the status maps to.
+	surfacedCode := ""
 	for _, detail := range connectErr.Details() {
 		value, valueErr := detail.Value()
 		if valueErr != nil {
@@ -290,9 +293,7 @@ func mapConnectError(err error) error {
 			}
 			continue
 		}
-		// A code this SDK can't name, behind a server failure (unavailable
-		// included), may be a newer outcome-unknown code: its meaning can't
-		// be known, so it stands only behind a recognised refusal.
+		// A code this SDK can't name stands only behind a recognised refusal.
 		if isServerFailureCode(connectErr.Code()) && hasFutureCode(value) {
 			if futureCode == "" {
 				futureCode = futureCodeLabel(value)
@@ -350,9 +351,14 @@ func mapConnectError(err error) error {
 				return rateErr
 			}
 			code := ordercode.Name(orderDetail.GetCode())
-			// Backoff hints and unknown mutation outcomes take precedence.
-			if mapped := typedOutcomeError(ordersPackage, code, msg, connectErr.Code()); mapped != nil {
+			if mapped := typedCodeError(ordersPackage, code, msg, connectErr.Code()); mapped != nil {
 				return mapped
+			}
+			// Backoff hints and unknown mutation outcomes take precedence.
+			// Answered unavailable, a code whose own status is another proves
+			// no refusal.
+			if connectErr.Code() == connect.CodeUnavailable && !strings.HasSuffix(code, "_OUTCOME_UNKNOWN") && code != "ERROR_CODE_ACCOUNT_ROUTING_INVALID" {
+				return &sdkerrors.ServerError{Msg: msg, Code: code}
 			}
 			if len(orderDetail.GetViolations()) > 0 && !unknown {
 				violations := make([]sdkerrors.FieldViolation, 0, len(orderDetail.GetViolations()))
@@ -370,7 +376,7 @@ func mapConnectError(err error) error {
 			if isAuthLikeErrorCode(code, connectErr.Code()) {
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
-			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, LadderLevelCause: cause, Retryable: retryLater(ordersPackage, code)}
+			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, LadderLevelCause: cause}
 			if orderDetail.ExistingOrderId != nil {
 				apiErr.ExistingOrderID = codecs.FormatUint64ID(orderDetail.GetExistingOrderId())
 			}
@@ -394,13 +400,16 @@ func mapConnectError(err error) error {
 			if code == withdrawv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED.String() {
 				return rateLimitError(msg, code, nil, headerRetry)
 			}
-			if mapped := typedOutcomeError(withdrawPackage, code, msg, connectErr.Code()); mapped != nil {
+			if mapped := typedCodeError(withdrawPackage, code, msg, connectErr.Code()); mapped != nil {
 				return mapped
+			}
+			if connectErr.Code() == connect.CodeUnavailable {
+				return &sdkerrors.ServerError{Msg: msg, Code: code}
 			}
 			if isAuthLikeErrorCode(code, connectErr.Code()) {
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
-			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, FieldPath: withdrawDetail.GetFieldPath(), Retryable: retryLater(withdrawPackage, code)}
+			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, FieldPath: withdrawDetail.GetFieldPath()}
 			if floor := withdrawDetail.GetMinFloorE18(); floor != nil {
 				apiErr.MinFloorE18 = codecs.U128ToStr(floor.GetHi(), floor.GetLo())
 			}
@@ -412,27 +421,32 @@ func mapConnectError(err error) error {
 		}
 		if alertDetail, ok := value.(*alertsv1.ErrorDetail); ok {
 			code := alertDetail.GetCode().String()
+			if mapped := typedCodeError(alertsPackage, code, msg, connectErr.Code()); mapped != nil {
+				return mapped
+			}
 			switch alertDetail.GetCode() {
 			case alertsv1.ErrorCode_PRICE_UNAVAILABLE:
 				// No current price to record: nothing was created or changed.
 				return &sdkerrors.ServerError{Msg: msg, Code: code, AdmissionRefused: true}
+			case alertsv1.ErrorCode_SERVICE_UNAVAILABLE:
+				return &sdkerrors.ServerError{Msg: msg, Code: code}
 			case alertsv1.ErrorCode_SUBACCOUNT_KEY_REFUSED:
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
-			if mapped := typedOutcomeError(alertsPackage, code, msg, connectErr.Code()); mapped != nil {
-				return mapped
-			}
-			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(alertsPackage, code)}
+			return &sdkerrors.APIError{Msg: msg, Code: code}
 		}
 		if ledgerDetail, ok := value.(*ledgerrdv1.ErrorDetail); ok {
 			code := ledgerDetail.GetCode().String()
-			if mapped := typedOutcomeError(ledgerPackage, code, msg, connectErr.Code()); mapped != nil {
+			if mapped := typedCodeError(ledgerPackage, code, msg, connectErr.Code()); mapped != nil {
 				return mapped
+			}
+			if connectErr.Code() == connect.CodeUnavailable {
+				return &sdkerrors.ServerError{Msg: msg, Code: code}
 			}
 			if isAuthLikeErrorCode(code, connectErr.Code()) {
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
-			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(ledgerPackage, code)}
+			apiErr := &sdkerrors.APIError{Msg: msg, Code: code}
 			if ledgerDetail.HistoryAvailableFrom != nil {
 				from := ledgerDetail.GetHistoryAvailableFrom().AsTime()
 				apiErr.HistoryAvailableFrom = &from
@@ -444,13 +458,16 @@ func mapConnectError(err error) error {
 			if code == transferv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED.String() {
 				return rateLimitError(msg, code, nil, headerRetry)
 			}
-			if mapped := typedOutcomeError(transferPackage, code, msg, connectErr.Code()); mapped != nil {
+			if mapped := typedCodeError(transferPackage, code, msg, connectErr.Code()); mapped != nil {
 				return mapped
+			}
+			if connectErr.Code() == connect.CodeUnavailable {
+				return &sdkerrors.ServerError{Msg: msg, Code: code}
 			}
 			if isAuthLikeErrorCode(code, connectErr.Code()) {
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
-			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(transferPackage, code)}
+			return &sdkerrors.APIError{Msg: msg, Code: code}
 		}
 		if claimDetail, ok := value.(*claimsv1.ErrorDetail); ok {
 			code := claimDetail.GetCode().String()
@@ -465,33 +482,59 @@ func mapConnectError(err error) error {
 				claimsv1.ErrorCode_ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE:
 				// Answered unavailable, but the contract states the outcome:
 				// nothing is paid now (see ClaimPayoutDelayCode). A known
-				// refusal: CLAIM_TEMPORARILY_UNAVAILABLE says to try again
-				// later, CLAIM_PAYOUT_UNAVAILABLE that the claim is kept.
-				return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(claimsPackage, code)}
+				// refusal; CLAIM_TEMPORARILY_UNAVAILABLE says to try again
+				// later.
+				return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(claimsPackage, code, connectErr.Code())}
 			}
-			if mapped := typedOutcomeError(claimsPackage, code, msg, connectErr.Code()); mapped != nil {
+			if mapped := typedCodeError(claimsPackage, code, msg, connectErr.Code()); mapped != nil {
 				return mapped
+			}
+			if connectErr.Code() == connect.CodeUnavailable {
+				return &sdkerrors.ServerError{Msg: msg, Code: code}
 			}
 			if isAuthLikeErrorCode(code, connectErr.Code()) {
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
-			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(claimsPackage, code)}
+			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(claimsPackage, code, connectErr.Code())}
 		}
 		if pkg, code, ok := serviceDetailCode(value); ok {
-			// Every other published service's detail: its code is the
-			// server's decision.
-			if mapped := typedOutcomeError(pkg, code, msg, connectErr.Code()); mapped != nil {
+			// Another published service's detail: a generic code is an
+			// unknown outcome; any other reads by the reply's status, as it
+			// did before this detail was decoded, and keeps its code.
+			if mapped := typedCodeError(pkg, code, msg, connectErr.Code()); mapped != nil {
 				return mapped
 			}
-			switch connectErr.Code() {
-			case connect.CodeResourceExhausted:
-				return rateLimitError(msg, code, nil, headerRetry)
-			case connect.CodeUnauthenticated, connect.CodePermissionDenied:
-				return &sdkerrors.AuthError{Msg: msg, Code: code}
+			if surfacedCode == "" {
+				surfacedCode = code
 			}
-			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(pkg, code)}
 		}
 	}
+	mapped := mapByStatus(connectErr, msg, headerRetry, futureCode, placeholderViolations)
+	if surfacedCode != "" {
+		surfaceCode(mapped, surfacedCode)
+	}
+	return mapped
+}
+
+// surfaceCode sets code on the SDK error err is, when its type carries one.
+func surfaceCode(err error, code string) {
+	switch e := err.(type) {
+	case *sdkerrors.APIError:
+		e.Code = code
+	case *sdkerrors.ServerError:
+		e.Code = code
+	case *sdkerrors.RateLimitError:
+		e.Code = code
+	case *sdkerrors.AuthError:
+		e.Code = code
+	case *sdkerrors.ValidationError:
+		e.Code = code
+	}
+}
+
+// mapByStatus maps a ConnectRPC error that no typed detail decided, by its
+// message and its code.
+func mapByStatus(connectErr *connect.Error, msg string, headerRetry *float64, futureCode string, placeholderViolations []sdkerrors.FieldViolation) error {
 	if useragent.IsCloudflareBrowserBan(msg) {
 		return &sdkerrors.TransportError{Msg: useragent.Cloudflare1010Message()}
 	}
@@ -550,30 +593,29 @@ func mapConnectError(err error) error {
 	return &sdkerrors.APIError{Msg: msg, Code: connectErr.Code().String()}
 }
 
-// typedOutcomeError returns the error of a reply carrying code, a typed code
-// of pkg's service, when its outcome decides the error alone: a generic code
-// that may follow an applied write (an unknown outcome, whatever the status),
-// or a refusal answered unavailable that may be retried. Otherwise nil, and
-// the service's mapping decides; the error it returns is definite.
-func typedOutcomeError(pkg, code, msg string, status connect.Code) error {
-	unavailable := status == connect.CodeUnavailable
-	switch ClassifyCode(pkg, code, unavailable) {
+// typedCodeError returns the error of a reply carrying code, a code of pkg's
+// service, when the code alone decides it (see ClassifyCode): an unknown
+// outcome, or a refusal answered unavailable that may be retried. Otherwise
+// nil, and the service's mapping decides.
+func typedCodeError(pkg, code, msg string, status connect.Code) error {
+	switch ClassifyCode(pkg, code, status) {
 	case CodeOutcomeUnknown:
+		// A code ending in _OUTCOME_UNKNOWN keeps its service's mapping.
 		if !strings.HasSuffix(code, "_OUTCOME_UNKNOWN") {
 			return &sdkerrors.ServerError{Msg: msg, Code: code, OutcomeUnknown: true}
 		}
 	case CodeRetryLater:
-		if unavailable {
+		if status == connect.CodeUnavailable {
 			return &sdkerrors.ServerError{Msg: msg, Code: code, AdmissionRefused: true}
 		}
 	}
 	return nil
 }
 
-// retryLater reports whether the contract says to retry a refusal with code,
-// a typed code of pkg's service, later.
-func retryLater(pkg, code string) bool {
-	return ClassifyCode(pkg, code, false) == CodeRetryLater
+// retryLater reports whether a refusal carrying code, a code of pkg's
+// service, answered with status, may be retried later (see ClassifyCode).
+func retryLater(pkg, code string, status connect.Code) bool {
+	return ClassifyCode(pkg, code, status) == CodeRetryLater
 }
 
 // timestampWindowFromProto decodes a timestamp-skew refusal's window; nil

@@ -46,7 +46,7 @@ func TestAdmissionClassification(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				mapped := callMeAgainst(t, status, "application/json", string(raw))
+				mapped := callOrdersAgainst(t, status, "application/json", string(raw))
 				actualCode := ""
 				switch e := mapped.(type) {
 				case *sdkerrors.APIError:
@@ -151,7 +151,7 @@ func TestRESTCodeOnlyMessagesKeepDefaults(t *testing.T) {
 		{504, "ORDER_CREATE_OUTCOME_UNKNOWN", "ORDER_CREATE_OUTCOME_UNKNOWN"},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
-			err := callMeAgainst(t, tc.status, "application/problem+json", fmt.Sprintf(`{"code":%q}`, tc.code))
+			err := callOrdersAgainst(t, tc.status, "application/problem+json", fmt.Sprintf(`{"code":%q}`, tc.code))
 			if err.Error() != tc.want {
 				t.Fatalf("message=%q, want %q", err.Error(), tc.want)
 			}
