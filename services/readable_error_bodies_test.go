@@ -679,7 +679,7 @@ func TestFutureTypedCodeDoesNotTurnAServerFailureIntoARefusal(t *testing.T) {
 		for _, tc := range []struct {
 			status int
 			code   string
-		}{{500, "internal"}, {500, "unknown"}, {500, "data_loss"}, {500, "canceled"}, {504, "deadline_exceeded"}} {
+		}{{500, "internal"}, {500, "unknown"}, {500, "data_loss"}, {500, "canceled"}, {503, "unavailable"}, {504, "deadline_exceeded"}} {
 			t.Run(fmt.Sprintf("%s/%s", detailType, tc.code), func(t *testing.T) {
 				calls, err := callWithErrorBody(t, "write", tc.status, detailBody("future", detailType, futureCode, tc.code), -1)
 				var api *sdkerrors.APIError
@@ -693,24 +693,6 @@ func TestFutureTypedCodeDoesNotTurnAServerFailureIntoARefusal(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-// Answered unavailable, a typed code this SDK can't name is the server's
-// decision all the same: nothing happened, and it may be retried later.
-func TestFutureTypedCodeAnsweredUnavailableIsARetryableRefusal(t *testing.T) {
-	for _, detailType := range codedDetailTypes {
-		t.Run(detailType, func(t *testing.T) {
-			calls, err := callWithErrorBody(t, "write", 503, detailBody("future", detailType, futureCode, "unavailable"), -1)
-			var server *sdkerrors.ServerError
-			if !errors.As(err, &server) || !strings.Contains(server.Code, "999999") {
-				t.Fatalf("got %T %+v", err, err)
-			}
-			assertErrorFlags(t, err, true, false)
-			if calls != 1 {
-				t.Fatalf("calls=%d", calls)
-			}
-		})
 	}
 }
 

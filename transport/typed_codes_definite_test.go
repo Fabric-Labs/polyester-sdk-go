@@ -140,7 +140,12 @@ func TestREST503TypedCodeClassifiesAsItsServicesDetail(t *testing.T) {
 		{transferWrite, "STEP_UP_UNAVAILABLE", restRetryLater},
 		{ledgerRead, "WALLET_RESOLUTION_UNAVAILABLE", restRetryLater},
 		{claimsWrite, "CLAIM_TEMPORARILY_UNAVAILABLE", restRetryLater},
-		{ledgerRead, "A_CODE_PUBLISHED_LATER", restRetryLater},
+
+		// A code no service names may be a newer outcome-unknown code: at
+		// a 5xx its meaning can't be known, so it stays unknown.
+		{ledgerRead, "A_CODE_PUBLISHED_LATER", restUnknown},
+		{withdrawWrite, "A_WITHDRAW_CODE_PUBLISHED_LATER", restUnknown},
+		{transferWrite, "A_TRANSFER_CODE_PUBLISHED_LATER", restUnknown},
 
 		// Definite and not retried: the request was applied, or retrying
 		// does not help.
@@ -236,6 +241,21 @@ func TestRESTStatusEchoCodeStaysUnknown(t *testing.T) {
 	} {
 		if got := classifiedAs(t, problemAt(t, tc.procedure, tc.status, tc.code)); got != restUnknown {
 			t.Fatalf("%d %s at %s classifies %s", tc.status, tc.code, tc.procedure, got)
+		}
+	}
+}
+
+// Auth codes answered unavailable keep their reading: only
+// AUTH_TEMPORARILY_UNAVAILABLE is a retryable refusal, and a REST 503 naming
+// any other proves no refusal.
+func TestAuthCodeAnswered503KeepsItsReading(t *testing.T) {
+	const me = "/auth.v1.AuthService/Me"
+	if got := classifiedAs(t, problemAt(t, me, http.StatusServiceUnavailable, "AUTH_TEMPORARILY_UNAVAILABLE")); got != restRetryLater {
+		t.Fatalf("AUTH_TEMPORARILY_UNAVAILABLE classifies %s", got)
+	}
+	for _, code := range []string{"STEP_UP_PROOF_UNAVAILABLE", "SIGNATURE_INVALID"} {
+		if got := classifiedAs(t, problemAt(t, me, http.StatusServiceUnavailable, code)); got != restUnknown {
+			t.Fatalf("%s classifies %s", code, got)
 		}
 	}
 }

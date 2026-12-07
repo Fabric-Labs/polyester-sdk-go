@@ -123,16 +123,23 @@ var retryLaterCodes = map[string]map[string]bool{
 
 // ClassifyCode says what a reply carrying code, a typed code of the service
 // whose error details are in proto package pkg, says about the call. A typed
-// code is the server's decision whatever status it arrives with: an unknown
-// outcome only when it ends in _OUTCOME_UNKNOWN or is one of the generic
-// codes above. Answered unavailable (ConnectRPC unavailable, HTTP 503), it
-// changed nothing and may be retried, unless its contract says otherwise.
-// Under any other status, it is retryable only where its contract says to
-// retry later.
+// code this SDK recognises is the server's decision whatever status it
+// arrives with: an unknown outcome only when it ends in _OUTCOME_UNKNOWN or
+// is one of the generic codes above. Answered unavailable (ConnectRPC
+// unavailable, HTTP 503), it changed nothing and may be retried, unless its
+// contract says otherwise. Under any other status, it is retryable only where
+// its contract says to retry later. A code this SDK cannot name, answered
+// with a server failure, is read before this as an unknown outcome.
 func ClassifyCode(pkg, code string, unavailable bool) CodeOutcome {
 	name := strings.TrimPrefix(code, "ERROR_CODE_")
 	switch {
 	case strings.HasSuffix(name, "_OUTCOME_UNKNOWN") || genericOutcomeUnknownCodes[pkg][name]:
+		return CodeOutcomeUnknown
+	case pkg == authPackage && unavailable:
+		// Auth codes answered unavailable keep their reading: a REST 503
+		// naming one proves no refusal (AUTH_TEMPORARILY_UNAVAILABLE, the
+		// one the contract says to retry, is read before this), and their
+		// ConnectRPC details are read by their own mapping.
 		return CodeOutcomeUnknown
 	case unavailable && !notRetryableWhenUnavailable[pkg][name]:
 		return CodeRetryLater
@@ -149,8 +156,9 @@ func ClassifyCode(pkg, code string, unavailable bool) CodeOutcome {
 // service, reads as any service that names it could, the least certain
 // reading first: so a 503 UNAVAILABLE from a service with no such code of
 // its own, the generic echo of its status, is an unknown outcome. A code no
-// service names is a typed code of its own, unless it only echoes a
-// transient status (see statusEchoCodes).
+// service names may be a newer outcome-unknown code: at a 5xx its meaning
+// can't be known, so it is an unknown outcome; at a 4xx it is the server's
+// refusal, unless it only echoes a status (see statusEchoCodes).
 func ClassifyRESTCode(procedure, code string, status int) CodeOutcome {
 	unavailable := status == 503
 	if pkg := ProcedurePackage(procedure); pkg != "" && namesCode(pkg, code) {
@@ -169,7 +177,7 @@ func ClassifyRESTCode(procedure, code string, status int) CodeOutcome {
 		outcome = min(outcome, classified)
 	}
 	if !named {
-		if statusEchoCodes[code] {
+		if statusEchoCodes[code] || status >= 500 {
 			return CodeOutcomeUnknown
 		}
 		return ClassifyCode("", code, unavailable)

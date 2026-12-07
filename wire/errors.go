@@ -290,10 +290,10 @@ func mapConnectError(err error) error {
 			}
 			continue
 		}
-		// A code this SDK can't name, behind a server failure, may be a
-		// newer unknown outcome. Answered unavailable, it is the server's
-		// decision as any typed code is.
-		if isServerFailureCode(connectErr.Code()) && connectErr.Code() != connect.CodeUnavailable && hasFutureCode(value) {
+		// A code this SDK can't name, behind a server failure (unavailable
+		// included), may be a newer outcome-unknown code: its meaning can't
+		// be known, so it stands only behind a recognised refusal.
+		if isServerFailureCode(connectErr.Code()) && hasFutureCode(value) {
 			if futureCode == "" {
 				futureCode = futureCodeLabel(value)
 			}
@@ -326,10 +326,6 @@ func mapConnectError(err error) error {
 			case authv1.AuthErrorCode_AUTH_REPLAY_CAPACITY_EXHAUSTED:
 				// Valid credentials, not processed: a retryable rate refusal.
 				return rateLimitError(detailMsg, codeName, nil, headerRetry)
-			}
-			if connectErr.Code() == connect.CodeUnavailable && authDetail.GetCode() != authv1.AuthErrorCode_AUTH_TEMPORARILY_UNAVAILABLE {
-				// A typed refusal answered unavailable changed nothing.
-				return &sdkerrors.ServerError{Msg: detailMsg, Code: codeName, AdmissionRefused: true}
 			}
 			if apiKeyRefusalCodes[authDetail.GetCode()] {
 				return &sdkerrors.AuthError{Msg: detailMsg, Code: codeName}

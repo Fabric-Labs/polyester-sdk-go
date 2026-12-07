@@ -143,13 +143,17 @@ func TestTypedUnavailableCodeIsADefiniteDecision(t *testing.T) {
 		{"ledger/WALLET_RESOLUTION_UNAVAILABLE", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE"},
 		{"marketoverview/UNAVAILABLE", &marketoverviewv1.ErrorDetail{Code: marketoverviewv1.ErrorCode_ERROR_CODE_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_UNAVAILABLE"},
 		{"marketoverview/UPSTREAM_ERROR", &marketoverviewv1.ErrorDetail{Code: marketoverviewv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}, definiteRetryLater, "ERROR_CODE_UPSTREAM_ERROR"},
-		// A code number this SDK cannot name is still the server's decision.
-		{"orders/unknown number", &orderv1.ErrorDetail{Code: orderv1.ErrorCode(9999)}, definiteRetryLater, "UNKNOWN_ERROR_CODE(9999)"},
-		{"withdraw/unknown number", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode(9999)}, definiteRetryLater, "9999"},
-		{"transfer/unknown number", &transferv1.ErrorDetail{Code: transferv1.ErrorCode(9999)}, definiteRetryLater, "9999"},
-		{"ledger/unknown number", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode(9999)}, definiteRetryLater, "9999"},
-		{"claims/unknown number", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode(9999)}, definiteRetryLater, "9999"},
-		{"strategies/unknown number", &strategiesv1.ErrorDetail{Code: strategiesv1.ErrorCode(9999)}, definiteRetryLater, "9999"},
+		// A code number this SDK cannot name, answered unavailable, may be a
+		// newer outcome-unknown code: its meaning can't be known, so it stays
+		// an unknown outcome, the number kept for diagnosis.
+		{"orders/unknown number", &orderv1.ErrorDetail{Code: orderv1.ErrorCode(9999)}, outcomeUnknown, "UNKNOWN_ERROR_CODE(9999)"},
+		{"withdraw/unknown number", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
+		{"transfer/unknown number", &transferv1.ErrorDetail{Code: transferv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
+		{"ledger/unknown number", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
+		{"claims/unknown number", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
+		{"strategies/unknown number", &strategiesv1.ErrorDetail{Code: strategiesv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
+		{"ai/unknown number", &aiv1.ErrorDetail{Code: aiv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
+		{"alerts/unknown number", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode(9999)}, outcomeUnknown, "9999"},
 
 		// Definite, not retried: the write was applied, or the contract says
 		// retrying does not help.
@@ -246,10 +250,21 @@ func TestServerFailureWithoutANameableCodeStaysUnknown(t *testing.T) {
 	}
 }
 
-// An auth code answered unavailable changed nothing: definite and retryable.
-func TestAuthCodeAnsweredUnavailableIsRetryable(t *testing.T) {
-	for _, code := range []authv1.AuthErrorCode{authv1.AuthErrorCode_AUTH_TEMPORARILY_UNAVAILABLE, authv1.AuthErrorCode_AUTH_STEP_UP_PROOF_UNAVAILABLE, authv1.AuthErrorCode(9999)} {
-		err := mappedWithDetail(t, connect.CodeUnavailable, &authv1.AuthErrorDetail{Code: code})
-		assertTypedOutcome(t, err, definiteRetryLater, code.String())
+// Auth codes answered unavailable keep their type and reading: a refused API
+// key is an *errors.AuthError, any other code an *errors.APIError, and only
+// AUTH_TEMPORARILY_UNAVAILABLE is retryable.
+func TestAuthCodeAnsweredUnavailableKeepsItsReading(t *testing.T) {
+	err := mappedWithDetail(t, connect.CodeUnavailable, &authv1.AuthErrorDetail{Code: authv1.AuthErrorCode_AUTH_SIGNATURE_INVALID})
+	var auth *sdkerrors.AuthError
+	if !errors.As(err, &auth) {
+		t.Fatalf("%T %+v", err, err)
 	}
+	assertTypedOutcome(t, err, definite, "AUTH_SIGNATURE_INVALID")
+	err = mappedWithDetail(t, connect.CodeUnavailable, &authv1.AuthErrorDetail{Code: authv1.AuthErrorCode_AUTH_STEP_UP_PROOF_UNAVAILABLE})
+	var api *sdkerrors.APIError
+	if !errors.As(err, &api) {
+		t.Fatalf("%T %+v", err, err)
+	}
+	assertTypedOutcome(t, err, definite, "AUTH_STEP_UP_PROOF_UNAVAILABLE")
+	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeUnavailable, &authv1.AuthErrorDetail{Code: authv1.AuthErrorCode_AUTH_TEMPORARILY_UNAVAILABLE}), definiteRetryLater, "AUTH_TEMPORARILY_UNAVAILABLE")
 }

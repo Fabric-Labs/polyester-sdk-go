@@ -1035,11 +1035,13 @@ func (e *QueueOverflowError) Is(target error) bool { return target == ErrPolyest
 // and the same request may succeed if sent again, after RetryAfter when the
 // answer names one.
 //
-// A reply that carries a typed error code is the server's decision. It is
-// retryable when it was answered unavailable (ConnectRPC unavailable, HTTP
-// 503), which says to try again later, unless its contract says the request
-// was applied or that retrying does not help (ERROR_CODE_ACCOUNT_ROUTING_INVALID,
-// ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE, QuickSwap ADDRESS_UNAVAILABLE). Under
+// A reply that carries a typed error code this SDK recognises is the
+// server's decision. It is retryable when it was answered unavailable
+// (ConnectRPC unavailable, HTTP 503), which says to try again later, unless
+// its contract says the request was applied or that retrying does not help
+// (ERROR_CODE_ACCOUNT_ROUTING_INVALID, ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE,
+// QuickSwap ADDRESS_UNAVAILABLE), or it is an auth code, of which only
+// AUTH_TEMPORARILY_UNAVAILABLE is retryable. Under
 // any other status it is retryable only where its contract says to retry:
 // rate refusals (including replay capacity), timestamp skew, a request
 // deadline exceeded before admission, account repairing, a busy dust
@@ -1080,7 +1082,7 @@ func IsRetryable(err error) bool {
 // the error alone: on a read, nothing was written.
 //
 // A reply that carries a typed error code is the server's decision, whatever
-// its ConnectRPC or HTTP status, and its outcome is known, with two kinds of
+// its ConnectRPC or HTTP status, and its outcome is known, with three kinds of
 // exception. Every code ending in _OUTCOME_UNKNOWN is one: for example an
 // order create, cancel or modify, or a trigger create, cancel, pause, resume
 // or modify, that was sent but not confirmed in time. So are the generic
@@ -1088,7 +1090,11 @@ func IsRetryable(err error) bool {
 // contract splits them into precise codes: orders ERROR_CODE_UPSTREAM_ERROR
 // and ERROR_CODE_UNAVAILABLE, and SERVICE_UNAVAILABLE from withdraw, internal
 // transfer, swap, assistant and strategies. Send the same request or
-// idempotency key again, or read the mutation back; never a new one.
+// idempotency key again, or read the mutation back; never a new one. And so
+// is a code this SDK cannot name (an unknown enum number, or a REST code no
+// service names) answered with a server failure (ConnectRPC unavailable or
+// internal, an HTTP 5xx): it may be a newer outcome-unknown code. Under
+// aborted or at a 4xx other than 401 and 403, such a code is a refusal.
 //
 // Without a typed code the outcome is unknown: a transport failure or a
 // deadline, ConnectRPC unavailable with no code, any HTTP error

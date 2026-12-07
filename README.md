@@ -596,11 +596,11 @@ failures within their existing budgets. Creates are never automatically resent.
 
 A reply that carries one of the contract's typed error codes is the server's
 decision, whatever its Connect or HTTP status: `errors.MutationOutcomeUnknown`
-reports false for it, and it is never retried for you. That holds for a code
-this SDK version cannot name yet, an unknown enum number in a ConnectRPC detail
-or a REST problem code in the contract's form, such as a version or ID mismatch
-answered 409 or `aborted`: re-read, then decide. Only these stay unknown
-outcomes:
+reports false for it, and it is never retried for you. A code this SDK version
+cannot name yet, an unknown enum number in a ConnectRPC detail or a REST
+problem code in the contract's form, is a refusal too when it is answered
+`aborted` or with a 4xx other than 401 and 403, such as a version or ID
+mismatch answered 409: re-read, then decide. Only these stay unknown outcomes:
 
 - every code ending in `_OUTCOME_UNKNOWN`, which says so;
 - the generic codes a service can still answer after it forwarded a write,
@@ -610,11 +610,14 @@ outcomes:
   and strategies. They are unknown on any call and `errors.IsRetryable` is
   false: send the same request or idempotency key again, or read back. On a
   read nothing was written, and the SDK's own read retries still retry them;
+- a code this SDK cannot name answered with a server failure (Connect
+  `unavailable` or `internal`, any HTTP 5xx): it may be a newer outcome-unknown
+  code, so its meaning can't be known;
 - a reply with no typed code: a transport failure or deadline, a bare
   `unavailable`, a gateway problem, any 504.
 
-A typed code answered unavailable (Connect `unavailable`, REST 503) changed
-nothing, and `errors.IsRetryable` reports true: retry later, after any
+A recognised typed code answered unavailable (Connect `unavailable`, REST 503)
+changed nothing, and `errors.IsRetryable` reports true: retry later, after any
 `RetryAfter`. Examples are `FEE_SCHEDULE_UNAVAILABLE`, `POLICY_UNAVAILABLE`,
 `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE`,
 `CHAIN_METADATA_UNAVAILABLE`, `STEP_UP_UNAVAILABLE` and the alerts, claims and
@@ -622,8 +625,9 @@ notifications `SERVICE_UNAVAILABLE`. Three exceptions are definite and not
 retryable, because their contract says the request was applied or that
 retrying does not help: `ACCOUNT_ROUTING_INVALID` (the trigger was not
 admitted; contact support if it persists), `CLAIM_PAYOUT_UNAVAILABLE` (today's
-claim is kept) and QuickSwap `ADDRESS_UNAVAILABLE` (the QuickSwap is kept). A
-REST 503 problem is read as the ConnectRPC detail of the service its request
+claim is kept) and QuickSwap `ADDRESS_UNAVAILABLE` (the QuickSwap is kept).
+Auth codes keep their reading: of those only `AUTH_TEMPORARILY_UNAVAILABLE` is
+retryable. A REST 503 problem is read as the ConnectRPC detail of the service its request
 path names, so a name several services use reads as that service's code; a
 code that service does not name reads as the least certain of the services
 that do, and a bare `UNAVAILABLE` or `DEADLINE_EXCEEDED` that only echoes the
