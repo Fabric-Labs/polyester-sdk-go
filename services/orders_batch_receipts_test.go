@@ -279,7 +279,7 @@ func TestBatchCancelKeepsAnUnresolvedOrderIDEmpty(t *testing.T) {
 				Results: []*orderv1.BatchCancelResultItem{
 					{Status: orderv1.BatchCancelResultItem_ACCEPTED, OrderId: 42},
 					{Status: orderv1.BatchCancelResultItem_REJECTED, ClientOrderId: "missing", Code: "ORDER_UNKNOWN"},
-					{Status: orderv1.BatchCancelResultItem_REJECTED, OrderId: 77, Code: "ORDER_NOT_OPEN"},
+					{Status: orderv1.BatchCancelResultItem_REJECTED, OrderId: 77, Code: "ORDER_ALREADY_TERMINAL"},
 				},
 				AcceptedCount: 1,
 				RejectedCount: 2,

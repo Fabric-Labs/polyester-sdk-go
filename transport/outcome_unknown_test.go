@@ -49,7 +49,7 @@ func TestUnrecognisedREST504RemainsAmbiguousTransportFailure(t *testing.T) {
 
 func TestRESTFutureOutcomeUnknownRemainsAmbiguous(t *testing.T) {
 	// An upgraded server can send a mutation code before the SDK regenerates.
-	for _, code := range []string{"TWAP_CREATE_OUTCOME_UNKNOWN", "ERROR_CODE_TWAP_CREATE_OUTCOME_UNKNOWN"} {
+	for _, code := range []string{"UNDEFINED_EXAMPLE_OUTCOME_UNKNOWN", "ERROR_CODE_UNDEFINED_EXAMPLE_OUTCOME_UNKNOWN"} {
 		if _, known := orderv1.ErrorCode_value[code]; known {
 			t.Fatalf("fixture %q must be outside the generated enum", code)
 		}
