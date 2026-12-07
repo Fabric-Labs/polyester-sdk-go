@@ -115,7 +115,7 @@ func restProblem(status int, code string, violations, rateLimit bool) string {
 		problem["violations"] = []map[string]string{{"fieldPath": "price", "ruleId": "required", "message": "price is required"}}
 	}
 	if rateLimit {
-		problem["rateLimit"] = map[string]string{"reason": "QUOTA_EXHAUSTED", "retryAfterMs": "1500", "scope": "ACCOUNT"}
+		problem["rateLimit"] = map[string]string{"reason": "QUOTA_EXCEEDED", "retryAfterMs": "1500", "scope": "ACCOUNT"}
 	}
 	body, err := json.Marshal(problem)
 	if err != nil {

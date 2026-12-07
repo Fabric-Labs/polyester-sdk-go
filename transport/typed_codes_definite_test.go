@@ -227,8 +227,8 @@ func TestREST4xxUnrecognisedContractCodeIsADefiniteRefusal(t *testing.T) {
 		procedure, code string
 		status          int
 	}{
-		{triggersWrite, "TRIGGER_WRITE_VERSION_MISMATCH", http.StatusConflict},
-		{strategiesWrite, "BOT_PAUSE_ID_MISMATCH", http.StatusConflict},
+		{triggersWrite, "UNDEFINED_EXAMPLE_CODE", http.StatusConflict},
+		{strategiesWrite, "UNDEFINED_EXAMPLE_CODE", http.StatusConflict},
 		{quickSwapWrite, "ADDRESS_CONFLICT", http.StatusConflict},
 		{ordersWrite, "A_REFUSAL_NOT_DEFINED", http.StatusBadRequest},
 		{ordersWrite, "A_REFUSAL_NOT_DEFINED", http.StatusUnprocessableEntity},
@@ -271,7 +271,7 @@ func TestRESTClaimsConflictIsRetryable(t *testing.T) {
 
 // A 504 is an unknown outcome whatever code it carries.
 func TestREST504TypedCodeStaysUnknown(t *testing.T) {
-	for _, code := range []string{"ACCOUNT_SHARD_UNAVAILABLE", "CLAIM_TEMPORARILY_UNAVAILABLE", "TRIGGER_WRITE_VERSION_MISMATCH"} {
+	for _, code := range []string{"ACCOUNT_SHARD_UNAVAILABLE", "CLAIM_TEMPORARILY_UNAVAILABLE", "UNDEFINED_EXAMPLE_CODE"} {
 		if got := classifiedAs(t, problemAt(t, withdrawWrite, http.StatusGatewayTimeout, code)); got != restUnknown {
 			t.Fatalf("504 %s classifies %s", code, got)
 		}

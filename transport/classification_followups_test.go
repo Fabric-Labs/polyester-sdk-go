@@ -66,7 +66,7 @@ func TestAdmissionClassification(t *testing.T) {
 }
 
 func TestFutureConnectOutcomeByName(t *testing.T) {
-	for _, name := range []string{"ORDER_CREATE_OUTCOME_UNKNOWN", "ERROR_CODE_ORDER_CREATE_OUTCOME_UNKNOWN", "TWAP_CREATE_OUTCOME_UNKNOWN", "ERROR_CODE_TWAP_CREATE_OUTCOME_UNKNOWN"} {
+	for _, name := range []string{"ORDER_CREATE_OUTCOME_UNKNOWN", "ERROR_CODE_ORDER_CREATE_OUTCOME_UNKNOWN", "UNDEFINED_EXAMPLE_OUTCOME_UNKNOWN", "ERROR_CODE_UNDEFINED_EXAMPLE_OUTCOME_UNKNOWN"} {
 		expected := name
 		if name == "ORDER_CREATE_OUTCOME_UNKNOWN" {
 			expected = "ERROR_CODE_" + name
