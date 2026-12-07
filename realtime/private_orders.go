@@ -130,13 +130,19 @@ type orderStreamSub struct {
 	// orders is the live view as last applied, as the server sent it, for
 	// consumers that join later; nil before the first snapshot. Each joining
 	// consumer gets its own decode, so no consumer's edits reach another.
-	orders      map[uint64]*orderv1.Order
-	state       subState
+	orders map[uint64]*orderv1.Order
+	state  subState
+	// stale is the server's last word on whether the view is current. It
+	// outlives a resubscribe or reconnect: the new server subscription says.
 	stale       bool
 	staleReason string
 	// staleOrderIDs are the orders an order_unavailable names. Each
 	// OrderStale gets its own copy.
 	staleOrderIDs []string
+	// unavailable: the server subscription sent Unavailable, so its Ready
+	// does not make a stale view current; only Available does. Reset with
+	// every new server subscription.
+	unavailable bool
 	// ready: the server subscription reached the account's read boundary
 	// sampled at subscribe. Reset with every new server subscription.
 	ready bool
@@ -742,18 +748,14 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 		s.sub = msg.GetSub()
 		s.seq = 0
 		s.ready = false
+		s.unavailable = false
 		p.bySub[s.sub] = s
 		if s.state != subConnected {
 			s.state = subConnected
 			p.deliver(s, OrderStreamConnected{})
 		}
-		// A new subscription reports unavailable itself if its view is still behind.
-		if s.stale {
-			s.stale = false
-			s.staleReason = ""
-			s.staleOrderIDs = nil
-			p.deliver(s, OrderStale{Stale: false})
-		}
+		// A stale view stays stale until the new subscription says otherwise:
+		// it sends any Unavailable still current before its Ready.
 		return
 	case *privatewsv1.ServerMessage_SubscribeRefreshed:
 		delete(p.pending, frame.SubscribeRefreshed.GetId())
@@ -858,24 +860,32 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 			s.ready = true
 			p.deliver(s, OrderReady{})
 		}
+		// Ready without an Unavailable before it: what was stale is current.
+		if !s.unavailable {
+			p.markCurrent(s)
+		}
 	case *privatewsv1.ServerMessage_ResyncRequired:
 		// The snapshot that follows replaces the state; nothing in between is delivered.
 		s.staging = false
 		s.staged = nil
 	case *privatewsv1.ServerMessage_Unavailable:
-		// A later Unavailable replaces the earlier reason and order IDs.
-		s.stale = true
-		s.staleReason = unavailableReason(frame.Unavailable.GetReason())
-		s.staleOrderIDs = nil
+		// An Unavailable carries the full list: it replaces the earlier reason
+		// and order IDs, and one that repeats them changes nothing.
+		s.unavailable = true
+		reason := unavailableReason(frame.Unavailable.GetReason())
+		var orderIDs []string
 		for _, id := range frame.Unavailable.GetOrderIds() {
-			s.staleOrderIDs = append(s.staleOrderIDs, codecs.FormatUint64ID(id))
+			orderIDs = append(orderIDs, codecs.FormatUint64ID(id))
 		}
+		if s.stale && s.staleReason == reason && slices.Equal(s.staleOrderIDs, orderIDs) {
+			return
+		}
+		s.stale = true
+		s.staleReason = reason
+		s.staleOrderIDs = orderIDs
 		p.deliver(s, OrderStale{Stale: true, Reason: s.staleReason, OrderIDs: slices.Clone(s.staleOrderIDs)})
 	case *privatewsv1.ServerMessage_Available:
-		s.stale = false
-		s.staleReason = ""
-		s.staleOrderIDs = nil
-		p.deliver(s, OrderStale{Stale: false})
+		p.markCurrent(s)
 	case *privatewsv1.ServerMessage_SubscribeExpiring:
 		p.refresh(conn, s)
 	case *privatewsv1.ServerMessage_Unsubscribed:
@@ -884,6 +894,17 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 		s.sub = ""
 		p.resubscribe(conn, s)
 	}
+}
+
+// markCurrent clears a stale view and tells the consumers once.
+func (p *privateOrderStream) markCurrent(s *orderStreamSub) {
+	if !s.stale {
+		return
+	}
+	s.stale = false
+	s.staleReason = ""
+	s.staleOrderIDs = nil
+	p.deliver(s, OrderStale{Stale: false})
 }
 
 func unavailableReason(reason privatewsv1.UnavailableReason) string {

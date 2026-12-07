@@ -3119,6 +3119,12 @@ if err := sub.Err(); err != nil {
   not delivered, and fills stay readable from trade history. A resubscribe the
   server does not confirm within 30 s reports `OrderStreamError` and tries again
   with backoff.
+- **Stale.** `OrderStale` with `Stale` true says the view, or with reason
+  `order_unavailable` only the orders in `OrderIDs`, is behind; a later one
+  replaces it. It stays stale across a resubscribe or reconnect, and
+  `OrderStale` with `Stale` false comes only when the server says the view is
+  current: it reports the view available, or reaches `OrderReady` without
+  reporting anything unavailable first.
 - **Sharing.** One connection carries every account of the client, and
   subscriptions of the same account share one server subscription. A later
   subscription starts from the current state.
