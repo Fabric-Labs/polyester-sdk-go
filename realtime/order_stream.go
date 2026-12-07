@@ -71,15 +71,21 @@ type OrderUnit struct {
 }
 
 // OrderStale reports that the account's live view is temporarily behind
-// (Stale true, with the server's Reason such as "view_behind") or caught up
-// again (Stale false). The subscription stays open and recovers by itself.
+// (Stale true, with the server's Reason such as "view_behind") or that the
+// server says it is current (Stale false). The subscription stays open and
+// recovers by itself.
 //
 // With Reason "order_unavailable", only the orders in OrderIDs are not
 // current: their last delivered state is earlier (an order may have none yet).
 // The rest of the view is current and units keep arriving. OrderIDs is empty
 // for every other reason, which covers the whole view. A later OrderStale
-// replaces the earlier reason and IDs; Stale false means every order is
-// current again.
+// replaces the earlier reason and IDs. Each change is delivered once.
+//
+// A stale view stays stale across a resubscribe or reconnect: OrderStale with
+// Stale false comes only once the new server subscription says the view is
+// current, when it reports the view available, or reaches OrderReady without
+// reporting anything unavailable first. Until then the orders it named keep
+// their earlier state.
 type OrderStale struct {
 	Stale    bool
 	Reason   string
