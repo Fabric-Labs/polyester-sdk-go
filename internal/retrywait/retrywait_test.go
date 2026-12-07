@@ -36,3 +36,21 @@ func TestDelayReadsTheAnswersRetryAfter(t *testing.T) {
 		}
 	}
 }
+
+// AtLeast applies Delay's rule to a delay already read.
+func TestAtLeast(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		seconds *float64
+		want    time.Duration
+	}{
+		{"none", nil, 25 * time.Millisecond},
+		{"longer", seconds(2), 2 * time.Second},
+		{"shorter", seconds(0.001), 25 * time.Millisecond},
+		{"huge", seconds(math.MaxFloat64), maxWait},
+	} {
+		if got := AtLeast(25*time.Millisecond, tc.seconds); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

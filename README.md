@@ -3114,7 +3114,11 @@ if err := sub.Err(); err != nil {
   ready gets it right after its `OrderSnapshot`.
 - **Resume.** Sequence gaps, expiring connect and subscribe tokens, heartbeat
   loss (3 s) and reconnects (0.5 s doubling to 10 s, with jitter) are handled
-  for you, resuming from the last applied position. When the server cannot
+  for you, resuming from the last applied position. A server at capacity
+  slows reconnects down: a connect token or WebSocket upgrade refused with
+  `Retry-After` (such as HTTP 503, reported as `OrderStreamError`) waits at
+  least that long, up to 24 hours, and a connection closed with 1013 (try
+  again later) waits at least 1 s. When the server cannot
   resume, a new `OrderSnapshot` replaces the state; the events in between are
   not delivered, and fills stay readable from trade history. A resubscribe the
   server does not confirm within 30 s reports `OrderStreamError` and tries again

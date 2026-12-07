@@ -16,7 +16,13 @@ const maxWait = 24 * time.Hour
 // from the one place the SDK keeps it, errors.RetryAfter of the mapped error.
 // The caller gives up instead when the delay would end past its budget.
 func Delay(err error, fallback time.Duration) time.Duration {
-	seconds := sdkerrors.RetryAfter(wire.MapConnectError(err))
+	return AtLeast(fallback, sdkerrors.RetryAfter(wire.MapConnectError(err)))
+}
+
+// AtLeast returns fallback, or the delay of seconds when that is longer, at
+// most maxWait: Delay's rule for a delay already read, as a WebSocket upgrade
+// refusal's. Nil seconds, no delay asked, gives fallback.
+func AtLeast(fallback time.Duration, seconds *float64) time.Duration {
 	if seconds == nil {
 		return fallback
 	}

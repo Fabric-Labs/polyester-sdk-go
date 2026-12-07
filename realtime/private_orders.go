@@ -18,6 +18,7 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	privatewsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/privatews/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
 	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
@@ -423,6 +424,7 @@ func (p *privateOrderStream) afterFunc(d time.Duration, f func(t *sessionTimer))
 }
 
 // backoff is 0.5 s doubling to 10 s, jittered over the upper half of each step.
+// A reconnect can wait longer: see reconnectDelay.
 func (p *privateOrderStream) backoff(attempt int) time.Duration {
 	ceiling := p.cfg.timing.backoffMax
 	if attempt < 30 {
@@ -459,7 +461,7 @@ func (p *privateOrderStream) open() {
 				return
 			}
 			p.reportAll(err)
-			p.scheduleReconnect()
+			p.scheduleReconnect(reconnectDelay(p.backoff(p.reconnectAttempt), err, 0))
 			return
 		}
 		conn := &privateConn{ws: ws}
@@ -985,7 +987,7 @@ func (p *privateOrderStream) onClosed(conn *privateConn, code int, reason string
 		p.terminateAll(&sdkerrors.RealtimeError{Msg: reason, CloseCode: code})
 		return
 	}
-	p.scheduleReconnect()
+	p.scheduleReconnect(reconnectDelay(p.backoff(p.reconnectAttempt), nil, code))
 	// A close that reconnects is not an error.
 	for _, s := range p.snapshotSubs() {
 		if s.state == subConnected {
@@ -995,8 +997,27 @@ func (p *privateOrderStream) onClosed(conn *privateConn, code int, reason string
 	}
 }
 
-func (p *privateOrderStream) scheduleReconnect() {
-	delay := p.backoff(p.reconnectAttempt)
+// tryAgainLaterDelay is the least a reconnect waits after the server closed
+// the connection with 1013 (try again later), as it does to shed connections
+// at capacity: the backoff's first steps would come back sooner.
+const tryAgainLaterDelay = time.Second
+
+// reconnectDelay is how long the stream waits before connecting again after
+// backoff's step: longer when the server asked for more. An attempt refused
+// with Retry-After (errors.RetryAfter of refused), a connect token's answer
+// or the WebSocket upgrade's, waits that long, bounded as the SDK's REST
+// retries bound it; a connection closed with 1013 waits at least
+// tryAgainLaterDelay. Every other close keeps the backoff's delay.
+func reconnectDelay(backoff time.Duration, refused error, closeCode int) time.Duration {
+	if closeCode == websocket.CloseTryAgainLater {
+		backoff = max(backoff, tryAgainLaterDelay)
+	}
+	return retrywait.AtLeast(backoff, sdkerrors.RetryAfter(refused))
+}
+
+// scheduleReconnect connects again after delay, a reconnectDelay of the
+// current attempt's backoff, and counts the attempt.
+func (p *privateOrderStream) scheduleReconnect(delay time.Duration) {
 	p.reconnectAttempt++
 	p.reconnectTimer = p.afterFunc(delay, func(t *sessionTimer) {
 		if p.reconnectTimer != t {
