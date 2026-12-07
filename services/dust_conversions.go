@@ -82,7 +82,9 @@ type QuoteDustParams struct {
 	// selected balances, every one a source. When any of them does not
 	// convert, the whole quote is refused with FAILED_PRECONDITION and
 	// ERROR_CODE_DUST_NOT_ELIGIBLE, whose message names the refused asset
-	// IDs; an asset the account holds no available Trading balance of is
+	// IDs. The per-balance reasons (transfer.v1.DustNotEligibleDetail) are
+	// not exposed on *errors.APIError; read the refused IDs from the
+	// message. An asset the account holds no available Trading balance of is
 	// refused as "no_balance". A repeated ID, an ID 0 or more than 20 IDs is
 	// refused before sending (the API refuses them and deduplicates
 	// nothing).

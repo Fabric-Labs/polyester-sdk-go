@@ -276,6 +276,11 @@ func (s *OrdersService) Get(ctx context.Context, account AccountScope, key model
 }
 
 // Create places a new order.
+//
+// A market order on a symbol the exchange does not list is refused with
+// ERROR_CODE_UNKNOWN_SYMBOL before any quote code such as
+// ERROR_CODE_MARKET_PRICE_UNAVAILABLE; a disabled or halted pair likewise
+// answers ERROR_CODE_PAIR_DISABLED or ERROR_CODE_MARKET_HALTED first.
 func (s *OrdersService) Create(ctx context.Context, req models.CreateOrderRequest, account AccountScope) (models.OrderMutationResult, error) {
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.OrderMutationResult{}, err

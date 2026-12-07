@@ -112,7 +112,7 @@ func TestOrderReadsKeepTerminalTimeOriginAndMarketSlippage(t *testing.T) {
 				"terminal_ts_ns": "1700000003000000000",
 				"origin": map[string]any{
 					"scope":   "swap",
-					"swap_id": codecs.FormatUint64ID(0x7fff_ffff_ffff_fff1),
+					"swap_id": "NQm6nKp8qEx", // base58 of 0x7fff_ffff_ffff_fff1
 				},
 			},
 		},
@@ -159,7 +159,7 @@ func TestOrderOriginNamesItsSwap(t *testing.T) {
 	read := mustDecoded(decode.OrderFromProto(msg))
 	stream := mustDecoded(decode.OrdersFromProto([]*orderv1.Order{msg}))
 	for name, origin := range map[string]*models.OrderOrigin{"read": read.Origin, "stream": stream[0].Origin} {
-		if origin == nil || origin.Scope != "swap" || origin.SwapID != codecs.FormatUint64ID(42) ||
+		if origin == nil || origin.Scope != "swap" || origin.SwapID != "j" /* base58 of 42 */ ||
 			origin.TriggerType != "" || origin.TriggerID != "" || origin.ParentOrderID != "" || origin.ChildSeq != 0 {
 			t.Fatalf("%s: origin = %+v", name, origin)
 		}

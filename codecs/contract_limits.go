@@ -60,7 +60,8 @@ var (
 	// filter (Polyester Chain, zipped asset or unified asset IDs) takes.
 	_, ListAccountFlowsFilterIDsMax = contractRepeatedItems(&chainlifecyclev1.ListAccountFlowsRequest{}, "unified_asset_ids")
 	// ListFlowsFilterValuesMax is the most entries one ListFlows or
-	// ListAccountFlows kind or state filter takes, repeats included.
+	// ListAccountFlows kind or state filter takes, repeats included. It is
+	// read from one field; a test checks that all four filters share it.
 	_, ListFlowsFilterValuesMax = contractRepeatedItems(&chainlifecyclev1.ListAccountFlowsRequest{}, "flow_kinds")
 	// DustQuoteSourceAssetIDsMax is the most balances one dust quote can
 	// select (QuoteDustConversionRequest.source_asset_ids).

@@ -13,11 +13,12 @@ import "time"
 // "quantity_shortfall", "equity_unavailable", "flow_unvalued",
 // "sharpe_insufficient_days" (fewer than 14 usable daily returns),
 // "sharpe_zero_variance" (a complete sample whose daily returns are all
-// equal: show the Sharpe ratio as undefined), "closed_trade_coverage_unavailable" (order
-// history does not cover the period, so the closed-sell figures are
-// omitted) and "closed_trades_pending_publication" (the closed-sell figures
-// await their first publication); a value newer than this SDK reads
-// "unknown(N)". Products read "spot".
+// equal: show the Sharpe ratio as undefined),
+// "closed_trade_coverage_unavailable" (order history does not cover the
+// period, so the closed-sell figures are omitted) and
+// "closed_trades_pending_publication" (the closed-sell figures await their
+// first publication); a value newer than this SDK reads "unknown(N)".
+// Products read "spot".
 //
 // Closed-sell figures count completed sells: a sell order closes when it
 // fills, or on the day a partly filled one finishes or is canceled. Each
@@ -218,14 +219,14 @@ type TradingStatistics struct {
 	// MaxDrawdownPct is the largest fall in percent of the compounded return
 	// from a previous peak, at day closes.
 	MaxDrawdownPct *string `json:"max_drawdown_pct,omitempty"`
-	// Sharpe is the annualized Sharpe ratio of the trailing 30 UTC days
-	// ending at the last final close (a range leaves out the days before its
-	// start): the mean daily return over its sample standard deviation, times
-	// the square root of 365, a plain ratio. Nil below 14 usable daily
-	// returns (notice "sharpe_insufficient_days"), when a complete sample's
-	// returns do not vary (notice "sharpe_zero_variance": the ratio is
-	// undefined), when equity or flow is not available, and for "today". A fixed
-	// 7-day window can therefore use up to 30 returns.
+	// Sharpe is the annualized Sharpe ratio of the trailing 30 UTC days ending
+	// at the last final close (a range leaves out the days before its start):
+	// the mean daily return over its sample standard deviation, times the
+	// square root of 365, a plain ratio. Nil below 14 usable daily returns
+	// (notice "sharpe_insufficient_days"), when a complete sample's returns do
+	// not vary (notice "sharpe_zero_variance": the ratio is undefined), when
+	// equity or flow is not available, and for "today". A fixed 7-day window
+	// can therefore use up to 30 returns.
 	Sharpe *string `json:"sharpe,omitempty"`
 	// SharpeDays counts the usable daily returns of Sharpe's sample, 0 to 30:
 	// a funded day with a zero return counts, days before the first funding

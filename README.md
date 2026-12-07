@@ -1273,13 +1273,14 @@ sub-account it owns, and a sub-account key its own sub-account.
   (notice `sharpe_zero_variance`, an undefined ratio); a range leaves out the
   days before its start.
 - `ListDaily` returns one page of days, oldest first, every day of the range
-  through the current UTC day included (later days are not listed), with each day's equity at its start and end, its net deposits
-  and withdrawals, its completed sells and win rate, and its drawdown and
-  Sharpe ratio at its close, and the page's `AsOf` and `ClosedTradesAsOf`.
-  `AllDaily` iterates the days of every page and yields the days only: it
-  does not pass on a page's `AsOf` or `ClosedTradesAsOf`, which can change
-  between pages. To show how fresh the figures are, page with `ListDaily`
-  (`NextPageToken`) and read each page's timestamps.
+  through the current UTC day included (later days are not listed), with each
+  day's equity at its start and end, its net deposits and withdrawals, its
+  completed sells and win rate, and its drawdown and Sharpe ratio at its close,
+  and the page's `AsOf` and `ClosedTradesAsOf`. `AllDaily` iterates the days of
+  every page and yields the days only: it does not pass on a page's `AsOf` or
+  `ClosedTradesAsOf`, which can change between pages. To show how fresh the
+  figures are, page with `ListDaily` (`NextPageToken`) and read each page's
+  timestamps.
 
 Completed sells count a sell when its order closes: when it fills, or on the
 day a partly filled one finishes or is canceled. `ClosedTradeCount` counts
@@ -2555,16 +2556,18 @@ A selected balance is judged as without a selection, except that a balance
 listed `source_limit` can be selected. When any selected balance does not
 convert, the whole quote is refused with `ERROR_CODE_DUST_NOT_ELIGIBLE`, whose
 message names the refused asset IDs; `no_balance` means the account holds none
-of a selected asset. A quote is valid for 30 seconds and reserves nothing. `Convert`
-answers `completed`, or `processing` when the outcome is not known yet; retrying
-it with the same idempotency key returns the same conversion. `ListBalances`
-needs `READ_BALANCES`; `Quote`, `Convert`, `Get`, `List` and `All` need
-`CONVERT_DUST` on an API key's policy (and on a sub-account's policy). The
-refusals `ERROR_CODE_DUST_QUOTE_EXPIRED`, `DUST_PRICE_MOVED`,
-`DUST_BALANCE_CHANGED`, `DUST_NOT_ELIGIBLE`, `DUST_TARGET_UNAVAILABLE` and
-`DUST_CONVERSION_FAILED` mean quote again; `DUST_WINDOW_ACTIVE` (one conversion
-every 6 hours) and `DUST_DAILY_LIMIT` mean try much later and are not
-retryable; `DUST_BUSY` is retryable shortly.
+of a selected asset. The per-balance reasons
+(`transfer.v1.DustNotEligibleDetail`) are not exposed on `*errors.APIError`;
+read the refused IDs from the message. A quote is valid for 30 seconds and
+reserves nothing. `Convert` answers `completed`, or `processing` when the
+outcome is not known yet; retrying it with the same idempotency key returns the
+same conversion. `ListBalances` needs `READ_BALANCES`; `Quote`, `Convert`,
+`Get`, `List` and `All` need `CONVERT_DUST` on an API key's policy (and on a
+sub-account's policy). The refusals `ERROR_CODE_DUST_QUOTE_EXPIRED`,
+`DUST_PRICE_MOVED`, `DUST_BALANCE_CHANGED`, `DUST_NOT_ELIGIBLE`,
+`DUST_TARGET_UNAVAILABLE` and `DUST_CONVERSION_FAILED` mean quote again;
+`DUST_WINDOW_ACTIVE` (one conversion every 6 hours) and `DUST_DAILY_LIMIT` mean
+try much later and are not retryable; `DUST_BUSY` is retryable shortly.
 
 ## Batch internal transfers
 
