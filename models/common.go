@@ -71,7 +71,9 @@ type CreateOrderRequest struct {
 	// legs that arm after the order fills.
 	AttachedRisk *AttachedRiskInput `json:"attached_risk,omitempty"`
 	// MarketClientRefPrice is the client-supplied reference price for MARKET
-	// orders. Rejected on limit orders.
+	// orders. Rejected on limit orders. When set it must be positive: a zero
+	// or negative price is refused with ERROR_CODE_BAD_PRICE before sending.
+	// Leave it nil for the server to price the order.
 	MarketClientRefPrice *PriceInput `json:"market_client_ref_price,omitempty"`
 	// FeeAsset selects the fee asset: "quote" (default) or "base". Base fees
 	// are valid only for BUY orders.
