@@ -103,7 +103,7 @@ func sendMarketOrders(t *testing.T, method string, items ...models.CreateOrderRe
 // The contract's MarketIoc.client_ref_price_ticks has no presence, so an
 // explicit 0 cannot be sent: on the wire it reads as omitted, and the server
 // would price the order itself. An explicit zero or negative reference price
-// is refused before sending, with the code the server refuses it with.
+// is refused before sending, with ERROR_CODE_BAD_PRICE.
 func TestMarketOrderRefusesANonPositiveClientRefPriceBeforeSending(t *testing.T) {
 	inputs := map[string]models.PriceInput{
 		"decimal 0":     models.PriceFromDecimal("0"),
