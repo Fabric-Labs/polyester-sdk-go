@@ -371,11 +371,11 @@ func marketClientRefPriceTicks(in models.PriceInput, symbol string) (int64, erro
 	notPositive := &errors.ValidationError{Msg: field + " must be positive", Code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE.String()}
 	if dec, ok := in.Decimal(); ok {
 		// The strict decimal grammar has no sign: name a negative number
-		// as such rather than as malformed.
-		if magnitude, negative := strings.CutPrefix(strings.TrimSpace(dec), "-"); negative {
-			if _, err := ParsePriceTicks(magnitude, field); err == nil {
-				return 0, notPositive
-			}
+		// as such rather than as malformed, whatever its scale or size.
+		// Only a minus sign directly followed by a well-formed decimal is a
+		// number; "- 1" or "-.5" stays malformed.
+		if magnitude, negative := strings.CutPrefix(strings.TrimSpace(dec), "-"); negative && strictDecimal.MatchString(magnitude) {
+			return 0, notPositive
 		}
 	}
 	ticks, err := ResolvePriceTicks(in, field, symbol)

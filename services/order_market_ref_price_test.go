@@ -112,6 +112,10 @@ func TestMarketOrderRefusesANonPositiveClientRefPriceBeforeSending(t *testing.T)
 		"ticks 0":       models.PriceFromTicksInt(0),
 		"decimal -1":    models.PriceFromDecimal("-1"),
 		"decimal -1e-9": models.PriceFromDecimal("-0.000000001"),
+		// Finer than a tick and beyond int64: still a negative number.
+		"decimal -1e-10": models.PriceFromDecimal("-0.0000000001"),
+		"decimal -1e20":  models.PriceFromDecimal("-99999999999999999999"),
+		"decimal ' -1 '": models.PriceFromDecimal(" -1 "),
 	}
 	for name, ref := range inputs {
 		for _, side := range []string{"buy", "sell"} {
