@@ -362,8 +362,8 @@ func orderPegToProto(peg models.OrderPeg, orderType string, baseSized, hasAttach
 }
 
 // marketClientRefPriceTicks resolves an explicit market client reference
-// price, refusing it with ERROR_CODE_BAD_PRICE, as the server does, unless it
-// is positive. MarketIoc.client_ref_price_ticks has no presence, so a 0 would
+// price, refusing it before sending with ERROR_CODE_BAD_PRICE unless it is
+// positive. MarketIoc.client_ref_price_ticks has no presence, so a 0 would
 // reach the server as no reference price at all and the order would be
 // priced as if the caller had omitted it.
 func marketClientRefPriceTicks(in models.PriceInput, symbol string) (int64, error) {
