@@ -237,7 +237,7 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 		}
 		market := &orderv1.MarketIoc{}
 		if req.MarketClientRefPrice != nil && req.MarketClientRefPrice.IsSet() {
-			ticks, err := ResolvePriceTicks(*req.MarketClientRefPrice, "market_client_ref_price", symbol)
+			ticks, err := marketClientRefPriceTicks(*req.MarketClientRefPrice, symbol)
 			if err != nil {
 				return nil, err
 			}
@@ -359,6 +359,33 @@ func orderPegToProto(peg models.OrderPeg, orderType string, baseSized, hasAttach
 		return nil, &errors.ValidationError{Msg: "peg is not valid with attached_risk"}
 	}
 	return &orderv1.StaticPeg{Reference: reference, OffsetIncrements: peg.OffsetIncrements}, nil
+}
+
+// marketClientRefPriceTicks resolves an explicit market client reference
+// price, refusing it with ERROR_CODE_BAD_PRICE, as the server does, unless it
+// is positive. MarketIoc.client_ref_price_ticks has no presence, so a 0 would
+// reach the server as no reference price at all and the order would be
+// priced as if the caller had omitted it.
+func marketClientRefPriceTicks(in models.PriceInput, symbol string) (int64, error) {
+	const field = "market_client_ref_price"
+	notPositive := &errors.ValidationError{Msg: field + " must be positive", Code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE.String()}
+	if dec, ok := in.Decimal(); ok {
+		// The strict decimal grammar has no sign: name a negative number
+		// as such rather than as malformed.
+		if magnitude, negative := strings.CutPrefix(strings.TrimSpace(dec), "-"); negative {
+			if _, err := ParsePriceTicks(magnitude, field); err == nil {
+				return 0, notPositive
+			}
+		}
+	}
+	ticks, err := ResolvePriceTicks(in, field, symbol)
+	if err != nil {
+		return 0, err
+	}
+	if ticks <= 0 {
+		return 0, notPositive
+	}
+	return ticks, nil
 }
 
 func applyMarketMaxSlippage(market *orderv1.MarketIoc, side orderv1.Side, ticks *int64, bps *int32) error {
