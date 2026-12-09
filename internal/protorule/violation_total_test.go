@@ -52,7 +52,8 @@ func pathsOf(desc protoreflect.MessageDescriptor) []string {
 	for i := range oneofs.Len() {
 		paths = append(paths, string(oneofs.Get(i).Name()))
 	}
-	return paths
+	// Malformed segments: a closing bracket without its opening one.
+	return append(paths, "x]", "]", "x]].y", "[0]")
 }
 
 // Violation answers every rule name on every path of every message the SDK

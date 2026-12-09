@@ -27,16 +27,20 @@ import (
 // message itself. rule names the broken rule as protovalidate does:
 //
 //   - a string or bytes rule ("string.max_len", "bytes.min_len", ...);
-//   - a numeric bound ("uint32.gt"): the rule ID returned is the one
-//     protovalidate composes from all the field's bounds, such as
+//   - a numeric bound ("uint32.gt"), named exactly as the field carries it
+//     ("uint32.gte" names none on a field with gt): the rule ID returned is
+//     the one protovalidate composes from all the field's bounds, such as
 //     "uint32.gt_lte" for a field that also has an upper bound;
+//   - a timestamp's "timestamp.gt_now" or "timestamp.lt_now", a rule of its
+//     own ("must be greater than now", "must be less than now");
 //   - "repeated.min_items", "repeated.max_items" or "repeated.unique";
 //   - "required", on a field or on a oneof named by path;
 //   - "enum.defined_only";
 //   - "message.oneof", on the message's oneof rule (an empty path);
 //   - the ID of a custom CEL rule on the field or on the message.
 //
-// ok is false when the field at path has no such rule.
+// ok is false when the field at path has no such rule, and when path is
+// malformed, such as a segment "x]".
 func Violation(msg proto.Message, path, rule string) (ruleID, message string, ok bool) {
 	desc := msg.ProtoReflect().Descriptor()
 	if path == "" {
@@ -44,9 +48,9 @@ func Violation(msg proto.Message, path, rule string) (ruleID, message string, ok
 	}
 	segments := strings.Split(path, ".")
 	for i, segment := range segments {
-		name, indexed := strings.CutSuffix(segment, "]")
-		if indexed {
-			name = name[:strings.LastIndexByte(name, '[')]
+		name, indexed, valid := parseSegment(segment)
+		if !valid {
+			return "", "", false
 		}
 		field := desc.Fields().ByName(protoreflect.Name(name))
 		last := i == len(segments)-1
@@ -81,6 +85,20 @@ func Violation(msg proto.Message, path, rule string) (ruleID, message string, ok
 		desc = field.Message()
 	}
 	return "", "", false
+}
+
+// parseSegment reads a path segment: a field's name, or an item of it,
+// "name[i]". A segment that closes a bracket it never opened is not one.
+func parseSegment(segment string) (name string, indexed, valid bool) {
+	name, indexed = strings.CutSuffix(segment, "]")
+	if !indexed {
+		return name, false, true
+	}
+	open := strings.LastIndexByte(name, '[')
+	if open < 0 {
+		return "", false, false
+	}
+	return name[:open], true, true
 }
 
 func fieldRules(field protoreflect.FieldDescriptor) *validate.FieldRules {
@@ -199,13 +217,33 @@ func numericViolation(rules *validate.FieldRules, rule string) (string, string, 
 	lower := numeric.WhichOneof(greaterThan)
 	upper := numeric.WhichOneof(lessThan)
 	// The bound rule names is the one that fails first: the lower bound of
-	// gt/gte, the upper of lt/lte.
+	// gt/gte, the upper of lt/lte. It is named exactly: a rule the field does
+	// not carry, such as gte on a field with gt, names no violation.
 	wanted := lower
 	if strings.HasPrefix(bound, "lt") {
 		wanted = upper
 	}
-	if wanted == nil || !strings.HasPrefix(bound, string(wanted.Name())) {
+	if wanted == nil || bound != string(wanted.Name()) {
 		return "", "", false
+	}
+	// A timestamp's gt_now and lt_now, though in the same oneofs as its
+	// bounds, are rules of their own (the predefined CEL rules
+	// timestamp.gt_now and timestamp.lt_now), never joined with the other
+	// side's bound, and that bound is never joined with them.
+	if wanted.Kind() == protoreflect.BoolKind {
+		if !numeric.Get(wanted).Bool() {
+			return "", "", false
+		}
+		if wanted == lower {
+			return typeName + "." + bound, "must be greater than now", true
+		}
+		return typeName + "." + bound, "must be less than now", true
+	}
+	if lower != nil && lower.Kind() == protoreflect.BoolKind {
+		lower = nil
+	}
+	if upper != nil && upper.Kind() == protoreflect.BoolKind {
+		upper = nil
 	}
 	switch {
 	case upper == nil:
@@ -380,9 +418,9 @@ func stringRulesAt(msg proto.Message, path string) (*validate.StringRules, bool)
 	desc := msg.ProtoReflect().Descriptor()
 	segments := strings.Split(path, ".")
 	for i, segment := range segments {
-		name, indexed := strings.CutSuffix(segment, "]")
-		if indexed {
-			name = name[:strings.LastIndexByte(name, '[')]
+		name, indexed, valid := parseSegment(segment)
+		if !valid {
+			return nil, false
 		}
 		field := desc.Fields().ByName(protoreflect.Name(name))
 		if field == nil {
@@ -463,9 +501,9 @@ func LookupString(packages []string, path, value string) (ruleID, message string
 func hasPath(desc protoreflect.MessageDescriptor, path string) bool {
 	segments := strings.Split(path, ".")
 	for i, segment := range segments {
-		name, indexed := strings.CutSuffix(segment, "]")
-		if indexed {
-			name = name[:strings.LastIndexByte(name, '[')]
+		name, indexed, valid := parseSegment(segment)
+		if !valid {
+			return false
 		}
 		field := desc.Fields().ByName(protoreflect.Name(name))
 		last := i == len(segments)-1

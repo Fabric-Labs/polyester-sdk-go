@@ -2,8 +2,15 @@ package protorule
 
 import (
 	"testing"
+	"time"
 
+	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/reflect/protoregistry"
+	"google.golang.org/protobuf/types/descriptorpb"
+	"google.golang.org/protobuf/types/dynamicpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	chainwithdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
@@ -61,6 +68,11 @@ func TestViolationOfAnAbsentRuleIsNone(t *testing.T) {
 		{&orderv1.ModifyOrderRequest{}, "no_such_field", "required"},
 		{&orderv1.ModifyOrderRequest{}, "symbol_id", "uint32.lt"},
 		{&orderv1.ModifyOrderRequest{}, "symbol_id", "int64.gt"},
+		// symbol_id > 0 has gt, not gte: a bound is named exactly, never
+		// by a prefix of another.
+		{&orderv1.ModifyOrderRequest{}, "symbol_id", "uint32.gte"},
+		{&orderv1.ModifyOrderRequest{}, "symbol_id", "uint32.gt_lte"},
+		{&triggersv1.CreateTriggerRequest{}, "trigger.ladder.levels", "int32.lt"},
 		{&orderv1.ModifyOrderRequest{}, "", "no_such_rule"},
 	} {
 		if ruleID, text, ok := Violation(tc.msg, tc.path, tc.rule); ok {
@@ -138,6 +150,93 @@ func TestLookupNeverLendsARuleToARequestWithoutIt(t *testing.T) {
 	} {
 		if ruleID, text, ok := Lookup(tc.packages, tc.path, tc.rule); ok {
 			t.Errorf("%s %s = (%q, %q), yet %s has %s without the rule", tc.path, tc.rule, ruleID, text, tc.without, tc.path)
+		}
+	}
+}
+
+// timestampField is a message whose field "at", a timestamp, carries rules.
+func timestampField(t *testing.T, name string, rules *validate.TimestampRules) proto.Message {
+	t.Helper()
+	field := &validate.FieldRules{}
+	field.SetTimestamp(rules)
+	options := &descriptorpb.FieldOptions{}
+	proto.SetExtension(options, validate.E_Field, field)
+	file, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
+		Name:       proto.String("protorule_test/" + name + ".proto"),
+		Package:    proto.String("protorule_test"),
+		Dependency: []string{"google/protobuf/timestamp.proto", "buf/validate/validate.proto"},
+		Syntax:     proto.String("proto3"),
+		MessageType: []*descriptorpb.DescriptorProto{{
+			Name: proto.String(name),
+			Field: []*descriptorpb.FieldDescriptorProto{{
+				Name:     proto.String("at"),
+				Number:   proto.Int32(1),
+				Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+				Type:     descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(),
+				TypeName: proto.String(".google.protobuf.Timestamp"),
+				Options:  options,
+			}},
+		}},
+	}, protoregistry.GlobalFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dynamicpb.NewMessage(file.Messages().Get(0))
+}
+
+// A timestamp's gt_now and lt_now are rules of their own, as
+// protovalidate's predefined CEL rules report them: "must be greater than
+// now" and "must be less than now", never a bound of "true", and never
+// joined with the other side's bound.
+func TestTimestampNowRulesAreTheirOwn(t *testing.T) {
+	gtNow := &validate.TimestampRules{}
+	gtNow.SetGtNow(true)
+	ltNow := &validate.TimestampRules{}
+	ltNow.SetLtNow(true)
+	gtNowAndLt := &validate.TimestampRules{}
+	gtNowAndLt.SetGtNow(true)
+	gtNowAndLt.SetLt(timestamppb.New(time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)))
+	for _, tc := range []struct {
+		name         string
+		rules        *validate.TimestampRules
+		rule         string
+		ruleID, text string
+	}{
+		{"AtGtNow", gtNow, "timestamp.gt_now", "timestamp.gt_now", "must be greater than now"},
+		{"AtLtNow", ltNow, "timestamp.lt_now", "timestamp.lt_now", "must be less than now"},
+		{"AtGtNowAndLt", gtNowAndLt, "timestamp.gt_now", "timestamp.gt_now", "must be greater than now"},
+	} {
+		ruleID, text, ok := Violation(timestampField(t, tc.name, tc.rules), "at", tc.rule)
+		if !ok || ruleID != tc.ruleID || text != tc.text {
+			t.Errorf("%s %s = (%q, %q, %v), want (%q, %q)", tc.name, tc.rule, ruleID, text, ok, tc.ruleID, tc.text)
+		}
+	}
+	// lt alone, beside gt_now: its own rule ID, not one joined with gt_now.
+	if ruleID, _, ok := Violation(timestampField(t, "AtGtNowLt", gtNowAndLt), "at", "timestamp.lt"); !ok || ruleID != "timestamp.lt" {
+		t.Errorf("timestamp.lt beside gt_now = (%q, %v), want timestamp.lt", ruleID, ok)
+	}
+	// A now rule the field does not carry names none.
+	if ruleID, text, ok := Violation(timestampField(t, "AtGtNowOnly", gtNow), "at", "timestamp.lt_now"); ok {
+		t.Errorf("timestamp.lt_now on a gt_now field = (%q, %q), want none", ruleID, text)
+	}
+}
+
+// A path segment that is not a field name or an indexed field name, such as
+// "x]", names nothing: never a panic.
+func TestMalformedPathsNameNothing(t *testing.T) {
+	orders := []string{"orders.v1", "triggers.v1"}
+	for _, path := range []string{"x]", "]", "symbol_ids]", "items]", "items[0]]", "trigger.levels]", "request_id]"} {
+		if ruleID, text, ok := Violation(&orderv1.ModifyOrderRequest{}, path, "required"); ok {
+			t.Errorf("Violation %q = (%q, %q), want none", path, ruleID, text)
+		}
+		if ruleID, text, ok := StringViolation(&orderv1.ModifyOrderRequest{}, path, "a b"); ok {
+			t.Errorf("StringViolation %q = (%q, %q), want none", path, ruleID, text)
+		}
+		if ruleID, text, ok := Lookup(orders, path, "repeated.max_items"); ok {
+			t.Errorf("Lookup %q = (%q, %q), want none", path, ruleID, text)
+		}
+		if ruleID, text, ok := LookupString(orders, path, "a b"); ok {
+			t.Errorf("LookupString %q = (%q, %q), want none", path, ruleID, text)
 		}
 	}
 }
