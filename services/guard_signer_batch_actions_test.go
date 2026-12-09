@@ -218,3 +218,22 @@ func TestSignProtectedActionRefusesAnUnknownLabelBeforeSending(t *testing.T) {
 		t.Fatalf("refusal = %+v", validation)
 	}
 }
+
+// A single action that names no action (empty, blank or the unspecified
+// value) is sent as PROTECTED_ACTION_UNSPECIFIED, which the API's request
+// validation refuses as required on action: refused before sending alike.
+func TestSignProtectedActionRefusesNoActionByTheContractRequired(t *testing.T) {
+	for _, label := range []string{"", "  ", "unspecified", "PROTECTED_ACTION_UNSPECIFIED"} {
+		t.Run(fmt.Sprintf("%q", label), func(t *testing.T) {
+			factory, captures := scopeCaptureFactory(t)
+			guard := NewGuardSignerService(factory, nil)
+			_, err := guard.SignProtectedAction(context.Background(), label, nil, nil, nil, nil, nil, nil)
+			requireRefusedBeforeTransport(t, err, captures)
+			var validation *sdkerrors.ValidationError
+			stderrors.As(err, &validation)
+			requireGuardReading(t,
+				guardReading{Msg: validation.Msg, Code: validation.Code, Violations: validation.Violations},
+				contractRefusal("action is required", "action", "required", "value is required"))
+		})
+	}
+}
