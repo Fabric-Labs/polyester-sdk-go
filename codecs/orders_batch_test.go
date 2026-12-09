@@ -1,10 +1,8 @@
 package codecs
 
 import (
-	"errors"
 	"testing"
 
-	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
@@ -66,7 +64,9 @@ func TestBatchCreateGeneratesRequestIDAndAllowsOmittedItemClientOrderID(t *testi
 	}
 }
 
-func TestBatchCreateRejectsDuplicateNonEmptyClientOrderIDs(t *testing.T) {
+// Two items with one client order ID are both sent: the API rejects the later
+// one alone. Omitted, empty and distinct IDs go as before.
+func TestBatchCreateSendsDuplicateNonEmptyClientOrderIDs(t *testing.T) {
 	symbol := "BTC-USD"
 	sid := uint32(1)
 	tif := "gtc"
@@ -79,13 +79,12 @@ func TestBatchCreateRejectsDuplicateNonEmptyClientOrderIDs(t *testing.T) {
 	}
 
 	duplicate := "duplicate-id"
-	_, err := BatchCreateOrdersToProto(
+	batch, err := BatchCreateOrdersToProto(
 		[]models.CreateOrderRequest{order(&duplicate), order(&duplicate)},
 		nil, nil, 8, 6,
 	)
-	var validationErr *sdkerrors.ValidationError
-	if !errors.As(err, &validationErr) {
-		t.Fatalf("duplicate non-empty client_order_id: want ValidationError, got %T: %v", err, err)
+	if err != nil || len(batch.GetItems()) != 2 || batch.GetItems()[1].GetClientOrderId() != duplicate {
+		t.Fatalf("duplicate non-empty client_order_id = %v, %v; want both items sent", batch, err)
 	}
 
 	empty := ""

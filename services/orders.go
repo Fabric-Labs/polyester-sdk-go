@@ -720,6 +720,18 @@ func (s *OrdersService) CancelAllAfterWith(ctx context.Context, account AccountS
 // RejectedCount total them. There is no option to make a batch
 // all-or-nothing.
 //
+// An item's own mistake that the API answers on the item, such as a missing
+// side, a quantity of 0, a GTD expiry out of range, an attached risk or a
+// client order ID the API refuses, or a client order ID an earlier item
+// uses, is sent: Results carries the API's rejection of that item, with its
+// Code and, when the API names a field, its violation at order.<field>; a
+// refusal such as a duplicate client order ID names none, so check
+// Violations is non-empty before reading it. Only what can't reach the API as
+// an item (an item sub-account, an unknown label, two sizes, a malformed
+// decimal or one finer than its scale, a field the item's execution has no
+// slot for, an unknown symbol) refuses the whole batch before sending, with
+// an error naming the item. See codecs.BatchCreateOrdersToProto.
+//
 // requestID is the batch's idempotency key; the SDK generates a
 // batch-create-* one when it is nil.
 func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, items []models.CreateOrderRequest, subAccountID *string, symbol *string, requestID *string) (models.BatchCreateOrdersResult, error) {
@@ -740,6 +752,12 @@ func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, i
 		item := &resolvedItems[i]
 		// An item's refusal names the item.
 		at := fmt.Sprintf("items[%d]", i)
+		if namesNoMarket(*item) {
+			// symbol_id 0 is the API's to answer on the item. With no market
+			// there is no scale: only a quantity given scaled can be sent.
+			itemScales[i] = codecs.OrderScales{Base: -1, Quote: -1}
+			continue
+		}
 		if err := resolveOrderSymbolID(s.catalogs, item, symbol, "orders.batch_create"); err != nil {
 			return models.BatchCreateOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), atItem(at, err))
 		}
@@ -765,7 +783,7 @@ func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, i
 		// Results come in request order: scale each resolved quantity as
 		// Create does, with its own item's pair.
 		for i := range result.Results {
-			if qty := result.Results[i].ResolvedBaseQty; qty != nil {
+			if qty := result.Results[i].ResolvedBaseQty; qty != nil && itemScales[i].Base >= 0 {
 				scaled := qty.WithScale(itemScales[i].Base).WithSymbolID(*resolvedItems[i].SymbolID)
 				result.Results[i].ResolvedBaseQty = &scaled
 			}
@@ -1210,6 +1228,12 @@ func sumTradeQty(trades []models.UserTrade) int64 {
 		sum += trade.Qty.Scaled()
 	}
 	return sum
+}
+
+// namesNoMarket reports whether a batch create item names symbol_id 0 and no
+// symbol: an item the API rejects on its own.
+func namesNoMarket(req models.CreateOrderRequest) bool {
+	return req.SymbolID != nil && *req.SymbolID == 0 && (req.Symbol == nil || strings.TrimSpace(*req.Symbol) == "")
 }
 
 func resolveOrderSymbolID(c *catalogs.Manager, req *models.CreateOrderRequest, fallback *string, label string) error {

@@ -13,9 +13,20 @@ import (
 // wire used by order create, modify, and batch replace. A nil input encodes
 // to nil. fieldName prefixes validation messages.
 func RiskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string) (*orderv1.RiskPolicy, error) {
+	return riskPolicyToProto(in, fieldName, symbol, refuseItemMistakes)
+}
+
+// riskPolicyToProto is RiskPolicyToProto refusing the mistakes checks names:
+// with sendCreateItemMistakes, a batch create item's risk is sent as written
+// unless the wire can't carry it (two stop legs, two distances or two
+// slippage caps, a malformed price or an unknown trigger price source) or
+// would carry it as something else: a risk with no leg is no risk on the
+// wire, and an activation price of 0 none.
+func riskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string, checks itemChecks) (*orderv1.RiskPolicy, error) {
 	if in == nil {
 		return nil, nil
 	}
+	refuse := checks != sendCreateItemMistakes
 	if in.StopLoss != nil && in.TrailingStop != nil {
 		return nil, &errors.ValidationError{Msg: fieldName + " allows at most one of stop_loss or trailing_stop"}
 	}
@@ -31,27 +42,27 @@ func RiskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string) (
 	}
 	// The OCO shape is checked before the legs, as the API checks it on
 	// every path.
-	if in.OCO && (in.TakeProfit == nil || !hasStop) {
+	if in.OCO && (in.TakeProfit == nil || !hasStop) && refuse {
 		path, rule := ocoShapeRule(fieldName)
 		return nil, schemaError(fieldName+".oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)", path, rule)
 	}
 	policy := &orderv1.RiskPolicy{Oco: in.OCO}
 	if in.TakeProfit != nil {
-		ticks, source, child, err := riskLegToProto(*in.TakeProfit, fieldName+".take_profit", symbol)
+		ticks, source, child, err := riskLegToProto(*in.TakeProfit, fieldName+".take_profit", symbol, refuse)
 		if err != nil {
 			return nil, err
 		}
 		policy.TakeProfit = &orderv1.TakeProfitPolicy{TriggerPriceTicks: ticks, TriggerPriceSource: source, Child: child}
 	}
 	if in.StopLoss != nil {
-		ticks, source, child, err := riskLegToProto(*in.StopLoss, fieldName+".stop_loss", symbol)
+		ticks, source, child, err := riskLegToProto(*in.StopLoss, fieldName+".stop_loss", symbol, refuse)
 		if err != nil {
 			return nil, err
 		}
 		policy.StopLeg = &orderv1.RiskPolicy_StopLoss{StopLoss: &orderv1.StopLossPolicy{TriggerPriceTicks: ticks, TriggerPriceSource: source, Child: child}}
 	}
 	if in.TrailingStop != nil {
-		trailing, err := trailingStopToProto(*in.TrailingStop, fieldName+".trailing_stop", symbol)
+		trailing, err := trailingStopToProto(*in.TrailingStop, fieldName+".trailing_stop", symbol, checks)
 		if err != nil {
 			return nil, err
 		}
@@ -72,10 +83,13 @@ func ocoShapeRule(fieldName string) (path, rule string) {
 	return fieldName, "risk_policy.oco_requires_tp_and_one_stop"
 }
 
-func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string) (int64, orderv1.TriggerPriceSource, *orderv1.RiskExecution, error) {
+// riskLegToProto encodes an attached take-profit or stop-loss leg. With
+// refuse false (a batch create item) a price that is not positive is sent
+// as written, for the API to answer on the item.
+func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bool) (int64, orderv1.TriggerPriceSource, *orderv1.RiskExecution, error) {
 	// A leg's prices are refused with the codes the Orders API answers for
 	// them: ERROR_CODE_TRIGGER_PRICE_INVALID and ERROR_CODE_BAD_PRICE.
-	trigger, err := positivePriceTicks(leg.TriggerPrice, fieldName+".trigger_price", symbol)
+	trigger, err := positiveOrSentPriceTicks(leg.TriggerPrice, fieldName+".trigger_price", symbol, refuse)
 	if err != nil {
 		return 0, 0, nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
 	}
@@ -86,7 +100,7 @@ func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string) (int64, o
 	if leg.LimitPrice == nil {
 		return trigger, source, &orderv1.RiskExecution{Execution: &orderv1.RiskExecution_MarketIoc{MarketIoc: &orderv1.RiskMarketIoc{}}}, nil
 	}
-	limit, err := positivePriceTicks(*leg.LimitPrice, fieldName+".limit_price", symbol)
+	limit, err := positiveOrSentPriceTicks(*leg.LimitPrice, fieldName+".limit_price", symbol, refuse)
 	if err != nil {
 		return 0, 0, nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 	}
@@ -96,9 +110,16 @@ func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string) (int64, o
 // trailingStopToProto encodes an attached trailing stop, refusing its
 // distance, slippage cap and activation price with the codes a standalone
 // trailing stop answers for the same mistake, as the API answers them on
-// every transport.
-func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string) (*orderv1.TrailingStopPolicy, error) {
-	if (in.DistanceTicks == nil) == (in.DistanceBps == nil) {
+// every transport. checks names the mistakes it sends instead: with
+// sendReplaceItemMistakes no distance and a 10000 bps slippage cap, and with
+// sendCreateItemMistakes every one but two distances or two slippage caps,
+// which the wire can't carry, a malformed price or trigger price source, and
+// an activation price of 0, which the wire reads as none.
+func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, checks itemChecks) (*orderv1.TrailingStopPolicy, error) {
+	refuse := checks != sendCreateItemMistakes
+	noDistance := in.DistanceTicks == nil && in.DistanceBps == nil
+	bothDistances := in.DistanceTicks != nil && in.DistanceBps != nil
+	if bothDistances || (noDistance && checks == refuseItemMistakes) {
 		msg := fieldName + " requires exactly one of distance_ticks or distance_bps"
 		if in.DistanceTicks == nil {
 			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, msg)
@@ -109,26 +130,30 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string) 
 		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, fieldName+" allows at most one of max_slippage_ticks or max_slippage_bps")
 	}
 	out := &orderv1.TrailingStopPolicy{}
-	if in.DistanceTicks != nil {
-		if *in.DistanceTicks <= 0 {
+	switch {
+	case in.DistanceTicks != nil:
+		if *in.DistanceTicks <= 0 && refuse {
 			return nil, &errors.ValidationError{Msg: fieldName + ".distance_ticks must be positive", Code: orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID.String()}
 		}
 		out.TrailingDistance = &orderv1.TrailingStopPolicy_TrailingDistanceTicks{TrailingDistanceTicks: *in.DistanceTicks}
-	} else {
-		if err := validateBps(fieldName+".distance_bps", *in.DistanceBps, false); err != nil {
+	case in.DistanceBps != nil:
+		if err := validateBps(fieldName+".distance_bps", *in.DistanceBps, false); err != nil && refuse {
 			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID)
 		}
 		out.TrailingDistance = &orderv1.TrailingStopPolicy_TrailingDistanceBps{TrailingDistanceBps: *in.DistanceBps}
 	}
 	if in.MaxSlippageTicks != nil {
-		if *in.MaxSlippageTicks <= 0 {
+		if *in.MaxSlippageTicks <= 0 && refuse {
 			return nil, &errors.ValidationError{Msg: fieldName + ".max_slippage_ticks must be positive", Code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID.String()}
 		}
 		out.MaxSlippage = &orderv1.TrailingStopPolicy_MaxSlippageTicks{MaxSlippageTicks: *in.MaxSlippageTicks}
 	}
 	if in.MaxSlippageBps != nil {
 		// An attached trailing stop takes no 100% cap on either parent side.
-		if err := validateBpsAtMost(fieldName+".max_slippage_bps", *in.MaxSlippageBps, false, MaxSellingSlippageBps); err != nil {
+		// A batch replace item's 10000, which the schema allows, is sent:
+		// the API answers it on the item.
+		sent := !refuse || (*in.MaxSlippageBps == MaxSlippageBpsLimit && checks == sendReplaceItemMistakes)
+		if err := validateBpsAtMost(fieldName+".max_slippage_bps", *in.MaxSlippageBps, false, MaxSellingSlippageBps); err != nil && !sent {
 			// Not positive: SLIPPAGE_BPS_INVALID; 10000 or more:
 			// MAX_SLIPPAGE_INVALID.
 			switch {
@@ -145,7 +170,13 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string) 
 	if in.ActivationPrice != nil && in.ActivationPrice.IsSet() {
 		ticks, err := positivePriceTicks(*in.ActivationPrice, fieldName+".activation_price", symbol)
 		if err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID)
+			// A batch create item's negative one is the API's to answer on
+			// the item; 0 would go as no activation price at all.
+			sent, sentErr := orderPriceTicks(*in.ActivationPrice, fieldName+".activation_price", symbol)
+			if refuse || sentErr != nil || sent == 0 {
+				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID)
+			}
+			ticks = sent
 		}
 		out.ActivationPriceTicks = ticks
 	}
@@ -159,6 +190,8 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string) 
 		// selling parent needs one (TRIGGER_BUY_REQUIRES_LIMIT, buy_required).
 		sideRuleDecides := ticks == 0 && strings.HasPrefix(fieldName, "attached_risk.")
 		switch {
+		case !refuse:
+			out.LimitPriceTicks = ticks
 		case sideRuleDecides:
 		case ticks <= 0:
 			// Modify and batch replace don't know the parent's side. Name both
@@ -184,6 +217,16 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string) 
 	}
 	out.TriggerPriceSource = source
 	return out, nil
+}
+
+// positiveOrSentPriceTicks is positivePriceTicks, or with refuse false (a
+// batch create item) orderPriceTicks: a price that is not positive is sent
+// as written, for the API to answer on the item.
+func positiveOrSentPriceTicks(in models.PriceInput, fieldName, symbol string, refuse bool) (int64, error) {
+	if refuse {
+		return positivePriceTicks(in, fieldName, symbol)
+	}
+	return orderPriceTicks(in, fieldName, symbol)
 }
 
 // positivePriceTicks resolves an order or trigger price as orderPriceTicks
@@ -241,15 +284,16 @@ func trailingLimitError(fieldName string, code orderv1.ErrorCode, ruleID, msg st
 // newRisk is refused. Without clear, newRisk is encoded as RiskPolicyToProto
 // does: nil leaves the legs unchanged, and an empty one is refused.
 func ReplacementRiskPolicyToProto(newRisk *models.AttachedRiskInput, clear bool, symbol string) (*orderv1.RiskPolicy, error) {
-	return replacementRiskPolicyToProto(newRisk, clear, symbol, "new_attached_risk")
+	return replacementRiskPolicyToProto(newRisk, clear, symbol, "new_attached_risk", refuseItemMistakes)
 }
 
 // replacementRiskPolicyToProto is ReplacementRiskPolicyToProto with the
 // field path refusals name: "new_attached_risk" for a modify or a single
 // item, "items[i].new_attached_risk" for an item of a whole batch request.
-func replacementRiskPolicyToProto(newRisk *models.AttachedRiskInput, clear bool, symbol, riskField string) (*orderv1.RiskPolicy, error) {
+// checks names the mistakes it sends for the API to answer on the item.
+func replacementRiskPolicyToProto(newRisk *models.AttachedRiskInput, clear bool, symbol, riskField string, checks itemChecks) (*orderv1.RiskPolicy, error) {
 	if !clear {
-		return RiskPolicyToProto(newRisk, riskField, symbol)
+		return riskPolicyToProto(newRisk, riskField, symbol, checks)
 	}
 	if newRisk != nil {
 		return nil, &errors.ValidationError{Msg: "set " + riskField + " or clear_attached_risk, not both"}

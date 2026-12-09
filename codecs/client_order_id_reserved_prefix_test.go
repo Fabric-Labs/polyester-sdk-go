@@ -10,7 +10,8 @@ import (
 // The API reserves the client order ID prefix "trg:" for the orders a
 // trigger places, and refuses a new order that names one with
 // ERROR_CODE_INVALID_CLIENT_ORDER_ID. The SDK refuses it before sending a
-// create, a preview or a batch create, with the same code.
+// create or a preview, with the same code. A batch create sends it: the API
+// rejects that item alone.
 func TestNewClientOrderIDsRefuseTheReservedTriggerPrefix(t *testing.T) {
 	code := orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID
 	_, err := ValidateClientOrderID("trg:40:1")
@@ -27,8 +28,10 @@ func TestNewClientOrderIDsRefuseTheReservedTriggerPrefix(t *testing.T) {
 	requireCode(t, "create", err, code)
 	_, err = PreviewOrderToProto(order("trg:40:1"), 8, 6)
 	requireCode(t, "preview", err, code)
-	_, err = BatchCreateOrdersToProto([]models.CreateOrderRequest{order("mine-1"), order("trg:40:2")}, nil, refStr("batch-1"), 8, 6)
-	requireCode(t, "batch create", err, code)
+	batch, err := BatchCreateOrdersToProto([]models.CreateOrderRequest{order("mine-1"), order("trg:40:2")}, nil, refStr("batch-1"), 8, 6)
+	if err != nil || batch.GetItems()[1].GetClientOrderId() != "trg:40:2" {
+		t.Fatalf("batch create = %v, %v; want the item sent", batch, err)
+	}
 
 	// Only the exact lowercase prefix is reserved.
 	for _, id := range []string{"TRG:40:1", "xtrg:1", "trg", "trg-1", "my:trg:1"} {

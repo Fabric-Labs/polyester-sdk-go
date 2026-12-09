@@ -12,7 +12,8 @@ import (
 // A batch create or batch cancel refusal made before sending names the item
 // it refuses: in its violation's path (items[i]....) when it names a field,
 // else before its message ("items[1]: ..."). The code is kept. One item
-// encoded alone names no index.
+// encoded alone names no index. A batch create item is refused only for what
+// can't reach the API as an item; the API answers the rest on the item.
 func TestBatchCreateAndCancelItemRefusalsNameTheItemIndex(t *testing.T) {
 	one := uint32(1)
 	str := func(v string) *string { return &v }
@@ -31,8 +32,6 @@ func TestBatchCreateAndCancelItemRefusalsNameTheItemIndex(t *testing.T) {
 		_, err := BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByID(FormatID(7))}, {Key: key}}, nil, nil)
 		return err
 	}
-	duplicate := order(func(r *models.CreateOrderRequest) { r.ClientOrderID = str("c1") })
-	_, duplicateErr := BatchCreateOrdersToProto([]models.CreateOrderRequest{order(keep), duplicate, duplicate}, nil, nil, 8, 8)
 	for _, tc := range []struct {
 		name       string
 		err        error
@@ -55,12 +54,14 @@ func TestBatchCreateAndCancelItemRefusalsNameTheItemIndex(t *testing.T) {
 			code: "ERROR_CODE_INVALID_TIME_IN_FORCE", msg: "items[1]: tif must be one of 'gtc', 'ioc', 'fok', or 'gtd'"},
 		{name: "create market gtc", err: create(func(r *models.CreateOrderRequest) { r.OrderType, r.Price = "market", nil }),
 			code: "ERROR_CODE_INVALID_TIME_IN_FORCE", msg: "items[1]: tif='gtc' is only valid for limit orders"},
-		{name: "create attached risk with no leg", err: create(func(r *models.CreateOrderRequest) { r.AttachedRisk = &models.AttachedRiskInput{} }),
-			msg: "items[1]: attached_risk requires take_profit and/or a stop leg"},
+		{name: "create attached risk with both stop legs", err: create(func(r *models.CreateOrderRequest) {
+			r.AttachedRisk = &models.AttachedRiskInput{
+				StopLoss:     &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("1")},
+				TrailingStop: &models.TrailingStopInput{DistanceBps: func(v int32) *int32 { return &v }(100)},
+			}
+		}), msg: "items[1]: attached_risk allows at most one of stop_loss or trailing_stop"},
 		{name: "create item sub-account", err: create(func(r *models.CreateOrderRequest) { r.SubAccountID = str("2") }),
 			msg: "items[1]: batch_create item sub_account_id is unsupported; use the batch-level subAccountID"},
-		{name: "create duplicate client order ID", err: duplicateErr,
-			msg: `items[2]: batch_create contains duplicate client_order_id "c1"`},
 		{name: "cancel order ID 0", err: cancel(models.OrderKeyByID(FormatID(0))),
 			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a non-zero public ID"},
 		{name: "cancel order ID not base58", err: cancel(models.OrderKeyByID("0OIl")),
@@ -68,8 +69,8 @@ func TestBatchCreateAndCancelItemRefusalsNameTheItemIndex(t *testing.T) {
 		{name: "cancel order ID not canonical", err: cancel(models.OrderKeyByID("1" + FormatID(7))),
 			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a public ID in canonical form, as the SDK writes it (no leading 1)"},
 		// Refusals that name a field keep their message: the path names the item.
-		{name: "create client order ID too long", err: create(func(r *models.CreateOrderRequest) { r.ClientOrderID = str("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") }),
-			code: "ERROR_CODE_INVALID_CLIENT_ORDER_ID", msg: "client_order_id must be 1 to 36 characters", path: "items[1].client_order_id", rule: "format"},
+		{name: "create execution fields without an order type", err: create(func(r *models.CreateOrderRequest) { r.OrderType = "" }),
+			code: "ERROR_CODE_VALIDATION_ERROR", msg: "orders.create requires order_type 'limit' or 'market'", path: "items[1].execution", rule: "required"},
 		{name: "cancel client order ID key malformed", err: cancel(models.OrderKeyByClientID("a b")),
 			code: "ERROR_CODE_INVALID_CLIENT_ORDER_ID", msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[1].client_order_id", rule: "string.pattern"},
 	} {
