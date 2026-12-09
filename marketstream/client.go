@@ -1067,11 +1067,10 @@ func levelsOf(levels []levelMsg, scale int, symbol string, symbolID uint32) []Le
 
 // reconnectWait is how long the client waits before its next connection:
 // the backoff's delay, or longer when the answer behind err asked for more
-// with Retry-After (errors.RetryAfter), up to 24 hours, as every Retry-After
-// the SDK reads is bounded. The backoff's 30-second ceiling applies to the
-// backoff alone. Close codes keep the backoff's delay: the market-data
-// server sheds no connection with 1013 (try again later); one over its
-// limits is refused at the upgrade, with an HTTP status.
+// with Retry-After (errors.RetryAfter), up to 24 hours, the cap on every
+// wait the SDK makes for a Retry-After. The backoff's 30-second ceiling
+// applies to the backoff alone. A close, 1013 (try again later) included,
+// carries no answer and keeps the backoff's delay.
 func reconnectWait(backoff time.Duration, err error) time.Duration {
 	return retrywait.AtLeast(backoff, sdkerrors.RetryAfter(err))
 }
