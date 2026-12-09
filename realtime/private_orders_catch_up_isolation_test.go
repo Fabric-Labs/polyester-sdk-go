@@ -49,7 +49,7 @@ func TestPrivateOrdersCatchUpIsUnchangedByAConsumersEdits(t *testing.T) {
 
 	seq++
 	ws.send(t, "s1", seq, &privatewsv1.ServerMessage{Frame: &privatewsv1.ServerMessage_Unavailable{
-		Unavailable: &privatewsv1.Unavailable{Reason: privatewsv1.UnavailableReason_VIEW_BEHIND, OrderIds: []uint64{5, 6}},
+		Unavailable: &privatewsv1.Unavailable{Reason: privatewsv1.UnavailableReason_ORDER_UNAVAILABLE, OrderIds: []uint64{5, 6}},
 	}})
 	stale := expectEvent[OrderStale](t, first)
 	stale.OrderIDs[0] = "edited"
