@@ -172,19 +172,38 @@ func TestBatchSignRefusesInTheAPIsOrder(t *testing.T) {
 		actions = append(actions, withAction("no_such_action"))
 		requireGuardReading(t, batchSignRefusal(t, actions, nil), guardReading{Msg: "Unknown protected action: no_such_action"})
 	})
+	// One refusal lists every violation of the request's validation, in its
+	// order (the list's bounds, then each action's by index), as the API
+	// reports them; its message names the first.
 	t.Run("the list's bounds before each action's", func(t *testing.T) {
 		actions := append([]map[string]any{withAction(nil)}, guardActions(20)...)
-		got := batchSignRefusal(t, actions, nil)
-		if len(got.Violations) != 1 || got.Violations[0].RuleID != "repeated.max_items" {
-			t.Fatalf("refusal = %+v, want repeated.max_items", got)
-		}
+		requireGuardReading(t, batchSignRefusal(t, actions, nil), guardReading{
+			Msg: "BatchSignProtectedActions accepts at most 20 actions; received 21", Code: "invalid_argument",
+			Violations: []sdkerrors.FieldViolation{
+				{FieldPath: "actions", RuleID: "repeated.max_items", Message: "must contain no more than 20 item(s)"},
+				{FieldPath: "actions[0].action", RuleID: "required", Message: "value is required"},
+			},
+		})
 	})
-	t.Run("a missing action before the sub-account", func(t *testing.T) {
+	t.Run("every action without an action, by index", func(t *testing.T) {
+		actions := []map[string]any{withAction(nil), guardAction, withAction("")}
+		requireGuardReading(t, batchSignRefusal(t, actions, nil), guardReading{
+			Msg: "actions[0]: action is required", Code: "invalid_argument",
+			Violations: []sdkerrors.FieldViolation{
+				{FieldPath: "actions[0].action", RuleID: "required", Message: "value is required"},
+				{FieldPath: "actions[2].action", RuleID: "required", Message: "value is required"},
+			},
+		})
+	})
+	t.Run("missing actions before the sub-account", func(t *testing.T) {
 		actions := []map[string]any{guardAction, withAction(nil), withAction(nil)}
-		got := batchSignRefusal(t, actions, new("not a public ID"))
-		if len(got.Violations) != 1 || got.Violations[0].FieldPath != "actions[1].action" {
-			t.Fatalf("refusal = %+v, want actions[1].action required", got)
-		}
+		requireGuardReading(t, batchSignRefusal(t, actions, new("not a public ID")), guardReading{
+			Msg: "actions[1]: action is required", Code: "invalid_argument",
+			Violations: []sdkerrors.FieldViolation{
+				{FieldPath: "actions[1].action", RuleID: "required", Message: "value is required"},
+				{FieldPath: "actions[2].action", RuleID: "required", Message: "value is required"},
+			},
+		})
 	})
 }
 
