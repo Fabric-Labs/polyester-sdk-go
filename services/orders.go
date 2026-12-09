@@ -724,7 +724,9 @@ func (s *OrdersService) CancelAllAfterWith(ctx context.Context, account AccountS
 // side, a quantity of 0, a GTD expiry out of range, an attached risk or a
 // client order ID the API refuses, or a client order ID an earlier item
 // uses, is sent: Results carries the API's rejection of that item, with its
-// Code and the violation at order.<field>. Only what can't reach the API as
+// Code and, when the API names a field, its violation at order.<field>; a
+// refusal such as a duplicate client order ID names none, so check
+// Violations is non-empty before reading it. Only what can't reach the API as
 // an item (an item sub-account, an unknown label, two sizes, a malformed
 // decimal or one finer than its scale, a field the item's execution has no
 // slot for, an unknown symbol) refuses the whole batch before sending, with
