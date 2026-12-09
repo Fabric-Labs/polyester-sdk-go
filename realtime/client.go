@@ -803,7 +803,13 @@ type SnapshotThenStream[TSnapshot any, TPublication any] struct {
 	// after starts the wait before a refresh's retry: time.After when nil,
 	// which tests replace.
 	after func(time.Duration) <-chan time.Time
+	// retryWait holds the failure a refresh is waiting to retry, while it
+	// waits: a buffer overflow meanwhile wraps it. Guarded by mu.
+	retryWait *refreshFailure
 }
+
+// refreshFailure is a failed refresh's error, held while it waits to retry.
+type refreshFailure struct{ err error }
 
 // SnapshotThenStreamConfig configures snapshot-then-stream behavior.
 type SnapshotThenStreamConfig[TSnapshot any, TPublication any] struct {
@@ -1372,6 +1378,10 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) handlePublication(msg TPub
 	if !s.ready {
 		if len(s.pending)+len(items) > s.maxBuffered {
 			err := &sdkerrors.QueueOverflowError{Msg: "snapshot recovery buffer full; recreate the subscription"}
+			if s.retryWait != nil {
+				// A refresh waits to retry: keep why, and the delay it asked for.
+				err.Err = s.retryWait.err
+			}
 			callback := s.onError
 			cancel := s.cancel
 			s.pending = nil
@@ -1524,7 +1534,10 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) applyDrainedPublications(i
 // more, after 200 ms or the longer delay the failure asked for with
 // Retry-After (errors.RetryAfter); a failed retry fails the stream closed.
 // A failure asking for more than 30 s fails it closed at once, with that
-// failure, so Err and OnError carry the delay.
+// failure, so Err and OnError carry the delay. A recovery buffer that fills
+// while a refresh waits to retry fails the stream closed with a
+// *errors.QueueOverflowError wrapping the failure it waits on, so
+// errors.RetryAfter and errors.As still reach it.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) RequestSnapshotRefresh(ctx context.Context) {
 	s.mu.Lock()
 	if s.disposed {
@@ -1590,16 +1603,37 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshSnapshotWithRetry(c
 	if after == nil {
 		after = time.After
 	}
+	endWait := s.waitToRetry(err)
 	select {
 	case <-ctx.Done():
+		endWait()
 		return ctx.Err()
 	case <-s.stopped:
+		endWait()
 		// A stopped stream refreshes no more, as the retry would find.
 		return nil
 	case <-after(refreshRetryWait(err)):
+		endWait()
 	}
 	_, err = s.refresh(ctx, func(error) bool { return true })
 	return err
+}
+
+// waitToRetry holds err, a failed refresh's error, as the failure a buffer
+// overflow wraps until the returned endWait, called when the wait before
+// its retry ends.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) waitToRetry(err error) (endWait func()) {
+	waiting := &refreshFailure{err: err}
+	s.mu.Lock()
+	s.retryWait = waiting
+	s.mu.Unlock()
+	return func() {
+		s.mu.Lock()
+		if s.retryWait == waiting {
+			s.retryWait = nil
+		}
+		s.mu.Unlock()
+	}
 }
 
 func (s *SnapshotThenStream[TSnapshot, TPublication]) setErr(err error) {
