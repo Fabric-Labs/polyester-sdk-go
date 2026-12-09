@@ -50,6 +50,12 @@ func (s *GuardSignerService) GetStatus(ctx context.Context, account AccountScope
 	return UnaryAuth(ctx, s.transport, s.client().GetGuardSignerStatus, req, decode.StatusFromProto)
 }
 
+// SignProtectedAction signs one protected action. Before sending, a label
+// that names no protected action is refused with *errors.ValidationError and
+// no code, and an empty, blank or unspecified label, which would be sent as
+// no action, is refused as the contract's request validation refuses it:
+// code invalid_argument, violation action / required / "value is required".
+// Both come before the sub-account.
 func (s *GuardSignerService) SignProtectedAction(ctx context.Context, action string, account AccountScope, subAccountID *string, externalPolychainChainID *int, externalAddresses, internalAddresses []string, whitelistRequired *bool) (*models.GuardApproval, error) {
 	args, err := codecs.ProtectedActionArgsToProto(
 		externalPolychainChainID,
@@ -67,6 +73,12 @@ func (s *GuardSignerService) SignProtectedAction(ctx context.Context, action str
 	req := &guardv1.SignProtectedActionRequest{
 		Action: protected,
 		Args:   args,
+	}
+	// No action (an empty, blank or unspecified label) is sent unspecified,
+	// which the contract's request validation refuses as required, before
+	// the sub-account.
+	if protected == guardv1.ProtectedAction_PROTECTED_ACTION_UNSPECIFIED {
+		return nil, localrefusal.Contract(connect.CodeInvalidArgument, "action is required", req, "action", "required")
 	}
 	if err := s.scoped.ApplyOptionalSubaccountID(&req.SubaccountId, account, subAccountID); err != nil {
 		return nil, err
