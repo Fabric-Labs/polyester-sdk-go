@@ -10,13 +10,13 @@ import (
 
 func TestCorrelationIDValidation(t *testing.T) {
 	valid := " A.B_c:1/2-3 "
-	got, err := optionalNewClientOrderID(&valid, "client_order_id")
+	got, err := optionalNewClientOrderID(&valid, "client_order_id", "order.client_order_id")
 	if err != nil || got == nil || *got != "A.B_c:1/2-3" {
 		t.Fatalf("got=%v err=%v", got, err)
 	}
 
 	for _, value := range []string{"bad id", "id!", string(make([]byte, clientIDMaxLen+1))} {
-		_, err := optionalNewClientOrderID(&value, "client_order_id")
+		_, err := optionalNewClientOrderID(&value, "client_order_id", "order.client_order_id")
 		var validationErr *sdkerrors.ValidationError
 		if !errors.As(err, &validationErr) {
 			t.Fatalf("value %q: expected ValidationError, got %T: %v", value, err, err)

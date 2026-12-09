@@ -33,7 +33,7 @@ var (
 func parseGTDExpireAt(value string, now time.Time) (*timestamppb.Timestamp, error) {
 	text := strings.TrimSpace(value)
 	if text == "" {
-		return nil, &errors.ValidationError{Msg: "tif='gtd' requires expires_at"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif='gtd' requires expires_at")
 	}
 	parsed, err := time.Parse(time.RFC3339Nano, text)
 	if err != nil {
@@ -45,7 +45,7 @@ func parseGTDExpireAt(value string, now time.Time) (*timestamppb.Timestamp, erro
 	parsed = parsed.UTC()
 	delta := parsed.Sub(now.UTC())
 	if delta < gtdMinOffset || delta > gtdMaxOffset {
-		return nil, &errors.ValidationError{Msg: "expires_at must be between 1 second and 30 days after validation"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "expires_at must be between 1 second and 30 days after validation")
 	}
 	return timestamppb.New(parsed), nil
 }
@@ -121,11 +121,11 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	}
 	side, ok := orderSideToProto[strings.ToLower(req.Side)]
 	if !ok {
-		return nil, &errors.ValidationError{Msg: "side must be 'buy' or 'sell'"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be 'buy' or 'sell'")
 	}
 	orderType := strings.ToLower(req.OrderType)
 	if orderType != "limit" && orderType != "market" {
-		return nil, &errors.ValidationError{Msg: "order_type must be 'limit' or 'market'"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, "order_type must be 'limit' or 'market'")
 	}
 	symbol := ""
 	if req.Symbol != nil {
@@ -150,9 +150,9 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	}
 	switch {
 	case hasQty:
-		qty, err := ResolveQtyScaled(req.Qty, quantityScale, "qty", symbol, req.SymbolID)
+		qty, err := orderQtyScaled(req.Qty, quantityScale, "qty", symbol, req.SymbolID)
 		if err != nil {
-			return nil, err
+			return nil, codedNotPositive(err, "qty", orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.base_qty_scaled")
 		}
 		intent.Sizing = &orderv1.OrderIntent_BaseQtyScaled{BaseQtyScaled: qty}
 	case hasQuoteBudget:
@@ -161,7 +161,7 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 		}
 		budget, err := ResolveQuoteQtyScaled(req.MaxQuoteDebitScaled, quoteQuantityScale, "max_quote_debit_scaled", symbol, req.SymbolID)
 		if err != nil {
-			return nil, err
+			return nil, codedNotPositive(err, "max_quote_debit_scaled", orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.max_quote_debit_scaled")
 		}
 		intent.Sizing = &orderv1.OrderIntent_MaxQuoteDebitScaled{MaxQuoteDebitScaled: budget}
 	default:
@@ -170,11 +170,11 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 		}
 		target, err := ResolveQuoteQtyScaled(req.QuoteProceedsScaled, quoteQuantityScale, "quote_proceeds_scaled", symbol, req.SymbolID)
 		if err != nil {
-			return nil, err
+			return nil, codedNotPositive(err, "quote_proceeds_scaled", orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.quote_proceeds_scaled")
 		}
 		intent.Sizing = &orderv1.OrderIntent_QuoteProceedsScaled{QuoteProceedsScaled: target}
 	}
-	clientOrderID, err := optionalNewClientOrderID(req.ClientOrderID, "client_order_id")
+	clientOrderID, err := optionalNewClientOrderID(req.ClientOrderID, "client_order_id", "order.client_order_id")
 	if err != nil {
 		return nil, err
 	}
@@ -194,17 +194,24 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	if req.SelfTradePreventionMode != nil {
 		mode, ok := selfTradePreventionModeToProto[strings.ToLower(*req.SelfTradePreventionMode)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement")
 		}
 		intent.SelfTradePreventionMode = mode
 	}
 
 	hasPrice := req.Price != nil && req.Price.IsSet()
+	// A market order takes no price, whatever its value: refuse it as set
+	// before reading it. The contract has no code for this mistake.
+	if orderType == "market" && hasPrice {
+		return nil, &errors.ValidationError{
+			Msg: "price is not valid for market orders; use market_client_ref_price for a reservation reference",
+		}
+	}
 	var priceTicks int64
 	if hasPrice {
 		ticks, err := positivePriceTicks(*req.Price, "price", symbol)
 		if err != nil {
-			return nil, err
+			return nil, limitPriceRefusal(err, req.TIF)
 		}
 		priceTicks = ticks
 	}
@@ -212,11 +219,11 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	if req.TIF != nil {
 		tif = strings.ToLower(*req.TIF)
 		if tif != "gtc" && tif != "ioc" && tif != "fok" && tif != "gtd" {
-			return nil, &errors.ValidationError{Msg: "tif must be one of 'gtc', 'ioc', 'fok', or 'gtd'"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif must be one of 'gtc', 'ioc', 'fok', or 'gtd'")
 		}
 	}
 	if req.ExpiresAt != nil && strings.TrimSpace(*req.ExpiresAt) != "" && tif != "gtd" {
-		return nil, &errors.ValidationError{Msg: "expires_at is only valid for limit GTD orders"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "expires_at is only valid for limit GTD orders")
 	}
 
 	switch orderType {
@@ -225,15 +232,10 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 		// always execute as immediate-or-cancel". Any other time in force is
 		// refused, never sent as IOC.
 		if tif != "" && tif != "ioc" {
-			return nil, &errors.ValidationError{Msg: "tif='" + tif + "' is only valid for limit orders"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif='"+tif+"' is only valid for limit orders")
 		}
 		if req.PostOnly {
-			return nil, &errors.ValidationError{Msg: "post_only is not supported for market orders"}
-		}
-		if hasPrice {
-			return nil, &errors.ValidationError{
-				Msg: "price is not valid for market orders; use market_client_ref_price for a reservation reference",
-			}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_POST_ONLY_LIMIT_ONLY, "post_only is not supported for market orders")
 		}
 		market := &orderv1.MarketIoc{}
 		if req.MarketClientRefPrice != nil && req.MarketClientRefPrice.IsSet() {
@@ -255,17 +257,17 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 			return nil, &errors.ValidationError{Msg: "market_client_ref_price is only valid for market orders"}
 		}
 		if !hasPrice {
-			return nil, &errors.ValidationError{Msg: "limit orders require price"}
+			return nil, limitPriceRefusal(&errors.ValidationError{Msg: "limit orders require price"}, req.TIF)
 		}
 		switch tif {
 		case "ioc":
 			if req.PostOnly {
-				return nil, &errors.ValidationError{Msg: "post_only is not supported for ioc limit orders"}
+				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only is not supported for ioc limit orders")
 			}
 			intent.Execution = &orderv1.OrderIntent_LimitIoc{LimitIoc: &orderv1.LimitIoc{PriceTicks: priceTicks}}
 		case "fok":
 			if req.PostOnly {
-				return nil, &errors.ValidationError{Msg: "post_only is not supported for fok limit orders"}
+				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only is not supported for fok limit orders")
 			}
 			intent.Execution = &orderv1.OrderIntent_LimitFok{LimitFok: &orderv1.LimitFok{PriceTicks: priceTicks}}
 		case "gtd":
@@ -323,19 +325,48 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 }
 
 // resolveDisplayQty encodes an iceberg display quantity. Only limit GTC and
-// GTD orders carry one; the API checks it against the order and the pair.
+// GTD orders carry one (ERROR_CODE_ICEBERG_NOT_ALLOWED otherwise), and one
+// finer than the pair's quantity scale is refused with
+// ERROR_CODE_ICEBERG_DISPLAY_INVALID; the API checks it against the order
+// and the pair.
 func resolveDisplayQty(in models.QtyInput, orderType, tif string, quantityScale int, symbol string, symbolID *uint32) (int64, error) {
 	if orderType != "limit" || (tif != "" && tif != "gtc" && tif != "gtd") {
-		return 0, &errors.ValidationError{Msg: "display_qty is only valid for limit GTC or GTD orders"}
+		return 0, refusal(orderv1.ErrorCode_ERROR_CODE_ICEBERG_NOT_ALLOWED, "display_qty is only valid for limit GTC or GTD orders")
 	}
 	display, err := ResolveQtyScaled(in, quantityScale, "display_qty", symbol, symbolID)
 	if err != nil {
-		return 0, err
+		return 0, codedTooPrecise(err, "display_qty", orderv1.ErrorCode_ERROR_CODE_ICEBERG_DISPLAY_INVALID)
 	}
 	if display <= 0 {
 		return 0, &errors.ValidationError{Msg: "display_qty must be positive; leave it unset for a plain order"}
 	}
 	return display, nil
+}
+
+// limitPriceRefusal codes the refusal of a limit order's price that is
+// missing or not positive with ERROR_CODE_BAD_PRICE, naming the price field
+// of its execution (order.limit_gtc.price_ticks for GTC or no time in force).
+// It names no field when the time in force is not one of gtc, ioc, fok or
+// gtd. Any other error is returned as it is.
+func limitPriceRefusal(err error, tif *string) error {
+	validation, ok := err.(*errors.ValidationError)
+	if !ok || validation.Code != "" || (validation.Msg != "price must be positive" && validation.Msg != "limit orders require price") {
+		return err
+	}
+	execution := "limit_gtc"
+	if tif != nil {
+		switch label := strings.ToLower(*tif); label {
+		case "gtc":
+		case "ioc", "fok", "gtd":
+			execution = "limit_" + label
+		default:
+			execution = ""
+		}
+	}
+	if execution == "" {
+		return coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
+	}
+	return codedField(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "order."+execution+".price_ticks", "positive")
 }
 
 var pegReferenceToProto = map[string]orderv1.PegReference{
@@ -344,19 +375,24 @@ var pegReferenceToProto = map[string]orderv1.PegReference{
 }
 
 // orderPegToProto encodes a static entry peg. The contract allows it only on
-// limit orders sized by base quantity and without attached risk.
+// limit orders sized by base quantity and without attached risk. A refusal
+// carries ERROR_CODE_INVALID_PEG; one of those combinations also names the
+// field order.peg with the rule ID "combination".
 func orderPegToProto(peg models.OrderPeg, orderType string, baseSized, hasAttachedRisk bool) (*orderv1.StaticPeg, error) {
 	reference, ok := pegReferenceToProto[strings.ToLower(strings.TrimSpace(peg.Reference))]
 	if !ok {
-		return nil, &errors.ValidationError{Msg: "peg.reference must be best_bid or best_ask"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_PEG, "peg.reference must be best_bid or best_ask")
+	}
+	combination := func(msg string) error {
+		return fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_PEG, msg, "order.peg", "combination")
 	}
 	switch {
 	case orderType != "limit":
-		return nil, &errors.ValidationError{Msg: "peg is only valid for limit orders"}
+		return nil, combination("peg is only valid for limit orders")
 	case !baseSized:
-		return nil, &errors.ValidationError{Msg: "peg is only valid for orders sized by qty, not by a quote amount"}
+		return nil, combination("peg is only valid for orders sized by qty, not by a quote amount")
 	case hasAttachedRisk:
-		return nil, &errors.ValidationError{Msg: "peg is not valid with attached_risk"}
+		return nil, combination("peg is not valid with attached_risk")
 	}
 	return &orderv1.StaticPeg{Reference: reference, OffsetIncrements: peg.OffsetIncrements}, nil
 }
@@ -388,13 +424,16 @@ func marketClientRefPriceTicks(in models.PriceInput, symbol string) (int64, erro
 	return ticks, nil
 }
 
+// applyMarketMaxSlippage sets a market order's optional slippage cap. Both
+// units are refused with ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, and a cap out of
+// range with ERROR_CODE_MAX_SLIPPAGE_INVALID, naming its field.
 func applyMarketMaxSlippage(market *orderv1.MarketIoc, side orderv1.Side, ticks *int64, bps *int32) error {
 	if ticks != nil && bps != nil {
-		return &errors.ValidationError{Msg: "market_ioc allows at most one of max_slippage_ticks or max_slippage_bps"}
+		return refusal(orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, "market_ioc allows at most one of max_slippage_ticks or max_slippage_bps")
 	}
 	if ticks != nil {
 		if *ticks <= 0 {
-			return &errors.ValidationError{Msg: "max_slippage_ticks must be positive"}
+			return fieldRefusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "max_slippage_ticks must be positive", "order.market_ioc.max_slippage_ticks", "positive")
 		}
 		market.MaxSlippage = &orderv1.MarketIoc_MaxSlippageTicks{MaxSlippageTicks: *ticks}
 	}
@@ -404,7 +443,7 @@ func applyMarketMaxSlippage(market *orderv1.MarketIoc, side orderv1.Side, ticks 
 			maxBps = MaxSellingSlippageBps
 		}
 		if err := validateBpsAtMost("max_slippage_bps", *bps, false, maxBps); err != nil {
-			return err
+			return codedField(err, orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "order.market_ioc.max_slippage_bps", "range")
 		}
 		market.MaxSlippage = &orderv1.MarketIoc_MaxSlippageBps{MaxSlippageBps: *bps}
 	}
@@ -494,7 +533,7 @@ func ModifyOrderToProto(
 		proto.NewPriceTicks = &ticks
 	}
 	if newQty != nil && newQty.IsSet() {
-		qty, err := ResolveQtyScaled(*newQty, quantityScale, "new_qty", symbol, &symbolID)
+		qty, err := orderQtyScaled(*newQty, quantityScale, "new_qty", symbol, &symbolID)
 		if err != nil {
 			return nil, err
 		}
@@ -508,11 +547,11 @@ func ModifyOrderToProto(
 	if behavior != nil {
 		b, ok := modifyBehaviorToProto[strings.ToLower(*behavior)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "behavior must be amend_or_replace, amend_only, or replace_only"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_MODIFY_BEHAVIOR, "behavior must be amend_or_replace, amend_only, or replace_only")
 		}
 		proto.Behavior = b
 	}
-	validatedNewID, err := optionalClientID(newClientOrderID, "new_client_order_id")
+	validatedNewID, err := optionalClientOrderID(newClientOrderID, "new_client_order_id")
 	if err != nil {
 		return nil, err
 	}
@@ -544,7 +583,7 @@ func CancelAllOrdersToProto(subAccountID *string, symbolIDs []uint32, side *stri
 		unique = append(unique, id)
 	}
 	if len(unique) > maxCancelAllSymbolIDs {
-		return nil, &errors.ValidationError{Msg: "cancel_all accepts at most 100 symbol_ids"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, "cancel_all accepts at most 100 symbol_ids")
 	}
 	proto := &orderv1.CancelAllOrdersRequest{
 		RequestId: resolvedRequestID,
@@ -561,7 +600,7 @@ func CancelAllOrdersToProto(subAccountID *string, symbolIDs []uint32, side *stri
 	if side != nil {
 		s, ok := orderSideToProto[strings.ToLower(*side)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "side must be buy or sell"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
 		}
 		proto.Side = s
 	}
@@ -578,7 +617,7 @@ func CancelAllAfterToProto(subAccountID *string, timeoutSec int, symbolID *uint3
 	// The contract takes 0 (disarm) or 10..120; checking the range also
 	// keeps a value from wrapping the wire uint32 (1<<32 would send 0).
 	if timeoutSec != 0 && (timeoutSec < CancelAllAfterMinTimeoutSec || timeoutSec > CancelAllAfterMaxTimeoutSec) {
-		return nil, &errors.ValidationError{Msg: fmt.Sprintf("cancel_all_after timeout_sec must be 0 or between %d and %d; received %d", CancelAllAfterMinTimeoutSec, CancelAllAfterMaxTimeoutSec, timeoutSec)}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_CANCEL_ALL_AFTER_TIMEOUT_INVALID, fmt.Sprintf("cancel_all_after timeout_sec must be 0 or between %d and %d; received %d", CancelAllAfterMinTimeoutSec, CancelAllAfterMaxTimeoutSec, timeoutSec))
 	}
 	proto := &orderv1.CancelAllAfterRequest{
 		RequestId:  resolvedRequestID,
@@ -597,7 +636,7 @@ func CancelAllAfterToProto(subAccountID *string, timeoutSec int, symbolID *uint3
 	if side != nil {
 		s, ok := orderSideToProto[strings.ToLower(*side)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "side must be buy or sell"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
 		}
 		proto.Side = s
 	}

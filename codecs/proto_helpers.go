@@ -5,7 +5,6 @@ import (
 	"math/big"
 	"strings"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -126,14 +125,15 @@ var triggerPriceSourceToProtoMap = map[string]orderv1.TriggerPriceSource{
 }
 
 // triggerPriceSourceToProto parses a TriggerPriceSourceName label. Empty
-// sends nothing, which the server reads as the last traded price.
+// sends nothing, which the server reads as the last traded price. Another
+// label is refused with ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED.
 func triggerPriceSourceToProto(label, fieldName string) (orderv1.TriggerPriceSource, error) {
 	if label == "" {
 		return orderv1.TriggerPriceSource_TRIGGER_PRICE_SOURCE_UNSPECIFIED, nil
 	}
 	source, ok := triggerPriceSourceToProtoMap[strings.ToLower(label)]
 	if !ok {
-		return orderv1.TriggerPriceSource_TRIGGER_PRICE_SOURCE_UNSPECIFIED, &errors.ValidationError{Msg: fieldName + " must be last, index, or mark"}
+		return orderv1.TriggerPriceSource_TRIGGER_PRICE_SOURCE_UNSPECIFIED, refusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, fieldName+" must be last, index, or mark")
 	}
 	return source, nil
 }

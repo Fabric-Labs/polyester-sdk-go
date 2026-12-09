@@ -83,10 +83,14 @@ func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string) (int64, o
 // every transport.
 func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string) (*orderv1.TrailingStopPolicy, error) {
 	if (in.DistanceTicks == nil) == (in.DistanceBps == nil) {
-		return nil, &errors.ValidationError{Msg: fieldName + " requires exactly one of distance_ticks or distance_bps"}
+		msg := fieldName + " requires exactly one of distance_ticks or distance_bps"
+		if in.DistanceTicks == nil {
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, msg)
+		}
+		return nil, &errors.ValidationError{Msg: msg}
 	}
 	if in.MaxSlippageTicks != nil && in.MaxSlippageBps != nil {
-		return nil, &errors.ValidationError{Msg: fieldName + " allows at most one of max_slippage_ticks or max_slippage_bps"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, fieldName+" allows at most one of max_slippage_ticks or max_slippage_bps")
 	}
 	out := &orderv1.TrailingStopPolicy{}
 	if in.DistanceTicks != nil {
@@ -127,7 +131,7 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string) 
 		out.ActivationPriceTicks = ticks
 	}
 	if in.LimitPrice != nil && in.LimitPrice.IsSet() {
-		ticks, err := ResolvePriceTicks(*in.LimitPrice, fieldName+".limit_price", symbol)
+		ticks, err := orderPriceTicks(*in.LimitPrice, fieldName+".limit_price", symbol)
 		if err != nil {
 			return nil, err
 		}
@@ -157,8 +161,11 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string) 
 	return out, nil
 }
 
+// positivePriceTicks resolves an order or trigger price as orderPriceTicks
+// does and refuses one that is not positive, without a code: each caller
+// codes the refusal for its field.
 func positivePriceTicks(in models.PriceInput, fieldName, symbol string) (int64, error) {
-	ticks, err := ResolvePriceTicks(in, fieldName, symbol)
+	ticks, err := orderPriceTicks(in, fieldName, symbol)
 	if err != nil {
 		return 0, err
 	}
@@ -170,7 +177,9 @@ func positivePriceTicks(in models.PriceInput, fieldName, symbol string) (int64, 
 
 // validateTrailingLimitForSide applies the parent-side rule of an attached
 // trailing stop's buy-back limit: a sell parent's trailing stop buys back and
-// needs its maximum price, while a buy parent's sells and takes none. Paths
+// needs its maximum price (ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT), while a buy
+// parent's sells with a market child and takes none
+// (ERROR_CODE_TRAILING_CHILD_NOT_MARKET). Paths
 // that do not know the parent's side leave this rule to the server.
 func validateTrailingLimitForSide(policy *orderv1.RiskPolicy, side orderv1.Side, fieldName string) error {
 	trailing := policy.GetTrailingStop()
@@ -182,14 +191,14 @@ func validateTrailingLimitForSide(policy *orderv1.RiskPolicy, side orderv1.Side,
 		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
 			fieldName+".trailing_stop.limit_price is required when the parent order sells: the maximum price its buy-back pays")
 	case side == orderv1.Side_BUY && trailing.GetLimitPriceTicks() != 0:
-		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "sell_unset",
+		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, "sell_unset",
 			fieldName+".trailing_stop.limit_price must be unset when the parent order buys")
 	}
 	return nil
 }
 
 // trailingLimitError refuses an attached trailing stop's buy-back maximum with
-// the code, rule ID and Connect field path the server answers for it.
+// code, naming its Connect field path and the rule ID.
 // fieldName is "attached_risk.trailing_stop" (create, preview, batch create:
 // the field sits under the request's order) or
 // "new_attached_risk.trailing_stop" (modify, batch replace).
@@ -198,13 +207,7 @@ func trailingLimitError(fieldName string, code orderv1.ErrorCode, ruleID, msg st
 	if strings.HasPrefix(fieldName, "attached_risk.") {
 		path = "order." + path
 	}
-	violations := []errors.FieldViolation{{FieldPath: path, RuleID: ruleID, Message: msg}}
-	return &errors.ValidationError{
-		Msg:        msg,
-		Code:       code.String(),
-		Metadata:   errors.ViolationMetadata(violations),
-		Violations: violations,
-	}
+	return fieldRefusal(code, msg, path, ruleID)
 }
 
 // ReplacementRiskPolicyToProto encodes the new_attached_risk of a modify or a

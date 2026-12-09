@@ -76,7 +76,7 @@ func (s *OrdersService) resolveSelectors(ctx context.Context, symbol *string, sy
 			return 0, err
 		}
 	}
-	return ResolveSymbolID(s.catalogs, symbol, symbolID, label)
+	return resolveTradedSymbolID(s.catalogs, symbol, symbolID, label)
 }
 
 func (s *OrdersService) readClient() ordersv1connect.OrdersReadServiceClient {
@@ -418,9 +418,10 @@ func (s *OrdersService) Modify(ctx context.Context, account AccountScope, symbol
 // order's attached take-profit, stop-loss, or trailing-stop policy; nil
 // leaves it unchanged, and an empty one is refused. ClearAttachedRisk removes
 // every attached leg, alone or with a price or quantity change; setting it
-// with NewAttachedRisk is refused before sending. A trailing stop's
-// LimitPrice is sent as given: the server knows the order's side, applies the
-// side rule and answers ERROR_CODE_BAD_PRICE with no violation.
+// with NewAttachedRisk is refused before sending. A trailing stop's positive
+// LimitPrice is sent as given, since the modify does not name the order's
+// side; a zero or negative one is refused before sending, as on
+// models.TrailingStopInput.
 type ModifyParams struct {
 	Symbol            string
 	Key               models.OrderKey
@@ -449,7 +450,7 @@ func (s *OrdersService) ModifyWith(ctx context.Context, account AccountScope, pa
 		return models.ModifyOrderResult{}, err
 	}
 	symbol := params.Symbol
-	resolvedSymbolID, err := ResolveSymbolID(s.catalogs, &symbol, nil, "orders.modify")
+	resolvedSymbolID, err := resolveTradedSymbolID(s.catalogs, &symbol, nil, "orders.modify")
 	if err != nil {
 		return models.ModifyOrderResult{}, err
 	}
@@ -764,7 +765,7 @@ func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, 
 	if err != nil {
 		return models.BatchReplaceOrdersResult{}, err
 	}
-	symbolID, err := ResolveSymbolID(s.catalogs, &symbol, nil, "batch_replace")
+	symbolID, err := resolveTradedSymbolID(s.catalogs, &symbol, nil, "batch_replace")
 	if err != nil {
 		return models.BatchReplaceOrdersResult{}, err
 	}
@@ -1172,7 +1173,7 @@ func resolveOrderSymbolID(c *catalogs.Manager, req *models.CreateOrderRequest, f
 	if symbol == nil && req.SymbolID == nil {
 		symbol = fallback
 	}
-	id, err := ResolveSymbolID(c, symbol, req.SymbolID, label)
+	id, err := resolveTradedSymbolID(c, symbol, req.SymbolID, label)
 	if err != nil {
 		return err
 	}

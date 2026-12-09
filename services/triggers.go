@@ -170,7 +170,7 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 	hydrated := s.catalogs != nil && s.catalogs.Hydration() != nil
 	var symbolID uint32
 	if hydrated {
-		if symbolID, err = ResolveSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
+		if symbolID, err = resolveTradedSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
 			return models.TriggerMutationResult{}, err
 		}
 	}
@@ -179,7 +179,7 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 		return models.TriggerMutationResult{}, err
 	}
 	if !hydrated {
-		if symbolID, err = ResolveSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
+		if symbolID, err = resolveTradedSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
 			return models.TriggerMutationResult{}, err
 		}
 	}
@@ -242,7 +242,7 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 	hydrated := s.catalogs != nil && s.catalogs.Hydration() != nil
 	var symbolID uint32
 	if hydrated {
-		if symbolID, err = ResolveSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
+		if symbolID, err = resolveTradedSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
 			return models.CreateOcoResult{}, err
 		}
 	}
@@ -251,7 +251,7 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 		return models.CreateOcoResult{}, err
 	}
 	if !hydrated {
-		if symbolID, err = ResolveSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
+		if symbolID, err = resolveTradedSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
 			return models.CreateOcoResult{}, err
 		}
 	}
@@ -306,7 +306,9 @@ func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, o
 // original results and cancels nothing again. The same requestID with other
 // trigger IDs rejects every item with CONFLICT_IDEMPOTENCY_KEY_REUSE.
 func (s *TriggersService) BatchCancel(ctx context.Context, account AccountScope, triggerIDs []string, subAccountID *string, requestID *string) (models.BatchCancelTriggersResult, error) {
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	// The codec checks the sub-account ID, refusing one that decodes to 0
+	// with ERROR_CODE_INVALID_ARGUMENT.
+	sub, err := scopedSubAccountID(account, subAccountID, s.scoped.DefaultSubAccountID)
 	if err != nil {
 		return models.BatchCancelTriggersResult{}, err
 	}

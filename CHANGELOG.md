@@ -2,6 +2,72 @@
 
 ## Unreleased
 
+- **Breaking:** More order and trigger refusals that the SDK makes before sending now carry the contract's error code in `*errors.ValidationError.Code`. The type and the message stay the same, except where noted below. Each item gives the call, the refusal and its code (`ERROR_CODE_` is left off). Some refusals also name the field to fix in `Violations` and in `Metadata`, as `path` / `rule ID`.
+  - `Orders.Create`, `Orders.Preview` and `Orders.BatchCreate`:
+    - A market order's `MaxSlippageTicks` that is not positive: `MAX_SLIPPAGE_INVALID`, `order.market_ioc.max_slippage_ticks` / `positive`.
+    - Its `MaxSlippageBps` outside 1 to 10000, or 10000 on a sell: `MAX_SLIPPAGE_INVALID`, `order.market_ioc.max_slippage_bps` / `range`.
+    - Both `MaxSlippageTicks` and `MaxSlippageBps`: `SLIPPAGE_BOUNDS_CONFLICT`.
+    - A `ClientOrderID` longer than 36 characters, or with a character outside `A-Z a-z 0-9 . _ : / -`: `INVALID_CLIENT_ORDER_ID`, `order.client_order_id` / `format`.
+    - A limit order without a `Price`, or with a zero one: `BAD_PRICE`, `order.limit_gtc.price_ticks` / `positive`. The path is `limit_ioc`, `limit_fok` or `limit_gtd` for those times in force.
+    - A zero `Qty`: `BAD_QTY`, `order.base_qty_scaled` / `positive`. A zero `MaxQuoteDebitScaled` or `QuoteProceedsScaled` gets the same code, naming `order.max_quote_debit_scaled` or `order.quote_proceeds_scaled`.
+    - A `Qty` with more decimal places than the pair's quantity scale: `QTY_STEP_SIZE`. A `Price` with more than 9: `PRICE_TICK_SIZE`.
+    - An unknown `Side`: `INVALID_SIDE`. An unknown `OrderType`: `INVALID_ORDER_TYPE`. An unknown `SelfTradePreventionMode`: `INVALID_STP_MODE`.
+    - `INVALID_TIME_IN_FORCE` for:
+      - an unknown `TIF`;
+      - a market order with `TIF` `gtc`, `fok` or `gtd`;
+      - `ExpiresAt` without `TIF` `gtd`;
+      - `TIF` `gtd` without `ExpiresAt`;
+      - an `ExpiresAt` less than 1 second or more than 30 days ahead.
+    - `PostOnly` on a market order: `POST_ONLY_LIMIT_ONLY`. On an IOC or FOK limit order: `INVALID_ORDER_FLAGS`.
+    - `DisplayQty` on a market, IOC or FOK order: `ICEBERG_NOT_ALLOWED`. A `DisplayQty` with more decimal places than the pair's quantity scale: `ICEBERG_DISPLAY_INVALID`.
+    - An unknown `Peg.Reference`: `INVALID_PEG`. A peg on a market order, a quote-sized order or an order with attached risk: `INVALID_PEG`, `order.peg` / `combination`.
+    - On attached risk:
+      - an unknown `TriggerPriceSource`: `TRIGGER_PRICE_SOURCE_UNSUPPORTED`;
+      - a trailing stop with neither `DistanceTicks` nor `DistanceBps`: `TRAILING_DISTANCE_INVALID`;
+      - a trailing stop with both `MaxSlippageTicks` and `MaxSlippageBps`: `SLIPPAGE_BOUNDS_CONFLICT`;
+      - a leg price with more than 9 decimal places: `PRICE_TICK_SIZE`. It had the leg's own code, or none for a trailing stop's `LimitPrice`.
+    - A buy parent whose attached trailing stop sets `LimitPrice`: `TRAILING_CHILD_NOT_MARKET`, where it was `BAD_PRICE`. The `sell_unset` violation is unchanged.
+    - A `Symbol` the loaded catalogs don't list: `UNKNOWN_SYMBOL`. This applies once the spot catalog lists pairs, and also to `Orders.Modify`, `Orders.BatchReplace`, `Orders.Cancel`, `Orders.CancelAll`, `Orders.ListHistory`, `Triggers.Create`, `Triggers.CreateOco` and `Triggers.CancelAll`. Without a loaded catalog the refusal keeps no code.
+  - `Orders.Modify`, `Orders.BatchReplace`, `Orders.Cancel`, `Orders.BatchCancel` and `Orders.Get`:
+    - A client order ID key, or a `NewClientOrderID`, longer than 36 characters or with a character outside the set: `INVALID_CLIENT_ORDER_ID`.
+    - An unknown modify `Behavior`: `INVALID_MODIFY_BEHAVIOR`.
+    - A `NewPrice` with more than 9 decimal places: `PRICE_TICK_SIZE`. A `NewQty` with more than the pair's quantity scale: `QTY_STEP_SIZE`.
+  - Batch size: more than 20 items on `Orders.BatchCreate`, or more than 50 on `Orders.BatchCancel`, `Orders.BatchReplace` or `Triggers.BatchCancel`: `BATCH_TOO_LARGE`.
+  - Cancel all:
+    - More than 100 symbols on `Orders.CancelAll` or `Triggers.CancelAll`: `CANCEL_SCOPE_TOO_LARGE`.
+    - An unknown `Side` on `Orders.CancelAll`, `Orders.CancelAllAfter` or `Triggers.CancelAll`: `INVALID_SIDE`.
+    - A `CancelAllAfter` timeout that is neither 0 nor 10 to 120 seconds: `CANCEL_ALL_AFTER_TIMEOUT_INVALID`.
+    - An unknown trigger type on `Triggers.CancelAll` or the `Triggers.List` filter: `INVALID_TRIGGER_TYPE`.
+  - `Triggers.BatchCancel` with a sub-account ID that decodes to 0: `INVALID_ARGUMENT`.
+  - `Triggers.Create`:
+    - An unknown trigger type: `INVALID_TRIGGER_TYPE`.
+    - An unknown `side`: `INVALID_SIDE`. An unknown `orderType`: `INVALID_ORDER_TYPE`. A missing `orderType` keeps no code.
+    - An unknown `SelfTradePreventionMode`: `INVALID_STP_MODE`. An unknown `FeeAsset`: `FEE_ASSET_INVALID`. An unknown `triggerPriceSource`: `TRIGGER_PRICE_SOURCE_UNSUPPORTED`.
+    - `INVALID_TIME_IN_FORCE` for:
+      - a `tif` other than `gtc`, `ioc` or `fok`;
+      - a time in force other than `ioc` on a market child or a trailing stop;
+      - a time in force other than `gtc` on a ladder or on TWAP limit slices;
+      - a time in force other than `ioc` on a POV.
+    - `postOnly` on anything but a limit GTC stop-loss or take-profit child, or a ladder: `INVALID_ORDER_FLAGS`.
+    - Both `MaxSlippageTicks` and `MaxSlippageBps`: `SLIPPAGE_BOUNDS_CONFLICT`. A slippage cap on TWAP limit slices: `LIMIT_CHILD_SLIPPAGE_SET`.
+    - A buy `trailing_stop` without `limitPrice`: `TRIGGER_BUY_REQUIRES_LIMIT`, `trigger.strategy.trailing_stop.limit_price_ticks` / `buy_required`, where it had no code.
+    - A buy `trailing_stop` with a zero `limitPrice`: also `TRIGGER_BUY_REQUIRES_LIMIT`, where it was `BAD_PRICE`.
+    - A sell `trailing_stop` with `limitPrice`: `TRAILING_CHILD_NOT_MARKET`, `trigger.strategy.trailing_stop.limit_price_ticks` / `sell_unset`. A sell `trailing_stop` with `orderType` `limit` gets the same code.
+    - A buy `trailing_stop` whose `limitPrice` is below its `ActivationPrice`: `BAD_PRICE`.
+    - A trailing stop's `MaxSlippageBps` above 10000: `MAX_SLIPPAGE_INVALID`, where it was `SLIPPAGE_BPS_INVALID`.
+    - A trigger quantity with more decimal places than the pair's quantity scale: `QTY_STEP_SIZE`, where it was `TRIGGER_QTY_INVALID`. A trigger, limit, activation or ladder price with more than 9 decimal places: `PRICE_TICK_SIZE`, where it was the field's own code. Both also apply to `Triggers.CreateOco`, and the price rule to `Triggers.Modify`.
+  - `Triggers.CreateOco`:
+    - An unknown `Side`: `INVALID_SIDE`.
+    - `SelfTradePreventionMode` `decrement`: `STP_MODE_NOT_ALLOWED`. An unknown mode: `INVALID_STP_MODE`.
+    - A leg's `TriggerPriceSource` that is `mark` or unknown: `TRIGGER_PRICE_SOURCE_UNSUPPORTED`.
+  - `Triggers.Modify` with both `MaxSlippageTicks` and `MaxSlippageBps`: `SLIPPAGE_BOUNDS_CONFLICT`.
+  - A market order that sets `Price` is refused for setting it, `price is not valid for market orders; …`, with no code, before the price is read. A zero, malformed or too precise price on a market order was refused for its value first.
+  - Refusals the contract has no code for keep none. Some of their messages now name the field:
+    - a typed price or quantity bound to another pair, or of another scale, now starts with the field, as in `qty: quantity symbol mismatch: …`;
+    - an unknown `Triggers.List` status now reads `status "x" must be one of: …`;
+    - an unknown `Triggers.ListEvents` event type now reads `event_type "x" must be one of: …`.
+  - Migration: code that branches on `Code` for these refusals should expect the codes above. To tell a refusal the SDK made before sending from one the API answered, check `errors.AnswerStatus(err) == 0`, not an empty `Code`.
+
 - **Breaking:** An explicit zero or negative market client reference price (`CreateOrderRequest.MarketClientRefPrice`, `"0"`, `"0.00"`, `"-1"` or 0 ticks) is refused before sending, with `*errors.ValidationError` and `Code` `ERROR_CODE_BAD_PRICE`, on `Orders.Create`, `Orders.Preview` and `Orders.BatchCreate`. A call with a zero used to succeed and now returns this error. The zero was silently treated as omitted: the contract's `client_ref_price_ticks` has no presence, so a 0 was dropped on the wire and the server priced the order as if no reference price had been given. A negative decimal was refused before sending, as an invalid decimal without a code. A nil or unset reference price is still left out, for the server to price. Migration: leave `MarketClientRefPrice` unset to let the server price a market order.
 - **Breaking:** Service error codes are classified by the service that answered them, and some readings change. Over ConnectRPC the typed detail names the service. Over REST it is the service that the request path names; the triggers service shares the orders codes. A REST code that service does not define, or any code of a path naming no service with typed codes, is unrecognised: see (b). Auth codes, and at a 4xx the rate refusal codes such as `RATE_LIMIT_EXCEEDED`, are answered for every service and keep their reading. Both transports read an answer in one order: an explicit `_OUTCOME_UNKNOWN` code first, then the generic codes of (c), then the final order codes of (f), then everything else. A code its service defines, answered ConnectRPC `aborted` or HTTP 409, is a definite refusal that is not retryable unless the contract marks it retryable, such as claims `ERROR_CODE_CONFLICT`; over ConnectRPC that already was so for every decoded service. What changed, by class:
   - (a) A code whose own contract status is unavailable (HTTP 503), answered ConnectRPC `unavailable` or HTTP 503 by an orders, triggers, withdraw, internal transfer, ledger or alerts call, is now a definite refusal that may be retried (`*errors.ServerError` with `AdmissionRefused`). It was an unknown outcome for orders `ERROR_CODE_QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE` and `ERROR_CODE_QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE`; withdraw `ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE`, `ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE`, `ERROR_CODE_CHAIN_METADATA_UNAVAILABLE`, `ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE`, `ERROR_CODE_FEE_UNAVAILABLE`, `ERROR_CODE_STEP_UP_UNAVAILABLE` and `ERROR_CODE_SUPPLY_UNAVAILABLE`; internal transfer `ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE`, `ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE` and `ERROR_CODE_STEP_UP_UNAVAILABLE`; ledger `ERROR_CODE_UPSTREAM_ERROR` and `ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE`; and alerts `SERVICE_UNAVAILABLE`. The orders admission refusals that were already retryable (such as `ERROR_CODE_POLICY_UNAVAILABLE`) stay so. Over REST they are now retryable only on an orders or triggers call; `ERROR_CODE_ACCOUNT_ROUTING_INVALID` stays not retryable.

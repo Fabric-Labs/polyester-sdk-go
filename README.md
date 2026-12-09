@@ -532,8 +532,9 @@ A market order always executes immediate-or-cancel: the contract's only
 market execution is `MarketIoc`. Leave `TIF` unset or pass `ioc`; `Create`,
 `Preview` and `BatchCreate` refuse any other `TIF` on a market order (`gtc`,
 `fok` or `gtd`) with `*errors.ValidationError`
-(`tif='fok' is only valid for limit orders`) before sending, instead of
-sending it as IOC.
+(`tif='fok' is only valid for limit orders`, `Code`
+`ERROR_CODE_INVALID_TIME_IN_FORCE`) before sending, instead of sending it as
+IOC.
 
 An order read says why the order ended. A `rejected` order's `RejectReason`
 names its refusal as a lowercase label, for example `post_only_cross` or
@@ -860,7 +861,9 @@ tests for it, and `errors.AuthErrorCode` still reads its code. Show "The
 owner's role can't be changed", and don't offer these actions for the member
 whose role is `OWNER`.
 Client order ids accept 1 to 36 ASCII letters, digits, `.`, `_`, `:`, `/`, and
-`-`. The prefix `trg:` is reserved for the orders a trigger places (a stop's
+`-`; any other is refused before sending with
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID`, and on a new order the violation names
+`order.client_order_id` (rule `format`). The prefix `trg:` is reserved for the orders a trigger places (a stop's
 order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
 client order IDs the API assigns: a new order (`Orders.Create`,
 `Orders.Preview`, `Orders.BatchCreate`) whose client order ID starts with
@@ -873,7 +876,7 @@ is still read, canceled and modified by its own client order ID
 (`models.OrderKeyByClientID("trg:40:1")`). Its middle segment is not the
 trigger ID: join a child to its trigger by `Order.Origin.TriggerID` and
 `Origin.ChildSeq`. Batch create accepts at most 20 items, and batch cancel and replace at most
-50 (rejected locally before encoding). `BatchCreate` always sends `request_id` (caller value or a
+50 (rejected locally before encoding, with `ERROR_CODE_BATCH_TOO_LARGE`). `BatchCreate` always sends `request_id` (caller value or a
 generated `batch-create-*` key); that batch-level id is the idempotency
 boundary, so per-item `ClientOrderID` may be omitted. Duplicate non-empty
 per-item client order ids in one batch are rejected locally. Treat a cancel response as an admission acknowledgement and
@@ -1145,14 +1148,14 @@ fmt.Println(detail.Order.Status, len(detail.Trades), "trades")
 ```
 
 An attached trailing stop's `LimitPrice` is checked before sending on
-creates, previews and batch creates, and refused with the server's code and
+creates, previews and batch creates, and refused with a code and a
 violation on `order.attached_risk.trailing_stop.limit_price_ticks`: set on a
-buy parent `ERROR_CODE_BAD_PRICE` (`sell_unset`), missing or zero on a sell
+buy parent, whose trailing stop sells with a market child,
+`ERROR_CODE_TRAILING_CHILD_NOT_MARKET` (`sell_unset`), missing or zero on a sell
 parent `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT` (`buy_required`), below
 `ActivationPrice` `ERROR_CODE_BAD_PRICE` (`buy_at_least_activation`). Modify
-and batch replace send a positive one as given; the server applies the side
-rule and answers `ERROR_CODE_BAD_PRICE` with no violation. They refuse a zero or
-negative one before sending, with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
+and batch replace don't know the parent's side, so they send a positive one as
+given. They refuse a zero or negative one before sending, with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
 (`buy_required`) on `new_attached_risk.trailing_stop.limit_price_ticks`, which
 a batch replace names under the item's index
 (`items[i].new_attached_risk.trailing_stop.limit_price_ticks`): leave
@@ -1878,7 +1881,13 @@ buy requires `limitPrice`, its maximum price: the most the child pays per
 unit, which also sizes the funds set aside for it. It must be at least the
 activation price, or the price it watches when there is none, and a rise
 that fires above it still fires, with the child filling only at or below
-it. A sell refuses `limitPrice`.
+it. A sell refuses `limitPrice`. Before sending, a buy without `limitPrice`, or
+with a zero one, is refused with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
+(`buy_required`), one below the activation price with `ERROR_CODE_BAD_PRICE`,
+and a sell with `limitPrice` or `orderType` `limit` with
+`ERROR_CODE_TRAILING_CHILD_NOT_MARKET`. A missing or zero maximum on a buy,
+and a `limitPrice` on a sell (`sell_unset`), also carry a violation naming
+`trigger.strategy.trailing_stop.limit_price_ticks`.
 
 ```go
 maxPrice := models.PriceFromDecimal("65000")
@@ -2014,9 +2023,10 @@ filled in full, the POV completes with that remainder unfilled: compare
 50%) and `PovDurationMs` (60000 to 86400000, one minute to 24 hours). A
 missing, zero or negative limit price is refused before sending with
 `ERROR_CODE_POV_LIMIT_PRICE_REQUIRED` (a price that does not parse with
-`ERROR_CODE_BAD_PRICE`), a rate outside its range with
+`ERROR_CODE_BAD_PRICE`, one finer than a price tick with
+`ERROR_CODE_PRICE_TICK_SIZE`), a rate outside its range with
 `ERROR_CODE_POV_RATE_INVALID` and a duration outside its range with
-`ERROR_CODE_POV_DURATION_INVALID`, the codes the API answers. Leave `orderType`
+`ERROR_CODE_POV_DURATION_INVALID`. Leave `orderType`
 empty or pass `limit`, and `tif` empty or `ioc`; `market`, another time in
 force, `postOnly`, a slippage cap, a trigger price or a trigger price source
 is refused, never sent as something else.

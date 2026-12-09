@@ -55,8 +55,15 @@ func exactOrGeneratedRequestID(requestID *string, prefix string) (string, error)
 	return ExactRequestID(*requestID)
 }
 
-func requiredClientID(value, field string) (string, error) {
-	return validateCorrelationID(value, field, clientIDMaxLen)
+// requiredClientOrderID checks a client order ID: 1 to 36 characters of
+// [A-Za-z0-9._:/-] once trimmed. A refusal carries
+// ERROR_CODE_INVALID_CLIENT_ORDER_ID.
+func requiredClientOrderID(value, field string) (string, error) {
+	validated, err := validateCorrelationID(value, field, clientIDMaxLen)
+	if err != nil {
+		return "", coded(err, orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID)
+	}
+	return validated, nil
 }
 
 // ReservedClientOrderIDPrefix starts the client order ID of every order a
@@ -68,19 +75,25 @@ const ReservedClientOrderIDPrefix = "trg:"
 
 // ValidateClientOrderID validates and normalizes the required client order ID
 // of a new order: 1 to 36 characters of [A-Za-z0-9._:/-], not starting with
-// ReservedClientOrderIDPrefix, which is refused with
+// ReservedClientOrderIDPrefix. A refusal carries
 // ERROR_CODE_INVALID_CLIENT_ORDER_ID. An existing order, a trigger's child
 // included, is still addressed by its client order ID with
 // models.OrderKeyByClientID.
 func ValidateClientOrderID(value string) (string, error) {
-	return newClientOrderID(value, "client_order_id")
+	return newClientOrderID(value, "client_order_id", "")
 }
 
 // newClientOrderID checks the client order ID of a new order: a correlation
-// ID outside the reserved trigger prefix.
-func newClientOrderID(value, field string) (string, error) {
-	validated, err := requiredClientID(value, field)
+// ID outside the reserved trigger prefix. A refusal carries
+// ERROR_CODE_INVALID_CLIENT_ORDER_ID; when path is not empty, one of its
+// length or characters also names the field path with the rule ID "format".
+func newClientOrderID(value, field, path string) (string, error) {
+	validated, err := requiredClientOrderID(value, field)
 	if err != nil {
+		if path != "" {
+			validation := err.(*errors.ValidationError)
+			return "", fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, validation.Msg, path, "format")
+		}
 		return "", err
 	}
 	if strings.HasPrefix(validated, ReservedClientOrderIDPrefix) {
@@ -92,15 +105,16 @@ func newClientOrderID(value, field string) (string, error) {
 	return validated, nil
 }
 
-// optionalClientID checks an optional client ID: nil or blank sends none. A
-// modify's or replacement's new client order ID goes through it without the
+// optionalClientOrderID checks an optional client order ID as
+// requiredClientOrderID does: nil or blank sends none. A modify's or
+// replacement's new client order ID goes through it without the
 // reserved-prefix check: an order a trigger placed may keep its own "trg:"
 // name, which only the API can tell.
-func optionalClientID(value *string, field string) (*string, error) {
+func optionalClientOrderID(value *string, field string) (*string, error) {
 	if value == nil || strings.TrimSpace(*value) == "" {
 		return nil, nil
 	}
-	validated, err := validateCorrelationID(*value, field, clientIDMaxLen)
+	validated, err := requiredClientOrderID(*value, field)
 	if err != nil {
 		return nil, err
 	}
@@ -109,12 +123,11 @@ func optionalClientID(value *string, field string) (*string, error) {
 
 // optionalNewClientOrderID is newClientOrderID for the optional client order
 // ID of a new order: nil or blank sends none.
-func optionalNewClientOrderID(value *string, field string) (*string, error) {
-	validated, err := optionalClientID(value, field)
-	if err != nil || validated == nil {
-		return nil, err
+func optionalNewClientOrderID(value *string, field, path string) (*string, error) {
+	if value == nil || strings.TrimSpace(*value) == "" {
+		return nil, nil
 	}
-	checked, err := newClientOrderID(*validated, field)
+	checked, err := newClientOrderID(*value, field, path)
 	if err != nil {
 		return nil, err
 	}

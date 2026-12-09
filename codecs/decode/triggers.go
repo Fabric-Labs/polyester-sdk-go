@@ -52,7 +52,7 @@ func TriggerStatusFromLabel(label string) (triggersv1.TriggerStatus, error) {
 		return status, nil
 	}
 	return triggersv1.TriggerStatus_STATUS_UNSPECIFIED, &sdkerrors.ValidationError{Msg: fmt.Sprintf(
-		"invalid trigger status %q; expected one of: created, armed, running, completed, canceled, failed, paused",
+		"status %q must be one of: created, armed, running, completed, canceled, failed, paused",
 		label,
 	)}
 }
@@ -100,7 +100,7 @@ func TriggerEventTypeFromLabel(label string) (triggersv1.TriggerEventType, error
 		return eventType, nil
 	}
 	return triggersv1.TriggerEventType_EVENT_UNSPECIFIED, &sdkerrors.ValidationError{Msg: fmt.Sprintf(
-		"invalid trigger event type %q; expected one of: fired, canceled, updated, failed, activated, armed, fire_refused",
+		"event_type %q must be one of: fired, canceled, updated, failed, activated, armed, fire_refused",
 		label,
 	)}
 }

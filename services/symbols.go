@@ -6,6 +6,7 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
+	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 )
 
 // ResolveSymbolID resolves a required symbol_id from an explicit id or catalog
@@ -16,6 +17,19 @@ import (
 // name for the id, or that the catalog maps to another id, is refused. Without
 // a loaded spot catalog the two cannot be checked, so both are refused.
 func ResolveSymbolID(catalogs *catalogs.Manager, symbol *string, symbolID *uint32, label string) (uint32, error) {
+	return resolveSymbolID(catalogs, symbol, symbolID, label, "")
+}
+
+// resolveTradedSymbolID is ResolveSymbolID for the orders and triggers
+// services: once the catalogs list pairs, a name they don't list is refused
+// with ERROR_CODE_UNKNOWN_SYMBOL.
+func resolveTradedSymbolID(catalogs *catalogs.Manager, symbol *string, symbolID *uint32, label string) (uint32, error) {
+	return resolveSymbolID(catalogs, symbol, symbolID, label, orderv1.ErrorCode_ERROR_CODE_UNKNOWN_SYMBOL.String())
+}
+
+// resolveSymbolID is ResolveSymbolID refusing a name the listed pairs don't
+// include with unknownCode ("" for none).
+func resolveSymbolID(catalogs *catalogs.Manager, symbol *string, symbolID *uint32, label, unknownCode string) (uint32, error) {
 	if symbolID != nil {
 		if symbol != nil && strings.TrimSpace(*symbol) != "" {
 			if err := checkSymbolMatchesID(catalogs, strings.TrimSpace(*symbol), *symbolID, label); err != nil {
@@ -32,7 +46,12 @@ func ResolveSymbolID(catalogs *catalogs.Manager, symbol *string, symbolID *uint3
 	if symbol == nil {
 		return 0, &errors.ValidationError{Msg: label + " requires symbol or symbol_id"}
 	}
-	return 0, &errors.ValidationError{Msg: "Unknown symbol '" + *symbol + "'; leave Config.SkipCatalogHydration unset and call Client.WaitForCatalogs(ctx), or pass a symbol_id where the call takes one"}
+	unknown := &errors.ValidationError{Msg: "Unknown symbol '" + *symbol + "'; leave Config.SkipCatalogHydration unset and call Client.WaitForCatalogs(ctx), or pass a symbol_id where the call takes one"}
+	// Without listed pairs the name may be a market the SDK has not loaded.
+	if catalogs != nil && catalogs.HasSpotPairs() {
+		unknown.Code = unknownCode
+	}
+	return 0, unknown
 }
 
 // ResolveOptionalSymbolID resolves an optional symbol filter.
@@ -125,14 +144,14 @@ func ResolveCancelAllSymbolIDs(catalogs *catalogs.Manager, symbol *string, symbo
 			resolved = append(resolved, id)
 		}
 	case normalizedSymbol != "":
-		id, err := ResolveSymbolID(catalogs, &normalizedSymbol, nil, label+" symbol")
+		id, err := resolveTradedSymbolID(catalogs, &normalizedSymbol, nil, label+" symbol")
 		if err != nil {
 			return nil, err
 		}
 		resolved = append(resolved, id)
 	default:
 		for _, item := range normalizedSymbols {
-			id, err := ResolveSymbolID(catalogs, &item, nil, label+" symbols")
+			id, err := resolveTradedSymbolID(catalogs, &item, nil, label+" symbols")
 			if err != nil {
 				return nil, err
 			}
@@ -150,7 +169,7 @@ func ResolveCancelAllSymbolIDs(catalogs *catalogs.Manager, symbol *string, symbo
 		unique = append(unique, id)
 	}
 	if len(unique) > maxCancelAllSymbolIDs {
-		return nil, &errors.ValidationError{Msg: label + " accepts at most 100 symbol_ids"}
+		return nil, &errors.ValidationError{Msg: label + " accepts at most 100 symbol_ids", Code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE.String()}
 	}
 	return unique, nil
 }
