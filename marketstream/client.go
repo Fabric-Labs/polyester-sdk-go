@@ -53,9 +53,12 @@ type Config struct {
 	// the proxy, the TLS settings and the dialer. nil: a client that uses
 	// the environment's proxy (http.ProxyFromEnvironment). The handshake
 	// times out after 10 seconds, or sooner with a shorter
-	// HTTPClient.Timeout. Redirects are never followed: a redirect is a
-	// refused upgrade. The client is used for the handshake only; the
-	// connection is not pooled.
+	// HTTPClient.Timeout; a longer one does not extend it. Redirects are
+	// never followed: a redirect is a refused upgrade. An *http.Transport
+	// (or no Transport, which means http.DefaultTransport) is cloned for
+	// each connection: no connection, a refused upgrade's included, goes
+	// back to its pool or comes from it. Any other RoundTripper is used as
+	// it is, and its pooling is the caller's.
 	HTTPClient *http.Client
 	// AutoReconnect, when nil or true (the default), reconnects after a lost
 	// connection. Set to false, a lost connection, a failed write included,

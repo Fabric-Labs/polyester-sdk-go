@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -371,3 +372,112 @@ func TestADialFinishedAfterTheHandshakeEndedIsClosed(t *testing.T) {
 		t.Fatalf("the late connection was not closed: %v", err)
 	}
 }
+
+// WriteClose writes its close frame and cuts the connection without waiting
+// for the peer's answer: a peer that stopped reading holds it no longer than
+// the write, and finds the frame once it reads again. No goroutine is left.
+func TestWriteCloseDoesNotWaitForAPeerThatStoppedReading(t *testing.T) {
+	release := make(chan struct{})
+	peerSaw := make(chan error, 1)
+	url := serve(t, Upgrader{}, func(conn *Conn) {
+		<-release
+		_, _, err := conn.ReadMessage()
+		peerSaw <- err
+	})
+	conn := dial(t, url, DialOptions{})
+	// A read in progress, as a stream's reader always has.
+	read := make(chan struct{})
+	go func() {
+		defer close(read)
+		_, _, _ = conn.ReadMessage()
+	}()
+	time.Sleep(20 * time.Millisecond)
+	before := runtime.NumGoroutine()
+	start := time.Now()
+	_ = conn.WriteClose(CloseNormalClosure, "", time.Now().Add(5*time.Second))
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("WriteClose took %v with a peer that stopped reading", took)
+	}
+	within(t, time.Second, "the read returning", read)
+	close(release)
+	select {
+	case err := <-peerSaw:
+		if !IsCloseError(err, CloseNormalClosure) {
+			t.Fatalf("peer read %v, want close 1000", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("peer saw nothing")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for runtime.NumGoroutine() >= before && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := runtime.NumGoroutine(); n >= before {
+		t.Fatalf("%d goroutines after WriteClose, %d before it", n, before)
+	}
+}
+
+// A caller's *http.Transport (or a client with none, which means
+// http.DefaultTransport) is cloned for each dial: a refused upgrade's
+// keep-alive connection is not pooled for the next upgrade, which dials its
+// own, and the Conn owns it.
+func TestDialNeverPoolsTheConnectionOfACallersTransport(t *testing.T) {
+	var connections atomic.Int64
+	var requests atomic.Int64
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		conn, err := Upgrader{}.Upgrade(w, r, nil)
+		if err == nil {
+			_, _, _ = conn.ReadMessage()
+		}
+	}))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			connections.Add(1)
+		}
+	}
+	srv.Start()
+	t.Cleanup(srv.Close)
+	url := "ws" + strings.TrimPrefix(srv.URL, "http")
+	for name, client := range map[string]*http.Client{
+		"caller's transport": {Transport: &http.Transport{}},
+		"no transport":       {},
+	} {
+		connections.Store(0)
+		requests.Store(0)
+		if _, _, err := Dial(context.Background(), url, DialOptions{HTTPClient: client}); !errors.Is(err, ErrBadHandshake) {
+			t.Fatalf("%s: first dial %v, want the 429", name, err)
+		}
+		conn := dial(t, url, DialOptions{HTTPClient: client})
+		if got := connections.Load(); got != 2 {
+			t.Fatalf("%s: %d TCP connections for a refused and an accepted upgrade, want 2", name, got)
+		}
+		if conn.raw == nil {
+			t.Fatalf("%s: the Conn does not own its connection", name)
+		}
+		_ = conn.Close()
+	}
+}
+
+// Any other RoundTripper is used as it is: its pooling is the caller's, and
+// the Conn does not own its connection.
+func TestDialUsesAnyOtherRoundTripperAsItIs(t *testing.T) {
+	url := serve(t, Upgrader{}, func(conn *Conn) { _, _, _ = conn.ReadMessage() })
+	var used atomic.Int64
+	client := &http.Client{Transport: roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+		used.Add(1)
+		return http.DefaultTransport.RoundTrip(r)
+	})}
+	conn := dial(t, url, DialOptions{HTTPClient: client})
+	if used.Load() != 1 || conn.raw != nil {
+		t.Fatalf("round trips %d, owned %v: want the caller's RoundTripper, unowned", used.Load(), conn.raw != nil)
+	}
+}
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

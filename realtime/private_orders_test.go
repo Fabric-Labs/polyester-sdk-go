@@ -138,10 +138,14 @@ type fakeWS struct {
 	in        chan *privatewsv1.ClientMessage
 	done      chan struct{}
 	closeCode atomic.Int64
+	// stall, once set, stops the reader after the frame it delivers next,
+	// until release is closed: a server that no longer reads.
+	stall   atomic.Bool
+	release chan struct{}
 }
 
 func newFakeWS(ws *wsconn.Conn) *fakeWS {
-	fw := &fakeWS{ws: ws, in: make(chan *privatewsv1.ClientMessage, 64), done: make(chan struct{})}
+	fw := &fakeWS{ws: ws, in: make(chan *privatewsv1.ClientMessage, 64), done: make(chan struct{}), release: make(chan struct{})}
 	go func() {
 		defer close(fw.done)
 		for {
@@ -156,6 +160,9 @@ func newFakeWS(ws *wsconn.Conn) *fakeWS {
 			msg := &privatewsv1.ClientMessage{}
 			if proto.Unmarshal(data, msg) == nil {
 				fw.in <- msg
+			}
+			if fw.stall.Load() {
+				<-fw.release
 			}
 		}
 	}()
@@ -1420,5 +1427,42 @@ func TestPrivateOrdersCloseStopsAPendingConfirmationDeadline(t *testing.T) {
 	case <-closed:
 	case <-time.After(5 * time.Second):
 		t.Fatal("Close waited on the confirmation deadline")
+	}
+}
+
+// The last Close does not wait for a server that stopped reading: the close
+// frame is written and the connection cut, under the stream's lock, without
+// waiting for the server's answer. The server, once it reads again, finds
+// the frame.
+func TestPrivateOrdersLastCloseDoesNotWaitForAStalledServer(t *testing.T) {
+	f := newFakePrivateServer(t)
+	timing := testTiming()
+	timing.writeTimeout = 5 * time.Second
+	c := newTestOrderClient(t, f, timing)
+	sub, ws := connectOrders(t, f, c)
+	ws.snapshot(t, "s1", 1, "c1", testOrder(1, 1))
+	expectEvent[OrderSnapshot](t, sub)
+
+	ws.stall.Store(true)
+	start := time.Now()
+	sub.Close()
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("Close took %v with a server that stopped reading", took)
+	}
+	// The stream's lock is free: another subscribe goes through at once.
+	other, err := c.SubscribeOrders(context.Background(), codecs.FormatID(testAccount+1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other.Close()
+	if took := time.Since(start); took > 2*time.Second {
+		t.Fatalf("Close and the next subscribe took %v", took)
+	}
+	if got := ws.expectUnsubscribe(t).GetSub(); got != "s1" {
+		t.Fatalf("unsubscribed %q", got)
+	}
+	close(ws.release)
+	if code := ws.waitClosed(t); code != wsconn.CloseNormalClosure {
+		t.Fatalf("close code %d, want 1000", code)
 	}
 }

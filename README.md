@@ -3213,7 +3213,11 @@ the client with `*errors.QueueOverflowError` instead of losing messages.
 supplies the proxy, the TLS settings and the dialer. Left nil, the stream
 uses the environment's proxy (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). The
 handshake times out after 10 seconds, or sooner with a shorter
-`HTTPClient.Timeout`, and redirects are never followed. An upgrade the server
+`HTTPClient.Timeout` (a longer one does not extend it), and redirects are
+never followed. An `*http.Transport`, or no `Transport` (which means
+`http.DefaultTransport`), is cloned for each connection, so no connection
+goes back to its pool or comes from it; any other `RoundTripper` is used as
+it is, and its pooling is yours. An upgrade the server
 refuses ends the attempt with a `*errors.RealtimeError` carrying its HTTP
 status, and the next connection waits at least the answer's `Retry-After`.
 A server message longer than 4 MiB ends the connection. Compression is not

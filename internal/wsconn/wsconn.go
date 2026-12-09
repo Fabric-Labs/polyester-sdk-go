@@ -3,8 +3,9 @@
 // write deadlines, close frames bounded by a deadline, and the errors the
 // streams read (CloseError, ErrReadLimit, ErrBadHandshake, a timeout).
 //
-// A Conn dialed by this package owns its TCP connection: Close ends it at
-// once, whatever the connection is doing.
+// A Conn owns its TCP connection, unless a caller's RoundTripper other than
+// an *http.Transport dialed it: Close ends it at once, whatever the
+// connection is doing, and WriteClose waits for no answer from the peer.
 package wsconn
 
 import (
@@ -17,6 +18,7 @@ import (
 	"net/url"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -108,8 +110,10 @@ func (e timeoutError) Temporary() bool { return true }
 type Conn struct {
 	ws *websocket.Conn
 	// raw is the connection's TCP (or proxy tunnel) connection, nil when a
-	// caller's HTTP client dialed it.
-	raw net.Conn
+	// caller's RoundTripper, not an *http.Transport, dialed it.
+	raw *ownedConn
+	// closing is set once a close frame is on its way (closeWithin).
+	closing atomic.Bool
 
 	mu            sync.Mutex
 	readDeadline  time.Time
@@ -153,8 +157,8 @@ func (c *Conn) SetWriteDeadline(t time.Time) error {
 }
 
 // SetReadTimeoutClose makes a read past its deadline send a close frame with
-// code and text before the connection is closed, waiting at most grace for
-// it. Without it, the connection is closed at once.
+// code and text before the connection is closed, as WriteClose does, within
+// grace. Without it, the connection is closed at once.
 func (c *Conn) SetReadTimeoutClose(code int, text string, grace time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -236,24 +240,47 @@ func (c *Conn) WriteMessage(messageType int, data []byte) error {
 	return err
 }
 
-// WriteClose sends a close frame with code and text, then closes the
-// connection: once the peer answers it, or at deadline.
+// WriteClose writes a close frame with code and text, then closes the
+// connection, waiting for no answer: as soon as the frame is written, or by
+// deadline if the write takes that long. A Conn whose connection a caller's
+// RoundTripper dialed (not an *http.Transport) cannot tell when its frame is
+// written: it closes once the peer answers, or at deadline.
+//
+// The frame is the first write once the close starts. A pong written to
+// the peer at that instant is taken for it: the connection is then cut
+// without its close frame, as a dropped one would be.
 func (c *Conn) WriteClose(code int, text string, deadline time.Time) error {
 	return c.closeWithin(code, text, time.Until(deadline))
 }
 
 func (c *Conn) closeWithin(code int, text string, grace time.Duration) error {
+	var written <-chan struct{}
+	if c.raw != nil {
+		written = c.raw.awaitWrite()
+	}
+	c.closing.Store(true)
 	done := make(chan error, 1)
-	go func() { done <- c.ws.Close(websocket.StatusCode(code), text) }()
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		done <- c.ws.Close(websocket.StatusCode(code), text)
+	}()
 	timer := time.NewTimer(grace)
 	defer timer.Stop()
+	var err error
 	select {
-	case err := <-done:
+	case err = <-done:
 		return err
+	case <-written:
 	case <-timer.C:
-		c.cut()
-		return timeoutError{op: "close"}
+		err = timeoutError{op: "close"}
 	}
+	c.cut()
+	if c.raw != nil {
+		// With its connection closed, the close handshake ends at once.
+		<-finished
+	}
+	return err
 }
 
 // Close closes the connection at once, sending no close frame. Reads and
@@ -265,12 +292,44 @@ func (c *Conn) Close() error {
 
 // cut ends the connection without a close handshake. A Conn that owns its
 // TCP connection closes that first, so a close handshake in progress ends
-// at once too.
+// at once too. One that does not leaves a close handshake in progress to
+// end by itself (within its 5-second bounds), so cut never waits for it.
 func (c *Conn) cut() {
 	if c.raw != nil {
 		_ = c.raw.Close()
+	} else if c.closing.Load() {
+		go func() { _ = c.ws.CloseNow() }()
+		return
 	}
 	_ = c.ws.CloseNow()
+}
+
+// ownedConn is the TCP (or proxy tunnel) connection of a Conn: closing it
+// ends the WebSocket at once, whatever it is doing, and its writes tell a
+// close in progress when its frame has gone out.
+type ownedConn struct {
+	net.Conn
+	mu      sync.Mutex
+	written chan struct{}
+}
+
+func (o *ownedConn) Write(b []byte) (int, error) {
+	n, err := o.Conn.Write(b)
+	o.mu.Lock()
+	if o.written != nil {
+		close(o.written)
+		o.written = nil
+	}
+	o.mu.Unlock()
+	return n, err
+}
+
+// awaitWrite returns a channel closed when the next write is done.
+func (o *ownedConn) awaitWrite() <-chan struct{} {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.written = make(chan struct{})
+	return o.written
 }
 
 // DialOptions are a Dial's settings.
@@ -278,6 +337,10 @@ type DialOptions struct {
 	// HTTPClient performs the handshake; its Transport supplies the proxy,
 	// the TLS settings and the dialer. nil: a client of its own that uses
 	// Proxy. Redirects are never followed: a redirect is a refused upgrade.
+	// An *http.Transport (nil Transport: http.DefaultTransport) is cloned
+	// for each dial, so no connection, a refused upgrade's included, goes
+	// back to its pool or comes from it. Any other RoundTripper is used as
+	// it is: its pooling is the caller's.
 	HTTPClient *http.Client
 	// Proxy chooses the proxy of the client Dial makes when HTTPClient is
 	// nil; nil connects directly.
@@ -290,27 +353,28 @@ type DialOptions struct {
 	HandshakeTimeout time.Duration
 }
 
-// rawSlot keeps the connection the client Dial makes dialed. The transport
-// may finish a dial after Dial has returned (its context ended first), so
-// the slot is read and written under a lock; the transport closes such a
-// late connection itself, as Dial has closed its idle connections.
+// rawSlot keeps the connection the transport of one dial dialed. The
+// transport may finish a dial after Dial has returned (its context ended
+// first), so the slot is read and written under a lock; the transport closes
+// such a late connection itself, as Dial has closed its idle connections.
 type rawSlot struct {
 	mu   sync.Mutex
-	conn net.Conn
+	conn *ownedConn
 }
 
 // netDial dials the TCP connections of the client Dial makes.
 var netDial = (&net.Dialer{}).DialContext
 
 func (s *rawSlot) keep(conn net.Conn) (net.Conn, error) {
+	owned := &ownedConn{Conn: conn}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.conn = conn
-	return conn, nil
+	s.conn = owned
+	return owned, nil
 }
 
 // get returns the connection the slot kept, nil for none yet.
-func (s *rawSlot) get() net.Conn {
+func (s *rawSlot) get() *ownedConn {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.conn
@@ -330,21 +394,12 @@ func Dial(ctx context.Context, rawURL string, opts DialOptions) (*Conn, *http.Re
 	var client http.Client
 	if opts.HTTPClient != nil {
 		client = *opts.HTTPClient
-	} else {
-		// A transport of its own: a connection it dials is never pooled
-		// for another dial, so the one dialed is the one owned.
-		transport := &http.Transport{
-			Proxy: opts.Proxy,
-			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-				conn, err := netDial(ctx, network, addr)
-				if err != nil {
-					return nil, err
-				}
-				return slot.keep(conn)
-			},
-		}
+	}
+	if transport := dialTransport(client.Transport, opts.HTTPClient == nil, opts.Proxy, slot); transport != nil {
+		// A transport of this dial's own: a connection it dials is never
+		// pooled for another dial, so the one dialed is the one owned.
 		defer transport.CloseIdleConnections()
-		client = http.Client{Transport: transport}
+		client.Transport = transport
 	}
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	ws, resp, err := websocket.Dial(ctx, rawURL, &websocket.DialOptions{
@@ -371,6 +426,47 @@ func Dial(ctx context.Context, rawURL string, opts DialOptions) (*Conn, *http.Re
 		return nil, nil, err
 	}
 	return &Conn{ws: ws, raw: raw}, resp, nil
+}
+
+// dialTransport is the transport of one dial whose connection slot keeps:
+// a clone of base when it is an *http.Transport (http.DefaultTransport when
+// nil and the caller gave a client), else, without a caller's client, a new
+// one that uses proxy. Any other RoundTripper gives nil: it is used as it is.
+func dialTransport(base http.RoundTripper, own bool, proxy func(*http.Request) (*url.URL, error), slot *rawSlot) *http.Transport {
+	var transport *http.Transport
+	switch t := base.(type) {
+	case nil:
+		if own {
+			transport = &http.Transport{Proxy: proxy}
+		} else {
+			transport = http.DefaultTransport.(*http.Transport).Clone()
+		}
+	case *http.Transport:
+		transport = t.Clone()
+	default:
+		return nil
+	}
+	dial := transport.DialContext
+	if dial == nil {
+		dial = netDial
+	}
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		conn, err := dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		return slot.keep(conn)
+	}
+	if dialTLS := transport.DialTLSContext; dialTLS != nil {
+		transport.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			conn, err := dialTLS(ctx, network, addr)
+			if err != nil {
+				return nil, err
+			}
+			return slot.keep(conn)
+		}
+	}
+	return transport
 }
 
 // Upgrader accepts WebSocket upgrades, for the SDK's test servers.
@@ -405,11 +501,19 @@ func (u Upgrader) Upgrade(w http.ResponseWriter, r *http.Request, responseHeader
 type hijackCapture struct {
 	http.ResponseWriter
 	hijacker http.Hijacker
-	conn     net.Conn
+	conn     *ownedConn
 }
 
 func (h *hijackCapture) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	conn, rw, err := h.hijacker.Hijack()
-	h.conn = conn
-	return conn, rw, err
+	if err != nil {
+		return conn, rw, err
+	}
+	h.conn = &ownedConn{Conn: conn}
+	if rw.Writer.Buffered() == 0 {
+		// Writes go through the owned connection, so a close can tell when
+		// its frame is written.
+		rw.Writer = bufio.NewWriterSize(h.conn, rw.Writer.Size())
+	}
+	return h.conn, rw, nil
 }
