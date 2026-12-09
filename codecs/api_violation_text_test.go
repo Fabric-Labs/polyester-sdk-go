@@ -49,6 +49,7 @@ var apiViolationTexts = map[string]string{
 	"key required":                                                        oneofRequired,
 	"new_attached_risk risk_policy.oco_requires_tp_and_one_stop":          "oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)",
 	"new_client_order_id string.max_len":                                  "must be at most 36 characters",
+	"new_client_order_id string.pattern":                                  idPattern,
 	"new_price_ticks int64.gt":                                            greaterThanZero,
 	"new_qty_scaled int64.gt":                                             greaterThanZero,
 	"oco.symbol_id uint32.gt":                                             greaterThanZero,
