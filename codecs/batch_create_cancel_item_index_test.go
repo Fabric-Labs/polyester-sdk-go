@@ -62,8 +62,9 @@ func TestBatchCreateAndCancelItemRefusalsNameTheItemIndex(t *testing.T) {
 		}), msg: "items[1]: attached_risk allows at most one of stop_loss or trailing_stop"},
 		{name: "create item sub-account", err: create(func(r *models.CreateOrderRequest) { r.SubAccountID = str("2") }),
 			msg: "items[1]: batch_create item sub_account_id is unsupported; use the batch-level subAccountID"},
+		// An order ID of 0 is no key: the item's key rule names the item.
 		{name: "cancel order ID 0", err: cancel(models.OrderKeyByID(FormatID(0))),
-			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a non-zero public ID"},
+			code: "ERROR_CODE_VALIDATION_ERROR", msg: "order_id must be a non-zero public ID", path: "items[1]", rule: "batch_cancel_item.key_required"},
 		{name: "cancel order ID not base58", err: cancel(models.OrderKeyByID("0OIl")),
 			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"},
 		{name: "cancel order ID not canonical", err: cancel(models.OrderKeyByID("1" + FormatID(7))),

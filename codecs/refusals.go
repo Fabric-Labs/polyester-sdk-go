@@ -179,21 +179,19 @@ func codedTooPrecise(err error, code orderv1.ErrorCode) error {
 // (refusalfault.ErrNotPositive) the code and field violation of fieldRefusal,
 // with the rule ID "positive". Any other error is returned as it is.
 func codedNotPositive(err error, code orderv1.ErrorCode, path string) error {
-	if !stderrors.Is(err, refusalfault.ErrNotPositive) {
-		return err
-	}
-	return codedField(err, code, path, "positive")
+	return notPositiveField(err, code, path, "positive")
 }
 
-// schemaNotPositive gives the refusal of a value that is not greater than 0
-// (refusalfault.ErrNotPositive) the API's schema refusal of it:
-// ERROR_CODE_VALIDATION_ERROR naming path with the rule ID int64.gt. Any
-// other error is returned as it is.
-func schemaNotPositive(err error, path string) error {
+// notPositiveField gives the refusal of a value that is not greater than 0
+// (refusalfault.ErrNotPositive) code, naming path with the rule ID ruleID,
+// such as the contract's int64.gt, which the API's request validation
+// answers for a modify's or batch replace item's field with that field's
+// code. Any other error is returned as it is.
+func notPositiveField(err error, code orderv1.ErrorCode, path, ruleID string) error {
 	if !stderrors.Is(err, refusalfault.ErrNotPositive) {
 		return err
 	}
-	return schemaRefusal(err, path, "int64.gt")
+	return codedField(err, code, path, ruleID)
 }
 
 // orderPriceTicks resolves an order or trigger price as ResolvePriceTicks

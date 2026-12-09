@@ -33,6 +33,7 @@ func TestBatchItemRefusalsNameTheItemIndex(t *testing.T) {
 		{name: "orders.batch_cancel item order ID 0", call: func() error {
 			_, err := orders.BatchCancel(ctx, nil, []models.BatchCancelItem{{Key: models.OrderKeyByID(codecs.FormatID(7))}, {Key: models.OrderKeyByID(codecs.FormatID(0))}}, nil, nil)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "items[1]: order_id must be a non-zero public ID"},
+			// An order ID of 0 is no key: the item's key rule names the item.
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "order_id must be a non-zero public ID", path: "items[1]", rule: "batch_cancel_item.key_required"},
 	})
 }

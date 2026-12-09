@@ -44,6 +44,8 @@ func requireRefusedCases(t *testing.T, cases []refusedCase) {
 const (
 	validationError = orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR
 	invalidOrderID  = orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID
+	badPrice        = orderv1.ErrorCode_ERROR_CODE_BAD_PRICE
+	badQty          = orderv1.ErrorCode_ERROR_CODE_BAD_QTY
 
 	noSide        = "orders.create requires side 'buy' or 'sell'"
 	noSize        = "orders.create requires exactly one of qty, max_quote_debit_scaled or quote_proceeds_scaled"
@@ -164,7 +166,8 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		{name: "batch replace two items without a key", got: replace(1, nil, models.BatchReplaceItem{NewPrice: refPrice("1")}, models.BatchReplaceItem{NewPrice: refPrice("1")}),
 			code: validationError, msg: sameTarget(0, 1, noTarget), rule: uniqueTargets},
 		{name: "batch replace order_id 0 and an item without a key", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(0)), NewPrice: refPrice("1")}, models.BatchReplaceItem{NewPrice: refPrice("1")}),
-			code: validationError, msg: sameTarget(0, 1, noTarget), rule: uniqueTargets},
+			// The order ID of 0 has a precise code, which answers first.
+			code: invalidOrderID, msg: zeroOrderID, path: "items[0].order_id", rule: "fixed64.gt"},
 
 		// K32: an OCO without a take profit and exactly one stop leg.
 		{name: "create oco shape", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.AttachedRisk = ocoTakeProfitOnly() }), 8, 2)),
@@ -181,41 +184,42 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		{name: "modify without a key", got: modify(1, models.OrderKey{}, nil, refPrice("1"), nil, nil),
 			code: validationError, msg: modifyNoKey, path: "key", rule: "required"},
 		{name: "modify order_id 0", got: modify(1, models.OrderKeyByID(FormatID(0)), nil, refPrice("1"), nil, nil),
-			code: invalidOrderID, msg: zeroOrderID},
+			code: invalidOrderID, msg: zeroOrderID, path: "order_id", rule: "fixed64.gt"},
 		{name: "cancel without a key", got: cancelKey(models.OrderKey{}),
 			code: validationError, msg: cancelNoKey, rule: cancelKeyRule},
 		{name: "cancel with an empty client order ID key", got: cancelKey(models.OrderKeyByClientID("")),
 			code: validationError, msg: cancelNoKey, rule: cancelKeyRule},
 		{name: "cancel order_id 0", got: cancelKey(models.OrderKeyByID(FormatID(0))),
-			code: invalidOrderID, msg: zeroOrderID},
+			code: invalidOrderID, msg: zeroOrderID, path: "order_id", rule: "fixed64.gt"},
 		{name: "batch cancel item without a key", got: batchCancel(nil, models.BatchCancelItem{Key: byID}, models.BatchCancelItem{}),
 			code: validationError, msg: batchCancelNoKey, path: "items[1]", rule: batchCancelKeyRule},
+		// A batch cancel item's order ID of 0 is no key: its key rule.
 		{name: "batch cancel item order_id 0", got: batchCancel(nil, models.BatchCancelItem{Key: models.OrderKeyByID(FormatID(0))}),
-			code: invalidOrderID, msg: "items[0]: " + zeroOrderID},
+			code: validationError, msg: zeroOrderID, path: "items[0]", rule: batchCancelKeyRule},
 		{name: "batch cancel item alone without a key", got: encode(BatchCancelItemToProto(models.BatchCancelItem{})),
 			code: validationError, msg: batchCancelNoKey, rule: batchCancelKeyRule},
 		{name: "batch replace item without a key", got: replace(1, nil, models.BatchReplaceItem{NewPrice: refPrice("1")}),
 			code: validationError, msg: batchReplaceNoKey, path: "items[0].key", rule: "required"},
 		{name: "batch replace item order_id 0", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(0)), NewPrice: refPrice("1")}),
-			code: invalidOrderID, msg: "items[1]: " + zeroOrderID},
+			code: invalidOrderID, msg: zeroOrderID, path: "items[1].order_id", rule: "fixed64.gt"},
 		{name: "batch replace item alone without a key", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{NewPrice: refPrice("1")}, 8)),
 			code: validationError, msg: batchReplaceNoKey, path: "key", rule: "required"},
 
 		// M3 and M4: a new price or quantity of 0.
 		{name: "modify new_price 0", got: modify(1, byID, nil, refPrice("0"), nil, nil),
-			code: validationError, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+			code: badPrice, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "modify new_price 0 ticks", got: modify(1, byID, nil, refTicks(0), nil, nil),
-			code: validationError, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+			code: badPrice, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "modify new_qty 0", got: modify(1, byID, nil, nil, refQty(models.QtyFromDecimal("0")), nil),
-			code: validationError, msg: "new_qty must be positive", path: "new_qty_scaled", rule: "int64.gt"},
+			code: badQty, msg: "new_qty must be positive", path: "new_qty_scaled", rule: "int64.gt"},
 		{name: "modify new_qty 0 scaled", got: modify(1, byID, nil, nil, refQty(models.QtyFromScaledInt(0)), nil),
-			code: validationError, msg: "new_qty must be positive", path: "new_qty_scaled", rule: "int64.gt"},
+			code: badQty, msg: "new_qty must be positive", path: "new_qty_scaled", rule: "int64.gt"},
 		{name: "batch replace item new_price 0", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("0")}),
-			code: validationError, msg: "new_price must be positive", path: "items[0].new_price_ticks", rule: "int64.gt"},
+			code: badPrice, msg: "new_price must be positive", path: "items[0].new_price_ticks", rule: "int64.gt"},
 		{name: "batch replace item new_qty 0", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewQty: refQty(models.QtyFromDecimal("0"))}),
-			code: validationError, msg: "new_qty must be positive", path: "items[0].new_qty_scaled", rule: "int64.gt"},
+			code: badQty, msg: "new_qty must be positive", path: "items[0].new_qty_scaled", rule: "int64.gt"},
 		{name: "batch replace item alone new_price 0", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{Key: byID, NewPrice: refPrice("0")}, 8)),
-			code: validationError, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+			code: badPrice, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 
 		// M5: nothing to change.
 		{name: "modify without a patch", got: modify(1, byID, nil, nil, nil, nil),
@@ -389,8 +393,10 @@ func TestRefusalsTheAPIAnswersWithoutACodeStayUncoded(t *testing.T) {
 
 // A request with two mistakes gets the refusal of the mistake the API meets
 // first, with that mistake's own code. The API validates a request's schema
-// before its handler runs, and answers with its first violation: message
-// rules (CEL), then oneof rules, then fields in declaration order. Its
+// before its handler runs: message rules (CEL), then oneof rules, then fields
+// in declaration order. It answers the first violation with a precise code
+// (on a modify or batch replace, such as BAD_PRICE or
+// INVALID_CLIENT_ORDER_ID), else its first, ERROR_CODE_VALIDATION_ERROR. Its
 // handler checks follow, in the handler's order (on create and batch create
 // items, only the handler's). Batches are refused for too many items first,
 // then for the envelope (symbol_id, request_id), then for an empty batch or
@@ -473,21 +479,21 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		// request_id (4), new_price_ticks (5), new_attached_risk (7),
 		// new_client_order_id (9), symbol_id (10).
 		{name: "modify no patch and key client order id", got: modify(1, models.OrderKeyByClientID(badID), nil, nil, nil, nil, nil),
-			code: validationError, msg: noPatch, rule: "modify_order.patch_required"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: badChars, path: "client_order_id", rule: "string.pattern"},
 		{name: "modify no patch and no key", got: modify(1, models.OrderKey{}, nil, nil, nil, nil, nil),
 			code: validationError, msg: noPatch, rule: "modify_order.patch_required"},
 		{name: "modify key client order id and request_id", got: modify(1, models.OrderKeyByClientID("a b"), bad, refPrice("1"), nil, nil, nil),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: badChars, path: "client_order_id", rule: "string.pattern"},
 		{name: "modify order_id 0 and request_id", got: modify(1, models.OrderKeyByID(FormatID(0)), bad, refPrice("1"), nil, nil, nil),
-			code: invalidOrderID, msg: zeroOrderID},
+			code: invalidOrderID, msg: zeroOrderID, path: "order_id", rule: "fixed64.gt"},
 		{name: "modify no key and request_id", got: modify(1, models.OrderKey{}, bad, refPrice("1"), nil, nil, nil),
 			code: validationError, msg: "modify requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", path: "key", rule: "required"},
 		{name: "modify request_id and new_price 0", got: modify(1, byID, bad, refPrice("0"), nil, nil, nil),
-			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
+			code: badPrice, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "modify new_price 0 and new client order id", got: modify(1, byID, nil, refPrice("0"), nil, nil, &badID),
-			code: validationError, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+			code: badPrice, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "modify new_price 0 and behavior label", got: modify(1, byID, nil, refPrice("0"), nil, refStr("amend"), nil),
-			code: validationError, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+			code: badPrice, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "modify request_id and symbol_id 0", got: modify(0, byID, bad, refPrice("1"), nil, nil, nil),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
 		// The OCO shape is the request's message rule; a new price off the
@@ -592,7 +598,7 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		{name: "batch replace request_id and item without a key", got: replace(1, bad, models.BatchReplaceItem{NewPrice: refPrice("1")}),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
 		{name: "batch replace request_id and item key client order id", got: replace(1, &badID, models.BatchReplaceItem{Key: models.OrderKeyByClientID(badID), NewPrice: refPrice("1")}),
-			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: badChars, path: "items[0].client_order_id", rule: "string.pattern", scope: "batch_replace"},
 		{name: "batch replace item without a patch or a key", got: replace(1, nil, models.BatchReplaceItem{}),
 			code: validationError, msg: "each batch item requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", path: "items[0]", rule: "batch_replace_item.patch_required"},
 		{name: "batch replace item alone without a patch or a key", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{}, 8)),
@@ -608,11 +614,11 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		{name: "batch replace same target twice and request_id", got: replace(1, bad, twice...),
 			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
 		{name: "batch replace same client order id with a bad character twice", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByClientID("a b"), NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByClientID("a b"), NewPrice: refPrice("1")}),
-			code: validationError, msg: sameTarget(0, 1, `client_order_id "a b"`), rule: uniqueTargets},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: badChars, path: "items[0].client_order_id", rule: "string.pattern", scope: "batch_replace"},
 		{name: "batch replace item without a patch and same target twice", got: replace(1, nil, models.BatchReplaceItem{Key: byID}, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}),
 			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
 		{name: "batch replace item new_price 0 and same target twice", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("0")}, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}),
-			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
+			code: badPrice, msg: "new_price must be positive", path: "items[0].new_price_ticks", rule: "int64.gt"},
 		{name: "batch replace same target twice and sub-account 0", got: encode(BatchReplaceOrdersToProto(twice, 1, refStr(FormatID(0)), nil, 8, "BTC-USDT")),
 			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
 		// An order ID that is no public ID can't be put on the wire: it names

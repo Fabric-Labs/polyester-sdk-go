@@ -874,23 +874,28 @@ violation compares equal to the one the API would send. The error's own
 `Msg` is the SDK's sentence. A rule the API's handler checks, such as
 `CreateOrder`'s, keeps the SDK's message. A mistake that only the
 contract's request schema covers is refused with
-`ERROR_CODE_VALIDATION_ERROR`. Where the contract names a code the API does
-not answer yet, the contract's code wins: an order key's order ID of 0 is
-`ERROR_CODE_INVALID_ORDER_ID`. A mistake the contract has no code for and
+`ERROR_CODE_VALIDATION_ERROR`, unless the API's request validation names a
+precise code for the field's rule. On `Orders.Modify` and
+`Orders.BatchReplace` items a `NewPrice` or `NewQty` that is not positive is
+`ERROR_CODE_BAD_PRICE` or `ERROR_CODE_BAD_QTY` (`new_price_ticks` /
+`int64.gt`), and a new attached risk leg's value its leg's code
+(`ERROR_CODE_TRIGGER_PRICE_INVALID`,
+`new_attached_risk.take_profit.trigger_price_ticks` / `int64.gt`). On those
+and `Orders.Cancel` an order key's order ID of 0 is
+`ERROR_CODE_INVALID_ORDER_ID`, `order_id` / `fixed64.gt`. A mistake the contract has no code for and
 the API never sees, such as a malformed decimal, carries no code. On
 `Orders.Create`, `Orders.Preview` and `Orders.BatchCreate` the rule ID is the
 one `CreateOrder` answers (a sell's `MaxQuoteDebitScaled`:
 `order.max_quote_debit_scaled` / `buy_only`); on the other calls it is the
-schema's (a modify's zero `NewPrice`: `new_price_ticks`
-/ `int64.gt`). A rule on a whole message names that message: a modify with
+schema's (a modify's zero `NewPrice`: `new_price_ticks` / `int64.gt`). A rule on a whole message names that message: a modify with
 nothing to change names no field (`""` / `modify_order.patch_required`), a
 batch cancel item without a key names `items[i]`. A batch create or batch
 replace item's field is named under its index: `items[1].execution`,
 `items[1].new_price_ticks`.
 A batch create, batch cancel or batch replace item's refusal that names no
 field names the item before its message: `items[1]: new_price must be a valid
-decimal string`, `items[1]: order_id must be a non-zero public ID`,
-`items[1]: new_attached_risk.take_profit.trigger_price must be positive`.
+decimal string`, `items[1]: order_id must be a base58 public ID, without
+spaces; pass an integer ID through FormatID`.
 An order with no `Side` is refused `ERROR_CODE_INVALID_SIDE`, `order.side` /
 `defined`; with no size (none of `Qty`, `MaxQuoteDebitScaled` and
 `QuoteProceedsScaled`), `ERROR_CODE_VALIDATION_ERROR`, `order.sizing` /
@@ -906,9 +911,15 @@ none.
 
 A request with several mistakes gets one refusal: the mistake the API meets
 first, with that mistake's own code. The API validates a request's schema
-before its handler runs and answers its first violation, message rules (CEL)
-first, then oneof rules, then fields in declaration order; its handler's
-checks follow, in the handler's order. `Orders.Create`, `Orders.Preview` and
+before its handler runs, message rules (CEL) first, then oneof rules, then
+fields in declaration order, and answers the first violation with a precise
+code, else its first; its handler's checks follow, in the handler's order.
+On `Orders.Modify` and `Orders.BatchReplace` a mistake with a precise code
+(such as `ERROR_CODE_BAD_PRICE`, `ERROR_CODE_INVALID_ORDER_ID` or
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID`, of any item) answers before a mistake
+of the request's shape, `ERROR_CODE_VALIDATION_ERROR`: nothing to change, no
+key, a malformed request ID, an OCO without its legs, a symbol ID of 0, two
+items targeting the same order. `Orders.Create`, `Orders.Preview` and
 `Orders.BatchCreate` items follow the one order check the API applies to all
 three alike, in its order: the symbol ID, side, size, client order ID, fee
 asset, STP mode, execution, limit price, peg, then the attached risk (each
@@ -921,30 +932,32 @@ with attached risk (`buy_only`, `sell_only`, `no_attached_risk`), no
 `OrderType`, a quote size outside IOC (`ioc_only`), an OCO without its legs
 (`oco_legs`). A mistake the API checks after the order, such as a sell's
 slippage cap of 10000, answers last. So a modify with nothing to change and
-a malformed client order ID key is refused `""` /
-`modify_order.patch_required`, one with a zero `NewPrice` and a malformed
-`NewClientOrderID` `new_price_ticks` / `int64.gt`, an order with neither a
-size nor an `OrderType` `order.sizing` / `required`, and an order with no
-size and a malformed client order ID `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. A
-batch is refused for
-too many items first, then, on `Orders.BatchReplace`, for two items targeting
-the same order, then for its symbol ID and request ID, then for being empty
-or for its items in order. A mistake that can't be put on the wire, such as a
-label the contract has no value for, is refused where the SDK meets it, with
-its own code. A quantity finer than the pair's scale and a price finer than a
-tick, an attached leg's included, are refused as the API refuses a value off
-the pair's grid: `ERROR_CODE_QTY_STEP_SIZE` with `step_size`, or
-`ERROR_CODE_PRICE_TICK_SIZE` with `tick_size`, naming the field
-(`order.base_qty_scaled`, `order.limit_gtc.price_ticks`,
+a malformed client order ID key is refused
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID`, `client_order_id` / `string.pattern`,
+one with a malformed request ID and a zero `NewPrice` `ERROR_CODE_BAD_PRICE`,
+`new_price_ticks` / `int64.gt`, an order with neither a size nor an
+`OrderType` `order.sizing` / `required`, and an order with no size and a
+malformed client order ID `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. A batch is
+refused for too many items first, then, on `Orders.BatchReplace`, for two
+items targeting the same order, then for its symbol ID and request ID, then
+for being empty or for its items in order, a mistake with a precise code
+first. A mistake that can't be put on the wire, such as a label the contract
+has no value for, is refused where the SDK meets it, with its own code, after
+a mistake of the request's shape already met. A quantity finer than the
+pair's scale and a price finer than a tick, an attached leg's included, are
+refused as the API refuses a value off the pair's grid:
+`ERROR_CODE_QTY_STEP_SIZE` with `step_size`, or `ERROR_CODE_PRICE_TICK_SIZE`
+with `tick_size`, naming the field (`order.base_qty_scaled`,
+`order.limit_gtc.price_ticks`,
 `order.attached_risk.take_profit.trigger_price_ticks`, a modify's
-`new_price_ticks`, a batch item's `items[1].new_qty_scaled`). The API checks the
-grid after its one order check (on `Orders.Modify` and `Orders.BatchReplace`,
-after the request's fields and the sub-account), the limit price first, then
-the attached legs' prices, then the quantity, so any of those mistakes answers
-first. On `Orders.BatchReplace` any item's trailing maximum below its
-activation price, which refuses the whole request, answers before any item's
-value off the grid. An iceberg display finer than the scale keeps
-`ERROR_CODE_ICEBERG_DISPLAY_INVALID` alone, as the API answers it. A
+`new_price_ticks`, a batch item's `items[1].new_qty_scaled`). The API checks
+the grid after its one order check (on `Orders.Modify` and
+`Orders.BatchReplace`, after the request's fields and the sub-account), the
+limit price first, then the attached legs' prices, then the quantity, so any
+of those mistakes answers first. On `Orders.BatchReplace` any item's trailing
+maximum below its activation price, which refuses the whole request, answers
+before any item's value off the grid. An iceberg display finer than the scale
+keeps `ERROR_CODE_ICEBERG_DISPLAY_INVALID` alone, as the API answers it. A
 sub-account ID of 0 is checked
 where the API checks it, in its handler: after the request's schema and
 before the handler's own checks (on `Orders.Create` and `Orders.Preview`,
@@ -1033,7 +1046,9 @@ first: `""` / `cancel_order.key_required` or `items[i]` /
 `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. An order key's order ID that is no valid order
 identifier (it decodes to 0, as `"1"` does, is not base58, is out of range,
 or has a leading `1`) is refused with `ERROR_CODE_INVALID_ORDER_ID`, on every
-call that takes an order key. The prefix `trg:` is reserved for the orders a trigger places (a stop's
+call that takes an order key, except a batch cancel item's order ID of 0: the
+contract ignores it, so it is no key, refused by the item's key rule
+(`ERROR_CODE_VALIDATION_ERROR`, `items[i]` / `batch_cancel_item.key_required`). The prefix `trg:` is reserved for the orders a trigger places (a stop's
 order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
 client order IDs the API assigns: a new order (`Orders.Create`,
 `Orders.Preview`) whose client order ID starts with `trg:` is refused before

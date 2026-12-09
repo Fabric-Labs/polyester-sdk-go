@@ -213,13 +213,15 @@ func BatchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, de
 
 // batchReplaceItemToProto encodes one batch replace item whose request path
 // is path (empty for the item alone): its refusals name its fields under it.
+// As on a modify, a mistake of the item's shape (ERROR_CODE_VALIDATION_ERROR)
+// answers only when no mistake with a precise code follows.
 func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, identity OrderIdentity, path string) (*orderv1.BatchReplaceOrderItem, error) {
 	// A mistake the API's handler checks after the request's fields (a value
 	// off the pair's grid, an attached risk's handler rule) is held until the
 	// item's fields pass, then returned marked by handlerCheck, for the batch
 	// to hold until every item's fields pass.
-	checks := orderChecks{mode: sendReplaceItemMistakes}
-	encoded, err := encodeBatchReplaceItem(item, quantityScale, identity, path, &checks)
+	checks := &orderChecks{mode: sendReplaceItemMistakes, request: true}
+	encoded, err := encodeBatchReplaceItem(item, quantityScale, identity, path, checks)
 	if err != nil {
 		return nil, checks.answer(err)
 	}
@@ -230,29 +232,29 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 }
 
 // encodeBatchReplaceItem is batchReplaceItemToProto's encoding, with the
-// refusals the API's handler answers after the request's fields held in
-// checks.
+// refusals of the item's shape and those the API's handler answers after the
+// request's fields held in checks.
 func encodeBatchReplaceItem(item models.BatchReplaceItem, quantityScale int, identity OrderIdentity, path string, checks *orderChecks) (*orderv1.BatchReplaceOrderItem, error) {
-	// The checks follow the order the API validates the item in, and the
-	// first mistake is refused: its patch rule, its key oneof and its
-	// fields, then new_price_ticks, new_qty_scaled, new_attached_risk and
-	// new_client_order_id.
+	// The checks follow the order the API validates the item in: its patch
+	// rule, its key oneof and its fields, then new_price_ticks,
+	// new_qty_scaled, new_attached_risk and new_client_order_id.
 	if (item.NewPrice == nil || !item.NewPrice.IsSet()) && (item.NewQty == nil || !item.NewQty.IsSet()) && item.NewAttachedRisk == nil && !item.ClearAttachedRisk {
-		return nil, schemaError("each batch item requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", path, "batch_replace_item.patch_required")
+		checks.holdShape(schemaError("each batch item requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", path, "batch_replace_item.patch_required"))
 	}
 	rules := batchReplaceItemKeyRules(path)
-	if !item.Key.IsSet() {
-		return nil, orderKeyRefusal("each batch item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", rules)
-	}
 	proto := &orderv1.BatchReplaceOrderItem{}
-	id, clientOrderID, err := orderKeyIDs(item.Key, rules)
-	if err != nil {
-		return nil, itemRefusal(path, err)
-	}
-	if id != 0 {
-		proto.Key = &orderv1.BatchReplaceOrderItem_OrderId{OrderId: id}
+	if !item.Key.IsSet() {
+		checks.holdShape(orderKeyRefusal("each batch item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", rules))
 	} else {
-		proto.Key = &orderv1.BatchReplaceOrderItem_ClientOrderId{ClientOrderId: clientOrderID}
+		id, clientOrderID, err := orderKeyIDs(item.Key, rules)
+		if err := checks.holdValidation(itemRefusal(path, err)); err != nil {
+			return nil, err
+		}
+		if id != 0 {
+			proto.Key = &orderv1.BatchReplaceOrderItem_OrderId{OrderId: id}
+		} else {
+			proto.Key = &orderv1.BatchReplaceOrderItem_ClientOrderId{ClientOrderId: clientOrderID}
+		}
 	}
 	if item.NewPrice != nil && item.NewPrice.IsSet() {
 		ticks, err := positivePriceTicks(*item.NewPrice, "new_price", identity.Symbol)
@@ -279,12 +281,14 @@ func encodeBatchReplaceItem(item models.BatchReplaceItem, quantityScale int, ide
 	risk, err := replacementRiskPolicyToProto(item.NewAttachedRisk, item.ClearAttachedRisk, identity.Symbol, "new_attached_risk", sendReplaceItemMistakes)
 	if err != nil {
 		if err := underItem(path, err); !checks.keep(err) {
-			return nil, err
+			if err := checks.holdValidation(err); err != nil {
+				return nil, err
+			}
 		}
 	}
 	proto.NewAttachedRisk = risk
 	validatedNewID, err := optionalClientOrderID(item.NewClientOrderID, "new_client_order_id", itemPath(path, "new_client_order_id"))
-	if err != nil {
+	if err := checks.holdValidation(err); err != nil {
 		return nil, err
 	}
 	if validatedNewID != nil {
@@ -318,7 +322,9 @@ func underItem(item string, err error) error {
 // several mistakes is refused for the first the API meets: too many items,
 // then two items targeting the same order (the request's message rule), then
 // its symbol ID and request ID (fields 2 and 3), then an empty batch or its
-// items in order.
+// items in order. As the API's request validation does, it answers the first
+// mistake with a precise code, of any item, before a mistake of the
+// request's or an item's shape (ERROR_CODE_VALIDATION_ERROR).
 func BatchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32, subAccountID *string, requestID *string, quantityScale int, symbol ...string) (*orderv1.BatchReplaceOrdersRequest, error) {
 	sub, zero, err := writeSubaccount(subAccountID)
 	if err != nil {
@@ -337,19 +343,16 @@ func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 	if err := batchTooLarge("batch_replace", len(items), MaxBatchReplaceItems); err != nil {
 		return nil, err
 	}
-	if err := uniqueBatchReplaceTargets(items); err != nil {
-		return nil, err
-	}
+	checks := &orderChecks{mode: sendReplaceItemMistakes, request: true}
+	checks.holdShape(uniqueBatchReplaceTargets(items))
 	if symbolID == 0 {
-		return nil, localrefusal.Contract(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "batch_replace requires a resolved symbol_id", &orderv1.BatchReplaceOrdersRequest{}, "symbol_id", "uint32.gt")
+		checks.holdShape(localrefusal.Contract(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "batch_replace requires a resolved symbol_id", &orderv1.BatchReplaceOrdersRequest{}, "symbol_id", "uint32.gt"))
 	}
 	resolvedRequestID, err := writeRequestID(requestID, "batch-replace")
-	if err != nil {
+	if err := checks.holdValidation(err); err != nil {
 		return nil, err
 	}
-	if err := emptyBatch("batch_replace", "items", "repeated.min_items", len(items)); err != nil {
-		return nil, err
-	}
+	checks.holdShape(emptyBatch("batch_replace", "items", "repeated.min_items", len(items)))
 	proto := &orderv1.BatchReplaceOrdersRequest{
 		SymbolId:  symbolID,
 		RequestId: resolvedRequestID,
@@ -360,8 +363,9 @@ func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 	// once every item's fields pass, the first such item's first. The
 	// handler checks every item's shape (a maximum below its activation
 	// price) before any item's grid, so the first item's shape mistake
-	// answers before an earlier item's value off the grid.
-	var held error
+	// answers before an earlier item's value off the grid. A mistake of an
+	// item's fields that only ERROR_CODE_VALIDATION_ERROR names is held with
+	// the request's.
 	for i, item := range items {
 		identity := OrderIdentity{SymbolID: &symbolID}
 		if len(symbol) > 0 {
@@ -373,19 +377,16 @@ func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 		switch {
 		case err == nil:
 			proto.Items = append(proto.Items, encoded)
-		case stderrors.Is(err, refusalfault.ErrHandlerCheck):
-			if held == nil || heldBefore(err, held) {
-				held = err
-			}
-		case held != nil && sdkOnlyRefusal(err):
-			// A refusal of the SDK's own answers after one already held, as
-			// when every refusal was returned where it was found.
-			return nil, held
+		case checks.keep(err):
+		case checks.holdValidation(err) == nil:
 		default:
-			return nil, err
+			// A refusal of the SDK's own, or one the API answers after its
+			// request validation, answers after one already held, as when
+			// every refusal was returned where it was found.
+			return nil, checks.answer(err)
 		}
 	}
-	if held != nil {
+	if held := checks.settle(); held != nil {
 		return nil, held
 	}
 	return proto, nil
