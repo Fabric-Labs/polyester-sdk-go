@@ -353,10 +353,10 @@ func subscribeProto[T any](
 				if !disconnected(err) {
 					return
 				}
-				select {
-				case <-runCtx.Done():
+				// Never sooner than the Retry-After of a refused upgrade or
+				// token request.
+				if !waitReconnect(runCtx, reconnectWait(backoff.next(), err)) {
 					return
-				case <-time.After(backoff.next()):
 				}
 			}
 		})

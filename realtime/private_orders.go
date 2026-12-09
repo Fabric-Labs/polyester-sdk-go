@@ -550,7 +550,7 @@ func (p *privateOrderStream) subscribeServer(conn *privateConn, s *orderStreamSu
 				return
 			}
 			p.report(s, err)
-			p.retrySubscribe(conn, s)
+			p.retrySubscribe(conn, s, err)
 			return
 		}
 		if p.conn != conn {
@@ -589,7 +589,7 @@ func (p *privateOrderStream) expireSubscribe(conn *privateConn, s *orderStreamSu
 	delete(p.pending, id)
 	p.report(s, err)
 	if p.conn == conn && p.isCurrent(s) && s.sub == "" {
-		p.retrySubscribe(conn, s)
+		p.retrySubscribe(conn, s, nil)
 	}
 }
 
@@ -598,11 +598,20 @@ func (p *privateOrderStream) clearAck(s *orderStreamSub) {
 	s.ackTimer = nil
 }
 
+// testHookResubscribeDelay, when set by a test, sees each resubscribe's
+// delay and returns the delay to wait instead.
+var testHookResubscribeDelay func(time.Duration) time.Duration
+
 // retrySubscribe subscribes again after a backoff that grows until the
-// subscription delivers data.
-func (p *privateOrderStream) retrySubscribe(conn *privateConn, s *orderStreamSub) {
+// subscription delivers data, or after the Retry-After of refused, a refused
+// subscribe token request, when that is longer (reconnectWait). A subscribe
+// that timed out or a gap has no answer: it waits the backoff.
+func (p *privateOrderStream) retrySubscribe(conn *privateConn, s *orderStreamSub, refused error) {
 	p.clearRetry(s)
-	delay := p.backoff(s.retries)
+	delay := reconnectWait(p.backoff(s.retries), refused)
+	if testHookResubscribeDelay != nil {
+		delay = testHookResubscribeDelay(delay)
+	}
 	s.retries++
 	s.retryTimer = p.afterFunc(delay, func(t *sessionTimer) {
 		if s.retryTimer != t {
@@ -667,7 +676,7 @@ func (p *privateOrderStream) resubscribe(conn *privateConn, s *orderStreamSub) {
 	s.staging = false
 	s.staged = nil
 	if s.retries > 0 {
-		p.retrySubscribe(conn, s)
+		p.retrySubscribe(conn, s, nil)
 	} else {
 		s.retries = 1
 		p.subscribeServer(conn, s)
