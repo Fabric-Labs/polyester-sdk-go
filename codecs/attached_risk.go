@@ -29,7 +29,8 @@ func RiskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string) (
 		return nil, &errors.ValidationError{Msg: msg}
 	}
 	if in.OCO && (in.TakeProfit == nil || !hasStop) {
-		return nil, &errors.ValidationError{Msg: fieldName + ".oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)"}
+		path, rule := ocoShapeRule(fieldName)
+		return nil, schemaError(fieldName+".oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)", path, rule)
 	}
 	policy := &orderv1.RiskPolicy{Oco: in.OCO}
 	if in.TakeProfit != nil {
@@ -54,6 +55,18 @@ func RiskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string) (
 		policy.StopLeg = &orderv1.RiskPolicy_TrailingStop{TrailingStop: trailing}
 	}
 	return policy, nil
+}
+
+// ocoShapeRule is the field path and rule ID the API answers for the attached
+// risk fieldName marked oco without a take profit and exactly one stop leg.
+// Create and batch create answer the handler's oco_legs on the field oco
+// (order.attached_risk.oco); a modify or batch replace answers the
+// protovalidate rule of RiskPolicy on the risk itself (new_attached_risk).
+func ocoShapeRule(fieldName string) (path, rule string) {
+	if fieldName == "attached_risk" {
+		return "order.attached_risk.oco", "oco_legs"
+	}
+	return fieldName, "risk_policy.oco_requires_tp_and_one_stop"
 }
 
 func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string) (int64, orderv1.TriggerPriceSource, *orderv1.RiskExecution, error) {

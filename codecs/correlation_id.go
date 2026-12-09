@@ -8,6 +8,7 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 )
 
 const (
@@ -47,20 +48,41 @@ func ExactRequestID(value string) (string, error) {
 }
 
 // exactOrGeneratedRequestID sends a request ID the caller supplied exactly as
-// given (see ExactRequestID) and generates one with prefix when it is nil.
+// given (see ExactRequestID) and generates one with prefix when it is nil. A
+// refusal carries the API's: ERROR_CODE_VALIDATION_ERROR naming request_id
+// and the protovalidate rule it breaks.
 func exactOrGeneratedRequestID(requestID *string, prefix string) (string, error) {
 	if requestID == nil {
 		return coalesceRequestID(nil, prefix)
 	}
-	return ExactRequestID(*requestID)
+	id, err := ExactRequestID(*requestID)
+	if err != nil {
+		return "", localrefusal.RequestID(err, *requestID)
+	}
+	return id, nil
+}
+
+// writeRequestID is coalesceRequestID for a request whose request_id the API
+// validates with its schema: a refusal carries ERROR_CODE_VALIDATION_ERROR
+// naming request_id and the protovalidate rule the trimmed ID breaks.
+func writeRequestID(requestID *string, prefix string) (string, error) {
+	id, err := coalesceRequestID(requestID, prefix)
+	if err != nil {
+		return "", localrefusal.RequestID(err, strings.TrimSpace(*requestID))
+	}
+	return id, nil
 }
 
 // requiredClientOrderID checks a client order ID: 1 to 36 characters of
 // [A-Za-z0-9._:/-] once trimmed. A refusal carries
-// ERROR_CODE_INVALID_CLIENT_ORDER_ID.
-func requiredClientOrderID(value, field string) (string, error) {
+// ERROR_CODE_INVALID_CLIENT_ORDER_ID; when path is not empty it also names the
+// field path with the rule ID "format".
+func requiredClientOrderID(value, field, path string) (string, error) {
 	validated, err := validateCorrelationID(value, field, clientIDMaxLen)
 	if err != nil {
+		if path != "" {
+			return "", codedField(err, orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, path, "format")
+		}
 		return "", coded(err, orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID)
 	}
 	return validated, nil
@@ -88,12 +110,8 @@ func ValidateClientOrderID(value string) (string, error) {
 // ERROR_CODE_INVALID_CLIENT_ORDER_ID; when path is not empty, one of its
 // length or characters also names the field path with the rule ID "format".
 func newClientOrderID(value, field, path string) (string, error) {
-	validated, err := requiredClientOrderID(value, field)
+	validated, err := requiredClientOrderID(value, field, path)
 	if err != nil {
-		if path != "" {
-			validation := err.(*errors.ValidationError)
-			return "", fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, validation.Msg, path, "format")
-		}
 		return "", err
 	}
 	if strings.HasPrefix(validated, ReservedClientOrderIDPrefix) {
@@ -110,11 +128,11 @@ func newClientOrderID(value, field, path string) (string, error) {
 // replacement's new client order ID goes through it without the
 // reserved-prefix check: an order a trigger placed may keep its own "trg:"
 // name, which only the API can tell.
-func optionalClientOrderID(value *string, field string) (*string, error) {
+func optionalClientOrderID(value *string, field, path string) (*string, error) {
 	if value == nil || strings.TrimSpace(*value) == "" {
 		return nil, nil
 	}
-	validated, err := requiredClientOrderID(*value, field)
+	validated, err := requiredClientOrderID(*value, field, path)
 	if err != nil {
 		return nil, err
 	}

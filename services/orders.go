@@ -14,6 +14,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
@@ -600,7 +601,7 @@ func checkCancelAllOrders(params CancelAllParams) error {
 	}
 	if params.RequestID != nil {
 		if _, err := codecs.ExactRequestID(*params.RequestID); err != nil {
-			return err
+			return localrefusal.RequestID(err, *params.RequestID)
 		}
 	}
 	return nil

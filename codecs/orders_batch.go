@@ -33,11 +33,13 @@ func contractMaxRepeated(request proto.Message, name protoreflect.Name) int {
 	return int(rules.GetRepeated().GetMaxItems())
 }
 
-// validateBatchSize refuses an empty batch, and one of more than maxItems
-// items with ERROR_CODE_BATCH_TOO_LARGE.
-func validateBatchSize(operation string, lenItems, maxItems int) error {
+// validateBatchSize refuses an empty batch, as the API does, with
+// ERROR_CODE_VALIDATION_ERROR naming the request's repeated field and the rule
+// ID emptyRule; and one of more than maxItems items with
+// ERROR_CODE_BATCH_TOO_LARGE.
+func validateBatchSize(operation, field, emptyRule string, lenItems, maxItems int) error {
 	if lenItems == 0 {
-		return &errors.ValidationError{Msg: operation + " requires at least one item"}
+		return schemaError(operation+" requires at least one item", field, emptyRule)
 	}
 	if lenItems > maxItems {
 		return refusal(orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, fmt.Sprintf("%s accepts at most %d items", operation, maxItems))
@@ -54,12 +56,14 @@ type OrderScales struct {
 // BatchCreateOrdersToProto encodes a batch create request. The server admits
 // or rejects each item on its own; a batch is never all-or-nothing.
 func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *string, requestID *string, quantityScale, quoteQuantityScale int, itemScales ...OrderScales) (*orderv1.BatchCreateOrdersRequest, error) {
-	if err := validateBatchSize("batch_create", len(items), MaxBatchCreateItems); err != nil {
+	// The API checks a batch create's request ID and size itself, before
+	// its items, with the rule IDs "format" and "min_items".
+	if err := validateBatchSize("batch_create", "items", "min_items", len(items), MaxBatchCreateItems); err != nil {
 		return nil, err
 	}
 	resolvedRequestID, err := coalesceRequestID(requestID, "batch-create")
 	if err != nil {
-		return nil, err
+		return nil, schemaRefusal(err, "request_id", "format")
 	}
 	proto := &orderv1.BatchCreateOrdersRequest{
 		RequestId: resolvedRequestID,
@@ -84,7 +88,9 @@ func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *s
 		}
 		encoded, err := OrderIntentToProto(item, quantityScale, quoteQuantityScale)
 		if err != nil {
-			return nil, err
+			// A refusal of the whole request names the item's field under
+			// its index, as the contract's FieldViolation.field_path does.
+			return nil, inBatchCreateItem(err, i)
 		}
 		if encoded.ClientOrderId != "" {
 			if _, duplicate := seenClientOrderIDs[encoded.ClientOrderId]; duplicate {
@@ -99,26 +105,26 @@ func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *s
 	return proto, nil
 }
 
-// BatchCancelItemToProto encodes one batch cancel item.
+// BatchCancelItemToProto encodes one batch cancel item. Its refusals name
+// the item's fields alone (client_order_id); BatchCancelOrdersToProto names
+// them under the item's index (items[i].client_order_id).
 func BatchCancelItemToProto(item models.BatchCancelItem) (*orderv1.BatchCancelItem, error) {
+	return batchCancelItemToProto(item, "")
+}
+
+// batchCancelItemToProto encodes one batch cancel item whose request path is
+// path (empty for the item alone).
+func batchCancelItemToProto(item models.BatchCancelItem, path string) (*orderv1.BatchCancelItem, error) {
+	rules := batchCancelItemKeyRules(path)
 	if !item.Key.IsSet() {
-		return nil, &errors.ValidationError{Msg: "each batch cancel item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)"}
+		return nil, orderKeyRefusal("each batch cancel item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", rules)
 	}
 	proto := &orderv1.BatchCancelItem{}
-	if orderID, ok := item.Key.OrderID(); ok {
-		id, err := IDToInt(orderID, "order_id")
-		if err != nil {
-			return nil, err
-		}
-		proto.OrderId = id
-	} else {
-		clientOrderID, _ := item.Key.ClientOrderID()
-		validated, err := requiredClientOrderID(clientOrderID, "client_order_id")
-		if err != nil {
-			return nil, err
-		}
-		proto.ClientOrderId = validated
+	id, clientOrderID, err := orderKeyIDs(item.Key, rules, itemPath(path, "client_order_id"))
+	if err != nil {
+		return nil, err
 	}
+	proto.OrderId, proto.ClientOrderId = id, clientOrderID
 	if item.SymbolID != nil {
 		proto.SymbolId = *item.SymbolID
 	}
@@ -127,10 +133,10 @@ func BatchCancelItemToProto(item models.BatchCancelItem) (*orderv1.BatchCancelIt
 
 // BatchCancelOrdersToProto encodes a batch cancel request.
 func BatchCancelOrdersToProto(items []models.BatchCancelItem, subAccountID *string, requestID *string) (*orderv1.BatchCancelOrdersRequest, error) {
-	if err := validateBatchSize("batch_cancel", len(items), MaxBatchCancelItems); err != nil {
+	if err := validateBatchSize("batch_cancel", "items", "repeated.min_items", len(items), MaxBatchCancelItems); err != nil {
 		return nil, err
 	}
-	resolvedRequestID, err := coalesceRequestID(requestID, "batch-cancel")
+	resolvedRequestID, err := writeRequestID(requestID, "batch-cancel")
 	if err != nil {
 		return nil, err
 	}
@@ -144,8 +150,8 @@ func BatchCancelOrdersToProto(items []models.BatchCancelItem, subAccountID *stri
 		}
 		proto.SubaccountId = &sub
 	}
-	for _, item := range items {
-		encoded, err := BatchCancelItemToProto(item)
+	for i, item := range items {
+		encoded, err := batchCancelItemToProto(item, fmt.Sprintf("items[%d]", i))
 		if err != nil {
 			return nil, err
 		}
@@ -168,53 +174,49 @@ func BatchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, de
 	if len(destination) > 0 {
 		identity = destination[0]
 	}
-	return batchReplaceItemToProto(item, quantityScale, identity, "new_attached_risk")
+	return batchReplaceItemToProto(item, quantityScale, identity, "")
 }
 
-// batchReplaceItemToProto encodes one batch replace item; riskField is the
-// field path refusals of its new_attached_risk name.
-func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, identity OrderIdentity, riskField string) (*orderv1.BatchReplaceOrderItem, error) {
+// batchReplaceItemToProto encodes one batch replace item whose request path
+// is path (empty for the item alone): its refusals name its fields under it.
+func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, identity OrderIdentity, path string) (*orderv1.BatchReplaceOrderItem, error) {
+	rules := batchReplaceItemKeyRules(path)
 	if !item.Key.IsSet() {
-		return nil, &errors.ValidationError{Msg: "each batch item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)"}
+		return nil, orderKeyRefusal("each batch item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", rules)
 	}
 	if (item.NewPrice == nil || !item.NewPrice.IsSet()) && (item.NewQty == nil || !item.NewQty.IsSet()) && item.NewAttachedRisk == nil && !item.ClearAttachedRisk {
-		return nil, &errors.ValidationError{Msg: "each batch item requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk"}
+		return nil, schemaError("each batch item requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", path, "batch_replace_item.patch_required")
 	}
 	proto := &orderv1.BatchReplaceOrderItem{}
-	if orderID, ok := item.Key.OrderID(); ok {
-		id, err := IDToInt(orderID, "order_id")
-		if err != nil {
-			return nil, err
-		}
+	id, clientOrderID, err := orderKeyIDs(item.Key, rules, itemPath(path, "client_order_id"))
+	if err != nil {
+		return nil, err
+	}
+	if id != 0 {
 		proto.Key = &orderv1.BatchReplaceOrderItem_OrderId{OrderId: id}
 	} else {
-		clientOrderID, _ := item.Key.ClientOrderID()
-		validated, err := requiredClientOrderID(clientOrderID, "client_order_id")
-		if err != nil {
-			return nil, err
-		}
-		proto.Key = &orderv1.BatchReplaceOrderItem_ClientOrderId{ClientOrderId: validated}
+		proto.Key = &orderv1.BatchReplaceOrderItem_ClientOrderId{ClientOrderId: clientOrderID}
 	}
 	if item.NewPrice != nil && item.NewPrice.IsSet() {
 		ticks, err := positivePriceTicks(*item.NewPrice, "new_price", identity.Symbol)
 		if err != nil {
-			return nil, err
+			return nil, schemaNotPositive(err, "new_price", itemPath(path, "new_price_ticks"))
 		}
 		proto.NewPriceTicks = &ticks
 	}
 	if item.NewQty != nil && item.NewQty.IsSet() {
 		qty, err := orderQtyScaled(*item.NewQty, quantityScale, "new_qty", identity.Symbol, identity.SymbolID)
 		if err != nil {
-			return nil, err
+			return nil, schemaNotPositive(err, "new_qty", itemPath(path, "new_qty_scaled"))
 		}
 		proto.NewQtyScaled = &qty
 	}
-	risk, err := replacementRiskPolicyToProto(item.NewAttachedRisk, item.ClearAttachedRisk, identity.Symbol, riskField)
+	risk, err := replacementRiskPolicyToProto(item.NewAttachedRisk, item.ClearAttachedRisk, identity.Symbol, itemPath(path, "new_attached_risk"))
 	if err != nil {
 		return nil, err
 	}
 	proto.NewAttachedRisk = risk
-	validatedNewID, err := optionalClientOrderID(item.NewClientOrderID, "new_client_order_id")
+	validatedNewID, err := optionalClientOrderID(item.NewClientOrderID, "new_client_order_id", itemPath(path, "new_client_order_id"))
 	if err != nil {
 		return nil, err
 	}
@@ -226,13 +228,13 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 
 // BatchReplaceOrdersToProto encodes a batch replace request.
 func BatchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32, subAccountID *string, requestID *string, quantityScale int, symbol ...string) (*orderv1.BatchReplaceOrdersRequest, error) {
-	if err := validateBatchSize("batch_replace", len(items), MaxBatchReplaceItems); err != nil {
+	if err := validateBatchSize("batch_replace", "items", "repeated.min_items", len(items), MaxBatchReplaceItems); err != nil {
 		return nil, err
 	}
 	if symbolID == 0 {
-		return nil, &errors.ValidationError{Msg: "batch_replace requires a resolved symbol_id"}
+		return nil, schemaError("batch_replace requires a resolved symbol_id", "symbol_id", "uint32.gt")
 	}
-	resolvedRequestID, err := coalesceRequestID(requestID, "batch-replace")
+	resolvedRequestID, err := writeRequestID(requestID, "batch-replace")
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +256,7 @@ func BatchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 		}
 		// A refusal of the whole request names the item's field under its
 		// index, as the contract's FieldViolation.field_path does.
-		encoded, err := batchReplaceItemToProto(item, quantityScale, identity, fmt.Sprintf("items[%d].new_attached_risk", i))
+		encoded, err := batchReplaceItemToProto(item, quantityScale, identity, fmt.Sprintf("items[%d]", i))
 		if err != nil {
 			return nil, err
 		}

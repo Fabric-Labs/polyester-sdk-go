@@ -13,8 +13,9 @@ import (
 )
 
 // localRefusal is one request the SDK refuses before sending: the code it
-// carries ("" for none), its message, and the field violation it names (empty
-// path for none).
+// carries ("" for none), its message, and the field violation it names (none
+// when both path and rule are empty; an empty path with a rule names the whole
+// request or item).
 type localRefusal struct {
 	name       string
 	err        error
@@ -40,7 +41,7 @@ func requireLocalRefusal(t *testing.T, tc localRefusal) {
 		t.Errorf("%s: Msg = %q, want %q", tc.name, validation.Msg, tc.msg)
 	}
 	var want []sdkerrors.FieldViolation
-	if tc.path != "" {
+	if tc.path != "" || tc.rule != "" {
 		want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: tc.msg}}
 	}
 	if !reflect.DeepEqual(validation.Violations, want) {
@@ -90,6 +91,7 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 	)
 	far := time.Now().Add(40 * 24 * time.Hour).UTC().Format(time.RFC3339)
 	soon := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	past := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
 	attachedTP := &models.AttachedRiskInput{TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("70000")}}
 	for _, tc := range []localRefusal{
 		{name: "market slippage ticks zero", err: createOrder(func(r *models.CreateOrderRequest) { r.MaxSlippageTicks = refI64(0) }),
@@ -154,9 +156,11 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "expires_at without gtd", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.ExpiresAt = &soon }),
 			code: tif, msg: "expires_at is only valid for limit GTD orders"},
 		{name: "gtd without expires_at", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.TIF = refStr("gtd") }),
-			code: tif, msg: "tif='gtd' requires expires_at"},
+			code: tif, msg: "tif='gtd' requires expires_at", path: "order.limit_gtd.expire_at", rule: "required"},
 		{name: "gtd expires_at past 30 days", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.TIF, r.ExpiresAt = refStr("gtd"), &far }),
-			code: tif, msg: "expires_at must be between 1 second and 30 days after validation"},
+			code: tif, msg: "expires_at must be between 1 second and 30 days after validation", path: "order.limit_gtd.expire_at", rule: "range"},
+		{name: "gtd expires_at in the past", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.TIF, r.ExpiresAt = refStr("gtd"), &past }),
+			code: tif, msg: "expires_at must be between 1 second and 30 days after validation", path: "order.limit_gtd.expire_at", rule: "range"},
 		{name: "market gtc", err: createOrder(func(r *models.CreateOrderRequest) { r.TIF = refStr("gtc") }),
 			code: tif, msg: "tif='gtc' is only valid for limit orders"},
 		{name: "market post_only", err: createOrder(func(r *models.CreateOrderRequest) { r.PostOnly = true }),
@@ -172,7 +176,7 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 			r.DisplayQty = refQty(models.QtyFromDecimal("0.000000001"))
 		}), code: orderv1.ErrorCode_ERROR_CODE_ICEBERG_DISPLAY_INVALID, msg: "display_qty supports at most 8 decimal places: 0.000000001"},
 		{name: "peg reference label", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.Peg = &models.OrderPeg{Reference: "mid"} }),
-			code: peg, msg: "peg.reference must be best_bid or best_ask"},
+			code: peg, msg: "peg.reference must be best_bid or best_ask", path: "order.peg", rule: "combination"},
 		{name: "peg on a market order", err: createOrder(func(r *models.CreateOrderRequest) { r.Peg = &models.OrderPeg{Reference: "best_bid"} }),
 			code: peg, msg: "peg is only valid for limit orders", path: "order.peg", rule: "combination"},
 		{name: "peg on a quote-sized order", err: createOrder(func(r *models.CreateOrderRequest) {
@@ -252,9 +256,9 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 	bad := "a b"
 	for _, tc := range []localRefusal{
 		{name: "modify new client order id too long", err: modify(byID, refStr(strings.Repeat("a", 37)), nil),
-			code: clientOrderID, msg: "new_client_order_id must be 1 to 36 characters"},
+			code: clientOrderID, msg: "new_client_order_id must be 1 to 36 characters", path: "new_client_order_id", rule: "format"},
 		{name: "modify key client order id bad character", err: modify(models.OrderKeyByClientID(bad), nil, nil),
-			code: clientOrderID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"},
+			code: clientOrderID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "client_order_id", rule: "format"},
 		{name: "modify new price finer than a tick", err: func() error {
 			_, err := ModifyOrderToProto("BTC-USDT", 1, byID, nil, nil, refPrice("1.0000000001"), nil, nil, false, nil, nil, 8)
 			return err
@@ -263,18 +267,18 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 			_, err := ModifyOrderToProto("BTC-USDT", 1, byID, nil, nil, nil, refQty(models.QtyFromDecimal("0.000000001")), nil, false, nil, nil, 8)
 			return err
 		}(), code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "new_qty supports at most 8 decimal places: 0.000000001"},
-		{name: "modify new price zero keeps no code", err: func() error {
+		{name: "modify new price zero", err: func() error {
 			_, err := ModifyOrderToProto("BTC-USDT", 1, byID, nil, nil, refPrice("0"), nil, nil, false, nil, nil, 8)
 			return err
-		}(), msg: "new_price must be positive"},
+		}(), code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "modify behavior label", err: modify(byID, nil, refStr("amend")),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_MODIFY_BEHAVIOR, msg: "behavior must be amend_or_replace, amend_only, or replace_only"},
 		{name: "cancel key client order id too long", err: cancelKey(models.OrderKeyByClientID(strings.Repeat("a", 37))),
-			code: clientOrderID, msg: "client_order_id must be 1 to 36 characters"},
+			code: clientOrderID, msg: "client_order_id must be 1 to 36 characters", path: "client_order_id", rule: "format"},
 		{name: "batch replace new client order id", err: replace(models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1"), NewClientOrderID: &bad}),
-			code: clientOrderID, msg: "new_client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"},
+			code: clientOrderID, msg: "new_client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[0].new_client_order_id", rule: "format"},
 		{name: "batch cancel key client order id", err: batchErr(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByClientID(bad)}}, nil, nil)),
-			code: clientOrderID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"},
+			code: clientOrderID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[0].client_order_id", rule: "format"},
 		{name: "batch create too large", err: batchErr(BatchCreateOrdersToProto(creates, nil, nil, 8, 2)),
 			code: orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, msg: "batch_create accepts at most 20 items"},
 		{name: "batch cancel too large", err: batchErr(BatchCancelOrdersToProto(cancels, nil, nil)),
@@ -285,18 +289,18 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 			code: orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, msg: "triggers.batch_cancel accepts at most 50 items"},
 		{name: "trigger batch cancel sub-account zero", err: batchErr(BatchCancelTriggersToProto([]string{FormatID(1)}, refStr(FormatID(0)), nil)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT, msg: "sub_account_id must be a non-zero public ID"},
-		{name: "batch create empty keeps no code", err: batchErr(BatchCreateOrdersToProto(nil, nil, nil, 8, 2)),
-			msg: "batch_create requires at least one item"},
+		{name: "batch create empty", err: batchErr(BatchCreateOrdersToProto(nil, nil, nil, 8, 2)),
+			code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "batch_create requires at least one item", path: "items", rule: "min_items"},
 		{name: "cancel all over 100 symbols", err: batchErr(CancelAllOrdersToProto(nil, ids(101), nil, false, nil)),
-			code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, msg: "cancel_all accepts at most 100 symbol_ids"},
+			code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, msg: "cancel_all accepts at most 100 symbol_ids", path: "symbol_ids", rule: "repeated.max_items"},
 		{name: "cancel all side label", err: batchErr(CancelAllOrdersToProto(nil, nil, refStr("both"), false, nil)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be buy or sell"},
 		{name: "cancel all after timeout", err: batchErr(CancelAllAfterToProto(nil, 5, nil, nil, nil)),
-			code: orderv1.ErrorCode_ERROR_CODE_CANCEL_ALL_AFTER_TIMEOUT_INVALID, msg: "cancel_all_after timeout_sec must be 0 or between 10 and 120; received 5"},
+			code: orderv1.ErrorCode_ERROR_CODE_CANCEL_ALL_AFTER_TIMEOUT_INVALID, msg: "cancel_all_after timeout_sec must be 0 or between 10 and 120; received 5", path: "timeout_sec", rule: "cancel_all_after.timeout_range"},
 		{name: "cancel all after side label", err: batchErr(CancelAllAfterToProto(nil, 30, nil, refStr("both"), nil)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be buy or sell"},
 		{name: "trigger cancel all over 100 symbols", err: batchErr(CancelAllTriggersToProto(nil, ids(101), nil, nil, false, nil)),
-			code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, msg: "triggers.cancel_all accepts at most 100 symbol_ids"},
+			code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, msg: "triggers.cancel_all accepts at most 100 symbol_ids", path: "symbol_ids", rule: "repeated.max_items"},
 		{name: "trigger cancel all side label", err: batchErr(CancelAllTriggersToProto(nil, nil, refStr("both"), nil, false, nil)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be buy or sell"},
 		{name: "trigger cancel all type label", err: batchErr(CancelAllTriggersToProto(nil, nil, nil, []string{"iceberg"}, false, nil)),

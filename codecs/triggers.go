@@ -12,6 +12,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
@@ -97,7 +98,7 @@ func TriggerTypeFromLabel(label string) (triggersv1.TriggerType, error) {
 
 func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, subAccountID *string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
 	if symbolID == 0 {
-		return nil, &errors.ValidationError{Msg: "triggers.create requires a resolved non-zero symbol_id"}
+		return nil, schemaError("triggers.create requires a resolved non-zero symbol_id", "trigger.symbol_id", "uint32.gt")
 	}
 	typeKey := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
 	if _, ok := triggerTypeToProto[typeKey]; !ok {
@@ -673,7 +674,7 @@ func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subA
 	}
 	id, err := IDToInt(triggerID, "trigger_id")
 	if err != nil {
-		return nil, err
+		return nil, localrefusal.ZeroID(err, "trigger_id", "trigger_id", "fixed64.gt")
 	}
 	req := &triggersv1.ModifyTriggerRequest{TriggerId: id, SymbolId: symbolID}
 	if subAccountID != nil {
@@ -753,7 +754,7 @@ var MaxBatchCancelTriggers = contractMaxRepeated(&triggersv1.BatchCancelTriggers
 // CreateOcoToProto encodes an OCO create for a resolved pair.
 func CreateOcoToProto(symbolID uint32, in models.CreateOcoInput, subAccountID *string, quantityScale int) (*triggersv1.CreateOcoRequest, error) {
 	if symbolID == 0 {
-		return nil, &errors.ValidationError{Msg: "triggers.create_oco requires a resolved non-zero symbol_id"}
+		return nil, schemaError("triggers.create_oco requires a resolved non-zero symbol_id", "oco.symbol_id", "uint32.gt")
 	}
 	side, ok := orderSideToProto[strings.ToLower(in.Side)]
 	if !ok {
@@ -847,19 +848,19 @@ func BatchCancelTriggersToProto(triggerIDs []string, subAccountID *string, reque
 	if err != nil {
 		return nil, batchCancelTriggersSubaccountRefusal(err)
 	}
-	if err := validateBatchSize("triggers.batch_cancel", len(triggerIDs), MaxBatchCancelTriggers); err != nil {
+	if err := validateBatchSize("triggers.batch_cancel", "trigger_ids", "repeated.min_items", len(triggerIDs), MaxBatchCancelTriggers); err != nil {
 		return nil, err
 	}
-	resolvedRequestID, err := coalesceRequestID(requestID, "batch-cancel-triggers")
+	resolvedRequestID, err := writeRequestID(requestID, "batch-cancel-triggers")
 	if err != nil {
 		return nil, err
 	}
 	req := &triggersv1.BatchCancelTriggersRequest{RequestId: resolvedRequestID, SubaccountId: subaccountID, TriggerIds: make([]uint64, 0, len(triggerIDs))}
 	seen := make(map[uint64]struct{}, len(triggerIDs))
-	for _, raw := range triggerIDs {
+	for i, raw := range triggerIDs {
 		id, err := IDToInt(raw, "trigger_id")
 		if err != nil {
-			return nil, err
+			return nil, localrefusal.ZeroID(err, "trigger_id", fmt.Sprintf("trigger_ids[%d]", i), "fixed64.gt")
 		}
 		if id == 0 {
 			return nil, &errors.ValidationError{Msg: "trigger_id must be a non-zero trigger ID"}
@@ -918,7 +919,7 @@ func CancelAllTriggersToProto(subAccountID *string, symbolIDs []uint32, side *st
 		req.SymbolIds = append(req.SymbolIds, id)
 	}
 	if len(req.SymbolIds) > MaxCancelAllTriggerSymbols {
-		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, fmt.Sprintf("triggers.cancel_all accepts at most %d symbol_ids", MaxCancelAllTriggerSymbols))
+		return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, fmt.Sprintf("triggers.cancel_all accepts at most %d symbol_ids", MaxCancelAllTriggerSymbols), "symbol_ids", "repeated.max_items")
 	}
 	seenTypes := make(map[triggersv1.TriggerType]struct{}, len(triggerTypes))
 	for _, label := range triggerTypes {
@@ -933,7 +934,7 @@ func CancelAllTriggersToProto(subAccountID *string, symbolIDs []uint32, side *st
 		req.TriggerTypes = append(req.TriggerTypes, value)
 	}
 	if len(req.TriggerTypes) > MaxCancelAllTriggerTypes {
-		return nil, &errors.ValidationError{Msg: fmt.Sprintf("triggers.cancel_all accepts at most %d trigger_types", MaxCancelAllTriggerTypes)}
+		return nil, schemaError(fmt.Sprintf("triggers.cancel_all accepts at most %d trigger_types", MaxCancelAllTriggerTypes), "trigger_types", "repeated.max_items")
 	}
 	if side != nil {
 		value, ok := orderSideToProto[strings.ToLower(strings.TrimSpace(*side))]

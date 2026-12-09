@@ -11,6 +11,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
@@ -201,7 +202,7 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 // same way. Trigger IDs are opaque, account-scoped public IDs: use one only as
 // the API gave it, for the account that owns it.
 func (s *TriggersService) Cancel(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (models.TriggerMutationResult, error) {
-	id, err := codecs.IDToInt(triggerID, "trigger_id")
+	id, err := triggerWriteID(triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
@@ -382,7 +383,7 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 	// new cancel.
 	if params.RequestID != nil {
 		if _, err := codecs.ExactRequestID(*params.RequestID); err != nil {
-			return models.CancelAllTriggersResult{}, err
+			return models.CancelAllTriggersResult{}, localrefusal.RequestID(err, *params.RequestID)
 		}
 	}
 	sub, err := s.scoped.ResolveSubAccountID(params.SubAccountID, account)
@@ -405,11 +406,23 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 	return UnaryAuthDecoded(ctx, s.transport, s.client().CancelAllTriggers, req, decode.CancelAllTriggersFromProto)
 }
 
+// triggerWriteID decodes the trigger ID of a trigger write (cancel, pause,
+// resume) as codecs.IDToInt does. One that decodes to 0 is refused as the API
+// refuses it, with ERROR_CODE_VALIDATION_ERROR naming trigger_id and the rule
+// ID fixed64.gt.
+func triggerWriteID(triggerID string) (uint64, error) {
+	id, err := codecs.IDToInt(triggerID, "trigger_id")
+	if err != nil {
+		return 0, localrefusal.ZeroID(err, "trigger_id", "trigger_id", "fixed64.gt")
+	}
+	return id, nil
+}
+
 // Pause pauses a trigger. An ended trigger is refused with
 // ERROR_CODE_TRIGGER_STATUS_INVALID (errors.IsTriggerAlreadyEnded), as for
 // Cancel.
 func (s *TriggersService) Pause(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (models.TriggerMutationResult, error) {
-	id, err := codecs.IDToInt(triggerID, "trigger_id")
+	id, err := triggerWriteID(triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
@@ -436,7 +449,7 @@ func (s *TriggersService) Pause(ctx context.Context, account AccountScope, trigg
 // the request targets the trigger's own market; when set, it must be that
 // market. An API key limited to specific markets must pass one.
 func (s *TriggersService) Resume(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32) (models.TriggerMutationResult, error) {
-	id, err := codecs.IDToInt(triggerID, "trigger_id")
+	id, err := triggerWriteID(triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}

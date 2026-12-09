@@ -852,6 +852,22 @@ proto fields (`order.base_qty_scaled`), REST its JSON fields
 (`order.baseQty`). Branch on the code, and on `RuleID` within it.
 `models.OrderFieldViolation` in preview and batch results is the same type.
 
+The orders and triggers calls refuse many mistakes before sending, with the
+`*errors.ValidationError` the API would answer: its `Code`, and where the API
+names a field, that one violation with the API's ConnectRPC path and rule ID.
+`errors.AnswerStatus(err)` is 0 for such a refusal. A mistake that only the
+contract's request schema covers is refused with
+`ERROR_CODE_VALIDATION_ERROR`. On `Orders.Create`, `Orders.Preview` and
+`Orders.BatchCreate` the rule ID is the one `CreateOrder` answers (a sell's
+`MaxQuoteDebitScaled`: `order.max_quote_debit_scaled` / `buy_only`); on the
+other calls it is the schema's (a modify's zero `NewPrice`: `new_price_ticks`
+/ `int64.gt`). A rule on a whole message names that message: a modify with
+nothing to change names no field (`""` / `modify_order.patch_required`), a
+batch cancel item without a key names `items[i]`. A batch create or batch
+replace item's field is named under its index: `items[1].limit_gtc.price_ticks`.
+`Orders.Get`, `Triggers.Get`, `Triggers.List` and `Triggers.ListEvents`
+refusals keep no code, as the API answers them with none.
+
 `errors.SubaccountOwnerRoleLockedError` (`AUTH_SUBACCOUNT_OWNER_ROLE_LOCKED`,
 Connect `failed_precondition` or REST 412) refuses a sub-account member call
 that targets the sub-account's owner: inviting the owner, accepting an invite
@@ -862,8 +878,13 @@ owner's role can't be changed", and don't offer these actions for the member
 whose role is `OWNER`.
 Client order ids accept 1 to 36 ASCII letters, digits, `.`, `_`, `:`, `/`, and
 `-`; any other is refused before sending with
-`ERROR_CODE_INVALID_CLIENT_ORDER_ID`, and on a new order the violation names
-`order.client_order_id` (rule `format`). The prefix `trg:` is reserved for the orders a trigger places (a stop's
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID`, and the violation names the field (rule
+`format`): `order.client_order_id` on a new order, `client_order_id` or
+`new_client_order_id` on a key or a modify, under `items[i].` in a batch. An
+order key's order ID that is no public ID (not base58, out of range, or with
+a leading `1`) is refused with `ERROR_CODE_INVALID_ORDER_ID`, and one that
+decodes to 0 with `ERROR_CODE_VALIDATION_ERROR` (with no code on
+`Orders.Get`), as the API refuses it. The prefix `trg:` is reserved for the orders a trigger places (a stop's
 order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
 client order IDs the API assigns: a new order (`Orders.Create`,
 `Orders.Preview`, `Orders.BatchCreate`) whose client order ID starts with

@@ -1,0 +1,207 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"reflect"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
+	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
+	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/models"
+)
+
+// serviceRefusal is one call the SDK refuses before sending, with the code,
+// message and field violation (rule "" for none) it must carry.
+type serviceRefusal struct {
+	name       string
+	call       func() error
+	code       orderv1.ErrorCode
+	msg        string
+	path, rule string
+}
+
+// newUnreachableServices is an orders and a triggers service whose API
+// counts every request it receives in sent and answers none.
+func newUnreachableServices(t *testing.T) (*OrdersService, *TriggersService, *atomic.Int64) {
+	t.Helper()
+	sent := &atomic.Int64{}
+	srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sent.Add(1)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	orders, triggers := newServicesFor(t, srv, "binary")
+	return orders, triggers, sent
+}
+
+func requireServiceRefusals(t *testing.T, sent *atomic.Int64, cases []serviceRefusal) {
+	t.Helper()
+	for _, tc := range cases {
+		before := sent.Load()
+		err := tc.call()
+		if n := sent.Load() - before; n != 0 {
+			t.Errorf("%s: sent %d requests, want none", tc.name, n)
+		}
+		var validation *sdkerrors.ValidationError
+		if !errors.As(err, &validation) {
+			t.Errorf("%s: err = %T %v, want a *ValidationError", tc.name, err, err)
+			continue
+		}
+		wantCode := ""
+		if tc.code != orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+			wantCode = tc.code.String()
+		}
+		if validation.Code != wantCode || validation.Msg != tc.msg {
+			t.Errorf("%s: (Code, Msg) = (%q, %q), want (%q, %q)", tc.name, validation.Code, validation.Msg, wantCode, tc.msg)
+		}
+		var want []sdkerrors.FieldViolation
+		if tc.path != "" || tc.rule != "" {
+			want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: tc.msg}}
+		}
+		if !reflect.DeepEqual(validation.Violations, want) {
+			t.Errorf("%s: Violations = %+v, want %+v", tc.name, validation.Violations, want)
+		}
+		if want != nil && !reflect.DeepEqual(validation.Metadata, sdkerrors.ViolationMetadata(want)) {
+			t.Errorf("%s: Metadata = %v, want the violation's", tc.name, validation.Metadata)
+		}
+	}
+}
+
+// Each refused call carries the API's code, message, field path and rule ID,
+// and sends nothing.
+func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
+	orders, triggers, sent := newUnreachableServices(t)
+	ctx := context.Background()
+	byID := models.OrderKeyByID(codecs.FormatID(7))
+	zeroID := codecs.FormatID(0)
+	price := func(v string) *models.PriceInput {
+		p := models.PriceFromDecimal(v)
+		return &p
+	}
+	str := func(v string) *string { return &v }
+	ids := make([]uint32, 101)
+	for i := range ids {
+		ids[i] = uint32(i + 1)
+	}
+	allTypes := []string{"stop_loss", "take_profit", "trailing_stop", "twap", "ladder", "pov"}
+	const (
+		validation  = orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR
+		zeroTrigger = "trigger_id must be a non-zero public ID"
+		badReqID    = "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
+	)
+	requireServiceRefusals(t, sent, []serviceRefusal{
+		{name: "orders.modify without a patch", call: func() error {
+			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: byID})
+			return err
+		}, code: validation, msg: "modify requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", rule: "modify_order.patch_required"},
+		{name: "orders.modify new_price 0", call: func() error {
+			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: byID, NewPrice: price("0")})
+			return err
+		}, code: validation, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+		{name: "orders.modify order_id 0", call: func() error {
+			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID(zeroID), NewPrice: price("1")})
+			return err
+		}, code: validation, msg: "order_id must be a non-zero public ID", path: "order_id", rule: "fixed64.gt"},
+		{name: "orders.modify order_id not base58", call: func() error {
+			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID("0"), NewPrice: price("1")})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"},
+		{name: "orders.cancel without a key", call: func() error {
+			_, err := orders.Cancel(ctx, nil, models.OrderKey{}, nil, nil, nil)
+			return err
+		}, code: validation, msg: "cancel requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", rule: "cancel_order.key_required"},
+		{name: "orders.batch_cancel of no items", call: func() error {
+			_, err := orders.BatchCancel(ctx, nil, nil, nil, nil)
+			return err
+		}, code: validation, msg: "batch_cancel requires at least one item", path: "items", rule: "repeated.min_items"},
+		{name: "orders.batch_replace item without a key", call: func() error {
+			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{NewPrice: price("1")}}, "BTC-USDT", nil, nil)
+			return err
+		}, code: validation, msg: "each batch item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", path: "items[0].key", rule: "required"},
+		{name: "orders.batch_create request_id", call: func() error {
+			one := uint32(1)
+			_, err := orders.BatchCreate(ctx, nil, []models.CreateOrderRequest{{SymbolID: &one, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("0.001")}}, nil, nil, str("a b"))
+			return err
+		}, code: validation, msg: badReqID, path: "request_id", rule: "format"},
+		{name: "orders.cancel_all request_id", call: func() error {
+			_, err := orders.CancelAllWith(ctx, nil, CancelAllParams{RequestID: str(" r1")})
+			return err
+		}, code: validation, msg: "request_id must not have surrounding spaces", path: "request_id", rule: "string.pattern"},
+		{name: "orders.cancel_all over 100 symbols", call: func() error {
+			_, err := orders.CancelAllWith(ctx, nil, CancelAllParams{SymbolIDs: ids})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, msg: "orders.cancel_all accepts at most 100 symbol_ids", path: "symbol_ids", rule: "repeated.max_items"},
+		{name: "orders.cancel_all_after timeout", call: func() error {
+			_, err := orders.CancelAllAfterWith(ctx, nil, CancelAllAfterParams{TimeoutSec: 5})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_CANCEL_ALL_AFTER_TIMEOUT_INVALID, msg: "cancel_all_after timeout_sec must be 0 or between 10 and 120; received 5", path: "timeout_sec", rule: "cancel_all_after.timeout_range"},
+		{name: "orders.cancel_all_after request_id", call: func() error {
+			_, err := orders.CancelAllAfterWith(ctx, nil, CancelAllAfterParams{TimeoutSec: 30, RequestID: str("a b")})
+			return err
+		}, code: validation, msg: badReqID, path: "request_id", rule: "string.pattern"},
+		{name: "triggers.cancel trigger_id 0", call: func() error {
+			_, err := triggers.Cancel(ctx, nil, zeroID, nil)
+			return err
+		}, code: validation, msg: zeroTrigger, path: "trigger_id", rule: "fixed64.gt"},
+		{name: "triggers.pause trigger_id 0", call: func() error {
+			_, err := triggers.Pause(ctx, nil, zeroID, nil)
+			return err
+		}, code: validation, msg: zeroTrigger, path: "trigger_id", rule: "fixed64.gt"},
+		{name: "triggers.resume trigger_id 0", call: func() error {
+			_, err := triggers.Resume(ctx, nil, zeroID, nil, nil, nil)
+			return err
+		}, code: validation, msg: zeroTrigger, path: "trigger_id", rule: "fixed64.gt"},
+		{name: "triggers.modify trigger_id 0", call: func() error {
+			_, err := triggers.Modify(ctx, nil, zeroID, nil, nil, nil, codecs.ModifyTriggerOptions{TriggerPrice: price("1")})
+			return err
+		}, code: validation, msg: zeroTrigger, path: "trigger_id", rule: "fixed64.gt"},
+		{name: "triggers.batch_cancel trigger_id 0", call: func() error {
+			_, err := triggers.BatchCancel(ctx, nil, []string{zeroID}, nil, nil)
+			return err
+		}, code: validation, msg: zeroTrigger, path: "trigger_ids[0]", rule: "fixed64.gt"},
+		{name: "triggers.batch_cancel of no IDs", call: func() error {
+			_, err := triggers.BatchCancel(ctx, nil, nil, nil, nil)
+			return err
+		}, code: validation, msg: "triggers.batch_cancel requires at least one item", path: "trigger_ids", rule: "repeated.min_items"},
+		{name: "triggers.cancel_all request_id", call: func() error {
+			_, err := triggers.CancelAll(ctx, nil, CancelAllTriggersParams{RequestID: str("")})
+			return err
+		}, code: validation, msg: "request_id must be 1 to 64 characters", path: "request_id", rule: "string.min_len"},
+		{name: "triggers.cancel_all six trigger types", call: func() error {
+			_, err := triggers.CancelAll(ctx, nil, CancelAllTriggersParams{TriggerTypes: allTypes})
+			return err
+		}, code: validation, msg: "triggers.cancel_all accepts at most 5 trigger_types", path: "trigger_types", rule: "repeated.max_items"},
+		{name: "triggers.cancel_all over 100 symbols", call: func() error {
+			_, err := triggers.CancelAll(ctx, nil, CancelAllTriggersParams{SymbolIDs: ids})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, msg: "triggers.cancel_all accepts at most 100 symbol_ids", path: "symbol_ids", rule: "repeated.max_items"},
+
+		// The trigger and order reads answer a schema refusal with no
+		// orders ErrorDetail: their refusals keep no code.
+		{name: "triggers.get trigger_id 0", call: func() error {
+			_, err := triggers.Get(ctx, nil, zeroID, nil)
+			return err
+		}, msg: zeroTrigger},
+		{name: "triggers.list_events trigger_id 0", call: func() error {
+			_, err := triggers.ListEvents(ctx, nil, zeroID, nil, 0, nil, nil)
+			return err
+		}, msg: zeroTrigger},
+		{name: "triggers.list limit above 1000", call: func() error {
+			_, err := triggers.List(ctx, nil, nil, nil, nil, 1001, nil)
+			return err
+		}, msg: "limit 1001 exceeds 1000"},
+		{name: "orders.get order_id 0", call: func() error {
+			_, err := orders.Get(ctx, nil, models.OrderKeyByID(zeroID), nil, false, false)
+			return err
+		}, msg: "order_id must be a non-zero public ID"},
+		{name: "orders.get client order id", call: func() error {
+			_, err := orders.Get(ctx, nil, models.OrderKeyByClientID(strings.Repeat("a", 37)), nil, false, false)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: "client_order_id must be 1 to 36 characters", path: "client_order_id", rule: "format"},
+	})
+}
