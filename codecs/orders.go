@@ -469,7 +469,13 @@ func applyMarketMaxSlippage(market *orderv1.MarketIoc, side orderv1.Side, ticks 
 			maxBps = MaxSellingSlippageBps
 		}
 		if err := validateBpsAtMost("max_slippage_bps", *bps, false, maxBps); err != nil {
-			return codedField(err, orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "order.market_ioc.max_slippage_bps", "range")
+			refused := codedField(err, orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "order.market_ioc.max_slippage_bps", "range")
+			// A sell's 10000 is in the schema's range: the API refuses it
+			// after the request's schema and sub-account.
+			if *bps == MaxSlippageBpsLimit {
+				return handlerCheck(refused)
+			}
+			return refused
 		}
 		market.MaxSlippage = &orderv1.MarketIoc_MaxSlippageBps{MaxSlippageBps: *bps}
 	}
@@ -479,37 +485,33 @@ func applyMarketMaxSlippage(market *orderv1.MarketIoc, side orderv1.Side, ticks 
 // PreviewOrderToProto encodes the preview request from the same public input
 // shape as create. Wire PreviewOrderRequest matches CreateOrderRequest:
 // optional subaccount_id plus a full OrderIntent in order.
+//
+// The API checks a preview's sub-account after its schema and before its
+// handler's own checks, so a sub-account of 0 is refused there.
 func PreviewOrderToProto(req models.CreateOrderRequest, quantityScale, quoteQuantityScale int) (*orderv1.PreviewOrderRequest, error) {
-	intent, err := OrderIntentToProto(req, quantityScale, quoteQuantityScale)
+	sub, zero, err := writeSubaccount(req.SubAccountID)
 	if err != nil {
 		return nil, err
 	}
-	proto := &orderv1.PreviewOrderRequest{Order: intent}
-	if req.SubAccountID != nil {
-		sub, err := ParseAccountID(*req.SubAccountID, "sub_account_id")
-		if err != nil {
-			return nil, err
-		}
-		proto.SubaccountId = &sub
+	intent, err := OrderIntentToProto(req, quantityScale, quoteQuantityScale)
+	if err := subaccountInPlace(err, zero); err != nil {
+		return nil, err
 	}
-	return proto, nil
+	return &orderv1.PreviewOrderRequest{Order: intent, SubaccountId: sub}, nil
 }
 
-// CreateOrderToProto encodes create order request.
+// CreateOrderToProto encodes create order request. CreateOrder checks the
+// sub-account before the order, so a sub-account of 0 is refused first.
 func CreateOrderToProto(req models.CreateOrderRequest, quantityScale, quoteQuantityScale int) (*orderv1.CreateOrderRequest, error) {
+	sub, err := ParseOptionalSubaccountID(req.SubAccountID)
+	if err != nil {
+		return nil, err
+	}
 	intent, err := OrderIntentToProto(req, quantityScale, quoteQuantityScale)
 	if err != nil {
 		return nil, err
 	}
-	proto := &orderv1.CreateOrderRequest{Order: intent}
-	if req.SubAccountID != nil {
-		sub, err := ParseAccountID(*req.SubAccountID, "sub_account_id")
-		if err != nil {
-			return nil, err
-		}
-		proto.SubaccountId = &sub
-	}
-	return proto, nil
+	return &orderv1.CreateOrderRequest{Order: intent, SubaccountId: sub}, nil
 }
 
 // ModifyOrderToProto encodes modify order request.
@@ -518,6 +520,32 @@ func ModifyOrderToProto(
 	symbolID uint32,
 	key models.OrderKey,
 	subAccountID *string,
+	requestID *string,
+	newPrice *models.PriceInput,
+	newQty *models.QtyInput,
+	newAttachedRisk *models.AttachedRiskInput,
+	clearAttachedRisk bool,
+	behavior *string,
+	newClientOrderID *string,
+	quantityScale int,
+) (*orderv1.ModifyOrderRequest, error) {
+	sub, zero, err := writeSubaccount(subAccountID)
+	if err != nil {
+		return nil, err
+	}
+	proto, err := modifyOrderToProto(symbol, symbolID, key, requestID, newPrice, newQty, newAttachedRisk, clearAttachedRisk, behavior, newClientOrderID, quantityScale)
+	if err := subaccountInPlace(err, zero); err != nil {
+		return nil, err
+	}
+	proto.SubaccountId = sub
+	return proto, nil
+}
+
+// modifyOrderToProto is ModifyOrderToProto without the sub-account.
+func modifyOrderToProto(
+	symbol string,
+	symbolID uint32,
+	key models.OrderKey,
 	requestID *string,
 	newPrice *models.PriceInput,
 	newQty *models.QtyInput,
@@ -543,13 +571,6 @@ func ModifyOrderToProto(
 		return nil, err
 	}
 	proto.RequestId = resolvedRequestID
-	if subAccountID != nil {
-		sub, err := ParseAccountID(*subAccountID, "sub_account_id")
-		if err != nil {
-			return nil, err
-		}
-		proto.SubaccountId = &sub
-	}
 	if newPrice != nil && newPrice.IsSet() {
 		ticks, err := positivePriceTicks(*newPrice, "new_price", symbol)
 		if err := schemaNotPositive(err, "new_price_ticks"); err != nil {
@@ -594,6 +615,20 @@ const maxCancelAllSymbolIDs = 100
 // CancelAllOrdersToProto encodes cancel-all request.
 // An empty symbolIDs slice means all symbols.
 func CancelAllOrdersToProto(subAccountID *string, symbolIDs []uint32, side *string, dryRun bool, requestID *string) (*orderv1.CancelAllOrdersRequest, error) {
+	sub, zero, err := writeSubaccount(subAccountID)
+	if err != nil {
+		return nil, err
+	}
+	proto, err := cancelAllOrdersToProto(symbolIDs, side, dryRun, requestID)
+	if err := subaccountInPlace(err, zero); err != nil {
+		return nil, err
+	}
+	proto.SubaccountId = sub
+	return proto, nil
+}
+
+// cancelAllOrdersToProto is CancelAllOrdersToProto without the sub-account.
+func cancelAllOrdersToProto(symbolIDs []uint32, side *string, dryRun bool, requestID *string) (*orderv1.CancelAllOrdersRequest, error) {
 	unique := make([]uint32, 0, len(symbolIDs))
 	seen := make(map[uint32]struct{}, len(symbolIDs))
 	for _, id := range symbolIDs {
@@ -612,13 +647,6 @@ func CancelAllOrdersToProto(subAccountID *string, symbolIDs []uint32, side *stri
 	proto := &orderv1.CancelAllOrdersRequest{
 		DryRun:    dryRun,
 		SymbolIds: unique,
-	}
-	if subAccountID != nil {
-		sub, err := ParseAccountID(*subAccountID, "sub_account_id")
-		if err != nil {
-			return nil, err
-		}
-		proto.SubaccountId = &sub
 	}
 	if side != nil {
 		s, ok := orderSideToProto[strings.ToLower(*side)]
@@ -640,19 +668,26 @@ func CancelAllOrdersToProto(subAccountID *string, symbolIDs []uint32, side *stri
 // CancelAllAfterToProto encodes cancel-all-after request.
 // symbolID 0 (or nil) means all symbols.
 func CancelAllAfterToProto(subAccountID *string, timeoutSec int, symbolID *uint32, side *string, requestID *string) (*orderv1.CancelAllAfterRequest, error) {
+	sub, zero, err := writeSubaccount(subAccountID)
+	if err != nil {
+		return nil, err
+	}
+	proto, err := cancelAllAfterToProto(timeoutSec, symbolID, side, requestID)
+	if err := subaccountInPlace(err, zero); err != nil {
+		return nil, err
+	}
+	proto.SubaccountId = sub
+	return proto, nil
+}
+
+// cancelAllAfterToProto is CancelAllAfterToProto without the sub-account.
+func cancelAllAfterToProto(timeoutSec int, symbolID *uint32, side *string, requestID *string) (*orderv1.CancelAllAfterRequest, error) {
 	// The contract takes 0 (disarm) or 10..120; checking the range also
 	// keeps a value from wrapping the wire uint32 (1<<32 would send 0).
 	if timeoutSec != 0 && (timeoutSec < CancelAllAfterMinTimeoutSec || timeoutSec > CancelAllAfterMaxTimeoutSec) {
 		return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_CANCEL_ALL_AFTER_TIMEOUT_INVALID, fmt.Sprintf("cancel_all_after timeout_sec must be 0 or between %d and %d; received %d", CancelAllAfterMinTimeoutSec, CancelAllAfterMaxTimeoutSec, timeoutSec), "timeout_sec", "cancel_all_after.timeout_range")
 	}
 	proto := &orderv1.CancelAllAfterRequest{TimeoutSec: uint32(timeoutSec)}
-	if subAccountID != nil {
-		sub, err := ParseAccountID(*subAccountID, "sub_account_id")
-		if err != nil {
-			return nil, err
-		}
-		proto.SubaccountId = &sub
-	}
 	if symbolID != nil {
 		proto.SymbolId = *symbolID
 	}

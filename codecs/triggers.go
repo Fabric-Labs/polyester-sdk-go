@@ -99,14 +99,23 @@ func TriggerTypeFromLabel(label string) (triggersv1.TriggerType, error) {
 }
 
 func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, subAccountID *string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
-	req, err := createTriggerToProto(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, subAccountID, clientTriggerID, postOnly, quantityScale, opts)
+	sub, zero, err := writeSubaccount(subAccountID)
+	if err != nil {
+		return nil, err
+	}
+	req, err := createTriggerToProto(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, quantityScale, opts)
 	// The API refuses a symbol ID of 0 with its schema, field 1 of the
 	// trigger, before every other mistake but a TWAP's or POV's shape,
 	// which it checks first.
 	if symbolID == 0 && !isCreateShapeRefusal(triggerType, err) {
 		return nil, schemaError("triggers.create requires a resolved non-zero symbol_id", "trigger.symbol_id", "uint32.gt")
 	}
-	return req, err
+	// Its handler checks the sub-account after the schema.
+	if err := subaccountInPlace(err, zero); err != nil {
+		return nil, err
+	}
+	req.SubaccountId = sub
+	return req, nil
 }
 
 // createShapeCodes are the codes of the shape the API checks of a TWAP and a
@@ -135,7 +144,7 @@ func isCreateShapeRefusal(triggerType string, err error) bool {
 	return false
 }
 
-func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, subAccountID *string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
+func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
 	typeKey := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
 	if _, ok := triggerTypeToProto[typeKey]; !ok {
 		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov")
@@ -169,7 +178,13 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		// pays its fee in quote. A buy may pay in base only on a pair that
 		// allows it, which the server checks.
 		if sideEnum, ok := orderSideToProto[strings.ToLower(side)]; ok && asset == orderv1.FeeAsset_BASE && sideEnum == orderv1.Side_SELL {
-			return nil, feeAssetNotAllowed("fee_asset=base is only valid for buy triggers; a sell pays its fee in quote")
+			refused := feeAssetNotAllowed("fee_asset=base is only valid for buy triggers; a sell pays its fee in quote")
+			// The API checks a POV's fee asset with its shape, before the
+			// schema; any other trigger's in its handler.
+			if typeKey != "pov" {
+				refused = handlerCheck(refused)
+			}
+			return nil, refused
 		}
 		intent.FeeAsset = asset
 	}
@@ -239,16 +254,22 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		const limitPath = "trigger.strategy.trailing_stop.limit_price_ticks"
 		switch {
 		case sideEnum == orderv1.Side_BUY && !hasLimitPrice:
-			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "trailing_stop with side=buy requires limit_price, the maximum price the child pays", limitPath, "buy_required")
+			return nil, handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "trailing_stop with side=buy requires limit_price, the maximum price the child pays", limitPath, "buy_required"))
 		case sideEnum == orderv1.Side_SELL && hasLimitPrice:
-			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", limitPath, "sell_unset")
+			return nil, handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", limitPath, "sell_unset"))
 		case hasLimitPrice:
 			ticks, err := orderPriceTicks(*limitPrice, "limit_price", symbol)
 			if err != nil {
 				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 			}
 			if ticks <= 0 {
-				return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "limit_price must be positive", limitPath, "buy_required")
+				refused := fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "limit_price must be positive", limitPath, "buy_required")
+				// 0 is no maximum on the wire, which the handler refuses; a
+				// negative one, the schema.
+				if ticks == 0 {
+					return nil, handlerCheck(refused)
+				}
+				return nil, refused
 			}
 			trailing.LimitPriceTicks = ticks
 		}
@@ -269,7 +290,13 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 				maxBps = MaxSellingSlippageBps
 			}
 			if err := validateBpsAtMost("trailing_distance_bps", *opts.TrailingDistanceBps, false, maxBps); err != nil {
-				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID)
+				refused := coded(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID)
+				// A sell's 10000, which the schema allows, is refused by
+				// the handler.
+				if *opts.TrailingDistanceBps == MaxSlippageBpsLimit {
+					return nil, handlerCheck(refused)
+				}
+				return nil, refused
 			}
 			trailing.TrailingDistance = &triggersv1.TrailingStopTrigger_TrailingDistanceBps{TrailingDistanceBps: *opts.TrailingDistanceBps}
 		default:
@@ -285,13 +312,15 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 			trailing.ActivationPriceTicks = ticks
 		}
 		if trailing.LimitPriceTicks > 0 && trailing.ActivationPriceTicks > trailing.LimitPriceTicks {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "trailing_stop limit_price must be at least activation_price")
+			return nil, handlerCheck(refusal(orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "trailing_stop limit_price must be at least activation_price"))
 		}
 		// A trailing stop takes no 100% cap on either side: 10000 or more is
 		// MAX_SLIPPAGE_INVALID.
 		ticks, bps, err := createSlippageCap(opts.MaxSlippageTicks, opts.MaxSlippageBps, MaxSellingSlippageBps)
 		if err != nil {
-			if opts.MaxSlippageTicks == nil && opts.MaxSlippageBps != nil && *opts.MaxSlippageBps > MaxSellingSlippageBps {
+			// Above 10000 the schema refuses it, so it is no handler
+			// check; 10000 is one already.
+			if opts.MaxSlippageTicks == nil && opts.MaxSlippageBps != nil && *opts.MaxSlippageBps > MaxSlippageBpsLimit {
 				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, err.Error())
 			}
 			return nil, err
@@ -440,15 +469,7 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		}}
 	}
 
-	req := &triggersv1.CreateTriggerRequest{Trigger: intent}
-	if subAccountID != nil {
-		sub, err := ParseAccountID(*subAccountID, "sub_account_id")
-		if err != nil {
-			return nil, err
-		}
-		req.SubaccountId = &sub
-	}
-	return req, nil
+	return &triggersv1.CreateTriggerRequest{Trigger: intent}, nil
 }
 
 // validateTriggerOptionApplicability prevents flat options from disappearing
@@ -632,11 +653,13 @@ func createSlippageCap(ticks *int64, bps *int32, maxBps int32) (*int64, *int32, 
 	case ticks != nil && *ticks <= 0:
 		return nil, nil, &errors.ValidationError{Msg: "max_slippage_ticks must be positive", Code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID.String()}
 	case bps != nil && (*bps < 1 || *bps > maxBps):
-		code := orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID
+		refused := &errors.ValidationError{Msg: fmt.Sprintf("max_slippage_bps must be between 1 and %d", maxBps), Code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID.String()}
 		if *bps >= 1 && *bps <= MaxSlippageBpsLimit {
-			code = orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID
+			// The schema allows it: the handler refuses it.
+			refused.Code = orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID.String()
+			return nil, nil, handlerCheck(refused)
 		}
-		return nil, nil, &errors.ValidationError{Msg: fmt.Sprintf("max_slippage_bps must be between 1 and %d", maxBps), Code: code.String()}
+		return nil, nil, refused
 	}
 	return ticks, bps, nil
 }
@@ -688,6 +711,20 @@ type ModifyTriggerOptions struct {
 // trigger's own market. symbol is that market's name when known: a price bound
 // to another market is refused. Pass "" when the market is not known.
 func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subAccountID *string, opts ModifyTriggerOptions) (*triggersv1.ModifyTriggerRequest, error) {
+	sub, zero, err := writeSubaccount(subAccountID)
+	if err != nil {
+		return nil, err
+	}
+	req, err := modifyTriggerToProto(triggerID, symbolID, symbol, opts)
+	if err := subaccountInPlace(err, zero); err != nil {
+		return nil, err
+	}
+	req.SubaccountId = sub
+	return req, nil
+}
+
+// modifyTriggerToProto is ModifyTriggerToProto without the sub-account.
+func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts ModifyTriggerOptions) (*triggersv1.ModifyTriggerRequest, error) {
 	// The API validates trigger_id, field 1, before its handler finds the
 	// patch empty.
 	id, err := IDToInt(triggerID, "trigger_id")
@@ -701,12 +738,14 @@ func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subA
 		// The code and rule the API answer for a modify that names no field
 		// to change, with no field path.
 		violations := []errors.FieldViolation{{FieldPath: "", RuleID: "patch_empty", Message: "no patch fields provided"}}
-		return nil, &errors.ValidationError{
+		// The handler finds the patch empty, after the schema and the
+		// sub-account.
+		return nil, handlerCheck(&errors.ValidationError{
 			Msg:        "modify requires at least one of trigger_price, trailing_distance_ticks, trailing_distance_bps, activation_price, max_slippage_ticks, or max_slippage_bps",
 			Code:       orderv1.ErrorCode_ERROR_CODE_TRIGGER_PATCH_EMPTY.String(),
 			Metadata:   errors.ViolationMetadata(violations),
 			Violations: violations,
-		}
+		})
 	}
 	if opts.MaxSlippageTicks != nil && opts.MaxSlippageBps != nil {
 		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, "set at most one of max_slippage_ticks or max_slippage_bps")
@@ -715,13 +754,6 @@ func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subA
 		return nil, &errors.ValidationError{Msg: "set at most one of trailing_distance_ticks or trailing_distance_bps"}
 	}
 	req := &triggersv1.ModifyTriggerRequest{TriggerId: id, SymbolId: symbolID}
-	if subAccountID != nil {
-		sub, err := ParseAccountID(*subAccountID, "sub_account_id")
-		if err != nil {
-			return nil, err
-		}
-		req.SubaccountId = &sub
-	}
 	if opts.TriggerPrice != nil && opts.TriggerPrice.IsSet() {
 		ticks, err := positivePriceTicks(*opts.TriggerPrice, "trigger_price", symbol)
 		if err != nil {
@@ -791,6 +823,20 @@ var MaxBatchCancelTriggers = contractMaxRepeated(&triggersv1.BatchCancelTriggers
 
 // CreateOcoToProto encodes an OCO create for a resolved pair.
 func CreateOcoToProto(symbolID uint32, in models.CreateOcoInput, subAccountID *string, quantityScale int) (*triggersv1.CreateOcoRequest, error) {
+	sub, zero, err := writeSubaccount(subAccountID)
+	if err != nil {
+		return nil, err
+	}
+	req, err := createOcoToProto(symbolID, in, quantityScale)
+	if err := subaccountInPlace(err, zero); err != nil {
+		return nil, err
+	}
+	req.SubaccountId = sub
+	return req, nil
+}
+
+// createOcoToProto is CreateOcoToProto without the sub-account.
+func createOcoToProto(symbolID uint32, in models.CreateOcoInput, quantityScale int) (*triggersv1.CreateOcoRequest, error) {
 	// symbol_id is field 1 of the OCO, which the API validates first.
 	if symbolID == 0 {
 		return nil, schemaError("triggers.create_oco requires a resolved non-zero symbol_id", "oco.symbol_id", "uint32.gt")
@@ -818,11 +864,12 @@ func CreateOcoToProto(symbolID uint32, in models.CreateOcoInput, subAccountID *s
 		if !ok || mode == orderv1.SelfTradePreventionMode_DECREMENT {
 			// The contract does not support DECREMENT on an OCO
 			// (STP_MODE_NOT_ALLOWED); an unknown mode is INVALID_STP_MODE.
-			code := orderv1.ErrorCode_ERROR_CODE_STP_MODE_NOT_ALLOWED
+			const msg = "self_trade_prevention_mode of an OCO must be expire_taker, expire_maker, or expire_both; decrement is not supported on an OCO"
 			if !ok {
-				code = orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE
+				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, msg)
 			}
-			return nil, refusal(code, "self_trade_prevention_mode of an OCO must be expire_taker, expire_maker, or expire_both; decrement is not supported on an OCO")
+			// The schema allows DECREMENT: the handler refuses it.
+			return nil, handlerCheck(refusal(orderv1.ErrorCode_ERROR_CODE_STP_MODE_NOT_ALLOWED, msg))
 		}
 		intent.SelfTradePreventionMode = mode
 	}
@@ -833,9 +880,6 @@ func CreateOcoToProto(symbolID uint32, in models.CreateOcoInput, subAccountID *s
 		return nil, err
 	}
 	req := &triggersv1.CreateOcoRequest{Oco: intent}
-	if req.SubaccountId, err = ParseOptionalSubaccountID(subAccountID); err != nil {
-		return nil, err
-	}
 	return req, nil
 }
 
@@ -872,8 +916,9 @@ func ocoLegToProto(leg models.RiskLegInput, fieldName, symbol string) (*triggers
 		return nil, err
 	}
 	if source == orderv1.TriggerPriceSource_MARK_PRICE {
-		// The contract does not support MARK_PRICE on an OCO leg.
-		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, fieldName+".trigger_price_source of an OCO leg must be last or index; mark is not supported on an OCO")
+		// The contract does not support MARK_PRICE on an OCO leg. The schema
+		// allows it: the handler refuses it.
+		return nil, handlerCheck(refusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, fieldName+".trigger_price_source of an OCO leg must be last or index; mark is not supported on an OCO"))
 	}
 	return &triggersv1.OcoLeg{TriggerPriceTicks: ticks, Child: child, TriggerPriceSource: source}, nil
 }
@@ -935,6 +980,20 @@ var (
 // exactly as given (see ExactRequestID): an empty, padded or otherwise
 // malformed one is refused. One is generated only when requestID is nil.
 func CancelAllTriggersToProto(subAccountID *string, symbolIDs []uint32, side *string, triggerTypes []string, dryRun bool, requestID *string) (*triggersv1.CancelAllTriggersRequest, error) {
+	sub, zero, err := writeSubaccount(subAccountID)
+	if err != nil {
+		return nil, err
+	}
+	req, err := cancelAllTriggersToProto(symbolIDs, side, triggerTypes, dryRun, requestID)
+	if err := subaccountInPlace(err, zero); err != nil {
+		return nil, err
+	}
+	req.SubaccountId = sub
+	return req, nil
+}
+
+// cancelAllTriggersToProto is CancelAllTriggersToProto without the sub-account.
+func cancelAllTriggersToProto(symbolIDs []uint32, side *string, triggerTypes []string, dryRun bool, requestID *string) (*triggersv1.CancelAllTriggersRequest, error) {
 	req := &triggersv1.CancelAllTriggersRequest{DryRun: dryRun}
 	seenSymbols := make(map[uint32]struct{}, len(symbolIDs))
 	for _, id := range symbolIDs {
@@ -958,9 +1017,6 @@ func CancelAllTriggersToProto(subAccountID *string, symbolIDs []uint32, side *st
 		req.Side = value
 	}
 	var err error
-	if req.SubaccountId, err = ParseOptionalSubaccountID(subAccountID); err != nil {
-		return nil, err
-	}
 	// The fields are checked in the order the API validates them in:
 	// symbol_ids, side, request_id, then trigger_types. A supplied request
 	// ID is sent exactly as given or refused, never trimmed or replaced, so

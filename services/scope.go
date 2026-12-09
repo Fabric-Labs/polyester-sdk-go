@@ -1,12 +1,14 @@
 package services
 
 import (
+	stderrors "errors"
 	"fmt"
 	"math/big"
 	"reflect"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 )
 
 // AccountScope selects the account a call acts on:
@@ -42,6 +44,12 @@ func ResolveSubAccountID(value *string, defaultVal *string) *string {
 // AccountScope) or the legacy subAccountID, falling back to defaultVal only
 // when both are unset or account is "active". nil means the main account.
 func ScopedSubAccountID(account AccountScope, subAccountID *string, defaultVal *string) (*string, error) {
+	return checkedSubAccountID(account, subAccountID, defaultVal, false)
+}
+
+// checkedSubAccountID is ScopedSubAccountID. With passZero, a sub-account ID
+// that decodes to 0 is returned as given rather than refused.
+func checkedSubAccountID(account AccountScope, subAccountID *string, defaultVal *string, passZero bool) (*string, error) {
 	sub, err := scopedSubAccountID(account, subAccountID, defaultVal)
 	if err != nil || sub == nil {
 		return sub, err
@@ -49,6 +57,9 @@ func ScopedSubAccountID(account AccountScope, subAccountID *string, defaultVal *
 	// A supplied, selected or default sub-account is a public ID: a blank or
 	// malformed one is refused here, never read as the main account.
 	if _, err := codecs.ParseAccountID(*sub, "sub_account_id"); err != nil {
+		if passZero && stderrors.Is(err, refusalfault.ErrZeroID) {
+			return sub, nil
+		}
 		return nil, err
 	}
 	return sub, nil
@@ -183,6 +194,31 @@ func (s *ScopedSubAccount) ResolveSubAccountID(subAccountID any, account Account
 		explicit = &id
 	}
 	return ScopedSubAccountID(account, explicit, s.DefaultSubAccountID)
+}
+
+// resolveWriteSubAccountID is ResolveSubAccountID for an orders or triggers
+// write, whose API checks the sub-account in its handler, after the
+// request's schema. A sub-account ID that decodes to 0 is returned as given,
+// for the codec to refuse in that place; any other is refused here.
+func (s *ScopedSubAccount) resolveWriteSubAccountID(subAccountID any, account AccountScope) (*string, error) {
+	id, set, err := publicID(subAccountID, "sub_account_id")
+	if err != nil {
+		return nil, err
+	}
+	var explicit *string
+	if set {
+		explicit = &id
+	}
+	return checkedSubAccountID(account, explicit, s.DefaultSubAccountID, true)
+}
+
+// zeroSubAccountRefusal is the refusal of sub, a sub-account ID that
+// resolveWriteSubAccountID passed, when it decodes to 0; nil otherwise.
+func zeroSubAccountRefusal(sub *string) error {
+	if _, err := codecs.ParseOptionalSubaccountID(sub); stderrors.Is(err, refusalfault.ErrZeroID) {
+		return err
+	}
+	return nil
 }
 
 // ApplyOptionalSubaccountID sets a plain uint64 subaccount field when scope resolves one.

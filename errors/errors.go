@@ -382,6 +382,14 @@ type ValidationError struct {
 func init() {
 	refusalfault.Install(func(msg string, fault error) error {
 		return &ValidationError{Msg: msg, fault: fault}
+	}, func(err, fault error) error {
+		validation, ok := err.(*ValidationError)
+		if !ok {
+			return err
+		}
+		marked := *validation
+		marked.fault = errors.Join(validation.fault, fault)
+		return &marked
 	})
 }
 

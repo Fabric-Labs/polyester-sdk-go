@@ -131,11 +131,14 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string) 
 		if err := validateBpsAtMost(fieldName+".max_slippage_bps", *in.MaxSlippageBps, false, MaxSellingSlippageBps); err != nil {
 			// Not positive: SLIPPAGE_BPS_INVALID; 10000 or more:
 			// MAX_SLIPPAGE_INVALID.
-			code := orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID
-			if *in.MaxSlippageBps < 1 {
-				code = orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID
+			switch {
+			case *in.MaxSlippageBps < 1:
+				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID)
+			case *in.MaxSlippageBps <= MaxSlippageBpsLimit:
+				// The schema allows 10000: the handler refuses it.
+				return nil, handlerCheck(coded(err, orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID))
 			}
-			return nil, coded(err, code)
+			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID)
 		}
 		out.MaxSlippage = &orderv1.TrailingStopPolicy_MaxSlippageBps{MaxSlippageBps: *in.MaxSlippageBps}
 	}
@@ -160,11 +163,17 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string) 
 		case ticks <= 0:
 			// Modify and batch replace don't know the parent's side. Name both
 			// sides of the contract's rule instead of a bare positivity check.
-			return nil, trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
+			refused := trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
 				fieldName+".limit_price must be positive: it is the maximum price the buy-back pays, required when the parent order sells; leave it unset when the parent order buys")
+			// 0 is no maximum on the wire, which the handler refuses; a
+			// negative one, the schema.
+			if ticks == 0 {
+				return nil, handlerCheck(refused)
+			}
+			return nil, refused
 		case out.ActivationPriceTicks > ticks:
-			return nil, trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "buy_at_least_activation",
-				fieldName+".limit_price must be at least activation_price")
+			return nil, handlerCheck(trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "buy_at_least_activation",
+				fieldName+".limit_price must be at least activation_price"))
 		default:
 			out.LimitPriceTicks = ticks
 		}
@@ -204,11 +213,11 @@ func validateTrailingLimitForSide(policy *orderv1.RiskPolicy, side orderv1.Side,
 	}
 	switch {
 	case side == orderv1.Side_SELL && trailing.GetLimitPriceTicks() == 0:
-		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
-			fieldName+".trailing_stop.limit_price is required when the parent order sells: the maximum price its buy-back pays")
+		return handlerCheck(trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
+			fieldName+".trailing_stop.limit_price is required when the parent order sells: the maximum price its buy-back pays"))
 	case side == orderv1.Side_BUY && trailing.GetLimitPriceTicks() != 0:
-		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, "sell_unset",
-			fieldName+".trailing_stop.limit_price must be unset when the parent order buys")
+		return handlerCheck(trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, "sell_unset",
+			fieldName+".trailing_stop.limit_price must be unset when the parent order buys"))
 	}
 	return nil
 }

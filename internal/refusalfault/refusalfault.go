@@ -14,9 +14,16 @@ var (
 	ErrNotPositive = errors.New("the value is not greater than 0")
 	// ErrTooPrecise is a decimal with more decimal places than its scale.
 	ErrTooPrecise = errors.New("the decimal has more decimal places than its scale")
+	// ErrHandlerCheck is a mistake the request's schema allows, which the
+	// API refuses in its handler, after the request's schema and its
+	// sub-account.
+	ErrHandlerCheck = errors.New("the API refuses it in its handler, after the schema and the sub-account")
 )
 
-var newRefusal func(msg string, fault error) error
+var (
+	newRefusal func(msg string, fault error) error
+	markFault  func(err, fault error) error
+)
 
 // New is the refusal msg, an *errors.ValidationError with no code, of the
 // mistake fault.
@@ -24,8 +31,15 @@ func New(msg string, fault error) error {
 	return newRefusal(msg, fault)
 }
 
-// Install sets the constructor New uses. Package errors installs it when it
-// is initialized; nothing else calls it.
-func Install(constructor func(msg string, fault error) error) {
-	newRefusal = constructor
+// Mark is err, a refusal made before sending (an *errors.ValidationError),
+// that also names the mistake fault; errors.Is reports both its faults. Any
+// other err is returned as it is.
+func Mark(err, fault error) error {
+	return markFault(err, fault)
+}
+
+// Install sets the functions New and Mark use. Package errors installs them
+// when it is initialized; nothing else calls it.
+func Install(constructor func(msg string, fault error) error, mark func(err, fault error) error) {
+	newRefusal, markFault = constructor, mark
 }

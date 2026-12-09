@@ -162,26 +162,29 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.TriggerMutationResult{}, err
 	}
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
+	// The API authorizes the sub-account before it looks up the pair: a
+	// sub-account of 0 is refused before a symbol or scale it can't resolve.
+	//
 	// With hydration on, the catalogs are loaded by now: an unknown symbol is
 	// refused as unknown, not for its scale. Without it the scale comes first.
 	hydrated := s.catalogs != nil && s.catalogs.Hydration() != nil
 	var symbolID uint32
 	if hydrated {
 		if symbolID, err = resolveTradedSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
-			return models.TriggerMutationResult{}, err
+			return models.TriggerMutationResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 		}
 	}
 	scale, err := codecs.QuantityScaleForSymbol(s.catalogs, &symbol)
 	if err != nil {
-		return models.TriggerMutationResult{}, err
+		return models.TriggerMutationResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 	}
 	if !hydrated {
 		if symbolID, err = resolveTradedSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
-			return models.TriggerMutationResult{}, err
+			return models.TriggerMutationResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 		}
 	}
 	req, err := codecs.CreateTriggerToProto(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, sub, clientTriggerID, postOnly, scale, opts)
@@ -234,26 +237,29 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.CreateOcoResult{}, err
 	}
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.CreateOcoResult{}, err
 	}
+	// The API authorizes the sub-account before it looks up the pair: a
+	// sub-account of 0 is refused before a symbol or scale it can't resolve.
+	//
 	// As in Create: with hydration on, an unknown symbol is refused as
 	// unknown, not for its scale.
 	hydrated := s.catalogs != nil && s.catalogs.Hydration() != nil
 	var symbolID uint32
 	if hydrated {
 		if symbolID, err = resolveTradedSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
-			return models.CreateOcoResult{}, err
+			return models.CreateOcoResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 		}
 	}
 	scale, err := codecs.QuantityScaleForSymbol(s.catalogs, &in.Symbol)
 	if err != nil {
-		return models.CreateOcoResult{}, err
+		return models.CreateOcoResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 	}
 	if !hydrated {
 		if symbolID, err = resolveTradedSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
-			return models.CreateOcoResult{}, err
+			return models.CreateOcoResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 		}
 	}
 	req, err := codecs.CreateOcoToProto(symbolID, in, sub, scale)
@@ -396,16 +402,15 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 			requestIDRefusal = localrefusal.RequestID(err, *params.RequestID)
 		}
 	}
-	sub, err := s.scoped.ResolveSubAccountID(params.SubAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(params.SubAccountID, account)
 	if err != nil {
 		return models.CancelAllTriggersResult{}, err
 	}
 	if namesSymbol(params.Symbol, params.Symbols...) {
+		// The request ID and a sub-account of 0, which the API checks after
+		// the pairs, are refused once they are resolved, or here.
 		if err := s.ensureCatalogs(ctx); err != nil {
-			if requestIDRefusal != nil {
-				return models.CancelAllTriggersResult{}, requestIDRefusal
-			}
-			return models.CancelAllTriggersResult{}, err
+			return models.CancelAllTriggersResult{}, firstRefusal(requestIDRefusal, zeroSubAccountRefusal(sub), err)
 		}
 	}
 	symbolIDs, err := ResolveCancelAllSymbolIDs(s.catalogs, params.Symbol, params.Symbols, params.SymbolIDs, "triggers.cancel_all")
@@ -495,18 +500,20 @@ func (s *TriggersService) Resume(ctx context.Context, account AccountScope, trig
 // and symbolID are optional, as for Resume.
 // When either is given, a price bound to another market is refused.
 func (s *TriggersService) Modify(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32, opts codecs.ModifyTriggerOptions) (models.TriggerMutationResult, error) {
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
+	// The API authorizes the sub-account before it looks up the pair: a
+	// sub-account of 0 is refused before a symbol or scale it can't resolve.
 	if namesSymbol(symbol) {
 		if err := s.ensureCatalogs(ctx); err != nil {
-			return models.TriggerMutationResult{}, err
+			return models.TriggerMutationResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 		}
 	}
 	resolvedSymbolID, err := ResolveOptionalSymbolID(s.catalogs, symbol, symbolID, "triggers.modify")
 	if err != nil {
-		return models.TriggerMutationResult{}, err
+		return models.TriggerMutationResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 	}
 	// A bound price is checked against the named market; one that can't be
 	// named can't be checked, so the price is refused.
@@ -514,17 +521,17 @@ func (s *TriggersService) Modify(ctx context.Context, account AccountScope, trig
 	if bound := boundPriceSymbol(opts.TriggerPrice, opts.ActivationPrice); resolvedSymbolID != 0 && bound != "" {
 		if s.catalogs != nil {
 			if err := s.ensureCatalogs(ctx); err != nil {
-				return models.TriggerMutationResult{}, err
+				return models.TriggerMutationResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 			}
 			if canonical := s.catalogs.SymbolForSymbolID(resolvedSymbolID); canonical != nil {
 				market = *canonical
 			}
 		}
 		if market == "" {
-			return models.TriggerMutationResult{}, &sdkerrors.ValidationError{Msg: fmt.Sprintf(
+			return models.TriggerMutationResult{}, firstRefusal(zeroSubAccountRefusal(sub), &sdkerrors.ValidationError{Msg: fmt.Sprintf(
 				"triggers.modify cannot check a price bound to %s against symbol_id %d: the market is not in the catalogs; hydrate catalogs or pass an unbound price",
 				bound, resolvedSymbolID,
-			)}
+			)})
 		}
 	}
 	req, err := codecs.ModifyTriggerToProto(triggerID, resolvedSymbolID, market, sub, opts)
