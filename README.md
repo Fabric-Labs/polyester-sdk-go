@@ -1070,11 +1070,13 @@ reference or trigger price source), two sizes or two values of another oneof
 does not parse or is finer than its scale, a field the item's execution has
 no slot for (a price on a market order, a market setting or a slippage cap on
 a limit order, any execution field without an `OrderType`), an attached risk
-with no leg or a trailing stop's `ActivationPrice` or `LimitPrice` of 0 (the
-wire would carry them as no risk, no activation price and no maximum), a
-symbol name the catalog does not
-list, and a decimal quantity on an item whose `SymbolID` is 0, which has no
-scale to put it on the wire with.
+with no leg or a trailing stop's `ActivationPrice` of 0 (the wire would carry
+them as no risk and no activation price), a trailing stop's `LimitPrice` of 0
+unless the parent buys (the wire would carry it as no maximum, which a selling
+parent's trailing stop needs and an item with no side may; a buying parent's
+is sent with no maximum, as `Orders.Create` sends it), a symbol name the
+catalog does not list, and a decimal quantity on an item whose `SymbolID` is
+0, which has no scale to put it on the wire with.
 
 Every order path names a refusal in one field, `Code`, in one form: the one
 `errors.APIError.Code` uses, the full `orders.v1` ErrorCode name such as

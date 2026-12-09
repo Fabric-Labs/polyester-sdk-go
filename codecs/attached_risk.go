@@ -29,7 +29,8 @@ func RiskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string) (
 // unless the wire can't carry it (two stop legs, two distances or two
 // slippage caps, a malformed price or an unknown trigger price source) or
 // would carry it as something else: a risk with no leg is no risk on the
-// wire, and an activation price or trailing maximum of 0 none.
+// wire, and an activation price of 0 none. Its encoder refuses a trailing
+// maximum of 0 unless the parent buys (trailingNoMaximumError).
 func riskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string, mode itemChecks) (*orderv1.RiskPolicy, error) {
 	checks := &orderChecks{mode: mode}
 	policy, err := encodeRiskPolicy(in, fieldName, symbol, checks)
@@ -170,7 +171,8 @@ func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bo
 // sendReplaceItemMistakes no distance and a 10000 bps slippage cap, and with
 // sendCreateItemMistakes every one but two distances or two slippage caps,
 // which the wire can't carry, a malformed price or trigger price source, and
-// an activation price or maximum price of 0, which the wire reads as none.
+// an activation price of 0, which the wire reads as none. Its maximum of 0
+// goes as none, for the item's encoder to refuse unless the parent buys.
 func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, checks *orderChecks) (*orderv1.TrailingStopPolicy, error) {
 	refuse := checks.refuses()
 	path := func(field string) string {
@@ -276,13 +278,9 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 			return nil, err
 		}
 		switch {
-		case !refuse && ticks == 0:
-			// A batch create item's maximum of 0 is not the API's to answer:
-			// the wire reads it as no maximum, another order than the one
-			// given, as an activation price of 0 would be.
-			return nil, trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
-				fieldName+".limit_price of 0 would be sent as no maximum: set the maximum price the buy-back pays when the parent order sells; leave it unset when the parent order buys")
 		case !refuse:
+			// A batch create item's maximum of 0 goes as no maximum, which
+			// its encoder refuses unless the parent buys.
 			out.LimitPriceTicks = ticks
 		case ticks == 0 && onOrder:
 			// A zero maximum is no maximum on the wire. Where the parent's
@@ -333,6 +331,22 @@ func positivePriceTicks(in models.PriceInput, fieldName, symbol string) (int64, 
 		return 0, refusalfault.New(fieldName+" must be positive", refusalfault.ErrNotPositive)
 	}
 	return ticks, nil
+}
+
+// trailingNoMaximumError refuses a batch create item's attached trailing
+// stop whose LimitPrice of 0 was encoded as no maximum, unless the parent
+// buys. A buying parent's trailing stop sells and takes no maximum, so 0 goes
+// as unset, as on a create. A selling parent's trailing stop buys back and
+// needs one, and an item with no side may be either: the wire would carry
+// another order than the one given, so neither is the API's to answer.
+func trailingNoMaximumError(in *models.AttachedRiskInput, policy *orderv1.RiskPolicy, side orderv1.Side, fieldName string) error {
+	if side == orderv1.Side_BUY || in == nil || in.TrailingStop == nil || in.TrailingStop.LimitPrice == nil ||
+		!in.TrailingStop.LimitPrice.IsSet() || policy.GetTrailingStop().GetLimitPriceTicks() != 0 {
+		return nil
+	}
+	fieldName += ".trailing_stop"
+	return trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
+		fieldName+".limit_price of 0 would be sent as no maximum: set the maximum price the buy-back pays when the parent order sells; leave it unset when the parent order buys")
 }
 
 // validateTrailingLimitForSide applies the parent-side rule of an attached

@@ -285,8 +285,9 @@ func TestModifyAndBatchReplacePassAttachedTrailingLimit(t *testing.T) {
 // The SDK refuses a wrong attached trailing maximum with the code, rule and
 // field the server answers, so client-side and server-side refusals read the
 // same. A batch create item sends it as written: the API rejects that item
-// alone, with the same code at order.attached_risk.trailing_stop. A maximum
-// of 0, which the wire would read as none, is refused before sending.
+// alone, with the same code at order.attached_risk.trailing_stop. A selling
+// parent's maximum of 0, which the wire would read as none, is refused before
+// sending.
 func TestAttachedTrailingLimitChecksUseServerCodes(t *testing.T) {
 	const createPath = "order.attached_risk.trailing_stop.limit_price_ticks"
 	cases := map[string]struct {
