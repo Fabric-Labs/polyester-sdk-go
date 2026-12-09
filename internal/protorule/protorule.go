@@ -189,8 +189,15 @@ func numericViolation(rules *validate.FieldRules, rule string) (string, string, 
 		return "", "", false
 	}
 	numeric := typed.Get(which).Message()
-	lower := numeric.WhichOneof(numeric.Descriptor().Oneofs().ByName("greater_than"))
-	upper := numeric.WhichOneof(numeric.Descriptor().Oneofs().ByName("less_than"))
+	// Only numeric, duration and timestamp rules have bounds: the rules of
+	// another kind (enum.not_in, say) name none.
+	greaterThan := numeric.Descriptor().Oneofs().ByName("greater_than")
+	lessThan := numeric.Descriptor().Oneofs().ByName("less_than")
+	if greaterThan == nil || lessThan == nil {
+		return "", "", false
+	}
+	lower := numeric.WhichOneof(greaterThan)
+	upper := numeric.WhichOneof(lessThan)
 	// The bound rule names is the one that fails first: the lower bound of
 	// gt/gte, the upper of lt/lte.
 	wanted := lower
