@@ -12,6 +12,7 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
@@ -284,7 +285,7 @@ func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 		return nil, err
 	}
 	if symbolID == 0 {
-		return nil, schemaError("batch_replace requires a resolved symbol_id", "symbol_id", "uint32.gt")
+		return nil, localrefusal.Contract(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "batch_replace requires a resolved symbol_id", &orderv1.BatchReplaceOrdersRequest{}, "symbol_id", "uint32.gt")
 	}
 	resolvedRequestID, err := writeRequestID(requestID, "batch-replace")
 	if err != nil {
