@@ -146,6 +146,20 @@ func batchCancelItemToProto(item models.BatchCancelItem, path string) (*orderv1.
 // several mistakes is refused for the first the API meets: too many items,
 // then its request ID, then an empty batch or its items in order.
 func BatchCancelOrdersToProto(items []models.BatchCancelItem, subAccountID *string, requestID *string) (*orderv1.BatchCancelOrdersRequest, error) {
+	sub, zero, err := writeSubaccount(subAccountID)
+	if err != nil {
+		return nil, err
+	}
+	proto, err := batchCancelOrdersToProto(items, requestID)
+	if err := subaccountInPlace(err, zero); err != nil {
+		return nil, err
+	}
+	proto.SubaccountId = sub
+	return proto, nil
+}
+
+// batchCancelOrdersToProto is BatchCancelOrdersToProto without the sub-account.
+func batchCancelOrdersToProto(items []models.BatchCancelItem, requestID *string) (*orderv1.BatchCancelOrdersRequest, error) {
 	if err := batchTooLarge("batch_cancel", len(items), MaxBatchCancelItems); err != nil {
 		return nil, err
 	}
@@ -158,13 +172,6 @@ func BatchCancelOrdersToProto(items []models.BatchCancelItem, subAccountID *stri
 	}
 	proto := &orderv1.BatchCancelOrdersRequest{
 		RequestId: resolvedRequestID,
-	}
-	if subAccountID != nil {
-		sub, err := ParseAccountID(*subAccountID, "sub_account_id")
-		if err != nil {
-			return nil, err
-		}
-		proto.SubaccountId = &sub
 	}
 	for i, item := range items {
 		encoded, err := batchCancelItemToProto(item, fmt.Sprintf("items[%d]", i))
@@ -251,6 +258,20 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 // then its symbol ID and request ID (fields 2 and 3), then an empty batch or
 // its items in order.
 func BatchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32, subAccountID *string, requestID *string, quantityScale int, symbol ...string) (*orderv1.BatchReplaceOrdersRequest, error) {
+	sub, zero, err := writeSubaccount(subAccountID)
+	if err != nil {
+		return nil, err
+	}
+	proto, err := batchReplaceOrdersToProto(items, symbolID, requestID, quantityScale, symbol...)
+	if err := subaccountInPlace(err, zero); err != nil {
+		return nil, err
+	}
+	proto.SubaccountId = sub
+	return proto, nil
+}
+
+// batchReplaceOrdersToProto is BatchReplaceOrdersToProto without the sub-account.
+func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32, requestID *string, quantityScale int, symbol ...string) (*orderv1.BatchReplaceOrdersRequest, error) {
 	if err := batchTooLarge("batch_replace", len(items), MaxBatchReplaceItems); err != nil {
 		return nil, err
 	}
@@ -267,13 +288,6 @@ func BatchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 	proto := &orderv1.BatchReplaceOrdersRequest{
 		SymbolId:  symbolID,
 		RequestId: resolvedRequestID,
-	}
-	if subAccountID != nil {
-		sub, err := ParseAccountID(*subAccountID, "sub_account_id")
-		if err != nil {
-			return nil, err
-		}
-		proto.SubaccountId = &sub
 	}
 	for i, item := range items {
 		identity := OrderIdentity{SymbolID: &symbolID}

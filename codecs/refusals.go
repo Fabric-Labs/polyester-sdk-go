@@ -37,6 +37,38 @@ func schemaError(msg, path, ruleID string) error {
 	return schemaRefusal(&errors.ValidationError{Msg: msg}, path, ruleID)
 }
 
+// handlerCheck marks err, the refusal of a mistake the request's schema
+// allows, as one the API refuses in its handler: after the request's schema
+// and its sub-account (refusalfault.ErrHandlerCheck).
+func handlerCheck(err error) error {
+	return refusalfault.Mark(err, refusalfault.ErrHandlerCheck)
+}
+
+// writeSubaccount reads the optional sub-account ID of an orders or
+// triggers write as ParseOptionalSubaccountID does. One that is no public ID
+// is refused at once, in err. One that decodes to 0 names no sub-account,
+// which the API refuses in its handler, after the request's schema: its
+// refusal is returned in zero, for subaccountInPlace to make in its place.
+func writeSubaccount(subAccountID *string) (id *uint64, zero, err error) {
+	id, err = ParseOptionalSubaccountID(subAccountID)
+	if stderrors.Is(err, refusalfault.ErrZeroID) {
+		return nil, err, nil
+	}
+	return id, nil, err
+}
+
+// subaccountInPlace is the refusal of a write whose other checks refused err
+// (nil for none) and whose sub-account refusal is zero (nil for a valid
+// sub-account). The API refuses the sub-account after the request's schema
+// and before its handler's own checks: zero comes after a mistake of the
+// schema and before one marked by handlerCheck.
+func subaccountInPlace(err, zero error) error {
+	if zero != nil && (err == nil || stderrors.Is(err, refusalfault.ErrHandlerCheck)) {
+		return zero
+	}
+	return err
+}
+
 // itemPath names field of a batch item whose request path is item
 // ("items[1]"), or of a request or item named alone when item is empty.
 func itemPath(item, field string) string {

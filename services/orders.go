@@ -15,6 +15,7 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
@@ -332,7 +333,7 @@ func (s *OrdersService) Preview(ctx context.Context, req models.CreateOrderReque
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.PreviewOrderResult{}, err
 	}
-	sub, err := s.scoped.ResolveSubAccountID(req.SubAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(req.SubAccountID, account)
 	if err != nil {
 		return models.PreviewOrderResult{}, err
 	}
@@ -446,7 +447,7 @@ func (s *OrdersService) ModifyWith(ctx context.Context, account AccountScope, pa
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.ModifyOrderResult{}, err
 	}
-	sub, err := s.scoped.ResolveSubAccountID(params.SubAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(params.SubAccountID, account)
 	if err != nil {
 		return models.ModifyOrderResult{}, err
 	}
@@ -551,23 +552,21 @@ func (s *OrdersService) CancelAllWith(ctx context.Context, account AccountScope,
 	// (fields 2 and 3): its refusal is found now, so that a failed or
 	// pending catalog load never hides it, and returned after theirs.
 	requestIDRefusal := exactRequestIDRefusal(params.RequestID)
-	sub, err := s.scoped.ResolveSubAccountID(params.SubAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(params.SubAccountID, account)
 	if err != nil {
 		return models.CancelAllOrdersResult{}, err
 	}
 	if namesSymbol(params.Symbol, params.Symbols...) {
-		// The inputs that need no catalog (side, sub-account) are checked
-		// before the wait: a failed or pending catalog load never hides
-		// their refusal. The request is encoded again once the pairs are
-		// resolved.
-		if _, err := codecs.CancelAllOrdersToProto(sub, nil, params.Side, params.DryRun, nil); err != nil {
+		// The inputs that need no catalog are checked before the wait: a
+		// failed or pending catalog load never hides their refusal. The
+		// side is refused now; the request ID and a sub-account of 0, which
+		// the API checks after the pairs, once they are resolved. The
+		// request is encoded again then.
+		if _, err := codecs.CancelAllOrdersToProto(nil, nil, params.Side, params.DryRun, nil); err != nil {
 			return models.CancelAllOrdersResult{}, err
 		}
 		if err := s.ensureCatalogs(ctx); err != nil {
-			if requestIDRefusal != nil {
-				return models.CancelAllOrdersResult{}, requestIDRefusal
-			}
-			return models.CancelAllOrdersResult{}, err
+			return models.CancelAllOrdersResult{}, firstRefusal(requestIDRefusal, zeroSubAccountRefusal(sub), err)
 		}
 	}
 	symbolIDs, err := ResolveCancelAllSymbolIDs(s.catalogs, params.Symbol, params.Symbols, params.SymbolIDs, "orders.cancel_all")
@@ -575,11 +574,13 @@ func (s *OrdersService) CancelAllWith(ctx context.Context, account AccountScope,
 		return models.CancelAllOrdersResult{}, err
 	}
 	protoReq, err := codecs.CancelAllOrdersToProto(sub, symbolIDs, params.Side, params.DryRun, params.RequestID)
+	// The codec reads the request ID trimmed: the exact one's refusal comes
+	// after the pairs and the side, and before a sub-account of 0.
+	if requestIDRefusal != nil && (err == nil || errors.Is(err, refusalfault.ErrZeroID)) {
+		return models.CancelAllOrdersResult{}, requestIDRefusal
+	}
 	if err != nil {
 		return models.CancelAllOrdersResult{}, err
-	}
-	if requestIDRefusal != nil {
-		return models.CancelAllOrdersResult{}, requestIDRefusal
 	}
 	protoReq.IncludeTriggers = params.IncludeTriggers
 	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().CancelAllOrders, protoReq, decode.CancelAllFromProto)
@@ -610,6 +611,16 @@ func checkCancelAllOrders(params CancelAllParams) error {
 	}
 	if selected > 1 {
 		return &sdkerrors.ValidationError{Msg: "orders.cancel_all accepts only one of symbol, symbols, or symbol_ids"}
+	}
+	return nil
+}
+
+// firstRefusal is the first of refusals that is not nil.
+func firstRefusal(refusals ...error) error {
+	for _, err := range refusals {
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -660,7 +671,7 @@ type CancelAllAfterParams struct {
 // CancelAllAfter.
 func (s *OrdersService) CancelAllAfterWith(ctx context.Context, account AccountScope, params CancelAllAfterParams) (models.CancelAllAfterResult, error) {
 	timeoutSec, subAccountID, symbol, side, requestID := params.TimeoutSec, params.SubAccountID, params.Symbol, params.Side, params.RequestID
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.CancelAllAfterResult{}, err
 	}
@@ -669,11 +680,13 @@ func (s *OrdersService) CancelAllAfterWith(ctx context.Context, account AccountS
 		// request ID) are checked before the wait: a failed or pending
 		// catalog load never hides their refusal. The request is encoded
 		// again once the market is resolved.
-		if _, err := codecs.CancelAllAfterToProto(sub, timeoutSec, nil, side, requestID); err != nil {
+		if _, err := codecs.CancelAllAfterToProto(nil, timeoutSec, nil, side, requestID); err != nil {
 			return models.CancelAllAfterResult{}, err
 		}
+		// A sub-account of 0, which the API checks after the request's
+		// schema, is refused once the market is resolved.
 		if err := s.ensureCatalogs(ctx); err != nil {
-			return models.CancelAllAfterResult{}, err
+			return models.CancelAllAfterResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 		}
 	}
 	resolvedSymbolID, err := ResolveOptionalSymbolID(s.catalogs, symbol, nil, "orders.cancel_all_after")
@@ -709,7 +722,7 @@ func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, i
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.BatchCreateOrdersResult{}, err
 	}
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.BatchCreateOrdersResult{}, err
 	}
@@ -754,7 +767,7 @@ func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, i
 
 // BatchCancel cancels multiple orders in one request.
 func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, items []models.BatchCancelItem, subAccountID *string, requestID *string) (models.BatchCancelOrdersResult, error) {
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.BatchCancelOrdersResult{}, err
 	}
@@ -781,7 +794,7 @@ func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, 
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.BatchReplaceOrdersResult{}, err
 	}
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.BatchReplaceOrdersResult{}, err
 	}

@@ -162,7 +162,7 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.TriggerMutationResult{}, err
 	}
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
@@ -234,7 +234,7 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.CreateOcoResult{}, err
 	}
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.CreateOcoResult{}, err
 	}
@@ -396,16 +396,15 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 			requestIDRefusal = localrefusal.RequestID(err, *params.RequestID)
 		}
 	}
-	sub, err := s.scoped.ResolveSubAccountID(params.SubAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(params.SubAccountID, account)
 	if err != nil {
 		return models.CancelAllTriggersResult{}, err
 	}
 	if namesSymbol(params.Symbol, params.Symbols...) {
+		// The request ID and a sub-account of 0, which the API checks after
+		// the pairs, are refused once they are resolved, or here.
 		if err := s.ensureCatalogs(ctx); err != nil {
-			if requestIDRefusal != nil {
-				return models.CancelAllTriggersResult{}, requestIDRefusal
-			}
-			return models.CancelAllTriggersResult{}, err
+			return models.CancelAllTriggersResult{}, firstRefusal(requestIDRefusal, zeroSubAccountRefusal(sub), err)
 		}
 	}
 	symbolIDs, err := ResolveCancelAllSymbolIDs(s.catalogs, params.Symbol, params.Symbols, params.SymbolIDs, "triggers.cancel_all")
@@ -495,7 +494,7 @@ func (s *TriggersService) Resume(ctx context.Context, account AccountScope, trig
 // and symbolID are optional, as for Resume.
 // When either is given, a price bound to another market is refused.
 func (s *TriggersService) Modify(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32, opts codecs.ModifyTriggerOptions) (models.TriggerMutationResult, error) {
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}

@@ -887,7 +887,10 @@ nothing to change and a malformed client order ID key is refused `""` /
 many items first, then for its symbol ID and request ID, then for being empty
 or for its items in order. A mistake that can't be put on the wire, such as a
 label the contract has no value for or a price finer than a tick, is refused
-where the SDK meets it, with its own code.
+where the SDK meets it, with its own code. A sub-account ID of 0 is checked
+where the API checks it, in its handler: after the request's schema and
+before the handler's own checks (on `Orders.Create`, first). Alone it is
+refused as before.
 
 `RuleID` is advisory: branch on `Code`, then on `FieldPath`. A rule ID can
 differ between the SDK's refusal and the API's answer for the same mistake,
