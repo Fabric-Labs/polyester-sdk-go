@@ -18,8 +18,12 @@ type orderKeyRules struct {
 // The order key rules of each request, as protovalidate names them. GetOrder
 // is answered by the orders read service, whose refusals carry no code.
 var (
-	getOrderKeyRules    = orderKeyRules{clientOrderID: schemaViolation("client_order_id")}
-	cancelOrderKeyRules = orderKeyRules{missingRule: "cancel_order.key_required", clientOrderID: schemaViolation("client_order_id")}
+	getOrderKeyRules = orderKeyRules{clientOrderID: schemaViolation("client_order_id")}
+	// A cancel's key rule reads an empty client order ID as none: it
+	// refuses a blank one, which the SDK sends trimmed, before the field's
+	// own rules.
+	cancelOrderKeyRules = orderKeyRules{missingRule: "cancel_order.key_required",
+		clientOrderID: blankAsMissing("", "cancel_order.key_required", schemaViolation("client_order_id"))}
 	modifyOrderKeyRules = orderKeyRules{missingPath: "key", missingRule: "required", clientOrderID: schemaViolation("client_order_id")}
 )
 
@@ -28,13 +32,20 @@ var (
 // is ignored when empty, so the item's own key rule refuses a blank one.
 func batchCancelItemKeyRules(item string) orderKeyRules {
 	const keyRule = "batch_cancel_item.key_required"
-	field := schemaViolation(itemPath(item, "client_order_id"))
-	return orderKeyRules{missingPath: item, missingRule: keyRule, clientOrderID: func(trimmed string) (string, string) {
+	return orderKeyRules{missingPath: item, missingRule: keyRule,
+		clientOrderID: blankAsMissing(item, keyRule, schemaViolation(itemPath(item, "client_order_id")))}
+}
+
+// blankAsMissing names a blank client order ID's violation as the key rule
+// at path with rule ID keyRule, which reads it as no key, and any other
+// refused client order ID's as field does.
+func blankAsMissing(path, keyRule string, field clientIDViolation) clientIDViolation {
+	return func(trimmed string) (string, string) {
 		if trimmed == "" {
-			return item, keyRule
+			return path, keyRule
 		}
 		return field(trimmed)
-	}}
+	}
 }
 
 // batchReplaceItemKeyRules are the order key rules of a batch replace item

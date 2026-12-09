@@ -928,7 +928,11 @@ the rule the API answers: `order.client_order_id` / `format` on a new order
 (`items[i].client_order_id` in a batch create); `client_order_id` or
 `new_client_order_id` / `string.min_len`, `string.max_len` or
 `string.pattern` on an order key or a modify, under `items[i].` in a batch
-cancel or batch replace. An order key's order ID that is no valid order
+cancel or batch replace. A blank client order ID key is sent empty, so on
+`Orders.Cancel` and a batch cancel item the request's key rule refuses it
+first: `""` / `cancel_order.key_required` or `items[i]` /
+`batch_cancel_item.key_required`, still with
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID`. An order key's order ID that is no valid order
 identifier (it decodes to 0, as `"1"` does, is not base58, is out of range,
 or has a leading `1`) is refused with `ERROR_CODE_INVALID_ORDER_ID`, on every
 call that takes an order key. The prefix `trg:` is reserved for the orders a trigger places (a stop's
