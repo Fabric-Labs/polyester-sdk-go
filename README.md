@@ -3359,7 +3359,12 @@ for event := range sub.Messages() {
 
 Managed order books, market overviews and other snapshot-then-stream
 consumers keep their state across a recovered resume, and load a fresh
-snapshot after a gap.
+snapshot after a gap. A snapshot fetch that fails there is tried once more,
+after 200 ms or the longer delay the failure asked for with `Retry-After`
+(such as HTTP 429 or 503), and a second failure ends the stream with it. A
+failure asking for more than 30 s ends the stream at once, with that failure
+in `Err()` and `OnError`; read its delay with `errors.RetryAfter(err)` before
+creating the stream again.
 
 ### Live orders
 
