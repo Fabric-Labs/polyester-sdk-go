@@ -1,0 +1,112 @@
+package services
+
+import (
+	"context"
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
+	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/models"
+)
+
+// A wallet withdraw to funding with a destination_chain_id is refused with
+// nothing sent, where it was sent with the chain dropped from the payload
+// the caller signed. The API decodes the sub-account first, then refuses the
+// chain before every other check of the payload in its handler (the amount
+// among them); the payload's schema and payload_signature's come before
+// both.
+func TestWalletToFundingWithAChainIsRefusedAndSendsNothing(t *testing.T) {
+	factory, sent := newUnreachableFactory(t)
+	withdraws := NewWithdrawService(factory, nil)
+	ctx := context.Background()
+	deadline := uint64(4_000_000_000)
+	amount := models.AssetAmountFromDecimal("1")
+	zero := models.AssetAmountFromDecimal("0")
+	sig := []byte("signature")
+	wallet := func(signature []byte, quantity models.AssetAmountInput, key string, sub *string) func() error {
+		return func() error {
+			_, err := withdraws.CreateWalletTradingWithdraw(ctx, "to_funding", 7, quantity, key, signature, "0x0000000000000000000000000000000000000001", nil, sub, 5, &deadline, "42", "", 0)
+			return err
+		}
+	}
+	str := func(v string) *string { return &v }
+	const (
+		chainCode = "ERROR_CODE_INVALID_DESTINATION_CHAIN"
+		chainMsg  = "destination_chain_id must be omitted for trading to funding withdrawals"
+		sigMsg    = "payload_signature is required for trading withdraw"
+	)
+	requireCodedRefusals(t, sent, []codedRefusal{
+		{name: "a chain", call: wallet(sig, amount, "k", nil), code: chainCode, msg: chainMsg},
+		{name: "a chain, on a sub-account", call: wallet(sig, amount, "k", str(codecs.FormatID(43))), code: chainCode, msg: chainMsg},
+		{name: "a chain and amount 0", call: wallet(sig, zero, "k", nil), code: chainCode, msg: chainMsg},
+		{name: "a chain and a malformed sub-account", call: wallet(sig, amount, "k", str("0OIl")), code: badSubaccount, msg: "sub_account_id " + notBase58},
+		{name: "a chain and sub-account 0", call: wallet(sig, amount, "k", str(codecs.FormatID(0))), msg: "sub_account_id must be a non-zero public ID"},
+		{name: "a chain and no signature", call: wallet(nil, amount, "k", nil), code: invalidRequest, msg: sigMsg, path: "payload_signature", rule: "bytes.min_len"},
+		{name: "a chain and idempotency_key empty", call: wallet(sig, amount, "", nil), code: invalidRequest, msg: "idempotency_key is required", path: "payload.idempotency_key", rule: "string.min_len"},
+	})
+}
+
+// A wallet withdraw to funding without a destination_chain_id is sent as
+// before: the payload the caller signed, unchanged.
+func TestWalletToFundingWithoutAChainIsSentUnchanged(t *testing.T) {
+	factory, requests := requestCaptureFactory(t)
+	deadline := uint64(1_800_000_000)
+	want, err := codecs.TradingWithdrawPayloadToProto("to_funding", 7, requestBuilderAmount(), "local", 0, &deadline, "42", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub := codecs.FormatID(43)
+	if _, err := NewWithdrawService(factory, nil).CreateWalletTradingWithdraw(context.Background(), "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0xlocal", nil, &sub, 0, &deadline, "42", "", 0); err != nil {
+		t.Fatal(err)
+	}
+	req := capturedRequest(t, requests).(*withdrawv1.CreateWalletTradingWithdrawRequest)
+	if !proto.Equal(req.Payload, want) || req.Payload.GetDestinationChainId() != 0 || req.Payload.GetAction() != withdrawv1.TradingWithdrawAction_TO_FUNDING {
+		t.Fatalf("payload = %v, want %v", req.Payload, want)
+	}
+	if req.SubaccountId != 43 || string(req.PayloadSignature) != "local" {
+		t.Fatalf("request = %v", req)
+	}
+}
+
+// A restored prepared to_funding request with a destination_chain_id is
+// refused where the API refuses it: after the request's schema, before an
+// amount of 0 and a nonce of 0.
+func TestRestoredToFundingWithAChainIsRefusedInTheAPIsOrder(t *testing.T) {
+	deadline := uint64(4_000_000_000)
+	restored := func(edit func(*withdrawv1.TradingWithdrawIntentPayload, *withdrawv1.CreateTradingWithdrawRequest)) func() error {
+		return func() error {
+			payload, err := codecs.TradingWithdrawPayloadToProto("to_funding", 7, models.AssetAmountFromDecimal("1"), "k", 0, &deadline, "42", "", 0)
+			if err != nil {
+				return err
+			}
+			req := &withdrawv1.CreateTradingWithdrawRequest{Payload: payload, PayloadSignature: make([]byte, 64)}
+			payload.DestinationChainId = 5
+			edit(payload, req)
+			data, err := proto.Marshal(req)
+			if err != nil {
+				return err
+			}
+			_, err = PreparedTradingWithdrawFromBytes(data)
+			return err
+		}
+	}
+	const (
+		chainCode = "ERROR_CODE_INVALID_DESTINATION_CHAIN"
+		chainMsg  = "prepared funding withdraw has destination_chain_id"
+	)
+	_, sent := newUnreachableFactory(t)
+	requireCodedRefusals(t, sent, []codedRefusal{
+		{name: "a chain", call: restored(func(*withdrawv1.TradingWithdrawIntentPayload, *withdrawv1.CreateTradingWithdrawRequest) {}), code: chainCode, msg: chainMsg},
+		{name: "a chain and amount 0", call: restored(func(p *withdrawv1.TradingWithdrawIntentPayload, _ *withdrawv1.CreateTradingWithdrawRequest) {
+			p.AmountE18.Hi, p.AmountE18.Lo = 0, 0
+		}), code: chainCode, msg: chainMsg},
+		{name: "a chain and nonce 0", call: restored(func(p *withdrawv1.TradingWithdrawIntentPayload, _ *withdrawv1.CreateTradingWithdrawRequest) {
+			p.Nonce.Hi, p.Nonce.Lo = 0, 0
+		}), code: chainCode, msg: chainMsg},
+		{name: "a chain and no signature", call: restored(func(_ *withdrawv1.TradingWithdrawIntentPayload, r *withdrawv1.CreateTradingWithdrawRequest) {
+			r.PayloadSignature = nil
+		}), code: invalidRequest, msg: "prepared withdraw request has invalid payload_signature length", path: "payload_signature", rule: "bytes.min_len"},
+	})
+}
