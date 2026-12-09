@@ -318,10 +318,12 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 				// An order's API checks it with the pair's grid, after the
 				// legs' ticks and before the quantity's step; a modify's
 				// handler, after its request's fields.
+				// A batch replace's handler, with each item's shape, before
+				// any item's grid.
 				if onOrder {
 					checks.keepGrid(refused, gridTrailingMaximum)
 				} else {
-					checks.keep(handlerCheck(refused))
+					checks.keep(handlerCheck(refusalfault.Mark(refused, refusalfault.ErrItemShape)))
 				}
 			}
 		}

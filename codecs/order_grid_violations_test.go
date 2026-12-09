@@ -1,6 +1,7 @@
 package codecs
 
 import (
+	"fmt"
 	"testing"
 
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
@@ -145,5 +146,50 @@ func TestGridRefusalsAnswerAfterTheOrderCheck(t *testing.T) {
 			{Key: models.OrderKeyByClientID("a"), NewPrice: refPrice("1.0000000001")},
 			{Key: models.OrderKeyByClientID("b"), NewPrice: refPrice("0")},
 		}, 1, nil, nil, 8, "BTC-USDT")), code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "new_price must be positive", path: "items[1].new_price_ticks", rule: "int64.gt"},
+	})
+}
+
+// A batch replace's handler checks each item's shape before its values
+// against the pair's grid, and a shape mistake (a trailing stop's maximum
+// below its activation price) refuses the whole request, where a value off
+// the grid rejects its item alone. So any item's shape mistake answers before
+// any item's value off the grid, within an item and across items; among
+// values off the grid, the first item's answers.
+func TestBatchReplaceAnswersAnItemsShapeBeforeAnyGrid(t *testing.T) {
+	belowActivation := &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), ActivationPrice: refPrice("3"), LimitPrice: refPrice("2")}}
+	replace := func(items ...models.BatchReplaceItem) encodedRefusal {
+		for i := range items {
+			items[i].Key = models.OrderKeyByClientID(string(rune('a' + i)))
+		}
+		return encode(BatchReplaceOrdersToProto(items, 1, nil, nil, 8, "BTC-USDT"))
+	}
+	fineQty := models.QtyFromDecimal("0.000000001")
+	shape := func(item int) (orderv1.ErrorCode, string, string, string) {
+		field := fmt.Sprintf("items[%d].new_attached_risk.trailing_stop", item)
+		return orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, field + ".limit_price must be at least activation_price", field + ".limit_price_ticks", "buy_at_least_activation"
+	}
+	shapeCase := func(name string, got encodedRefusal, item int) refusedCase {
+		code, msg, path, rule := shape(item)
+		return refusedCase{name: name, got: got, code: code, msg: msg, path: path, rule: rule}
+	}
+	requireRefusedCases(t, []refusedCase{
+		shapeCase("one item's new_price past the tick and its maximum below activation",
+			replace(models.BatchReplaceItem{NewPrice: refPrice("1.0000000001"), NewAttachedRisk: belowActivation}), 0),
+		shapeCase("one item's new_qty past the scale and its maximum below activation",
+			replace(models.BatchReplaceItem{NewQty: &fineQty, NewAttachedRisk: belowActivation}), 0),
+		shapeCase("one item's take profit past the tick and its maximum below activation",
+			replace(models.BatchReplaceItem{NewAttachedRisk: &models.AttachedRiskInput{
+				TakeProfit:   &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("2.0000000001")},
+				TrailingStop: belowActivation.TrailingStop,
+			}}), 0),
+		shapeCase("item 0's new_price past the tick and item 1's maximum below activation",
+			replace(models.BatchReplaceItem{NewPrice: refPrice("1.0000000001")}, models.BatchReplaceItem{NewAttachedRisk: belowActivation}), 1),
+		shapeCase("item 0's maximum below activation and item 1's new_price past the tick",
+			replace(models.BatchReplaceItem{NewAttachedRisk: belowActivation}, models.BatchReplaceItem{NewPrice: refPrice("1.0000000001")}), 0),
+		shapeCase("item 0's and item 1's maximum below activation",
+			replace(models.BatchReplaceItem{NewAttachedRisk: belowActivation}, models.BatchReplaceItem{NewAttachedRisk: belowActivation}), 0),
+		{name: "item 0's new_price past the tick and item 1's new_qty past the scale",
+			got:  replace(models.BatchReplaceItem{NewPrice: refPrice("1.0000000001")}, models.BatchReplaceItem{NewQty: &fineQty}),
+			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "new_price supports at most 9 decimal places: 1.0000000001", path: "items[0].new_price_ticks", rule: "tick_size"},
 	})
 }

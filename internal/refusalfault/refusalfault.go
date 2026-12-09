@@ -21,6 +21,10 @@ var (
 	// API refuses in its handler, after the request's schema. On an orders
 	// or triggers write it comes after the sub-account too.
 	ErrHandlerCheck = errors.New("the API refuses it in its handler, after the schema")
+	// ErrItemShape is a batch replace item's mistake the API's handler
+	// refuses for the whole request while checking each item's shape, before
+	// it checks any item's values against the pair's grid.
+	ErrItemShape = errors.New("the API refuses the whole batch for the item's shape, before any item's grid")
 )
 
 var (

@@ -940,8 +940,11 @@ the pair's grid: `ERROR_CODE_QTY_STEP_SIZE` with `step_size`, or
 grid after its one order check (on `Orders.Modify` and `Orders.BatchReplace`,
 after the request's fields and the sub-account), the limit price first, then
 the attached legs' prices, then the quantity, so any of those mistakes answers
-first. An iceberg display finer than the scale keeps
-`ERROR_CODE_ICEBERG_DISPLAY_INVALID` alone, as the API answers it. A sub-account ID of 0 is checked
+first. On `Orders.BatchReplace` any item's trailing maximum below its
+activation price, which refuses the whole request, answers before any item's
+value off the grid. An iceberg display finer than the scale keeps
+`ERROR_CODE_ICEBERG_DISPLAY_INVALID` alone, as the API answers it. A
+sub-account ID of 0 is checked
 where the API checks it, in its handler: after the request's schema and
 before the handler's own checks (on `Orders.Create` and `Orders.Preview`,
 first). Alone it is refused as before.

@@ -204,14 +204,25 @@ func (c *orderChecks) holdShape(err error) {
 
 // keep holds err when it is the refusal of a mistake the API checks after
 // the order check (marked by handlerCheck), and reports whether it was one.
+// The first one held answers, except that on a batch replace item a mistake
+// of the item's shape answers before one held earlier that is not
+// (heldBefore).
 func (c *orderChecks) keep(err error) bool {
 	if !stderrors.Is(err, refusalfault.ErrHandlerCheck) {
 		return false
 	}
-	if c.handler == nil {
+	if c.handler == nil || (c.mode == sendReplaceItemMistakes && heldBefore(err, c.handler)) {
 		c.handler = err
 	}
 	return true
+}
+
+// heldBefore reports whether err, a batch replace item's refusal the API's
+// handler answers, answers before held, one held earlier: the handler checks
+// every item's shape (refusalfault.ErrItemShape) before any item's values
+// against the pair's grid, and refuses the whole request for it.
+func heldBefore(err, held error) bool {
+	return stderrors.Is(err, refusalfault.ErrItemShape) && !stderrors.Is(held, refusalfault.ErrItemShape)
 }
 
 // settle is the refusal of an order whose checks found nothing to refuse at
