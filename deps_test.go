@@ -8,15 +8,38 @@ import (
 
 const (
 	modulePath  = "github.com/Fabric-Labs/polyester-sdk-go"
-	goEthereum  = "github.com/ethereum/go-ethereum"
 	chainPkg    = modulePath + "/chain"
 	testsPrefix = modulePath + "/tests/"
 )
 
-// TestOnlyChainLinksGoEthereum keeps go-ethereum (and the gnark-crypto and KZG
-// code it pulls in) out of every binary that does not use the on-chain helpers.
-// Only package chain may import it; the root client, environment and every
-// other package must not reach it, directly or transitively.
+// chainOnlyModules are the modules only package chain may link: go-ethereum
+// and the gnark and KZG code it pulls in. They add about 1.9 MB to a
+// program, so none may come back into a program that does not use chain,
+// whether through chain or directly.
+var chainOnlyModules = []string{
+	"github.com/ethereum/go-ethereum",
+	"github.com/consensys/gnark",
+	"github.com/consensys/gnark-crypto",
+	"github.com/crate-crypto/go-eth-kzg",
+	"github.com/ethereum/c-kzg-4844",
+}
+
+// chainOnlyModule returns the module of chainOnlyModules that the package at
+// path is in, or "" when it is in none.
+func chainOnlyModule(path string) string {
+	for _, module := range chainOnlyModules {
+		if path == module || strings.HasPrefix(path, module+"/") {
+			return module
+		}
+	}
+	return ""
+}
+
+// TestOnlyChainLinksGoEthereum keeps go-ethereum, gnark, gnark-crypto and the KZG
+// libraries out of every binary that does not use the on-chain helpers. Only
+// package chain may import them; the root client, environment, the services
+// and every other package must not reach them or chain, directly or
+// transitively.
 func TestOnlyChainLinksGoEthereum(t *testing.T) {
 	goBin, err := exec.LookPath("go")
 	if err != nil {
@@ -43,8 +66,8 @@ func TestOnlyChainLinksGoEthereum(t *testing.T) {
 		}
 		checked[pkg] = true
 		for _, dep := range fields[1:] {
-			if dep == goEthereum || strings.HasPrefix(dep, goEthereum+"/") {
-				t.Errorf("%s links %s; only package chain may import go-ethereum", pkg, dep)
+			if module := chainOnlyModule(dep); module != "" {
+				t.Errorf("%s links %s (module %s); only package chain may", pkg, dep, module)
 				break
 			}
 			if dep == chainPkg {
@@ -53,9 +76,28 @@ func TestOnlyChainLinksGoEthereum(t *testing.T) {
 			}
 		}
 	}
-	for _, pkg := range []string{modulePath, modulePath + "/environment"} {
+	for _, pkg := range []string{modulePath, modulePath + "/environment", modulePath + "/services"} {
 		if !checked[pkg] {
 			t.Errorf("go list did not report %s", pkg)
+		}
+	}
+}
+
+// The guard recognizes a package of each chain-only module, and no other.
+func TestChainOnlyModuleMatchesWholeModulePaths(t *testing.T) {
+	for path, want := range map[string]string{
+		"github.com/ethereum/go-ethereum/common":                   "github.com/ethereum/go-ethereum",
+		"github.com/consensys/gnark-crypto/ecc/bn254/fr":           "github.com/consensys/gnark-crypto",
+		"github.com/crate-crypto/go-eth-kzg":                       "github.com/crate-crypto/go-eth-kzg",
+		"github.com/ethereum/c-kzg-4844/v2/bindings/go":            "github.com/ethereum/c-kzg-4844",
+		"github.com/ethereum/go-ethereum-other":                    "",
+		"github.com/consensys/gnark/std":                           "github.com/consensys/gnark",
+		"github.com/consensys/gnarkish":                            "",
+		"golang.org/x/crypto/sha3":                                 "",
+		"github.com/Fabric-Labs/polyester-sdk-go/internal/ethaddr": "",
+	} {
+		if got := chainOnlyModule(path); got != want {
+			t.Errorf("chainOnlyModule(%q) = %q, want %q", path, got, want)
 		}
 	}
 }
