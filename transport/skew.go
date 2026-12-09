@@ -122,7 +122,9 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 	record.set(resp)
 	if resp.StatusCode < 400 {
 		// The client's redirect policy decides; a signed request's redirect
-		// is refused, and one with nothing to follow reaches connect-go.
+		// is refused. One the client hands back unfollowed reaches
+		// connect-go, and answerInterceptor reads it as a server error with
+		// an unknown outcome, whatever connect-go made of its body.
 		return resp, nil
 	}
 	body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes+1))
@@ -733,6 +735,7 @@ func wrapTimestampSkew(client *http.Client) *http.Client {
 	}
 	wrapped := *client
 	wrapped.Transport = timestampSkewRoundTripper{base: client.Transport}
+	wrapped.CheckRedirect = recordRefusedRedirects(client.CheckRedirect)
 	return &wrapped
 }
 

@@ -41,8 +41,8 @@ func TestFieldNamesTheAPIsViolation(t *testing.T) {
 	}{
 		{"orders max items", Field(orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, "too many symbol_ids", "symbol_ids", "repeated.max_items"),
 			"too many symbol_ids", errors.FieldViolation{FieldPath: "symbol_ids", RuleID: "repeated.max_items", Message: "must contain no more than 100 item(s)"}},
-		{"orders gt", Field(validation, "symbol_id 0", "symbol_id", "uint32.gt"),
-			"symbol_id 0", errors.FieldViolation{FieldPath: "symbol_id", RuleID: "uint32.gt", Message: "must be greater than 0"}},
+		{"orders gt", Field(validation, "symbol_id 0", "trigger.symbol_id", "uint32.gt"),
+			"symbol_id 0", errors.FieldViolation{FieldPath: "trigger.symbol_id", RuleID: "uint32.gt", Message: "must be greater than 0"}},
 		{"orders CEL on an item", Field(validation, "no key", "items[4]", "batch_cancel_item.key_required"),
 			"no key", errors.FieldViolation{FieldPath: "items[4]", RuleID: "batch_cancel_item.key_required", Message: "exactly one of order_id or client_order_id must be set"}},
 		// A message rule the API reports at a field keeps that field.
@@ -91,4 +91,15 @@ func TestFieldKeepsTheSDKsMessageOtherwise(t *testing.T) {
 		msg := tc.err.(*errors.ValidationError).Msg
 		requireViolation(t, tc.name, tc.err, msg, errors.FieldViolation{FieldPath: tc.path, RuleID: tc.rule, Message: msg})
 	}
+}
+
+// A refusal of a field some requests of the service carry without the rule
+// keeps the SDK's message unless it names its request: it never borrows
+// another request's rule.
+func TestFieldNeverBorrowsAnotherRequestsRule(t *testing.T) {
+	validation := orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR
+	err := Field(validation, "symbol_id is 0", "symbol_id", "uint32.gt")
+	requireViolation(t, "lookup", err, "symbol_id is 0", errors.FieldViolation{FieldPath: "symbol_id", RuleID: "uint32.gt", Message: "symbol_id is 0"})
+	err = Contract(validation, "symbol_id is 0", &orderv1.ModifyOrderRequest{}, "symbol_id", "uint32.gt")
+	requireViolation(t, "named request", err, "symbol_id is 0", errors.FieldViolation{FieldPath: "symbol_id", RuleID: "uint32.gt", Message: "must be greater than 0"})
 }

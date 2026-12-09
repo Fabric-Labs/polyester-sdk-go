@@ -116,3 +116,28 @@ func TestLookupNeedsEveryRequestToAgree(t *testing.T) {
 		t.Errorf("request_id = (%q, %q, %v)", ruleID, text, ok)
 	}
 }
+
+// Lookup never lends a request's rule to another: a rule names a violation
+// only when every request of the packages with a field at path carries it,
+// so the request a refusal names carries the rule too.
+func TestLookupNeverLendsARuleToARequestWithoutIt(t *testing.T) {
+	orders := []string{"orders.v1", "triggers.v1"}
+	for _, tc := range []struct {
+		packages   []string
+		path, rule string
+		without    string
+	}{
+		// ModifyOrder, BatchReplaceOrders, CancelAllAfter, GetUserTrades and
+		// ListTriggers have symbol_id > 0; CancelOrder, GetOpenOrders,
+		// GetOrderHistory, ModifyTrigger and ResumeTrigger have a symbol_id
+		// without it.
+		{orders, "symbol_id", "uint32.gt", "CancelOrderRequest"},
+		{orders, "key", "required", "CancelOrderRequest"},
+		{[]string{"transfer.v1"}, "idempotency_key", "string.min_len", "GetInternalTransferBatchRequest"},
+		{[]string{"transfer.v1"}, "request_id", "string.pattern", "GetInternalTransferRequest"},
+	} {
+		if ruleID, text, ok := Lookup(tc.packages, tc.path, tc.rule); ok {
+			t.Errorf("%s %s = (%q, %q), yet %s has %s without the rule", tc.path, tc.rule, ruleID, text, tc.without, tc.path)
+		}
+	}
+}
