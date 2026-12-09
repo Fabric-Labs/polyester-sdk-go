@@ -17,12 +17,15 @@ import (
 // rule ID leaves the refusal uncoded: the API answers it with no orders
 // ErrorCode. clientOrderID names the violation of a refused client order ID,
 // and orderID the path of an order ID of 0, which the contract's fixed64.gt
-// refuses (empty where the request names no violation for it).
+// refuses (empty where the request names no violation for it). With
+// zeroIDAsMissing the order ID is no oneof field, which the contract ignores
+// at 0: an order ID of 0 is no key, refused as one left out.
 type orderKeyRules struct {
 	req                      proto.Message
 	missingPath, missingRule string
 	clientOrderID            clientIDViolation
 	orderID                  string
+	zeroIDAsMissing          bool
 }
 
 // The order key rules of each request, as protovalidate names them. GetOrder
@@ -40,12 +43,13 @@ var (
 
 // batchCancelItemKeyRules are the order key rules of a batch cancel item
 // whose request path is item (empty for the item alone). Its client order ID
-// is ignored when empty, so the item's own key rule refuses a blank one.
+// and its order ID are ignored when empty or 0, so the item's own key rule
+// refuses a blank client order ID and an order ID of 0.
 func batchCancelItemKeyRules(item string) orderKeyRules {
 	const keyRule = "batch_cancel_item.key_required"
 	req := batchItemContract(item, &orderv1.BatchCancelItem{}, &orderv1.BatchCancelOrdersRequest{})
 	return orderKeyRules{req: req, missingPath: item, missingRule: keyRule,
-		clientOrderID: blankAsMissing(item, keyRule, schemaViolationIn(req, itemPath(item, "client_order_id")))}
+		clientOrderID: blankAsMissing(item, keyRule, schemaViolationIn(req, itemPath(item, "client_order_id"))), zeroIDAsMissing: true}
 }
 
 // batchItemContract is the message whose contract rules name the violations
@@ -101,7 +105,9 @@ func requireOrderKey(key models.OrderKey, op string, rules orderKeyRules) error 
 // is not canonical) is refused with the contract's
 // ERROR_CODE_INVALID_ORDER_ID. One that decodes to 0 also names the
 // violation the API's request validation reports for it where rules name its
-// path: the contract's fixed64.gt at order_id.
+// path: the contract's fixed64.gt at order_id. Where the contract ignores an
+// order ID of 0 (rules.zeroIDAsMissing) it is no key: the key rule's
+// ERROR_CODE_VALIDATION_ERROR, with the SDK's message.
 func orderKeyID(value string, rules orderKeyRules) (uint64, error) {
 	id, err := IDToInt(value, "order_id")
 	if err == nil {
@@ -109,8 +115,13 @@ func orderKeyID(value string, rules orderKeyRules) (uint64, error) {
 	}
 	const code = orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID
 	var validation *errors.ValidationError
-	if rules.orderID != "" && stderrors.Is(err, refusalfault.ErrZeroID) && stderrors.As(err, &validation) {
-		return 0, localrefusal.Contract(code, validation.Msg, rules.req, rules.orderID, "fixed64.gt")
+	if stderrors.Is(err, refusalfault.ErrZeroID) && stderrors.As(err, &validation) {
+		switch {
+		case rules.zeroIDAsMissing:
+			return 0, orderKeyRefusal(validation.Msg, rules)
+		case rules.orderID != "":
+			return 0, localrefusal.Contract(code, validation.Msg, rules.req, rules.orderID, "fixed64.gt")
+		}
 	}
 	return 0, coded(err, code)
 }

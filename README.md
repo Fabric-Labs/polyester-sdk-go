@@ -1046,7 +1046,9 @@ first: `""` / `cancel_order.key_required` or `items[i]` /
 `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. An order key's order ID that is no valid order
 identifier (it decodes to 0, as `"1"` does, is not base58, is out of range,
 or has a leading `1`) is refused with `ERROR_CODE_INVALID_ORDER_ID`, on every
-call that takes an order key. The prefix `trg:` is reserved for the orders a trigger places (a stop's
+call that takes an order key, except a batch cancel item's order ID of 0: the
+contract ignores it, so it is no key, refused by the item's key rule
+(`ERROR_CODE_VALIDATION_ERROR`, `items[i]` / `batch_cancel_item.key_required`). The prefix `trg:` is reserved for the orders a trigger places (a stop's
 order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
 client order IDs the API assigns: a new order (`Orders.Create`,
 `Orders.Preview`) whose client order ID starts with `trg:` is refused before

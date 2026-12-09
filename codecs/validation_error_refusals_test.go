@@ -193,8 +193,9 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 			code: invalidOrderID, msg: zeroOrderID, path: "order_id", rule: "fixed64.gt"},
 		{name: "batch cancel item without a key", got: batchCancel(nil, models.BatchCancelItem{Key: byID}, models.BatchCancelItem{}),
 			code: validationError, msg: batchCancelNoKey, path: "items[1]", rule: batchCancelKeyRule},
+		// A batch cancel item's order ID of 0 is no key: its key rule.
 		{name: "batch cancel item order_id 0", got: batchCancel(nil, models.BatchCancelItem{Key: models.OrderKeyByID(FormatID(0))}),
-			code: invalidOrderID, msg: "items[0]: " + zeroOrderID},
+			code: validationError, msg: zeroOrderID, path: "items[0]", rule: batchCancelKeyRule},
 		{name: "batch cancel item alone without a key", got: encode(BatchCancelItemToProto(models.BatchCancelItem{})),
 			code: validationError, msg: batchCancelNoKey, rule: batchCancelKeyRule},
 		{name: "batch replace item without a key", got: replace(1, nil, models.BatchReplaceItem{NewPrice: refPrice("1")}),

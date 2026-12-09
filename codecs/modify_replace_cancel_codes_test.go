@@ -148,3 +148,23 @@ func TestModifyAndBatchReplaceAnswerTheFirstPreciseMistake(t *testing.T) {
 			code: validationError, msg: badRequestIDMsg, path: "request_id", rule: "string.pattern"},
 	})
 }
+
+// A batch cancel item's order ID, unlike a cancel's, is no oneof field: the
+// contract ignores it at 0, so an order ID of 0 is no key, and the item's key
+// rule refuses it: ERROR_CODE_VALIDATION_ERROR at items[i] /
+// batch_cancel_item.key_required (no field for the item alone). The message
+// is the SDK's.
+func TestBatchCancelItemOrderID0IsNoKey(t *testing.T) {
+	zeroID := models.BatchCancelItem{Key: models.OrderKeyByID(FormatID(0))}
+	const (
+		validationError = orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR
+		msg             = "order_id must be a non-zero public ID"
+		rule            = "batch_cancel_item.key_required"
+	)
+	requireRefusedCases(t, []refusedCase{
+		{name: "batch cancel item order ID 0", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByClientID("a")}, zeroID}, nil, nil)),
+			code: validationError, msg: msg, path: "items[1]", rule: rule},
+		{name: "batch cancel item alone order ID 0", got: encode(BatchCancelItemToProto(zeroID)),
+			code: validationError, msg: msg, rule: rule},
+	})
+}
