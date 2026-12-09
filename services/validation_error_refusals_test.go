@@ -213,10 +213,10 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 	})
 }
 
-// A call with two mistakes gets the refusal the API would answer: one with a
-// specific contract code wins over ERROR_CODE_VALIDATION_ERROR, whichever
-// the SDK reaches first, and nothing is sent.
-func TestServiceTwoMistakeRefusalsCarryTheSpecificCode(t *testing.T) {
+// A call with two mistakes gets the refusal of the mistake the API meets
+// first, with that mistake's own code, and nothing is sent. A symbol name is
+// checked where the API checks the symbol ID it names.
+func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 	orders, triggers, sent := newUnreachableServices(t)
 	ctx := context.Background()
 	zeroID := codecs.FormatID(0)
@@ -232,7 +232,7 @@ func TestServiceTwoMistakeRefusalsCarryTheSpecificCode(t *testing.T) {
 		{name: "orders.cancel without a key and unknown symbol", call: func() error {
 			_, err := orders.Cancel(ctx, nil, models.OrderKey{}, &unknown, nil, nil)
 			return err
-		}, code: unknownSymbol, msg: unknownMsg},
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "cancel requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", rule: "cancel_order.key_required"},
 		{name: "orders.modify order_id 0 and request_id", call: func() error {
 			p := models.PriceFromDecimal("1")
 			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID(zeroID), RequestID: str("a b"), NewPrice: &p})
@@ -265,9 +265,17 @@ func TestServiceTwoMistakeRefusalsCarryTheSpecificCode(t *testing.T) {
 		{name: "triggers.cancel_all request_id and trigger type", call: func() error {
 			_, err := triggers.CancelAll(ctx, nil, CancelAllTriggersParams{RequestID: str(""), TriggerTypes: []string{"iceberg"}})
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, msg: `trigger_type "iceberg" must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov`},
-		// A refusal with no code never hides a schema refusal: an unknown
-		// symbol is uncoded on resume.
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "request_id must be 1 to 64 characters", path: "request_id", rule: "string.min_len"},
+		{name: "triggers.cancel_all side and request_id", call: func() error {
+			_, err := triggers.CancelAll(ctx, nil, CancelAllTriggersParams{RequestID: str(""), Side: str("both")})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be buy or sell"},
+		{name: "triggers.batch_cancel request_id and sub-account 0", call: func() error {
+			zero := codecs.FormatID(0)
+			_, err := triggers.BatchCancel(ctx, nil, []string{codecs.FormatID(2)}, &zero, str("a b"))
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "request_id", rule: "string.pattern"},
+		// The trigger ID (field 1) comes before the symbol it names.
 		{name: "triggers.resume trigger_id 0 and unknown symbol", call: func() error {
 			_, err := triggers.Resume(ctx, nil, zeroID, nil, &unknown, nil)
 			return err

@@ -361,20 +361,27 @@ func TestRefusalsTheAPIAnswersWithoutACodeStayUncoded(t *testing.T) {
 	})
 }
 
-// A request with two mistakes gets the refusal the API would answer: one
-// with a specific contract code wins over ERROR_CODE_VALIDATION_ERROR, and
-// among schema refusals the one the API lists first wins (message rules,
-// then oneofs, then fields in declaration order).
-func TestTwoMistakeRefusalsFollowTheAPIsOrder(t *testing.T) {
+// A request with two mistakes gets the refusal of the mistake the API meets
+// first, with that mistake's own code. The API validates a request's schema
+// before its handler runs, and answers with its first violation: message
+// rules (CEL), then oneof rules, then fields in declaration order. Its
+// handler checks follow, in the handler's order (on create and batch create
+// items, only the handler's). Batches are refused for too many items first,
+// then for the envelope (symbol_id, request_id), then for an empty batch or
+// their items in order. A mistake that can't be put on the wire (a label the
+// contract has no value for, a price finer than a tick) is refused where the
+// SDK meets it, with its own code.
+func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 	zero := uint32(0)
 	one := uint32(1)
 	byID := models.OrderKeyByID(FormatID(7))
 	bad := refStr("a b")
+	badID := "bad id!"
 	limitBuy := models.CreateOrderRequest{Symbol: refStr("BTC-USDT"), SymbolID: &one, Side: "buy", OrderType: "limit", Price: refPrice("60000"), Qty: models.QtyFromDecimal("0.001")}
 	marketSell := with(limitBuy, func(r *models.CreateOrderRequest) { r.Side, r.OrderType, r.Price = "sell", "market", nil })
 	create := func(req models.CreateOrderRequest) encodedRefusal { return encode(OrderIntentToProto(req, 8, 2)) }
-	modify := func(symbolID uint32, key models.OrderKey, requestID *string, newPrice *models.PriceInput, risk *models.AttachedRiskInput, behavior *string) encodedRefusal {
-		return encode(ModifyOrderToProto("BTC-USDT", symbolID, key, nil, requestID, newPrice, nil, risk, false, behavior, nil, 8))
+	modify := func(symbolID uint32, key models.OrderKey, requestID *string, newPrice *models.PriceInput, risk *models.AttachedRiskInput, behavior, newClientOrderID *string) encodedRefusal {
+		return encode(ModifyOrderToProto("BTC-USDT", symbolID, key, nil, requestID, newPrice, nil, risk, false, behavior, newClientOrderID, 8))
 	}
 	replace := func(symbolID uint32, requestID *string, items ...models.BatchReplaceItem) encodedRefusal {
 		return encode(BatchReplaceOrdersToProto(items, symbolID, nil, requestID, 8, "BTC-USDT"))
@@ -397,128 +404,162 @@ func TestTwoMistakeRefusalsFollowTheAPIsOrder(t *testing.T) {
 	ocoBadSource := &models.AttachedRiskInput{OCO: true, TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("70000"), TriggerPriceSource: "book"}}
 	sixTypes := []string{"stop_loss", "take_profit", "trailing_stop", "twap", "ladder", "pov"}
 	const (
-		badRequestID  = "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
-		badChars      = "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
-		zeroOrderID   = "order_id must be a non-zero public ID"
-		zeroTriggerID = "trigger_id must be a non-zero public ID"
-		sideLabel     = "side must be buy or sell"
-		scope         = orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE
-		tooLarge      = orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE
-		invalidSide   = orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE
-		tickSize      = orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE
+		badRequestID   = "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
+		badChars       = "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
+		zeroOrderID    = "order_id must be a non-zero public ID"
+		zeroTriggerID  = "trigger_id must be a non-zero public ID"
+		sideLabel      = "side must be buy or sell"
+		noPatch        = "modify requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk"
+		noSymbol       = "orders.create requires a resolved non-zero symbol_id"
+		quoteBudgetTIF = "max_quote_debit_scaled is only valid for buy market or limit IOC orders"
+		ocoShape       = ".oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)"
+		ocoRule        = "risk_policy.oco_requires_tp_and_one_stop"
+		scope          = orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE
+		tooLarge       = orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE
+		invalidSide    = orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE
+		tickSize       = orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE
 	)
 	requireRefusedCases(t, []refusedCase{
-		// Cancel-all and cancel-all-after: a specific code before request_id.
+		// Cancel-all-after: its message rule (the timeout) and side (field
+		// 4) before request_id (field 5).
 		{name: "cancel all after timeout and request_id", got: encode(CancelAllAfterToProto(nil, 5, nil, nil, bad)),
 			code: orderv1.ErrorCode_ERROR_CODE_CANCEL_ALL_AFTER_TIMEOUT_INVALID, msg: "cancel_all_after timeout_sec must be 0 or between 10 and 120; received 5", path: "timeout_sec", rule: "cancel_all_after.timeout_range"},
 		{name: "cancel all after side and request_id", got: encode(CancelAllAfterToProto(nil, 30, nil, refStr("both"), bad)),
 			code: invalidSide, msg: sideLabel},
+		// Cancel-all: symbol_ids (field 2) and side (field 3) before
+		// request_id; on triggers, request_id (field 5) before trigger_types
+		// (field 6).
 		{name: "cancel all scope and request_id", got: encode(CancelAllOrdersToProto(nil, ids(101), nil, false, bad)),
 			code: scope, msg: "cancel_all accepts at most 100 symbol_ids", path: "symbol_ids", rule: "repeated.max_items"},
 		{name: "cancel all side and request_id", got: encode(CancelAllOrdersToProto(nil, nil, refStr("both"), false, bad)),
 			code: invalidSide, msg: sideLabel},
 		{name: "trigger cancel all scope and request_id", got: encode(CancelAllTriggersToProto(nil, ids(101), nil, nil, false, refStr(""))),
 			code: scope, msg: "triggers.cancel_all accepts at most 100 symbol_ids", path: "symbol_ids", rule: "repeated.max_items"},
-		{name: "trigger cancel all type label and request_id", got: encode(CancelAllTriggersToProto(nil, nil, nil, []string{"iceberg"}, false, bad)),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, msg: `trigger_type "iceberg" must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov`},
 		{name: "trigger cancel all side and request_id", got: encode(CancelAllTriggersToProto(nil, nil, refStr("both"), nil, false, bad)),
 			code: invalidSide, msg: sideLabel},
-		{name: "trigger cancel all six types and request_id", got: encode(CancelAllTriggersToProto(nil, nil, nil, sixTypes, false, bad)),
+		{name: "trigger cancel all request_id and type label", got: encode(CancelAllTriggersToProto(nil, nil, nil, []string{"iceberg"}, false, bad)),
+			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
+		{name: "trigger cancel all request_id and six types", got: encode(CancelAllTriggersToProto(nil, nil, nil, sixTypes, false, bad)),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
 
-		// Modify: the key's specific codes before request_id; schema refusals
-		// in the API's order (patch rule, key oneof, request_id, new price,
-		// new attached risk, symbol_id).
-		{name: "modify key client order id and request_id", got: modify(1, models.OrderKeyByClientID("a b"), bad, refPrice("1"), nil, nil),
+		// Modify: the patch rule, then the key oneof and its fields, then
+		// request_id (4), new_price_ticks (5), new_attached_risk (7),
+		// new_client_order_id (9), symbol_id (10).
+		{name: "modify no patch and key client order id", got: modify(1, models.OrderKeyByClientID(badID), nil, nil, nil, nil, nil),
+			code: validationError, msg: noPatch, rule: "modify_order.patch_required"},
+		{name: "modify no patch and no key", got: modify(1, models.OrderKey{}, nil, nil, nil, nil, nil),
+			code: validationError, msg: noPatch, rule: "modify_order.patch_required"},
+		{name: "modify key client order id and request_id", got: modify(1, models.OrderKeyByClientID("a b"), bad, refPrice("1"), nil, nil, nil),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: badChars, path: "client_order_id", rule: "string.pattern"},
-		{name: "modify order_id 0 and request_id", got: modify(1, models.OrderKeyByID(FormatID(0)), bad, refPrice("1"), nil, nil),
+		{name: "modify order_id 0 and request_id", got: modify(1, models.OrderKeyByID(FormatID(0)), bad, refPrice("1"), nil, nil, nil),
 			code: invalidOrderID, msg: zeroOrderID},
-		{name: "modify no key and request_id", got: modify(1, models.OrderKey{}, bad, refPrice("1"), nil, nil),
+		{name: "modify no key and request_id", got: modify(1, models.OrderKey{}, bad, refPrice("1"), nil, nil, nil),
 			code: validationError, msg: "modify requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", path: "key", rule: "required"},
-		{name: "modify no patch and no key", got: modify(1, models.OrderKey{}, nil, nil, nil, nil),
-			code: validationError, msg: "modify requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", rule: "modify_order.patch_required"},
-		{name: "modify request_id and new_price 0", got: modify(1, byID, bad, refPrice("0"), nil, nil),
+		{name: "modify request_id and new_price 0", got: modify(1, byID, bad, refPrice("0"), nil, nil, nil),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
-		{name: "modify symbol_id 0 and request_id", got: modify(0, byID, bad, refPrice("1"), nil, nil),
+		{name: "modify new_price 0 and new client order id", got: modify(1, byID, nil, refPrice("0"), nil, nil, &badID),
+			code: validationError, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+		{name: "modify new_price 0 and behavior label", got: modify(1, byID, nil, refPrice("0"), nil, refStr("amend"), nil),
+			code: validationError, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+		{name: "modify request_id and symbol_id 0", got: modify(0, byID, bad, refPrice("1"), nil, nil, nil),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
-		{name: "modify new_price 0 and behavior", got: modify(1, byID, nil, refPrice("0"), nil, refStr("amend")),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_MODIFY_BEHAVIOR, msg: "behavior must be amend_or_replace, amend_only, or replace_only"},
-		{name: "modify oco shape and new_price finer than a tick", got: modify(1, byID, nil, refPrice("1.0000000001"), ocoTakeProfitOnly, nil),
+		{name: "modify new_price finer than a tick and oco shape", got: modify(1, byID, nil, refPrice("1.0000000001"), ocoTakeProfitOnly, nil, nil),
 			code: tickSize, msg: "new_price supports at most 9 decimal places: 1.0000000001"},
-		{name: "modify oco shape and leg price source", got: modify(1, byID, nil, nil, ocoBadSource, nil),
-			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "new_attached_risk.take_profit.trigger_price_source must be last, index, or mark"},
+		{name: "modify oco shape and leg price source label", got: modify(1, byID, nil, nil, ocoBadSource, nil, nil),
+			code: validationError, msg: "new_attached_risk" + ocoShape, path: "new_attached_risk", rule: ocoRule},
 
-		// Create: an amount of 0 before the side's sizing rule; a specific
-		// code before any schema refusal.
+		// Create: CreateOrder's handler order (symbol_id, side, sizing,
+		// client_order_id, fee asset, STP, execution, ioc_only, limit price,
+		// peg, attached risk).
+		{name: "create symbol_id 0 and qty 0", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID, r.Qty = &zero, models.QtyFromDecimal("0") })),
+			code: validationError, msg: noSymbol, path: "order.symbol_id", rule: "required"},
+		{name: "create symbol_id 0 and side label", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID, r.Side = &zero, "hold" })),
+			code: validationError, msg: noSymbol, path: "order.symbol_id", rule: "required"},
+		{name: "create symbol_id 0 and quote budget on a sell", got: create(with(marketSell, func(r *models.CreateOrderRequest) {
+			r.SymbolID, r.Qty, r.MaxQuoteDebitScaled = &zero, models.QtyInput{}, models.QtyFromQuoteDecimal("10")
+		})), code: validationError, msg: noSymbol, path: "order.symbol_id", rule: "required"},
 		{name: "create quote budget 0 on a sell", got: create(with(marketSell, func(r *models.CreateOrderRequest) {
 			r.Qty, r.MaxQuoteDebitScaled = models.QtyInput{}, models.QtyFromQuoteScaled(0, 2)
 		})), code: orderv1.ErrorCode_ERROR_CODE_BAD_QTY, msg: "max_quote_debit_scaled must be positive", path: "order.max_quote_debit_scaled", rule: "positive"},
 		{name: "create quote proceeds 0 on a buy", got: create(with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.OrderType, r.Price, r.Qty, r.QuoteProceedsScaled = "market", nil, models.QtyInput{}, models.QtyFromQuoteScaled(0, 2)
 		})), code: orderv1.ErrorCode_ERROR_CODE_BAD_QTY, msg: "quote_proceeds_scaled must be positive", path: "order.quote_proceeds_scaled", rule: "positive"},
-		{name: "create symbol_id 0 and side", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID, r.Side = &zero, "hold" })),
-			code: invalidSide, msg: "side must be 'buy' or 'sell'"},
-		{name: "create symbol_id 0 and quote budget on a sell", got: create(with(marketSell, func(r *models.CreateOrderRequest) {
-			r.SymbolID, r.Qty, r.MaxQuoteDebitScaled = &zero, models.QtyInput{}, models.QtyFromQuoteDecimal("10")
-		})), code: validationError, msg: "orders.create requires a resolved non-zero symbol_id", path: "order.symbol_id", rule: "required"},
+		{name: "create quote budget on a limit GTC and price 0", got: create(with(limitBuy, func(r *models.CreateOrderRequest) {
+			r.Price, r.Qty, r.MaxQuoteDebitScaled = refPrice("0"), models.QtyInput{}, models.QtyFromQuoteDecimal("10")
+		})), code: validationError, msg: quoteBudgetTIF, path: "order.max_quote_debit_scaled", rule: "ioc_only"},
+		{name: "create gtd without expiry and price 0", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.TIF, r.Price = refStr("gtd"), refPrice("0") })),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, msg: "tif='gtd' requires expires_at", path: "order.limit_gtd.expire_at", rule: "timestamp"},
 		{name: "create quote budget on a limit GTC and display finer than the scale", got: create(with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.Qty, r.MaxQuoteDebitScaled, r.DisplayQty = models.QtyInput{}, models.QtyFromQuoteDecimal("10"), refQty(models.QtyFromDecimal("0.000000001"))
-		})), code: orderv1.ErrorCode_ERROR_CODE_ICEBERG_DISPLAY_INVALID, msg: "display_qty supports at most 8 decimal places: 0.000000001"},
-		{name: "create oco shape and leg price source", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.AttachedRisk = ocoBadSource })),
-			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.take_profit.trigger_price_source must be last, index, or mark"},
+		})), code: validationError, msg: quoteBudgetTIF, path: "order.max_quote_debit_scaled", rule: "ioc_only"},
+		{name: "create oco shape and leg price source label", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.AttachedRisk = ocoBadSource })),
+			code: validationError, msg: "attached_risk" + ocoShape, path: "order.attached_risk.oco", rule: "oco_legs"},
 
-		// Batches: too large, then an item's specific code, then request_id,
-		// then an empty batch, then an item's schema refusal.
+		// Batches: too many items, then the envelope, then an empty batch or
+		// the items in order.
 		{name: "batch create too large and request_id", got: encode(BatchCreateOrdersToProto(make([]models.CreateOrderRequest, MaxBatchCreateItems+1), nil, bad, 8, 2)),
 			code: tooLarge, msg: "batch_create accepts at most 20 items"},
-		{name: "batch create request_id and item side", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "hold" })}, nil, bad, 8, 2)),
-			code: invalidSide, msg: "side must be 'buy' or 'sell'"},
+		{name: "batch create request_id and item qty 0", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty = models.QtyFromDecimal("0") })}, nil, &badID, 8, 2)),
+			code: validationError, msg: "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "request_id", rule: "format"},
+		{name: "batch create request_id and item side label", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "hold" })}, nil, bad, 8, 2)),
+			code: validationError, msg: badRequestID, path: "request_id", rule: "format"},
 		{name: "batch create request_id and item symbol_id 0", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID = &zero })}, nil, bad, 8, 2)),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "format"},
-		{name: "batch create empty and request_id", got: encode(BatchCreateOrdersToProto(nil, nil, bad, 8, 2)),
+		{name: "batch create request_id and empty", got: encode(BatchCreateOrdersToProto(nil, nil, bad, 8, 2)),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "format"},
-		{name: "batch create item schema refusal and later item side", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{
+		{name: "batch create item symbol_id 0 and later item side label", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{
 			with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID = &zero }),
 			with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "hold" }),
-		}, nil, nil, 8, 2)), code: invalidSide, msg: "side must be 'buy' or 'sell'"},
+		}, nil, nil, 8, 2)), code: validationError, msg: noSymbol, path: "items[0].symbol_id", rule: "required"},
 		{name: "batch cancel too large and request_id", got: encode(BatchCancelOrdersToProto(make([]models.BatchCancelItem, MaxBatchCancelItems+1), nil, bad)),
 			code: tooLarge, msg: "batch_cancel accepts at most 50 items"},
-		{name: "batch cancel empty and request_id", got: encode(BatchCancelOrdersToProto(nil, nil, bad)),
+		{name: "batch cancel request_id and empty", got: encode(BatchCancelOrdersToProto(nil, nil, bad)),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
 		{name: "batch cancel request_id and item without a key", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{}}, nil, bad)),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
-		{name: "batch cancel item without a key and later item order_id", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{}, {Key: models.OrderKeyByID(FormatID(0))}}, nil, nil)),
-			code: invalidOrderID, msg: zeroOrderID},
+		{name: "batch cancel request_id and item key client order id", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByClientID(badID)}}, nil, &badID)),
+			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
+		{name: "batch cancel item without a key and later item order_id 0", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{}, {Key: models.OrderKeyByID(FormatID(0))}}, nil, nil)),
+			code: validationError, msg: "each batch cancel item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", path: "items[0]", rule: "batch_cancel_item.key_required"},
 		{name: "batch replace too large and request_id", got: replace(1, bad, make([]models.BatchReplaceItem, MaxBatchReplaceItems+1)...),
 			code: tooLarge, msg: "batch_replace accepts at most 50 items"},
-		{name: "batch replace empty and request_id", got: replace(1, bad),
+		{name: "batch replace request_id and empty", got: replace(1, bad),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
 		{name: "batch replace symbol_id 0 and request_id", got: replace(0, bad, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}),
 			code: validationError, msg: "batch_replace requires a resolved symbol_id", path: "symbol_id", rule: "uint32.gt"},
 		{name: "batch replace request_id and item without a key", got: replace(1, bad, models.BatchReplaceItem{NewPrice: refPrice("1")}),
+			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
+		{name: "batch replace request_id and item key client order id", got: replace(1, &badID, models.BatchReplaceItem{Key: models.OrderKeyByClientID(badID), NewPrice: refPrice("1")}),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
 		{name: "batch replace item without a patch or a key", got: replace(1, nil, models.BatchReplaceItem{}),
 			code: validationError, msg: "each batch item requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", path: "items[0]", rule: "batch_replace_item.patch_required"},
 		{name: "batch replace item alone without a patch or a key", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{}, 8)),
 			code: validationError, msg: "each batch item requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", rule: "batch_replace_item.patch_required"},
 		{name: "batch replace item without a key and later item price finer than a tick", got: replace(1, nil, models.BatchReplaceItem{NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1.0000000001")}),
-			code: tickSize, msg: "new_price supports at most 9 decimal places: 1.0000000001"},
+			code: validationError, msg: "each batch item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", path: "items[0].key", rule: "required"},
 		{name: "trigger batch cancel too large and request_id", got: encode(BatchCancelTriggersToProto(triggerIDs(MaxBatchCancelTriggers+1), nil, bad)),
 			code: tooLarge, msg: "triggers.batch_cancel accepts at most 50 items"},
-		{name: "trigger batch cancel empty and request_id", got: encode(BatchCancelTriggersToProto(nil, nil, bad)),
+		{name: "trigger batch cancel request_id and empty", got: encode(BatchCancelTriggersToProto(nil, nil, bad)),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
 		{name: "trigger batch cancel request_id and trigger_id 0", got: encode(BatchCancelTriggersToProto([]string{FormatID(0)}, nil, bad)),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
+		// The sub-account is checked by the handler, after the schema.
 		{name: "trigger batch cancel trigger_id 0 and sub-account 0", got: encode(BatchCancelTriggersToProto([]string{FormatID(0)}, refStr(FormatID(0)), nil)),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT, msg: "sub_account_id must be a non-zero public ID"},
+			code: validationError, msg: zeroTriggerID, path: "trigger_ids[0]", rule: "fixed64.gt"},
+		{name: "trigger batch cancel request_id and sub-account 0", got: encode(BatchCancelTriggersToProto([]string{FormatID(2)}, refStr(FormatID(0)), bad)),
+			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
 
-		// Triggers: a specific code before a schema refusal of the ID or the
-		// pair.
+		// Triggers: trigger_id and symbol_id are field 1; a TWAP's or POV's
+		// shape is checked before the schema.
 		{name: "trigger modify trigger_id 0 and price finer than a tick", got: encode(ModifyTriggerToProto(FormatID(0), 1, "BTC-USDT", nil, ModifyTriggerOptions{TriggerPrice: refPrice("1.0000000001")})),
-			code: tickSize, msg: "trigger_price supports at most 9 decimal places: 1.0000000001"},
-		{name: "trigger create symbol_id 0 and side", got: encode(CreateTriggerToProto(0, "BTC-USDT", "stop_loss", refPrice("60000"), "hold", models.QtyFromDecimal("0.001"), "market", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{})),
-			code: invalidSide, msg: sideLabel},
-		{name: "oco symbol_id 0 and side", got: encode(CreateOcoToProto(0, models.CreateOcoInput{Symbol: "BTC-USDT", Side: "hold", Qty: models.QtyFromDecimal("0.001")}, nil, 8)),
-			code: invalidSide, msg: sideLabel},
+			code: validationError, msg: zeroTriggerID, path: "trigger_id", rule: "fixed64.gt"},
+		{name: "trigger modify trigger_id 0 and nothing to change", got: encode(ModifyTriggerToProto(FormatID(0), 1, "BTC-USDT", nil, ModifyTriggerOptions{})),
+			code: validationError, msg: zeroTriggerID, path: "trigger_id", rule: "fixed64.gt"},
+		{name: "trigger create symbol_id 0 and side label", got: encode(CreateTriggerToProto(0, "BTC-USDT", "stop_loss", refPrice("60000"), "hold", models.QtyFromDecimal("0.001"), "market", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{})),
+			code: validationError, msg: "triggers.create requires a resolved non-zero symbol_id", path: "trigger.symbol_id", rule: "uint32.gt"},
+		{name: "trigger create twap duration and symbol_id 0", got: encode(CreateTriggerToProto(0, "BTC-USDT", "twap", nil, "buy", models.QtyFromDecimal("0.001"), "market", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{TwapDurationMs: refI64(999), TwapSliceIntervalMs: refI64(100)})),
+			code: orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID, msg: "twap_duration_ms 999 is outside 1000..9223372036854775807"},
+		{name: "oco symbol_id 0 and side label", got: encode(CreateOcoToProto(0, models.CreateOcoInput{Symbol: "BTC-USDT", Side: "hold", Qty: models.QtyFromDecimal("0.001")}, nil, 8)),
+			code: validationError, msg: "triggers.create_oco requires a resolved non-zero symbol_id", path: "oco.symbol_id", rule: "uint32.gt"},
 	})
 }

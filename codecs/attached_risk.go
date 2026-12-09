@@ -5,7 +5,6 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
-	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
@@ -30,37 +29,33 @@ func RiskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string) (
 		}
 		return nil, &errors.ValidationError{Msg: msg}
 	}
-	// The OCO shape is a schema refusal: a leg's mistake with a specific
-	// code wins over it.
-	var refused localrefusal.Order
+	// The OCO shape is checked before the legs, as the API checks it on
+	// every path.
 	if in.OCO && (in.TakeProfit == nil || !hasStop) {
 		path, rule := ocoShapeRule(fieldName)
-		refused.Refuse(fieldName+".oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)", path, rule)
+		return nil, schemaError(fieldName+".oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)", path, rule)
 	}
 	policy := &orderv1.RiskPolicy{Oco: in.OCO}
 	if in.TakeProfit != nil {
 		ticks, source, child, err := riskLegToProto(*in.TakeProfit, fieldName+".take_profit", symbol)
 		if err != nil {
-			return nil, refused.Fail(err)
+			return nil, err
 		}
 		policy.TakeProfit = &orderv1.TakeProfitPolicy{TriggerPriceTicks: ticks, TriggerPriceSource: source, Child: child}
 	}
 	if in.StopLoss != nil {
 		ticks, source, child, err := riskLegToProto(*in.StopLoss, fieldName+".stop_loss", symbol)
 		if err != nil {
-			return nil, refused.Fail(err)
+			return nil, err
 		}
 		policy.StopLeg = &orderv1.RiskPolicy_StopLoss{StopLoss: &orderv1.StopLossPolicy{TriggerPriceTicks: ticks, TriggerPriceSource: source, Child: child}}
 	}
 	if in.TrailingStop != nil {
 		trailing, err := trailingStopToProto(*in.TrailingStop, fieldName+".trailing_stop", symbol)
 		if err != nil {
-			return nil, refused.Fail(err)
+			return nil, err
 		}
 		policy.StopLeg = &orderv1.RiskPolicy_TrailingStop{TrailingStop: trailing}
-	}
-	if err := refused.Err(); err != nil {
-		return nil, err
 	}
 	return policy, nil
 }

@@ -32,6 +32,11 @@ func schemaRefusal(err error, path, ruleID string) error {
 	return localrefusal.Schema(err, path, ruleID)
 }
 
+// schemaError is schemaRefusal of a new refusal with message msg.
+func schemaError(msg, path, ruleID string) error {
+	return schemaRefusal(&errors.ValidationError{Msg: msg}, path, ruleID)
+}
+
 // itemPath names field of a batch item whose request path is item
 // ("items[1]"), or of a request or item named alone when item is empty.
 func itemPath(item, field string) string {

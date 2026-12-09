@@ -861,22 +861,11 @@ contract's request schema covers is refused with
 `ERROR_CODE_VALIDATION_ERROR`. Where the contract names a code the API does
 not answer yet, the contract's code wins: an order key's order ID of 0 is
 `ERROR_CODE_INVALID_ORDER_ID`. A mistake the contract has no code for and
-the API never sees, such as a malformed decimal, carries no code.
-
-A request with several mistakes gets one refusal, the one the API answers
-first: a mistake with a specific code wins over any
-`ERROR_CODE_VALIDATION_ERROR`, and among schema refusals the first the API
-lists wins, its message rules, then its oneof rules, then its fields in
-declaration order. A modify with a bad `RequestID` and no key is refused
-`key` / `required`; one with a bad `RequestID` and a malformed client order
-ID key, `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. A batch is refused for too many
-items first, then for an item's mistake with a specific code, then for its
-request ID, then for being empty, then for an item's schema refusal. A
-mistake with no code may end the checks before a later mistake is found; it
-never wins over a schema refusal found before it. On `Orders.Create`, `Orders.Preview` and
-`Orders.BatchCreate` the rule ID is the one `CreateOrder` answers (a sell's
-`MaxQuoteDebitScaled`: `order.max_quote_debit_scaled` / `buy_only`); on the
-other calls it is the schema's (a modify's zero `NewPrice`: `new_price_ticks`
+the API never sees, such as a malformed decimal, carries no code. On
+`Orders.Create`, `Orders.Preview` and `Orders.BatchCreate` the rule ID is the
+one `CreateOrder` answers (a sell's `MaxQuoteDebitScaled`:
+`order.max_quote_debit_scaled` / `buy_only`); on the other calls it is the
+schema's (a modify's zero `NewPrice`: `new_price_ticks`
 / `int64.gt`). A rule on a whole message names that message: a modify with
 nothing to change names no field (`""` / `modify_order.patch_required`), a
 batch cancel item without a key names `items[i]`. A batch create or batch
@@ -884,6 +873,21 @@ replace item's field is named under its index: `items[1].limit_gtc.price_ticks`.
 `Triggers.Get`, `Triggers.List` and `Triggers.ListEvents` refusals keep no
 code, and so does `Orders.Get` without a key, as the API answers them with
 none.
+
+A request with several mistakes gets one refusal: the mistake the API meets
+first, with that mistake's own code. The API validates a request's schema
+before its handler runs and answers its first violation, message rules (CEL)
+first, then oneof rules, then fields in declaration order; its handler's
+checks follow, in the handler's order. `Orders.Create`, `Orders.Preview` and
+`Orders.BatchCreate` items follow `CreateOrder`'s handler (the API checks a
+preview with its schema, so a preview's order can differ). So a modify with
+nothing to change and a malformed client order ID key is refused `""` /
+`modify_order.patch_required`, and one with a zero `NewPrice` and a malformed
+`NewClientOrderID` `new_price_ticks` / `int64.gt`. A batch is refused for too
+many items first, then for its symbol ID and request ID, then for being empty
+or for its items in order. A mistake that can't be put on the wire, such as a
+label the contract has no value for or a price finer than a tick, is refused
+where the SDK meets it, with its own code.
 
 `RuleID` is advisory: branch on `Code`, then on `FieldPath`. A rule ID can
 differ between the SDK's refusal and the API's answer for the same mistake,

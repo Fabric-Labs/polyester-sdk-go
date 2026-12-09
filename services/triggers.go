@@ -368,6 +368,13 @@ type CancelAllTriggersParams struct {
 // with other criteria is refused with CONFLICT_IDEMPOTENCY_KEY_REUSE. After
 // an unknown outcome, retry with the same RequestID, so supply one. Request IDs are a
 // separate key space from Orders.CancelAll.
+//
+// A RequestID that is not 1 to 64 characters of [A-Za-z0-9._:/-] exactly as
+// given is refused before sending. Given with symbol names, it is refused
+// once they are resolved, after the catalog wait, so that a symbol the
+// catalogs don't list or more than 100 pairs is refused with its own code,
+// as the API checks symbol_ids first; it is refused at once if the catalogs
+// fail to load.
 func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, params CancelAllTriggersParams) (models.CancelAllTriggersResult, error) {
 	// A blank symbol filter would resolve to no pair and so match every pair.
 	if params.Symbol != nil && strings.TrimSpace(*params.Symbol) == "" {
@@ -379,36 +386,35 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 		}
 	}
 	// A supplied request ID is sent as given or refused, before any request:
-	// a trimmed or generated one would turn a retry into a new cancel. Its
-	// refusal is a schema refusal, kept while the pairs, the side and the
-	// trigger types, which may carry a specific code, are checked; a failed
-	// or pending catalog load never hides it.
-	var refused localrefusal.Order
+	// a trimmed or generated one would turn a retry into a new cancel. The
+	// API validates request_id (field 5) after symbol_ids and side (fields 2
+	// and 3): its refusal is found now, so that a failed or pending catalog
+	// load never hides it, and returned after theirs.
+	var requestIDRefusal error
 	if params.RequestID != nil {
 		if _, err := codecs.ExactRequestID(*params.RequestID); err != nil {
-			if err := refused.Check(localrefusal.RequestID(err, *params.RequestID)); err != nil {
-				return models.CancelAllTriggersResult{}, err
-			}
+			requestIDRefusal = localrefusal.RequestID(err, *params.RequestID)
 		}
 	}
 	sub, err := s.scoped.ResolveSubAccountID(params.SubAccountID, account)
 	if err != nil {
-		return models.CancelAllTriggersResult{}, refused.Fail(err)
+		return models.CancelAllTriggersResult{}, err
 	}
 	if namesSymbol(params.Symbol, params.Symbols...) {
 		if err := s.ensureCatalogs(ctx); err != nil {
-			return models.CancelAllTriggersResult{}, refused.Fail(err)
+			if requestIDRefusal != nil {
+				return models.CancelAllTriggersResult{}, requestIDRefusal
+			}
+			return models.CancelAllTriggersResult{}, err
 		}
 	}
 	symbolIDs, err := ResolveCancelAllSymbolIDs(s.catalogs, params.Symbol, params.Symbols, params.SymbolIDs, "triggers.cancel_all")
 	if err != nil {
-		return models.CancelAllTriggersResult{}, refused.Fail(err)
+		return models.CancelAllTriggersResult{}, err
 	}
+	// The codec refuses the request ID in its place among the fields.
 	req, err := codecs.CancelAllTriggersToProto(sub, symbolIDs, params.Side, params.TriggerTypes, params.DryRun, params.RequestID)
 	if err != nil {
-		return models.CancelAllTriggersResult{}, refused.Fail(err)
-	}
-	if err := refused.Err(); err != nil {
 		return models.CancelAllTriggersResult{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().CancelAllTriggers, req, decode.CancelAllTriggersFromProto)
