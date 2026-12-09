@@ -378,7 +378,12 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 		// Its format, length and reserved prefix are the API's to answer on
 		// the item; a string that is no UTF-8 can't be put on the wire.
 		sent := strings.TrimSpace(*req.ClientOrderID)
-		if refuse || !utf8.ValidString(sent) {
+		switch {
+		case refuse && checks.keep(err):
+			// The reserved trigger prefix: the account cell refuses it after
+			// the order check, so it answers after the order's other
+			// mistakes.
+		case refuse || !utf8.ValidString(sent):
 			return nil, err
 		}
 		clientOrderID = &sent

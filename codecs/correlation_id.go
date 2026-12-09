@@ -149,17 +149,18 @@ func ValidateClientOrderID(value string) (string, error) {
 // ID outside the reserved trigger prefix. A refusal carries
 // ERROR_CODE_INVALID_CLIENT_ORDER_ID; when path is not empty, one of its
 // length or characters also names the field path with the rule ID "format",
-// as CreateOrder does.
+// as CreateOrder does. The reserved prefix, which the API's order check
+// accepts and its account cell refuses after it, is marked by handlerCheck.
 func newClientOrderID(value, field, path string) (string, error) {
 	validated, err := requiredClientOrderID(value, field, formatViolation(path))
 	if err != nil {
 		return "", err
 	}
 	if strings.HasPrefix(validated, ReservedClientOrderIDPrefix) {
-		return "", &errors.ValidationError{
+		return "", handlerCheck(&errors.ValidationError{
 			Msg:  field + " must not start with \"" + ReservedClientOrderIDPrefix + "\": the API reserves it for the orders a trigger places",
 			Code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID.String(),
-		}
+		})
 	}
 	return validated, nil
 }

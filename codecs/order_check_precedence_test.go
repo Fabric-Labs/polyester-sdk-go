@@ -97,6 +97,16 @@ func orderCheckCases() []struct {
 		{name: "attached trailing cap 10000 and trailing price source label", req: with(marketSell, func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), MaxSlippageBps: refI32(10_000), LimitPrice: refPrice("70000"), TriggerPriceSource: "book"}}
 		}), want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.trailing_stop.trigger_price_source must be last, index, or mark"}},
+		// The reserved trigger prefix, which the account cell refuses after
+		// the order check, answers after the order's other mistakes.
+		{name: "trg client order ID and limit price 0", req: with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID, r.Price = refStr("trg:mine"), refPrice("0") }),
+			want: refusedCase{code: badPrice, msg: "price must be positive", path: "order.limit_gtc.price_ticks", rule: "positive"}},
+		{name: "trg client order ID and no size", req: with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID, r.Qty = refStr("trg:mine"), models.QtyInput{} }),
+			want: refusedCase{code: validationError, msg: "orders.create requires exactly one of qty, max_quote_debit_scaled or quote_proceeds_scaled", path: "order.sizing", rule: "required"}},
+		{name: "trg client order ID and sell base fee", req: with(marketSell, func(r *models.CreateOrderRequest) { r.ClientOrderID, r.FeeAsset = refStr("trg:mine"), refStr("base") }),
+			want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED, msg: "fee_asset=base is only valid for buy orders", path: "order.fee_asset", rule: "sell_quote_only"}},
+		{name: "trg client order ID alone", req: with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID = refStr("trg:mine") }),
+			want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: "client_order_id must not start with \"trg:\": the API reserves it for the orders a trigger places"}},
 		// A sell's base fee names its field.
 		{name: "sell base fee", req: with(marketSell, func(r *models.CreateOrderRequest) { r.FeeAsset = refStr("base") }),
 			want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED, msg: "fee_asset=base is only valid for buy orders", path: "order.fee_asset", rule: "sell_quote_only"}},
