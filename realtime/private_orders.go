@@ -875,11 +875,7 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 		// An Unavailable carries the full list: it replaces the earlier reason
 		// and order IDs, and one that repeats them changes nothing.
 		s.unavailable = true
-		reason := unavailableReason(frame.Unavailable.GetReason())
-		var orderIDs []string
-		for _, id := range frame.Unavailable.GetOrderIds() {
-			orderIDs = append(orderIDs, codecs.FormatUint64ID(id))
-		}
+		reason, orderIDs := decodeUnavailable(frame.Unavailable)
 		if s.stale && s.staleReason == reason && slices.Equal(s.staleOrderIDs, orderIDs) {
 			return
 		}
@@ -908,6 +904,22 @@ func (p *privateOrderStream) markCurrent(s *orderStreamSub) {
 	s.staleReason = ""
 	s.staleOrderIDs = nil
 	p.deliver(s, OrderStale{Stale: false})
+}
+
+// decodeUnavailable returns an Unavailable's reason and the public IDs of
+// the orders it names. Only ORDER_UNAVAILABLE names orders: every other
+// reason, one this client does not know included, covers the whole view, so
+// order IDs sent with it are dropped.
+func decodeUnavailable(u *privatewsv1.Unavailable) (string, []string) {
+	reason := unavailableReason(u.GetReason())
+	if u.GetReason() != privatewsv1.UnavailableReason_ORDER_UNAVAILABLE {
+		return reason, nil
+	}
+	var orderIDs []string
+	for _, id := range u.GetOrderIds() {
+		orderIDs = append(orderIDs, codecs.FormatUint64ID(id))
+	}
+	return reason, orderIDs
 }
 
 func unavailableReason(reason privatewsv1.UnavailableReason) string {

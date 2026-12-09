@@ -94,6 +94,8 @@ func TestTransfersListWithRefusesAnUntilTheAPIRefuses(t *testing.T) {
 		{name: "a limit over the maximum and a transfer code outside int32", params: ListTransfersParams{Limit: 1001, TransferCode: -1}, msg: transferCodeMsg},
 		{name: "a negative since and a limit over the maximum", params: ListTransfersParams{Since: ptr(-1), Limit: 1001}, msg: "since must be non-negative (UTC epoch microseconds)"},
 		{name: "until before since and a sub-account of 0", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), SubAccountID: str("1")}, msg: rangeMsg, violations: rangeRule},
+		{name: "a limit over the maximum and a sub-account of 0", params: ListTransfersParams{Limit: 1001, SubAccountID: str("1")}, msg: "limit 1001 exceeds 1000"},
+		{name: "a sub-account of 0", params: ListTransfersParams{SubAccountID: str("1")}, msg: "sub_account_id must be a non-zero public ID"},
 	} {
 		h := &readPreservationHandler{}
 		factory, _ := newReadPreservationServices(t, h, "binary")
