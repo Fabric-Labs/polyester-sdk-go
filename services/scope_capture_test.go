@@ -149,7 +149,7 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 					"orders.CancelAll":   func() { _, callErr = orders.CancelAll(ctx, a, s, nil, nil, false, nil) },
 					"withdraw.CreateWalletTradingWithdraw": func() {
 						deadline := uint64(1000)
-						_, callErr = NewWithdrawService(factory, &defaultSub).CreateWalletTradingWithdraw(ctx, "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0xlocal", a, s, 0, &deadline, "42", "", 0)
+						_, callErr = NewWithdrawService(factory, &defaultSub).CreateWalletTradingWithdraw(ctx, "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0x0000000000000000000000000000000000000001", a, s, 0, &deadline, "42", "", 0)
 					},
 					"triggers.Cancel":     func() { _, callErr = triggers.Cancel(ctx, a, codecs.FormatID(9), s) },
 					"triggers.Pause":      func() { _, callErr = triggers.Pause(ctx, a, codecs.FormatID(9), s) },

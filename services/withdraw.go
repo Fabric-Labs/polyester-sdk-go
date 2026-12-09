@@ -119,7 +119,7 @@ func validatePreparedTradingWithdraw(req *chainwithdrawv1.CreateTradingWithdrawR
 	case len(req.PayloadSignature) == 0:
 		return withdrawSchemaRefusal(sigMsg, "payload_signature", "bytes.min_len")
 	case p.Action == chainwithdrawv1.TradingWithdrawAction_TO_FUNDING && p.DestinationChainId != 0:
-		return withdrawRefusal("prepared funding withdraw has destination_chain_id", chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION_CHAIN)
+		return withdrawRefusal("destination_chain_id must be omitted for trading to funding withdrawals", chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION_CHAIN)
 	case p.Action == chainwithdrawv1.TradingWithdrawAction_TO_EXTERNAL_CHAIN && p.DestinationChainId == 0:
 		return withdrawRefusal(externalMsg, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION_CHAIN)
 	case p.AmountE18.Hi == 0 && p.AmountE18.Lo == 0:
@@ -144,6 +144,18 @@ func withdrawSchemaRefusal(msg, path, ruleID string) error {
 // in its handler with code, which names no field.
 func withdrawRefusal(msg string, code chainwithdrawv1.ErrorCode) error {
 	return localrefusal.Handler(localrefusal.Coded(&errors.ValidationError{Msg: msg}, code))
+}
+
+// signerWalletRefusal is the refusal of a wallet withdraw's signer_wallet
+// that breaks the contract's pattern on it (a 0x-prefixed 20-byte hex
+// address), which the API's request schema refuses after the payload and
+// before payload_signature; nil otherwise.
+func signerWalletRefusal(signerWallet string) error {
+	rule, err := codecs.ContractStringViolation(&chainwithdrawv1.CreateWalletTradingWithdrawRequest{}, "signer_wallet", signerWallet, "signer_wallet")
+	if err == nil {
+		return nil
+	}
+	return withdrawSchemaRefusal(err.Error(), "signer_wallet", rule)
 }
 
 // payloadSignatureRefusal is the refusal of an empty payload_signature,
@@ -362,7 +374,10 @@ func (s *WithdrawService) GetWalletBalances(ctx context.Context, account Account
 
 // CreateWalletTradingWithdraw submits a trading withdraw signed by the
 // account's wallet. account or subAccountID selects the source, as for
-// Balances.List. The payload is sent exactly as built from the arguments,
+// Balances.List. signerWallet is the wallet that signed, a 0x-prefixed
+// 20-byte hex address; any other is refused before sending with
+// ERROR_CODE_INVALID_REQUEST naming signer_wallet, as the API's request
+// schema refuses it. The payload is sent exactly as built from the arguments,
 // never rewritten: for the action "to_funding", destinationChainID must be
 // 0, and any other value is refused before sending with
 // ERROR_CODE_INVALID_DESTINATION_CHAIN, as the withdraw API refuses it.
@@ -372,7 +387,8 @@ func (s *WithdrawService) CreateWalletTradingWithdraw(ctx context.Context, actio
 	payload, err := codecs.TradingWithdrawPayloadToProto(action, assetID, amount, idempotencyKey, destinationChainID, deadlineTsSec, nonce, destinationAddress, amountScale)
 	if err := localrefusal.First(
 		localrefusal.FirstUnsendable(subErr, err),
-		localrefusal.FirstSchema(err, payloadSignatureRefusal(payloadSignature)),
+		// The request's fields in the order it declares them.
+		localrefusal.FirstSchema(err, signerWalletRefusal(signerWallet), payloadSignatureRefusal(payloadSignature)),
 		// The API decodes the sub-account before it reads the payload.
 		localrefusal.FirstHandler(heldSub, err),
 	); err != nil {
