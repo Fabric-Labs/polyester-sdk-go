@@ -1056,9 +1056,10 @@ attached risk the API refuses, a client order ID the API refuses, and a client
 order ID an earlier item uses. Its rejected result carries the API's `Code`
 and, when the API names a field, its violation at `order.<field>`, for example
 `ERROR_CODE_BAD_QTY` on `order.base_qty_scaled` / `positive`. Some refusals
-name no field, so `Violations` is empty: a client order ID an earlier item
-uses, a `trg:` client order ID (`ERROR_CODE_INVALID_CLIENT_ORDER_ID`), and a
-sell's 10000 bps market slippage cap (`ERROR_CODE_MAX_SLIPPAGE_INVALID`). Only what can't
+name no field, so `Violations` is empty, such as a client order ID an earlier
+item uses, a `trg:` client order ID (`ERROR_CODE_INVALID_CLIENT_ORDER_ID`), a
+sell's 10000 bps market slippage cap and an attached trailing stop's 10000 bps
+cap (`ERROR_CODE_MAX_SLIPPAGE_INVALID`). Only what can't
 reach the API as an item refuses the whole batch before sending, with
 `*errors.ValidationError` naming the item (`items[i]`): its request ID, an
 empty batch or more than 20 items, an item `SubAccountID`, an unknown label
