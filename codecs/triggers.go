@@ -840,8 +840,13 @@ func ocoLegToProto(leg models.RiskLegInput, fieldName, symbol string) (*triggers
 
 // BatchCancelTriggersToProto encodes a batch trigger cancel of 1 to
 // MaxBatchCancelTriggers distinct trigger IDs. A request ID is generated when
-// requestID is nil or empty.
+// requestID is nil or empty. A sub-account ID that decodes to 0 is refused
+// with ERROR_CODE_INVALID_ARGUMENT.
 func BatchCancelTriggersToProto(triggerIDs []string, subAccountID *string, requestID *string) (*triggersv1.BatchCancelTriggersRequest, error) {
+	subaccountID, err := ParseOptionalSubaccountID(subAccountID)
+	if err != nil {
+		return nil, batchCancelTriggersSubaccountRefusal(err)
+	}
 	if err := validateBatchSize("triggers.batch_cancel", len(triggerIDs), MaxBatchCancelTriggers); err != nil {
 		return nil, err
 	}
@@ -849,7 +854,7 @@ func BatchCancelTriggersToProto(triggerIDs []string, subAccountID *string, reque
 	if err != nil {
 		return nil, err
 	}
-	req := &triggersv1.BatchCancelTriggersRequest{RequestId: resolvedRequestID, TriggerIds: make([]uint64, 0, len(triggerIDs))}
+	req := &triggersv1.BatchCancelTriggersRequest{RequestId: resolvedRequestID, SubaccountId: subaccountID, TriggerIds: make([]uint64, 0, len(triggerIDs))}
 	seen := make(map[uint64]struct{}, len(triggerIDs))
 	for _, raw := range triggerIDs {
 		id, err := IDToInt(raw, "trigger_id")
@@ -864,9 +869,6 @@ func BatchCancelTriggersToProto(triggerIDs []string, subAccountID *string, reque
 		}
 		seen[id] = struct{}{}
 		req.TriggerIds = append(req.TriggerIds, id)
-	}
-	if req.SubaccountId, err = ParseOptionalSubaccountID(subAccountID); err != nil {
-		return nil, batchCancelTriggersSubaccountRefusal(err)
 	}
 	return req, nil
 }

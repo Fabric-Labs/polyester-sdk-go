@@ -418,9 +418,10 @@ func (s *OrdersService) Modify(ctx context.Context, account AccountScope, symbol
 // order's attached take-profit, stop-loss, or trailing-stop policy; nil
 // leaves it unchanged, and an empty one is refused. ClearAttachedRisk removes
 // every attached leg, alone or with a price or quantity change; setting it
-// with NewAttachedRisk is refused before sending. A trailing stop's
-// LimitPrice is sent as given: the server knows the order's side, applies the
-// side rule and answers ERROR_CODE_BAD_PRICE with no violation.
+// with NewAttachedRisk is refused before sending. A trailing stop's positive
+// LimitPrice is sent as given, since the modify does not name the order's
+// side; a zero or negative one is refused before sending, as on
+// models.TrailingStopInput.
 type ModifyParams struct {
 	Symbol            string
 	Key               models.OrderKey

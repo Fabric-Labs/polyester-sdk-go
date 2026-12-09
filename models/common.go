@@ -123,10 +123,9 @@ type BatchReplaceItem struct {
 	NewQty           *QtyInput   `json:"new_qty,omitempty"`
 	NewClientOrderID *string     `json:"new_client_order_id,omitempty"`
 	// NewAttachedRisk replaces the order's attached risk policy. A positive
-	// trailing stop LimitPrice is sent as given: the server applies the
-	// parent-side rule and answers ERROR_CODE_BAD_PRICE with no violation. A zero
-	// or negative one is refused before sending, as on
-	// models.TrailingStopInput.
+	// trailing stop LimitPrice is sent as given, since the item does not
+	// name the parent's side. A zero or negative one is refused before
+	// sending, as on models.TrailingStopInput.
 	NewAttachedRisk *AttachedRiskInput `json:"new_attached_risk,omitempty"`
 	// ClearAttachedRisk removes the order's attached take-profit, stop-loss
 	// and trailing-stop legs, alone or with a price or quantity change. It

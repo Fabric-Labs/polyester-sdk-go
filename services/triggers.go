@@ -9,7 +9,6 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
-	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
@@ -307,28 +306,17 @@ func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, o
 // original results and cancels nothing again. The same requestID with other
 // trigger IDs rejects every item with CONFLICT_IDEMPOTENCY_KEY_REUSE.
 func (s *TriggersService) BatchCancel(ctx context.Context, account AccountScope, triggerIDs []string, subAccountID *string, requestID *string) (models.BatchCancelTriggersResult, error) {
-	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	// The codec checks the sub-account ID, refusing one that decodes to 0
+	// with ERROR_CODE_INVALID_ARGUMENT.
+	sub, err := scopedSubAccountID(account, subAccountID, s.scoped.DefaultSubAccountID)
 	if err != nil {
-		return models.BatchCancelTriggersResult{}, batchCancelSubaccountRefusal(err)
+		return models.BatchCancelTriggersResult{}, err
 	}
 	req, err := codecs.BatchCancelTriggersToProto(triggerIDs, sub, requestID)
 	if err != nil {
 		return models.BatchCancelTriggersResult{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().BatchCancelTriggers, req, decode.BatchCancelTriggersFromProto)
-}
-
-// batchCancelSubaccountRefusal gives the refusal of a batch trigger cancel's
-// sub-account ID that decodes to 0 ERROR_CODE_INVALID_ARGUMENT. Any other
-// error is returned as it is.
-func batchCancelSubaccountRefusal(err error) error {
-	validation, ok := err.(*sdkerrors.ValidationError)
-	if !ok || validation.Code != "" || validation.Msg != "sub_account_id must be a non-zero public ID" {
-		return err
-	}
-	coded := *validation
-	coded.Code = orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT.String()
-	return &coded
 }
 
 // CancelAllTriggersParams selects the triggers Triggers.CancelAll cancels.

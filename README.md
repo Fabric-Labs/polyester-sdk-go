@@ -1154,9 +1154,8 @@ buy parent, whose trailing stop sells with a market child,
 `ERROR_CODE_TRAILING_CHILD_NOT_MARKET` (`sell_unset`), missing or zero on a sell
 parent `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT` (`buy_required`), below
 `ActivationPrice` `ERROR_CODE_BAD_PRICE` (`buy_at_least_activation`). Modify
-and batch replace send a positive one as given; the server applies the side
-rule and answers `ERROR_CODE_BAD_PRICE` with no violation. They refuse a zero or
-negative one before sending, with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
+and batch replace don't know the parent's side, so they send a positive one as
+given. They refuse a zero or negative one before sending, with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
 (`buy_required`) on `new_attached_risk.trailing_stop.limit_price_ticks`, which
 a batch replace names under the item's index
 (`items[i].new_attached_risk.trailing_stop.limit_price_ticks`): leave
@@ -2027,7 +2026,7 @@ missing, zero or negative limit price is refused before sending with
 `ERROR_CODE_BAD_PRICE`, one finer than a price tick with
 `ERROR_CODE_PRICE_TICK_SIZE`), a rate outside its range with
 `ERROR_CODE_POV_RATE_INVALID` and a duration outside its range with
-`ERROR_CODE_POV_DURATION_INVALID`, the codes the API answers. Leave `orderType`
+`ERROR_CODE_POV_DURATION_INVALID`. Leave `orderType`
 empty or pass `limit`, and `tif` empty or `ioc`; `market`, another time in
 force, `postOnly`, a slippage cap, a trigger price or a trigger price source
 is refused, never sent as something else.

@@ -200,11 +200,18 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	}
 
 	hasPrice := req.Price != nil && req.Price.IsSet()
+	// A market order takes no price, whatever its value: refuse it as set
+	// before reading it. The contract has no code for this mistake.
+	if orderType == "market" && hasPrice {
+		return nil, &errors.ValidationError{
+			Msg: "price is not valid for market orders; use market_client_ref_price for a reservation reference",
+		}
+	}
 	var priceTicks int64
 	if hasPrice {
 		ticks, err := positivePriceTicks(*req.Price, "price", symbol)
 		if err != nil {
-			return nil, limitPriceRefusal(err, orderType, req.TIF)
+			return nil, limitPriceRefusal(err, req.TIF)
 		}
 		priceTicks = ticks
 	}
@@ -230,11 +237,6 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 		if req.PostOnly {
 			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_POST_ONLY_LIMIT_ONLY, "post_only is not supported for market orders")
 		}
-		if hasPrice {
-			return nil, &errors.ValidationError{
-				Msg: "price is not valid for market orders; use market_client_ref_price for a reservation reference",
-			}
-		}
 		market := &orderv1.MarketIoc{}
 		if req.MarketClientRefPrice != nil && req.MarketClientRefPrice.IsSet() {
 			ticks, err := marketClientRefPriceTicks(*req.MarketClientRefPrice, symbol)
@@ -255,7 +257,7 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 			return nil, &errors.ValidationError{Msg: "market_client_ref_price is only valid for market orders"}
 		}
 		if !hasPrice {
-			return nil, limitPriceRefusal(&errors.ValidationError{Msg: "limit orders require price"}, orderType, req.TIF)
+			return nil, limitPriceRefusal(&errors.ValidationError{Msg: "limit orders require price"}, req.TIF)
 		}
 		switch tif {
 		case "ioc":
@@ -344,24 +346,21 @@ func resolveDisplayQty(in models.QtyInput, orderType, tif string, quantityScale 
 // limitPriceRefusal codes the refusal of a limit order's price that is
 // missing or not positive with ERROR_CODE_BAD_PRICE, naming the price field
 // of its execution (order.limit_gtc.price_ticks for GTC or no time in force).
-// It names no field when the order is no limit order or its time in force is
-// not one of gtc, ioc, fok or gtd. Any other error is returned as it is.
-func limitPriceRefusal(err error, orderType string, tif *string) error {
+// It names no field when the time in force is not one of gtc, ioc, fok or
+// gtd. Any other error is returned as it is.
+func limitPriceRefusal(err error, tif *string) error {
 	validation, ok := err.(*errors.ValidationError)
 	if !ok || validation.Code != "" || (validation.Msg != "price must be positive" && validation.Msg != "limit orders require price") {
 		return err
 	}
-	execution := ""
-	if orderType == "limit" {
-		execution = "limit_gtc"
-		if tif != nil {
-			switch label := strings.ToLower(*tif); label {
-			case "gtc":
-			case "ioc", "fok", "gtd":
-				execution = "limit_" + label
-			default:
-				execution = ""
-			}
+	execution := "limit_gtc"
+	if tif != nil {
+		switch label := strings.ToLower(*tif); label {
+		case "gtc":
+		case "ioc", "fok", "gtd":
+			execution = "limit_" + label
+		default:
+			execution = ""
 		}
 	}
 	if execution == "" {
