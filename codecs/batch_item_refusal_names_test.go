@@ -78,3 +78,26 @@ func TestBatchItemRefusalsNameTheItem(t *testing.T) {
 			path: "items[1].new_attached_risk.trailing_stop.limit_price_ticks", rule: "buy_required"},
 	})
 }
+
+// A batch create item sends most mistakes for the API to answer on the item,
+// but not a trailing stop's maximum price of 0: the wire reads 0 as no
+// maximum, so it would arrive as another order. It is refused before sending,
+// as an activation price of 0 is, on either parent side.
+func TestBatchCreateItemRefusesATrailingMaximumOf0(t *testing.T) {
+	one := uint32(1)
+	limitBuy := models.CreateOrderRequest{Symbol: refStr("BTC-USDT"), SymbolID: &one, Side: "buy", OrderType: "limit", Price: refPrice("60000"), Qty: models.QtyFromDecimal("0.001")}
+	const msg = "attached_risk.trailing_stop.limit_price of 0 would be sent as no maximum: set the maximum price the buy-back pays when the parent order sells; leave it unset when the parent order buys"
+	var cases []refusedCase
+	for _, side := range []string{"sell", "buy"} {
+		bad := limitBuy
+		bad.Side = side
+		bad.AttachedRisk = &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), LimitPrice: refPrice("0")}}
+		cases = append(cases, refusedCase{
+			name: "batch create " + side + " parent's trailing maximum of 0",
+			got:  encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{limitBuy, bad}, nil, nil, 8, 2)),
+			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, msg: msg,
+			path: "items[1].attached_risk.trailing_stop.limit_price_ticks", rule: "buy_required",
+		})
+	}
+	requireRefusedCases(t, cases)
+}

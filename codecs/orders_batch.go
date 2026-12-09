@@ -80,8 +80,9 @@ type OrderScales struct {
 // the items, then the items in order (an item sub-account, an unknown label,
 // two sizings or two values of another oneof, a malformed decimal or one
 // finer than its scale, a field the item's execution has no slot for, or an
-// attached risk with no leg or an activation price of 0, which the wire
-// would carry as no risk and no activation price).
+// attached risk with no leg or an activation price or trailing maximum of 0,
+// which the wire would carry as no risk, no activation price and no
+// maximum).
 func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *string, requestID *string, quantityScale, quoteQuantityScale int, itemScales ...OrderScales) (*orderv1.BatchCreateOrdersRequest, error) {
 	if err := batchTooLarge("batch_create", len(items), MaxBatchCreateItems); err != nil {
 		return nil, err

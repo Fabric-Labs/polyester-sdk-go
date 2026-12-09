@@ -285,7 +285,8 @@ func TestModifyAndBatchReplacePassAttachedTrailingLimit(t *testing.T) {
 // The SDK refuses a wrong attached trailing maximum with the code, rule and
 // field the server answers, so client-side and server-side refusals read the
 // same. A batch create item sends it as written: the API rejects that item
-// alone, with the same code at order.attached_risk.trailing_stop.
+// alone, with the same code at order.attached_risk.trailing_stop. A maximum
+// of 0, which the wire would read as none, is refused before sending.
 func TestAttachedTrailingLimitChecksUseServerCodes(t *testing.T) {
 	const createPath = "order.attached_risk.trailing_stop.limit_price_ticks"
 	cases := map[string]struct {
@@ -293,29 +294,36 @@ func TestAttachedTrailingLimitChecksUseServerCodes(t *testing.T) {
 		trailing *models.TrailingStopInput
 		code     string
 		rule     string
+		// batchRefused: a batch create item refuses it before sending too.
+		batchRefused bool
 	}{
 		"sell parent without limit": {"sell", &models.TrailingStopInput{DistanceBps: ptr(int32(150))},
-			"ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT", "buy_required"},
+			"ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT", "buy_required", false},
 		// A zero maximum is no maximum: the side rule decides.
 		"sell parent with zero limit": {"sell", &models.TrailingStopInput{DistanceBps: ptr(int32(150)), LimitPrice: ptr(models.PriceFromDecimal("0"))},
-			"ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT", "buy_required"},
+			"ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT", "buy_required", true},
 		"buy parent with limit": {"buy", &models.TrailingStopInput{DistanceBps: ptr(int32(150)), LimitPrice: ptr(models.PriceFromDecimal("2500"))},
-			"ERROR_CODE_BAD_PRICE", "sell_unset"},
+			"ERROR_CODE_BAD_PRICE", "sell_unset", false},
 		"limit below activation": {"sell", &models.TrailingStopInput{
 			DistanceBps:     ptr(int32(150)),
 			ActivationPrice: ptr(models.PriceFromDecimal("2600")),
 			LimitPrice:      ptr(models.PriceFromDecimal("2500")),
-		}, "ERROR_CODE_BAD_PRICE", "buy_at_least_activation"},
+		}, "ERROR_CODE_BAD_PRICE", "buy_at_least_activation", false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			req := sellWithAttachedTrailing(tc.trailing)
 			req.Side = tc.side
 			batch, err := BatchCreateOrdersToProto([]models.CreateOrderRequest{req}, nil, ptr("batch-1"), 6, 6)
-			if err != nil {
+			switch {
+			case tc.batchRefused:
+				var validationErr *errors.ValidationError
+				if !stderrors.As(err, &validationErr) || validationErr.Code != tc.code {
+					t.Fatalf("batch create err=%#v want code %s before sending", err, tc.code)
+				}
+			case err != nil:
 				t.Fatalf("batch create refused the item before sending: %v", err)
-			}
-			if sent := batch.GetItems()[0].GetAttachedRisk().GetTrailingStop(); sent == nil {
+			case batch.GetItems()[0].GetAttachedRisk().GetTrailingStop() == nil:
 				t.Fatalf("batch create sent %v", batch.GetItems()[0])
 			}
 			for path, encode := range map[string]func() error{

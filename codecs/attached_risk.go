@@ -29,7 +29,7 @@ func RiskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string) (
 // unless the wire can't carry it (two stop legs, two distances or two
 // slippage caps, a malformed price or an unknown trigger price source) or
 // would carry it as something else: a risk with no leg is no risk on the
-// wire, and an activation price of 0 none.
+// wire, and an activation price or trailing maximum of 0 none.
 func riskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string, mode itemChecks) (*orderv1.RiskPolicy, error) {
 	checks := &orderChecks{mode: mode}
 	policy, err := encodeRiskPolicy(in, fieldName, symbol, checks)
@@ -170,7 +170,7 @@ func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bo
 // sendReplaceItemMistakes no distance and a 10000 bps slippage cap, and with
 // sendCreateItemMistakes every one but two distances or two slippage caps,
 // which the wire can't carry, a malformed price or trigger price source, and
-// an activation price of 0, which the wire reads as none.
+// an activation price or maximum price of 0, which the wire reads as none.
 func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, checks *orderChecks) (*orderv1.TrailingStopPolicy, error) {
 	refuse := checks.refuses()
 	path := func(field string) string {
@@ -276,6 +276,12 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 			return nil, err
 		}
 		switch {
+		case !refuse && ticks == 0:
+			// A batch create item's maximum of 0 is not the API's to answer:
+			// the wire reads it as no maximum, another order than the one
+			// given, as an activation price of 0 would be.
+			return nil, trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
+				fieldName+".limit_price of 0 would be sent as no maximum: set the maximum price the buy-back pays when the parent order sells; leave it unset when the parent order buys")
 		case !refuse:
 			out.LimitPriceTicks = ticks
 		case ticks == 0 && onOrder:

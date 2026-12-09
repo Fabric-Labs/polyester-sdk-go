@@ -1070,8 +1070,9 @@ reference or trigger price source), two sizes or two values of another oneof
 does not parse or is finer than its scale, a field the item's execution has
 no slot for (a price on a market order, a market setting or a slippage cap on
 a limit order, any execution field without an `OrderType`), an attached risk
-with no leg or a trailing stop's `ActivationPrice` of 0 (the wire would carry
-them as no risk and no activation price), a symbol name the catalog does not
+with no leg or a trailing stop's `ActivationPrice` or `LimitPrice` of 0 (the
+wire would carry them as no risk, no activation price and no maximum), a
+symbol name the catalog does not
 list, and a decimal quantity on an item whose `SymbolID` is 0, which has no
 scale to put it on the wire with.
 
