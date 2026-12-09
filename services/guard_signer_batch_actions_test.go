@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
+	guardv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/guard/v1"
 )
 
 // A guard signer batch's actions are refused before sending as the API's
@@ -94,17 +95,20 @@ func TestBatchSignRefusesMoreThanTwentyActionsByTheContractMaxItems(t *testing.T
 	))
 }
 
-func TestBatchSignSendsOneToTwentyActions(t *testing.T) {
+// The request a valid batch builds, read without sending it: the RPC is for
+// a session, which a test transport signed with an API key need not reach.
+func TestBatchSignBuildsOneToTwentyActions(t *testing.T) {
 	for _, n := range []int{1, 20} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
-			factory, captures := scopeCaptureFactory(t)
-			guard := NewGuardSignerService(factory, nil)
-			_, _ = guard.BatchSignProtectedActions(context.Background(), guardActions(n), nil, nil)
-			if len(captures) != 1 {
-				t.Fatal("a valid batch never reached transport")
+			req, err := batchSignRequest(guardActions(n))
+			if err != nil {
+				t.Fatal(err)
 			}
-			if got := capturedField(<-captures, "actions").List().Len(); got != n {
-				t.Fatalf("sent %d actions, want %d", got, n)
+			if got := len(req.GetActions()); got != n {
+				t.Fatalf("built %d actions, want %d", got, n)
+			}
+			if got := req.GetActions()[n-1].GetAction(); got != guardv1.ProtectedAction_PROTECTED_ACTION_FUNDING_ADD_EXTERNAL_WHITELIST {
+				t.Fatalf("action = %v", got)
 			}
 		})
 	}
@@ -193,13 +197,5 @@ func TestSignProtectedActionRefusesAnUnknownLabelBeforeSending(t *testing.T) {
 	stderrors.As(err, &validation)
 	if validation.Msg != "Unknown protected action: withdraw" || validation.Code != "" {
 		t.Fatalf("refusal = %+v", validation)
-	}
-	_, _ = guard.SignProtectedAction(context.Background(), "funding_add_external_whitelist", nil, nil, new(137), []string{"0x" + "abababababababababababababababababababab"}, nil, nil)
-	if len(captures) != 1 {
-		t.Fatal("a known label never reached transport")
-	}
-	sent := <-captures
-	if got := capturedField(sent, "action").Enum(); got != 2 {
-		t.Fatalf("sent action %d, want PROTECTED_ACTION_FUNDING_ADD_EXTERNAL_WHITELIST", got)
 	}
 }

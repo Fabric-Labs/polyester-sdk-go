@@ -10,15 +10,30 @@ import (
 	guardv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/guard/v1"
 )
 
-func ProtectedActionFromLabel(label string) guardv1.ProtectedAction {
-	name := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(label), "-", "_"))
+// ProtectedActionFromLabel reads a protected action's label: its enum name,
+// with or without the PROTECTED_ACTION_ prefix, in any case, a hyphen read as
+// an underscore ("funding_add_external_whitelist"). An empty or blank label,
+// and the unspecified value, read as PROTECTED_ACTION_UNSPECIFIED: no action,
+// which the API refuses as required. Any other label names no action, which
+// can't be sent: it is refused with *errors.ValidationError and no code,
+// "Unknown protected action: <label>".
+func ProtectedActionFromLabel(label string) (guardv1.ProtectedAction, error) {
+	trimmed := strings.TrimSpace(label)
+	if trimmed == "" {
+		return guardv1.ProtectedAction_PROTECTED_ACTION_UNSPECIFIED, nil
+	}
+	name := strings.ToUpper(strings.ReplaceAll(trimmed, "-", "_"))
 	if v, ok := guardv1.ProtectedAction_value[name]; ok {
-		return guardv1.ProtectedAction(v)
+		return guardv1.ProtectedAction(v), nil
 	}
 	if v, ok := guardv1.ProtectedAction_value["PROTECTED_ACTION_"+name]; ok {
-		return guardv1.ProtectedAction(v)
+		return guardv1.ProtectedAction(v), nil
 	}
-	return guardv1.ProtectedAction_PROTECTED_ACTION_UNSPECIFIED
+	return guardv1.ProtectedAction_PROTECTED_ACTION_UNSPECIFIED, unknownProtectedAction(label)
+}
+
+func unknownProtectedAction(label any) error {
+	return &errors.ValidationError{Msg: fmt.Sprintf("Unknown protected action: %v", label)}
 }
 
 // ProtectedActionArgsToProto encodes protected-action arguments. A chain ID
@@ -129,8 +144,17 @@ func BatchProtectedActionFromMap(item map[string]any) (BatchProtectedActionInput
 			return out, &errors.ValidationError{Msg: "batch sign action scope is unsupported; use the batch-level subAccountID"}
 		}
 	}
-	if v, ok := item["action"].(string); ok {
-		out.Action = v
+	// The label is read before the action's other fields, as the request
+	// carries them: one that names no action can't be sent.
+	if v, ok := item["action"]; ok && v != nil {
+		label, isString := v.(string)
+		if !isString {
+			return out, unknownProtectedAction(v)
+		}
+		if _, err := ProtectedActionFromLabel(label); err != nil {
+			return out, err
+		}
+		out.Action = label
 	}
 	if v, ok := item["external_polychain_chain_id"]; ok && v != nil {
 		chainID, err := chainIDFromAny(v)
@@ -166,6 +190,10 @@ func stringSliceFromAny(v any) []string {
 
 // BatchProtectedActionItemToProto converts a batch input to proto.
 func BatchProtectedActionItemToProto(item BatchProtectedActionInput) (*guardv1.BatchSignProtectedActionItem, error) {
+	action, err := ProtectedActionFromLabel(item.Action)
+	if err != nil {
+		return nil, err
+	}
 	args, err := ProtectedActionArgsToProto(
 		item.ExternalPolychainChainID,
 		item.ExternalAddresses,
@@ -176,7 +204,7 @@ func BatchProtectedActionItemToProto(item BatchProtectedActionInput) (*guardv1.B
 		return nil, err
 	}
 	return &guardv1.BatchSignProtectedActionItem{
-		Action: ProtectedActionFromLabel(item.Action),
+		Action: action,
 		Args:   args,
 	}, nil
 }

@@ -120,6 +120,7 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 				price := models.PriceFromDecimal("100")
 				key := models.OrderKeyByID(codecs.FormatID(9))
 				var callErr error
+				oneAction := []map[string]any{{"action": "funding_set_internal_whitelist_required"}}
 				calls := map[string]func(){
 					"balances.List":    func() { _, callErr = balances.List(ctx, a, s) },
 					"balances.History": func() { _, callErr = balances.GetBalanceHistory(ctx, a, "1d", s, 0, nil) },
@@ -162,7 +163,7 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 						_, callErr = book.CreateEntry(ctx, a, s, "local", "", ptr("0xlocal"), new(uint32(1)), nil, nil, nil)
 					},
 					"guard.SignAction": func() {
-						_, callErr = guard.SignProtectedAction(ctx, "withdraw", a, s, nil, nil, nil, nil)
+						_, callErr = guard.SignProtectedAction(ctx, "funding_set_internal_whitelist_required", a, s, nil, nil, nil, nil)
 					},
 					"orders.CancelAllAfter":        func() { _, callErr = orders.CancelAllAfter(ctx, a, 60, s, nil, nil, nil) },
 					"orders.GetBatchReplaceStatus": func() { _, callErr = orders.GetBatchReplaceStatus(ctx, a, codecs.FormatID(9), s) },
@@ -172,7 +173,7 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 					"guard.GetStatus":              func() { _, callErr = guard.GetStatus(ctx, a, s) },
 					"guard.RotateWallet":           func() { _, callErr = guard.RotateWallet(ctx, a, s) },
 					"guard.ExportWallet":           func() { _, callErr = guard.ExportWallet(ctx, a, s) },
-					"guard.BatchSign":              func() { _, callErr = guard.BatchSignProtectedActions(ctx, nil, a, s) },
+					"guard.BatchSign":              func() { _, callErr = guard.BatchSignProtectedActions(ctx, oneAction, a, s) },
 					"book.ListEntries":             func() { _, callErr = book.ListEntries(ctx, a, s, nil, 50, nil) },
 					"book.ListCounterparties":      func() { _, callErr = book.ListTransferCounterparties(ctx, a, s, nil, nil, 50) },
 					"book.ListDestinations":        func() { _, callErr = book.ListTransferDestinations(ctx, a, s, "", 50, nil) },

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	chaindepositv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/deposit/v1"
+	guardv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/guard/v1"
 	chainlifecyclev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
 	chainwithdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
@@ -54,6 +55,10 @@ var (
 	// BatchInternalTransferLegsMax is math.MaxInt: the API takes up to 500
 	// legs and refuses more itself.
 	BatchInternalTransferLegsMin, BatchInternalTransferLegsMax = contractRepeatedItems(&transferv1.BatchCreateInternalTransfersRequest{}, "legs")
+	// BatchSignProtectedActionsMin and BatchSignProtectedActionsMax bound the
+	// actions of one BatchSignProtectedActions request, as the contract's rule
+	// states them (repeated min_items and max_items on actions).
+	BatchSignProtectedActionsMin, BatchSignProtectedActionsMax = contractRepeatedItems(&guardv1.BatchSignProtectedActionsRequest{}, "actions")
 	// ListAccountFlowsLimitMax is the largest ListAccountFlows page.
 	ListAccountFlowsLimitMax = contractUint32Max(&chainlifecyclev1.ListAccountFlowsRequest{}, "limit")
 	// ListAccountFlowsFilterIDsMax is the most IDs one ListAccountFlows ID
