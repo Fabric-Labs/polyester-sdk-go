@@ -98,3 +98,54 @@ func TestServiceSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 		}, code: validation, msg: "trigger_id must be a non-zero public ID", path: "trigger_id", rule: "fixed64.gt"},
 	})
 }
+
+// The API authorizes the sub-account before it looks up the pair: a
+// sub-account of 0 is refused before a symbol name the catalogs don't list,
+// or a pair whose scale is unknown, and nothing is sent.
+func TestServiceSubAccountZeroIsRefusedBeforeTheSymbol(t *testing.T) {
+	orders, triggers, sent := newUnreachableServices(t)
+	ctx := context.Background()
+	zeroSub := codecs.FormatID(0)
+	doge := "DOGE-USDT"
+	byID := models.OrderKeyByID(codecs.FormatID(7))
+	price := func(v string) *models.PriceInput {
+		p := models.PriceFromDecimal(v)
+		return &p
+	}
+	legs := func(in models.CreateOcoInput) models.CreateOcoInput {
+		in.TakeProfit = models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("70000")}
+		in.StopLoss = models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("50000")}
+		return in
+	}
+	const zeroSubMsg = "sub_account_id must be a non-zero public ID"
+	requireServiceRefusals(t, sent, []serviceRefusal{
+		{name: "orders.preview sub-account 0 and unknown symbol", call: func() error {
+			_, err := orders.Preview(ctx, models.CreateOrderRequest{Symbol: &doge, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("0.001"), SubAccountID: &zeroSub}, nil)
+			return err
+		}, msg: zeroSubMsg},
+		{name: "orders.modify sub-account 0 and unknown symbol", call: func() error {
+			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: doge, Key: byID, SubAccountID: &zeroSub, NewPrice: price("1")})
+			return err
+		}, msg: zeroSubMsg},
+		{name: "orders.batch_create sub-account 0 and item unknown symbol", call: func() error {
+			_, err := orders.BatchCreate(ctx, nil, []models.CreateOrderRequest{{Symbol: &doge, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("0.001")}}, &zeroSub, nil, nil)
+			return err
+		}, msg: zeroSubMsg},
+		{name: "orders.batch_replace sub-account 0 and unknown symbol", call: func() error {
+			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: byID, NewPrice: price("1")}}, doge, &zeroSub, nil)
+			return err
+		}, msg: zeroSubMsg},
+		{name: "triggers.create sub-account 0 and unknown symbol", call: func() error {
+			_, err := triggers.Create(ctx, nil, doge, "stop_loss", price("60000"), "sell", models.QtyFromDecimal("0.001"), "market", nil, "", "", &zeroSub, nil, false, codecs.CreateTriggerOptions{})
+			return err
+		}, msg: zeroSubMsg},
+		{name: "triggers.create_oco sub-account 0 and unknown symbol", call: func() error {
+			_, err := triggers.CreateOco(ctx, nil, legs(models.CreateOcoInput{Symbol: doge, Side: "sell", Qty: models.QtyFromDecimal("0.001")}), &zeroSub)
+			return err
+		}, msg: zeroSubMsg},
+		{name: "triggers.modify sub-account 0 and unknown symbol", call: func() error {
+			_, err := triggers.Modify(ctx, nil, codecs.FormatID(2), &zeroSub, &doge, nil, codecs.ModifyTriggerOptions{TriggerPrice: price("1")})
+			return err
+		}, msg: zeroSubMsg},
+	})
+}

@@ -337,18 +337,20 @@ func (s *OrdersService) Preview(ctx context.Context, req models.CreateOrderReque
 	if err != nil {
 		return models.PreviewOrderResult{}, err
 	}
+	// The API authorizes the sub-account before it looks up the pair: a
+	// sub-account of 0 is refused before a symbol or scale it can't resolve.
 	req.SubAccountID = sub
 	if err := resolveOrderSymbolID(s.catalogs, &req, nil, "orders.preview"); err != nil {
-		return models.PreviewOrderResult{}, err
+		return models.PreviewOrderResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 	}
 	baseScale, err := quantityScaleForOrderWrite(s.catalogs, req.Symbol, req.SymbolID)
 	if err != nil {
-		return models.PreviewOrderResult{}, err
+		return models.PreviewOrderResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 	}
 	// Quote scale is still required to encode BUY max_quote_debit on the request.
 	quoteScale, err := quoteQuantityScaleForOrderWrite(s.catalogs, req.Symbol, req.SymbolID, true)
 	if err != nil {
-		return models.PreviewOrderResult{}, err
+		return models.PreviewOrderResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 	}
 	protoReq, err := codecs.PreviewOrderToProto(req, baseScale, quoteScale)
 	if err != nil {
@@ -451,14 +453,16 @@ func (s *OrdersService) ModifyWith(ctx context.Context, account AccountScope, pa
 	if err != nil {
 		return models.ModifyOrderResult{}, err
 	}
+	// The API authorizes the sub-account before it looks up the pair: a
+	// sub-account of 0 is refused before a symbol or scale it can't resolve.
 	symbol := params.Symbol
 	resolvedSymbolID, err := resolveTradedSymbolID(s.catalogs, &symbol, nil, "orders.modify")
 	if err != nil {
-		return models.ModifyOrderResult{}, err
+		return models.ModifyOrderResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 	}
 	scale, err := codecs.QuantityScaleForSymbol(s.catalogs, &symbol)
 	if err != nil {
-		return models.ModifyOrderResult{}, err
+		return models.ModifyOrderResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 	}
 	protoReq, err := codecs.ModifyOrderToProto(
 		symbol, resolvedSymbolID, params.Key, sub, params.RequestID,
@@ -726,21 +730,24 @@ func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, i
 	if err != nil {
 		return models.BatchCreateOrdersResult{}, err
 	}
+	// The API authorizes the sub-account before it looks up the pair: a
+	// sub-account of 0 is refused before a symbol or scale it can't resolve.
+	//
 	// Resolve every scale from the ID that is actually sent for that item.
 	resolvedItems := append([]models.CreateOrderRequest(nil), items...)
 	itemScales := make([]codecs.OrderScales, len(items))
 	for i := range resolvedItems {
 		item := &resolvedItems[i]
 		if err := resolveOrderSymbolID(s.catalogs, item, symbol, "orders.batch_create"); err != nil {
-			return models.BatchCreateOrdersResult{}, err
+			return models.BatchCreateOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 		}
 		base, err := quantityScaleForOrderWrite(s.catalogs, item.Symbol, item.SymbolID)
 		if err != nil {
-			return models.BatchCreateOrdersResult{}, err
+			return models.BatchCreateOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 		}
 		quote, err := quoteQuantityScaleForOrderWrite(s.catalogs, item.Symbol, item.SymbolID, item.MaxQuoteDebitScaled.IsSet() || item.QuoteProceedsScaled.IsSet())
 		if err != nil {
-			return models.BatchCreateOrdersResult{}, err
+			return models.BatchCreateOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 		}
 		itemScales[i] = codecs.OrderScales{Base: base, Quote: quote}
 	}
@@ -798,13 +805,15 @@ func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, 
 	if err != nil {
 		return models.BatchReplaceOrdersResult{}, err
 	}
+	// The API authorizes the sub-account before it looks up the pair: a
+	// sub-account of 0 is refused before a symbol or scale it can't resolve.
 	symbolID, err := resolveTradedSymbolID(s.catalogs, &symbol, nil, "batch_replace")
 	if err != nil {
-		return models.BatchReplaceOrdersResult{}, err
+		return models.BatchReplaceOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 	}
 	scale, err := codecs.QuantityScaleForSymbol(s.catalogs, &symbol)
 	if err != nil {
-		return models.BatchReplaceOrdersResult{}, err
+		return models.BatchReplaceOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
 	}
 	protoReq, err := codecs.BatchReplaceOrdersToProto(items, symbolID, sub, requestID, scale, symbol)
 	if err != nil {
