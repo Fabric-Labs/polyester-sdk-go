@@ -172,10 +172,12 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 			_, err := orders.Preview(ctx, order(func(r *models.CreateOrderRequest) { r.OrderType = "" }), nil)
 			return err
 		}, code: validation, msg: noOrderType, path: "order.execution", rule: "required"},
-		{name: "orders.batch_create item without a side", call: func() error {
-			_, err := orders.BatchCreate(ctx, nil, []models.CreateOrderRequest{order(nil), order(func(r *models.CreateOrderRequest) { r.Side = "" })}, nil, nil, nil)
+		// A batch create item without a side is sent, for the API to answer
+		// on the item; one with a price and no order type can't be.
+		{name: "orders.batch_create item with a price and no order type", call: func() error {
+			_, err := orders.BatchCreate(ctx, nil, []models.CreateOrderRequest{order(nil), order(func(r *models.CreateOrderRequest) { r.OrderType = "" })}, nil, nil, nil)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "items[1].side", rule: "defined"},
+		}, code: validation, msg: noOrderType, path: "items[1].execution", rule: "required"},
 		{name: "orders.batch_replace same order twice", call: func() error {
 			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: byID, NewPrice: price("1")}, {Key: byID, NewPrice: price("2")}}, "BTC-USDT", nil, nil)
 			return err

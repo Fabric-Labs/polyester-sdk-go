@@ -115,8 +115,6 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		// K1: a symbol_id of 0.
 		{name: "create symbol_id 0", got: encode(OrderIntentToProto(models.CreateOrderRequest{SymbolID: &zero, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("1")}, 8, 2)),
 			code: validationError, msg: "orders.create requires a resolved non-zero symbol_id", path: "order.symbol_id", rule: "required"},
-		{name: "batch create item symbol_id 0", got: batchCreate(nil, limitBuy, models.CreateOrderRequest{SymbolID: &zero, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("1")}),
-			code: validationError, msg: "orders.create requires a resolved non-zero symbol_id", path: "items[1].symbol_id", rule: "required"},
 		{name: "modify symbol_id 0", got: modify(0, byID, nil, refPrice("1"), nil, nil),
 			code: validationError, msg: "modify requires a resolved non-zero symbol_id", path: "symbol_id", rule: "uint32.gt"},
 		{name: "batch replace symbol_id 0", got: replace(0, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}),
@@ -140,9 +138,6 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		{name: "quote proceeds on a limit GTC sell", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.Side, r.Qty, r.QuoteProceedsScaled = "sell", models.QtyInput{}, models.QtyFromQuoteDecimal("10")
 		}), 8, 2)), code: validationError, msg: quoteProceedsTIF, path: "order.quote_proceeds_scaled", rule: "ioc_only"},
-		{name: "batch create item quote budget on a sell", got: batchCreate(nil, with(limitBuy, func(r *models.CreateOrderRequest) {
-			r.Side, r.OrderType, r.Price, r.Qty, r.MaxQuoteDebitScaled = "sell", "market", nil, models.QtyInput{}, models.QtyFromQuoteDecimal("10")
-		})), code: validationError, msg: quoteBudgetSide, path: "items[0].max_quote_debit_scaled", rule: "buy_only"},
 
 		// An order without a size or an order type: CreateOrder's sizing and
 		// execution oneofs left unset.
@@ -154,8 +149,6 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 			code: validationError, msg: noSize, path: "order.sizing", rule: "required"},
 		{name: "preview without an order type", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType = "" }), 8, 2)),
 			code: validationError, msg: noOrderType, path: "order.execution", rule: "required"},
-		{name: "batch create item without a size", got: batchCreate(nil, limitBuy, with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty = models.QtyInput{} })),
-			code: validationError, msg: noSize, path: "items[1].sizing", rule: "required"},
 		{name: "batch create item without an order type", got: batchCreate(nil, with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType = "" })),
 			code: validationError, msg: noOrderType, path: "items[0].execution", rule: "required"},
 
@@ -176,8 +169,6 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		// K32: an OCO without a take profit and exactly one stop leg.
 		{name: "create oco shape", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.AttachedRisk = ocoTakeProfitOnly() }), 8, 2)),
 			code: validationError, msg: "attached_risk.oco" + ocoShape, path: "order.attached_risk.oco", rule: "oco_legs"},
-		{name: "batch create item oco shape", got: batchCreate(nil, limitBuy, with(limitBuy, func(r *models.CreateOrderRequest) { r.AttachedRisk = ocoTakeProfitOnly() })),
-			code: validationError, msg: "attached_risk.oco" + ocoShape, path: "items[1].attached_risk.oco", rule: "oco_legs"},
 		{name: "modify oco shape", got: modify(1, byID, nil, nil, nil, ocoTakeProfitOnly()),
 			code: validationError, msg: "new_attached_risk.oco" + ocoShape, path: "new_attached_risk", rule: ocoRule},
 		{name: "batch replace item oco shape", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewAttachedRisk: ocoTakeProfitOnly()}),
@@ -286,17 +277,13 @@ func with(req models.CreateOrderRequest, edit func(*models.CreateOrderRequest)) 
 	return req
 }
 
-// Refusals of an order key's malformed order ID, the field violations of a
-// batch create item named under its index, and the refusals that keep their
-// code and gain the field violation the API names.
+// Refusals of an order key's malformed order ID, and the refusals that keep
+// their code and gain the field violation the API names. A batch create item
+// sends the mistakes the API answers on the item instead.
 func TestOrderKeyAndBatchItemRefusalsNameTheAPIsField(t *testing.T) {
 	one := uint32(1)
 	byID := models.OrderKeyByID(FormatID(7))
 	limitBuy := models.CreateOrderRequest{Symbol: refStr("BTC-USDT"), SymbolID: &one, Side: "buy", OrderType: "limit", Price: refPrice("60000"), Qty: models.QtyFromDecimal("0.001")}
-	marketBuy := with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType, r.Price = "market", nil })
-	batchCreate := func(items ...models.CreateOrderRequest) encodedRefusal {
-		return encode(BatchCreateOrdersToProto(items, nil, nil, 8, 2))
-	}
 	getKey := func(key models.OrderKey) encodedRefusal {
 		req := &orderv1.GetOrderRequest{}
 		if err := ApplyOrderKeyToGet(req, key); err != nil {
@@ -371,30 +358,10 @@ func TestOrderKeyAndBatchItemRefusalsNameTheAPIsField(t *testing.T) {
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
 		{name: "preview without a side", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "" }), 8, 2)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
-		{name: "batch create item without a side", got: batchCreate(limitBuy, with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "" })),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "items[1].side", rule: "defined"},
 		{name: "create side label", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "hold" }), 8, 2)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be 'buy' or 'sell'"},
 		{name: "create order type label", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType = "stop" }), 8, 2)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, msg: "order_type must be 'limit' or 'market'"},
-
-		// A batch create item's field violation is named under its index.
-		{name: "batch create item client order id", got: batchCreate(limitBuy, with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID = &tooLongID })),
-			code: clientOrderID, msg: tooLong, path: "items[1].client_order_id", rule: "format"},
-		{name: "batch create item market slippage", got: batchCreate(with(marketBuy, func(r *models.CreateOrderRequest) { r.MaxSlippageBps = refI32(0) })),
-			code: orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, msg: "max_slippage_bps must be between 1 and 10000", path: "items[0].market_ioc.max_slippage_bps", rule: "range"},
-		{name: "batch create item limit without price", got: batchCreate(limitBuy, with(limitBuy, func(r *models.CreateOrderRequest) { r.Price = nil })),
-			code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "limit orders require price", path: "items[1].limit_gtc.price_ticks", rule: "positive"},
-		{name: "batch create item qty 0", got: batchCreate(with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty = models.QtyFromDecimal("0") })),
-			code: orderv1.ErrorCode_ERROR_CODE_BAD_QTY, msg: "qty must be positive", path: "items[0].base_qty_scaled", rule: "positive"},
-		{name: "batch create item peg", got: batchCreate(with(marketBuy, func(r *models.CreateOrderRequest) { r.Peg = &models.OrderPeg{Reference: "best_bid"} })),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_PEG, msg: "peg is only valid for limit orders", path: "items[0].peg", rule: "combination"},
-		{name: "batch create item gtd expiry", got: batchCreate(with(limitBuy, func(r *models.CreateOrderRequest) { r.TIF = refStr("gtd") })),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, msg: "tif='gtd' requires expires_at", path: "items[0].limit_gtd.expire_at", rule: "timestamp"},
-		{name: "batch create item trailing limit", got: batchCreate(with(limitBuy, func(r *models.CreateOrderRequest) {
-			r.AttachedRisk = &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), LimitPrice: refPrice("70000")}}
-		})), code: orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, msg: "attached_risk.trailing_stop.limit_price must be unset when the parent order buys",
-			path: "items[0].attached_risk.trailing_stop.limit_price_ticks", rule: "sell_unset"},
 	})
 }
 
@@ -417,11 +384,6 @@ func TestRefusalsTheAPIAnswersWithoutACodeStayUncoded(t *testing.T) {
 		// A display quantity of 0 is a plain order to the API.
 		{name: "display 0", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.DisplayQty = refQty(models.QtyFromDecimal("0")) }), 8, 2)),
 			msg: "display_qty must be positive"},
-		// The API refuses only the later item; the SDK refuses the batch.
-		{name: "batch create duplicate client order id", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{
-			with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID = refStr("c1") }),
-			with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID = refStr("c1") }),
-		}, nil, nil, 8, 2)), msg: `items[1]: batch_create contains duplicate client_order_id "c1"`},
 	})
 }
 
@@ -582,8 +544,10 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, msg: "order_type must be 'limit' or 'market'"},
 		{name: "preview no size and no order type", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty, r.OrderType = models.QtyInput{}, "" }), 8, 2)),
 			code: validationError, msg: noSize, path: "order.sizing", rule: "required"},
+		// A batch create item's missing size is the API's to answer on the
+		// item; its price with no order type can't be sent.
 		{name: "batch create item no size and no order type", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty, r.OrderType = models.QtyInput{}, "" })}, nil, nil, 8, 2)),
-			code: validationError, msg: noSize, path: "items[0].sizing", rule: "required"},
+			code: validationError, msg: noOrderType, path: "items[0].execution", rule: "required"},
 
 		// Batches: too many items, then the envelope, then an empty batch or
 		// the items in order.
@@ -597,10 +561,12 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 			code: validationError, msg: badRequestID, path: "request_id", rule: "format"},
 		{name: "batch create request_id and empty", got: encode(BatchCreateOrdersToProto(nil, nil, bad, 8, 2)),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "format"},
+		// A batch create item's symbol_id 0 is the API's to answer on the
+		// item; a later item's side label can't be sent.
 		{name: "batch create item symbol_id 0 and later item side label", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{
 			with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID = &zero }),
 			with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "hold" }),
-		}, nil, nil, 8, 2)), code: validationError, msg: noSymbol, path: "items[0].symbol_id", rule: "required"},
+		}, nil, nil, 8, 2)), code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "items[1]: side must be 'buy' or 'sell'"},
 		{name: "batch cancel too large and request_id", got: encode(BatchCancelOrdersToProto(make([]models.BatchCancelItem, MaxBatchCancelItems+1), nil, bad)),
 			code: tooLarge, msg: "batch_cancel accepts at most 50 items"},
 		{name: "batch cancel request_id and empty", got: encode(BatchCancelOrdersToProto(nil, nil, bad)),
