@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
@@ -168,5 +170,156 @@ func TestPrivateOrdersReconnectDelay(t *testing.T) {
 		if d := p.backoff(0); d < least || d > 2*least {
 			t.Fatalf("first backoff %v outside [%v, %v]", d, least, 2*least)
 		}
+	}
+}
+
+// refusingConnectTokens is a stream that never connects: each connect token
+// it fetches is refused with refusal. It records when each was fetched.
+func refusingConnectTokens(timing privateStreamTiming, refusal error) (*privateOrderStream, func() []time.Time) {
+	var mu sync.Mutex
+	var fetched []time.Time
+	p := newPrivateOrderStream(privateStreamConfig{
+		url: "ws://127.0.0.1:1/v1/ws/private",
+		fetchConnectToken: func(context.Context) (string, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			fetched = append(fetched, time.Now())
+			return "", refusal
+		},
+		fetchSubscribeToken: func(context.Context, string) (string, error) { return "subscribe", nil },
+		maxQueue:            100,
+		timing:              timing,
+	})
+	return p, func() []time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]time.Time(nil), fetched...)
+	}
+}
+
+// The reconnect pacing belongs to the stream, not to its consumers: when
+// every consumer leaves while the stream waits out a connect token's
+// Retry-After, a new subscribe still waits out the rest of it before it
+// fetches a token again.
+func TestPrivateOrdersResubscribeWaitsOutTheRetryAfter(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		retryAfter := 3600.0
+		p, fetched := refusingConnectTokens(testTiming(), &sdkerrors.RealtimeError{Msg: "connect token unavailable", Status: http.StatusServiceUnavailable, RetryAfter: &retryAfter})
+		sub := p.subscribe(context.Background(), testAccount)
+		synctest.Wait()
+		if got := len(fetched()); got != 1 {
+			t.Fatalf("%d connect tokens fetched, want 1", got)
+		}
+
+		time.Sleep(10 * time.Minute)
+		sub.Close()
+		sub = p.subscribe(context.Background(), testAccount)
+		defer sub.Close()
+		time.Sleep(50*time.Minute - time.Nanosecond)
+		synctest.Wait()
+		if times := fetched(); len(times) != 1 {
+			t.Fatalf("fetched a connect token again %v after one refused asking for 1 h", times[1].Sub(times[0]))
+		}
+		time.Sleep(time.Nanosecond)
+		synctest.Wait()
+		times := fetched()
+		if len(times) != 2 || times[1].Sub(times[0]) != time.Hour {
+			t.Fatalf("connect tokens fetched at %v, want a second one 1 h after the first", times)
+		}
+	})
+}
+
+// When every consumer leaves while the stream waits out a backoff, a new
+// subscribe waits out the rest of that step, and the backoff then goes on
+// from where it was instead of starting again at its first step.
+func TestPrivateOrdersResubscribeKeepsTheBackoffStep(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// Steps of 0.5-1 s, 1-2 s, 2-4 s and 4-8 s.
+		timing := testTiming()
+		timing.backoffBase = 500 * time.Millisecond
+		timing.backoffMax = 10 * time.Second
+		p, fetched := refusingConnectTokens(timing, &sdkerrors.RealtimeError{Msg: "connect token unavailable", Status: http.StatusServiceUnavailable})
+		start := time.Now()
+		sub := p.subscribe(context.Background(), testAccount)
+		// The second token is fetched within 1 s and refused; the third
+		// waits at least 1 s more.
+		time.Sleep(1250 * time.Millisecond)
+		synctest.Wait()
+		if got := len(fetched()); got != 2 {
+			t.Fatalf("%d connect tokens fetched in 1.25 s, want 2", got)
+		}
+		sub.Close()
+		sub = p.subscribe(context.Background(), testAccount)
+		defer sub.Close()
+		// The third token comes within 3 s of the start, the fourth within
+		// 7 s, and a fifth no sooner than 7.5 s.
+		time.Sleep(7250*time.Millisecond - time.Since(start))
+		synctest.Wait()
+		times := fetched()
+		if len(times) != 4 {
+			t.Fatalf("connect tokens fetched at %v after the start, want 4", sinceStart(start, times))
+		}
+		if gap := times[2].Sub(times[1]); gap < time.Second {
+			t.Fatalf("third connect token %v after the second refusal, want the backoff's second step (1-2 s)", gap)
+		}
+		if gap := times[3].Sub(times[2]); gap < 2*time.Second {
+			t.Fatalf("fourth connect token %v after the third refusal, want the backoff's third step (2-4 s)", gap)
+		}
+	})
+}
+
+func sinceStart(start time.Time, times []time.Time) []time.Duration {
+	out := make([]time.Duration, len(times))
+	for i, at := range times {
+		out[i] = at.Sub(start)
+	}
+	return out
+}
+
+// When every consumer leaves a connection, the backoff restarts if the
+// connection was up for the stable period, as its close would have restarted
+// it, and goes on from its step if it was up less.
+func TestPrivateOrdersLeavingAStableConnectionResetsTheBackoff(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		up      time.Duration
+		attempt int
+	}{
+		{"up for the stable period", time.Hour, 0},
+		{"up less", time.Hour - time.Second, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var ahead atomic.Int64
+			t.Cleanup(clock.Set(func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) }))
+			f := newFakePrivateServer(t)
+			var once sync.Once
+			f.mu.Lock()
+			f.refuseUpgrade = func(w http.ResponseWriter) bool {
+				refused := false
+				once.Do(func() {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					refused = true
+				})
+				return refused
+			}
+			f.mu.Unlock()
+			// testTiming's stable period is 1 h.
+			c := newTestOrderClient(t, f, testTiming())
+			sub := subscribeOrders(t, c, testAccount)
+			expectEvent[OrderStreamError](t, sub)
+			ws := f.accept(t)
+			ws.expectAuth(t)
+			ws.confirm(t, "s1", ws.expectSubscribe(t))
+			expectEvent[OrderStreamConnected](t, sub)
+
+			ahead.Store(int64(tc.up))
+			sub.Close()
+			c.orders.mu.Lock()
+			attempt := c.orders.reconnectAttempt
+			c.orders.mu.Unlock()
+			if attempt != tc.attempt {
+				t.Fatalf("backoff step %d after every consumer left, want %d", attempt, tc.attempt)
+			}
+		})
 	}
 }
