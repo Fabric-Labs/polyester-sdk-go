@@ -221,7 +221,7 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 	proto := &orderv1.BatchReplaceOrderItem{}
 	id, clientOrderID, err := orderKeyIDs(item.Key, rules)
 	if err != nil {
-		return nil, err
+		return nil, itemRefusal(path, err)
 	}
 	if id != 0 {
 		proto.Key = &orderv1.BatchReplaceOrderItem_OrderId{OrderId: id}
@@ -231,14 +231,14 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 	if item.NewPrice != nil && item.NewPrice.IsSet() {
 		ticks, err := positivePriceTicks(*item.NewPrice, "new_price", identity.Symbol)
 		if err != nil {
-			return nil, schemaNotPositive(err, itemPath(path, "new_price_ticks"))
+			return nil, itemRefusal(path, schemaNotPositive(err, itemPath(path, "new_price_ticks")))
 		}
 		proto.NewPriceTicks = &ticks
 	}
 	if item.NewQty != nil && item.NewQty.IsSet() {
 		qty, err := orderQtyScaled(*item.NewQty, quantityScale, "new_qty", identity.Symbol, identity.SymbolID)
 		if err != nil {
-			return nil, schemaNotPositive(err, itemPath(path, "new_qty_scaled"))
+			return nil, itemRefusal(path, schemaNotPositive(err, itemPath(path, "new_qty_scaled")))
 		}
 		proto.NewQtyScaled = &qty
 	}

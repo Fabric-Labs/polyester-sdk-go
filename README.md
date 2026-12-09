@@ -879,6 +879,8 @@ schema's (a modify's zero `NewPrice`: `new_price_ticks`
 nothing to change names no field (`""` / `modify_order.patch_required`), a
 batch cancel item without a key names `items[i]`. A batch create or batch
 replace item's field is named under its index: `items[1].limit_gtc.price_ticks`.
+A batch replace item's refusal that names no field names the item before its
+message: `items[1]: new_price must be a valid decimal string`.
 An order with no `Side` is refused `ERROR_CODE_INVALID_SIDE`, `order.side` /
 `defined`; with no size (none of `Qty`, `MaxQuoteDebitScaled` and
 `QuoteProceedsScaled`), `ERROR_CODE_VALIDATION_ERROR`, `order.sizing` /

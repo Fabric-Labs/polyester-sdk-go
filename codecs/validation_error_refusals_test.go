@@ -205,7 +205,7 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		{name: "batch replace item without a key", got: replace(1, nil, models.BatchReplaceItem{NewPrice: refPrice("1")}),
 			code: validationError, msg: batchReplaceNoKey, path: "items[0].key", rule: "required"},
 		{name: "batch replace item order_id 0", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(0)), NewPrice: refPrice("1")}),
-			code: invalidOrderID, msg: zeroOrderID},
+			code: invalidOrderID, msg: "items[1]: " + zeroOrderID},
 		{name: "batch replace item alone without a key", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{NewPrice: refPrice("1")}, 8)),
 			code: validationError, msg: batchReplaceNoKey, path: "key", rule: "required"},
 
@@ -333,7 +333,7 @@ func TestOrderKeyAndBatchItemRefusalsNameTheAPIsField(t *testing.T) {
 		{name: "cancel order_id not canonical", got: cancelKey(models.OrderKeyByID("1" + FormatID(7))), code: orderID, msg: notCanonical},
 		{name: "get order_id overflow", got: getKey(models.OrderKeyByID(strings.Repeat("z", 12))), code: orderID, msg: overflow},
 		{name: "batch cancel order_id not base58", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByID("a b")}}, nil, nil)), code: orderID, msg: notBase58},
-		{name: "batch replace order_id not canonical", got: replace(models.BatchReplaceItem{Key: models.OrderKeyByID("1" + FormatID(7)), NewPrice: refPrice("1")}), code: orderID, msg: notCanonical},
+		{name: "batch replace order_id not canonical", got: replace(models.BatchReplaceItem{Key: models.OrderKeyByID("1" + FormatID(7)), NewPrice: refPrice("1")}), code: orderID, msg: "items[0]: " + notCanonical},
 
 		// A client order ID's format names its field.
 		// An order key's or a new client order ID's refusal names the field
@@ -645,7 +645,7 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		// An order ID that is no public ID can't be put on the wire: it names
 		// no target, and is refused where its item is met.
 		{name: "batch replace same order_id not base58 twice", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByID("a b"), NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByID("a b"), NewPrice: refPrice("1")}),
-			code: invalidOrderID, msg: "order_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"},
+			code: invalidOrderID, msg: "items[0]: order_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"},
 		{name: "batch replace item order_id not base58 and later same target twice", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByID("a b"), NewPrice: refPrice("1")}, twice[0], twice[1]),
 			code: validationError, msg: sameTarget(1, 2, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
 		{name: "trigger batch cancel too large and request_id", got: encode(BatchCancelTriggersToProto(triggerIDs(MaxBatchCancelTriggers+1), nil, bad)),

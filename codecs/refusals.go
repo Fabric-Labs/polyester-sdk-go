@@ -69,6 +69,20 @@ func subaccountInPlace(err, zero error) error {
 	return err
 }
 
+// itemRefusal is err, a refusal of the batch item at item ("items[1]") that
+// names no field, with item before its message, so it still says which item
+// it refuses. A refusal that names a field (under item), any other error, and
+// any refusal when item is empty are returned as they are.
+func itemRefusal(item string, err error) error {
+	validation, ok := err.(*errors.ValidationError)
+	if !ok || item == "" || len(validation.Violations) > 0 {
+		return err
+	}
+	copied := *validation
+	copied.Msg = item + ": " + validation.Msg
+	return &copied
+}
+
 // itemPath names field of a batch item whose request path is item
 // ("items[1]"), or of a request or item named alone when item is empty.
 func itemPath(item, field string) string {
