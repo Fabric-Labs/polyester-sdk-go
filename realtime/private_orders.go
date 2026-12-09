@@ -17,6 +17,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	privatewsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/privatews/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/clock"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
@@ -181,17 +182,22 @@ type pendingRequest struct {
 type privateOrderStream struct {
 	cfg privateStreamConfig
 
-	mu               sync.Mutex
-	subs             map[string]*orderStreamSub
-	pending          map[string]pendingRequest
-	bySub            map[string]*orderStreamSub
-	unsubscribing    map[string]struct{}
-	sess             *streamSession
-	conn             *privateConn
-	connecting       bool
-	authSent         bool
-	authSentAt       time.Time
+	mu            sync.Mutex
+	subs          map[string]*orderStreamSub
+	pending       map[string]pendingRequest
+	bySub         map[string]*orderStreamSub
+	unsubscribing map[string]struct{}
+	sess          *streamSession
+	conn          *privateConn
+	connecting    bool
+	authSent      bool
+	authSentAt    time.Time
+	// reconnectAttempt is the backoff's step and reconnectAt (on clock.Now)
+	// the earliest the next connect may start. Both outlive a run: a run
+	// that starts after every consumer left waits out the rest of the last
+	// delay, and the backoff goes on from its step.
 	reconnectAttempt int
+	reconnectAt      time.Time
 	reconnectTimer   *sessionTimer
 	requestSeq       uint64
 }
@@ -238,7 +244,7 @@ func (p *privateOrderStream) subscribe(ctx context.Context, account uint64) *Sub
 	} else if p.conn != nil && p.authSent {
 		p.subscribeServer(p.conn, s)
 	} else if p.conn == nil && !p.connecting && p.reconnectTimer == nil {
-		p.open()
+		p.openWhenDue()
 	}
 	return sub
 }
@@ -504,7 +510,7 @@ func isTerminalTokenError(err error) bool {
 func (p *privateOrderStream) authenticate(conn *privateConn, token string) {
 	p.send(conn, &privatewsv1.ClientMessage{Op: &privatewsv1.ClientMessage_Auth{Auth: &privatewsv1.Auth{Token: token}}})
 	p.authSent = true
-	p.authSentAt = time.Now()
+	p.authSentAt = clock.Now()
 	for _, s := range p.snapshotSubs() {
 		p.subscribeServer(conn, s)
 	}
@@ -992,7 +998,7 @@ func (p *privateOrderStream) onClosed(conn *privateConn, code int, reason string
 	if p.conn != conn {
 		return
 	}
-	stable := p.authSent && time.Since(p.authSentAt) >= p.cfg.timing.stableAfter
+	stable := p.stable()
 	p.detach()
 	_ = conn.ws.Close()
 	if stable {
@@ -1041,7 +1047,25 @@ func reconnectDelay(backoff time.Duration, refused error, closeCode int) time.Du
 // current attempt's backoff, and counts the attempt.
 func (p *privateOrderStream) scheduleReconnect(delay time.Duration) {
 	p.reconnectAttempt++
-	p.reconnectTimer = p.afterFunc(delay, func(t *sessionTimer) {
+	p.reconnectAt = clock.Now().Add(delay)
+	p.reconnectAfter(delay)
+}
+
+// openWhenDue connects at once, or once what is left of the last reconnect
+// delay has passed: every consumer may have left during it, and another
+// subscribed since.
+func (p *privateOrderStream) openWhenDue() {
+	if wait := p.reconnectAt.Sub(clock.Now()); wait > 0 {
+		p.reconnectAfter(wait)
+		return
+	}
+	p.open()
+}
+
+// reconnectAfter connects again after d, unless a connection came up since
+// or no subscription is left.
+func (p *privateOrderStream) reconnectAfter(d time.Duration) {
+	p.reconnectTimer = p.afterFunc(d, func(t *sessionTimer) {
 		if p.reconnectTimer != t {
 			return
 		}
@@ -1050,6 +1074,12 @@ func (p *privateOrderStream) scheduleReconnect(delay time.Duration) {
 			p.open()
 		}
 	})
+}
+
+// stable reports whether the connection has been up for the stable period,
+// which resets the backoff when it ends.
+func (p *privateOrderStream) stable() bool {
+	return p.authSent && clock.Now().Sub(p.authSentAt) >= p.cfg.timing.stableAfter
 }
 
 // detach forgets the current connection and every server subscription on it.
@@ -1071,13 +1101,17 @@ func (p *privateOrderStream) detach() {
 }
 
 // shutdown ends the run: it closes the connection and cancels every
-// goroutine and timer of the run.
+// goroutine and timer of the run. The reconnect pacing stays: a connection
+// up for the stable period resets the backoff, as its close would have, and
+// a shorter one leaves it at its step.
 func (p *privateOrderStream) shutdown() {
 	conn := p.conn
+	if p.stable() {
+		p.reconnectAttempt = 0
+	}
 	p.detach()
 	p.reconnectTimer.stop()
 	p.reconnectTimer = nil
-	p.reconnectAttempt = 0
 	p.connecting = false
 	if p.sess != nil {
 		p.sess.cancel()
