@@ -27,7 +27,7 @@ func ApplyOrderKeyToGet(req *orderv1.GetOrderRequest, key models.OrderKey) error
 		return nil
 	}
 	clientOrderID, _ := key.ClientOrderID()
-	validated, err := requiredClientID(clientOrderID, "client_order_id")
+	validated, err := requiredClientOrderID(clientOrderID, "client_order_id")
 	if err != nil {
 		return err
 	}
@@ -49,7 +49,7 @@ func ApplyOrderKeyToCancel(req *orderv1.CancelOrderRequest, key models.OrderKey)
 		return nil
 	}
 	clientOrderID, _ := key.ClientOrderID()
-	validated, err := requiredClientID(clientOrderID, "client_order_id")
+	validated, err := requiredClientOrderID(clientOrderID, "client_order_id")
 	if err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func ApplyOrderKeyToModify(req *orderv1.ModifyOrderRequest, key models.OrderKey)
 		return nil
 	}
 	clientOrderID, _ := key.ClientOrderID()
-	validated, err := requiredClientID(clientOrderID, "client_order_id")
+	validated, err := requiredClientOrderID(clientOrderID, "client_order_id")
 	if err != nil {
 		return err
 	}

@@ -76,7 +76,7 @@ func (s *OrdersService) resolveSelectors(ctx context.Context, symbol *string, sy
 			return 0, err
 		}
 	}
-	return ResolveSymbolID(s.catalogs, symbol, symbolID, label)
+	return resolveTradedSymbolID(s.catalogs, symbol, symbolID, label)
 }
 
 func (s *OrdersService) readClient() ordersv1connect.OrdersReadServiceClient {
@@ -449,7 +449,7 @@ func (s *OrdersService) ModifyWith(ctx context.Context, account AccountScope, pa
 		return models.ModifyOrderResult{}, err
 	}
 	symbol := params.Symbol
-	resolvedSymbolID, err := ResolveSymbolID(s.catalogs, &symbol, nil, "orders.modify")
+	resolvedSymbolID, err := resolveTradedSymbolID(s.catalogs, &symbol, nil, "orders.modify")
 	if err != nil {
 		return models.ModifyOrderResult{}, err
 	}
@@ -764,7 +764,7 @@ func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, 
 	if err != nil {
 		return models.BatchReplaceOrdersResult{}, err
 	}
-	symbolID, err := ResolveSymbolID(s.catalogs, &symbol, nil, "batch_replace")
+	symbolID, err := resolveTradedSymbolID(s.catalogs, &symbol, nil, "batch_replace")
 	if err != nil {
 		return models.BatchReplaceOrdersResult{}, err
 	}
@@ -1172,7 +1172,7 @@ func resolveOrderSymbolID(c *catalogs.Manager, req *models.CreateOrderRequest, f
 	if symbol == nil && req.SymbolID == nil {
 		symbol = fallback
 	}
-	id, err := ResolveSymbolID(c, symbol, req.SymbolID, label)
+	id, err := resolveTradedSymbolID(c, symbol, req.SymbolID, label)
 	if err != nil {
 		return err
 	}

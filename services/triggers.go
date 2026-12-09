@@ -9,6 +9,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
+	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
@@ -170,7 +171,7 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 	hydrated := s.catalogs != nil && s.catalogs.Hydration() != nil
 	var symbolID uint32
 	if hydrated {
-		if symbolID, err = ResolveSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
+		if symbolID, err = resolveTradedSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
 			return models.TriggerMutationResult{}, err
 		}
 	}
@@ -179,7 +180,7 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 		return models.TriggerMutationResult{}, err
 	}
 	if !hydrated {
-		if symbolID, err = ResolveSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
+		if symbolID, err = resolveTradedSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
 			return models.TriggerMutationResult{}, err
 		}
 	}
@@ -242,7 +243,7 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 	hydrated := s.catalogs != nil && s.catalogs.Hydration() != nil
 	var symbolID uint32
 	if hydrated {
-		if symbolID, err = ResolveSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
+		if symbolID, err = resolveTradedSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
 			return models.CreateOcoResult{}, err
 		}
 	}
@@ -251,7 +252,7 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 		return models.CreateOcoResult{}, err
 	}
 	if !hydrated {
-		if symbolID, err = ResolveSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
+		if symbolID, err = resolveTradedSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
 			return models.CreateOcoResult{}, err
 		}
 	}
@@ -308,13 +309,26 @@ func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, o
 func (s *TriggersService) BatchCancel(ctx context.Context, account AccountScope, triggerIDs []string, subAccountID *string, requestID *string) (models.BatchCancelTriggersResult, error) {
 	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
 	if err != nil {
-		return models.BatchCancelTriggersResult{}, err
+		return models.BatchCancelTriggersResult{}, batchCancelSubaccountRefusal(err)
 	}
 	req, err := codecs.BatchCancelTriggersToProto(triggerIDs, sub, requestID)
 	if err != nil {
 		return models.BatchCancelTriggersResult{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().BatchCancelTriggers, req, decode.BatchCancelTriggersFromProto)
+}
+
+// batchCancelSubaccountRefusal gives the refusal of a batch trigger cancel's
+// sub-account ID that decodes to 0 ERROR_CODE_INVALID_ARGUMENT. Any other
+// error is returned as it is.
+func batchCancelSubaccountRefusal(err error) error {
+	validation, ok := err.(*sdkerrors.ValidationError)
+	if !ok || validation.Code != "" || validation.Msg != "sub_account_id must be a non-zero public ID" {
+		return err
+	}
+	coded := *validation
+	coded.Code = orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT.String()
+	return &coded
 }
 
 // CancelAllTriggersParams selects the triggers Triggers.CancelAll cancels.

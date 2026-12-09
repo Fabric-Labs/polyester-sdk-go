@@ -93,7 +93,7 @@ func TestTriggerRefusalsCarryTheAPIsFieldCodes(t *testing.T) {
 			c.opts.TrailingDistanceBps, c.opts.TrailingDistanceTicks = nil, refI64(0)
 		}), orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID},
 		{"trailing distance bps above 10000", trailing(func(c *triggerCase) { c.opts.TrailingDistanceBps = refI32(10_001) }), orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID},
-		{"trailing limit price zero", trailing(func(c *triggerCase) { c.side, c.limitPrice = "buy", refPrice("0") }), orderv1.ErrorCode_ERROR_CODE_BAD_PRICE},
+		{"trailing limit price zero", trailing(func(c *triggerCase) { c.side, c.limitPrice = "buy", refPrice("0") }), orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT},
 		{"trailing activation price malformed", trailing(func(c *triggerCase) { c.opts.ActivationPrice = refPrice("-1") }), orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID},
 		{"trailing slippage bps 10000", trailing(func(c *triggerCase) { c.opts.MaxSlippageBps = refI32(10_000) }), orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID},
 		{"trailing slippage ticks negative", trailing(func(c *triggerCase) { c.opts.MaxSlippageTicks = refI64(-1) }), orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID},

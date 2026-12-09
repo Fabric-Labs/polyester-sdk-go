@@ -92,7 +92,7 @@ func TriggerTypeFromLabel(label string) (triggersv1.TriggerType, error) {
 	if value, ok := triggerTypeToProto[key]; ok {
 		return value, nil
 	}
-	return triggersv1.TriggerType_TRIGGER_TYPE_UNSPECIFIED, &errors.ValidationError{Msg: fmt.Sprintf("trigger_type %q must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov", label)}
+	return triggersv1.TriggerType_TRIGGER_TYPE_UNSPECIFIED, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, fmt.Sprintf("trigger_type %q must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov", label))
 }
 
 func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, subAccountID *string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
@@ -101,12 +101,12 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	}
 	typeKey := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
 	if _, ok := triggerTypeToProto[typeKey]; !ok {
-		return nil, &errors.ValidationError{Msg: "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov")
 	}
 	if err := validateTriggerOptionApplicability(typeKey, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts); err != nil {
 		return nil, err
 	}
-	qtyScaled, err := ResolveQtyScaled(qty, quantityScale, "qty", symbol, &symbolID)
+	qtyScaled, err := orderQtyScaled(qty, quantityScale, "qty", symbol, &symbolID)
 	if err != nil {
 		return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID)
 	}
@@ -126,7 +126,7 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	if opts.FeeAsset != nil {
 		asset, ok := triggerFeeAssetToProto[strings.ToLower(*opts.FeeAsset)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "fee_asset must be quote or base"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_INVALID, "fee_asset must be quote or base")
 		}
 		// The contract's fee-asset rule for every trigger strategy: a sell
 		// pays its fee in quote. A buy may pay in base only on a pair that
@@ -139,7 +139,7 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	if opts.SelfTradePreventionMode != nil {
 		mode, ok := selfTradePreventionModeToProto[strings.ToLower(*opts.SelfTradePreventionMode)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement")
 		}
 		intent.SelfTradePreventionMode = mode
 	}
@@ -148,7 +148,7 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	case "stop_loss", "take_profit":
 		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "side must be buy or sell"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
 		}
 		// The contract's trigger_price_ticks is above 0: a missing trigger
 		// price is refused as an explicit 0 is, with the code the API answers.
@@ -188,7 +188,7 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		// its child pays per unit, which also sizes the reserved funds.
 		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "side must be buy or sell"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
 		}
 		source, err := triggerPriceSourceToProto(triggerPriceSource, "trigger_price_source")
 		if err != nil {
@@ -196,18 +196,22 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		}
 		trailing := &triggersv1.TrailingStopTrigger{Side: sideEnum, TriggerPriceSource: source}
 		hasLimitPrice := limitPrice != nil && limitPrice.IsSet()
+		// A buy needs its maximum price, and 0 is none on the wire
+		// (TRIGGER_BUY_REQUIRES_LIMIT). A sell's child is a market order and
+		// takes none (TRAILING_CHILD_NOT_MARKET).
+		const limitPath = "trigger.strategy.trailing_stop.limit_price_ticks"
 		switch {
 		case sideEnum == orderv1.Side_BUY && !hasLimitPrice:
-			return nil, &errors.ValidationError{Msg: "trailing_stop with side=buy requires limit_price, the maximum price the child pays"}
+			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "trailing_stop with side=buy requires limit_price, the maximum price the child pays", limitPath, "buy_required")
 		case sideEnum == orderv1.Side_SELL && hasLimitPrice:
-			return nil, &errors.ValidationError{Msg: "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price"}
+			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", limitPath, "sell_unset")
 		case hasLimitPrice:
-			ticks, err := ResolvePriceTicks(*limitPrice, "limit_price", symbol)
+			ticks, err := orderPriceTicks(*limitPrice, "limit_price", symbol)
 			if err != nil {
 				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 			}
 			if ticks <= 0 {
-				return nil, &errors.ValidationError{Msg: "limit_price must be positive", Code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE.String()}
+				return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "limit_price must be positive", limitPath, "buy_required")
 			}
 			trailing.LimitPriceTicks = ticks
 		}
@@ -244,11 +248,15 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 			trailing.ActivationPriceTicks = ticks
 		}
 		if trailing.LimitPriceTicks > 0 && trailing.ActivationPriceTicks > trailing.LimitPriceTicks {
-			return nil, &errors.ValidationError{Msg: "trailing_stop limit_price must be at least activation_price"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "trailing_stop limit_price must be at least activation_price")
 		}
-		// A trailing stop takes no 100% cap on either side.
+		// A trailing stop takes no 100% cap on either side: 10000 or more is
+		// MAX_SLIPPAGE_INVALID.
 		ticks, bps, err := createSlippageCap(opts.MaxSlippageTicks, opts.MaxSlippageBps, MaxSellingSlippageBps)
 		if err != nil {
+			if opts.MaxSlippageTicks == nil && opts.MaxSlippageBps != nil && *opts.MaxSlippageBps > MaxSellingSlippageBps {
+				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, err.Error())
+			}
 			return nil, err
 		}
 		switch {
@@ -261,7 +269,7 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	case "twap":
 		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "side must be buy or sell"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
 		}
 		duration, err := requiredInRange(opts.TwapDurationMs, "twap_duration_ms", "twap", TwapDurationMsMin, TwapDurationMsMax)
 		if err != nil {
@@ -312,7 +320,7 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	case "ladder":
 		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "side must be buy or sell"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
 		}
 		if opts.LadderDistribution != nil {
 			if dist := strings.ToLower(*opts.LadderDistribution); dist != "" && dist != "linear" {
@@ -357,7 +365,7 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	case "pov":
 		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "side must be buy or sell"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
 		}
 		// The limit is required for both sides: a buy never pays more and a
 		// sell never takes less. Missing or not positive answers the API's
@@ -375,7 +383,7 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 				price, negative = models.PriceFromDecimal(rest), true
 			}
 		}
-		ticks, err := ResolvePriceTicks(price, "limit_price", symbol)
+		ticks, err := orderPriceTicks(price, "limit_price", symbol)
 		if err != nil {
 			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 		}
@@ -447,7 +455,10 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 		validOrderType = true
 	}
 	if !validOrderType {
-		return &errors.ValidationError{Msg: "order_type must be limit or market"}
+		if orderType == "" {
+			return &errors.ValidationError{Msg: "order_type must be limit or market"}
+		}
+		return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, "order_type must be limit or market")
 	}
 	// A POV sends IOC limit slices at its limit price only: a market order
 	// type, another time in force, post_only or a slippage cap is refused,
@@ -457,10 +468,10 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 			return &errors.ValidationError{Msg: "order_type=" + orderType + " does not apply to a pov: a pov places IOC limit slices at limit_price"}
 		}
 		if t := strings.ToLower(tif); t != "" && t != "ioc" {
-			return &errors.ValidationError{Msg: "tif=" + t + " does not apply to a pov: a pov places IOC limit slices"}
+			return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif="+t+" does not apply to a pov: a pov places IOC limit slices")
 		}
 		if postOnly {
-			return &errors.ValidationError{Msg: "post_only does not apply to a pov: a pov places IOC limit slices"}
+			return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only does not apply to a pov: a pov places IOC limit slices")
 		}
 		if opts.MaxSlippageTicks != nil || opts.MaxSlippageBps != nil {
 			return &errors.ValidationError{Msg: "max_slippage_ticks and max_slippage_bps do not apply to a pov: its slices are bounded by limit_price"}
@@ -473,30 +484,34 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 		return &errors.ValidationError{Msg: "order_type=" + orderType + " does not apply to a ladder: a ladder places limit GTC orders only"}
 	}
 	if postOnly && (kind == "trailing_stop" || kind == "twap") {
-		return &errors.ValidationError{Msg: "post_only applies only to limit GTC stops or ladder"}
+		return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only applies only to limit GTC stops or ladder")
 	}
 	if limitPrice != nil && limitPrice.IsSet() && (kind == "ladder" || (kind != "trailing_stop" && orderType == "market")) {
 		return &errors.ValidationError{Msg: "limit_price applies only to limit children or a buy trailing_stop"}
 	}
 	if (kind == "ladder" || (kind == "twap" && orderType == "limit")) && (opts.MaxSlippageTicks != nil || opts.MaxSlippageBps != nil) {
-		return &errors.ValidationError{Msg: "max_slippage_ticks and max_slippage_bps apply only to market children or trailing_stop"}
+		msg := "max_slippage_ticks and max_slippage_bps apply only to market children or trailing_stop"
+		if kind == "twap" {
+			return refusal(orderv1.ErrorCode_ERROR_CODE_LIMIT_CHILD_SLIPPAGE_SET, msg)
+		}
+		return &errors.ValidationError{Msg: msg}
 	}
 	tif = strings.ToLower(tif)
 	if tif != "" && tif != "gtc" && tif != "ioc" && tif != "fok" {
-		return &errors.ValidationError{Msg: "tif must be gtc, ioc or fok"}
+		return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif must be gtc, ioc or fok")
 	}
 	// Empty leaves execution unspecified. A market child and a trailing stop
 	// always execute IOC, so they take only ioc: an explicit gtc or fok is
 	// refused, never sent as IOC.
 	if kind == "ladder" || (kind == "twap" && orderType == "limit") {
 		if tif != "" && tif != "gtc" {
-			return &errors.ValidationError{Msg: "tif must be gtc for ladder or twap limit slices"}
+			return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif must be gtc for ladder or twap limit slices")
 		}
 	} else if (kind == "trailing_stop" || orderType == "market") && tif != "" && tif != "ioc" {
-		return &errors.ValidationError{Msg: "tif=" + tif + " applies only to limit children; a market child or trailing_stop executes IOC"}
+		return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif="+tif+" applies only to limit children; a market child or trailing_stop executes IOC")
 	}
 	if kind == "trailing_stop" && strings.EqualFold(side, "sell") && orderType == "limit" {
-		return &errors.ValidationError{Msg: "order_type=limit applies only to buy trailing_stop children"}
+		return refusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, "order_type=limit applies only to buy trailing_stop children")
 	}
 	return nil
 }
@@ -508,7 +523,7 @@ func conditionalChildToProto(orderType, tif string, limitPrice *models.PriceInpu
 	switch strings.ToLower(orderType) {
 	case "market":
 		if postOnly {
-			return nil, &errors.ValidationError{Msg: "post_only is only valid for limit GTC executions"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only is only valid for limit GTC executions")
 		}
 		maxBps := MaxSlippageBpsLimit
 		if side == orderv1.Side_SELL {
@@ -542,14 +557,14 @@ func conditionalChildToProto(orderType, tif string, limitPrice *models.PriceInpu
 		switch strings.ToLower(tif) {
 		case "ioc":
 			if postOnly {
-				return nil, &errors.ValidationError{Msg: "post_only is only valid for limit GTC executions"}
+				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only is only valid for limit GTC executions")
 			}
 			return &triggersv1.ConditionalChildExecution{
 				Execution: &triggersv1.ConditionalChildExecution_LimitIoc{LimitIoc: &triggersv1.TriggerLimitIoc{PriceTicks: ticks}},
 			}, nil
 		case "fok":
 			if postOnly {
-				return nil, &errors.ValidationError{Msg: "post_only is only valid for limit GTC executions"}
+				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only is only valid for limit GTC executions")
 			}
 			return &triggersv1.ConditionalChildExecution{
 				Execution: &triggersv1.ConditionalChildExecution_LimitFok{LimitFok: &triggersv1.TriggerLimitFok{PriceTicks: ticks}},
@@ -560,7 +575,7 @@ func conditionalChildToProto(orderType, tif string, limitPrice *models.PriceInpu
 			}, nil
 		}
 	default:
-		return nil, &errors.ValidationError{Msg: "order_type must be limit or market"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, "order_type must be limit or market")
 	}
 }
 
@@ -568,15 +583,15 @@ func conditionalChildToProto(orderType, tif string, limitPrice *models.PriceInpu
 const MaxSlippageBpsLimit int32 = 10_000
 
 // createSlippageCap validates an optional create-time trigger slippage cap: at
-// most one of ticks or bps, ticks positive, bps from 1 to maxBps. Refusals
-// carry the code the API answers: ERROR_CODE_SLIPPAGE_TICKS_INVALID, or for
-// bps ERROR_CODE_SLIPPAGE_BPS_INVALID outside 1 to 10000 and
+// most one of ticks or bps (ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT), ticks
+// positive (ERROR_CODE_SLIPPAGE_TICKS_INVALID), and bps from 1 to maxBps:
+// ERROR_CODE_SLIPPAGE_BPS_INVALID outside 1 to 10000 and
 // ERROR_CODE_MAX_SLIPPAGE_INVALID for 10000 where maxBps excludes it (a sell
 // or a trailing stop, where it leaves no price).
 func createSlippageCap(ticks *int64, bps *int32, maxBps int32) (*int64, *int32, error) {
 	switch {
 	case ticks != nil && bps != nil:
-		return nil, nil, &errors.ValidationError{Msg: "set at most one of max_slippage_ticks or max_slippage_bps"}
+		return nil, nil, refusal(orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, "set at most one of max_slippage_ticks or max_slippage_bps")
 	case ticks != nil && *ticks <= 0:
 		return nil, nil, &errors.ValidationError{Msg: "max_slippage_ticks must be positive", Code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID.String()}
 	case bps != nil && (*bps < 1 || *bps > maxBps):
@@ -651,7 +666,7 @@ func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subA
 		}
 	}
 	if opts.MaxSlippageTicks != nil && opts.MaxSlippageBps != nil {
-		return nil, &errors.ValidationError{Msg: "set at most one of max_slippage_ticks or max_slippage_bps"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, "set at most one of max_slippage_ticks or max_slippage_bps")
 	}
 	if opts.TrailingDistanceTicks != nil && opts.TrailingDistanceBps != nil {
 		return nil, &errors.ValidationError{Msg: "set at most one of trailing_distance_ticks or trailing_distance_bps"}
@@ -691,7 +706,7 @@ func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subA
 		req.TrailingDistance = &triggersv1.ModifyTriggerRequest_TrailingDistanceBps{TrailingDistanceBps: *opts.TrailingDistanceBps}
 	}
 	if opts.ActivationPrice != nil && opts.ActivationPrice.IsSet() {
-		ticks, err := ResolvePriceTicks(*opts.ActivationPrice, "activation_price", symbol)
+		ticks, err := orderPriceTicks(*opts.ActivationPrice, "activation_price", symbol)
 		if err != nil {
 			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID)
 		}
@@ -742,9 +757,9 @@ func CreateOcoToProto(symbolID uint32, in models.CreateOcoInput, subAccountID *s
 	}
 	side, ok := orderSideToProto[strings.ToLower(in.Side)]
 	if !ok {
-		return nil, &errors.ValidationError{Msg: "side must be buy or sell"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
 	}
-	qtyScaled, err := ResolveQtyScaled(in.Qty, quantityScale, "qty", in.Symbol, &symbolID)
+	qtyScaled, err := orderQtyScaled(in.Qty, quantityScale, "qty", in.Symbol, &symbolID)
 	if err != nil {
 		// The code a standalone trigger's quantity answers, as the API
 		// answers an OCO's.
@@ -761,8 +776,13 @@ func CreateOcoToProto(symbolID uint32, in models.CreateOcoInput, subAccountID *s
 	if in.SelfTradePreventionMode != nil {
 		mode, ok := selfTradePreventionModeToProto[strings.ToLower(*in.SelfTradePreventionMode)]
 		if !ok || mode == orderv1.SelfTradePreventionMode_DECREMENT {
-			// The contract does not support DECREMENT on an OCO.
-			return nil, &errors.ValidationError{Msg: "self_trade_prevention_mode of an OCO must be expire_taker, expire_maker, or expire_both; decrement is not supported on an OCO"}
+			// The contract does not support DECREMENT on an OCO
+			// (STP_MODE_NOT_ALLOWED); an unknown mode is INVALID_STP_MODE.
+			code := orderv1.ErrorCode_ERROR_CODE_STP_MODE_NOT_ALLOWED
+			if !ok {
+				code = orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE
+			}
+			return nil, refusal(code, "self_trade_prevention_mode of an OCO must be expire_taker, expire_maker, or expire_both; decrement is not supported on an OCO")
 		}
 		intent.SelfTradePreventionMode = mode
 	}
@@ -813,7 +833,7 @@ func ocoLegToProto(leg models.RiskLegInput, fieldName, symbol string) (*triggers
 	}
 	if source == orderv1.TriggerPriceSource_MARK_PRICE {
 		// The contract does not support MARK_PRICE on an OCO leg.
-		return nil, &errors.ValidationError{Msg: fieldName + ".trigger_price_source of an OCO leg must be last or index; mark is not supported on an OCO"}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, fieldName+".trigger_price_source of an OCO leg must be last or index; mark is not supported on an OCO")
 	}
 	return &triggersv1.OcoLeg{TriggerPriceTicks: ticks, Child: child, TriggerPriceSource: source}, nil
 }
@@ -846,9 +866,20 @@ func BatchCancelTriggersToProto(triggerIDs []string, subAccountID *string, reque
 		req.TriggerIds = append(req.TriggerIds, id)
 	}
 	if req.SubaccountId, err = ParseOptionalSubaccountID(subAccountID); err != nil {
-		return nil, err
+		return nil, batchCancelTriggersSubaccountRefusal(err)
 	}
 	return req, nil
+}
+
+// batchCancelTriggersSubaccountRefusal gives the refusal of a batch trigger
+// cancel's sub-account ID that decodes to 0 ERROR_CODE_INVALID_ARGUMENT. Any
+// other error is returned as it is.
+func batchCancelTriggersSubaccountRefusal(err error) error {
+	validation, ok := err.(*errors.ValidationError)
+	if !ok || validation.Msg != "sub_account_id must be a non-zero public ID" {
+		return err
+	}
+	return coded(err, orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT)
 }
 
 // MaxCancelAllTriggerSymbols and MaxCancelAllTriggerTypes are the contract's
@@ -885,7 +916,7 @@ func CancelAllTriggersToProto(subAccountID *string, symbolIDs []uint32, side *st
 		req.SymbolIds = append(req.SymbolIds, id)
 	}
 	if len(req.SymbolIds) > MaxCancelAllTriggerSymbols {
-		return nil, &errors.ValidationError{Msg: fmt.Sprintf("triggers.cancel_all accepts at most %d symbol_ids", MaxCancelAllTriggerSymbols)}
+		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, fmt.Sprintf("triggers.cancel_all accepts at most %d symbol_ids", MaxCancelAllTriggerSymbols))
 	}
 	seenTypes := make(map[triggersv1.TriggerType]struct{}, len(triggerTypes))
 	for _, label := range triggerTypes {
@@ -905,7 +936,7 @@ func CancelAllTriggersToProto(subAccountID *string, symbolIDs []uint32, side *st
 	if side != nil {
 		value, ok := orderSideToProto[strings.ToLower(strings.TrimSpace(*side))]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "side must be buy or sell"}
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
 		}
 		req.Side = value
 	}

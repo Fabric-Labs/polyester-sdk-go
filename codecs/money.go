@@ -17,7 +17,7 @@ var strictDecimal = regexp.MustCompile(`^\d+(?:\.\d+)?$`)
 func ResolvePriceTicks(in models.PriceInput, fieldName, symbol string) (int64, error) {
 	if ticks, ok := in.TicksValue(); ok {
 		if err := ticks.CompatibleWith(symbol); err != nil {
-			return 0, err
+			return 0, namedField(err, fieldName)
 		}
 		return ticks.Ticks(), nil
 	}
@@ -48,7 +48,7 @@ func ResolveQtyScaled(in models.QtyInput, scale int, fieldName, symbol string, s
 	if qty, ok := in.ScaledValue(); ok {
 		scalePtr := &scale
 		if err := qty.CompatibleWith(models.QuantityDomainOrderBase, scalePtr, symbol, symbolID); err != nil {
-			return 0, err
+			return 0, namedField(err, fieldName)
 		}
 		if qty.Scaled() <= 0 {
 			return 0, &errors.ValidationError{Msg: fieldName + " must be positive"}
@@ -90,7 +90,7 @@ func ResolveQuoteQtyScaled(in models.QtyInput, scale int, fieldName, symbol stri
 		}
 		scalePtr := &scale
 		if err := qty.CompatibleWith(models.QuantityDomainOrderQuote, scalePtr, symbol, symbolID); err != nil {
-			return 0, err
+			return 0, namedField(err, fieldName)
 		}
 		if qty.Scaled() <= 0 {
 			return 0, &errors.ValidationError{Msg: fieldName + " must be positive"}
@@ -106,6 +106,18 @@ func ResolveQuoteQtyScaled(in models.QtyInput, scale int, fieldName, symbol stri
 		return parseOrderQtyScaled(dec, scale, fieldName)
 	}
 	return 0, &errors.ValidationError{Msg: fieldName + " is required"}
+}
+
+// namedField prefixes a refusal that does not name the field it refuses,
+// such as a typed value bound to another pair, with fieldName.
+func namedField(err error, fieldName string) error {
+	validation, ok := err.(*errors.ValidationError)
+	if !ok {
+		return err
+	}
+	named := *validation
+	named.Msg = fieldName + ": " + validation.Msg
+	return &named
 }
 
 // parseOrderQtyScaled parses a decimal order quantity for an int64 wire field.
@@ -301,7 +313,7 @@ func decimalToScaledBig(raw string, scale int, fieldName string) (*big.Int, erro
 	intPart, fracPart, _ := strings.Cut(text, ".")
 	if len(fracPart) > scale {
 		return nil, &errors.ValidationError{
-			Msg: fieldName + " supports at most " + itoa(scale) + " decimal places: " + text,
+			Msg: fieldName + tooPreciseInfix + itoa(scale) + " decimal places: " + text,
 		}
 	}
 	digits := intPart + fracPart + strings.Repeat("0", scale-len(fracPart))

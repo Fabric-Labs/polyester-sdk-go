@@ -33,14 +33,14 @@ func contractMaxRepeated(request proto.Message, name protoreflect.Name) int {
 	return int(rules.GetRepeated().GetMaxItems())
 }
 
+// validateBatchSize refuses an empty batch, and one of more than maxItems
+// items with ERROR_CODE_BATCH_TOO_LARGE.
 func validateBatchSize(operation string, lenItems, maxItems int) error {
 	if lenItems == 0 {
 		return &errors.ValidationError{Msg: operation + " requires at least one item"}
 	}
 	if lenItems > maxItems {
-		return &errors.ValidationError{
-			Msg: fmt.Sprintf("%s accepts at most %d items", operation, maxItems),
-		}
+		return refusal(orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, fmt.Sprintf("%s accepts at most %d items", operation, maxItems))
 	}
 	return nil
 }
@@ -113,7 +113,7 @@ func BatchCancelItemToProto(item models.BatchCancelItem) (*orderv1.BatchCancelIt
 		proto.OrderId = id
 	} else {
 		clientOrderID, _ := item.Key.ClientOrderID()
-		validated, err := requiredClientID(clientOrderID, "client_order_id")
+		validated, err := requiredClientOrderID(clientOrderID, "client_order_id")
 		if err != nil {
 			return nil, err
 		}
@@ -189,7 +189,7 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 		proto.Key = &orderv1.BatchReplaceOrderItem_OrderId{OrderId: id}
 	} else {
 		clientOrderID, _ := item.Key.ClientOrderID()
-		validated, err := requiredClientID(clientOrderID, "client_order_id")
+		validated, err := requiredClientOrderID(clientOrderID, "client_order_id")
 		if err != nil {
 			return nil, err
 		}
@@ -203,7 +203,7 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 		proto.NewPriceTicks = &ticks
 	}
 	if item.NewQty != nil && item.NewQty.IsSet() {
-		qty, err := ResolveQtyScaled(*item.NewQty, quantityScale, "new_qty", identity.Symbol, identity.SymbolID)
+		qty, err := orderQtyScaled(*item.NewQty, quantityScale, "new_qty", identity.Symbol, identity.SymbolID)
 		if err != nil {
 			return nil, err
 		}
@@ -214,7 +214,7 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 		return nil, err
 	}
 	proto.NewAttachedRisk = risk
-	validatedNewID, err := optionalClientID(item.NewClientOrderID, "new_client_order_id")
+	validatedNewID, err := optionalClientOrderID(item.NewClientOrderID, "new_client_order_id")
 	if err != nil {
 		return nil, err
 	}

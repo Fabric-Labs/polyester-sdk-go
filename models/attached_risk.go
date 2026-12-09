@@ -45,9 +45,10 @@ type RiskLegInput struct {
 // above it still fires; the exit fills only at or below it.
 //
 // Creates, previews and batch creates check it before sending and refuse it
-// as the server does, with a *errors.ValidationError whose Code and
-// violation name the field order.attached_risk.trailing_stop.limit_price_ticks:
-// set on a buy parent ERROR_CODE_BAD_PRICE (rule sell_unset), missing on a
+// with a *errors.ValidationError whose Code and violation name the field
+// order.attached_risk.trailing_stop.limit_price_ticks: set on a buy parent,
+// whose trailing stop sells with a market child,
+// ERROR_CODE_TRAILING_CHILD_NOT_MARKET (rule sell_unset), missing on a
 // sell parent ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT (buy_required), below
 // ActivationPrice ERROR_CODE_BAD_PRICE (buy_at_least_activation). Modify and
 // batch replace send a positive one as given: the server applies the side rule
