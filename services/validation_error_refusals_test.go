@@ -26,6 +26,25 @@ type serviceRefusal struct {
 	path, rule string
 }
 
+const (
+	noSide        = "orders.create requires side 'buy' or 'sell'"
+	noSize        = "orders.create requires exactly one of qty, max_quote_debit_scaled or quote_proceeds_scaled"
+	noOrderType   = "orders.create requires order_type 'limit' or 'market'"
+	uniqueTargets = "batch_replace_orders.unique_targets"
+)
+
+// order is a valid limit buy of 0.001 BTC-USDT at 60000, changed by edit
+// when it is not nil.
+func order(edit func(*models.CreateOrderRequest)) models.CreateOrderRequest {
+	symbol := "BTC-USDT"
+	price := models.PriceFromDecimal("60000")
+	req := models.CreateOrderRequest{Symbol: &symbol, Side: "buy", OrderType: "limit", Price: &price, Qty: models.QtyFromDecimal("0.001")}
+	if edit != nil {
+		edit(&req)
+	}
+	return req
+}
+
 // newUnreachableServices is an orders and a triggers service whose API
 // counts every request it receives in sent and answers none.
 func newUnreachableServices(t *testing.T) (*OrdersService, *TriggersService, *atomic.Int64) {
@@ -123,6 +142,44 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{NewPrice: price("1")}}, "BTC-USDT", nil, nil)
 			return err
 		}, code: validation, msg: "each batch item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", path: "items[0].key", rule: "required"},
+		// An order without a side, a size or an order type, as CreateOrder
+		// answers it; a preview and a batch create item share its checks.
+		{name: "orders.create without a side", call: func() error {
+			_, err := orders.Create(ctx, order(func(r *models.CreateOrderRequest) { r.Side = "" }), nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
+		{name: "orders.create without a size", call: func() error {
+			_, err := orders.Create(ctx, order(func(r *models.CreateOrderRequest) { r.Qty = models.QtyInput{} }), nil)
+			return err
+		}, code: validation, msg: noSize, path: "order.sizing", rule: "required"},
+		{name: "orders.create without an order type", call: func() error {
+			_, err := orders.Create(ctx, order(func(r *models.CreateOrderRequest) { r.OrderType = "" }), nil)
+			return err
+		}, code: validation, msg: noOrderType, path: "order.execution", rule: "required"},
+		{name: "orders.create order type label", call: func() error {
+			_, err := orders.Create(ctx, order(func(r *models.CreateOrderRequest) { r.OrderType = "stop" }), nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, msg: "order_type must be 'limit' or 'market'"},
+		{name: "orders.preview without a side", call: func() error {
+			_, err := orders.Preview(ctx, order(func(r *models.CreateOrderRequest) { r.Side = "" }), nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
+		{name: "orders.preview without a size", call: func() error {
+			_, err := orders.Preview(ctx, order(func(r *models.CreateOrderRequest) { r.Qty = models.QtyInput{} }), nil)
+			return err
+		}, code: validation, msg: noSize, path: "order.sizing", rule: "required"},
+		{name: "orders.preview without an order type", call: func() error {
+			_, err := orders.Preview(ctx, order(func(r *models.CreateOrderRequest) { r.OrderType = "" }), nil)
+			return err
+		}, code: validation, msg: noOrderType, path: "order.execution", rule: "required"},
+		{name: "orders.batch_create item without a side", call: func() error {
+			_, err := orders.BatchCreate(ctx, nil, []models.CreateOrderRequest{order(nil), order(func(r *models.CreateOrderRequest) { r.Side = "" })}, nil, nil, nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "items[1].side", rule: "defined"},
+		{name: "orders.batch_replace same order twice", call: func() error {
+			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: byID, NewPrice: price("1")}, {Key: byID, NewPrice: price("2")}}, "BTC-USDT", nil, nil)
+			return err
+		}, code: validation, msg: `each batch_replace item must target a different order: items[0] and items[1] both target order_id "` + codecs.FormatID(7) + `"`, rule: uniqueTargets},
 		{name: "orders.batch_create request_id", call: func() error {
 			one := uint32(1)
 			_, err := orders.BatchCreate(ctx, nil, []models.CreateOrderRequest{{SymbolID: &one, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("0.001")}}, nil, nil, str("a b"))
@@ -226,6 +283,9 @@ func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T
 	for i := range ids {
 		ids[i] = uint32(i + 1)
 	}
+	byID := models.OrderKeyByID(codecs.FormatID(7))
+	one := models.PriceFromDecimal("1")
+	sameOrder := `each batch_replace item must target a different order: items[0] and items[1] both target order_id "` + codecs.FormatID(7) + `"`
 	const unknownMsg = "Unknown symbol 'DOGE-USDT'; leave Config.SkipCatalogHydration unset and call Client.WaitForCatalogs(ctx), or pass a symbol_id where the call takes one"
 	unknownSymbol := orderv1.ErrorCode_ERROR_CODE_UNKNOWN_SYMBOL
 	requireServiceRefusals(t, sent, []serviceRefusal{
@@ -275,6 +335,41 @@ func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T
 			_, err := triggers.BatchCancel(ctx, nil, []string{codecs.FormatID(2)}, &zero, str("a b"))
 			return err
 		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "request_id", rule: "string.pattern"},
+		// CreateOrder checks the sizing before the execution; a batch
+		// replace's targets rule comes before its fields and its handler's
+		// sub-account check.
+		{name: "orders.create no size and no order type", call: func() error {
+			_, err := orders.Create(ctx, order(func(r *models.CreateOrderRequest) { r.Qty, r.OrderType = models.QtyInput{}, "" }), nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: noSize, path: "order.sizing", rule: "required"},
+		{name: "orders.create no side and no size", call: func() error {
+			_, err := orders.Create(ctx, order(func(r *models.CreateOrderRequest) { r.Side, r.Qty = "", models.QtyInput{} }), nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
+		{name: "orders.preview no size and no order type", call: func() error {
+			_, err := orders.Preview(ctx, order(func(r *models.CreateOrderRequest) { r.Qty, r.OrderType = models.QtyInput{}, "" }), nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: noSize, path: "order.sizing", rule: "required"},
+		{name: "orders.batch_replace same bad client order id twice", call: func() error {
+			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: models.OrderKeyByClientID("a b"), NewPrice: &one}, {Key: models.OrderKeyByClientID("a b"), NewPrice: &one}}, "BTC-USDT", nil, nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: `each batch_replace item must target a different order: items[0] and items[1] both target client_order_id "a b"`, rule: uniqueTargets},
+		{name: "orders.batch_replace same order twice and request_id", call: func() error {
+			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: byID, NewPrice: &one}, {Key: byID, NewPrice: &one}}, "BTC-USDT", nil, str("a b"))
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: sameOrder, rule: uniqueTargets},
+		{name: "orders.batch_replace same order twice and sub-account 0", call: func() error {
+			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: byID, NewPrice: &one}, {Key: byID, NewPrice: &one}}, "BTC-USDT", &zeroID, nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: sameOrder, rule: uniqueTargets},
+		{name: "orders.batch_replace too many items naming one order", call: func() error {
+			items := make([]models.BatchReplaceItem, codecs.MaxBatchReplaceItems+1)
+			for i := range items {
+				items[i] = models.BatchReplaceItem{Key: byID, NewPrice: &one}
+			}
+			_, err := orders.BatchReplace(ctx, nil, items, "BTC-USDT", nil, nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, msg: "batch_replace accepts at most 50 items"},
 		// The trigger ID (field 1) comes before the symbol it names.
 		{name: "triggers.resume trigger_id 0 and unknown symbol", call: func() error {
 			_, err := triggers.Resume(ctx, nil, zeroID, nil, &unknown, nil)

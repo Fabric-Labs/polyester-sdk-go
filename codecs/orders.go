@@ -124,7 +124,10 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	// The checks follow CreateOrder's, which refuses the first mistake it
 	// meets: symbol_id, side, sizing, client_order_id, fee asset, STP, the
 	// execution, ioc_only, the limit price, the peg, then attached risk. A
-	// mistake that can't be put on the wire is refused where it is met.
+	// mistake that can't be put on the wire, such as an unknown side or
+	// order type label, is refused where it is met. A missing side, size or
+	// order type is refused where CreateOrder checks the side, the sizing and
+	// the execution it leaves unset.
 	var symbolID uint32
 	if req.SymbolID != nil {
 		symbolID = *req.SymbolID
@@ -132,12 +135,15 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	if symbolID == 0 {
 		return nil, schemaError("orders.create requires a resolved non-zero symbol_id", "order.symbol_id", "required")
 	}
+	if req.Side == "" {
+		return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "orders.create requires side 'buy' or 'sell'", "order.side", "defined")
+	}
 	side, ok := orderSideToProto[strings.ToLower(req.Side)]
 	if !ok {
 		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be 'buy' or 'sell'")
 	}
 	orderType := strings.ToLower(req.OrderType)
-	if orderType != "limit" && orderType != "market" {
+	if orderType != "" && orderType != "limit" && orderType != "market" {
 		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, "order_type must be 'limit' or 'market'")
 	}
 	symbol := ""
@@ -159,7 +165,13 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 		}
 	}
 	if sizings != 1 {
-		return nil, &errors.ValidationError{Msg: "orders.create requires exactly one of qty, max_quote_debit_scaled or quote_proceeds_scaled"}
+		const msg = "orders.create requires exactly one of qty, max_quote_debit_scaled or quote_proceeds_scaled"
+		if sizings == 0 {
+			return nil, schemaError(msg, "order.sizing", "required")
+		}
+		// Several sizings can't be put on the wire: the contract's sizing is
+		// a oneof.
+		return nil, &errors.ValidationError{Msg: msg}
 	}
 	// A quote amount is read before its side rule, as CreateOrder reads
 	// it: an amount of 0 is refused with ERROR_CODE_BAD_QTY whatever the
@@ -213,6 +225,11 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement")
 		}
 		intent.SelfTradePreventionMode = mode
+	}
+	// The order type selects the execution, which carries the price, the
+	// time in force and the market settings: without it they are not read.
+	if orderType == "" {
+		return nil, schemaError("orders.create requires order_type 'limit' or 'market'", "order.execution", "required")
 	}
 
 	hasPrice := req.Price != nil && req.Price.IsSet()
