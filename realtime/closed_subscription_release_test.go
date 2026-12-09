@@ -10,7 +10,7 @@ import (
 	"time"
 	"weak"
 
-	"github.com/gorilla/websocket"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 func trackedSubscriptions(c *Client) int {
@@ -23,7 +23,7 @@ func trackedSubscriptions(c *Client) int {
 // connection open.
 func centrifugoAckServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	upgrader := websocket.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -34,7 +34,7 @@ func centrifugoAckServer(t *testing.T) *httptest.Server {
 			if _, _, err := conn.ReadMessage(); err != nil {
 				return
 			}
-			if err := conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+			if err := conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 				return
 			}
 		}

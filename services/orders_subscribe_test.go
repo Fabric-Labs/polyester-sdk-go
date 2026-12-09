@@ -14,8 +14,8 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	privatewsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/privatews/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -36,7 +36,7 @@ func TestOrdersSubscribeUsesPrivateWebSocket(t *testing.T) {
 		mu.Unlock()
 		_, _ = w.Write([]byte(`{"token":"sub"}`))
 	})
-	upgrader := websocket.Upgrader{Subprotocols: []string{"polyester.v1.proto"}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{"polyester.v1.proto"}}
 	serverDone := make(chan struct{})
 	mux.HandleFunc("/v1/ws/private", func(w http.ResponseWriter, r *http.Request) {
 		ws, err := upgrader.Upgrade(w, r, nil)
@@ -58,7 +58,7 @@ func TestOrdersSubscribeUsesPrivateWebSocket(t *testing.T) {
 		}
 		write := func(msg *privatewsv1.ServerMessage) {
 			data, _ := proto.Marshal(msg)
-			_ = ws.WriteMessage(websocket.BinaryMessage, data)
+			_ = ws.WriteMessage(wsconn.BinaryMessage, data)
 		}
 		if read().GetAuth().GetToken() != "connect" {
 			return

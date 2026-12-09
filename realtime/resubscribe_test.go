@@ -18,7 +18,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
-	"github.com/gorilla/websocket"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -43,10 +43,10 @@ type resumeServer struct {
 	api       *httptest.Server
 	ws        *httptest.Server
 	mu        sync.Mutex
-	conns     map[string][]*websocket.Conn
+	conns     map[string][]*wsconn.Conn
 	listed    atomic.Pointer[func() (int, string)]
 	token     atomic.Pointer[func(channel string) (int, string)]
-	onSubbed  atomic.Pointer[func(channel string, conn *websocket.Conn)]
+	onSubbed  atomic.Pointer[func(channel string, conn *wsconn.Conn)]
 	listCalls atomic.Int64
 	subTokens atomic.Int64
 	connToks  atomic.Int64
@@ -59,7 +59,7 @@ type resumeServer struct {
 
 func newResumeServer(t *testing.T) *resumeServer {
 	t.Helper()
-	s := &resumeServer{t: t, conns: map[string][]*websocket.Conn{}, subbed: make(chan string, 256)}
+	s := &resumeServer{t: t, conns: map[string][]*wsconn.Conn{}, subbed: make(chan string, 256)}
 	s.listSubaccounts(testResumeSub)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/rt/token", func(w http.ResponseWriter, _ *http.Request) {
@@ -85,7 +85,7 @@ func newResumeServer(t *testing.T) *resumeServer {
 	})
 	s.api = httptest.NewServer(mux)
 	t.Cleanup(s.api.Close)
-	upgrader := websocket.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
 	s.ws = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -99,7 +99,7 @@ func newResumeServer(t *testing.T) *resumeServer {
 }
 
 // serve answers connect, then subscribe, then keeps the socket open.
-func (s *resumeServer) serve(conn *websocket.Conn) {
+func (s *resumeServer) serve(conn *wsconn.Conn) {
 	channel := ""
 	for replies := uint32(1); replies <= 2; replies++ {
 		_, raw, err := conn.ReadMessage()
@@ -110,7 +110,7 @@ func (s *resumeServer) serve(conn *websocket.Conn) {
 			channel = s.channelIn(raw)
 			s.subscribe.Add(1)
 			if code := s.refuseCode.Load(); code != 0 {
-				_ = conn.WriteMessage(websocket.BinaryMessage, hardening.CentrifugoErrorReply(2, hardening.Refusal{Code: code}))
+				_ = conn.WriteMessage(wsconn.BinaryMessage, hardening.CentrifugoErrorReply(2, hardening.Refusal{Code: code}))
 				for {
 					if _, _, err := conn.ReadMessage(); err != nil {
 						return
@@ -118,7 +118,7 @@ func (s *resumeServer) serve(conn *websocket.Conn) {
 				}
 			}
 		}
-		if err := conn.WriteMessage(websocket.BinaryMessage, hardening.CentrifugoOKReply(replies)); err != nil {
+		if err := conn.WriteMessage(wsconn.BinaryMessage, hardening.CentrifugoOKReply(replies)); err != nil {
 			return
 		}
 	}
@@ -204,7 +204,7 @@ func (s *resumeServer) push(channel string, frame []byte) {
 	if len(conns) == 0 {
 		s.t.Fatalf("no connection for %s", channel)
 	}
-	if err := conns[len(conns)-1].WriteMessage(websocket.BinaryMessage, frame); err != nil {
+	if err := conns[len(conns)-1].WriteMessage(wsconn.BinaryMessage, frame); err != nil {
 		s.t.Fatal(err)
 	}
 }
@@ -536,9 +536,9 @@ func TestRepeatedStaleUnsubscribesHaveAHardLimit(t *testing.T) {
 	channel := resumeChannel(testResumeSub)
 	frame := hardening.CentrifugoUnsubscribe(channel, 2000, "server unsubscribe")
 	var unsubs atomic.Int64
-	hook := func(_ string, conn *websocket.Conn) {
+	hook := func(_ string, conn *wsconn.Conn) {
 		unsubs.Add(1)
-		_ = conn.WriteMessage(websocket.BinaryMessage, frame)
+		_ = conn.WriteMessage(wsconn.BinaryMessage, frame)
 	}
 	s.onSubbed.Store(&hook)
 	sub, err := SubscribeProto(context.Background(), s.client(), channel, identity)

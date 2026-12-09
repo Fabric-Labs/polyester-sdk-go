@@ -9,8 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
-
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/marketstream"
 )
 
@@ -19,7 +18,7 @@ import (
 func TestMarketStreamUsesTheClientsWebSocketHostAndClosesWithIt(t *testing.T) {
 	paths := make(chan string, 4)
 	auth := make(chan string, 4)
-	upgrader := websocket.Upgrader{}
+	upgrader := wsconn.Upgrader{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths <- r.URL.Path
 		auth <- r.Header.Get("Authorization")

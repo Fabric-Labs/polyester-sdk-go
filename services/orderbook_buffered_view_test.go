@@ -11,9 +11,9 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
 	ob "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -25,7 +25,7 @@ func TestSnapshotWithBufferedDeltasEmitsOneView(t *testing.T) {
 		t.Run(strconv.FormatUint(buffered, 10)+" buffered", func(t *testing.T) {
 			// Deltas 2..1+buffered follow the subscribe ack at once, while the snapshot
 			// (sequence 1) is held back, so all of them are buffered.
-			upgrader := websocket.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
+			upgrader := wsconn.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
 			done := make(chan struct{})
 			ws := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				conn, err := upgrader.Upgrade(w, r, nil)
@@ -37,7 +37,7 @@ func TestSnapshotWithBufferedDeltasEmitsOneView(t *testing.T) {
 					if _, _, err = conn.ReadMessage(); err != nil {
 						return
 					}
-					if err = conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+					if err = conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 						return
 					}
 				}
@@ -46,7 +46,7 @@ func TestSnapshotWithBufferedDeltasEmitsOneView(t *testing.T) {
 						SymbolId: 1, BookSeqStart: seq - 1, BookSeqEnd: seq,
 						Bids: []*ob.PriceLevel{{PriceTicks: 71_600_000, QtyScaled: int64(seq)}},
 					})
-					if err = conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
+					if err = conn.WriteMessage(wsconn.BinaryMessage, frame); err != nil {
 						return
 					}
 				}

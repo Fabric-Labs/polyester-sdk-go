@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
-
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/clock"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 // A server at capacity refuses the upgrade with 503 and Retry-After: the
@@ -76,7 +75,7 @@ func TestPrivateOrdersClose1013WaitsASecond(t *testing.T) {
 	expectEvent[OrderSnapshot](t, sub)
 
 	closedAt := time.Now()
-	ws.closeWith(websocket.CloseTryAgainLater)
+	ws.closeWith(wsconn.CloseTryAgainLater)
 	expectEvent[OrderStreamDisconnected](t, sub)
 	second := f.accept(t)
 	times := f.upgradeTimes()
@@ -146,11 +145,11 @@ func TestPrivateOrdersReconnectDelay(t *testing.T) {
 		code    int
 		want    time.Duration
 	}{
-		{"going away", least, nil, websocket.CloseGoingAway, least},
-		{"abnormal closure", least, nil, websocket.CloseAbnormalClosure, least},
+		{"going away", least, nil, wsconn.CloseGoingAway, least},
+		{"abnormal closure", least, nil, wsconn.CloseAbnormalClosure, least},
 		{"heartbeat timeout", least, nil, closeHeartbeatTimeout, least},
-		{"try again later", least, nil, websocket.CloseTryAgainLater, time.Second},
-		{"try again later after a longer backoff", 4 * time.Second, nil, websocket.CloseTryAgainLater, 4 * time.Second},
+		{"try again later", least, nil, wsconn.CloseTryAgainLater, time.Second},
+		{"try again later after a longer backoff", 4 * time.Second, nil, wsconn.CloseTryAgainLater, 4 * time.Second},
 		{"refused with retry after", least, refused(seconds(2)), 0, 2 * time.Second},
 		{"refused with a shorter retry after", least, refused(seconds(0.1)), 0, least},
 		{"refused with retry after 0", least, refused(seconds(0)), 0, least},

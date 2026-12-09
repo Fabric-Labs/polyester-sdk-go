@@ -10,9 +10,9 @@ import (
 
 	heatmapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/services"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -36,7 +36,7 @@ func newHeatmapPublisher(t *testing.T) *heatmapPublisher {
 }
 
 func (p *heatmapPublisher) serveWS(w http.ResponseWriter, r *http.Request) {
-	upgrader := websocket.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
@@ -45,7 +45,7 @@ func (p *heatmapPublisher) serveWS(w http.ResponseWriter, r *http.Request) {
 	if _, _, err = conn.ReadMessage(); err != nil {
 		return
 	}
-	if err = conn.WriteMessage(websocket.BinaryMessage, hardening.CentrifugoOKReply(1)); err != nil {
+	if err = conn.WriteMessage(wsconn.BinaryMessage, hardening.CentrifugoOKReply(1)); err != nil {
 		return
 	}
 	_, command, err := conn.ReadMessage()
@@ -60,7 +60,7 @@ func (p *heatmapPublisher) serveWS(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	p.subscribed = append(p.subscribed, channel)
 	p.mu.Unlock()
-	if err = conn.WriteMessage(websocket.BinaryMessage, hardening.CentrifugoOKReply(2)); err != nil {
+	if err = conn.WriteMessage(wsconn.BinaryMessage, hardening.CentrifugoOKReply(2)); err != nil {
 		return
 	}
 	if interval, ok := p.published[channel]; ok {
@@ -69,7 +69,7 @@ func (p *heatmapPublisher) serveWS(w http.ResponseWriter, r *http.Request) {
 			p.t.Error(err)
 			return
 		}
-		if err = conn.WriteMessage(websocket.BinaryMessage, hardening.CentrifugoPublication(payload)); err != nil {
+		if err = conn.WriteMessage(wsconn.BinaryMessage, hardening.CentrifugoPublication(payload)); err != nil {
 			return
 		}
 	}

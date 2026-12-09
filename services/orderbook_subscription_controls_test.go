@@ -16,10 +16,10 @@ import (
 	ob "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -33,7 +33,7 @@ func bookTicketService(t *testing.T, seq uint64, available bool, wantID ...uint3
 	stop := make(chan struct{})
 	fail := new(atomic.Bool)
 	calls := new(atomic.Int32)
-	upgrader := websocket.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
 	ws := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -48,14 +48,14 @@ func bookTicketService(t *testing.T, seq uint64, available bool, wantID ...uint3
 			if index == 1 && !strings.Contains(string(command), fmt.Sprintf(":%d:proto", id)) {
 				t.Error("subscription channel identity mismatch")
 			}
-			if err = conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+			if err = conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 				return
 			}
 		}
 		for {
 			select {
 			case data := <-sends:
-				if err = conn.WriteMessage(websocket.BinaryMessage, data); err != nil {
+				if err = conn.WriteMessage(wsconn.BinaryMessage, data); err != nil {
 					return
 				}
 			case <-stop:

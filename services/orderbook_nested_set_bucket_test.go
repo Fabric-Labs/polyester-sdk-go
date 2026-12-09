@@ -15,11 +15,11 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	ob "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/orderbook"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -43,7 +43,7 @@ func nestedBucketSubscription(t *testing.T, onView func(*orderbook.Subscription,
 // the options, and a function that publishes a frame on its channel.
 func nestedBucketStream(t *testing.T, onView func(*orderbook.Subscription, models.OrderbookData), configure func(*CreateSubscriptionOptions)) (*orderbook.Subscription, func() []int64, func([]byte)) {
 	t.Helper()
-	upgrader := websocket.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
 	done := make(chan struct{})
 	frames := make(chan []byte)
 	ws := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -56,14 +56,14 @@ func nestedBucketStream(t *testing.T, onView func(*orderbook.Subscription, model
 			if _, _, err = conn.ReadMessage(); err != nil {
 				return
 			}
-			if err = conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+			if err = conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 				return
 			}
 		}
 		for {
 			select {
 			case frame := <-frames:
-				if err = conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
+				if err = conn.WriteMessage(wsconn.BinaryMessage, frame); err != nil {
 					return
 				}
 			case <-done:

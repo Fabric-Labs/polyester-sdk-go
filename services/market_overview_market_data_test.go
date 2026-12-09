@@ -14,10 +14,10 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	overviewpb "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -159,7 +159,7 @@ func TestOverviewListExposesRequestedSparklinesAndThe24hChange(t *testing.T) {
 func TestManagedOverviewKeepsSnapshotSparklinesOnLiveUpdates(t *testing.T) {
 	live := make(chan []byte, 1)
 	ws := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		upgrader := websocket.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
+		upgrader := wsconn.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			return
@@ -169,11 +169,11 @@ func TestManagedOverviewKeepsSnapshotSparklinesOnLiveUpdates(t *testing.T) {
 			if _, _, err = conn.ReadMessage(); err != nil {
 				return
 			}
-			if err = conn.WriteMessage(websocket.BinaryMessage, hardening.CentrifugoOKReply(id)); err != nil {
+			if err = conn.WriteMessage(wsconn.BinaryMessage, hardening.CentrifugoOKReply(id)); err != nil {
 				return
 			}
 		}
-		if err = conn.WriteMessage(websocket.BinaryMessage, hardening.CentrifugoPublication(<-live)); err != nil {
+		if err = conn.WriteMessage(wsconn.BinaryMessage, hardening.CentrifugoPublication(<-live)); err != nil {
 			return
 		}
 		for {

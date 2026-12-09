@@ -9,9 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
-
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 func ticketPublication(data string) []byte {
@@ -35,7 +34,7 @@ func TestSetupPreservesPublicationOrder(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			serverErr := make(chan error, 1)
-			upgrader := websocket.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
+			upgrader := wsconn.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
 			srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				conn, err := upgrader.Upgrade(w, r, nil)
 				if err != nil {
@@ -49,14 +48,14 @@ func TestSetupPreservesPublicationOrder(t *testing.T) {
 						return
 					}
 					if frame != nil {
-						if err = conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
+						if err = conn.WriteMessage(wsconn.BinaryMessage, frame); err != nil {
 							serverErr <- err
 							return
 						}
 					}
 				}
 				for _, frame := range append(frames, ticketPublication("control")) {
-					if err = conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
+					if err = conn.WriteMessage(wsconn.BinaryMessage, frame); err != nil {
 						serverErr <- err
 						return
 					}

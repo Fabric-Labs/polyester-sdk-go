@@ -12,10 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
-
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	ms "github.com/Fabric-Labs/polyester-sdk-go/internal/sbe/marketstream"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 // testPairs knows pair 7, BTC-USDC, with base quantity scale 3.
@@ -39,7 +38,7 @@ type clientMsg struct {
 }
 
 type serverConn struct {
-	ws  *websocket.Conn
+	ws  *wsconn.Conn
 	in  chan clientMsg
 	mu  sync.Mutex
 	end chan struct{}
@@ -50,7 +49,7 @@ func (s *serverConn) send(t *testing.T, frames ...[]byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, f := range frames {
-		if err := s.ws.WriteMessage(websocket.BinaryMessage, f); err != nil {
+		if err := s.ws.WriteMessage(wsconn.BinaryMessage, f); err != nil {
 			t.Logf("server write: %v", err)
 			return
 		}
@@ -97,7 +96,7 @@ type fakeServer struct {
 
 func newFakeServer(t *testing.T) *fakeServer {
 	fs := &fakeServer{conns: make(chan *serverConn, 8), refuse: make(chan string, 8)}
-	upgrader := websocket.Upgrader{}
+	upgrader := wsconn.Upgrader{}
 	fs.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != Path {
 			http.NotFound(w, r)
@@ -607,13 +606,13 @@ func TestClientWithoutAutoReconnectAFailedWriteEndsTheStream(t *testing.T) {
 	off := false
 	c := dialTest(t, fs, func(cfg *Config) {
 		cfg.AutoReconnect = &off
-		cfg.Dialer = &websocket.Dialer{NetDialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		cfg.HTTPClient = &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			conn, err := (&net.Dialer{}).DialContext(ctx, network, addr)
 			if err != nil {
 				return nil, err
 			}
 			return failingWrites{Conn: conn, armed: armed}, nil
-		}}
+		}}}
 	})
 	sc := fs.accept(t)
 	pending := make(chan error, 1)

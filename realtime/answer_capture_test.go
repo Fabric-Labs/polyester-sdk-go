@@ -9,17 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
-
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 // upgradingServer accepts the realtime WebSocket and waits, so a private
 // subscription goes on to its token request.
 func upgradingServer(t *testing.T) string {
 	t.Helper()
-	upgrader := websocket.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
 	srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {

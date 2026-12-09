@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 // Recovery says how a channel with history answers a subscribe that asks to
@@ -75,7 +75,7 @@ func SpawnCentrifugoHistory() *CentrifugoHistory {
 		conns:      map[string]chan []byte{},
 		subscribed: make(chan string, 64),
 	}
-	h.MockWSServer = spawnWS(nil, func(conn *websocket.Conn, active, connects *atomic.Int64) {
+	h.MockWSServer = spawnWS(nil, func(conn *wsconn.Conn, active, connects *atomic.Int64) {
 		connects.Add(1)
 		active.Add(1)
 		defer active.Add(-1)
@@ -84,7 +84,7 @@ func SpawnCentrifugoHistory() *CentrifugoHistory {
 	return h
 }
 
-func (h *CentrifugoHistory) serve(conn *websocket.Conn) {
+func (h *CentrifugoHistory) serve(conn *wsconn.Conn) {
 	if h.silent.Load() {
 		for {
 			if _, _, err := conn.ReadMessage(); err != nil {
@@ -96,7 +96,7 @@ func (h *CentrifugoHistory) serve(conn *websocket.Conn) {
 	if _, _, err := conn.ReadMessage(); err != nil {
 		return
 	}
-	if err := conn.WriteMessage(websocket.BinaryMessage, CentrifugoOKReply(1)); err != nil {
+	if err := conn.WriteMessage(wsconn.BinaryMessage, CentrifugoOKReply(1)); err != nil {
 		return
 	}
 	// Subscribe: answer from the history and go live in one step, so a
@@ -112,7 +112,7 @@ func (h *CentrifugoHistory) serve(conn *websocket.Conn) {
 	if h.refuse != nil {
 		if refusal, refused := h.refuse(request.Channel); refused {
 			h.mu.Unlock()
-			_ = conn.WriteMessage(websocket.BinaryMessage, CentrifugoErrorReply(2, refusal))
+			_ = conn.WriteMessage(wsconn.BinaryMessage, CentrifugoErrorReply(2, refusal))
 			for {
 				if _, _, err := conn.ReadMessage(); err != nil {
 					return
@@ -126,7 +126,7 @@ func (h *CentrifugoHistory) serve(conn *websocket.Conn) {
 	}
 	h.conns[request.Channel] = frames
 	h.mu.Unlock()
-	if err := conn.WriteMessage(websocket.BinaryMessage, reply); err != nil {
+	if err := conn.WriteMessage(wsconn.BinaryMessage, reply); err != nil {
 		return
 	}
 	h.subscribed <- request.Channel
@@ -148,7 +148,7 @@ func (h *CentrifugoHistory) serve(conn *websocket.Conn) {
 			if frame == nil {
 				return
 			}
-			if err := conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
+			if err := conn.WriteMessage(wsconn.BinaryMessage, frame); err != nil {
 				return
 			}
 		}

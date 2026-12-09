@@ -10,7 +10,7 @@ import (
 // lost connection does, and waits for the consumer's OrderStreamDisconnected.
 func dropOrders(t *testing.T, ws *fakeWS, sub *Subscription[OrderStreamEvent]) {
 	t.Helper()
-	_ = ws.ws.UnderlyingConn().Close()
+	_ = ws.ws.Close()
 	expectEvent[OrderStreamDisconnected](t, sub)
 }
 

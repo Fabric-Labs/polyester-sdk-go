@@ -13,10 +13,10 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	overviewpb "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -31,7 +31,7 @@ func overviewTicketService(t *testing.T) (*MarketOverviewService, func([]byte), 
 	stop := make(chan struct{})
 	released := make(chan struct{})
 	conns := new(atomic.Int32)
-	upgrader := websocket.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
 	ws := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -48,7 +48,7 @@ func overviewTicketService(t *testing.T) (*MarketOverviewService, func([]byte), 
 			if _, _, err = conn.ReadMessage(); err != nil {
 				return
 			}
-			if err = conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+			if err = conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 				return
 			}
 		}
@@ -64,7 +64,7 @@ func overviewTicketService(t *testing.T) (*MarketOverviewService, func([]byte), 
 		for {
 			select {
 			case frame := <-frames:
-				frame.sent <- conn.WriteMessage(websocket.BinaryMessage, frame.data)
+				frame.sent <- conn.WriteMessage(wsconn.BinaryMessage, frame.data)
 			case <-peerClosed:
 				return
 			case <-stop:

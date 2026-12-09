@@ -7,9 +7,9 @@ toolchain go1.27.4
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.11-20260415201107-50325440f8f2.1
 	connectrpc.com/connect v1.20.0
+	github.com/coder/websocket v1.8.16
 	github.com/ethereum/go-ethereum v1.17.5
 	github.com/google/gnostic v0.7.1
-	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
 	github.com/mr-tron/base58 v1.3.0
 	golang.org/x/crypto v0.59.0
 	google.golang.org/genproto/googleapis/api v0.0.0-20260526163538-3dc84a4a5aaa
@@ -27,7 +27,6 @@ require (
 	github.com/holiman/uint256 v1.3.2 // indirect
 	github.com/supranational/blst v0.3.16 // indirect
 	go.yaml.in/yaml/v3 v3.0.4 // indirect
-	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 )

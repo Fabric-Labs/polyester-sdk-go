@@ -12,12 +12,12 @@ import (
 	"time"
 
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
-	"github.com/gorilla/websocket"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 func TestProtoSubscribeAfterClose(t *testing.T) {
 	var connects atomic.Int32
-	upgrader := websocket.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodHead {
 			w.WriteHeader(http.StatusNoContent)
@@ -34,7 +34,7 @@ func TestProtoSubscribeAfterClose(t *testing.T) {
 			if _, _, err := conn.ReadMessage(); err != nil {
 				return
 			}
-			if err := conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+			if err := conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 				return
 			}
 		}
@@ -101,7 +101,7 @@ func TestProtoSubscribeAfterClose(t *testing.T) {
 func TestProtoCloseDuringHandshake(t *testing.T) {
 	reached := make(chan struct{})
 	peerClosed := make(chan struct{})
-	upgrader := websocket.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodHead {
 			w.WriteHeader(http.StatusNoContent)

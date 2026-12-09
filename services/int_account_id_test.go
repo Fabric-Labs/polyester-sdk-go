@@ -16,8 +16,8 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	privatewsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/privatews/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -162,7 +162,7 @@ type fakeCentrifugo struct {
 func newFakeCentrifugo(t *testing.T) *fakeCentrifugo {
 	t.Helper()
 	f := &fakeCentrifugo{}
-	upgrader := websocket.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/rt/token", func(w http.ResponseWriter, _ *http.Request) {
 		f.count()
@@ -187,7 +187,7 @@ func newFakeCentrifugo(t *testing.T) *fakeCentrifugo {
 			if _, _, err := conn.ReadMessage(); err != nil {
 				return
 			}
-			if err := conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+			if err := conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 				return
 			}
 		}
@@ -355,7 +355,7 @@ func TestOrdersSubscribeAddressesTheIntegerAccount(t *testing.T) {
 	var requests int
 	var channel string
 	got := make(chan captured, 4)
-	upgrader := websocket.Upgrader{Subprotocols: []string{"polyester.v1.proto"}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{"polyester.v1.proto"}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/rt/token", func(w http.ResponseWriter, _ *http.Request) {
 		mu.Lock()

@@ -10,14 +10,13 @@ import (
 	"time"
 	"weak"
 
-	"github.com/gorilla/websocket"
-
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/marketstream"
 )
 
 func marketStreamServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	upgrader := websocket.Upgrader{}
+	upgrader := wsconn.Upgrader{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ws, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -100,7 +99,7 @@ func TestClosedMarketStreamsAreNotKeptByTheClient(t *testing.T) {
 // without AutoReconnect, has nothing left for Close and is not kept either.
 func TestAStoppedMarketStreamIsNotKeptByTheClient(t *testing.T) {
 	drop := make(chan struct{})
-	upgrader := websocket.Upgrader{}
+	upgrader := wsconn.Upgrader{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ws, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
