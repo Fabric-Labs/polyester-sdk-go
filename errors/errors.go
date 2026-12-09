@@ -1057,15 +1057,27 @@ func (e *StopAllTradingIncompleteError) Is(target error) bool { return target ==
 // QueueOverflowError indicates a realtime subscription discarded work because the
 // consumer lagged behind the publication rate. Subscriptions fail instead of
 // silently dropping updates.
-type QueueOverflowError struct{ Msg string }
+type QueueOverflowError struct {
+	Msg string
+	// Err is the failure the subscription was waiting to recover from when
+	// its buffer filled, nil for none: a snapshot refresh's refusal whose
+	// Retry-After it was waiting for, say. errors.As, errors.Is and
+	// RetryAfter reach it.
+	Err error
+}
 
 func (e *QueueOverflowError) Error() string {
-	if e.Msg != "" {
-		return e.Msg
+	msg := e.Msg
+	if msg == "" {
+		msg = "realtime subscription queue full; consumer too slow"
 	}
-	return "realtime subscription queue full; consumer too slow"
+	if e.Err != nil {
+		return msg + ": " + e.Err.Error()
+	}
+	return msg
 }
 func (e *QueueOverflowError) Is(target error) bool { return target == ErrPolyester }
+func (e *QueueOverflowError) Unwrap() error        { return e.Err }
 
 // IsRetryable reports whether the server decided the call changed nothing
 // and the same request may succeed if sent again, after RetryAfter when the

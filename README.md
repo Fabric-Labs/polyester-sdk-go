@@ -3366,7 +3366,9 @@ after 200 ms or the longer delay the failure asked for with `Retry-After`
 (such as HTTP 429 or 503), and a second failure ends the stream with it. A
 failure asking for more than 30 s ends the stream at once, with that failure
 in `Err()` and `OnError`; read its delay with `errors.RetryAfter(err)` before
-creating the stream again.
+creating the stream again. If the recovery buffer fills while the stream waits
+to retry, it ends with `*errors.QueueOverflowError` wrapping that failure, so
+`errors.RetryAfter` and `errors.As` still reach it and its delay.
 
 ### Live orders
 
