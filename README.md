@@ -919,7 +919,9 @@ the same rules, with their services' codes:
   `idempotency_key` (`payload.idempotency_key` / `string.min_len`), a missing
   `payload_signature` (`payload_signature` / `bytes.min_len`), a transfer
   without a destination (`destination` / `required`), a destination ID of 0
-  (`destination_account_id` / `fixed64.gt`), an asset ID of 0, or an empty
+  (`destination_account_id` / `fixed64.gt`), an empty smart account address
+  as its only destination (`destination_smart_account_address` /
+  `string.min_len`), an asset ID of 0, or an empty
   batch (`legs` / `repeated.min_items`). A batch leg's field is named under
   its index: `legs[0].asset_id`.
 - A mistake the API's handler refuses: an amount of 0
@@ -927,9 +929,11 @@ the same rules, with their services' codes:
   0 (`ERROR_CODE_INVALID_DESTINATION_CHAIN`) or empty address
   (`ERROR_CODE_INVALID_DESTINATION_ADDRESS`); a sub-account ID that is no
   public ID (`ERROR_CODE_INVALID_SUBACCOUNT_ID`); a transfer destination ID
-  that is no public ID (`ERROR_CODE_INVALID_DESTINATION`); a blank
-  idempotency key or a withdraw nonce of 0 (`ERROR_CODE_INVALID_REQUEST`,
-  naming no field). A batch leg's handler mistake is refused with the code
+  that is no public ID, or a blank smart account address as its only
+  destination (`ERROR_CODE_INVALID_DESTINATION`); a blank idempotency key,
+  on a create, batch create, batch read or abandon, or a withdraw nonce of 0
+  (`ERROR_CODE_INVALID_REQUEST`, naming no field). A blank or empty smart
+  account address beside a destination ID is dropped. A batch leg's handler mistake is refused with the code
   the API puts on the leg of a `refused` batch.
 - No code: a mistake the API never sees, such as an unknown withdraw action
   label, a malformed amount or nonce, two transfer destinations, a sub-account

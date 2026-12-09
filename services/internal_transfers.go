@@ -311,11 +311,12 @@ func (s *InternalTransfersService) GetBatchByKey(ctx context.Context, idempotenc
 // key is always safe: an error whose outcome is unknown
 // (errors.MutationOutcomeUnknown, such as an unavailable answer or a timeout)
 // is resolved by calling it again with the same key. An idempotencyKey outside the contract's limits (an empty one
-// included) is refused with an *errors.ValidationError before sending.
+// included), or of spaces only, is refused with an *errors.ValidationError
+// (ERROR_CODE_INVALID_REQUEST) before sending.
 func (s *InternalTransfersService) AbandonBatch(ctx context.Context, idempotencyKey string) (models.InternalTransferBatchResult, error) {
 	req := &transferv1.AbandonInternalTransferBatchRequest{IdempotencyKey: idempotencyKey}
-	if keyErr, _ := transferKeyRefusals(req, idempotencyKey); keyErr != nil {
-		return models.InternalTransferBatchResult{}, keyErr
+	if err := localrefusal.First(transferKeyRefusals(req, idempotencyKey)); err != nil {
+		return models.InternalTransferBatchResult{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().AbandonInternalTransferBatch, req, decode.InternalTransferBatchFromAbandon)
 }
@@ -335,8 +336,8 @@ func (s *InternalTransfersService) AbandonBatch(ctx context.Context, idempotency
 // sub-account the create used.
 func (s *InternalTransfersService) AbandonBatchMatching(ctx context.Context, idempotencyKey string, legs []models.InternalTransferBatchLeg) (models.InternalTransferBatchResult, error) {
 	req := &transferv1.AbandonInternalTransferBatchRequest{IdempotencyKey: idempotencyKey}
-	if keyErr, _ := transferKeyRefusals(req, idempotencyKey); keyErr != nil {
-		return models.InternalTransferBatchResult{}, keyErr
+	if err := localrefusal.First(transferKeyRefusals(req, idempotencyKey)); err != nil {
+		return models.InternalTransferBatchResult{}, err
 	}
 	wire, refused := s.batchLegs(legs)
 	if err := refused.first(); err != nil {
@@ -453,13 +454,16 @@ type transferDestination struct {
 
 // internalTransferDestination parses the one destination of a transfer, or
 // of the batch leg at item, refused as the API refuses it: none is its
-// schema's oneof rule, an ID of 0 its schema's fixed64.gt, and an ID that is
-// no public ID ERROR_CODE_INVALID_DESTINATION from its handler. Several
-// can't be put on the wire.
+// schema's oneof rule, an ID of 0 its schema's fixed64.gt, an empty address
+// alone its schema's string.min_len, and an ID that is no public ID or a
+// blank address alone ERROR_CODE_INVALID_DESTINATION from its handler.
+// Several can't be put on the wire.
 func internalTransferDestination(item string, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress *string) (transferDestination, error) {
 	// A supplied destination ID counts as given whatever it holds, and is
 	// then read strictly: a blank one is refused, not dropped in favour of
 	// another destination.
+	// A blank address is dropped beside a destination ID; alone it is sent
+	// as given.
 	hasAccount := destinationAccountID != nil
 	hasSubaccount := destinationSubaccountID != nil
 	hasAddress := destinationSmartAccountAddress != nil && strings.TrimSpace(*destinationSmartAccountAddress) != ""
@@ -471,6 +475,12 @@ func internalTransferDestination(item string, destinationAccountID, destinationS
 	}
 	const oneDestination = "create requires exactly one destination"
 	switch {
+	case destinations == 0 && destinationSmartAccountAddress != nil && *destinationSmartAccountAddress == "":
+		// The oneof is set to an empty address, which its field's schema refuses.
+		return transferDestination{}, transferSchemaRefusal(itemMsg(item, "destination_smart_account_address is required"), itemPath(item, "destination_smart_account_address"), "string.min_len")
+	case destinations == 0 && destinationSmartAccountAddress != nil:
+		// A blank address passes the schema; the handler trims it to none.
+		return transferDestination{address: *destinationSmartAccountAddress}, atItem(item, transferRefusal(&errors.ValidationError{Msg: "destination_smart_account_address is not a valid smart account address"}, transferv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION))
 	case destinations == 0:
 		return transferDestination{}, transferSchemaRefusal(itemMsg(item, oneDestination), itemPath(item, "destination"), "required")
 	case destinations > 1:
