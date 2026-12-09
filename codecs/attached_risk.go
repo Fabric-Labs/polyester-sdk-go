@@ -29,7 +29,8 @@ func RiskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string) (
 // unless the wire can't carry it (two stop legs, two distances or two
 // slippage caps, a malformed price or an unknown trigger price source) or
 // would carry it as something else: a risk with no leg is no risk on the
-// wire, and an activation price of 0 none.
+// wire, and an activation price of 0 none. Its encoder refuses a trailing
+// maximum of 0 unless the parent buys (trailingNoMaximumError).
 func riskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string, mode itemChecks) (*orderv1.RiskPolicy, error) {
 	checks := &orderChecks{mode: mode}
 	policy, err := encodeRiskPolicy(in, fieldName, symbol, checks)
@@ -75,14 +76,14 @@ func encodeRiskPolicy(in *models.AttachedRiskInput, fieldName, symbol string, ch
 	}
 	policy := &orderv1.RiskPolicy{Oco: in.OCO}
 	if in.TakeProfit != nil {
-		ticks, source, child, err := riskLegToProto(*in.TakeProfit, fieldName+".take_profit", symbol, refuse)
+		ticks, source, child, err := riskLegToProto(*in.TakeProfit, fieldName+".take_profit", symbol, refuse, checks)
 		if err != nil {
 			return nil, err
 		}
 		policy.TakeProfit = &orderv1.TakeProfitPolicy{TriggerPriceTicks: ticks, TriggerPriceSource: source, Child: child}
 	}
 	if in.StopLoss != nil {
-		ticks, source, child, err := riskLegToProto(*in.StopLoss, fieldName+".stop_loss", symbol, refuse)
+		ticks, source, child, err := riskLegToProto(*in.StopLoss, fieldName+".stop_loss", symbol, refuse, checks)
 		if err != nil {
 			return nil, err
 		}
@@ -135,18 +136,28 @@ func riskRefusal(err error, code orderv1.ErrorCode, fieldName, field string) err
 // trigger price, then its child (a limit child's price), then its trigger
 // price source. With refuse false (a batch create item) a price that is not
 // positive is sent as written, for the API to answer on the item.
-func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bool) (int64, orderv1.TriggerPriceSource, *orderv1.RiskExecution, error) {
+//
+// With checks (an order's or a modify's attached risk, not an OCO's leg) a
+// price finer than a tick is held with the violation the API answers for a
+// price off the pair's tick (holdLegGrid).
+func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bool, checks *orderChecks) (int64, orderv1.TriggerPriceSource, *orderv1.RiskExecution, error) {
 	// A leg's prices are refused with the codes the Orders API answers for
 	// them: ERROR_CODE_TRIGGER_PRICE_INVALID and ERROR_CODE_BAD_PRICE.
 	trigger, err := positiveOrSentPriceTicks(leg.TriggerPrice, fieldName+".trigger_price", symbol, refuse)
 	if err != nil {
-		return 0, 0, nil, riskRefusal(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, fieldName, "trigger_price_ticks")
+		if !holdLegGrid(checks, err, fieldName, "trigger_price_ticks") {
+			return 0, 0, nil, riskRefusal(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, fieldName, "trigger_price_ticks")
+		}
+		trigger = gridPlaceholder
 	}
 	child := &orderv1.RiskExecution{Execution: &orderv1.RiskExecution_MarketIoc{MarketIoc: &orderv1.RiskMarketIoc{}}}
 	if leg.LimitPrice != nil {
 		limit, err := positiveOrSentPriceTicks(*leg.LimitPrice, fieldName+".limit_price", symbol, refuse)
 		if err != nil {
-			return 0, 0, nil, riskRefusal(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, fieldName, "child.limit_gtc.price_ticks")
+			if !holdLegGrid(checks, err, fieldName, "child.limit_gtc.price_ticks") {
+				return 0, 0, nil, riskRefusal(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, fieldName, "child.limit_gtc.price_ticks")
+			}
+			limit = gridPlaceholder
 		}
 		child = &orderv1.RiskExecution{Execution: &orderv1.RiskExecution_LimitGtc{LimitGtc: &orderv1.RiskLimitGtc{PriceTicks: limit}}}
 	}
@@ -170,7 +181,8 @@ func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bo
 // sendReplaceItemMistakes no distance and a 10000 bps slippage cap, and with
 // sendCreateItemMistakes every one but two distances or two slippage caps,
 // which the wire can't carry, a malformed price or trigger price source, and
-// an activation price of 0, which the wire reads as none.
+// an activation price of 0, which the wire reads as none. Its maximum of 0
+// goes as none, for the item's encoder to refuse unless the parent buys.
 func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, checks *orderChecks) (*orderv1.TrailingStopPolicy, error) {
 	refuse := checks.refuses()
 	path := func(field string) string {
@@ -254,6 +266,9 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 	}
 	if in.ActivationPrice != nil && in.ActivationPrice.IsSet() {
 		ticks, err := positivePriceTicks(*in.ActivationPrice, fieldName+".activation_price", symbol)
+		if err != nil && holdLegGrid(checks, err, fieldName, "activation_price_ticks") {
+			ticks, err = gridPlaceholder, nil
+		}
 		if err != nil {
 			// A batch create item's negative one is the API's to answer on
 			// the item; 0 would go as no activation price at all.
@@ -272,11 +287,16 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 	out.TriggerPriceSource = source
 	if in.LimitPrice != nil && in.LimitPrice.IsSet() {
 		ticks, err := orderPriceTicks(*in.LimitPrice, fieldName+".limit_price", symbol)
-		if err != nil {
+		if err != nil && !holdLegGrid(checks, err, fieldName, "limit_price_ticks") {
 			return nil, err
 		}
 		switch {
+		case err != nil:
+			// Finer than a tick: held, refused after the order check.
+			out.LimitPriceTicks = gridPlaceholder
 		case !refuse:
+			// A batch create item's maximum of 0 goes as no maximum, which
+			// its encoder refuses unless the parent buys.
 			out.LimitPriceTicks = ticks
 		case ticks == 0 && onOrder:
 			// A zero maximum is no maximum on the wire. Where the parent's
@@ -297,12 +317,49 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 		default:
 			out.LimitPriceTicks = ticks
 			if out.ActivationPriceTicks > ticks {
-				checks.keep(handlerCheck(trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "buy_at_least_activation",
-					fieldName+".limit_price must be at least activation_price")))
+				refused := trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "buy_at_least_activation",
+					fieldName+".limit_price must be at least activation_price")
+				// An order's API checks it with the pair's grid, after the
+				// legs' ticks and before the quantity's step; a modify's
+				// handler, after its request's fields.
+				// A batch replace's handler, with each item's shape, before
+				// any item's grid.
+				if onOrder {
+					checks.keepGrid(refused, gridTrailingMaximum)
+				} else {
+					checks.keep(handlerCheck(refusalfault.Mark(refused, refusalfault.ErrItemShape)))
+				}
 			}
 		}
 	}
 	return out, nil
+}
+
+// holdLegGrid holds err, the refusal of the attached risk leg fieldName's
+// price field finer than a tick, as the API answers a price off the pair's
+// tick: PRICE_TICK_SIZE naming field with tick_size. On an order (create,
+// preview, batch create) it is held with the pair's grid, after the order
+// check; on a modify or batch replace, after the request's fields. It reports
+// whether err was such a refusal; with checks nil (an OCO's leg) it holds
+// nothing.
+func holdLegGrid(checks *orderChecks, err error, fieldName, field string) bool {
+	if checks == nil {
+		return false
+	}
+	path, onOrder := orderRiskPath(fieldName, field)
+	if !onOrder {
+		path = fieldName + "." + field
+	}
+	grid := gridField(err, orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, path, "tick_size")
+	if grid == nil {
+		return false
+	}
+	if onOrder {
+		checks.keepGrid(grid, gridLegPrice)
+	} else {
+		checks.keep(handlerCheck(grid))
+	}
+	return true
 }
 
 // positiveOrSentPriceTicks is positivePriceTicks, or with refuse false (a
@@ -327,6 +384,22 @@ func positivePriceTicks(in models.PriceInput, fieldName, symbol string) (int64, 
 		return 0, refusalfault.New(fieldName+" must be positive", refusalfault.ErrNotPositive)
 	}
 	return ticks, nil
+}
+
+// trailingNoMaximumError refuses a batch create item's attached trailing
+// stop whose LimitPrice of 0 was encoded as no maximum, unless the parent
+// buys. A buying parent's trailing stop sells and takes no maximum, so 0 goes
+// as unset, as on a create. A selling parent's trailing stop buys back and
+// needs one, and an item with no side may be either: the wire would carry
+// another order than the one given, so neither is the API's to answer.
+func trailingNoMaximumError(in *models.AttachedRiskInput, policy *orderv1.RiskPolicy, side orderv1.Side, fieldName string) error {
+	if side == orderv1.Side_BUY || in == nil || in.TrailingStop == nil || in.TrailingStop.LimitPrice == nil ||
+		!in.TrailingStop.LimitPrice.IsSet() || policy.GetTrailingStop().GetLimitPriceTicks() != 0 {
+		return nil
+	}
+	fieldName += ".trailing_stop"
+	return trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
+		fieldName+".limit_price of 0 would be sent as no maximum: set the maximum price the buy-back pays when the parent order sells; leave it unset when the parent order buys")
 }
 
 // validateTrailingLimitForSide applies the parent-side rule of an attached

@@ -889,7 +889,8 @@ replace item's field is named under its index: `items[1].execution`,
 `items[1].new_price_ticks`.
 A batch create, batch cancel or batch replace item's refusal that names no
 field names the item before its message: `items[1]: new_price must be a valid
-decimal string`, `items[1]: order_id must be a non-zero public ID`.
+decimal string`, `items[1]: order_id must be a non-zero public ID`,
+`items[1]: new_attached_risk.take_profit.trigger_price must be positive`.
 An order with no `Side` is refused `ERROR_CODE_INVALID_SIDE`, `order.side` /
 `defined`; with no size (none of `Qty`, `MaxQuoteDebitScaled` and
 `QuoteProceedsScaled`), `ERROR_CODE_VALIDATION_ERROR`, `order.sizing` /
@@ -929,8 +930,22 @@ batch is refused for
 too many items first, then, on `Orders.BatchReplace`, for two items targeting
 the same order, then for its symbol ID and request ID, then for being empty
 or for its items in order. A mistake that can't be put on the wire, such as a
-label the contract has no value for or a price finer than a tick, is refused
-where the SDK meets it, with its own code. A sub-account ID of 0 is checked
+label the contract has no value for, is refused where the SDK meets it, with
+its own code. A quantity finer than the pair's scale and a price finer than a
+tick, an attached leg's included, are refused as the API refuses a value off
+the pair's grid: `ERROR_CODE_QTY_STEP_SIZE` with `step_size`, or
+`ERROR_CODE_PRICE_TICK_SIZE` with `tick_size`, naming the field
+(`order.base_qty_scaled`, `order.limit_gtc.price_ticks`,
+`order.attached_risk.take_profit.trigger_price_ticks`, a modify's
+`new_price_ticks`, a batch item's `items[1].new_qty_scaled`). The API checks the
+grid after its one order check (on `Orders.Modify` and `Orders.BatchReplace`,
+after the request's fields and the sub-account), the limit price first, then
+the attached legs' prices, then the quantity, so any of those mistakes answers
+first. On `Orders.BatchReplace` any item's trailing maximum below its
+activation price, which refuses the whole request, answers before any item's
+value off the grid. An iceberg display finer than the scale keeps
+`ERROR_CODE_ICEBERG_DISPLAY_INVALID` alone, as the API answers it. A
+sub-account ID of 0 is checked
 where the API checks it, in its handler: after the request's schema and
 before the handler's own checks (on `Orders.Create` and `Orders.Preview`,
 first). Alone it is refused as before.
@@ -1070,9 +1085,12 @@ does not parse or is finer than its scale, a field the item's execution has
 no slot for (a price on a market order, a market setting or a slippage cap on
 a limit order, any execution field without an `OrderType`), an attached risk
 with no leg or a trailing stop's `ActivationPrice` of 0 (the wire would carry
-them as no risk and no activation price), a symbol name the catalog does not
-list, and a decimal quantity on an item whose `SymbolID` is 0, which has no
-scale to put it on the wire with.
+them as no risk and no activation price), a trailing stop's `LimitPrice` of 0
+unless the parent buys (the wire would carry it as no maximum, which a selling
+parent's trailing stop needs and an item with no side may; a buying parent's
+is sent with no maximum, as `Orders.Create` sends it), a symbol name the
+catalog does not list, and a decimal quantity on an item whose `SymbolID` is
+0, which has no scale to put it on the wire with.
 
 Every order path names a refusal in one field, `Code`, in one form: the one
 `errors.APIError.Code` uses, the full `orders.v1` ErrorCode name such as
@@ -1181,7 +1199,8 @@ A pair's quantity has two constraints in the spot config: `base_quantity_scale`
 They can differ: with scale 8 and step `0.000001`, `123.45678912` fits the scale
 but is off the step. `Orders.Create` and the other order calls never round. A
 quantity with more decimals than the scale is refused before sending, and one
-off the step is sent and refused by the server with `ERROR_CODE_QTY_STEP_SIZE`.
+off the step is sent and refused by the server, both with
+`ERROR_CODE_QTY_STEP_SIZE` naming the quantity's field with `step_size`.
 
 `Catalogs.FloorQuantityForSymbol(symbol, qty)` rounds `qty` (a
 `models.QtyFromDecimal` string, or a `models.QtyFromScaled` quantity such as a

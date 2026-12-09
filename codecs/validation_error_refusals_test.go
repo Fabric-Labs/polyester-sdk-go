@@ -172,7 +172,7 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		{name: "modify oco shape", got: modify(1, byID, nil, nil, nil, ocoTakeProfitOnly()),
 			code: validationError, msg: "new_attached_risk.oco" + ocoShape, path: "new_attached_risk", rule: ocoRule},
 		{name: "batch replace item oco shape", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewAttachedRisk: ocoTakeProfitOnly()}),
-			code: validationError, msg: "items[0].new_attached_risk.oco" + ocoShape, path: "items[0].new_attached_risk", rule: ocoRule},
+			code: validationError, msg: "new_attached_risk.oco" + ocoShape, path: "items[0].new_attached_risk", rule: ocoRule},
 		{name: "batch replace item alone oco shape", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{Key: byID, NewAttachedRisk: ocoTakeProfitOnly()}, 8)),
 			code: validationError, msg: "new_attached_risk.oco" + ocoShape, path: "new_attached_risk", rule: ocoRule},
 
@@ -490,8 +490,10 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 			code: validationError, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "modify request_id and symbol_id 0", got: modify(0, byID, bad, refPrice("1"), nil, nil, nil),
 			code: validationError, msg: badRequestID, path: "request_id", rule: "string.pattern"},
+		// The OCO shape is the request's message rule; a new price off the
+		// pair's tick is the handler's, after it.
 		{name: "modify new_price finer than a tick and oco shape", got: modify(1, byID, nil, refPrice("1.0000000001"), ocoTakeProfitOnly, nil, nil),
-			code: tickSize, msg: "new_price supports at most 9 decimal places: 1.0000000001"},
+			code: validationError, msg: "new_attached_risk" + ocoShape, path: "new_attached_risk", rule: ocoRule},
 		{name: "modify oco shape and leg price source label", got: modify(1, byID, nil, nil, ocoBadSource, nil, nil),
 			code: validationError, msg: "new_attached_risk" + ocoShape, path: "new_attached_risk", rule: ocoRule},
 
