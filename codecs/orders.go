@@ -145,6 +145,105 @@ const (
 	sendCreateItemMistakes
 )
 
+// orderChecks are an order encoder's checks: mode, the mistakes it refuses
+// before sending, and the refusals of those it holds until the API's one
+// order check has found no mistake with a precise code. These are the first
+// mistake of the order's shape, which the API answers with
+// ERROR_CODE_VALIDATION_ERROR, and the first mistake it checks after the
+// order check (one marked by handlerCheck), which answers last.
+type orderChecks struct {
+	mode           itemChecks
+	shape, handler error
+}
+
+// refuses reports whether the encoder refuses the mistakes the API answers
+// on a batch create item, as every encoder but a batch create item's does.
+func (c *orderChecks) refuses() bool {
+	return c.mode != sendCreateItemMistakes
+}
+
+// holdShape holds err, the refusal of a mistake of the order's shape: a
+// later refusal with a precise code answers before it.
+func (c *orderChecks) holdShape(err error) {
+	if c.shape == nil {
+		c.shape = err
+	}
+}
+
+// keep holds err when it is the refusal of a mistake the API checks after
+// the order check (marked by handlerCheck), and reports whether it was one.
+func (c *orderChecks) keep(err error) bool {
+	if !stderrors.Is(err, refusalfault.ErrHandlerCheck) {
+		return false
+	}
+	if c.handler == nil {
+		c.handler = err
+	}
+	return true
+}
+
+// settle is the refusal of an order whose checks found nothing to refuse at
+// once: the held shape refusal, else the held later one, nil for none.
+func (c *orderChecks) settle() error {
+	if c.shape != nil {
+		return c.shape
+	}
+	return c.handler
+}
+
+// answer is the refusal of an order whose checks stopped at err. Only a
+// refusal with a code the API's order check answers comes before a held shape
+// refusal. One the API answers later, such as a quantity or display finer
+// than the pair's step, and one of the SDK's own, which names no code and no
+// field, answer after a refusal already held, as when every refusal was
+// returned where it was found.
+func (c *orderChecks) answer(err error) error {
+	switch {
+	case c.shape != nil && !orderCheckRefusal(err):
+		return c.shape
+	case c.handler != nil && sdkOnlyRefusal(err):
+		return c.handler
+	}
+	return err
+}
+
+// orderCheckCodes are the codes of the API's one order check, which answers
+// an order's fields before the pair and the account are consulted.
+var orderCheckCodes = map[string]bool{}
+
+func init() {
+	for _, code := range []orderv1.ErrorCode{
+		orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR,
+		orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE,
+		orderv1.ErrorCode_ERROR_CODE_BAD_QTY,
+		orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID,
+		orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED,
+		orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE,
+		orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE,
+		orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE,
+		orderv1.ErrorCode_ERROR_CODE_BAD_PRICE,
+		orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_INVALID_PEG,
+		orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED,
+		orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT,
+		orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET,
+	} {
+		orderCheckCodes[code.String()] = true
+	}
+}
+
+// orderCheckRefusal reports whether err refuses a mistake with a code of the
+// API's order check.
+func orderCheckRefusal(err error) bool {
+	var validation *errors.ValidationError
+	return stderrors.As(err, &validation) && orderCheckCodes[validation.Code]
+}
+
 // OrderIntentToProto encodes the transport-independent OrderIntent shared by
 // single and batch create. The flat public params (order_type/tif/post_only)
 // are mapped onto the appropriate execution variant.
@@ -155,18 +254,37 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	return orderIntentToProto(req, quantityScale, quoteQuantityScale, refuseItemMistakes)
 }
 
-// orderIntentToProto is OrderIntentToProto refusing the mistakes checks
+// orderIntentToProto is OrderIntentToProto refusing the mistakes mode
 // names. With sendCreateItemMistakes it encodes a batch create item: a
 // mistake the API answers on the item is sent as written.
-func orderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuantityScale int, checks itemChecks) (*orderv1.OrderIntent, error) {
-	// The checks follow CreateOrder's, which refuses the first mistake it
-	// meets: symbol_id, side, sizing, client_order_id, fee asset, STP, the
-	// execution, ioc_only, the limit price, the peg, then attached risk. A
-	// mistake that can't be put on the wire, such as an unknown side or
-	// order type label, is refused where it is met. A missing side, size or
-	// order type is refused where CreateOrder checks the side, the sizing and
-	// the execution it leaves unset.
-	refuse := checks != sendCreateItemMistakes
+func orderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuantityScale int, mode itemChecks) (*orderv1.OrderIntent, error) {
+	checks := &orderChecks{mode: mode}
+	intent, err := encodeOrderIntent(req, quantityScale, quoteQuantityScale, checks)
+	if err != nil {
+		return nil, checks.answer(err)
+	}
+	if held := checks.settle(); held != nil {
+		return nil, held
+	}
+	return intent, nil
+}
+
+// encodeOrderIntent is orderIntentToProto's encoding, with the refusals the
+// API answers after a precise one held in checks.
+//
+// The checks follow the one order check the API applies to a create, a
+// preview and a batch create item: symbol_id, side, sizing, client_order_id,
+// fee asset, STP, the execution, ioc_only, the limit price, the peg, then
+// attached risk. A refusal with a precise code answers at once. A mistake of
+// the order's shape, which the API answers with ERROR_CODE_VALIDATION_ERROR
+// (no size, a quote size's side or attached risk, no order type, ioc_only,
+// an OCO without its legs), is held: it answers only if no precise refusal
+// follows. A mistake that can't be put on the wire, such as an unknown side
+// or order type label, is refused where it is met. A missing side, size or
+// order type is refused where the API checks the side, the sizing and the
+// execution it leaves unset.
+func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuantityScale int, checks *orderChecks) (*orderv1.OrderIntent, error) {
+	refuse := checks.refuses()
 	var symbolID uint32
 	if req.SymbolID != nil {
 		symbolID = *req.SymbolID
@@ -210,13 +328,13 @@ func orderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	}
 	if sizings > 1 || (sizings == 0 && refuse) {
 		const msg = "orders.create requires exactly one of qty, max_quote_debit_scaled or quote_proceeds_scaled"
-		if sizings == 0 {
-			// The API's order handler answers it, with its own message.
-			return nil, localrefusal.OwnSchema(&errors.ValidationError{Msg: msg}, "order.sizing", "required")
+		if sizings > 1 {
+			// Several sizings can't be put on the wire: the contract's sizing
+			// is a oneof.
+			return nil, &errors.ValidationError{Msg: msg}
 		}
-		// Several sizings can't be put on the wire: the contract's sizing is
-		// a oneof.
-		return nil, &errors.ValidationError{Msg: msg}
+		// The API's order handler answers it, with its own message.
+		checks.holdShape(localrefusal.OwnSchema(&errors.ValidationError{Msg: msg}, "order.sizing", "required"))
 	}
 	// A quote amount is read before its side rule, as CreateOrder reads
 	// it: an amount of 0 is refused with ERROR_CODE_BAD_QTY whatever the
@@ -238,7 +356,7 @@ func orderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 			}
 		}
 		if side != orderv1.Side_BUY && refuse {
-			return nil, schemaError("max_quote_debit_scaled is only valid for buy orders", "order.max_quote_debit_scaled", "buy_only")
+			checks.holdShape(schemaError("max_quote_debit_scaled is only valid for buy orders", "order.max_quote_debit_scaled", "buy_only"))
 		}
 		intent.Sizing = &orderv1.OrderIntent_MaxQuoteDebitScaled{MaxQuoteDebitScaled: budget}
 	case hasQuoteProceeds:
@@ -249,7 +367,10 @@ func orderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 			}
 		}
 		if side != orderv1.Side_SELL && refuse {
-			return nil, schemaError("quote_proceeds_scaled is only valid for sell orders", "order.quote_proceeds_scaled", "sell_only")
+			checks.holdShape(schemaError("quote_proceeds_scaled is only valid for sell orders", "order.quote_proceeds_scaled", "sell_only"))
+		}
+		if req.AttachedRisk != nil && refuse {
+			checks.holdShape(schemaError("quote_proceeds_scaled cannot carry attached_risk", "order.quote_proceeds_scaled", "no_attached_risk"))
 		}
 		intent.Sizing = &orderv1.OrderIntent_QuoteProceedsScaled{QuoteProceedsScaled: target}
 	}
@@ -272,7 +393,7 @@ func orderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 			return nil, &errors.ValidationError{Msg: "fee_asset must be quote or base"}
 		}
 		if feeAsset == orderv1.FeeAsset_BASE && side != orderv1.Side_BUY && refuse {
-			return nil, feeAssetNotAllowed("fee_asset=base is only valid for buy orders")
+			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED, "fee_asset=base is only valid for buy orders", "order.fee_asset", "sell_quote_only")
 		}
 		intent.FeeAsset = feeAsset
 	}
@@ -287,14 +408,17 @@ func orderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	// time in force and the market settings: without it they are not read.
 	// A batch item with none of them goes without an execution, for the API
 	// to answer; one with any has nowhere to put them.
-	if orderType == "" && (refuse || hasExecutionFields(req)) {
+	if orderType == "" {
 		// The API's order handler answers it, with its own message.
-		return nil, localrefusal.OwnSchema(&errors.ValidationError{Msg: "orders.create requires order_type 'limit' or 'market'"}, "order.execution", "required")
-	}
-	if orderType != "" {
-		if err := applyExecution(intent, req, orderType, side, quantityScale, symbol, refuse); err != nil {
-			return nil, err
+		noExecution := localrefusal.OwnSchema(&errors.ValidationError{Msg: "orders.create requires order_type 'limit' or 'market'"}, "order.execution", "required")
+		switch {
+		case refuse:
+			checks.holdShape(noExecution)
+		case hasExecutionFields(req):
+			return nil, noExecution
 		}
+	} else if err := applyExecution(intent, req, orderType, side, quantityScale, symbol, checks); err != nil {
+		return nil, err
 	}
 	if req.Peg != nil {
 		peg, err := orderPegToProto(*req.Peg, orderType, hasQty, req.AttachedRisk != nil, refuse)
@@ -303,7 +427,7 @@ func orderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 		}
 		intent.Peg = peg
 	}
-	risk, err := riskPolicyToProto(req.AttachedRisk, "attached_risk", symbol, checks)
+	risk, err := encodeRiskPolicy(req.AttachedRisk, "attached_risk", symbol, checks)
 	if err != nil {
 		return nil, err
 	}
@@ -345,9 +469,12 @@ func sentNotPositive(err error, in models.QtyInput, refuse bool) (int64, error) 
 // applyExecution sets the execution of orderType ("limit" or "market") on
 // intent, with its price, time in force and settings, checked as CreateOrder
 // checks them: the execution, ioc_only, the limit price, then the display
-// quantity. With refuse false, the mistakes the API answers on a batch item
-// are sent as written.
-func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, orderType string, side orderv1.Side, quantityScale int, symbol string, refuse bool) error {
+// quantity. A mistake of the order's shape (ioc_only) and one the API checks
+// after the order check (a sell's slippage cap of 10000) are held in checks.
+// When checks does not refuse them, the mistakes the API answers on a batch
+// item are sent as written.
+func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, orderType string, side orderv1.Side, quantityScale int, symbol string, checks *orderChecks) error {
+	refuse := checks.refuses()
 	hasPrice := req.Price != nil && req.Price.IsSet()
 	// A market order takes no price, whatever its value: refuse it as set
 	// before reading it. The contract has no code for this mistake.
@@ -400,7 +527,9 @@ func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, 
 			}
 			market.ClientRefPriceTicks = ticks
 		}
-		if err := applyMarketMaxSlippage(market, side, req.MaxSlippageTicks, req.MaxSlippageBps, refuse); err != nil {
+		// A sell's cap of 10000, which the API refuses after its order
+		// check, is held.
+		if err := applyMarketMaxSlippage(market, side, req.MaxSlippageTicks, req.MaxSlippageBps, refuse); err != nil && !checks.keep(err) {
 			return err
 		}
 		intent.Execution = &orderv1.OrderIntent_MarketIoc{MarketIoc: market}
@@ -445,10 +574,10 @@ func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, 
 		}
 	}
 	if refuse && req.MaxQuoteDebitScaled.IsSet() && orderType == "limit" && tif != "ioc" {
-		return schemaError("max_quote_debit_scaled is only valid for buy market or limit IOC orders", "order.max_quote_debit_scaled", "ioc_only")
+		checks.holdShape(schemaError("max_quote_debit_scaled is only valid for buy market or limit IOC orders", "order.max_quote_debit_scaled", "ioc_only"))
 	}
 	if refuse && req.QuoteProceedsScaled.IsSet() && orderType == "limit" && tif != "ioc" {
-		return schemaError("quote_proceeds_scaled is only valid for sell market or limit IOC orders", "order.quote_proceeds_scaled", "ioc_only")
+		checks.holdShape(schemaError("quote_proceeds_scaled is only valid for sell market or limit IOC orders", "order.quote_proceeds_scaled", "ioc_only"))
 	}
 	if priceRefusal != nil {
 		return priceRefusal
@@ -610,15 +739,16 @@ func applyMarketMaxSlippage(market *orderv1.MarketIoc, side orderv1.Side, ticks 
 // shape as create. Wire PreviewOrderRequest matches CreateOrderRequest:
 // optional subaccount_id plus a full OrderIntent in order.
 //
-// The API checks a preview's sub-account after its schema and before its
-// handler's own checks, so a sub-account of 0 is refused there.
+// The API checks a preview as it checks a create: the sub-account first, so
+// a sub-account of 0 is refused before the order, then the order with
+// create's checks, codes, field paths and rule IDs.
 func PreviewOrderToProto(req models.CreateOrderRequest, quantityScale, quoteQuantityScale int) (*orderv1.PreviewOrderRequest, error) {
-	sub, zero, err := writeSubaccount(req.SubAccountID)
+	sub, err := ParseOptionalSubaccountID(req.SubAccountID)
 	if err != nil {
 		return nil, err
 	}
 	intent, err := OrderIntentToProto(req, quantityScale, quoteQuantityScale)
-	if err := subaccountInPlace(err, zero); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	return &orderv1.PreviewOrderRequest{Order: intent, SubaccountId: sub}, nil

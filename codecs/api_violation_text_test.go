@@ -103,6 +103,10 @@ var handlerCheckedRules = map[string]bool{
 	"items[i].symbol_id required": true,
 	"items[i].sizing required":    true,
 	"items[i].execution required": true,
+	// An attached trailing stop without a distance: the order check's own
+	// rule (the contract's trailing_distance oneof is not required).
+	"order.attached_risk.trailing_stop.trailing_distance required":    true,
+	"items[i].attached_risk.trailing_stop.trailing_distance required": true,
 }
 
 var itemIndex = regexp.MustCompile(`\[[0-9]+\]`)

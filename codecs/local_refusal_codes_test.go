@@ -199,7 +199,8 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		}), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "attached_risk.take_profit.trigger_price supports at most 9 decimal places: 70000.0000000001"},
 		{name: "attached trailing stop without distance", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.Side, r.AttachedRisk = "sell", &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{LimitPrice: refPrice("70000")}}
-		}), code: orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, msg: "attached_risk.trailing_stop requires exactly one of distance_ticks or distance_bps"},
+		}), code: orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, msg: "attached_risk.trailing_stop requires exactly one of distance_ticks or distance_bps",
+			path: "order.attached_risk.trailing_stop.trailing_distance", rule: "required"},
 		{name: "attached trailing stop with both distances", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceTicks: refI64(1), DistanceBps: refI32(1)}}
 		}), msg: "attached_risk.trailing_stop requires exactly one of distance_ticks or distance_bps"},

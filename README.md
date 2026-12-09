@@ -908,20 +908,32 @@ first, with that mistake's own code. The API validates a request's schema
 before its handler runs and answers its first violation, message rules (CEL)
 first, then oneof rules, then fields in declaration order; its handler's
 checks follow, in the handler's order. `Orders.Create`, `Orders.Preview` and
-`Orders.BatchCreate` items follow `CreateOrder`'s handler (the API checks a
-preview with its schema, so a preview's order can differ). So a modify with
-nothing to change and a malformed client order ID key is refused `""` /
+`Orders.BatchCreate` items follow the one order check the API applies to all
+three alike, in its order: the symbol ID, side, size, client order ID, fee
+asset, STP mode, execution, limit price, peg, then the attached risk (each
+leg's trigger price, child and trigger price source; a trailing stop's
+distance, slippage cap, activation price, trigger price source and maximum
+price; then the trailing stop's side rule). A mistake with a precise code
+answers before a mistake of the order's shape, which it answers
+`ERROR_CODE_VALIDATION_ERROR`: no size, a quote size on the wrong side or
+with attached risk (`buy_only`, `sell_only`, `no_attached_risk`), no
+`OrderType`, a quote size outside IOC (`ioc_only`), an OCO without its legs
+(`oco_legs`). A mistake the API checks after the order, such as a sell's
+slippage cap of 10000, answers last. So a modify with nothing to change and
+a malformed client order ID key is refused `""` /
 `modify_order.patch_required`, one with a zero `NewPrice` and a malformed
-`NewClientOrderID` `new_price_ticks` / `int64.gt`, and an order with neither
-a size nor an `OrderType` `order.sizing` / `required`. A batch is refused for
+`NewClientOrderID` `new_price_ticks` / `int64.gt`, an order with neither a
+size nor an `OrderType` `order.sizing` / `required`, and an order with no
+size and a malformed client order ID `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. A
+batch is refused for
 too many items first, then, on `Orders.BatchReplace`, for two items targeting
 the same order, then for its symbol ID and request ID, then for being empty
 or for its items in order. A mistake that can't be put on the wire, such as a
 label the contract has no value for or a price finer than a tick, is refused
 where the SDK meets it, with its own code. A sub-account ID of 0 is checked
 where the API checks it, in its handler: after the request's schema and
-before the handler's own checks (on `Orders.Create`, first). Alone it is
-refused as before.
+before the handler's own checks (on `Orders.Create` and `Orders.Preview`,
+first). Alone it is refused as before.
 
 `Triggers.Create` and `Triggers.CreateOco` read each label the API's schema
 checks before the sub-account and the market: the trigger type, fee asset,
@@ -978,13 +990,11 @@ amount and destination).
 
 `RuleID` is advisory: branch on `Code`, then on `FieldPath`. A rule ID can
 differ between the SDK's refusal and the API's answer for the same mistake,
-and from one call to another. `Orders.Preview` shares the create checks, so
-its refusals made before sending name `CreateOrder`'s rule IDs, while the
-API answers a preview with its schema's (`int64.gt` where create says
-`positive`, `required` where create says `defined` for a missing `Side`). The
-schema checks the size and the order type before the side, so the API
-answers a preview with neither a `Side` nor a size `order.sizing`, where the
-SDK refuses it `order.side`.
+and from one call to another. `Orders.Preview` shares the create checks, and
+from API release 0.94.4 on the API answers a preview with them too: the same
+codes, field paths, rule IDs and order as a create. An older API answers a
+preview with its request schema's rule IDs (`int64.gt` where create says
+`positive`), in the schema's order.
 
 `errors.SubaccountOwnerRoleLockedError` (`AUTH_SUBACCOUNT_OWNER_ROLE_LOCKED`,
 Connect `failed_precondition` or REST 412) refuses a sub-account member call
