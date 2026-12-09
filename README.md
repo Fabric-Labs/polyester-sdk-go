@@ -989,6 +989,71 @@ Compatible values from fills/books can be passed back into writes when the
 instrument/domain matches. Transfers and trading withdraws use
 `AssetAmountInput` (not order `QtyInput`).
 
+### Rounding a quantity down to the pair's grid
+
+A pair's quantity has two constraints in the spot config: `base_quantity_scale`
+(how many decimals it may have) and `step_size` (what it must be a multiple of).
+They can differ: with scale 8 and step `0.000001`, `123.45678912` fits the scale
+but is off the step. `Orders.Create` and the other order calls never round. A
+quantity with more decimals than the scale is refused before sending, and one
+off the step is sent and refused by the server with `ERROR_CODE_QTY_STEP_SIZE`.
+
+`Catalogs.FloorQuantityForSymbol(symbol, qty)` rounds `qty` (a
+`models.QtyFromDecimal` string, or a `models.QtyFromScaled` quantity such as a
+fill's `CumQty`) down to the largest multiple of the step, in whole units of
+the scale, that is not larger than `qty`. The arithmetic is exact, on
+integers. It returns a `models.QtyScaled` bound to the pair (its scale, symbol
+and `symbol_id`), which an order on the pair takes as it is through
+`models.QtyFromScaled` and an order on another pair refuses. A `QtyScaled`
+without a scale is read in the pair's units, as `Orders.Create` reads it. It
+reads the loaded spot config only, so call `client.WaitForCatalogs` first.
+
+For example, to sell what a buy filled, less a share the bot keeps back:
+
+```go
+if err := client.WaitForCatalogs(ctx); err != nil {
+	log.Fatal(err)
+}
+doge := "DOGE-USDT"
+detail, err := client.Orders.Get(ctx, nil, models.OrderKeyByID(orderID), nil, false, false)
+if err != nil {
+	log.Fatal(err)
+}
+if detail.Order == nil {
+	log.Fatal("the buy order was not found")
+}
+filled := detail.Order.CumQty.Scaled()
+// Keep 0.5% back: the result is in whole units of the scale, but can be off
+// the step. With scale 8 and step 0.000001, 123.45678912 floors to 123.456789.
+target := models.MustQtyScaled(filled - filled/200)
+qty, err := client.Catalogs.FloorQuantityForSymbol(doge, models.QtyFromScaled(target))
+if err != nil {
+	log.Fatal(err) // less than one step, for example
+}
+_, err = client.Orders.Create(ctx, models.CreateOrderRequest{
+	Symbol: &doge, Side: "sell", OrderType: "market", Qty: models.QtyFromScaled(qty),
+}, nil)
+```
+
+The result is never larger than the input and less than one step below it,
+and a value already on the grid comes back unchanged. Flooring only fits the
+quantity to the grid: it does not check your balance, the pair's minimum order
+size or notional (`MinQtyBase`, `MinNotionalQuote` on
+`Catalogs.PairConstraintsForSymbol`), or its maximums. Those stay separate
+checks, made by the server and, before sending, by `Orders.Preview`.
+
+It returns an `*errors.ValidationError` with no `Code`, as these are checks of
+the SDK's own, naming the field it refuses, when:
+
+- the result would be zero (`qty` is smaller than one step);
+- `qty` is unset, negative, not a plain decimal string, above the int64 range,
+  or a `QtyScaled` of another pair or a quote amount;
+- the spot config is not loaded, or does not list `symbol`;
+- the pair's `base_quantity_scale` or `step_size` is missing or unusable, the
+  step is not positive, or it is not a whole number of units of the scale.
+
+A scale of 0 is valid: the step and the result are then whole numbers.
+
 ### Quote-budget orders and previews
 
 Create requests use exactly one sizing mode: base `Qty`,
