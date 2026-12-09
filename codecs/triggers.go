@@ -1132,7 +1132,7 @@ func ocoLegToProto(leg models.RiskLegInput, fieldName, symbol string) (*triggers
 			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 		}
 	}
-	ticks, source, child, err := riskLegToProto(leg, fieldName, symbol)
+	ticks, source, child, err := riskLegToProto(leg, fieldName, symbol, true)
 	if err != nil {
 		return nil, err
 	}

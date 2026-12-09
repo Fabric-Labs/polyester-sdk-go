@@ -44,7 +44,8 @@ type RiskLegInput struct {
 // both are set, and must be nil when the parent order buys. A rise that fires
 // above it still fires; the exit fills only at or below it.
 //
-// Creates, previews and batch creates check it before sending and refuse it
+// Creates and previews check it before sending (a batch create sends it, and
+// the API rejects that item with the same code) and refuse it
 // with a *errors.ValidationError whose Code and violation name the field
 // order.attached_risk.trailing_stop.limit_price_ticks: set on a buy parent,
 // whose trailing stop sells with a market child,
