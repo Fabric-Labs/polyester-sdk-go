@@ -277,7 +277,7 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "modify new price zero", err: func() error {
 			_, err := ModifyOrderToProto("BTC-USDT", 1, byID, nil, nil, refPrice("0"), nil, nil, false, nil, nil, 8)
 			return err
-		}(), code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+		}(), code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "modify behavior label", err: modify(byID, nil, refStr("amend")),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_MODIFY_BEHAVIOR, msg: "behavior must be amend_or_replace, amend_only, or replace_only"},
 		{name: "cancel key client order id too long", err: cancelKey(models.OrderKeyByClientID(strings.Repeat("a", 37))),

@@ -145,7 +145,7 @@ func TestGridRefusalsAnswerAfterTheOrderCheck(t *testing.T) {
 		{name: "batch replace item new_price past the tick and a later item's new price 0", got: encode(BatchReplaceOrdersToProto([]models.BatchReplaceItem{
 			{Key: models.OrderKeyByClientID("a"), NewPrice: refPrice("1.0000000001")},
 			{Key: models.OrderKeyByClientID("b"), NewPrice: refPrice("0")},
-		}, 1, nil, nil, 8, "BTC-USDT")), code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "new_price must be positive", path: "items[1].new_price_ticks", rule: "int64.gt"},
+		}, 1, nil, nil, 8, "BTC-USDT")), code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "new_price must be positive", path: "items[1].new_price_ticks", rule: "int64.gt"},
 	})
 }
 

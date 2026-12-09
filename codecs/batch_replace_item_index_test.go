@@ -83,14 +83,14 @@ func TestBatchReplaceItemRefusalsNameTheItemIndex(t *testing.T) {
 		{name: "new qty finer than the scale", item: models.BatchReplaceItem{Key: byID, NewQty: qty("0.000000001")},
 			code: "ERROR_CODE_QTY_STEP_SIZE", msg: "new_qty supports at most 8 decimal places: 0.000000001", path: "items[1].new_qty_scaled", rule: "step_size"},
 		{name: "order ID 0", item: models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(0)), NewPrice: price("1")},
-			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a non-zero public ID"},
+			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "order_id must be a non-zero public ID", path: "items[1].order_id", rule: "fixed64.gt"},
 		{name: "order ID not base58", item: models.BatchReplaceItem{Key: models.OrderKeyByID("0OIl"), NewPrice: price("1")},
 			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"},
 		// Refusals that name a field keep their message: the path names the item.
 		{name: "new price 0", item: models.BatchReplaceItem{Key: byID, NewPrice: price("0")},
-			code: "ERROR_CODE_VALIDATION_ERROR", msg: "new_price must be positive", path: "items[1].new_price_ticks", rule: "int64.gt"},
+			code: "ERROR_CODE_BAD_PRICE", msg: "new_price must be positive", path: "items[1].new_price_ticks", rule: "int64.gt"},
 		{name: "new qty 0", item: models.BatchReplaceItem{Key: byID, NewQty: qty("0")},
-			code: "ERROR_CODE_VALIDATION_ERROR", msg: "new_qty must be positive", path: "items[1].new_qty_scaled", rule: "int64.gt"},
+			code: "ERROR_CODE_BAD_QTY", msg: "new_qty must be positive", path: "items[1].new_qty_scaled", rule: "int64.gt"},
 		{name: "client order ID key malformed", item: models.BatchReplaceItem{Key: models.OrderKeyByClientID("a b"), NewPrice: price("1")},
 			code: "ERROR_CODE_INVALID_CLIENT_ORDER_ID", msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[1].client_order_id", rule: "string.pattern"},
 		// An attached risk refusal that names no field names the item before

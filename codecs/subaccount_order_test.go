@@ -79,7 +79,7 @@ func TestSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 		// Modify and batch replace: the schema, then the sub-account, then a
 		// handler mistake.
 		{name: "modify sub-account 0 and new_price 0", got: modify(refPrice("0"), nil),
-			code: validationError, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+			code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		// A value off the pair's grid is the modify handler's to refuse,
 		// after the sub-account.
 		{name: "modify sub-account 0 and new_price finer than a tick", got: modify(refPrice("1.0000000001"), nil),

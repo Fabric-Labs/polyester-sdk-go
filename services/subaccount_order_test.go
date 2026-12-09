@@ -35,7 +35,7 @@ func TestServiceSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 		{name: "orders.modify sub-account 0 and new_price 0", call: func() error {
 			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: byID, SubAccountID: &zeroSub, NewPrice: price("0")})
 			return err
-		}, code: validation, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "orders.create sub-account 0 and qty 0", call: func() error {
 			_, err := orders.Create(ctx, models.CreateOrderRequest{SymbolID: &one, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("0"), SubAccountID: &zeroSub}, nil)
 			return err

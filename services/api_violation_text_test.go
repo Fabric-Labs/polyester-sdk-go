@@ -31,6 +31,7 @@ var apiViolationTexts = map[string]string{
 	"client_order_id string.max_len":             "must be at most 36 characters",
 	"client_order_id string.min_len":             atLeastOneChar,
 	"client_order_id string.pattern":             idPattern,
+	"order_id fixed64.gt":                        greaterThanZero,
 	"items repeated.min_items":                   atLeastOneItem,
 	"items[i] batch_cancel_item.key_required":    "exactly one of order_id or client_order_id must be set",
 	"items[i] batch_replace_item.patch_required": "at least one patch field must be set",

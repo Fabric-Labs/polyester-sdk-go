@@ -24,6 +24,9 @@ type serviceRefusal struct {
 	code       orderv1.ErrorCode
 	msg        string
 	path, rule string
+	// scope names the request whose violation text differs from another's
+	// at path (see apiViolationText).
+	scope string
 }
 
 const (
@@ -80,7 +83,7 @@ func requireServiceRefusals(t *testing.T, sent *atomic.Int64, cases []serviceRef
 		}
 		var want []sdkerrors.FieldViolation
 		if tc.path != "" || tc.rule != "" {
-			want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: apiViolationText(t, "", tc.path, tc.rule, tc.msg)}}
+			want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: apiViolationText(t, tc.scope, tc.path, tc.rule, tc.msg)}}
 		}
 		if !reflect.DeepEqual(validation.Violations, want) {
 			t.Errorf("%s: Violations = %+v, want %+v", tc.name, validation.Violations, want)
@@ -121,11 +124,11 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "orders.modify new_price 0", call: func() error {
 			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: byID, NewPrice: price("0")})
 			return err
-		}, code: validation, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "orders.modify order_id 0", call: func() error {
 			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID(zeroID), NewPrice: price("1")})
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID", path: "order_id", rule: "fixed64.gt"},
 		{name: "orders.modify order_id not base58", call: func() error {
 			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID("0"), NewPrice: price("1")})
 			return err
@@ -254,7 +257,7 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "orders.cancel order_id 0", call: func() error {
 			_, err := orders.Cancel(ctx, nil, models.OrderKeyByID(zeroID), nil, nil, nil)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID", path: "order_id", rule: "fixed64.gt"},
 		{name: "orders.get client order id", call: func() error {
 			_, err := orders.Get(ctx, nil, models.OrderKeyByClientID(strings.Repeat("a", 37)), nil, false, false)
 			return err
@@ -303,7 +306,7 @@ func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T
 			p := models.PriceFromDecimal("1")
 			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID(zeroID), RequestID: str("a b"), NewPrice: &p})
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID", path: "order_id", rule: "fixed64.gt"},
 		{name: "orders.cancel_all request_id and over 100 symbols", call: func() error {
 			_, err := orders.CancelAllWith(ctx, nil, CancelAllParams{RequestID: str(" r1"), SymbolIDs: ids})
 			return err
@@ -359,7 +362,10 @@ func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T
 		{name: "orders.batch_replace same bad client order id twice", call: func() error {
 			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: models.OrderKeyByClientID("a b"), NewPrice: &one}, {Key: models.OrderKeyByClientID("a b"), NewPrice: &one}}, "BTC-USDT", nil, nil)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: `each batch_replace item must target a different order: items[0] and items[1] both target client_order_id "a b"`, rule: uniqueTargets},
+			// The malformed client order ID has a precise code, which
+			// answers before the targets' rule.
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -",
+			path: "items[0].client_order_id", rule: "string.pattern", scope: "batch_replace"},
 		{name: "orders.batch_replace same order twice and request_id", call: func() error {
 			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: byID, NewPrice: &one}, {Key: byID, NewPrice: &one}}, "BTC-USDT", nil, str("a b"))
 			return err

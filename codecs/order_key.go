@@ -1,9 +1,12 @@
 package codecs
 
 import (
+	stderrors "errors"
+
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"google.golang.org/protobuf/proto"
 )
@@ -12,11 +15,14 @@ import (
 // field path and rule ID of its schema's refusal, in req, the request (or the
 // batch item) the key belongs to, whose rule names the violation. An empty
 // rule ID leaves the refusal uncoded: the API answers it with no orders
-// ErrorCode. clientOrderID names the violation of a refused client order ID.
+// ErrorCode. clientOrderID names the violation of a refused client order ID,
+// and orderID the path of an order ID of 0, which the contract's fixed64.gt
+// refuses (empty where the request names no violation for it).
 type orderKeyRules struct {
 	req                      proto.Message
 	missingPath, missingRule string
 	clientOrderID            clientIDViolation
+	orderID                  string
 }
 
 // The order key rules of each request, as protovalidate names them. GetOrder
@@ -27,8 +33,9 @@ var (
 	// refuses a blank one, which the SDK sends trimmed, before the field's
 	// own rules.
 	cancelOrderKeyRules = orderKeyRules{req: &orderv1.CancelOrderRequest{}, missingRule: "cancel_order.key_required",
-		clientOrderID: blankAsMissing("", "cancel_order.key_required", schemaViolation("client_order_id"))}
-	modifyOrderKeyRules = orderKeyRules{req: &orderv1.ModifyOrderRequest{}, missingPath: "key", missingRule: "required", clientOrderID: schemaViolation("client_order_id")}
+		clientOrderID: blankAsMissing("", "cancel_order.key_required", schemaViolation("client_order_id")), orderID: "order_id"}
+	modifyOrderKeyRules = orderKeyRules{req: &orderv1.ModifyOrderRequest{}, missingPath: "key", missingRule: "required",
+		clientOrderID: schemaViolation("client_order_id"), orderID: "order_id"}
 )
 
 // batchCancelItemKeyRules are the order key rules of a batch cancel item
@@ -68,7 +75,8 @@ func blankAsMissing(path, keyRule string, field clientIDViolation) clientIDViola
 // whose request path is item (empty for the item alone).
 func batchReplaceItemKeyRules(item string) orderKeyRules {
 	req := batchItemContract(item, &orderv1.BatchReplaceOrderItem{}, &orderv1.BatchReplaceOrdersRequest{})
-	return orderKeyRules{req: req, missingPath: itemPath(item, "key"), missingRule: "required", clientOrderID: schemaViolationIn(req, itemPath(item, "client_order_id"))}
+	return orderKeyRules{req: req, missingPath: itemPath(item, "key"), missingRule: "required",
+		clientOrderID: schemaViolationIn(req, itemPath(item, "client_order_id")), orderID: itemPath(item, "order_id")}
 }
 
 // orderKeyRefusal is the refusal msg of an order key left out, with the API's
@@ -91,20 +99,27 @@ func requireOrderKey(key models.OrderKey, op string, rules orderKeyRules) error 
 // orderKeyID decodes an order key's order ID as IDToInt does. One that is no
 // valid order identifier (it decodes to 0, is not base58, is out of range or
 // is not canonical) is refused with the contract's
-// ERROR_CODE_INVALID_ORDER_ID.
-func orderKeyID(value string) (uint64, error) {
+// ERROR_CODE_INVALID_ORDER_ID. One that decodes to 0 also names the
+// violation the API's request validation reports for it where rules name its
+// path: the contract's fixed64.gt at order_id.
+func orderKeyID(value string, rules orderKeyRules) (uint64, error) {
 	id, err := IDToInt(value, "order_id")
-	if err != nil {
-		return 0, coded(err, orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID)
+	if err == nil {
+		return id, nil
 	}
-	return id, nil
+	const code = orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID
+	var validation *errors.ValidationError
+	if rules.orderID != "" && stderrors.Is(err, refusalfault.ErrZeroID) && stderrors.As(err, &validation) {
+		return 0, localrefusal.Contract(code, validation.Msg, rules.req, rules.orderID, "fixed64.gt")
+	}
+	return 0, coded(err, code)
 }
 
 // orderKeyIDs encodes key, a set order key, as its order ID or its client
 // order ID: exactly one of them is non-zero.
 func orderKeyIDs(key models.OrderKey, rules orderKeyRules) (uint64, string, error) {
 	if orderID, ok := key.OrderID(); ok {
-		id, err := orderKeyID(orderID)
+		id, err := orderKeyID(orderID, rules)
 		return id, "", err
 	}
 	clientOrderID, _ := key.ClientOrderID()
