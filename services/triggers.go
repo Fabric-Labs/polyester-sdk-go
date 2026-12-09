@@ -166,25 +166,28 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
-	// The API authorizes the sub-account before it looks up the pair: a
-	// sub-account of 0 is refused before a symbol or scale it can't resolve.
+	// The API checks the trigger's shape and its schema, then authorizes
+	// the sub-account, then looks up the pair: a mistake that needs no pair
+	// (a label, a TWAP's or POV's shape) and then a sub-account of 0 are
+	// refused before a symbol or scale the SDK can't resolve.
 	//
 	// With hydration on, the catalogs are loaded by now: an unknown symbol is
 	// refused as unknown, not for its scale. Without it the scale comes first.
+	beforeLookup := codecs.CreateTriggerRefusalBeforeLookup(triggerType, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts)
 	hydrated := s.catalogs != nil && s.catalogs.Hydration() != nil
 	var symbolID uint32
 	if hydrated {
 		if symbolID, err = resolveTradedSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
-			return models.TriggerMutationResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
+			return models.TriggerMutationResult{}, firstRefusal(beforeLookup, zeroSubAccountRefusal(sub), err)
 		}
 	}
 	scale, err := codecs.QuantityScaleForSymbol(s.catalogs, &symbol)
 	if err != nil {
-		return models.TriggerMutationResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
+		return models.TriggerMutationResult{}, firstRefusal(beforeLookup, zeroSubAccountRefusal(sub), err)
 	}
 	if !hydrated {
 		if symbolID, err = resolveTradedSymbolID(s.catalogs, &symbol, nil, "triggers.create"); err != nil {
-			return models.TriggerMutationResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
+			return models.TriggerMutationResult{}, firstRefusal(beforeLookup, zeroSubAccountRefusal(sub), err)
 		}
 	}
 	req, err := codecs.CreateTriggerToProto(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, sub, clientTriggerID, postOnly, scale, opts)
@@ -241,25 +244,28 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 	if err != nil {
 		return models.CreateOcoResult{}, err
 	}
-	// The API authorizes the sub-account before it looks up the pair: a
-	// sub-account of 0 is refused before a symbol or scale it can't resolve.
+	// The API checks the OCO's schema, then authorizes the sub-account,
+	// then looks up the pair: a label, which needs no pair, and then a
+	// sub-account of 0 are refused before a symbol or scale the SDK can't
+	// resolve.
 	//
 	// As in Create: with hydration on, an unknown symbol is refused as
 	// unknown, not for its scale.
+	beforeLookup := codecs.CreateOcoRefusalBeforeLookup(in)
 	hydrated := s.catalogs != nil && s.catalogs.Hydration() != nil
 	var symbolID uint32
 	if hydrated {
 		if symbolID, err = resolveTradedSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
-			return models.CreateOcoResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
+			return models.CreateOcoResult{}, firstRefusal(beforeLookup, zeroSubAccountRefusal(sub), err)
 		}
 	}
 	scale, err := codecs.QuantityScaleForSymbol(s.catalogs, &in.Symbol)
 	if err != nil {
-		return models.CreateOcoResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
+		return models.CreateOcoResult{}, firstRefusal(beforeLookup, zeroSubAccountRefusal(sub), err)
 	}
 	if !hydrated {
 		if symbolID, err = resolveTradedSymbolID(s.catalogs, &in.Symbol, nil, "triggers.create_oco"); err != nil {
-			return models.CreateOcoResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
+			return models.CreateOcoResult{}, firstRefusal(beforeLookup, zeroSubAccountRefusal(sub), err)
 		}
 	}
 	req, err := codecs.CreateOcoToProto(symbolID, in, sub, scale)
