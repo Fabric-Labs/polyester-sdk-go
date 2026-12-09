@@ -209,7 +209,7 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		}), code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, msg: "attached_risk.trailing_stop allows at most one of max_slippage_ticks or max_slippage_bps"},
 		{name: "attached selling trailing stop with a limit", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), LimitPrice: refPrice("70000")}}
-		}), code: orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, msg: "attached_risk.trailing_stop.limit_price must be unset when the parent order buys",
+		}), code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "attached_risk.trailing_stop.limit_price must be unset when the parent order buys",
 			path: "order.attached_risk.trailing_stop.limit_price_ticks", rule: "sell_unset"},
 		{name: "qty bound to another pair", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.Qty = models.QtyFromScaled(models.MustQtyScaled(100_000).WithSymbol("ETH-USDT"))

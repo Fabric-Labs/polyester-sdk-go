@@ -1398,7 +1398,7 @@ creates and previews (a batch create sends it, and the API rejects that
 item with the same code), and refused with a code and a
 violation on `order.attached_risk.trailing_stop.limit_price_ticks`: set on a
 buy parent, whose trailing stop sells with a market child,
-`ERROR_CODE_TRAILING_CHILD_NOT_MARKET` (`sell_unset`), missing or zero on a sell
+`ERROR_CODE_BAD_PRICE` (`sell_unset`), missing or zero on a sell
 parent `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT` (`buy_required`), below
 `ActivationPrice` `ERROR_CODE_BAD_PRICE` (`buy_at_least_activation`). Modify
 and batch replace don't know the parent's side, so they send a positive one as

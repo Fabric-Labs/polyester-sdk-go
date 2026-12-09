@@ -231,7 +231,6 @@ func init() {
 		orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID,
 		orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID,
 		orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT,
-		orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET,
 	} {
 		orderCheckCodes[code.String()] = true
 	}
