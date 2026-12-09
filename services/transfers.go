@@ -42,6 +42,13 @@ type ListTransfersParams struct {
 	// Since lists transfers at or after this time, in UTC epoch microseconds;
 	// nil sets no lower bound.
 	Since *int64
+	// Until lists transfers at or before this time, in UTC epoch
+	// microseconds; nil sets no upper bound. Both bounds are inclusive and
+	// sent as given. An Until of 0 is a bound at the epoch: the page is
+	// empty, and the API refuses a page token with it. A negative Until, or
+	// one before Since (other than 0), is refused before sending with an
+	// *errors.ValidationError.
+	Until *int64
 	// TransferCode lists only transfers with this reason, a
 	// ledger.v1.TransferCode value, the same number a row carries in
 	// models.LedgerTransfer.TransferType (for example 1000 for DEPOSIT, or
@@ -51,7 +58,8 @@ type ListTransfersParams struct {
 	TransferCode int
 	// PageToken continues from an earlier page's NextPageToken. A token is
 	// bound to the filters it was returned for: send it with the same
-	// account, TransferCode, Since and Reversed. "" reads the first page.
+	// account, TransferCode, Since, Until and Reversed. "" reads the first
+	// page.
 	PageToken string
 }
 
@@ -77,6 +85,25 @@ func (s *TransfersService) ListWith(ctx context.Context, params ListTransfersPar
 		return models.TransfersList{}, err
 	}
 	req := &ledgerrdv1.ListTransfersRequest{Limit: parsedLimit, Reversed: params.Reversed, PageToken: params.PageToken}
+	if params.Since != nil {
+		if *params.Since < 0 {
+			return models.TransfersList{}, &errors.ValidationError{Msg: "since must be non-negative (UTC epoch microseconds)"}
+		}
+		req.TsMinUs = uint64(*params.Since)
+	}
+	if params.Until != nil {
+		if *params.Until < 0 {
+			return models.TransfersList{}, &errors.ValidationError{Msg: "until must be non-negative (UTC epoch microseconds)"}
+		}
+		until := uint64(*params.Until)
+		req.TsMaxUs = &until
+	}
+	// The request's message rule, which the API checks before its fields
+	// (the limit included): an upper bound other than 0 is at or after the
+	// lower bound.
+	if req.TsMaxUs != nil && *req.TsMaxUs != 0 && *req.TsMaxUs < req.TsMinUs {
+		return models.TransfersList{}, timestampRangeRefusal()
+	}
 	if err := codecs.CheckPageLimit(req); err != nil {
 		return models.TransfersList{}, err
 	}
@@ -93,13 +120,16 @@ func (s *TransfersService) ListWith(ctx context.Context, params ListTransfersPar
 	} else if parsed != nil {
 		req.SubaccountId = parsed
 	}
-	if params.Since != nil {
-		if *params.Since < 0 {
-			return models.TransfersList{}, &errors.ValidationError{Msg: "since must be non-negative (UTC epoch microseconds)"}
-		}
-		req.TsMinUs = uint64(*params.Since)
-	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().ListTransfers, req, decode.TransfersListFromProto)
+}
+
+// timestampRangeRefusal is the refusal of an Until before Since: the
+// request's message rule list_transfers.timestamp_range_valid, which names no
+// field. The API answers it with no ledger ErrorCode, so it carries none.
+func timestampRangeRefusal() error {
+	const msg = "until must not be before since"
+	violations := []errors.FieldViolation{{FieldPath: "", RuleID: "list_transfers.timestamp_range_valid", Message: msg}}
+	return &errors.ValidationError{Msg: msg, Metadata: errors.ViolationMetadata(violations), Violations: violations}
 }
 
 func (s *TransfersService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.LedgerTransfer]], error) {
