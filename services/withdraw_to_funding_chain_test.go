@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/hex"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -48,25 +49,54 @@ func TestWalletToFundingWithAChainIsRefusedAndSendsNothing(t *testing.T) {
 	})
 }
 
-// A wallet withdraw to funding without a destination_chain_id is sent as
-// before: the payload the caller signed, unchanged.
-func TestWalletToFundingWithoutAChainIsSentUnchanged(t *testing.T) {
-	factory, requests := requestCaptureFactory(t)
-	deadline := uint64(1_800_000_000)
-	want, err := codecs.TradingWithdrawPayloadToProto("to_funding", 7, requestBuilderAmount(), "local", 0, &deadline, "42", "", 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sub := codecs.FormatID(43)
-	if _, err := NewWithdrawService(factory, nil).CreateWalletTradingWithdraw(context.Background(), "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0xlocal", nil, &sub, 0, &deadline, "42", "", 0); err != nil {
-		t.Fatal(err)
-	}
-	req := capturedRequest(t, requests).(*withdrawv1.CreateWalletTradingWithdrawRequest)
-	if !proto.Equal(req.Payload, want) || req.Payload.GetDestinationChainId() != 0 || req.Payload.GetAction() != withdrawv1.TradingWithdrawAction_TO_FUNDING {
-		t.Fatalf("payload = %v, want %v", req.Payload, want)
-	}
-	if req.SubaccountId != 43 || string(req.PayloadSignature) != "local" {
-		t.Fatalf("request = %v", req)
+// A withdraw to funding without a destination_chain_id is sent as before:
+// the payload's deterministic bytes, which the signature covers, are pinned
+// here, through the wallet call and the API-key call alike.
+func TestToFundingWithoutAChainIsSentByteForByte(t *testing.T) {
+	deadline := uint64(4_000_000_000)
+	const wallet = "0x0000000000000000000000000000000000000001"
+	for _, tc := range []struct {
+		name, action, amount, key, nonce, address string
+		amountScale                               int
+		golden                                    string
+	}{
+		{"plain", "to_funding", "1", "k", "42", "", 0,
+			"08011007220911000064a7b3b6e00d2880d0acf30e3209112a0000000000000042016b"},
+		{"action written TO-FUNDING, uint128 nonce, an address", "TO-FUNDING", "123.456", "idem-key-1", "340282366920938463463374607431768211455", "0xabc", 0,
+			"080110072212090600000000000000110000a0eee6d14bb12880d0acf30e321209ffffffffffffffff11ffffffffffffffff3a053078616263420a6964656d2d6b65792d31"},
+		{"an amount scale with a decimal amount", "to_funding", "5", "key", "7", "", 6,
+			"080110072209110000f444829163452880d0acf30e320911070000000000000042036b6579"},
+	} {
+		for _, path := range []string{"wallet", "api key"} {
+			factory, requests := requestCaptureFactory(t)
+			withdraws := NewWithdrawService(factory, nil)
+			amount := models.AssetAmountFromDecimal(tc.amount)
+			var err error
+			if path == "wallet" {
+				_, err = withdraws.CreateWalletTradingWithdraw(context.Background(), tc.action, 7, amount, tc.key, []byte("signature"), wallet, nil, nil, 0, &deadline, tc.nonce, tc.address, tc.amountScale)
+			} else if tc.action == "to_funding" {
+				_, err = withdraws.CreateToFunding(context.Background(), 7, amount, []byte("signature"), tc.key, tc.nonce, &deadline, nil, nil, tc.address, tc.amountScale)
+			} else {
+				continue
+			}
+			if err != nil {
+				t.Fatalf("%s, %s: %v", tc.name, path, err)
+			}
+			var payload *withdrawv1.TradingWithdrawIntentPayload
+			switch req := capturedRequest(t, requests).(type) {
+			case *withdrawv1.CreateWalletTradingWithdrawRequest:
+				payload = req.GetPayload()
+			case *withdrawv1.CreateTradingWithdrawRequest:
+				payload = req.GetPayload()
+			}
+			got, err := (proto.MarshalOptions{Deterministic: true}).Marshal(payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if hex.EncodeToString(got) != tc.golden {
+				t.Fatalf("%s, %s: payload bytes %x, want %s", tc.name, path, got, tc.golden)
+			}
+		}
 	}
 }
 
@@ -94,7 +124,7 @@ func TestRestoredToFundingWithAChainIsRefusedInTheAPIsOrder(t *testing.T) {
 	}
 	const (
 		chainCode = "ERROR_CODE_INVALID_DESTINATION_CHAIN"
-		chainMsg  = "prepared funding withdraw has destination_chain_id"
+		chainMsg  = "destination_chain_id must be omitted for trading to funding withdrawals"
 	)
 	_, sent := newUnreachableFactory(t)
 	requireCodedRefusals(t, sent, []codedRefusal{

@@ -235,7 +235,7 @@ func TestWalletWithdrawStillRoutesScope(t *testing.T) {
 	} {
 		factory, requests := requestCaptureFactory(t)
 		deadline := uint64(1_800_000_000)
-		_, err := NewWithdrawService(factory, &defaultSub).CreateWalletTradingWithdraw(context.Background(), "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0xlocal", test.account, test.sub, 0, &deadline, "42", "", 0)
+		_, err := NewWithdrawService(factory, &defaultSub).CreateWalletTradingWithdraw(context.Background(), "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0x0000000000000000000000000000000000000001", test.account, test.sub, 0, &deadline, "42", "", 0)
 		if err != nil {
 			t.Fatal(err)
 		}

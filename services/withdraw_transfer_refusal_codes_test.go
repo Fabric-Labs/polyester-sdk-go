@@ -215,7 +215,7 @@ func TestWithdrawRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "restored nonce missing", call: prepared(func(r *chainwithdrawv1.CreateTradingWithdrawRequest) { r.Payload.Nonce = nil }),
 			code: invalidRequest, msg: sealGroup, path: "payload.nonce", rule: "required"},
 		{name: "restored funding with a chain", call: prepared(func(r *chainwithdrawv1.CreateTradingWithdrawRequest) { r.Payload.DestinationChainId = 5 }),
-			code: "ERROR_CODE_INVALID_DESTINATION_CHAIN", msg: "prepared funding withdraw has destination_chain_id"},
+			code: "ERROR_CODE_INVALID_DESTINATION_CHAIN", msg: "destination_chain_id must be omitted for trading to funding withdrawals"},
 		{name: "restored without a signature, asset 0", call: prepared(func(r *chainwithdrawv1.CreateTradingWithdrawRequest) { r.PayloadSignature, r.Payload.AssetId = nil, 0 }),
 			code: invalidRequest, msg: assetGroup, path: "payload.asset_id", rule: "uint32.gt"},
 		{name: "restored nonce 0, deadline_ts_sec 0", call: prepared(func(r *chainwithdrawv1.CreateTradingWithdrawRequest) {
