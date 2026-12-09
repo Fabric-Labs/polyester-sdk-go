@@ -17,6 +17,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/callbackmark"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/useragent"
 )
@@ -799,6 +800,9 @@ type SnapshotThenStream[TSnapshot any, TPublication any] struct {
 	gapRefreshDone chan struct{}
 	// stopped closes when the stream is disposed: stopped or failed closed.
 	stopped chan struct{}
+	// after starts the wait before a refresh's retry: time.After when nil,
+	// which tests replace.
+	after func(time.Duration) <-chan time.Time
 }
 
 // SnapshotThenStreamConfig configures snapshot-then-stream behavior.
@@ -974,7 +978,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 // cancels); otherwise the failed refresh's error.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshUntilApplied(ctx, callerCtx context.Context) error {
 	for {
-		applied, err := s.refresh(ctx, false)
+		applied, err := s.refresh(ctx, nil)
 		if err != nil || applied {
 			return err
 		}
@@ -1423,11 +1427,11 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx contex
 // refresh that stopped, or that a newer one superseded, such as a gap's,
 // applies none and returns no error.
 //
-// A failed fetch on a refresh's last attempt, final, fails the stream closed
-// while the refresh still holds the refresh lock, so no queued refresh
-// applies a snapshot in between; one refused because a client closed stops
-// the stream instead.
-func (s *SnapshotThenStream[TSnapshot, TPublication]) refresh(ctx context.Context, final bool) (bool, error) {
+// A failed fetch that final reports as the refresh's last attempt (nil:
+// none is) fails the stream closed while the refresh still holds the refresh
+// lock, so no queued refresh applies a snapshot in between; one refused
+// because a client closed stops the stream instead.
+func (s *SnapshotThenStream[TSnapshot, TPublication]) refresh(ctx context.Context, final func(err error) bool) (bool, error) {
 	select {
 	case s.refreshSem <- struct{}{}:
 	case <-s.stopped:
@@ -1453,7 +1457,7 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) refresh(ctx context.Contex
 	s.runCallback(func() { snapshot, err = callSnapshotFetch(ctx, s.fetchSnapshot) })
 	if err != nil {
 		switch {
-		case !final:
+		case final == nil || !final(err):
 			s.setErr(err)
 		case errors.Is(err, sdkerrors.ErrClientClosed) || errors.Is(err, ErrClientClosed):
 			s.Stop()
@@ -1516,7 +1520,11 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) applyDrainedPublications(i
 }
 
 // RequestSnapshotRefresh coalesces sequence-gap refresh requests into one
-// bounded single-flight worker. A failed retry fails the stream closed.
+// bounded single-flight worker. A refresh whose fetch fails is tried once
+// more, after 200 ms or the longer delay the failure asked for with
+// Retry-After (errors.RetryAfter); a failed retry fails the stream closed.
+// A failure asking for more than 30 s fails it closed at once, with that
+// failure, so Err and OnError carry the delay.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) RequestSnapshotRefresh(ctx context.Context) {
 	s.mu.Lock()
 	if s.disposed {
@@ -1549,17 +1557,48 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) RequestSnapshotRefresh(ctx
 	}()
 }
 
-// refreshSnapshotWithRetry performs one bounded retry then fail-closes.
+const (
+	// refreshRetryBackoff is the least a failed refresh waits before its retry.
+	refreshRetryBackoff = 200 * time.Millisecond
+	// refreshRetryMaxWait is the longest a failed refresh waits, for the
+	// Retry-After its failure asked for, before its retry.
+	refreshRetryMaxWait = 30 * time.Second
+)
+
+// refreshRetryWait is how long a refresh that failed with err waits before
+// its retry: refreshRetryBackoff, or longer when the answer behind err asked
+// for more with Retry-After (errors.RetryAfter). Past refreshRetryMaxWait
+// the refresh does not wait: it fails the stream closed with err.
+func refreshRetryWait(err error) time.Duration {
+	return retrywait.Delay(err, refreshRetryBackoff)
+}
+
+// refreshSnapshotWithRetry refreshes the snapshot, and when its fetch fails,
+// once more after refreshRetryWait; a second failure fails the stream
+// closed. A failure asking for longer than refreshRetryMaxWait fails it
+// closed at once, with that failure, which carries the delay.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) refreshSnapshotWithRetry(ctx context.Context) error {
-	if _, err := s.refresh(ctx, false); err == nil {
+	tooLong := func(err error) bool { return refreshRetryWait(err) > refreshRetryMaxWait }
+	_, err := s.refresh(ctx, tooLong)
+	if err == nil {
 		return nil
+	}
+	if tooLong(err) {
+		return err
+	}
+	after := s.after
+	if after == nil {
+		after = time.After
 	}
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-time.After(200 * time.Millisecond):
+	case <-s.stopped:
+		// A stopped stream refreshes no more, as the retry would find.
+		return nil
+	case <-after(refreshRetryWait(err)):
 	}
-	_, err := s.refresh(ctx, true)
+	_, err = s.refresh(ctx, func(error) bool { return true })
 	return err
 }
 
