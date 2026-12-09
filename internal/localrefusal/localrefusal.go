@@ -5,10 +5,12 @@
 package localrefusal
 
 import (
+	stderrors "errors"
 	"unicode/utf8"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 )
 
 // Field is a refusal with code that names the field to fix: its ConnectRPC
@@ -36,17 +38,11 @@ func Schema(err error, path, ruleID string) error {
 	return Field(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, validation.Msg, path, ruleID)
 }
 
-// IsZeroID reports whether err is the refusal of a public ID labelled label
-// that decodes to 0 (codecs.IDToInt).
-func IsZeroID(err error, label string) bool {
-	validation, ok := err.(*errors.ValidationError)
-	return ok && validation.Code == "" && validation.Msg == label+" must be a non-zero public ID"
-}
-
-// ZeroID gives the refusal of a public ID that decodes to 0 the API's schema
-// refusal of that ID, as Schema does. Any other error is returned as it is.
-func ZeroID(err error, label, path, ruleID string) error {
-	if !IsZeroID(err, label) {
+// ZeroID gives the refusal of a public ID that decodes to 0
+// (refusalfault.ErrZeroID) the API's schema refusal of that ID, as Schema does.
+// Any other error is returned as it is.
+func ZeroID(err error, path, ruleID string) error {
+	if !stderrors.Is(err, refusalfault.ErrZeroID) {
 		return err
 	}
 	return Schema(err, path, ruleID)
@@ -82,4 +78,68 @@ func RequestIDRule(value string) string {
 // request_id and RequestIDRule(value). Any other error is returned as it is.
 func RequestID(err error, value string) error {
 	return Schema(err, "request_id", RequestIDRule(value))
+}
+
+// Order picks the one refusal a request with several mistakes gets, as the
+// API answers it. A refusal with a specific contract code wins over any
+// ERROR_CODE_VALIDATION_ERROR refusal, and among those the first the API
+// lists wins: its message rules (CEL), then its oneof rules, then its fields
+// in declaration order. Run the checks with the schema refusals in that
+// order, pass a refusal the request can go on from to Check, and one it
+// can't go on from to Fail.
+type Order struct {
+	schema error
+}
+
+// Check keeps err if it is a schema refusal (ERROR_CODE_VALIDATION_ERROR) and
+// none is kept yet, and returns nil: the checks go on, as a later mistake may
+// carry a specific code. Any other err is what Fail returns for it; nil
+// returns nil.
+func (o *Order) Check(err error) error {
+	if err == nil || o.keep(err) {
+		return nil
+	}
+	return o.Fail(err)
+}
+
+// Refuse keeps the schema refusal msg, naming path and ruleID, as Check
+// does: the checks go on.
+func (o *Order) Refuse(msg, path, ruleID string) {
+	o.keep(Schema(&errors.ValidationError{Msg: msg}, path, ruleID))
+}
+
+// Fail ends the checks at err, a refusal the request can't go on from. It
+// returns err when it carries a specific code, and otherwise the schema
+// refusal kept: err itself when it is the first, or one found earlier. A
+// refusal with no code is returned only when no schema refusal was found.
+func (o *Order) Fail(err error) error {
+	o.keep(err)
+	var validation *errors.ValidationError
+	if stderrors.As(err, &validation) && validation.Code != "" && validation.Code != validationErrorCode {
+		return err
+	}
+	if o.schema != nil {
+		return o.schema
+	}
+	return err
+}
+
+// Err is the schema refusal kept, or nil when the checks found none.
+func (o *Order) Err() error {
+	return o.schema
+}
+
+var validationErrorCode = orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR.String()
+
+// keep keeps err as the schema refusal when it is one and none is kept yet.
+// It reports whether err is a schema refusal.
+func (o *Order) keep(err error) bool {
+	var validation *errors.ValidationError
+	if !stderrors.As(err, &validation) || validation.Code != validationErrorCode {
+		return false
+	}
+	if o.schema == nil {
+		o.schema = err
+	}
+	return true
 }

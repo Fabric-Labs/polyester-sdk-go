@@ -212,3 +212,65 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		}, msg: "limit 1001 exceeds 1000"},
 	})
 }
+
+// A call with two mistakes gets the refusal the API would answer: one with a
+// specific contract code wins over ERROR_CODE_VALIDATION_ERROR, whichever
+// the SDK reaches first, and nothing is sent.
+func TestServiceTwoMistakeRefusalsCarryTheSpecificCode(t *testing.T) {
+	orders, triggers, sent := newUnreachableServices(t)
+	ctx := context.Background()
+	zeroID := codecs.FormatID(0)
+	unknown := "DOGE-USDT"
+	str := func(v string) *string { return &v }
+	ids := make([]uint32, 101)
+	for i := range ids {
+		ids[i] = uint32(i + 1)
+	}
+	const unknownMsg = "Unknown symbol 'DOGE-USDT'; leave Config.SkipCatalogHydration unset and call Client.WaitForCatalogs(ctx), or pass a symbol_id where the call takes one"
+	unknownSymbol := orderv1.ErrorCode_ERROR_CODE_UNKNOWN_SYMBOL
+	requireServiceRefusals(t, sent, []serviceRefusal{
+		{name: "orders.cancel without a key and unknown symbol", call: func() error {
+			_, err := orders.Cancel(ctx, nil, models.OrderKey{}, &unknown, nil, nil)
+			return err
+		}, code: unknownSymbol, msg: unknownMsg},
+		{name: "orders.modify order_id 0 and request_id", call: func() error {
+			p := models.PriceFromDecimal("1")
+			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID(zeroID), RequestID: str("a b"), NewPrice: &p})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID"},
+		{name: "orders.cancel_all request_id and over 100 symbols", call: func() error {
+			_, err := orders.CancelAllWith(ctx, nil, CancelAllParams{RequestID: str(" r1"), SymbolIDs: ids})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, msg: "orders.cancel_all accepts at most 100 symbol_ids", path: "symbol_ids", rule: "repeated.max_items"},
+		{name: "orders.cancel_all request_id and unknown symbol", call: func() error {
+			_, err := orders.CancelAllWith(ctx, nil, CancelAllParams{RequestID: str(" r1"), Symbol: &unknown})
+			return err
+		}, code: unknownSymbol, msg: unknownMsg},
+		{name: "orders.cancel_all request_id and side", call: func() error {
+			_, err := orders.CancelAllWith(ctx, nil, CancelAllParams{RequestID: str(" r1"), Side: str("both")})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be buy or sell"},
+		{name: "orders.cancel_all_after timeout and request_id", call: func() error {
+			_, err := orders.CancelAllAfterWith(ctx, nil, CancelAllAfterParams{TimeoutSec: 5, RequestID: str("a b")})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_CANCEL_ALL_AFTER_TIMEOUT_INVALID, msg: "cancel_all_after timeout_sec must be 0 or between 10 and 120; received 5", path: "timeout_sec", rule: "cancel_all_after.timeout_range"},
+		{name: "orders.cancel_all_after request_id and side, with a market", call: func() error {
+			_, err := orders.CancelAllAfterWith(ctx, nil, CancelAllAfterParams{TimeoutSec: 30, RequestID: str("a b"), Symbol: str("BTC-USDT"), Side: str("both")})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be buy or sell"},
+		{name: "triggers.cancel_all request_id and over 100 symbols", call: func() error {
+			_, err := triggers.CancelAll(ctx, nil, CancelAllTriggersParams{RequestID: str(""), SymbolIDs: ids})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, msg: "triggers.cancel_all accepts at most 100 symbol_ids", path: "symbol_ids", rule: "repeated.max_items"},
+		{name: "triggers.cancel_all request_id and trigger type", call: func() error {
+			_, err := triggers.CancelAll(ctx, nil, CancelAllTriggersParams{RequestID: str(""), TriggerTypes: []string{"iceberg"}})
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, msg: `trigger_type "iceberg" must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov`},
+		// A refusal with no code never hides a schema refusal: an unknown
+		// symbol is uncoded on resume.
+		{name: "triggers.resume trigger_id 0 and unknown symbol", call: func() error {
+			_, err := triggers.Resume(ctx, nil, zeroID, nil, &unknown, nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "trigger_id must be a non-zero public ID", path: "trigger_id", rule: "fixed64.gt"},
+	})
+}

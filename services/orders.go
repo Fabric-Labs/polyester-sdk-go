@@ -382,18 +382,24 @@ func (s *OrdersService) Cancel(ctx context.Context, account AccountScope, key mo
 	if symbolID != nil && *symbolID == 0 {
 		return models.OrderMutationResult{}, &sdkerrors.ValidationError{Msg: "symbol_id must be non-zero when explicitly supplied"}
 	}
+	// A key left out is a schema refusal: a symbol the catalogs don't
+	// list (ERROR_CODE_UNKNOWN_SYMBOL) wins over it.
+	var refused localrefusal.Order
 	req := &orderv1.CancelOrderRequest{}
-	if err := codecs.ApplyOrderKeyToCancel(req, key); err != nil {
+	if err := refused.Check(codecs.ApplyOrderKeyToCancel(req, key)); err != nil {
 		return models.OrderMutationResult{}, err
 	}
 	if symbol != nil || symbolID != nil {
 		id, err := s.resolveSelectors(ctx, symbol, symbolID, "cancel")
 		if err != nil {
-			return models.OrderMutationResult{}, err
+			return models.OrderMutationResult{}, refused.Fail(err)
 		}
 		req.SymbolId = id
 	}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
+		return models.OrderMutationResult{}, refused.Fail(err)
+	}
+	if err := refused.Err(); err != nil {
 		return models.OrderMutationResult{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().CancelOrder, req, decode.OrderMutationFromCancel)
@@ -539,14 +545,21 @@ func (s *OrdersService) CancelAll(ctx context.Context, account AccountScope, sub
 // Symbol or Symbols entry (leave them unset to match every pair), more than
 // one of Symbol, Symbols and SymbolIDs, a RequestID that is not 1 to 64
 // characters of [A-Za-z0-9._:/-] exactly as given, a Side that is not buy or
-// sell, and a SubAccountID that is no account ID.
+// sell, and a SubAccountID that is no account ID. A RequestID refusal given
+// with symbol names is returned once they are resolved, so that a symbol the
+// catalogs don't list or more than 100 pairs is refused with its own code
+// instead; it is returned at once if the catalogs fail to load.
 func (s *OrdersService) CancelAllWith(ctx context.Context, account AccountScope, params CancelAllParams) (models.CancelAllOrdersResult, error) {
-	if err := checkCancelAllOrders(params); err != nil {
+	// A malformed request ID is a schema refusal: it is kept while the
+	// pairs, which may carry a specific code (ERROR_CODE_UNKNOWN_SYMBOL,
+	// ERROR_CODE_CANCEL_SCOPE_TOO_LARGE), are checked.
+	var refused localrefusal.Order
+	if err := refused.Check(checkCancelAllOrders(params)); err != nil {
 		return models.CancelAllOrdersResult{}, err
 	}
 	sub, err := s.scoped.ResolveSubAccountID(params.SubAccountID, account)
 	if err != nil {
-		return models.CancelAllOrdersResult{}, err
+		return models.CancelAllOrdersResult{}, refused.Fail(err)
 	}
 	if namesSymbol(params.Symbol, params.Symbols...) {
 		// The inputs that need no catalog (side, sub-account, request ID) are
@@ -554,18 +567,23 @@ func (s *OrdersService) CancelAllWith(ctx context.Context, account AccountScope,
 		// hides their refusal. The request is encoded again once the pairs
 		// are resolved.
 		if _, err := codecs.CancelAllOrdersToProto(sub, nil, params.Side, params.DryRun, params.RequestID); err != nil {
-			return models.CancelAllOrdersResult{}, err
+			if err := refused.Check(err); err != nil {
+				return models.CancelAllOrdersResult{}, err
+			}
 		}
 		if err := s.ensureCatalogs(ctx); err != nil {
-			return models.CancelAllOrdersResult{}, err
+			return models.CancelAllOrdersResult{}, refused.Fail(err)
 		}
 	}
 	symbolIDs, err := ResolveCancelAllSymbolIDs(s.catalogs, params.Symbol, params.Symbols, params.SymbolIDs, "orders.cancel_all")
 	if err != nil {
-		return models.CancelAllOrdersResult{}, err
+		return models.CancelAllOrdersResult{}, refused.Fail(err)
 	}
 	protoReq, err := codecs.CancelAllOrdersToProto(sub, symbolIDs, params.Side, params.DryRun, params.RequestID)
 	if err != nil {
+		return models.CancelAllOrdersResult{}, refused.Fail(err)
+	}
+	if err := refused.Err(); err != nil {
 		return models.CancelAllOrdersResult{}, err
 	}
 	protoReq.IncludeTriggers = params.IncludeTriggers
@@ -573,7 +591,9 @@ func (s *OrdersService) CancelAllWith(ctx context.Context, account AccountScope,
 }
 
 // checkCancelAllOrders refuses, before any catalog wait or request, a
-// cancel-all whose pair selection or request ID would not be sent as given. A
+// cancel-all whose pair selection or request ID would not be sent as given
+// (the request ID's refusal is a schema refusal, which the caller keeps while
+// it checks the pairs). A
 // blank symbol would resolve to no pair and so match every pair, more than one
 // selector is ambiguous, and a trimmed or generated request ID would turn a
 // retry into a new cancel.

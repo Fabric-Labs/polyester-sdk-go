@@ -852,13 +852,28 @@ proto fields (`order.base_qty_scaled`), REST its JSON fields
 (`order.baseQty`). Branch on the code, and on `RuleID` within it.
 `models.OrderFieldViolation` in preview and batch results is the same type.
 
-The orders and triggers calls refuse many mistakes before sending, with the
-`*errors.ValidationError` the API would answer: its `Code`, and where the API
-names a field, that one violation with the API's ConnectRPC path and rule ID.
-`errors.AnswerStatus(err)` is 0 for such a refusal. Where the contract names
-a code for the mistake, the refusal carries it; a mistake that only the
+The orders and triggers calls refuse many mistakes before sending, with an
+`*errors.ValidationError`; `errors.AnswerStatus(err)` is 0 for such a
+refusal. For a request with one mistake, its `Code` is the contract's code
+for the mistake, and where the API names a field, it carries that one
+violation with the API's ConnectRPC path and rule ID. A mistake that only the
 contract's request schema covers is refused with
-`ERROR_CODE_VALIDATION_ERROR`. On `Orders.Create`, `Orders.Preview` and
+`ERROR_CODE_VALIDATION_ERROR`. Where the contract names a code the API does
+not answer yet, the contract's code wins: an order key's order ID of 0 is
+`ERROR_CODE_INVALID_ORDER_ID`. A mistake the contract has no code for and
+the API never sees, such as a malformed decimal, carries no code.
+
+A request with several mistakes gets one refusal, the one the API answers
+first: a mistake with a specific code wins over any
+`ERROR_CODE_VALIDATION_ERROR`, and among schema refusals the first the API
+lists wins, its message rules, then its oneof rules, then its fields in
+declaration order. A modify with a bad `RequestID` and no key is refused
+`key` / `required`; one with a bad `RequestID` and a malformed client order
+ID key, `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. A batch is refused for too many
+items first, then for an item's mistake with a specific code, then for its
+request ID, then for being empty, then for an item's schema refusal. A
+mistake with no code may end the checks before a later mistake is found; it
+never wins over a schema refusal found before it. On `Orders.Create`, `Orders.Preview` and
 `Orders.BatchCreate` the rule ID is the one `CreateOrder` answers (a sell's
 `MaxQuoteDebitScaled`: `order.max_quote_debit_scaled` / `buy_only`); on the
 other calls it is the schema's (a modify's zero `NewPrice`: `new_price_ticks`

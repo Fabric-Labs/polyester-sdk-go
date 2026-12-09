@@ -378,29 +378,37 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 			return models.CancelAllTriggersResult{}, &sdkerrors.ValidationError{Msg: fmt.Sprintf("triggers.cancel_all symbols[%d] must not be blank; leave symbols empty to match every pair", i)}
 		}
 	}
-	// A supplied request ID is sent as given or refused, before any catalog
-	// wait or request: a trimmed or generated one would turn a retry into a
-	// new cancel.
+	// A supplied request ID is sent as given or refused, before any request:
+	// a trimmed or generated one would turn a retry into a new cancel. Its
+	// refusal is a schema refusal, kept while the pairs, the side and the
+	// trigger types, which may carry a specific code, are checked; a failed
+	// or pending catalog load never hides it.
+	var refused localrefusal.Order
 	if params.RequestID != nil {
 		if _, err := codecs.ExactRequestID(*params.RequestID); err != nil {
-			return models.CancelAllTriggersResult{}, localrefusal.RequestID(err, *params.RequestID)
+			if err := refused.Check(localrefusal.RequestID(err, *params.RequestID)); err != nil {
+				return models.CancelAllTriggersResult{}, err
+			}
 		}
 	}
 	sub, err := s.scoped.ResolveSubAccountID(params.SubAccountID, account)
 	if err != nil {
-		return models.CancelAllTriggersResult{}, err
+		return models.CancelAllTriggersResult{}, refused.Fail(err)
 	}
 	if namesSymbol(params.Symbol, params.Symbols...) {
 		if err := s.ensureCatalogs(ctx); err != nil {
-			return models.CancelAllTriggersResult{}, err
+			return models.CancelAllTriggersResult{}, refused.Fail(err)
 		}
 	}
 	symbolIDs, err := ResolveCancelAllSymbolIDs(s.catalogs, params.Symbol, params.Symbols, params.SymbolIDs, "triggers.cancel_all")
 	if err != nil {
-		return models.CancelAllTriggersResult{}, err
+		return models.CancelAllTriggersResult{}, refused.Fail(err)
 	}
 	req, err := codecs.CancelAllTriggersToProto(sub, symbolIDs, params.Side, params.TriggerTypes, params.DryRun, params.RequestID)
 	if err != nil {
+		return models.CancelAllTriggersResult{}, refused.Fail(err)
+	}
+	if err := refused.Err(); err != nil {
 		return models.CancelAllTriggersResult{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().CancelAllTriggers, req, decode.CancelAllTriggersFromProto)
@@ -413,7 +421,7 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 func triggerWriteID(triggerID string) (uint64, error) {
 	id, err := codecs.IDToInt(triggerID, "trigger_id")
 	if err != nil {
-		return 0, localrefusal.ZeroID(err, "trigger_id", "trigger_id", "fixed64.gt")
+		return 0, localrefusal.ZeroID(err, "trigger_id", "fixed64.gt")
 	}
 	return id, nil
 }

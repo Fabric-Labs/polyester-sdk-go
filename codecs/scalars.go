@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/mr-tron/base58"
 )
@@ -66,7 +67,7 @@ func ParseQtyScaled(raw string, scale int, fieldName string) (uint64, error) {
 		return 0, err
 	}
 	if scaled.Sign() <= 0 {
-		return 0, &errors.ValidationError{Msg: fieldName + " must be positive"}
+		return 0, refusalfault.New(fieldName+" must be positive", refusalfault.ErrNotPositive)
 	}
 	if scale != 18 && !scaled.IsInt64() {
 		return 0, &errors.ValidationError{Msg: fieldName + " exceeds int64 range"}
@@ -127,7 +128,7 @@ func IDToInt(value string, label string) (uint64, error) {
 		return 0, err
 	}
 	if id == 0 {
-		return 0, &errors.ValidationError{Msg: label + " must be a non-zero public ID"}
+		return 0, refusalfault.New(label+" must be a non-zero public ID", refusalfault.ErrZeroID)
 	}
 	if FormatID(id) != value {
 		return 0, &errors.ValidationError{Msg: label + " must be a public ID in canonical form, as the SDK writes it (no leading 1)"}

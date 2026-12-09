@@ -12,6 +12,7 @@ import (
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/clock"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 )
 
 // ErrPolyester is the root sentinel for SDK errors.
@@ -373,6 +374,15 @@ type ValidationError struct {
 	// it.
 	Retryable bool
 	LadderLevelCause
+	// fault is the mistake behind a refusal the SDK made before sending, as
+	// package refusalfault names it; nil otherwise. Unwrap returns it.
+	fault error
+}
+
+func init() {
+	refusalfault.Install(func(msg string, fault error) error {
+		return &ValidationError{Msg: msg, fault: fault}
+	})
 }
 
 // LadderLevelCause says why a ladder was refused whole with
@@ -407,6 +417,10 @@ func LadderCause(err error) (cause LadderLevelCause, ok bool) {
 
 func (e *ValidationError) Error() string        { return e.Msg }
 func (e *ValidationError) Is(target error) bool { return target == ErrPolyester }
+
+// Unwrap returns the SDK's own name for the mistake behind a refusal it made
+// before sending, or nil. Branch on Code, not on it.
+func (e *ValidationError) Unwrap() error { return e.fault }
 
 // Violations returns the field violations err carries, or nil.
 func Violations(err error) []FieldViolation {

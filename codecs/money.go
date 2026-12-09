@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
@@ -51,7 +52,7 @@ func ResolveQtyScaled(in models.QtyInput, scale int, fieldName, symbol string, s
 			return 0, namedField(err, fieldName)
 		}
 		if qty.Scaled() <= 0 {
-			return 0, &errors.ValidationError{Msg: fieldName + " must be positive"}
+			return 0, refusalfault.New(fieldName+" must be positive", refusalfault.ErrNotPositive)
 		}
 		return qty.Scaled(), nil
 	}
@@ -93,7 +94,7 @@ func ResolveQuoteQtyScaled(in models.QtyInput, scale int, fieldName, symbol stri
 			return 0, namedField(err, fieldName)
 		}
 		if qty.Scaled() <= 0 {
-			return 0, &errors.ValidationError{Msg: fieldName + " must be positive"}
+			return 0, refusalfault.New(fieldName+" must be positive", refusalfault.ErrNotPositive)
 		}
 		return qty.Scaled(), nil
 	}
@@ -312,9 +313,7 @@ func decimalToScaledBig(raw string, scale int, fieldName string) (*big.Int, erro
 	text = trimTrailingFracZeros(text)
 	intPart, fracPart, _ := strings.Cut(text, ".")
 	if len(fracPart) > scale {
-		return nil, &errors.ValidationError{
-			Msg: fieldName + tooPreciseInfix + itoa(scale) + " decimal places: " + text,
-		}
+		return nil, refusalfault.New(fieldName+" supports at most "+itoa(scale)+" decimal places: "+text, refusalfault.ErrTooPrecise)
 	}
 	digits := intPart + fracPart + strings.Repeat("0", scale-len(fracPart))
 	if digits == "" {
