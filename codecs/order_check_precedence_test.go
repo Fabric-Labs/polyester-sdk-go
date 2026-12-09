@@ -187,3 +187,33 @@ func TestPreviewIsRefusedAsACreate(t *testing.T) {
 		}
 	}
 }
+
+// A batch replace is validated whole before the API's handler judges any
+// item: a mistake of the request's fields in any item answers before a
+// mistake the handler finds in an earlier item (a trailing stop's maximum
+// below its activation price). Within an item's attached risk, the request
+// validation reports the fields in declared order: a take profit's trigger
+// price before its child's limit price, a trailing stop's slippage cap
+// before the handler's check of its maximum.
+func TestBatchReplaceAnswersRequestValidationBeforeItsHandler(t *testing.T) {
+	below := &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), ActivationPrice: refPrice("80000"), LimitPrice: refPrice("70000")}}
+	key := models.OrderKeyByClientID
+	replace := func(items ...models.BatchReplaceItem) encodedRefusal {
+		return encode(BatchReplaceOrdersToProto(items, 1, nil, nil, 8, "BTC-USDT"))
+	}
+	const belowMsg = "items[0].new_attached_risk.trailing_stop.limit_price must be at least activation_price"
+	requireRefusedCases(t, []refusedCase{
+		{name: "maximum below activation and a later item's new price 0", got: replace(
+			models.BatchReplaceItem{Key: key("a"), NewAttachedRisk: below},
+			models.BatchReplaceItem{Key: key("b"), NewPrice: refPrice("0")},
+		), code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "new_price must be positive", path: "items[1].new_price_ticks", rule: "int64.gt"},
+		{name: "maximum below activation alone", got: replace(models.BatchReplaceItem{Key: key("a"), NewAttachedRisk: below}),
+			code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: belowMsg, path: "items[0].new_attached_risk.trailing_stop.limit_price_ticks", rule: "buy_at_least_activation"},
+		{name: "take profit trigger price 0 and child limit price 0", got: replace(models.BatchReplaceItem{Key: key("a"), NewAttachedRisk: &models.AttachedRiskInput{
+			TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("0"), LimitPrice: refPrice("0")},
+		}}), code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, msg: "items[0].new_attached_risk.take_profit.trigger_price must be positive"},
+		{name: "trailing cap ticks 0 and maximum below activation", got: replace(models.BatchReplaceItem{Key: key("a"), NewAttachedRisk: &models.AttachedRiskInput{
+			TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), MaxSlippageTicks: refI64(0), ActivationPrice: refPrice("80000"), LimitPrice: refPrice("70000")},
+		}}), code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID, msg: "items[0].new_attached_risk.trailing_stop.max_slippage_ticks must be positive"},
+	})
+}
