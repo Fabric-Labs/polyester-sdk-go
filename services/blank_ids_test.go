@@ -62,14 +62,14 @@ func TestInternalTransferRefusesABlankDestinationID(t *testing.T) {
 	address := "0x2222222222222222222222222222222222222222"
 	for _, id := range blankIDs {
 		id := id
-		_, err := internalTransferDestination(&id, nil, &address)
+		_, err := internalTransferDestination("", &id, nil, &address)
 		requireValidation(t, "destination_account_id "+id+" with an address", err)
-		_, err = internalTransferDestination(nil, &id, &address)
+		_, err = internalTransferDestination("", nil, &id, &address)
 		requireValidation(t, "destination_subaccount_id "+id+" with an address", err)
-		_, err = internalTransferDestination(&id, nil, nil)
+		_, err = internalTransferDestination("", &id, nil, nil)
 		requireValidation(t, "destination_account_id "+id, err)
 	}
-	if dest, err := internalTransferDestination(nil, nil, &address); err != nil || dest.address != address {
+	if dest, err := internalTransferDestination("", nil, nil, &address); err != nil || dest.address != address {
 		t.Errorf("address only: %+v, %v", dest, err)
 	}
 }

@@ -396,6 +396,23 @@ func isPlaceholderDetail(detail any) bool {
 	return false
 }
 
+// isCodedServiceDetail reports whether detail is a service's ErrorDetail
+// (orders, withdraw, transfer, ledger, claims, alerts, auth or another
+// published service's) that names a code.
+func isCodedServiceDetail(detail any) bool {
+	switch detail.(type) {
+	case *authv1.AuthErrorDetail, *orderv1.ErrorDetail, *withdrawv1.ErrorDetail, *transferv1.ErrorDetail,
+		*ledgerrdv1.ErrorDetail, *claimsv1.ErrorDetail, *alertsv1.ErrorDetail:
+	default:
+		if _, _, ok := serviceDetailCode(detail); !ok {
+			return false
+		}
+	}
+	message := detail.(proto.Message).ProtoReflect()
+	field := message.Descriptor().Fields().ByName("code")
+	return field != nil && field.Kind() == protoreflect.EnumKind && message.Get(field).Enum() != 0
+}
+
 // futureCodeLabel returns the label of a code this SDK's enum can't name, or ""
 // for any other detail. The detail's type shows that a service sent it, not what
 // the code means: it could be a future refusal or a future unknown outcome.

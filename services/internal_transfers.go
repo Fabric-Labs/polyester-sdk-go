@@ -14,8 +14,11 @@ import (
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1/transferv1connect"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
+	"google.golang.org/protobuf/proto"
 )
 
 type InternalTransfersService struct {
@@ -42,26 +45,25 @@ func (s *InternalTransfersService) client() transferv1connect.InternalTransferSe
 }
 
 func (s *InternalTransfersService) Create(ctx context.Context, assetID uint32, quantity models.AssetAmountInput, idempotencyKey string, account AccountScope, subAccountID *string, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress *string, quantityScale *int) (models.InternalTransferResult, error) {
-	dest, err := internalTransferDestination(destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress)
-	if err != nil {
-		return models.InternalTransferResult{}, err
-	}
-	if strings.TrimSpace(idempotencyKey) == "" {
-		return models.InternalTransferResult{}, &errors.ValidationError{Msg: "idempotency_key is required"}
-	}
-	amountE18, err := internalTransferAmountE18(quantity, quantityScale, assetID)
-	if err != nil {
-		return models.InternalTransferResult{}, err
-	}
+	leg := s.transferLeg("", assetID, quantity, quantityScale, account, subAccountID, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress)
 	req := &transferv1.CreateInternalTransferRequest{
+		SubaccountId:   leg.subaccountID,
 		AssetId:        assetID,
-		AmountE18:      amountE18,
+		AmountE18:      leg.amountE18,
 		IdempotencyKey: idempotencyKey,
 	}
-	if err := s.scoped.ApplyOptionalSubaccountID(&req.SubaccountId, account, subAccountID); err != nil {
+	keyErr, blankErr := transferKeyRefusals(req, idempotencyKey)
+	// The API's schema checks the destination, the asset and the key in
+	// that order; its handler then reads the sub-account, the key's blank
+	// spelling, the amount and the destination's ID.
+	if err := localrefusal.First(
+		localrefusal.FirstUnsendable(leg.selectionErr, leg.destinationErr, leg.amountErr),
+		localrefusal.FirstSchema(leg.destinationErr, leg.assetErr, keyErr),
+		localrefusal.FirstHandler(leg.subaccountErr, blankErr, leg.amountErr, leg.destinationErr),
+	); err != nil {
 		return models.InternalTransferResult{}, err
 	}
-	switch {
+	switch dest := leg.destination; {
 	case dest.accountID != 0:
 		req.Destination = &transferv1.CreateInternalTransferRequest_DestinationAccountId{DestinationAccountId: dest.accountID}
 	case dest.subaccountID != 0:
@@ -123,11 +125,12 @@ func (s *InternalTransfersService) Create(ctx context.Context, assetID uint32, q
 // new key.
 func (s *InternalTransfersService) CreateBatch(ctx context.Context, legs []models.InternalTransferBatchLeg, idempotencyKey string) (models.InternalTransferBatchResult, error) {
 	req := &transferv1.BatchCreateInternalTransfersRequest{IdempotencyKey: idempotencyKey}
-	if err := codecs.CheckContractString(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
-		return models.InternalTransferBatchResult{}, err
-	}
-	wire, err := s.batchLegs(legs)
-	if err != nil {
+	wire, refused := s.batchLegs(legs)
+	keyErr, blankErr := transferKeyRefusals(req, idempotencyKey)
+	// The API's schema checks the legs (field 1) before the key (field 2);
+	// its handler reads the key's blank spelling, then every leg's
+	// sub-account, then each leg's other checks.
+	if err := localrefusal.First(refused.unsendable, refused.schema, keyErr, blankErr, refused.subaccount, refused.handler); err != nil {
 		return models.InternalTransferBatchResult{}, err
 	}
 	req.Legs = wire
@@ -210,8 +213,8 @@ func answerCode(err error) string {
 // with the key reads it ("abandoned", with no request ID and no legs).
 func (s *InternalTransfersService) GetBatch(ctx context.Context, requestID string) (models.InternalTransferBatchResult, error) {
 	req := &transferv1.GetInternalTransferBatchRequest{RequestId: requestID}
-	if err := codecs.CheckContractString(req, "request_id", requestID, "request_id"); err != nil {
-		return models.InternalTransferBatchResult{}, err
+	if rule, err := codecs.ContractStringViolation(req, "request_id", requestID, "request_id"); err != nil {
+		return models.InternalTransferBatchResult{}, batchReadKeyRefusal(err, requestID, "request_id", rule)
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().GetInternalTransferBatch, req, func(msg *transferv1.GetInternalTransferBatchResponse) (models.InternalTransferBatchResult, error) {
 		return decode.InternalTransferBatchFromGet(msg, requestID)
@@ -255,15 +258,20 @@ func (s *InternalTransfersService) GetBatch(ctx context.Context, requestID strin
 func (s *InternalTransfersService) GetBatchByKey(ctx context.Context, idempotencyKey string, legs []models.InternalTransferBatchLeg) (models.InternalTransferBatchResult, error) {
 	req := &transferv1.GetInternalTransferBatchRequest{IdempotencyKey: idempotencyKey}
 	if idempotencyKey == "" {
-		return models.InternalTransferBatchResult{}, &errors.ValidationError{Msg: "idempotency_key is required"}
+		return models.InternalTransferBatchResult{}, batchReadKeyRefusal(&errors.ValidationError{Msg: "idempotency_key is required"}, "", "idempotency_key", "")
 	}
-	if err := codecs.CheckContractString(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
-		return models.InternalTransferBatchResult{}, err
+	if rule, err := codecs.ContractStringViolation(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
+		return models.InternalTransferBatchResult{}, batchReadKeyRefusal(err, idempotencyKey, "idempotency_key", rule)
+	}
+	if strings.TrimSpace(idempotencyKey) == "" {
+		return models.InternalTransferBatchResult{}, transferRefusal(&errors.ValidationError{Msg: "idempotency_key is required"}, transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST)
 	}
 	if legs != nil {
-		wire, err := s.batchLegs(legs)
-		if err != nil {
-			return models.InternalTransferBatchResult{}, err
+		// The legs only make the fingerprint the API compares: it never
+		// reads them, so their refusals carry no code.
+		wire, refused := s.batchLegs(legs)
+		if err := refused.first(); err != nil {
+			return models.InternalTransferBatchResult{}, localrefusal.Uncoded(err)
 		}
 		hash := codecs.InternalTransferBatchRequestHash(wire)
 		req.ExpectedRequestHash = hash[:]
@@ -306,8 +314,8 @@ func (s *InternalTransfersService) GetBatchByKey(ctx context.Context, idempotenc
 // included) is refused with an *errors.ValidationError before sending.
 func (s *InternalTransfersService) AbandonBatch(ctx context.Context, idempotencyKey string) (models.InternalTransferBatchResult, error) {
 	req := &transferv1.AbandonInternalTransferBatchRequest{IdempotencyKey: idempotencyKey}
-	if err := codecs.CheckContractString(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
-		return models.InternalTransferBatchResult{}, err
+	if keyErr, _ := transferKeyRefusals(req, idempotencyKey); keyErr != nil {
+		return models.InternalTransferBatchResult{}, keyErr
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().AbandonInternalTransferBatch, req, decode.InternalTransferBatchFromAbandon)
 }
@@ -327,63 +335,114 @@ func (s *InternalTransfersService) AbandonBatch(ctx context.Context, idempotency
 // sub-account the create used.
 func (s *InternalTransfersService) AbandonBatchMatching(ctx context.Context, idempotencyKey string, legs []models.InternalTransferBatchLeg) (models.InternalTransferBatchResult, error) {
 	req := &transferv1.AbandonInternalTransferBatchRequest{IdempotencyKey: idempotencyKey}
-	if err := codecs.CheckContractString(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
-		return models.InternalTransferBatchResult{}, err
+	if keyErr, _ := transferKeyRefusals(req, idempotencyKey); keyErr != nil {
+		return models.InternalTransferBatchResult{}, keyErr
 	}
-	wire, err := s.batchLegs(legs)
-	if err != nil {
-		return models.InternalTransferBatchResult{}, err
+	wire, refused := s.batchLegs(legs)
+	if err := refused.first(); err != nil {
+		return models.InternalTransferBatchResult{}, localrefusal.Uncoded(err)
 	}
 	hash := codecs.InternalTransferBatchRequestHash(wire)
 	req.ExpectedRequestHash = hash[:]
 	return UnaryAuthDecoded(ctx, s.transport, s.client().AbandonInternalTransferBatch, req, decode.InternalTransferBatchFromAbandon)
 }
 
+// batchLegRefusals are the refusals of a batch's legs, one per place the
+// API refuses them, each the first in the order the API meets them.
+type batchLegRefusals struct {
+	// unsendable is a mistake that can't be put on the wire.
+	unsendable error
+	// schema is a mistake of the request's schema: no legs, else a leg's
+	// destination or asset, leg by leg.
+	schema error
+	// subaccount is a leg's sub-account, which the handler reads for every
+	// leg before any leg's other checks.
+	subaccount error
+	// handler is a leg's amount or destination ID, leg by leg.
+	handler error
+}
+
+// first is the refusal of the batch's legs, nil when they are all valid.
+func (r batchLegRefusals) first() error {
+	return localrefusal.First(r.unsendable, r.schema, r.subaccount, r.handler)
+}
+
 // batchLegs converts a batch's legs as the create sends them.
-func (s *InternalTransfersService) batchLegs(legs []models.InternalTransferBatchLeg) ([]*transferv1.InternalTransferBatchLeg, error) {
+func (s *InternalTransfersService) batchLegs(legs []models.InternalTransferBatchLeg) ([]*transferv1.InternalTransferBatchLeg, batchLegRefusals) {
+	var refused batchLegRefusals
 	if len(legs) < codecs.BatchInternalTransferLegsMin || len(legs) > codecs.BatchInternalTransferLegsMax {
-		return nil, &errors.ValidationError{Msg: fmt.Sprintf("a batch takes at least %d leg, not %d", codecs.BatchInternalTransferLegsMin, len(legs))}
+		refused.schema = transferSchemaRefusal(fmt.Sprintf("a batch takes at least %d leg, not %d", codecs.BatchInternalTransferLegsMin, len(legs)), "legs", "repeated.min_items")
+		return nil, refused
 	}
 	out := make([]*transferv1.InternalTransferBatchLeg, 0, len(legs))
+	var unsendable, schema, subaccounts, handler []error
 	for i, leg := range legs {
-		wire, err := s.batchLeg(leg)
-		if err != nil {
-			var invalid *errors.ValidationError
-			if stderrors.As(err, &invalid) {
-				return nil, &errors.ValidationError{Msg: fmt.Sprintf("legs[%d]: %s", i, invalid.Msg)}
-			}
-			return nil, err
+		parts := s.transferLeg(fmt.Sprintf("legs[%d]", i), leg.AssetID, leg.Quantity, leg.QuantityScale, leg.Account, leg.SubAccountID, leg.DestinationAccountID, leg.DestinationSubaccountID, leg.DestinationSmartAccountAddress)
+		unsendable = append(unsendable, parts.selectionErr, parts.destinationErr, parts.amountErr)
+		schema = append(schema, parts.destinationErr, parts.assetErr)
+		subaccounts = append(subaccounts, parts.subaccountErr)
+		handler = append(handler, parts.amountErr, parts.destinationErr)
+		wire := &transferv1.InternalTransferBatchLeg{SubaccountId: parts.subaccountID, AssetId: leg.AssetID, AmountE18: parts.amountE18}
+		switch dest := parts.destination; {
+		case dest.accountID != 0:
+			wire.Destination = &transferv1.InternalTransferBatchLeg_DestinationAccountId{DestinationAccountId: dest.accountID}
+		case dest.subaccountID != 0:
+			wire.Destination = &transferv1.InternalTransferBatchLeg_DestinationSubaccountId{DestinationSubaccountId: dest.subaccountID}
+		default:
+			wire.Destination = &transferv1.InternalTransferBatchLeg_DestinationSmartAccountAddress{DestinationSmartAccountAddress: dest.address}
 		}
 		out = append(out, wire)
 	}
-	return out, nil
+	refused.unsendable = localrefusal.FirstUnsendable(unsendable...)
+	refused.schema = localrefusal.FirstSchema(schema...)
+	refused.subaccount = localrefusal.FirstHandler(subaccounts...)
+	refused.handler = localrefusal.FirstHandler(handler...)
+	return out, refused
 }
 
-func (s *InternalTransfersService) batchLeg(leg models.InternalTransferBatchLeg) (*transferv1.InternalTransferBatchLeg, error) {
-	if leg.AssetID == 0 {
-		return nil, &errors.ValidationError{Msg: "asset_id is required"}
+// transferLegParts is a transfer, or a batch's leg, read for the wire, with
+// the refusal of each of its mistakes (nil for none), each made as the API
+// makes it.
+type transferLegParts struct {
+	subaccountID uint64
+	destination  transferDestination
+	amountE18    *typev1.U128
+
+	// selectionErr refuses a source selection that names no sub-account ID.
+	selectionErr error
+	// subaccountErr refuses the source sub-account ID, in the handler.
+	subaccountErr error
+	// destinationErr refuses the destination: none (the schema), several
+	// (unsendable), an ID of 0 (the schema) or one that is no public ID (the
+	// handler).
+	destinationErr error
+	// assetErr refuses an asset_id of 0, in the schema.
+	assetErr error
+	// amountErr refuses the amount: 0 in the handler, unsendable otherwise.
+	amountErr error
+}
+
+// transferLeg reads a transfer, or the batch leg at item ("legs[0]"; "" for
+// a transfer), whose refusals name item in their message and path.
+func (s *InternalTransfersService) transferLeg(item string, assetID uint32, quantity models.AssetAmountInput, quantityScale *int, account AccountScope, subAccountID, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress *string) transferLegParts {
+	var parts transferLegParts
+	sub, err := s.scoped.resolveHeldSubAccountID(subAccountID, account)
+	parts.selectionErr = atItem(item, err)
+	if err == nil {
+		var subErr error
+		parts.subaccountID, subErr = heldSubAccount(sub, transferv1.ErrorCode_ERROR_CODE_INVALID_SUBACCOUNT_ID)
+		parts.subaccountErr = atItem(item, subErr)
 	}
-	dest, err := internalTransferDestination(leg.DestinationAccountID, leg.DestinationSubaccountID, leg.DestinationSmartAccountAddress)
-	if err != nil {
-		return nil, err
+	parts.destination, parts.destinationErr = internalTransferDestination(item, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress)
+	if assetID == 0 {
+		parts.assetErr = transferSchemaRefusal(itemMsg(item, "asset_id is required"), itemPath(item, "asset_id"), "uint32.gt")
 	}
-	amountE18, err := internalTransferAmountE18(leg.Quantity, leg.QuantityScale, leg.AssetID)
-	if err != nil {
-		return nil, err
+	parts.amountE18, err = internalTransferAmountE18(quantity, quantityScale, assetID)
+	if stderrors.Is(err, refusalfault.ErrNotPositive) {
+		err = transferRefusal(err, transferv1.ErrorCode_ERROR_CODE_INVALID_AMOUNT)
 	}
-	wire := &transferv1.InternalTransferBatchLeg{AssetId: leg.AssetID, AmountE18: amountE18}
-	if err := s.scoped.ApplyOptionalSubaccountID(&wire.SubaccountId, leg.Account, leg.SubAccountID); err != nil {
-		return nil, err
-	}
-	switch {
-	case dest.accountID != 0:
-		wire.Destination = &transferv1.InternalTransferBatchLeg_DestinationAccountId{DestinationAccountId: dest.accountID}
-	case dest.subaccountID != 0:
-		wire.Destination = &transferv1.InternalTransferBatchLeg_DestinationSubaccountId{DestinationSubaccountId: dest.subaccountID}
-	default:
-		wire.Destination = &transferv1.InternalTransferBatchLeg_DestinationSmartAccountAddress{DestinationSmartAccountAddress: dest.address}
-	}
-	return wire, nil
+	parts.amountErr = atItem(item, err)
+	return parts
 }
 
 type transferDestination struct {
@@ -392,8 +451,12 @@ type transferDestination struct {
 	address      string
 }
 
-// internalTransferDestination parses the one destination of a transfer.
-func internalTransferDestination(destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress *string) (transferDestination, error) {
+// internalTransferDestination parses the one destination of a transfer, or
+// of the batch leg at item, refused as the API refuses it: none is its
+// schema's oneof rule, an ID of 0 its schema's fixed64.gt, and an ID that is
+// no public ID ERROR_CODE_INVALID_DESTINATION from its handler. Several
+// can't be put on the wire.
+func internalTransferDestination(item string, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress *string) (transferDestination, error) {
 	// A supplied destination ID counts as given whatever it holds, and is
 	// then read strictly: a blank one is refused, not dropped in favour of
 	// another destination.
@@ -406,17 +469,101 @@ func internalTransferDestination(destinationAccountID, destinationSubaccountID, 
 			destinations++
 		}
 	}
-	if destinations != 1 {
-		return transferDestination{}, &errors.ValidationError{Msg: "create requires exactly one destination"}
-	}
+	const oneDestination = "create requires exactly one destination"
 	switch {
+	case destinations == 0:
+		return transferDestination{}, transferSchemaRefusal(itemMsg(item, oneDestination), itemPath(item, "destination"), "required")
+	case destinations > 1:
+		return transferDestination{}, &errors.ValidationError{Msg: itemMsg(item, oneDestination)}
 	case hasAccount:
 		id, err := codecs.ParseAccountID(*destinationAccountID, "destination_account_id")
-		return transferDestination{accountID: id}, err
+		return transferDestination{accountID: id}, destinationIDRefusal(item, "destination_account_id", err)
 	case hasSubaccount:
 		id, err := codecs.ParseAccountID(*destinationSubaccountID, "destination_subaccount_id")
-		return transferDestination{subaccountID: id}, err
+		return transferDestination{subaccountID: id}, destinationIDRefusal(item, "destination_subaccount_id", err)
 	default:
 		return transferDestination{address: *destinationSmartAccountAddress}, nil
 	}
+}
+
+// destinationIDRefusal is the refusal of err, the parse error of the
+// destination ID field of the transfer or leg at item, as the API makes it.
+func destinationIDRefusal(item, field string, err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case stderrors.Is(err, refusalfault.ErrZeroID):
+		return transferSchemaRefusal(itemMsg(item, field+" must be a non-zero public ID"), itemPath(item, field), "fixed64.gt")
+	case stderrors.Is(err, refusalfault.ErrMalformedID):
+		return atItem(item, transferRefusal(err, transferv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION))
+	default:
+		return atItem(item, err)
+	}
+}
+
+// transferKeyRefusals are the refusals of the idempotency_key of msg, a
+// write request: keyErr when it breaks the contract's length rules (its
+// schema), blankErr when it is only spaces, which the handler refuses.
+func transferKeyRefusals(msg proto.Message, key string) (keyErr, blankErr error) {
+	if rule, err := codecs.ContractStringViolation(msg, "idempotency_key", key, "idempotency_key"); err != nil {
+		return transferSchemaRefusal(err.Error(), "idempotency_key", rule), nil
+	}
+	if strings.TrimSpace(key) == "" {
+		return nil, transferRefusal(&errors.ValidationError{Msg: "idempotency_key is required"}, transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST)
+	}
+	return nil, nil
+}
+
+// batchReadKeyRefusal is the refusal err of value, the request_id or
+// idempotency_key (field) a batch read names, which breaks the contract's
+// rule ruleID: an empty one breaks the request's rule that it names exactly
+// one of the two, which names no field.
+func batchReadKeyRefusal(err error, value, field, ruleID string) error {
+	if value == "" {
+		return transferSchemaRefusal(err.Error(), "", "message.oneof")
+	}
+	return transferSchemaRefusal(err.Error(), field, ruleID)
+}
+
+// transferSchemaRefusal is the refusal msg of a mistake the internal
+// transfer API's request schema refuses: ERROR_CODE_INVALID_REQUEST naming
+// path and ruleID.
+func transferSchemaRefusal(msg, path, ruleID string) error {
+	return localrefusal.Field(transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, msg, path, ruleID)
+}
+
+// transferRefusal is err, a refusal of a mistake the internal transfer API
+// refuses in its handler, with code, which names no field.
+func transferRefusal(err error, code transferv1.ErrorCode) error {
+	return localrefusal.Handler(localrefusal.Coded(err, code))
+}
+
+// itemPath names field of the batch leg at item ("legs[0]"), or of a
+// transfer when item is empty.
+func itemPath(item, field string) string {
+	if item == "" {
+		return field
+	}
+	return item + "." + field
+}
+
+// itemMsg is msg about the batch leg at item, or about a transfer when item
+// is empty.
+func itemMsg(item, msg string) string {
+	if item == "" {
+		return msg
+	}
+	return item + ": " + msg
+}
+
+// atItem is err, a refusal of the batch leg at item that names no field,
+// with item in its message. Any other error is returned as it is.
+func atItem(item string, err error) error {
+	validation, ok := err.(*errors.ValidationError)
+	if !ok || item == "" || len(validation.Violations) > 0 {
+		return err
+	}
+	copied := *validation
+	copied.Msg = itemMsg(item, validation.Msg)
+	return &copied
 }

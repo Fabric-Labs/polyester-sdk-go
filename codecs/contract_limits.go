@@ -104,27 +104,36 @@ const StatementExportMaxPeriod = 8784 * time.Hour
 // breaks the contract's string rules on msg's field: its min_len and max_len
 // in characters and its pattern. label names the field in the message.
 func CheckContractString(msg proto.Message, field protoreflect.Name, value, label string) error {
+	_, err := ContractStringViolation(msg, field, value, label)
+	return err
+}
+
+// ContractStringViolation is CheckContractString that also returns the
+// protovalidate rule ID of the rule value breaks first, as the API's request
+// validation names it (string.min_len, string.max_len, string.pattern or
+// string.in); "" with a nil error when value keeps them all.
+func ContractStringViolation(msg proto.Message, field protoreflect.Name, value, label string) (ruleID string, err error) {
 	rules := contractFieldRules(msg, field).GetString()
 	if rules == nil {
-		return nil
+		return "", nil
 	}
 	n := uint64(utf8.RuneCountInString(value))
 	if rules.HasMinLen() && n < rules.GetMinLen() {
 		if rules.GetMinLen() == 1 {
-			return &errors.ValidationError{Msg: label + " is required"}
+			return "string.min_len", &errors.ValidationError{Msg: label + " is required"}
 		}
-		return &errors.ValidationError{Msg: fmt.Sprintf("%s must be at least %d characters", label, rules.GetMinLen())}
+		return "string.min_len", &errors.ValidationError{Msg: fmt.Sprintf("%s must be at least %d characters", label, rules.GetMinLen())}
 	}
 	if rules.HasMaxLen() && n > rules.GetMaxLen() {
-		return &errors.ValidationError{Msg: fmt.Sprintf("%s must be at most %d characters", label, rules.GetMaxLen())}
+		return "string.max_len", &errors.ValidationError{Msg: fmt.Sprintf("%s must be at most %d characters", label, rules.GetMaxLen())}
 	}
 	if rules.HasPattern() && !contractPattern(rules.GetPattern()).MatchString(value) {
-		return &errors.ValidationError{Msg: fmt.Sprintf("%s must match %s", label, rules.GetPattern())}
+		return "string.pattern", &errors.ValidationError{Msg: fmt.Sprintf("%s must match %s", label, rules.GetPattern())}
 	}
 	if in := rules.GetIn(); len(in) > 0 && !slices.Contains(in, value) {
-		return &errors.ValidationError{Msg: fmt.Sprintf("%s must be one of %q; got %q", label, in, value)}
+		return "string.in", &errors.ValidationError{Msg: fmt.Sprintf("%s must be one of %q; got %q", label, in, value)}
 	}
-	return nil
+	return "", nil
 }
 
 var contractPatterns sync.Map

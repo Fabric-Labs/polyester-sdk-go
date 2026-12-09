@@ -250,6 +250,19 @@ func mapConnectError(err error) error {
 // refusal or a retry. The REST mapping in the transport package keeps the
 // same order.
 func mapAnswer(connectErr *connect.Error) error {
+	// A request validation refusal that a service's error interceptor also
+	// coded reads with the service's code (its ErrorDetail is sent after
+	// the request violations): the request violations stand only behind
+	// it.
+	if requestViolations := answerRequestViolations(connectErr); requestViolations != nil && hasCodedServiceDetail(connectErr) {
+		return withRequestViolations(mapAnswerDetails(connectErr, true), requestViolations, connectErr.Code())
+	}
+	return mapAnswerDetails(connectErr, false)
+}
+
+// mapAnswerDetails is mapAnswer. With behindServiceDetail, request
+// violations are passed over in step 6, for the service detail to decide.
+func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error {
 	headerRetry := retryAfterSeconds(connectErr)
 	// A failed HTTP exchange arrives as a *url.Error, whose text quotes a URL:
 	// for a redirect, the server-supplied Location.
@@ -400,14 +413,10 @@ func mapAnswer(connectErr *connect.Error) error {
 			return apiErr
 		}
 		if requestViolations, ok := value.(*validate.Violations); ok && len(requestViolations.GetViolations()) > 0 {
-			violations := make([]sdkerrors.FieldViolation, 0, len(requestViolations.GetViolations()))
-			for _, violation := range requestViolations.GetViolations() {
-				violations = append(violations, sdkerrors.FieldViolation{
-					FieldPath: protovalidateFieldPath(violation.GetField()),
-					RuleID:    violation.GetRuleId(),
-					Message:   violation.GetMessage(),
-				})
+			if behindServiceDetail {
+				continue
 			}
+			violations := fieldViolations(requestViolations)
 			return &sdkerrors.ValidationError{
 				Msg: msg, Code: connectErr.Code().String(), Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations,
 			}
@@ -523,6 +532,83 @@ func mapAnswer(connectErr *connect.Error) error {
 	mapped := mapByStatus(connectErr, msg, headerRetry, futureCode, placeholderViolations)
 	if surfacedCode != "" {
 		surfaceCode(mapped, surfacedCode)
+	}
+	return mapped
+}
+
+// fieldViolations are the field violations of request validation's
+// buf.validate.Violations.
+func fieldViolations(requestViolations *validate.Violations) []sdkerrors.FieldViolation {
+	violations := make([]sdkerrors.FieldViolation, 0, len(requestViolations.GetViolations()))
+	for _, violation := range requestViolations.GetViolations() {
+		violations = append(violations, sdkerrors.FieldViolation{
+			FieldPath: protovalidateFieldPath(violation.GetField()),
+			RuleID:    violation.GetRuleId(),
+			Message:   violation.GetMessage(),
+		})
+	}
+	return violations
+}
+
+// answerRequestViolations are the field violations of the answer's request
+// validation detail, nil when it has none.
+func answerRequestViolations(connectErr *connect.Error) []sdkerrors.FieldViolation {
+	for _, detail := range connectErr.Details() {
+		// A null detail is step 1's malformed answer.
+		if detail == nil {
+			return nil
+		}
+		value, err := detail.Value()
+		if err != nil {
+			continue
+		}
+		if requestViolations, ok := value.(*validate.Violations); ok && len(requestViolations.GetViolations()) > 0 {
+			return fieldViolations(requestViolations)
+		}
+	}
+	return nil
+}
+
+// hasCodedServiceDetail reports whether the answer carries a service's
+// ErrorDetail naming a code.
+func hasCodedServiceDetail(connectErr *connect.Error) bool {
+	for _, detail := range connectErr.Details() {
+		if detail == nil {
+			return false
+		}
+		value, err := detail.Value()
+		if err == nil && isCodedServiceDetail(value) {
+			return true
+		}
+	}
+	return false
+}
+
+// withRequestViolations gives mapped, the mapping of a request validation
+// refusal by its service's detail, the request violations when that detail
+// named none: a *errors.ValidationError keeps them, and an invalid_argument
+// refusal that maps to an *errors.APIError reads as the
+// *errors.ValidationError it read as before, with the service's code. An
+// unknown outcome, a final code and any other error are returned as they
+// are.
+func withRequestViolations(mapped error, violations []sdkerrors.FieldViolation, status connect.Code) error {
+	switch e := mapped.(type) {
+	case *sdkerrors.ValidationError:
+		if len(e.Violations) == 0 {
+			e.Violations, e.Metadata = violations, sdkerrors.ViolationMetadata(violations)
+		}
+		return e
+	case *sdkerrors.APIError:
+		// An unknown outcome and a final code, read before the details in
+		// steps 2, 3 and 5, keep their error.
+		if status != connect.CodeInvalidArgument || sdkerrors.MutationOutcomeUnknown(mapped) || isFinalResourceCode(e.Code) {
+			return mapped
+		}
+		return &sdkerrors.ValidationError{
+			Status: e.Status, RetryAfter: e.RetryAfter, Problem: e.Problem, Msg: e.Msg, Code: e.Code,
+			Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations,
+			Retryable: e.Retryable, LadderLevelCause: e.LadderLevelCause,
+		}
 	}
 	return mapped
 }

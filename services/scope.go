@@ -8,6 +8,7 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 )
 
@@ -210,6 +211,44 @@ func (s *ScopedSubAccount) resolveWriteSubAccountID(subAccountID any, account Ac
 		explicit = &id
 	}
 	return checkedSubAccountID(account, explicit, s.DefaultSubAccountID, true)
+}
+
+// resolveHeldSubAccountID is ResolveSubAccountID for a withdraw or internal
+// transfer write, whose API decodes the sub-account in its handler, after
+// the request's schema. The sub-account ID is returned as given, for
+// heldSubAccount to read and refuse in that place; only a selection that
+// names no ID (both account and subAccountID, say) is refused here.
+func (s *ScopedSubAccount) resolveHeldSubAccountID(subAccountID any, account AccountScope) (*string, error) {
+	id, set, err := publicID(subAccountID, "sub_account_id")
+	if err != nil {
+		return nil, err
+	}
+	var explicit *string
+	if set {
+		explicit = &id
+	}
+	return scopedSubAccountID(account, explicit, s.DefaultSubAccountID)
+}
+
+// heldSubAccount reads sub, a sub-account ID resolveHeldSubAccountID
+// passed, as its wire value (0 for none). Its refusal, nil for a valid one,
+// is marked as the handler's, for the caller to place: one that is no public
+// ID carries malformed, the code the API answers for a sub-account ID that
+// does not decode; one that decodes to 0, which the wire can't tell from no
+// sub-account, carries no code.
+func heldSubAccount(sub *string, malformed fmt.Stringer) (uint64, error) {
+	if sub == nil {
+		return 0, nil
+	}
+	id, err := codecs.ParseAccountID(*sub, "sub_account_id")
+	switch {
+	case err == nil:
+		return id, nil
+	case stderrors.Is(err, refusalfault.ErrMalformedID):
+		return 0, localrefusal.Handler(localrefusal.Coded(err, malformed))
+	default:
+		return 0, localrefusal.Handler(err)
+	}
 }
 
 // zeroSubAccountRefusal is the refusal of sub, a sub-account ID that

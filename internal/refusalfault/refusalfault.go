@@ -14,10 +14,13 @@ var (
 	ErrNotPositive = errors.New("the value is not greater than 0")
 	// ErrTooPrecise is a decimal with more decimal places than its scale.
 	ErrTooPrecise = errors.New("the decimal has more decimal places than its scale")
+	// ErrMalformedID is an ID string that is no public ID: not its canonical
+	// base58 spelling, or beyond uint64.
+	ErrMalformedID = errors.New("the ID is not a public ID")
 	// ErrHandlerCheck is a mistake the request's schema allows, which the
-	// API refuses in its handler, after the request's schema and its
-	// sub-account.
-	ErrHandlerCheck = errors.New("the API refuses it in its handler, after the schema and the sub-account")
+	// API refuses in its handler, after the request's schema. On an orders
+	// or triggers write it comes after the sub-account too.
+	ErrHandlerCheck = errors.New("the API refuses it in its handler, after the schema")
 )
 
 var (

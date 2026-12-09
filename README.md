@@ -852,6 +852,15 @@ proto fields (`order.base_qty_scaled`), REST its JSON fields
 (`order.baseQty`). Branch on the code, and on `RuleID` within it.
 `models.OrderFieldViolation` in preview and batch results is the same type.
 
+A request validation refusal over ConnectRPC (`buf.validate.Violations`) that
+also carries a service's `ErrorDetail` with a code reads with that code, in
+every service: `ERROR_CODE_VALIDATION_ERROR` or a mapped code such as
+`ERROR_CODE_INVALID_SIDE` from orders and triggers, `ERROR_CODE_INVALID_REQUEST` from withdraw and
+internal transfers. Its violations are the service detail's when it lists
+any (orders and triggers name a message rule's field, as `timeout_sec`),
+else the request validation's. Without a service code it reads
+`invalid_argument`, as before.
+
 The orders and triggers calls refuse many mistakes before sending, with an
 `*errors.ValidationError`; `errors.AnswerStatus(err)` is 0 for such a
 refusal. For a request with one mistake, its `Code` is the contract's code
@@ -902,6 +911,39 @@ where the SDK meets it, with its own code. A sub-account ID of 0 is checked
 where the API checks it, in its handler: after the request's schema and
 before the handler's own checks (on `Orders.Create`, first). Alone it is
 refused as before.
+
+Withdraw and internal transfer calls refuse mistakes before sending under
+the same rules, with their services' codes:
+- A mistake of the request's schema: `ERROR_CODE_INVALID_REQUEST`, with the
+  field and rule the API answers, as a withdraw payload's empty
+  `idempotency_key` (`payload.idempotency_key` / `string.min_len`), a missing
+  `payload_signature` (`payload_signature` / `bytes.min_len`), a transfer
+  without a destination (`destination` / `required`), a destination ID of 0
+  (`destination_account_id` / `fixed64.gt`), an asset ID of 0, or an empty
+  batch (`legs` / `repeated.min_items`). A batch leg's field is named under
+  its index: `legs[0].asset_id`.
+- A mistake the API's handler refuses: an amount of 0
+  (`ERROR_CODE_INVALID_AMOUNT`); an external withdraw's destination chain of
+  0 (`ERROR_CODE_INVALID_DESTINATION_CHAIN`) or empty address
+  (`ERROR_CODE_INVALID_DESTINATION_ADDRESS`); a sub-account ID that is no
+  public ID (`ERROR_CODE_INVALID_SUBACCOUNT_ID`); a transfer destination ID
+  that is no public ID (`ERROR_CODE_INVALID_DESTINATION`); a blank
+  idempotency key or a withdraw nonce of 0 (`ERROR_CODE_INVALID_REQUEST`,
+  naming no field). A batch leg's handler mistake is refused with the code
+  the API puts on the leg of a `refused` batch.
+- No code: a mistake the API never sees, such as an unknown withdraw action
+  label, a malformed amount or nonce, two transfer destinations, a sub-account
+  ID of 0 (the wire can't tell it from none), a prepared withdraw's signature
+  of another length than ed25519's, or a batch leg passed to
+  `GetBatchByKey` or `AbandonBatchMatching`, which only send its fingerprint.
+
+A request with several mistakes is refused for the first the API meets: one
+that can't be put on the wire, then the schema's in field order (a withdraw's
+payload before its signature; a batch's legs before its key), then the
+handler's in its order (a withdraw's destination chain, amount and nonce,
+then its address; a transfer's sub-account, blank key, amount and
+destination; a batch's key, then every leg's sub-account, then each leg's
+amount and destination).
 
 `RuleID` is advisory: branch on `Code`, then on `FieldPath`. A rule ID can
 differ between the SDK's refusal and the API's answer for the same mistake,
