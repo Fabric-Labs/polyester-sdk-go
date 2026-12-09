@@ -125,19 +125,19 @@ func redirectNotFollowed(status int, header http.Header) error {
 	return &wire.AnswerError{Err: connectErr, Status: status}
 }
 
-// recordRefusedRedirects returns next, a client's redirect policy (nil for
-// net/http's default of at most 10 redirects), recording on the call's
-// answer each redirect it refuses to follow with an error.
+// recordRefusedRedirects returns next, a client's redirect policy, recording
+// on the call's answer each redirect it refuses to follow with an error. A
+// nil policy stays nil: the transport always installs one (see
+// auth.RefuseSignedRedirects).
 func recordRefusedRedirects(next func(*http.Request, []*http.Request) error) func(*http.Request, []*http.Request) error {
+	if next == nil {
+		return nil
+	}
 	return func(req *http.Request, via []*http.Request) error {
-		var err error
-		switch {
-		case next != nil:
-			err = next(req, via)
-		case len(via) >= 10:
-			err = errors.New("stopped after 10 redirects")
-		}
-		if err != nil && !errors.Is(err, http.ErrUseLastResponse) {
+		err := next(req, via)
+		// net/http hands back the last response only for
+		// http.ErrUseLastResponse itself: wrapped, it is the policy's error.
+		if err != nil && err != http.ErrUseLastResponse {
 			answerRecordOf(req.Context()).refuse()
 		}
 		return err
