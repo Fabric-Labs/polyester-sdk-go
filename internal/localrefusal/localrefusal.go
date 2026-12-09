@@ -1,30 +1,110 @@
 // Package localrefusal builds the refusals the SDK makes before sending a
 // request: an *errors.ValidationError carrying the code the API answers for
 // the mistake and, where the API names the field, that one field violation.
+//
+// The violation is the API's own, so a local refusal compares equal to the
+// one the API would send: for a rule of the contract, its rule ID and the
+// message the API's request validation reports for it (protovalidate's native
+// message, or the contract's CEL message; see protorule). The refusal's own
+// message stays the SDK's sentence.
 package localrefusal
 
 import (
 	stderrors "errors"
 	"fmt"
+	"strings"
 	"unicode/utf8"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/protorule"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
+
+	// The requests Field reads the contract's rules from are registered
+	// whatever else the program imports.
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 )
 
 // Field is a refusal with code that names the field to fix: its ConnectRPC
 // path in the request (empty for a rule on the whole request) and the rule it
 // breaks.
 // code is any service's ErrorCode, written as its name.
+//
+// When ruleID is a rule of the contract at path in the requests of code's
+// service (the orders and triggers requests for an orders code), the
+// violation names the rule ID and message the API's request validation
+// reports for it, as every such request does; a message-level CEL rule the
+// API reports at a field counts too. Otherwise, such as for a rule the API's
+// handler checks, the violation's message is msg.
 func Field(code fmt.Stringer, msg, path, ruleID string) *errors.ValidationError {
-	violations := []errors.FieldViolation{{FieldPath: path, RuleID: ruleID, Message: msg}}
+	violation := errors.FieldViolation{FieldPath: path, RuleID: ruleID, Message: msg}
+	packages := servicePackages(code)
+	id, text, ok := protorule.Lookup(packages, path, ruleID)
+	if !ok && path != "" && strings.Contains(ruleID, ".") {
+		id, text, ok = protorule.Lookup(packages, "", ruleID)
+	}
+	if ok {
+		violation.RuleID, violation.Message = id, text
+	}
+	return withViolation(code, msg, violation)
+}
+
+// Own is Field for a rule the API's handler answers with its own message,
+// though a rule of the contract has the same path and ID: the violation's
+// message is msg.
+func Own(code fmt.Stringer, msg, path, ruleID string) *errors.ValidationError {
+	return withViolation(code, msg, errors.FieldViolation{FieldPath: path, RuleID: ruleID, Message: msg})
+}
+
+// Contract is Field of a request req whose field at path breaks the
+// contract's rule rule, for a path whose violation differs between the
+// requests of code's service: the violation is req's (protorule.Violation).
+// A rule req does not have keeps msg.
+func Contract(code fmt.Stringer, msg string, req proto.Message, path, rule string) *errors.ValidationError {
+	violation := errors.FieldViolation{FieldPath: path, RuleID: rule, Message: msg}
+	if id, text, ok := protorule.Violation(req, path, rule); ok {
+		violation.RuleID, violation.Message = id, text
+	}
+	return withViolation(code, msg, violation)
+}
+
+// ContractString is Contract of the first string rule value breaks at path in
+// req (protorule.StringViolation), or of fallbackRule when it keeps them all.
+func ContractString(code fmt.Stringer, msg string, req proto.Message, path, value, fallbackRule string) *errors.ValidationError {
+	if id, text, ok := protorule.StringViolation(req, path, value); ok {
+		return withViolation(code, msg, errors.FieldViolation{FieldPath: path, RuleID: id, Message: text})
+	}
+	return Own(code, msg, path, fallbackRule)
+}
+
+func withViolation(code fmt.Stringer, msg string, violation errors.FieldViolation) *errors.ValidationError {
+	violations := []errors.FieldViolation{violation}
 	return &errors.ValidationError{
 		Msg:        msg,
 		Code:       code.String(),
 		Metadata:   errors.ViolationMetadata(violations),
 		Violations: violations,
 	}
+}
+
+// servicePackages are the proto packages whose requests code's service
+// answers: the orders and triggers packages for an orders code, the code's
+// own package otherwise.
+func servicePackages(code fmt.Stringer) []string {
+	enum, ok := code.(protoreflect.Enum)
+	if !ok {
+		return nil
+	}
+	pkg := string(enum.Descriptor().ParentFile().Package())
+	if pkg == "orders.v1" {
+		return []string{"orders.v1", "triggers.v1"}
+	}
+	return []string{pkg}
 }
 
 // Schema gives err, a refusal that carries no code yet, the code the API
@@ -37,6 +117,16 @@ func Schema(err error, path, ruleID string) error {
 		return err
 	}
 	return Field(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, validation.Msg, path, ruleID)
+}
+
+// OwnSchema is Schema for a rule the API's handler answers with its own
+// message (see Own).
+func OwnSchema(err error, path, ruleID string) error {
+	validation, ok := err.(*errors.ValidationError)
+	if !ok || validation.Code != "" {
+		return err
+	}
+	return Own(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, validation.Msg, path, ruleID)
 }
 
 // ZeroID gives the refusal of a public ID that decodes to 0
@@ -76,8 +166,18 @@ func RequestIDRule(value string) string {
 
 // RequestID gives the refusal of value, a request_id the API validates with
 // its schema, the API's refusal of it: ERROR_CODE_VALIDATION_ERROR naming
-// request_id and RequestIDRule(value). Any other error is returned as it is.
+// request_id and the first of its contract rules value breaks, as every
+// orders and triggers request with a request_id names it. Any other error is
+// returned as it is.
 func RequestID(err error, value string) error {
+	validation, ok := err.(*errors.ValidationError)
+	if !ok || validation.Code != "" {
+		return err
+	}
+	if id, text, found := protorule.LookupString([]string{"orders.v1", "triggers.v1"}, "request_id", value); found {
+		return withViolation(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, validation.Msg,
+			errors.FieldViolation{FieldPath: "request_id", RuleID: id, Message: text})
+	}
 	return Schema(err, "request_id", RequestIDRule(value))
 }
 

@@ -214,7 +214,7 @@ func answerCode(err error) string {
 func (s *InternalTransfersService) GetBatch(ctx context.Context, requestID string) (models.InternalTransferBatchResult, error) {
 	req := &transferv1.GetInternalTransferBatchRequest{RequestId: requestID}
 	if rule, err := codecs.ContractStringViolation(req, "request_id", requestID, "request_id"); err != nil {
-		return models.InternalTransferBatchResult{}, batchReadKeyRefusal(err, requestID, "request_id", rule)
+		return models.InternalTransferBatchResult{}, batchReadKeyRefusal(err, req, requestID, "request_id", rule)
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().GetInternalTransferBatch, req, func(msg *transferv1.GetInternalTransferBatchResponse) (models.InternalTransferBatchResult, error) {
 		return decode.InternalTransferBatchFromGet(msg, requestID)
@@ -258,10 +258,10 @@ func (s *InternalTransfersService) GetBatch(ctx context.Context, requestID strin
 func (s *InternalTransfersService) GetBatchByKey(ctx context.Context, idempotencyKey string, legs []models.InternalTransferBatchLeg) (models.InternalTransferBatchResult, error) {
 	req := &transferv1.GetInternalTransferBatchRequest{IdempotencyKey: idempotencyKey}
 	if idempotencyKey == "" {
-		return models.InternalTransferBatchResult{}, batchReadKeyRefusal(&errors.ValidationError{Msg: "idempotency_key is required"}, "", "idempotency_key", "")
+		return models.InternalTransferBatchResult{}, batchReadKeyRefusal(&errors.ValidationError{Msg: "idempotency_key is required"}, req, "", "idempotency_key", "")
 	}
 	if rule, err := codecs.ContractStringViolation(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
-		return models.InternalTransferBatchResult{}, batchReadKeyRefusal(err, idempotencyKey, "idempotency_key", rule)
+		return models.InternalTransferBatchResult{}, batchReadKeyRefusal(err, req, idempotencyKey, "idempotency_key", rule)
 	}
 	if strings.TrimSpace(idempotencyKey) == "" {
 		return models.InternalTransferBatchResult{}, transferRefusal(&errors.ValidationError{Msg: "idempotency_key is required"}, transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST)
@@ -525,14 +525,15 @@ func transferKeyRefusals(msg proto.Message, key string) (keyErr, blankErr error)
 }
 
 // batchReadKeyRefusal is the refusal err of value, the request_id or
-// idempotency_key (field) a batch read names, which breaks the contract's
+// idempotency_key (field) a batch read req names, which breaks the contract's
 // rule ruleID: an empty one breaks the request's rule that it names exactly
-// one of the two, which names no field.
-func batchReadKeyRefusal(err error, value, field, ruleID string) error {
+// one of the two, which names no field. The violation is req's own: a
+// request_id's rules differ between the internal transfer reads.
+func batchReadKeyRefusal(err error, req proto.Message, value, field, ruleID string) error {
 	if value == "" {
-		return transferSchemaRefusal(err.Error(), "", "message.oneof")
+		field, ruleID = "", "message.oneof"
 	}
-	return transferSchemaRefusal(err.Error(), field, ruleID)
+	return localrefusal.Contract(transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, err.Error(), req, field, ruleID)
 }
 
 // transferSchemaRefusal is the refusal msg of a mistake the internal

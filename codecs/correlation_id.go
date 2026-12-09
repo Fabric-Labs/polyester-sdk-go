@@ -9,6 +9,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
@@ -75,8 +76,10 @@ func writeRequestID(requestID *string, prefix string) (string, error) {
 
 // clientIDViolation names the field violation of a refused client order ID,
 // which the SDK sends trimmed: its request path and the rule ID the API
-// answers for trimmed.
-type clientIDViolation func(trimmed string) (path, ruleID string)
+// answers for trimmed. A non-nil req is the request (or the batch item) whose
+// contract rules at path name the violation, for a path whose rules differ
+// between requests; ruleID is then the rule named when trimmed keeps them.
+type clientIDViolation func(trimmed string) (req proto.Message, path, ruleID string)
 
 // formatViolation is the violation CreateOrder answers for a client order ID
 // at path: the rule ID "format", whatever is wrong with it. An empty path
@@ -85,14 +88,23 @@ func formatViolation(path string) clientIDViolation {
 	if path == "" {
 		return nil
 	}
-	return func(string) (string, string) { return path, "format" }
+	return func(string) (proto.Message, string, string) { return nil, path, "format" }
 }
 
 // schemaViolation is the violation protovalidate answers for a client order
 // ID at path: string.min_len, string.max_len or string.pattern.
 func schemaViolation(path string) clientIDViolation {
-	return func(trimmed string) (string, string) {
-		return path, localrefusal.StringRule(trimmed, clientIDMaxLen)
+	return func(trimmed string) (proto.Message, string, string) {
+		return nil, path, localrefusal.StringRule(trimmed, clientIDMaxLen)
+	}
+}
+
+// schemaViolationIn is schemaViolation of the client order ID at path in req,
+// whose rules there differ from other requests': the first of them trimmed
+// breaks.
+func schemaViolationIn(req proto.Message, path string) clientIDViolation {
+	return func(trimmed string) (proto.Message, string, string) {
+		return req, path, localrefusal.StringRule(trimmed, clientIDMaxLen)
 	}
 }
 
@@ -104,7 +116,11 @@ func requiredClientOrderID(value, field string, violation clientIDViolation) (st
 	validated, err := validateCorrelationID(value, field, clientIDMaxLen)
 	if err != nil {
 		if violation != nil {
-			path, rule := violation(strings.TrimSpace(value))
+			trimmed := strings.TrimSpace(value)
+			req, path, rule := violation(trimmed)
+			if req != nil {
+				return "", localrefusal.ContractString(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, err.Error(), req, path, trimmed, rule)
+			}
 			return "", codedField(err, orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, path, rule)
 		}
 		return "", coded(err, orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID)

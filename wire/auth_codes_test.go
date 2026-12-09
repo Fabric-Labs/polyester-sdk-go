@@ -142,7 +142,7 @@ func TestProtovalidateViolationsSurfaceAsFieldViolations(t *testing.T) {
 			{FieldName: proto.String("price_ticks")},
 		}},
 		RuleId:  proto.String("int64.gt"),
-		Message: proto.String("value must be greater than 0"),
+		Message: proto.String("must be greater than 0"),
 	}}})
 	if err != nil {
 		t.Fatal(err)
