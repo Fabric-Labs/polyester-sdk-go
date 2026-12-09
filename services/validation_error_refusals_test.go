@@ -80,7 +80,7 @@ func requireServiceRefusals(t *testing.T, sent *atomic.Int64, cases []serviceRef
 		}
 		var want []sdkerrors.FieldViolation
 		if tc.path != "" || tc.rule != "" {
-			want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: tc.msg}}
+			want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: apiViolationText(t, "", tc.path, tc.rule, tc.msg)}}
 		}
 		if !reflect.DeepEqual(validation.Violations, want) {
 			t.Errorf("%s: Violations = %+v, want %+v", tc.name, validation.Violations, want)

@@ -28,6 +28,7 @@ type refusedCase struct {
 	code       orderv1.ErrorCode
 	msg        string
 	path, rule string
+	scope      string
 }
 
 func requireRefusedCases(t *testing.T, cases []refusedCase) {
@@ -36,7 +37,7 @@ func requireRefusedCases(t *testing.T, cases []refusedCase) {
 		if tc.got.encoded {
 			t.Errorf("%s: a request was encoded, want none", tc.name)
 		}
-		requireLocalRefusal(t, localRefusal{name: tc.name, err: tc.got.err, code: tc.code, msg: tc.msg, path: tc.path, rule: tc.rule})
+		requireLocalRefusal(t, localRefusal{name: tc.name, err: tc.got.err, code: tc.code, msg: tc.msg, path: tc.path, rule: tc.rule, scope: tc.scope})
 	}
 }
 
@@ -354,7 +355,7 @@ func TestOrderKeyAndBatchItemRefusalsNameTheAPIsField(t *testing.T) {
 		{name: "batch cancel item key blank client order id", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByClientID("  ")}}, nil, nil)),
 			code: clientOrderID, msg: tooLong, path: "items[0]", rule: "batch_cancel_item.key_required"},
 		{name: "batch cancel item alone key client order id", got: encode(BatchCancelItemToProto(models.BatchCancelItem{Key: models.OrderKeyByClientID("a b")})),
-			code: clientOrderID, msg: badChars, path: "client_order_id", rule: "string.pattern"},
+			code: clientOrderID, msg: badChars, path: "client_order_id", rule: "string.pattern", scope: "batch_cancel_item"},
 		{name: "batch replace item key client order id", got: replace(models.BatchReplaceItem{Key: models.OrderKeyByClientID(tooLongID), NewPrice: refPrice("1")}),
 			code: clientOrderID, msg: tooLong, path: "items[0].client_order_id", rule: "string.max_len"},
 		{name: "batch replace item new client order id", got: replace(models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(8)), NewPrice: refPrice("1"), NewClientOrderID: &tooLongID}),

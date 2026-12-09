@@ -68,7 +68,7 @@ func requireCodedRefusals(t *testing.T, sent *atomic.Int64, cases []codedRefusal
 		}
 		var want []sdkerrors.FieldViolation
 		if tc.rule != "" {
-			want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: tc.msg}}
+			want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: apiViolationText(t, "transfer", tc.path, tc.rule, tc.msg)}}
 		}
 		if !reflect.DeepEqual(validation.Violations, want) {
 			t.Errorf("%s: Violations = %+v, want %+v", tc.name, validation.Violations, want)
@@ -343,6 +343,12 @@ func TestInternalTransferRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 			_, err := transfers.GetBatch(ctx, "abc")
 			return err
 		}, code: invalidRequest, msg: "request_id must match ^[1-9][0-9]*$", path: "request_id", rule: "string.pattern"},
+		// The batch read's request_id is at most 39 characters, where the
+		// single transfer read's is 128.
+		{name: "batch read request_id too long", call: func() error {
+			_, err := transfers.GetBatch(ctx, "1"+strings.Repeat("0", 39))
+			return err
+		}, code: invalidRequest, msg: "request_id must be at most 39 characters", path: "request_id", rule: "string.max_len"},
 		{name: "batch read by key empty", call: func() error {
 			_, err := transfers.GetBatchByKey(ctx, "", nil)
 			return err

@@ -37,7 +37,7 @@ func requireServiceRefusals(t *testing.T, cases []serviceRefusal) {
 		}
 		var want []sdkerrors.FieldViolation
 		if tc.rule != "" {
-			want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: tc.msg}}
+			want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: apiViolationText(t, "", tc.path, tc.rule, tc.msg)}}
 		}
 		if !reflect.DeepEqual(validation.Violations, want) {
 			t.Errorf("%s: Violations = %+v, want %+v", tc.name, validation.Violations, want)

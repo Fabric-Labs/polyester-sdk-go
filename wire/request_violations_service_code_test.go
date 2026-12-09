@@ -54,12 +54,12 @@ func schemaRefusal(t *testing.T, details ...proto.Message) error {
 // detail's own when it has any (orders), else the request validation's.
 // Without a coded service detail the answer reads as before.
 func TestRequestViolationsTakeTheServiceDetailsCode(t *testing.T) {
-	keyViolation := bufViolation("string.min_len", "value length must be at least 1 characters", "payload", "idempotency_key")
-	legViolation := bufViolation("uint32.gt", "value must be greater than 0", "legs[0]", "asset_id")
-	priceViolation := bufViolation("int64.gt", "value must be greater than 0", "new_price_ticks")
+	keyViolation := bufViolation("string.min_len", "must be at least 1 characters", "payload", "idempotency_key")
+	legViolation := bufViolation("uint32.gt", "must be greater than 0", "legs[0]", "asset_id")
+	priceViolation := bufViolation("int64.gt", "must be greater than 0", "new_price_ticks")
 	sideViolation := bufViolation("enum.defined_only", "value must be one of the defined enum values", "order", "side")
 	timeoutViolation := bufViolation("cancel_all_after.timeout_range", "timeout_sec must be 0 or between 10 and 120")
-	clientTriggerViolation := bufViolation("string.min_len", "value length must be at least 1 characters", "client_trigger_id")
+	clientTriggerViolation := bufViolation("string.min_len", "must be at least 1 characters", "client_trigger_id")
 	ordersDetail := func(code orderv1.ErrorCode, path, rule, message string) *orderv1.ErrorDetail {
 		return &orderv1.ErrorDetail{Code: code, Violations: []*orderv1.FieldViolation{{FieldPath: path, RuleId: rule, Message: message}}}
 	}
@@ -68,7 +68,7 @@ func TestRequestViolationsTakeTheServiceDetailsCode(t *testing.T) {
 	const (
 		uniqueTargets = "each item target must be unique within a batch"
 		keyRequired   = "exactly one of order_id or client_order_id must be set"
-		minLen1       = "value length must be at least 1 characters"
+		minLen1       = "must be at least 1 characters"
 		required      = "value is required"
 	)
 	uniqueTargetsViolation := bufViolation("batch_replace_orders.unique_targets", uniqueTargets)
@@ -86,20 +86,20 @@ func TestRequestViolationsTakeTheServiceDetailsCode(t *testing.T) {
 			name:       "withdraw schema refusal",
 			err:        schemaRefusal(t, &validate.Violations{Violations: []*validate.Violation{keyViolation}}, &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_INVALID_REQUEST}),
 			code:       "ERROR_CODE_INVALID_REQUEST",
-			violations: []sdkerrors.FieldViolation{{FieldPath: "payload.idempotency_key", RuleID: "string.min_len", Message: "value length must be at least 1 characters"}},
+			violations: []sdkerrors.FieldViolation{{FieldPath: "payload.idempotency_key", RuleID: "string.min_len", Message: "must be at least 1 characters"}},
 		},
 		{
 			name:       "internal transfer schema refusal",
 			err:        schemaRefusal(t, &validate.Violations{Violations: []*validate.Violation{legViolation}}, &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST}),
 			code:       "ERROR_CODE_INVALID_REQUEST",
-			violations: []sdkerrors.FieldViolation{{FieldPath: "legs[0].asset_id", RuleID: "uint32.gt", Message: "value must be greater than 0"}},
+			violations: []sdkerrors.FieldViolation{{FieldPath: "legs[0].asset_id", RuleID: "uint32.gt", Message: "must be greater than 0"}},
 		},
 		{
 			name: "orders schema refusal",
 			err: schemaRefusal(t, &validate.Violations{Violations: []*validate.Violation{priceViolation}},
-				ordersDetail(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "new_price_ticks", "int64.gt", "value must be greater than 0")),
+				ordersDetail(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "new_price_ticks", "int64.gt", "must be greater than 0")),
 			code:       "ERROR_CODE_VALIDATION_ERROR",
-			violations: []sdkerrors.FieldViolation{{FieldPath: "new_price_ticks", RuleID: "int64.gt", Message: "value must be greater than 0"}},
+			violations: []sdkerrors.FieldViolation{{FieldPath: "new_price_ticks", RuleID: "int64.gt", Message: "must be greater than 0"}},
 		},
 		{
 			name: "orders schema refusal with a mapped code",
@@ -160,19 +160,19 @@ func TestRequestViolationsTakeTheServiceDetailsCode(t *testing.T) {
 			err: schemaRefusal(t, &validate.Violations{Violations: []*validate.Violation{clientTriggerViolation}},
 				&orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_CLIENT_TRIGGER_ID_INVALID}),
 			code:       "ERROR_CODE_CLIENT_TRIGGER_ID_INVALID",
-			violations: []sdkerrors.FieldViolation{{FieldPath: "client_trigger_id", RuleID: "string.min_len", Message: "value length must be at least 1 characters"}},
+			violations: []sdkerrors.FieldViolation{{FieldPath: "client_trigger_id", RuleID: "string.min_len", Message: "must be at least 1 characters"}},
 		},
 		{
 			name:       "request violations alone",
 			err:        schemaRefusal(t, &validate.Violations{Violations: []*validate.Violation{legViolation}}),
 			code:       "invalid_argument",
-			violations: []sdkerrors.FieldViolation{{FieldPath: "legs[0].asset_id", RuleID: "uint32.gt", Message: "value must be greater than 0"}},
+			violations: []sdkerrors.FieldViolation{{FieldPath: "legs[0].asset_id", RuleID: "uint32.gt", Message: "must be greater than 0"}},
 		},
 		{
 			name:       "request violations and a service detail with no code",
 			err:        schemaRefusal(t, &validate.Violations{Violations: []*validate.Violation{legViolation}}, &transferv1.ErrorDetail{}),
 			code:       "invalid_argument",
-			violations: []sdkerrors.FieldViolation{{FieldPath: "legs[0].asset_id", RuleID: "uint32.gt", Message: "value must be greater than 0"}},
+			violations: []sdkerrors.FieldViolation{{FieldPath: "legs[0].asset_id", RuleID: "uint32.gt", Message: "must be greater than 0"}},
 		},
 	} {
 		mapped := MapConnectError(tc.err)

@@ -22,6 +22,9 @@ type localRefusal struct {
 	code       orderv1.ErrorCode
 	msg        string
 	path, rule string
+	// scope names the request whose violation text the API reports, where
+	// requests differ (see apiViolationTexts).
+	scope string
 }
 
 func requireLocalRefusal(t *testing.T, tc localRefusal) {
@@ -42,7 +45,7 @@ func requireLocalRefusal(t *testing.T, tc localRefusal) {
 	}
 	var want []sdkerrors.FieldViolation
 	if tc.path != "" || tc.rule != "" {
-		want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: tc.msg}}
+		want = []sdkerrors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: apiViolationText(t, tc.scope, tc.path, tc.rule, tc.msg)}}
 	}
 	if !reflect.DeepEqual(validation.Violations, want) {
 		t.Errorf("%s: Violations = %+v, want %+v", tc.name, validation.Violations, want)

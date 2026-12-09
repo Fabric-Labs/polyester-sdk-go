@@ -4,6 +4,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"google.golang.org/protobuf/proto"
 )
 
 // orderKeyRules names what the API answers for an order key left out: the
@@ -32,17 +33,29 @@ var (
 // is ignored when empty, so the item's own key rule refuses a blank one.
 func batchCancelItemKeyRules(item string) orderKeyRules {
 	const keyRule = "batch_cancel_item.key_required"
+	req := batchItemContract(item, &orderv1.BatchCancelItem{}, &orderv1.BatchCancelOrdersRequest{})
 	return orderKeyRules{missingPath: item, missingRule: keyRule,
-		clientOrderID: blankAsMissing(item, keyRule, schemaViolation(itemPath(item, "client_order_id")))}
+		clientOrderID: blankAsMissing(item, keyRule, schemaViolationIn(req, itemPath(item, "client_order_id")))}
+}
+
+// batchItemContract is the message whose contract rules name the violations
+// of a batch item at request path item: the item's own message alone (an
+// empty item), the batch request's otherwise. A batch item's client order ID
+// rules differ between batch requests.
+func batchItemContract(item string, alone, batch proto.Message) proto.Message {
+	if item == "" {
+		return alone
+	}
+	return batch
 }
 
 // blankAsMissing names a blank client order ID's violation as the key rule
 // at path with rule ID keyRule, which reads it as no key, and any other
 // refused client order ID's as field does.
 func blankAsMissing(path, keyRule string, field clientIDViolation) clientIDViolation {
-	return func(trimmed string) (string, string) {
+	return func(trimmed string) (proto.Message, string, string) {
 		if trimmed == "" {
-			return path, keyRule
+			return nil, path, keyRule
 		}
 		return field(trimmed)
 	}
@@ -51,7 +64,8 @@ func blankAsMissing(path, keyRule string, field clientIDViolation) clientIDViola
 // batchReplaceItemKeyRules are the order key rules of a batch replace item
 // whose request path is item (empty for the item alone).
 func batchReplaceItemKeyRules(item string) orderKeyRules {
-	return orderKeyRules{missingPath: itemPath(item, "key"), missingRule: "required", clientOrderID: schemaViolation(itemPath(item, "client_order_id"))}
+	req := batchItemContract(item, &orderv1.BatchReplaceOrderItem{}, &orderv1.BatchReplaceOrdersRequest{})
+	return orderKeyRules{missingPath: itemPath(item, "key"), missingRule: "required", clientOrderID: schemaViolationIn(req, itemPath(item, "client_order_id"))}
 }
 
 // orderKeyRefusal is the refusal msg of an order key left out, with the API's

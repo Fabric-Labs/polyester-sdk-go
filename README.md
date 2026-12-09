@@ -865,7 +865,14 @@ The orders and triggers calls refuse many mistakes before sending, with an
 `*errors.ValidationError`; `errors.AnswerStatus(err)` is 0 for such a
 refusal. For a request with one mistake, its `Code` is the contract's code
 for the mistake, and where the API names a field, it carries that one
-violation with the API's ConnectRPC path and rule ID. A mistake that only the
+violation with the API's ConnectRPC path and rule ID. For a rule of the
+contract's request schema, the violation's `Message` is the API's own too:
+the message the API's request validation (protovalidate) reports, such as
+`must be greater than 0`, `must be at most 36 characters` or `value is
+required`, or the contract's message for a custom rule, so a local
+violation compares equal to the one the API would send. The error's own
+`Msg` is the SDK's sentence. A rule the API's handler checks, such as
+`CreateOrder`'s, keeps the SDK's message. A mistake that only the
 contract's request schema covers is refused with
 `ERROR_CODE_VALIDATION_ERROR`. Where the contract names a code the API does
 not answer yet, the contract's code wins: an order key's order ID of 0 is

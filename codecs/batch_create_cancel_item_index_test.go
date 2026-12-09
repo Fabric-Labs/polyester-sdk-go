@@ -83,7 +83,7 @@ func TestBatchCreateAndCancelItemRefusalsNameTheItemIndex(t *testing.T) {
 		}
 		var want []errors.FieldViolation
 		if tc.rule != "" {
-			want = []errors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: tc.msg}}
+			want = []errors.FieldViolation{{FieldPath: tc.path, RuleID: tc.rule, Message: apiViolationText(t, "", tc.path, tc.rule, tc.msg)}}
 		}
 		if !reflect.DeepEqual(validation.Violations, want) {
 			t.Errorf("%s: Violations = %+v, want %+v", tc.name, validation.Violations, want)

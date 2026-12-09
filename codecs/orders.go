@@ -9,6 +9,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -167,7 +168,8 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	if sizings != 1 {
 		const msg = "orders.create requires exactly one of qty, max_quote_debit_scaled or quote_proceeds_scaled"
 		if sizings == 0 {
-			return nil, schemaError(msg, "order.sizing", "required")
+			// The API's order handler answers it, with its own message.
+			return nil, localrefusal.OwnSchema(&errors.ValidationError{Msg: msg}, "order.sizing", "required")
 		}
 		// Several sizings can't be put on the wire: the contract's sizing is
 		// a oneof.
@@ -229,7 +231,8 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	// The order type selects the execution, which carries the price, the
 	// time in force and the market settings: without it they are not read.
 	if orderType == "" {
-		return nil, schemaError("orders.create requires order_type 'limit' or 'market'", "order.execution", "required")
+		// The API's order handler answers it, with its own message.
+		return nil, localrefusal.OwnSchema(&errors.ValidationError{Msg: "orders.create requires order_type 'limit' or 'market'"}, "order.execution", "required")
 	}
 
 	hasPrice := req.Price != nil && req.Price.IsSet()
