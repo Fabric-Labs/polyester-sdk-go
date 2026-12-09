@@ -33,22 +33,22 @@ func TestBatchItemRefusalsNameTheItem(t *testing.T) {
 	}
 	newQty := models.QtyFromDecimal("0.000000001")
 	requireRefusedCases(t, []refusedCase{
-		// A tick or step refusal names no field: items[i]: before it.
+		// A tick or step refusal names a field: its path under the item.
 		{name: "batch create qty past the scale", got: create(func(r *models.CreateOrderRequest) { r.Qty = models.QtyFromDecimal("0.000000001") }),
-			code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "items[1]: qty supports at most 8 decimal places: 0.000000001"},
+			code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "qty supports at most 8 decimal places: 0.000000001", path: "items[1].base_qty_scaled", rule: "step_size"},
 		{name: "batch create price past the tick", got: create(func(r *models.CreateOrderRequest) { r.Price = refPrice("1.0000000001") }),
-			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "items[1]: price supports at most 9 decimal places: 1.0000000001"},
+			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "price supports at most 9 decimal places: 1.0000000001", path: "items[1].limit_gtc.price_ticks", rule: "tick_size"},
 		{name: "batch create attached leg price past the tick", got: create(func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TakeProfit: tp("70000.0000000001")}
-		}), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "items[1]: attached_risk.take_profit.trigger_price supports at most 9 decimal places: 70000.0000000001"},
+		}), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "attached_risk.take_profit.trigger_price supports at most 9 decimal places: 70000.0000000001", path: "items[1].attached_risk.take_profit.trigger_price_ticks", rule: "tick_size"},
 		{name: "batch replace new_price past the tick", got: replace(models.BatchReplaceItem{NewPrice: refPrice("1.0000000001")}),
-			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "items[1]: new_price supports at most 9 decimal places: 1.0000000001"},
+			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "new_price supports at most 9 decimal places: 1.0000000001", path: "items[1].new_price_ticks", rule: "tick_size"},
 		{name: "batch replace new_qty past the scale", got: replace(models.BatchReplaceItem{NewQty: &newQty}),
-			code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "items[1]: new_qty supports at most 8 decimal places: 0.000000001"},
+			code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "new_qty supports at most 8 decimal places: 0.000000001", path: "items[1].new_qty_scaled", rule: "step_size"},
 
 		// A batch replace item's attached risk: a refusal that names no field.
 		{name: "batch replace leg price past the tick", got: replace(risk(models.AttachedRiskInput{TakeProfit: tp("2.0000000001")})),
-			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "items[1]: new_attached_risk.take_profit.trigger_price supports at most 9 decimal places: 2.0000000001"},
+			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "new_attached_risk.take_profit.trigger_price supports at most 9 decimal places: 2.0000000001", path: "items[1].new_attached_risk.take_profit.trigger_price_ticks", rule: "tick_size"},
 		{name: "batch replace leg trigger price 0", got: replace(risk(models.AttachedRiskInput{TakeProfit: tp("0")})),
 			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, msg: "items[1]: new_attached_risk.take_profit.trigger_price must be positive"},
 		{name: "batch replace leg price source label", got: replace(risk(models.AttachedRiskInput{TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("2"), TriggerPriceSource: "book"}})),

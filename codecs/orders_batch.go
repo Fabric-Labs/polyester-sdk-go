@@ -214,6 +214,25 @@ func BatchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, de
 // batchReplaceItemToProto encodes one batch replace item whose request path
 // is path (empty for the item alone): its refusals name its fields under it.
 func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, identity OrderIdentity, path string) (*orderv1.BatchReplaceOrderItem, error) {
+	// A mistake the API's handler checks after the request's fields (a value
+	// off the pair's grid, an attached risk's handler rule) is held until the
+	// item's fields pass, then returned marked by handlerCheck, for the batch
+	// to hold until every item's fields pass.
+	checks := orderChecks{mode: sendReplaceItemMistakes}
+	encoded, err := encodeBatchReplaceItem(item, quantityScale, identity, path, &checks)
+	if err != nil {
+		return nil, checks.answer(err)
+	}
+	if held := checks.settle(); held != nil {
+		return nil, held
+	}
+	return encoded, nil
+}
+
+// encodeBatchReplaceItem is batchReplaceItemToProto's encoding, with the
+// refusals the API's handler answers after the request's fields held in
+// checks.
+func encodeBatchReplaceItem(item models.BatchReplaceItem, quantityScale int, identity OrderIdentity, path string, checks *orderChecks) (*orderv1.BatchReplaceOrderItem, error) {
 	// The checks follow the order the API validates the item in, and the
 	// first mistake is refused: its patch rule, its key oneof and its
 	// fields, then new_price_ticks, new_qty_scaled, new_attached_risk and
@@ -238,14 +257,20 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 	if item.NewPrice != nil && item.NewPrice.IsSet() {
 		ticks, err := positivePriceTicks(*item.NewPrice, "new_price", identity.Symbol)
 		if err != nil {
-			return nil, itemRefusal(path, schemaNotPositive(err, itemPath(path, "new_price_ticks")))
+			if err := holdReplacementGrid(checks, err, path, "new_price_ticks", "tick_size"); err != nil {
+				return nil, err
+			}
+			ticks = gridPlaceholder
 		}
 		proto.NewPriceTicks = &ticks
 	}
 	if item.NewQty != nil && item.NewQty.IsSet() {
 		qty, err := orderQtyScaled(*item.NewQty, quantityScale, "new_qty", identity.Symbol, identity.SymbolID)
 		if err != nil {
-			return nil, itemRefusal(path, schemaNotPositive(err, itemPath(path, "new_qty_scaled")))
+			if err := holdReplacementGrid(checks, err, path, "new_qty_scaled", "step_size"); err != nil {
+				return nil, err
+			}
+			qty = gridPlaceholder
 		}
 		proto.NewQtyScaled = &qty
 	}
@@ -253,7 +278,9 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 	// then named under the item.
 	risk, err := replacementRiskPolicyToProto(item.NewAttachedRisk, item.ClearAttachedRisk, identity.Symbol, "new_attached_risk", sendReplaceItemMistakes)
 	if err != nil {
-		return nil, underItem(path, err)
+		if err := underItem(path, err); !checks.keep(err) {
+			return nil, err
+		}
 	}
 	proto.NewAttachedRisk = risk
 	validatedNewID, err := optionalClientOrderID(item.NewClientOrderID, "new_client_order_id", itemPath(path, "new_client_order_id"))
@@ -329,8 +356,11 @@ func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 	}
 	// The API validates the whole request before its handler judges any
 	// item: a mistake its handler finds (a trailing stop's maximum below its
-	// activation price or of 0) answers only once every item's fields pass,
-	// the first such item's first.
+	// activation price or of 0, a value off the pair's grid) answers only
+	// once every item's fields pass, the first such item's first. The
+	// handler checks every item's shape (a maximum below its activation
+	// price) before any item's grid, so the first item's shape mistake
+	// answers before an earlier item's value off the grid.
 	var held error
 	for i, item := range items {
 		identity := OrderIdentity{SymbolID: &symbolID}
@@ -344,7 +374,7 @@ func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 		case err == nil:
 			proto.Items = append(proto.Items, encoded)
 		case stderrors.Is(err, refusalfault.ErrHandlerCheck):
-			if held == nil {
+			if held == nil || heldBefore(err, held) {
 				held = err
 			}
 		case held != nil && sdkOnlyRefusal(err):

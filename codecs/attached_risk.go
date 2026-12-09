@@ -76,14 +76,14 @@ func encodeRiskPolicy(in *models.AttachedRiskInput, fieldName, symbol string, ch
 	}
 	policy := &orderv1.RiskPolicy{Oco: in.OCO}
 	if in.TakeProfit != nil {
-		ticks, source, child, err := riskLegToProto(*in.TakeProfit, fieldName+".take_profit", symbol, refuse)
+		ticks, source, child, err := riskLegToProto(*in.TakeProfit, fieldName+".take_profit", symbol, refuse, checks)
 		if err != nil {
 			return nil, err
 		}
 		policy.TakeProfit = &orderv1.TakeProfitPolicy{TriggerPriceTicks: ticks, TriggerPriceSource: source, Child: child}
 	}
 	if in.StopLoss != nil {
-		ticks, source, child, err := riskLegToProto(*in.StopLoss, fieldName+".stop_loss", symbol, refuse)
+		ticks, source, child, err := riskLegToProto(*in.StopLoss, fieldName+".stop_loss", symbol, refuse, checks)
 		if err != nil {
 			return nil, err
 		}
@@ -136,18 +136,28 @@ func riskRefusal(err error, code orderv1.ErrorCode, fieldName, field string) err
 // trigger price, then its child (a limit child's price), then its trigger
 // price source. With refuse false (a batch create item) a price that is not
 // positive is sent as written, for the API to answer on the item.
-func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bool) (int64, orderv1.TriggerPriceSource, *orderv1.RiskExecution, error) {
+//
+// With checks (an order's or a modify's attached risk, not an OCO's leg) a
+// price finer than a tick is held with the violation the API answers for a
+// price off the pair's tick (holdLegGrid).
+func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bool, checks *orderChecks) (int64, orderv1.TriggerPriceSource, *orderv1.RiskExecution, error) {
 	// A leg's prices are refused with the codes the Orders API answers for
 	// them: ERROR_CODE_TRIGGER_PRICE_INVALID and ERROR_CODE_BAD_PRICE.
 	trigger, err := positiveOrSentPriceTicks(leg.TriggerPrice, fieldName+".trigger_price", symbol, refuse)
 	if err != nil {
-		return 0, 0, nil, riskRefusal(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, fieldName, "trigger_price_ticks")
+		if !holdLegGrid(checks, err, fieldName, "trigger_price_ticks") {
+			return 0, 0, nil, riskRefusal(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, fieldName, "trigger_price_ticks")
+		}
+		trigger = gridPlaceholder
 	}
 	child := &orderv1.RiskExecution{Execution: &orderv1.RiskExecution_MarketIoc{MarketIoc: &orderv1.RiskMarketIoc{}}}
 	if leg.LimitPrice != nil {
 		limit, err := positiveOrSentPriceTicks(*leg.LimitPrice, fieldName+".limit_price", symbol, refuse)
 		if err != nil {
-			return 0, 0, nil, riskRefusal(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, fieldName, "child.limit_gtc.price_ticks")
+			if !holdLegGrid(checks, err, fieldName, "child.limit_gtc.price_ticks") {
+				return 0, 0, nil, riskRefusal(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, fieldName, "child.limit_gtc.price_ticks")
+			}
+			limit = gridPlaceholder
 		}
 		child = &orderv1.RiskExecution{Execution: &orderv1.RiskExecution_LimitGtc{LimitGtc: &orderv1.RiskLimitGtc{PriceTicks: limit}}}
 	}
@@ -256,6 +266,9 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 	}
 	if in.ActivationPrice != nil && in.ActivationPrice.IsSet() {
 		ticks, err := positivePriceTicks(*in.ActivationPrice, fieldName+".activation_price", symbol)
+		if err != nil && holdLegGrid(checks, err, fieldName, "activation_price_ticks") {
+			ticks, err = gridPlaceholder, nil
+		}
 		if err != nil {
 			// A batch create item's negative one is the API's to answer on
 			// the item; 0 would go as no activation price at all.
@@ -274,10 +287,13 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 	out.TriggerPriceSource = source
 	if in.LimitPrice != nil && in.LimitPrice.IsSet() {
 		ticks, err := orderPriceTicks(*in.LimitPrice, fieldName+".limit_price", symbol)
-		if err != nil {
+		if err != nil && !holdLegGrid(checks, err, fieldName, "limit_price_ticks") {
 			return nil, err
 		}
 		switch {
+		case err != nil:
+			// Finer than a tick: held, refused after the order check.
+			out.LimitPriceTicks = gridPlaceholder
 		case !refuse:
 			// A batch create item's maximum of 0 goes as no maximum, which
 			// its encoder refuses unless the parent buys.
@@ -301,12 +317,49 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 		default:
 			out.LimitPriceTicks = ticks
 			if out.ActivationPriceTicks > ticks {
-				checks.keep(handlerCheck(trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "buy_at_least_activation",
-					fieldName+".limit_price must be at least activation_price")))
+				refused := trailingLimitError(fieldName, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "buy_at_least_activation",
+					fieldName+".limit_price must be at least activation_price")
+				// An order's API checks it with the pair's grid, after the
+				// legs' ticks and before the quantity's step; a modify's
+				// handler, after its request's fields.
+				// A batch replace's handler, with each item's shape, before
+				// any item's grid.
+				if onOrder {
+					checks.keepGrid(refused, gridTrailingMaximum)
+				} else {
+					checks.keep(handlerCheck(refusalfault.Mark(refused, refusalfault.ErrItemShape)))
+				}
 			}
 		}
 	}
 	return out, nil
+}
+
+// holdLegGrid holds err, the refusal of the attached risk leg fieldName's
+// price field finer than a tick, as the API answers a price off the pair's
+// tick: PRICE_TICK_SIZE naming field with tick_size. On an order (create,
+// preview, batch create) it is held with the pair's grid, after the order
+// check; on a modify or batch replace, after the request's fields. It reports
+// whether err was such a refusal; with checks nil (an OCO's leg) it holds
+// nothing.
+func holdLegGrid(checks *orderChecks, err error, fieldName, field string) bool {
+	if checks == nil {
+		return false
+	}
+	path, onOrder := orderRiskPath(fieldName, field)
+	if !onOrder {
+		path = fieldName + "." + field
+	}
+	grid := gridField(err, orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, path, "tick_size")
+	if grid == nil {
+		return false
+	}
+	if onOrder {
+		checks.keepGrid(grid, gridLegPrice)
+	} else {
+		checks.keep(handlerCheck(grid))
+	}
+	return true
 }
 
 // positiveOrSentPriceTicks is positivePriceTicks, or with refuse false (a
