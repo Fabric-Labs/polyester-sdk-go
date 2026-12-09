@@ -1157,11 +1157,12 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 				s.signalInitialConnection(err)
 				return
 			}
-			// Never sooner than the Retry-After of the refused subscribe.
-			if !waitReconnect(ctx, reconnectWait(backoff.next(), err)) {
+			select {
+			case <-ctx.Done():
 				return
+			case <-time.After(backoff.next()):
+				continue
 			}
-			continue
 		}
 		backoff.reset()
 		if first {
@@ -1226,10 +1227,10 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 		if disposed {
 			return
 		}
-		// sub.Err() carries no answer here: every error that does ends the
-		// stream above. A refusal that reaches here would be waited for.
-		if !waitReconnect(ctx, reconnectWait(backoff.next(), sub.Err())) {
+		select {
+		case <-ctx.Done():
 			return
+		case <-time.After(backoff.next()):
 		}
 	}
 }
