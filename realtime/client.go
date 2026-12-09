@@ -353,10 +353,10 @@ func subscribeProto[T any](
 				if !disconnected(err) {
 					return
 				}
-				select {
-				case <-runCtx.Done():
+				// Never sooner than the Retry-After of a refused upgrade or
+				// token request.
+				if !waitReconnect(runCtx, reconnectWait(backoff.next(), err)) {
 					return
-				case <-time.After(backoff.next()):
 				}
 			}
 		})
@@ -1157,12 +1157,11 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 				s.signalInitialConnection(err)
 				return
 			}
-			select {
-			case <-ctx.Done():
+			// Never sooner than the Retry-After of the refused subscribe.
+			if !waitReconnect(ctx, reconnectWait(backoff.next(), err)) {
 				return
-			case <-time.After(backoff.next()):
-				continue
 			}
+			continue
 		}
 		backoff.reset()
 		if first {
@@ -1227,10 +1226,10 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) run(ctx context.Context, u
 		if disposed {
 			return
 		}
-		select {
-		case <-ctx.Done():
+		// sub.Err() carries no answer here: every error that does ends the
+		// stream above. A refusal that reaches here would be waited for.
+		if !waitReconnect(ctx, reconnectWait(backoff.next(), sub.Err())) {
 			return
-		case <-time.After(backoff.next()):
 		}
 	}
 }

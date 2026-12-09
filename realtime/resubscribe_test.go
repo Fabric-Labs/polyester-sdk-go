@@ -54,7 +54,13 @@ type resumeServer struct {
 	// refuseCode, when set, answers every later subscribe with that
 	// Centrifugo error, not temporary.
 	refuseCode atomic.Uint32
-	subbed     chan string
+	// listRetryAfter, when set, is the Retry-After of a list answer that
+	// is not 200.
+	listRetryAfter atomic.Pointer[string]
+	// refuseConnToken, when set, answers the next connection token request
+	// with 503 and this Retry-After, then is cleared.
+	refuseConnToken atomic.Pointer[string]
+	subbed          chan string
 }
 
 func newResumeServer(t *testing.T) *resumeServer {
@@ -64,6 +70,11 @@ func newResumeServer(t *testing.T) *resumeServer {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/rt/token", func(w http.ResponseWriter, _ *http.Request) {
 		s.connToks.Add(1)
+		if retryAfter := s.refuseConnToken.Swap(nil); retryAfter != nil {
+			w.Header().Set("Retry-After", *retryAfter)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(map[string]string{"token": "connection"})
 	})
 	mux.HandleFunc("GET /v1/rt/subscribe", func(w http.ResponseWriter, r *http.Request) {
@@ -80,6 +91,9 @@ func newResumeServer(t *testing.T) *resumeServer {
 	mux.HandleFunc("GET /v1/auth/subaccounts", func(w http.ResponseWriter, _ *http.Request) {
 		s.listCalls.Add(1)
 		status, body := (*s.listed.Load())()
+		if retryAfter := s.listRetryAfter.Load(); retryAfter != nil && status != http.StatusOK {
+			w.Header().Set("Retry-After", *retryAfter)
+		}
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
 	})
