@@ -28,7 +28,9 @@ func TestTransfersListWithSendsUntilAsTheUpperBound(t *testing.T) {
 				{name: "both bounds", since: ptr(1_700_000_000_000_000), until: ptr(1_700_000_086_399_999), wantMin: 1_700_000_000_000_000, wantMax: new(uint64(1_700_000_086_399_999))},
 				{name: "one microsecond", since: ptr(1_700_000_000_000_001), until: ptr(1_700_000_000_000_001), wantMin: 1_700_000_000_000_001, wantMax: new(uint64(1_700_000_000_000_001))},
 				{name: "until alone", until: ptr(1), wantMax: new(uint64(1))},
-				{name: "largest until", since: ptr(math.MaxInt64), until: ptr(math.MaxInt64), wantMin: math.MaxInt64, wantMax: new(uint64(math.MaxInt64))},
+				// The largest bound the API accepts: math.MaxInt64 nanoseconds,
+				// in whole microseconds.
+				{name: "largest accepted bounds", since: ptr(math.MaxInt64 / 1_000), until: ptr(math.MaxInt64 / 1_000), wantMin: math.MaxInt64 / 1_000, wantMax: new(uint64(math.MaxInt64 / 1_000))},
 				{name: "until 0 after since", since: ptr(5), until: ptr(0), wantMin: 5, wantMax: new(uint64(0))},
 				{name: "no until", since: ptr(5), wantMin: 5},
 			} {
@@ -63,11 +65,20 @@ func TestTransfersListWithSendsUntilAsTheUpperBound(t *testing.T) {
 // microsecond and is refused as a negative Since is. An Until before Since
 // breaks the request's message rule list_transfers.timestamp_range_valid,
 // which names no field, and the API checks it before its fields: before a
-// limit above the page maximum. An Until of 0 is no bound for that rule.
+// limit above the page maximum. An Until of 0 is no bound for that rule. A
+// mistake that can't be put on the wire (a transfer code outside int32, a
+// sub-account ID that is no public ID) is refused before any of them; a
+// sub-account of 0, which the API refuses in its handler, after them.
 func TestTransfersListWithRefusesAnUntilTheAPIRefuses(t *testing.T) {
 	ptr := func(v int64) *int64 { return &v }
 	const rangeMsg = "until must not be before since"
-	rangeRule := []sdkerrors.FieldViolation{{FieldPath: "", RuleID: "list_transfers.timestamp_range_valid", Message: rangeMsg}}
+	// The violation reads as the API's request validation names it.
+	rangeRule := []sdkerrors.FieldViolation{{FieldPath: "", RuleID: "list_transfers.timestamp_range_valid", Message: "ts_max_us must be >= ts_min_us when both are set"}}
+	const (
+		transferCodeMsg = "transfer_code must be a ledger.v1.TransferCode value, or 0 for every reason"
+		notAnIDMsg      = "sub_account_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"
+	)
+	str := func(v string) *string { return &v }
 	for _, tc := range []struct {
 		name       string
 		params     ListTransfersParams
@@ -78,6 +89,11 @@ func TestTransfersListWithRefusesAnUntilTheAPIRefuses(t *testing.T) {
 		{name: "negative until and since after it", params: ListTransfersParams{Since: ptr(10), Until: ptr(-1)}, msg: "until must be non-negative (UTC epoch microseconds)"},
 		{name: "until before since", params: ListTransfersParams{Since: ptr(1_700_000_000_000_001), Until: ptr(1_700_000_000_000_000)}, msg: rangeMsg, violations: rangeRule},
 		{name: "until before since and a limit over the maximum", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), Limit: 1001}, msg: rangeMsg, violations: rangeRule},
+		{name: "until before since and a transfer code outside int32", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), TransferCode: math.MaxInt32 + 1}, msg: transferCodeMsg},
+		{name: "until before since and a sub-account that is no public ID", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), SubAccountID: str("not-an-id")}, msg: notAnIDMsg},
+		{name: "a limit over the maximum and a transfer code outside int32", params: ListTransfersParams{Limit: 1001, TransferCode: -1}, msg: transferCodeMsg},
+		{name: "a negative since and a limit over the maximum", params: ListTransfersParams{Since: ptr(-1), Limit: 1001}, msg: "since must be non-negative (UTC epoch microseconds)"},
+		{name: "until before since and a sub-account of 0", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), SubAccountID: str("1")}, msg: rangeMsg, violations: rangeRule},
 	} {
 		h := &readPreservationHandler{}
 		factory, _ := newReadPreservationServices(t, h, "binary")
@@ -85,16 +101,17 @@ func TestTransfersListWithRefusesAnUntilTheAPIRefuses(t *testing.T) {
 		_, err := service.ListWith(context.Background(), tc.params)
 		var validation *sdkerrors.ValidationError
 		if !stderrors.As(err, &validation) {
-			t.Fatalf("%s: err = %v, want a ValidationError", tc.name, err)
+			t.Errorf("%s: err = %v, want a ValidationError", tc.name, err)
+			continue
 		}
 		if validation.Code != "" || validation.Msg != tc.msg || !reflect.DeepEqual(validation.Violations, tc.violations) {
-			t.Fatalf("%s: (Code, Msg, Violations) = (%q, %q, %+v), want (\"\", %q, %+v)", tc.name, validation.Code, validation.Msg, validation.Violations, tc.msg, tc.violations)
+			t.Errorf("%s: (Code, Msg, Violations) = (%q, %q, %+v), want (\"\", %q, %+v)", tc.name, validation.Code, validation.Msg, validation.Violations, tc.msg, tc.violations)
 		}
 		if tc.violations != nil && !reflect.DeepEqual(validation.Metadata, sdkerrors.ViolationMetadata(tc.violations)) {
-			t.Fatalf("%s: Metadata = %v, want the violation's", tc.name, validation.Metadata)
+			t.Errorf("%s: Metadata = %v, want the violation's", tc.name, validation.Metadata)
 		}
 		if len(h.calls) != 0 {
-			t.Fatalf("%s: calls = %d, want none", tc.name, len(h.calls))
+			t.Errorf("%s: calls = %d, want none", tc.name, len(h.calls))
 		}
 	}
 }
