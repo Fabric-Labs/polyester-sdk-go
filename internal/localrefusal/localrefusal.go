@@ -73,6 +73,34 @@ func Contract(code fmt.Stringer, msg string, req proto.Message, path, rule strin
 	return withViolation(code, msg, violation)
 }
 
+// Rule is one rule of the contract a request breaks: the field's path in the
+// request, the rule's ID, and the SDK's sentence for it.
+type Rule struct {
+	Msg, Path, ID string
+}
+
+// ContractAll is Contract of every rule in rules that req breaks, in the
+// order the API's request validation reports them: one refusal with code
+// that lists each rule's violation (protorule.Violation's, or the rule's own
+// Msg for a rule req does not have). Its message is the first rule's Msg.
+// rules is not empty.
+func ContractAll(code fmt.Stringer, req proto.Message, rules []Rule) *errors.ValidationError {
+	violations := make([]errors.FieldViolation, 0, len(rules))
+	for _, rule := range rules {
+		violation := errors.FieldViolation{FieldPath: rule.Path, RuleID: rule.ID, Message: rule.Msg}
+		if id, text, ok := protorule.Violation(req, rule.Path, rule.ID); ok {
+			violation.RuleID, violation.Message = id, text
+		}
+		violations = append(violations, violation)
+	}
+	return &errors.ValidationError{
+		Msg:        rules[0].Msg,
+		Code:       code.String(),
+		Metadata:   errors.ViolationMetadata(violations),
+		Violations: violations,
+	}
+}
+
 // ContractString is Contract of the first string rule value breaks at path in
 // req (protorule.StringViolation), or of fallbackRule when it keeps them all.
 func ContractString(code fmt.Stringer, msg string, req proto.Message, path, value, fallbackRule string) *errors.ValidationError {

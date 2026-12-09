@@ -82,11 +82,12 @@ func (s *GuardSignerService) SignProtectedAction(ctx context.Context, action str
 // scope, an action label that names no action or is no string, and an
 // external chain ID out of range. It then refuses what the contract's request
 // validation refuses, as the API does, with code invalid_argument and one
-// violation in protovalidate's words: no action or more than 20
-// (repeated.min_items / repeated.max_items on actions), then the first action
+// violation in protovalidate's words per rule: no action or more than 20
+// (repeated.min_items / repeated.max_items on actions), then each action
 // whose action is missing, empty or unspecified (required on
-// actions[i].action, "actions[i]: action is required"). The sub-account
-// comes after all of them.
+// actions[i].action, "actions[i]: action is required"). As the API, one
+// refusal lists every such violation in that order, its message naming the
+// first. The sub-account comes after all of them.
 func (s *GuardSignerService) BatchSignProtectedActions(ctx context.Context, actions []map[string]any, account AccountScope, subAccountID *string) (models.BatchSignProtectedActionsResult, error) {
 	req, err := batchSignRequest(actions)
 	if err != nil {
@@ -110,7 +111,7 @@ func batchSignRequest(actions []map[string]any) (*guardv1.BatchSignProtectedActi
 		}
 	}
 	items := make([]*guardv1.BatchSignProtectedActionItem, 0, len(actions))
-	missingAction := -1
+	var missingActions []int
 	for i, item := range actions {
 		parsed, err := codecs.BatchProtectedActionFromMap(item)
 		if err != nil {
@@ -120,26 +121,33 @@ func batchSignRequest(actions []map[string]any) (*guardv1.BatchSignProtectedActi
 		if err != nil {
 			return nil, err
 		}
-		if encoded.GetAction() == guardv1.ProtectedAction_PROTECTED_ACTION_UNSPECIFIED && missingAction < 0 {
-			missingAction = i
+		if encoded.GetAction() == guardv1.ProtectedAction_PROTECTED_ACTION_UNSPECIFIED {
+			missingActions = append(missingActions, i)
 		}
 		items = append(items, encoded)
 	}
 	req := &guardv1.BatchSignProtectedActionsRequest{Actions: items}
-	// The request's own rules, then each action's, as its validation reads
-	// them: the list's bounds before any action.
+	// Every violation of the request's validation, in its order: the list's
+	// bounds, then each action's, by index. The message names the first.
+	var rules []localrefusal.Rule
 	switch {
 	case len(items) < codecs.BatchSignProtectedActionsMin:
-		return nil, localrefusal.Contract(connect.CodeInvalidArgument,
-			"BatchSignProtectedActions requires at least one action", req, "actions", "repeated.min_items")
+		rules = append(rules, localrefusal.Rule{
+			Msg: "BatchSignProtectedActions requires at least one action", Path: "actions", ID: "repeated.min_items",
+		})
 	case len(items) > codecs.BatchSignProtectedActionsMax:
-		return nil, localrefusal.Contract(connect.CodeInvalidArgument,
-			fmt.Sprintf("BatchSignProtectedActions accepts at most %d actions; received %d", codecs.BatchSignProtectedActionsMax, len(items)),
-			req, "actions", "repeated.max_items")
-	case missingAction >= 0:
-		return nil, localrefusal.Contract(connect.CodeInvalidArgument,
-			fmt.Sprintf("actions[%d]: action is required", missingAction),
-			req, fmt.Sprintf("actions[%d].action", missingAction), "required")
+		rules = append(rules, localrefusal.Rule{
+			Msg:  fmt.Sprintf("BatchSignProtectedActions accepts at most %d actions; received %d", codecs.BatchSignProtectedActionsMax, len(items)),
+			Path: "actions", ID: "repeated.max_items",
+		})
+	}
+	for _, i := range missingActions {
+		rules = append(rules, localrefusal.Rule{
+			Msg: fmt.Sprintf("actions[%d]: action is required", i), Path: fmt.Sprintf("actions[%d].action", i), ID: "required",
+		})
+	}
+	if len(rules) > 0 {
+		return nil, localrefusal.ContractAll(connect.CodeInvalidArgument, req, rules)
 	}
 	return req, nil
 }
