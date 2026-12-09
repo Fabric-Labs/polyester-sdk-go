@@ -211,13 +211,48 @@ func TestTimestampNowRulesAreTheirOwn(t *testing.T) {
 			t.Errorf("%s %s = (%q, %q, %v), want (%q, %q)", tc.name, tc.rule, ruleID, text, ok, tc.ruleID, tc.text)
 		}
 	}
-	// lt alone, beside gt_now: its own rule ID, not one joined with gt_now.
-	if ruleID, _, ok := Violation(timestampField(t, "AtGtNowLt", gtNowAndLt), "at", "timestamp.lt"); !ok || ruleID != "timestamp.lt" {
-		t.Errorf("timestamp.lt beside gt_now = (%q, %v), want timestamp.lt", ruleID, ok)
+	// lt beside gt_now is a message-valued bound: it names none, and never
+	// one joined with gt_now.
+	if ruleID, text, ok := Violation(timestampField(t, "AtGtNowLt", gtNowAndLt), "at", "timestamp.lt"); ok {
+		t.Errorf("timestamp.lt beside gt_now = (%q, %q), want none", ruleID, text)
 	}
 	// A now rule the field does not carry names none.
 	if ruleID, text, ok := Violation(timestampField(t, "AtGtNowOnly", gtNow), "at", "timestamp.lt_now"); ok {
 		t.Errorf("timestamp.lt_now on a gt_now field = (%q, %q), want none", ruleID, text)
+	}
+}
+
+// An item is named by one bracket pair around a non-empty run of digits:
+// "items[0]]", "items[x]" and "items[]" name nothing, on a request whose
+// items field does exist.
+func TestOnlyADigitIndexNamesAnItem(t *testing.T) {
+	orders := []string{"orders.v1", "triggers.v1"}
+	for _, path := range []string{"items[0]].client_order_id", "items[x].client_order_id", "items[].client_order_id", "items[0][1].client_order_id", "items0].client_order_id"} {
+		if ruleID, text, ok := Violation(&orderv1.BatchReplaceOrdersRequest{}, path, "string.min_len"); ok {
+			t.Errorf("Violation %q = (%q, %q), want none", path, ruleID, text)
+		}
+		if ruleID, text, ok := StringViolation(&orderv1.BatchReplaceOrdersRequest{}, path, "a b"); ok {
+			t.Errorf("StringViolation %q = (%q, %q), want none", path, ruleID, text)
+		}
+		if ruleID, text, ok := Lookup(orders, path, "string.min_len"); ok {
+			t.Errorf("Lookup %q = (%q, %q), want none", path, ruleID, text)
+		}
+	}
+	// The well-formed path still names the item's violation.
+	if _, _, ok := StringViolation(&orderv1.BatchReplaceOrdersRequest{}, "items[12].client_order_id", "a b"); !ok {
+		t.Error("items[12].client_order_id named no violation")
+	}
+}
+
+// A timestamp's or duration's bound is a message, which the SDK does not
+// render as protovalidate's CEL formats it: it names no violation.
+func TestAMessageValuedBoundNamesNone(t *testing.T) {
+	// expire_at has gt_now and lte.
+	if ruleID, text, ok := Violation(&orderv1.LimitGtd{}, "expire_at", "timestamp.lte"); ok {
+		t.Errorf("timestamp.lte = (%q, %q), want none", ruleID, text)
+	}
+	if ruleID, text, ok := Violation(&orderv1.LimitGtd{}, "expire_at", "timestamp.gt_now"); !ok || ruleID != "timestamp.gt_now" || text != "must be greater than now" {
+		t.Errorf("timestamp.gt_now = (%q, %q, %v)", ruleID, text, ok)
 	}
 }
 

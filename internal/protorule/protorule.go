@@ -30,7 +30,8 @@ import (
 //   - a numeric bound ("uint32.gt"), named exactly as the field carries it
 //     ("uint32.gte" names none on a field with gt): the rule ID returned is
 //     the one protovalidate composes from all the field's bounds, such as
-//     "uint32.gt_lte" for a field that also has an upper bound;
+//     "uint32.gt_lte" for a field that also has an upper bound. A
+//     timestamp's or duration's bound, a message, names none;
 //   - a timestamp's "timestamp.gt_now" or "timestamp.lt_now", a rule of its
 //     own ("must be greater than now", "must be less than now");
 //   - "repeated.min_items", "repeated.max_items" or "repeated.unique";
@@ -40,7 +41,7 @@ import (
 //   - the ID of a custom CEL rule on the field or on the message.
 //
 // ok is false when the field at path has no such rule, and when path is
-// malformed, such as a segment "x]".
+// malformed: a segment other than "name" or "name[digits]".
 func Violation(msg proto.Message, path, rule string) (ruleID, message string, ok bool) {
 	desc := msg.ProtoReflect().Descriptor()
 	if path == "" {
@@ -88,17 +89,19 @@ func Violation(msg proto.Message, path, rule string) (ruleID, message string, ok
 }
 
 // parseSegment reads a path segment: a field's name, or an item of it,
-// "name[i]". A segment that closes a bracket it never opened is not one.
+// "name[i]" with i a non-empty run of digits. Anything else, such as
+// "items[0]]", "items[x]", "items[]" or "x]", is not a segment.
 func parseSegment(segment string) (name string, indexed, valid bool) {
-	name, indexed = strings.CutSuffix(segment, "]")
-	if !indexed {
-		return name, false, true
-	}
-	open := strings.LastIndexByte(name, '[')
+	open := strings.IndexByte(segment, '[')
 	if open < 0 {
+		return segment, false, segment != "" && !strings.ContainsRune(segment, ']')
+	}
+	name, index := segment[:open], segment[open+1:]
+	index, closed := strings.CutSuffix(index, "]")
+	if name == "" || !closed || index == "" || strings.Trim(index, "0123456789") != "" {
 		return "", false, false
 	}
-	return name[:open], true, true
+	return name, true, true
 }
 
 func fieldRules(field protoreflect.FieldDescriptor) *validate.FieldRules {
@@ -238,6 +241,11 @@ func numericViolation(rules *validate.FieldRules, rule string) (string, string, 
 			return typeName + "." + bound, "must be greater than now", true
 		}
 		return typeName + "." + bound, "must be less than now", true
+	}
+	// A timestamp's or duration's bound is a message, which protovalidate's
+	// CEL rules format in their own way: the SDK names no violation for it.
+	if wanted.Kind() == protoreflect.MessageKind {
+		return "", "", false
 	}
 	if lower != nil && lower.Kind() == protoreflect.BoolKind {
 		lower = nil
