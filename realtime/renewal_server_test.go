@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/gorilla/websocket"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
@@ -41,7 +41,7 @@ type renewalServer struct {
 
 	mu       sync.Mutex
 	minted   map[string]bool // token -> used
-	conns    []*websocket.Conn
+	conns    []*wsconn.Conn
 	connToks atomic.Int64
 	subToks  atomic.Int64
 	// fetches counts the token requests the client started, at its own
@@ -97,7 +97,7 @@ func newRenewalServer(t *testing.T, cfg renewalServerConfig) *renewalServer {
 	})
 	s.api = httptest.NewServer(mux)
 	t.Cleanup(s.api.Close)
-	upgrader := websocket.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
 	s.ws = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -201,7 +201,7 @@ func (s *renewalServer) deadline(ttl uint32) <-chan time.Time {
 	return time.After(time.Duration(ttl)*s.unit + s.grace)
 }
 
-func (s *renewalServer) serve(conn *websocket.Conn) {
+func (s *renewalServer) serve(conn *wsconn.Conn) {
 	commands := make(chan renewalCommand, 64)
 	go func() {
 		defer close(commands)
@@ -216,7 +216,7 @@ func (s *renewalServer) serve(conn *websocket.Conn) {
 		}
 	}()
 	write := func(frame []byte) bool {
-		return conn.WriteMessage(websocket.BinaryMessage, frame) == nil
+		return conn.WriteMessage(wsconn.BinaryMessage, frame) == nil
 	}
 	next := func() (renewalCommand, bool) {
 		for cmd := range commands {
@@ -312,7 +312,7 @@ func (s *renewalServer) serve(conn *websocket.Conn) {
 			_ = write(unsubscribePush(channel, 2501, "subscription expired"))
 		case <-connExpires:
 			s.conExpiry.Add(1)
-			_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(3005, "expired"), time.Now().Add(time.Second))
+			_ = conn.WriteClose(3005, "expired", time.Now().Add(time.Second))
 			return
 		case <-publish:
 			if s.publication != nil && write(publicationFrame(s.publication)) {

@@ -6,10 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
-
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 // Every error from a realtime token or subscription answer carries the
@@ -52,8 +51,8 @@ func TestRefusedUpgradeCarriesItsAnswer(t *testing.T) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer srv.Close()
-	dialer := websocket.Dialer{HandshakeTimeout: time.Second}
-	_, resp, err := dialer.DialContext(context.Background(), "ws"+srv.URL[len("http"):], nil)
+	opts := wsconn.DialOptions{HandshakeTimeout: time.Second}
+	_, resp, err := wsconn.Dial(context.Background(), "ws"+srv.URL[len("http"):], opts)
 	mapped := upgradeAnswerError(&sdkerrors.RealtimeError{Msg: err.Error()}, resp)
 	if sdkerrors.AnswerStatus(mapped) != http.StatusServiceUnavailable {
 		t.Fatalf("status %d", sdkerrors.AnswerStatus(mapped))
@@ -61,7 +60,7 @@ func TestRefusedUpgradeCarriesItsAnswer(t *testing.T) {
 	if got := sdkerrors.RetryAfter(mapped); got == nil || *got != 30 {
 		t.Fatalf("retry after %v", got)
 	}
-	_, resp, err = dialer.DialContext(context.Background(), "ws://127.0.0.1:1/", nil)
+	_, resp, err = wsconn.Dial(context.Background(), "ws://127.0.0.1:1/", opts)
 	mapped = upgradeAnswerError(&sdkerrors.RealtimeError{Msg: err.Error()}, resp)
 	if sdkerrors.AnswerStatus(mapped) != 0 || sdkerrors.RetryAfter(mapped) != nil {
 		t.Fatalf("refused connection carries an answer: %+v", mapped)

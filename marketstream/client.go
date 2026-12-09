@@ -14,11 +14,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/gorilla/websocket"
-
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/useragent"
 )
 
@@ -50,9 +49,14 @@ type Config struct {
 	// seconds.
 	PingInterval time.Duration
 	PongTimeout  time.Duration
-	// Dialer dials the WebSocket; a default dialer with a 10 second handshake
-	// timeout and the environment's proxy when nil.
-	Dialer *websocket.Dialer
+	// HTTPClient performs the WebSocket handshake: its Transport supplies
+	// the proxy, the TLS settings and the dialer. nil: a client that uses
+	// the environment's proxy (http.ProxyFromEnvironment). The handshake
+	// times out after 10 seconds, or sooner with a shorter
+	// HTTPClient.Timeout. Redirects are never followed: a redirect is a
+	// refused upgrade. The client is used for the handshake only; the
+	// connection is not pooled.
+	HTTPClient *http.Client
 	// AutoReconnect, when nil or true (the default), reconnects after a lost
 	// connection. Set to false, a lost connection, a failed write included,
 	// stops the client with the loss as its terminal error (Err), which
@@ -96,6 +100,8 @@ const (
 	defaultQueueSize    = 1000
 	defaultPingInterval = 15 * time.Second
 	defaultPongTimeout  = 10 * time.Second
+	// handshakeTimeout bounds the WebSocket handshake.
+	handshakeTimeout = 10 * time.Second
 	// maxMessageBytes bounds one server message: a full book of the widest
 	// window the protocol carries fits.
 	maxMessageBytes = 4 << 20
@@ -121,7 +127,7 @@ type Client struct {
 	mu     sync.Mutex
 	err    error
 	closed bool
-	conn   *websocket.Conn
+	conn   *wsconn.Conn
 	// writeMu serializes writes; a request is given its ID and put on the
 	// wire under it, so the server receives requests in ID order.
 	writeMu sync.Mutex
@@ -188,9 +194,6 @@ func Dial(ctx context.Context, cfg Config) (*Client, error) {
 	}
 	if cfg.PongTimeout == 0 {
 		cfg.PongTimeout = defaultPongTimeout
-	}
-	if cfg.Dialer == nil {
-		cfg.Dialer = &websocket.Dialer{HandshakeTimeout: 10 * time.Second, Proxy: http.ProxyFromEnvironment}
 	}
 	c := newClient(cfg)
 	conn, err := c.dial(ctx)
@@ -530,9 +533,14 @@ func (c *Client) symbol(symbolID uint32) string {
 	return ""
 }
 
-func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
+func (c *Client) dial(ctx context.Context) (*wsconn.Conn, error) {
 	header := http.Header{"User-Agent": []string{useragent.String()}}
-	conn, resp, err := c.cfg.Dialer.DialContext(ctx, c.cfg.URL, header)
+	conn, resp, err := wsconn.Dial(ctx, c.cfg.URL, wsconn.DialOptions{
+		HTTPClient:       c.cfg.HTTPClient,
+		Proxy:            http.ProxyFromEnvironment,
+		Header:           header,
+		HandshakeTimeout: handshakeTimeout,
+	})
 	if resp != nil && resp.Body != nil {
 		_ = resp.Body.Close()
 	}
@@ -552,15 +560,15 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 	return conn, nil
 }
 
-func (c *Client) write(conn *websocket.Conn, frame []byte) error {
+func (c *Client) write(conn *wsconn.Conn, frame []byte) error {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
 	_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	return conn.WriteMessage(websocket.BinaryMessage, frame)
+	return conn.WriteMessage(wsconn.BinaryMessage, frame)
 }
 
 // run serves connections until the client stops.
-func (c *Client) run(conn *websocket.Conn) {
+func (c *Client) run(conn *wsconn.Conn) {
 	defer close(c.done)
 	defer func() {
 		c.backfills.Wait()
@@ -681,7 +689,7 @@ func (c *Client) transmit(build func() ([][]byte, error)) error {
 			err = wire(frame)
 		} else {
 			_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-			err = conn.WriteMessage(websocket.BinaryMessage, frame)
+			err = conn.WriteMessage(wsconn.BinaryMessage, frame)
 		}
 		if err != nil {
 			c.writeFailed(conn, err)
@@ -694,7 +702,7 @@ func (c *Client) transmit(build func() ([][]byte, error)) error {
 // writeFailed ends the connection a write failed on. Without
 // Config.AutoReconnect the failure stops the client first, so it, not the
 // socket close that follows, is the terminal error.
-func (c *Client) writeFailed(conn *websocket.Conn, err error) {
+func (c *Client) writeFailed(conn *wsconn.Conn, err error) {
 	if !c.reconnect {
 		c.fail(&sdkerrors.RealtimeError{Msg: "market stream write: " + err.Error()})
 	}
@@ -854,7 +862,7 @@ func (c *Client) lose() {
 // closed. The session subscribes what is wanted then, and a Subscribe after
 // this sends its topics on conn itself: each topic is sent once, by
 // whichever its owner records first.
-func (c *Client) attach(conn *websocket.Conn) bool {
+func (c *Client) attach(conn *wsconn.Conn) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
@@ -878,7 +886,7 @@ func (c *Client) ends(err error) bool {
 }
 
 // session serves one attached connection until it fails.
-func (c *Client) session(conn *websocket.Conn, reconnect bool) (err error) {
+func (c *Client) session(conn *wsconn.Conn, reconnect bool) (err error) {
 	defer func() {
 		// A failure that stops the client stops it before the connection is
 		// detached, so the requests the connection carried, and any made from
@@ -947,7 +955,7 @@ func (c *Client) session(conn *websocket.Conn, reconnect bool) (err error) {
 			}
 			return readError(err)
 		}
-		if typ != websocket.BinaryMessage {
+		if typ != wsconn.BinaryMessage {
 			return &FrameError{Msg: "text message on the binary market stream"}
 		}
 		if err := c.handle(frame); err != nil {
@@ -957,7 +965,7 @@ func (c *Client) session(conn *websocket.Conn, reconnect bool) (err error) {
 }
 
 func readError(err error) error {
-	var closeErr *websocket.CloseError
+	var closeErr *wsconn.CloseError
 	if errors.As(err, &closeErr) {
 		return &sdkerrors.RealtimeError{Msg: "market stream closed by the server: " + closeErr.Error(), CloseCode: closeErr.Code}
 	}
@@ -966,7 +974,7 @@ func readError(err error) error {
 
 // heartbeat pings every PingInterval and fails the connection when a pong is
 // late.
-func (c *Client) heartbeat(conn *websocket.Conn, stop <-chan struct{}, failed chan<- error) {
+func (c *Client) heartbeat(conn *wsconn.Conn, stop <-chan struct{}, failed chan<- error) {
 	ticker := time.NewTicker(c.cfg.PingInterval)
 	defer ticker.Stop()
 	check := time.NewTicker(max(min(c.cfg.PongTimeout/4, time.Second), time.Millisecond))

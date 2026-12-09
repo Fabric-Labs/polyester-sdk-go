@@ -21,8 +21,8 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	privatewsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/privatews/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 )
@@ -65,7 +65,7 @@ func newFakePrivateServer(t *testing.T) *fakePrivateServer {
 		f.mu.Unlock()
 		writeToken(w, fmt.Sprintf("sub-%d", f.subTokens.Add(1)))
 	})
-	upgrader := websocket.Upgrader{Subprotocols: []string{privateWSSubprotocol}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{privateWSSubprotocol}}
 	mux.HandleFunc("/v1/ws/private", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.wsPaths = append(f.wsPaths, r.URL.Path)
@@ -134,20 +134,20 @@ func (f *fakePrivateServer) subscribeChannels() []string {
 
 // fakeWS is the server side of one private WebSocket.
 type fakeWS struct {
-	ws        *websocket.Conn
+	ws        *wsconn.Conn
 	in        chan *privatewsv1.ClientMessage
 	done      chan struct{}
 	closeCode atomic.Int64
 }
 
-func newFakeWS(ws *websocket.Conn) *fakeWS {
+func newFakeWS(ws *wsconn.Conn) *fakeWS {
 	fw := &fakeWS{ws: ws, in: make(chan *privatewsv1.ClientMessage, 64), done: make(chan struct{})}
 	go func() {
 		defer close(fw.done)
 		for {
 			_, data, err := ws.ReadMessage()
 			if err != nil {
-				var closeErr *websocket.CloseError
+				var closeErr *wsconn.CloseError
 				if errors.As(err, &closeErr) {
 					fw.closeCode.Store(int64(closeErr.Code))
 				}
@@ -211,7 +211,7 @@ func (fw *fakeWS) expectUnsubscribe(t *testing.T) *privatewsv1.Unsubscribe {
 
 func (fw *fakeWS) sendRaw(t *testing.T, data []byte) {
 	t.Helper()
-	if err := fw.ws.WriteMessage(websocket.BinaryMessage, data); err != nil {
+	if err := fw.ws.WriteMessage(wsconn.BinaryMessage, data); err != nil {
 		t.Fatalf("server write: %v", err)
 	}
 }
@@ -228,7 +228,7 @@ func (fw *fakeWS) send(t *testing.T, sub string, seq uint64, msg *privatewsv1.Se
 }
 
 func (fw *fakeWS) closeWith(code int) {
-	_ = fw.ws.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(code, ""), time.Now().Add(time.Second))
+	_ = fw.ws.WriteClose(code, "", time.Now().Add(time.Second))
 	_ = fw.ws.Close()
 }
 
@@ -955,7 +955,7 @@ func TestPrivateOrdersForbiddenSubscribeSurfacesAndEnds(t *testing.T) {
 		t.Fatalf("Err() = %v", sub.Err())
 	}
 	// The last subscription gone, the idle connection closes.
-	if code := ws.waitClosed(t); code != websocket.CloseNormalClosure {
+	if code := ws.waitClosed(t); code != wsconn.CloseNormalClosure {
 		t.Fatalf("close code %d, want 1000", code)
 	}
 }
@@ -995,7 +995,7 @@ func TestPrivateOrdersSharesOneServerSubscriptionPerAccount(t *testing.T) {
 	if got := ws.expectUnsubscribe(t).GetSub(); got != "s2" {
 		t.Fatalf("unsubscribed %q", got)
 	}
-	if code := ws.waitClosed(t); code != websocket.CloseNormalClosure {
+	if code := ws.waitClosed(t); code != wsconn.CloseNormalClosure {
 		t.Fatalf("close code %d, want 1000", code)
 	}
 }
@@ -1014,7 +1014,7 @@ func TestPrivateOrdersCloseStopsGoroutines(t *testing.T) {
 	if got := ws.expectUnsubscribe(t).GetSub(); got != "s1" {
 		t.Fatalf("unsubscribed %q", got)
 	}
-	if code := ws.waitClosed(t); code != websocket.CloseNormalClosure {
+	if code := ws.waitClosed(t); code != wsconn.CloseNormalClosure {
 		t.Fatalf("close code %d, want 1000", code)
 	}
 	if _, ok := <-sub.Messages(); ok {
@@ -1045,7 +1045,7 @@ func TestPrivateOrdersContextCancelStopsGoroutines(t *testing.T) {
 		t.Fatal("subscription did not stop on cancel")
 	}
 	waitNoPrivateStreamGoroutines(t)
-	if code := ws.waitClosed(t); code != websocket.CloseNormalClosure {
+	if code := ws.waitClosed(t); code != wsconn.CloseNormalClosure {
 		t.Fatalf("close code %d, want 1000", code)
 	}
 }
@@ -1307,7 +1307,7 @@ func sendHeartbeats(t *testing.T, ws *fakeWS, stop <-chan struct{}) {
 			case <-stop:
 				return
 			case <-ticker.C:
-				_ = ws.ws.WriteMessage(websocket.BinaryMessage, mustMarshalServerMessage(&privatewsv1.ServerMessage{
+				_ = ws.ws.WriteMessage(wsconn.BinaryMessage, mustMarshalServerMessage(&privatewsv1.ServerMessage{
 					Frame: &privatewsv1.ServerMessage_Heartbeat{Heartbeat: &privatewsv1.Heartbeat{ServerTsNs: 1}},
 				}))
 			}

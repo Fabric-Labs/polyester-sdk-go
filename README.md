@@ -3209,6 +3209,36 @@ then closes. The `Events`
 channel is bounded by `Config.QueueSize`: a consumer that falls behind fails
 the client with `*errors.QueueOverflowError` instead of losing messages.
 
+`Config.HTTPClient` performs the WebSocket handshake: its `Transport`
+supplies the proxy, the TLS settings and the dialer. Left nil, the stream
+uses the environment's proxy (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). The
+handshake times out after 10 seconds, or sooner with a shorter
+`HTTPClient.Timeout`, and redirects are never followed. An upgrade the server
+refuses ends the attempt with a `*errors.RealtimeError` carrying its HTTP
+status, and the next connection waits at least the answer's `Retry-After`.
+A server message longer than 4 MiB ends the connection. Compression is not
+negotiated.
+
+```go
+import (
+	"crypto/tls"
+	"net/http"
+	"net/url"
+
+	"github.com/Fabric-Labs/polyester-sdk-go/marketstream"
+)
+
+var proxyURL *url.URL     // your proxy
+var tlsConfig *tls.Config // your TLS settings, such as a private CA
+
+stream, err := client.MarketStream(ctx, marketstream.Config{
+	HTTPClient: &http.Client{Transport: &http.Transport{
+		Proxy:           http.ProxyURL(proxyURL),
+		TLSClientConfig: tlsConfig,
+	}},
+})
+```
+
 `Unsubscribe` ends topics and `UnsubscribeSymbol` every stream of one pair.
 Each topic's result is `SubscribeOK` when its stream ended or
 `SubscribeNotSubscribed` when it was not held. The client stops resubscribing

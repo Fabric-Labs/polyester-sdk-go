@@ -6,7 +6,7 @@ import (
 	"time"
 
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
-	"github.com/gorilla/websocket"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 type renewalKind uint8
@@ -25,7 +25,7 @@ const (
 type tokenRenewer struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
-	conn    *websocket.Conn
+	conn    *wsconn.Conn
 	channel string
 	// unit is the length of one TTL unit: a second, shortened in tests.
 	unit  time.Duration
@@ -47,7 +47,7 @@ type tokenRenewer struct {
 
 func newTokenRenewer(
 	ctx context.Context,
-	conn *websocket.Conn,
+	conn *wsconn.Conn,
 	channel string,
 	unit time.Duration,
 	firstID uint32,
@@ -78,7 +78,7 @@ func (r *tokenRenewer) write(frame []byte) error {
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
 	_ = r.conn.SetWriteDeadline(time.Now().Add(renewalWriteTimeout))
-	return r.conn.WriteMessage(websocket.BinaryMessage, frame)
+	return r.conn.WriteMessage(wsconn.BinaryMessage, frame)
 }
 
 // schedule renews kind's token ttl units after answered, when the reply

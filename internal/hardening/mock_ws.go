@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 // MockWSServer is a local Centrifugo-like protobuf WebSocket server.
@@ -19,8 +19,7 @@ type MockWSServer struct {
 	done     chan struct{}
 }
 
-var upgrader = websocket.Upgrader{
-	CheckOrigin:  func(r *http.Request) bool { return true },
+var upgrader = wsconn.Upgrader{
 	Subprotocols: []string{"centrifuge-protobuf"},
 }
 
@@ -35,7 +34,7 @@ func SpawnHangAfterAcceptCounted(active *atomic.Int64) *MockWSServer {
 	if active == nil {
 		active = &atomic.Int64{}
 	}
-	return spawnWS(active, func(conn *websocket.Conn, active *atomic.Int64, connects *atomic.Int64) {
+	return spawnWS(active, func(conn *wsconn.Conn, active *atomic.Int64, connects *atomic.Int64) {
 		connects.Add(1)
 		active.Add(1)
 		defer active.Add(-1)
@@ -53,7 +52,7 @@ func SpawnCentrifugoPublic(active *atomic.Int64) *MockWSServer {
 	if active == nil {
 		active = &atomic.Int64{}
 	}
-	return spawnWS(active, func(conn *websocket.Conn, active *atomic.Int64, connects *atomic.Int64) {
+	return spawnWS(active, func(conn *wsconn.Conn, active *atomic.Int64, connects *atomic.Int64) {
 		connects.Add(1)
 		active.Add(1)
 		defer active.Add(-1)
@@ -63,10 +62,10 @@ func SpawnCentrifugoPublic(active *atomic.Int64) *MockWSServer {
 			if err != nil {
 				return
 			}
-			if messageType == websocket.BinaryMessage && replies < 2 {
+			if messageType == wsconn.BinaryMessage && replies < 2 {
 				replies++
 				id := uint32(replies)
-				if err := conn.WriteMessage(websocket.BinaryMessage, CentrifugoOKReply(id)); err != nil {
+				if err := conn.WriteMessage(wsconn.BinaryMessage, CentrifugoOKReply(id)); err != nil {
 					return
 				}
 			}
@@ -80,7 +79,7 @@ func SpawnCentrifugoOversizedAfterHandshake(active *atomic.Int64, messageBytes i
 	if active == nil {
 		active = &atomic.Int64{}
 	}
-	return spawnWS(active, func(conn *websocket.Conn, active *atomic.Int64, connects *atomic.Int64) {
+	return spawnWS(active, func(conn *wsconn.Conn, active *atomic.Int64, connects *atomic.Int64) {
 		connects.Add(1)
 		active.Add(1)
 		defer active.Add(-1)
@@ -90,13 +89,13 @@ func SpawnCentrifugoOversizedAfterHandshake(active *atomic.Int64, messageBytes i
 			if err != nil {
 				return
 			}
-			if messageType == websocket.BinaryMessage && replies < 2 {
+			if messageType == wsconn.BinaryMessage && replies < 2 {
 				replies++
-				if err := conn.WriteMessage(websocket.BinaryMessage, CentrifugoOKReply(uint32(replies))); err != nil {
+				if err := conn.WriteMessage(wsconn.BinaryMessage, CentrifugoOKReply(uint32(replies))); err != nil {
 					return
 				}
 				if replies == 2 {
-					_ = conn.WriteMessage(websocket.BinaryMessage, make([]byte, messageBytes))
+					_ = conn.WriteMessage(wsconn.BinaryMessage, make([]byte, messageBytes))
 					return
 				}
 			}
@@ -110,7 +109,7 @@ func SpawnCentrifugoDisconnectAfterHandshake(active *atomic.Int64) *MockWSServer
 	if active == nil {
 		active = &atomic.Int64{}
 	}
-	return spawnWS(active, func(conn *websocket.Conn, active *atomic.Int64, connects *atomic.Int64) {
+	return spawnWS(active, func(conn *wsconn.Conn, active *atomic.Int64, connects *atomic.Int64) {
 		connects.Add(1)
 		active.Add(1)
 		defer active.Add(-1)
@@ -120,9 +119,9 @@ func SpawnCentrifugoDisconnectAfterHandshake(active *atomic.Int64) *MockWSServer
 			if err != nil {
 				return
 			}
-			if messageType == websocket.BinaryMessage && replies < 2 {
+			if messageType == wsconn.BinaryMessage && replies < 2 {
 				replies++
-				if err := conn.WriteMessage(websocket.BinaryMessage, CentrifugoOKReply(uint32(replies))); err != nil {
+				if err := conn.WriteMessage(wsconn.BinaryMessage, CentrifugoOKReply(uint32(replies))); err != nil {
 					return
 				}
 				if replies == 2 {
@@ -142,7 +141,7 @@ func SpawnCentrifugoDisconnectThenPublish(active *atomic.Int64, disconnect <-cha
 	if active == nil {
 		active = &atomic.Int64{}
 	}
-	return spawnWS(active, func(conn *websocket.Conn, active *atomic.Int64, connects *atomic.Int64) {
+	return spawnWS(active, func(conn *wsconn.Conn, active *atomic.Int64, connects *atomic.Int64) {
 		n := connects.Add(1)
 		active.Add(1)
 		defer active.Add(-1)
@@ -152,9 +151,9 @@ func SpawnCentrifugoDisconnectThenPublish(active *atomic.Int64, disconnect <-cha
 			if err != nil {
 				return
 			}
-			if messageType == websocket.BinaryMessage {
+			if messageType == wsconn.BinaryMessage {
 				replies++
-				if err := conn.WriteMessage(websocket.BinaryMessage, CentrifugoOKReply(uint32(replies))); err != nil {
+				if err := conn.WriteMessage(wsconn.BinaryMessage, CentrifugoOKReply(uint32(replies))); err != nil {
 					return
 				}
 			}
@@ -184,7 +183,7 @@ func SpawnCentrifugoDisconnectThenPublish(active *atomic.Int64, disconnect <-cha
 				if !ok {
 					return
 				}
-				if err := conn.WriteMessage(websocket.BinaryMessage, CentrifugoPublication(payload)); err != nil {
+				if err := conn.WriteMessage(wsconn.BinaryMessage, CentrifugoPublication(payload)); err != nil {
 					return
 				}
 			}
@@ -198,7 +197,7 @@ func SpawnCentrifugoPublish(active *atomic.Int64, pubCh <-chan []byte) *MockWSSe
 	if active == nil {
 		active = &atomic.Int64{}
 	}
-	return spawnWS(active, func(conn *websocket.Conn, active *atomic.Int64, connects *atomic.Int64) {
+	return spawnWS(active, func(conn *wsconn.Conn, active *atomic.Int64, connects *atomic.Int64) {
 		connects.Add(1)
 		active.Add(1)
 		defer active.Add(-1)
@@ -207,9 +206,9 @@ func SpawnCentrifugoPublish(active *atomic.Int64, pubCh <-chan []byte) *MockWSSe
 			if err != nil {
 				return
 			}
-			if messageType == websocket.BinaryMessage {
+			if messageType == wsconn.BinaryMessage {
 				replies++
-				if err := conn.WriteMessage(websocket.BinaryMessage, CentrifugoOKReply(uint32(replies))); err != nil {
+				if err := conn.WriteMessage(wsconn.BinaryMessage, CentrifugoOKReply(uint32(replies))); err != nil {
 					return
 				}
 			}
@@ -231,7 +230,7 @@ func SpawnCentrifugoPublish(active *atomic.Int64, pubCh <-chan []byte) *MockWSSe
 				if !ok {
 					return
 				}
-				if err := conn.WriteMessage(websocket.BinaryMessage, CentrifugoPublication(payload)); err != nil {
+				if err := conn.WriteMessage(wsconn.BinaryMessage, CentrifugoPublication(payload)); err != nil {
 					return
 				}
 			}
@@ -239,7 +238,7 @@ func SpawnCentrifugoPublish(active *atomic.Int64, pubCh <-chan []byte) *MockWSSe
 	})
 }
 
-func spawnWS(active *atomic.Int64, handle func(*websocket.Conn, *atomic.Int64, *atomic.Int64)) *MockWSServer {
+func spawnWS(active *atomic.Int64, handle func(*wsconn.Conn, *atomic.Int64, *atomic.Int64)) *MockWSServer {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		panic("hardening: bind ws: " + err.Error())

@@ -19,7 +19,7 @@ import (
 	privatewsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/privatews/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
-	"github.com/gorilla/websocket"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -30,8 +30,12 @@ const privateWSSubprotocol = "polyester.v1.proto"
 // for, followed by the account's REST ID ("acc_" and its base58 public ID).
 const privateOrdersChannelPrefix = "private:spot:orders:"
 
-// closeHeartbeatTimeout is the close code sent when the server went silent.
-const closeHeartbeatTimeout = 4000
+// closeHeartbeatTimeout is the close code sent when the server went silent,
+// with the reason heartbeatTimeoutReason.
+const (
+	closeHeartbeatTimeout  = 4000
+	heartbeatTimeoutReason = "heartbeat timeout"
+)
 
 // privateStreamTiming holds the protocol's timing; tests shorten it.
 type privateStreamTiming struct {
@@ -82,7 +86,7 @@ type streamSession struct {
 }
 
 type privateConn struct {
-	ws *websocket.Conn
+	ws *wsconn.Conn
 }
 
 type sessionTimer struct {
@@ -442,7 +446,7 @@ func (p *privateOrderStream) open() {
 	p.goSession(func(ctx context.Context) {
 		token, err := p.cfg.fetchConnectToken(ctx)
 		tokenFailed := err != nil
-		var ws *websocket.Conn
+		var ws *wsconn.Conn
 		if err == nil {
 			ws, err = p.dial(ctx)
 		}
@@ -471,12 +475,11 @@ func (p *privateOrderStream) open() {
 	})
 }
 
-func (p *privateOrderStream) dial(ctx context.Context) (*websocket.Conn, error) {
-	dialer := websocket.Dialer{
+func (p *privateOrderStream) dial(ctx context.Context) (*wsconn.Conn, error) {
+	ws, resp, err := wsconn.Dial(ctx, p.cfg.url, wsconn.DialOptions{
 		HandshakeTimeout: p.cfg.timing.dialTimeout,
 		Subprotocols:     []string{privateWSSubprotocol},
-	}
-	ws, resp, err := dialer.DialContext(ctx, p.cfg.url, nil)
+	})
 	if err != nil {
 		return nil, upgradeAnswerError(&sdkerrors.RealtimeError{Msg: "private order stream: " + redact.URLError(err).Error()}, resp)
 	}
@@ -486,6 +489,9 @@ func (p *privateOrderStream) dial(ctx context.Context) (*websocket.Conn, error) 
 		return nil, &sdkerrors.RealtimeError{Msg: "private order stream: server chose subprotocol " + sp}
 	}
 	ws.SetReadLimit(MaxRealtimeMessageBytes)
+	// A server silent past the heartbeat timeout is told why the client
+	// closes: closeHeartbeatTimeout, sent within the write timeout.
+	ws.SetReadTimeoutClose(closeHeartbeatTimeout, heartbeatTimeoutReason, p.cfg.timing.writeTimeout)
 	return ws, nil
 }
 
@@ -687,7 +693,7 @@ func (p *privateOrderStream) read(conn *privateConn) {
 		_ = conn.ws.SetReadDeadline(time.Now().Add(p.cfg.timing.heartbeatTimeout))
 		messageType, data, err := conn.ws.ReadMessage()
 		if err != nil {
-			code, reason := p.closeInfo(conn, err)
+			code, reason := p.closeInfo(err)
 			p.mu.Lock()
 			p.onClosed(conn, code, reason)
 			p.mu.Unlock()
@@ -700,30 +706,25 @@ func (p *privateOrderStream) read(conn *privateConn) {
 }
 
 // closeInfo maps a read error to a close code. A connection silent past the
-// heartbeat timeout is closed by the client with 4000.
-func (p *privateOrderStream) closeInfo(conn *privateConn, err error) (int, string) {
-	var closeErr *websocket.CloseError
+// heartbeat timeout has been closed by the client with 4000
+// (SetReadTimeoutClose).
+func (p *privateOrderStream) closeInfo(err error) (int, string) {
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return closeHeartbeatTimeout, heartbeatTimeoutReason
+	}
+	var closeErr *wsconn.CloseError
 	if errors.As(err, &closeErr) {
 		return closeErr.Code, closeErr.Text
 	}
-	var netErr net.Error
-	if errors.As(err, &netErr) && netErr.Timeout() {
-		reason := "heartbeat timeout"
-		_ = conn.ws.WriteControl(
-			websocket.CloseMessage,
-			websocket.FormatCloseMessage(closeHeartbeatTimeout, reason),
-			time.Now().Add(p.cfg.timing.writeTimeout),
-		)
-		return closeHeartbeatTimeout, reason
-	}
-	return websocket.CloseAbnormalClosure, err.Error()
+	return wsconn.CloseAbnormalClosure, err.Error()
 }
 
 func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []byte) {
 	if p.conn != conn {
 		return
 	}
-	if messageType != websocket.BinaryMessage {
+	if messageType != wsconn.BinaryMessage {
 		p.reportAll(&sdkerrors.RealtimeError{Msg: "private order stream: expected a binary frame"})
 		return
 	}
@@ -1009,7 +1010,7 @@ const tryAgainLaterDelay = time.Second
 // retries bound it; a connection closed with 1013 waits at least
 // tryAgainLaterDelay. Every other close keeps the backoff's delay.
 func reconnectDelay(backoff time.Duration, refused error, closeCode int) time.Duration {
-	if closeCode == websocket.CloseTryAgainLater {
+	if closeCode == wsconn.CloseTryAgainLater {
 		backoff = max(backoff, tryAgainLaterDelay)
 	}
 	return retrywait.AtLeast(backoff, sdkerrors.RetryAfter(refused))
@@ -1062,11 +1063,7 @@ func (p *privateOrderStream) shutdown() {
 		p.sess = nil
 	}
 	if conn != nil {
-		_ = conn.ws.WriteControl(
-			websocket.CloseMessage,
-			websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""),
-			time.Now().Add(p.cfg.timing.writeTimeout),
-		)
+		_ = conn.ws.WriteClose(wsconn.CloseNormalClosure, "", time.Now().Add(p.cfg.timing.writeTimeout))
 		_ = conn.ws.Close()
 	}
 }
@@ -1131,7 +1128,7 @@ func (p *privateOrderStream) send(conn *privateConn, msg *privatewsv1.ClientMess
 		return
 	}
 	_ = conn.ws.SetWriteDeadline(time.Now().Add(p.cfg.timing.writeTimeout))
-	if err := conn.ws.WriteMessage(websocket.BinaryMessage, data); err != nil {
+	if err := conn.ws.WriteMessage(wsconn.BinaryMessage, data); err != nil {
 		// The reader sees the broken connection and reconnects.
 		_ = conn.ws.Close()
 	}

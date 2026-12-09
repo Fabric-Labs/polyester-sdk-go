@@ -17,8 +17,8 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/callbackmark"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/useragent"
-	"github.com/gorilla/websocket"
 )
 
 const centrifugoProtobufSubprotocol = "centrifuge-protobuf"
@@ -397,11 +397,10 @@ func runSubscriptionOnce[T any](
 	stream *streamState,
 	onReady func(),
 ) error {
-	dialer := websocket.Dialer{
+	conn, resp, err := wsconn.Dial(ctx, c.wsURL, wsconn.DialOptions{
 		HandshakeTimeout: 10 * time.Second,
 		Subprotocols:     []string{centrifugoProtobufSubprotocol},
-	}
-	conn, resp, err := dialer.DialContext(ctx, c.wsURL, nil)
+	})
 	if err != nil {
 		return upgradeAnswerError(&sdkerrors.RealtimeError{Msg: redact.URLError(err).Error()}, resp)
 	}
@@ -422,7 +421,7 @@ func runSubscriptionOnce[T any](
 	}
 
 	var pending []incomingMessage
-	write := func(frame []byte) error { return conn.WriteMessage(websocket.BinaryMessage, frame) }
+	write := func(frame []byte) error { return conn.WriteMessage(wsconn.BinaryMessage, frame) }
 	// A resubscribe asks to recover from the last delivered position.
 	var recoverFrom *streamPosition
 	if stream.position != nil {
@@ -592,8 +591,8 @@ func runSubscriptionOnce[T any](
 		incoming := pending
 		pending = nil
 		if len(incoming) == 0 {
-			// Use a long read deadline so Centrifugo ping/pong can complete without
-			// retrying ReadMessage on a deadline-poisoned connection (gorilla/websocket).
+			// Use a long read deadline so Centrifugo ping/pong can complete: a
+			// read past its deadline ends the connection.
 			_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
 			messageType, raw, err := conn.ReadMessage()
 			if err != nil {
@@ -601,7 +600,7 @@ func runSubscriptionOnce[T any](
 					return ctx.Err()
 				}
 				if strings.Contains(strings.ToLower(err.Error()), "read limit") ||
-					websocket.IsCloseError(err, websocket.CloseMessageTooBig) {
+					wsconn.IsCloseError(err, wsconn.CloseMessageTooBig) {
 					return terminalRealtime(fmt.Sprintf(
 						"realtime message exceeds %d bytes",
 						MaxRealtimeMessageBytes,
@@ -609,7 +608,7 @@ func runSubscriptionOnce[T any](
 				}
 				return &sdkerrors.RealtimeError{Msg: err.Error()}
 			}
-			if messageType != websocket.BinaryMessage {
+			if messageType != wsconn.BinaryMessage {
 				return terminalRealtime("received JSON text frame on protobuf websocket")
 			}
 			incoming, err = decodeReplies(raw)
@@ -643,8 +642,8 @@ func runSubscriptionOnce[T any](
 	}
 }
 
-func centrifugoConnect(ctx context.Context, conn *websocket.Conn, token string, pending *[]incomingMessage) (incomingMessage, error) {
-	if err := conn.WriteMessage(websocket.BinaryMessage, connectCommand(1, token)); err != nil {
+func centrifugoConnect(ctx context.Context, conn *wsconn.Conn, token string, pending *[]incomingMessage) (incomingMessage, error) {
+	if err := conn.WriteMessage(wsconn.BinaryMessage, connectCommand(1, token)); err != nil {
 		return incomingMessage{}, &sdkerrors.RealtimeError{Msg: err.Error()}
 	}
 	return readCentrifugoReply(ctx, conn, 1, pending)
@@ -652,8 +651,8 @@ func centrifugoConnect(ctx context.Context, conn *websocket.Conn, token string, 
 
 // centrifugoSubscribe subscribes to channel, recovering from recoverFrom when
 // set; its reply carries the subscribe result.
-func centrifugoSubscribe(ctx context.Context, conn *websocket.Conn, channel, token string, recoverFrom *streamPosition, pending *[]incomingMessage) (incomingMessage, error) {
-	if err := conn.WriteMessage(websocket.BinaryMessage, subscribeCommand(2, channel, token, recoverFrom)); err != nil {
+func centrifugoSubscribe(ctx context.Context, conn *wsconn.Conn, channel, token string, recoverFrom *streamPosition, pending *[]incomingMessage) (incomingMessage, error) {
+	if err := conn.WriteMessage(wsconn.BinaryMessage, subscribeCommand(2, channel, token, recoverFrom)); err != nil {
 		return incomingMessage{}, &sdkerrors.RealtimeError{Msg: err.Error()}
 	}
 	return readCentrifugoReply(ctx, conn, 2, pending)
@@ -661,7 +660,7 @@ func centrifugoSubscribe(ctx context.Context, conn *websocket.Conn, channel, tok
 
 // readCentrifugoReply returns the reply to expectedID, holding back anything
 // else that arrives first.
-func readCentrifugoReply(ctx context.Context, conn *websocket.Conn, expectedID uint32, pending *[]incomingMessage) (incomingMessage, error) {
+func readCentrifugoReply(ctx context.Context, conn *wsconn.Conn, expectedID uint32, pending *[]incomingMessage) (incomingMessage, error) {
 	deadline, ok := ctx.Deadline()
 	if !ok {
 		deadline = time.Now().Add(10 * time.Second)
@@ -672,7 +671,7 @@ func readCentrifugoReply(ctx context.Context, conn *websocket.Conn, expectedID u
 		if err != nil {
 			return incomingMessage{}, &sdkerrors.RealtimeError{Msg: err.Error()}
 		}
-		if messageType != websocket.BinaryMessage {
+		if messageType != wsconn.BinaryMessage {
 			return incomingMessage{}, &sdkerrors.RealtimeError{Msg: "received JSON text reply on protobuf websocket"}
 		}
 		incoming, err := decodeReplies(raw)
@@ -684,7 +683,7 @@ func readCentrifugoReply(ctx context.Context, conn *websocket.Conn, expectedID u
 		for _, message := range incoming {
 			switch {
 			case message.kind == incomingPing:
-				if err := conn.WriteMessage(websocket.BinaryMessage, pongCommand()); err != nil {
+				if err := conn.WriteMessage(wsconn.BinaryMessage, pongCommand()); err != nil {
 					return incomingMessage{}, &sdkerrors.RealtimeError{Msg: err.Error()}
 				}
 			case message.kind == incomingReply && message.id == expectedID && message.err != nil:

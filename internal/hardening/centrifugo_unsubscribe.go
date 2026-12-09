@@ -3,7 +3,7 @@ package hardening
 import (
 	"sync/atomic"
 
-	"github.com/gorilla/websocket"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 // CentrifugoUnsubscribe encodes a server unsubscribe push for channel.
@@ -20,7 +20,7 @@ func CentrifugoUnsubscribe(channel string, code uint32, reason string) []byte {
 // SpawnCentrifugoFrames completes each connect and subscribe, then writes raw
 // reply frames from frames to whichever connection receives them.
 func SpawnCentrifugoFrames(active *atomic.Int64, frames <-chan []byte) *MockWSServer {
-	return spawnWS(active, func(conn *websocket.Conn, active *atomic.Int64, connects *atomic.Int64) {
+	return spawnWS(active, func(conn *wsconn.Conn, active *atomic.Int64, connects *atomic.Int64) {
 		connects.Add(1)
 		active.Add(1)
 		defer active.Add(-1)
@@ -29,9 +29,9 @@ func SpawnCentrifugoFrames(active *atomic.Int64, frames <-chan []byte) *MockWSSe
 			if err != nil {
 				return
 			}
-			if messageType == websocket.BinaryMessage {
+			if messageType == wsconn.BinaryMessage {
 				replies++
-				if err := conn.WriteMessage(websocket.BinaryMessage, CentrifugoOKReply(uint32(replies))); err != nil {
+				if err := conn.WriteMessage(wsconn.BinaryMessage, CentrifugoOKReply(uint32(replies))); err != nil {
 					return
 				}
 			}
@@ -53,7 +53,7 @@ func SpawnCentrifugoFrames(active *atomic.Int64, frames <-chan []byte) *MockWSSe
 				if !ok {
 					return
 				}
-				if err := conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
+				if err := conn.WriteMessage(wsconn.BinaryMessage, frame); err != nil {
 					return
 				}
 			}

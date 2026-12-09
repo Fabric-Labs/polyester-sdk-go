@@ -21,12 +21,12 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1/orderbookv1connect"
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/orderbook"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/services"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -59,13 +59,13 @@ func tierFor(depth int) int {
 
 type tierConn struct {
 	mu   sync.Mutex
-	conn *websocket.Conn
+	conn *wsconn.Conn
 }
 
 func (c *tierConn) write(frame []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.conn.WriteMessage(websocket.BinaryMessage, frame)
+	return c.conn.WriteMessage(wsconn.BinaryMessage, frame)
 }
 
 type tierView struct {
@@ -166,7 +166,7 @@ func (m *tierMarket) GetOrderBook(_ context.Context, req *connect.Request[orderb
 }
 
 func (m *tierMarket) serveWS(w http.ResponseWriter, r *http.Request) {
-	upgrader := websocket.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
@@ -176,7 +176,7 @@ func (m *tierMarket) serveWS(w http.ResponseWriter, r *http.Request) {
 	if _, _, err = conn.ReadMessage(); err != nil {
 		return
 	}
-	if err = conn.WriteMessage(websocket.BinaryMessage, hardening.CentrifugoOKReply(1)); err != nil {
+	if err = conn.WriteMessage(wsconn.BinaryMessage, hardening.CentrifugoOKReply(1)); err != nil {
 		return
 	}
 	_, command, err := conn.ReadMessage()

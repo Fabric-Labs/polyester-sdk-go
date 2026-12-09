@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 )
 
 // Closing the client stops a snapshot-then-stream coordinator on it: it does
@@ -65,7 +65,7 @@ func TestClientCloseStopsASnapshotThenStream(t *testing.T) {
 type reconnectServer struct {
 	srv *httptest.Server
 	// first is the first connection, to drop.
-	first chan *websocket.Conn
+	first chan *wsconn.Conn
 	// connecting is signalled once the second connection sent its connect
 	// command; ack releases its handshake replies.
 	connecting chan struct{}
@@ -75,12 +75,12 @@ type reconnectServer struct {
 func newReconnectServer(t *testing.T, holdSecondAck bool) *reconnectServer {
 	t.Helper()
 	rs := &reconnectServer{
-		first:      make(chan *websocket.Conn, 1),
+		first:      make(chan *wsconn.Conn, 1),
 		connecting: make(chan struct{}),
 		ack:        make(chan struct{}),
 	}
 	var conns atomic.Int32
-	upgrader := websocket.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
 	rs.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -102,7 +102,7 @@ func newReconnectServer(t *testing.T, holdSecondAck bool) *reconnectServer {
 					}
 				}
 			}
-			if err := conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+			if err := conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 				return
 			}
 		}
@@ -226,7 +226,7 @@ func TestClientCloseDuringTheReconnectRefreshStopsQuietly(t *testing.T) {
 // publishingServer acks every connection, then sends one publication on it.
 func publishingServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	upgrader := websocket.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{centrifugoProtobufSubprotocol}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -237,11 +237,11 @@ func publishingServer(t *testing.T) *httptest.Server {
 			if _, _, err := conn.ReadMessage(); err != nil {
 				return
 			}
-			if err := conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+			if err := conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 				return
 			}
 		}
-		if err := conn.WriteMessage(websocket.BinaryMessage, publicationFrame([]byte("live"))); err != nil {
+		if err := conn.WriteMessage(wsconn.BinaryMessage, publicationFrame([]byte("live"))); err != nil {
 			return
 		}
 		for {

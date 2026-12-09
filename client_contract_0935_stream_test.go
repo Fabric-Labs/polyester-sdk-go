@@ -13,9 +13,9 @@ import (
 	zipperv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/zipper/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/chain/zipper/v1/chainzipperv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -32,7 +32,7 @@ func supplyStreamClient(t *testing.T, config *zipperv1.GetDepositWithdrawConfigR
 	api := hardening.NewTestServer(mux)
 	t.Cleanup(api.Close)
 
-	upgrader := websocket.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
 	ws := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -44,7 +44,7 @@ func supplyStreamClient(t *testing.T, config *zipperv1.GetDepositWithdrawConfigR
 			if _, _, err := conn.ReadMessage(); err != nil {
 				return
 			}
-			if err := conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+			if err := conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 				return
 			}
 		}
@@ -52,7 +52,7 @@ func supplyStreamClient(t *testing.T, config *zipperv1.GetDepositWithdrawConfigR
 		if err != nil {
 			return
 		}
-		if err := conn.WriteMessage(websocket.BinaryMessage, publicationPush(data)); err != nil {
+		if err := conn.WriteMessage(wsconn.BinaryMessage, publicationPush(data)); err != nil {
 			return
 		}
 		for {

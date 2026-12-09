@@ -12,11 +12,11 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
 	overviewpb "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	mosub "github.com/Fabric-Labs/polyester-sdk-go/marketoverview"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
-	"github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -41,7 +41,7 @@ func newReconnectHarness(t *testing.T, failReconnectFetch bool) *reconnectHarnes
 	}
 	conns := new(atomic.Int32)
 	stop := make(chan struct{})
-	upgrader := websocket.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
+	upgrader := wsconn.Upgrader{Subprotocols: []string{"centrifuge-protobuf"}}
 	ws := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -52,7 +52,7 @@ func newReconnectHarness(t *testing.T, failReconnectFetch bool) *reconnectHarnes
 			if _, _, err = conn.ReadMessage(); err != nil {
 				return
 			}
-			if err = conn.WriteMessage(websocket.BinaryMessage, ack); err != nil {
+			if err = conn.WriteMessage(wsconn.BinaryMessage, ack); err != nil {
 				return
 			}
 		}
