@@ -81,7 +81,8 @@ type OrderScales struct {
 // two sizings or two values of another oneof, a malformed decimal or one
 // finer than its scale, a field the item's execution has no slot for, or an
 // attached risk with no leg or an activation price of 0, which the wire
-// would carry as no risk and no activation price).
+// would carry as no risk and no activation price, or a trailing maximum of 0
+// unless the parent buys, which it would carry as no maximum).
 func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *string, requestID *string, quantityScale, quoteQuantityScale int, itemScales ...OrderScales) (*orderv1.BatchCreateOrdersRequest, error) {
 	if err := batchTooLarge("batch_create", len(items), MaxBatchCreateItems); err != nil {
 		return nil, err
@@ -273,9 +274,13 @@ func encodeBatchReplaceItem(item models.BatchReplaceItem, quantityScale int, ide
 		}
 		proto.NewQtyScaled = &qty
 	}
-	risk, err := replacementRiskPolicyToProto(item.NewAttachedRisk, item.ClearAttachedRisk, identity.Symbol, itemPath(path, "new_attached_risk"), sendReplaceItemMistakes)
-	if err != nil && !checks.keep(err) {
-		return nil, err
+	// The item's attached risk is refused as a modify's new_attached_risk,
+	// then named under the item.
+	risk, err := replacementRiskPolicyToProto(item.NewAttachedRisk, item.ClearAttachedRisk, identity.Symbol, "new_attached_risk", sendReplaceItemMistakes)
+	if err != nil {
+		if err := underItem(path, err); !checks.keep(err) {
+			return nil, err
+		}
 	}
 	proto.NewAttachedRisk = risk
 	validatedNewID, err := optionalClientOrderID(item.NewClientOrderID, "new_client_order_id", itemPath(path, "new_client_order_id"))
@@ -286,6 +291,27 @@ func encodeBatchReplaceItem(item models.BatchReplaceItem, quantityScale int, ide
 		proto.NewClientOrderId = *validatedNewID
 	}
 	return proto, nil
+}
+
+// underItem names err, a refusal of a field of the batch item at item
+// ("items[1]") as a single request words it, under that item: a refusal that
+// names no field reads "items[1]: " before its message (itemRefusal), and one
+// that names a field keeps its message, each violation's path under the item
+// (items[1].new_attached_risk). Any other error, and every refusal when item
+// is empty, is returned as it is.
+func underItem(item string, err error) error {
+	validation, ok := err.(*errors.ValidationError)
+	if !ok || item == "" || len(validation.Violations) == 0 {
+		return itemRefusal(item, err)
+	}
+	named := *validation
+	named.Violations = make([]errors.FieldViolation, len(validation.Violations))
+	for i, violation := range validation.Violations {
+		violation.FieldPath = itemPath(item, violation.FieldPath)
+		named.Violations[i] = violation
+	}
+	named.Metadata = errors.ViolationMetadata(named.Violations)
+	return &named
 }
 
 // BatchReplaceOrdersToProto encodes a batch replace request. A batch with

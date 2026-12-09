@@ -97,7 +97,7 @@ func TestGridRefusalsNameTheirField(t *testing.T) {
 		refusedCase{name: "batch replace item new_qty past the scale", got: replace(models.BatchReplaceItem{NewQty: fineNewQty}),
 			code: stepSize, msg: "new_qty supports at most 8 decimal places: 0.000000001", path: "items[1].new_qty_scaled", rule: "step_size"},
 		refusedCase{name: "batch replace item new risk leg past the tick", got: replace(models.BatchReplaceItem{NewAttachedRisk: fineRisk}),
-			code: tickSize, msg: "items[1].new_attached_risk.take_profit.trigger_price supports at most 9 decimal places: 2.0000000001", path: "items[1].new_attached_risk.take_profit.trigger_price_ticks", rule: "tick_size"},
+			code: tickSize, msg: "new_attached_risk.take_profit.trigger_price supports at most 9 decimal places: 2.0000000001", path: "items[1].new_attached_risk.take_profit.trigger_price_ticks", rule: "tick_size"},
 	)
 	requireRefusedCases(t, cases)
 }
@@ -166,7 +166,7 @@ func TestBatchReplaceAnswersAnItemsShapeBeforeAnyGrid(t *testing.T) {
 	fineQty := models.QtyFromDecimal("0.000000001")
 	shape := func(item int) (orderv1.ErrorCode, string, string, string) {
 		field := fmt.Sprintf("items[%d].new_attached_risk.trailing_stop", item)
-		return orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, field + ".limit_price must be at least activation_price", field + ".limit_price_ticks", "buy_at_least_activation"
+		return orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "new_attached_risk.trailing_stop.limit_price must be at least activation_price", field + ".limit_price_ticks", "buy_at_least_activation"
 	}
 	shapeCase := func(name string, got encodedRefusal, item int) refusedCase {
 		code, msg, path, rule := shape(item)

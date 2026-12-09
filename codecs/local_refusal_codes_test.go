@@ -262,6 +262,8 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 	for _, tc := range []localRefusal{
 		{name: "modify new client order id too long", err: modify(byID, refStr(strings.Repeat("a", 37)), nil),
 			code: clientOrderID, msg: "new_client_order_id must be 1 to 36 characters", path: "new_client_order_id", rule: "string.max_len"},
+		{name: "modify new client order id bad character", err: modify(byID, refStr(bad), nil),
+			code: clientOrderID, msg: "new_client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "new_client_order_id", rule: "string.pattern"},
 		{name: "modify key client order id bad character", err: modify(models.OrderKeyByClientID(bad), nil, nil),
 			code: clientOrderID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "client_order_id", rule: "string.pattern"},
 		{name: "modify new price finer than a tick", err: func() error {

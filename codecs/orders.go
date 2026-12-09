@@ -494,6 +494,8 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 		if err := validateTrailingLimitForSide(risk, side, "attached_risk"); err != nil {
 			return nil, err
 		}
+	} else if err := trailingNoMaximumError(req.AttachedRisk, risk, side, "attached_risk"); err != nil {
+		return nil, err
 	}
 	intent.AttachedRisk = risk
 	return intent, nil
