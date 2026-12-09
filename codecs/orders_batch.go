@@ -303,6 +303,11 @@ func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 		SymbolId:  symbolID,
 		RequestId: resolvedRequestID,
 	}
+	// The API validates the whole request before its handler judges any
+	// item: a mistake its handler finds (a trailing stop's maximum below its
+	// activation price or of 0) answers only once every item's fields pass,
+	// the first such item's first.
+	var held error
 	for i, item := range items {
 		identity := OrderIdentity{SymbolID: &symbolID}
 		if len(symbol) > 0 {
@@ -311,10 +316,23 @@ func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 		// A refusal of the whole request names the item's field under its
 		// index, as the contract's FieldViolation.field_path does.
 		encoded, err := batchReplaceItemToProto(item, quantityScale, identity, fmt.Sprintf("items[%d]", i))
-		if err != nil {
+		switch {
+		case err == nil:
+			proto.Items = append(proto.Items, encoded)
+		case stderrors.Is(err, refusalfault.ErrHandlerCheck):
+			if held == nil {
+				held = err
+			}
+		case held != nil && sdkOnlyRefusal(err):
+			// A refusal of the SDK's own answers after one already held, as
+			// when every refusal was returned where it was found.
+			return nil, held
+		default:
 			return nil, err
 		}
-		proto.Items = append(proto.Items, encoded)
+	}
+	if held != nil {
+		return nil, held
 	}
 	return proto, nil
 }

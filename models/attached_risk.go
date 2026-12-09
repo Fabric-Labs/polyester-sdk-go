@@ -48,8 +48,8 @@ type RiskLegInput struct {
 // the API rejects that item with the same code) and refuse it
 // with a *errors.ValidationError whose Code and violation name the field
 // order.attached_risk.trailing_stop.limit_price_ticks: set on a buy parent,
-// whose trailing stop sells with a market child,
-// ERROR_CODE_TRAILING_CHILD_NOT_MARKET (rule sell_unset), missing on a
+// whose trailing stop sells with a market child, ERROR_CODE_BAD_PRICE (rule
+// sell_unset), missing on a
 // sell parent ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT (buy_required), below
 // ActivationPrice ERROR_CODE_BAD_PRICE (buy_at_least_activation). Modify and
 // batch replace don't know the parent's side, so they send a positive one as

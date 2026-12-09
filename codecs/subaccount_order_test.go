@@ -68,10 +68,11 @@ func TestSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 		{name: "batch create sub-account 0 and item qty 0", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{with(limitBuy, func(r *models.CreateOrderRequest) { r.SubAccountID, r.Qty = nil, models.QtyFromDecimal("0") })}, zeroSub, nil, 8, 2)),
 			msg: zeroSubMsg},
 
-		// Preview: a mistake of its schema, then the sub-account, then a
-		// handler mistake.
+		// Preview: the sub-account first, as on a create.
 		{name: "preview sub-account 0 and qty 0", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty = models.QtyFromDecimal("0") }), 8, 2)),
-			code: orderv1.ErrorCode_ERROR_CODE_BAD_QTY, msg: "qty must be positive", path: "order.base_qty_scaled", rule: "positive"},
+			msg: zeroSubMsg},
+		{name: "preview sub-account 0 and no size", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty = models.QtyInput{} }), 8, 2)),
+			msg: zeroSubMsg},
 		{name: "preview sub-account 0 and sell slippage 10000", got: encode(PreviewOrderToProto(with(marketSell, func(r *models.CreateOrderRequest) { r.MaxSlippageBps = refI32(10_000) }), 8, 2)),
 			msg: zeroSubMsg},
 

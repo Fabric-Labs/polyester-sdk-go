@@ -511,16 +511,20 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		{name: "create quote proceeds 0 on a buy", got: create(with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.OrderType, r.Price, r.Qty, r.QuoteProceedsScaled = "market", nil, models.QtyInput{}, models.QtyFromQuoteScaled(0, 2)
 		})), code: orderv1.ErrorCode_ERROR_CODE_BAD_QTY, msg: "quote_proceeds_scaled must be positive", path: "order.quote_proceeds_scaled", rule: "positive"},
+		// ioc_only is the order's shape: a later limit price of 0, a precise
+		// code, answers first.
 		{name: "create quote budget on a limit GTC and price 0", got: create(with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.Price, r.Qty, r.MaxQuoteDebitScaled = refPrice("0"), models.QtyInput{}, models.QtyFromQuoteDecimal("10")
-		})), code: validationError, msg: quoteBudgetTIF, path: "order.max_quote_debit_scaled", rule: "ioc_only"},
+		})), code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "price must be positive", path: "order.limit_gtc.price_ticks", rule: "positive"},
 		{name: "create gtd without expiry and price 0", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.TIF, r.Price = refStr("gtd"), refPrice("0") })),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, msg: "tif='gtd' requires expires_at", path: "order.limit_gtd.expire_at", rule: "timestamp"},
 		{name: "create quote budget on a limit GTC and display finer than the scale", got: create(with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.Qty, r.MaxQuoteDebitScaled, r.DisplayQty = models.QtyInput{}, models.QtyFromQuoteDecimal("10"), refQty(models.QtyFromDecimal("0.000000001"))
 		})), code: validationError, msg: quoteBudgetTIF, path: "order.max_quote_debit_scaled", rule: "ioc_only"},
+		// The OCO shape is the order's shape: a leg's precise mistake answers
+		// first.
 		{name: "create oco shape and leg price source label", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.AttachedRisk = ocoBadSource })),
-			code: validationError, msg: "attached_risk" + ocoShape, path: "order.attached_risk.oco", rule: "oco_legs"},
+			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.take_profit.trigger_price_source must be last, index, or mark"},
 		// A missing side (the side check), size (sizing) and order type
 		// (execution) are met in CreateOrder's order; an unknown order type
 		// label can't be put on the wire and is refused where it is met.

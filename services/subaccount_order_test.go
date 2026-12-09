@@ -43,7 +43,7 @@ func TestServiceSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 		{name: "orders.preview sub-account 0 and qty 0", call: func() error {
 			_, err := orders.Preview(ctx, models.CreateOrderRequest{SymbolID: &one, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("0"), SubAccountID: &zeroSub}, nil)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_BAD_QTY, msg: "qty must be positive", path: "order.base_qty_scaled", rule: "positive"},
+		}, msg: zeroSubMsg},
 		{name: "orders.batch_create sub-account 0 and request_id", call: func() error {
 			_, err := orders.BatchCreate(ctx, nil, []models.CreateOrderRequest{{SymbolID: &one, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("0.001")}}, &zeroSub, nil, str("a b"))
 			return err
