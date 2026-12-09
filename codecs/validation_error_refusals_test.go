@@ -199,7 +199,7 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		{name: "batch cancel item without a key", got: batchCancel(nil, models.BatchCancelItem{Key: byID}, models.BatchCancelItem{}),
 			code: validationError, msg: batchCancelNoKey, path: "items[1]", rule: batchCancelKeyRule},
 		{name: "batch cancel item order_id 0", got: batchCancel(nil, models.BatchCancelItem{Key: models.OrderKeyByID(FormatID(0))}),
-			code: invalidOrderID, msg: zeroOrderID},
+			code: invalidOrderID, msg: "items[0]: " + zeroOrderID},
 		{name: "batch cancel item alone without a key", got: encode(BatchCancelItemToProto(models.BatchCancelItem{})),
 			code: validationError, msg: batchCancelNoKey, rule: batchCancelKeyRule},
 		{name: "batch replace item without a key", got: replace(1, nil, models.BatchReplaceItem{NewPrice: refPrice("1")}),
@@ -332,7 +332,7 @@ func TestOrderKeyAndBatchItemRefusalsNameTheAPIsField(t *testing.T) {
 		{name: "modify order_id not base58", got: modify(models.OrderKeyByID("0OIl"), nil), code: orderID, msg: notBase58},
 		{name: "cancel order_id not canonical", got: cancelKey(models.OrderKeyByID("1" + FormatID(7))), code: orderID, msg: notCanonical},
 		{name: "get order_id overflow", got: getKey(models.OrderKeyByID(strings.Repeat("z", 12))), code: orderID, msg: overflow},
-		{name: "batch cancel order_id not base58", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByID("a b")}}, nil, nil)), code: orderID, msg: notBase58},
+		{name: "batch cancel order_id not base58", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByID("a b")}}, nil, nil)), code: orderID, msg: "items[0]: " + notBase58},
 		{name: "batch replace order_id not canonical", got: replace(models.BatchReplaceItem{Key: models.OrderKeyByID("1" + FormatID(7)), NewPrice: refPrice("1")}), code: orderID, msg: "items[0]: " + notCanonical},
 
 		// A client order ID's format names its field.
@@ -420,7 +420,7 @@ func TestRefusalsTheAPIAnswersWithoutACodeStayUncoded(t *testing.T) {
 		{name: "batch create duplicate client order id", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{
 			with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID = refStr("c1") }),
 			with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID = refStr("c1") }),
-		}, nil, nil, 8, 2)), msg: `batch_create contains duplicate client_order_id "c1"`},
+		}, nil, nil, 8, 2)), msg: `items[1]: batch_create contains duplicate client_order_id "c1"`},
 	})
 }
 

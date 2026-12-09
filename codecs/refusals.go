@@ -100,11 +100,11 @@ func itemPath(item, field string) string {
 // the item's index in the whole request: order.peg is items[1].peg. Any other
 // error is returned as it is.
 func inBatchCreateItem(err error, index int) error {
+	item := fmt.Sprintf("items[%d]", index)
 	validation, ok := err.(*errors.ValidationError)
 	if !ok || len(validation.Violations) == 0 {
-		return err
+		return itemRefusal(item, err)
 	}
-	item := fmt.Sprintf("items[%d]", index)
 	named := *validation
 	named.Violations = make([]errors.FieldViolation, len(validation.Violations))
 	for i, violation := range validation.Violations {

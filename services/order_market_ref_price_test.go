@@ -134,7 +134,11 @@ func TestMarketOrderRefusesANonPositiveClientRefPriceBeforeSending(t *testing.T)
 					if validation.Code != orderv1.ErrorCode_ERROR_CODE_BAD_PRICE.String() {
 						t.Fatalf("code = %q (%v), want ERROR_CODE_BAD_PRICE", validation.Code, err)
 					}
-					if validation.Msg != "market_client_ref_price must be positive" {
+					want := "market_client_ref_price must be positive"
+					if method == "BatchCreate" {
+						want = "items[1]: " + want
+					}
+					if validation.Msg != want {
 						t.Fatalf("msg = %q, want the market_client_ref_price refusal", validation.Msg)
 					}
 				})
