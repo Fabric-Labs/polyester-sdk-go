@@ -44,6 +44,42 @@ func handlerCheck(err error) error {
 	return refusalfault.Mark(err, refusalfault.ErrHandlerCheck)
 }
 
+// handlerHold holds the first refusal of a mistake the API's handler
+// refuses (one marked by handlerCheck) while the request's schema checks run
+// on: the API answers a mistake of its schema found after it first.
+type handlerHold struct{ err error }
+
+// keep holds err when it is a handler's refusal, the first one held
+// answering, and reports whether it was one.
+func (h *handlerHold) keep(err error) bool {
+	if !stderrors.Is(err, refusalfault.ErrHandlerCheck) {
+		return false
+	}
+	if h.err == nil {
+		h.err = err
+	}
+	return true
+}
+
+// settle is the refusal of a request whose checks ended with err, nil when
+// they all passed: err when it is a mistake of the schema, otherwise the
+// held handler refusal, if any. The SDK's own uncoded refusal (no code and
+// no field) answers after a held one, as it did when the handler's refusal
+// was returned where it was found.
+func (h *handlerHold) settle(err error) error {
+	if h.err == nil || (err != nil && !stderrors.Is(err, refusalfault.ErrHandlerCheck) && !sdkOnlyRefusal(err)) {
+		return err
+	}
+	return h.err
+}
+
+// sdkOnlyRefusal reports whether err is a refusal of the SDK's own, which
+// names no code and no field.
+func sdkOnlyRefusal(err error) bool {
+	validation, ok := err.(*errors.ValidationError)
+	return ok && validation.Code == "" && len(validation.Violations) == 0
+}
+
 // writeSubaccount reads the optional sub-account ID of an orders or
 // triggers write as ParseOptionalSubaccountID does. One that is no public ID
 // is refused at once, in err. One that decodes to 0 names no sub-account,
