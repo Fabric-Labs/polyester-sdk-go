@@ -245,6 +245,48 @@ func TestTriggerLabelsAreRefusedAtTheirFieldBeforeTheSubAccountAndTheMarket(t *t
 			in.TakeProfit.TriggerPriceSource, in.StopLoss.TriggerPrice = "mark", models.PriceFromDecimal("0")
 		}, priceCode, "stop_loss.trigger_price must be positive"),
 	)
+	// On a market the catalog does not list, every mistake that needs no
+	// pair answers as it does on a listed one: the schema's fields that
+	// need no scale rank with the labels, before the pair lookup. A
+	// mistake only the handler refuses, and a quantity's scale, wait for
+	// the pair.
+	cases = append(cases,
+		create("empty client_trigger_id and a later side label on an unknown market", both(emptyClientID, badSide, unknown), clientCode, clientIDMsg),
+		create("zero qty and a later fee label on an unknown market", both(zeroQty, badFee, unknown), qtyCode, qtyMsg),
+		create("zero qty and a later STP label on an unknown market", both(zeroQty, badSTP, unknown), qtyCode, qtyMsg),
+		create("zero qty with sub-account 0 on an unknown market", both(zeroQty, sub0, unknown), qtyCode, qtyMsg),
+		create("zero trigger price and a later side label on an unknown market", both(zeroTriggerPrice, badSide, unknown), priceCode, "trigger_price must be positive"),
+		create("empty client_trigger_id and a later source label on an unknown market", both(emptyClientID, badSource, unknown), clientCode, clientIDMsg),
+		create("trailing zero distance and a later side label on an unknown market", func(c *triggerCreate) {
+			c.triggerType, c.triggerPrice, c.side, c.symbol = "trailing_stop", nil, "hold", "DOGE-USDT"
+			c.opts.TrailingDistanceTicks = new(int64)
+		}, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, "trailing_distance_ticks 0 must be at least 1"),
+		create("trailing without a distance and a later side label on an unknown market", func(c *triggerCreate) {
+			c.triggerType, c.triggerPrice, c.side, c.symbol = "trailing_stop", nil, "hold", "DOGE-USDT"
+		}, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, "trailing_stop requires trailing_distance_ticks or trailing_distance_bps"),
+		create("trailing cap above 10000 and a later side label on an unknown market", func(c *triggerCreate) {
+			c.triggerType, c.triggerPrice, c.side, c.symbol = "trailing_stop", nil, "hold", "DOGE-USDT"
+			c.opts.TrailingDistanceBps, c.opts.MaxSlippageBps = new(int32(100)), new(int32(10_001))
+		}, orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "max_slippage_bps must be between 1 and 9999"),
+		create("sell base fee on an unknown market", func(c *triggerCreate) {
+			c.opts.FeeAsset, c.symbol = str("base"), "DOGE-USDT"
+		}, unknownCode, unknownMsg),
+		create("qty finer than a scale on an unknown market", func(c *triggerCreate) {
+			c.qty, c.symbol = models.QtyFromDecimal("0.0000000001"), "DOGE-USDT"
+		}, unknownCode, unknownMsg),
+		oco("bad client_list_id and a later take-profit source label on an unknown market", func(in *models.CreateOcoInput, _ **string) {
+			in.ClientListID, in.TakeProfit.TriggerPriceSource, in.Symbol = str("bad id"), "book", "DOGE-USDT"
+		}, orderv1.ErrorCode_ERROR_CODE_CLIENT_LIST_ID_INVALID, "client_list_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"),
+		oco("zero qty and a later STP label on an unknown market", func(in *models.CreateOcoInput, _ **string) {
+			in.Qty, in.SelfTradePreventionMode, in.Symbol = models.QtyFromDecimal("0"), str("none"), "DOGE-USDT"
+		}, qtyCode, qtyMsg),
+		oco("zero take-profit trigger price and a later stop-loss source label on an unknown market", func(in *models.CreateOcoInput, _ **string) {
+			in.TakeProfit.TriggerPrice, in.StopLoss.TriggerPriceSource, in.Symbol = models.PriceFromDecimal("0"), "book", "DOGE-USDT"
+		}, priceCode, "take_profit.trigger_price must be positive"),
+		oco("decrement on an unknown market", func(in *models.CreateOcoInput, _ **string) {
+			in.SelfTradePreventionMode, in.Symbol = str("decrement"), "DOGE-USDT"
+		}, unknownCode, unknownMsg),
+	)
 	// The pair lookup still answers when no label is wrong.
 	cases = append(cases,
 		create("on an unknown market", unknown, unknownCode, unknownMsg),

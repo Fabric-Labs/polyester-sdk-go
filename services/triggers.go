@@ -168,12 +168,12 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 	}
 	// The API checks the trigger's shape and its schema, then authorizes
 	// the sub-account, then looks up the pair: a mistake that needs no pair
-	// (a label, a TWAP's or POV's shape) and then a sub-account of 0 are
-	// refused before a symbol or scale the SDK can't resolve.
+	// (all but the quantity's scale) and then a sub-account of 0 are refused
+	// before a symbol or scale the SDK can't resolve.
 	//
 	// With hydration on, the catalogs are loaded by now: an unknown symbol is
 	// refused as unknown, not for its scale. Without it the scale comes first.
-	beforeLookup := codecs.CreateTriggerRefusalBeforeLookup(triggerType, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts)
+	beforeLookup := codecs.CreateTriggerRefusalBeforeLookup(symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, opts)
 	hydrated := s.catalogs != nil && s.catalogs.Hydration() != nil
 	var symbolID uint32
 	if hydrated {
@@ -245,9 +245,9 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 		return models.CreateOcoResult{}, err
 	}
 	// The API checks the OCO's schema, then authorizes the sub-account,
-	// then looks up the pair: a label, which needs no pair, and then a
-	// sub-account of 0 are refused before a symbol or scale the SDK can't
-	// resolve.
+	// then looks up the pair: a mistake that needs no pair (all but the
+	// quantity's scale) and then a sub-account of 0 are refused before a
+	// symbol or scale the SDK can't resolve.
 	//
 	// As in Create: with hydration on, an unknown symbol is refused as
 	// unknown, not for its scale.

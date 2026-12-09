@@ -103,53 +103,24 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	if err != nil {
 		return nil, err
 	}
-	req, err := createTriggerToProto(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, quantityScale, opts)
 	// The API refuses a symbol ID of 0 with its schema, field 1 of the
-	// trigger, before every other mistake but a TWAP's or POV's shape,
-	// which it checks first, and an unknown trigger type: no strategy, the
-	// trigger's oneof, which its schema checks before its fields.
-	if symbolID == 0 && !isCreateShapeRefusal(triggerType, err) && !isTriggerTypeRefusal(err) {
+	// trigger, before every other mistake but what it checks before the
+	// trigger's fields: a TWAP's or POV's shape, which it checks first, an
+	// unknown trigger type (no strategy, the trigger's oneof), and an option
+	// or label no field carries.
+	if symbolID == 0 {
+		if err := createTriggerPrelude(triggerType, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts); err != nil {
+			return nil, err
+		}
 		return nil, schemaError("triggers.create requires a resolved non-zero symbol_id", "trigger.symbol_id", "uint32.gt")
 	}
+	req, err := createTriggerToProto(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, quantityScale, opts)
 	// Its handler checks the sub-account after the schema.
 	if err := subaccountInPlace(err, zero); err != nil {
 		return nil, err
 	}
 	req.SubaccountId = sub
 	return req, nil
-}
-
-// createShapeCodes are the codes of the shape the API checks of a TWAP and a
-// POV before their schema: a TWAP's duration and slice interval, a POV's
-// side, fee asset and self-trade prevention mode.
-var createShapeCodes = map[string][]orderv1.ErrorCode{
-	"twap": {orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID, orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID},
-	"pov": {
-		orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED,
-		orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_INVALID, orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE,
-	},
-}
-
-// isTriggerTypeRefusal reports whether err refuses a trigger type the
-// contract does not define.
-func isTriggerTypeRefusal(err error) bool {
-	var validation *errors.ValidationError
-	return stderrors.As(err, &validation) && validation.Code == orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE.String()
-}
-
-// isCreateShapeRefusal reports whether err refuses the shape the API checks
-// of a trigger of type triggerType before its schema.
-func isCreateShapeRefusal(triggerType string, err error) bool {
-	var validation *errors.ValidationError
-	if !stderrors.As(err, &validation) {
-		return false
-	}
-	for _, code := range createShapeCodes[strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))] {
-		if validation.Code == code.String() {
-			return true
-		}
-	}
-	return false
 }
 
 // triggerLabels are a trigger create's labels, each read as the API's schema
@@ -203,29 +174,6 @@ func readTriggerLabels(side, orderType, triggerPriceSource, tif string, opts Cre
 	return labels
 }
 
-// first is the refusal of the first of labels the API's schema checks on a
-// trigger of type kind, in its order: the intent's fee asset (field 3) and
-// STP mode (4), then its strategy's labels. A stop's or take-profit's side
-// (2), its child's order type and time in force (3) and its trigger price
-// source (4); a trailing stop's side (6) and source (8); a TWAP's execution,
-// its oneof, then its side (1); a ladder's side (1). A POV's are its shape.
-// The labels no field carries (a trailing stop's, ladder's or POV's order
-// type and time in force, a TWAP's time in force, the source of a trigger
-// that watches no price) are validateTriggerOptionApplicability's.
-func (labels triggerLabels) first(kind string) error {
-	switch kind {
-	case "stop_loss", "take_profit":
-		return firstError(labels.feeErr, labels.stpErr, labels.sideErr, labels.orderTypeErr, labels.childTIFErr, labels.sourceErr)
-	case "trailing_stop":
-		return firstError(labels.feeErr, labels.stpErr, labels.sideErr, labels.sourceErr)
-	case "twap":
-		return firstError(labels.feeErr, labels.stpErr, labels.orderTypeErr, labels.sideErr)
-	case "ladder":
-		return firstError(labels.feeErr, labels.stpErr, labels.sideErr)
-	}
-	return nil
-}
-
 // firstError is the first of errs that is not nil.
 func firstError(errs ...error) error {
 	for _, err := range errs {
@@ -272,12 +220,26 @@ func createTriggerShape(kind, side string, opts CreateTriggerOptions) error {
 
 // CreateTriggerRefusalBeforeLookup is the refusal of a trigger create that
 // the API answers before it authorizes the sub-account and looks up the
-// pair, of the mistakes that need no pair, or nil: its trigger type, the
-// options its strategy takes, a TWAP's or POV's shape, then each label the
-// API's schema checks, in its order. Triggers.Create answers it before a
-// sub-account of 0 and a symbol the catalog does not list; the arguments
-// are CreateTriggerToProto's.
-func CreateTriggerRefusalBeforeLookup(triggerType string, triggerPrice *models.PriceInput, side, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, postOnly bool, opts CreateTriggerOptions) error {
+// pair, or nil: CreateTriggerToProto's refusal of each mistake that needs no
+// pair, in the API's order. These are everything but the quantity's scale:
+// the trigger type, the options its strategy takes, a TWAP's or POV's shape,
+// then the trigger's fields in order, each label at its field (a quantity
+// that is not positive, the client trigger ID, a stop's trigger price, a
+// trailing stop's distance and cap among them). A mistake only the API's
+// handler refuses is not one: the API refuses it after the pair lookup.
+// Triggers.Create answers it before a sub-account of 0 and a symbol the
+// catalog does not list; the arguments are CreateTriggerToProto's, without
+// the pair, the sub-account and the scale.
+func CreateTriggerRefusalBeforeLookup(symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, clientTriggerID *string, postOnly bool, opts CreateTriggerOptions) error {
+	var held handlerHold
+	_, err := encodeCreateTrigger(0, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, 0, true, opts, &held)
+	return err
+}
+
+// createTriggerPrelude is the refusal of what the API checks before a
+// trigger's fields, or nil: its trigger type (the strategy, the trigger's
+// oneof), the options its strategy takes, then a TWAP's or POV's shape.
+func createTriggerPrelude(triggerType string, triggerPrice *models.PriceInput, side, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, postOnly bool, opts CreateTriggerOptions) error {
 	kind := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
 	if _, ok := triggerTypeToProto[kind]; !ok {
 		return triggerTypeRefusal()
@@ -285,10 +247,26 @@ func CreateTriggerRefusalBeforeLookup(triggerType string, triggerPrice *models.P
 	if err := validateTriggerOptionApplicability(kind, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts); err != nil {
 		return err
 	}
-	if err := createTriggerShape(kind, side, opts); err != nil {
-		return err
+	return createTriggerShape(kind, side, opts)
+}
+
+// triggerQtyScaled is a trigger's or an OCO's quantity at quantityScale, as
+// orderQtyScaled resolves it. With pairFree, no pair is resolved: only a
+// quantity that is not positive is refused, which needs no scale.
+func triggerQtyScaled(qty models.QtyInput, quantityScale int, pairFree bool, symbol string, symbolID *uint32) (int64, error) {
+	if !pairFree {
+		return orderQtyScaled(qty, quantityScale, "qty", symbol, symbolID)
 	}
-	return readTriggerLabels(side, orderType, triggerPriceSource, tif, opts).first(kind)
+	notPositive := refusalfault.New("qty must be positive", refusalfault.ErrNotPositive)
+	if scaled, ok := qty.ScaledValue(); ok && scaled.Scaled() <= 0 {
+		return 0, notPositive
+	}
+	if dec, ok := qty.Decimal(); ok {
+		if _, err := ParseQtyScaled(dec, MaxProtocolScale, "qty"); stderrors.Is(err, refusalfault.ErrNotPositive) {
+			return 0, notPositive
+		}
+	}
+	return 0, nil
 }
 
 // triggerTypeRefusal refuses a trigger type the contract does not define.
@@ -303,27 +281,24 @@ func triggerTypeRefusal() error {
 // them.
 func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
 	var held handlerHold
-	req, err := encodeCreateTrigger(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, quantityScale, opts, &held)
+	req, err := encodeCreateTrigger(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, quantityScale, false, opts, &held)
 	if err = held.settle(err); err != nil {
 		return nil, err
 	}
 	return req, nil
 }
 
-func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions, held *handlerHold) (*triggersv1.CreateTriggerRequest, error) {
+// encodeCreateTrigger is createTriggerToProto's encoding, with handler
+// refusals held in held. With pairFree no pair is resolved, and the
+// quantity's scale is not checked (see triggerQtyScaled).
+func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, clientTriggerID *string, postOnly bool, quantityScale int, pairFree bool, opts CreateTriggerOptions, held *handlerHold) (*triggersv1.CreateTriggerRequest, error) {
+	if err := createTriggerPrelude(triggerType, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts); err != nil {
+		return nil, err
+	}
 	typeKey := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
-	if _, ok := triggerTypeToProto[typeKey]; !ok {
-		return nil, triggerTypeRefusal()
-	}
-	if err := validateTriggerOptionApplicability(typeKey, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts); err != nil {
-		return nil, err
-	}
-	if err := createTriggerShape(typeKey, side, opts); err != nil {
-		return nil, err
-	}
 	labels := readTriggerLabels(side, orderType, triggerPriceSource, tif, opts)
 	// Field 2, qty_scaled.
-	qtyScaled, err := orderQtyScaled(qty, quantityScale, "qty", symbol, &symbolID)
+	qtyScaled, err := triggerQtyScaled(qty, quantityScale, pairFree, symbol, &symbolID)
 	if err != nil {
 		return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID)
 	}
@@ -1041,18 +1016,18 @@ func ocoSTPMode(mode *string) (orderv1.SelfTradePreventionMode, error) {
 }
 
 // CreateOcoRefusalBeforeLookup is the refusal of an OCO create that the API
-// answers before it authorizes the sub-account and looks up the pair, of
-// the mistakes that need no pair, or nil: each label the API's schema
-// checks, in its order. That is the OCO's side (field 2), its STP mode (4),
-// then each leg's trigger price source (field 3 of the take-profit, 6, and
-// of the stop-loss, 7). Triggers.CreateOco answers it before a sub-account
-// of 0 and a symbol the catalog does not list.
+// answers before it authorizes the sub-account and looks up the pair, or
+// nil: CreateOcoToProto's refusal of each mistake that needs no pair, in the
+// API's order. These are everything but the quantity's scale: the OCO's
+// side, a quantity that is not positive, its STP mode, its client list ID,
+// then each leg's trigger price, child and trigger price source. A mistake
+// only the API's handler refuses is not one: the API refuses it after the
+// pair lookup. Triggers.CreateOco answers it before a sub-account of 0 and a
+// symbol the catalog does not list.
 func CreateOcoRefusalBeforeLookup(in models.CreateOcoInput) error {
-	_, sideErr := ocoSide(in.Side)
-	_, stpErr := ocoSTPMode(in.SelfTradePreventionMode)
-	_, takeProfitErr := triggerPriceSourceToProto(in.TakeProfit.TriggerPriceSource, "take_profit.trigger_price_source")
-	_, stopLossErr := triggerPriceSourceToProto(in.StopLoss.TriggerPriceSource, "stop_loss.trigger_price_source")
-	return firstError(sideErr, stpErr, takeProfitErr, stopLossErr)
+	var held handlerHold
+	_, err := encodeCreateOco(0, in, 0, true, &held)
+	return err
 }
 
 // createOcoToProto is CreateOcoToProto without the sub-account, refused for
@@ -1060,16 +1035,19 @@ func CreateOcoRefusalBeforeLookup(in models.CreateOcoInput) error {
 // order; a mistake only the API's handler refuses answers after them.
 func createOcoToProto(symbolID uint32, in models.CreateOcoInput, quantityScale int) (*triggersv1.CreateOcoRequest, error) {
 	var held handlerHold
-	req, err := encodeCreateOco(symbolID, in, quantityScale, &held)
+	req, err := encodeCreateOco(symbolID, in, quantityScale, false, &held)
 	if err = held.settle(err); err != nil {
 		return nil, err
 	}
 	return req, nil
 }
 
-func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale int, held *handlerHold) (*triggersv1.CreateOcoRequest, error) {
+// encodeCreateOco is createOcoToProto's encoding, with handler refusals held
+// in held. With pairFree no pair is resolved: neither its ID nor the
+// quantity's scale is checked (see triggerQtyScaled).
+func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale int, pairFree bool, held *handlerHold) (*triggersv1.CreateOcoRequest, error) {
 	// symbol_id is field 1 of the OCO, which the API validates first.
-	if symbolID == 0 {
+	if symbolID == 0 && !pairFree {
 		return nil, schemaError("triggers.create_oco requires a resolved non-zero symbol_id", "oco.symbol_id", "uint32.gt")
 	}
 	// Field 2, side.
@@ -1078,7 +1056,7 @@ func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale in
 		return nil, err
 	}
 	// Field 3, qty_scaled.
-	qtyScaled, err := orderQtyScaled(in.Qty, quantityScale, "qty", in.Symbol, &symbolID)
+	qtyScaled, err := triggerQtyScaled(in.Qty, quantityScale, pairFree, in.Symbol, &symbolID)
 	if err != nil {
 		// The code a standalone trigger's quantity answers, as the API
 		// answers an OCO's.

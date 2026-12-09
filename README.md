@@ -921,9 +921,13 @@ STP mode, side, order type, time in force and trigger price source. A label
 with no value in the contract is refused at its field, among the schema's
 other mistakes, and before a sub-account of 0 and a symbol the catalog does
 not list. A TWAP's window and a POV's side, fee asset and STP mode, which
-the API checks before its schema, come first. A trigger's mistake that only
-the API's handler refuses, such as a sell's base fee or a buy trailing stop
-without its maximum price, answers after the schema's. A standalone trigger's
+the API checks before its schema, come first. On a symbol the catalog does
+not list, every other mistake that needs no pair (all but the quantity's
+scale, such as a quantity of 0 or an empty `client_trigger_id`) also answers
+at its field, as on a listed one. A trigger's mistake that only the API's
+handler refuses, such as a sell's base fee or a buy trailing stop without its
+maximum price, answers after the schema's, and after a symbol the catalog
+does not list. A standalone trigger's
 `mark` source is sent; the API refuses it with
 `ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED`.
 
