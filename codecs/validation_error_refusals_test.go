@@ -1,6 +1,7 @@
 package codecs
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -42,7 +43,19 @@ func requireRefusedCases(t *testing.T, cases []refusedCase) {
 const (
 	validationError = orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR
 	invalidOrderID  = orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID
+
+	noSide        = "orders.create requires side 'buy' or 'sell'"
+	noSize        = "orders.create requires exactly one of qty, max_quote_debit_scaled or quote_proceeds_scaled"
+	noOrderType   = "orders.create requires order_type 'limit' or 'market'"
+	uniqueTargets = "batch_replace_orders.unique_targets"
+	noTarget      = "no order (no key, or an order_id of 0)"
 )
+
+// sameTarget is the refusal message of a batch replace whose items first and
+// second both target target.
+func sameTarget(first, second int, target string) string {
+	return fmt.Sprintf("each batch_replace item must target a different order: items[%d] and items[%d] both target %s", first, second, target)
+}
 
 // A mistake only the contract's request schema covers is refused with the
 // code, field path and rule ID the API answers for it: the create handler's
@@ -96,6 +109,7 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		cancelKeyRule      = "cancel_order.key_required"
 		batchCancelKeyRule = "batch_cancel_item.key_required"
 	)
+	byID2 := models.OrderKeyByID(FormatID(8))
 	requireRefusedCases(t, []refusedCase{
 		// K1: a symbol_id of 0.
 		{name: "create symbol_id 0", got: encode(OrderIntentToProto(models.CreateOrderRequest{SymbolID: &zero, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("1")}, 8, 2)),
@@ -128,6 +142,35 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		{name: "batch create item quote budget on a sell", got: batchCreate(nil, with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.Side, r.OrderType, r.Price, r.Qty, r.MaxQuoteDebitScaled = "sell", "market", nil, models.QtyInput{}, models.QtyFromQuoteDecimal("10")
 		})), code: validationError, msg: quoteBudgetSide, path: "items[0].max_quote_debit_scaled", rule: "buy_only"},
+
+		// An order without a size or an order type: CreateOrder's sizing and
+		// execution oneofs left unset.
+		{name: "create without a size", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty = models.QtyInput{} }), 8, 2)),
+			code: validationError, msg: noSize, path: "order.sizing", rule: "required"},
+		{name: "create without an order type", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType, r.Price = "", nil }), 8, 2)),
+			code: validationError, msg: noOrderType, path: "order.execution", rule: "required"},
+		{name: "preview without a size", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty = models.QtyInput{} }), 8, 2)),
+			code: validationError, msg: noSize, path: "order.sizing", rule: "required"},
+		{name: "preview without an order type", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType = "" }), 8, 2)),
+			code: validationError, msg: noOrderType, path: "order.execution", rule: "required"},
+		{name: "batch create item without a size", got: batchCreate(nil, limitBuy, with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty = models.QtyInput{} })),
+			code: validationError, msg: noSize, path: "items[1].sizing", rule: "required"},
+		{name: "batch create item without an order type", got: batchCreate(nil, with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType = "" })),
+			code: validationError, msg: noOrderType, path: "items[0].execution", rule: "required"},
+
+		// A batch replace naming one order twice: the request's message rule
+		// over the targets it puts on the wire, an order ID or a trimmed
+		// client order ID, which runs before any field rule.
+		{name: "batch replace same order_id twice", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: byID, NewQty: refQty(models.QtyFromDecimal("1"))}),
+			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
+		{name: "batch replace same client order id twice", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByClientID("c1"), NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByClientID("c1"), NewPrice: refPrice("2")}),
+			code: validationError, msg: sameTarget(1, 2, `client_order_id "c1"`), rule: uniqueTargets},
+		{name: "batch replace same client order id, once padded", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByClientID(" c1"), NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByClientID("c1"), NewPrice: refPrice("1")}),
+			code: validationError, msg: sameTarget(0, 1, `client_order_id "c1"`), rule: uniqueTargets},
+		{name: "batch replace two items without a key", got: replace(1, nil, models.BatchReplaceItem{NewPrice: refPrice("1")}, models.BatchReplaceItem{NewPrice: refPrice("1")}),
+			code: validationError, msg: sameTarget(0, 1, noTarget), rule: uniqueTargets},
+		{name: "batch replace order_id 0 and an item without a key", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(0)), NewPrice: refPrice("1")}, models.BatchReplaceItem{NewPrice: refPrice("1")}),
+			code: validationError, msg: sameTarget(0, 1, noTarget), rule: uniqueTargets},
 
 		// K32: an OCO without a take profit and exactly one stop leg.
 		{name: "create oco shape", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.AttachedRisk = ocoTakeProfitOnly() }), 8, 2)),
@@ -183,7 +226,7 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		// M5: nothing to change.
 		{name: "modify without a patch", got: modify(1, byID, nil, nil, nil, nil),
 			code: validationError, msg: modifyNoPatch, rule: "modify_order.patch_required"},
-		{name: "batch replace item without a patch", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: byID}),
+		{name: "batch replace item without a patch", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: byID2}),
 			code: validationError, msg: batchItemNoPatch, path: "items[1]", rule: "batch_replace_item.patch_required"},
 		{name: "batch replace item alone without a patch", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{Key: byID}, 8)),
 			code: validationError, msg: batchItemNoPatch, rule: "batch_replace_item.patch_required"},
@@ -308,11 +351,25 @@ func TestOrderKeyAndBatchItemRefusalsNameTheAPIsField(t *testing.T) {
 			code: clientOrderID, msg: badChars, path: "client_order_id", rule: "string.pattern"},
 		{name: "batch replace item key client order id", got: replace(models.BatchReplaceItem{Key: models.OrderKeyByClientID(tooLongID), NewPrice: refPrice("1")}),
 			code: clientOrderID, msg: tooLong, path: "items[0].client_order_id", rule: "string.max_len"},
-		{name: "batch replace item new client order id", got: replace(models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1"), NewClientOrderID: &tooLongID}),
+		{name: "batch replace item new client order id", got: replace(models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(8)), NewPrice: refPrice("1"), NewClientOrderID: &tooLongID}),
 			code: clientOrderID, msg: newTooLong, path: "items[1].new_client_order_id", rule: "string.max_len"},
 		{name: "batch replace item alone new client order id", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1"), NewClientOrderID: &tooLongID}, 8)),
 			code: clientOrderID, msg: newTooLong, path: "new_client_order_id", rule: "string.max_len"},
 		{name: "get order_id 0", got: getKey(models.OrderKeyByID(FormatID(0))), code: orderID, msg: "order_id must be a non-zero public ID"},
+
+		// An order without a side: CreateOrder's side check, which answers
+		// the contract's code. An unknown side label can't be put on the
+		// wire and keeps its refusal with no field.
+		{name: "create without a side", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "" }), 8, 2)),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
+		{name: "preview without a side", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "" }), 8, 2)),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
+		{name: "batch create item without a side", got: batchCreate(limitBuy, with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "" })),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "items[1].side", rule: "defined"},
+		{name: "create side label", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "hold" }), 8, 2)),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be 'buy' or 'sell'"},
+		{name: "create order type label", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType = "stop" }), 8, 2)),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, msg: "order_type must be 'limit' or 'market'"},
 
 		// A batch create item's field violation is named under its index.
 		{name: "batch create item client order id", got: batchCreate(limitBuy, with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID = &tooLongID })),
@@ -403,6 +460,7 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 	ocoTakeProfitOnly := &models.AttachedRiskInput{OCO: true, TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("70000")}}
 	ocoBadSource := &models.AttachedRiskInput{OCO: true, TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("70000"), TriggerPriceSource: "book"}}
 	sixTypes := []string{"stop_loss", "take_profit", "trailing_stop", "twap", "ladder", "pov"}
+	twice := []models.BatchReplaceItem{{Key: byID, NewPrice: refPrice("1")}, {Key: byID, NewPrice: refPrice("2")}}
 	const (
 		badRequestID   = "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
 		badChars       = "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
@@ -494,6 +552,31 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		})), code: validationError, msg: quoteBudgetTIF, path: "order.max_quote_debit_scaled", rule: "ioc_only"},
 		{name: "create oco shape and leg price source label", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.AttachedRisk = ocoBadSource })),
 			code: validationError, msg: "attached_risk" + ocoShape, path: "order.attached_risk.oco", rule: "oco_legs"},
+		// A missing side (the side check), size (sizing) and order type
+		// (execution) are met in CreateOrder's order; an unknown order type
+		// label can't be put on the wire and is refused where it is met.
+		{name: "create no size and no order type", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty, r.OrderType = models.QtyInput{}, "" })),
+			code: validationError, msg: noSize, path: "order.sizing", rule: "required"},
+		{name: "create no side and no size", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side, r.Qty = "", models.QtyInput{} })),
+			code: invalidSide, msg: noSide, path: "order.side", rule: "defined"},
+		{name: "create no side and no order type", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side, r.OrderType = "", "" })),
+			code: invalidSide, msg: noSide, path: "order.side", rule: "defined"},
+		{name: "create symbol_id 0 and no side", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID, r.Side = &zero, "" })),
+			code: validationError, msg: noSymbol, path: "order.symbol_id", rule: "required"},
+		{name: "create symbol_id 0 and no size", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID, r.Qty = &zero, models.QtyInput{} })),
+			code: validationError, msg: noSymbol, path: "order.symbol_id", rule: "required"},
+		{name: "create no order type and client order id", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType, r.ClientOrderID = "", &badID })),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: badChars, path: "order.client_order_id", rule: "format"},
+		{name: "create no order type and price finer than a tick", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType, r.Price = "", refPrice("1.0000000001") })),
+			code: validationError, msg: noOrderType, path: "order.execution", rule: "required"},
+		{name: "create no order type and tif label", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType, r.TIF = "", refStr("day") })),
+			code: validationError, msg: noOrderType, path: "order.execution", rule: "required"},
+		{name: "create order type label and no size", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType, r.Qty = "stop", models.QtyInput{} })),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, msg: "order_type must be 'limit' or 'market'"},
+		{name: "preview no size and no order type", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty, r.OrderType = models.QtyInput{}, "" }), 8, 2)),
+			code: validationError, msg: noSize, path: "order.sizing", rule: "required"},
+		{name: "batch create item no size and no order type", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty, r.OrderType = models.QtyInput{}, "" })}, nil, nil, 8, 2)),
+			code: validationError, msg: noSize, path: "items[0].sizing", rule: "required"},
 
 		// Batches: too many items, then the envelope, then an empty batch or
 		// the items in order.
@@ -537,6 +620,28 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 			code: validationError, msg: "each batch item requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", rule: "batch_replace_item.patch_required"},
 		{name: "batch replace item without a key and later item price finer than a tick", got: replace(1, nil, models.BatchReplaceItem{NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1.0000000001")}),
 			code: validationError, msg: "each batch item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", path: "items[0].key", rule: "required"},
+		// Batch replace targets: the request's message rule, after too many
+		// items and before its fields and its items' rules.
+		{name: "batch replace too large and same target twice", got: replace(1, nil, append(make([]models.BatchReplaceItem, MaxBatchReplaceItems), twice...)...),
+			code: tooLarge, msg: "batch_replace accepts at most 50 items"},
+		{name: "batch replace same target twice and symbol_id 0", got: replace(0, nil, twice...),
+			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
+		{name: "batch replace same target twice and request_id", got: replace(1, bad, twice...),
+			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
+		{name: "batch replace same client order id with a bad character twice", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByClientID("a b"), NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByClientID("a b"), NewPrice: refPrice("1")}),
+			code: validationError, msg: sameTarget(0, 1, `client_order_id "a b"`), rule: uniqueTargets},
+		{name: "batch replace item without a patch and same target twice", got: replace(1, nil, models.BatchReplaceItem{Key: byID}, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}),
+			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
+		{name: "batch replace item new_price 0 and same target twice", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("0")}, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}),
+			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
+		{name: "batch replace same target twice and sub-account 0", got: encode(BatchReplaceOrdersToProto(twice, 1, refStr(FormatID(0)), nil, 8, "BTC-USDT")),
+			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
+		// An order ID that is no public ID can't be put on the wire: it names
+		// no target, and is refused where its item is met.
+		{name: "batch replace same order_id not base58 twice", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByID("a b"), NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByID("a b"), NewPrice: refPrice("1")}),
+			code: invalidOrderID, msg: "order_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"},
+		{name: "batch replace item order_id not base58 and later same target twice", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByID("a b"), NewPrice: refPrice("1")}, twice[0], twice[1]),
+			code: validationError, msg: sameTarget(1, 2, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
 		{name: "trigger batch cancel too large and request_id", got: encode(BatchCancelTriggersToProto(triggerIDs(MaxBatchCancelTriggers+1), nil, bad)),
 			code: tooLarge, msg: "triggers.batch_cancel accepts at most 50 items"},
 		{name: "trigger batch cancel request_id and empty", got: encode(BatchCancelTriggersToProto(nil, nil, bad)),
@@ -562,4 +667,23 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		{name: "oco symbol_id 0 and side label", got: encode(CreateOcoToProto(0, models.CreateOcoInput{Symbol: "BTC-USDT", Side: "hold", Qty: models.QtyFromDecimal("0.001")}, nil, 8)),
 			code: validationError, msg: "triggers.create_oco requires a resolved non-zero symbol_id", path: "oco.symbol_id", rule: "uint32.gt"},
 	})
+}
+
+// Items whose targets the API's unique_targets rule tells apart are encoded:
+// client order IDs are compared exactly, case included, and an order ID and a
+// client order ID never name the same target.
+func TestBatchReplaceTargetsTheAPITellsApartAreEncoded(t *testing.T) {
+	item := func(key models.OrderKey) models.BatchReplaceItem {
+		return models.BatchReplaceItem{Key: key, NewPrice: refPrice("1")}
+	}
+	for name, items := range map[string][]models.BatchReplaceItem{
+		"client order IDs differing in case":            {item(models.OrderKeyByClientID("c1")), item(models.OrderKeyByClientID("C1"))},
+		"an order ID and a client order ID spelling it": {item(models.OrderKeyByID(FormatID(7))), item(models.OrderKeyByClientID(FormatID(7)))},
+		"two order IDs": {item(models.OrderKeyByID(FormatID(7))), item(models.OrderKeyByID(FormatID(8)))},
+	} {
+		req, err := BatchReplaceOrdersToProto(items, 1, nil, nil, 8, "BTC-USDT")
+		if err != nil || len(req.GetItems()) != len(items) {
+			t.Errorf("%s: (%d items, %v), want %d items encoded", name, len(req.GetItems()), err, len(items))
+		}
+	}
 }

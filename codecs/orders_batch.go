@@ -1,7 +1,10 @@
 package codecs
 
 import (
+	stderrors "errors"
 	"fmt"
+	"strconv"
+	"strings"
 
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"google.golang.org/protobuf/proto"
@@ -9,6 +12,7 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
@@ -255,8 +259,9 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 
 // BatchReplaceOrdersToProto encodes a batch replace request. A batch with
 // several mistakes is refused for the first the API meets: too many items,
-// then its symbol ID and request ID (fields 2 and 3), then an empty batch or
-// its items in order.
+// then two items targeting the same order (the request's message rule), then
+// its symbol ID and request ID (fields 2 and 3), then an empty batch or its
+// items in order.
 func BatchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32, subAccountID *string, requestID *string, quantityScale int, symbol ...string) (*orderv1.BatchReplaceOrdersRequest, error) {
 	sub, zero, err := writeSubaccount(subAccountID)
 	if err != nil {
@@ -273,6 +278,9 @@ func BatchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 // batchReplaceOrdersToProto is BatchReplaceOrdersToProto without the sub-account.
 func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32, requestID *string, quantityScale int, symbol ...string) (*orderv1.BatchReplaceOrdersRequest, error) {
 	if err := batchTooLarge("batch_replace", len(items), MaxBatchReplaceItems); err != nil {
+		return nil, err
+	}
+	if err := uniqueBatchReplaceTargets(items); err != nil {
 		return nil, err
 	}
 	if symbolID == 0 {
@@ -303,4 +311,51 @@ func batchReplaceOrdersToProto(items []models.BatchReplaceItem, symbolID uint32,
 		proto.Items = append(proto.Items, encoded)
 	}
 	return proto, nil
+}
+
+// uniqueBatchReplaceTargets refuses a batch replace two of whose items target
+// the same order, as the request's message rule
+// batch_replace_orders.unique_targets does: ERROR_CODE_VALIDATION_ERROR,
+// naming no field. The rule reads each item's target from the request on the
+// wire, "o:" and the order ID when it is above 0, else "c:" and the client
+// order ID ("" when the item has neither), and compares them exactly.
+func uniqueBatchReplaceTargets(items []models.BatchReplaceItem) error {
+	first := make(map[string]int, len(items))
+	for i, item := range items {
+		target, name, ok := batchReplaceTarget(item.Key)
+		if !ok {
+			continue
+		}
+		if j, seen := first[target]; seen {
+			msg := fmt.Sprintf("each batch_replace item must target a different order: items[%d] and items[%d] both target %s", j, i, name)
+			return schemaError(msg, "", "batch_replace_orders.unique_targets")
+		}
+		first[target] = i
+	}
+	return nil
+}
+
+// batchReplaceTarget is the target the API's unique_targets rule reads from
+// an item with key, as the SDK puts the key on the wire (a client order ID
+// trimmed), and its name for a refusal. An order ID that is no public ID
+// can't be put on the wire and has no target (ok is false): its item is
+// refused where it is met.
+func batchReplaceTarget(key models.OrderKey) (target, name string, ok bool) {
+	const none = "no order (no key, or an order_id of 0)"
+	if orderID, byID := key.OrderID(); byID {
+		id, err := IDToInt(orderID, "order_id")
+		switch {
+		case stderrors.Is(err, refusalfault.ErrZeroID):
+			return "c:", none, true
+		case err != nil:
+			return "", "", false
+		}
+		return "o:" + strconv.FormatUint(id, 10), fmt.Sprintf("order_id %q", orderID), true
+	}
+	clientOrderID, _ := key.ClientOrderID()
+	clientOrderID = strings.TrimSpace(clientOrderID)
+	if clientOrderID == "" {
+		return "c:", none, true
+	}
+	return "c:" + clientOrderID, fmt.Sprintf("client_order_id %q", clientOrderID), true
 }

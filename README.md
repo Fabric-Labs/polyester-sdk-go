@@ -870,6 +870,15 @@ schema's (a modify's zero `NewPrice`: `new_price_ticks`
 nothing to change names no field (`""` / `modify_order.patch_required`), a
 batch cancel item without a key names `items[i]`. A batch create or batch
 replace item's field is named under its index: `items[1].limit_gtc.price_ticks`.
+An order with no `Side` is refused `ERROR_CODE_INVALID_SIDE`, `order.side` /
+`defined`; with no size (none of `Qty`, `MaxQuoteDebitScaled` and
+`QuoteProceedsScaled`), `ERROR_CODE_VALIDATION_ERROR`, `order.sizing` /
+`required`; with no `OrderType`, `ERROR_CODE_VALIDATION_ERROR`,
+`order.execution` / `required`. An unknown `Side` or `OrderType` label keeps
+`ERROR_CODE_INVALID_SIDE` or `ERROR_CODE_INVALID_ORDER_TYPE` and names no
+field. A batch replace with two items targeting the same order is refused
+`ERROR_CODE_VALIDATION_ERROR`, `""` / `batch_replace_orders.unique_targets`
+(see [Batch replace reconciliation](#batch-replace-reconciliation)).
 `Triggers.Get`, `Triggers.List` and `Triggers.ListEvents` refusals keep no
 code, and so does `Orders.Get` without a key, as the API answers them with
 none.
@@ -882,9 +891,11 @@ checks follow, in the handler's order. `Orders.Create`, `Orders.Preview` and
 `Orders.BatchCreate` items follow `CreateOrder`'s handler (the API checks a
 preview with its schema, so a preview's order can differ). So a modify with
 nothing to change and a malformed client order ID key is refused `""` /
-`modify_order.patch_required`, and one with a zero `NewPrice` and a malformed
-`NewClientOrderID` `new_price_ticks` / `int64.gt`. A batch is refused for too
-many items first, then for its symbol ID and request ID, then for being empty
+`modify_order.patch_required`, one with a zero `NewPrice` and a malformed
+`NewClientOrderID` `new_price_ticks` / `int64.gt`, and an order with neither
+a size nor an `OrderType` `order.sizing` / `required`. A batch is refused for
+too many items first, then, on `Orders.BatchReplace`, for two items targeting
+the same order, then for its symbol ID and request ID, then for being empty
 or for its items in order. A mistake that can't be put on the wire, such as a
 label the contract has no value for or a price finer than a tick, is refused
 where the SDK meets it, with its own code. A sub-account ID of 0 is checked
@@ -897,7 +908,10 @@ differ between the SDK's refusal and the API's answer for the same mistake,
 and from one call to another. `Orders.Preview` shares the create checks, so
 its refusals made before sending name `CreateOrder`'s rule IDs, while the
 API answers a preview with its schema's (`int64.gt` where create says
-`positive`).
+`positive`, `required` where create says `defined` for a missing `Side`). The
+schema checks the size and the order type before the side, so the API
+answers a preview with neither a `Side` nor a size `order.sizing`, where the
+SDK refuses it `order.side`.
 
 `errors.SubaccountOwnerRoleLockedError` (`AUTH_SUBACCOUNT_OWNER_ROLE_LOCKED`,
 Connect `failed_precondition` or REST 412) refuses a sub-account member call
@@ -1301,6 +1315,13 @@ larger total quantity or a new client order ID replaces the order with a
 successor under a new order ID, with its queue priority reset. A new total
 quantity at or below the filled quantity ends the order at its filled
 quantity, with no successor.
+
+Each item must target a different order. Two items with the same order ID, the
+same client order ID (compared exactly, case included, as the SDK sends it:
+trimmed), or no target at all (no key, or an order ID of 0) are refused before
+sending with `ERROR_CODE_VALIDATION_ERROR`, `""` /
+`batch_replace_orders.unique_targets`, the request's own rule, which the API
+checks before any field. Only a batch of more than 50 items is refused first.
 
 Persist the returned `BatchRequestID`, then call `Orders.WaitBatchReplace`. It
 polls `Orders.GetBatchReplaceStatus` (50 ms, doubling up to 500 ms) until no

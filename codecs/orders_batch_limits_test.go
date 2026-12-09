@@ -26,11 +26,12 @@ func batchCancelItems(n int) []models.BatchCancelItem {
 	return items
 }
 
+// batchReplaceItems is n items, each targeting a different order.
 func batchReplaceItems(n int) []models.BatchReplaceItem {
 	items := make([]models.BatchReplaceItem, n)
 	for i := range items {
 		p := models.PriceFromDecimal("1")
-		items[i] = models.BatchReplaceItem{Key: models.OrderKeyByID("2"), NewPrice: &p}
+		items[i] = models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(uint64(i + 1))), NewPrice: &p}
 	}
 	return items
 }
