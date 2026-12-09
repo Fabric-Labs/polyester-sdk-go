@@ -3,11 +3,13 @@ package transport
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 
 	"connectrpc.com/connect"
 
+	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/wire"
 )
 
@@ -21,6 +23,9 @@ type answerRecord struct {
 	mu     sync.Mutex
 	status int
 	header http.Header
+	// refused is set when the client's redirect policy refused to follow
+	// the recorded redirect: the call's error is the client's own then.
+	refused bool
 }
 
 type answerRecordKey struct{}
@@ -39,7 +44,18 @@ func (r *answerRecord) clear() {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.status, r.header = 0, nil
+	r.status, r.header, r.refused = 0, nil, false
+}
+
+// refuse records that the client's redirect policy refused to follow the
+// recorded redirect.
+func (r *answerRecord) refuse() {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.refused = true
 }
 
 // set records a failed answer's status and the headers that name its delay.
@@ -68,10 +84,13 @@ func (r *answerRecord) attach(err error) error {
 		return err
 	}
 	r.mu.Lock()
-	status, header := r.status, r.header
+	status, header, refused := r.status, r.header, r.refused
 	r.mu.Unlock()
 	if status == 0 {
 		return err
+	}
+	if status >= 300 && status < 400 && !refused && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		return redirectNotFollowed(status, header)
 	}
 	meta := connectErr.Meta()
 	if meta.Get("Retry-After") == "" && meta.Get("Retry-After-Ms") == "" {
@@ -80,6 +99,49 @@ func (r *answerRecord) attach(err error) error {
 		}
 	}
 	return &wire.AnswerError{Err: err, Status: status}
+}
+
+// redirectNotFollowed is the error of a 3xx the client handed back without
+// following it: one with nothing to follow, or one the caller's redirect
+// policy stopped with http.ErrUseLastResponse. A redirect the policy refused
+// with an error, a signed request's included, keeps that error, as does the
+// caller's cancellation or deadline. The request was not processed where it
+// was sent, and what the origin did before redirecting is unknown, so it is
+// a server error with an unknown outcome. Nothing in its body counts, neither
+// a ConnectRPC error nor a REST code nor a typed detail, and its Location is
+// never quoted. Its ConnectRPC code is internal, so a read does not retry
+// it: the redirect would answer again.
+func redirectNotFollowed(status int, header http.Header) error {
+	serverErr := &sdkerrors.ServerError{
+		Msg:            fmt.Sprintf("HTTP %d: redirect not followed", status),
+		Status:         status,
+		OutcomeUnknown: true,
+		RetryAfter:     sdkerrors.RetryAfterHeader(header),
+	}
+	connectErr := connect.NewError(connect.CodeInternal, serverErr)
+	for name, values := range header {
+		connectErr.Meta()[name] = values
+	}
+	return &wire.AnswerError{Err: connectErr, Status: status}
+}
+
+// recordRefusedRedirects returns next, a client's redirect policy (nil for
+// net/http's default of at most 10 redirects), recording on the call's
+// answer each redirect it refuses to follow with an error.
+func recordRefusedRedirects(next func(*http.Request, []*http.Request) error) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		var err error
+		switch {
+		case next != nil:
+			err = next(req, via)
+		case len(via) >= 10:
+			err = errors.New("stopped after 10 redirects")
+		}
+		if err != nil && !errors.Is(err, http.ErrUseLastResponse) {
+			answerRecordOf(req.Context()).refuse()
+		}
+		return err
+	}
 }
 
 // answerInterceptor gives every call a record of its answer, which the
