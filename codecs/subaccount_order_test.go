@@ -80,8 +80,10 @@ func TestSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 		// handler mistake.
 		{name: "modify sub-account 0 and new_price 0", got: modify(refPrice("0"), nil),
 			code: validationError, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+		// A value off the pair's grid is the modify handler's to refuse,
+		// after the sub-account.
 		{name: "modify sub-account 0 and new_price finer than a tick", got: modify(refPrice("1.0000000001"), nil),
-			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "new_price supports at most 9 decimal places: 1.0000000001"},
+			msg: zeroSubMsg},
 		{name: "modify sub-account 0 and trailing limit 0", got: modify(nil, trailingBuy),
 			msg: zeroSubMsg},
 		{name: "batch replace sub-account 0 and item without a patch", got: encode(BatchReplaceOrdersToProto([]models.BatchReplaceItem{{Key: byID}}, 1, zeroSub, nil, 8, "BTC-USDT")),

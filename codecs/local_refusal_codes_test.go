@@ -145,9 +145,9 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 			r.Side, r.Qty, r.QuoteProceedsScaled = "sell", models.QtyInput{}, models.QtyFromQuoteDecimal("0")
 		}), code: badQty, msg: "quote_proceeds_scaled must be positive", path: "order.quote_proceeds_scaled", rule: "positive"},
 		{name: "qty finer than the pair's scale", err: createOrder(func(r *models.CreateOrderRequest) { r.Qty = models.QtyFromDecimal("0.000000001") }),
-			code: code(orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE), msg: "qty supports at most 8 decimal places: 0.000000001"},
+			code: code(orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE), msg: "qty supports at most 8 decimal places: 0.000000001", path: "order.base_qty_scaled", rule: "step_size"},
 		{name: "price finer than a tick", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.Price = refPrice("1.0000000001") }),
-			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "price supports at most 9 decimal places: 1.0000000001"},
+			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "price supports at most 9 decimal places: 1.0000000001", path: "order.limit_gtc.price_ticks", rule: "tick_size"},
 		{name: "side label", err: createOrder(func(r *models.CreateOrderRequest) { r.Side = "hold" }),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be 'buy' or 'sell'"},
 		{name: "order type label", err: createOrder(func(r *models.CreateOrderRequest) { r.OrderType = "stop" }),
@@ -196,7 +196,8 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		}), code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.take_profit.trigger_price_source must be last, index, or mark"},
 		{name: "attached leg trigger price finer than a tick", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("70000.0000000001")}}
-		}), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "attached_risk.take_profit.trigger_price supports at most 9 decimal places: 70000.0000000001"},
+		}), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "attached_risk.take_profit.trigger_price supports at most 9 decimal places: 70000.0000000001",
+			path: "order.attached_risk.take_profit.trigger_price_ticks", rule: "tick_size"},
 		{name: "attached trailing stop without distance", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.Side, r.AttachedRisk = "sell", &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{LimitPrice: refPrice("70000")}}
 		}), code: orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, msg: "attached_risk.trailing_stop requires exactly one of distance_ticks or distance_bps",
@@ -266,11 +267,11 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "modify new price finer than a tick", err: func() error {
 			_, err := ModifyOrderToProto("BTC-USDT", 1, byID, nil, nil, refPrice("1.0000000001"), nil, nil, false, nil, nil, 8)
 			return err
-		}(), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "new_price supports at most 9 decimal places: 1.0000000001"},
+		}(), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "new_price supports at most 9 decimal places: 1.0000000001", path: "new_price_ticks", rule: "tick_size"},
 		{name: "modify new qty finer than the pair's scale", err: func() error {
 			_, err := ModifyOrderToProto("BTC-USDT", 1, byID, nil, nil, nil, refQty(models.QtyFromDecimal("0.000000001")), nil, false, nil, nil, 8)
 			return err
-		}(), code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "new_qty supports at most 8 decimal places: 0.000000001"},
+		}(), code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "new_qty supports at most 8 decimal places: 0.000000001", path: "new_qty_scaled", rule: "step_size"},
 		{name: "modify new price zero", err: func() error {
 			_, err := ModifyOrderToProto("BTC-USDT", 1, byID, nil, nil, refPrice("0"), nil, nil, false, nil, nil, 8)
 			return err

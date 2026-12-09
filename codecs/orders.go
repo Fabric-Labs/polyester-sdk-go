@@ -154,6 +154,38 @@ const (
 type orderChecks struct {
 	mode           itemChecks
 	shape, handler error
+	// grid is the first refusal of a value off the pair's grid, gridRank its
+	// place in the order the API checks the grid in (see gridRank).
+	grid     error
+	gridRank gridRank
+}
+
+// gridRank orders the API's check of an order's values against the pair's
+// grid, which comes after its one order check: the limit price, then the
+// attached legs' prices, then a trailing stop's maximum below its activation
+// price, then the quantity's step.
+type gridRank uint8
+
+const (
+	gridLimitPrice gridRank = iota
+	gridLegPrice
+	gridTrailingMaximum
+	gridQuantity
+)
+
+// gridPlaceholder stands for a value held as off the pair's grid while the
+// other checks run on, as the API's REST conversion of a decimal finer than
+// its scale does: positive and in range, it lets no other check refuse the
+// value. The order is never sent with it: the held refusal answers.
+const gridPlaceholder = 1
+
+// keepGrid holds err, the refusal of a value off the pair's grid at rank: a
+// mistake of the order check answers before it, and one the API checks
+// earlier in the grid answers instead.
+func (c *orderChecks) keepGrid(err error, rank gridRank) {
+	if c.grid == nil || rank < c.gridRank {
+		c.grid, c.gridRank = err, rank
+	}
 }
 
 // refuses reports whether the encoder refuses the mistakes the API answers
@@ -183,17 +215,21 @@ func (c *orderChecks) keep(err error) bool {
 }
 
 // settle is the refusal of an order whose checks found nothing to refuse at
-// once: the held shape refusal, else the held later one, nil for none.
+// once: the held shape refusal, else the held grid refusal, else the held
+// later one, nil for none.
 func (c *orderChecks) settle() error {
-	if c.shape != nil {
+	switch {
+	case c.shape != nil:
 		return c.shape
+	case c.grid != nil:
+		return c.grid
 	}
 	return c.handler
 }
 
 // answer is the refusal of an order whose checks stopped at err. Only a
 // refusal with a code the API's order check answers comes before a held shape
-// refusal. One the API answers later, such as a quantity or display finer
+// or grid refusal. One the API answers later, such as a quantity or display finer
 // than the pair's step, and one of the SDK's own, which names no code and no
 // field, answer after a refusal already held, as when every refusal was
 // returned where it was found.
@@ -201,6 +237,8 @@ func (c *orderChecks) answer(err error) error {
 	switch {
 	case c.shape != nil && !orderCheckRefusal(err):
 		return c.shape
+	case c.grid != nil && !orderCheckRefusal(err):
+		return c.grid
 	case c.handler != nil && sdkOnlyRefusal(err):
 		return c.handler
 	}
@@ -341,7 +379,13 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 	switch {
 	case hasQty:
 		qty, err := orderQtyScaled(req.Qty, quantityScale, "qty", symbol, req.SymbolID)
-		if err != nil {
+		if grid := gridField(err, orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, "order.base_qty_scaled", "step_size"); grid != nil {
+			// Finer than the scale: off the pair's step, which the API checks
+			// after the order check, the quantity last. The held value is a
+			// placeholder (gridPlaceholder) the order is never sent with.
+			checks.keepGrid(grid, gridQuantity)
+			qty = gridPlaceholder
+		} else if err != nil {
 			if qty, err = sentNotPositive(err, req.Qty, refuse); err != nil {
 				return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.base_qty_scaled")
 			}
@@ -493,7 +537,12 @@ func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, 
 	var priceRefusal error
 	if hasPrice {
 		ticks, err := orderPriceTicks(*req.Price, "price", symbol)
-		if err != nil {
+		if grid := gridField(err, orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, limitPricePath(req.TIF), "tick_size"); grid != nil {
+			// Finer than a tick: off the pair's tick, which the API checks
+			// after the order check, the limit price first.
+			checks.keepGrid(grid, gridLimitPrice)
+			ticks = gridPlaceholder
+		} else if err != nil {
 			return err
 		}
 		if ticks <= 0 && refuse {
@@ -630,6 +679,17 @@ func limitPriceRefusal(err error, tif *string) error {
 	if !stderrors.Is(err, refusalfault.ErrNotPositive) {
 		return err
 	}
+	path := limitPricePath(tif)
+	if path == "" {
+		return coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
+	}
+	return codedField(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, path, "positive")
+}
+
+// limitPricePath is the request path of a limit order's price for its time
+// in force tif: order.limit_gtc.price_ticks for GTC or none, "" for a time in
+// force that is not one of gtc, ioc, fok or gtd.
+func limitPricePath(tif *string) string {
 	execution := "limit_gtc"
 	if tif != nil {
 		switch label := strings.ToLower(*tif); label {
@@ -637,13 +697,26 @@ func limitPriceRefusal(err error, tif *string) error {
 		case "ioc", "fok", "gtd":
 			execution = "limit_" + label
 		default:
-			execution = ""
+			return ""
 		}
 	}
-	if execution == "" {
-		return coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
+	return "order." + execution + ".price_ticks"
+}
+
+// gridField is err, a refusal of a value finer than its scale or a tick that
+// carries code (QTY_STEP_SIZE or PRICE_TICK_SIZE), named as the API names a
+// value off the pair's grid: the field at path with ruleID, step_size or
+// tick_size, keeping the SDK's message; nil for any other error. With path
+// empty the refusal keeps its code alone.
+func gridField(err error, code orderv1.ErrorCode, path, ruleID string) error {
+	var validation *errors.ValidationError
+	if err == nil || !stderrors.As(err, &validation) || validation.Code != code.String() || len(validation.Violations) > 0 {
+		return nil
 	}
-	return codedField(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "order."+execution+".price_ticks", "positive")
+	if path == "" {
+		return err
+	}
+	return fieldRefusal(code, validation.Msg, path, ruleID)
 }
 
 var pegReferenceToProto = map[string]orderv1.PegReference{
@@ -816,7 +889,36 @@ func modifyOrderToProto(
 	// The checks follow the order the API validates the request in, and the
 	// first mistake is refused: the patch rule, the key oneof and its
 	// fields, then request_id, new_price_ticks, new_qty_scaled,
-	// new_attached_risk, behavior, new_client_order_id and symbol_id.
+	// new_attached_risk, behavior, new_client_order_id and symbol_id. A
+	// mistake the API's handler checks after them (a value off the pair's
+	// grid, an attached risk's handler rule) is held until they pass.
+	var checks orderChecks
+	proto, err := encodeModify(symbol, symbolID, key, requestID, newPrice, newQty, newAttachedRisk, clearAttachedRisk, behavior, newClientOrderID, quantityScale, &checks)
+	if err != nil {
+		return nil, checks.answer(err)
+	}
+	if held := checks.settle(); held != nil {
+		return nil, held
+	}
+	return proto, nil
+}
+
+// encodeModify is modifyOrderToProto's encoding, with the refusals the API's
+// handler answers after the request's fields held in checks.
+func encodeModify(
+	symbol string,
+	symbolID uint32,
+	key models.OrderKey,
+	requestID *string,
+	newPrice *models.PriceInput,
+	newQty *models.QtyInput,
+	newAttachedRisk *models.AttachedRiskInput,
+	clearAttachedRisk bool,
+	behavior *string,
+	newClientOrderID *string,
+	quantityScale int,
+	checks *orderChecks,
+) (*orderv1.ModifyOrderRequest, error) {
 	if (newPrice == nil || !newPrice.IsSet()) && (newQty == nil || !newQty.IsSet()) && newAttachedRisk == nil && !clearAttachedRisk {
 		return nil, schemaError("modify requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", "", "modify_order.patch_required")
 	}
@@ -831,20 +933,26 @@ func modifyOrderToProto(
 	proto.RequestId = resolvedRequestID
 	if newPrice != nil && newPrice.IsSet() {
 		ticks, err := positivePriceTicks(*newPrice, "new_price", symbol)
-		if err := schemaNotPositive(err, "new_price_ticks"); err != nil {
-			return nil, err
+		if err != nil {
+			if err := holdReplacementGrid(checks, err, "", "new_price_ticks", "tick_size"); err != nil {
+				return nil, err
+			}
+			ticks = gridPlaceholder
 		}
 		proto.NewPriceTicks = &ticks
 	}
 	if newQty != nil && newQty.IsSet() {
 		qty, err := orderQtyScaled(*newQty, quantityScale, "new_qty", symbol, &symbolID)
-		if err := schemaNotPositive(err, "new_qty_scaled"); err != nil {
-			return nil, err
+		if err != nil {
+			if err := holdReplacementGrid(checks, err, "", "new_qty_scaled", "step_size"); err != nil {
+				return nil, err
+			}
+			qty = gridPlaceholder
 		}
 		proto.NewQtyScaled = &qty
 	}
 	risk, err := ReplacementRiskPolicyToProto(newAttachedRisk, clearAttachedRisk, symbol)
-	if err != nil {
+	if err != nil && !checks.keep(err) {
 		return nil, err
 	}
 	proto.NewAttachedRisk = risk
@@ -866,6 +974,25 @@ func modifyOrderToProto(
 		return nil, localrefusal.Contract(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "modify requires a resolved non-zero symbol_id", &orderv1.ModifyOrderRequest{}, "symbol_id", "uint32.gt")
 	}
 	return proto, nil
+}
+
+// holdReplacementGrid is the refusal of a modify's or batch replace item's
+// new price or new quantity, err from its resolution, at field (new_price_ticks
+// or new_qty_scaled) of the item at item ("" for a modify): one finer than a
+// tick or the scale is held in checks as the API's handler answers a value off
+// the pair's grid, naming the field with ruleID (tick_size or step_size),
+// after the request's fields; one that is not positive is the request's
+// schema refusal of it, returned. nil when err is nil or held.
+func holdReplacementGrid(checks *orderChecks, err error, item, field, ruleID string) error {
+	code := orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE
+	if ruleID == "step_size" {
+		code = orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE
+	}
+	if grid := gridField(err, code, itemPath(item, field), ruleID); grid != nil {
+		checks.keep(handlerCheck(grid))
+		return nil
+	}
+	return itemRefusal(item, schemaNotPositive(err, itemPath(item, field)))
 }
 
 const maxCancelAllSymbolIDs = 100
