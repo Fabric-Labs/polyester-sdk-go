@@ -197,10 +197,11 @@ func (s *ScopedSubAccount) ResolveSubAccountID(subAccountID any, account Account
 	return ScopedSubAccountID(account, explicit, s.DefaultSubAccountID)
 }
 
-// resolveWriteSubAccountID is ResolveSubAccountID for an orders or triggers
-// write, whose API checks the sub-account in its handler, after the
-// request's schema. A sub-account ID that decodes to 0 is returned as given,
-// for the codec to refuse in that place; any other is refused here.
+// resolveWriteSubAccountID is ResolveSubAccountID for a call whose API checks
+// the sub-account in its handler, after the request's schema: an orders or
+// triggers write, or a ledger transfer listing. A sub-account ID that
+// decodes to 0 is returned as given, for the caller (or its codec) to refuse
+// in that place; any other is refused here.
 func (s *ScopedSubAccount) resolveWriteSubAccountID(subAccountID any, account AccountScope) (*string, error) {
 	id, set, err := publicID(subAccountID, "sub_account_id")
 	if err != nil {
