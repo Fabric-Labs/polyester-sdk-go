@@ -738,16 +738,18 @@ func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, i
 	itemScales := make([]codecs.OrderScales, len(items))
 	for i := range resolvedItems {
 		item := &resolvedItems[i]
+		// An item's refusal names the item.
+		at := fmt.Sprintf("items[%d]", i)
 		if err := resolveOrderSymbolID(s.catalogs, item, symbol, "orders.batch_create"); err != nil {
-			return models.BatchCreateOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
+			return models.BatchCreateOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), atItem(at, err))
 		}
 		base, err := quantityScaleForOrderWrite(s.catalogs, item.Symbol, item.SymbolID)
 		if err != nil {
-			return models.BatchCreateOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
+			return models.BatchCreateOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), atItem(at, err))
 		}
 		quote, err := quoteQuantityScaleForOrderWrite(s.catalogs, item.Symbol, item.SymbolID, item.MaxQuoteDebitScaled.IsSet() || item.QuoteProceedsScaled.IsSet())
 		if err != nil {
-			return models.BatchCreateOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), err)
+			return models.BatchCreateOrdersResult{}, firstRefusal(zeroSubAccountRefusal(sub), atItem(at, err))
 		}
 		itemScales[i] = codecs.OrderScales{Base: base, Quote: quote}
 	}

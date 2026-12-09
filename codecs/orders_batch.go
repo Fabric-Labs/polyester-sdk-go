@@ -96,7 +96,7 @@ func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *s
 	seenClientOrderIDs := make(map[string]struct{}, len(items))
 	for i, item := range items {
 		if item.SubAccountID != nil {
-			return nil, &errors.ValidationError{Msg: "batch_create item sub_account_id is unsupported; use the batch-level subAccountID"}
+			return nil, itemRefusal(fmt.Sprintf("items[%d]", i), &errors.ValidationError{Msg: "batch_create item sub_account_id is unsupported; use the batch-level subAccountID"})
 		}
 		if len(itemScales) != 0 {
 			quantityScale, quoteQuantityScale = itemScales[i].Base, itemScales[i].Quote
@@ -109,9 +109,9 @@ func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *s
 		}
 		if encoded.ClientOrderId != "" {
 			if _, duplicate := seenClientOrderIDs[encoded.ClientOrderId]; duplicate {
-				return nil, &errors.ValidationError{
+				return nil, itemRefusal(fmt.Sprintf("items[%d]", i), &errors.ValidationError{
 					Msg: fmt.Sprintf("batch_create contains duplicate client_order_id %q", encoded.ClientOrderId),
-				}
+				})
 			}
 			seenClientOrderIDs[encoded.ClientOrderId] = struct{}{}
 		}
@@ -137,7 +137,7 @@ func batchCancelItemToProto(item models.BatchCancelItem, path string) (*orderv1.
 	proto := &orderv1.BatchCancelItem{}
 	id, clientOrderID, err := orderKeyIDs(item.Key, rules)
 	if err != nil {
-		return nil, err
+		return nil, itemRefusal(path, err)
 	}
 	proto.OrderId, proto.ClientOrderId = id, clientOrderID
 	if item.SymbolID != nil {
@@ -221,7 +221,7 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 	proto := &orderv1.BatchReplaceOrderItem{}
 	id, clientOrderID, err := orderKeyIDs(item.Key, rules)
 	if err != nil {
-		return nil, err
+		return nil, itemRefusal(path, err)
 	}
 	if id != 0 {
 		proto.Key = &orderv1.BatchReplaceOrderItem_OrderId{OrderId: id}
@@ -231,14 +231,14 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 	if item.NewPrice != nil && item.NewPrice.IsSet() {
 		ticks, err := positivePriceTicks(*item.NewPrice, "new_price", identity.Symbol)
 		if err != nil {
-			return nil, schemaNotPositive(err, itemPath(path, "new_price_ticks"))
+			return nil, itemRefusal(path, schemaNotPositive(err, itemPath(path, "new_price_ticks")))
 		}
 		proto.NewPriceTicks = &ticks
 	}
 	if item.NewQty != nil && item.NewQty.IsSet() {
 		qty, err := orderQtyScaled(*item.NewQty, quantityScale, "new_qty", identity.Symbol, identity.SymbolID)
 		if err != nil {
-			return nil, schemaNotPositive(err, itemPath(path, "new_qty_scaled"))
+			return nil, itemRefusal(path, schemaNotPositive(err, itemPath(path, "new_qty_scaled")))
 		}
 		proto.NewQtyScaled = &qty
 	}
