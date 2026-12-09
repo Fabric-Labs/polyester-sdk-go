@@ -82,8 +82,10 @@ func newPerItemService(t *testing.T, h *perItemHandler) *OrdersService {
 	return NewOrdersService(transport.NewFactory(cfg, creds, nil), cats, nil, nil, nil, nil, nil)
 }
 
-// itemRefusal is the API's answer to an item's own mistake: its code and the
-// violation it names at order.<field>.
+// itemRefusal is the API's answer to an item's own mistake: its code and,
+// when the API names a field, the violation at order.<field>. A refusal the
+// account cell makes (a "trg:" client order ID, a sell's 10000 bps cap, a
+// duplicate client order ID) names none: path is empty for it.
 func itemRefusal(code orderv1.ErrorCode, path, rule string) *orderv1.ErrorDetail {
 	detail := &orderv1.ErrorDetail{Code: code}
 	if path != "" {
@@ -197,7 +199,7 @@ func TestBatchCreateSendsAnItemsOwnMistakeForTheAPIToAnswer(t *testing.T) {
 		{"a sell's market slippage of 10000 bps", func(i *models.CreateOrderRequest) {
 			i.Side, i.OrderType, i.Price = "sell", "market", nil
 			i.MaxSlippageBps = ptr(int32(10000))
-		}, itemRefusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "order.market_ioc.max_slippage_bps", "range"),
+		}, itemRefusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "", ""),
 			func(o *orderv1.OrderIntent) bool { return o.GetMarketIoc().GetMaxSlippageBps() == 10000 }},
 		{"take-profit trigger price 0", func(i *models.CreateOrderRequest) {
 			i.AttachedRisk = &models.AttachedRiskInput{TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("0")}}
@@ -225,7 +227,7 @@ func TestBatchCreateSendsAnItemsOwnMistakeForTheAPIToAnswer(t *testing.T) {
 			itemRefusal(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "order.client_order_id", "format"),
 			func(o *orderv1.OrderIntent) bool { return o.GetClientOrderId() == strings.Repeat("a", 37) }},
 		{"client order ID with the trigger prefix", func(i *models.CreateOrderRequest) { i.ClientOrderID = ptr("trg:mine") },
-			itemRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, "order.client_order_id", "reserved_prefix"),
+			itemRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, "", ""),
 			func(o *orderv1.OrderIntent) bool { return o.GetClientOrderId() == "trg:mine" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -250,12 +252,28 @@ func TestBatchCreateSendsAnItemsOwnMistakeForTheAPIToAnswer(t *testing.T) {
 			if rejected.Status != "rejected" || rejected.Code != tc.refusal.GetCode().String() {
 				t.Fatalf("item 1 = %+v, want rejected with %s", rejected, tc.refusal.GetCode())
 			}
-			want := []sdkerrors.FieldViolation{{FieldPath: tc.refusal.GetViolations()[0].GetFieldPath(), RuleID: tc.refusal.GetViolations()[0].GetRuleId(), Message: "refused by the API"}}
-			if !reflect.DeepEqual(rejected.Violations, want) {
+			if want := apiViolations(tc.refusal); !sameViolations(rejected.Violations, want) {
 				t.Fatalf("violations %+v, want the API's %+v", rejected.Violations, want)
 			}
 		})
 	}
+}
+
+// apiViolations is the public form of the violations the API answered.
+func apiViolations(detail *orderv1.ErrorDetail) []sdkerrors.FieldViolation {
+	var out []sdkerrors.FieldViolation
+	for _, v := range detail.GetViolations() {
+		out = append(out, sdkerrors.FieldViolation{FieldPath: v.GetFieldPath(), RuleID: v.GetRuleId(), Message: v.GetMessage()})
+	}
+	return out
+}
+
+// sameViolations compares violations, reading nil and empty alike.
+func sameViolations(got, want []sdkerrors.FieldViolation) bool {
+	if len(got) == 0 && len(want) == 0 {
+		return true
+	}
+	return reflect.DeepEqual(got, want)
 }
 
 // Two items with one client order ID are both sent: the API rejects the
@@ -349,11 +367,12 @@ func TestBatchReplaceSendsATrailingStopTheAPIAnswersPerItem(t *testing.T) {
 		refusal  *orderv1.ErrorDetail
 		sent     func(*orderv1.TrailingStopPolicy) bool
 	}{
+		// A batch replace item's violation names the item's own field.
 		{"no distance", models.TrailingStopInput{},
-			itemRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, "items[1].new_attached_risk.trailing_stop.trailing_distance", "required"),
+			itemRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, "new_attached_risk.trailing_stop.trailing_distance", "required"),
 			func(p *orderv1.TrailingStopPolicy) bool { return p.GetTrailingDistance() == nil }},
 		{"a 10000 bps slippage cap", models.TrailingStopInput{DistanceBps: ptr(int32(100)), MaxSlippageBps: ptr(int32(10000))},
-			itemRefusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "items[1].new_attached_risk.trailing_stop.max_slippage_bps", "range"),
+			itemRefusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "", ""),
 			func(p *orderv1.TrailingStopPolicy) bool { return p.GetMaxSlippageBps() == 10000 }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -375,8 +394,7 @@ func TestBatchReplaceSendsATrailingStopTheAPIAnswersPerItem(t *testing.T) {
 				t.Fatalf("the trailing stop went out as %v", sent)
 			}
 			rejected := result.Results[1]
-			if rejected.Status != "rejected" || rejected.Code != tc.refusal.GetCode().String() || len(rejected.Violations) != 1 ||
-				rejected.Violations[0].FieldPath != tc.refusal.GetViolations()[0].GetFieldPath() {
+			if rejected.Status != "rejected" || rejected.Code != tc.refusal.GetCode().String() || !sameViolations(rejected.Violations, apiViolations(tc.refusal)) {
 				t.Fatalf("item 1 = %+v, want the API's rejection", rejected)
 			}
 		})

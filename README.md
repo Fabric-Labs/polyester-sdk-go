@@ -1054,8 +1054,11 @@ fee asset on a sell, a GTD `ExpiresAt` that is missing or out of range, a
 `Peg` on an order that can't take one, a market slippage cap out of range, any
 attached risk the API refuses, a client order ID the API refuses, and a client
 order ID an earlier item uses. Its rejected result carries the API's `Code`
-and the violation at `order.<field>`, as `Create` would raise it, for example
-`ERROR_CODE_BAD_QTY` on `order.base_qty_scaled` / `positive`. Only what can't
+and, when the API names a field, its violation at `order.<field>`, for example
+`ERROR_CODE_BAD_QTY` on `order.base_qty_scaled` / `positive`. Some refusals
+name no field, so `Violations` is empty: a client order ID an earlier item
+uses, a `trg:` client order ID (`ERROR_CODE_INVALID_CLIENT_ORDER_ID`), and a
+sell's 10000 bps market slippage cap (`ERROR_CODE_MAX_SLIPPAGE_INVALID`). Only what can't
 reach the API as an item refuses the whole batch before sending, with
 `*errors.ValidationError` naming the item (`items[i]`): its request ID, an
 empty batch or more than 20 items, an item `SubAccountID`, an unknown label
