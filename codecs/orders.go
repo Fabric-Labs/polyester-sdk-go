@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
@@ -33,10 +34,16 @@ var (
 	gtdMaxOffset = 30 * 24 * time.Hour
 )
 
-func parseGTDExpireAt(value string, now time.Time) (*timestamppb.Timestamp, error) {
+// parseGTDExpireAt reads a GTD order's expiry. With refuse false (a batch
+// create item) a missing expiry is sent as none and one out of range as
+// written, for the API to answer on the item; a malformed one is refused.
+func parseGTDExpireAt(value string, now time.Time, refuse bool) (*timestamppb.Timestamp, error) {
 	const path = "order.limit_gtd.expire_at"
 	text := strings.TrimSpace(value)
 	if text == "" {
+		if !refuse {
+			return nil, nil
+		}
 		// CreateOrder answers a missing expiry as one that is no
 		// representable timestamp.
 		return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif='gtd' requires expires_at", path, "timestamp")
@@ -50,7 +57,7 @@ func parseGTDExpireAt(value string, now time.Time) (*timestamppb.Timestamp, erro
 	}
 	parsed = parsed.UTC()
 	delta := parsed.Sub(now.UTC())
-	if delta < gtdMinOffset || delta > gtdMaxOffset {
+	if refuse && (delta < gtdMinOffset || delta > gtdMaxOffset) {
 		return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "expires_at must be between 1 second and 30 days after validation", path, "range")
 	}
 	return timestamppb.New(parsed), nil
@@ -115,6 +122,29 @@ func QuoteQuantityScaleForSymbol(c *catalogs.Manager, symbol *string) (int, erro
 	return scale, nil
 }
 
+// itemChecks says which of an order's own mistakes an encoder refuses before
+// sending. The API answers most mistakes of a batch item on that item alone,
+// a rejected result naming the field, while the batch's other items proceed:
+// a batch encoder sends those for the API to answer, so one bad item does not
+// keep the others from being placed. What the wire can't carry as the caller
+// wrote it (an unknown label, two values of one oneof, a malformed decimal or
+// one finer than its scale, a field the execution has no slot for) is
+// refused before sending on every path.
+type itemChecks uint8
+
+const (
+	// refuseItemMistakes refuses every mistake the SDK can see: create,
+	// preview and modify.
+	refuseItemMistakes itemChecks = iota
+	// sendReplaceItemMistakes sends a batch replace item's trailing stop
+	// with no distance, or with a 10000 bps slippage cap, which the API
+	// answers on the item once it knows the order's side.
+	sendReplaceItemMistakes
+	// sendCreateItemMistakes sends every mistake of a batch create item the
+	// API answers on the item, those of sendReplaceItemMistakes included.
+	sendCreateItemMistakes
+)
+
 // OrderIntentToProto encodes the transport-independent OrderIntent shared by
 // single and batch create. The flat public params (order_type/tif/post_only)
 // are mapped onto the appropriate execution variant.
@@ -122,6 +152,13 @@ func QuoteQuantityScaleForSymbol(c *catalogs.Manager, symbol *string) (int, erro
 // quoteQuantityScale is required when MaxQuoteDebitScaled or
 // QuoteProceedsScaled is set; otherwise it is ignored.
 func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuantityScale int) (*orderv1.OrderIntent, error) {
+	return orderIntentToProto(req, quantityScale, quoteQuantityScale, refuseItemMistakes)
+}
+
+// orderIntentToProto is OrderIntentToProto refusing the mistakes checks
+// names. With sendCreateItemMistakes it encodes a batch create item: a
+// mistake the API answers on the item is sent as written.
+func orderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuantityScale int, checks itemChecks) (*orderv1.OrderIntent, error) {
 	// The checks follow CreateOrder's, which refuses the first mistake it
 	// meets: symbol_id, side, sizing, client_order_id, fee asset, STP, the
 	// execution, ioc_only, the limit price, the peg, then attached risk. A
@@ -129,19 +166,25 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	// order type label, is refused where it is met. A missing side, size or
 	// order type is refused where CreateOrder checks the side, the sizing and
 	// the execution it leaves unset.
+	refuse := checks != sendCreateItemMistakes
 	var symbolID uint32
 	if req.SymbolID != nil {
 		symbolID = *req.SymbolID
 	}
-	if symbolID == 0 {
+	if symbolID == 0 && refuse {
 		return nil, schemaError("orders.create requires a resolved non-zero symbol_id", "order.symbol_id", "required")
 	}
+	side := orderv1.Side_SIDE_UNSPECIFIED
 	if req.Side == "" {
-		return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "orders.create requires side 'buy' or 'sell'", "order.side", "defined")
-	}
-	side, ok := orderSideToProto[strings.ToLower(req.Side)]
-	if !ok {
-		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be 'buy' or 'sell'")
+		if refuse {
+			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "orders.create requires side 'buy' or 'sell'", "order.side", "defined")
+		}
+	} else {
+		known, ok := orderSideToProto[strings.ToLower(req.Side)]
+		if !ok {
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be 'buy' or 'sell'")
+		}
+		side = known
 	}
 	orderType := strings.ToLower(req.OrderType)
 	if orderType != "" && orderType != "limit" && orderType != "market" {
@@ -165,7 +208,7 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 			sizings++
 		}
 	}
-	if sizings != 1 {
+	if sizings > 1 || (sizings == 0 && refuse) {
 		const msg = "orders.create requires exactly one of qty, max_quote_debit_scaled or quote_proceeds_scaled"
 		if sizings == 0 {
 			// The API's order handler answers it, with its own message.
@@ -182,31 +225,43 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	case hasQty:
 		qty, err := orderQtyScaled(req.Qty, quantityScale, "qty", symbol, req.SymbolID)
 		if err != nil {
-			return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.base_qty_scaled")
+			if qty, err = sentNotPositive(err, req.Qty, refuse); err != nil {
+				return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.base_qty_scaled")
+			}
 		}
 		intent.Sizing = &orderv1.OrderIntent_BaseQtyScaled{BaseQtyScaled: qty}
 	case hasQuoteBudget:
 		budget, err := ResolveQuoteQtyScaled(req.MaxQuoteDebitScaled, quoteQuantityScale, "max_quote_debit_scaled", symbol, req.SymbolID)
 		if err != nil {
-			return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.max_quote_debit_scaled")
+			if budget, err = sentNotPositive(err, req.MaxQuoteDebitScaled, refuse); err != nil {
+				return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.max_quote_debit_scaled")
+			}
 		}
-		if side != orderv1.Side_BUY {
+		if side != orderv1.Side_BUY && refuse {
 			return nil, schemaError("max_quote_debit_scaled is only valid for buy orders", "order.max_quote_debit_scaled", "buy_only")
 		}
 		intent.Sizing = &orderv1.OrderIntent_MaxQuoteDebitScaled{MaxQuoteDebitScaled: budget}
-	default:
+	case hasQuoteProceeds:
 		target, err := ResolveQuoteQtyScaled(req.QuoteProceedsScaled, quoteQuantityScale, "quote_proceeds_scaled", symbol, req.SymbolID)
 		if err != nil {
-			return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.quote_proceeds_scaled")
+			if target, err = sentNotPositive(err, req.QuoteProceedsScaled, refuse); err != nil {
+				return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.quote_proceeds_scaled")
+			}
 		}
-		if side != orderv1.Side_SELL {
+		if side != orderv1.Side_SELL && refuse {
 			return nil, schemaError("quote_proceeds_scaled is only valid for sell orders", "order.quote_proceeds_scaled", "sell_only")
 		}
 		intent.Sizing = &orderv1.OrderIntent_QuoteProceedsScaled{QuoteProceedsScaled: target}
 	}
 	clientOrderID, err := optionalNewClientOrderID(req.ClientOrderID, "client_order_id", "order.client_order_id")
 	if err != nil {
-		return nil, err
+		// Its format, length and reserved prefix are the API's to answer on
+		// the item; a string that is no UTF-8 can't be put on the wire.
+		sent := strings.TrimSpace(*req.ClientOrderID)
+		if refuse || !utf8.ValidString(sent) {
+			return nil, err
+		}
+		clientOrderID = &sent
 	}
 	if clientOrderID != nil {
 		intent.ClientOrderId = *clientOrderID
@@ -216,7 +271,7 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 		if !ok {
 			return nil, &errors.ValidationError{Msg: "fee_asset must be quote or base"}
 		}
-		if feeAsset == orderv1.FeeAsset_BASE && side != orderv1.Side_BUY {
+		if feeAsset == orderv1.FeeAsset_BASE && side != orderv1.Side_BUY && refuse {
 			return nil, feeAssetNotAllowed("fee_asset=base is only valid for buy orders")
 		}
 		intent.FeeAsset = feeAsset
@@ -230,16 +285,74 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	}
 	// The order type selects the execution, which carries the price, the
 	// time in force and the market settings: without it they are not read.
-	if orderType == "" {
+	// A batch item with none of them goes without an execution, for the API
+	// to answer; one with any has nowhere to put them.
+	if orderType == "" && (refuse || hasExecutionFields(req)) {
 		// The API's order handler answers it, with its own message.
 		return nil, localrefusal.OwnSchema(&errors.ValidationError{Msg: "orders.create requires order_type 'limit' or 'market'"}, "order.execution", "required")
 	}
+	if orderType != "" {
+		if err := applyExecution(intent, req, orderType, side, quantityScale, symbol, refuse); err != nil {
+			return nil, err
+		}
+	}
+	if req.Peg != nil {
+		peg, err := orderPegToProto(*req.Peg, orderType, hasQty, req.AttachedRisk != nil, refuse)
+		if err != nil {
+			return nil, err
+		}
+		intent.Peg = peg
+	}
+	risk, err := riskPolicyToProto(req.AttachedRisk, "attached_risk", symbol, checks)
+	if err != nil {
+		return nil, err
+	}
+	if refuse {
+		if err := validateTrailingLimitForSide(risk, side, "attached_risk"); err != nil {
+			return nil, err
+		}
+	}
+	intent.AttachedRisk = risk
+	return intent, nil
+}
 
+// hasExecutionFields reports whether req sets a field only an execution
+// carries: its price, time in force, expiry, post_only, display quantity,
+// or a market order's reference price or slippage cap.
+func hasExecutionFields(req models.CreateOrderRequest) bool {
+	return (req.Price != nil && req.Price.IsSet()) || req.TIF != nil ||
+		(req.ExpiresAt != nil && strings.TrimSpace(*req.ExpiresAt) != "") || req.PostOnly ||
+		(req.DisplayQty != nil && req.DisplayQty.IsSet()) ||
+		(req.MarketClientRefPrice != nil && req.MarketClientRefPrice.IsSet()) ||
+		req.MaxSlippageTicks != nil || req.MaxSlippageBps != nil
+}
+
+// sentNotPositive is the value a quantity that is not positive (err is
+// refusalfault.ErrNotPositive) is sent as when refuse is false: the scaled
+// value as given, or 0 for a decimal, the only one the strict grammar reads
+// as not positive. Any other error, and every error when refuse is true, is
+// returned.
+func sentNotPositive(err error, in models.QtyInput, refuse bool) (int64, error) {
+	if refuse || !stderrors.Is(err, refusalfault.ErrNotPositive) {
+		return 0, err
+	}
+	if scaled, ok := in.ScaledValue(); ok {
+		return scaled.Scaled(), nil
+	}
+	return 0, nil
+}
+
+// applyExecution sets the execution of orderType ("limit" or "market") on
+// intent, with its price, time in force and settings, checked as CreateOrder
+// checks them: the execution, ioc_only, the limit price, then the display
+// quantity. With refuse false, the mistakes the API answers on a batch item
+// are sent as written.
+func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, orderType string, side orderv1.Side, quantityScale int, symbol string, refuse bool) error {
 	hasPrice := req.Price != nil && req.Price.IsSet()
 	// A market order takes no price, whatever its value: refuse it as set
 	// before reading it. The contract has no code for this mistake.
 	if orderType == "market" && hasPrice {
-		return nil, &errors.ValidationError{
+		return &errors.ValidationError{
 			Msg: "price is not valid for market orders; use market_client_ref_price for a reservation reference",
 		}
 	}
@@ -248,12 +361,12 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	var priceTicks int64
 	var priceRefusal error
 	if hasPrice {
-		ticks, err := positivePriceTicks(*req.Price, "price", symbol)
-		switch {
-		case stderrors.Is(err, refusalfault.ErrNotPositive):
-			priceRefusal = limitPriceRefusal(err, req.TIF)
-		case err != nil:
-			return nil, err
+		ticks, err := orderPriceTicks(*req.Price, "price", symbol)
+		if err != nil {
+			return err
+		}
+		if ticks <= 0 && refuse {
+			priceRefusal = limitPriceRefusal(refusalfault.New("price must be positive", refusalfault.ErrNotPositive), req.TIF)
 		}
 		priceTicks = ticks
 	}
@@ -261,11 +374,11 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 	if req.TIF != nil {
 		tif = strings.ToLower(*req.TIF)
 		if tif != "gtc" && tif != "ioc" && tif != "fok" && tif != "gtd" {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif must be one of 'gtc', 'ioc', 'fok', or 'gtd'")
+			return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif must be one of 'gtc', 'ioc', 'fok', or 'gtd'")
 		}
 	}
 	if req.ExpiresAt != nil && strings.TrimSpace(*req.ExpiresAt) != "" && tif != "gtd" {
-		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "expires_at is only valid for limit GTD orders")
+		return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "expires_at is only valid for limit GTD orders")
 	}
 
 	switch orderType {
@@ -274,43 +387,43 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 		// always execute as immediate-or-cancel". Any other time in force is
 		// refused, never sent as IOC.
 		if tif != "" && tif != "ioc" {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif='"+tif+"' is only valid for limit orders")
+			return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif='"+tif+"' is only valid for limit orders")
 		}
 		if req.PostOnly {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_POST_ONLY_LIMIT_ONLY, "post_only is not supported for market orders")
+			return refusal(orderv1.ErrorCode_ERROR_CODE_POST_ONLY_LIMIT_ONLY, "post_only is not supported for market orders")
 		}
 		market := &orderv1.MarketIoc{}
 		if req.MarketClientRefPrice != nil && req.MarketClientRefPrice.IsSet() {
 			ticks, err := marketClientRefPriceTicks(*req.MarketClientRefPrice, symbol)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			market.ClientRefPriceTicks = ticks
 		}
-		if err := applyMarketMaxSlippage(market, side, req.MaxSlippageTicks, req.MaxSlippageBps); err != nil {
-			return nil, err
+		if err := applyMarketMaxSlippage(market, side, req.MaxSlippageTicks, req.MaxSlippageBps, refuse); err != nil {
+			return err
 		}
 		intent.Execution = &orderv1.OrderIntent_MarketIoc{MarketIoc: market}
 	case "limit":
 		if req.MaxSlippageTicks != nil || req.MaxSlippageBps != nil {
-			return nil, &errors.ValidationError{Msg: "max_slippage_ticks and max_slippage_bps are only valid for market orders"}
+			return &errors.ValidationError{Msg: "max_slippage_ticks and max_slippage_bps are only valid for market orders"}
 		}
 		if req.MarketClientRefPrice != nil && req.MarketClientRefPrice.IsSet() {
-			return nil, &errors.ValidationError{Msg: "market_client_ref_price is only valid for market orders"}
+			return &errors.ValidationError{Msg: "market_client_ref_price is only valid for market orders"}
 		}
-		if !hasPrice {
+		if !hasPrice && refuse {
 			// A limit order without a price would carry a price of 0.
 			priceRefusal = limitPriceRefusal(refusalfault.New("limit orders require price", refusalfault.ErrNotPositive), req.TIF)
 		}
 		switch tif {
 		case "ioc":
 			if req.PostOnly {
-				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only is not supported for ioc limit orders")
+				return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only is not supported for ioc limit orders")
 			}
 			intent.Execution = &orderv1.OrderIntent_LimitIoc{LimitIoc: &orderv1.LimitIoc{PriceTicks: priceTicks}}
 		case "fok":
 			if req.PostOnly {
-				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only is not supported for fok limit orders")
+				return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_FLAGS, "post_only is not supported for fok limit orders")
 			}
 			intent.Execution = &orderv1.OrderIntent_LimitFok{LimitFok: &orderv1.LimitFok{PriceTicks: priceTicks}}
 		case "gtd":
@@ -318,9 +431,9 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 			if req.ExpiresAt != nil {
 				expires = *req.ExpiresAt
 			}
-			expireAt, err := parseGTDExpireAt(expires, time.Now())
+			expireAt, err := parseGTDExpireAt(expires, time.Now(), refuse)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			intent.Execution = &orderv1.OrderIntent_LimitGtd{LimitGtd: &orderv1.LimitGtd{
 				PriceTicks: priceTicks,
@@ -331,19 +444,19 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 			intent.Execution = &orderv1.OrderIntent_LimitGtc{LimitGtc: &orderv1.LimitGtc{PriceTicks: priceTicks, PostOnly: req.PostOnly}}
 		}
 	}
-	if hasQuoteBudget && orderType == "limit" && tif != "ioc" {
-		return nil, schemaError("max_quote_debit_scaled is only valid for buy market or limit IOC orders", "order.max_quote_debit_scaled", "ioc_only")
+	if refuse && req.MaxQuoteDebitScaled.IsSet() && orderType == "limit" && tif != "ioc" {
+		return schemaError("max_quote_debit_scaled is only valid for buy market or limit IOC orders", "order.max_quote_debit_scaled", "ioc_only")
 	}
-	if hasQuoteProceeds && orderType == "limit" && tif != "ioc" {
-		return nil, schemaError("quote_proceeds_scaled is only valid for sell market or limit IOC orders", "order.quote_proceeds_scaled", "ioc_only")
+	if refuse && req.QuoteProceedsScaled.IsSet() && orderType == "limit" && tif != "ioc" {
+		return schemaError("quote_proceeds_scaled is only valid for sell market or limit IOC orders", "order.quote_proceeds_scaled", "ioc_only")
 	}
 	if priceRefusal != nil {
-		return nil, priceRefusal
+		return priceRefusal
 	}
 	if req.DisplayQty != nil && req.DisplayQty.IsSet() {
 		display, err := resolveDisplayQty(*req.DisplayQty, orderType, tif, quantityScale, symbol, req.SymbolID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		switch execution := intent.Execution.(type) {
 		case *orderv1.OrderIntent_LimitGtc:
@@ -352,22 +465,7 @@ func OrderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 			execution.LimitGtd.DisplayQtyScaled = display
 		}
 	}
-	if req.Peg != nil {
-		peg, err := orderPegToProto(*req.Peg, orderType, hasQty, req.AttachedRisk != nil)
-		if err != nil {
-			return nil, err
-		}
-		intent.Peg = peg
-	}
-	risk, err := RiskPolicyToProto(req.AttachedRisk, "attached_risk", symbol)
-	if err != nil {
-		return nil, err
-	}
-	if err := validateTrailingLimitForSide(risk, side, "attached_risk"); err != nil {
-		return nil, err
-	}
-	intent.AttachedRisk = risk
-	return intent, nil
+	return nil
 }
 
 // resolveDisplayQty encodes an iceberg display quantity. Only limit GTC and
@@ -423,8 +521,10 @@ var pegReferenceToProto = map[string]orderv1.PegReference{
 // orderPegToProto encodes a static entry peg. The contract allows it only on
 // limit orders sized by base quantity and without attached risk, with a book
 // reference. A refusal carries ERROR_CODE_INVALID_PEG and names the field
-// order.peg with the rule ID "combination".
-func orderPegToProto(peg models.OrderPeg, orderType string, baseSized, hasAttachedRisk bool) (*orderv1.StaticPeg, error) {
+// order.peg with the rule ID "combination". With refuse false (a batch create
+// item) a peg on any order is sent for the API to answer on the item; an
+// unknown reference, which the wire can't carry, is refused.
+func orderPegToProto(peg models.OrderPeg, orderType string, baseSized, hasAttachedRisk, refuse bool) (*orderv1.StaticPeg, error) {
 	combination := func(msg string) error {
 		return fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_PEG, msg, "order.peg", "combination")
 	}
@@ -433,6 +533,7 @@ func orderPegToProto(peg models.OrderPeg, orderType string, baseSized, hasAttach
 		return nil, combination("peg.reference must be best_bid or best_ask")
 	}
 	switch {
+	case !refuse:
 	case orderType != "limit":
 		return nil, combination("peg is only valid for limit orders")
 	case !baseSized:
@@ -472,13 +573,16 @@ func marketClientRefPriceTicks(in models.PriceInput, symbol string) (int64, erro
 
 // applyMarketMaxSlippage sets a market order's optional slippage cap. Both
 // units are refused with ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, and a cap out of
-// range with ERROR_CODE_MAX_SLIPPAGE_INVALID, naming its field.
-func applyMarketMaxSlippage(market *orderv1.MarketIoc, side orderv1.Side, ticks *int64, bps *int32) error {
+// range with ERROR_CODE_MAX_SLIPPAGE_INVALID, naming its field. With refuse
+// false (a batch create item) a cap out of range is sent as written, for the
+// API to answer on the item; both units, which the wire can't carry, are
+// refused.
+func applyMarketMaxSlippage(market *orderv1.MarketIoc, side orderv1.Side, ticks *int64, bps *int32, refuse bool) error {
 	if ticks != nil && bps != nil {
 		return refusal(orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, "market_ioc allows at most one of max_slippage_ticks or max_slippage_bps")
 	}
 	if ticks != nil {
-		if *ticks <= 0 {
+		if *ticks <= 0 && refuse {
 			return fieldRefusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "max_slippage_ticks must be positive", "order.market_ioc.max_slippage_ticks", "positive")
 		}
 		market.MaxSlippage = &orderv1.MarketIoc_MaxSlippageTicks{MaxSlippageTicks: *ticks}
@@ -488,7 +592,7 @@ func applyMarketMaxSlippage(market *orderv1.MarketIoc, side orderv1.Side, ticks 
 		if side == orderv1.Side_SELL {
 			maxBps = MaxSellingSlippageBps
 		}
-		if err := validateBpsAtMost("max_slippage_bps", *bps, false, maxBps); err != nil {
+		if err := validateBpsAtMost("max_slippage_bps", *bps, false, maxBps); err != nil && refuse {
 			refused := codedField(err, orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, "order.market_ioc.max_slippage_bps", "range")
 			// A sell's 10000 is in the schema's range: the API refuses it
 			// after the request's schema and sub-account.

@@ -885,7 +885,8 @@ schema's (a modify's zero `NewPrice`: `new_price_ticks`
 / `int64.gt`). A rule on a whole message names that message: a modify with
 nothing to change names no field (`""` / `modify_order.patch_required`), a
 batch cancel item without a key names `items[i]`. A batch create or batch
-replace item's field is named under its index: `items[1].limit_gtc.price_ticks`.
+replace item's field is named under its index: `items[1].execution`,
+`items[1].new_price_ticks`.
 A batch create, batch cancel or batch replace item's refusal that names no
 field names the item before its message: `items[1]: new_price must be a valid
 decimal string`, `items[1]: order_id must be a non-zero public ID`.
@@ -997,7 +998,7 @@ Client order ids accept 1 to 36 ASCII letters, digits, `.`, `_`, `:`, `/`, and
 `-`; any other is refused before sending with
 `ERROR_CODE_INVALID_CLIENT_ORDER_ID`, and the violation names the field and
 the rule the API answers: `order.client_order_id` / `format` on a new order
-(`items[i].client_order_id` in a batch create); `client_order_id` or
+(a batch create sends it, and the API rejects that item); `client_order_id` or
 `new_client_order_id` / `string.min_len`, `string.max_len` or
 `string.pattern` on an order key or a modify, under `items[i].` in a batch
 cancel or batch replace. A blank client order ID key is sent empty, so on
@@ -1010,9 +1011,9 @@ or has a leading `1`) is refused with `ERROR_CODE_INVALID_ORDER_ID`, on every
 call that takes an order key. The prefix `trg:` is reserved for the orders a trigger places (a stop's
 order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
 client order IDs the API assigns: a new order (`Orders.Create`,
-`Orders.Preview`, `Orders.BatchCreate`) whose client order ID starts with
-`trg:` is refused before sending with `ERROR_CODE_INVALID_CLIENT_ORDER_ID`, as
-the API refuses it. `codecs.ValidateClientOrderID` applies the same rule. A
+`Orders.Preview`) whose client order ID starts with `trg:` is refused before
+sending with `ERROR_CODE_INVALID_CLIENT_ORDER_ID`, as the API refuses it; a
+batch create sends it, and the API rejects that item. `codecs.ValidateClientOrderID` applies the same rule. A
 modify's or batch replace's new client order ID is sent as given: an order a
 trigger placed may keep its own `trg:` name, and the API answers
 `ERROR_CODE_INVALID_CLIENT_ORDER_ID` for any other `trg:` name. Such an order
@@ -1022,8 +1023,9 @@ trigger ID: join a child to its trigger by `Order.Origin.TriggerID` and
 `Origin.ChildSeq`. Batch create accepts at most 20 items, and batch cancel and replace at most
 50 (rejected locally before encoding, with `ERROR_CODE_BATCH_TOO_LARGE`). `BatchCreate` always sends `request_id` (caller value or a
 generated `batch-create-*` key); that batch-level id is the idempotency
-boundary, so per-item `ClientOrderID` may be omitted. Duplicate non-empty
-per-item client order ids in one batch are rejected locally. Treat a cancel response as an admission acknowledgement and
+boundary, so per-item `ClientOrderID` may be omitted. Two items with the same
+non-empty client order ID are both sent: the API rejects the later one,
+`ERROR_CODE_CONFLICT_DUPLICATE_CLIENT_ORDER_ID`, and places the first. Treat a cancel response as an admission acknowledgement and
 reconcile with `ListOpen` before releasing local state.
 
 `BatchCreate` admits or rejects each item on its own: a batch is never
@@ -1032,6 +1034,31 @@ placed, and the call returns no error for it. Read each item's outcome in
 `Results`, in the order of the items (`Status` `"accepted"` with `OrderID`, or
 `"rejected"` with `Code` and any `Violations`); `AcceptedCount` and
 `RejectedCount` total them.
+
+An item's own mistake that the API answers on the item is sent as written, so
+the API rejects that item alone and places the others: a `SymbolID` of 0, a
+missing `Side`, size or `OrderType`, a quantity or price that is not positive
+(a limit order without a price included), `MaxQuoteDebitScaled` on a sell,
+`QuoteProceedsScaled` on a buy or either on a resting limit order, a `base`
+fee asset on a sell, a GTD `ExpiresAt` that is missing or out of range, a
+`Peg` on an order that can't take one, a market slippage cap out of range, any
+attached risk the API refuses, a client order ID the API refuses, and a client
+order ID an earlier item uses. Its rejected result carries the API's `Code`
+and the violation at `order.<field>`, as `Create` would raise it, for example
+`ERROR_CODE_BAD_QTY` on `order.base_qty_scaled` / `positive`. Only what can't
+reach the API as an item refuses the whole batch before sending, with
+`*errors.ValidationError` naming the item (`items[i]`): its request ID, an
+empty batch or more than 20 items, an item `SubAccountID`, an unknown label
+(`Side`, `OrderType`, `TIF`, fee asset, self-trade prevention mode, peg
+reference or trigger price source), two sizes or two values of another oneof
+(two stop legs, two trailing distances, two slippage caps), a decimal that
+does not parse or is finer than its scale, a field the item's execution has
+no slot for (a price on a market order, a market setting or a slippage cap on
+a limit order, any execution field without an `OrderType`), an attached risk
+with no leg or a trailing stop's `ActivationPrice` of 0 (the wire would carry
+them as no risk and no activation price), a symbol name the catalog does not
+list, and a decimal quantity on an item whose `SymbolID` is 0, which has no
+scale to put it on the wire with.
 
 Every order path names a refusal in one field, `Code`, in one form: the one
 `errors.APIError.Code` uses, the full `orders.v1` ErrorCode name such as
@@ -1357,7 +1384,8 @@ fmt.Println(detail.Order.Status, len(detail.Trades), "trades")
 ```
 
 An attached trailing stop's `LimitPrice` is checked before sending on
-creates, previews and batch creates, and refused with a code and a
+creates and previews (a batch create sends it, and the API rejects that
+item with the same code), and refused with a code and a
 violation on `order.attached_risk.trailing_stop.limit_price_ticks`: set on a
 buy parent, whose trailing stop sells with a market child,
 `ERROR_CODE_TRAILING_CHILD_NOT_MARKET` (`sell_unset`), missing or zero on a sell
@@ -1375,7 +1403,9 @@ Market orders are IOC and enforce a slippage-derived execution boundary. See
 before overriding pair defaults. Set at most one of `MaxSlippageBps` or
 `MaxSlippageTicks` on a market `CreateOrderRequest`. `MaxSlippageBps` is 1–10000
 for a buy and 1–9999 for a sell: a 100% cap would leave a sell no positive
-price. An attached trailing stop takes 1–9999 on either side. Omit both to keep
+price. An attached trailing stop takes 1–9999 on either side. A batch replace
+item's trailing stop with no distance, or with a 10000 cap, is sent: the API,
+which knows the order's side, rejects that item alone. Omit both to keep
 the pair default. The fields are rejected on limit orders and if both are
 supplied. `PairConstraints.MaxQuoteSlippage` is the largest absolute cap
 `MaxSlippageTicks` accepts.
