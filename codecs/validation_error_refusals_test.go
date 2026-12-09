@@ -192,6 +192,8 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 			code: invalidOrderID, msg: zeroOrderID},
 		{name: "cancel without a key", got: cancelKey(models.OrderKey{}),
 			code: validationError, msg: cancelNoKey, rule: cancelKeyRule},
+		{name: "cancel with an empty client order ID key", got: cancelKey(models.OrderKeyByClientID("")),
+			code: validationError, msg: cancelNoKey, rule: cancelKeyRule},
 		{name: "cancel order_id 0", got: cancelKey(models.OrderKeyByID(FormatID(0))),
 			code: invalidOrderID, msg: zeroOrderID},
 		{name: "batch cancel item without a key", got: batchCancel(nil, models.BatchCancelItem{Key: byID}, models.BatchCancelItem{}),
@@ -338,6 +340,10 @@ func TestOrderKeyAndBatchItemRefusalsNameTheAPIsField(t *testing.T) {
 		// and the protovalidate rule the API answers on these calls.
 		{name: "get key client order id", got: getKey(models.OrderKeyByClientID("a b")), code: clientOrderID, msg: badChars, path: "client_order_id", rule: "string.pattern"},
 		{name: "cancel key client order id", got: cancelKey(models.OrderKeyByClientID(tooLongID)), code: clientOrderID, msg: tooLong, path: "client_order_id", rule: "string.max_len"},
+		// A cancel's client order ID is sent trimmed: a blank one is empty on
+		// the wire, which the request's key rule refuses first, as a batch
+		// cancel item's.
+		{name: "cancel key blank client order id", got: cancelKey(models.OrderKeyByClientID("   ")), code: clientOrderID, msg: tooLong, rule: "cancel_order.key_required"},
 		{name: "modify key client order id", got: modify(models.OrderKeyByClientID("a b"), nil), code: clientOrderID, msg: badChars, path: "client_order_id", rule: "string.pattern"},
 		{name: "modify key blank client order id", got: modify(models.OrderKeyByClientID("  "), nil), code: clientOrderID, msg: tooLong, path: "client_order_id", rule: "string.min_len"},
 		{name: "modify new client order id", got: modify(byID, &tooLongID), code: clientOrderID, msg: newTooLong, path: "new_client_order_id", rule: "string.max_len"},

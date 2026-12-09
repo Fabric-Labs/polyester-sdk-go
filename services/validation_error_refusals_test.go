@@ -245,6 +245,10 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 			_, err := orders.Get(ctx, nil, models.OrderKeyByID(zeroID), nil, false, false)
 			return err
 		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID"},
+		{name: "orders.cancel key blank client order id", call: func() error {
+			_, err := orders.Cancel(ctx, nil, models.OrderKeyByClientID("   "), nil, nil, nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: "client_order_id must be 1 to 36 characters", rule: "cancel_order.key_required"},
 		{name: "orders.cancel order_id 0", call: func() error {
 			_, err := orders.Cancel(ctx, nil, models.OrderKeyByID(zeroID), nil, nil, nil)
 			return err
