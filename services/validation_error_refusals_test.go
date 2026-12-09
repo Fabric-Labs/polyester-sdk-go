@@ -106,7 +106,7 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "orders.modify order_id 0", call: func() error {
 			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID(zeroID), NewPrice: price("1")})
 			return err
-		}, code: validation, msg: "order_id must be a non-zero public ID", path: "order_id", rule: "fixed64.gt"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID"},
 		{name: "orders.modify order_id not base58", call: func() error {
 			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID("0"), NewPrice: price("1")})
 			return err
@@ -181,8 +181,23 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 			return err
 		}, code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, msg: "triggers.cancel_all accepts at most 100 symbol_ids", path: "symbol_ids", rule: "repeated.max_items"},
 
-		// The trigger and order reads answer a schema refusal with no
-		// orders ErrorDetail: their refusals keep no code.
+		// A contract code wins: an order key's order ID of 0 is no valid
+		// order identifier, and a client order ID keeps its code, on the
+		// order read too.
+		{name: "orders.get order_id 0", call: func() error {
+			_, err := orders.Get(ctx, nil, models.OrderKeyByID(zeroID), nil, false, false)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID"},
+		{name: "orders.cancel order_id 0", call: func() error {
+			_, err := orders.Cancel(ctx, nil, models.OrderKeyByID(zeroID), nil, nil, nil)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID"},
+		{name: "orders.get client order id", call: func() error {
+			_, err := orders.Get(ctx, nil, models.OrderKeyByClientID(strings.Repeat("a", 37)), nil, false, false)
+			return err
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: "client_order_id must be 1 to 36 characters", path: "client_order_id", rule: "string.max_len"},
+		// The trigger reads answer a schema refusal with no orders
+		// ErrorDetail: their refusals keep no code.
 		{name: "triggers.get trigger_id 0", call: func() error {
 			_, err := triggers.Get(ctx, nil, zeroID, nil)
 			return err
@@ -195,13 +210,5 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 			_, err := triggers.List(ctx, nil, nil, nil, nil, 1001, nil)
 			return err
 		}, msg: "limit 1001 exceeds 1000"},
-		{name: "orders.get order_id 0", call: func() error {
-			_, err := orders.Get(ctx, nil, models.OrderKeyByID(zeroID), nil, false, false)
-			return err
-		}, msg: "order_id must be a non-zero public ID"},
-		{name: "orders.get client order id", call: func() error {
-			_, err := orders.Get(ctx, nil, models.OrderKeyByClientID(strings.Repeat("a", 37)), nil, false, false)
-			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: "client_order_id must be 1 to 36 characters", path: "client_order_id", rule: "format"},
 	})
 }

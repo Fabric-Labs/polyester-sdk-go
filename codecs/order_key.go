@@ -3,40 +3,44 @@ package codecs
 import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
-	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
-// orderKeyRules names what the API answers for an order key it refuses with
-// its request schema: the field path and rule ID of a key left out, and of an
-// order ID of 0. An empty rule ID leaves that refusal uncoded: the API answers
-// it with no orders ErrorCode.
+// orderKeyRules names what the API answers for an order key left out: the
+// field path and rule ID of its schema's refusal. An empty rule ID leaves the
+// refusal uncoded: the API answers it with no orders ErrorCode. clientOrderID
+// names the violation of a refused client order ID.
 type orderKeyRules struct {
 	missingPath, missingRule string
-	zeroPath, zeroRule       string
+	clientOrderID            clientIDViolation
 }
 
 // The order key rules of each request, as protovalidate names them. GetOrder
-// is answered by the orders read service, whose refusals carry no code. A
-// cancel's message-level rule is evaluated before its fields, so the API
-// lists it first for an order ID of 0 too.
+// is answered by the orders read service, whose refusals carry no code.
 var (
-	getOrderKeyRules    = orderKeyRules{}
-	cancelOrderKeyRules = orderKeyRules{missingRule: "cancel_order.key_required", zeroRule: "cancel_order.key_required"}
-	modifyOrderKeyRules = orderKeyRules{missingPath: "key", missingRule: "required", zeroPath: "order_id", zeroRule: "fixed64.gt"}
+	getOrderKeyRules    = orderKeyRules{clientOrderID: schemaViolation("client_order_id")}
+	cancelOrderKeyRules = orderKeyRules{missingRule: "cancel_order.key_required", clientOrderID: schemaViolation("client_order_id")}
+	modifyOrderKeyRules = orderKeyRules{missingPath: "key", missingRule: "required", clientOrderID: schemaViolation("client_order_id")}
 )
 
 // batchCancelItemKeyRules are the order key rules of a batch cancel item
-// whose request path is item (empty for the item alone). Its order ID is
-// ignored when 0, so the item's own key rule refuses it.
+// whose request path is item (empty for the item alone). Its client order ID
+// is ignored when empty, so the item's own key rule refuses a blank one.
 func batchCancelItemKeyRules(item string) orderKeyRules {
-	return orderKeyRules{missingPath: item, missingRule: "batch_cancel_item.key_required", zeroPath: item, zeroRule: "batch_cancel_item.key_required"}
+	const keyRule = "batch_cancel_item.key_required"
+	field := schemaViolation(itemPath(item, "client_order_id"))
+	return orderKeyRules{missingPath: item, missingRule: keyRule, clientOrderID: func(trimmed string) (string, string) {
+		if trimmed == "" {
+			return item, keyRule
+		}
+		return field(trimmed)
+	}}
 }
 
 // batchReplaceItemKeyRules are the order key rules of a batch replace item
 // whose request path is item (empty for the item alone).
 func batchReplaceItemKeyRules(item string) orderKeyRules {
-	return orderKeyRules{missingPath: itemPath(item, "key"), missingRule: "required", zeroPath: itemPath(item, "order_id"), zeroRule: "fixed64.gt"}
+	return orderKeyRules{missingPath: itemPath(item, "key"), missingRule: "required", clientOrderID: schemaViolation(itemPath(item, "client_order_id"))}
 }
 
 // orderKeyRefusal is the refusal msg of an order key left out, with the API's
@@ -56,33 +60,27 @@ func requireOrderKey(key models.OrderKey, op string, rules orderKeyRules) error 
 	return nil
 }
 
-// orderKeyID decodes an order key's order ID as IDToInt does. One that
-// decodes to 0 is refused as rules name it; one that is no public ID (not
-// base58, out of range or not canonical) with ERROR_CODE_INVALID_ORDER_ID.
-func orderKeyID(value string, rules orderKeyRules) (uint64, error) {
+// orderKeyID decodes an order key's order ID as IDToInt does. One that is no
+// valid order identifier (it decodes to 0, is not base58, is out of range or
+// is not canonical) is refused with the contract's
+// ERROR_CODE_INVALID_ORDER_ID.
+func orderKeyID(value string) (uint64, error) {
 	id, err := IDToInt(value, "order_id")
-	switch {
-	case err == nil:
-		return id, nil
-	case localrefusal.IsZeroID(err, "order_id"):
-		if rules.zeroRule == "" {
-			return 0, err
-		}
-		return 0, schemaRefusal(err, rules.zeroPath, rules.zeroRule)
+	if err != nil {
+		return 0, coded(err, orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID)
 	}
-	return 0, coded(err, orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID)
+	return id, nil
 }
 
 // orderKeyIDs encodes key, a set order key, as its order ID or its client
-// order ID: exactly one of them is non-zero. clientOrderIDPath is the
-// request path of the client order ID.
-func orderKeyIDs(key models.OrderKey, rules orderKeyRules, clientOrderIDPath string) (uint64, string, error) {
+// order ID: exactly one of them is non-zero.
+func orderKeyIDs(key models.OrderKey, rules orderKeyRules) (uint64, string, error) {
 	if orderID, ok := key.OrderID(); ok {
-		id, err := orderKeyID(orderID, rules)
+		id, err := orderKeyID(orderID)
 		return id, "", err
 	}
 	clientOrderID, _ := key.ClientOrderID()
-	validated, err := requiredClientOrderID(clientOrderID, "client_order_id", clientOrderIDPath)
+	validated, err := requiredClientOrderID(clientOrderID, "client_order_id", rules.clientOrderID)
 	return 0, validated, err
 }
 
@@ -91,7 +89,7 @@ func ApplyOrderKeyToGet(req *orderv1.GetOrderRequest, key models.OrderKey) error
 	if err := requireOrderKey(key, "get", getOrderKeyRules); err != nil {
 		return err
 	}
-	id, clientOrderID, err := orderKeyIDs(key, getOrderKeyRules, "client_order_id")
+	id, clientOrderID, err := orderKeyIDs(key, getOrderKeyRules)
 	if err != nil {
 		return err
 	}
@@ -108,7 +106,7 @@ func ApplyOrderKeyToCancel(req *orderv1.CancelOrderRequest, key models.OrderKey)
 	if err := requireOrderKey(key, "cancel", cancelOrderKeyRules); err != nil {
 		return err
 	}
-	id, clientOrderID, err := orderKeyIDs(key, cancelOrderKeyRules, "client_order_id")
+	id, clientOrderID, err := orderKeyIDs(key, cancelOrderKeyRules)
 	if err != nil {
 		return err
 	}
@@ -125,7 +123,7 @@ func ApplyOrderKeyToModify(req *orderv1.ModifyOrderRequest, key models.OrderKey)
 	if err := requireOrderKey(key, "modify", modifyOrderKeyRules); err != nil {
 		return err
 	}
-	id, clientOrderID, err := orderKeyIDs(key, modifyOrderKeyRules, "client_order_id")
+	id, clientOrderID, err := orderKeyIDs(key, modifyOrderKeyRules)
 	if err != nil {
 		return err
 	}

@@ -39,7 +39,10 @@ func requireRefusedCases(t *testing.T, cases []refusedCase) {
 	}
 }
 
-const validationError = orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR
+const (
+	validationError = orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR
+	invalidOrderID  = orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID
+)
 
 // A mistake only the contract's request schema covers is refused with the
 // code, field path and rule ID the API answers for it: the create handler's
@@ -137,25 +140,26 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		{name: "batch replace item alone oco shape", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{Key: byID, NewAttachedRisk: ocoTakeProfitOnly()}, 8)),
 			code: validationError, msg: "new_attached_risk.oco" + ocoShape, path: "new_attached_risk", rule: ocoRule},
 
-		// M1 and C1: an order key left out, or an order ID of 0.
+		// M1 and C1: an order key left out. An order ID of 0 is no valid
+		// order identifier: ERROR_CODE_INVALID_ORDER_ID, the contract's code.
 		{name: "modify without a key", got: modify(1, models.OrderKey{}, nil, refPrice("1"), nil, nil),
 			code: validationError, msg: modifyNoKey, path: "key", rule: "required"},
 		{name: "modify order_id 0", got: modify(1, models.OrderKeyByID(FormatID(0)), nil, refPrice("1"), nil, nil),
-			code: validationError, msg: zeroOrderID, path: "order_id", rule: "fixed64.gt"},
+			code: invalidOrderID, msg: zeroOrderID},
 		{name: "cancel without a key", got: cancelKey(models.OrderKey{}),
 			code: validationError, msg: cancelNoKey, rule: cancelKeyRule},
 		{name: "cancel order_id 0", got: cancelKey(models.OrderKeyByID(FormatID(0))),
-			code: validationError, msg: zeroOrderID, rule: cancelKeyRule},
+			code: invalidOrderID, msg: zeroOrderID},
 		{name: "batch cancel item without a key", got: batchCancel(nil, models.BatchCancelItem{Key: byID}, models.BatchCancelItem{}),
 			code: validationError, msg: batchCancelNoKey, path: "items[1]", rule: batchCancelKeyRule},
 		{name: "batch cancel item order_id 0", got: batchCancel(nil, models.BatchCancelItem{Key: models.OrderKeyByID(FormatID(0))}),
-			code: validationError, msg: zeroOrderID, path: "items[0]", rule: batchCancelKeyRule},
+			code: invalidOrderID, msg: zeroOrderID},
 		{name: "batch cancel item alone without a key", got: encode(BatchCancelItemToProto(models.BatchCancelItem{})),
 			code: validationError, msg: batchCancelNoKey, rule: batchCancelKeyRule},
 		{name: "batch replace item without a key", got: replace(1, nil, models.BatchReplaceItem{NewPrice: refPrice("1")}),
 			code: validationError, msg: batchReplaceNoKey, path: "items[0].key", rule: "required"},
 		{name: "batch replace item order_id 0", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(0)), NewPrice: refPrice("1")}),
-			code: validationError, msg: zeroOrderID, path: "items[1].order_id", rule: "fixed64.gt"},
+			code: invalidOrderID, msg: zeroOrderID},
 		{name: "batch replace item alone without a key", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{NewPrice: refPrice("1")}, 8)),
 			code: validationError, msg: batchReplaceNoKey, path: "key", rule: "required"},
 
@@ -286,20 +290,28 @@ func TestOrderKeyAndBatchItemRefusalsNameTheAPIsField(t *testing.T) {
 		{name: "batch replace order_id not canonical", got: replace(models.BatchReplaceItem{Key: models.OrderKeyByID("1" + FormatID(7)), NewPrice: refPrice("1")}), code: orderID, msg: notCanonical},
 
 		// A client order ID's format names its field.
-		{name: "get key client order id", got: getKey(models.OrderKeyByClientID("a b")), code: clientOrderID, msg: badChars, path: "client_order_id", rule: "format"},
-		{name: "cancel key client order id", got: cancelKey(models.OrderKeyByClientID(tooLongID)), code: clientOrderID, msg: tooLong, path: "client_order_id", rule: "format"},
-		{name: "modify key client order id", got: modify(models.OrderKeyByClientID("a b"), nil), code: clientOrderID, msg: badChars, path: "client_order_id", rule: "format"},
-		{name: "modify new client order id", got: modify(byID, &tooLongID), code: clientOrderID, msg: newTooLong, path: "new_client_order_id", rule: "format"},
+		// An order key's or a new client order ID's refusal names the field
+		// and the protovalidate rule the API answers on these calls.
+		{name: "get key client order id", got: getKey(models.OrderKeyByClientID("a b")), code: clientOrderID, msg: badChars, path: "client_order_id", rule: "string.pattern"},
+		{name: "cancel key client order id", got: cancelKey(models.OrderKeyByClientID(tooLongID)), code: clientOrderID, msg: tooLong, path: "client_order_id", rule: "string.max_len"},
+		{name: "modify key client order id", got: modify(models.OrderKeyByClientID("a b"), nil), code: clientOrderID, msg: badChars, path: "client_order_id", rule: "string.pattern"},
+		{name: "modify key blank client order id", got: modify(models.OrderKeyByClientID("  "), nil), code: clientOrderID, msg: tooLong, path: "client_order_id", rule: "string.min_len"},
+		{name: "modify new client order id", got: modify(byID, &tooLongID), code: clientOrderID, msg: newTooLong, path: "new_client_order_id", rule: "string.max_len"},
 		{name: "batch cancel item key client order id", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: byID}, {Key: models.OrderKeyByClientID("a b")}}, nil, nil)),
-			code: clientOrderID, msg: badChars, path: "items[1].client_order_id", rule: "format"},
+			code: clientOrderID, msg: badChars, path: "items[1].client_order_id", rule: "string.pattern"},
+		// A batch cancel item's client order ID is ignored when empty, so
+		// the item's own key rule refuses a blank one.
+		{name: "batch cancel item key blank client order id", got: encode(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByClientID("  ")}}, nil, nil)),
+			code: clientOrderID, msg: tooLong, path: "items[0]", rule: "batch_cancel_item.key_required"},
 		{name: "batch cancel item alone key client order id", got: encode(BatchCancelItemToProto(models.BatchCancelItem{Key: models.OrderKeyByClientID("a b")})),
-			code: clientOrderID, msg: badChars, path: "client_order_id", rule: "format"},
+			code: clientOrderID, msg: badChars, path: "client_order_id", rule: "string.pattern"},
 		{name: "batch replace item key client order id", got: replace(models.BatchReplaceItem{Key: models.OrderKeyByClientID(tooLongID), NewPrice: refPrice("1")}),
-			code: clientOrderID, msg: tooLong, path: "items[0].client_order_id", rule: "format"},
+			code: clientOrderID, msg: tooLong, path: "items[0].client_order_id", rule: "string.max_len"},
 		{name: "batch replace item new client order id", got: replace(models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1"), NewClientOrderID: &tooLongID}),
-			code: clientOrderID, msg: newTooLong, path: "items[1].new_client_order_id", rule: "format"},
+			code: clientOrderID, msg: newTooLong, path: "items[1].new_client_order_id", rule: "string.max_len"},
 		{name: "batch replace item alone new client order id", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1"), NewClientOrderID: &tooLongID}, 8)),
-			code: clientOrderID, msg: newTooLong, path: "new_client_order_id", rule: "format"},
+			code: clientOrderID, msg: newTooLong, path: "new_client_order_id", rule: "string.max_len"},
+		{name: "get order_id 0", got: getKey(models.OrderKeyByID(FormatID(0))), code: orderID, msg: "order_id must be a non-zero public ID"},
 
 		// A batch create item's field violation is named under its index.
 		{name: "batch create item client order id", got: batchCreate(limitBuy, with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID = &tooLongID })),
@@ -313,7 +325,7 @@ func TestOrderKeyAndBatchItemRefusalsNameTheAPIsField(t *testing.T) {
 		{name: "batch create item peg", got: batchCreate(with(marketBuy, func(r *models.CreateOrderRequest) { r.Peg = &models.OrderPeg{Reference: "best_bid"} })),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_PEG, msg: "peg is only valid for limit orders", path: "items[0].peg", rule: "combination"},
 		{name: "batch create item gtd expiry", got: batchCreate(with(limitBuy, func(r *models.CreateOrderRequest) { r.TIF = refStr("gtd") })),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, msg: "tif='gtd' requires expires_at", path: "items[0].limit_gtd.expire_at", rule: "required"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, msg: "tif='gtd' requires expires_at", path: "items[0].limit_gtd.expire_at", rule: "timestamp"},
 		{name: "batch create item trailing limit", got: batchCreate(with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), LimitPrice: refPrice("70000")}}
 		})), code: orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, msg: "attached_risk.trailing_stop.limit_price must be unset when the parent order buys",
@@ -337,7 +349,6 @@ func TestRefusalsTheAPIAnswersWithoutACodeStayUncoded(t *testing.T) {
 		// GetOrder is answered by the orders read service, whose schema
 		// refusals carry no orders ErrorDetail.
 		{name: "get without a key", got: getKey(models.OrderKey{}), msg: "get requires an OrderKey (OrderKeyByID or OrderKeyByClientID)"},
-		{name: "get order_id 0", got: getKey(models.OrderKeyByID(FormatID(0))), msg: "order_id must be a non-zero public ID"},
 		// A display quantity of 0 is a plain order to the API.
 		{name: "display 0", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.DisplayQty = refQty(models.QtyFromDecimal("0")) }), 8, 2)),
 			msg: "display_qty must be positive"},

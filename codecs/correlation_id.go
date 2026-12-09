@@ -73,15 +73,39 @@ func writeRequestID(requestID *string, prefix string) (string, error) {
 	return id, nil
 }
 
+// clientIDViolation names the field violation of a refused client order ID,
+// which the SDK sends trimmed: its request path and the rule ID the API
+// answers for trimmed.
+type clientIDViolation func(trimmed string) (path, ruleID string)
+
+// formatViolation is the violation CreateOrder answers for a client order ID
+// at path: the rule ID "format", whatever is wrong with it. An empty path
+// names no violation.
+func formatViolation(path string) clientIDViolation {
+	if path == "" {
+		return nil
+	}
+	return func(string) (string, string) { return path, "format" }
+}
+
+// schemaViolation is the violation protovalidate answers for a client order
+// ID at path: string.min_len, string.max_len or string.pattern.
+func schemaViolation(path string) clientIDViolation {
+	return func(trimmed string) (string, string) {
+		return path, localrefusal.StringRule(trimmed, clientIDMaxLen)
+	}
+}
+
 // requiredClientOrderID checks a client order ID: 1 to 36 characters of
 // [A-Za-z0-9._:/-] once trimmed. A refusal carries
-// ERROR_CODE_INVALID_CLIENT_ORDER_ID; when path is not empty it also names the
-// field path with the rule ID "format".
-func requiredClientOrderID(value, field, path string) (string, error) {
+// ERROR_CODE_INVALID_CLIENT_ORDER_ID and, unless violation is nil, the field
+// violation it names.
+func requiredClientOrderID(value, field string, violation clientIDViolation) (string, error) {
 	validated, err := validateCorrelationID(value, field, clientIDMaxLen)
 	if err != nil {
-		if path != "" {
-			return "", codedField(err, orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, path, "format")
+		if violation != nil {
+			path, rule := violation(strings.TrimSpace(value))
+			return "", codedField(err, orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, path, rule)
 		}
 		return "", coded(err, orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID)
 	}
@@ -108,9 +132,10 @@ func ValidateClientOrderID(value string) (string, error) {
 // newClientOrderID checks the client order ID of a new order: a correlation
 // ID outside the reserved trigger prefix. A refusal carries
 // ERROR_CODE_INVALID_CLIENT_ORDER_ID; when path is not empty, one of its
-// length or characters also names the field path with the rule ID "format".
+// length or characters also names the field path with the rule ID "format",
+// as CreateOrder does.
 func newClientOrderID(value, field, path string) (string, error) {
-	validated, err := requiredClientOrderID(value, field, path)
+	validated, err := requiredClientOrderID(value, field, formatViolation(path))
 	if err != nil {
 		return "", err
 	}
@@ -127,12 +152,13 @@ func newClientOrderID(value, field, path string) (string, error) {
 // requiredClientOrderID does: nil or blank sends none. A modify's or
 // replacement's new client order ID goes through it without the
 // reserved-prefix check: an order a trigger placed may keep its own "trg:"
-// name, which only the API can tell.
+// name, which only the API can tell. A refusal names path with the
+// protovalidate rule the API answers.
 func optionalClientOrderID(value *string, field, path string) (*string, error) {
 	if value == nil || strings.TrimSpace(*value) == "" {
 		return nil, nil
 	}
-	validated, err := requiredClientOrderID(*value, field, path)
+	validated, err := requiredClientOrderID(*value, field, schemaViolation(path))
 	if err != nil {
 		return nil, err
 	}

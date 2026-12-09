@@ -156,7 +156,7 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "expires_at without gtd", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.ExpiresAt = &soon }),
 			code: tif, msg: "expires_at is only valid for limit GTD orders"},
 		{name: "gtd without expires_at", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.TIF = refStr("gtd") }),
-			code: tif, msg: "tif='gtd' requires expires_at", path: "order.limit_gtd.expire_at", rule: "required"},
+			code: tif, msg: "tif='gtd' requires expires_at", path: "order.limit_gtd.expire_at", rule: "timestamp"},
 		{name: "gtd expires_at past 30 days", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.TIF, r.ExpiresAt = refStr("gtd"), &far }),
 			code: tif, msg: "expires_at must be between 1 second and 30 days after validation", path: "order.limit_gtd.expire_at", rule: "range"},
 		{name: "gtd expires_at in the past", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.TIF, r.ExpiresAt = refStr("gtd"), &past }),
@@ -256,9 +256,9 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 	bad := "a b"
 	for _, tc := range []localRefusal{
 		{name: "modify new client order id too long", err: modify(byID, refStr(strings.Repeat("a", 37)), nil),
-			code: clientOrderID, msg: "new_client_order_id must be 1 to 36 characters", path: "new_client_order_id", rule: "format"},
+			code: clientOrderID, msg: "new_client_order_id must be 1 to 36 characters", path: "new_client_order_id", rule: "string.max_len"},
 		{name: "modify key client order id bad character", err: modify(models.OrderKeyByClientID(bad), nil, nil),
-			code: clientOrderID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "client_order_id", rule: "format"},
+			code: clientOrderID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "client_order_id", rule: "string.pattern"},
 		{name: "modify new price finer than a tick", err: func() error {
 			_, err := ModifyOrderToProto("BTC-USDT", 1, byID, nil, nil, refPrice("1.0000000001"), nil, nil, false, nil, nil, 8)
 			return err
@@ -274,11 +274,11 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "modify behavior label", err: modify(byID, nil, refStr("amend")),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_MODIFY_BEHAVIOR, msg: "behavior must be amend_or_replace, amend_only, or replace_only"},
 		{name: "cancel key client order id too long", err: cancelKey(models.OrderKeyByClientID(strings.Repeat("a", 37))),
-			code: clientOrderID, msg: "client_order_id must be 1 to 36 characters", path: "client_order_id", rule: "format"},
+			code: clientOrderID, msg: "client_order_id must be 1 to 36 characters", path: "client_order_id", rule: "string.max_len"},
 		{name: "batch replace new client order id", err: replace(models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1"), NewClientOrderID: &bad}),
-			code: clientOrderID, msg: "new_client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[0].new_client_order_id", rule: "format"},
+			code: clientOrderID, msg: "new_client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[0].new_client_order_id", rule: "string.pattern"},
 		{name: "batch cancel key client order id", err: batchErr(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByClientID(bad)}}, nil, nil)),
-			code: clientOrderID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[0].client_order_id", rule: "format"},
+			code: clientOrderID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[0].client_order_id", rule: "string.pattern"},
 		{name: "batch create too large", err: batchErr(BatchCreateOrdersToProto(creates, nil, nil, 8, 2)),
 			code: orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, msg: "batch_create accepts at most 20 items"},
 		{name: "batch cancel too large", err: batchErr(BatchCancelOrdersToProto(cancels, nil, nil)),

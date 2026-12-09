@@ -5,6 +5,8 @@
 package localrefusal
 
 import (
+	"unicode/utf8"
+
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 )
@@ -53,19 +55,26 @@ func ZeroID(err error, label, path, ruleID string) error {
 // RequestIDMaxLen is the contract's longest request_id.
 const RequestIDMaxLen = 64
 
-// RequestIDRule is the protovalidate rule ID the API answers first for a
-// refused request_id sent as value: string.min_len for an empty one,
-// string.max_len for one longer than RequestIDMaxLen, and string.pattern for
-// any other (a character outside [A-Za-z0-9._:/-], a space included).
-func RequestIDRule(value string) string {
+// StringRule is the protovalidate rule ID the API answers first for a refused
+// identifier sent as value, whose rules are a minimum length of 1, a maximum
+// of maxLen characters and the pattern [A-Za-z0-9._:/-]: string.min_len for
+// an empty one, string.max_len for one longer than maxLen characters, and
+// string.pattern for any other (a character outside the set, a space
+// included).
+func StringRule(value string, maxLen int) string {
 	switch {
 	case value == "":
 		return "string.min_len"
-	case len(value) > RequestIDMaxLen:
+	case utf8.RuneCountInString(value) > maxLen:
 		return "string.max_len"
 	default:
 		return "string.pattern"
 	}
+}
+
+// RequestIDRule is StringRule of a request_id.
+func RequestIDRule(value string) string {
+	return StringRule(value, RequestIDMaxLen)
 }
 
 // RequestID gives the refusal of value, a request_id the API validates with

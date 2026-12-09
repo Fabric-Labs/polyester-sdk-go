@@ -120,7 +120,7 @@ func batchCancelItemToProto(item models.BatchCancelItem, path string) (*orderv1.
 		return nil, orderKeyRefusal("each batch cancel item requires an OrderKey (OrderKeyByID or OrderKeyByClientID)", rules)
 	}
 	proto := &orderv1.BatchCancelItem{}
-	id, clientOrderID, err := orderKeyIDs(item.Key, rules, itemPath(path, "client_order_id"))
+	id, clientOrderID, err := orderKeyIDs(item.Key, rules)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +188,7 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 		return nil, schemaError("each batch item requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", path, "batch_replace_item.patch_required")
 	}
 	proto := &orderv1.BatchReplaceOrderItem{}
-	id, clientOrderID, err := orderKeyIDs(item.Key, rules, itemPath(path, "client_order_id"))
+	id, clientOrderID, err := orderKeyIDs(item.Key, rules)
 	if err != nil {
 		return nil, err
 	}

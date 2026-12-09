@@ -855,7 +855,8 @@ proto fields (`order.base_qty_scaled`), REST its JSON fields
 The orders and triggers calls refuse many mistakes before sending, with the
 `*errors.ValidationError` the API would answer: its `Code`, and where the API
 names a field, that one violation with the API's ConnectRPC path and rule ID.
-`errors.AnswerStatus(err)` is 0 for such a refusal. A mistake that only the
+`errors.AnswerStatus(err)` is 0 for such a refusal. Where the contract names
+a code for the mistake, the refusal carries it; a mistake that only the
 contract's request schema covers is refused with
 `ERROR_CODE_VALIDATION_ERROR`. On `Orders.Create`, `Orders.Preview` and
 `Orders.BatchCreate` the rule ID is the one `CreateOrder` answers (a sell's
@@ -865,8 +866,16 @@ other calls it is the schema's (a modify's zero `NewPrice`: `new_price_ticks`
 nothing to change names no field (`""` / `modify_order.patch_required`), a
 batch cancel item without a key names `items[i]`. A batch create or batch
 replace item's field is named under its index: `items[1].limit_gtc.price_ticks`.
-`Orders.Get`, `Triggers.Get`, `Triggers.List` and `Triggers.ListEvents`
-refusals keep no code, as the API answers them with none.
+`Triggers.Get`, `Triggers.List` and `Triggers.ListEvents` refusals keep no
+code, and so does `Orders.Get` without a key, as the API answers them with
+none.
+
+`RuleID` is advisory: branch on `Code`, then on `FieldPath`. A rule ID can
+differ between the SDK's refusal and the API's answer for the same mistake,
+and from one call to another. `Orders.Preview` shares the create checks, so
+its refusals made before sending name `CreateOrder`'s rule IDs, while the
+API answers a preview with its schema's (`int64.gt` where create says
+`positive`).
 
 `errors.SubaccountOwnerRoleLockedError` (`AUTH_SUBACCOUNT_OWNER_ROLE_LOCKED`,
 Connect `failed_precondition` or REST 412) refuses a sub-account member call
@@ -878,13 +887,15 @@ owner's role can't be changed", and don't offer these actions for the member
 whose role is `OWNER`.
 Client order ids accept 1 to 36 ASCII letters, digits, `.`, `_`, `:`, `/`, and
 `-`; any other is refused before sending with
-`ERROR_CODE_INVALID_CLIENT_ORDER_ID`, and the violation names the field (rule
-`format`): `order.client_order_id` on a new order, `client_order_id` or
-`new_client_order_id` on a key or a modify, under `items[i].` in a batch. An
-order key's order ID that is no public ID (not base58, out of range, or with
-a leading `1`) is refused with `ERROR_CODE_INVALID_ORDER_ID`, and one that
-decodes to 0 with `ERROR_CODE_VALIDATION_ERROR` (with no code on
-`Orders.Get`), as the API refuses it. The prefix `trg:` is reserved for the orders a trigger places (a stop's
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID`, and the violation names the field and
+the rule the API answers: `order.client_order_id` / `format` on a new order
+(`items[i].client_order_id` in a batch create); `client_order_id` or
+`new_client_order_id` / `string.min_len`, `string.max_len` or
+`string.pattern` on an order key or a modify, under `items[i].` in a batch
+cancel or batch replace. An order key's order ID that is no valid order
+identifier (it decodes to 0, as `"1"` does, is not base58, is out of range,
+or has a leading `1`) is refused with `ERROR_CODE_INVALID_ORDER_ID`, on every
+call that takes an order key. The prefix `trg:` is reserved for the orders a trigger places (a stop's
 order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
 client order IDs the API assigns: a new order (`Orders.Create`,
 `Orders.Preview`, `Orders.BatchCreate`) whose client order ID starts with

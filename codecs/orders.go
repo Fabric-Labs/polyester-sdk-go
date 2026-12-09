@@ -34,7 +34,9 @@ func parseGTDExpireAt(value string, now time.Time) (*timestamppb.Timestamp, erro
 	const path = "order.limit_gtd.expire_at"
 	text := strings.TrimSpace(value)
 	if text == "" {
-		return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif='gtd' requires expires_at", path, "required")
+		// CreateOrder answers a missing expiry as one that is no
+		// representable timestamp.
+		return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif='gtd' requires expires_at", path, "timestamp")
 	}
 	parsed, err := time.Parse(time.RFC3339Nano, text)
 	if err != nil {
