@@ -13,7 +13,8 @@ const (
 )
 
 // chainOnlyModules are the modules only package chain may link: go-ethereum
-// and the gnark and KZG code it pulls in. They add about 1.9 MB to a
+// and the modules it pulls in, gnark, KZG, the uint256 and bitset types and
+// the BLS12-381 and secp256k1 curve libraries. They add about 1.9 MB to a
 // program, so none may come back into a program that does not use chain,
 // whether through chain or directly.
 var chainOnlyModules = []string{
@@ -22,6 +23,10 @@ var chainOnlyModules = []string{
 	"github.com/consensys/gnark-crypto",
 	"github.com/crate-crypto/go-eth-kzg",
 	"github.com/ethereum/c-kzg-4844",
+	"github.com/holiman/uint256",
+	"github.com/bits-and-blooms/bitset",
+	"github.com/supranational/blst",
+	"github.com/decred/dcrd/dcrec/secp256k1",
 }
 
 // chainOnlyModule returns the module of chainOnlyModules that the package at
@@ -93,6 +98,13 @@ func TestChainOnlyModuleMatchesWholeModulePaths(t *testing.T) {
 		"github.com/ethereum/go-ethereum-other":                    "",
 		"github.com/consensys/gnark/std":                           "github.com/consensys/gnark",
 		"github.com/consensys/gnarkish":                            "",
+		"github.com/holiman/uint256":                               "github.com/holiman/uint256",
+		"github.com/bits-and-blooms/bitset":                        "github.com/bits-and-blooms/bitset",
+		"github.com/supranational/blst/bindings/go":                "github.com/supranational/blst",
+		"github.com/decred/dcrd/dcrec/secp256k1/v4":                "github.com/decred/dcrd/dcrec/secp256k1",
+		"github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa":          "github.com/decred/dcrd/dcrec/secp256k1",
+		"github.com/decred/dcrd/dcrec/edwards":                     "",
+		"github.com/holiman/uint256x":                              "",
 		"golang.org/x/crypto/sha3":                                 "",
 		"github.com/Fabric-Labs/polyester-sdk-go/internal/ethaddr": "",
 	} {
