@@ -248,9 +248,11 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 		}
 		proto.NewQtyScaled = &qty
 	}
-	risk, err := replacementRiskPolicyToProto(item.NewAttachedRisk, item.ClearAttachedRisk, identity.Symbol, itemPath(path, "new_attached_risk"), sendReplaceItemMistakes)
+	// The item's attached risk is refused as a modify's new_attached_risk,
+	// then named under the item.
+	risk, err := replacementRiskPolicyToProto(item.NewAttachedRisk, item.ClearAttachedRisk, identity.Symbol, "new_attached_risk", sendReplaceItemMistakes)
 	if err != nil {
-		return nil, err
+		return nil, underItem(path, err)
 	}
 	proto.NewAttachedRisk = risk
 	validatedNewID, err := optionalClientOrderID(item.NewClientOrderID, "new_client_order_id", itemPath(path, "new_client_order_id"))
@@ -261,6 +263,27 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 		proto.NewClientOrderId = *validatedNewID
 	}
 	return proto, nil
+}
+
+// underItem names err, a refusal of a field of the batch item at item
+// ("items[1]") as a single request words it, under that item: a refusal that
+// names no field reads "items[1]: " before its message (itemRefusal), and one
+// that names a field keeps its message, each violation's path under the item
+// (items[1].new_attached_risk). Any other error, and every refusal when item
+// is empty, is returned as it is.
+func underItem(item string, err error) error {
+	validation, ok := err.(*errors.ValidationError)
+	if !ok || item == "" || len(validation.Violations) == 0 {
+		return itemRefusal(item, err)
+	}
+	named := *validation
+	named.Violations = make([]errors.FieldViolation, len(validation.Violations))
+	for i, violation := range validation.Violations {
+		violation.FieldPath = itemPath(item, violation.FieldPath)
+		named.Violations[i] = violation
+	}
+	named.Metadata = errors.ViolationMetadata(named.Violations)
+	return &named
 }
 
 // BatchReplaceOrdersToProto encodes a batch replace request. A batch with

@@ -172,7 +172,7 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 		{name: "modify oco shape", got: modify(1, byID, nil, nil, nil, ocoTakeProfitOnly()),
 			code: validationError, msg: "new_attached_risk.oco" + ocoShape, path: "new_attached_risk", rule: ocoRule},
 		{name: "batch replace item oco shape", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewAttachedRisk: ocoTakeProfitOnly()}),
-			code: validationError, msg: "items[0].new_attached_risk.oco" + ocoShape, path: "items[0].new_attached_risk", rule: ocoRule},
+			code: validationError, msg: "new_attached_risk.oco" + ocoShape, path: "items[0].new_attached_risk", rule: ocoRule},
 		{name: "batch replace item alone oco shape", got: encode(BatchReplaceItemToProto(models.BatchReplaceItem{Key: byID, NewAttachedRisk: ocoTakeProfitOnly()}, 8)),
 			code: validationError, msg: "new_attached_risk.oco" + ocoShape, path: "new_attached_risk", rule: ocoRule},
 

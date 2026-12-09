@@ -28,14 +28,14 @@ func TestBatchReplaceRefusalNamesTheItemIndex(t *testing.T) {
 		violations[0].RuleID != "buy_at_least_activation" {
 		t.Fatalf("batch replace violations=%#v (err %v)", violations, err)
 	}
-	if !strings.Contains(err.Error(), "items[1].new_attached_risk.trailing_stop.limit_price must be at least activation_price") {
+	if !strings.Contains(err.Error(), "new_attached_risk.trailing_stop.limit_price must be at least activation_price") {
 		t.Fatalf("batch replace err=%v", err)
 	}
 
 	both := models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(101)), NewAttachedRisk: belowActivation, ClearAttachedRisk: true}
 	_, err = BatchReplaceOrdersToProto([]models.BatchReplaceItem{valid, both}, 3, nil, ptr("batch-1"), 6)
 	var validation *errors.ValidationError
-	if !stderrors.As(err, &validation) || validation.Msg != "set items[1].new_attached_risk or clear_attached_risk, not both" {
+	if !stderrors.As(err, &validation) || validation.Msg != "items[1]: set new_attached_risk or clear_attached_risk, not both" {
 		t.Fatalf("set and clear err=%v", err)
 	}
 
@@ -53,7 +53,7 @@ func TestBatchReplaceEmptyRiskKeepsTheClearHint(t *testing.T) {
 	empty := models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(101)), NewAttachedRisk: &models.AttachedRiskInput{}}
 	_, err := BatchReplaceOrdersToProto([]models.BatchReplaceItem{valid, empty}, 3, nil, ptr("batch-1"), 6)
 	var validation *errors.ValidationError
-	const want = "items[1].new_attached_risk requires take_profit and/or a stop leg; to remove the order's attached risk, set ClearAttachedRisk instead"
+	const want = "items[1]: new_attached_risk requires take_profit and/or a stop leg; to remove the order's attached risk, set ClearAttachedRisk instead"
 	if !stderrors.As(err, &validation) || validation.Msg != want {
 		t.Fatalf("empty risk err=%v", err)
 	}
@@ -93,9 +93,10 @@ func TestBatchReplaceItemRefusalsNameTheItemIndex(t *testing.T) {
 			code: "ERROR_CODE_VALIDATION_ERROR", msg: "new_qty must be positive", path: "items[1].new_qty_scaled", rule: "int64.gt"},
 		{name: "client order ID key malformed", item: models.BatchReplaceItem{Key: models.OrderKeyByClientID("a b"), NewPrice: price("1")},
 			code: "ERROR_CODE_INVALID_CLIENT_ORDER_ID", msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[1].client_order_id", rule: "string.pattern"},
-		// An attached risk refusal already names the item in its message.
+		// An attached risk refusal that names no field names the item before
+		// a modify's message.
 		{name: "new attached risk with no leg", item: models.BatchReplaceItem{Key: byID, NewAttachedRisk: &models.AttachedRiskInput{}},
-			msg: "items[1].new_attached_risk requires take_profit and/or a stop leg; to remove the order's attached risk, set ClearAttachedRisk instead"},
+			msg: "items[1]: new_attached_risk requires take_profit and/or a stop leg; to remove the order's attached risk, set ClearAttachedRisk instead"},
 	} {
 		_, err := BatchReplaceOrdersToProto([]models.BatchReplaceItem{valid, tc.item}, 1, nil, nil, 8, "BTC-USDT")
 		var validation *errors.ValidationError

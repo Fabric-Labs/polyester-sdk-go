@@ -889,7 +889,8 @@ replace item's field is named under its index: `items[1].execution`,
 `items[1].new_price_ticks`.
 A batch create, batch cancel or batch replace item's refusal that names no
 field names the item before its message: `items[1]: new_price must be a valid
-decimal string`, `items[1]: order_id must be a non-zero public ID`.
+decimal string`, `items[1]: order_id must be a non-zero public ID`,
+`items[1]: new_attached_risk.take_profit.trigger_price must be positive`.
 An order with no `Side` is refused `ERROR_CODE_INVALID_SIDE`, `order.side` /
 `defined`; with no size (none of `Qty`, `MaxQuoteDebitScaled` and
 `QuoteProceedsScaled`), `ERROR_CODE_VALIDATION_ERROR`, `order.sizing` /
