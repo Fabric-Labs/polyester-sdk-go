@@ -11,6 +11,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	chainwithdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1/chainwithdrawv1connect"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
@@ -80,33 +81,78 @@ func (p *PreparedTradingWithdraw) RequestBytes() []byte {
 	return data
 }
 
+// validatePreparedTradingWithdraw refuses a prepared request the withdraw
+// API would refuse, for the first mistake the API meets: the request's
+// schema (the payload, then payload_signature; ERROR_CODE_INVALID_REQUEST
+// with the field's violation), then its handler (the destination chain,
+// the amount, the nonce), then a signature that is not ed25519's length,
+// which the API refuses when it verifies it, then an external destination
+// address.
 func validatePreparedTradingWithdraw(req *chainwithdrawv1.CreateTradingWithdrawRequest) error {
+	const (
+		payloadMsg  = "prepared withdraw request is missing payload"
+		sigMsg      = "prepared withdraw request has invalid payload_signature length"
+		assetMsg    = "prepared withdraw request has invalid asset_id or amount_e18"
+		sealMsg     = "prepared withdraw request is missing deadline, nonce, or idempotency_key"
+		actionMsg   = "prepared withdraw request has unknown action"
+		externalMsg = "prepared external withdraw is missing destination chain or address"
+	)
 	if req == nil || req.Payload == nil {
-		return &errors.ValidationError{Msg: "prepared withdraw request is missing payload"}
-	}
-	if len(req.PayloadSignature) != ed25519.SignatureSize {
-		return &errors.ValidationError{Msg: "prepared withdraw request has invalid payload_signature length"}
+		return withdrawSchemaRefusal(payloadMsg, "payload", "required")
 	}
 	p := req.Payload
-	if p.AssetId == 0 || p.AmountE18 == nil || p.AmountE18.Hi == 0 && p.AmountE18.Lo == 0 {
-		return &errors.ValidationError{Msg: "prepared withdraw request has invalid asset_id or amount_e18"}
-	}
-	if p.DeadlineTsSec == 0 || p.Nonce == nil || p.Nonce.Hi == 0 && p.Nonce.Lo == 0 || p.IdempotencyKey == "" {
-		return &errors.ValidationError{Msg: "prepared withdraw request is missing deadline, nonce, or idempotency_key"}
-	}
-	switch p.Action {
-	case chainwithdrawv1.TradingWithdrawAction_TO_FUNDING:
-		if p.DestinationChainId != 0 {
-			return &errors.ValidationError{Msg: "prepared funding withdraw has destination_chain_id"}
-		}
-	case chainwithdrawv1.TradingWithdrawAction_TO_EXTERNAL_CHAIN:
-		if p.DestinationChainId == 0 || p.DestinationAddress == "" {
-			return &errors.ValidationError{Msg: "prepared external withdraw is missing destination chain or address"}
-		}
-	default:
-		return &errors.ValidationError{Msg: "prepared withdraw request has unknown action"}
+	switch {
+	case p.Action == chainwithdrawv1.TradingWithdrawAction_ACTION_UNSPECIFIED:
+		return withdrawSchemaRefusal(actionMsg, "payload.action", "required")
+	case chainwithdrawv1.TradingWithdrawAction_name[int32(p.Action)] == "":
+		return withdrawSchemaRefusal(actionMsg, "payload.action", "enum.defined_only")
+	case p.AssetId == 0:
+		return withdrawSchemaRefusal(assetMsg, "payload.asset_id", "uint32.gt")
+	case p.AmountE18 == nil:
+		return withdrawSchemaRefusal(assetMsg, "payload.amount_e18", "required")
+	case p.DeadlineTsSec == 0:
+		return withdrawSchemaRefusal(sealMsg, "payload.deadline_ts_sec", "uint64.gt")
+	case p.Nonce == nil:
+		return withdrawSchemaRefusal(sealMsg, "payload.nonce", "required")
+	case p.IdempotencyKey == "":
+		return withdrawSchemaRefusal(sealMsg, "payload.idempotency_key", "string.min_len")
+	case len(req.PayloadSignature) == 0:
+		return withdrawSchemaRefusal(sigMsg, "payload_signature", "bytes.min_len")
+	case p.Action == chainwithdrawv1.TradingWithdrawAction_TO_FUNDING && p.DestinationChainId != 0:
+		return withdrawRefusal("prepared funding withdraw has destination_chain_id", chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION_CHAIN)
+	case p.Action == chainwithdrawv1.TradingWithdrawAction_TO_EXTERNAL_CHAIN && p.DestinationChainId == 0:
+		return withdrawRefusal(externalMsg, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION_CHAIN)
+	case p.AmountE18.Hi == 0 && p.AmountE18.Lo == 0:
+		return withdrawRefusal(assetMsg, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_AMOUNT)
+	case p.Nonce.Hi == 0 && p.Nonce.Lo == 0:
+		return withdrawRefusal(sealMsg, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_REQUEST)
+	case len(req.PayloadSignature) != ed25519.SignatureSize:
+		return &errors.ValidationError{Msg: sigMsg}
+	case p.Action == chainwithdrawv1.TradingWithdrawAction_TO_EXTERNAL_CHAIN && p.DestinationAddress == "":
+		return withdrawRefusal(externalMsg, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION_ADDRESS)
 	}
 	return nil
+}
+
+// withdrawSchemaRefusal is the refusal msg of a mistake the withdraw API's
+// request schema refuses: ERROR_CODE_INVALID_REQUEST naming path and ruleID.
+func withdrawSchemaRefusal(msg, path, ruleID string) error {
+	return localrefusal.Field(chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, msg, path, ruleID)
+}
+
+// withdrawRefusal is the refusal msg of a mistake the withdraw API refuses
+// in its handler with code, which names no field.
+func withdrawRefusal(msg string, code chainwithdrawv1.ErrorCode) error {
+	return localrefusal.Handler(localrefusal.Coded(&errors.ValidationError{Msg: msg}, code))
+}
+
+// payloadSignatureRefusal is the refusal of an empty payload_signature,
+// which the API's request schema refuses after the payload; nil otherwise.
+func payloadSignatureRefusal(signature []byte) error {
+	if len(signature) > 0 {
+		return nil
+	}
+	return withdrawSchemaRefusal("payload_signature is required for trading withdraw", "payload_signature", "bytes.min_len")
 }
 
 // WithdrawService moves Trading balances to Funding and to external chains.
@@ -232,11 +278,12 @@ func (s *WithdrawService) CreateToFunding(ctx context.Context, assetID uint32, q
 	if err := validateAPIKeyWithdrawScope(account, subAccountID); err != nil {
 		return models.WithdrawIntentResult{}, err
 	}
-	if len(payloadSignature) == 0 {
-		return models.WithdrawIntentResult{}, &errors.ValidationError{Msg: "payload_signature is required for trading withdraw"}
-	}
 	payload, err := codecs.TradingWithdrawPayloadToProto("to_funding", assetID, quantity, idempotencyKey, 0, deadlineTsSec, nonce, destinationAddress, amountScale)
-	if err != nil {
+	if err := localrefusal.First(
+		localrefusal.FirstUnsendable(err),
+		localrefusal.FirstSchema(err, payloadSignatureRefusal(payloadSignature)),
+		localrefusal.FirstHandler(err),
+	); err != nil {
 		return models.WithdrawIntentResult{}, err
 	}
 	req := &chainwithdrawv1.CreateTradingWithdrawRequest{Payload: payload, PayloadSignature: payloadSignature}
@@ -248,14 +295,18 @@ func (s *WithdrawService) CreateToExternalChain(ctx context.Context, assetID uin
 	if err := validateAPIKeyWithdrawScope(account, subAccountID); err != nil {
 		return models.WithdrawIntentResult{}, err
 	}
-	if len(payloadSignature) == 0 {
-		return models.WithdrawIntentResult{}, &errors.ValidationError{Msg: "payload_signature is required for trading withdraw"}
-	}
+	var addressErr error
 	if destinationAddress == "" {
-		return models.WithdrawIntentResult{}, &errors.ValidationError{Msg: "destination_address is required for external-chain withdraw"}
+		addressErr = withdrawRefusal("destination_address is required for external-chain withdraw", chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION_ADDRESS)
 	}
 	payload, err := codecs.TradingWithdrawPayloadToProto("to_external_chain", assetID, quantity, idempotencyKey, destinationChainID, deadlineTsSec, nonce, destinationAddress, amountScale)
-	if err != nil {
+	if err := localrefusal.First(
+		localrefusal.FirstUnsendable(err),
+		localrefusal.FirstSchema(err, payloadSignatureRefusal(payloadSignature)),
+		// The API checks the address against the whitelist, after the
+		// payload's own checks.
+		localrefusal.FirstHandler(err, addressErr),
+	); err != nil {
 		return models.WithdrawIntentResult{}, err
 	}
 	req := &chainwithdrawv1.CreateTradingWithdrawRequest{Payload: payload, PayloadSignature: payloadSignature}
@@ -277,10 +328,10 @@ func validateAPIKeyWithdrawScope(account AccountScope, subAccountID *string) err
 // withdrawals.
 func (s *WithdrawService) ValidateDestination(ctx context.Context, destinationChainID uint64, destinationAddress string) (models.WithdrawDestinationValidation, error) {
 	if destinationChainID == 0 {
-		return models.WithdrawDestinationValidation{}, &errors.ValidationError{Msg: "destination_chain_id must be non-zero"}
+		return models.WithdrawDestinationValidation{}, withdrawSchemaRefusal("destination_chain_id must be non-zero", "destination_chain_id", "uint64.gt")
 	}
 	if destinationAddress == "" {
-		return models.WithdrawDestinationValidation{}, &errors.ValidationError{Msg: "destination_address is required"}
+		return models.WithdrawDestinationValidation{}, withdrawSchemaRefusal("destination_address is required", "destination_address", "string.min_len")
 	}
 	req := &chainwithdrawv1.ValidateWithdrawDestinationRequest{
 		DestinationChainId: destinationChainID,
@@ -310,20 +361,22 @@ func (s *WithdrawService) GetWalletBalances(ctx context.Context, account Account
 }
 
 func (s *WithdrawService) CreateWalletTradingWithdraw(ctx context.Context, action string, assetID uint32, amount models.AssetAmountInput, idempotencyKey string, payloadSignature []byte, signerWallet string, account AccountScope, subAccountID *string, destinationChainID uint64, deadlineTsSec *uint64, nonce string, destinationAddress string, amountScale int) (models.WithdrawIntentResult, error) {
-	if len(payloadSignature) == 0 {
-		return models.WithdrawIntentResult{}, &errors.ValidationError{Msg: "payload_signature is required for trading withdraw"}
-	}
+	sub, subErr := s.scoped.resolveHeldSubAccountID(subAccountID, account)
+	subID, heldSub := heldSubAccount(sub, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_SUBACCOUNT_ID)
 	payload, err := codecs.TradingWithdrawPayloadToProto(action, assetID, amount, idempotencyKey, destinationChainID, deadlineTsSec, nonce, destinationAddress, amountScale)
-	if err != nil {
+	if err := localrefusal.First(
+		localrefusal.FirstUnsendable(subErr, err),
+		localrefusal.FirstSchema(err, payloadSignatureRefusal(payloadSignature)),
+		// The API decodes the sub-account before it reads the payload.
+		localrefusal.FirstHandler(heldSub, err),
+	); err != nil {
 		return models.WithdrawIntentResult{}, err
 	}
 	req := &chainwithdrawv1.CreateWalletTradingWithdrawRequest{
 		Payload:          payload,
+		SubaccountId:     subID,
 		SignerWallet:     signerWallet,
 		PayloadSignature: payloadSignature,
-	}
-	if err := s.scoped.ApplyOptionalSubaccountID(&req.SubaccountId, account, subAccountID); err != nil {
-		return models.WithdrawIntentResult{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().CreateWalletTradingWithdraw, req, decode.WithdrawIntentFromWalletProto)
 }

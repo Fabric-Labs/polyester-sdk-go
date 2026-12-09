@@ -131,7 +131,7 @@ func IDToInt(value string, label string) (uint64, error) {
 		return 0, refusalfault.New(label+" must be a non-zero public ID", refusalfault.ErrZeroID)
 	}
 	if FormatID(id) != value {
-		return 0, &errors.ValidationError{Msg: label + " must be a public ID in canonical form, as the SDK writes it (no leading 1)"}
+		return 0, refusalfault.New(label+" must be a public ID in canonical form, as the SDK writes it (no leading 1)", refusalfault.ErrMalformedID)
 	}
 	return id, nil
 }
@@ -151,19 +151,20 @@ var base58Digits = func() (table [256]byte) {
 const base58Alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 // parseID reads a public ID exactly as the API does: every byte a base58
-// digit, nothing trimmed, and a value that fits in a uint64.
+// digit, nothing trimmed, and a value that fits in a uint64. Any other is
+// refused as malformed (refusalfault.ErrMalformedID).
 func parseID(value string, label string) (uint64, error) {
 	if value == "" {
-		return 0, &errors.ValidationError{Msg: label + " is required"}
+		return 0, refusalfault.New(label+" is required", refusalfault.ErrMalformedID)
 	}
 	var id uint64
 	for i := 0; i < len(value); i++ {
 		digit := base58Digits[value[i]]
 		if digit == 0xFF {
-			return 0, &errors.ValidationError{Msg: label + " must be a base58 public ID, without spaces; pass an integer ID through FormatID"}
+			return 0, refusalfault.New(label+" must be a base58 public ID, without spaces; pass an integer ID through FormatID", refusalfault.ErrMalformedID)
 		}
 		if id > (Uint64Max-uint64(digit))/58 {
-			return 0, &errors.ValidationError{Msg: label + " exceeds uint64 range"}
+			return 0, refusalfault.New(label+" exceeds uint64 range", refusalfault.ErrMalformedID)
 		}
 		id = id*58 + uint64(digit)
 	}

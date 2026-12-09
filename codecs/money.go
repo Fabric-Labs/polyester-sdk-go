@@ -167,7 +167,7 @@ func ResolveAssetAmountScaledToScale(
 		}
 		value := amt.Scaled()
 		if value == nil || value.Sign() <= 0 {
-			return nil, &errors.ValidationError{Msg: fieldName + " must be positive"}
+			return nil, refusalfault.New(fieldName+" must be positive", refusalfault.ErrNotPositive)
 		}
 		var sourceScale int
 		if declared := amt.Scale(); declared != nil {
@@ -201,7 +201,7 @@ func ResolveAssetAmountScaledToScale(
 			return nil, err
 		}
 		if scaled.Sign() <= 0 {
-			return nil, &errors.ValidationError{Msg: fieldName + " must be positive"}
+			return nil, refusalfault.New(fieldName+" must be positive", refusalfault.ErrNotPositive)
 		}
 		scaled, err = rescaleExact(scaled, sourceScale, targetScale, fieldName)
 		if err != nil {

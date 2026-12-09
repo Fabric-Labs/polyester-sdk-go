@@ -3,6 +3,7 @@ package codecs
 import (
 	cryptorand "crypto/rand"
 	"encoding/hex"
+	stderrors "errors"
 	"fmt"
 	"math/big"
 	"strings"
@@ -11,6 +12,8 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	chainwithdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
@@ -63,11 +66,36 @@ func StrToU128Proto(value string, scale int) *typev1.U128 {
 	return BigIntToU128Proto(scaled)
 }
 
+// TradingWithdrawPayloadToProto builds the signed payload of a trading
+// withdraw. A payload the withdraw API would refuse is refused with an
+// *errors.ValidationError, for the first mistake the API meets: one that
+// can't be put on the wire at once (an unknown action, a nonce that is no
+// uint128 in decimal digits, an amount that is no decimal), then one of the
+// payload's schema (asset_id, then deadline_ts_sec, then idempotency_key;
+// ERROR_CODE_INVALID_REQUEST with the field's violation), then one of the
+// API's handler: an external-chain destination_chain_id of 0
+// (ERROR_CODE_INVALID_DESTINATION_CHAIN), an amount of 0
+// (ERROR_CODE_INVALID_AMOUNT), then a nonce of 0 (ERROR_CODE_INVALID_REQUEST).
+// The handler refusals are marked, for a service to place them after its own
+// schema checks.
 func TradingWithdrawPayloadToProto(action string, assetID uint32, amount models.AssetAmountInput, idempotencyKey string, destinationChainID uint64, deadlineTsSec *uint64, nonce string, destinationAddress string, amountScale int) (*chainwithdrawv1.TradingWithdrawIntentPayload, error) {
-	// The key is signed exactly as given, never trimmed; the contract only
-	// sets a minimum length.
-	if int32(utf8.RuneCountInString(idempotencyKey)) < withdrawIdempotencyKeyMinLen {
-		return nil, &errors.ValidationError{Msg: "idempotency_key is required"}
+	payload := &chainwithdrawv1.TradingWithdrawIntentPayload{
+		AssetId:            assetID,
+		DestinationAddress: destinationAddress,
+		IdempotencyKey:     idempotencyKey,
+	}
+	var actionErr, chainErr error
+	switch strings.ToLower(strings.ReplaceAll(action, "-", "_")) {
+	case "to_funding":
+		payload.Action = chainwithdrawv1.TradingWithdrawAction_TO_FUNDING
+	case "to_external_chain":
+		payload.Action = chainwithdrawv1.TradingWithdrawAction_TO_EXTERNAL_CHAIN
+		payload.DestinationChainId = destinationChainID
+		if destinationChainID == 0 {
+			chainErr = localrefusal.Handler(localrefusal.Coded(&errors.ValidationError{Msg: "destination_chain_id is required for external-chain withdraw"}, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION_CHAIN))
+		}
+	default:
+		actionErr = &errors.ValidationError{Msg: fmt.Sprintf("unknown trading withdraw action: %s", action)}
 	}
 	// The nonce is ASCII decimal digits only: no sign, no surrounding
 	// whitespace, so the signed nonce is the string given.
@@ -75,45 +103,55 @@ func TradingWithdrawPayloadToProto(action string, assetID uint32, amount models.
 	if ok {
 		_, ok = nonceValue.SetString(nonce, 10)
 	}
-	if !ok || nonceValue.Sign() <= 0 {
-		return nil, &errors.ValidationError{Msg: "nonce must be a positive integer written in decimal digits only"}
-	}
-	if nonceValue.BitLen() > 128 {
-		return nil, &errors.ValidationError{Msg: "nonce exceeds uint128 range"}
+	var nonceErr error
+	switch {
+	case !ok:
+		nonceErr = &errors.ValidationError{Msg: "nonce must be a positive integer written in decimal digits only"}
+	case nonceValue.BitLen() > 128:
+		nonceErr = &errors.ValidationError{Msg: "nonce exceeds uint128 range"}
+	case nonceValue.Sign() == 0:
+		nonceErr = localrefusal.Handler(localrefusal.Coded(&errors.ValidationError{Msg: "nonce must be a positive integer written in decimal digits only"}, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_REQUEST))
+	default:
+		payload.Nonce = BigIntToU128Proto(nonceValue)
 	}
 	var inputScale *int
 	if amountScale > 0 {
 		inputScale = &amountScale
 	}
 	aid := assetID
-	scaled, err := ResolveAssetAmountScaledToScale(amount, inputScale, LedgerScale, "amount", models.QuantityDomainLedgerE18, &aid)
-	if err != nil {
-		return nil, err
+	scaled, amountErr := ResolveAssetAmountScaledToScale(amount, inputScale, LedgerScale, "amount", models.QuantityDomainLedgerE18, &aid)
+	if stderrors.Is(amountErr, refusalfault.ErrNotPositive) {
+		amountErr = localrefusal.Handler(localrefusal.Coded(amountErr, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_AMOUNT))
 	}
-	payload := &chainwithdrawv1.TradingWithdrawIntentPayload{
-		AssetId:            assetID,
-		DestinationAddress: destinationAddress,
-		IdempotencyKey:     idempotencyKey,
-		AmountE18:          BigIntToU128Proto(scaled),
-	}
-	switch strings.ToLower(strings.ReplaceAll(action, "-", "_")) {
-	case "to_funding":
-		payload.Action = chainwithdrawv1.TradingWithdrawAction_TO_FUNDING
-	case "to_external_chain":
-		payload.Action = chainwithdrawv1.TradingWithdrawAction_TO_EXTERNAL_CHAIN
-		payload.DestinationChainId = destinationChainID
-	default:
-		return nil, &errors.ValidationError{Msg: fmt.Sprintf("unknown trading withdraw action: %s", action)}
+	payload.AmountE18 = BigIntToU128Proto(scaled)
+	var assetErr, deadlineErr, keyErr error
+	if assetID == 0 {
+		assetErr = withdrawSchemaError("asset_id is required", "payload.asset_id", "uint32.gt")
 	}
 	if deadlineTsSec == nil || *deadlineTsSec == 0 {
-		return nil, &errors.ValidationError{Msg: "deadline_ts_sec must be explicitly non-zero when payload_signature is precomputed"}
+		deadlineErr = withdrawSchemaError("deadline_ts_sec must be explicitly non-zero when payload_signature is precomputed", "payload.deadline_ts_sec", "uint64.gt")
+	} else {
+		payload.DeadlineTsSec = *deadlineTsSec
 	}
-	payload.DeadlineTsSec = *deadlineTsSec
-	payload.Nonce = BigIntToU128Proto(nonceValue)
-	if payload.AmountE18 == nil || (payload.AmountE18.Hi == 0 && payload.AmountE18.Lo == 0) {
-		return nil, &errors.ValidationError{Msg: "amount must be positive"}
+	// The key is signed exactly as given, never trimmed; the contract only
+	// sets a minimum length.
+	if int32(utf8.RuneCountInString(idempotencyKey)) < withdrawIdempotencyKeyMinLen {
+		keyErr = withdrawSchemaError("idempotency_key is required", "payload.idempotency_key", "string.min_len")
+	}
+	if err := localrefusal.First(
+		localrefusal.FirstUnsendable(actionErr, nonceErr, amountErr),
+		localrefusal.FirstSchema(assetErr, deadlineErr, keyErr),
+		localrefusal.FirstHandler(chainErr, amountErr, nonceErr),
+	); err != nil {
+		return nil, err
 	}
 	return payload, nil
+}
+
+// withdrawSchemaError is the refusal msg of a mistake the withdraw API's
+// request schema refuses: ERROR_CODE_INVALID_REQUEST naming path and ruleID.
+func withdrawSchemaError(msg, path, ruleID string) error {
+	return localrefusal.Field(chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, msg, path, ruleID)
 }
 
 // isDecimalDigits reports whether s is one or more ASCII digits 0-9.
