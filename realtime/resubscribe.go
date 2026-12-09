@@ -13,6 +13,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -205,7 +206,8 @@ func (a *subaccountAccess) awaitResume(ctx context.Context, channel string, atte
 			return attempt.ended.stop(channel, sdkerrors.SubscriptionEndRetriesExhausted, attempt.last)
 		}
 		attempt.attempts++
-		if !sleepContext(ctx, attempt.backoff.next()) {
+		// Never sooner than the Retry-After of the attempt that just failed.
+		if !waitReconnect(ctx, reconnectWait(attempt.backoff.next(), attempt.last)) {
 			return nil
 		}
 		if a.seenRemoved(id) {
@@ -342,6 +344,11 @@ func hasSubaccountRole(role any) bool {
 	}
 }
 
+// waitReconnect waits before a reconnect, resume or resubscribe: delay, or
+// until ctx is done (false then). Tests replace it to record the waits
+// instead of waiting them.
+var waitReconnect = sleepContext
+
 func sleepContext(ctx context.Context, delay time.Duration) bool {
 	if delay <= 0 {
 		return ctx.Err() == nil
@@ -354,4 +361,14 @@ func sleepContext(ctx context.Context, delay time.Duration) bool {
 	case <-ctx.Done():
 		return false
 	}
+}
+
+// reconnectWait is how long a reconnect, resume or resubscribe waits after
+// err: backoff, or the delay the answer behind err asked for with
+// Retry-After when that is longer, at most 24 hours (retrywait.AtLeast).
+// err is a refused WebSocket upgrade, whose answer upgradeAnswerError
+// keeps, or a refused token or list request. A failure with no answer, a
+// dropped connection or a close (1013 included), waits backoff.
+func reconnectWait(backoff time.Duration, err error) time.Duration {
+	return retrywait.AtLeast(backoff, sdkerrors.RetryAfter(err))
 }

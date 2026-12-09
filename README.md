@@ -3382,7 +3382,11 @@ A Centrifugo subscription (`*realtime.Subscription[realtime.Event[T]]`) yields
 `EventPublication` (in `Publication`), and its connection's state in the same
 channel. A lost connection yields `EventDisconnected`, with the cause in
 `Err`, right after the last publication received before it. The subscription
-stays open and reconnects with backoff. Only an error it will not retry, such
+stays open and reconnects with backoff. A reconnect after a WebSocket upgrade
+or token request the server refused with `Retry-After` (such as HTTP 429 or
+503) waits at least that long, up to 24 hours; so does a resume after a
+refused attempt or sub-account list read. A close, 1013 (try again later)
+included, keeps the backoff's delay. Only an error it will not retry, such
 as a refused token or channel, closes `Messages()` with `Err()` set. `Close()`
 closes it with `Err()` nil, also while it reconnects.
 
