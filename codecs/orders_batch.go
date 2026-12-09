@@ -66,10 +66,22 @@ type OrderScales struct {
 // BatchCreateOrdersToProto encodes a batch create request. The server admits
 // or rejects each item on its own; a batch is never all-or-nothing.
 //
-// A batch with several mistakes is refused for the first the API meets: too
-// many items, then its request ID ("format") and an empty batch
-// ("min_items"), which the API checks before the items, then the items in
-// order.
+// An item's own mistake that the API answers on the item (symbol_id 0, a
+// missing side, size or order type, a quantity or price that is not positive,
+// a quote amount on the wrong side or execution, a base fee on a sell, a GTD
+// expiry missing or out of range, a peg it does not allow, a slippage cap out
+// of range, an attached risk it refuses, a client order ID it refuses, or one
+// an earlier item uses) is sent as written: the API rejects that item alone,
+// in Results, and the other items proceed.
+//
+// What can't reach the API as an item is refused before sending, for the
+// whole batch, for the first the API meets: too many items, then its request
+// ID ("format") and an empty batch ("min_items"), which the API checks before
+// the items, then the items in order (an item sub-account, an unknown label,
+// two sizings or two values of another oneof, a malformed decimal or one
+// finer than its scale, a field the item's execution has no slot for, or an
+// attached risk with no leg or an activation price of 0, which the wire
+// would carry as no risk and no activation price).
 func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *string, requestID *string, quantityScale, quoteQuantityScale int, itemScales ...OrderScales) (*orderv1.BatchCreateOrdersRequest, error) {
 	if err := batchTooLarge("batch_create", len(items), MaxBatchCreateItems); err != nil {
 		return nil, err
@@ -94,7 +106,6 @@ func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *s
 	if len(itemScales) != 0 && len(itemScales) != len(items) {
 		return nil, &errors.ValidationError{Msg: "batch_create requires scales for every item"}
 	}
-	seenClientOrderIDs := make(map[string]struct{}, len(items))
 	for i, item := range items {
 		if item.SubAccountID != nil {
 			return nil, itemRefusal(fmt.Sprintf("items[%d]", i), &errors.ValidationError{Msg: "batch_create item sub_account_id is unsupported; use the batch-level subAccountID"})
@@ -102,20 +113,14 @@ func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *s
 		if len(itemScales) != 0 {
 			quantityScale, quoteQuantityScale = itemScales[i].Base, itemScales[i].Quote
 		}
-		encoded, err := OrderIntentToProto(item, quantityScale, quoteQuantityScale)
+		encoded, err := orderIntentToProto(item, quantityScale, quoteQuantityScale, sendCreateItemMistakes)
 		if err != nil {
 			// A refusal of the whole request names the item's field under
 			// its index, as the contract's FieldViolation.field_path does.
 			return nil, inBatchCreateItem(err, i)
 		}
-		if encoded.ClientOrderId != "" {
-			if _, duplicate := seenClientOrderIDs[encoded.ClientOrderId]; duplicate {
-				return nil, itemRefusal(fmt.Sprintf("items[%d]", i), &errors.ValidationError{
-					Msg: fmt.Sprintf("batch_create contains duplicate client_order_id %q", encoded.ClientOrderId),
-				})
-			}
-			seenClientOrderIDs[encoded.ClientOrderId] = struct{}{}
-		}
+		// A client order ID an earlier item uses is sent too: the API
+		// rejects the later item alone.
 		proto.Items = append(proto.Items, encoded)
 	}
 	return proto, nil
@@ -243,7 +248,7 @@ func batchReplaceItemToProto(item models.BatchReplaceItem, quantityScale int, id
 		}
 		proto.NewQtyScaled = &qty
 	}
-	risk, err := replacementRiskPolicyToProto(item.NewAttachedRisk, item.ClearAttachedRisk, identity.Symbol, itemPath(path, "new_attached_risk"))
+	risk, err := replacementRiskPolicyToProto(item.NewAttachedRisk, item.ClearAttachedRisk, identity.Symbol, itemPath(path, "new_attached_risk"), sendReplaceItemMistakes)
 	if err != nil {
 		return nil, err
 	}

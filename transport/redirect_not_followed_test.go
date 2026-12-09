@@ -171,3 +171,27 @@ func TestRedirectThePolicyRefusedKeepsItsError(t *testing.T) {
 		t.Fatalf("%d requests, want 10", hits.Load())
 	}
 }
+
+// Control: net/http uses the last response only for http.ErrUseLastResponse
+// itself; the caller's policy returning it wrapped is that policy's error,
+// kept as it is.
+func TestWrappedUseLastResponseIsThePolicysError(t *testing.T) {
+	srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusFound)
+		_, _ = w.Write([]byte(`{"code":"failed_precondition","message":"refused"}`))
+	}))
+	t.Cleanup(srv.Close)
+	cfg := DefaultConfig()
+	cfg.APIURL = srv.URL
+	factory := NewFactory(cfg, nil, &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		return fmt.Errorf("caller policy: %w", http.ErrUseLastResponse)
+	}})
+	client := connect.NewClient[emptypb.Empty, emptypb.Empty](factory.HTTP, srv.URL+ordersWrite, factory.ConnectOptions(false)...)
+	_, err := client.CallUnary(context.Background(), connect.NewRequest(&emptypb.Empty{}))
+	err = MapError(err)
+	if !strings.Contains(fmt.Sprint(err), "caller policy") {
+		t.Fatalf("%T %v, want the caller policy's own error", err, err)
+	}
+}

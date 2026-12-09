@@ -505,7 +505,10 @@ type RedirectRefusedError struct {
 	// StatusCode is the redirect status, such as 307 or 308.
 	StatusCode int
 	// Origin is the scheme, host and port the redirect named, without its
-	// path, query or userinfo.
+	// path, query or userinfo; empty for a realtime token or sub-account
+	// list request answered with a redirect the client does not follow (no
+	// Location, or a status net/http never follows), whose Location is
+	// never read.
 	Origin string
 	// SameOrigin reports whether Origin is the origin the request was sent to.
 	SameOrigin bool
@@ -521,6 +524,12 @@ func (e *RedirectRefusedError) Error() string {
 	if e.Malformed {
 		return "request was redirected (HTTP " + strconv.Itoa(e.StatusCode) +
 			") to a malformed Location; the SDK refuses it without following: set the API URL to the API's origin"
+	}
+	if e.Origin == "" {
+		// A redirect the client handed back unfollowed names no origin: it
+		// had no Location to follow, and a Location is never quoted.
+		return "signed request was answered with a redirect (HTTP " + strconv.Itoa(e.StatusCode) +
+			") the SDK does not follow: set the API URL to the API's origin"
 	}
 	where := "to another origin, " + e.Origin
 	if e.SameOrigin {

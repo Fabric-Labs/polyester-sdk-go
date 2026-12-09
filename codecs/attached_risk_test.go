@@ -284,12 +284,10 @@ func TestModifyAndBatchReplacePassAttachedTrailingLimit(t *testing.T) {
 
 // The SDK refuses a wrong attached trailing maximum with the code, rule and
 // field the server answers, so client-side and server-side refusals read the
-// same. A batch create item's field is named under its index.
+// same. A batch create item sends it as written: the API rejects that item
+// alone, with the same code at order.attached_risk.trailing_stop.
 func TestAttachedTrailingLimitChecksUseServerCodes(t *testing.T) {
-	const (
-		createPath = "order.attached_risk.trailing_stop.limit_price_ticks"
-		batchPath  = "items[0].attached_risk.trailing_stop.limit_price_ticks"
-	)
+	const createPath = "order.attached_risk.trailing_stop.limit_price_ticks"
 	cases := map[string]struct {
 		side     string
 		trailing *models.TrailingStopInput
@@ -313,12 +311,15 @@ func TestAttachedTrailingLimitChecksUseServerCodes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			req := sellWithAttachedTrailing(tc.trailing)
 			req.Side = tc.side
+			batch, err := BatchCreateOrdersToProto([]models.CreateOrderRequest{req}, nil, ptr("batch-1"), 6, 6)
+			if err != nil {
+				t.Fatalf("batch create refused the item before sending: %v", err)
+			}
+			if sent := batch.GetItems()[0].GetAttachedRisk().GetTrailingStop(); sent == nil {
+				t.Fatalf("batch create sent %v", batch.GetItems()[0])
+			}
 			for path, encode := range map[string]func() error{
 				createPath: func() error { _, err := CreateOrderToProto(req, 6, 6); return err },
-				batchPath: func() error {
-					_, err := BatchCreateOrdersToProto([]models.CreateOrderRequest{req}, nil, ptr("batch-1"), 6, 6)
-					return err
-				},
 			} {
 				err := encode()
 				var validationErr *errors.ValidationError

@@ -119,6 +119,17 @@ func signedGet(ctx context.Context, httpClient *http.Client, creds *auth.Credent
 		return nil, redact.URLError(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		// A redirect the client handed back unfollowed: one with no Location
+		// to follow, or a status net/http never follows. A signed request is
+		// never redirected, and asking again gets the same redirect, so it is
+		// the refused redirect it is. Nothing in its body is read, and its
+		// Location is never quoted.
+		return nil, &sdkerrors.RedirectRefusedError{
+			StatusCode: resp.StatusCode,
+			RetryAfter: wire.RetryAfterHeaderSeconds(resp.Header),
+		}
+	}
 	// A failed answer's status and delay are fixed from its headers before
 	// its body is read: every error on it carries them, a body cut short,
 	// too long or past its deadline included.
@@ -158,8 +169,6 @@ func readSignedAnswer(resp *http.Response, label, rawURL string, maxBytes int) (
 		authErr.Msg += " [" + endpoint + "]"
 		return nil, authErr
 	}
-	// A redirect is never followed, so one that reaches here, with nothing
-	// to follow, is a failed answer too.
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		msg := fmt.Sprintf("%s: HTTP %d", label, resp.StatusCode)
 		// Keep the server's reason, such as "unsupported channel".
