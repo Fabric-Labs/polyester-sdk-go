@@ -271,6 +271,17 @@ func TestTriggerLabelsAreRefusedAtTheirFieldBeforeTheSubAccountAndTheMarket(t *t
 		create("sell base fee on an unknown market", func(c *triggerCreate) {
 			c.opts.FeeAsset, c.symbol = str("base"), "DOGE-USDT"
 		}, unknownCode, unknownMsg),
+		// A quantity the strict decimal parse refuses needs no pair, nor does
+		// one finer than the finest quantity scale, 18 places.
+		create("malformed qty and a later fee label on an unknown market", func(c *triggerCreate) {
+			c.qty, c.opts.FeeAsset, c.symbol = models.QtyFromDecimal("-1"), str("card"), "DOGE-USDT"
+		}, qtyCode, "qty must be a valid decimal string"),
+		create("qty of 19 decimal places on an unknown market", func(c *triggerCreate) {
+			c.qty, c.symbol = models.QtyFromDecimal("0.0000000000000000001"), "DOGE-USDT"
+		}, orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, "qty supports at most 18 decimal places: 0.0000000000000000001"),
+		oco("malformed qty and a later STP label on an unknown market", func(in *models.CreateOcoInput, _ **string) {
+			in.Qty, in.SelfTradePreventionMode, in.Symbol = models.QtyFromDecimal("abc"), str("none"), "DOGE-USDT"
+		}, qtyCode, "qty must be a valid decimal string"),
 		create("qty finer than a scale on an unknown market", func(c *triggerCreate) {
 			c.qty, c.symbol = models.QtyFromDecimal("0.0000000001"), "DOGE-USDT"
 		}, unknownCode, unknownMsg),

@@ -224,8 +224,9 @@ func createTriggerShape(kind, side string, opts CreateTriggerOptions) error {
 // pair, in the API's order. These are everything but the quantity's scale:
 // the trigger type, the options its strategy takes, a TWAP's or POV's shape,
 // then the trigger's fields in order, each label at its field (a quantity
-// that is not positive, the client trigger ID, a stop's trigger price, a
-// trailing stop's distance and cap among them). A mistake only the API's
+// that is not positive, malformed or finer than any scale, the client
+// trigger ID, a stop's trigger price, a trailing stop's distance and cap
+// among them). A mistake only the API's
 // handler refuses is not one: the API refuses it after the pair lookup.
 // Triggers.Create answers it before a sub-account of 0 and a symbol the
 // catalog does not list; the arguments are CreateTriggerToProto's, without
@@ -250,9 +251,16 @@ func createTriggerPrelude(triggerType string, triggerPrice *models.PriceInput, s
 	return createTriggerShape(kind, side, opts)
 }
 
+// finestQtyScale is the finest scale a pair's quantity takes, 18 decimal
+// places: a decimal finer than it is finer than any pair's scale.
+const finestQtyScale = 18
+
 // triggerQtyScaled is a trigger's or an OCO's quantity at quantityScale, as
-// orderQtyScaled resolves it. With pairFree, no pair is resolved: only a
-// quantity that is not positive is refused, which needs no scale.
+// orderQtyScaled resolves it. With pairFree, no pair is resolved: only what
+// needs no scale is refused, as orderQtyScaled refuses it. That is a decimal
+// the strict parse refuses, one finer than finestQtyScale
+// (ERROR_CODE_QTY_STEP_SIZE), and a quantity that is not positive. A decimal
+// finer than the pair's scale, or out of its range, waits for the pair.
 func triggerQtyScaled(qty models.QtyInput, quantityScale int, pairFree bool, symbol string, symbolID *uint32) (int64, error) {
 	if !pairFree {
 		return orderQtyScaled(qty, quantityScale, "qty", symbol, symbolID)
@@ -262,7 +270,11 @@ func triggerQtyScaled(qty models.QtyInput, quantityScale int, pairFree bool, sym
 		return 0, notPositive
 	}
 	if dec, ok := qty.Decimal(); ok {
-		if _, err := ParseQtyScaled(dec, MaxProtocolScale, "qty"); stderrors.Is(err, refusalfault.ErrNotPositive) {
+		scaled, err := decimalToScaledBig(dec, finestQtyScale, "qty")
+		if err != nil {
+			return 0, codedTooPrecise(err, orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE)
+		}
+		if scaled.Sign() <= 0 {
 			return 0, notPositive
 		}
 	}
@@ -1019,7 +1031,8 @@ func ocoSTPMode(mode *string) (orderv1.SelfTradePreventionMode, error) {
 // answers before it authorizes the sub-account and looks up the pair, or
 // nil: CreateOcoToProto's refusal of each mistake that needs no pair, in the
 // API's order. These are everything but the quantity's scale: the OCO's
-// side, a quantity that is not positive, its STP mode, its client list ID,
+// side, a quantity that is not positive, malformed or finer than any scale,
+// its STP mode, its client list ID,
 // then each leg's trigger price, child and trigger price source. A mistake
 // only the API's handler refuses is not one: the API refuses it after the
 // pair lookup. Triggers.CreateOco answers it before a sub-account of 0 and a
