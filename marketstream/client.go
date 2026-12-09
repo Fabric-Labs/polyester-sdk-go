@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/useragent"
 )
@@ -1067,18 +1067,13 @@ func levelsOf(levels []levelMsg, scale int, symbol string, symbolID uint32) []Le
 
 // reconnectWait is how long the client waits before its next connection:
 // the backoff's delay, or longer when the answer behind err asked for more
-// with Retry-After (errors.RetryAfter). A server's Retry-After is never
-// shortened; the backoff's 30-second ceiling applies to the backoff alone.
+// with Retry-After (errors.RetryAfter), up to 24 hours, as every Retry-After
+// the SDK reads is bounded. The backoff's 30-second ceiling applies to the
+// backoff alone. Close codes keep the backoff's delay: the market-data
+// server sheds no connection with 1013 (try again later); one over its
+// limits is refused at the upgrade, with an HTTP status.
 func reconnectWait(backoff time.Duration, err error) time.Duration {
-	seconds := sdkerrors.RetryAfter(err)
-	if seconds == nil {
-		return backoff
-	}
-	asked := time.Duration(math.MaxInt64)
-	if *seconds < float64(math.MaxInt64)/float64(time.Second) {
-		asked = time.Duration(*seconds * float64(time.Second))
-	}
-	return max(backoff, asked)
+	return retrywait.AtLeast(backoff, sdkerrors.RetryAfter(err))
 }
 
 // backoff spaces reconnects: a delay drawn from the upper half of a cap that

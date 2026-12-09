@@ -2,7 +2,6 @@ package marketstream
 
 import (
 	"errors"
-	"math"
 	"net/http"
 	"testing"
 	"time"
@@ -88,10 +87,30 @@ func TestReconnectWaitIsTheLongerOfBackoffAndRetryAfter(t *testing.T) {
 		{"backoff over a shorter Retry-After", 800 * ms, answer(0.4), 800 * ms},
 		{"Retry-After 30 s", 900 * ms, answer(30), 30 * time.Second},
 		{"Retry-After past the backoff's ceiling", 30 * time.Second, answer(45), 45 * time.Second},
-		{"an absurd Retry-After", 300 * ms, answer(1e300), time.Duration(math.MaxInt64)},
+		{"a two-day Retry-After is capped at 24 h", 300 * ms, answer(2 * 24 * 3600), 24 * time.Hour},
+		{"an absurd Retry-After is capped at 24 h", 300 * ms, answer(1e300), 24 * time.Hour},
 	} {
 		if got := reconnectWait(tc.backoff, tc.err); got != tc.want {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// The wait a refused upgrade's Retry-After sets is the one Disconnected
+// reports and the client then waits: as long as asked, up to 24 hours, the
+// cap every Retry-After the SDK reads has. Nothing here waits it out.
+func TestARefusedUpgradeWaitsItsRetryAfterUpTo24Hours(t *testing.T) {
+	for _, tc := range []struct {
+		retryAfter string
+		want       time.Duration
+	}{
+		{"172800", 24 * time.Hour},
+		{"30", 30 * time.Second},
+	} {
+		_, c, refused, _ := refusedAfterLoss(t, tc.retryAfter)
+		if refused.Delay != tc.want {
+			t.Errorf("Retry-After %s s: waits %v, want %v", tc.retryAfter, refused.Delay, tc.want)
+		}
+		c.Close()
 	}
 }

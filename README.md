@@ -3219,8 +3219,10 @@ never followed. An `*http.Transport`, or no `Transport` (which means
 goes back to its pool or comes from it; any other `RoundTripper` is used as
 it is, and its pooling is yours. An upgrade the server
 refuses ends the attempt with a `*errors.RealtimeError` carrying its HTTP
-status, and the next connection waits at least the answer's `Retry-After`.
-A server message longer than 4 MiB ends the connection. Compression is not
+status, and the next connection waits at least the answer's `Retry-After`,
+up to 24 hours. A server over its connection limits refuses the upgrade
+(HTTP 429); it closes no connection with 1013 (try again later). A server
+message longer than 4 MiB ends the connection. Compression is not
 negotiated.
 
 ```go
