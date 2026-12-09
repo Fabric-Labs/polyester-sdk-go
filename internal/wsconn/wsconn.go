@@ -114,6 +114,9 @@ type Conn struct {
 	raw *ownedConn
 	// closing is set once a close frame is on its way (closeWithin).
 	closing atomic.Bool
+	// writeLock is held by each WriteMessage and by a close, which so knows
+	// that the first write on raw once it starts is its own frame.
+	writeLock chan struct{}
 
 	mu            sync.Mutex
 	readDeadline  time.Time
@@ -219,11 +222,16 @@ func readError(err error) error {
 	return err
 }
 
-// WriteMessage writes one text or binary message.
+// WriteMessage writes one text or binary message. It waits for a write or
+// a close in progress, up to the write deadline.
 func (c *Conn) WriteMessage(messageType int, data []byte) error {
 	c.mu.Lock()
 	deadline := c.writeDeadline
 	c.mu.Unlock()
+	if !c.lockWrites(deadline) {
+		return timeoutError{op: "write"}
+	}
+	defer c.unlockWrites()
 	ctx := context.Background()
 	if !deadline.IsZero() {
 		if !time.Now().Before(deadline) {
@@ -246,14 +254,26 @@ func (c *Conn) WriteMessage(messageType int, data []byte) error {
 // RoundTripper dialed (not an *http.Transport) cannot tell when its frame is
 // written: it closes once the peer answers, or at deadline.
 //
-// The frame is the first write once the close starts. A pong written to
-// the peer at that instant is taken for it: the connection is then cut
-// without its close frame, as a dropped one would be.
+// The close waits for a WriteMessage in progress (up to deadline), and later
+// ones wait for it, then fail on the closed connection: the frame is the
+// first write once the close starts, after the messages written before it.
+// Only a pong the connection answers a ping with at that instant can be
+// taken for it: the connection is then cut without its close frame, as a
+// dropped one would be.
 func (c *Conn) WriteClose(code int, text string, deadline time.Time) error {
 	return c.closeWithin(code, text, time.Until(deadline))
 }
 
 func (c *Conn) closeWithin(code int, text string, grace time.Duration) error {
+	timer := time.NewTimer(grace)
+	defer timer.Stop()
+	select {
+	case c.writeLock <- struct{}{}:
+		defer c.unlockWrites()
+	case <-timer.C:
+		c.cut()
+		return timeoutError{op: "close"}
+	}
 	var written <-chan struct{}
 	if c.raw != nil {
 		written = c.raw.awaitWrite()
@@ -265,8 +285,6 @@ func (c *Conn) closeWithin(code int, text string, grace time.Duration) error {
 		defer close(finished)
 		done <- c.ws.Close(websocket.StatusCode(code), text)
 	}()
-	timer := time.NewTimer(grace)
-	defer timer.Stop()
 	var err error
 	select {
 	case err = <-done:
@@ -281,6 +299,30 @@ func (c *Conn) closeWithin(code int, text string, grace time.Duration) error {
 		<-finished
 	}
 	return err
+}
+
+// lockWrites takes the write lock, waiting until deadline at the latest
+// (the zero time: without limit); false when the deadline passed first.
+func (c *Conn) lockWrites(deadline time.Time) bool {
+	if deadline.IsZero() {
+		c.writeLock <- struct{}{}
+		return true
+	}
+	timer := time.NewTimer(time.Until(deadline))
+	defer timer.Stop()
+	select {
+	case c.writeLock <- struct{}{}:
+		return true
+	case <-timer.C:
+		return false
+	}
+}
+
+func (c *Conn) unlockWrites() { <-c.writeLock }
+
+// newConn is the Conn of ws, owning raw when it is not nil.
+func newConn(ws *websocket.Conn, raw *ownedConn) *Conn {
+	return &Conn{ws: ws, raw: raw, writeLock: make(chan struct{}, 1)}
 }
 
 // Close closes the connection at once, sending no close frame. Reads and
@@ -425,7 +467,7 @@ func Dial(ctx context.Context, rawURL string, opts DialOptions) (*Conn, *http.Re
 		// no answer to report.
 		return nil, nil, err
 	}
-	return &Conn{ws: ws, raw: raw}, resp, nil
+	return newConn(ws, raw), resp, nil
 }
 
 // dialTransport is the transport of one dial whose connection slot keeps:
@@ -447,6 +489,9 @@ func dialTransport(base http.RoundTripper, own bool, proxy func(*http.Request) (
 		return nil
 	}
 	dial := transport.DialContext
+	if legacy := transport.Dial; dial == nil && legacy != nil { //nolint:staticcheck // a caller's Transport may set only the deprecated Dial
+		dial = func(_ context.Context, network, addr string) (net.Conn, error) { return legacy(network, addr) }
+	}
 	if dial == nil {
 		dial = netDial
 	}
@@ -494,7 +539,7 @@ func (u Upgrader) Upgrade(w http.ResponseWriter, r *http.Request, responseHeader
 	if err != nil {
 		return nil, err
 	}
-	return &Conn{ws: ws, raw: captured.conn}, nil
+	return newConn(ws, captured.conn), nil
 }
 
 // hijackCapture is a ResponseWriter that keeps the connection it hands over.

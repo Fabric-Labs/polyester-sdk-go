@@ -11,6 +11,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -481,3 +482,69 @@ func TestDialUsesAnyOtherRoundTripperAsItIs(t *testing.T) {
 type roundTripperFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// A message written while WriteClose runs is never taken for its close
+// frame: writes wait for the close, and the peer reads the close code every
+// time, after whatever messages came before it.
+func TestWriteCloseIsNotCutShortByConcurrentWrites(t *testing.T) {
+	for run := range 50 {
+		peerSaw := make(chan error, 1)
+		url := serve(t, Upgrader{}, func(conn *Conn) {
+			for {
+				if _, _, err := conn.ReadMessage(); err != nil {
+					peerSaw <- err
+					return
+				}
+			}
+		})
+		conn := dial(t, url, DialOptions{})
+		go func() { _, _, _ = conn.ReadMessage() }()
+		stop := make(chan struct{})
+		var writers sync.WaitGroup
+		for range 4 {
+			writers.Add(1)
+			go func() {
+				defer writers.Done()
+				payload := make([]byte, 64)
+				for {
+					select {
+					case <-stop:
+						return
+					default:
+					}
+					if conn.WriteMessage(BinaryMessage, payload) != nil {
+						return
+					}
+				}
+			}()
+		}
+		time.Sleep(5 * time.Millisecond)
+		_ = conn.WriteClose(CloseNormalClosure, "", time.Now().Add(5*time.Second))
+		close(stop)
+		writers.Wait()
+		select {
+		case err := <-peerSaw:
+			if !IsCloseError(err, CloseNormalClosure) {
+				t.Fatalf("run %d: peer read %v, want close 1000", run, err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("run %d: peer saw nothing", run)
+		}
+	}
+}
+
+// A caller's Transport that sets only the deprecated Dial still dials with
+// it, and the Conn owns the connection.
+func TestDialUsesTheDeprecatedDialOfACallersTransport(t *testing.T) {
+	url := serve(t, Upgrader{}, func(conn *Conn) { _, _, _ = conn.ReadMessage() })
+	var dials atomic.Int64
+	transport := &http.Transport{}
+	transport.Dial = func(network, addr string) (net.Conn, error) { //nolint:staticcheck // the deprecated field is the point
+		dials.Add(1)
+		return net.Dial(network, addr)
+	}
+	conn := dial(t, url, DialOptions{HTTPClient: &http.Client{Transport: transport}})
+	if got := dials.Load(); got != 1 || conn.raw == nil {
+		t.Fatalf("the caller's Dial ran %d times, owned %v: want once, owned", got, conn.raw != nil)
+	}
+}
