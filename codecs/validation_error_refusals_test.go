@@ -669,6 +669,14 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 			code: validationError, msg: zeroTriggerID, path: "trigger_id", rule: "fixed64.gt"},
 		{name: "trigger create symbol_id 0 and side label", got: encode(CreateTriggerToProto(0, "BTC-USDT", "stop_loss", refPrice("60000"), "hold", models.QtyFromDecimal("0.001"), "market", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{})),
 			code: validationError, msg: "triggers.create requires a resolved non-zero symbol_id", path: "trigger.symbol_id", rule: "uint32.gt"},
+		// The trigger type picks the strategy, the trigger's oneof, which
+		// the API checks before its fields.
+		{name: "trigger create symbol_id 0 and type label", got: encode(CreateTriggerToProto(0, "BTC-USDT", "iceberg", refPrice("60000"), "sell", models.QtyFromDecimal("0.001"), "market", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{})),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, msg: "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov"},
+		// An option or label no field carries is checked before the
+		// trigger's fields too.
+		{name: "trigger create symbol_id 0 and a trailing stop's time in force", got: encode(CreateTriggerToProto(0, "BTC-USDT", "trailing_stop", nil, "sell", models.QtyFromDecimal("0.001"), "", nil, "", "gtc", nil, nil, false, 8, CreateTriggerOptions{TrailingDistanceBps: refI32(100)})),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, msg: "tif=gtc applies only to limit children; a market child or trailing_stop executes IOC"},
 		{name: "trigger create twap duration and symbol_id 0", got: encode(CreateTriggerToProto(0, "BTC-USDT", "twap", nil, "buy", models.QtyFromDecimal("0.001"), "market", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{TwapDurationMs: refI64(999), TwapSliceIntervalMs: refI64(100)})),
 			code: orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID, msg: "twap_duration_ms 999 is outside 1000..9223372036854775807"},
 		{name: "oco symbol_id 0 and side label", got: encode(CreateOcoToProto(0, models.CreateOcoInput{Symbol: "BTC-USDT", Side: "hold", Qty: models.QtyFromDecimal("0.001")}, nil, 8)),

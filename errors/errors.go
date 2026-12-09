@@ -1057,15 +1057,28 @@ func (e *StopAllTradingIncompleteError) Is(target error) bool { return target ==
 // QueueOverflowError indicates a realtime subscription discarded work because the
 // consumer lagged behind the publication rate. Subscriptions fail instead of
 // silently dropping updates.
-type QueueOverflowError struct{ Msg string }
+type QueueOverflowError struct {
+	Msg string
+	// Err is the failure the subscription was waiting to recover from when
+	// its buffer filled, nil for none: a snapshot refresh's refusal whose
+	// Retry-After it was waiting for, say. errors.As and errors.Is reach it,
+	// but the overflow itself is never retryable: recreate the subscription;
+	// RetryAfter and AnswerStatus report the refusal it waited on.
+	Err error
+}
 
 func (e *QueueOverflowError) Error() string {
-	if e.Msg != "" {
-		return e.Msg
+	msg := e.Msg
+	if msg == "" {
+		msg = "realtime subscription queue full; consumer too slow"
 	}
-	return "realtime subscription queue full; consumer too slow"
+	if e.Err != nil {
+		return msg + ": " + e.Err.Error()
+	}
+	return msg
 }
 func (e *QueueOverflowError) Is(target error) bool { return target == ErrPolyester }
+func (e *QueueOverflowError) Unwrap() error        { return e.Err }
 
 // IsRetryable reports whether the server decided the call changed nothing
 // and the same request may succeed if sent again, after RetryAfter when the
@@ -1088,9 +1101,11 @@ func (e *QueueOverflowError) Is(target error) bool { return target == ErrPolyest
 // the mutation back, or send the same request or idempotency key again; a
 // safe read may retry it on its own. A client order ID enables lookup, not
 // exact replay. A *CatalogHydrationError is never retryable, whatever the
-// catalog load failed with: create a new client.
+// catalog load failed with: create a new client. For a *QueueOverflowError,
+// whatever it wraps, the overflow itself is never retryable: recreate the
+// subscription; RetryAfter and AnswerStatus report the refusal it waited on.
 func IsRetryable(err error) bool {
-	if isCatalogHydrationFailure(err) {
+	if isCatalogHydrationFailure(err) || isQueueOverflow(err) {
 		return false
 	}
 	var transportErr *TransportError
@@ -1179,6 +1194,13 @@ func MutationOutcomeUnknown(err error) bool {
 func isCatalogHydrationFailure(err error) bool {
 	var hydrationErr *CatalogHydrationError
 	return errors.As(err, &hydrationErr)
+}
+
+// isQueueOverflow reports whether err is or wraps a *QueueOverflowError,
+// whose subscription is disposed whatever refusal it waited on.
+func isQueueOverflow(err error) bool {
+	var overflow *QueueOverflowError
+	return errors.As(err, &overflow)
 }
 
 // isOutcomeUnknownCode recognises a mutation outcome by its code suffix,

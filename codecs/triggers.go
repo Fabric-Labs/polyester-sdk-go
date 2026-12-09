@@ -103,13 +103,18 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	if err != nil {
 		return nil, err
 	}
-	req, err := createTriggerToProto(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, quantityScale, opts)
 	// The API refuses a symbol ID of 0 with its schema, field 1 of the
-	// trigger, before every other mistake but a TWAP's or POV's shape,
-	// which it checks first.
-	if symbolID == 0 && !isCreateShapeRefusal(triggerType, err) {
+	// trigger, before every other mistake but what it checks before the
+	// trigger's fields: a TWAP's or POV's shape, which it checks first, an
+	// unknown trigger type (no strategy, the trigger's oneof), and an option
+	// or label no field carries.
+	if symbolID == 0 {
+		if err := createTriggerPrelude(triggerType, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts); err != nil {
+			return nil, err
+		}
 		return nil, schemaError("triggers.create requires a resolved non-zero symbol_id", "trigger.symbol_id", "uint32.gt")
 	}
+	req, err := createTriggerToProto(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, quantityScale, opts)
 	// Its handler checks the sub-account after the schema.
 	if err := subaccountInPlace(err, zero); err != nil {
 		return nil, err
@@ -118,41 +123,194 @@ func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	return req, nil
 }
 
-// createShapeCodes are the codes of the shape the API checks of a TWAP and a
-// POV before their schema: a TWAP's duration and slice interval, a POV's
-// side, fee asset and self-trade prevention mode.
-var createShapeCodes = map[string][]orderv1.ErrorCode{
-	"twap": {orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID, orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID},
-	"pov": {
-		orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED,
-		orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_INVALID, orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE,
-	},
+// triggerLabels are a trigger create's labels, each read as the API's schema
+// checks the field it sends: a label that names no value of the contract's
+// enum is refused with its own code, at that field's place.
+type triggerLabels struct {
+	side    orderv1.Side
+	sideErr error
+	fee     orderv1.FeeAsset
+	feeErr  error
+	stp     orderv1.SelfTradePreventionMode
+	stpErr  error
+	// orderTypeErr refuses an order type that is neither limit nor market;
+	// childTIFErr a stop's or take-profit's time in force its child cannot
+	// take.
+	orderTypeErr, childTIFErr error
+	source                    orderv1.TriggerPriceSource
+	sourceErr                 error
 }
 
-// isCreateShapeRefusal reports whether err refuses the shape the API checks
-// of a trigger of type triggerType before its schema.
-func isCreateShapeRefusal(triggerType string, err error) bool {
-	var validation *errors.ValidationError
-	if !stderrors.As(err, &validation) {
-		return false
+// readTriggerLabels reads a trigger create's labels: none needs the pair.
+func readTriggerLabels(side, orderType, triggerPriceSource, tif string, opts CreateTriggerOptions) triggerLabels {
+	var labels triggerLabels
+	var ok bool
+	if labels.side, ok = orderSideToProto[strings.ToLower(side)]; !ok {
+		labels.sideErr = refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
 	}
-	for _, code := range createShapeCodes[strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))] {
-		if validation.Code == code.String() {
-			return true
+	if opts.FeeAsset != nil {
+		if labels.fee, ok = triggerFeeAssetToProto[strings.ToLower(*opts.FeeAsset)]; !ok {
+			labels.feeErr = refusal(orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_INVALID, "fee_asset must be quote or base")
 		}
 	}
-	return false
+	if opts.SelfTradePreventionMode != nil {
+		if labels.stp, ok = selfTradePreventionModeToProto[strings.ToLower(*opts.SelfTradePreventionMode)]; !ok {
+			labels.stpErr = refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement")
+		}
+	}
+	orderType, tif = strings.ToLower(orderType), strings.ToLower(tif)
+	if orderType != "" && orderType != "market" && orderType != "limit" {
+		labels.orderTypeErr = refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, "order_type must be limit or market")
+	}
+	// A market child executes IOC: another time in force is refused, never
+	// sent as IOC.
+	switch {
+	case tif != "" && tif != "gtc" && tif != "ioc" && tif != "fok":
+		labels.childTIFErr = refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif must be gtc, ioc or fok")
+	case orderType == "market" && tif != "" && tif != "ioc":
+		labels.childTIFErr = refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif="+tif+" applies only to limit children; a market child or trailing_stop executes IOC")
+	}
+	labels.source, labels.sourceErr = triggerPriceSourceToProto(triggerPriceSource, "trigger_price_source")
+	return labels
 }
 
-func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
-	typeKey := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
-	if _, ok := triggerTypeToProto[typeKey]; !ok {
-		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov")
+// firstError is the first of errs that is not nil.
+func firstError(errs ...error) error {
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
 	}
-	if err := validateTriggerOptionApplicability(typeKey, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts); err != nil {
+	return nil
+}
+
+// createTriggerShape is the refusal of the shape the API checks of a TWAP
+// and a POV before their schema, nil when it holds: a TWAP's duration, then
+// its slice interval; a POV's side, fee asset and STP mode.
+func createTriggerShape(kind, side string, opts CreateTriggerOptions) error {
+	switch kind {
+	case "twap":
+		duration, err := requiredInRange(opts.TwapDurationMs, "twap_duration_ms", "twap", TwapDurationMsMin, TwapDurationMsMax)
+		if err != nil {
+			return coded(err, orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID)
+		}
+		interval, err := requiredInRange(opts.TwapSliceIntervalMs, "twap_slice_interval_ms", "twap", TwapSliceIntervalMsMin, TwapSliceIntervalMsMax)
+		if err != nil {
+			return coded(err, orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID)
+		}
+		// The contract's twap_trigger.window rule.
+		if interval > duration {
+			return &errors.ValidationError{Msg: "twap_slice_interval_ms must not exceed twap_duration_ms", Code: orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID.String()}
+		}
+	case "pov":
+		labels := readTriggerLabels(side, "", "", "", opts)
+		if labels.sideErr != nil {
+			return labels.sideErr
+		}
+		if labels.feeErr != nil {
+			return labels.feeErr
+		}
+		if labels.fee == orderv1.FeeAsset_BASE && labels.side == orderv1.Side_SELL {
+			return feeAssetNotAllowed("fee_asset=base is only valid for buy triggers; a sell pays its fee in quote")
+		}
+		return labels.stpErr
+	}
+	return nil
+}
+
+// CreateTriggerRefusalBeforeLookup is the refusal of a trigger create that
+// the API answers before it authorizes the sub-account and looks up the
+// pair, or nil: CreateTriggerToProto's refusal of each mistake that needs no
+// pair, in the API's order. These are everything but the quantity's scale:
+// the trigger type, the options its strategy takes, a TWAP's or POV's shape,
+// then the trigger's fields in order, each label at its field (a quantity
+// that is not positive, malformed or finer than any scale, the client
+// trigger ID, a stop's trigger price, a trailing stop's distance and cap
+// among them). A mistake only the API's
+// handler refuses is not one: the API refuses it after the pair lookup.
+// Triggers.Create answers it before a sub-account of 0 and a symbol the
+// catalog does not list; the arguments are CreateTriggerToProto's, without
+// the pair, the sub-account and the scale.
+func CreateTriggerRefusalBeforeLookup(symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, clientTriggerID *string, postOnly bool, opts CreateTriggerOptions) error {
+	var held handlerHold
+	_, err := encodeCreateTrigger(0, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, 0, true, opts, &held)
+	return err
+}
+
+// createTriggerPrelude is the refusal of what the API checks before a
+// trigger's fields, or nil: its trigger type (the strategy, the trigger's
+// oneof), the options its strategy takes, then a TWAP's or POV's shape.
+func createTriggerPrelude(triggerType string, triggerPrice *models.PriceInput, side, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, postOnly bool, opts CreateTriggerOptions) error {
+	kind := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
+	if _, ok := triggerTypeToProto[kind]; !ok {
+		return triggerTypeRefusal()
+	}
+	if err := validateTriggerOptionApplicability(kind, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts); err != nil {
+		return err
+	}
+	return createTriggerShape(kind, side, opts)
+}
+
+// finestQtyScale is the finest scale a pair's quantity takes, 18 decimal
+// places: a decimal finer than it is finer than any pair's scale.
+const finestQtyScale = 18
+
+// triggerQtyScaled is a trigger's or an OCO's quantity at quantityScale, as
+// orderQtyScaled resolves it. With pairFree, no pair is resolved: only what
+// needs no scale is refused, as orderQtyScaled refuses it. That is a decimal
+// the strict parse refuses, one finer than finestQtyScale
+// (ERROR_CODE_QTY_STEP_SIZE), and a quantity that is not positive. A decimal
+// finer than the pair's scale, or out of its range, waits for the pair.
+func triggerQtyScaled(qty models.QtyInput, quantityScale int, pairFree bool, symbol string, symbolID *uint32) (int64, error) {
+	if !pairFree {
+		return orderQtyScaled(qty, quantityScale, "qty", symbol, symbolID)
+	}
+	notPositive := refusalfault.New("qty must be positive", refusalfault.ErrNotPositive)
+	if scaled, ok := qty.ScaledValue(); ok && scaled.Scaled() <= 0 {
+		return 0, notPositive
+	}
+	if dec, ok := qty.Decimal(); ok {
+		scaled, err := decimalToScaledBig(dec, finestQtyScale, "qty")
+		if err != nil {
+			return 0, codedTooPrecise(err, orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE)
+		}
+		if scaled.Sign() <= 0 {
+			return 0, notPositive
+		}
+	}
+	return 0, nil
+}
+
+// triggerTypeRefusal refuses a trigger type the contract does not define.
+func triggerTypeRefusal() error {
+	return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov")
+}
+
+// createTriggerToProto encodes a trigger create, refused for its first
+// mistake in the API's order: its trigger type (the intent's strategy, its
+// oneof), a TWAP's or POV's shape, then the intent's fields in order, each
+// label at its field; a mistake only the API's handler refuses answers after
+// them.
+func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
+	var held handlerHold
+	req, err := encodeCreateTrigger(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, clientTriggerID, postOnly, quantityScale, false, opts, &held)
+	if err = held.settle(err); err != nil {
 		return nil, err
 	}
-	qtyScaled, err := orderQtyScaled(qty, quantityScale, "qty", symbol, &symbolID)
+	return req, nil
+}
+
+// encodeCreateTrigger is createTriggerToProto's encoding, with handler
+// refusals held in held. With pairFree no pair is resolved, and the
+// quantity's scale is not checked (see triggerQtyScaled).
+func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, clientTriggerID *string, postOnly bool, quantityScale int, pairFree bool, opts CreateTriggerOptions, held *handlerHold) (*triggersv1.CreateTriggerRequest, error) {
+	if err := createTriggerPrelude(triggerType, triggerPrice, side, orderType, limitPrice, triggerPriceSource, tif, postOnly, opts); err != nil {
+		return nil, err
+	}
+	typeKey := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
+	labels := readTriggerLabels(side, orderType, triggerPriceSource, tif, opts)
+	// Field 2, qty_scaled.
+	qtyScaled, err := triggerQtyScaled(qty, quantityScale, pairFree, symbol, &symbolID)
 	if err != nil {
 		return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID)
 	}
@@ -160,7 +318,27 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		SymbolId:  symbolID,
 		QtyScaled: qtyScaled,
 	}
-	// Nil asks the SDK for an ID; an explicit one, even empty, is checked.
+	// Field 3, fee_asset.
+	if labels.feeErr != nil {
+		return nil, labels.feeErr
+	}
+	if opts.FeeAsset != nil {
+		// The contract's fee-asset rule for every trigger strategy: a sell
+		// pays its fee in quote. A buy may pay in base only on a pair that
+		// allows it, which the server checks. A POV's was checked with its
+		// shape; any other trigger's is the handler's.
+		if labels.sideErr == nil && labels.fee == orderv1.FeeAsset_BASE && labels.side == orderv1.Side_SELL {
+			held.keep(handlerCheck(feeAssetNotAllowed("fee_asset=base is only valid for buy triggers; a sell pays its fee in quote")))
+		}
+		intent.FeeAsset = labels.fee
+	}
+	// Field 4, self_trade_prevention_mode.
+	if labels.stpErr != nil {
+		return nil, labels.stpErr
+	}
+	intent.SelfTradePreventionMode = labels.stp
+	// Field 5, client_trigger_id. Nil asks the SDK for an ID; an explicit
+	// one, even empty, is checked.
 	if clientTriggerID != nil {
 		if err := checkClientTriggerID(*clientTriggerID); err != nil {
 			return nil, err
@@ -169,41 +347,11 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 	} else {
 		intent.ClientTriggerId = newTriggerRequestID()
 	}
-	if opts.FeeAsset != nil {
-		asset, ok := triggerFeeAssetToProto[strings.ToLower(*opts.FeeAsset)]
-		if !ok {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_INVALID, "fee_asset must be quote or base")
-		}
-		// The contract's fee-asset rule for every trigger strategy: a sell
-		// pays its fee in quote. A buy may pay in base only on a pair that
-		// allows it, which the server checks.
-		if sideEnum, ok := orderSideToProto[strings.ToLower(side)]; ok && asset == orderv1.FeeAsset_BASE && sideEnum == orderv1.Side_SELL {
-			refused := feeAssetNotAllowed("fee_asset=base is only valid for buy triggers; a sell pays its fee in quote")
-			// The API checks a POV's fee asset with its shape, before the
-			// schema; any other trigger's in its handler.
-			if typeKey != "pov" {
-				refused = handlerCheck(refused)
-			}
-			return nil, refused
-		}
-		intent.FeeAsset = asset
-	}
-	if opts.SelfTradePreventionMode != nil {
-		mode, ok := selfTradePreventionModeToProto[strings.ToLower(*opts.SelfTradePreventionMode)]
-		if !ok {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement")
-		}
-		intent.SelfTradePreventionMode = mode
-	}
 
 	switch typeKey {
 	case "stop_loss", "take_profit":
-		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
-		if !ok {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
-		}
-		// The contract's trigger_price_ticks is above 0: a missing trigger
-		// price is refused as an explicit 0 is, with the code the API answers.
+		// Field 1, trigger_price_ticks, above 0: a missing trigger price is
+		// refused as an explicit 0 is, with the code the API answers.
 		var price models.PriceInput
 		if triggerPrice != nil {
 			price = *triggerPrice
@@ -212,19 +360,28 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		if err != nil {
 			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
 		}
-		child, err := conditionalChildToProto(orderType, tif, limitPrice, symbol, postOnly, sideEnum, opts.MaxSlippageTicks, opts.MaxSlippageBps)
-		if err != nil {
+		// Field 2, side.
+		if labels.sideErr != nil {
+			return nil, labels.sideErr
+		}
+		// Field 3, the child: its order type and time in force, then its
+		// execution.
+		if err := firstError(labels.orderTypeErr, labels.childTIFErr); err != nil {
 			return nil, err
 		}
-		source, err := triggerPriceSourceToProto(triggerPriceSource, "trigger_price_source")
-		if err != nil {
+		child, err := conditionalChildToProto(orderType, tif, limitPrice, symbol, postOnly, labels.side, opts.MaxSlippageTicks, opts.MaxSlippageBps)
+		if err != nil && !held.keep(err) {
 			return nil, err
+		}
+		// Field 4, trigger_price_source.
+		if labels.sourceErr != nil {
+			return nil, labels.sourceErr
 		}
 		cond := &triggersv1.ConditionalTrigger{
 			TriggerPriceTicks:  triggerTicks,
-			Side:               sideEnum,
+			Side:               labels.side,
 			Child:              child,
-			TriggerPriceSource: source,
+			TriggerPriceSource: labels.source,
 		}
 		if typeKey == "stop_loss" {
 			intent.Strategy = &triggersv1.TriggerIntent_StopLoss{StopLoss: cond}
@@ -238,41 +395,9 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		// A sell trails the peak and fires on a fall; a buy trails the trough
 		// and fires on a rise, and limit_price is its maximum price: the most
 		// its child pays per unit, which also sizes the reserved funds.
-		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
-		if !ok {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
-		}
-		source, err := triggerPriceSourceToProto(triggerPriceSource, "trigger_price_source")
-		if err != nil {
-			return nil, err
-		}
-		trailing := &triggersv1.TrailingStopTrigger{Side: sideEnum, TriggerPriceSource: source}
-		hasLimitPrice := limitPrice != nil && limitPrice.IsSet()
-		// A buy needs its maximum price, and 0 is none on the wire
-		// (TRIGGER_BUY_REQUIRES_LIMIT). A sell's child is a market order and
-		// takes none (TRAILING_CHILD_NOT_MARKET).
-		const limitPath = "trigger.strategy.trailing_stop.limit_price_ticks"
-		switch {
-		case sideEnum == orderv1.Side_BUY && !hasLimitPrice:
-			return nil, handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "trailing_stop with side=buy requires limit_price, the maximum price the child pays", limitPath, "buy_required"))
-		case sideEnum == orderv1.Side_SELL && hasLimitPrice:
-			return nil, handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", limitPath, "sell_unset"))
-		case hasLimitPrice:
-			ticks, err := orderPriceTicks(*limitPrice, "limit_price", symbol)
-			if err != nil {
-				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
-			}
-			if ticks <= 0 {
-				refused := fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "limit_price must be positive", limitPath, "buy_required")
-				// 0 is no maximum on the wire, which the handler refuses; a
-				// negative one, the schema.
-				if ticks == 0 {
-					return nil, handlerCheck(refused)
-				}
-				return nil, refused
-			}
-			trailing.LimitPriceTicks = ticks
-		}
+		sell := labels.sideErr == nil && labels.side == orderv1.Side_SELL
+		trailing := &triggersv1.TrailingStopTrigger{}
+		// Fields 1 and 2, the trailing distance, a required oneof.
 		switch {
 		case opts.TrailingDistanceTicks != nil:
 			if *opts.TrailingDistanceTicks < TrailingDistanceTicksMin {
@@ -286,22 +411,23 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 			// A SELL 100% away would trigger at a price of zero: it takes at
 			// most 9999 bps. A BUY keeps 10000.
 			maxBps := MaxSlippageBpsLimit
-			if sideEnum == orderv1.Side_SELL {
+			if sell {
 				maxBps = MaxSellingSlippageBps
 			}
 			if err := validateBpsAtMost("trailing_distance_bps", *opts.TrailingDistanceBps, false, maxBps); err != nil {
 				refused := coded(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID)
 				// A sell's 10000, which the schema allows, is refused by
 				// the handler.
-				if *opts.TrailingDistanceBps == MaxSlippageBpsLimit {
-					return nil, handlerCheck(refused)
+				if *opts.TrailingDistanceBps != MaxSlippageBpsLimit {
+					return nil, refused
 				}
-				return nil, refused
+				held.keep(handlerCheck(refused))
 			}
 			trailing.TrailingDistance = &triggersv1.TrailingStopTrigger_TrailingDistanceBps{TrailingDistanceBps: *opts.TrailingDistanceBps}
 		default:
 			return nil, &errors.ValidationError{Msg: "trailing_stop requires trailing_distance_ticks or trailing_distance_bps", Code: orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID.String()}
 		}
+		// Field 3, activation_price_ticks.
 		if opts.ActivationPrice != nil && opts.ActivationPrice.IsSet() {
 			// 0 is "no activation price" on the wire: a given activation
 			// price must be positive.
@@ -311,11 +437,8 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 			}
 			trailing.ActivationPriceTicks = ticks
 		}
-		if trailing.LimitPriceTicks > 0 && trailing.ActivationPriceTicks > trailing.LimitPriceTicks {
-			return nil, handlerCheck(refusal(orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "trailing_stop limit_price must be at least activation_price"))
-		}
-		// A trailing stop takes no 100% cap on either side: 10000 or more is
-		// MAX_SLIPPAGE_INVALID.
+		// Fields 4 and 5, the cap. A trailing stop takes no 100% cap on
+		// either side: 10000 or more is MAX_SLIPPAGE_INVALID.
 		ticks, bps, err := createSlippageCap(opts.MaxSlippageTicks, opts.MaxSlippageBps, MaxSellingSlippageBps)
 		if err != nil {
 			// Above 10000 the schema refuses it, so it is no handler
@@ -323,7 +446,9 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 			if opts.MaxSlippageTicks == nil && opts.MaxSlippageBps != nil && *opts.MaxSlippageBps > MaxSlippageBpsLimit {
 				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, err.Error())
 			}
-			return nil, err
+			if !held.keep(err) {
+				return nil, err
+			}
 		}
 		switch {
 		case ticks != nil:
@@ -331,36 +456,65 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		case bps != nil:
 			trailing.MaxSlippage = &triggersv1.TrailingStopTrigger_MaxSlippageBps{MaxSlippageBps: *bps}
 		}
+		// Field 6, side.
+		if labels.sideErr != nil {
+			return nil, labels.sideErr
+		}
+		trailing.Side = labels.side
+		// Field 7, limit_price_ticks. A buy needs its maximum price, and 0
+		// is none on the wire (TRIGGER_BUY_REQUIRES_LIMIT). A sell's child is
+		// a market order and takes none (TRAILING_CHILD_NOT_MARKET). Both
+		// side rules are the handler's.
+		hasLimitPrice := limitPrice != nil && limitPrice.IsSet()
+		const limitPath = "trigger.strategy.trailing_stop.limit_price_ticks"
+		switch {
+		case !sell && !hasLimitPrice:
+			held.keep(handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "trailing_stop with side=buy requires limit_price, the maximum price the child pays", limitPath, "buy_required")))
+		case sell && hasLimitPrice:
+			held.keep(handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", limitPath, "sell_unset")))
+		case hasLimitPrice:
+			ticks, err := orderPriceTicks(*limitPrice, "limit_price", symbol)
+			if err != nil {
+				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
+			}
+			if ticks <= 0 {
+				refused := fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "limit_price must be positive", limitPath, "buy_required")
+				// 0 is no maximum on the wire, which the handler refuses; a
+				// negative one, the schema.
+				if ticks != 0 {
+					return nil, refused
+				}
+				held.keep(handlerCheck(refused))
+			}
+			trailing.LimitPriceTicks = ticks
+		}
+		if trailing.LimitPriceTicks > 0 && trailing.ActivationPriceTicks > trailing.LimitPriceTicks {
+			held.keep(handlerCheck(refusal(orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "trailing_stop limit_price must be at least activation_price")))
+		}
+		// Field 8, trigger_price_source.
+		if labels.sourceErr != nil {
+			return nil, labels.sourceErr
+		}
+		trailing.TriggerPriceSource = labels.source
 		intent.Strategy = &triggersv1.TriggerIntent_TrailingStop{TrailingStop: trailing}
 	case "twap":
-		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
-		if !ok {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
+		// The window was checked with the TWAP's shape. Its execution, a
+		// required oneof, comes before its side (1).
+		if err := firstError(labels.orderTypeErr, labels.sideErr); err != nil {
+			return nil, err
 		}
-		duration, err := requiredInRange(opts.TwapDurationMs, "twap_duration_ms", "twap", TwapDurationMsMin, TwapDurationMsMax)
-		if err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID)
-		}
-		interval, err := requiredInRange(opts.TwapSliceIntervalMs, "twap_slice_interval_ms", "twap", TwapSliceIntervalMsMin, TwapSliceIntervalMsMax)
-		if err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID)
-		}
-		// The contract's twap_trigger.window rule.
-		if interval > duration {
-			return nil, &errors.ValidationError{Msg: "twap_slice_interval_ms must not exceed twap_duration_ms", Code: orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID.String()}
-		}
-		twap := &triggersv1.TwapTrigger{Side: sideEnum, DurationMs: duration, SliceIntervalMs: interval}
+		twap := &triggersv1.TwapTrigger{Side: labels.side, DurationMs: *opts.TwapDurationMs, SliceIntervalMs: *opts.TwapSliceIntervalMs}
 		switch strings.ToLower(orderType) {
 		case "market":
 			ioc := &triggersv1.TwapMarketIoc{}
 			// A slice that sells takes no 100% cap: it would leave no
 			// positive price to sell at.
 			maxBps := MaxSlippageBpsLimit
-			if sideEnum == orderv1.Side_SELL {
+			if labels.side == orderv1.Side_SELL {
 				maxBps = MaxSellingSlippageBps
 			}
 			ticks, bps, err := createSlippageCap(opts.MaxSlippageTicks, opts.MaxSlippageBps, maxBps)
-			if err != nil {
+			if err != nil && !held.keep(err) {
 				return nil, err
 			}
 			switch {
@@ -384,43 +538,44 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		}
 		intent.Strategy = &triggersv1.TriggerIntent_Twap{Twap: twap}
 	case "ladder":
-		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
-		if !ok {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
+		ladder := &triggersv1.LadderTrigger{PostOnly: postOnly}
+		var minErr, maxErr error
+		hasMin := opts.LadderPriceMin != nil && opts.LadderPriceMin.IsSet()
+		hasMax := opts.LadderPriceMax != nil && opts.LadderPriceMax.IsSet()
+		if hasMin {
+			ladder.PriceMinTicks, minErr = positivePriceTicks(*opts.LadderPriceMin, "ladder_price_min", symbol)
 		}
+		if hasMax {
+			ladder.PriceMaxTicks, maxErr = positivePriceTicks(*opts.LadderPriceMax, "ladder_price_max", symbol)
+		}
+		// The contract's ladder_trigger.range rule, the strategy's own,
+		// comes before its fields.
+		if hasMin && hasMax && minErr == nil && maxErr == nil && ladder.PriceMinTicks >= ladder.PriceMaxTicks {
+			return nil, &errors.ValidationError{Msg: "ladder_price_min must be strictly less than ladder_price_max", Code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID.String()}
+		}
+		// Field 1, side.
+		if labels.sideErr != nil {
+			return nil, labels.sideErr
+		}
+		ladder.Side = labels.side
 		if opts.LadderDistribution != nil {
 			if dist := strings.ToLower(*opts.LadderDistribution); dist != "" && dist != "linear" {
 				return nil, &errors.ValidationError{Msg: "ladder only supports linear distribution"}
 			}
 		}
-		ladder := &triggersv1.LadderTrigger{Side: sideEnum, PostOnly: postOnly}
-		var hasMin, hasMax bool
-		if opts.LadderPriceMin != nil && opts.LadderPriceMin.IsSet() {
-			ticks, err := positivePriceTicks(*opts.LadderPriceMin, "ladder_price_min", symbol)
-			if err != nil {
-				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
-			}
-			ladder.PriceMinTicks = ticks
-			hasMin = true
+		// Fields 2 and 3, the bounds. Both are required: the contract's gt 0
+		// rules refuse a bound left at 0.
+		if minErr != nil {
+			return nil, coded(minErr, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
 		}
-		if opts.LadderPriceMax != nil && opts.LadderPriceMax.IsSet() {
-			ticks, err := positivePriceTicks(*opts.LadderPriceMax, "ladder_price_max", symbol)
-			if err != nil {
-				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
-			}
-			ladder.PriceMaxTicks = ticks
-			hasMax = true
+		if maxErr != nil {
+			return nil, coded(maxErr, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
 		}
-		// Both bounds are required: the contract's gt 0 rules on
-		// price_min_ticks and price_max_ticks refuse a bound left at 0.
 		if !hasMin {
 			return nil, &errors.ValidationError{Msg: "ladder_price_min is required for a ladder", Code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID.String()}
 		}
 		if !hasMax {
 			return nil, &errors.ValidationError{Msg: "ladder_price_max is required for a ladder", Code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID.String()}
-		}
-		if ladder.PriceMinTicks >= ladder.PriceMaxTicks {
-			return nil, &errors.ValidationError{Msg: "ladder_price_min must be strictly less than ladder_price_max", Code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID.String()}
 		}
 		levels, err := requiredInRange(opts.LadderLevels, "ladder_levels", "ladder", LadderLevelsMin, LadderLevelsMax)
 		if err != nil {
@@ -429,10 +584,7 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 		ladder.Levels = levels
 		intent.Strategy = &triggersv1.TriggerIntent_Ladder{Ladder: ladder}
 	case "pov":
-		sideEnum, ok := orderSideToProto[strings.ToLower(side)]
-		if !ok {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
-		}
+		// Its side was checked with its shape.
 		// The limit is required for both sides: a buy never pays more and a
 		// sell never takes less. Missing or not positive answers the API's
 		// POV_LIMIT_PRICE_REQUIRED; a price that does not parse, BAD_PRICE.
@@ -465,7 +617,7 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_POV_DURATION_INVALID)
 		}
 		intent.Strategy = &triggersv1.TriggerIntent_Pov{Pov: &triggersv1.PovTrigger{
-			Side: sideEnum, LimitPriceTicks: ticks, ParticipationRateBps: rate, DurationMs: duration,
+			Side: labels.side, LimitPriceTicks: ticks, ParticipationRateBps: rate, DurationMs: duration,
 		}}
 	}
 
@@ -473,7 +625,10 @@ func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPr
 }
 
 // validateTriggerOptionApplicability prevents flat options from disappearing
-// when a different strategy or a fixed child execution is selected.
+// when a different strategy or a fixed child execution is selected. A label
+// a field of the strategy carries (a stop's or take-profit's order type and
+// time in force, a TWAP's order type) is refused at that field's place
+// instead (see triggerLabels).
 func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceInput, side, orderType string, limitPrice *models.PriceInput, source, tif string, postOnly bool, opts CreateTriggerOptions) error {
 	for _, option := range []struct {
 		present         bool
@@ -508,6 +663,7 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 		}
 	}
 	orderType = strings.ToLower(orderType)
+	conditional := kind == "stop_loss" || kind == "take_profit"
 	validOrderType := orderType == "market" || orderType == "limit"
 	if orderType == "" && (kind == "trailing_stop" || kind == "ladder" || kind == "pov") {
 		validOrderType = true
@@ -516,7 +672,11 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 		if orderType == "" {
 			return &errors.ValidationError{Msg: "order_type must be limit or market"}
 		}
-		return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, "order_type must be limit or market")
+		// A stop's, take-profit's or TWAP's order type is refused at its
+		// field.
+		if !conditional && kind != "twap" {
+			return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, "order_type must be limit or market")
+		}
 	}
 	// A POV sends IOC limit slices at its limit price only: a market order
 	// type, another time in force, post_only or a slippage cap is refused,
@@ -555,6 +715,11 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 		return &errors.ValidationError{Msg: msg}
 	}
 	tif = strings.ToLower(tif)
+	// A stop's or take-profit's time in force is its child's, refused at its
+	// field.
+	if conditional {
+		return nil
+	}
 	if tif != "" && tif != "gtc" && tif != "ioc" && tif != "fok" {
 		return refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, "tif must be gtc, ioc or fok")
 	}
@@ -835,23 +1000,92 @@ func CreateOcoToProto(symbolID uint32, in models.CreateOcoInput, subAccountID *s
 	return req, nil
 }
 
-// createOcoToProto is CreateOcoToProto without the sub-account.
+// ocoSTPMessage is the refusal of an OCO's STP mode the contract does not
+// define, or of DECREMENT, which an OCO does not support.
+const ocoSTPMessage = "self_trade_prevention_mode of an OCO must be expire_taker, expire_maker, or expire_both; decrement is not supported on an OCO"
+
+// ocoSide reads an OCO's side label.
+func ocoSide(side string) (orderv1.Side, error) {
+	value, ok := orderSideToProto[strings.ToLower(side)]
+	if !ok {
+		return value, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
+	}
+	return value, nil
+}
+
+// ocoSTPMode reads an OCO's STP mode label, nil for none. One the contract
+// does not define is refused with INVALID_STP_MODE; DECREMENT, which its
+// schema allows, is read here and refused by the handler.
+func ocoSTPMode(mode *string) (orderv1.SelfTradePreventionMode, error) {
+	if mode == nil {
+		return orderv1.SelfTradePreventionMode_SELF_TRADE_PREVENTION_MODE_UNSPECIFIED, nil
+	}
+	value, ok := selfTradePreventionModeToProto[strings.ToLower(*mode)]
+	if !ok {
+		return value, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, ocoSTPMessage)
+	}
+	return value, nil
+}
+
+// CreateOcoRefusalBeforeLookup is the refusal of an OCO create that the API
+// answers before it authorizes the sub-account and looks up the pair, or
+// nil: CreateOcoToProto's refusal of each mistake that needs no pair, in the
+// API's order. These are everything but the quantity's scale: the OCO's
+// side, a quantity that is not positive, malformed or finer than any scale,
+// its STP mode, its client list ID,
+// then each leg's trigger price, child and trigger price source. A mistake
+// only the API's handler refuses is not one: the API refuses it after the
+// pair lookup. Triggers.CreateOco answers it before a sub-account of 0 and a
+// symbol the catalog does not list.
+func CreateOcoRefusalBeforeLookup(in models.CreateOcoInput) error {
+	var held handlerHold
+	_, err := encodeCreateOco(0, in, 0, true, &held)
+	return err
+}
+
+// createOcoToProto is CreateOcoToProto without the sub-account, refused for
+// its first mistake in the API's order: the OCO's fields in declaration
+// order; a mistake only the API's handler refuses answers after them.
 func createOcoToProto(symbolID uint32, in models.CreateOcoInput, quantityScale int) (*triggersv1.CreateOcoRequest, error) {
+	var held handlerHold
+	req, err := encodeCreateOco(symbolID, in, quantityScale, false, &held)
+	if err = held.settle(err); err != nil {
+		return nil, err
+	}
+	return req, nil
+}
+
+// encodeCreateOco is createOcoToProto's encoding, with handler refusals held
+// in held. With pairFree no pair is resolved: neither its ID nor the
+// quantity's scale is checked (see triggerQtyScaled).
+func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale int, pairFree bool, held *handlerHold) (*triggersv1.CreateOcoRequest, error) {
 	// symbol_id is field 1 of the OCO, which the API validates first.
-	if symbolID == 0 {
+	if symbolID == 0 && !pairFree {
 		return nil, schemaError("triggers.create_oco requires a resolved non-zero symbol_id", "oco.symbol_id", "uint32.gt")
 	}
-	side, ok := orderSideToProto[strings.ToLower(in.Side)]
-	if !ok {
-		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
+	// Field 2, side.
+	side, err := ocoSide(in.Side)
+	if err != nil {
+		return nil, err
 	}
-	qtyScaled, err := orderQtyScaled(in.Qty, quantityScale, "qty", in.Symbol, &symbolID)
+	// Field 3, qty_scaled.
+	qtyScaled, err := triggerQtyScaled(in.Qty, quantityScale, pairFree, in.Symbol, &symbolID)
 	if err != nil {
 		// The code a standalone trigger's quantity answers, as the API
 		// answers an OCO's.
 		return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID)
 	}
 	intent := &triggersv1.OcoIntent{SymbolId: symbolID, Side: side, QtyScaled: qtyScaled}
+	// Field 4, self_trade_prevention_mode. The contract does not support
+	// DECREMENT on an OCO (STP_MODE_NOT_ALLOWED): the schema allows it, the
+	// handler refuses it.
+	if intent.SelfTradePreventionMode, err = ocoSTPMode(in.SelfTradePreventionMode); err != nil {
+		return nil, err
+	}
+	if intent.SelfTradePreventionMode == orderv1.SelfTradePreventionMode_DECREMENT {
+		held.keep(handlerCheck(refusal(orderv1.ErrorCode_ERROR_CODE_STP_MODE_NOT_ALLOWED, ocoSTPMessage)))
+	}
+	// Field 5, client_list_id.
 	if in.ClientListID != nil {
 		if intent.ClientListId, err = ValidateClientListID(*in.ClientListID); err != nil {
 			return nil, err
@@ -859,24 +1093,11 @@ func createOcoToProto(symbolID uint32, in models.CreateOcoInput, quantityScale i
 	} else {
 		intent.ClientListId = newTriggerRequestID()
 	}
-	if in.SelfTradePreventionMode != nil {
-		mode, ok := selfTradePreventionModeToProto[strings.ToLower(*in.SelfTradePreventionMode)]
-		if !ok || mode == orderv1.SelfTradePreventionMode_DECREMENT {
-			// The contract does not support DECREMENT on an OCO
-			// (STP_MODE_NOT_ALLOWED); an unknown mode is INVALID_STP_MODE.
-			const msg = "self_trade_prevention_mode of an OCO must be expire_taker, expire_maker, or expire_both; decrement is not supported on an OCO"
-			if !ok {
-				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, msg)
-			}
-			// The schema allows DECREMENT: the handler refuses it.
-			return nil, handlerCheck(refusal(orderv1.ErrorCode_ERROR_CODE_STP_MODE_NOT_ALLOWED, msg))
-		}
-		intent.SelfTradePreventionMode = mode
-	}
-	if intent.TakeProfit, err = ocoLegToProto(in.TakeProfit, "take_profit", in.Symbol); err != nil {
+	// Fields 6 and 7, the legs.
+	if intent.TakeProfit, err = ocoLegToProto(in.TakeProfit, "take_profit", in.Symbol); err != nil && !held.keep(err) {
 		return nil, err
 	}
-	if intent.StopLoss, err = ocoLegToProto(in.StopLoss, "stop_loss", in.Symbol); err != nil {
+	if intent.StopLoss, err = ocoLegToProto(in.StopLoss, "stop_loss", in.Symbol); err != nil && !held.keep(err) {
 		return nil, err
 	}
 	req := &triggersv1.CreateOcoRequest{Oco: intent}
