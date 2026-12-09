@@ -397,9 +397,13 @@ func stringRulesAt(msg proto.Message, path string) (*validate.StringRules, bool)
 }
 
 // Lookup is Violation of rule at path in a request of the API's packages:
-// one whose name ends in Request, or for an empty path any message, such as a
-// batch item refused on its own. ok is true only when every such message with
-// that rule at path reports the same rule ID and message.
+// one whose name ends in Request. ok is true only when every such request
+// with a field (or a oneof) at path carries the rule and reports the same
+// rule ID and message for it: a rule is never lent to a request whose field
+// does not have it, so the request a refusal names carries it too. For an
+// empty path, a rule on a message itself such as a batch item refused on its
+// own, any message of the packages counts, and those without the rule are
+// left out: such a rule is a custom CEL rule, named for its message.
 func Lookup(packages []string, path, rule string) (ruleID, message string, ok bool) {
 	found := false
 	protoregistry.GlobalTypes.RangeMessages(func(mt protoreflect.MessageType) bool {
@@ -407,13 +411,15 @@ func Lookup(packages []string, path, rule string) (ruleID, message string, ok bo
 		if (path != "" && !strings.HasSuffix(string(desc.Name()), "Request")) || !slices.Contains(packages, string(desc.ParentFile().Package())) {
 			return true
 		}
-		id, text, has := Violation(mt.Zero().Interface(), path, rule)
-		if !has {
+		if path != "" && !hasPath(desc, path) {
 			return true
 		}
-		if found && (id != ruleID || text != message) {
-			found, ok = true, false
-			ruleID, message = "", ""
+		id, text, has := Violation(mt.Zero().Interface(), path, rule)
+		if !has && path == "" {
+			return true
+		}
+		if !has || (found && (id != ruleID || text != message)) {
+			ok, ruleID, message = false, "", ""
 			return false
 		}
 		found, ok, ruleID, message = true, true, id, text
@@ -424,19 +430,18 @@ func Lookup(packages []string, path, rule string) (ruleID, message string, ok bo
 
 // LookupString is StringViolation of value at path in a request of the API's
 // packages, as Lookup is Violation: ok only when every such request with a
-// string field at path agrees on the violation value makes.
+// field at path has string rules there and agrees on the violation value
+// makes.
 func LookupString(packages []string, path, value string) (ruleID, message string, ok bool) {
 	found := false
 	protoregistry.GlobalTypes.RangeMessages(func(mt protoreflect.MessageType) bool {
 		desc := mt.Descriptor()
-		if !strings.HasSuffix(string(desc.Name()), "Request") || !slices.Contains(packages, string(desc.ParentFile().Package())) {
+		if !strings.HasSuffix(string(desc.Name()), "Request") || !slices.Contains(packages, string(desc.ParentFile().Package())) || !hasPath(desc, path) {
 			return true
 		}
-		if _, isString := stringRulesAt(mt.Zero().Interface(), path); !isString {
-			return true
-		}
+		_, isString := stringRulesAt(mt.Zero().Interface(), path)
 		id, text, has := StringViolation(mt.Zero().Interface(), path, value)
-		if found && (!has || id != ruleID || text != message) {
+		if !isString || (found && (!has || id != ruleID || text != message)) {
 			ok, ruleID, message = false, "", ""
 			return false
 		}
@@ -444,4 +449,29 @@ func LookupString(packages []string, path, value string) (ruleID, message string
 		return true
 	})
 	return ruleID, message, ok
+}
+
+// hasPath reports whether desc has a field at path, or a oneof as its last
+// element.
+func hasPath(desc protoreflect.MessageDescriptor, path string) bool {
+	segments := strings.Split(path, ".")
+	for i, segment := range segments {
+		name, indexed := strings.CutSuffix(segment, "]")
+		if indexed {
+			name = name[:strings.LastIndexByte(name, '[')]
+		}
+		field := desc.Fields().ByName(protoreflect.Name(name))
+		last := i == len(segments)-1
+		if field == nil {
+			return last && !indexed && desc.Oneofs().ByName(protoreflect.Name(name)) != nil
+		}
+		if last {
+			return !indexed || field.IsList()
+		}
+		if field.Message() == nil {
+			return false
+		}
+		desc = field.Message()
+	}
+	return false
 }

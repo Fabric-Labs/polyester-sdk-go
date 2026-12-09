@@ -516,7 +516,7 @@ func destinationIDRefusal(item, field string, err error) error {
 // schema), blankErr when it is only spaces, which the handler refuses.
 func transferKeyRefusals(msg proto.Message, key string) (keyErr, blankErr error) {
 	if rule, err := codecs.ContractStringViolation(msg, "idempotency_key", key, "idempotency_key"); err != nil {
-		return transferSchemaRefusal(err.Error(), "idempotency_key", rule), nil
+		return localrefusal.Contract(transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, err.Error(), msg, "idempotency_key", rule), nil
 	}
 	if strings.TrimSpace(key) == "" {
 		return nil, transferRefusal(&errors.ValidationError{Msg: "idempotency_key is required"}, transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST)

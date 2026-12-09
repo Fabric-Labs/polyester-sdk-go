@@ -625,7 +625,7 @@ func modifyOrderToProto(
 		proto.NewClientOrderId = *validatedNewID
 	}
 	if symbolID == 0 {
-		return nil, schemaError("modify requires a resolved non-zero symbol_id", "symbol_id", "uint32.gt")
+		return nil, localrefusal.Contract(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "modify requires a resolved non-zero symbol_id", &orderv1.ModifyOrderRequest{}, "symbol_id", "uint32.gt")
 	}
 	return proto, nil
 }
