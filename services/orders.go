@@ -14,6 +14,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
@@ -538,24 +539,34 @@ func (s *OrdersService) CancelAll(ctx context.Context, account AccountScope, sub
 // Symbol or Symbols entry (leave them unset to match every pair), more than
 // one of Symbol, Symbols and SymbolIDs, a RequestID that is not 1 to 64
 // characters of [A-Za-z0-9._:/-] exactly as given, a Side that is not buy or
-// sell, and a SubAccountID that is no account ID.
+// sell, and a SubAccountID that is no account ID. A RequestID refusal given
+// with symbol names is returned once they are resolved, so that a symbol the
+// catalogs don't list or more than 100 pairs is refused with its own code
+// instead; it is returned at once if the catalogs fail to load.
 func (s *OrdersService) CancelAllWith(ctx context.Context, account AccountScope, params CancelAllParams) (models.CancelAllOrdersResult, error) {
 	if err := checkCancelAllOrders(params); err != nil {
 		return models.CancelAllOrdersResult{}, err
 	}
+	// The API validates request_id (field 5) after symbol_ids and side
+	// (fields 2 and 3): its refusal is found now, so that a failed or
+	// pending catalog load never hides it, and returned after theirs.
+	requestIDRefusal := exactRequestIDRefusal(params.RequestID)
 	sub, err := s.scoped.ResolveSubAccountID(params.SubAccountID, account)
 	if err != nil {
 		return models.CancelAllOrdersResult{}, err
 	}
 	if namesSymbol(params.Symbol, params.Symbols...) {
-		// The inputs that need no catalog (side, sub-account, request ID) are
-		// checked before the wait: a failed or pending catalog load never
-		// hides their refusal. The request is encoded again once the pairs
-		// are resolved.
-		if _, err := codecs.CancelAllOrdersToProto(sub, nil, params.Side, params.DryRun, params.RequestID); err != nil {
+		// The inputs that need no catalog (side, sub-account) are checked
+		// before the wait: a failed or pending catalog load never hides
+		// their refusal. The request is encoded again once the pairs are
+		// resolved.
+		if _, err := codecs.CancelAllOrdersToProto(sub, nil, params.Side, params.DryRun, nil); err != nil {
 			return models.CancelAllOrdersResult{}, err
 		}
 		if err := s.ensureCatalogs(ctx); err != nil {
+			if requestIDRefusal != nil {
+				return models.CancelAllOrdersResult{}, requestIDRefusal
+			}
 			return models.CancelAllOrdersResult{}, err
 		}
 	}
@@ -567,15 +578,17 @@ func (s *OrdersService) CancelAllWith(ctx context.Context, account AccountScope,
 	if err != nil {
 		return models.CancelAllOrdersResult{}, err
 	}
+	if requestIDRefusal != nil {
+		return models.CancelAllOrdersResult{}, requestIDRefusal
+	}
 	protoReq.IncludeTriggers = params.IncludeTriggers
 	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().CancelAllOrders, protoReq, decode.CancelAllFromProto)
 }
 
 // checkCancelAllOrders refuses, before any catalog wait or request, a
-// cancel-all whose pair selection or request ID would not be sent as given. A
+// cancel-all whose pair selection would not be sent as given. A
 // blank symbol would resolve to no pair and so match every pair, more than one
-// selector is ambiguous, and a trimmed or generated request ID would turn a
-// retry into a new cancel.
+// selector is ambiguous.
 func checkCancelAllOrders(params CancelAllParams) error {
 	if params.Symbol != nil && strings.TrimSpace(*params.Symbol) == "" {
 		return &sdkerrors.ValidationError{Msg: "orders.cancel_all symbol must not be blank; leave it nil to match every pair"}
@@ -598,10 +611,17 @@ func checkCancelAllOrders(params CancelAllParams) error {
 	if selected > 1 {
 		return &sdkerrors.ValidationError{Msg: "orders.cancel_all accepts only one of symbol, symbols, or symbol_ids"}
 	}
-	if params.RequestID != nil {
-		if _, err := codecs.ExactRequestID(*params.RequestID); err != nil {
-			return err
-		}
+	return nil
+}
+
+// exactRequestIDRefusal is the refusal of a cancel-all's supplied request
+// ID, which is sent exactly as given (codecs.ExactRequestID), or nil.
+func exactRequestIDRefusal(requestID *string) error {
+	if requestID == nil {
+		return nil
+	}
+	if _, err := codecs.ExactRequestID(*requestID); err != nil {
+		return localrefusal.RequestID(err, *requestID)
 	}
 	return nil
 }

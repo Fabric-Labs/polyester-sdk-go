@@ -284,9 +284,12 @@ func TestModifyAndBatchReplacePassAttachedTrailingLimit(t *testing.T) {
 
 // The SDK refuses a wrong attached trailing maximum with the code, rule and
 // field the server answers, so client-side and server-side refusals read the
-// same.
+// same. A batch create item's field is named under its index.
 func TestAttachedTrailingLimitChecksUseServerCodes(t *testing.T) {
-	const createPath = "order.attached_risk.trailing_stop.limit_price_ticks"
+	const (
+		createPath = "order.attached_risk.trailing_stop.limit_price_ticks"
+		batchPath  = "items[0].attached_risk.trailing_stop.limit_price_ticks"
+	)
 	cases := map[string]struct {
 		side     string
 		trailing *models.TrailingStopInput
@@ -310,9 +313,9 @@ func TestAttachedTrailingLimitChecksUseServerCodes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			req := sellWithAttachedTrailing(tc.trailing)
 			req.Side = tc.side
-			for _, encode := range []func() error{
-				func() error { _, err := CreateOrderToProto(req, 6, 6); return err },
-				func() error {
+			for path, encode := range map[string]func() error{
+				createPath: func() error { _, err := CreateOrderToProto(req, 6, 6); return err },
+				batchPath: func() error {
 					_, err := BatchCreateOrdersToProto([]models.CreateOrderRequest{req}, nil, ptr("batch-1"), 6, 6)
 					return err
 				},
@@ -323,7 +326,7 @@ func TestAttachedTrailingLimitChecksUseServerCodes(t *testing.T) {
 					t.Fatalf("err=%#v want code %s", err, tc.code)
 				}
 				violations := errors.Violations(err)
-				if len(violations) != 1 || violations[0].FieldPath != createPath || violations[0].RuleID != tc.rule {
+				if len(violations) != 1 || violations[0].FieldPath != path || violations[0].RuleID != tc.rule {
 					t.Fatalf("violations=%#v", violations)
 				}
 				if validationErr.Metadata["violation.0.rule_id"] != tc.rule {

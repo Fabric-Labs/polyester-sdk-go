@@ -1,10 +1,14 @@
 package codecs
 
 import (
+	stderrors "errors"
+	"fmt"
 	"strings"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
@@ -17,13 +21,56 @@ func refusal(code orderv1.ErrorCode, msg string) *errors.ValidationError {
 // fieldRefusal is a refusal that also names the field to fix: its Connect
 // path in the request and the rule it breaks.
 func fieldRefusal(code orderv1.ErrorCode, msg, path, ruleID string) *errors.ValidationError {
-	violations := []errors.FieldViolation{{FieldPath: path, RuleID: ruleID, Message: msg}}
-	return &errors.ValidationError{
-		Msg:        msg,
-		Code:       code.String(),
-		Metadata:   errors.ViolationMetadata(violations),
-		Violations: violations,
+	return localrefusal.Field(code, msg, path, ruleID)
+}
+
+// schemaRefusal gives an uncoded refusal of a mistake the API refuses with
+// its request schema ERROR_CODE_VALIDATION_ERROR and the field path and rule
+// ID of the violation the API lists first, keeping its message. Any other
+// error is returned as it is.
+func schemaRefusal(err error, path, ruleID string) error {
+	return localrefusal.Schema(err, path, ruleID)
+}
+
+// schemaError is schemaRefusal of a new refusal with message msg.
+func schemaError(msg, path, ruleID string) error {
+	return schemaRefusal(&errors.ValidationError{Msg: msg}, path, ruleID)
+}
+
+// itemPath names field of a batch item whose request path is item
+// ("items[1]"), or of a request or item named alone when item is empty.
+func itemPath(item, field string) string {
+	switch {
+	case item == "":
+		return field
+	case field == "":
+		return item
 	}
+	return item + "." + field
+}
+
+// inBatchCreateItem names the field violations of a batch create item's
+// refusal, which name the field as a single create does (under order), under
+// the item's index in the whole request: order.peg is items[1].peg. Any other
+// error is returned as it is.
+func inBatchCreateItem(err error, index int) error {
+	validation, ok := err.(*errors.ValidationError)
+	if !ok || len(validation.Violations) == 0 {
+		return err
+	}
+	item := fmt.Sprintf("items[%d]", index)
+	named := *validation
+	named.Violations = make([]errors.FieldViolation, len(validation.Violations))
+	for i, violation := range validation.Violations {
+		if violation.FieldPath == "order" {
+			violation.FieldPath = item
+		} else if field, under := strings.CutPrefix(violation.FieldPath, "order."); under {
+			violation.FieldPath = item + "." + field
+		}
+		named.Violations[i] = violation
+	}
+	named.Metadata = errors.ViolationMetadata(named.Violations)
+	return &named
 }
 
 // codedField gives an uncoded refusal the code and the field violation of
@@ -36,30 +83,35 @@ func codedField(err error, code orderv1.ErrorCode, path, ruleID string) error {
 	return fieldRefusal(code, validation.Msg, path, ruleID)
 }
 
-// tooPreciseInfix joins the field name and the scale in the refusal of a
-// decimal with more decimal places than its scale takes.
-const tooPreciseInfix = " supports at most "
-
-// codedTooPrecise gives the uncoded refusal of a decimal with more decimal
-// places than fieldName's scale takes the code code. Any other error is
-// returned as it is.
-func codedTooPrecise(err error, fieldName string, code orderv1.ErrorCode) error {
-	validation, ok := err.(*errors.ValidationError)
-	if !ok || validation.Code != "" || !strings.HasPrefix(validation.Msg, fieldName+tooPreciseInfix) {
+// codedTooPrecise gives the refusal of a decimal with more decimal places
+// than its scale takes (refusalfault.ErrTooPrecise) the code code. Any other
+// error is returned as it is.
+func codedTooPrecise(err error, code orderv1.ErrorCode) error {
+	if !stderrors.Is(err, refusalfault.ErrTooPrecise) {
 		return err
 	}
 	return coded(err, code)
 }
 
-// codedNotPositive gives the uncoded "must be positive" refusal of fieldName
-// the code and field violation of fieldRefusal. Any other error is returned
-// as it is.
-func codedNotPositive(err error, fieldName string, code orderv1.ErrorCode, path string) error {
-	validation, ok := err.(*errors.ValidationError)
-	if !ok || validation.Msg != fieldName+" must be positive" {
+// codedNotPositive gives the refusal of a value that is not greater than 0
+// (refusalfault.ErrNotPositive) the code and field violation of fieldRefusal,
+// with the rule ID "positive". Any other error is returned as it is.
+func codedNotPositive(err error, code orderv1.ErrorCode, path string) error {
+	if !stderrors.Is(err, refusalfault.ErrNotPositive) {
 		return err
 	}
 	return codedField(err, code, path, "positive")
+}
+
+// schemaNotPositive gives the refusal of a value that is not greater than 0
+// (refusalfault.ErrNotPositive) the API's schema refusal of it:
+// ERROR_CODE_VALIDATION_ERROR naming path with the rule ID int64.gt. Any
+// other error is returned as it is.
+func schemaNotPositive(err error, path string) error {
+	if !stderrors.Is(err, refusalfault.ErrNotPositive) {
+		return err
+	}
+	return schemaRefusal(err, path, "int64.gt")
 }
 
 // orderPriceTicks resolves an order or trigger price as ResolvePriceTicks
@@ -68,7 +120,7 @@ func codedNotPositive(err error, fieldName string, code orderv1.ErrorCode, path 
 func orderPriceTicks(in models.PriceInput, fieldName, symbol string) (int64, error) {
 	ticks, err := ResolvePriceTicks(in, fieldName, symbol)
 	if err != nil {
-		return 0, codedTooPrecise(err, fieldName, orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE)
+		return 0, codedTooPrecise(err, orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE)
 	}
 	return ticks, nil
 }
@@ -79,7 +131,7 @@ func orderPriceTicks(in models.PriceInput, fieldName, symbol string) (int64, err
 func orderQtyScaled(in models.QtyInput, scale int, fieldName, symbol string, symbolID *uint32) (int64, error) {
 	qty, err := ResolveQtyScaled(in, scale, fieldName, symbol, symbolID)
 	if err != nil {
-		return 0, codedTooPrecise(err, fieldName, orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE)
+		return 0, codedTooPrecise(err, orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE)
 	}
 	return qty, nil
 }

@@ -11,6 +11,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
@@ -201,7 +202,7 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 // same way. Trigger IDs are opaque, account-scoped public IDs: use one only as
 // the API gave it, for the account that owns it.
 func (s *TriggersService) Cancel(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (models.TriggerMutationResult, error) {
-	id, err := codecs.IDToInt(triggerID, "trigger_id")
+	id, err := triggerWriteID(triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
@@ -367,6 +368,13 @@ type CancelAllTriggersParams struct {
 // with other criteria is refused with CONFLICT_IDEMPOTENCY_KEY_REUSE. After
 // an unknown outcome, retry with the same RequestID, so supply one. Request IDs are a
 // separate key space from Orders.CancelAll.
+//
+// A RequestID that is not 1 to 64 characters of [A-Za-z0-9._:/-] exactly as
+// given is refused before sending. Given with symbol names, it is refused
+// once they are resolved, after the catalog wait, so that a symbol the
+// catalogs don't list or more than 100 pairs is refused with its own code,
+// as the API checks symbol_ids first; it is refused at once if the catalogs
+// fail to load.
 func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, params CancelAllTriggersParams) (models.CancelAllTriggersResult, error) {
 	// A blank symbol filter would resolve to no pair and so match every pair.
 	if params.Symbol != nil && strings.TrimSpace(*params.Symbol) == "" {
@@ -377,12 +385,15 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 			return models.CancelAllTriggersResult{}, &sdkerrors.ValidationError{Msg: fmt.Sprintf("triggers.cancel_all symbols[%d] must not be blank; leave symbols empty to match every pair", i)}
 		}
 	}
-	// A supplied request ID is sent as given or refused, before any catalog
-	// wait or request: a trimmed or generated one would turn a retry into a
-	// new cancel.
+	// A supplied request ID is sent as given or refused, before any request:
+	// a trimmed or generated one would turn a retry into a new cancel. The
+	// API validates request_id (field 5) after symbol_ids and side (fields 2
+	// and 3): its refusal is found now, so that a failed or pending catalog
+	// load never hides it, and returned after theirs.
+	var requestIDRefusal error
 	if params.RequestID != nil {
 		if _, err := codecs.ExactRequestID(*params.RequestID); err != nil {
-			return models.CancelAllTriggersResult{}, err
+			requestIDRefusal = localrefusal.RequestID(err, *params.RequestID)
 		}
 	}
 	sub, err := s.scoped.ResolveSubAccountID(params.SubAccountID, account)
@@ -391,6 +402,9 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 	}
 	if namesSymbol(params.Symbol, params.Symbols...) {
 		if err := s.ensureCatalogs(ctx); err != nil {
+			if requestIDRefusal != nil {
+				return models.CancelAllTriggersResult{}, requestIDRefusal
+			}
 			return models.CancelAllTriggersResult{}, err
 		}
 	}
@@ -398,6 +412,7 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 	if err != nil {
 		return models.CancelAllTriggersResult{}, err
 	}
+	// The codec refuses the request ID in its place among the fields.
 	req, err := codecs.CancelAllTriggersToProto(sub, symbolIDs, params.Side, params.TriggerTypes, params.DryRun, params.RequestID)
 	if err != nil {
 		return models.CancelAllTriggersResult{}, err
@@ -405,11 +420,23 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 	return UnaryAuthDecoded(ctx, s.transport, s.client().CancelAllTriggers, req, decode.CancelAllTriggersFromProto)
 }
 
+// triggerWriteID decodes the trigger ID of a trigger write (cancel, pause,
+// resume) as codecs.IDToInt does. One that decodes to 0 is refused as the API
+// refuses it, with ERROR_CODE_VALIDATION_ERROR naming trigger_id and the rule
+// ID fixed64.gt.
+func triggerWriteID(triggerID string) (uint64, error) {
+	id, err := codecs.IDToInt(triggerID, "trigger_id")
+	if err != nil {
+		return 0, localrefusal.ZeroID(err, "trigger_id", "fixed64.gt")
+	}
+	return id, nil
+}
+
 // Pause pauses a trigger. An ended trigger is refused with
 // ERROR_CODE_TRIGGER_STATUS_INVALID (errors.IsTriggerAlreadyEnded), as for
 // Cancel.
 func (s *TriggersService) Pause(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (models.TriggerMutationResult, error) {
-	id, err := codecs.IDToInt(triggerID, "trigger_id")
+	id, err := triggerWriteID(triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
@@ -436,7 +463,7 @@ func (s *TriggersService) Pause(ctx context.Context, account AccountScope, trigg
 // the request targets the trigger's own market; when set, it must be that
 // market. An API key limited to specific markets must pass one.
 func (s *TriggersService) Resume(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32) (models.TriggerMutationResult, error) {
-	id, err := codecs.IDToInt(triggerID, "trigger_id")
+	id, err := triggerWriteID(triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}

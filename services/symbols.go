@@ -7,6 +7,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 )
 
 // ResolveSymbolID resolves a required symbol_id from an explicit id or catalog
@@ -169,7 +170,7 @@ func ResolveCancelAllSymbolIDs(catalogs *catalogs.Manager, symbol *string, symbo
 		unique = append(unique, id)
 	}
 	if len(unique) > maxCancelAllSymbolIDs {
-		return nil, &errors.ValidationError{Msg: label + " accepts at most 100 symbol_ids", Code: orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE.String()}
+		return nil, localrefusal.Field(orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, label+" accepts at most 100 symbol_ids", "symbol_ids", "repeated.max_items")
 	}
 	return unique, nil
 }

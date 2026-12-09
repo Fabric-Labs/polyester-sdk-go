@@ -3,6 +3,7 @@ package codecs
 import (
 	"crypto/rand"
 	"encoding/hex"
+	stderrors "errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -12,7 +13,9 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
@@ -96,9 +99,43 @@ func TriggerTypeFromLabel(label string) (triggersv1.TriggerType, error) {
 }
 
 func CreateTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, subAccountID *string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
-	if symbolID == 0 {
-		return nil, &errors.ValidationError{Msg: "triggers.create requires a resolved non-zero symbol_id"}
+	req, err := createTriggerToProto(symbolID, symbol, triggerType, triggerPrice, side, qty, orderType, limitPrice, triggerPriceSource, tif, subAccountID, clientTriggerID, postOnly, quantityScale, opts)
+	// The API refuses a symbol ID of 0 with its schema, field 1 of the
+	// trigger, before every other mistake but a TWAP's or POV's shape,
+	// which it checks first.
+	if symbolID == 0 && !isCreateShapeRefusal(triggerType, err) {
+		return nil, schemaError("triggers.create requires a resolved non-zero symbol_id", "trigger.symbol_id", "uint32.gt")
 	}
+	return req, err
+}
+
+// createShapeCodes are the codes of the shape the API checks of a TWAP and a
+// POV before their schema: a TWAP's duration and slice interval, a POV's
+// side, fee asset and self-trade prevention mode.
+var createShapeCodes = map[string][]orderv1.ErrorCode{
+	"twap": {orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID, orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID},
+	"pov": {
+		orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED,
+		orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_INVALID, orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE,
+	},
+}
+
+// isCreateShapeRefusal reports whether err refuses the shape the API checks
+// of a trigger of type triggerType before its schema.
+func isCreateShapeRefusal(triggerType string, err error) bool {
+	var validation *errors.ValidationError
+	if !stderrors.As(err, &validation) {
+		return false
+	}
+	for _, code := range createShapeCodes[strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))] {
+		if validation.Code == code.String() {
+			return true
+		}
+	}
+	return false
+}
+
+func createTriggerToProto(symbolID uint32, symbol, triggerType string, triggerPrice *models.PriceInput, side string, qty models.QtyInput, orderType string, limitPrice *models.PriceInput, triggerPriceSource, tif string, subAccountID *string, clientTriggerID *string, postOnly bool, quantityScale int, opts CreateTriggerOptions) (*triggersv1.CreateTriggerRequest, error) {
 	typeKey := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
 	if _, ok := triggerTypeToProto[typeKey]; !ok {
 		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov")
@@ -651,6 +688,12 @@ type ModifyTriggerOptions struct {
 // trigger's own market. symbol is that market's name when known: a price bound
 // to another market is refused. Pass "" when the market is not known.
 func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subAccountID *string, opts ModifyTriggerOptions) (*triggersv1.ModifyTriggerRequest, error) {
+	// The API validates trigger_id, field 1, before its handler finds the
+	// patch empty.
+	id, err := IDToInt(triggerID, "trigger_id")
+	if err != nil {
+		return nil, localrefusal.ZeroID(err, "trigger_id", "fixed64.gt")
+	}
 	if (opts.TriggerPrice == nil || !opts.TriggerPrice.IsSet()) &&
 		opts.TrailingDistanceTicks == nil && opts.TrailingDistanceBps == nil &&
 		(opts.ActivationPrice == nil || !opts.ActivationPrice.IsSet()) &&
@@ -670,10 +713,6 @@ func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subA
 	}
 	if opts.TrailingDistanceTicks != nil && opts.TrailingDistanceBps != nil {
 		return nil, &errors.ValidationError{Msg: "set at most one of trailing_distance_ticks or trailing_distance_bps"}
-	}
-	id, err := IDToInt(triggerID, "trigger_id")
-	if err != nil {
-		return nil, err
 	}
 	req := &triggersv1.ModifyTriggerRequest{TriggerId: id, SymbolId: symbolID}
 	if subAccountID != nil {
@@ -752,8 +791,9 @@ var MaxBatchCancelTriggers = contractMaxRepeated(&triggersv1.BatchCancelTriggers
 
 // CreateOcoToProto encodes an OCO create for a resolved pair.
 func CreateOcoToProto(symbolID uint32, in models.CreateOcoInput, subAccountID *string, quantityScale int) (*triggersv1.CreateOcoRequest, error) {
+	// symbol_id is field 1 of the OCO, which the API validates first.
 	if symbolID == 0 {
-		return nil, &errors.ValidationError{Msg: "triggers.create_oco requires a resolved non-zero symbol_id"}
+		return nil, schemaError("triggers.create_oco requires a resolved non-zero symbol_id", "oco.symbol_id", "uint32.gt")
 	}
 	side, ok := orderSideToProto[strings.ToLower(in.Side)]
 	if !ok {
@@ -843,26 +883,29 @@ func ocoLegToProto(leg models.RiskLegInput, fieldName, symbol string) (*triggers
 // requestID is nil or empty. A sub-account ID that decodes to 0 is refused
 // with ERROR_CODE_INVALID_ARGUMENT.
 func BatchCancelTriggersToProto(triggerIDs []string, subAccountID *string, requestID *string) (*triggersv1.BatchCancelTriggersRequest, error) {
-	subaccountID, err := ParseOptionalSubaccountID(subAccountID)
-	if err != nil {
-		return nil, batchCancelTriggersSubaccountRefusal(err)
-	}
-	if err := validateBatchSize("triggers.batch_cancel", len(triggerIDs), MaxBatchCancelTriggers); err != nil {
+	if err := batchTooLarge("triggers.batch_cancel", len(triggerIDs), MaxBatchCancelTriggers); err != nil {
 		return nil, err
 	}
-	resolvedRequestID, err := coalesceRequestID(requestID, "batch-cancel-triggers")
+	// The API checks the sub-account in its handler, after the request's
+	// schema: a sub-account of 0 is refused after request_id and
+	// trigger_ids.
+	subaccountID, subaccountErr := ParseOptionalSubaccountID(subAccountID)
+	if subaccountErr != nil && !stderrors.Is(subaccountErr, refusalfault.ErrZeroID) {
+		return nil, subaccountErr
+	}
+	resolvedRequestID, err := writeRequestID(requestID, "batch-cancel-triggers")
 	if err != nil {
+		return nil, err
+	}
+	if err := emptyBatch("triggers.batch_cancel", "trigger_ids", "repeated.min_items", len(triggerIDs)); err != nil {
 		return nil, err
 	}
 	req := &triggersv1.BatchCancelTriggersRequest{RequestId: resolvedRequestID, SubaccountId: subaccountID, TriggerIds: make([]uint64, 0, len(triggerIDs))}
 	seen := make(map[uint64]struct{}, len(triggerIDs))
-	for _, raw := range triggerIDs {
+	for i, raw := range triggerIDs {
 		id, err := IDToInt(raw, "trigger_id")
 		if err != nil {
-			return nil, err
-		}
-		if id == 0 {
-			return nil, &errors.ValidationError{Msg: "trigger_id must be a non-zero trigger ID"}
+			return nil, localrefusal.ZeroID(err, fmt.Sprintf("trigger_ids[%d]", i), "fixed64.gt")
 		}
 		if _, dup := seen[id]; dup {
 			return nil, &errors.ValidationError{Msg: "triggers.batch_cancel trigger IDs must be distinct: " + FormatUint64ID(id) + " is repeated"}
@@ -870,18 +913,11 @@ func BatchCancelTriggersToProto(triggerIDs []string, subAccountID *string, reque
 		seen[id] = struct{}{}
 		req.TriggerIds = append(req.TriggerIds, id)
 	}
-	return req, nil
-}
-
-// batchCancelTriggersSubaccountRefusal gives the refusal of a batch trigger
-// cancel's sub-account ID that decodes to 0 ERROR_CODE_INVALID_ARGUMENT. Any
-// other error is returned as it is.
-func batchCancelTriggersSubaccountRefusal(err error) error {
-	validation, ok := err.(*errors.ValidationError)
-	if !ok || validation.Msg != "sub_account_id must be a non-zero public ID" {
-		return err
+	if subaccountErr != nil {
+		// An explicit sub-account of 0 names no sub-account.
+		return nil, coded(subaccountErr, orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT)
 	}
-	return coded(err, orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT)
+	return req, nil
 }
 
 // MaxCancelAllTriggerSymbols and MaxCancelAllTriggerTypes are the contract's
@@ -899,13 +935,7 @@ var (
 // exactly as given (see ExactRequestID): an empty, padded or otherwise
 // malformed one is refused. One is generated only when requestID is nil.
 func CancelAllTriggersToProto(subAccountID *string, symbolIDs []uint32, side *string, triggerTypes []string, dryRun bool, requestID *string) (*triggersv1.CancelAllTriggersRequest, error) {
-	// A supplied request ID is sent exactly as given or refused, never
-	// trimmed or replaced, so a retry replays the first cancel.
-	resolvedRequestID, err := exactOrGeneratedRequestID(requestID, "cancel-all-triggers")
-	if err != nil {
-		return nil, err
-	}
-	req := &triggersv1.CancelAllTriggersRequest{RequestId: resolvedRequestID, DryRun: dryRun}
+	req := &triggersv1.CancelAllTriggersRequest{DryRun: dryRun}
 	seenSymbols := make(map[uint32]struct{}, len(symbolIDs))
 	for _, id := range symbolIDs {
 		if id == 0 {
@@ -918,8 +948,28 @@ func CancelAllTriggersToProto(subAccountID *string, symbolIDs []uint32, side *st
 		req.SymbolIds = append(req.SymbolIds, id)
 	}
 	if len(req.SymbolIds) > MaxCancelAllTriggerSymbols {
-		return nil, refusal(orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, fmt.Sprintf("triggers.cancel_all accepts at most %d symbol_ids", MaxCancelAllTriggerSymbols))
+		return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_CANCEL_SCOPE_TOO_LARGE, fmt.Sprintf("triggers.cancel_all accepts at most %d symbol_ids", MaxCancelAllTriggerSymbols), "symbol_ids", "repeated.max_items")
 	}
+	if side != nil {
+		value, ok := orderSideToProto[strings.ToLower(strings.TrimSpace(*side))]
+		if !ok {
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
+		}
+		req.Side = value
+	}
+	var err error
+	if req.SubaccountId, err = ParseOptionalSubaccountID(subAccountID); err != nil {
+		return nil, err
+	}
+	// The fields are checked in the order the API validates them in:
+	// symbol_ids, side, request_id, then trigger_types. A supplied request
+	// ID is sent exactly as given or refused, never trimmed or replaced, so
+	// a retry replays the first cancel.
+	resolvedRequestID, err := exactOrGeneratedRequestID(requestID, "cancel-all-triggers")
+	if err != nil {
+		return nil, err
+	}
+	req.RequestId = resolvedRequestID
 	seenTypes := make(map[triggersv1.TriggerType]struct{}, len(triggerTypes))
 	for _, label := range triggerTypes {
 		value, err := TriggerTypeFromLabel(label)
@@ -933,17 +983,7 @@ func CancelAllTriggersToProto(subAccountID *string, symbolIDs []uint32, side *st
 		req.TriggerTypes = append(req.TriggerTypes, value)
 	}
 	if len(req.TriggerTypes) > MaxCancelAllTriggerTypes {
-		return nil, &errors.ValidationError{Msg: fmt.Sprintf("triggers.cancel_all accepts at most %d trigger_types", MaxCancelAllTriggerTypes)}
-	}
-	if side != nil {
-		value, ok := orderSideToProto[strings.ToLower(strings.TrimSpace(*side))]
-		if !ok {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
-		}
-		req.Side = value
-	}
-	if req.SubaccountId, err = ParseOptionalSubaccountID(subAccountID); err != nil {
-		return nil, err
+		return nil, schemaError(fmt.Sprintf("triggers.cancel_all accepts at most %d trigger_types", MaxCancelAllTriggerTypes), "trigger_types", "repeated.max_items")
 	}
 	return req, nil
 }
