@@ -360,6 +360,12 @@ func (s *WithdrawService) GetWalletBalances(ctx context.Context, account Account
 	return UnaryAuthDecoded(ctx, s.transport, s.client().GetWalletBalances, req, decode.WalletBalancesFromProto)
 }
 
+// CreateWalletTradingWithdraw submits a trading withdraw signed by the
+// account's wallet. account or subAccountID selects the source, as for
+// Balances.List. The payload is sent exactly as built from the arguments,
+// never rewritten: for the action "to_funding", destinationChainID must be
+// 0, and any other value is refused before sending with
+// ERROR_CODE_INVALID_DESTINATION_CHAIN, as the withdraw API refuses it.
 func (s *WithdrawService) CreateWalletTradingWithdraw(ctx context.Context, action string, assetID uint32, amount models.AssetAmountInput, idempotencyKey string, payloadSignature []byte, signerWallet string, account AccountScope, subAccountID *string, destinationChainID uint64, deadlineTsSec *uint64, nonce string, destinationAddress string, amountScale int) (models.WithdrawIntentResult, error) {
 	sub, subErr := s.scoped.resolveHeldSubAccountID(subAccountID, account)
 	subID, heldSub := heldSubAccount(sub, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_SUBACCOUNT_ID)

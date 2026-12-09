@@ -73,7 +73,8 @@ func StrToU128Proto(value string, scale int) *typev1.U128 {
 // uint128 in decimal digits, an amount that is no decimal), then one of the
 // payload's schema (asset_id, then deadline_ts_sec, then idempotency_key;
 // ERROR_CODE_INVALID_REQUEST with the field's violation), then one of the
-// API's handler: an external-chain destination_chain_id of 0
+// API's handler: a to_funding destination_chain_id other than 0 or an
+// external-chain destination_chain_id of 0
 // (ERROR_CODE_INVALID_DESTINATION_CHAIN), an amount of 0
 // (ERROR_CODE_INVALID_AMOUNT), then a nonce of 0 (ERROR_CODE_INVALID_REQUEST).
 // The handler refusals are marked, for a service to place them after its own
@@ -88,6 +89,10 @@ func TradingWithdrawPayloadToProto(action string, assetID uint32, amount models.
 	switch strings.ToLower(strings.ReplaceAll(action, "-", "_")) {
 	case "to_funding":
 		payload.Action = chainwithdrawv1.TradingWithdrawAction_TO_FUNDING
+		// The caller signs this payload: a chain is refused, never dropped.
+		if destinationChainID != 0 {
+			chainErr = localrefusal.Handler(localrefusal.Coded(&errors.ValidationError{Msg: "destination_chain_id must be omitted for trading to funding withdrawals"}, chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION_CHAIN))
+		}
 	case "to_external_chain":
 		payload.Action = chainwithdrawv1.TradingWithdrawAction_TO_EXTERNAL_CHAIN
 		payload.DestinationChainId = destinationChainID
