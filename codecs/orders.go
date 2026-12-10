@@ -1141,6 +1141,40 @@ func cancelAllOrdersToProto(symbolIDs []uint32, side *string, dryRun bool, reque
 	return proto, nil
 }
 
+// OrderSideFilter reads an order or fill read's side filter, "buy" or
+// "sell" in any case; nil is no filter. Another value is refused with
+// ERROR_CODE_INVALID_SIDE.
+func OrderSideFilter(side *string) (orderv1.Side, error) {
+	if side == nil {
+		return orderv1.Side_SIDE_UNSPECIFIED, nil
+	}
+	value, ok := orderSideToProto[strings.ToLower(*side)]
+	if !ok {
+		return value, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
+	}
+	return value, nil
+}
+
+// orderHistoryStatuses are the statuses an order in the history ended with.
+var orderHistoryStatuses = map[string]orderv1.OrderStatus{
+	"filled":   orderv1.OrderStatus_FILLED,
+	"canceled": orderv1.OrderStatus_CANCELED,
+	"rejected": orderv1.OrderStatus_REJECTED,
+}
+
+// OrderHistoryStatusFilter reads an order history's status filter,
+// "filled", "canceled" or "rejected" in any case; nil is no filter.
+func OrderHistoryStatusFilter(status *string) (orderv1.OrderStatus, error) {
+	if status == nil {
+		return orderv1.OrderStatus_ORDER_STATUS_UNSPECIFIED, nil
+	}
+	value, ok := orderHistoryStatuses[strings.ToLower(*status)]
+	if !ok {
+		return value, &errors.ValidationError{Msg: "status must be filled, canceled or rejected"}
+	}
+	return value, nil
+}
+
 // CancelAllAfterToProto encodes cancel-all-after request.
 // symbolID 0 (or nil) means all symbols.
 func CancelAllAfterToProto(subAccountID *string, timeoutSec int, symbolID *uint32, side *string, requestID *string) (*orderv1.CancelAllAfterRequest, error) {

@@ -78,6 +78,9 @@ func (s *TradesService) List(ctx context.Context, account AccountScope, subAccou
 	if options.IncludeTransfers {
 		req.IncludeTransfers = true
 	}
+	if req.Side, err = codecs.OrderSideFilter(options.Side); err != nil {
+		return models.UserTradesList{}, err
+	}
 	if namesSymbol(symbol) {
 		if err := awaitCatalogs(ctx, s.catalogs, true); err != nil {
 			return models.UserTradesList{}, err
