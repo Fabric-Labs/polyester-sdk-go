@@ -290,6 +290,14 @@ type ActivityPolicyDetails struct {
 	// StrategyBotID is the public ID of the strategy bot the policy was
 	// made for; "" otherwise.
 	StrategyBotID string `json:"strategy_bot_id,omitempty"`
+	// SpotMarkets is the spot markets the change selected and deselected, by
+	// numeric symbol ID.
+	SpotMarkets *ActivityListChange[uint32] `json:"spot_markets,omitempty"`
+	// APIKeyID is the public ID of the API key bound to the policy at the
+	// time of the event, and APIKeyLabel that key's label then: "" for an
+	// unlabeled key, nil when the event recorded none.
+	APIKeyID    string  `json:"api_key_id,omitempty"`
+	APIKeyLabel *string `json:"api_key_label,omitempty"`
 }
 
 // ActivitySubaccountDetails is what a sub-account event changed.
@@ -334,6 +342,14 @@ type ActivityDestinationDetails struct {
 	NoteChanged bool `json:"note_changed,omitempty"`
 	// TagIDs is the tags added to and removed from the entry, as public IDs.
 	TagIDs *ActivityListChange[string] `json:"tag_ids,omitempty"`
+	// On a copy into another address book, SourceAccountID is the account
+	// or sub-account that owns the source address book,
+	// SourceAddressBookEntryID the entry copied, and TargetAccountID the
+	// account or sub-account whose address book received the new entry (the
+	// event's item), as public IDs; "" otherwise.
+	SourceAccountID          string `json:"source_account_id,omitempty"`
+	SourceAddressBookEntryID string `json:"source_address_book_entry_id,omitempty"`
+	TargetAccountID          string `json:"target_account_id,omitempty"`
 }
 
 // ActivityBrokerAllowlistDetails is what a QuickSwap broker allowlist event

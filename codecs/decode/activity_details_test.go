@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
@@ -202,11 +203,11 @@ func activityDetailsCases() []activityDetailsCase {
 				Name:                   &authv1.ActivityTextChange{From: "read only", To: "trader"},
 				Description:            &authv1.ActivityTextChange{From: "reads", To: "reads and trades"},
 				Actions:                &authv1.ActivityActionsChange{Added: []authv1.PolicyAction{authv1.PolicyAction_TRADE_SPOT, authv1.PolicyAction_READ_PNL}, Removed: []authv1.PolicyAction{authv1.PolicyAction_EXTERNAL_WITHDRAW}},
-				AllSpotMarkets:         &authv1.ActivityBoolChange{From: false, To: true},
+				AllSpotMarkets:         &authv1.ActivityBoolChange{From: proto.Bool(false), To: proto.Bool(true)},
 				MaxOrderNotional:       &authv1.ActivityUintChange{From: 1_000_000_000, To: 25_000_000_000},
 				MaxOpenOrders:          &authv1.ActivityUintChange{From: 10, To: 200},
-				TradingHalted:          &authv1.ActivityBoolChange{From: true, To: false},
-				Locked:                 &authv1.ActivityBoolChange{From: false, To: true},
+				TradingHalted:          &authv1.ActivityBoolChange{From: proto.Bool(true), To: proto.Bool(false)},
+				Locked:                 &authv1.ActivityBoolChange{From: proto.Bool(false), To: proto.Bool(true)},
 				ReviewAt:               &authv1.ActivityTimeChange{From: reviewFromPB, To: reviewToPB},
 				ExpiresAt:              &authv1.ActivityTimeChange{From: policyExpiryFromPB, To: policyExpiryToPB},
 				AssistantPreset:        authv1.AssistantKeyPreset_TRADE_WITH_APPROVAL,
@@ -214,6 +215,9 @@ func activityDetailsCases() []activityDetailsCase {
 				SourceTemplateRevision: 4,
 				SubaccountPolicyId:     &authv1.ActivityIdChange{FromId: 9000000032, ToId: 9000000033},
 				StrategyBotId:          9000000034,
+				SpotMarkets:            &authv1.ActivitySpotMarketsChange{Added: []*authv1.SpotMarketRule{{SymbolId: 1}, {SymbolId: 7}}, Removed: []*authv1.SpotMarketRule{{SymbolId: 3}}},
+				ApiKeyId:               "ak_policy_key",
+				ApiKeyLabel:            proto.String("desk bot"),
 			}}},
 			want: &models.ActivityDetails{Policy: &models.ActivityPolicyDetails{
 				Name:                   &models.ActivityChange[string]{From: "read only", To: "trader"},
@@ -231,6 +235,9 @@ func activityDetailsCases() []activityDetailsCase {
 				SourceTemplateRevision: 4,
 				SubaccountPolicyID:     &models.ActivityChange[string]{From: codecs.FormatID(9000000032), To: codecs.FormatID(9000000033)},
 				StrategyBotID:          codecs.FormatID(9000000034),
+				SpotMarkets:            &models.ActivityListChange[uint32]{Added: []uint32{1, 7}, Removed: []uint32{3}},
+				APIKeyID:               "ak_policy_key",
+				APIKeyLabel:            proto.String("desk bot"),
 			}},
 		},
 		{
@@ -240,7 +247,7 @@ func activityDetailsCases() []activityDetailsCase {
 				Status:           &authv1.ActivitySubaccountStatusChange{From: authv1.SubaccountStatus_SUBACCOUNT_STATUS_ACTIVE, To: authv1.SubaccountStatus_SUBACCOUNT_STATUS_DISABLED},
 				Icon:             &authv1.ActivityTextChange{From: "briefcase", To: "rocket"},
 				Color:            &authv1.ActivityTextChange{From: "#000000", To: "#ffffff"},
-				RequireMemberMfa: &authv1.ActivityBoolChange{From: false, To: true},
+				RequireMemberMfa: &authv1.ActivityBoolChange{From: proto.Bool(false), To: proto.Bool(true)},
 			}}},
 			want: &models.ActivityDetails{Subaccount: &models.ActivitySubaccountDetails{
 				Label:            &models.ActivityChange[string]{From: "desk", To: "desk 2"},
@@ -284,11 +291,19 @@ func activityDetailsCases() []activityDetailsCase {
 				Label:       &authv1.ActivityTextChange{From: "cold wallet", To: "cold wallet (old)"},
 				NoteChanged: true,
 				TagIds:      &authv1.ActivityIdListChange{AddedIds: []uint64{9000000051, 9000000052}, RemovedIds: []uint64{9000000053}},
+
+				SourceAccountId:          9000000054,
+				SourceAddressBookEntryId: 9000000055,
+				TargetAccountId:          9000000056,
 			}}},
 			want: &models.ActivityDetails{Destination: &models.ActivityDestinationDetails{
 				Label:       &models.ActivityChange[string]{From: "cold wallet", To: "cold wallet (old)"},
 				NoteChanged: true,
 				TagIDs:      &models.ActivityListChange[string]{Added: []string{codecs.FormatID(9000000051), codecs.FormatID(9000000052)}, Removed: []string{codecs.FormatID(9000000053)}},
+
+				SourceAccountID:          codecs.FormatID(9000000054),
+				SourceAddressBookEntryID: codecs.FormatID(9000000055),
+				TargetAccountID:          codecs.FormatID(9000000056),
 			}},
 		},
 		{
@@ -339,7 +354,7 @@ func activityDetailsCases() []activityDetailsCase {
 			msg: &authv1.ActivityDetails{Kind: &authv1.ActivityDetails_Whitelist{Whitelist: &authv1.ActivityWhitelistDetails{
 				Address:            "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
 				DestinationChainId: 18446744073709551615,
-				Required:           &authv1.ActivityBoolChange{From: false, To: true},
+				Required:           &authv1.ActivityBoolChange{From: proto.Bool(false), To: proto.Bool(true)},
 				Chain:              &authv1.ActivityChainConfirmation{TransactionHash: txHash, BlockTime: blockTimeProto},
 			}}},
 			want: &models.ActivityDetails{Whitelist: &models.ActivityWhitelistDetails{
@@ -353,7 +368,7 @@ func activityDetailsCases() []activityDetailsCase {
 			name: "auto_withdraw_rule",
 			msg: &authv1.ActivityDetails{Kind: &authv1.ActivityDetails_AutoWithdrawRule{AutoWithdrawRule: &authv1.ActivityAutoWithdrawRuleDetails{
 				Version: &authv1.ActivityUintChange{From: 3, To: 4},
-				Enabled: &authv1.ActivityBoolChange{From: true, To: false},
+				Enabled: &authv1.ActivityBoolChange{From: proto.Bool(true), To: proto.Bool(false)},
 				DestinationsAdded: []*authv1.ActivityAutoWithdrawDestination{
 					{AssetId: 1, DestinationChainId: 8453, DestinationAddress: "0x4444444444444444444444444444444444444444"},
 					{AssetId: 2, DestinationChainId: 1, DestinationAddress: "0x5555555555555555555555555555555555555555"},

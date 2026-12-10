@@ -97,9 +97,14 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 			SourceTemplateRevision: d.GetSourceTemplateRevision(),
 			SubaccountPolicyID:     idChange(d.GetSubaccountPolicyId()),
 			StrategyBotID:          optionalPublicID(d.GetStrategyBotId()),
+			APIKeyID:               d.GetApiKeyId(),
+			APIKeyLabel:            cloneOptionalString(d.ApiKeyLabel),
 		}
 		if c := d.GetActions(); c != nil {
 			details.Actions = &models.ActivityListChange[authv1.PolicyAction]{Added: slices.Clone(c.GetAdded()), Removed: slices.Clone(c.GetRemoved())}
+		}
+		if c := d.GetSpotMarkets(); c != nil {
+			details.SpotMarkets = &models.ActivityListChange[uint32]{Added: spotMarketSymbolIDs(c.GetAdded()), Removed: spotMarketSymbolIDs(c.GetRemoved())}
 		}
 		return &models.ActivityDetails{Policy: details}
 	case *authv1.ActivityDetails_Subaccount:
@@ -140,6 +145,10 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 		details := &models.ActivityDestinationDetails{
 			Label:       textChange(d.GetLabel()),
 			NoteChanged: d.GetNoteChanged(),
+
+			SourceAccountID:          optionalPublicID(d.GetSourceAccountId()),
+			SourceAddressBookEntryID: optionalPublicID(d.GetSourceAddressBookEntryId()),
+			TargetAccountID:          optionalPublicID(d.GetTargetAccountId()),
 		}
 		if c := d.GetTagIds(); c != nil {
 			details.TagIDs = &models.ActivityListChange[string]{Added: publicIDs(c.GetAddedIds()), Removed: publicIDs(c.GetRemovedIds())}
@@ -263,6 +272,17 @@ func optionalPublicID(id uint64) string {
 		return ""
 	}
 	return codecs.FormatID(id)
+}
+
+func spotMarketSymbolIDs(rules []*authv1.SpotMarketRule) []uint32 {
+	if len(rules) == 0 {
+		return nil
+	}
+	out := make([]uint32, len(rules))
+	for i, r := range rules {
+		out[i] = r.GetSymbolId()
+	}
+	return out
 }
 
 func publicIDs(ids []uint64) []string {
