@@ -49,3 +49,47 @@ func PatchZipperCatalogSupply(catalog *models.ZipperCatalogData, updates []model
 	out.Assets = assets
 	return &out
 }
+
+// PatchDepositWithdrawConfigSupply returns config with each updated route's
+// Supply, SupplyStatus and SupplyObservedAt, as PatchZipperCatalogSupply
+// patches the typed catalog built from it. It returns config itself when
+// nothing changes. The patched config is a copy: a slice handed out earlier
+// is never changed under its reader. TsMs stays the server's.
+func PatchDepositWithdrawConfigSupply(config *models.DepositWithdrawConfig, updates []models.ZippedAssetSupplyUpdate) *models.DepositWithdrawConfig {
+	if config == nil || len(updates) == 0 {
+		return config
+	}
+	byID := map[uint32]models.ZippedAssetSupplyUpdate{}
+	for _, u := range updates {
+		byID[u.ZippedAssetID] = u
+	}
+	changed := false
+	assets := make([]models.ZipperAssetConfig, len(config.Assets))
+	copy(assets, config.Assets)
+	for i, asset := range assets {
+		var variants []models.ZipperAssetChainVariant
+		for j, variant := range asset.Variants {
+			update, ok := byID[variant.ZippedAssetID]
+			if !ok || (update.Supply == variant.Supply && update.Status == variant.SupplyStatus && sameTime(update.ObservedAt, variant.SupplyObservedAt)) {
+				continue
+			}
+			if variants == nil {
+				variants = make([]models.ZipperAssetChainVariant, len(asset.Variants))
+				copy(variants, asset.Variants)
+			}
+			variants[j].Supply = update.Supply
+			variants[j].SupplyStatus = update.Status
+			variants[j].SupplyObservedAt = update.ObservedAt
+		}
+		if variants != nil {
+			assets[i].Variants = variants
+			changed = true
+		}
+	}
+	if !changed {
+		return config
+	}
+	out := *config
+	out.Assets = assets
+	return &out
+}
