@@ -33,7 +33,7 @@ Requires a recent Go toolchain (see `go.mod`).
 | API keys (list/get/subscribe/local keypair generation) | Yes |
 | Subaccounts (list/get/members/invites/activity/subscribe) | Yes |
 | Address book (list/view/subscribe/create/update) | Yes |
-| Policies (realtime subscribe) | Yes |
+| Policies (list/get/subscribe) | Yes |
 | Guard signer | Yes |
 | VIP tiers + status | Yes |
 | Spot fee rates | Yes |
@@ -832,9 +832,11 @@ way. The address book needs `READ_ADDRESS_BOOK` (or
 `MANAGE_ADDRESS_BOOK`) for the main account's book as for a sub-account's;
 without it a read is refused with `AUTH_SUBACCOUNT_ACCESS_DENIED`. A key
 cannot read the Guard Signer status of a sub-account another main account
-owns, even one shared with it. The
-other account permissions (`READ_API_POLICIES`, `READ_SUBACCOUNT_POLICIES`,
-`READ_SUBACCOUNT_PERMISSIONS`, `READ_PROFILE`, `READ_ACCOUNT_DIRECTORY`,
+owns, even one shared with it. `READ_SUBACCOUNT_POLICIES`
+(`Policies.ListSubaccountPolicies`, `GetSubaccountPolicy` and `Subscribe`) and
+`READ_API_POLICIES` (`Policies.ListAPIPolicies`, `GetAPIPolicy` and
+`SubscribeAPIPolicies`) open the policy reads. The other account permissions
+(`READ_SUBACCOUNT_PERMISSIONS`, `READ_PROFILE`, `READ_ACCOUNT_DIRECTORY`,
 `READ_CHECKPOINTS` and `READ_REWARDS`) open calls this SDK does not wrap.
 `READ_DAILY_CLAIMS` and `CLAIM_DAILY_REWARD` open `DailyClaims` (see
 [Daily rewards](#daily-rewards)). Each grants only its own
@@ -3697,6 +3699,26 @@ if err != nil {
 	log.Fatal(err)
 }
 defer subPolicies.Close()
+```
+
+To load the policies at start-up, or again after a gap in a stream, read
+them: `Policies.ListSubaccountPolicies` and `GetSubaccountPolicy` take the
+sub-account as `Balances.List` does (without one, the policies the main
+account owns; with one, a member reads the policy attached to that
+sub-account), and `Policies.ListAPIPolicies` and `GetAPIPolicy` take an
+optional API key ID (`ak_...`) for delegated administration, sent as given.
+The lists are not paged. A get refuses a policy ID that is no public ID before
+sending, and a reply naming another policy returns an
+`*errors.ResponseContractError`.
+
+```go
+policies, err := client.Policies.ListSubaccountPolicies(ctx, nil, nil)
+if err != nil {
+	log.Fatal(err)
+}
+for _, p := range policies.Policies {
+	fmt.Println(p.PolicyID, p.Name, p.Revision)
+}
 ```
 
 ### Managed snapshot-then-stream
