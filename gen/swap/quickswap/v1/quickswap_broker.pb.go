@@ -360,8 +360,9 @@ const (
 	// valued an asset), destination_cooling_down (the destination was added
 	// to the vault's external withdraw whitelist less than 24 hours ago),
 	// route_suspended (withdrawals to the destination's network were
-	// suspended) or supply_unavailable (the destination route's zToken supply
-	// was not known or not current). Each
+	// suspended), supply_unavailable (the destination route's zToken supply
+	// was not known or not current) or withdrawals_paused (withdrawals were
+	// paused for scheduled maintenance). Each
 	// step carries the balance evaluated, its value and the minimum it was
 	// held to.
 	PayoutStatus_PAYOUT_ROLLED_OVER PayoutStatus = 4
@@ -1216,12 +1217,13 @@ type BrokerKey struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public key handle: ak_ followed by 32 lowercase hexadecimal digits.
 	KeyId string `protobuf:"bytes,1,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	// Label given at creation; empty for a key created by rotation.
+	// Label given at creation. A key created by rotation keeps the label of the
+	// key it replaced.
 	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
 	// When the key was created.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// Public account ID of the member who created the key; 0 for a key that a
-	// key created by rotating itself.
+	// Public account ID of the member who created the key; 0 for a key created
+	// when a broker API key rotated itself.
 	CreatedByAccountId uint64 `protobuf:"fixed64,4,opt,name=created_by_account_id,json=createdByAccountId,proto3" json:"created_by_account_id,omitempty"`
 	// Key this key replaced by rotation; empty otherwise.
 	RotatedFrom string `protobuf:"bytes,5,opt,name=rotated_from,json=rotatedFrom,proto3" json:"rotated_from,omitempty"`
@@ -2654,7 +2656,8 @@ type RotateKeyResponse struct {
 	Key *BrokerKey `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// Bearer token qsk_<key id>_<secret> of the new key.
 	Token string `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
-	// The old key, with the end of its overlap.
+	// The old key: expires_at is the end of its overlap, or, when
+	// overlap_seconds was 0, revoked_at is set and active is false.
 	PreviousKey   *BrokerKey `protobuf:"bytes,3,opt,name=previous_key,json=previousKey,proto3" json:"previous_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3304,7 +3307,7 @@ type QuickSwapSummary struct {
 	// QuickSwap predates USD values; never zero for unknown. As
 	// QuickSwap.delivered_value_usd.
 	DeliveredValueUsd *TokenAmount `protobuf:"bytes,12,opt,name=delivered_value_usd,json=deliveredValueUsd,proto3" json:"delivered_value_usd,omitempty"`
-	// When status became terminal; unset while not terminal. As
+	// When the QuickSwap ended; unset while not terminal. As
 	// QuickSwap.terminal_at: unlike updated_at, a later change to a terminal
 	// QuickSwap, such as its USD values being set, never moves it.
 	TerminalAt *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=terminal_at,json=terminalAt,proto3" json:"terminal_at,omitempty"`
@@ -5278,8 +5281,9 @@ type PayoutStep struct {
 	// for a later run), route_suspended (withdrawals to the destination's
 	// network were suspended; the balance stays for a later run),
 	// supply_unavailable (the destination route's zToken supply was not known
-	// or not current; the balance stays for a later run),
-	// destination_invalid, authority_revoked,
+	// or not current; the balance stays for a later run), withdrawals_paused
+	// (withdrawals were paused for scheduled maintenance; the balance stays
+	// for a later run), destination_invalid, authority_revoked,
 	// withdrawal_refused,
 	// gateway_capacity_insufficient, withdrawal_released (the withdrawal was
 	// released before it was sent; nothing left the vault) or

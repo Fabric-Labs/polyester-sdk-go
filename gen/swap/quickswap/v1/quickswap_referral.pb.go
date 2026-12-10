@@ -1329,8 +1329,8 @@ type ReferredQuickSwap struct {
 	IsTerminal bool `protobuf:"varint,3,opt,name=is_terminal,json=isTerminal,proto3" json:"is_terminal,omitempty"`
 	// When the QuickSwap was created, rounded down to the minute.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// When status became terminal, rounded down to the minute; unset while
-	// not terminal.
+	// When the QuickSwap ended (QuickSwap.terminal_at), rounded down to the
+	// minute; unset while not terminal.
 	TerminalAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=terminal_at,json=terminalAt,proto3" json:"terminal_at,omitempty"`
 	// Source asset and network, as an AssetChainVariant.zipped_asset_id from
 	// GET /v1/chain/deposit-withdraw/config.

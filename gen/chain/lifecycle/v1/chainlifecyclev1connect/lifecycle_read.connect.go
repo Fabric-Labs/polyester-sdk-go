@@ -65,7 +65,9 @@ type LifecycleReadServiceClient interface {
 	// ListFlows lists lifecycle flows with optional filters and keyset
 	// pagination. It lists only flows that carry a chain transaction,
 	// `source_tx_hash`, and identifies accounts by smart account address. An
-	// account lists all of its own flows with ListAccountFlows.
+	// account lists all of its own flows with ListAccountFlows. Each call reads
+	// a time range of at most 31 days, the last 7 days when the start is
+	// omitted; cursors page within it.
 	ListFlows(context.Context, *connect.Request[v1.ListFlowsRequest]) (*connect.Response[v1.ListFlowsResponse], error)
 	// ListFlowsByTx lists lifecycle flows that reference a transaction hash. It
 	// finds only flows that carry a chain transaction, `source_tx_hash`.
@@ -73,7 +75,9 @@ type LifecycleReadServiceClient interface {
 	// ListAccountFlows lists the authenticated account's lifecycle flows with
 	// optional filters and keyset pagination: the flows it owns and the
 	// transfers it receives, including those without a chain transaction. API
-	// keys need the READ_FUNDING_FLOWS policy action.
+	// keys need the READ_FUNDING_FLOWS policy action. Each call reads a time
+	// range of at most 31 days, the last 7 days when the start is omitted;
+	// cursors page within it.
 	ListAccountFlows(context.Context, *connect.Request[v1.ListAccountFlowsRequest]) (*connect.Response[v1.ListAccountFlowsResponse], error)
 	// GetAccountFlow retrieves one lifecycle flow the authenticated account owns
 	// or receives, including one without a chain transaction. A flow the
@@ -176,7 +180,9 @@ type LifecycleReadServiceHandler interface {
 	// ListFlows lists lifecycle flows with optional filters and keyset
 	// pagination. It lists only flows that carry a chain transaction,
 	// `source_tx_hash`, and identifies accounts by smart account address. An
-	// account lists all of its own flows with ListAccountFlows.
+	// account lists all of its own flows with ListAccountFlows. Each call reads
+	// a time range of at most 31 days, the last 7 days when the start is
+	// omitted; cursors page within it.
 	ListFlows(context.Context, *connect.Request[v1.ListFlowsRequest]) (*connect.Response[v1.ListFlowsResponse], error)
 	// ListFlowsByTx lists lifecycle flows that reference a transaction hash. It
 	// finds only flows that carry a chain transaction, `source_tx_hash`.
@@ -184,7 +190,9 @@ type LifecycleReadServiceHandler interface {
 	// ListAccountFlows lists the authenticated account's lifecycle flows with
 	// optional filters and keyset pagination: the flows it owns and the
 	// transfers it receives, including those without a chain transaction. API
-	// keys need the READ_FUNDING_FLOWS policy action.
+	// keys need the READ_FUNDING_FLOWS policy action. Each call reads a time
+	// range of at most 31 days, the last 7 days when the start is omitted;
+	// cursors page within it.
 	ListAccountFlows(context.Context, *connect.Request[v1.ListAccountFlowsRequest]) (*connect.Response[v1.ListAccountFlowsResponse], error)
 	// GetAccountFlow retrieves one lifecycle flow the authenticated account owns
 	// or receives, including one without a chain transaction. A flow the

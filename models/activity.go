@@ -49,6 +49,8 @@ type ActivityItem struct {
 
 // ActivityChange is a value before (From) and after (To) an activity event.
 // What an unset side reads as is documented on each field that holds one.
+// A flag's side (ActivityChange[*bool]) is nil when the event did not report
+// it, never read as false.
 type ActivityChange[T any] struct {
 	From T `json:"from"`
 	To   T `json:"to"`
@@ -150,7 +152,7 @@ type ActivityWhitelistDetails struct {
 	DestinationChainID uint64 `json:"destination_chain_id,omitempty"`
 	// Required is whether movements are restricted to the whitelist, before
 	// and after; set on a requirement change only.
-	Required *ActivityChange[bool] `json:"required,omitempty"`
+	Required *ActivityChange[*bool] `json:"required,omitempty"`
 	// Chain is the transaction that confirmed the change.
 	Chain *ActivityChainConfirmation `json:"chain,omitempty"`
 }
@@ -180,7 +182,7 @@ type ActivityAutoWithdrawRuleDetails struct {
 	Version *ActivityChange[uint64] `json:"version,omitempty"`
 	// Enabled is whether the rule is enabled, before and after; nil when
 	// the rule paused itself: it stays enabled and carries a pause.
-	Enabled *ActivityChange[bool] `json:"enabled,omitempty"`
+	Enabled *ActivityChange[*bool] `json:"enabled,omitempty"`
 	// DestinationsAdded are the destinations the new version pays and the
 	// previous one did not, and DestinationsRemoved those the previous one
 	// paid and the new one does not. A changed address is one removed and
@@ -265,14 +267,14 @@ type ActivityPolicyDetails struct {
 	// Actions is the actions the policy started and stopped allowing.
 	Actions *ActivityListChange[authv1.PolicyAction] `json:"actions,omitempty"`
 	// AllSpotMarkets is whether the policy allows every spot market.
-	AllSpotMarkets *ActivityChange[bool] `json:"all_spot_markets,omitempty"`
+	AllSpotMarkets *ActivityChange[*bool] `json:"all_spot_markets,omitempty"`
 	// MaxOrderNotional is the maximum notional of one order, in canonical
 	// quote microunits (one unit is 0.000001 USDT); 0 is no cap.
 	MaxOrderNotional *ActivityChange[uint64] `json:"max_order_notional,omitempty"`
 	// MaxOpenOrders is the maximum number of resting orders; 0 is no cap.
 	MaxOpenOrders *ActivityChange[uint64] `json:"max_open_orders,omitempty"`
-	TradingHalted *ActivityChange[bool]   `json:"trading_halted,omitempty"`
-	Locked        *ActivityChange[bool]   `json:"locked,omitempty"`
+	TradingHalted *ActivityChange[*bool]  `json:"trading_halted,omitempty"`
+	Locked        *ActivityChange[*bool]  `json:"locked,omitempty"`
 	// ReviewAt is the policy's review time.
 	ReviewAt *ActivityChange[*time.Time] `json:"review_at,omitempty"`
 	// ExpiresAt is the policy's expiry.
@@ -290,6 +292,14 @@ type ActivityPolicyDetails struct {
 	// StrategyBotID is the public ID of the strategy bot the policy was
 	// made for; "" otherwise.
 	StrategyBotID string `json:"strategy_bot_id,omitempty"`
+	// SpotMarkets is the spot markets the change selected and deselected, by
+	// numeric symbol ID.
+	SpotMarkets *ActivityListChange[uint32] `json:"spot_markets,omitempty"`
+	// APIKeyID is the public ID of the API key bound to the policy at the
+	// time of the event, and APIKeyLabel that key's label then: "" for an
+	// unlabeled key, nil when the event recorded none.
+	APIKeyID    string  `json:"api_key_id,omitempty"`
+	APIKeyLabel *string `json:"api_key_label,omitempty"`
 }
 
 // ActivitySubaccountDetails is what a sub-account event changed.
@@ -299,7 +309,7 @@ type ActivitySubaccountDetails struct {
 	Icon   *ActivityChange[string]                  `json:"icon,omitempty"`
 	Color  *ActivityChange[string]                  `json:"color,omitempty"`
 	// RequireMemberMFA is whether the sub-account's members must use MFA.
-	RequireMemberMFA *ActivityChange[bool] `json:"require_member_mfa,omitempty"`
+	RequireMemberMFA *ActivityChange[*bool] `json:"require_member_mfa,omitempty"`
 }
 
 // ActivityMemberDetails is what a membership event changed.
@@ -334,6 +344,14 @@ type ActivityDestinationDetails struct {
 	NoteChanged bool `json:"note_changed,omitempty"`
 	// TagIDs is the tags added to and removed from the entry, as public IDs.
 	TagIDs *ActivityListChange[string] `json:"tag_ids,omitempty"`
+	// On a copy into another address book, SourceAccountID is the account
+	// or sub-account that owns the source address book,
+	// SourceAddressBookEntryID the entry copied, and TargetAccountID the
+	// account or sub-account whose address book received the new entry (the
+	// event's item), as public IDs; "" otherwise.
+	SourceAccountID          string `json:"source_account_id,omitempty"`
+	SourceAddressBookEntryID string `json:"source_address_book_entry_id,omitempty"`
+	TargetAccountID          string `json:"target_account_id,omitempty"`
 }
 
 // ActivityBrokerAllowlistDetails is what a QuickSwap broker allowlist event

@@ -77,7 +77,9 @@ type QuickSwapExplorerServiceClient interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: no window, or an unknown one.
 	//   - INTERNAL: STATS_INCOMPLETE when a completed QuickSwap in the window
-	//     lacks its deposited or delivered amount; the error names its swap_id.
+	//     lacks its deposited or delivered amount, or reports an asset's amount
+	//     in decimals other than the window's other QuickSwaps in that asset; the
+	//     error names its swap_id.
 	GetQuickSwapStats(context.Context, *connect.Request[v1.GetQuickSwapStatsRequest]) (*connect.Response[v1.GetQuickSwapStatsResponse], error)
 }
 
@@ -168,7 +170,9 @@ type QuickSwapExplorerServiceHandler interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: no window, or an unknown one.
 	//   - INTERNAL: STATS_INCOMPLETE when a completed QuickSwap in the window
-	//     lacks its deposited or delivered amount; the error names its swap_id.
+	//     lacks its deposited or delivered amount, or reports an asset's amount
+	//     in decimals other than the window's other QuickSwaps in that asset; the
+	//     error names its swap_id.
 	GetQuickSwapStats(context.Context, *connect.Request[v1.GetQuickSwapStatsRequest]) (*connect.Response[v1.GetQuickSwapStatsResponse], error)
 }
 

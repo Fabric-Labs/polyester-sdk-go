@@ -659,7 +659,7 @@ func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, 
 			if err != nil {
 				return err
 			}
-			market.ClientRefPriceTicks = ticks
+			market.ClientRefPriceTicks = &ticks
 		}
 		// A sell's cap of 10000, which the API refuses after its order
 		// check, is held.
@@ -833,9 +833,7 @@ func orderPegToProto(peg models.OrderPeg, orderType string, baseSized, hasAttach
 
 // marketClientRefPriceTicks resolves an explicit market client reference
 // price, refusing it before sending with ERROR_CODE_BAD_PRICE unless it is
-// positive. MarketIoc.client_ref_price_ticks has no presence, so a 0 would
-// reach the server as no reference price at all and the order would be
-// priced as if the caller had omitted it.
+// positive, as the API refuses an explicit zero or negative reference.
 func marketClientRefPriceTicks(in models.PriceInput, symbol string) (int64, error) {
 	const field = "market_client_ref_price"
 	notPositive := &errors.ValidationError{Msg: field + " must be positive", Code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE.String()}
