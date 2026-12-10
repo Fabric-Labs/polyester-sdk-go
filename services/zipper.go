@@ -31,6 +31,10 @@ func (s *ZipperService) GetDepositWithdrawConfig(ctx context.Context) (models.De
 	return UnaryPublicDecoded(ctx, s.transport, s.client().GetDepositWithdrawConfig, &zipperv1.GetDepositWithdrawConfigRequest{}, decode.DepositWithdrawConfigFromProto)
 }
 
+// SubscribeZippedAssetSupply streams each route's zToken supply. With
+// patchCatalog, each update is applied to the client's catalogs: Zipper,
+// DepositWithdrawConfig and the ZipperConfig map all report the route's
+// latest Supply, SupplyStatus and SupplyObservedAt.
 func (s *ZipperService) SubscribeZippedAssetSupply(ctx context.Context, patchCatalog bool) (*realtime.Subscription[realtime.Event[models.ZippedAssetSupplyBatch]], error) {
 	decodeFn := func(payload []byte) (models.ZippedAssetSupplyBatch, error) {
 		scaleFn := func(id uint32) (int, bool) {
