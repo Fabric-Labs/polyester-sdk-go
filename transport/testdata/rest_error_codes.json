@@ -1,5 +1,5 @@
 {
-  "source": "Fabric-Labs/polyester-proto develop 6c18dd0edc14d978bbb0cc8bbb0be9d9e1feab73 docs/errors.json: every distinct code, HTTP status and ConnectRPC code of its catalogs but QuickSwap (swap-api), which this SDK does not wrap",
+  "source": "Fabric-Labs/polyester-proto develop 6c18dd0edc14d978bbb0cc8bbb0be9d9e1feab73 docs/errors.json, and BATCH_OUTCOME_UNAVAILABLE from develop-20261210T112901Z: every distinct code, HTTP status and ConnectRPC code of its catalogs but QuickSwap (swap-api), which this SDK does not wrap",
   "codes": [
     {"code": "ACCOUNT_ORDERS_SUSPENDED", "status": 400, "connect": "failed_precondition"},
     {"code": "ACCOUNT_REPAIRING", "status": 400, "connect": "failed_precondition"},
@@ -33,6 +33,7 @@
     {"code": "BAD_QTY", "status": 400, "connect": "invalid_argument"},
     {"code": "BAD_REQUEST", "status": 400, "connect": "invalid_argument"},
     {"code": "BATCH_OTHER_ITEM_INVALID", "status": 400, "connect": "invalid_argument"},
+    {"code": "BATCH_OUTCOME_UNAVAILABLE", "status": 503, "connect": "unavailable"},
     {"code": "BATCH_REPLACE_ONLY_REQUIRED", "status": 400, "connect": "invalid_argument"},
     {"code": "BATCH_SINGLE_SYMBOL_REQUIRED", "status": 400, "connect": "invalid_argument"},
     {"code": "BATCH_TOO_LARGE", "status": 400, "connect": "invalid_argument"},

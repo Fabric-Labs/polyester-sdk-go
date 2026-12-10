@@ -86,6 +86,10 @@ func OrderFromProto(msg *orderv1.Order) (models.Order, error) {
 		CumNotional:          u128(msg.GetCumNotional()),
 		FeeTotal:             orderFeeTotalFromProto(msg.GetFeeTotal(), qty),
 	}
+	if msg.StpReducedQuantity != nil {
+		reduced := qty(msg.GetStpReducedQuantity(), "Order.stp_reduced_quantity")
+		order.StpReducedQuantity = &reduced
+	}
 	if err != nil {
 		return models.Order{}, err
 	}
@@ -439,6 +443,8 @@ func UserTradeFromProto(msg *orderv1.UserTrade) (models.UserTrade, error) {
 		TsNs:                   strconv.FormatUint(msg.GetTsNs(), 10),
 		FeeIsRebate:            msg.GetFeeIsRebate(),
 		Lineage:                orderLineageFromProto(msg.GetLineage()),
+		IntegratorID:           optionalID(msg.GetIntegratorId()),
+		IntegratorFeeAmountE18: u128(msg.GetIntegratorFeeAmountE18()),
 	}, nil
 }
 

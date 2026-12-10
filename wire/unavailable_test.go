@@ -52,6 +52,7 @@ func TestServiceUnavailableClassification(t *testing.T) {
 		{"transfer/ACCOUNT_SHARD_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE}},
 		{"transfer/CAPITAL_VIEW_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE}},
 		{"transfer/STEP_UP_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE}},
+		{"transfer/BATCH_OUTCOME_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

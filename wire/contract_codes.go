@@ -150,6 +150,7 @@ func typedDetailCode(detail any) (pkg, code string, ok bool) {
 var unavailableStatusCodes = map[string]bool{
 	"ACCOUNT_ROUTING_INVALID":                true,
 	"ACCOUNT_SHARD_UNAVAILABLE":              true,
+	"BATCH_OUTCOME_UNAVAILABLE":              true,
 	"CAPITAL_VIEW_UNAVAILABLE":               true,
 	"CHAIN_METADATA_UNAVAILABLE":             true,
 	"DESTINATION_VALIDATION_UNAVAILABLE":     true,
