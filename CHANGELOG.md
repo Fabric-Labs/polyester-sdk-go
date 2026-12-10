@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Documentation (chain analytics): `ChainAnalyticsService` (`GetZippedAssetSupply`, `GetZippedAssetSupplyGroup` and `GetUnifiedAssetBalances`) states that the returned `end_ts_sec` is the last bucket's start, while the last value is the level at the window's end: the requested `end_ts_sec`, or the time of the request when it is 0, which can be earlier than that bucket's end. So two reads that return the same `end_ts_sec` can differ in their last value. The values themselves are unchanged.
 - **Breaking:** `Orders.Modify`, `Orders.BatchReplace`, `Orders.Cancel` and `Orders.BatchCancel` (and `codecs.ModifyOrderToProto`, `codecs.BatchReplaceOrdersToProto`, `codecs.BatchReplaceItemToProto`, `codecs.ApplyOrderKeyToCancel`, `codecs.ApplyOrderKeyToModify`) refuse a field's mistake with the code and violation the API's request validation answers, which names the code of the field's rule:
   - A `NewPrice` or `NewQty` that is not positive is `ERROR_CODE_BAD_PRICE` or `ERROR_CODE_BAD_QTY` (was `ERROR_CODE_VALIDATION_ERROR`), still at `new_price_ticks` or `new_qty_scaled` / `int64.gt`, `items[i].` on a batch item.
   - An order key's order ID of 0 keeps `ERROR_CODE_INVALID_ORDER_ID` and now names its violation, `order_id` / `fixed64.gt` (`items[i].order_id` on a batch replace item, whose message drops its `items[i]: ` prefix). `Orders.Get` is unchanged; a batch cancel item's is below.
