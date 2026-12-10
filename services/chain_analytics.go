@@ -21,10 +21,13 @@ import (
 // duration; points is (end_ts_sec - start_ts_sec) / bucket duration + 1, and
 // every value column, of every series of a group, holds exactly points
 // values. Value i is the bucket starting at start_ts_sec + i * bucket
-// duration: the level at the end of that bucket (at the window's end for the
-// last one). A bucket with no new record repeats the level before it, the
-// last one recorded before the window included, and a bucket with no record
-// at or before it is 0.
+// duration: the level at the end of that bucket, except the last, which is
+// the level at the window's end: the requested end_ts_sec (or the time of the
+// request when 0), which can be earlier than that bucket's end. The returned
+// end_ts_sec is the last bucket's start, not that time, so two reads that
+// return the same end_ts_sec can differ in their last value. A bucket with no
+// new record repeats the level before it, the last one recorded before the
+// window included, and a bucket with no record at or before it is 0.
 type ChainAnalyticsService struct {
 	transport *transport.Factory
 }
