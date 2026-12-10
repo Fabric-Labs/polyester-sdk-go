@@ -65,6 +65,8 @@ type OrdersReadServiceClient interface {
 	GetOpenOrders(context.Context, *connect.Request[v1.GetOpenOrdersRequest]) (*connect.Response[v1.GetOpenOrdersResponse], error)
 	// Retrieve terminal order history for an account.
 	// Supports optional subaccount, trigger, logical-order, symbol, side, status, and time-range filters with cursor pagination.
+	// Each call reads a time range of at most 31 days, the last 7 days when the
+	// start is omitted; cursors page within it.
 	// While the current state of an order on the page is temporarily unavailable, the call
 	// fails with a retryable UNAVAILABLE rather than returning a stale state; retry the
 	// same request.
@@ -74,11 +76,16 @@ type OrdersReadServiceClient interface {
 	// Retrieve per-user trade fills for an account.
 	// Supports exact physical-order or logical-lineage scope, an inclusive generation
 	// cutoff, and subaccount, symbol, side and time filters with cursor pagination.
+	// Each call reads a time range of at most 31 days, the last 7 days when the
+	// start is omitted; cursors page within it.
 	// Costs two units of the account's trading read limit per 100 rows the
 	// limit asks for, rounded up.
 	GetUserTrades(context.Context, *connect.Request[v1.GetUserTradesRequest]) (*connect.Response[v1.GetUserTradesResponse], error)
 	// Retrieve order state and a bounded page of its lineage executions by order or client order ID.
-	// Use GetUserTrades for paginated execution history and optional settlement legs.
+	// Use GetUserTrades for paginated execution history and optional settlement
+	// legs: start a fresh listing there with lineage_id = order.lineage.id,
+	// through_generation = order.lineage.generation and a time range of at
+	// most 31 days; a GetOrder execution cursor does not continue it.
 	// Recent accepted orders may wait briefly for read availability; retry UNAVAILABLE with the same lookup key.
 	// The successor of a BatchReplaceOrders item refused when it applied reads
 	// REJECTED with the refusal's code, at version 1, for 60 seconds from the
@@ -211,6 +218,8 @@ type OrdersReadServiceHandler interface {
 	GetOpenOrders(context.Context, *connect.Request[v1.GetOpenOrdersRequest]) (*connect.Response[v1.GetOpenOrdersResponse], error)
 	// Retrieve terminal order history for an account.
 	// Supports optional subaccount, trigger, logical-order, symbol, side, status, and time-range filters with cursor pagination.
+	// Each call reads a time range of at most 31 days, the last 7 days when the
+	// start is omitted; cursors page within it.
 	// While the current state of an order on the page is temporarily unavailable, the call
 	// fails with a retryable UNAVAILABLE rather than returning a stale state; retry the
 	// same request.
@@ -220,11 +229,16 @@ type OrdersReadServiceHandler interface {
 	// Retrieve per-user trade fills for an account.
 	// Supports exact physical-order or logical-lineage scope, an inclusive generation
 	// cutoff, and subaccount, symbol, side and time filters with cursor pagination.
+	// Each call reads a time range of at most 31 days, the last 7 days when the
+	// start is omitted; cursors page within it.
 	// Costs two units of the account's trading read limit per 100 rows the
 	// limit asks for, rounded up.
 	GetUserTrades(context.Context, *connect.Request[v1.GetUserTradesRequest]) (*connect.Response[v1.GetUserTradesResponse], error)
 	// Retrieve order state and a bounded page of its lineage executions by order or client order ID.
-	// Use GetUserTrades for paginated execution history and optional settlement legs.
+	// Use GetUserTrades for paginated execution history and optional settlement
+	// legs: start a fresh listing there with lineage_id = order.lineage.id,
+	// through_generation = order.lineage.generation and a time range of at
+	// most 31 days; a GetOrder execution cursor does not continue it.
 	// Recent accepted orders may wait briefly for read availability; retry UNAVAILABLE with the same lookup key.
 	// The successor of a BatchReplaceOrders item refused when it applied reads
 	// REJECTED with the refusal's code, at version 1, for 60 seconds from the

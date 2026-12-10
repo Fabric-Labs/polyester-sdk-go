@@ -253,6 +253,14 @@ const (
 	// balances the account history holds; ErrorDetail.history_available_from
 	// is that instant.
 	ErrorCode_ERROR_CODE_STATEMENT_HISTORY_UNAVAILABLE ErrorCode = 19
+	// The time range of a list request is longer than 31 days. Nothing was
+	// read. Ask for at most 31 days per call, and step the range back to read
+	// older history.
+	ErrorCode_ERROR_CODE_TIME_RANGE_TOO_LONG ErrorCode = 20
+	// The page_token cannot continue this request: it is malformed, or was
+	// issued for another account scope. Request the first page again without
+	// a page_token.
+	ErrorCode_ERROR_CODE_PAGE_TOKEN_INVALID ErrorCode = 21
 )
 
 // Enum value maps for ErrorCode.
@@ -278,6 +286,8 @@ var (
 		17: "ERROR_CODE_STATEMENT_EXPORT_NOT_CANCELABLE",
 		18: "ERROR_CODE_STATEMENT_EXPORT_CANCELED",
 		19: "ERROR_CODE_STATEMENT_HISTORY_UNAVAILABLE",
+		20: "ERROR_CODE_TIME_RANGE_TOO_LONG",
+		21: "ERROR_CODE_PAGE_TOKEN_INVALID",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                     0,
@@ -300,6 +310,8 @@ var (
 		"ERROR_CODE_STATEMENT_EXPORT_NOT_CANCELABLE": 17,
 		"ERROR_CODE_STATEMENT_EXPORT_CANCELED":       18,
 		"ERROR_CODE_STATEMENT_HISTORY_UNAVAILABLE":   19,
+		"ERROR_CODE_TIME_RANGE_TOO_LONG":             20,
+		"ERROR_CODE_PAGE_TOKEN_INVALID":              21,
 	}
 )
 
@@ -1857,10 +1869,14 @@ type ListTransfersRequest struct {
 	// rows are returned oldest first.
 	Reversed bool `protobuf:"varint,3,opt,name=reversed,proto3" json:"reversed,omitempty"`
 	// Optional lower transfer timestamp bound in microseconds since epoch (UTC),
-	// inclusive.
+	// inclusive. Omit or 0 for 7 days before the upper bound. The range from
+	// lower to upper bound is at most 31 days; a longer one is refused with
+	// ERROR_CODE_TIME_RANGE_TOO_LONG.
 	TsMinUs uint64 `protobuf:"varint,4,opt,name=ts_min_us,json=tsMinUs,proto3" json:"ts_min_us,omitempty"`
 	// Optional upper transfer timestamp bound in microseconds since epoch (UTC),
-	// inclusive. Omit for no upper bound; an explicit zero returns an empty page.
+	// inclusive. Omit for now, or for ts_min_us when it is later than the
+	// server's clock, which may run behind yours; an explicit zero returns an
+	// empty page.
 	TsMaxUs *uint64 `protobuf:"varint,5,opt,name=ts_max_us,json=tsMaxUs,proto3,oneof" json:"ts_max_us,omitempty"`
 	// Optional filter by transfer reason.
 	TransferCode v11.TransferCode `protobuf:"varint,6,opt,name=transfer_code,json=transferCode,proto3,enum=ledger.v1.TransferCode" json:"transfer_code,omitempty"`
@@ -1868,7 +1884,13 @@ type ListTransfersRequest struct {
 	Ledger uint32 `protobuf:"varint,7,opt,name=ledger,proto3" json:"ledger,omitempty"`
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to the authenticated account, sub-account scope, filters, timestamp
-	// bounds, and sort direction.
+	// bounds, and sort direction. It keeps the time range of the first page, so
+	// its pages stay in that range even when the bounds were omitted. Cursors
+	// page within the range; to read further back, call again with an older
+	// range. Omit it, or send it empty, for the first page. A token that
+	// cannot continue this request, a blank one or one longer than 512
+	// characters included, fails with invalid_argument
+	// (ERROR_CODE_PAGE_TOKEN_INVALID).
 	PageToken     string `protobuf:"bytes,9,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2556,7 +2578,7 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\x10EXTERNAL_ADDRESS\x10\x03\x12\x18\n" +
 	"\x14PRIVATE_COUNTERPARTY\x10\x04\x12\x0f\n" +
 	"\vFEE_ACCOUNT\x10\x05\x12\x12\n" +
-	"\x0eSYSTEM_ACCOUNT\x10\x06*\xf2\x05\n" +
+	"\x0eSYSTEM_ACCOUNT\x10\x06*\xb9\x06\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12\x1e\n" +
@@ -2578,7 +2600,9 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\"ERROR_CODE_STATEMENT_EXPORT_FAILED\x10\x10\x12.\n" +
 	"*ERROR_CODE_STATEMENT_EXPORT_NOT_CANCELABLE\x10\x11\x12(\n" +
 	"$ERROR_CODE_STATEMENT_EXPORT_CANCELED\x10\x12\x12,\n" +
-	"(ERROR_CODE_STATEMENT_HISTORY_UNAVAILABLE\x10\x132\x84\x06\n" +
+	"(ERROR_CODE_STATEMENT_HISTORY_UNAVAILABLE\x10\x13\x12\"\n" +
+	"\x1eERROR_CODE_TIME_RANGE_TOO_LONG\x10\x14\x12!\n" +
+	"\x1dERROR_CODE_PAGE_TOKEN_INVALID\x10\x152\x84\x06\n" +
 	"\x11LedgerReadService\x12p\n" +
 	"\x11GetBalanceHistory\x12(.ledger.read.v1.GetBalanceHistoryRequest\x1a).ledger.read.v1.GetBalanceHistoryResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\x7f\n" +
 	"\x16GetEquityHistorySeries\x12-.ledger.read.v1.GetEquityHistorySeriesRequest\x1a..ledger.read.v1.GetEquityHistorySeriesResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\x9a\x01\n" +

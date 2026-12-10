@@ -192,10 +192,17 @@ type OrdersServiceClient interface {
 	// admission. A request can be refused as a whole before admission, changing
 	// nothing: for example an invalid request_id or number of items, an item that
 	// names no order, supplies no patch field or breaks a field rule, or a failed
-	// authentication, permission or receive-window check. Once a request reaches
-	// admission, each item is admitted or rejected on its own. An item naming an
-	// ended order is refused with ERROR_CODE_ORDER_ALREADY_TERMINAL or
-	// ERROR_CODE_ORDER_UNKNOWN as for ModifyOrder.
+	// authentication, permission or receive-window check. An item's
+	// new_attached_risk is the exception: an invalid value in it rejects only
+	// that item, with the code and field of its first invalid value, while the
+	// other items are still admitted. The request is still refused when the
+	// policy's shape is invalid: an oco without a take profit and exactly one
+	// stop leg, a leg without its child execution, a child limit price that is
+	// not positive, or a trailing activation or maximum price that is negative or
+	// a maximum below the activation. Once a request reaches admission, each item
+	// is admitted or rejected on its own. An item naming an ended order is
+	// refused with ERROR_CODE_ORDER_ALREADY_TERMINAL or ERROR_CODE_ORDER_UNKNOWN
+	// as for ModifyOrder.
 	BatchReplaceOrders(context.Context, *connect.Request[v1.BatchReplaceOrdersRequest]) (*connect.Response[v1.BatchReplaceOrdersResponse], error)
 	// Cancels multiple orders by explicit ID in a single request. A request can
 	// be refused as a whole before admission, canceling nothing: for example an
@@ -465,10 +472,17 @@ type OrdersServiceHandler interface {
 	// admission. A request can be refused as a whole before admission, changing
 	// nothing: for example an invalid request_id or number of items, an item that
 	// names no order, supplies no patch field or breaks a field rule, or a failed
-	// authentication, permission or receive-window check. Once a request reaches
-	// admission, each item is admitted or rejected on its own. An item naming an
-	// ended order is refused with ERROR_CODE_ORDER_ALREADY_TERMINAL or
-	// ERROR_CODE_ORDER_UNKNOWN as for ModifyOrder.
+	// authentication, permission or receive-window check. An item's
+	// new_attached_risk is the exception: an invalid value in it rejects only
+	// that item, with the code and field of its first invalid value, while the
+	// other items are still admitted. The request is still refused when the
+	// policy's shape is invalid: an oco without a take profit and exactly one
+	// stop leg, a leg without its child execution, a child limit price that is
+	// not positive, or a trailing activation or maximum price that is negative or
+	// a maximum below the activation. Once a request reaches admission, each item
+	// is admitted or rejected on its own. An item naming an ended order is
+	// refused with ERROR_CODE_ORDER_ALREADY_TERMINAL or ERROR_CODE_ORDER_UNKNOWN
+	// as for ModifyOrder.
 	BatchReplaceOrders(context.Context, *connect.Request[v1.BatchReplaceOrdersRequest]) (*connect.Response[v1.BatchReplaceOrdersResponse], error)
 	// Cancels multiple orders by explicit ID in a single request. A request can
 	// be refused as a whole before admission, canceling nothing: for example an

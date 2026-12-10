@@ -80,6 +80,8 @@ type LedgerReadServiceClient interface {
 	GetPortfolioEquitySnapshot(context.Context, *connect.Request[v1.GetPortfolioEquitySnapshotRequest]) (*connect.Response[v1.GetPortfolioEquitySnapshotResponse], error)
 	// List finalized transfer history for an account.
 	// Supports optional subaccount, asset, inclusive time-bound, ordering, and cursor filters.
+	// Each call reads a time range of at most 31 days, the last 7 days when the
+	// lower bound is omitted; cursors page within it.
 	ListTransfers(context.Context, *connect.Request[v1.ListTransfersRequest]) (*connect.Response[v1.ListTransfersResponse], error)
 	// Retrieve the latest balances for an account.
 	// Supports optional subaccount scoping and returns asset symbols with decimal amounts on REST.
@@ -210,6 +212,8 @@ type LedgerReadServiceHandler interface {
 	GetPortfolioEquitySnapshot(context.Context, *connect.Request[v1.GetPortfolioEquitySnapshotRequest]) (*connect.Response[v1.GetPortfolioEquitySnapshotResponse], error)
 	// List finalized transfer history for an account.
 	// Supports optional subaccount, asset, inclusive time-bound, ordering, and cursor filters.
+	// Each call reads a time range of at most 31 days, the last 7 days when the
+	// lower bound is omitted; cursors page within it.
 	ListTransfers(context.Context, *connect.Request[v1.ListTransfersRequest]) (*connect.Response[v1.ListTransfersResponse], error)
 	// Retrieve the latest balances for an account.
 	// Supports optional subaccount scoping and returns asset symbols with decimal amounts on REST.

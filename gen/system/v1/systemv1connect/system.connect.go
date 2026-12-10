@@ -56,9 +56,10 @@ type SystemServiceClient interface {
 	// server time and the window too. Clients measure their clock's offset from
 	// this time, allowing for half the round trip. Answers are never cached.
 	GetTime(context.Context, *connect.Request[v1.GetTimeRequest]) (*connect.Response[v1.GetTimeResponse], error)
-	// List scheduled maintenance and incidents, the latest start first. With no
-	// states, it lists current and upcoming events. This public read supports
-	// cacheable ConnectRPC GET; answers can be up to 10 seconds old.
+	// List scheduled maintenance and incidents, latest start first. Events with
+	// the same start time are listed in reverse creation order. With no states,
+	// it lists current and upcoming events. This public read supports cacheable
+	// ConnectRPC GET; answers can be up to 10 seconds old.
 	ListStatusEvents(context.Context, *connect.Request[v1.ListStatusEventsRequest]) (*connect.Response[v1.ListStatusEventsResponse], error)
 }
 
@@ -132,9 +133,10 @@ type SystemServiceHandler interface {
 	// server time and the window too. Clients measure their clock's offset from
 	// this time, allowing for half the round trip. Answers are never cached.
 	GetTime(context.Context, *connect.Request[v1.GetTimeRequest]) (*connect.Response[v1.GetTimeResponse], error)
-	// List scheduled maintenance and incidents, the latest start first. With no
-	// states, it lists current and upcoming events. This public read supports
-	// cacheable ConnectRPC GET; answers can be up to 10 seconds old.
+	// List scheduled maintenance and incidents, latest start first. Events with
+	// the same start time are listed in reverse creation order. With no states,
+	// it lists current and upcoming events. This public read supports cacheable
+	// ConnectRPC GET; answers can be up to 10 seconds old.
 	ListStatusEvents(context.Context, *connect.Request[v1.ListStatusEventsRequest]) (*connect.Response[v1.ListStatusEventsResponse], error)
 }
 

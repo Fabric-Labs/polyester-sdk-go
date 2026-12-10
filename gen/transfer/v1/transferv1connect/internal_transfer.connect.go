@@ -77,7 +77,9 @@ type InternalTransferServiceClient interface {
 	// AUTH_STEP_UP_REQUIRED; REST answers HTTP 403 with that auth code. A batch
 	// whose outcome is not known within the request answers BATCH_PROCESSING
 	// and completes on its own; a retry with the same idempotency key returns
-	// its current state.
+	// its current state. If that key already holds a batch whose outcome cannot
+	// be returned, the retry returns BATCH_OUTCOME_UNAVAILABLE. Retry the same
+	// request later or read the batch with GetInternalTransferBatch using that key.
 	BatchCreateInternalTransfers(context.Context, *connect.Request[v1.BatchCreateInternalTransfersRequest]) (*connect.Response[v1.BatchCreateInternalTransfersResponse], error)
 	// Read a batch's current outcome and the state of every leg by request ID
 	// or by the caller's own idempotency key. If BatchCreateInternalTransfers
@@ -93,6 +95,8 @@ type InternalTransferServiceClient interface {
 	// temporarily unavailable. Retry an UNAVAILABLE response. An API key
 	// without READ_INTERNAL_TRANSFERS receives PERMISSION_DENIED before lookup.
 	//
+	// If the batch exists but its outcome cannot be returned, either selector
+	// returns BATCH_OUTCOME_UNAVAILABLE. Retry the read with the same selector.
 	// An unknown request ID or unused key returns NOT_FOUND. An abandoned key
 	// returns BATCH_ABANDONED. This read requires neither permission to move
 	// funds nor fresh MFA and does not submit or retry the batch.
@@ -106,6 +110,10 @@ type InternalTransferServiceClient interface {
 	// FAILED_PRECONDITION with ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED, and every
 	// later read or abandon under it answers BATCH_ABANDONED. A create and an
 	// abandon racing on one key end in exactly one of the two outcomes.
+	//
+	// If the key already holds a batch whose outcome cannot be returned, this
+	// returns BATCH_OUTCOME_UNAVAILABLE. Retry later with the same key or use
+	// GetInternalTransferBatch to read its outcome.
 	//
 	// The key is scoped to the caller as BatchCreateInternalTransfers scopes
 	// it: the session's account, or the API key. The caller needs the
@@ -224,7 +232,9 @@ type InternalTransferServiceHandler interface {
 	// AUTH_STEP_UP_REQUIRED; REST answers HTTP 403 with that auth code. A batch
 	// whose outcome is not known within the request answers BATCH_PROCESSING
 	// and completes on its own; a retry with the same idempotency key returns
-	// its current state.
+	// its current state. If that key already holds a batch whose outcome cannot
+	// be returned, the retry returns BATCH_OUTCOME_UNAVAILABLE. Retry the same
+	// request later or read the batch with GetInternalTransferBatch using that key.
 	BatchCreateInternalTransfers(context.Context, *connect.Request[v1.BatchCreateInternalTransfersRequest]) (*connect.Response[v1.BatchCreateInternalTransfersResponse], error)
 	// Read a batch's current outcome and the state of every leg by request ID
 	// or by the caller's own idempotency key. If BatchCreateInternalTransfers
@@ -240,6 +250,8 @@ type InternalTransferServiceHandler interface {
 	// temporarily unavailable. Retry an UNAVAILABLE response. An API key
 	// without READ_INTERNAL_TRANSFERS receives PERMISSION_DENIED before lookup.
 	//
+	// If the batch exists but its outcome cannot be returned, either selector
+	// returns BATCH_OUTCOME_UNAVAILABLE. Retry the read with the same selector.
 	// An unknown request ID or unused key returns NOT_FOUND. An abandoned key
 	// returns BATCH_ABANDONED. This read requires neither permission to move
 	// funds nor fresh MFA and does not submit or retry the batch.
@@ -253,6 +265,10 @@ type InternalTransferServiceHandler interface {
 	// FAILED_PRECONDITION with ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED, and every
 	// later read or abandon under it answers BATCH_ABANDONED. A create and an
 	// abandon racing on one key end in exactly one of the two outcomes.
+	//
+	// If the key already holds a batch whose outcome cannot be returned, this
+	// returns BATCH_OUTCOME_UNAVAILABLE. Retry later with the same key or use
+	// GetInternalTransferBatch to read its outcome.
 	//
 	// The key is scoped to the caller as BatchCreateInternalTransfers scopes
 	// it: the session's account, or the API key. The caller needs the

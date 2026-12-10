@@ -120,6 +120,10 @@ const (
 	FeeKind_REFERRAL FeeKind = 6
 	// Estimated network fee withheld from a RETURN of untraded source funds
 	// on the source route. Contingent: charged only if funds are returned.
+	// It does not price the direct return (Deposit.direct_return) of a
+	// RETURN_ONLY deposit that was never credited, with reason
+	// DEPOSIT_ADDRESS_ALREADY_USED, DEPOSIT_ADDRESS_RETIRED or LATE_DEPOSIT;
+	// see QuickSwapQuote.contingent_fees.
 	FeeKind_RETURN_NETWORK FeeKind = 7
 	// Estimated network fee withheld from a REFUND of unconverted intermediate
 	// asset on the refund route (refund_zipped_asset_id). Contingent: charged
@@ -341,7 +345,11 @@ const (
 	// are refunded or returned. Shown while EXECUTING once the deadline ended
 	// trading, and on the payout statuses that follow.
 	QuickSwapReason_EXECUTION_DEADLINE_REACHED QuickSwapReason = 8
-	// The deposit was first seen after funding_expires_at.
+	// The deposit arrived after its funding window, as the platform
+	// determines it. A RETURN_ONLY deposit with this reason that was never
+	// credited (credited_at unset) is returned directly to return_address
+	// (Deposit.direct_return); a credited one is returned through a RETURN
+	// withdrawal.
 	QuickSwapReason_LATE_DEPOSIT QuickSwapReason = 9
 	// The deposit is below the published min_deposit_amount, or its credit after
 	// the deposit network fee is below the smallest order the route's market
@@ -651,10 +659,14 @@ func (WithdrawalRole) EnumDescriptor() ([]byte, []int) {
 }
 
 // WithdrawalState is the progress of one withdrawal. FINALIZED and NOT_SENT
-// are final: they never change. A FAILED withdrawal never changes either, but
-// it does not end the QuickSwap: while any withdrawal is FAILED, the
-// QuickSwap is HELD with reason WITHDRAWAL_FAILED and the funds stay
-// attributed to it until support resolves it.
+// are final: they never change. FAILED is not final. While a withdrawal of
+// the consuming deposit's funds (a DESTINATION or REFUND, or a RETURN whose
+// deposit_index is the consuming deposit's) is FAILED, the QuickSwap is HELD
+// with reason WITHDRAWAL_FAILED and the funds stay attributed to it until
+// support resolves it; when support sends it again, it moves back to QUEUED
+// and progresses from there, or becomes NOT_SENT when what is left to pay is
+// below the withdrawal minimum. A FAILED RETURN of another deposit leaves
+// the status as it is, COMPLETED for example, until support resolves it.
 type WithdrawalState int32
 
 const (
@@ -666,8 +678,9 @@ const (
 	WithdrawalState_SUBMITTED WithdrawalState = 2
 	// Final on the recipient's network.
 	WithdrawalState_FINALIZED WithdrawalState = 3
-	// Definitively failed. The QuickSwap is HELD (WITHDRAWAL_FAILED); the
-	// broker contacts Polyester broker support with the swap_id.
+	// Failed, or held for review; the broker contacts Polyester broker support
+	// with the swap_id. For a withdrawal of the consuming deposit's funds, the
+	// QuickSwap is HELD (WITHDRAWAL_FAILED).
 	WithdrawalState_FAILED WithdrawalState = 4
 	// Final: no transaction was or will be made for this withdrawal, because
 	// its amount was below the withdrawal minimum of its asset and network
@@ -896,7 +909,9 @@ const (
 	// requested with TWAP execution.
 	ErrorCode_ROUTE_UNSUPPORTED ErrorCode = 1
 	// The amount is outside the route's current limits. The error carries the
-	// limits (min_deposit_amount, max_deposit_amount) when known.
+	// limits (min_deposit_amount, max_deposit_amount) when known. A
+	// min_amount_out below the route's minimum output fails with
+	// MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM instead.
 	ErrorCode_AMOUNT_OUT_OF_RANGE ErrorCode = 2
 	// An amount's decimals do not match its route's token decimals.
 	ErrorCode_DECIMALS_MISMATCH ErrorCode = 3
@@ -914,8 +929,9 @@ const (
 	ErrorCode_RETURN_ADDRESS_INVALID ErrorCode = 5
 	// The route has an intermediate asset and no refund address was supplied.
 	ErrorCode_REFUND_ADDRESS_REQUIRED ErrorCode = 6
-	// refund_zipped_asset_id is not a withdraw route of the intermediate asset,
-	// or refund_address or refund_memo is not valid on its network, or names a
+	// A supplied refund_zipped_asset_id is not a withdraw route, or, on a route
+	// with an intermediate asset, not a route of that asset; or refund_address
+	// or refund_memo is not valid on its network, or names a
 	// deposit address on Polyester (a QuickSwap deposit address or an
 	// account's own deposit address), which never receives a refund. A known
 	// non-wallet target or a Polyester XRP deposit account without a tag in
@@ -994,9 +1010,11 @@ const (
 	// 300, no affiliates with a referral_code) fail with INVALID_ARGUMENT
 	// before this check.
 	ErrorCode_FEES_INVALID ErrorCode = 32
-	// The broker stats, or the public QuickSwap statistics, cannot be read: a
-	// QuickSwap in the window, named by ErrorDetail.swap_id, is missing a
-	// record they need. Contact Polyester support with the swap_id.
+	// The public QuickSwap statistics (GetQuickSwapStats) cannot be read: a
+	// completed QuickSwap in the window, named by ErrorDetail.swap_id, lacks
+	// its deposited or delivered amount, or reports an asset's amount in
+	// decimals other than those of the window's other QuickSwaps in that
+	// asset. Contact Polyester support with the swap_id.
 	ErrorCode_STATS_INCOMPLETE ErrorCode = 33
 	// The QuickSwap (swap_id in the error) cannot be issued a deposit address
 	// and never gets one, so nothing can be deposited to it; it is EXPIRED with
@@ -1084,6 +1102,20 @@ const (
 	// vault receives this code. Nothing is bound to the key; enable the vault,
 	// or remove the affiliate, and repeat the request.
 	ErrorCode_AFFILIATE_VAULT_DISABLED ErrorCode = 59
+	// Protection.min_amount_out is below the route's minimum output, so no
+	// deposit can be paid out with it. The error names the field and, when
+	// the minimum is exact, carries the smallest min_amount_out the route
+	// currently accepts (route_minimum_amount_out); repeat the request with at
+	// least that value. It carries none for a TWAP of more than one slice,
+	// whose minimum also depends on how its slices split the deposit, or for a
+	// route that trades into a destination token of more than 18 decimals,
+	// where it also depends on the deposit. A min_amount_out also above the
+	// expected output fails with PROTECTION_UNACHIEVABLE instead, unless
+	// another intermediate asset of the route is refused only for this
+	// minimum. When an intermediate asset of the route takes the
+	// min_amount_out, its refusal answers instead: AMOUNT_OUT_OF_RANGE with
+	// deposit limits, or PROTECTION_UNACHIEVABLE.
+	ErrorCode_MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM ErrorCode = 60
 )
 
 // Enum value maps for ErrorCode.
@@ -1145,64 +1177,66 @@ var (
 		57: "PAGE_TOKEN_INVALID",
 		58: "PARTNER_APPLICATION_EXISTS",
 		59: "AFFILIATE_VAULT_DISABLED",
+		60: "MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM",
 	}
 	ErrorCode_value = map[string]int32{
-		"ERROR_UNSPECIFIED":                0,
-		"ROUTE_UNSUPPORTED":                1,
-		"AMOUNT_OUT_OF_RANGE":              2,
-		"DECIMALS_MISMATCH":                3,
-		"DESTINATION_ADDRESS_INVALID":      4,
-		"RETURN_ADDRESS_INVALID":           5,
-		"REFUND_ADDRESS_REQUIRED":          6,
-		"REFUND_ADDRESS_INVALID":           7,
-		"SOURCE_WALLET_INVALID":            8,
-		"QUOTE_UNAVAILABLE":                11,
-		"PROTECTION_UNACHIEVABLE":          12,
-		"ADDRESS_UNAVAILABLE":              13,
-		"IDEMPOTENCY_CONFLICT":             14,
-		"SWAP_NOT_FOUND":                   15,
-		"BROKER_DISABLED":                  18,
-		"BROKER_LIMIT":                     19,
-		"AFFILIATE_VAULT_UNKNOWN":          20,
-		"BROKER_NOT_FOUND":                 21,
-		"ACTION_DENIED":                    22,
-		"STEP_UP_REQUIRED":                 23,
-		"VAULT_NOT_FOUND":                  24,
-		"KEY_NOT_FOUND":                    25,
-		"KEY_LIMIT":                        26,
-		"LAST_KEY":                         27,
-		"MEMBER_NOT_FOUND":                 28,
-		"ALREADY_MEMBER":                   29,
-		"OWNER_IMMUTABLE":                  30,
-		"INVITE_NOT_FOUND":                 31,
-		"FEES_INVALID":                     32,
-		"STATS_INCOMPLETE":                 33,
-		"ADDRESS_CONFLICT":                 34,
-		"REFERRAL_CODE_TAKEN":              35,
-		"REFERRAL_CODE_RESERVED":           36,
-		"REFERRAL_CODE_INVALID":            37,
-		"REFERRAL_PARTNER_NOT_FOUND":       38,
-		"REFERRAL_PARTNER_EXISTS":          39,
-		"EARNINGS_ACCOUNT_INVALID":         40,
-		"REFERRAL_PARTNER_DISABLED":        41,
-		"REFERRAL_CODE_LIMIT":              42,
-		"REFERRAL_NOT_SUPPORTED":           43,
-		"REFERRAL_CODE_UNKNOWN":            44,
-		"REFERRAL_PARTNER_INACTIVE":        45,
-		"PAYOUT_NOT_FOUND":                 46,
-		"ALLOWLIST_DESTINATION_INVALID":    47,
-		"ALLOWLIST_DESTINATION_EXISTS":     48,
-		"ALLOWLIST_FULL":                   49,
-		"ALLOWLIST_DESTINATION_NOT_LISTED": 50,
-		"ALLOWLIST_DESTINATION_IN_USE":     51,
-		"ALLOWLIST_CHANGE_PENDING":         52,
-		"VAULT_ALLOWLIST_NOT_READY":        53,
-		"ROUTE_SUSPENDED":                  54,
-		"INVITE_VOID":                      55,
-		"SOURCE_WALLET_REJECTED":           56,
-		"PAGE_TOKEN_INVALID":               57,
-		"PARTNER_APPLICATION_EXISTS":       58,
-		"AFFILIATE_VAULT_DISABLED":         59,
+		"ERROR_UNSPECIFIED":                  0,
+		"ROUTE_UNSUPPORTED":                  1,
+		"AMOUNT_OUT_OF_RANGE":                2,
+		"DECIMALS_MISMATCH":                  3,
+		"DESTINATION_ADDRESS_INVALID":        4,
+		"RETURN_ADDRESS_INVALID":             5,
+		"REFUND_ADDRESS_REQUIRED":            6,
+		"REFUND_ADDRESS_INVALID":             7,
+		"SOURCE_WALLET_INVALID":              8,
+		"QUOTE_UNAVAILABLE":                  11,
+		"PROTECTION_UNACHIEVABLE":            12,
+		"ADDRESS_UNAVAILABLE":                13,
+		"IDEMPOTENCY_CONFLICT":               14,
+		"SWAP_NOT_FOUND":                     15,
+		"BROKER_DISABLED":                    18,
+		"BROKER_LIMIT":                       19,
+		"AFFILIATE_VAULT_UNKNOWN":            20,
+		"BROKER_NOT_FOUND":                   21,
+		"ACTION_DENIED":                      22,
+		"STEP_UP_REQUIRED":                   23,
+		"VAULT_NOT_FOUND":                    24,
+		"KEY_NOT_FOUND":                      25,
+		"KEY_LIMIT":                          26,
+		"LAST_KEY":                           27,
+		"MEMBER_NOT_FOUND":                   28,
+		"ALREADY_MEMBER":                     29,
+		"OWNER_IMMUTABLE":                    30,
+		"INVITE_NOT_FOUND":                   31,
+		"FEES_INVALID":                       32,
+		"STATS_INCOMPLETE":                   33,
+		"ADDRESS_CONFLICT":                   34,
+		"REFERRAL_CODE_TAKEN":                35,
+		"REFERRAL_CODE_RESERVED":             36,
+		"REFERRAL_CODE_INVALID":              37,
+		"REFERRAL_PARTNER_NOT_FOUND":         38,
+		"REFERRAL_PARTNER_EXISTS":            39,
+		"EARNINGS_ACCOUNT_INVALID":           40,
+		"REFERRAL_PARTNER_DISABLED":          41,
+		"REFERRAL_CODE_LIMIT":                42,
+		"REFERRAL_NOT_SUPPORTED":             43,
+		"REFERRAL_CODE_UNKNOWN":              44,
+		"REFERRAL_PARTNER_INACTIVE":          45,
+		"PAYOUT_NOT_FOUND":                   46,
+		"ALLOWLIST_DESTINATION_INVALID":      47,
+		"ALLOWLIST_DESTINATION_EXISTS":       48,
+		"ALLOWLIST_FULL":                     49,
+		"ALLOWLIST_DESTINATION_NOT_LISTED":   50,
+		"ALLOWLIST_DESTINATION_IN_USE":       51,
+		"ALLOWLIST_CHANGE_PENDING":           52,
+		"VAULT_ALLOWLIST_NOT_READY":          53,
+		"ROUTE_SUSPENDED":                    54,
+		"INVITE_VOID":                        55,
+		"SOURCE_WALLET_REJECTED":             56,
+		"PAGE_TOKEN_INVALID":                 57,
+		"PARTNER_APPLICATION_EXISTS":         58,
+		"AFFILIATE_VAULT_DISABLED":           59,
+		"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM": 60,
 	}
 )
 
@@ -1586,7 +1620,17 @@ type Protection_MaxSlippageBps struct {
 type Protection_MinAmountOut struct {
 	// Positive minimum destination amount after fees for the quoted deposit
 	// amount, in destination token units. Converted at creation into the
-	// quote's min_rate.
+	// quote's min_rate. It must be at least the route's minimum output: the
+	// destination network's minimum withdrawal less its withdrawal network
+	// fee, at least one unit, and on a route that trades, at least what
+	// fills the smallest order each market of the route accepts. The minimum
+	// moves with network fees and prices. A smaller value fails with
+	// MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM, which carries the minimum when it
+	// is exact (ErrorDetail.route_minimum_amount_out). When the route has
+	// more than one intermediate asset, a refusal that keeps the value
+	// (AMOUNT_OUT_OF_RANGE with deposit limits, or PROTECTION_UNACHIEVABLE)
+	// answers first, then this code; a value also above the expected output
+	// through every intermediate asset fails with PROTECTION_UNACHIEVABLE.
 	MinAmountOut *TokenAmount `protobuf:"bytes,2,opt,name=min_amount_out,json=minAmountOut,proto3,oneof"`
 }
 
@@ -2192,7 +2236,26 @@ type QuickSwapQuote struct {
 	// part of fees or expected_amount_out. A partly traded two-leg QuickSwap can
 	// be charged both. The fee withheld is the network's fee at payout time.
 	// Unlike fees, an entry is never omitted: a known fee of zero is listed
-	// with amount "0".
+	// with amount "0". RETURN_NETWORK is the fee of a RETURN payout of
+	// credited funds, which includes a credited LATE_DEPOSIT deposit. It does
+	// not price the direct return (Deposit.direct_return) of a RETURN_ONLY
+	// deposit that was never credited, with reason
+	// DEPOSIT_ADDRESS_ALREADY_USED, DEPOSIT_ADDRESS_RETIRED or LATE_DEPOSIT.
+	// When such a return of a token deposit is paid, the source route's base network fee is deducted twice from the
+	// deposit's amount: once as the return fee and once as network gas
+	// compensation, both in the deposit's token units. That fee is fixed when
+	// the return is made, so it can differ from the quoted RETURN_NETWORK, and
+	// a return computed from a quote is an estimate. With a fee of 0.72 USDT,
+	// a 10 USDT deposit returns 10 - 2 x 0.72 = 8.56 USDT. When such a return
+	// of a network's native coin is paid, the source route's base network fee
+	// is deducted once, plus the network cost of the return transaction, both
+	// in the coin's smallest unit; Deposit.direct_return gives that network
+	// cost for each network. For a token, RETURN_NETWORK estimates one of the
+	// two base network fee deductions. For a native coin, it estimates the
+	// base network fee, deducted once, but not the network cost, which is
+	// known only when the return is signed. That base network fee is fixed
+	// when the return is first verified, so it too can differ from the quoted
+	// RETURN_NETWORK.
 	ContingentFees []*QuoteFee `protobuf:"bytes,12,rep,name=contingent_fees,json=contingentFees,proto3" json:"contingent_fees,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -2530,7 +2593,13 @@ type Deposit struct {
 	// reason.
 	Reason QuickSwapReason `protobuf:"varint,9,opt,name=reason,proto3,enum=swap.quickswap.v1.QuickSwapReason" json:"reason,omitempty"`
 	// Current source-network confirmations; zero until the source network
-	// reports any. Never decreases.
+	// reports any. Never decreases. For the consuming deposit, they and
+	// required_confirmations are updated for 24 hours after the completion of
+	// the QuickSwap was recorded, never less than 24 hours after terminal_at,
+	// and not after that. A deposit other than the consuming one keeps
+	// following its source network's reports, as its direct_return already
+	// does after terminal_at: its confirmations can rise in a later version
+	// even after those 24 hours.
 	Confirmations uint32 `protobuf:"varint,10,opt,name=confirmations,proto3" json:"confirmations,omitempty"`
 	// Source-network confirmations required before credit; zero until known.
 	RequiredConfirmations uint32 `protobuf:"varint,11,opt,name=required_confirmations,json=requiredConfirmations,proto3" json:"required_confirmations,omitempty"`
@@ -2546,17 +2615,47 @@ type Deposit struct {
 	// GET /v1/chain/flows/{flow_id}; empty until the flow exists. Lifecycle flow
 	// amounts are 18-decimal unified units (amount_e18), not token base units.
 	FlowId string `protobuf:"bytes,14,opt,name=flow_id,json=flowId,proto3" json:"flow_id,omitempty"`
-	// Direct return to return_address of a deposit that was never credited: a
-	// RETURN_ONLY deposit that reached the address after its one eligible
-	// deposit, after its funding window or after the address retired. Unset
-	// until a direct return is recorded, and on every other deposit, which is
-	// returned through withdrawals.
+	// Direct return to return_address of a deposit that was never credited
+	// (credited_at unset): a RETURN_ONLY deposit with reason
+	// DEPOSIT_ADDRESS_ALREADY_USED (it reached the address after its one
+	// eligible deposit), DEPOSIT_ADDRESS_RETIRED (after the address retired)
+	// or LATE_DEPOSIT (after its funding window, as the platform determines
+	// it). Unset until a direct return is recorded, and on every other
+	// deposit, which is returned through withdrawals: a credited LATE_DEPOSIT
+	// deposit has a RETURN withdrawal instead. A direct return is not
+	// guaranteed: it needs a return address, a verified receipt, funds still
+	// held at the deposit address and a usable signing key for that address,
+	// and otherwise stays RETURN_HELD. When the direct return of a token deposit
+	// is paid, the source route's base network fee is deducted twice from
+	// amount: once as the return fee and once as network gas compensation,
+	// both in the deposit's token units. That fee is fixed when the return is
+	// made, so it can differ from the quote's RETURN_NETWORK, which prices a
+	// RETURN payout of credited funds. When the direct return of a network's
+	// native coin is paid, the source route's base network fee is deducted
+	// once, fixed when the return is first verified, plus the network cost of
+	// the return transaction, fixed when the return is signed, both in the
+	// coin's smallest unit (wei, drops, sun, lamports or satoshis): the amount
+	// returned is amount - base network fee - network cost. The network cost
+	// is: on EVM networks, twice the quoted gas cost of the return
+	// transaction (gas limit x max fee per gas, plus the L1 fee on rollups);
+	// on the XRP Ledger, the transaction fee (at most 200 drops) plus the
+	// deposit address's account reserve (the base reserve plus the owner
+	// reserve for each object the account owns), read when the return is
+	// signed and deducted on every XRP direct return; on TRON, the bandwidth
+	// cost, plus the account activation fees when return_address is not
+	// activated yet; on Solana, the fee quoted for the return transaction; on
+	// UTXO networks such as Bitcoin, the fee estimated for the return
+	// transaction. Nothing is deducted for dust: a UTXO return below the
+	// network's dust limit fails and is not sent. The amount returned and its
+	// deductions are not reported yet; the return transaction (tx_hash) shows
+	// the amount returned.
 	DirectReturn *DepositReturn `protobuf:"bytes,15,opt,name=direct_return,json=directReturn,proto3" json:"direct_return,omitempty"`
 	// Deposit network fee that Zipper withheld from this deposit when it
 	// took the deposit in, in zipped_asset_id's token units; zero when it
 	// charged none. Unset until Zipper has taken the deposit in, and on a
 	// deposit it never takes in: a deposit returned or transferred out
-	// without being credited, whose deductions are not reported.
+	// without being credited. A direct return's deduction is not this fee:
+	// direct_return describes it, and its amounts are not reported.
 	NetworkFee    *TokenAmount `protobuf:"bytes,16,opt,name=network_fee,json=networkFee,proto3" json:"network_fee,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2693,6 +2792,25 @@ func (x *Deposit) GetNetworkFee() *TokenAmount {
 // DepositReturn is a deposit's direct return to return_address. It pays the
 // return address only, never the deposit's sender, in the asset and on the
 // network the deposit was received in.
+//
+// A direct return is not guaranteed: it needs a return address, a verified
+// receipt, funds still held at the deposit address and a usable signing key
+// for that address, and otherwise stays RETURN_HELD. When the direct return
+// of a token deposit is paid, the source route's base network fee is
+// deducted twice from the deposit's amount: once as the return fee and once
+// as network gas compensation, both in the deposit's token units. That fee
+// is fixed when the return is made, so it can differ from a quote's
+// RETURN_NETWORK, which prices a RETURN payout of credited funds. With a fee
+// of 0.72 USDT, a 10 USDT deposit returns 10 - 2 x 0.72 = 8.56 USDT. When
+// the direct return of a network's native coin is paid, the source route's
+// base network fee is deducted once, fixed when the return is first
+// verified, plus the network cost of the return transaction, fixed when the
+// return is signed, both in the coin's smallest unit; Deposit.direct_return
+// gives that network cost for each network. On the XRP Ledger it includes
+// the deposit address's account reserve, deducted on every XRP direct
+// return. Neither the amount returned nor the deductions are reported yet;
+// tx_hash identifies the return transaction, which shows the amount
+// returned.
 type DepositReturn struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Return progress. Accept state values added later.
@@ -3158,8 +3276,9 @@ type Withdrawal struct {
 	Index uint32 `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
 	// Why this withdrawal pays its recipient.
 	Role WithdrawalRole `protobuf:"varint,2,opt,name=role,proto3,enum=swap.quickswap.v1.WithdrawalRole" json:"role,omitempty"`
-	// Index (Deposit.index), in the same response, of the deposit whose funds
-	// this withdrawal moves. Not stable across reads, like Deposit.index.
+	// Index (Deposit.index) of the deposit whose funds this withdrawal moves.
+	// When deposits_truncated is true it can be 50 or more, a deposit not
+	// listed. Not stable across reads, like Deposit.index.
 	DepositIndex uint32 `protobuf:"varint,3,opt,name=deposit_index,json=depositIndex,proto3" json:"deposit_index,omitempty"`
 	// Asset and network paid, as a zipped_asset_id.
 	ZippedAssetId uint32 `protobuf:"varint,4,opt,name=zipped_asset_id,json=zippedAssetId,proto3" json:"zipped_asset_id,omitempty"`
@@ -3172,25 +3291,31 @@ type Withdrawal struct {
 	// Amount delivered to address after the network fee (network_fee), in
 	// zipped_asset_id's token units, rounded down to the token's smallest
 	// unit; set once FINALIZED. Like tx_hash, it is the amount recorded for
-	// this withdrawal and can be corrected for up to 24 hours after the
-	// QuickSwap ends (terminal_at). Unset on the RETURN of a deposit returned
+	// this withdrawal and can be corrected for 24 hours after the completion
+	// of the QuickSwap was recorded, never less than 24 hours after
+	// terminal_at. Unset on the RETURN of a deposit returned
 	// because its risk screen failed (SOURCE_SCREENING_FAILED): that return is
 	// sent from the deposit address and reports no delivered amount. Unset on
 	// a COMPLIANCE_TRANSFER too.
 	Amount *TokenAmount `protobuf:"bytes,7,opt,name=amount,proto3" json:"amount,omitempty"`
 	// Actual network fee withheld from this withdrawal, in the same units,
 	// rounded down like amount; set once FINALIZED, and unset or zero when
-	// none was withheld. Can be corrected for up to 24 hours after the QuickSwap
-	// ends, like amount. Unset on the RETURN of a deposit returned because its
+	// none was withheld. Can be corrected for the same 24 hours as amount.
+	// Unset on the RETURN of a deposit returned because its
 	// risk screen failed, and on a COMPLIANCE_TRANSFER, like amount.
 	NetworkFee *TokenAmount `protobuf:"bytes,8,opt,name=network_fee,json=networkFee,proto3" json:"network_fee,omitempty"`
 	// Withdrawal progress.
 	State WithdrawalState `protobuf:"varint,9,opt,name=state,proto3,enum=swap.quickswap.v1.WithdrawalState" json:"state,omitempty"`
 	// Recipient-network transaction recorded for this withdrawal; empty until
 	// the transaction is committed on the recipient network. It can be
-	// corrected for up to 24 hours after the QuickSwap ends (terminal_at) and is
-	// not updated after that. For the authoritative, latest state of the
-	// transfer, read flow_id.
+	// corrected for 24 hours after the completion of the QuickSwap was
+	// recorded, never less than 24 hours after terminal_at, and is not updated
+	// after that. The RETURN of a deposit other than the one that
+	// funded the QuickSwap (deposit_index) can become final after the QuickSwap
+	// ended: its tx_hash, amount and network_fee are not tied to terminal_at
+	// and can be corrected only until that return is settled, shortly after it
+	// becomes final. For the authoritative, latest state of the transfer, read
+	// flow_id.
 	TxHash string `protobuf:"bytes,10,opt,name=tx_hash,json=txHash,proto3" json:"tx_hash,omitempty"`
 	// When the withdrawal was submitted; unset until submitted.
 	SubmittedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
@@ -3358,8 +3483,9 @@ type QuickSwap struct {
 	// destination output); REASON_UNSPECIFIED otherwise. When a payout
 	// completes but a refund or return was NOT_SENT, the status follows the
 	// paid withdrawals (for example COMPLETED) and the reason is
-	// REFUND_BELOW_MINIMUM. A FAILED withdrawal takes precedence: the status is
-	// HELD and the reason WITHDRAWAL_FAILED.
+	// REFUND_BELOW_MINIMUM. A FAILED withdrawal of the consuming deposit's
+	// funds takes precedence: the status is HELD and the reason
+	// WITHDRAWAL_FAILED (see WithdrawalState).
 	Reason QuickSwapReason `protobuf:"varint,4,opt,name=reason,proto3,enum=swap.quickswap.v1.QuickSwapReason" json:"reason,omitempty"`
 	// True when status is terminal; authoritative, including for status values
 	// added later. Polling can stop at a terminal status. A terminal status
@@ -3411,15 +3537,30 @@ type QuickSwap struct {
 	DepositsTruncated bool `protobuf:"varint,18,opt,name=deposits_truncated,json=depositsTruncated,proto3" json:"deposits_truncated,omitempty"`
 	// Execution progress; absent before execution starts.
 	Execution *ExecutionProgress `protobuf:"bytes,20,opt,name=execution,proto3" json:"execution,omitempty"`
-	// Withdrawals, oldest first, at most 50.
+	// Withdrawals, at most 50, oldest first by when each was created.
+	// Withdrawals created at the same time are ordered by role (WithdrawalRole
+	// value), then by deposit_index.
 	Withdrawals []*Withdrawal `protobuf:"bytes,21,rep,name=withdrawals,proto3" json:"withdrawals,omitempty"`
-	// True when more than 50 withdrawals exist; only the first 50 are listed.
+	// True when more than 50 withdrawals exist; only the 50 oldest, in that
+	// order, are listed.
 	WithdrawalsTruncated bool `protobuf:"varint,22,opt,name=withdrawals_truncated,json=withdrawalsTruncated,proto3" json:"withdrawals_truncated,omitempty"`
 	// When the QuickSwap was created.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// When the QuickSwap last changed.
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	// When status became terminal; unset while not terminal.
+	// When the QuickSwap ended; unset while not terminal. It is when the last
+	// decision that made status terminal was taken, never when that decision
+	// was observed. For a QuickSwap that ends on its withdrawals (COMPLETED,
+	// REFUNDED, RETURNED) it is the latest of: when its execution finished
+	// (execution.finished_at, when execution is present), when each of those
+	// withdrawals became final (finalized_at), and when a queued withdrawal
+	// was decided without being sent: left unsent (NOT_SENT), or removed from
+	// withdrawals because nothing remained to send. That decision can come
+	// after the others were paid. So a QuickSwap that ends with nothing sent
+	// ends when its execution finished, or at that later decision. The RETURN
+	// of a deposit other than the one that funded the QuickSwap
+	// (deposit_index) does not end it and can become final after terminal_at.
+	// With FUNDING_WINDOW_ENDED it is funding_expires_at (see EXPIRED).
 	TerminalAt *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=terminal_at,json=terminalAt,proto3" json:"terminal_at,omitempty"`
 	// Monotonic state version: a snapshot with a lower version is older. Zero
 	// while ALLOCATING; 1 once the deposit address is issued (AWAITING_DEPOSIT),
@@ -4461,9 +4602,10 @@ func (x *GetQuickSwapResponse) GetQuickSwap() *QuickSwap {
 // ErrorDetail is attached to QuickSwap errors. ConnectRPC clients receive it
 // as an error detail of type swap.quickswap.v1.ErrorDetail. REST clients
 // receive an application/problem+json body {type, title, status, detail,
-// code, swapId, minDepositAmount, maxDepositAmount} whose code is the
+// code, swapId, minDepositAmount, maxDepositAmount, field,
+// routeMinimumAmountOut, destinationZippedAssetId} whose code is the
 // ErrorCode name, or the status name (for example INVALID_ARGUMENT) when no
-// ErrorCode applies; swapId and the limits appear only when set.
+// ErrorCode applies; the members after code appear only when set.
 type ErrorDetail struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable error code.
@@ -4483,8 +4625,26 @@ type ErrorDetail struct {
 	// units. Unset for other codes, when no deposit currently quotes, and for a
 	// bridge, whose deposit no order book bounds.
 	MaxDepositAmount *TokenAmount `protobuf:"bytes,4,opt,name=max_deposit_amount,json=maxDepositAmount,proto3" json:"max_deposit_amount,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM only: the request field to correct, as
+	// its JSON path, terms.protection.minAmountOut. Unset for other codes.
+	Field string `protobuf:"bytes,5,opt,name=field,proto3" json:"field,omitempty"`
+	// MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM only: the smallest
+	// Protection.min_amount_out the route currently accepts, in destination
+	// token units: the destination network's minimum withdrawal less its
+	// withdrawal network fee, at least one unit, raised on a route that trades
+	// to what fills the smallest order each of its markets accepts. It moves
+	// with network fees and prices; show it as guidance, not a guarantee. A
+	// deposit can still be outside the route's limits at this value
+	// (AMOUNT_OUT_OF_RANGE). Unset for other codes, for a TWAP of more than
+	// one slice and for a route that trades into a destination token of more
+	// than 18 decimals.
+	RouteMinimumAmountOut *TokenAmount `protobuf:"bytes,6,opt,name=route_minimum_amount_out,json=routeMinimumAmountOut,proto3" json:"route_minimum_amount_out,omitempty"`
+	// MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM only: the destination asset and
+	// network of route_minimum_amount_out, the request's
+	// destination_zipped_asset_id. Unset when route_minimum_amount_out is.
+	DestinationZippedAssetId uint32 `protobuf:"varint,7,opt,name=destination_zipped_asset_id,json=destinationZippedAssetId,proto3" json:"destination_zipped_asset_id,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *ErrorDetail) Reset() {
@@ -4543,6 +4703,27 @@ func (x *ErrorDetail) GetMaxDepositAmount() *TokenAmount {
 		return x.MaxDepositAmount
 	}
 	return nil
+}
+
+func (x *ErrorDetail) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *ErrorDetail) GetRouteMinimumAmountOut() *TokenAmount {
+	if x != nil {
+		return x.RouteMinimumAmountOut
+	}
+	return nil
+}
+
+func (x *ErrorDetail) GetDestinationZippedAssetId() uint32 {
+	if x != nil {
+		return x.DestinationZippedAssetId
+	}
+	return 0
 }
 
 // SecondLeg is the intermediate-to-destination conversion in this slot.
@@ -4899,12 +5080,15 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\bselector\x12\x05\xbaH\x02\b\x01\"S\n" +
 	"\x14GetQuickSwapResponse\x12;\n" +
 	"\n" +
-	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xfa\x01\n" +
+	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xa8\x03\n" +
 	"\vErrorDetail\x120\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1c.swap.quickswap.v1.ErrorCodeR\x04code\x12\x1d\n" +
 	"\aswap_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x12L\n" +
 	"\x12min_deposit_amount\x18\x03 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x10minDepositAmount\x12L\n" +
-	"\x12max_deposit_amount\x18\x04 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x10maxDepositAmount*N\n" +
+	"\x12max_deposit_amount\x18\x04 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x10maxDepositAmount\x12\x14\n" +
+	"\x05field\x18\x05 \x01(\tR\x05field\x12W\n" +
+	"\x18route_minimum_amount_out\x18\x06 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x15routeMinimumAmountOut\x12=\n" +
+	"\x1bdestination_zipped_asset_id\x18\a \x01(\rR\x18destinationZippedAssetId*N\n" +
 	"\n" +
 	"QuoteBasis\x12\x15\n" +
 	"\x11BASIS_UNSPECIFIED\x10\x00\x12\x11\n" +
@@ -5003,7 +5187,7 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\bRETURNED\x10\x0f\x12\v\n" +
 	"\aEXPIRED\x10\x10\x12\n" +
 	"\n" +
-	"\x06CLOSED\x10\x11*\x95\v\n" +
+	"\x06CLOSED\x10\x11*\xbd\v\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ROUTE_UNSUPPORTED\x10\x01\x12\x17\n" +
@@ -5060,16 +5244,17 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\x16SOURCE_WALLET_REJECTED\x108\x12\x16\n" +
 	"\x12PAGE_TOKEN_INVALID\x109\x12\x1e\n" +
 	"\x1aPARTNER_APPLICATION_EXISTS\x10:\x12\x1c\n" +
-	"\x18AFFILIATE_VAULT_DISABLED\x10;2\xdc\r\n" +
-	"\x10QuickSwapService\x12\x8c\x05\n" +
-	"\x0eQuoteQuickSwap\x12(.swap.quickswap.v1.QuoteQuickSwapRequest\x1a).swap.quickswap.v1.QuoteQuickSwapResponse\"\xa4\x04\xbaG\x91\x01\n" +
+	"\x18AFFILIATE_VAULT_DISABLED\x10;\x12&\n" +
+	"\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\x10<2\xc2\x0e\n" +
+	"\x10QuickSwapService\x12\xcc\x05\n" +
+	"\x0eQuoteQuickSwap\x12(.swap.quickswap.v1.QuoteQuickSwapRequest\x1a).swap.quickswap.v1.QuoteQuickSwapResponse\"\xe4\x04\xbaG\x91\x01\n" +
 	"\tQuickSwap\x12\x0fQuote QuickSwap\x1a[Price QuickSwap terms, with estimated output and fees, without reserving a deposit address.Z\x16\n" +
 	"\x14\n" +
-	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x18AFFILIATE_VAULT_DISABLED\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\xb0\x06\n" +
-	"\x0fCreateQuickSwap\x12).swap.quickswap.v1.CreateQuickSwapRequest\x1a*.swap.quickswap.v1.CreateQuickSwapResponse\"\xc5\x05\xbaG\x81\x01\n" +
+	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x18AFFILIATE_VAULT_DISABLED\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x16REFUND_ADDRESS_INVALID\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\xd6\x06\n" +
+	"\x0fCreateQuickSwap\x12).swap.quickswap.v1.CreateQuickSwapRequest\x1a*.swap.quickswap.v1.CreateQuickSwapResponse\"\xeb\x05\xbaG\x81\x01\n" +
 	"\tQuickSwap\x12\x10Create QuickSwap\x1aJCreate or return the QuickSwap and deposit address for an idempotency key.Z\x16\n" +
 	"\x14\n" +
-	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x10ADDRESS_CONFLICT\xaa\xb5\x18\x13ADDRESS_UNAVAILABLE\xaa\xb5\x18\x18AFFILIATE_VAULT_DISABLED\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\x1bDESTINATION_ADDRESS_INVALID\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x16REFUND_ADDRESS_INVALID\xaa\xb5\x18\x17REFUND_ADDRESS_REQUIRED\xaa\xb5\x18\x16RETURN_ADDRESS_INVALID\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\xf6\x01\n" +
+	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x10ADDRESS_CONFLICT\xaa\xb5\x18\x13ADDRESS_UNAVAILABLE\xaa\xb5\x18\x18AFFILIATE_VAULT_DISABLED\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\x1bDESTINATION_ADDRESS_INVALID\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x16REFUND_ADDRESS_INVALID\xaa\xb5\x18\x17REFUND_ADDRESS_REQUIRED\xaa\xb5\x18\x16RETURN_ADDRESS_INVALID\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\xf6\x01\n" +
 	"\fGetQuickSwap\x12&.swap.quickswap.v1.GetQuickSwapRequest\x1a'.swap.quickswap.v1.GetQuickSwapResponse\"\x94\x01\xbaGj\n" +
 	"\tQuickSwap\x12\rGet QuickSwap\x1a6Get one QuickSwap by identifier or by idempotency key.Z\x16\n" +
 	"\x14\n" +
@@ -5223,19 +5408,20 @@ var file_swap_quickswap_v1_quickswap_proto_depIdxs = []int32{
 	9,  // 85: swap.quickswap.v1.ErrorDetail.code:type_name -> swap.quickswap.v1.ErrorCode
 	13, // 86: swap.quickswap.v1.ErrorDetail.min_deposit_amount:type_name -> swap.quickswap.v1.TokenAmount
 	13, // 87: swap.quickswap.v1.ErrorDetail.max_deposit_amount:type_name -> swap.quickswap.v1.TokenAmount
-	13, // 88: swap.quickswap.v1.ExecutionSlice.SecondLeg.input_traded:type_name -> swap.quickswap.v1.TokenAmount
-	13, // 89: swap.quickswap.v1.ExecutionSlice.SecondLeg.output_received:type_name -> swap.quickswap.v1.TokenAmount
-	32, // 90: swap.quickswap.v1.QuickSwapService.QuoteQuickSwap:input_type -> swap.quickswap.v1.QuoteQuickSwapRequest
-	35, // 91: swap.quickswap.v1.QuickSwapService.CreateQuickSwap:input_type -> swap.quickswap.v1.CreateQuickSwapRequest
-	37, // 92: swap.quickswap.v1.QuickSwapService.GetQuickSwap:input_type -> swap.quickswap.v1.GetQuickSwapRequest
-	33, // 93: swap.quickswap.v1.QuickSwapService.QuoteQuickSwap:output_type -> swap.quickswap.v1.QuoteQuickSwapResponse
-	36, // 94: swap.quickswap.v1.QuickSwapService.CreateQuickSwap:output_type -> swap.quickswap.v1.CreateQuickSwapResponse
-	38, // 95: swap.quickswap.v1.QuickSwapService.GetQuickSwap:output_type -> swap.quickswap.v1.GetQuickSwapResponse
-	93, // [93:96] is the sub-list for method output_type
-	90, // [90:93] is the sub-list for method input_type
-	90, // [90:90] is the sub-list for extension type_name
-	90, // [90:90] is the sub-list for extension extendee
-	0,  // [0:90] is the sub-list for field type_name
+	13, // 88: swap.quickswap.v1.ErrorDetail.route_minimum_amount_out:type_name -> swap.quickswap.v1.TokenAmount
+	13, // 89: swap.quickswap.v1.ExecutionSlice.SecondLeg.input_traded:type_name -> swap.quickswap.v1.TokenAmount
+	13, // 90: swap.quickswap.v1.ExecutionSlice.SecondLeg.output_received:type_name -> swap.quickswap.v1.TokenAmount
+	32, // 91: swap.quickswap.v1.QuickSwapService.QuoteQuickSwap:input_type -> swap.quickswap.v1.QuoteQuickSwapRequest
+	35, // 92: swap.quickswap.v1.QuickSwapService.CreateQuickSwap:input_type -> swap.quickswap.v1.CreateQuickSwapRequest
+	37, // 93: swap.quickswap.v1.QuickSwapService.GetQuickSwap:input_type -> swap.quickswap.v1.GetQuickSwapRequest
+	33, // 94: swap.quickswap.v1.QuickSwapService.QuoteQuickSwap:output_type -> swap.quickswap.v1.QuoteQuickSwapResponse
+	36, // 95: swap.quickswap.v1.QuickSwapService.CreateQuickSwap:output_type -> swap.quickswap.v1.CreateQuickSwapResponse
+	38, // 96: swap.quickswap.v1.QuickSwapService.GetQuickSwap:output_type -> swap.quickswap.v1.GetQuickSwapResponse
+	94, // [94:97] is the sub-list for method output_type
+	91, // [91:94] is the sub-list for method input_type
+	91, // [91:91] is the sub-list for extension type_name
+	91, // [91:91] is the sub-list for extension extendee
+	0,  // [0:91] is the sub-list for field type_name
 }
 
 func init() { file_swap_quickswap_v1_quickswap_proto_init() }
