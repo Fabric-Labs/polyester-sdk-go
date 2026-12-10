@@ -118,6 +118,13 @@ const (
 	ErrorCode_ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED ErrorCode = 38
 	// The stored batch under the key has a different request fingerprint.
 	ErrorCode_ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH ErrorCode = 39
+	// The batch exists, but its outcome cannot be returned. Retry the read
+	// later with the same request ID or idempotency key.
+	ErrorCode_ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE ErrorCode = 40
+	// The page_token cannot continue this request: it is malformed, or was
+	// issued for another account or list. Request the first page again
+	// without a page_token.
+	ErrorCode_ERROR_CODE_PAGE_TOKEN_INVALID ErrorCode = 41
 )
 
 // Enum value maps for ErrorCode.
@@ -163,6 +170,8 @@ var (
 		37: "ERROR_CODE_BATCH_TOO_MANY_SOURCES",
 		38: "ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED",
 		39: "ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH",
+		40: "ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE",
+		41: "ERROR_CODE_PAGE_TOKEN_INVALID",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                 0,
@@ -205,6 +214,8 @@ var (
 		"ERROR_CODE_BATCH_TOO_MANY_SOURCES":      37,
 		"ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED":   38,
 		"ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH": 39,
+		"ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE":   40,
+		"ERROR_CODE_PAGE_TOKEN_INVALID":          41,
 	}
 )
 
@@ -1784,7 +1795,7 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\vtransfer_id\x18\x02 \x01(\tB\x04\x88\xb5\x18\x06R\n" +
 	"transferId\x12\x1d\n" +
 	"\aflow_id\x18\x03 \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x12)\n" +
-	"\x11accepted_at_ts_ns\x18\x04 \x01(\x04R\x0eacceptedAtTsNs*\x9e\v\n" +
+	"\x11accepted_at_ts_ns\x18\x04 \x01(\x04R\x0eacceptedAtTsNs*\xeb\v\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_CODE_INSUFFICIENT_FUNDS\x10\x01\x12\x1e\n" +
@@ -1826,7 +1837,9 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"!ERROR_CODE_DUST_CONVERSION_FAILED\x10$\x12%\n" +
 	"!ERROR_CODE_BATCH_TOO_MANY_SOURCES\x10%\x12(\n" +
 	"$ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED\x10&\x12*\n" +
-	"&ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH\x10'*\xb5\x01\n" +
+	"&ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH\x10'\x12(\n" +
+	"$ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE\x10(\x12!\n" +
+	"\x1dERROR_CODE_PAGE_TOKEN_INVALID\x10)*\xb5\x01\n" +
 	"\x16InternalTransferStatus\x12(\n" +
 	"$INTERNAL_TRANSFER_STATUS_UNSPECIFIED\x10\x00\x12%\n" +
 	"!INTERNAL_TRANSFER_STATUS_ACCEPTED\x10\x01\x12%\n" +

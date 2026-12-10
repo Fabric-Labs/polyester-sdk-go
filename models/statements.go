@@ -133,6 +133,19 @@ type StatementExportsList struct {
 	MaxInProgressExports uint32 `json:"max_in_progress_exports"`
 }
 
+// StatementHistory is where the balance history behind balances and PDF
+// statement exports starts, the same for every account and subaccount.
+type StatementHistory struct {
+	// HistoryAvailableFrom is the earliest instant a balances or PDF export
+	// may start at, at the time of the read; nil while no balance history is
+	// available yet (such an export is accepted and waits for it). Account
+	// statement and ledger CSV exports may start earlier. CreateExport
+	// checks the period again: if the start has moved later since, the
+	// export is refused, or fails with "history_unavailable" and its own
+	// HistoryAvailableFrom.
+	HistoryAvailableFrom *time.Time `json:"history_available_from,omitempty"`
+}
+
 // StatementExportDownloadURL is a credential-free URL of a "ready" statement
 // file, as Statements.GetExportDownloadURL returns it.
 type StatementExportDownloadURL struct {

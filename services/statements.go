@@ -217,6 +217,14 @@ func (s *StatementsService) GetExportDownloadURL(ctx context.Context, exportID s
 	return UnaryAuthDecoded(ctx, s.transport, s.exportsClient().GetStatementExportDownloadUrl, req, decode.StatementExportDownloadURLFromProto)
 }
 
+// GetHistory reads the earliest instant a balances or PDF statement export
+// may start at, so a caller can offer a period CreateExport accepts. The
+// instant is the same for every account and subaccount, and nil while no
+// balance history is available yet. An API key needs READ_STATEMENTS.
+func (s *StatementsService) GetHistory(ctx context.Context) (models.StatementHistory, error) {
+	return UnaryAuthDecoded(ctx, s.transport, s.exportsClient().GetStatementHistory, &ledgerrdv1.GetStatementHistoryRequest{}, decode.StatementHistoryFromProto)
+}
+
 // ListExports reads one page of an account's statement exports, newest
 // first, with the root account's exports in progress and its limit.
 func (s *StatementsService) ListExports(ctx context.Context, opts ListStatementExportsOptions) (models.StatementExportsList, error) {

@@ -108,3 +108,9 @@ func StatementExportDownloadURLFromProto(msg *ledgerrdv1.GetStatementExportDownl
 	}
 	return models.StatementExportDownloadURL{URL: models.NewSecret(msg.GetUrl()), ExpiresAt: *expires, Filename: msg.GetFilename()}, nil
 }
+
+// StatementHistoryFromProto decodes a GetStatementHistory reply: where the
+// balance history starts, nil while none is available.
+func StatementHistoryFromProto(msg *ledgerrdv1.GetStatementHistoryResponse) (models.StatementHistory, error) {
+	return models.StatementHistory{HistoryAvailableFrom: timestampTime(msg.GetHistoryAvailableFrom())}, nil
+}

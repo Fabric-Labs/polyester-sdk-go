@@ -267,7 +267,8 @@ type ExplorerWithdrawal struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Destination-network transaction that paid the output, in the network's
 	// canonical text form, as GetQuickSwap reports it in Withdrawal.tx_hash.
-	// Like there, it can be corrected for up to 24 hours after completed_at.
+	// Like there, it can be corrected for 24 hours after the completion was
+	// recorded, never less than 24 hours after completed_at.
 	TxHash string `protobuf:"bytes,1,opt,name=tx_hash,json=txHash,proto3" json:"tx_hash,omitempty"`
 	// Address the output was paid to, in the destination network's canonical
 	// text form (for example lowercase hex on EVM networks), without a

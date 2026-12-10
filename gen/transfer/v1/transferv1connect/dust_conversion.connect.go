@@ -106,9 +106,10 @@ type DustConversionServiceClient interface {
 	// List the account's conversions, newest first.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: INVALID_REQUEST (malformed page_token).
-	// - PERMISSION_DENIED: PERMISSION_DENIED or POLICY_DENIED.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - INVALID_ARGUMENT: PAGE_TOKEN_INVALID (the page_token cannot continue
+	//     this request; request the first page again without it).
+	//   - PERMISSION_DENIED: PERMISSION_DENIED or POLICY_DENIED.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
 	ListDustConversions(context.Context, *connect.Request[v1.ListDustConversionsRequest]) (*connect.Response[v1.ListDustConversionsResponse], error)
 }
 
@@ -247,9 +248,10 @@ type DustConversionServiceHandler interface {
 	// List the account's conversions, newest first.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: INVALID_REQUEST (malformed page_token).
-	// - PERMISSION_DENIED: PERMISSION_DENIED or POLICY_DENIED.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - INVALID_ARGUMENT: PAGE_TOKEN_INVALID (the page_token cannot continue
+	//     this request; request the first page again without it).
+	//   - PERMISSION_DENIED: PERMISSION_DENIED or POLICY_DENIED.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
 	ListDustConversions(context.Context, *connect.Request[v1.ListDustConversionsRequest]) (*connect.Response[v1.ListDustConversionsResponse], error)
 }
 

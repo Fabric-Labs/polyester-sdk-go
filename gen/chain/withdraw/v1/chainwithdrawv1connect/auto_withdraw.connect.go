@@ -63,7 +63,10 @@ type AutoWithdrawServiceClient interface {
 	// address on its chain), ROUTE_UNSUPPORTED (no enabled withdrawal route
 	// pays the asset to that chain) or MIN_AMOUNT_BELOW_FLOOR (its
 	// ErrorDetail.min_floor_e18 is the floor). A stale expected_version
-	// answers VERSION_CONFLICT.
+	// answers VERSION_CONFLICT. A rule with a payout_asset_id converts the
+	// account's other assets through Swaps, whose orders are spot orders: on a
+	// subaccount whose policy does not include TRADE_SPOT it answers
+	// SPOT_TRADING_NOT_PERMITTED, since SWAP alone does not allow them.
 	SetAutoWithdrawRule(context.Context, *connect.Request[v1.SetAutoWithdrawRuleRequest]) (*connect.Response[v1.SetAutoWithdrawRuleResponse], error)
 	// Pause or resume the account's rule, keeping its schedule and
 	// destinations. Requires a session login with withdraw rights on the
@@ -73,7 +76,9 @@ type AutoWithdrawServiceClient interface {
 	// pause the rule set itself; a refused destination answers the typed codes
 	// of SetAutoWithdrawRule, and the rule stays paused. A rule already in the
 	// requested state is returned unchanged. A stale expected_version answers
-	// VERSION_CONFLICT.
+	// VERSION_CONFLICT. Resuming a rule with a payout asset on a subaccount
+	// whose policy does not include TRADE_SPOT answers
+	// SPOT_TRADING_NOT_PERMITTED, and the rule stays paused.
 	SetAutoWithdrawRuleEnabled(context.Context, *connect.Request[v1.SetAutoWithdrawRuleEnabledRequest]) (*connect.Response[v1.SetAutoWithdrawRuleEnabledResponse], error)
 	// Read the account's latest rule version.
 	//
@@ -202,7 +207,10 @@ type AutoWithdrawServiceHandler interface {
 	// address on its chain), ROUTE_UNSUPPORTED (no enabled withdrawal route
 	// pays the asset to that chain) or MIN_AMOUNT_BELOW_FLOOR (its
 	// ErrorDetail.min_floor_e18 is the floor). A stale expected_version
-	// answers VERSION_CONFLICT.
+	// answers VERSION_CONFLICT. A rule with a payout_asset_id converts the
+	// account's other assets through Swaps, whose orders are spot orders: on a
+	// subaccount whose policy does not include TRADE_SPOT it answers
+	// SPOT_TRADING_NOT_PERMITTED, since SWAP alone does not allow them.
 	SetAutoWithdrawRule(context.Context, *connect.Request[v1.SetAutoWithdrawRuleRequest]) (*connect.Response[v1.SetAutoWithdrawRuleResponse], error)
 	// Pause or resume the account's rule, keeping its schedule and
 	// destinations. Requires a session login with withdraw rights on the
@@ -212,7 +220,9 @@ type AutoWithdrawServiceHandler interface {
 	// pause the rule set itself; a refused destination answers the typed codes
 	// of SetAutoWithdrawRule, and the rule stays paused. A rule already in the
 	// requested state is returned unchanged. A stale expected_version answers
-	// VERSION_CONFLICT.
+	// VERSION_CONFLICT. Resuming a rule with a payout asset on a subaccount
+	// whose policy does not include TRADE_SPOT answers
+	// SPOT_TRADING_NOT_PERMITTED, and the rule stays paused.
 	SetAutoWithdrawRuleEnabled(context.Context, *connect.Request[v1.SetAutoWithdrawRuleEnabledRequest]) (*connect.Response[v1.SetAutoWithdrawRuleEnabledResponse], error)
 	// Read the account's latest rule version.
 	//

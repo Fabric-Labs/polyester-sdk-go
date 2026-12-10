@@ -506,7 +506,9 @@ type PriceAlert struct {
 	// Where the alert is delivered when it fires, in ascending enum order.
 	Channels []AlertChannel `protobuf:"varint,9,rep,packed,name=channels,proto3,enum=alerts.v1.AlertChannel" json:"channels,omitempty"`
 	// Revision of the alert, starting at 1. It increases with every change the
-	// caller makes; pass it as expected_revision to UpdateAlert.
+	// caller makes and when the alert fires, so an update decided before a fire
+	// is refused with REVISION_CONFLICT; pass it as expected_revision to
+	// UpdateAlert.
 	Revision uint64 `protobuf:"varint,10,opt,name=revision,proto3" json:"revision,omitempty"`
 	// When the alert was created.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`

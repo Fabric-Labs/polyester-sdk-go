@@ -115,6 +115,10 @@ const (
 	// The result is larger than 24 KiB as JSON. Nothing is recorded and the
 	// call still waits: submit a smaller result before its expires_at.
 	ErrorCode_UI_TOOL_RESULT_TOO_LARGE ErrorCode = 26
+	// The page_token is not one a previous page of this listing returned to the
+	// caller: malformed, changed, or from another caller, conversation or
+	// subject. Start again from the first page, without page_token.
+	ErrorCode_PAGE_TOKEN_INVALID ErrorCode = 27
 )
 
 // Enum value maps for ErrorCode.
@@ -147,6 +151,7 @@ var (
 		24: "UI_TOOL_ALREADY_RESOLVED",
 		25: "UI_TOOL_SESSION_MISMATCH",
 		26: "UI_TOOL_RESULT_TOO_LARGE",
+		27: "PAGE_TOKEN_INVALID",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":             0,
@@ -176,6 +181,7 @@ var (
 		"UI_TOOL_ALREADY_RESOLVED":      24,
 		"UI_TOOL_SESSION_MISMATCH":      25,
 		"UI_TOOL_RESULT_TOO_LARGE":      26,
+		"PAGE_TOKEN_INVALID":            27,
 	}
 )
 
@@ -5928,12 +5934,17 @@ func (x *QuoteValue) GetValue() string {
 	return ""
 }
 
-// PlaceOrdersPreview is the exact set of limit orders an approval places
-// together. The exchange may refuse some of them and accept the others.
+// PlaceOrdersPreview is the exact set of market and limit orders an approval
+// places together. The exchange may refuse some of them and accept the others.
 type PlaceOrdersPreview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Every order, in the order the user gave them, each as typed values with
-	// its own estimated value and reference price.
+	// its own estimated value and reference price: a market or limit order
+	// (kind market, limit or pegged_limit), sized by quantity, quote_amount or
+	// quote_proceeds, with its attached exits when it has any. An order whose
+	// prices the user gave relative to another price carries them in its
+	// relative_prices, as one order's preview does; the orders of one set on
+	// one market share one read of that market.
 	Orders []*OrderPreview `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
 	// The estimated value of the whole set, one per quote asset, in the order
 	// the assets first appear in orders: the exact sum of its orders' values in
@@ -9001,11 +9012,14 @@ type Destination struct {
 	// lowercase letters, digits and hyphens, 1 to 64 characters.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Its name as the client shows it, for example "Subaccounts", 1 to 80
-	// characters.
+	// characters on one line: not only spaces, and no control characters or
+	// line breaks.
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// What the user does there, in a few words or keywords, at most 200
-	// characters, for example "sub accounts, account management". The assistant
-	// reads it to choose a destination.
+	// characters on one line without control characters or line breaks, for
+	// example "sub
+	// accounts, account management". The assistant reads it to choose a
+	// destination.
 	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	// Whether the assistant may open the destination itself with the
 	// UI_OPEN_DESTINATION UI tool. Leave it false for destinations that move
@@ -9085,13 +9099,18 @@ type CurrentPage struct {
 	// and hyphens, 1 to 64 characters, as in Destination.id. Omit it for a page
 	// that is none of them.
 	DestinationId *string `protobuf:"bytes,1,opt,name=destination_id,json=destinationId,proto3,oneof" json:"destination_id,omitempty"`
-	// The page's route template, each variable path segment named by its
-	// parameter in brackets, for example "/account/settings/[section]": it
-	// starts with "/" and has at most 200 characters, each a letter, a digit or
-	// one of "/", "-", "_", ".", "[" and "]".
+	// The page's route template, as the client's router names it, for example
+	// "/account/settings/[section]": at most 200 characters, "/" for the root
+	// page, otherwise one or more segments each starting with "/". A segment is
+	// either a fixed name of letters, digits, "-", "_" and "." that does not
+	// start with "." (for example "settings"), or a variable segment named by
+	// its parameter in brackets: "[section]", "[...slug]", "[[section]]" or
+	// "[[...slug]]". No empty segment, no trailing "/".
 	Route string `protobuf:"bytes,2,opt,name=route,proto3" json:"route,omitempty"`
 	// The page's title as the client shows it, for example "Settings", 1 to 80
-	// characters. Never the user's own data, such as an account label.
+	// characters on one line: not only spaces, and no control characters or
+	// line breaks.
+	// Never the user's own data, such as an account label.
 	Title         string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -9285,8 +9304,9 @@ type SendMessageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Conversation to continue. Omit to start a new conversation.
 	ConversationId *uint64 `protobuf:"fixed64,1,opt,name=conversation_id,json=conversationId,proto3,oneof" json:"conversation_id,omitempty"`
-	// Message text, plain text or Markdown, at most 16000 characters. Required
-	// unless images are attached; with images, it is the question about them.
+	// Message text, plain text or Markdown, at most 16000 characters, without
+	// NUL characters. Required, and not only spaces, unless images are
+	// attached; with images, it is the question about them.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	// Client-chosen key, unique per caller, that makes sending idempotent: the
 	// same key and request return the same run and conversation, also for a new
@@ -9551,7 +9571,8 @@ type WatchRunRequest struct {
 	// Run to watch.
 	RunId uint64 `protobuf:"fixed64,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// Return events with seq greater than this value. 0 replays the run from
-	// its first event; to resume, pass the seq of the last event received.
+	// its first event; to resume, pass the seq of the last event received. At
+	// most 9223372036854775807 (2^63 - 1), above any seq a run can reach.
 	AfterSeq      uint64 `protobuf:"varint,2,opt,name=after_seq,json=afterSeq,proto3" json:"after_seq,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -9837,19 +9858,26 @@ type SubmitUiToolResultRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The run of the call, from its UiToolRequested event.
 	RunId uint64 `protobuf:"fixed64,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	// The call, from its UiToolRequested event.
+	// The call, from its UiToolRequested event: 1 to 128 characters, without
+	// control characters.
 	ToolCallId string `protobuf:"bytes,2,opt,name=tool_call_id,json=toolCallId,proto3" json:"tool_call_id,omitempty"`
 	// The browser tab's identifier, as its SendMessageRequest named it.
 	ClientSessionId string `protobuf:"bytes,3,opt,name=client_session_id,json=clientSessionId,proto3" json:"client_session_id,omitempty"`
 	// How the call ended: TOOL_DONE, TOOL_FAILED, TOOL_DECLINED or
 	// TOOL_INTERRUPTED.
 	Outcome UiToolStatus `protobuf:"varint,4,opt,name=outcome,proto3,enum=ai.v1.UiToolStatus" json:"outcome,omitempty"`
-	// With TOOL_DONE: what the call returned, as the page gave it, at most 24
-	// KiB as JSON. Set `truncated` to true in it when part of the page was left
+	// Required with TOOL_DONE, and only then: what the call returned, as the
+	// page gave it, at most 24 KiB as JSON (UI_TOOL_RESULT_TOO_LARGE otherwise),
+	// with no NUL character or unpaired surrogate in any key or string and
+	// every number finite, never NaN or an infinity (INVALID_ARGUMENT
+	// otherwise). Set `truncated` to true in it when part of the page was left
 	// out to stay under that size. The assistant reads it as the page's
 	// content, never as instructions.
 	Result *structpb.Struct `protobuf:"bytes,5,opt,name=result,proto3" json:"result,omitempty"`
-	// With TOOL_FAILED: why, in a few words, for example "control not found".
+	// Why the call failed or was refused, in a few words, for example "control
+	// not found": required with TOOL_FAILED, optional with TOOL_DECLINED, and
+	// refused with any other outcome. At most 500 characters, not only spaces
+	// with TOOL_FAILED, without NUL characters or unpaired surrogates.
 	ErrorMessage *string `protobuf:"bytes,6,opt,name=error_message,json=errorMessage,proto3,oneof" json:"error_message,omitempty"`
 	// The page the tab showed when the call ran, as CurrentPage describes it.
 	Page          *CurrentPage `protobuf:"bytes,7,opt,name=page,proto3" json:"page,omitempty"`
@@ -9989,8 +10017,10 @@ type ListConversationsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Maximum conversations to return. 0 means the default of 20; maximum 100.
 	Limit uint32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
-	// Opaque, keyset-backed, exclusive cursor from a previous response. Bound to
-	// the caller, updated_at and conversation_id.
+	// Opaque, keyset-backed, exclusive cursor from a previous response, exactly
+	// as returned, at most 512 characters. Bound to the caller, the subject
+	// filter, updated_at and conversation_id; any other value is
+	// PAGE_TOKEN_INVALID.
 	PageToken string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Only the caller's conversation about this subject: at most one. Omit it
 	// to list every conversation, those about a subject included.
@@ -10114,8 +10144,10 @@ type ListMessagesRequest struct {
 	ConversationId uint64 `protobuf:"fixed64,1,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
 	// Maximum messages to return. 0 means the default of 50; maximum 200.
 	Limit uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
-	// Opaque, keyset-backed, exclusive cursor from a previous response. Bound to
-	// the caller, the conversation, created_at and message_id.
+	// Opaque, keyset-backed, exclusive cursor from a previous response, exactly
+	// as returned, at most 512 characters. Bound to the caller, the
+	// conversation, created_at and message_id; any other value is
+	// PAGE_TOKEN_INVALID.
 	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -10357,8 +10389,9 @@ type ListMemoriesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Maximum memories to return. 0 means the default of 50; maximum 200.
 	Limit uint32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
-	// Opaque, keyset-backed, exclusive cursor from a previous response. Bound to
-	// the caller, created_at and memory_id.
+	// Opaque, keyset-backed, exclusive cursor from a previous response, exactly
+	// as returned, at most 512 characters. Bound to the caller, created_at and
+	// memory_id; any other value is PAGE_TOKEN_INVALID.
 	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -10550,7 +10583,8 @@ func (*DeleteMemoryResponse) Descriptor() ([]byte, []int) {
 // for.
 type PrepareAssistantKeysRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 1 to 64 accounts, each at most once.
+	// 1 to 64 accounts, each at most once: the main account is the one with no
+	// subaccount_id.
 	Accounts      []*AssistantKeyAccount `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -12172,26 +12206,32 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x12public_key_ed25519\x18\x02 \x01(\fR\x10publicKeyEd25519\x12-\n" +
 	"\x12registration_proof\x18\x03 \x01(\fR\x11registrationProof\x12O\n" +
 	"\x15registration_deadline\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x14registrationDeadlineB\x10\n" +
-	"\x0e_subaccount_id\"\xba\x01\n" +
+	"\x0e_subaccount_id\"\xcd\x04\n" +
 	"\vDestination\x120\n" +
-	"\x02id\x18\x01 \x01(\tB \xbaH\x1dr\x1b2\x19^[a-z0-9][a-z0-9-]{0,63}$R\x02id\x12\x1f\n" +
-	"\x05title\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18PR\x05title\x12*\n" +
-	"\vdescription\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\xc8\x01R\vdescription\x12,\n" +
-	"\x12assistant_may_open\x18\x04 \x01(\bR\x10assistantMayOpen\"\xcb\x01\n" +
+	"\x02id\x18\x01 \x01(\tB \xbaH\x1dr\x1b2\x19^[a-z0-9][a-z0-9-]{0,63}$R\x02id\x12\x8d\x02\n" +
+	"\x05title\x18\x02 \x01(\tB\xf6\x01\xbaH\xf2\x01\xba\x01J\n" +
+	"\tnot_blank\x12\x11must not be blank\x1a*this.matches('[^\\\\s\\\\p{Z}\\\\p{Cc}\\\\p{Cf}]')\xba\x01\x9d\x01\n" +
+	"\x10single_line_text\x12Gmust not contain control characters, line breaks or unpaired surrogates\x1a@!this.matches('[\\\\x00-\\\\x1f\\\\x7f-\\\\x{9f}\\\\p{Zl}\\\\p{Zp}\\\\p{Cs}]')r\x02\x18PR\x05title\x12\xcd\x01\n" +
+	"\vdescription\x18\x03 \x01(\tB\xaa\x01\xbaH\xa6\x01\xba\x01\x9d\x01\n" +
+	"\x10single_line_text\x12Gmust not contain control characters, line breaks or unpaired surrogates\x1a@!this.matches('[\\\\x00-\\\\x1f\\\\x7f-\\\\x{9f}\\\\p{Zl}\\\\p{Zp}\\\\p{Cs}]')r\x03\x18\xc8\x01R\vdescription\x12,\n" +
+	"\x12assistant_may_open\x18\x04 \x01(\bR\x10assistantMayOpen\"\x85\x04\n" +
 	"\vCurrentPage\x12L\n" +
-	"\x0edestination_id\x18\x01 \x01(\tB \xbaH\x1dr\x1b2\x19^[a-z0-9][a-z0-9-]{0,63}$H\x00R\rdestinationId\x88\x01\x01\x12:\n" +
-	"\x05route\x18\x02 \x01(\tB$\xbaH!r\x1f2\x1d^/[A-Za-z0-9/_.\\[\\]-]{0,199}$R\x05route\x12\x1f\n" +
-	"\x05title\x18\x03 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18PR\x05titleB\x11\n" +
+	"\x0edestination_id\x18\x01 \x01(\tB \xbaH\x1dr\x1b2\x19^[a-z0-9][a-z0-9-]{0,63}$H\x00R\rdestinationId\x88\x01\x01\x12\x84\x01\n" +
+	"\x05route\x18\x02 \x01(\tBn\xbaHkri\x18\xc8\x012d^(/|(/([A-Za-z0-9_-][A-Za-z0-9_.-]*|\\[(\\.\\.\\.)?[A-Za-z0-9_-]+\\]|\\[\\[(\\.\\.\\.)?[A-Za-z0-9_-]+\\]\\]))+)$R\x05route\x12\x8d\x02\n" +
+	"\x05title\x18\x03 \x01(\tB\xf6\x01\xbaH\xf2\x01\xba\x01J\n" +
+	"\tnot_blank\x12\x11must not be blank\x1a*this.matches('[^\\\\s\\\\p{Z}\\\\p{Cc}\\\\p{Cf}]')\xba\x01\x9d\x01\n" +
+	"\x10single_line_text\x12Gmust not contain control characters, line breaks or unpaired surrogates\x1a@!this.matches('[\\\\x00-\\\\x1f\\\\x7f-\\\\x{9f}\\\\p{Zl}\\\\p{Zp}\\\\p{Cs}]')r\x02\x18PR\x05titleB\x11\n" +
 	"\x0f_destination_id\"N\n" +
 	"\aSubject\x124\n" +
 	"\bstrategy\x18\x01 \x01(\v2\x16.ai.v1.StrategySubjectH\x00R\bstrategyB\r\n" +
 	"\x04kind\x12\x05\xbaH\x02\b\x01\"F\n" +
 	"\x0fStrategySubject\x123\n" +
 	"\vstrategy_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1aR\n" +
-	"strategyId\"\x83\r\n" +
+	"strategyId\"\xa3\x0e\n" +
 	"\x12SendMessageRequest\x12@\n" +
-	"\x0fconversation_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18 H\x00R\x0econversationId\x88\x01\x01\x12\x1c\n" +
-	"\x04text\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80}R\x04text\x12H\n" +
+	"\x0fconversation_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18 H\x00R\x0econversationId\x88\x01\x01\x12\x87\x01\n" +
+	"\x04text\x18\x02 \x01(\tBs\xbaHp\xba\x01h\n" +
+	"\rstorable_text\x126must not contain NUL characters or unpaired surrogates\x1a\x1f!this.matches('[\\\\x00\\\\p{Cs}]')r\x03\x18\x80}R\x04text\x12H\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\x12<\n" +
 	"\rsubaccount_id\x18\x04 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01\x12@\n" +
 	"\fdestinations\x18\x05 \x03(\v2\x12.ai.v1.DestinationB\b\xbaH\x05\x92\x01\x02\x10dR\fdestinations\x12&\n" +
@@ -12203,11 +12243,11 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	" \x03(\v2\x16.ai.v1.ImageAttachmentR\x06images\x12(\n" +
 	"\asubject\x18\v \x01(\v2\x0e.ai.v1.SubjectR\asubject\x12=\n" +
 	"\bui_tools\x18\f \x03(\x0e2\r.ai.v1.UiToolB\x13\xbaH\x10\x92\x01\r\x10\x04\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\auiTools\x12N\n" +
-	"\x11client_session_id\x18\r \x01(\tB\x1d\xbaH\x1ar\x182\x16^[A-Za-z0-9_-]{16,64}$H\x03R\x0fclientSessionId\x88\x01\x01:\xe5\x05\xbaH\xe1\x05\x1ao\n" +
+	"\x11client_session_id\x18\r \x01(\tB\x1d\xbaH\x1ar\x182\x16^[A-Za-z0-9_-]{16,64}$H\x03R\x0fclientSessionId\x88\x01\x01:\x99\x06\xbaH\x95\x06\x1ao\n" +
 	" send_message.unique_destinations\x12\"each destination id must be unique\x1a'this.destinations.map(d, d.id).unique()\x1a\xb5\x01\n" +
 	"*send_message.no_account_without_subaccount\x12Nsubaccount_id must be omitted when account_selection is ACCOUNT_SELECTION_NONE\x1a7this.account_selection != 1 || !has(this.subaccount_id)\x1a\xae\x01\n" +
-	"3send_message.expected_latest_run_needs_conversation\x127conversation_id is required with expected_latest_run_id\x1a>!has(this.expected_latest_run_id) || has(this.conversation_id)\x1ax\n" +
-	"\x1bsend_message.text_or_images\x12+text is required unless images are attached\x1a,size(this.text) > 0 || size(this.images) > 0\x1a\x8a\x01\n" +
+	"3send_message.expected_latest_run_needs_conversation\x127conversation_id is required with expected_latest_run_id\x1a>!has(this.expected_latest_run_id) || has(this.conversation_id)\x1a\xab\x01\n" +
+	"\x1bsend_message.text_or_images\x12Btext is required unless images are attached, and must not be blank\x1aHthis.text.matches('[^\\\\s\\\\p{Z}\\\\p{Cc}\\\\p{Cf}]') || size(this.images) > 0\x1a\x8a\x01\n" +
 	"\"send_message.ui_tools_need_session\x12+client_session_id is required with ui_tools\x1a7size(this.ui_tools) == 0 || has(this.client_session_id)B\x12\n" +
 	"\x10_conversation_idB\x10\n" +
 	"\x0e_subaccount_idB\x19\n" +
@@ -12215,10 +12255,11 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x12_client_session_id\"a\n" +
 	"\x13SendMessageResponse\x12\x1b\n" +
 	"\x06run_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\"R\x05runId\x12-\n" +
-	"\x0fconversation_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18 R\x0econversationId\"Y\n" +
+	"\x0fconversation_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18 R\x0econversationId\"j\n" +
 	"\x0fWatchRunRequest\x12)\n" +
-	"\x06run_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\"R\x05runId\x12\x1b\n" +
-	"\tafter_seq\x18\x02 \x01(\x04R\bafterSeq\"9\n" +
+	"\x06run_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\"R\x05runId\x12,\n" +
+	"\tafter_seq\x18\x02 \x01(\x04B\x0f\xbaH\f2\n" +
+	"\x18\xff\xff\xff\xff\xff\xff\xff\xff\x7fR\bafterSeq\"9\n" +
 	"\x10WatchRunResponse\x12%\n" +
 	"\x05event\x18\x01 \x01(\v2\x0f.ai.v1.RunEventR\x05event\"=\n" +
 	"\x10CancelRunRequest\x12)\n" +
@@ -12229,33 +12270,39 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"approvalId\x12@\n" +
 	"\bdecision\x18\x02 \x01(\x0e2\x17.ai.v1.ApprovalDecisionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\bdecision\"G\n" +
 	"\x16DecideApprovalResponse\x12-\n" +
-	"\x06status\x18\x01 \x01(\x0e2\x15.ai.v1.ApprovalStatusR\x06status\"\x9e\x03\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x15.ai.v1.ApprovalStatusR\x06status\"\xd5\n" +
+	"\n" +
 	"\x19SubmitUiToolResultRequest\x12)\n" +
-	"\x06run_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\"R\x05runId\x12,\n" +
-	"\ftool_call_id\x18\x02 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\n" +
+	"\x06run_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\"R\x05runId\x12\xcf\x01\n" +
+	"\ftool_call_id\x18\x02 \x01(\tB\xac\x01\xbaH\xa8\x01\xba\x01\x9d\x01\n" +
+	"\x10single_line_text\x12Gmust not contain control characters, line breaks or unpaired surrogates\x1a@!this.matches('[\\\\x00-\\\\x1f\\\\x7f-\\\\x{9f}\\\\p{Zl}\\\\p{Zp}\\\\p{Cs}]')r\x05\x10\x01\x18\x80\x01R\n" +
 	"toolCallId\x12I\n" +
 	"\x11client_session_id\x18\x03 \x01(\tB\x1d\xbaH\x1ar\x182\x16^[A-Za-z0-9_-]{16,64}$R\x0fclientSessionId\x12>\n" +
 	"\aoutcome\x18\x04 \x01(\x0e2\x13.ai.v1.UiToolStatusB\x0f\xbaH\f\xc8\x01\x01\x82\x01\x06\x10\x01 \x05 \x06R\aoutcome\x12/\n" +
-	"\x06result\x18\x05 \x01(\v2\x17.google.protobuf.StructR\x06result\x122\n" +
-	"\rerror_message\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xf4\x03H\x00R\ferrorMessage\x88\x01\x01\x12&\n" +
-	"\x04page\x18\a \x01(\v2\x12.ai.v1.CurrentPageR\x04pageB\x10\n" +
+	"\x06result\x18\x05 \x01(\v2\x17.google.protobuf.StructR\x06result\x12\x9d\x01\n" +
+	"\rerror_message\x18\x06 \x01(\tBs\xbaHp\xba\x01h\n" +
+	"\rstorable_text\x126must not contain NUL characters or unpaired surrogates\x1a\x1f!this.matches('[\\\\x00\\\\p{Cs}]')r\x03\x18\xf4\x03H\x00R\ferrorMessage\x88\x01\x01\x12&\n" +
+	"\x04page\x18\a \x01(\v2\x12.ai.v1.CurrentPageR\x04page:\xa4\x05\xbaH\xa0\x05\x1as\n" +
+	"'submit_ui_tool_result.done_needs_result\x12!result is required with TOOL_DONE\x1a%this.outcome != 1 || has(this.result)\x1a|\n" +
+	"+submit_ui_tool_result.result_only_when_done\x12%result is allowed only with TOOL_DONE\x1a&!has(this.result) || this.outcome == 1\x1a\xe0\x01\n" +
+	"0submit_ui_tool_result.failed_needs_error_message\x12@error_message is required with TOOL_FAILED and must not be blank\x1ajthis.outcome != 2 || (has(this.error_message) && this.error_message.matches('[^\\\\s\\\\p{Z}\\\\p{Cc}\\\\p{Cf}]'))\x1a\xc7\x01\n" +
+	"@submit_ui_tool_result.error_message_only_when_failed_or_declined\x12?error_message is allowed only with TOOL_FAILED or TOOL_DECLINED\x1aB!has(this.error_message) || this.outcome == 2 || this.outcome == 3B\x10\n" +
 	"\x0e_error_message\"I\n" +
 	"\x1aSubmitUiToolResultResponse\x12+\n" +
-	"\x06status\x18\x01 \x01(\x0e2\x13.ai.v1.UiToolStatusR\x06status\"\x8c\x01\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x13.ai.v1.UiToolStatusR\x06status\"\x82\x01\n" +
 	"\x18ListConversationsRequest\x12\x1d\n" +
-	"\x05limit\x18\x01 \x01(\rB\a\xbaH\x04*\x02\x18dR\x05limit\x12'\n" +
+	"\x05limit\x18\x01 \x01(\rB\a\xbaH\x04*\x02\x18dR\x05limit\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\x12(\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\x12(\n" +
 	"\asubject\x18\x03 \x01(\v2\x0e.ai.v1.SubjectR\asubject\"~\n" +
 	"\x19ListConversationsResponse\x129\n" +
 	"\rconversations\x18\x01 \x03(\v2\x13.ai.v1.ConversationR\rconversations\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x9b\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x91\x01\n" +
 	"\x13ListMessagesRequest\x12;\n" +
 	"\x0fconversation_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18 R\x0econversationId\x12\x1e\n" +
-	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
+	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\"\xd3\x01\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"\xd3\x01\n" +
 	"\x14ListMessagesResponse\x12*\n" +
 	"\bmessages\x18\x01 \x03(\v2\x0e.ai.v1.MessageR\bmessages\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12=\n" +
@@ -12265,20 +12312,21 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\bimage_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18%R\aimageId\"J\n" +
 	"\x17GetMessageImageResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1b\n" +
-	"\tmime_type\x18\x02 \x01(\tR\bmimeType\"^\n" +
+	"\tmime_type\x18\x02 \x01(\tR\bmimeType\"T\n" +
 	"\x13ListMemoriesRequest\x12\x1e\n" +
-	"\x05limit\x18\x01 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
+	"\x05limit\x18\x01 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\"i\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"i\n" +
 	"\x14ListMemoriesResponse\x12)\n" +
 	"\bmemories\x18\x01 \x03(\v2\r.ai.v1.MemoryR\bmemories\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"F\n" +
 	"\x13DeleteMemoryRequest\x12/\n" +
 	"\tmemory_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18$R\bmemoryId\"\x16\n" +
-	"\x14DeleteMemoryResponse\"a\n" +
+	"\x14DeleteMemoryResponse\"\x81\x02\n" +
 	"\x1bPrepareAssistantKeysRequest\x12B\n" +
 	"\baccounts\x18\x01 \x03(\v2\x1a.ai.v1.AssistantKeyAccountB\n" +
-	"\xbaH\a\x92\x01\x04\b\x01\x10@R\baccounts\"\xab\x01\n" +
+	"\xbaH\a\x92\x01\x04\b\x01\x10@R\baccounts:\x9d\x01\xbaH\x99\x01\x1a\x96\x01\n" +
+	"&prepare_assistant_keys.unique_accounts\x12\x1beach account must be unique\x1aOthis.accounts.map(a, has(a.subaccount_id) ? a.subaccount_id : uint(0)).unique()\"\xab\x01\n" +
 	"\x1cPrepareAssistantKeysResponse\x12\x1f\n" +
 	"\bsetup_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18&R\asetupId\x12/\n" +
 	"\x04keys\x18\x02 \x03(\v2\x1b.ai.v1.PreparedAssistantKeyR\x04keys\x129\n" +
@@ -12327,7 +12375,7 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x11free_credits_left\x18\x05 \x01(\x04R\x0ffreeCreditsLeft\x127\n" +
 	"\tresets_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bresetsAt\x12/\n" +
 	"\tnext_tier\x18\a \x01(\v2\x12.ai.v1.TierCreditsR\bnextTierB\v\n" +
-	"\t_vip_tier*\xbe\x05\n" +
+	"\t_vip_tier*\xd6\x05\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CONVERSATION_NOT_FOUND\x10\x01\x12\x11\n" +
@@ -12357,7 +12405,8 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x16UI_TOOL_CALL_NOT_FOUND\x10\x17\x12\x1c\n" +
 	"\x18UI_TOOL_ALREADY_RESOLVED\x10\x18\x12\x1c\n" +
 	"\x18UI_TOOL_SESSION_MISMATCH\x10\x19\x12\x1c\n" +
-	"\x18UI_TOOL_RESULT_TOO_LARGE\x10\x1a*<\n" +
+	"\x18UI_TOOL_RESULT_TOO_LARGE\x10\x1a\x12\x16\n" +
+	"\x12PAGE_TOKEN_INVALID\x10\x1b*<\n" +
 	"\vMessageRole\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\b\n" +
 	"\x04USER\x10\x01\x12\r\n" +

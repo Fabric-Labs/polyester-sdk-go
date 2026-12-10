@@ -48,6 +48,9 @@ const (
 	// StatementExportServiceListStatementExportsProcedure is the fully-qualified name of the
 	// StatementExportService's ListStatementExports RPC.
 	StatementExportServiceListStatementExportsProcedure = "/ledger.read.v1.StatementExportService/ListStatementExports"
+	// StatementExportServiceGetStatementHistoryProcedure is the fully-qualified name of the
+	// StatementExportService's GetStatementHistory RPC.
+	StatementExportServiceGetStatementHistoryProcedure = "/ledger.read.v1.StatementExportService/GetStatementHistory"
 )
 
 // StatementExportServiceClient is a client for the ledger.read.v1.StatementExportService service.
@@ -108,9 +111,19 @@ type StatementExportServiceClient interface {
 	// List one account's statement exports, newest first.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: the limit or page token is invalid.
-	// - PERMISSION_DENIED, NOT_FOUND: the account cannot be read.
+	//   - INVALID_ARGUMENT: the limit is invalid, or PAGE_TOKEN_INVALID: the page
+	//     token cannot continue this request; request the first page again
+	//     without it.
+	//   - PERMISSION_DENIED, NOT_FOUND: the account cannot be read.
 	ListStatementExports(context.Context, *connect.Request[v1.ListStatementExportsRequest]) (*connect.Response[v1.ListStatementExportsResponse], error)
+	// Get the earliest instant a BALANCES or PDF statement export may start
+	// at, so a client can offer a period CreateStatementExport accepts. The
+	// instant is the same for every account and subaccount.
+	//
+	// Errors:
+	// - PERMISSION_DENIED: the caller may not read statements.
+	// - UNAVAILABLE: retry the same request.
+	GetStatementHistory(context.Context, *connect.Request[v1.GetStatementHistoryRequest]) (*connect.Response[v1.GetStatementHistoryResponse], error)
 }
 
 // NewStatementExportServiceClient constructs a client for the ledger.read.v1.StatementExportService
@@ -158,6 +171,13 @@ func NewStatementExportServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getStatementHistory: connect.NewClient[v1.GetStatementHistoryRequest, v1.GetStatementHistoryResponse](
+			httpClient,
+			baseURL+StatementExportServiceGetStatementHistoryProcedure,
+			connect.WithSchema(statementExportServiceMethods.ByName("GetStatementHistory")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -168,6 +188,7 @@ type statementExportServiceClient struct {
 	getStatementExportDownloadUrl *connect.Client[v1.GetStatementExportDownloadUrlRequest, v1.GetStatementExportDownloadUrlResponse]
 	cancelStatementExport         *connect.Client[v1.CancelStatementExportRequest, v1.CancelStatementExportResponse]
 	listStatementExports          *connect.Client[v1.ListStatementExportsRequest, v1.ListStatementExportsResponse]
+	getStatementHistory           *connect.Client[v1.GetStatementHistoryRequest, v1.GetStatementHistoryResponse]
 }
 
 // CreateStatementExport calls ledger.read.v1.StatementExportService.CreateStatementExport.
@@ -194,6 +215,11 @@ func (c *statementExportServiceClient) CancelStatementExport(ctx context.Context
 // ListStatementExports calls ledger.read.v1.StatementExportService.ListStatementExports.
 func (c *statementExportServiceClient) ListStatementExports(ctx context.Context, req *connect.Request[v1.ListStatementExportsRequest]) (*connect.Response[v1.ListStatementExportsResponse], error) {
 	return c.listStatementExports.CallUnary(ctx, req)
+}
+
+// GetStatementHistory calls ledger.read.v1.StatementExportService.GetStatementHistory.
+func (c *statementExportServiceClient) GetStatementHistory(ctx context.Context, req *connect.Request[v1.GetStatementHistoryRequest]) (*connect.Response[v1.GetStatementHistoryResponse], error) {
+	return c.getStatementHistory.CallUnary(ctx, req)
 }
 
 // StatementExportServiceHandler is an implementation of the ledger.read.v1.StatementExportService
@@ -255,9 +281,19 @@ type StatementExportServiceHandler interface {
 	// List one account's statement exports, newest first.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: the limit or page token is invalid.
-	// - PERMISSION_DENIED, NOT_FOUND: the account cannot be read.
+	//   - INVALID_ARGUMENT: the limit is invalid, or PAGE_TOKEN_INVALID: the page
+	//     token cannot continue this request; request the first page again
+	//     without it.
+	//   - PERMISSION_DENIED, NOT_FOUND: the account cannot be read.
 	ListStatementExports(context.Context, *connect.Request[v1.ListStatementExportsRequest]) (*connect.Response[v1.ListStatementExportsResponse], error)
+	// Get the earliest instant a BALANCES or PDF statement export may start
+	// at, so a client can offer a period CreateStatementExport accepts. The
+	// instant is the same for every account and subaccount.
+	//
+	// Errors:
+	// - PERMISSION_DENIED: the caller may not read statements.
+	// - UNAVAILABLE: retry the same request.
+	GetStatementHistory(context.Context, *connect.Request[v1.GetStatementHistoryRequest]) (*connect.Response[v1.GetStatementHistoryResponse], error)
 }
 
 // NewStatementExportServiceHandler builds an HTTP handler from the service implementation. It
@@ -301,6 +337,13 @@ func NewStatementExportServiceHandler(svc StatementExportServiceHandler, opts ..
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	statementExportServiceGetStatementHistoryHandler := connect.NewUnaryHandler(
+		StatementExportServiceGetStatementHistoryProcedure,
+		svc.GetStatementHistory,
+		connect.WithSchema(statementExportServiceMethods.ByName("GetStatementHistory")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ledger.read.v1.StatementExportService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case StatementExportServiceCreateStatementExportProcedure:
@@ -313,6 +356,8 @@ func NewStatementExportServiceHandler(svc StatementExportServiceHandler, opts ..
 			statementExportServiceCancelStatementExportHandler.ServeHTTP(w, r)
 		case StatementExportServiceListStatementExportsProcedure:
 			statementExportServiceListStatementExportsHandler.ServeHTTP(w, r)
+		case StatementExportServiceGetStatementHistoryProcedure:
+			statementExportServiceGetStatementHistoryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -340,4 +385,8 @@ func (UnimplementedStatementExportServiceHandler) CancelStatementExport(context.
 
 func (UnimplementedStatementExportServiceHandler) ListStatementExports(context.Context, *connect.Request[v1.ListStatementExportsRequest]) (*connect.Response[v1.ListStatementExportsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ledger.read.v1.StatementExportService.ListStatementExports is not implemented"))
+}
+
+func (UnimplementedStatementExportServiceHandler) GetStatementHistory(context.Context, *connect.Request[v1.GetStatementHistoryRequest]) (*connect.Response[v1.GetStatementHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ledger.read.v1.StatementExportService.GetStatementHistory is not implemented"))
 }
