@@ -1095,6 +1095,10 @@ const (
 	// An order that names an integrator can't carry take-profit or stop legs.
 	// Nothing changed.
 	ErrorCode_ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED ErrorCode = 328
+	// One leg of an OCO placed its fourth order and quantity was still left, so
+	// that leg ended instead of placing another. The other leg keeps protecting
+	// the rest. Only a trigger's failure reason.
+	ErrorCode_ERROR_CODE_LEG_CHILD_LIMIT ErrorCode = 331
 )
 
 // Enum value maps for ErrorCode.
@@ -1323,6 +1327,7 @@ var (
 		326: "ERROR_CODE_INTEGRATOR_FEE_TOTAL_TOO_HIGH",
 		327: "ERROR_CODE_INTEGRATOR_FEE_INVALID",
 		328: "ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED",
+		331: "ERROR_CODE_LEG_CHILD_LIMIT",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                             0,
@@ -1548,6 +1553,7 @@ var (
 		"ERROR_CODE_INTEGRATOR_FEE_TOTAL_TOO_HIGH":           326,
 		"ERROR_CODE_INTEGRATOR_FEE_INVALID":                  327,
 		"ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED":    328,
+		"ERROR_CODE_LEG_CHILD_LIMIT":                         331,
 	}
 )
 
@@ -7025,7 +7031,7 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\fPegReference\x12\x1d\n" +
 	"\x19PEG_REFERENCE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bBEST_BID\x10\x01\x12\f\n" +
-	"\bBEST_ASK\x10\x02*\xbaE\n" +
+	"\bBEST_ASK\x10\x02*\xdbE\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12\x1f\n" +
@@ -7250,7 +7256,8 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\"ERROR_CODE_INTEGRATOR_FEE_TOO_HIGH\x10\xc5\x02\x12-\n" +
 	"(ERROR_CODE_INTEGRATOR_FEE_TOTAL_TOO_HIGH\x10\xc6\x02\x12&\n" +
 	"!ERROR_CODE_INTEGRATOR_FEE_INVALID\x10\xc7\x02\x124\n" +
-	"/ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED\x10\xc8\x02*k\n" +
+	"/ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED\x10\xc8\x02\x12\x1f\n" +
+	"\x1aERROR_CODE_LEG_CHILD_LIMIT\x10\xcb\x02*k\n" +
 	"\x12TriggerPriceSource\x12$\n" +
 	" TRIGGER_PRICE_SOURCE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +

@@ -593,7 +593,7 @@ const (
 	// book side has a quote.
 	BotRefusalCode_PRICE_UNKNOWN BotRefusalCode = 15
 	// A market the bot wasn't approved for, or a shape the exchange never
-	// takes.
+	// takes: placing it again unchanged changes nothing.
 	BotRefusalCode_INVALID_ORDER BotRefusalCode = 16
 	// The order request couldn't be read.
 	BotRefusalCode_UNREADABLE_REQUEST BotRefusalCode = 17
@@ -660,6 +660,13 @@ const (
 	// Not sent: this kind of order, such as an OCO or a native trigger, isn't
 	// enabled yet. Placing it again changes nothing.
 	BotRefusalCode_NOT_SENT_NOT_ENABLED BotRefusalCode = 44
+	// An order sized as a share of the bot's balances or positions before
+	// they were read: the bot can place it again once they are.
+	BotRefusalCode_SHARE_BASIS_UNKNOWN BotRefusalCode = 45
+	// An order sized as a share of a balance or a position that rounds to
+	// nothing for the market: the bot can place it again once that balance or
+	// position grows.
+	BotRefusalCode_SHARE_TOO_SMALL BotRefusalCode = 46
 )
 
 // Enum value maps for BotRefusalCode.
@@ -710,6 +717,8 @@ var (
 		42: "AUTH_REFUSED",
 		43: "GATEWAY_RATE_LIMITED",
 		44: "NOT_SENT_NOT_ENABLED",
+		45: "SHARE_BASIS_UNKNOWN",
+		46: "SHARE_TOO_SMALL",
 	}
 	BotRefusalCode_value = map[string]int32{
 		"REFUSAL_CODE_UNSPECIFIED":         0,
@@ -757,6 +766,8 @@ var (
 		"AUTH_REFUSED":                     42,
 		"GATEWAY_RATE_LIMITED":             43,
 		"NOT_SENT_NOT_ENABLED":             44,
+		"SHARE_BASIS_UNKNOWN":              45,
+		"SHARE_TOO_SMALL":                  46,
 	}
 )
 
@@ -20676,7 +20687,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x03LOW\x10\x02\x12\n" +
 	"\n" +
 	"\x06MEDIUM\x10\x03\x12\b\n" +
-	"\x04HIGH\x10\x04*\xf1\b\n" +
+	"\x04HIGH\x10\x04*\x9f\t\n" +
 	"\x0eBotRefusalCode\x12\x1c\n" +
 	"\x18REFUSAL_CODE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10NOT_SENT_EXPIRED\x10\x01\x12\x19\n" +
@@ -20724,7 +20735,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x1eAUTH_REPLAY_CAPACITY_EXHAUSTED\x10)\x12\x10\n" +
 	"\fAUTH_REFUSED\x10*\x12\x18\n" +
 	"\x14GATEWAY_RATE_LIMITED\x10+\x12\x18\n" +
-	"\x14NOT_SENT_NOT_ENABLED\x10,*D\n" +
+	"\x14NOT_SENT_NOT_ENABLED\x10,\x12\x17\n" +
+	"\x13SHARE_BASIS_UNKNOWN\x10-\x12\x13\n" +
+	"\x0fSHARE_TOO_SMALL\x10.*D\n" +
 	"\bStopMode\x12\x14\n" +
 	"\x10STOP_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vKEEP_ORDERS\x10\x01\x12\x11\n" +

@@ -685,6 +685,10 @@ const (
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_POV_RATE_INVALID TriggerFailureReason = 254
 	// The POV order's duration was outside 60000 to 86400000 milliseconds.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_POV_DURATION_INVALID TriggerFailureReason = 255
+	// One leg of an OCO placed its fourth order and quantity was still left, so
+	// that leg ended instead of placing another. The other leg keeps protecting
+	// the rest.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT TriggerFailureReason = 318
 	// The terminal state did not contain a failure reason.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_MISSING_REASON_CODE TriggerFailureReason = 998
 	// An internal invariant or processing failure caused the trigger to fail.
@@ -792,6 +796,7 @@ var (
 		263: "TRIGGER_FAILURE_REASON_TRIGGER_STOPPING",
 		254: "TRIGGER_FAILURE_REASON_POV_RATE_INVALID",
 		255: "TRIGGER_FAILURE_REASON_POV_DURATION_INVALID",
+		318: "TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT",
 		998: "TRIGGER_FAILURE_REASON_MISSING_REASON_CODE",
 		999: "TRIGGER_FAILURE_REASON_INTERNAL_ERROR",
 	}
@@ -894,6 +899,7 @@ var (
 		"TRIGGER_FAILURE_REASON_TRIGGER_STOPPING":                  263,
 		"TRIGGER_FAILURE_REASON_POV_RATE_INVALID":                  254,
 		"TRIGGER_FAILURE_REASON_POV_DURATION_INVALID":              255,
+		"TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT":                   318,
 		"TRIGGER_FAILURE_REASON_MISSING_REASON_CODE":               998,
 		"TRIGGER_FAILURE_REASON_INTERNAL_ERROR":                    999,
 	}
@@ -2768,6 +2774,11 @@ func (x *OcoLeg) GetTriggerPriceSource() v1.TriggerPriceSource {
 // has been traded, the leg whose order traded last ends COMPLETED and the
 // other ends CANCELED with reason OCO. Cancelling either leg, or the OCO with
 // CancelOco, cancels both.
+//
+// Each leg places at most 4 orders. When a leg's fourth order ends and
+// quantity is still left, that leg ends FAILED with reason LEG_CHILD_LIMIT
+// instead of placing another; the other leg keeps protecting the rest. A fire
+// the exchange refused placed no order and doesn't count.
 type OcoIntent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable numeric pair ID from GetSpotConfig.
@@ -6485,7 +6496,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"#TRIGGER_CANCEL_REASON_MARKET_HALTED\x10\r\x12$\n" +
 	" TRIGGER_CANCEL_REASON_CANCEL_ALL\x10\x10\x12.\n" +
 	")TRIGGER_CANCEL_REASON_MISSING_REASON_CODE\x10\xe6\a\x12)\n" +
-	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\xb2&\n" +
+	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\xdf&\n" +
 	"\x14TriggerFailureReason\x12&\n" +
 	"\"TRIGGER_FAILURE_REASON_UNSPECIFIED\x10\x00\x12)\n" +
 	"%TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL\x10\x01\x12(\n" +
@@ -6585,7 +6596,8 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"+TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED\x10\xf9\x01\x12,\n" +
 	"'TRIGGER_FAILURE_REASON_TRIGGER_STOPPING\x10\x87\x02\x12,\n" +
 	"'TRIGGER_FAILURE_REASON_POV_RATE_INVALID\x10\xfe\x01\x120\n" +
-	"+TRIGGER_FAILURE_REASON_POV_DURATION_INVALID\x10\xff\x01\x12/\n" +
+	"+TRIGGER_FAILURE_REASON_POV_DURATION_INVALID\x10\xff\x01\x12+\n" +
+	"&TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT\x10\xbe\x02\x12/\n" +
 	"*TRIGGER_FAILURE_REASON_MISSING_REASON_CODE\x10\xe6\a\x12*\n" +
 	"%TRIGGER_FAILURE_REASON_INTERNAL_ERROR\x10\xe7\a*l\n" +
 	"\x12LadderDistribution\x12#\n" +

@@ -399,8 +399,6 @@ const (
 	// The rule is paused, by a person or by itself (see pause); no run starts
 	// until it is resumed.
 	AutoWithdrawPreviewStatus_PAUSED AutoWithdrawPreviewStatus = 4
-	// The account has no rule.
-	AutoWithdrawPreviewStatus_NO_RULE AutoWithdrawPreviewStatus = 5
 )
 
 // Enum value maps for AutoWithdrawPreviewStatus.
@@ -411,7 +409,6 @@ var (
 		2: "ROLLS_OVER",
 		3: "NO_DESTINATION",
 		4: "PAUSED",
-		5: "NO_RULE",
 	}
 	AutoWithdrawPreviewStatus_value = map[string]int32{
 		"PREVIEW_STATUS_UNSPECIFIED": 0,
@@ -419,7 +416,6 @@ var (
 		"ROLLS_OVER":                 2,
 		"NO_DESTINATION":             3,
 		"PAUSED":                     4,
-		"NO_RULE":                    5,
 	}
 )
 
@@ -544,11 +540,11 @@ func (x *AutoWithdrawSchedule) GetAnchorDate() string {
 	return ""
 }
 
-// AutoWithdrawDestination pays one asset, in kind, to one external-chain
-// address.
-type AutoWithdrawDestination struct {
+// AutoWithdrawTarget is where one destination of a rule pays: one asset, in
+// kind, to one external-chain address.
+type AutoWithdrawTarget struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Ledger asset paid. At most one destination per asset.
+	// Ledger asset paid. At most one destination per asset in a rule.
 	AssetId uint32 `protobuf:"varint,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
 	// Polyester chain id of the destination network: ChainConfig.chain_id
 	// from GetDepositWithdrawConfig, not the network's native chain id
@@ -558,42 +554,24 @@ type AutoWithdrawDestination struct {
 	// account's external withdraw whitelist when the rule is written and
 	// whenever a run pays it. Responses carry its canonical form.
 	DestinationAddress string `protobuf:"bytes,3,opt,name=destination_address,json=destinationAddress,proto3" json:"destination_address,omitempty"`
-	// A run pays this asset only when the payable amount reaches this
-	// minimum, in 18-decimal asset units, and the rule's min_usd_value_e18;
-	// otherwise the balance stays on the account for a later run. Must be at
-	// least min_floor_e18 when the rule is set.
-	MinAmountE18 *v1.U128 `protobuf:"bytes,4,opt,name=min_amount_e18,json=minAmountE18,proto3" json:"min_amount_e18,omitempty"`
-	// The most one run pays this asset, in 18-decimal asset units; at least
-	// min_amount_e18. A larger balance pays this ceiling and the rest stays on
-	// the account.
-	MaxAmountE18 *v1.U128 `protobuf:"bytes,5,opt,name=max_amount_e18,json=maxAmountE18,proto3" json:"max_amount_e18,omitempty"`
-	// Returned in responses only; ignored in requests. The least amount one
-	// payout to this destination can pay now, in 18-decimal asset units: the
-	// route's withdrawal minimum, and more than its current network fee. It
-	// follows the network fee, so it can change between reads. A run pays at
-	// least this floor and min_amount_e18, and a new rule needs a
-	// min_amount_e18 of at least the floor. Unset when the route or its network
-	// fee is not known now; a new rule for that destination is then refused
-	// with FEE_UNAVAILABLE or a route code.
-	MinFloorE18   *v1.U128 `protobuf:"bytes,6,opt,name=min_floor_e18,json=minFloorE18,proto3" json:"min_floor_e18,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
-func (x *AutoWithdrawDestination) Reset() {
-	*x = AutoWithdrawDestination{}
+func (x *AutoWithdrawTarget) Reset() {
+	*x = AutoWithdrawTarget{}
 	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *AutoWithdrawDestination) String() string {
+func (x *AutoWithdrawTarget) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*AutoWithdrawDestination) ProtoMessage() {}
+func (*AutoWithdrawTarget) ProtoMessage() {}
 
-func (x *AutoWithdrawDestination) ProtoReflect() protoreflect.Message {
+func (x *AutoWithdrawTarget) ProtoReflect() protoreflect.Message {
 	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -605,51 +583,329 @@ func (x *AutoWithdrawDestination) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use AutoWithdrawDestination.ProtoReflect.Descriptor instead.
-func (*AutoWithdrawDestination) Descriptor() ([]byte, []int) {
+// Deprecated: Use AutoWithdrawTarget.ProtoReflect.Descriptor instead.
+func (*AutoWithdrawTarget) Descriptor() ([]byte, []int) {
 	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *AutoWithdrawDestination) GetAssetId() uint32 {
+func (x *AutoWithdrawTarget) GetAssetId() uint32 {
 	if x != nil {
 		return x.AssetId
 	}
 	return 0
 }
 
-func (x *AutoWithdrawDestination) GetDestinationChainId() uint64 {
+func (x *AutoWithdrawTarget) GetDestinationChainId() uint64 {
 	if x != nil {
 		return x.DestinationChainId
 	}
 	return 0
 }
 
-func (x *AutoWithdrawDestination) GetDestinationAddress() string {
+func (x *AutoWithdrawTarget) GetDestinationAddress() string {
 	if x != nil {
 		return x.DestinationAddress
 	}
 	return ""
 }
 
-func (x *AutoWithdrawDestination) GetMinAmountE18() *v1.U128 {
+// AutoWithdrawSweepDestination pays the balance of one asset above what the
+// rule keeps, between a minimum and a maximum per run. Amounts are in
+// 18-decimal asset units.
+type AutoWithdrawSweepDestination struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Where the destination pays.
+	Target *AutoWithdrawTarget `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	// A run pays this asset only when the payable amount reaches this
+	// minimum and the rule's min_usd_value_e18; otherwise the balance stays on
+	// the account for a later run. Must be at least min_floor_e18 when the
+	// rule is set.
+	MinAmountE18 *v1.U128 `protobuf:"bytes,2,opt,name=min_amount_e18,json=minAmountE18,proto3" json:"min_amount_e18,omitempty"`
+	// The most one run pays this asset; at least min_amount_e18. A larger
+	// balance pays this ceiling and the rest stays on the account.
+	MaxAmountE18 *v1.U128 `protobuf:"bytes,3,opt,name=max_amount_e18,json=maxAmountE18,proto3" json:"max_amount_e18,omitempty"`
+	// Auto-withdraw sends only what is above this amount when it calculates
+	// the payout; unset or zero keeps nothing. The account's other activity
+	// between the calculation and the payout, such as trades, withdrawals and
+	// fees, can leave less on the account.
+	KeepAtLeastE18 *v1.U128 `protobuf:"bytes,4,opt,name=keep_at_least_e18,json=keepAtLeastE18,proto3" json:"keep_at_least_e18,omitempty"`
+	// Returned in responses only; ignored in requests. The least amount one
+	// payout to this destination can pay now: the route's withdrawal minimum,
+	// and more than its current network fee. It follows the network fee, so
+	// it can change between reads. A run pays at least this floor and
+	// min_amount_e18, and a new rule needs a min_amount_e18 of at least the
+	// floor. Unset when the route or its network fee is not known now; a new
+	// rule for that destination is then refused with FEE_UNAVAILABLE or a
+	// route code.
+	MinFloorE18   *v1.U128 `protobuf:"bytes,5,opt,name=min_floor_e18,json=minFloorE18,proto3" json:"min_floor_e18,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AutoWithdrawSweepDestination) Reset() {
+	*x = AutoWithdrawSweepDestination{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutoWithdrawSweepDestination) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutoWithdrawSweepDestination) ProtoMessage() {}
+
+func (x *AutoWithdrawSweepDestination) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutoWithdrawSweepDestination.ProtoReflect.Descriptor instead.
+func (*AutoWithdrawSweepDestination) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AutoWithdrawSweepDestination) GetTarget() *AutoWithdrawTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *AutoWithdrawSweepDestination) GetMinAmountE18() *v1.U128 {
 	if x != nil {
 		return x.MinAmountE18
 	}
 	return nil
 }
 
-func (x *AutoWithdrawDestination) GetMaxAmountE18() *v1.U128 {
+func (x *AutoWithdrawSweepDestination) GetMaxAmountE18() *v1.U128 {
 	if x != nil {
 		return x.MaxAmountE18
 	}
 	return nil
 }
 
-func (x *AutoWithdrawDestination) GetMinFloorE18() *v1.U128 {
+func (x *AutoWithdrawSweepDestination) GetKeepAtLeastE18() *v1.U128 {
+	if x != nil {
+		return x.KeepAtLeastE18
+	}
+	return nil
+}
+
+func (x *AutoWithdrawSweepDestination) GetMinFloorE18() *v1.U128 {
 	if x != nil {
 		return x.MinFloorE18
 	}
 	return nil
+}
+
+// AutoWithdrawSweepPayout pays each destination's balance above what it
+// keeps, up to its maximum. The network fee is taken out of each payout.
+type AutoWithdrawSweepPayout struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One destination per paid asset, 1 to 32, ordered by asset_id in
+	// responses.
+	Destinations []*AutoWithdrawSweepDestination `protobuf:"bytes,1,rep,name=destinations,proto3" json:"destinations,omitempty"`
+	// Least USD value one payout pays, in 18-decimal USD units; unset or zero
+	// for no USD minimum. Each run values each asset's payable amount at the
+	// current index price. A smaller amount stays on the account for a later
+	// run, and the asset is skipped with reason price_unavailable when no
+	// current price is available. A payout never goes below its destination's
+	// min_amount_e18 or the route's withdrawal minimum.
+	MinUsdValueE18 *v1.U128 `protobuf:"bytes,2,opt,name=min_usd_value_e18,json=minUsdValueE18,proto3" json:"min_usd_value_e18,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AutoWithdrawSweepPayout) Reset() {
+	*x = AutoWithdrawSweepPayout{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutoWithdrawSweepPayout) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutoWithdrawSweepPayout) ProtoMessage() {}
+
+func (x *AutoWithdrawSweepPayout) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutoWithdrawSweepPayout.ProtoReflect.Descriptor instead.
+func (*AutoWithdrawSweepPayout) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AutoWithdrawSweepPayout) GetDestinations() []*AutoWithdrawSweepDestination {
+	if x != nil {
+		return x.Destinations
+	}
+	return nil
+}
+
+func (x *AutoWithdrawSweepPayout) GetMinUsdValueE18() *v1.U128 {
+	if x != nil {
+		return x.MinUsdValueE18
+	}
+	return nil
+}
+
+// AutoWithdrawConversionSource sets how much of one asset a run may sell.
+type AutoWithdrawConversionSource struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Source asset ID. Each source is listed once and differs from the payout asset.
+	AssetId uint32 `protobuf:"varint,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	// When the run is sized, only the balance above this amount can be sold.
+	// In 18-decimal source asset units. Unset keeps nothing.
+	KeepAtLeastE18 *v1.U128 `protobuf:"bytes,2,opt,name=keep_at_least_e18,json=keepAtLeastE18,proto3" json:"keep_at_least_e18,omitempty"`
+	// Maximum sold when the run is sized, in 18-decimal source asset units.
+	// Unset means no cap. Zero sells nothing.
+	MaxPerRunE18  *v1.U128 `protobuf:"bytes,3,opt,name=max_per_run_e18,json=maxPerRunE18,proto3" json:"max_per_run_e18,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AutoWithdrawConversionSource) Reset() {
+	*x = AutoWithdrawConversionSource{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutoWithdrawConversionSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutoWithdrawConversionSource) ProtoMessage() {}
+
+func (x *AutoWithdrawConversionSource) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutoWithdrawConversionSource.ProtoReflect.Descriptor instead.
+func (*AutoWithdrawConversionSource) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *AutoWithdrawConversionSource) GetAssetId() uint32 {
+	if x != nil {
+		return x.AssetId
+	}
+	return 0
+}
+
+func (x *AutoWithdrawConversionSource) GetKeepAtLeastE18() *v1.U128 {
+	if x != nil {
+		return x.KeepAtLeastE18
+	}
+	return nil
+}
+
+func (x *AutoWithdrawConversionSource) GetMaxPerRunE18() *v1.U128 {
+	if x != nil {
+		return x.MaxPerRunE18
+	}
+	return nil
+}
+
+// AutoWithdrawRuleConversion converts the listed assets into one payout
+// asset, through Swaps placed from the account, before a run pays. Only a
+// sweep rule converts, and its one destination pays the payout asset. An
+// asset the conversion does not list is never converted: it stays on the
+// account.
+type AutoWithdrawRuleConversion struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Ledger asset the listed assets are converted into, and the asset of the
+	// rule's one destination.
+	PayoutAssetId uint32 `protobuf:"varint,1,opt,name=payout_asset_id,json=payoutAssetId,proto3" json:"payout_asset_id,omitempty"`
+	// Ledger assets converted, 1 to 32, each at most once and never the
+	// payout asset; ordered by asset ID in responses.
+	Sources []*AutoWithdrawConversionSource `protobuf:"bytes,2,rep,name=sources,proto3" json:"sources,omitempty"`
+	// Duration of a conversion that runs as TWAP, in milliseconds, 60000 to
+	// 3600000; zero means 300000. A conversion runs as TWAP when its USD value
+	// exceeds 10,000 or its quoted price impact exceeds 0.5%, otherwise at
+	// market.
+	TwapDurationMs uint64 `protobuf:"varint,3,opt,name=twap_duration_ms,json=twapDurationMs,proto3" json:"twap_duration_ms,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AutoWithdrawRuleConversion) Reset() {
+	*x = AutoWithdrawRuleConversion{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutoWithdrawRuleConversion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutoWithdrawRuleConversion) ProtoMessage() {}
+
+func (x *AutoWithdrawRuleConversion) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutoWithdrawRuleConversion.ProtoReflect.Descriptor instead.
+func (*AutoWithdrawRuleConversion) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *AutoWithdrawRuleConversion) GetPayoutAssetId() uint32 {
+	if x != nil {
+		return x.PayoutAssetId
+	}
+	return 0
+}
+
+func (x *AutoWithdrawRuleConversion) GetSources() []*AutoWithdrawConversionSource {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+func (x *AutoWithdrawRuleConversion) GetTwapDurationMs() uint64 {
+	if x != nil {
+		return x.TwapDurationMs
+	}
+	return 0
 }
 
 // AutoWithdrawPause reports why a rule stopped running on its own.
@@ -659,7 +915,7 @@ type AutoWithdrawPause struct {
 	AssetId uint32 `protobuf:"varint,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
 	// Machine-readable reason: destination_not_whitelisted when the
 	// destination left the account's external withdraw whitelist,
-	// destination_invalid when it is no longer a valid destination, or
+	// destination_invalid when it is no longer a valid destination,
 	// authority_revoked when the person who set the rule may no longer change
 	// it or withdraw from the account. On a broker vault the rule pauses with
 	// authority_revoked as soon as its author's broker role changes in any
@@ -675,7 +931,7 @@ type AutoWithdrawPause struct {
 
 func (x *AutoWithdrawPause) Reset() {
 	*x = AutoWithdrawPause{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[2]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -687,7 +943,7 @@ func (x *AutoWithdrawPause) String() string {
 func (*AutoWithdrawPause) ProtoMessage() {}
 
 func (x *AutoWithdrawPause) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[2]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -700,7 +956,7 @@ func (x *AutoWithdrawPause) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoWithdrawPause.ProtoReflect.Descriptor instead.
 func (*AutoWithdrawPause) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{2}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AutoWithdrawPause) GetAssetId() uint32 {
@@ -724,52 +980,50 @@ func (x *AutoWithdrawPause) GetPausedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// AutoWithdrawRule is one version of an account's auto-withdraw rule. Each
-// change, pause or resume creates the next version; only the latest version
-// runs, and a run in progress keeps the version it started with but pays
-// nothing further once that version is no longer the latest.
+// AutoWithdrawRule is one version of one of an account's auto-withdraw
+// rules. Each change, pause or resume creates the rule's next version; only
+// the latest version runs, and a run in progress keeps the version it
+// started with but pays nothing further once that version is no longer the
+// latest. An account holds at most one rule.
 type AutoWithdrawRule struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public rule ID, the same for every version of the rule and never reused.
+	RuleId uint64 `protobuf:"fixed64,1,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
 	// Public subaccount ID the rule belongs to; zero for the root account.
-	SubaccountId uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
+	SubaccountId uint64 `protobuf:"fixed64,2,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
 	// Rule version, starting at 1.
-	Version uint32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	Version uint32 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	// The rule's label; empty when it has none.
+	Name string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
 	// Whether the rule runs. A paused version (enabled false) keeps its
 	// schedule and destinations, so it resumes to the same destinations. The
 	// rule runs only while enabled and without a pause.
-	Enabled bool `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Enabled bool `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// When the rule runs.
-	Schedule *AutoWithdrawSchedule `protobuf:"bytes,4,opt,name=schedule,proto3" json:"schedule,omitempty"`
-	// One destination per paid asset, ordered by asset_id. Empty only on a
-	// version that was disabled before pausing kept destinations.
-	Destinations []*AutoWithdrawDestination `protobuf:"bytes,5,rep,name=destinations,proto3" json:"destinations,omitempty"`
-	// When this version was created.
-	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// Set when the rule paused itself; resuming it or setting a new rule
+	Schedule *AutoWithdrawSchedule `protobuf:"bytes,6,opt,name=schedule,proto3" json:"schedule,omitempty"`
+	// How the rule's payouts are sized.
+	//
+	// Types that are valid to be assigned to Payout:
+	//
+	//	*AutoWithdrawRule_Sweep
+	Payout isAutoWithdrawRule_Payout `protobuf_oneof:"payout"`
+	// Set on a rule that converts assets into one payout asset before it
+	// pays; unset pays every asset in kind.
+	Conversion *AutoWithdrawRuleConversion `protobuf:"bytes,9,opt,name=conversion,proto3" json:"conversion,omitempty"`
+	// Set when the rule paused itself; resuming it or setting a new version
 	// clears it.
-	Pause *AutoWithdrawPause `protobuf:"bytes,7,opt,name=pause,proto3" json:"pause,omitempty"`
-	// Least USD value one payout of the rule pays, in 18-decimal USD units;
-	// zero means no USD minimum.
-	MinUsdValueE18 *v1.U128 `protobuf:"bytes,8,opt,name=min_usd_value_e18,json=minUsdValueE18,proto3" json:"min_usd_value_e18,omitempty"`
+	Pause *AutoWithdrawPause `protobuf:"bytes,10,opt,name=pause,proto3" json:"pause,omitempty"`
+	// When this version was created.
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Public account ID of the person who created this version.
-	CreatedByAccountId uint64 `protobuf:"fixed64,9,opt,name=created_by_account_id,json=createdByAccountId,proto3" json:"created_by_account_id,omitempty"`
-	// Ledger asset every other asset with a balance is converted into, through
-	// a Swap placed from the account, before the run pays it; zero pays every
-	// asset in kind. When set, destinations has exactly one entry, for this
-	// asset.
-	PayoutAssetId uint32 `protobuf:"varint,10,opt,name=payout_asset_id,json=payoutAssetId,proto3" json:"payout_asset_id,omitempty"`
-	// Duration of a conversion that runs as TWAP, in milliseconds, 60000 to
-	// 3600000; zero means 300000. A conversion runs as TWAP when its USD value
-	// exceeds 10,000 or its quoted price impact exceeds 0.5%, otherwise at
-	// market.
-	ConversionTwapDurationMs uint64 `protobuf:"varint,11,opt,name=conversion_twap_duration_ms,json=conversionTwapDurationMs,proto3" json:"conversion_twap_duration_ms,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	CreatedByAccountId uint64 `protobuf:"fixed64,12,opt,name=created_by_account_id,json=createdByAccountId,proto3" json:"created_by_account_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *AutoWithdrawRule) Reset() {
 	*x = AutoWithdrawRule{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[3]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -781,7 +1035,7 @@ func (x *AutoWithdrawRule) String() string {
 func (*AutoWithdrawRule) ProtoMessage() {}
 
 func (x *AutoWithdrawRule) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[3]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -794,7 +1048,14 @@ func (x *AutoWithdrawRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoWithdrawRule.ProtoReflect.Descriptor instead.
 func (*AutoWithdrawRule) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{3}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AutoWithdrawRule) GetRuleId() uint64 {
+	if x != nil {
+		return x.RuleId
+	}
+	return 0
 }
 
 func (x *AutoWithdrawRule) GetSubaccountId() uint64 {
@@ -811,6 +1072,13 @@ func (x *AutoWithdrawRule) GetVersion() uint32 {
 	return 0
 }
 
+func (x *AutoWithdrawRule) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 func (x *AutoWithdrawRule) GetEnabled() bool {
 	if x != nil {
 		return x.Enabled
@@ -825,16 +1093,25 @@ func (x *AutoWithdrawRule) GetSchedule() *AutoWithdrawSchedule {
 	return nil
 }
 
-func (x *AutoWithdrawRule) GetDestinations() []*AutoWithdrawDestination {
+func (x *AutoWithdrawRule) GetPayout() isAutoWithdrawRule_Payout {
 	if x != nil {
-		return x.Destinations
+		return x.Payout
 	}
 	return nil
 }
 
-func (x *AutoWithdrawRule) GetCreatedAt() *timestamppb.Timestamp {
+func (x *AutoWithdrawRule) GetSweep() *AutoWithdrawSweepPayout {
 	if x != nil {
-		return x.CreatedAt
+		if x, ok := x.Payout.(*AutoWithdrawRule_Sweep); ok {
+			return x.Sweep
+		}
+	}
+	return nil
+}
+
+func (x *AutoWithdrawRule) GetConversion() *AutoWithdrawRuleConversion {
+	if x != nil {
+		return x.Conversion
 	}
 	return nil
 }
@@ -846,9 +1123,9 @@ func (x *AutoWithdrawRule) GetPause() *AutoWithdrawPause {
 	return nil
 }
 
-func (x *AutoWithdrawRule) GetMinUsdValueE18() *v1.U128 {
+func (x *AutoWithdrawRule) GetCreatedAt() *timestamppb.Timestamp {
 	if x != nil {
-		return x.MinUsdValueE18
+		return x.CreatedAt
 	}
 	return nil
 }
@@ -860,62 +1137,243 @@ func (x *AutoWithdrawRule) GetCreatedByAccountId() uint64 {
 	return 0
 }
 
-func (x *AutoWithdrawRule) GetPayoutAssetId() uint32 {
-	if x != nil {
-		return x.PayoutAssetId
-	}
-	return 0
+type isAutoWithdrawRule_Payout interface {
+	isAutoWithdrawRule_Payout()
 }
 
-func (x *AutoWithdrawRule) GetConversionTwapDurationMs() uint64 {
-	if x != nil {
-		return x.ConversionTwapDurationMs
-	}
-	return 0
+type AutoWithdrawRule_Sweep struct {
+	// Pays each destination's balance above what it keeps.
+	Sweep *AutoWithdrawSweepPayout `protobuf:"bytes,7,opt,name=sweep,proto3,oneof"`
 }
 
-// SetAutoWithdrawRuleRequest creates or replaces the rule of the root
-// account or one subaccount.
-type SetAutoWithdrawRuleRequest struct {
+func (*AutoWithdrawRule_Sweep) isAutoWithdrawRule_Payout() {}
+
+// ListAutoWithdrawRulesRequest reads the rules of the root account or one
+// subaccount.
+type ListAutoWithdrawRulesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public subaccount ID; omit for the root account.
+	SubaccountId  uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAutoWithdrawRulesRequest) Reset() {
+	*x = ListAutoWithdrawRulesRequest{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAutoWithdrawRulesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAutoWithdrawRulesRequest) ProtoMessage() {}
+
+func (x *ListAutoWithdrawRulesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAutoWithdrawRulesRequest.ProtoReflect.Descriptor instead.
+func (*ListAutoWithdrawRulesRequest) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListAutoWithdrawRulesRequest) GetSubaccountId() uint64 {
+	if x != nil {
+		return x.SubaccountId
+	}
+	return 0
+}
+
+// ListAutoWithdrawRulesResponse returns the latest version of each rule of
+// the account that is not deleted, oldest rule first. The list is complete:
+// an account holds at most one rule.
+type ListAutoWithdrawRulesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The rules, oldest first; empty when the account has none.
+	Rules         []*AutoWithdrawRule `protobuf:"bytes,1,rep,name=rules,proto3" json:"rules,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAutoWithdrawRulesResponse) Reset() {
+	*x = ListAutoWithdrawRulesResponse{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAutoWithdrawRulesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAutoWithdrawRulesResponse) ProtoMessage() {}
+
+func (x *ListAutoWithdrawRulesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAutoWithdrawRulesResponse.ProtoReflect.Descriptor instead.
+func (*ListAutoWithdrawRulesResponse) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListAutoWithdrawRulesResponse) GetRules() []*AutoWithdrawRule {
+	if x != nil {
+		return x.Rules
+	}
+	return nil
+}
+
+// GetAutoWithdrawRuleRequest reads the latest version of one rule.
+type GetAutoWithdrawRuleRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public rule ID.
+	RuleId        uint64 `protobuf:"fixed64,1,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAutoWithdrawRuleRequest) Reset() {
+	*x = GetAutoWithdrawRuleRequest{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAutoWithdrawRuleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAutoWithdrawRuleRequest) ProtoMessage() {}
+
+func (x *GetAutoWithdrawRuleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAutoWithdrawRuleRequest.ProtoReflect.Descriptor instead.
+func (*GetAutoWithdrawRuleRequest) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetAutoWithdrawRuleRequest) GetRuleId() uint64 {
+	if x != nil {
+		return x.RuleId
+	}
+	return 0
+}
+
+// GetAutoWithdrawRuleResponse returns the rule's latest version.
+type GetAutoWithdrawRuleResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The latest version.
+	Rule          *AutoWithdrawRule `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAutoWithdrawRuleResponse) Reset() {
+	*x = GetAutoWithdrawRuleResponse{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAutoWithdrawRuleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAutoWithdrawRuleResponse) ProtoMessage() {}
+
+func (x *GetAutoWithdrawRuleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAutoWithdrawRuleResponse.ProtoReflect.Descriptor instead.
+func (*GetAutoWithdrawRuleResponse) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetAutoWithdrawRuleResponse) GetRule() *AutoWithdrawRule {
+	if x != nil {
+		return x.Rule
+	}
+	return nil
+}
+
+// SetAutoWithdrawRuleRequest creates a rule, or replaces the latest version
+// of one with a new version.
+type SetAutoWithdrawRuleRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public subaccount ID the rule belongs to; omit for the root account.
+	// When rule_id is set, it may be omitted; when set, it must be the rule's
+	// account.
 	SubaccountId uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
-	// The version the change replaces: 0 when the account has no rule yet,
-	// otherwise its latest version. A mismatch is rejected so concurrent
+	// Public rule ID of the rule replaced; omit to create a rule.
+	RuleId uint64 `protobuf:"fixed64,2,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	// The version the change replaces: the rule's latest version when rule_id
+	// is set, and 0 to create a rule. A mismatch is rejected so concurrent
 	// changes never overwrite each other.
-	ExpectedVersion uint32 `protobuf:"varint,2,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
+	ExpectedVersion uint32 `protobuf:"varint,3,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
+	// The rule's label, at most 64 printable characters; empty for none.
+	Name string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
 	// When the rule runs.
-	Schedule *AutoWithdrawSchedule `protobuf:"bytes,3,opt,name=schedule,proto3" json:"schedule,omitempty"`
-	// Destinations, one per asset, 1 to 32.
-	Destinations []*AutoWithdrawDestination `protobuf:"bytes,4,rep,name=destinations,proto3" json:"destinations,omitempty"`
-	// Least USD value one payout pays, in 18-decimal USD units; unset or zero
-	// for no USD minimum. Each run values each asset's payable amount at the
-	// current index price. A smaller amount stays on the account for a later
-	// run, and the asset is skipped with reason price_unavailable when no
-	// current price is available. A payout never goes below its destination's
-	// min_amount_e18 or the route's withdrawal minimum.
-	MinUsdValueE18 *v1.U128 `protobuf:"bytes,5,opt,name=min_usd_value_e18,json=minUsdValueE18,proto3" json:"min_usd_value_e18,omitempty"`
-	// Ledger asset every other asset with a balance is converted into, through
-	// a Swap placed from the account, before the run pays it; zero pays every
-	// asset in kind. When set, destinations has exactly one entry, for this
-	// asset. Creating or resuming a rule with a payout asset also needs the
-	// permission to swap on the account; on a broker vault that is the
+	Schedule *AutoWithdrawSchedule `protobuf:"bytes,5,opt,name=schedule,proto3" json:"schedule,omitempty"`
+	// How the rule's payouts are sized; exactly one is required.
+	//
+	// Types that are valid to be assigned to Payout:
+	//
+	//	*SetAutoWithdrawRuleRequest_Sweep
+	Payout isSetAutoWithdrawRuleRequest_Payout `protobuf_oneof:"payout"`
+	// Converts the listed assets into one payout asset before each run pays;
+	// omit to pay every asset in kind. The rule's one destination must pay the
+	// payout asset. Creating or resuming a rule with a conversion also needs
+	// the permission to swap on the account; on a broker vault that is the
 	// permission to manage its payouts (the Owner and Finance roles). Pausing
 	// it does not, and a run whose author lost it leaves the assets in kind
 	// (policy_denied).
-	PayoutAssetId uint32 `protobuf:"varint,6,opt,name=payout_asset_id,json=payoutAssetId,proto3" json:"payout_asset_id,omitempty"`
-	// Duration of a conversion that runs as TWAP, in milliseconds, 60000 to
-	// 3600000; zero means 300000. A conversion runs as TWAP when its USD value
-	// exceeds 10,000 or its quoted price impact exceeds 0.5%, otherwise at
-	// market.
-	ConversionTwapDurationMs uint64 `protobuf:"varint,7,opt,name=conversion_twap_duration_ms,json=conversionTwapDurationMs,proto3" json:"conversion_twap_duration_ms,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	Conversion    *AutoWithdrawRuleConversion `protobuf:"bytes,8,opt,name=conversion,proto3" json:"conversion,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetAutoWithdrawRuleRequest) Reset() {
 	*x = SetAutoWithdrawRuleRequest{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[4]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -927,7 +1385,7 @@ func (x *SetAutoWithdrawRuleRequest) String() string {
 func (*SetAutoWithdrawRuleRequest) ProtoMessage() {}
 
 func (x *SetAutoWithdrawRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[4]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -940,12 +1398,19 @@ func (x *SetAutoWithdrawRuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAutoWithdrawRuleRequest.ProtoReflect.Descriptor instead.
 func (*SetAutoWithdrawRuleRequest) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{4}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetAutoWithdrawRuleRequest) GetSubaccountId() uint64 {
 	if x != nil {
 		return x.SubaccountId
+	}
+	return 0
+}
+
+func (x *SetAutoWithdrawRuleRequest) GetRuleId() uint64 {
+	if x != nil {
+		return x.RuleId
 	}
 	return 0
 }
@@ -957,6 +1422,13 @@ func (x *SetAutoWithdrawRuleRequest) GetExpectedVersion() uint32 {
 	return 0
 }
 
+func (x *SetAutoWithdrawRuleRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 func (x *SetAutoWithdrawRuleRequest) GetSchedule() *AutoWithdrawSchedule {
 	if x != nil {
 		return x.Schedule
@@ -964,33 +1436,39 @@ func (x *SetAutoWithdrawRuleRequest) GetSchedule() *AutoWithdrawSchedule {
 	return nil
 }
 
-func (x *SetAutoWithdrawRuleRequest) GetDestinations() []*AutoWithdrawDestination {
+func (x *SetAutoWithdrawRuleRequest) GetPayout() isSetAutoWithdrawRuleRequest_Payout {
 	if x != nil {
-		return x.Destinations
+		return x.Payout
 	}
 	return nil
 }
 
-func (x *SetAutoWithdrawRuleRequest) GetMinUsdValueE18() *v1.U128 {
+func (x *SetAutoWithdrawRuleRequest) GetSweep() *AutoWithdrawSweepPayout {
 	if x != nil {
-		return x.MinUsdValueE18
+		if x, ok := x.Payout.(*SetAutoWithdrawRuleRequest_Sweep); ok {
+			return x.Sweep
+		}
 	}
 	return nil
 }
 
-func (x *SetAutoWithdrawRuleRequest) GetPayoutAssetId() uint32 {
+func (x *SetAutoWithdrawRuleRequest) GetConversion() *AutoWithdrawRuleConversion {
 	if x != nil {
-		return x.PayoutAssetId
+		return x.Conversion
 	}
-	return 0
+	return nil
 }
 
-func (x *SetAutoWithdrawRuleRequest) GetConversionTwapDurationMs() uint64 {
-	if x != nil {
-		return x.ConversionTwapDurationMs
-	}
-	return 0
+type isSetAutoWithdrawRuleRequest_Payout interface {
+	isSetAutoWithdrawRuleRequest_Payout()
 }
+
+type SetAutoWithdrawRuleRequest_Sweep struct {
+	// Pays each destination's balance above what it keeps.
+	Sweep *AutoWithdrawSweepPayout `protobuf:"bytes,6,opt,name=sweep,proto3,oneof"`
+}
+
+func (*SetAutoWithdrawRuleRequest_Sweep) isSetAutoWithdrawRuleRequest_Payout() {}
 
 // SetAutoWithdrawRuleResponse returns the new rule version.
 type SetAutoWithdrawRuleResponse struct {
@@ -1003,7 +1481,7 @@ type SetAutoWithdrawRuleResponse struct {
 
 func (x *SetAutoWithdrawRuleResponse) Reset() {
 	*x = SetAutoWithdrawRuleResponse{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[5]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1015,7 +1493,7 @@ func (x *SetAutoWithdrawRuleResponse) String() string {
 func (*SetAutoWithdrawRuleResponse) ProtoMessage() {}
 
 func (x *SetAutoWithdrawRuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[5]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1028,7 +1506,7 @@ func (x *SetAutoWithdrawRuleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAutoWithdrawRuleResponse.ProtoReflect.Descriptor instead.
 func (*SetAutoWithdrawRuleResponse) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{5}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetAutoWithdrawRuleResponse) GetRule() *AutoWithdrawRule {
@@ -1038,14 +1516,14 @@ func (x *SetAutoWithdrawRuleResponse) GetRule() *AutoWithdrawRule {
 	return nil
 }
 
-// SetAutoWithdrawRuleEnabledRequest pauses or resumes the rule of the root
-// account or one subaccount, keeping its schedule and destinations.
+// SetAutoWithdrawRuleEnabledRequest pauses or resumes one rule, keeping its
+// schedule and destinations.
 type SetAutoWithdrawRuleEnabledRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Public subaccount ID; omit for the root account.
-	SubaccountId uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
-	// The account's latest rule version. A mismatch is rejected so concurrent
-	// changes never overwrite each other.
+	// Public rule ID.
+	RuleId uint64 `protobuf:"fixed64,1,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	// The rule's latest version. A mismatch is rejected so concurrent changes
+	// never overwrite each other.
 	ExpectedVersion uint32 `protobuf:"varint,2,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
 	// false pauses the rule; true resumes it.
 	Enabled       bool `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
@@ -1055,7 +1533,7 @@ type SetAutoWithdrawRuleEnabledRequest struct {
 
 func (x *SetAutoWithdrawRuleEnabledRequest) Reset() {
 	*x = SetAutoWithdrawRuleEnabledRequest{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[6]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1067,7 +1545,7 @@ func (x *SetAutoWithdrawRuleEnabledRequest) String() string {
 func (*SetAutoWithdrawRuleEnabledRequest) ProtoMessage() {}
 
 func (x *SetAutoWithdrawRuleEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[6]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1080,12 +1558,12 @@ func (x *SetAutoWithdrawRuleEnabledRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SetAutoWithdrawRuleEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetAutoWithdrawRuleEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{6}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *SetAutoWithdrawRuleEnabledRequest) GetSubaccountId() uint64 {
+func (x *SetAutoWithdrawRuleEnabledRequest) GetRuleId() uint64 {
 	if x != nil {
-		return x.SubaccountId
+		return x.RuleId
 	}
 	return 0
 }
@@ -1116,7 +1594,7 @@ type SetAutoWithdrawRuleEnabledResponse struct {
 
 func (x *SetAutoWithdrawRuleEnabledResponse) Reset() {
 	*x = SetAutoWithdrawRuleEnabledResponse{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[7]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1128,7 +1606,7 @@ func (x *SetAutoWithdrawRuleEnabledResponse) String() string {
 func (*SetAutoWithdrawRuleEnabledResponse) ProtoMessage() {}
 
 func (x *SetAutoWithdrawRuleEnabledResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[7]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1141,7 +1619,7 @@ func (x *SetAutoWithdrawRuleEnabledResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use SetAutoWithdrawRuleEnabledResponse.ProtoReflect.Descriptor instead.
 func (*SetAutoWithdrawRuleEnabledResponse) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{7}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SetAutoWithdrawRuleEnabledResponse) GetRule() *AutoWithdrawRule {
@@ -1151,30 +1629,33 @@ func (x *SetAutoWithdrawRuleEnabledResponse) GetRule() *AutoWithdrawRule {
 	return nil
 }
 
-// GetAutoWithdrawRuleRequest reads the latest rule version.
-type GetAutoWithdrawRuleRequest struct {
+// DeleteAutoWithdrawRuleRequest deletes one rule.
+type DeleteAutoWithdrawRuleRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Public subaccount ID; omit for the root account.
-	SubaccountId  uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Public rule ID.
+	RuleId uint64 `protobuf:"fixed64,1,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	// The rule's latest version. A mismatch is rejected so concurrent changes
+	// never overwrite each other.
+	ExpectedVersion uint32 `protobuf:"varint,2,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
-func (x *GetAutoWithdrawRuleRequest) Reset() {
-	*x = GetAutoWithdrawRuleRequest{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[8]
+func (x *DeleteAutoWithdrawRuleRequest) Reset() {
+	*x = DeleteAutoWithdrawRuleRequest{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetAutoWithdrawRuleRequest) String() string {
+func (x *DeleteAutoWithdrawRuleRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetAutoWithdrawRuleRequest) ProtoMessage() {}
+func (*DeleteAutoWithdrawRuleRequest) ProtoMessage() {}
 
-func (x *GetAutoWithdrawRuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[8]
+func (x *DeleteAutoWithdrawRuleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1185,42 +1666,47 @@ func (x *GetAutoWithdrawRuleRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetAutoWithdrawRuleRequest.ProtoReflect.Descriptor instead.
-func (*GetAutoWithdrawRuleRequest) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{8}
+// Deprecated: Use DeleteAutoWithdrawRuleRequest.ProtoReflect.Descriptor instead.
+func (*DeleteAutoWithdrawRuleRequest) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *GetAutoWithdrawRuleRequest) GetSubaccountId() uint64 {
+func (x *DeleteAutoWithdrawRuleRequest) GetRuleId() uint64 {
 	if x != nil {
-		return x.SubaccountId
+		return x.RuleId
 	}
 	return 0
 }
 
-// GetAutoWithdrawRuleResponse returns the latest rule version.
-type GetAutoWithdrawRuleResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The latest version; unset when the account never had a rule.
-	Rule          *AutoWithdrawRule `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+func (x *DeleteAutoWithdrawRuleRequest) GetExpectedVersion() uint32 {
+	if x != nil {
+		return x.ExpectedVersion
+	}
+	return 0
+}
+
+// DeleteAutoWithdrawRuleResponse confirms the deletion.
+type DeleteAutoWithdrawRuleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetAutoWithdrawRuleResponse) Reset() {
-	*x = GetAutoWithdrawRuleResponse{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[9]
+func (x *DeleteAutoWithdrawRuleResponse) Reset() {
+	*x = DeleteAutoWithdrawRuleResponse{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetAutoWithdrawRuleResponse) String() string {
+func (x *DeleteAutoWithdrawRuleResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetAutoWithdrawRuleResponse) ProtoMessage() {}
+func (*DeleteAutoWithdrawRuleResponse) ProtoMessage() {}
 
-func (x *GetAutoWithdrawRuleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[9]
+func (x *DeleteAutoWithdrawRuleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1231,16 +1717,9 @@ func (x *GetAutoWithdrawRuleResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetAutoWithdrawRuleResponse.ProtoReflect.Descriptor instead.
-func (*GetAutoWithdrawRuleResponse) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *GetAutoWithdrawRuleResponse) GetRule() *AutoWithdrawRule {
-	if x != nil {
-		return x.Rule
-	}
-	return nil
+// Deprecated: Use DeleteAutoWithdrawRuleResponse.ProtoReflect.Descriptor instead.
+func (*DeleteAutoWithdrawRuleResponse) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{17}
 }
 
 // AutoWithdrawStep is one asset's payout in a run.
@@ -1256,13 +1735,18 @@ type AutoWithdrawStep struct {
 	// 18-decimal asset units.
 	AvailableE18 *v1.U128 `protobuf:"bytes,4,opt,name=available_e18,json=availableE18,proto3" json:"available_e18,omitempty"`
 	// What the step pays, in 18-decimal asset units: the available balance
-	// up to the ceiling, rounded down to whole on-chain units. Zero when
-	// skipped. The remainder stays on the account.
+	// above the destination's keep_at_least_e18 when the payout was
+	// calculated, up to the ceiling, rounded down to whole on-chain units.
+	// Zero when skipped. The remainder stays on the account.
 	AmountE18 *v1.U128 `protobuf:"bytes,5,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
 	// Where the payout stands.
 	State AutoWithdrawStepState `protobuf:"varint,6,opt,name=state,proto3,enum=chain.withdraw.v1.AutoWithdrawStepState" json:"state,omitempty"`
 	// Machine-readable reason for a skipped or failed step, such as
-	// below_minimum, price_unavailable (the rule has a USD minimum and no
+	// below_minimum, below_reserve (the available balance was not above the
+	// destination's keep_at_least_e18 when the payout was calculated; the
+	// funds stay), insufficient_balance (less was available when the payout
+	// was made than when it was calculated, so nothing was paid; the next run
+	// calculates again), price_unavailable (the rule has a USD minimum and no
 	// current price valued the asset; the funds stay for a later run),
 	// rule_superseded, destination_not_whitelisted, destination_cooling_down
 	// (a broker vault's destination added to its external withdraw whitelist
@@ -1275,8 +1759,10 @@ type AutoWithdrawStep struct {
 	// (withdrawals are paused for scheduled maintenance; the funds stay for a
 	// later run), authority_revoked, gateway_capacity_insufficient (the funds
 	// stay for a later run), withdrawals_disabled (the environment does not
-	// allow withdrawals; the funds stay on the account), withdrawal_released
-	// or withdrawal_failed; empty otherwise.
+	// allow withdrawals; the funds stay on the account),
+	// mandate_format_outdated (the rule was authorized in an earlier rule
+	// format; nothing was paid), withdrawal_released or withdrawal_failed;
+	// empty otherwise.
 	Reason string `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Withdraw intent identifier once the withdrawal is accepted; follows the
 	// same lifecycle as a user withdrawal.
@@ -1305,7 +1791,7 @@ type AutoWithdrawStep struct {
 
 func (x *AutoWithdrawStep) Reset() {
 	*x = AutoWithdrawStep{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[10]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1317,7 +1803,7 @@ func (x *AutoWithdrawStep) String() string {
 func (*AutoWithdrawStep) ProtoMessage() {}
 
 func (x *AutoWithdrawStep) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[10]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1330,7 +1816,7 @@ func (x *AutoWithdrawStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoWithdrawStep.ProtoReflect.Descriptor instead.
 func (*AutoWithdrawStep) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{10}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AutoWithdrawStep) GetAssetId() uint32 {
@@ -1410,7 +1896,7 @@ func (x *AutoWithdrawStep) GetNetworkFeeE18() *v1.U128 {
 	return nil
 }
 
-// AutoWithdrawRun is one scheduled run of an account's rule.
+// AutoWithdrawRun is one scheduled run of one of an account's rules.
 type AutoWithdrawRun struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The account's run number, increasing by one per run.
@@ -1434,14 +1920,19 @@ type AutoWithdrawRun struct {
 	// When the run ended; unset while it is in progress.
 	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
 	// Conversions into the rule's payout asset, ordered by source_asset_id; empty for an in-kind rule.
-	Conversions   []*AutoWithdrawConversion `protobuf:"bytes,9,rep,name=conversions,proto3" json:"conversions,omitempty"`
+	Conversions []*AutoWithdrawConversion `protobuf:"bytes,9,rep,name=conversions,proto3" json:"conversions,omitempty"`
+	// Public run ID.
+	RunId uint64 `protobuf:"fixed64,10,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// Public ID of the rule the run executes. A deleted rule's ID keeps
+	// naming its runs.
+	RuleId        uint64 `protobuf:"fixed64,11,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AutoWithdrawRun) Reset() {
 	*x = AutoWithdrawRun{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[11]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1453,7 +1944,7 @@ func (x *AutoWithdrawRun) String() string {
 func (*AutoWithdrawRun) ProtoMessage() {}
 
 func (x *AutoWithdrawRun) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[11]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1466,7 +1957,7 @@ func (x *AutoWithdrawRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoWithdrawRun.ProtoReflect.Descriptor instead.
 func (*AutoWithdrawRun) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{11}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AutoWithdrawRun) GetRunSeq() uint64 {
@@ -1532,6 +2023,20 @@ func (x *AutoWithdrawRun) GetConversions() []*AutoWithdrawConversion {
 	return nil
 }
 
+func (x *AutoWithdrawRun) GetRunId() uint64 {
+	if x != nil {
+		return x.RunId
+	}
+	return 0
+}
+
+func (x *AutoWithdrawRun) GetRuleId() uint64 {
+	if x != nil {
+		return x.RuleId
+	}
+	return 0
+}
+
 // AutoWithdrawConversion is one asset a run converts into its rule's payout
 // asset through a Swap placed from the account, before it pays.
 type AutoWithdrawConversion struct {
@@ -1560,7 +2065,8 @@ type AutoWithdrawConversion struct {
 	// Per-leg spent, received and fee.
 	Legs []*v11.SwapLeg `protobuf:"bytes,11,rep,name=legs,proto3" json:"legs,omitempty"`
 	// Why the asset was not converted (route_unsupported, below_minimum,
-	// above_maximum, conversion_unavailable, price_unavailable,
+	// above_maximum, source_below_reserve, source_cap_zero, dust, conversion_unavailable,
+	// price_unavailable, conversion_not_planned, source_cap_exceeded, reserve_input_mismatch,
 	// conversion_refused, rule_superseded or policy_denied); empty otherwise.
 	// Its balance stays on the account.
 	SkipReason string `protobuf:"bytes,12,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
@@ -1572,7 +2078,7 @@ type AutoWithdrawConversion struct {
 
 func (x *AutoWithdrawConversion) Reset() {
 	*x = AutoWithdrawConversion{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[12]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1584,7 +2090,7 @@ func (x *AutoWithdrawConversion) String() string {
 func (*AutoWithdrawConversion) ProtoMessage() {}
 
 func (x *AutoWithdrawConversion) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[12]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1597,7 +2103,7 @@ func (x *AutoWithdrawConversion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoWithdrawConversion.ProtoReflect.Descriptor instead.
 func (*AutoWithdrawConversion) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{12}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AutoWithdrawConversion) GetSourceAssetId() uint32 {
@@ -1699,16 +2205,20 @@ type ListAutoWithdrawRunsRequest struct {
 	// Maximum number of runs to return: 0 means 20, at most 100.
 	Limit uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Opaque, exclusive, keyset-backed cursor from a previous response,
-	// bound to the caller's account or subaccount and the newest-first
-	// run_seq order. Empty for the first page.
-	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// bound to the caller's account or subaccount, the rule_id filter and the
+	// newest-first run_seq order. Empty for the first page.
+	PageToken string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Public rule ID: only that rule's runs, including a deleted rule's; omit
+	// for every rule's runs. A rule of another account answers
+	// AUTO_WITHDRAW_RULE_NOT_FOUND.
+	RuleId        uint64 `protobuf:"fixed64,4,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListAutoWithdrawRunsRequest) Reset() {
 	*x = ListAutoWithdrawRunsRequest{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[13]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1720,7 +2230,7 @@ func (x *ListAutoWithdrawRunsRequest) String() string {
 func (*ListAutoWithdrawRunsRequest) ProtoMessage() {}
 
 func (x *ListAutoWithdrawRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[13]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1733,7 +2243,7 @@ func (x *ListAutoWithdrawRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAutoWithdrawRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListAutoWithdrawRunsRequest) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{13}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListAutoWithdrawRunsRequest) GetSubaccountId() uint64 {
@@ -1757,6 +2267,13 @@ func (x *ListAutoWithdrawRunsRequest) GetPageToken() string {
 	return ""
 }
 
+func (x *ListAutoWithdrawRunsRequest) GetRuleId() uint64 {
+	if x != nil {
+		return x.RuleId
+	}
+	return 0
+}
+
 // ListAutoWithdrawRunsResponse returns one page of runs, newest first.
 type ListAutoWithdrawRunsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1770,7 +2287,7 @@ type ListAutoWithdrawRunsResponse struct {
 
 func (x *ListAutoWithdrawRunsResponse) Reset() {
 	*x = ListAutoWithdrawRunsResponse{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[14]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1782,7 +2299,7 @@ func (x *ListAutoWithdrawRunsResponse) String() string {
 func (*ListAutoWithdrawRunsResponse) ProtoMessage() {}
 
 func (x *ListAutoWithdrawRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[14]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1795,7 +2312,7 @@ func (x *ListAutoWithdrawRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAutoWithdrawRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListAutoWithdrawRunsResponse) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{14}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListAutoWithdrawRunsResponse) GetRuns() []*AutoWithdrawRun {
@@ -1812,9 +2329,9 @@ func (x *ListAutoWithdrawRunsResponse) GetNextPageToken() string {
 	return ""
 }
 
-// PreviewAutoWithdrawRunRequest previews the next run of the rule of the
+// PreviewAutoWithdrawRunsRequest previews the next run of each rule of the
 // root account or one subaccount.
-type PreviewAutoWithdrawRunRequest struct {
+type PreviewAutoWithdrawRunsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public subaccount ID; omit for the root account.
 	SubaccountId  uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
@@ -1822,21 +2339,21 @@ type PreviewAutoWithdrawRunRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *PreviewAutoWithdrawRunRequest) Reset() {
-	*x = PreviewAutoWithdrawRunRequest{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[15]
+func (x *PreviewAutoWithdrawRunsRequest) Reset() {
+	*x = PreviewAutoWithdrawRunsRequest{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PreviewAutoWithdrawRunRequest) String() string {
+func (x *PreviewAutoWithdrawRunsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PreviewAutoWithdrawRunRequest) ProtoMessage() {}
+func (*PreviewAutoWithdrawRunsRequest) ProtoMessage() {}
 
-func (x *PreviewAutoWithdrawRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[15]
+func (x *PreviewAutoWithdrawRunsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1847,12 +2364,12 @@ func (x *PreviewAutoWithdrawRunRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PreviewAutoWithdrawRunRequest.ProtoReflect.Descriptor instead.
-func (*PreviewAutoWithdrawRunRequest) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{15}
+// Deprecated: Use PreviewAutoWithdrawRunsRequest.ProtoReflect.Descriptor instead.
+func (*PreviewAutoWithdrawRunsRequest) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{23}
 }
 
-func (x *PreviewAutoWithdrawRunRequest) GetSubaccountId() uint64 {
+func (x *PreviewAutoWithdrawRunsRequest) GetSubaccountId() uint64 {
 	if x != nil {
 		return x.SubaccountId
 	}
@@ -1875,20 +2392,26 @@ type AutoWithdrawPreviewAsset struct {
 	// units.
 	AvailableE18 *v1.U128 `protobuf:"bytes,4,opt,name=available_e18,json=availableE18,proto3" json:"available_e18,omitempty"`
 	// What the run would pay, in 18-decimal asset units: the available balance
-	// up to max_amount_e18, rounded down to whole on-chain units, or zero when
-	// it holds. The network fee is taken out of it on the way.
+	// above the destination's keep_at_least_e18, up to max_amount_e18, rounded
+	// down to whole on-chain units, or zero when it holds. The network fee is
+	// taken out of it on the way.
 	PayableE18 *v1.U128 `protobuf:"bytes,5,opt,name=payable_e18,json=payableE18,proto3" json:"payable_e18,omitempty"`
 	// What would stay on the account, in 18-decimal asset units:
-	// available_e18 minus payable_e18.
+	// available_e18 less the sale for a conversion source, or less payable_e18 for a payout.
 	HeldBackE18 *v1.U128 `protobuf:"bytes,6,opt,name=held_back_e18,json=heldBackE18,proto3" json:"held_back_e18,omitempty"`
-	// Why held_back_e18 stays, or why nothing pays: below_minimum (below
+	// Why held_back_e18 stays, or why nothing pays: below_reserve (the
+	// available balance is not above the destination's keep_at_least_e18, so
+	// nothing pays), below_minimum (what is above keep_at_least_e18 is below
 	// minimum_e18 or the rule's min_usd_value_e18), price_unavailable (the
 	// rule has a USD minimum and no current price values the asset),
 	// no_destination (the rule pays no destination for the asset),
 	// destination_cooling_down (a broker vault pays a destination only once
 	// it has been on the vault's external withdraw whitelist for 24 hours;
-	// see payable_from), above_max (the balance above max_amount_e18 stays),
-	// dust (less than one whole on-chain unit stays) or, on a rule with a
+	// see payable_from), above_max (what is above keep_at_least_e18 exceeds
+	// max_amount_e18; the rest stays), keep_at_least (keep_at_least_e18 stays,
+	// with any part of a whole on-chain unit above it), dust (less than one
+	// whole on-chain unit stays, on a destination keeping nothing) or, on a
+	// rule with a
 	// payout asset, converts (the asset is converted into the payout asset
 	// instead; see conversion) or why it would not be converted (see
 	// conversion.skip_reason). An otherwise payable destination holds its
@@ -1924,7 +2447,7 @@ type AutoWithdrawPreviewAsset struct {
 	// when that time is not known yet.
 	PayableFrom *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=payable_from,json=payableFrom,proto3" json:"payable_from,omitempty"`
 	// Set on an asset the rule converts into its payout asset: what converting
-	// its whole available balance is quoted to deliver now. Such an asset pays
+	// its sized sell amount is quoted to deliver now. Such an asset pays
 	// nothing in kind (payable_e18 zero); its hold_reason is converts, or why
 	// it would stay on the account.
 	Conversion    *AutoWithdrawPreviewConversion `protobuf:"bytes,14,opt,name=conversion,proto3" json:"conversion,omitempty"`
@@ -1934,7 +2457,7 @@ type AutoWithdrawPreviewAsset struct {
 
 func (x *AutoWithdrawPreviewAsset) Reset() {
 	*x = AutoWithdrawPreviewAsset{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[16]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1946,7 +2469,7 @@ func (x *AutoWithdrawPreviewAsset) String() string {
 func (*AutoWithdrawPreviewAsset) ProtoMessage() {}
 
 func (x *AutoWithdrawPreviewAsset) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[16]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1959,7 +2482,7 @@ func (x *AutoWithdrawPreviewAsset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoWithdrawPreviewAsset.ProtoReflect.Descriptor instead.
 func (*AutoWithdrawPreviewAsset) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{16}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *AutoWithdrawPreviewAsset) GetAssetId() uint32 {
@@ -2081,15 +2604,17 @@ type AutoWithdrawPreviewConversion struct {
 	// route's minimum runs in fewer, longer slices, never fewer than two;
 	// otherwise the asset is skipped with below_minimum.
 	Execution *v11.Execution `protobuf:"bytes,5,opt,name=execution,proto3" json:"execution,omitempty"`
-	// Why the asset would not be converted now (route_unsupported, below_minimum, above_maximum, conversion_unavailable, price_unavailable); empty when it would. Its balance stays on the account.
-	SkipReason    string `protobuf:"bytes,6,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
+	// Why the asset would not be converted now (source_below_reserve, source_cap_zero, dust, route_unsupported, below_minimum, above_maximum, conversion_unavailable, price_unavailable); empty when it would. Its balance stays on the account.
+	SkipReason string `protobuf:"bytes,6,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
+	// Source amount the run would sell, in 18-decimal source asset units. Zero when skipped.
+	SellAmountE18 *v1.U128 `protobuf:"bytes,7,opt,name=sell_amount_e18,json=sellAmountE18,proto3" json:"sell_amount_e18,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AutoWithdrawPreviewConversion) Reset() {
 	*x = AutoWithdrawPreviewConversion{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[17]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2101,7 +2626,7 @@ func (x *AutoWithdrawPreviewConversion) String() string {
 func (*AutoWithdrawPreviewConversion) ProtoMessage() {}
 
 func (x *AutoWithdrawPreviewConversion) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[17]
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2114,7 +2639,7 @@ func (x *AutoWithdrawPreviewConversion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoWithdrawPreviewConversion.ProtoReflect.Descriptor instead.
 func (*AutoWithdrawPreviewConversion) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{17}
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AutoWithdrawPreviewConversion) GetPayoutAssetId() uint32 {
@@ -2159,47 +2684,53 @@ func (x *AutoWithdrawPreviewConversion) GetSkipReason() string {
 	return ""
 }
 
-// PreviewAutoWithdrawRunResponse previews the next run.
-type PreviewAutoWithdrawRunResponse struct {
+func (x *AutoWithdrawPreviewConversion) GetSellAmountE18() *v1.U128 {
+	if x != nil {
+		return x.SellAmountE18
+	}
+	return nil
+}
+
+// AutoWithdrawRulePreview previews the next run of one rule.
+type AutoWithdrawRulePreview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public rule ID.
+	RuleId uint64 `protobuf:"fixed64,1,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
+	// The rule's latest version.
+	RuleVersion uint32 `protobuf:"varint,2,opt,name=rule_version,json=ruleVersion,proto3" json:"rule_version,omitempty"`
 	// Whether the next run would pay.
-	Status AutoWithdrawPreviewStatus `protobuf:"varint,1,opt,name=status,proto3,enum=chain.withdraw.v1.AutoWithdrawPreviewStatus" json:"status,omitempty"`
+	Status AutoWithdrawPreviewStatus `protobuf:"varint,3,opt,name=status,proto3,enum=chain.withdraw.v1.AutoWithdrawPreviewStatus" json:"status,omitempty"`
 	// When the next run starts: its UTC slot, or, while a due slot waits for
 	// the scheduler, that slot. For an hourly rule, the next hourly check.
-	// Unset when the account has no rule or the rule is paused.
-	NextRunAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=next_run_at,json=nextRunAt,proto3" json:"next_run_at,omitempty"`
-	// The latest rule version; zero when the account has no rule.
-	RuleVersion uint32 `protobuf:"varint,3,opt,name=rule_version,json=ruleVersion,proto3" json:"rule_version,omitempty"`
+	// Unset when the rule is paused.
+	NextRunAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=next_run_at,json=nextRunAt,proto3" json:"next_run_at,omitempty"`
 	// Set when the rule paused itself; a rule paused by a person has none.
-	Pause *AutoWithdrawPause `protobuf:"bytes,4,opt,name=pause,proto3" json:"pause,omitempty"`
+	Pause *AutoWithdrawPause `protobuf:"bytes,5,opt,name=pause,proto3" json:"pause,omitempty"`
 	// The rule's least USD value of one payout, in 18-decimal USD units; zero
-	// means no USD minimum. Unset when the account has no rule.
-	MinUsdValueE18 *v1.U128 `protobuf:"bytes,5,opt,name=min_usd_value_e18,json=minUsdValueE18,proto3" json:"min_usd_value_e18,omitempty"`
+	// means no USD minimum.
+	MinUsdValueE18 *v1.U128 `protobuf:"bytes,6,opt,name=min_usd_value_e18,json=minUsdValueE18,proto3" json:"min_usd_value_e18,omitempty"`
 	// One entry per destination of the rule, then per other asset with a
-	// positive balance, ordered by asset_id. Empty when the account has no
-	// rule or the rule is paused.
-	Assets []*AutoWithdrawPreviewAsset `protobuf:"bytes,6,rep,name=assets,proto3" json:"assets,omitempty"`
-	// When the balances, prices and fees the preview used were read.
-	ComputedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=computed_at,json=computedAt,proto3" json:"computed_at,omitempty"`
+	// positive balance, ordered by asset_id. Empty when the rule is paused.
+	Assets        []*AutoWithdrawPreviewAsset `protobuf:"bytes,7,rep,name=assets,proto3" json:"assets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *PreviewAutoWithdrawRunResponse) Reset() {
-	*x = PreviewAutoWithdrawRunResponse{}
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[18]
+func (x *AutoWithdrawRulePreview) Reset() {
+	*x = AutoWithdrawRulePreview{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PreviewAutoWithdrawRunResponse) String() string {
+func (x *AutoWithdrawRulePreview) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PreviewAutoWithdrawRunResponse) ProtoMessage() {}
+func (*AutoWithdrawRulePreview) ProtoMessage() {}
 
-func (x *PreviewAutoWithdrawRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[18]
+func (x *AutoWithdrawRulePreview) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2210,54 +2741,112 @@ func (x *PreviewAutoWithdrawRunResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PreviewAutoWithdrawRunResponse.ProtoReflect.Descriptor instead.
-func (*PreviewAutoWithdrawRunResponse) Descriptor() ([]byte, []int) {
-	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{18}
+// Deprecated: Use AutoWithdrawRulePreview.ProtoReflect.Descriptor instead.
+func (*AutoWithdrawRulePreview) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{26}
 }
 
-func (x *PreviewAutoWithdrawRunResponse) GetStatus() AutoWithdrawPreviewStatus {
+func (x *AutoWithdrawRulePreview) GetRuleId() uint64 {
 	if x != nil {
-		return x.Status
+		return x.RuleId
 	}
-	return AutoWithdrawPreviewStatus_PREVIEW_STATUS_UNSPECIFIED
+	return 0
 }
 
-func (x *PreviewAutoWithdrawRunResponse) GetNextRunAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.NextRunAt
-	}
-	return nil
-}
-
-func (x *PreviewAutoWithdrawRunResponse) GetRuleVersion() uint32 {
+func (x *AutoWithdrawRulePreview) GetRuleVersion() uint32 {
 	if x != nil {
 		return x.RuleVersion
 	}
 	return 0
 }
 
-func (x *PreviewAutoWithdrawRunResponse) GetPause() *AutoWithdrawPause {
+func (x *AutoWithdrawRulePreview) GetStatus() AutoWithdrawPreviewStatus {
+	if x != nil {
+		return x.Status
+	}
+	return AutoWithdrawPreviewStatus_PREVIEW_STATUS_UNSPECIFIED
+}
+
+func (x *AutoWithdrawRulePreview) GetNextRunAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NextRunAt
+	}
+	return nil
+}
+
+func (x *AutoWithdrawRulePreview) GetPause() *AutoWithdrawPause {
 	if x != nil {
 		return x.Pause
 	}
 	return nil
 }
 
-func (x *PreviewAutoWithdrawRunResponse) GetMinUsdValueE18() *v1.U128 {
+func (x *AutoWithdrawRulePreview) GetMinUsdValueE18() *v1.U128 {
 	if x != nil {
 		return x.MinUsdValueE18
 	}
 	return nil
 }
 
-func (x *PreviewAutoWithdrawRunResponse) GetAssets() []*AutoWithdrawPreviewAsset {
+func (x *AutoWithdrawRulePreview) GetAssets() []*AutoWithdrawPreviewAsset {
 	if x != nil {
 		return x.Assets
 	}
 	return nil
 }
 
-func (x *PreviewAutoWithdrawRunResponse) GetComputedAt() *timestamppb.Timestamp {
+// PreviewAutoWithdrawRunsResponse previews the next run of each rule.
+type PreviewAutoWithdrawRunsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One preview per rule that is not deleted, oldest rule first; empty when
+	// the account has no rule. Each preview sizes its rule from the balances
+	// now: when rules have different next runs, an earlier run may spend a
+	// balance first and leave less for a later one.
+	Previews []*AutoWithdrawRulePreview `protobuf:"bytes,1,rep,name=previews,proto3" json:"previews,omitempty"`
+	// When the balances, prices and fees the previews used were read.
+	ComputedAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=computed_at,json=computedAt,proto3" json:"computed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewAutoWithdrawRunsResponse) Reset() {
+	*x = PreviewAutoWithdrawRunsResponse{}
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewAutoWithdrawRunsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewAutoWithdrawRunsResponse) ProtoMessage() {}
+
+func (x *PreviewAutoWithdrawRunsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewAutoWithdrawRunsResponse.ProtoReflect.Descriptor instead.
+func (*PreviewAutoWithdrawRunsResponse) Descriptor() ([]byte, []int) {
+	return file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *PreviewAutoWithdrawRunsResponse) GetPreviews() []*AutoWithdrawRulePreview {
+	if x != nil {
+		return x.Previews
+	}
+	return nil
+}
+
+func (x *PreviewAutoWithdrawRunsResponse) GetComputedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ComputedAt
 	}
@@ -2278,54 +2867,85 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	"dayOfMonth\x12I\n" +
 	"\vanchor_date\x18\x06 \x01(\tB(\xbaH%r#\x18\n" +
 	"2\x1f^([0-9]{4}-[0-9]{2}-[0-9]{2})?$R\n" +
-	"anchorDate\"\x80\x03\n" +
-	"\x17AutoWithdrawDestination\x12\"\n" +
+	"anchorDate\"\xb0\x01\n" +
+	"\x12AutoWithdrawTarget\x12\"\n" +
 	"\basset_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\aassetId\x129\n" +
 	"\x14destination_chain_id\x18\x02 \x01(\x04B\a\xbaH\x042\x02 \x00R\x12destinationChainId\x12;\n" +
 	"\x13destination_address\x18\x03 \x01(\tB\n" +
-	"\xbaH\ar\x05\x10\x01\x18\x81\x03R\x12destinationAddress\x12E\n" +
-	"\x0emin_amount_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128B\x06\xbaH\x03\xc8\x01\x01R\fminAmountE18\x12E\n" +
-	"\x0emax_amount_e18\x18\x05 \x01(\v2\x17.polyester.type.v1.U128B\x06\xbaH\x03\xc8\x01\x01R\fmaxAmountE18\x12;\n" +
-	"\rmin_floor_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\vminFloorE18\"\x7f\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x81\x03R\x12destinationAddress\"\xf4\x02\n" +
+	"\x1cAutoWithdrawSweepDestination\x12E\n" +
+	"\x06target\x18\x01 \x01(\v2%.chain.withdraw.v1.AutoWithdrawTargetB\x06\xbaH\x03\xc8\x01\x01R\x06target\x12E\n" +
+	"\x0emin_amount_e18\x18\x02 \x01(\v2\x17.polyester.type.v1.U128B\x06\xbaH\x03\xc8\x01\x01R\fminAmountE18\x12E\n" +
+	"\x0emax_amount_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128B\x06\xbaH\x03\xc8\x01\x01R\fmaxAmountE18\x12B\n" +
+	"\x11keep_at_least_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128R\x0ekeepAtLeastE18\x12;\n" +
+	"\rmin_floor_e18\x18\x05 \x01(\v2\x17.polyester.type.v1.U128R\vminFloorE18\"\xbe\x01\n" +
+	"\x17AutoWithdrawSweepPayout\x12_\n" +
+	"\fdestinations\x18\x01 \x03(\v2/.chain.withdraw.v1.AutoWithdrawSweepDestinationB\n" +
+	"\xbaH\a\x92\x01\x04\b\x01\x10 R\fdestinations\x12B\n" +
+	"\x11min_usd_value_e18\x18\x02 \x01(\v2\x17.polyester.type.v1.U128R\x0eminUsdValueE18\"\xc6\x01\n" +
+	"\x1cAutoWithdrawConversionSource\x12\"\n" +
+	"\basset_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\aassetId\x12B\n" +
+	"\x11keep_at_least_e18\x18\x02 \x01(\v2\x17.polyester.type.v1.U128R\x0ekeepAtLeastE18\x12>\n" +
+	"\x0fmax_per_run_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128R\fmaxPerRunE18\"\xdf\x01\n" +
+	"\x1aAutoWithdrawRuleConversion\x12/\n" +
+	"\x0fpayout_asset_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\rpayoutAssetId\x12S\n" +
+	"\asources\x18\x02 \x03(\v2/.chain.withdraw.v1.AutoWithdrawConversionSourceB\b\xbaH\x05\x92\x01\x02\x10 R\asources\x12;\n" +
+	"\x10twap_duration_ms\x18\x03 \x01(\x04B\x11\xbaH\x0e\xd8\x01\x012\t\x18\x80\xdd\xdb\x01(\xe0\xd4\x03R\x0etwapDurationMs\"\x7f\n" +
 	"\x11AutoWithdrawPause\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x127\n" +
-	"\tpaused_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bpausedAt\"\xe1\x04\n" +
-	"\x10AutoWithdrawRule\x12)\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\rR\aversion\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabled\x12C\n" +
-	"\bschedule\x18\x04 \x01(\v2'.chain.withdraw.v1.AutoWithdrawScheduleR\bschedule\x12N\n" +
-	"\fdestinations\x18\x05 \x03(\v2*.chain.withdraw.v1.AutoWithdrawDestinationR\fdestinations\x129\n" +
+	"\tpaused_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bpausedAt\"\xb6\x04\n" +
+	"\x10AutoWithdrawRule\x12\x1d\n" +
+	"\arule_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18-R\x06ruleId\x12)\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\rR\aversion\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\x12\x18\n" +
+	"\aenabled\x18\x05 \x01(\bR\aenabled\x12C\n" +
+	"\bschedule\x18\x06 \x01(\v2'.chain.withdraw.v1.AutoWithdrawScheduleR\bschedule\x12B\n" +
+	"\x05sweep\x18\a \x01(\v2*.chain.withdraw.v1.AutoWithdrawSweepPayoutH\x00R\x05sweep\x12M\n" +
 	"\n" +
-	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12:\n" +
-	"\x05pause\x18\a \x01(\v2$.chain.withdraw.v1.AutoWithdrawPauseR\x05pause\x12B\n" +
-	"\x11min_usd_value_e18\x18\b \x01(\v2\x17.polyester.type.v1.U128R\x0eminUsdValueE18\x127\n" +
-	"\x15created_by_account_id\x18\t \x01(\x06B\x04\x88\xb5\x18\x01R\x12createdByAccountId\x12&\n" +
-	"\x0fpayout_asset_id\x18\n" +
-	" \x01(\rR\rpayoutAssetId\x12=\n" +
-	"\x1bconversion_twap_duration_ms\x18\v \x01(\x04R\x18conversionTwapDurationMs\"\xd9\x03\n" +
+	"conversion\x18\t \x01(\v2-.chain.withdraw.v1.AutoWithdrawRuleConversionR\n" +
+	"conversion\x12:\n" +
+	"\x05pause\x18\n" +
+	" \x01(\v2$.chain.withdraw.v1.AutoWithdrawPauseR\x05pause\x129\n" +
+	"\n" +
+	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x127\n" +
+	"\x15created_by_account_id\x18\f \x01(\x06B\x04\x88\xb5\x18\x01R\x12createdByAccountIdB\b\n" +
+	"\x06payout\"I\n" +
+	"\x1cListAutoWithdrawRulesRequest\x12)\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\"Z\n" +
+	"\x1dListAutoWithdrawRulesResponse\x129\n" +
+	"\x05rules\x18\x01 \x03(\v2#.chain.withdraw.v1.AutoWithdrawRuleR\x05rules\"A\n" +
+	"\x1aGetAutoWithdrawRuleRequest\x12#\n" +
+	"\arule_id\x18\x01 \x01(\x06B\n" +
+	"\xbaH\x03\xc8\x01\x01\x88\xb5\x18-R\x06ruleId\"V\n" +
+	"\x1bGetAutoWithdrawRuleResponse\x127\n" +
+	"\x04rule\x18\x01 \x01(\v2#.chain.withdraw.v1.AutoWithdrawRuleR\x04rule\"\x8f\x03\n" +
 	"\x1aSetAutoWithdrawRuleRequest\x12)\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12)\n" +
-	"\x10expected_version\x18\x02 \x01(\rR\x0fexpectedVersion\x12K\n" +
-	"\bschedule\x18\x03 \x01(\v2'.chain.withdraw.v1.AutoWithdrawScheduleB\x06\xbaH\x03\xc8\x01\x01R\bschedule\x12Z\n" +
-	"\fdestinations\x18\x04 \x03(\v2*.chain.withdraw.v1.AutoWithdrawDestinationB\n" +
-	"\xbaH\a\x92\x01\x04\b\x01\x10 R\fdestinations\x12B\n" +
-	"\x11min_usd_value_e18\x18\x05 \x01(\v2\x17.polyester.type.v1.U128R\x0eminUsdValueE18\x12&\n" +
-	"\x0fpayout_asset_id\x18\x06 \x01(\rR\rpayoutAssetId\x12P\n" +
-	"\x1bconversion_twap_duration_ms\x18\a \x01(\x04B\x11\xbaH\x0e\xd8\x01\x012\t\x18\x80\xdd\xdb\x01(\xe0\xd4\x03R\x18conversionTwapDurationMs\"V\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12\x1d\n" +
+	"\arule_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18-R\x06ruleId\x12)\n" +
+	"\x10expected_version\x18\x03 \x01(\rR\x0fexpectedVersion\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\x12K\n" +
+	"\bschedule\x18\x05 \x01(\v2'.chain.withdraw.v1.AutoWithdrawScheduleB\x06\xbaH\x03\xc8\x01\x01R\bschedule\x12B\n" +
+	"\x05sweep\x18\x06 \x01(\v2*.chain.withdraw.v1.AutoWithdrawSweepPayoutH\x00R\x05sweep\x12M\n" +
+	"\n" +
+	"conversion\x18\b \x01(\v2-.chain.withdraw.v1.AutoWithdrawRuleConversionR\n" +
+	"conversionB\b\n" +
+	"\x06payout\"V\n" +
 	"\x1bSetAutoWithdrawRuleResponse\x127\n" +
-	"\x04rule\x18\x01 \x01(\v2#.chain.withdraw.v1.AutoWithdrawRuleR\x04rule\"\x9c\x01\n" +
-	"!SetAutoWithdrawRuleEnabledRequest\x12)\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x122\n" +
+	"\x04rule\x18\x01 \x01(\v2#.chain.withdraw.v1.AutoWithdrawRuleR\x04rule\"\x96\x01\n" +
+	"!SetAutoWithdrawRuleEnabledRequest\x12#\n" +
+	"\arule_id\x18\x01 \x01(\x06B\n" +
+	"\xbaH\x03\xc8\x01\x01\x88\xb5\x18-R\x06ruleId\x122\n" +
 	"\x10expected_version\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\x0fexpectedVersion\x12\x18\n" +
 	"\aenabled\x18\x03 \x01(\bR\aenabled\"]\n" +
 	"\"SetAutoWithdrawRuleEnabledResponse\x127\n" +
-	"\x04rule\x18\x01 \x01(\v2#.chain.withdraw.v1.AutoWithdrawRuleR\x04rule\"G\n" +
-	"\x1aGetAutoWithdrawRuleRequest\x12)\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\"V\n" +
-	"\x1bGetAutoWithdrawRuleResponse\x127\n" +
-	"\x04rule\x18\x01 \x01(\v2#.chain.withdraw.v1.AutoWithdrawRuleR\x04rule\"\x92\x04\n" +
+	"\x04rule\x18\x01 \x01(\v2#.chain.withdraw.v1.AutoWithdrawRuleR\x04rule\"x\n" +
+	"\x1dDeleteAutoWithdrawRuleRequest\x12#\n" +
+	"\arule_id\x18\x01 \x01(\x06B\n" +
+	"\xbaH\x03\xc8\x01\x01\x88\xb5\x18-R\x06ruleId\x122\n" +
+	"\x10expected_version\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\x0fexpectedVersion\" \n" +
+	"\x1eDeleteAutoWithdrawRuleResponse\"\x92\x04\n" +
 	"\x10AutoWithdrawStep\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x120\n" +
 	"\x14destination_chain_id\x18\x02 \x01(\x04R\x12destinationChainId\x12/\n" +
@@ -2339,7 +2959,7 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	"\atx_hash\x18\t \x01(\tR\x06txHash\x12;\n" +
 	"\rvalue_usd_e18\x18\n" +
 	" \x01(\v2\x17.polyester.type.v1.U128R\vvalueUsdE18\x12?\n" +
-	"\x0fnetwork_fee_e18\x18\v \x01(\v2\x17.polyester.type.v1.U128R\rnetworkFeeE18\"\xe5\x03\n" +
+	"\x0fnetwork_fee_e18\x18\v \x01(\v2\x17.polyester.type.v1.U128R\rnetworkFeeE18\"\xa1\x04\n" +
 	"\x0fAutoWithdrawRun\x12\x17\n" +
 	"\arun_seq\x18\x01 \x01(\x04R\x06runSeq\x12!\n" +
 	"\frule_version\x18\x02 \x01(\rR\vruleVersion\x12?\n" +
@@ -2351,7 +2971,10 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\vfinished_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"finishedAt\x12K\n" +
-	"\vconversions\x18\t \x03(\v2).chain.withdraw.v1.AutoWithdrawConversionR\vconversions\"\xba\x05\n" +
+	"\vconversions\x18\t \x03(\v2).chain.withdraw.v1.AutoWithdrawConversionR\vconversions\x12\x1b\n" +
+	"\x06run_id\x18\n" +
+	" \x01(\x06B\x04\x88\xb5\x18\x11R\x05runId\x12\x1d\n" +
+	"\arule_id\x18\v \x01(\x06B\x04\x88\xb5\x18-R\x06ruleId\"\xba\x05\n" +
 	"\x16AutoWithdrawConversion\x12&\n" +
 	"\x0fsource_asset_id\x18\x01 \x01(\rR\rsourceAssetId\x126\n" +
 	"\n" +
@@ -2370,16 +2993,17 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	"\vskip_reason\x18\f \x01(\tR\n" +
 	"skipReason\x12T\n" +
 	"\vwait_reason\x18\r \x01(\x0e23.chain.withdraw.v1.AutoWithdrawConversionWaitReasonR\n" +
-	"waitReason\"\x90\x01\n" +
+	"waitReason\"\xaf\x01\n" +
 	"\x1bListAutoWithdrawRunsRequest\x12)\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12\x1d\n" +
 	"\x05limit\x18\x02 \x01(\rB\a\xbaH\x04*\x02\x18dR\x05limit\x12'\n" +
 	"\n" +
-	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"~\n" +
+	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\x12\x1d\n" +
+	"\arule_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18-R\x06ruleId\"~\n" +
 	"\x1cListAutoWithdrawRunsResponse\x126\n" +
 	"\x04runs\x18\x01 \x03(\v2\".chain.withdraw.v1.AutoWithdrawRunR\x04runs\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"J\n" +
-	"\x1dPreviewAutoWithdrawRunRequest\x12)\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"K\n" +
+	"\x1ePreviewAutoWithdrawRunsRequest\x12)\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\"\xc1\x06\n" +
 	"\x18AutoWithdrawPreviewAsset\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x120\n" +
@@ -2401,7 +3025,7 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	"\fpayable_from\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\vpayableFrom\x12P\n" +
 	"\n" +
 	"conversion\x18\x0e \x01(\v20.chain.withdraw.v1.AutoWithdrawPreviewConversionR\n" +
-	"conversion\"\xda\x02\n" +
+	"conversion\"\x9b\x03\n" +
 	"\x1dAutoWithdrawPreviewConversion\x12&\n" +
 	"\x0fpayout_asset_id\x18\x01 \x01(\rR\rpayoutAssetId\x12N\n" +
 	"\x17expected_amount_out_e18\x18\x02 \x01(\v2\x17.polyester.type.v1.U128R\x14expectedAmountOutE18\x12D\n" +
@@ -2409,15 +3033,19 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	"\x10price_impact_bps\x18\x04 \x01(\rR\x0epriceImpactBps\x120\n" +
 	"\texecution\x18\x05 \x01(\v2\x12.swap.v1.ExecutionR\texecution\x12\x1f\n" +
 	"\vskip_reason\x18\x06 \x01(\tR\n" +
-	"skipReason\"\xc7\x03\n" +
-	"\x1ePreviewAutoWithdrawRunResponse\x12D\n" +
-	"\x06status\x18\x01 \x01(\x0e2,.chain.withdraw.v1.AutoWithdrawPreviewStatusR\x06status\x12:\n" +
-	"\vnext_run_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tnextRunAt\x12!\n" +
-	"\frule_version\x18\x03 \x01(\rR\vruleVersion\x12:\n" +
-	"\x05pause\x18\x04 \x01(\v2$.chain.withdraw.v1.AutoWithdrawPauseR\x05pause\x12B\n" +
-	"\x11min_usd_value_e18\x18\x05 \x01(\v2\x17.polyester.type.v1.U128R\x0eminUsdValueE18\x12C\n" +
-	"\x06assets\x18\x06 \x03(\v2+.chain.withdraw.v1.AutoWithdrawPreviewAssetR\x06assets\x12;\n" +
-	"\vcomputed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"skipReason\x12?\n" +
+	"\x0fsell_amount_e18\x18\a \x01(\v2\x17.polyester.type.v1.U128R\rsellAmountE18\"\xa2\x03\n" +
+	"\x17AutoWithdrawRulePreview\x12\x1d\n" +
+	"\arule_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18-R\x06ruleId\x12!\n" +
+	"\frule_version\x18\x02 \x01(\rR\vruleVersion\x12D\n" +
+	"\x06status\x18\x03 \x01(\x0e2,.chain.withdraw.v1.AutoWithdrawPreviewStatusR\x06status\x12:\n" +
+	"\vnext_run_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tnextRunAt\x12:\n" +
+	"\x05pause\x18\x05 \x01(\v2$.chain.withdraw.v1.AutoWithdrawPauseR\x05pause\x12B\n" +
+	"\x11min_usd_value_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\x0eminUsdValueE18\x12C\n" +
+	"\x06assets\x18\a \x03(\v2+.chain.withdraw.v1.AutoWithdrawPreviewAssetR\x06assets\"\xa6\x01\n" +
+	"\x1fPreviewAutoWithdrawRunsResponse\x12F\n" +
+	"\bpreviews\x18\x01 \x03(\v2*.chain.withdraw.v1.AutoWithdrawRulePreviewR\bpreviews\x12;\n" +
+	"\vcomputed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"computedAt*l\n" +
 	"\x13AutoWithdrawCadence\x12\x17\n" +
 	"\x13CADENCE_UNSPECIFIED\x10\x00\x12\t\n" +
@@ -2461,7 +3089,7 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	"\fSTEP_SKIPPED\x10\x06*T\n" +
 	" AutoWithdrawConversionWaitReason\x12\x1b\n" +
 	"\x17WAIT_REASON_UNSPECIFIED\x10\x00\x12\x13\n" +
-	"\x0fOPEN_SWAP_LIMIT\x10\x01*\x86\x01\n" +
+	"\x0fOPEN_SWAP_LIMIT\x10\x01*y\n" +
 	"\x19AutoWithdrawPreviewStatus\x12\x1e\n" +
 	"\x1aPREVIEW_STATUS_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bWILL_PAY\x10\x01\x12\x0e\n" +
@@ -2469,14 +3097,15 @@ const file_chain_withdraw_v1_auto_withdraw_proto_rawDesc = "" +
 	"ROLLS_OVER\x10\x02\x12\x12\n" +
 	"\x0eNO_DESTINATION\x10\x03\x12\n" +
 	"\n" +
-	"\x06PAUSED\x10\x04\x12\v\n" +
-	"\aNO_RULE\x10\x052\xbf\x05\n" +
+	"\x06PAUSED\x10\x042\xce\a\n" +
 	"\x13AutoWithdrawService\x12\x7f\n" +
 	"\x13SetAutoWithdrawRule\x12-.chain.withdraw.v1.SetAutoWithdrawRuleRequest\x1a..chain.withdraw.v1.SetAutoWithdrawRuleResponse\"\t\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x12\x94\x01\n" +
-	"\x1aSetAutoWithdrawRuleEnabled\x124.chain.withdraw.v1.SetAutoWithdrawRuleEnabledRequest\x1a5.chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse\"\t\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x12|\n" +
+	"\x1aSetAutoWithdrawRuleEnabled\x124.chain.withdraw.v1.SetAutoWithdrawRuleEnabledRequest\x1a5.chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse\"\t\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x12\x84\x01\n" +
+	"\x16DeleteAutoWithdrawRule\x120.chain.withdraw.v1.DeleteAutoWithdrawRuleRequest\x1a1.chain.withdraw.v1.DeleteAutoWithdrawRuleResponse\"\x05\xa2\xb5\x18\x01\x01\x12\x82\x01\n" +
+	"\x15ListAutoWithdrawRules\x12/.chain.withdraw.v1.ListAutoWithdrawRulesRequest\x1a0.chain.withdraw.v1.ListAutoWithdrawRulesResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12|\n" +
 	"\x13GetAutoWithdrawRule\x12-.chain.withdraw.v1.GetAutoWithdrawRuleRequest\x1a..chain.withdraw.v1.GetAutoWithdrawRuleResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\x7f\n" +
-	"\x14ListAutoWithdrawRuns\x12..chain.withdraw.v1.ListAutoWithdrawRunsRequest\x1a/.chain.withdraw.v1.ListAutoWithdrawRunsResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\x85\x01\n" +
-	"\x16PreviewAutoWithdrawRun\x120.chain.withdraw.v1.PreviewAutoWithdrawRunRequest\x1a1.chain.withdraw.v1.PreviewAutoWithdrawRunResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x1a\t\x8a\xb5\x18\x05chainBOZMgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1;chainwithdrawv1b\x06proto3"
+	"\x14ListAutoWithdrawRuns\x12..chain.withdraw.v1.ListAutoWithdrawRunsRequest\x1a/.chain.withdraw.v1.ListAutoWithdrawRunsResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\x88\x01\n" +
+	"\x17PreviewAutoWithdrawRuns\x121.chain.withdraw.v1.PreviewAutoWithdrawRunsRequest\x1a2.chain.withdraw.v1.PreviewAutoWithdrawRunsResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x1a\t\x8a\xb5\x18\x05chainBOZMgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1;chainwithdrawv1b\x06proto3"
 
 var (
 	file_chain_withdraw_v1_auto_withdraw_proto_rawDescOnce sync.Once
@@ -2491,7 +3120,7 @@ func file_chain_withdraw_v1_auto_withdraw_proto_rawDescGZIP() []byte {
 }
 
 var file_chain_withdraw_v1_auto_withdraw_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_chain_withdraw_v1_auto_withdraw_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_chain_withdraw_v1_auto_withdraw_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_chain_withdraw_v1_auto_withdraw_proto_goTypes = []any{
 	(AutoWithdrawCadence)(0),                   // 0: chain.withdraw.v1.AutoWithdrawCadence
 	(AutoWithdrawWeekday)(0),                   // 1: chain.withdraw.v1.AutoWithdrawWeekday
@@ -2500,104 +3129,127 @@ var file_chain_withdraw_v1_auto_withdraw_proto_goTypes = []any{
 	(AutoWithdrawConversionWaitReason)(0),      // 4: chain.withdraw.v1.AutoWithdrawConversionWaitReason
 	(AutoWithdrawPreviewStatus)(0),             // 5: chain.withdraw.v1.AutoWithdrawPreviewStatus
 	(*AutoWithdrawSchedule)(nil),               // 6: chain.withdraw.v1.AutoWithdrawSchedule
-	(*AutoWithdrawDestination)(nil),            // 7: chain.withdraw.v1.AutoWithdrawDestination
-	(*AutoWithdrawPause)(nil),                  // 8: chain.withdraw.v1.AutoWithdrawPause
-	(*AutoWithdrawRule)(nil),                   // 9: chain.withdraw.v1.AutoWithdrawRule
-	(*SetAutoWithdrawRuleRequest)(nil),         // 10: chain.withdraw.v1.SetAutoWithdrawRuleRequest
-	(*SetAutoWithdrawRuleResponse)(nil),        // 11: chain.withdraw.v1.SetAutoWithdrawRuleResponse
-	(*SetAutoWithdrawRuleEnabledRequest)(nil),  // 12: chain.withdraw.v1.SetAutoWithdrawRuleEnabledRequest
-	(*SetAutoWithdrawRuleEnabledResponse)(nil), // 13: chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse
-	(*GetAutoWithdrawRuleRequest)(nil),         // 14: chain.withdraw.v1.GetAutoWithdrawRuleRequest
-	(*GetAutoWithdrawRuleResponse)(nil),        // 15: chain.withdraw.v1.GetAutoWithdrawRuleResponse
-	(*AutoWithdrawStep)(nil),                   // 16: chain.withdraw.v1.AutoWithdrawStep
-	(*AutoWithdrawRun)(nil),                    // 17: chain.withdraw.v1.AutoWithdrawRun
-	(*AutoWithdrawConversion)(nil),             // 18: chain.withdraw.v1.AutoWithdrawConversion
-	(*ListAutoWithdrawRunsRequest)(nil),        // 19: chain.withdraw.v1.ListAutoWithdrawRunsRequest
-	(*ListAutoWithdrawRunsResponse)(nil),       // 20: chain.withdraw.v1.ListAutoWithdrawRunsResponse
-	(*PreviewAutoWithdrawRunRequest)(nil),      // 21: chain.withdraw.v1.PreviewAutoWithdrawRunRequest
-	(*AutoWithdrawPreviewAsset)(nil),           // 22: chain.withdraw.v1.AutoWithdrawPreviewAsset
-	(*AutoWithdrawPreviewConversion)(nil),      // 23: chain.withdraw.v1.AutoWithdrawPreviewConversion
-	(*PreviewAutoWithdrawRunResponse)(nil),     // 24: chain.withdraw.v1.PreviewAutoWithdrawRunResponse
-	(*v1.U128)(nil),                            // 25: polyester.type.v1.U128
-	(*timestamppb.Timestamp)(nil),              // 26: google.protobuf.Timestamp
-	(*v11.Execution)(nil),                      // 27: swap.v1.Execution
-	(v11.SwapStatus)(0),                        // 28: swap.v1.SwapStatus
-	(v11.SwapReason)(0),                        // 29: swap.v1.SwapReason
-	(*v11.SwapLeg)(nil),                        // 30: swap.v1.SwapLeg
+	(*AutoWithdrawTarget)(nil),                 // 7: chain.withdraw.v1.AutoWithdrawTarget
+	(*AutoWithdrawSweepDestination)(nil),       // 8: chain.withdraw.v1.AutoWithdrawSweepDestination
+	(*AutoWithdrawSweepPayout)(nil),            // 9: chain.withdraw.v1.AutoWithdrawSweepPayout
+	(*AutoWithdrawConversionSource)(nil),       // 10: chain.withdraw.v1.AutoWithdrawConversionSource
+	(*AutoWithdrawRuleConversion)(nil),         // 11: chain.withdraw.v1.AutoWithdrawRuleConversion
+	(*AutoWithdrawPause)(nil),                  // 12: chain.withdraw.v1.AutoWithdrawPause
+	(*AutoWithdrawRule)(nil),                   // 13: chain.withdraw.v1.AutoWithdrawRule
+	(*ListAutoWithdrawRulesRequest)(nil),       // 14: chain.withdraw.v1.ListAutoWithdrawRulesRequest
+	(*ListAutoWithdrawRulesResponse)(nil),      // 15: chain.withdraw.v1.ListAutoWithdrawRulesResponse
+	(*GetAutoWithdrawRuleRequest)(nil),         // 16: chain.withdraw.v1.GetAutoWithdrawRuleRequest
+	(*GetAutoWithdrawRuleResponse)(nil),        // 17: chain.withdraw.v1.GetAutoWithdrawRuleResponse
+	(*SetAutoWithdrawRuleRequest)(nil),         // 18: chain.withdraw.v1.SetAutoWithdrawRuleRequest
+	(*SetAutoWithdrawRuleResponse)(nil),        // 19: chain.withdraw.v1.SetAutoWithdrawRuleResponse
+	(*SetAutoWithdrawRuleEnabledRequest)(nil),  // 20: chain.withdraw.v1.SetAutoWithdrawRuleEnabledRequest
+	(*SetAutoWithdrawRuleEnabledResponse)(nil), // 21: chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse
+	(*DeleteAutoWithdrawRuleRequest)(nil),      // 22: chain.withdraw.v1.DeleteAutoWithdrawRuleRequest
+	(*DeleteAutoWithdrawRuleResponse)(nil),     // 23: chain.withdraw.v1.DeleteAutoWithdrawRuleResponse
+	(*AutoWithdrawStep)(nil),                   // 24: chain.withdraw.v1.AutoWithdrawStep
+	(*AutoWithdrawRun)(nil),                    // 25: chain.withdraw.v1.AutoWithdrawRun
+	(*AutoWithdrawConversion)(nil),             // 26: chain.withdraw.v1.AutoWithdrawConversion
+	(*ListAutoWithdrawRunsRequest)(nil),        // 27: chain.withdraw.v1.ListAutoWithdrawRunsRequest
+	(*ListAutoWithdrawRunsResponse)(nil),       // 28: chain.withdraw.v1.ListAutoWithdrawRunsResponse
+	(*PreviewAutoWithdrawRunsRequest)(nil),     // 29: chain.withdraw.v1.PreviewAutoWithdrawRunsRequest
+	(*AutoWithdrawPreviewAsset)(nil),           // 30: chain.withdraw.v1.AutoWithdrawPreviewAsset
+	(*AutoWithdrawPreviewConversion)(nil),      // 31: chain.withdraw.v1.AutoWithdrawPreviewConversion
+	(*AutoWithdrawRulePreview)(nil),            // 32: chain.withdraw.v1.AutoWithdrawRulePreview
+	(*PreviewAutoWithdrawRunsResponse)(nil),    // 33: chain.withdraw.v1.PreviewAutoWithdrawRunsResponse
+	(*v1.U128)(nil),                            // 34: polyester.type.v1.U128
+	(*timestamppb.Timestamp)(nil),              // 35: google.protobuf.Timestamp
+	(*v11.Execution)(nil),                      // 36: swap.v1.Execution
+	(v11.SwapStatus)(0),                        // 37: swap.v1.SwapStatus
+	(v11.SwapReason)(0),                        // 38: swap.v1.SwapReason
+	(*v11.SwapLeg)(nil),                        // 39: swap.v1.SwapLeg
 }
 var file_chain_withdraw_v1_auto_withdraw_proto_depIdxs = []int32{
 	0,  // 0: chain.withdraw.v1.AutoWithdrawSchedule.cadence:type_name -> chain.withdraw.v1.AutoWithdrawCadence
 	1,  // 1: chain.withdraw.v1.AutoWithdrawSchedule.weekday:type_name -> chain.withdraw.v1.AutoWithdrawWeekday
-	25, // 2: chain.withdraw.v1.AutoWithdrawDestination.min_amount_e18:type_name -> polyester.type.v1.U128
-	25, // 3: chain.withdraw.v1.AutoWithdrawDestination.max_amount_e18:type_name -> polyester.type.v1.U128
-	25, // 4: chain.withdraw.v1.AutoWithdrawDestination.min_floor_e18:type_name -> polyester.type.v1.U128
-	26, // 5: chain.withdraw.v1.AutoWithdrawPause.paused_at:type_name -> google.protobuf.Timestamp
-	6,  // 6: chain.withdraw.v1.AutoWithdrawRule.schedule:type_name -> chain.withdraw.v1.AutoWithdrawSchedule
-	7,  // 7: chain.withdraw.v1.AutoWithdrawRule.destinations:type_name -> chain.withdraw.v1.AutoWithdrawDestination
-	26, // 8: chain.withdraw.v1.AutoWithdrawRule.created_at:type_name -> google.protobuf.Timestamp
-	8,  // 9: chain.withdraw.v1.AutoWithdrawRule.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
-	25, // 10: chain.withdraw.v1.AutoWithdrawRule.min_usd_value_e18:type_name -> polyester.type.v1.U128
-	6,  // 11: chain.withdraw.v1.SetAutoWithdrawRuleRequest.schedule:type_name -> chain.withdraw.v1.AutoWithdrawSchedule
-	7,  // 12: chain.withdraw.v1.SetAutoWithdrawRuleRequest.destinations:type_name -> chain.withdraw.v1.AutoWithdrawDestination
-	25, // 13: chain.withdraw.v1.SetAutoWithdrawRuleRequest.min_usd_value_e18:type_name -> polyester.type.v1.U128
-	9,  // 14: chain.withdraw.v1.SetAutoWithdrawRuleResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
-	9,  // 15: chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
-	9,  // 16: chain.withdraw.v1.GetAutoWithdrawRuleResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
-	25, // 17: chain.withdraw.v1.AutoWithdrawStep.available_e18:type_name -> polyester.type.v1.U128
-	25, // 18: chain.withdraw.v1.AutoWithdrawStep.amount_e18:type_name -> polyester.type.v1.U128
-	3,  // 19: chain.withdraw.v1.AutoWithdrawStep.state:type_name -> chain.withdraw.v1.AutoWithdrawStepState
-	25, // 20: chain.withdraw.v1.AutoWithdrawStep.value_usd_e18:type_name -> polyester.type.v1.U128
-	25, // 21: chain.withdraw.v1.AutoWithdrawStep.network_fee_e18:type_name -> polyester.type.v1.U128
-	26, // 22: chain.withdraw.v1.AutoWithdrawRun.scheduled_for:type_name -> google.protobuf.Timestamp
-	2,  // 23: chain.withdraw.v1.AutoWithdrawRun.state:type_name -> chain.withdraw.v1.AutoWithdrawRunState
-	16, // 24: chain.withdraw.v1.AutoWithdrawRun.steps:type_name -> chain.withdraw.v1.AutoWithdrawStep
-	26, // 25: chain.withdraw.v1.AutoWithdrawRun.created_at:type_name -> google.protobuf.Timestamp
-	26, // 26: chain.withdraw.v1.AutoWithdrawRun.finished_at:type_name -> google.protobuf.Timestamp
-	18, // 27: chain.withdraw.v1.AutoWithdrawRun.conversions:type_name -> chain.withdraw.v1.AutoWithdrawConversion
-	25, // 28: chain.withdraw.v1.AutoWithdrawConversion.amount_e18:type_name -> polyester.type.v1.U128
-	27, // 29: chain.withdraw.v1.AutoWithdrawConversion.execution:type_name -> swap.v1.Execution
-	28, // 30: chain.withdraw.v1.AutoWithdrawConversion.status:type_name -> swap.v1.SwapStatus
-	29, // 31: chain.withdraw.v1.AutoWithdrawConversion.reason:type_name -> swap.v1.SwapReason
-	25, // 32: chain.withdraw.v1.AutoWithdrawConversion.executed_amount_e18:type_name -> polyester.type.v1.U128
-	25, // 33: chain.withdraw.v1.AutoWithdrawConversion.unspent_amount_e18:type_name -> polyester.type.v1.U128
-	25, // 34: chain.withdraw.v1.AutoWithdrawConversion.received_amount_e18:type_name -> polyester.type.v1.U128
-	30, // 35: chain.withdraw.v1.AutoWithdrawConversion.legs:type_name -> swap.v1.SwapLeg
-	4,  // 36: chain.withdraw.v1.AutoWithdrawConversion.wait_reason:type_name -> chain.withdraw.v1.AutoWithdrawConversionWaitReason
-	17, // 37: chain.withdraw.v1.ListAutoWithdrawRunsResponse.runs:type_name -> chain.withdraw.v1.AutoWithdrawRun
-	25, // 38: chain.withdraw.v1.AutoWithdrawPreviewAsset.available_e18:type_name -> polyester.type.v1.U128
-	25, // 39: chain.withdraw.v1.AutoWithdrawPreviewAsset.payable_e18:type_name -> polyester.type.v1.U128
-	25, // 40: chain.withdraw.v1.AutoWithdrawPreviewAsset.held_back_e18:type_name -> polyester.type.v1.U128
-	25, // 41: chain.withdraw.v1.AutoWithdrawPreviewAsset.minimum_e18:type_name -> polyester.type.v1.U128
-	25, // 42: chain.withdraw.v1.AutoWithdrawPreviewAsset.value_usd_e18:type_name -> polyester.type.v1.U128
-	26, // 43: chain.withdraw.v1.AutoWithdrawPreviewAsset.priced_at:type_name -> google.protobuf.Timestamp
-	25, // 44: chain.withdraw.v1.AutoWithdrawPreviewAsset.network_fee_e18:type_name -> polyester.type.v1.U128
-	26, // 45: chain.withdraw.v1.AutoWithdrawPreviewAsset.network_fee_sampled_at:type_name -> google.protobuf.Timestamp
-	26, // 46: chain.withdraw.v1.AutoWithdrawPreviewAsset.payable_from:type_name -> google.protobuf.Timestamp
-	23, // 47: chain.withdraw.v1.AutoWithdrawPreviewAsset.conversion:type_name -> chain.withdraw.v1.AutoWithdrawPreviewConversion
-	25, // 48: chain.withdraw.v1.AutoWithdrawPreviewConversion.expected_amount_out_e18:type_name -> polyester.type.v1.U128
-	25, // 49: chain.withdraw.v1.AutoWithdrawPreviewConversion.min_amount_out_e18:type_name -> polyester.type.v1.U128
-	27, // 50: chain.withdraw.v1.AutoWithdrawPreviewConversion.execution:type_name -> swap.v1.Execution
-	5,  // 51: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.status:type_name -> chain.withdraw.v1.AutoWithdrawPreviewStatus
-	26, // 52: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.next_run_at:type_name -> google.protobuf.Timestamp
-	8,  // 53: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
-	25, // 54: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.min_usd_value_e18:type_name -> polyester.type.v1.U128
-	22, // 55: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.assets:type_name -> chain.withdraw.v1.AutoWithdrawPreviewAsset
-	26, // 56: chain.withdraw.v1.PreviewAutoWithdrawRunResponse.computed_at:type_name -> google.protobuf.Timestamp
-	10, // 57: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRule:input_type -> chain.withdraw.v1.SetAutoWithdrawRuleRequest
-	12, // 58: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRuleEnabled:input_type -> chain.withdraw.v1.SetAutoWithdrawRuleEnabledRequest
-	14, // 59: chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule:input_type -> chain.withdraw.v1.GetAutoWithdrawRuleRequest
-	19, // 60: chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRuns:input_type -> chain.withdraw.v1.ListAutoWithdrawRunsRequest
-	21, // 61: chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRun:input_type -> chain.withdraw.v1.PreviewAutoWithdrawRunRequest
-	11, // 62: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRule:output_type -> chain.withdraw.v1.SetAutoWithdrawRuleResponse
-	13, // 63: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRuleEnabled:output_type -> chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse
-	15, // 64: chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule:output_type -> chain.withdraw.v1.GetAutoWithdrawRuleResponse
-	20, // 65: chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRuns:output_type -> chain.withdraw.v1.ListAutoWithdrawRunsResponse
-	24, // 66: chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRun:output_type -> chain.withdraw.v1.PreviewAutoWithdrawRunResponse
-	62, // [62:67] is the sub-list for method output_type
-	57, // [57:62] is the sub-list for method input_type
-	57, // [57:57] is the sub-list for extension type_name
-	57, // [57:57] is the sub-list for extension extendee
-	0,  // [0:57] is the sub-list for field type_name
+	7,  // 2: chain.withdraw.v1.AutoWithdrawSweepDestination.target:type_name -> chain.withdraw.v1.AutoWithdrawTarget
+	34, // 3: chain.withdraw.v1.AutoWithdrawSweepDestination.min_amount_e18:type_name -> polyester.type.v1.U128
+	34, // 4: chain.withdraw.v1.AutoWithdrawSweepDestination.max_amount_e18:type_name -> polyester.type.v1.U128
+	34, // 5: chain.withdraw.v1.AutoWithdrawSweepDestination.keep_at_least_e18:type_name -> polyester.type.v1.U128
+	34, // 6: chain.withdraw.v1.AutoWithdrawSweepDestination.min_floor_e18:type_name -> polyester.type.v1.U128
+	8,  // 7: chain.withdraw.v1.AutoWithdrawSweepPayout.destinations:type_name -> chain.withdraw.v1.AutoWithdrawSweepDestination
+	34, // 8: chain.withdraw.v1.AutoWithdrawSweepPayout.min_usd_value_e18:type_name -> polyester.type.v1.U128
+	34, // 9: chain.withdraw.v1.AutoWithdrawConversionSource.keep_at_least_e18:type_name -> polyester.type.v1.U128
+	34, // 10: chain.withdraw.v1.AutoWithdrawConversionSource.max_per_run_e18:type_name -> polyester.type.v1.U128
+	10, // 11: chain.withdraw.v1.AutoWithdrawRuleConversion.sources:type_name -> chain.withdraw.v1.AutoWithdrawConversionSource
+	35, // 12: chain.withdraw.v1.AutoWithdrawPause.paused_at:type_name -> google.protobuf.Timestamp
+	6,  // 13: chain.withdraw.v1.AutoWithdrawRule.schedule:type_name -> chain.withdraw.v1.AutoWithdrawSchedule
+	9,  // 14: chain.withdraw.v1.AutoWithdrawRule.sweep:type_name -> chain.withdraw.v1.AutoWithdrawSweepPayout
+	11, // 15: chain.withdraw.v1.AutoWithdrawRule.conversion:type_name -> chain.withdraw.v1.AutoWithdrawRuleConversion
+	12, // 16: chain.withdraw.v1.AutoWithdrawRule.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
+	35, // 17: chain.withdraw.v1.AutoWithdrawRule.created_at:type_name -> google.protobuf.Timestamp
+	13, // 18: chain.withdraw.v1.ListAutoWithdrawRulesResponse.rules:type_name -> chain.withdraw.v1.AutoWithdrawRule
+	13, // 19: chain.withdraw.v1.GetAutoWithdrawRuleResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
+	6,  // 20: chain.withdraw.v1.SetAutoWithdrawRuleRequest.schedule:type_name -> chain.withdraw.v1.AutoWithdrawSchedule
+	9,  // 21: chain.withdraw.v1.SetAutoWithdrawRuleRequest.sweep:type_name -> chain.withdraw.v1.AutoWithdrawSweepPayout
+	11, // 22: chain.withdraw.v1.SetAutoWithdrawRuleRequest.conversion:type_name -> chain.withdraw.v1.AutoWithdrawRuleConversion
+	13, // 23: chain.withdraw.v1.SetAutoWithdrawRuleResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
+	13, // 24: chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse.rule:type_name -> chain.withdraw.v1.AutoWithdrawRule
+	34, // 25: chain.withdraw.v1.AutoWithdrawStep.available_e18:type_name -> polyester.type.v1.U128
+	34, // 26: chain.withdraw.v1.AutoWithdrawStep.amount_e18:type_name -> polyester.type.v1.U128
+	3,  // 27: chain.withdraw.v1.AutoWithdrawStep.state:type_name -> chain.withdraw.v1.AutoWithdrawStepState
+	34, // 28: chain.withdraw.v1.AutoWithdrawStep.value_usd_e18:type_name -> polyester.type.v1.U128
+	34, // 29: chain.withdraw.v1.AutoWithdrawStep.network_fee_e18:type_name -> polyester.type.v1.U128
+	35, // 30: chain.withdraw.v1.AutoWithdrawRun.scheduled_for:type_name -> google.protobuf.Timestamp
+	2,  // 31: chain.withdraw.v1.AutoWithdrawRun.state:type_name -> chain.withdraw.v1.AutoWithdrawRunState
+	24, // 32: chain.withdraw.v1.AutoWithdrawRun.steps:type_name -> chain.withdraw.v1.AutoWithdrawStep
+	35, // 33: chain.withdraw.v1.AutoWithdrawRun.created_at:type_name -> google.protobuf.Timestamp
+	35, // 34: chain.withdraw.v1.AutoWithdrawRun.finished_at:type_name -> google.protobuf.Timestamp
+	26, // 35: chain.withdraw.v1.AutoWithdrawRun.conversions:type_name -> chain.withdraw.v1.AutoWithdrawConversion
+	34, // 36: chain.withdraw.v1.AutoWithdrawConversion.amount_e18:type_name -> polyester.type.v1.U128
+	36, // 37: chain.withdraw.v1.AutoWithdrawConversion.execution:type_name -> swap.v1.Execution
+	37, // 38: chain.withdraw.v1.AutoWithdrawConversion.status:type_name -> swap.v1.SwapStatus
+	38, // 39: chain.withdraw.v1.AutoWithdrawConversion.reason:type_name -> swap.v1.SwapReason
+	34, // 40: chain.withdraw.v1.AutoWithdrawConversion.executed_amount_e18:type_name -> polyester.type.v1.U128
+	34, // 41: chain.withdraw.v1.AutoWithdrawConversion.unspent_amount_e18:type_name -> polyester.type.v1.U128
+	34, // 42: chain.withdraw.v1.AutoWithdrawConversion.received_amount_e18:type_name -> polyester.type.v1.U128
+	39, // 43: chain.withdraw.v1.AutoWithdrawConversion.legs:type_name -> swap.v1.SwapLeg
+	4,  // 44: chain.withdraw.v1.AutoWithdrawConversion.wait_reason:type_name -> chain.withdraw.v1.AutoWithdrawConversionWaitReason
+	25, // 45: chain.withdraw.v1.ListAutoWithdrawRunsResponse.runs:type_name -> chain.withdraw.v1.AutoWithdrawRun
+	34, // 46: chain.withdraw.v1.AutoWithdrawPreviewAsset.available_e18:type_name -> polyester.type.v1.U128
+	34, // 47: chain.withdraw.v1.AutoWithdrawPreviewAsset.payable_e18:type_name -> polyester.type.v1.U128
+	34, // 48: chain.withdraw.v1.AutoWithdrawPreviewAsset.held_back_e18:type_name -> polyester.type.v1.U128
+	34, // 49: chain.withdraw.v1.AutoWithdrawPreviewAsset.minimum_e18:type_name -> polyester.type.v1.U128
+	34, // 50: chain.withdraw.v1.AutoWithdrawPreviewAsset.value_usd_e18:type_name -> polyester.type.v1.U128
+	35, // 51: chain.withdraw.v1.AutoWithdrawPreviewAsset.priced_at:type_name -> google.protobuf.Timestamp
+	34, // 52: chain.withdraw.v1.AutoWithdrawPreviewAsset.network_fee_e18:type_name -> polyester.type.v1.U128
+	35, // 53: chain.withdraw.v1.AutoWithdrawPreviewAsset.network_fee_sampled_at:type_name -> google.protobuf.Timestamp
+	35, // 54: chain.withdraw.v1.AutoWithdrawPreviewAsset.payable_from:type_name -> google.protobuf.Timestamp
+	31, // 55: chain.withdraw.v1.AutoWithdrawPreviewAsset.conversion:type_name -> chain.withdraw.v1.AutoWithdrawPreviewConversion
+	34, // 56: chain.withdraw.v1.AutoWithdrawPreviewConversion.expected_amount_out_e18:type_name -> polyester.type.v1.U128
+	34, // 57: chain.withdraw.v1.AutoWithdrawPreviewConversion.min_amount_out_e18:type_name -> polyester.type.v1.U128
+	36, // 58: chain.withdraw.v1.AutoWithdrawPreviewConversion.execution:type_name -> swap.v1.Execution
+	34, // 59: chain.withdraw.v1.AutoWithdrawPreviewConversion.sell_amount_e18:type_name -> polyester.type.v1.U128
+	5,  // 60: chain.withdraw.v1.AutoWithdrawRulePreview.status:type_name -> chain.withdraw.v1.AutoWithdrawPreviewStatus
+	35, // 61: chain.withdraw.v1.AutoWithdrawRulePreview.next_run_at:type_name -> google.protobuf.Timestamp
+	12, // 62: chain.withdraw.v1.AutoWithdrawRulePreview.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
+	34, // 63: chain.withdraw.v1.AutoWithdrawRulePreview.min_usd_value_e18:type_name -> polyester.type.v1.U128
+	30, // 64: chain.withdraw.v1.AutoWithdrawRulePreview.assets:type_name -> chain.withdraw.v1.AutoWithdrawPreviewAsset
+	32, // 65: chain.withdraw.v1.PreviewAutoWithdrawRunsResponse.previews:type_name -> chain.withdraw.v1.AutoWithdrawRulePreview
+	35, // 66: chain.withdraw.v1.PreviewAutoWithdrawRunsResponse.computed_at:type_name -> google.protobuf.Timestamp
+	18, // 67: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRule:input_type -> chain.withdraw.v1.SetAutoWithdrawRuleRequest
+	20, // 68: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRuleEnabled:input_type -> chain.withdraw.v1.SetAutoWithdrawRuleEnabledRequest
+	22, // 69: chain.withdraw.v1.AutoWithdrawService.DeleteAutoWithdrawRule:input_type -> chain.withdraw.v1.DeleteAutoWithdrawRuleRequest
+	14, // 70: chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRules:input_type -> chain.withdraw.v1.ListAutoWithdrawRulesRequest
+	16, // 71: chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule:input_type -> chain.withdraw.v1.GetAutoWithdrawRuleRequest
+	27, // 72: chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRuns:input_type -> chain.withdraw.v1.ListAutoWithdrawRunsRequest
+	29, // 73: chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRuns:input_type -> chain.withdraw.v1.PreviewAutoWithdrawRunsRequest
+	19, // 74: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRule:output_type -> chain.withdraw.v1.SetAutoWithdrawRuleResponse
+	21, // 75: chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRuleEnabled:output_type -> chain.withdraw.v1.SetAutoWithdrawRuleEnabledResponse
+	23, // 76: chain.withdraw.v1.AutoWithdrawService.DeleteAutoWithdrawRule:output_type -> chain.withdraw.v1.DeleteAutoWithdrawRuleResponse
+	15, // 77: chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRules:output_type -> chain.withdraw.v1.ListAutoWithdrawRulesResponse
+	17, // 78: chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule:output_type -> chain.withdraw.v1.GetAutoWithdrawRuleResponse
+	28, // 79: chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRuns:output_type -> chain.withdraw.v1.ListAutoWithdrawRunsResponse
+	33, // 80: chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRuns:output_type -> chain.withdraw.v1.PreviewAutoWithdrawRunsResponse
+	74, // [74:81] is the sub-list for method output_type
+	67, // [67:74] is the sub-list for method input_type
+	67, // [67:67] is the sub-list for extension type_name
+	67, // [67:67] is the sub-list for extension extendee
+	0,  // [0:67] is the sub-list for field type_name
 }
 
 func init() { file_chain_withdraw_v1_auto_withdraw_proto_init() }
@@ -2605,13 +3257,19 @@ func file_chain_withdraw_v1_auto_withdraw_proto_init() {
 	if File_chain_withdraw_v1_auto_withdraw_proto != nil {
 		return
 	}
+	file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[7].OneofWrappers = []any{
+		(*AutoWithdrawRule_Sweep)(nil),
+	}
+	file_chain_withdraw_v1_auto_withdraw_proto_msgTypes[12].OneofWrappers = []any{
+		(*SetAutoWithdrawRuleRequest_Sweep)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chain_withdraw_v1_auto_withdraw_proto_rawDesc), len(file_chain_withdraw_v1_auto_withdraw_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   19,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
