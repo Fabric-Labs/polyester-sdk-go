@@ -20,7 +20,8 @@ import (
 //   - any other string: that sub-account's base58 public ID, read strictly:
 //     "", a blank string or any other text that is no public ID is refused;
 //   - map[string]string{"subaccountId": id} (or "sub_account_id"): that
-//     sub-account.
+//     sub-account. A map with both keys must give the same ID under each;
+//     different IDs are refused before sending.
 //
 // Any other value is a *errors.ValidationError. Pass either an account or a
 // sub-account ID, not both.
@@ -82,8 +83,12 @@ func scopedSubAccountID(account AccountScope, subAccountID *string, defaultVal *
 	switch v := account.(type) {
 	case map[string]string:
 		scoped, ok := v["subaccountId"]
+		snake, hasSnake := v["sub_account_id"]
+		if ok && hasSnake && scoped != snake {
+			return nil, &errors.ValidationError{Msg: fmt.Sprintf("account dict names two sub-accounts: subaccountId %q and sub_account_id %q; pass one", scoped, snake)}
+		}
 		if !ok {
-			scoped, ok = v["sub_account_id"]
+			scoped, ok = snake, hasSnake
 		}
 		if !ok {
 			return nil, &errors.ValidationError{Msg: "account dict requires subaccountId or sub_account_id"}
