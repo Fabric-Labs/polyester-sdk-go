@@ -113,6 +113,9 @@ func TestInternalTransferBatchUnavailableAnswersStayUnknown(t *testing.T) {
 		{"typed ACCOUNT_SHARD_UNAVAILABLE", 503, json, shard, nil, "ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE"},
 		{"problem SERVICE_UNAVAILABLE", 503, problemType, problem, nil, "SERVICE_UNAVAILABLE"},
 		{"problem ACCOUNT_SHARD_UNAVAILABLE", 503, problemType, `{"code":"ACCOUNT_SHARD_UNAVAILABLE","detail":"try again"}`, nil, "ACCOUNT_SHARD_UNAVAILABLE"},
+		// A retry under a key whose batch's outcome cannot be returned yet:
+		// a read of the batch would retry it, but a create proves nothing.
+		{"typed BATCH_OUTCOME_UNAVAILABLE", 503, json, transferDetailBody(t, transferv1.ErrorCode_ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE), nil, "ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE"},
 		{"problem with parameters", 503, []string{"Application/Problem+JSON; charset=utf-8"}, problem, nil, "SERVICE_UNAVAILABLE"},
 		// Ambiguous or forged evidence, which already read as unknown.
 		{"504 typed", 504, json, service, nil, ""},

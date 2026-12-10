@@ -137,6 +137,7 @@ func TestTypedUnavailableCodeIsADefiniteDecision(t *testing.T) {
 		{"transfer/ACCOUNT_SHARD_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE"},
 		{"transfer/CAPITAL_VIEW_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE"},
 		{"transfer/STEP_UP_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_STEP_UP_UNAVAILABLE"},
+		{"transfer/BATCH_OUTCOME_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE"},
 		{"ledger/UPSTREAM_ERROR", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}, definiteRetryLater, "ERROR_CODE_UPSTREAM_ERROR"},
 		{"ledger/WALLET_RESOLUTION_UNAVAILABLE", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE"},
 		{"alerts/SERVICE_UNAVAILABLE", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_SERVICE_UNAVAILABLE}, definiteRetryLater, "SERVICE_UNAVAILABLE"},
