@@ -259,6 +259,21 @@ const (
 	// self-trade prevention. Read each level's own child order for its
 	// rejection.
 	TriggerEventType_EVENT_FIRE_REFUSED TriggerEventType = 7
+	// The order a take-profit, stop-loss or trailing stop placed when it fired,
+	// an OCO's leg or one attached to an order, was amended or replaced with
+	// ModifyOrder and is still working. child_order_id names the leg's working
+	// order right after the change: the same order after an amend, the
+	// replacement after a replace. That order may end later, so GetOpenOrders
+	// with the leg's trigger_id gives the order working now. child_seq is the
+	// fire's. Not terminal: the leg keeps its
+	// status, its configuration and qty_scaled, the position it protects.
+	// Quantity taken off the order stays protected: while the order works, the
+	// other leg protects it, and once the order ends the leg protects it again,
+	// at its own configuration. Read the working order's price and
+	// remaining quantity from the order itself. A repeated delivery of the same
+	// change publishes no second event, and an order amended to no remaining
+	// quantity ends instead.
+	TriggerEventType_EVENT_EXIT_MODIFIED TriggerEventType = 8
 )
 
 // Enum value maps for TriggerEventType.
@@ -272,16 +287,18 @@ var (
 		5: "EVENT_ACTIVATED",
 		6: "EVENT_ARMED",
 		7: "EVENT_FIRE_REFUSED",
+		8: "EVENT_EXIT_MODIFIED",
 	}
 	TriggerEventType_value = map[string]int32{
-		"EVENT_UNSPECIFIED":  0,
-		"EVENT_FIRED":        1,
-		"EVENT_CANCELED":     2,
-		"EVENT_UPDATED":      3,
-		"EVENT_FAILED":       4,
-		"EVENT_ACTIVATED":    5,
-		"EVENT_ARMED":        6,
-		"EVENT_FIRE_REFUSED": 7,
+		"EVENT_UNSPECIFIED":   0,
+		"EVENT_FIRED":         1,
+		"EVENT_CANCELED":      2,
+		"EVENT_UPDATED":       3,
+		"EVENT_FAILED":        4,
+		"EVENT_ACTIVATED":     5,
+		"EVENT_ARMED":         6,
+		"EVENT_FIRE_REFUSED":  7,
+		"EVENT_EXIT_MODIFIED": 8,
 	}
 )
 
@@ -2670,7 +2687,10 @@ type OcoLeg struct {
 	// Positive trigger price in quote units scaled by 1e9. Required.
 	TriggerPriceTicks int64 `protobuf:"varint,1,opt,name=trigger_price_ticks,json=triggerPriceTicks,proto3" json:"trigger_price_ticks,omitempty"`
 	// The order the leg places when its trigger price is reached: a market
-	// order (IOC) or a resting limit order (GTC). Required.
+	// order (IOC) or a resting limit order (GTC). Required. Every fire of the
+	// leg places it as configured here; once placed, the order itself can be
+	// amended or replaced with ModifyOrder, which leaves this configuration
+	// unchanged (EVENT_EXIT_MODIFIED).
 	Child *v1.RiskExecution `protobuf:"bytes,2,opt,name=child,proto3" json:"child,omitempty"`
 	// Price the leg watches. Unspecified or LAST_PRICE watches the last traded
 	// price. INDEX_PRICE watches the market's index price; on a market without
@@ -3309,6 +3329,8 @@ type ListTriggersRequest struct {
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to the authenticated account, sub-account scope, filters, and newest
 	// first sort order. At most 512 characters.
+	// A token that cannot continue this request fails with invalid_argument
+	// (PAGE_TOKEN_INVALID).
 	PageToken     string `protobuf:"bytes,12,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3487,6 +3509,8 @@ type ListTriggerEventsRequest struct {
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to the authenticated account, trigger, sub-account scope, event
 	// filter, and newest-first sort order. At most 512 characters.
+	// A token that cannot continue this request fails with invalid_argument
+	// (PAGE_TOKEN_INVALID).
 	PageToken     string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3574,7 +3598,8 @@ type TriggerEvent struct {
 	TsNs uint64 `protobuf:"varint,10,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
 	// Child sequence number for multi-child trigger strategies.
 	ChildSeq int32 `protobuf:"varint,11,opt,name=child_seq,json=childSeq,proto3" json:"child_seq,omitempty"`
-	// Child order ID created by this event, if any.
+	// Child order ID created by this event, if any. For EVENT_EXIT_MODIFIED,
+	// the leg's working order after the amend or replace.
 	ChildOrderId uint64 `protobuf:"fixed64,12,opt,name=child_order_id,json=childOrderId,proto3" json:"child_order_id,omitempty"`
 	// Price that fired the trigger: for a stop-loss or take-profit, the price
 	// that crossed its trigger price; for a trailing stop, its trailing trigger
@@ -4434,7 +4459,10 @@ type ModifyTriggerRequest struct {
 	// this field rejects the whole request with
 	// ERROR_CODE_TRIGGER_CHILD_PRICE_NOT_MODIFIABLE (InvalidArgument, HTTP 400)
 	// and leaves the trigger unchanged; cancel the trigger and create a new one
-	// to change the child limit price.
+	// to change the child limit price. A take-profit's, stop-loss's or
+	// trailing stop's working order, once it fired, is an open order:
+	// ModifyOrder can change its price or reduce its quantity
+	// (EVENT_EXIT_MODIFIED).
 	LimitPriceTicks *int64 `protobuf:"varint,11,opt,name=limit_price_ticks,json=limitPriceTicks,proto3,oneof" json:"limit_price_ticks,omitempty"`
 	// For trailing stop:
 	//
@@ -5560,7 +5588,12 @@ type Trigger struct {
 	// pair's quantity step. A leg that ends with
 	// TRIGGER_FAILURE_REASON_MIN_NOTIONAL or TRIGGER_FAILURE_REASON_MIN_QUANTITY
 	// when its parent order ends shows that rounded filled quantity, the one
-	// it was checked at.
+	// it was checked at. While a leg's order is working, an OCO leg and an
+	// attached leg still show the whole position they protect, the working
+	// order's part included. Amending or replacing that order with ModifyOrder
+	// does not change it: quantity taken off the order stays protected
+	// (EVENT_EXIT_MODIFIED). The working order's own price and remaining
+	// quantity are the order's: GetOpenOrders with trigger_id returns it.
 	QtyScaled int64 `protobuf:"varint,20,opt,name=qty_scaled,json=qtyScaled,proto3" json:"qty_scaled,omitempty"`
 	// Fee asset for BUY child orders.
 	FeeAsset v1.FeeAsset `protobuf:"varint,21,opt,name=fee_asset,json=feeAsset,proto3,enum=orders.v1.FeeAsset" json:"fee_asset,omitempty"`
@@ -6424,7 +6457,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x10STATUS_COMPLETED\x10\x04\x12\x13\n" +
 	"\x0fSTATUS_CANCELED\x10\x05\x12\x11\n" +
 	"\rSTATUS_FAILED\x10\x06\x12\x11\n" +
-	"\rSTATUS_PAUSED\x10\a*\xb1\x01\n" +
+	"\rSTATUS_PAUSED\x10\a*\xca\x01\n" +
 	"\x10TriggerEventType\x12\x15\n" +
 	"\x11EVENT_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vEVENT_FIRED\x10\x01\x12\x12\n" +
@@ -6433,7 +6466,8 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\fEVENT_FAILED\x10\x04\x12\x13\n" +
 	"\x0fEVENT_ACTIVATED\x10\x05\x12\x0f\n" +
 	"\vEVENT_ARMED\x10\x06\x12\x16\n" +
-	"\x12EVENT_FIRE_REFUSED\x10\a*\xc1\x05\n" +
+	"\x12EVENT_FIRE_REFUSED\x10\a\x12\x17\n" +
+	"\x13EVENT_EXIT_MODIFIED\x10\b*\xc1\x05\n" +
 	"\x13TriggerCancelReason\x12%\n" +
 	"!TRIGGER_CANCEL_REASON_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"TRIGGER_CANCEL_REASON_USER_REQUEST\x10\x01\x12\x1d\n" +

@@ -174,18 +174,20 @@ type AssistantServiceClient interface {
 	// first.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: malformed request or page token.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
-	// - UNAUTHENTICATED: missing or invalid credentials.
+	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
+	//     no previous page returned.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
 	// ListMessages lists the messages of one of the caller's conversations,
 	// newest first.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: malformed request or page token.
-	// - NOT_FOUND: CONVERSATION_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
-	// - UNAUTHENTICATED: missing or invalid credentials.
+	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
+	//     no previous page returned.
+	//   - NOT_FOUND: CONVERSATION_NOT_FOUND.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
 	// GetMessageImage returns one image of the caller's messages, as the
 	// message's MessageImage describes it.
@@ -201,9 +203,10 @@ type AssistantServiceClient interface {
 	// answer, the others are used when relevant to a message.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: malformed request or page token.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
-	// - UNAUTHENTICATED: missing or invalid credentials.
+	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
+	//     no previous page returned.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	// DeleteMemory makes the assistant forget one memory. Later runs no longer
 	// use it. Deleting a memory that is already deleted succeeds.
@@ -677,18 +680,20 @@ type AssistantServiceHandler interface {
 	// first.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: malformed request or page token.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
-	// - UNAUTHENTICATED: missing or invalid credentials.
+	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
+	//     no previous page returned.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
 	// ListMessages lists the messages of one of the caller's conversations,
 	// newest first.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: malformed request or page token.
-	// - NOT_FOUND: CONVERSATION_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
-	// - UNAUTHENTICATED: missing or invalid credentials.
+	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
+	//     no previous page returned.
+	//   - NOT_FOUND: CONVERSATION_NOT_FOUND.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
 	// GetMessageImage returns one image of the caller's messages, as the
 	// message's MessageImage describes it.
@@ -704,9 +709,10 @@ type AssistantServiceHandler interface {
 	// answer, the others are used when relevant to a message.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: malformed request or page token.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
-	// - UNAUTHENTICATED: missing or invalid credentials.
+	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
+	//     no previous page returned.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	// DeleteMemory makes the assistant forget one memory. Later runs no longer
 	// use it. Deleting a memory that is already deleted succeeds.

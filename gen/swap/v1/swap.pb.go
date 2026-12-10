@@ -185,7 +185,7 @@ const (
 	SwapReason_ORDER_SIZE_OUT_OF_RANGE SwapReason = 4
 	// The account's order rate limit was reached.
 	SwapReason_RATE_LIMITED SwapReason = 5
-	// The order was refused, for example by the sub-account's trading policy.
+	// The order was refused for a reason no other value names.
 	SwapReason_ORDER_REJECTED SwapReason = 6
 	// The execution window ended before the order could be placed, or a
 	// TWAP's deadline ended it with slots left untraded.
@@ -204,6 +204,12 @@ const (
 	// The Swap's owner canceled it (CancelSwap) before its whole amount
 	// traded.
 	SwapReason_USER_CANCELED SwapReason = 11
+	// An order was refused because the sub-account's policy does not allow
+	// spot trading on the order's market: the policy lacks TRADE_SPOT (Spot
+	// Trading Write), or limits spot trading to an allowlist of markets that
+	// does not include it. SWAP alone does not allow a Swap's orders: enable
+	// TRADE_SPOT on the sub-account's policy for every market of the route.
+	SwapReason_SPOT_TRADING_NOT_PERMITTED SwapReason = 12
 )
 
 // Enum value maps for SwapReason.
@@ -221,6 +227,7 @@ var (
 		9:  "MAX_ORDER_QUANTITY",
 		10: "INTERMEDIATE_BELOW_MINIMUM",
 		11: "USER_CANCELED",
+		12: "SPOT_TRADING_NOT_PERMITTED",
 	}
 	SwapReason_value = map[string]int32{
 		"REASON_UNSPECIFIED":         0,
@@ -235,6 +242,7 @@ var (
 		"MAX_ORDER_QUANTITY":         9,
 		"INTERMEDIATE_BELOW_MINIMUM": 10,
 		"USER_CANCELED":              11,
+		"SPOT_TRADING_NOT_PERMITTED": 12,
 	}
 )
 
@@ -340,12 +348,16 @@ const (
 	// directly or through USDT or USDC.
 	ErrorCode_ROUTE_UNSUPPORTED ErrorCode = 1
 	// The amount is outside the market's current limits. The error carries the
-	// limits (min_amount_e18, max_amount_e18) when known.
+	// limits (min_amount_e18, max_amount_e18) when known. A min_amount_out_e18
+	// below the route's minimum output fails with
+	// MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM instead.
 	ErrorCode_AMOUNT_OUT_OF_RANGE ErrorCode = 2
 	// No price is currently available for the route; retry later.
 	ErrorCode_QUOTE_UNAVAILABLE ErrorCode = 3
 	// Current order-book depth cannot deliver min_amount_out_e18 (or the
-	// requested slippage): request a new quote.
+	// requested slippage): request a new quote. A TWAP is refused with this code
+	// whenever the same request at market is, since its slices are priced at
+	// the whole amount's market price.
 	ErrorCode_PROTECTION_UNACHIEVABLE ErrorCode = 4
 	// quote_expires_at has passed: request a new quote.
 	ErrorCode_QUOTE_EXPIRED ErrorCode = 5
@@ -377,6 +389,38 @@ const (
 	ErrorCode_SWAP_NOT_CANCELABLE ErrorCode = 15
 	// The funding account has reached its open Swap limit.
 	ErrorCode_OPEN_SWAP_LIMIT ErrorCode = 16
+	// The sub-account's policy does not allow spot trading on a market of the
+	// route: it lacks TRADE_SPOT (Spot Trading Write), or limits spot trading
+	// to an allowlist of markets that does not include it. A Swap's orders are
+	// spot orders, and SWAP alone does not allow them: enable TRADE_SPOT on the
+	// sub-account's policy for every market of the route. When the calling API
+	// key's policy refuses any market of the route, the refusal is
+	// API_KEY_SPOT_TRADING_NOT_PERMITTED instead.
+	ErrorCode_SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED ErrorCode = 17
+	// The calling API key's policy does not allow spot trading on a market of
+	// the route: it lacks TRADE_SPOT (Spot Trading Write), or limits spot
+	// trading to an allowlist of markets that does not include it. SWAP alone
+	// does not allow a Swap's orders: enable TRADE_SPOT on the API key's policy
+	// for every market of the route. Named whatever the sub-account's policy
+	// allows.
+	ErrorCode_API_KEY_SPOT_TRADING_NOT_PERMITTED ErrorCode = 18
+	// CreateSwap's min_amount_out_e18 is below the route's minimum output, so
+	// no amount can be swapped with it. When the minimum is exact, the error
+	// carries the smallest min_amount_out_e18 the route currently accepts
+	// (route_minimum_amount_out_e18); repeat the request with at least that
+	// value. It carries none for a TWAP of more than one slice, whose minimum
+	// also depends on how its slices split the amount. When the same request at
+	// market is refused because current depth cannot deliver
+	// min_amount_out_e18, it fails with PROTECTION_UNACHIEVABLE instead, a TWAP
+	// included, unless another intermediate asset of the route is refused only
+	// for this minimum. When an intermediate asset of the route takes the
+	// min_amount_out_e18, its refusal answers instead: PROTECTION_UNACHIEVABLE,
+	// or AMOUNT_OUT_OF_RANGE with limits.
+	ErrorCode_MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM ErrorCode = 19
+	// The request failed because of an unexpected server error and changed
+	// nothing: no Swap was created, reserved or canceled. Unlike
+	// SERVICE_UNAVAILABLE, it is not an outage that retrying resolves.
+	ErrorCode_INTERNAL_ERROR ErrorCode = 20
 )
 
 // Enum value maps for ErrorCode.
@@ -399,25 +443,33 @@ var (
 		14: "SWAP_ALREADY_FINAL",
 		15: "SWAP_NOT_CANCELABLE",
 		16: "OPEN_SWAP_LIMIT",
+		17: "SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED",
+		18: "API_KEY_SPOT_TRADING_NOT_PERMITTED",
+		19: "MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM",
+		20: "INTERNAL_ERROR",
 	}
 	ErrorCode_value = map[string]int32{
-		"ERROR_UNSPECIFIED":       0,
-		"ROUTE_UNSUPPORTED":       1,
-		"AMOUNT_OUT_OF_RANGE":     2,
-		"QUOTE_UNAVAILABLE":       3,
-		"PROTECTION_UNACHIEVABLE": 4,
-		"QUOTE_EXPIRED":           5,
-		"IDEMPOTENCY_CONFLICT":    6,
-		"SWAP_NOT_FOUND":          7,
-		"INVALID_SUBACCOUNT_ID":   8,
-		"SUBACCOUNT_NOT_FOUND":    9,
-		"SUBACCOUNT_INACTIVE":     10,
-		"SWAP_NOT_PERMITTED":      11,
-		"SERVICE_UNAVAILABLE":     12,
-		"DIRECTION_UNSUPPORTED":   13,
-		"SWAP_ALREADY_FINAL":      14,
-		"SWAP_NOT_CANCELABLE":     15,
-		"OPEN_SWAP_LIMIT":         16,
+		"ERROR_UNSPECIFIED":                     0,
+		"ROUTE_UNSUPPORTED":                     1,
+		"AMOUNT_OUT_OF_RANGE":                   2,
+		"QUOTE_UNAVAILABLE":                     3,
+		"PROTECTION_UNACHIEVABLE":               4,
+		"QUOTE_EXPIRED":                         5,
+		"IDEMPOTENCY_CONFLICT":                  6,
+		"SWAP_NOT_FOUND":                        7,
+		"INVALID_SUBACCOUNT_ID":                 8,
+		"SUBACCOUNT_NOT_FOUND":                  9,
+		"SUBACCOUNT_INACTIVE":                   10,
+		"SWAP_NOT_PERMITTED":                    11,
+		"SERVICE_UNAVAILABLE":                   12,
+		"DIRECTION_UNSUPPORTED":                 13,
+		"SWAP_ALREADY_FINAL":                    14,
+		"SWAP_NOT_CANCELABLE":                   15,
+		"OPEN_SWAP_LIMIT":                       16,
+		"SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED": 17,
+		"API_KEY_SPOT_TRADING_NOT_PERMITTED":    18,
+		"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM":    19,
+		"INTERNAL_ERROR":                        20,
 	}
 )
 
@@ -1181,7 +1233,8 @@ func (x *SwapQuote) GetTotalSlices() uint32 {
 // at the Swap's protection price, on one leg of one slice.
 type SwapOrder struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Spot order ID, once the market accepted the order; 0 before.
+	// Spot order ID, once the market accepted the order; 0 before, and 0 when
+	// order_unavailable is true.
 	OrderId uint64 `protobuf:"fixed64,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
 	// Stable numeric pair ID from GetSpotConfig.
 	SymbolId uint32 `protobuf:"varint,2,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
@@ -1205,9 +1258,13 @@ type SwapOrder struct {
 	FeeE18 *v1.U128 `protobuf:"bytes,9,opt,name=fee_e18,json=feeE18,proto3" json:"fee_e18,omitempty"`
 	// Zero-based slice of the Swap's schedule the order belongs to; 0 at
 	// market.
-	Slice         uint32 `protobuf:"varint,10,opt,name=slice,proto3" json:"slice,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Slice uint32 `protobuf:"varint,10,opt,name=slice,proto3" json:"slice,omitempty"`
+	// The order's record is no longer available, so the order cannot be
+	// looked up and order_id is 0. The order's status and amounts above still
+	// stand.
+	OrderUnavailable bool `protobuf:"varint,11,opt,name=order_unavailable,json=orderUnavailable,proto3" json:"order_unavailable,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SwapOrder) Reset() {
@@ -1308,6 +1365,13 @@ func (x *SwapOrder) GetSlice() uint32 {
 		return x.Slice
 	}
 	return 0
+}
+
+func (x *SwapOrder) GetOrderUnavailable() bool {
+	if x != nil {
+		return x.OrderUnavailable
+	}
+	return false
 }
 
 // SwapLeg is one market of a Swap's route and its settled totals.
@@ -2061,6 +2125,11 @@ type CreateSwapRequest struct {
 	// on the account. An order the exchange first accepts after its window
 	// (only under severe delay) may pay a later scheduled fee; if that takes a
 	// fill below the minimum rate, the Swap fails closed with MINIMUM_NOT_MET.
+	// It must be at least the route's minimum output: what fills the smallest
+	// order each market of the route accepts, at least one unit. The minimum
+	// can move with prices. A smaller value fails with
+	// MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM, which carries the minimum when it is
+	// exact (ErrorDetail.route_minimum_amount_out_e18).
 	MinAmountOutE18 *v1.U128 `protobuf:"bytes,3,opt,name=min_amount_out_e18,json=minAmountOutE18,proto3" json:"min_amount_out_e18,omitempty"`
 	// The accepted quote's expires_at. The Swap is refused with QUOTE_EXPIRED
 	// once it has passed.
@@ -2678,9 +2747,43 @@ type ErrorDetail struct {
 	// quantity, so it is refused rather than partly executed.
 	MaxAmountE18 *v1.U128 `protobuf:"bytes,4,opt,name=max_amount_e18,json=maxAmountE18,proto3" json:"max_amount_e18,omitempty"`
 	// OPEN_SWAP_LIMIT only: maximum number of concurrent open Swaps.
-	MaxOpenSwaps  uint32 `protobuf:"varint,5,opt,name=max_open_swaps,json=maxOpenSwaps,proto3" json:"max_open_swaps,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MaxOpenSwaps uint32 `protobuf:"varint,5,opt,name=max_open_swaps,json=maxOpenSwaps,proto3" json:"max_open_swaps,omitempty"`
+	// AMOUNT_OUT_OF_RANGE for a TWAP of two or more slices only: the smallest
+	// amount each slice takes on the route that set min_amount_e18, under this
+	// request's terms, in 18-decimal units of the source asset. Set only when
+	// the amount is below min_amount_e18 and that route's slices set that
+	// minimum: min_amount_e18 is then the slice count times this amount, more
+	// than a Swap of the whole amount at market needs on that route. Unset for
+	// every other AMOUNT_OUT_OF_RANGE: when min_amount_e18 is what the whole
+	// amount needs at market, or the amount is above max_amount_e18.
+	//
+	// The amount divided by this amount, rounded down, is a slice count to try
+	// in a new quote, not a ceiling. It describes the route that set
+	// min_amount_e18 only: a Swap without a direct market can route through
+	// other assets, and another route may accept more slices of the same
+	// amount. It also applies to schedules of two or more slices only. A
+	// one-slice TWAP or a market Swap is priced as one order against the
+	// market's own minimum, not this one: when the division gives fewer than
+	// two, quote a one-slice TWAP or a market Swap before concluding that a
+	// larger amount is needed.
+	//
+	// The value holds for this request's terms only. With min_amount_out_e18
+	// (CreateSwap), the protection each slice is held to is derived from the
+	// requested amount and that minimum output, so another amount or minimum
+	// output can move the slice minimum either way. Quote again after changing
+	// the amount, the schedule or the protection; never treat the value as
+	// exact for another request.
+	MinSliceAmountE18 *v1.U128 `protobuf:"bytes,6,opt,name=min_slice_amount_e18,json=minSliceAmountE18,proto3" json:"min_slice_amount_e18,omitempty"`
+	// MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM only: the smallest min_amount_out_e18
+	// the route currently accepts, in 18-decimal units of the destination
+	// asset: what fills the smallest order each market of the route accepts,
+	// at least one unit. It can move with prices; show it as guidance, not a
+	// guarantee. The amount can still be outside the market's limits at this
+	// value (AMOUNT_OUT_OF_RANGE). Unset for other codes and for a TWAP of
+	// more than one slice.
+	RouteMinimumAmountOutE18 *v1.U128 `protobuf:"bytes,7,opt,name=route_minimum_amount_out_e18,json=routeMinimumAmountOutE18,proto3" json:"route_minimum_amount_out_e18,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *ErrorDetail) Reset() {
@@ -2748,6 +2851,20 @@ func (x *ErrorDetail) GetMaxOpenSwaps() uint32 {
 	return 0
 }
 
+func (x *ErrorDetail) GetMinSliceAmountE18() *v1.U128 {
+	if x != nil {
+		return x.MinSliceAmountE18
+	}
+	return nil
+}
+
+func (x *ErrorDetail) GetRouteMinimumAmountOutE18() *v1.U128 {
+	if x != nil {
+		return x.RouteMinimumAmountOutE18
+	}
+	return nil
+}
+
 var File_swap_v1_swap_proto protoreflect.FileDescriptor
 
 const file_swap_v1_swap_proto_rawDesc = "" +
@@ -2792,7 +2909,7 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x122\n" +
 	"\x15intermediate_asset_id\x18\a \x01(\rR\x13intermediateAssetId\x12(\n" +
 	"\x10price_impact_bps\x18\b \x01(\rR\x0epriceImpactBps\x12!\n" +
-	"\ftotal_slices\x18\t \x01(\rR\vtotalSlices\"\x96\x03\n" +
+	"\ftotal_slices\x18\t \x01(\rR\vtotalSlices\"\xc3\x03\n" +
 	"\tSwapOrder\x12\x1f\n" +
 	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\rR\bsymbolId\x12!\n" +
@@ -2804,7 +2921,8 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\freceived_e18\x18\b \x01(\v2\x17.polyester.type.v1.U128R\vreceivedE18\x120\n" +
 	"\afee_e18\x18\t \x01(\v2\x17.polyester.type.v1.U128R\x06feeE18\x12\x14\n" +
 	"\x05slice\x18\n" +
-	" \x01(\rR\x05slice\"\xa1\x02\n" +
+	" \x01(\rR\x05slice\x12+\n" +
+	"\x11order_unavailable\x18\v \x01(\bR\x10orderUnavailable\"\xa1\x02\n" +
 	"\aSwapLeg\x12\x10\n" +
 	"\x03leg\x18\x01 \x01(\rR\x03leg\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\rR\bsymbolId\x12!\n" +
@@ -2930,13 +3048,15 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"l\n" +
 	"\x16ListSwapOrdersResponse\x12*\n" +
 	"\x06orders\x18\x01 \x03(\v2\x12.swap.v1.SwapOrderR\x06orders\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf8\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x9b\x03\n" +
 	"\vErrorDetail\x12&\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x12.swap.v1.ErrorCodeR\x04code\x12\x1d\n" +
 	"\aswap_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x0fR\x06swapId\x12=\n" +
 	"\x0emin_amount_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128R\fminAmountE18\x12=\n" +
 	"\x0emax_amount_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128R\fmaxAmountE18\x12$\n" +
-	"\x0emax_open_swaps\x18\x05 \x01(\rR\fmaxOpenSwaps*/\n" +
+	"\x0emax_open_swaps\x18\x05 \x01(\rR\fmaxOpenSwaps\x12H\n" +
+	"\x14min_slice_amount_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\x11minSliceAmountE18\x12W\n" +
+	"\x1croute_minimum_amount_out_e18\x18\a \x01(\v2\x17.polyester.type.v1.U128R\x18routeMinimumAmountOutE18*/\n" +
 	"\x04Side\x12\x14\n" +
 	"\x10SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03BUY\x10\x01\x12\b\n" +
@@ -2951,7 +3071,7 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\x06FAILED\x10\x04\x12\x0f\n" +
 	"\vRECONCILING\x10\x05\x12\r\n" +
 	"\tCANCELING\x10\x06\x12\f\n" +
-	"\bCANCELED\x10\a*\x9c\x02\n" +
+	"\bCANCELED\x10\a*\xbc\x02\n" +
 	"\n" +
 	"SwapReason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -2966,7 +3086,8 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\x12MAX_ORDER_QUANTITY\x10\t\x12\x1e\n" +
 	"\x1aINTERMEDIATE_BELOW_MINIMUM\x10\n" +
 	"\x12\x11\n" +
-	"\rUSER_CANCELED\x10\v*v\n" +
+	"\rUSER_CANCELED\x10\v\x12\x1e\n" +
+	"\x1aSPOT_TRADING_NOT_PERMITTED\x10\f*v\n" +
 	"\x0fSwapOrderStatus\x12\x1c\n" +
 	"\x18ORDER_STATUS_UNSPECIFIED\x10\x00\x12\v\n" +
 	"\aPLACING\x10\x01\x12\n" +
@@ -2975,7 +3096,7 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\aREFUSED\x10\x03\x12\x0e\n" +
 	"\n" +
 	"NOT_PLACED\x10\x04\x12\x0f\n" +
-	"\vUNCONFIRMED\x10\x05*\xa7\x03\n" +
+	"\vUNCONFIRMED\x10\x05*\xb6\x04\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ROUTE_UNSUPPORTED\x10\x01\x12\x17\n" +
@@ -2994,7 +3115,11 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\x15DIRECTION_UNSUPPORTED\x10\r\x12\x16\n" +
 	"\x12SWAP_ALREADY_FINAL\x10\x0e\x12\x17\n" +
 	"\x13SWAP_NOT_CANCELABLE\x10\x0f\x12\x13\n" +
-	"\x0fOPEN_SWAP_LIMIT\x10\x102\xdf\b\n" +
+	"\x0fOPEN_SWAP_LIMIT\x10\x10\x12)\n" +
+	"%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\x10\x11\x12&\n" +
+	"\"API_KEY_SPOT_TRADING_NOT_PERMITTED\x10\x12\x12&\n" +
+	"\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\x10\x13\x12\x12\n" +
+	"\x0eINTERNAL_ERROR\x10\x142\xdf\b\n" +
 	"\vSwapService\x12\xaa\x01\n" +
 	"\tQuoteSwap\x12\x19.swap.v1.QuoteSwapRequest\x1a\x1a.swap.v1.QuoteSwapResponse\"f\xbaG]\n" +
 	"\x04Swap\x12\n" +
@@ -3127,23 +3252,25 @@ var file_swap_v1_swap_proto_depIdxs = []int32{
 	4,  // 59: swap.v1.ErrorDetail.code:type_name -> swap.v1.ErrorCode
 	31, // 60: swap.v1.ErrorDetail.min_amount_e18:type_name -> polyester.type.v1.U128
 	31, // 61: swap.v1.ErrorDetail.max_amount_e18:type_name -> polyester.type.v1.U128
-	18, // 62: swap.v1.SwapService.QuoteSwap:input_type -> swap.v1.QuoteSwapRequest
-	20, // 63: swap.v1.SwapService.CreateSwap:input_type -> swap.v1.CreateSwapRequest
-	22, // 64: swap.v1.SwapService.GetSwap:input_type -> swap.v1.GetSwapRequest
-	24, // 65: swap.v1.SwapService.CancelSwap:input_type -> swap.v1.CancelSwapRequest
-	26, // 66: swap.v1.SwapService.ListSwaps:input_type -> swap.v1.ListSwapsRequest
-	28, // 67: swap.v1.SwapService.ListSwapOrders:input_type -> swap.v1.ListSwapOrdersRequest
-	19, // 68: swap.v1.SwapService.QuoteSwap:output_type -> swap.v1.QuoteSwapResponse
-	21, // 69: swap.v1.SwapService.CreateSwap:output_type -> swap.v1.CreateSwapResponse
-	23, // 70: swap.v1.SwapService.GetSwap:output_type -> swap.v1.GetSwapResponse
-	25, // 71: swap.v1.SwapService.CancelSwap:output_type -> swap.v1.CancelSwapResponse
-	27, // 72: swap.v1.SwapService.ListSwaps:output_type -> swap.v1.ListSwapsResponse
-	29, // 73: swap.v1.SwapService.ListSwapOrders:output_type -> swap.v1.ListSwapOrdersResponse
-	68, // [68:74] is the sub-list for method output_type
-	62, // [62:68] is the sub-list for method input_type
-	62, // [62:62] is the sub-list for extension type_name
-	62, // [62:62] is the sub-list for extension extendee
-	0,  // [0:62] is the sub-list for field type_name
+	31, // 62: swap.v1.ErrorDetail.min_slice_amount_e18:type_name -> polyester.type.v1.U128
+	31, // 63: swap.v1.ErrorDetail.route_minimum_amount_out_e18:type_name -> polyester.type.v1.U128
+	18, // 64: swap.v1.SwapService.QuoteSwap:input_type -> swap.v1.QuoteSwapRequest
+	20, // 65: swap.v1.SwapService.CreateSwap:input_type -> swap.v1.CreateSwapRequest
+	22, // 66: swap.v1.SwapService.GetSwap:input_type -> swap.v1.GetSwapRequest
+	24, // 67: swap.v1.SwapService.CancelSwap:input_type -> swap.v1.CancelSwapRequest
+	26, // 68: swap.v1.SwapService.ListSwaps:input_type -> swap.v1.ListSwapsRequest
+	28, // 69: swap.v1.SwapService.ListSwapOrders:input_type -> swap.v1.ListSwapOrdersRequest
+	19, // 70: swap.v1.SwapService.QuoteSwap:output_type -> swap.v1.QuoteSwapResponse
+	21, // 71: swap.v1.SwapService.CreateSwap:output_type -> swap.v1.CreateSwapResponse
+	23, // 72: swap.v1.SwapService.GetSwap:output_type -> swap.v1.GetSwapResponse
+	25, // 73: swap.v1.SwapService.CancelSwap:output_type -> swap.v1.CancelSwapResponse
+	27, // 74: swap.v1.SwapService.ListSwaps:output_type -> swap.v1.ListSwapsResponse
+	29, // 75: swap.v1.SwapService.ListSwapOrders:output_type -> swap.v1.ListSwapOrdersResponse
+	70, // [70:76] is the sub-list for method output_type
+	64, // [64:70] is the sub-list for method input_type
+	64, // [64:64] is the sub-list for extension type_name
+	64, // [64:64] is the sub-list for extension extendee
+	0,  // [0:64] is the sub-list for field type_name
 }
 
 func init() { file_swap_v1_swap_proto_init() }

@@ -185,6 +185,9 @@ const (
 	TransferCode_LENDING_YIELD_RESERVE_RETURN TransferCode = 1116
 	// Collateral moved from the Trading account when a lending position is taken over.
 	TransferCode_LENDING_TAKEOVER_COLLATERAL TransferCode = 1118
+	// Integrator fee charged for a trade, paid from the Trading account to the
+	// integrator that placed the order, on top of the trading fee.
+	TransferCode_INTEGRATOR_FEE TransferCode = 1121
 )
 
 // Enum value maps for TransferCode.
@@ -230,6 +233,7 @@ var (
 		1114: "LENDING_CREDIT_LINE_RECOVERY",
 		1116: "LENDING_YIELD_RESERVE_RETURN",
 		1118: "LENDING_TAKEOVER_COLLATERAL",
+		1121: "INTEGRATOR_FEE",
 	}
 	TransferCode_value = map[string]int32{
 		"TRANSFER_CODE_UNSPECIFIED":       0,
@@ -272,6 +276,7 @@ var (
 		"LENDING_CREDIT_LINE_RECOVERY":    1114,
 		"LENDING_YIELD_RESERVE_RETURN":    1116,
 		"LENDING_TAKEOVER_COLLATERAL":     1118,
+		"INTEGRATOR_FEE":                  1121,
 	}
 )
 
@@ -310,7 +315,7 @@ const file_ledger_v1_catalog_proto_rawDesc = "" +
 	"\vAccountCode\x12\x1c\n" +
 	"\x18ACCOUNT_CODE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\aFUNDING\x10\xac\x02\x12\f\n" +
-	"\aTRADING\x10\xad\x02*\x96\b\n" +
+	"\aTRADING\x10\xad\x02*\xab\b\n" +
 	"\fTransferCode\x12\x1d\n" +
 	"\x19TRANSFER_CODE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\aDEPOSIT\x10\xe8\a\x12\r\n" +
@@ -353,7 +358,8 @@ const file_ledger_v1_catalog_proto_rawDesc = "" +
 	"\x1cLENDING_YIELD_RESERVE_CREDIT\x10\xd7\b\x12!\n" +
 	"\x1cLENDING_CREDIT_LINE_RECOVERY\x10\xda\b\x12!\n" +
 	"\x1cLENDING_YIELD_RESERVE_RETURN\x10\xdc\b\x12 \n" +
-	"\x1bLENDING_TAKEOVER_COLLATERAL\x10\xde\bB@Z>github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/v1;ledgerv1b\x06proto3"
+	"\x1bLENDING_TAKEOVER_COLLATERAL\x10\xde\b\x12\x13\n" +
+	"\x0eINTEGRATOR_FEE\x10\xe1\bB@Z>github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/v1;ledgerv1b\x06proto3"
 
 var (
 	file_ledger_v1_catalog_proto_rawDescOnce sync.Once

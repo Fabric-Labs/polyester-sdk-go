@@ -723,7 +723,11 @@ type AttachedRiskLegState struct {
 	TerminalTsNs uint64 `protobuf:"varint,3,opt,name=terminal_ts_ns,json=terminalTsNs,proto3" json:"terminal_ts_ns,omitempty"`
 	// Trigger identifier for this attached-risk leg.
 	TriggerId *uint64 `protobuf:"fixed64,4,opt,name=trigger_id,json=triggerId,proto3,oneof" json:"trigger_id,omitempty"`
-	// Child order ID created by this leg after it fires.
+	// The leg's latest order: the one its latest fire created, or, after that
+	// order was amended or replaced with ModifyOrder, the order working right
+	// after the change (triggers.v1 EVENT_EXIT_MODIFIED). It keeps naming that
+	// order once it ends; GetOpenOrders with the leg's trigger_id returns the
+	// order working now, if any.
 	ChildOrderId  *uint64 `protobuf:"fixed64,5,opt,name=child_order_id,json=childOrderId,proto3,oneof" json:"child_order_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1251,6 +1255,14 @@ type Order struct {
 	// symbol_id. The order book shows leaves_qty_scaled minus this quantity.
 	// Zero for a plain order and for terminal orders.
 	HiddenQtyScaled int64 `protobuf:"varint,40,opt,name=hidden_qty_scaled,json=hiddenQtyScaled,proto3" json:"hidden_qty_scaled,omitempty"`
+	// Cumulative base-asset quantity removed from this order by self-trade
+	// prevention in DECREMENT mode, scaled by the pair's base_quantity_scale
+	// from GetSpotConfig. A replacement starts at zero under its new order ID.
+	// Order history recorded before this field was introduced remains queryable
+	// unchanged. For those records the field is absent, meaning unknown. The
+	// amount is never synthesized as zero and is never backfilled. A present
+	// zero means no quantity was removed from this order by DECREMENT.
+	StpReducedQuantity *int64 `protobuf:"varint,42,opt,name=stp_reduced_quantity,json=stpReducedQuantity,proto3,oneof" json:"stp_reduced_quantity,omitempty"`
 	// Average execution price across the lineage through this generation,
 	// in quote units scaled by 1e9, rounded down. Zero if no fills.
 	// avg_price_e18 carries the exact average.
@@ -1537,6 +1549,13 @@ func (x *Order) GetHiddenQtyScaled() int64 {
 	return 0
 }
 
+func (x *Order) GetStpReducedQuantity() int64 {
+	if x != nil && x.StpReducedQuantity != nil {
+		return *x.StpReducedQuantity
+	}
+	return 0
+}
+
 func (x *Order) GetAvgPriceTicks() int64 {
 	if x != nil {
 		return x.AvgPriceTicks
@@ -1707,9 +1726,16 @@ type UserTrade struct {
 	FeeIsRebate bool `protobuf:"varint,14,opt,name=fee_is_rebate,json=feeIsRebate,proto3" json:"fee_is_rebate,omitempty"`
 	// Logical-order identity and the generation that executed this fill.
 	// Always populated by execution reads; order_id retains its original identity.
-	Lineage       *OrderLineage `protobuf:"bytes,17,opt,name=lineage,proto3" json:"lineage,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Lineage *OrderLineage `protobuf:"bytes,17,opt,name=lineage,proto3" json:"lineage,omitempty"`
+	// Public account ID of the main account of the integrator the order was
+	// placed for; absent when the order names no integrator.
+	IntegratorId *uint64 `protobuf:"fixed64,18,opt,name=integrator_id,json=integratorId,proto3,oneof" json:"integrator_id,omitempty"`
+	// Exact integrator fee magnitude in fixed 18-decimal units of fee_asset,
+	// charged on top of fee_amount_e18 and never part of it; zero when the
+	// order names no integrator.
+	IntegratorFeeAmountE18 *v1.U128 `protobuf:"bytes,19,opt,name=integrator_fee_amount_e18,json=integratorFeeAmountE18,proto3" json:"integrator_fee_amount_e18,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *UserTrade) Reset() {
@@ -1829,6 +1855,20 @@ func (x *UserTrade) GetFeeIsRebate() bool {
 func (x *UserTrade) GetLineage() *OrderLineage {
 	if x != nil {
 		return x.Lineage
+	}
+	return nil
+}
+
+func (x *UserTrade) GetIntegratorId() uint64 {
+	if x != nil && x.IntegratorId != nil {
+		return *x.IntegratorId
+	}
+	return 0
+}
+
+func (x *UserTrade) GetIntegratorFeeAmountE18() *v1.U128 {
+	if x != nil {
+		return x.IntegratorFeeAmountE18
 	}
 	return nil
 }
@@ -2025,6 +2065,8 @@ type GetOpenOrdersRequest struct {
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to the authenticated account, sub-account scope, filters, and sort
 	// order. At most 512 characters.
+	// A token that cannot continue this request fails with invalid_argument
+	// (PAGE_TOKEN_INVALID).
 	PageToken string `protobuf:"bytes,11,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Include attached-risk policy details in each order (defaults to false when unset).
 	IncludeAttachedRisk *bool `protobuf:"varint,12,opt,name=include_attached_risk,json=includeAttachedRisk,proto3,oneof" json:"include_attached_risk,omitempty"`
@@ -2209,17 +2251,25 @@ type GetOrderHistoryRequest struct {
 	// Optional status filter.
 	Status OrderStatus `protobuf:"varint,4,opt,name=status,proto3,enum=orders.v1.OrderStatus" json:"status,omitempty"`
 	// Inclusive lower bound on the order's terminal time (terminal_ts_ns, when
-	// it ended), in nanoseconds since epoch (UTC). Omit or 0 for no lower bound.
+	// it ended), in nanoseconds since epoch (UTC). Omit or 0 for 7 days before
+	// the end. The range from start to end is at most 31 days; a longer one is
+	// refused with ERROR_CODE_TIME_RANGE_TOO_LONG. Every filter, including
+	// trigger_id and lineage_id, reads within this range.
 	StartTsNs *uint64 `protobuf:"varint,10,opt,name=start_ts_ns,json=startTsNs,proto3,oneof" json:"start_ts_ns,omitempty"`
 	// Inclusive upper bound on terminal_ts_ns, in nanoseconds since epoch (UTC).
-	// Omit for no upper bound; an explicit zero returns an empty page. Any
-	// other value must not be earlier than start_ts_ns when both are set.
+	// Omit for now, or for start_ts_ns when it is later than the server's
+	// clock, which may run behind yours; an explicit zero returns an empty page.
+	// Any other value must not be earlier than start_ts_ns when both are set.
 	EndTsNs *uint64 `protobuf:"varint,11,opt,name=end_ts_ns,json=endTsNs,proto3,oneof" json:"end_ts_ns,omitempty"`
 	// Max number of orders to return (1-1000, default 100).
 	Limit *uint32 `protobuf:"varint,12,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to the authenticated account, sub-account scope, filters, time range,
-	// and sort order. At most 512 characters.
+	// and sort order. It keeps the time range of the first page, so its pages
+	// stay in that range even when the range was omitted. Cursors page within
+	// the range; to read further back, call again with an older range.
+	// At most 512 characters. A token that cannot continue this request fails
+	// with invalid_argument (PAGE_TOKEN_INVALID).
 	PageToken string `protobuf:"bytes,13,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Include attached-risk policy details in each order (defaults to false when unset).
 	IncludeAttachedRisk *bool `protobuf:"varint,14,opt,name=include_attached_risk,json=includeAttachedRisk,proto3,oneof" json:"include_attached_risk,omitempty"`
@@ -2424,16 +2474,25 @@ type GetUserTradesRequest struct {
 	// Optional side filter.
 	Side Side `protobuf:"varint,3,opt,name=side,proto3,enum=orders.v1.Side" json:"side,omitempty"`
 	// Inclusive start of the time range, in nanoseconds since epoch (UTC).
+	// Omit or 0 for 7 days before the end. The range from start to end is at
+	// most 31 days; a longer one is refused with ERROR_CODE_TIME_RANGE_TOO_LONG.
+	// Every filter, including order_id, lineage_id and after_match_id, reads
+	// within this range: a catch-up after more than 7 days must pass a start.
 	StartTsNs *uint64 `protobuf:"varint,10,opt,name=start_ts_ns,json=startTsNs,proto3,oneof" json:"start_ts_ns,omitempty"`
 	// Inclusive end of the time range, in nanoseconds since epoch (UTC).
-	// Omit for no upper bound; an explicit zero returns an empty page. Any
-	// other value must not be earlier than start_ts_ns when both are set.
+	// Omit for now, or for start_ts_ns when it is later than the server's
+	// clock, which may run behind yours; an explicit zero returns an empty page.
+	// Any other value must not be earlier than start_ts_ns when both are set.
 	EndTsNs *uint64 `protobuf:"varint,11,opt,name=end_ts_ns,json=endTsNs,proto3,oneof" json:"end_ts_ns,omitempty"`
 	// Max number of trades to return (1-1000, default 100).
 	Limit *uint32 `protobuf:"varint,12,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to the authenticated account, sub-account scope, filters, time range,
-	// and sort order. At most 512 characters.
+	// and sort order. It keeps the time range of the first page, so its pages
+	// stay in that range even when the range was omitted. Cursors page within
+	// the range; to read further back, call again with an older range.
+	// At most 512 characters. A token that cannot continue this request fails
+	// with invalid_argument (PAGE_TOKEN_INVALID).
 	PageToken string `protobuf:"bytes,13,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Return only durable fills whose per-symbol match ID is greater than this
 	// value. Subscribe to the execution WebSocket before calling this method and
@@ -2692,7 +2751,14 @@ type GetOrderRequest struct {
 	Limit *uint32 `protobuf:"varint,13,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	// Execution cursor from this order's previous response. Use order_id rather
 	// than a reused client_order_id to keep the requested generation stable.
+	// It continues GetOrder only: GetUserTrades refuses it with
+	// PAGE_TOKEN_INVALID. To list the same executions with GetUserTrades
+	// instead, start a fresh listing there without this token, with lineage_id
+	// = order.lineage.id, through_generation = order.lineage.generation,
+	// include_transfers for the settlement legs, and a time range.
 	// At most 512 characters.
+	// A token that cannot continue this request fails with invalid_argument
+	// (PAGE_TOKEN_INVALID).
 	PageToken     string `protobuf:"bytes,14,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3403,7 +3469,7 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"amount_e18\x18\x01 \x01(\v2\x17.polyester.type.v1.U128R\tamountE18\x12\x1b\n" +
 	"\tis_rebate\x18\x02 \x01(\bR\bisRebate\x12\x1d\n" +
 	"\n" +
-	"qty_scaled\x18\x03 \x01(\x03R\tqtyScaled\"\x8e\x0f\n" +
+	"qty_scaled\x18\x03 \x01(\x03R\tqtyScaled\"\xde\x0f\n" +
 	"\x05Order\x12\x1f\n" +
 	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12\x1b\n" +
 	"\tsymbol_id\x18\x03 \x01(\rR\bsymbolId\x12D\n" +
@@ -3422,7 +3488,8 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\x18inherited_cum_qty_scaled\x18! \x01(\x03R\x15inheritedCumQtyScaled\x12*\n" +
 	"\x11leaves_qty_scaled\x18\x14 \x01(\x03R\x0fleavesQtyScaled\x12,\n" +
 	"\x12display_qty_scaled\x18' \x01(\x03R\x10displayQtyScaled\x12*\n" +
-	"\x11hidden_qty_scaled\x18( \x01(\x03R\x0fhiddenQtyScaled\x12&\n" +
+	"\x11hidden_qty_scaled\x18( \x01(\x03R\x0fhiddenQtyScaled\x125\n" +
+	"\x14stp_reduced_quantity\x18* \x01(\x03H\x00R\x12stpReducedQuantity\x88\x01\x01\x12&\n" +
 	"\x0favg_price_ticks\x18\x0e \x01(\x03R\ravgPriceTicks\x12;\n" +
 	"\ravg_price_e18\x18$ \x01(\v2\x17.polyester.type.v1.U128R\vavgPriceE18\x12:\n" +
 	"\fcum_notional\x18% \x01(\v2\x17.polyester.type.v1.U128R\vcumNotional\x125\n" +
@@ -3440,12 +3507,13 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\x17market_max_slippage_bps\x18\x19 \x01(\x05R\x14marketMaxSlippageBps\x12\x18\n" +
 	"\aversion\x18\x1a \x01(\rR\aversion\x12.\n" +
 	"\x10batch_request_id\x18\x1b \x01(\x06B\x04\x88\xb5\x18\x05R\x0ebatchRequestId\x12K\n" +
-	" submitted_max_quote_debit_scaled\x18\x1c \x01(\x03H\x00R\x1csubmittedMaxQuoteDebitScaled\x88\x01\x01\x12J\n" +
-	"\x1fsubmitted_quote_proceeds_scaled\x18) \x01(\x03H\x01R\x1csubmittedQuoteProceedsScaled\x88\x01\x01\x121\n" +
+	" submitted_max_quote_debit_scaled\x18\x1c \x01(\x03H\x01R\x1csubmittedMaxQuoteDebitScaled\x88\x01\x01\x12J\n" +
+	"\x1fsubmitted_quote_proceeds_scaled\x18) \x01(\x03H\x02R\x1csubmittedQuoteProceedsScaled\x88\x01\x01\x121\n" +
 	"\alineage\x18\x1f \x01(\v2\x17.orders.v1.OrderLineageR\alineage\x127\n" +
-	"\texpire_at\x18  \x01(\v2\x1a.google.protobuf.TimestampR\bexpireAtB#\n" +
+	"\texpire_at\x18  \x01(\v2\x1a.google.protobuf.TimestampR\bexpireAtB\x17\n" +
+	"\x15_stp_reduced_quantityB#\n" +
 	"!_submitted_max_quote_debit_scaledB\"\n" +
-	" _submitted_quote_proceeds_scaled\"\x9f\x04\n" +
+	" _submitted_quote_proceeds_scaled\"\xb5\x05\n" +
 	"\tUserTrade\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\rR\bsymbolId\x12\x19\n" +
 	"\bmatch_id\x18\x03 \x01(\x04R\amatchId\x12\x1f\n" +
@@ -3462,7 +3530,10 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\x19referral_share_amount_e18\x18\f \x01(\v2\x17.polyester.type.v1.U128R\x16referralShareAmountE18\x12\x13\n" +
 	"\x05ts_ns\x18\r \x01(\x04R\x04tsNs\x12\"\n" +
 	"\rfee_is_rebate\x18\x0e \x01(\bR\vfeeIsRebate\x121\n" +
-	"\alineage\x18\x11 \x01(\v2\x17.orders.v1.OrderLineageR\alineage\">\n" +
+	"\alineage\x18\x11 \x01(\v2\x17.orders.v1.OrderLineageR\alineage\x12.\n" +
+	"\rintegrator_id\x18\x12 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fintegratorId\x88\x01\x01\x12R\n" +
+	"\x19integrator_fee_amount_e18\x18\x13 \x01(\v2\x17.polyester.type.v1.U128R\x16integratorFeeAmountE18B\x10\n" +
+	"\x0e_integrator_id\">\n" +
 	"\x0eUserTradeBatch\x12,\n" +
 	"\x06events\x18\x01 \x03(\v2\x14.orders.v1.UserTradeR\x06events\"\xde\x02\n" +
 	"\rOrderTransfer\x12\x19\n" +
@@ -3792,45 +3863,46 @@ var file_orders_v1_orders_read_proto_depIdxs = []int32{
 	40, // 30: orders.v1.UserTrade.fee_asset:type_name -> orders.v1.FeeAsset
 	35, // 31: orders.v1.UserTrade.referral_share_amount_e18:type_name -> polyester.type.v1.U128
 	13, // 32: orders.v1.UserTrade.lineage:type_name -> orders.v1.OrderLineage
-	16, // 33: orders.v1.UserTradeBatch.events:type_name -> orders.v1.UserTrade
-	35, // 34: orders.v1.OrderTransfer.amount_e18:type_name -> polyester.type.v1.U128
-	43, // 35: orders.v1.OrderTransfer.transfer_code:type_name -> ledger.v1.TransferCode
-	44, // 36: orders.v1.OrderTransfer.account_code:type_name -> ledger.v1.AccountCode
-	36, // 37: orders.v1.GetOpenOrdersRequest.side:type_name -> orders.v1.Side
-	15, // 38: orders.v1.GetOpenOrdersResponse.orders:type_name -> orders.v1.Order
-	36, // 39: orders.v1.GetOrderHistoryRequest.side:type_name -> orders.v1.Side
-	0,  // 40: orders.v1.GetOrderHistoryRequest.status:type_name -> orders.v1.OrderStatus
-	15, // 41: orders.v1.GetOrderHistoryResponse.orders:type_name -> orders.v1.Order
-	36, // 42: orders.v1.GetUserTradesRequest.side:type_name -> orders.v1.Side
-	16, // 43: orders.v1.GetUserTradesResponse.trades:type_name -> orders.v1.UserTrade
-	18, // 44: orders.v1.GetUserTradesResponse.transfers:type_name -> orders.v1.OrderTransfer
-	15, // 45: orders.v1.GetOrderResponse.order:type_name -> orders.v1.Order
-	16, // 46: orders.v1.GetOrderResponse.trades:type_name -> orders.v1.UserTrade
-	18, // 47: orders.v1.GetOrderResponse.transfers:type_name -> orders.v1.OrderTransfer
-	3,  // 48: orders.v1.GetModifyOrderResultResponse.phase:type_name -> orders.v1.ModifyOrderResultPhase
-	45, // 49: orders.v1.GetModifyOrderResultResponse.result:type_name -> orders.v1.ModifyOrderResponse
-	2,  // 50: orders.v1.BatchReplaceStatusItem.phase:type_name -> orders.v1.BatchReplacePhase
-	0,  // 51: orders.v1.BatchReplaceStatusItem.order_status:type_name -> orders.v1.OrderStatus
-	46, // 52: orders.v1.BatchReplaceStatusItem.action_taken:type_name -> orders.v1.ModifyActionTaken
-	47, // 53: orders.v1.GetBatchReplaceStatusResponse.admission_status:type_name -> orders.v1.BatchReplaceAdmissionStatus
-	30, // 54: orders.v1.GetBatchReplaceStatusResponse.items:type_name -> orders.v1.BatchReplaceStatusItem
-	19, // 55: orders.v1.OrdersReadService.GetOpenOrders:input_type -> orders.v1.GetOpenOrdersRequest
-	21, // 56: orders.v1.OrdersReadService.GetOrderHistory:input_type -> orders.v1.GetOrderHistoryRequest
-	23, // 57: orders.v1.OrdersReadService.GetUserTrades:input_type -> orders.v1.GetUserTradesRequest
-	25, // 58: orders.v1.OrdersReadService.GetOrder:input_type -> orders.v1.GetOrderRequest
-	27, // 59: orders.v1.OrdersReadService.GetBatchReplaceStatus:input_type -> orders.v1.GetBatchReplaceStatusRequest
-	28, // 60: orders.v1.OrdersReadService.GetModifyOrderResult:input_type -> orders.v1.GetModifyOrderResultRequest
-	20, // 61: orders.v1.OrdersReadService.GetOpenOrders:output_type -> orders.v1.GetOpenOrdersResponse
-	22, // 62: orders.v1.OrdersReadService.GetOrderHistory:output_type -> orders.v1.GetOrderHistoryResponse
-	24, // 63: orders.v1.OrdersReadService.GetUserTrades:output_type -> orders.v1.GetUserTradesResponse
-	26, // 64: orders.v1.OrdersReadService.GetOrder:output_type -> orders.v1.GetOrderResponse
-	31, // 65: orders.v1.OrdersReadService.GetBatchReplaceStatus:output_type -> orders.v1.GetBatchReplaceStatusResponse
-	29, // 66: orders.v1.OrdersReadService.GetModifyOrderResult:output_type -> orders.v1.GetModifyOrderResultResponse
-	61, // [61:67] is the sub-list for method output_type
-	55, // [55:61] is the sub-list for method input_type
-	55, // [55:55] is the sub-list for extension type_name
-	55, // [55:55] is the sub-list for extension extendee
-	0,  // [0:55] is the sub-list for field type_name
+	35, // 33: orders.v1.UserTrade.integrator_fee_amount_e18:type_name -> polyester.type.v1.U128
+	16, // 34: orders.v1.UserTradeBatch.events:type_name -> orders.v1.UserTrade
+	35, // 35: orders.v1.OrderTransfer.amount_e18:type_name -> polyester.type.v1.U128
+	43, // 36: orders.v1.OrderTransfer.transfer_code:type_name -> ledger.v1.TransferCode
+	44, // 37: orders.v1.OrderTransfer.account_code:type_name -> ledger.v1.AccountCode
+	36, // 38: orders.v1.GetOpenOrdersRequest.side:type_name -> orders.v1.Side
+	15, // 39: orders.v1.GetOpenOrdersResponse.orders:type_name -> orders.v1.Order
+	36, // 40: orders.v1.GetOrderHistoryRequest.side:type_name -> orders.v1.Side
+	0,  // 41: orders.v1.GetOrderHistoryRequest.status:type_name -> orders.v1.OrderStatus
+	15, // 42: orders.v1.GetOrderHistoryResponse.orders:type_name -> orders.v1.Order
+	36, // 43: orders.v1.GetUserTradesRequest.side:type_name -> orders.v1.Side
+	16, // 44: orders.v1.GetUserTradesResponse.trades:type_name -> orders.v1.UserTrade
+	18, // 45: orders.v1.GetUserTradesResponse.transfers:type_name -> orders.v1.OrderTransfer
+	15, // 46: orders.v1.GetOrderResponse.order:type_name -> orders.v1.Order
+	16, // 47: orders.v1.GetOrderResponse.trades:type_name -> orders.v1.UserTrade
+	18, // 48: orders.v1.GetOrderResponse.transfers:type_name -> orders.v1.OrderTransfer
+	3,  // 49: orders.v1.GetModifyOrderResultResponse.phase:type_name -> orders.v1.ModifyOrderResultPhase
+	45, // 50: orders.v1.GetModifyOrderResultResponse.result:type_name -> orders.v1.ModifyOrderResponse
+	2,  // 51: orders.v1.BatchReplaceStatusItem.phase:type_name -> orders.v1.BatchReplacePhase
+	0,  // 52: orders.v1.BatchReplaceStatusItem.order_status:type_name -> orders.v1.OrderStatus
+	46, // 53: orders.v1.BatchReplaceStatusItem.action_taken:type_name -> orders.v1.ModifyActionTaken
+	47, // 54: orders.v1.GetBatchReplaceStatusResponse.admission_status:type_name -> orders.v1.BatchReplaceAdmissionStatus
+	30, // 55: orders.v1.GetBatchReplaceStatusResponse.items:type_name -> orders.v1.BatchReplaceStatusItem
+	19, // 56: orders.v1.OrdersReadService.GetOpenOrders:input_type -> orders.v1.GetOpenOrdersRequest
+	21, // 57: orders.v1.OrdersReadService.GetOrderHistory:input_type -> orders.v1.GetOrderHistoryRequest
+	23, // 58: orders.v1.OrdersReadService.GetUserTrades:input_type -> orders.v1.GetUserTradesRequest
+	25, // 59: orders.v1.OrdersReadService.GetOrder:input_type -> orders.v1.GetOrderRequest
+	27, // 60: orders.v1.OrdersReadService.GetBatchReplaceStatus:input_type -> orders.v1.GetBatchReplaceStatusRequest
+	28, // 61: orders.v1.OrdersReadService.GetModifyOrderResult:input_type -> orders.v1.GetModifyOrderResultRequest
+	20, // 62: orders.v1.OrdersReadService.GetOpenOrders:output_type -> orders.v1.GetOpenOrdersResponse
+	22, // 63: orders.v1.OrdersReadService.GetOrderHistory:output_type -> orders.v1.GetOrderHistoryResponse
+	24, // 64: orders.v1.OrdersReadService.GetUserTrades:output_type -> orders.v1.GetUserTradesResponse
+	26, // 65: orders.v1.OrdersReadService.GetOrder:output_type -> orders.v1.GetOrderResponse
+	31, // 66: orders.v1.OrdersReadService.GetBatchReplaceStatus:output_type -> orders.v1.GetBatchReplaceStatusResponse
+	29, // 67: orders.v1.OrdersReadService.GetModifyOrderResult:output_type -> orders.v1.GetModifyOrderResultResponse
+	62, // [62:68] is the sub-list for method output_type
+	56, // [56:62] is the sub-list for method input_type
+	56, // [56:56] is the sub-list for extension type_name
+	56, // [56:56] is the sub-list for extension extendee
+	0,  // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_orders_v1_orders_read_proto_init() }
@@ -3842,6 +3914,7 @@ func file_orders_v1_orders_read_proto_init() {
 	file_orders_v1_orders_read_proto_msgTypes[0].OneofWrappers = []any{}
 	file_orders_v1_orders_read_proto_msgTypes[1].OneofWrappers = []any{}
 	file_orders_v1_orders_read_proto_msgTypes[8].OneofWrappers = []any{}
+	file_orders_v1_orders_read_proto_msgTypes[9].OneofWrappers = []any{}
 	file_orders_v1_orders_read_proto_msgTypes[12].OneofWrappers = []any{}
 	file_orders_v1_orders_read_proto_msgTypes[14].OneofWrappers = []any{}
 	file_orders_v1_orders_read_proto_msgTypes[16].OneofWrappers = []any{

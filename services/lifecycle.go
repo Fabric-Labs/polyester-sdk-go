@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"iter"
 	"strings"
+	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
@@ -60,6 +61,16 @@ type ListFlowsParams struct {
 	// of these states, as for ListAccountFlowsParams.
 	FlowKinds  []string
 	FlowStates []string
+	// StartTime and EndTime bound the list on the flows' last activity,
+	// both inclusive, to the millisecond; every filter reads within them. A
+	// zero EndTime is now on the server's clock, and a zero StartTime the 7
+	// days before the end. The window is at most 31 days
+	// (codecs.FlowListMaxRange): a longer one, or an EndTime before the
+	// StartTime, is refused before sending when both are set; the server
+	// refuses a StartTime alone more than 31 days before its clock with
+	// ERROR_CODE_TIME_RANGE_TOO_LONG.
+	StartTime time.Time
+	EndTime   time.Time
 	// Reversed lists oldest first.
 	Reversed bool
 }
@@ -101,6 +112,9 @@ func (s *LifecycleService) ListFlowsWith(ctx context.Context, params ListFlowsPa
 		return models.LifecycleFlowsList{}, err
 	}
 	if req.FlowKinds, req.FlowStates, err = flowKindsAndStates(params.FlowKinds, params.FlowStates); err != nil {
+		return models.LifecycleFlowsList{}, err
+	}
+	if req.StartMs, req.EndMs, err = flowWindow(params.StartTime, params.EndTime); err != nil {
 		return models.LifecycleFlowsList{}, err
 	}
 	if params.SmartAccountAddress != nil {
@@ -156,6 +170,16 @@ type ListAccountFlowsParams struct {
 	// OrderBy is the timestamp that orders and pages the list:
 	// "last_activity" (the default) or "started_at".
 	OrderBy *string
+	// StartTime and EndTime bound the list on the timestamp OrderBy names,
+	// both inclusive, to the millisecond; every filter reads within them. A
+	// zero EndTime is now on the server's clock, and a zero StartTime the 7
+	// days before the end. The window is at most 31 days
+	// (codecs.FlowListMaxRange): a longer one, or an EndTime before the
+	// StartTime, is refused before sending when both are set; the server
+	// refuses a StartTime alone more than 31 days before its clock with
+	// ERROR_CODE_TIME_RANGE_TOO_LONG.
+	StartTime time.Time
+	EndTime   time.Time
 	// Reversed lists oldest first.
 	Reversed bool
 }
@@ -211,6 +235,9 @@ func (s *LifecycleService) accountFlowsRequest(params ListAccountFlowsParams) (*
 	if req.FlowKinds, req.FlowStates, err = flowKindsAndStates(params.FlowKinds, params.FlowStates); err != nil {
 		return nil, err
 	}
+	if req.StartMs, req.EndMs, err = flowWindow(params.StartTime, params.EndTime); err != nil {
+		return nil, err
+	}
 	if req.OrderBy, err = enumParam[lifecyclev1.ListOrderBy](params.OrderBy, "ORDER_BY_", lifecyclev1.ListOrderBy_value, "order_by", "'last_activity' or 'started_at'"); err != nil {
 		return nil, err
 	}
@@ -235,6 +262,37 @@ func (s *LifecycleService) accountFlowsRequest(params ListAccountFlowsParams) (*
 		return nil, err
 	}
 	return req, nil
+}
+
+// flowWindow converts a flow list's window to start_ms and end_ms, leaving
+// out a zero bound. A bound at or before the Unix epoch, an end before the
+// start, and a window over codecs.FlowListMaxRange are refused.
+func flowWindow(start, end time.Time) (startMs, endMs *uint64, err error) {
+	bound := func(t time.Time, field string) (*uint64, error) {
+		if t.IsZero() {
+			return nil, nil
+		}
+		if t.UnixMilli() <= 0 {
+			return nil, &errors.ValidationError{Msg: field + " must be after 1970-01-01T00:00:00Z"}
+		}
+		ms := uint64(t.UnixMilli())
+		return &ms, nil
+	}
+	if startMs, err = bound(start, "start_time"); err != nil {
+		return nil, nil, err
+	}
+	if endMs, err = bound(end, "end_time"); err != nil {
+		return nil, nil, err
+	}
+	if startMs != nil && endMs != nil {
+		if *endMs < *startMs {
+			return nil, nil, &errors.ValidationError{Msg: "end_time must not be before start_time"}
+		}
+		if *endMs-*startMs > uint64(codecs.FlowListMaxRange.Milliseconds()) {
+			return nil, nil, &errors.ValidationError{Msg: "start_time to end_time must be at most 31 days", Code: lifecyclev1.ErrorCode_ERROR_CODE_TIME_RANGE_TOO_LONG.String()}
+		}
+	}
+	return startMs, endMs, nil
 }
 
 // enumParam reads a lowercase label such as "deposit", in any case and with

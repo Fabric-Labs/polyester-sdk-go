@@ -188,7 +188,9 @@ const (
 	// (STEP_FAILED).
 	AutoWithdrawRunState_RUN_PARTIALLY_FAILED AutoWithdrawRunState = 4
 	// Every attempted payout failed. Each failed step says where its funds are
-	// (STEP_FAILED).
+	// (STEP_FAILED). With reason conversion_failed, nothing was paid because a
+	// conversion into the payout asset failed: the conversion's status and
+	// reason say why, and its amount stays on the account.
 	AutoWithdrawRunState_RUN_FAILED AutoWithdrawRunState = 5
 	// Nothing was paid: every asset was below its minimum, no current price
 	// valued it, or the rule was no longer current.
@@ -387,7 +389,8 @@ const (
 	AutoWithdrawPreviewStatus_WILL_PAY AutoWithdrawPreviewStatus = 1
 	// Nothing would pay: every asset with a destination is below its minimum
 	// or the rule's USD minimum, has no current price for that minimum, or
-	// pays a broker vault's destination that is still cooling down. The
+	// pays a broker vault's destination that is still cooling down, or lacks
+	// sufficient current supply on its destination route. The
 	// balance stays on the account for a later run.
 	AutoWithdrawPreviewStatus_ROLLS_OVER AutoWithdrawPreviewStatus = 2
 	// Nothing would pay, and every positive balance is in an asset the rule
@@ -1268,11 +1271,12 @@ type AutoWithdrawStep struct {
 	// its withdrawal_status SUSPENDED in the deposit and withdraw config shows;
 	// the funds stay for a later run), supply_unavailable (the destination
 	// route's supply_status in the deposit and withdraw config is MISSING or
-	// STALE; the funds stay for a later run), authority_revoked,
-	// gateway_capacity_insufficient (the funds stay for a later run),
-	// withdrawals_disabled (the environment does not allow withdrawals; the
-	// funds stay on the account), withdrawal_released or withdrawal_failed;
-	// empty otherwise.
+	// STALE; the funds stay for a later run), withdrawals_paused
+	// (withdrawals are paused for scheduled maintenance; the funds stay for a
+	// later run), authority_revoked, gateway_capacity_insufficient (the funds
+	// stay for a later run), withdrawals_disabled (the environment does not
+	// allow withdrawals; the funds stay on the account), withdrawal_released
+	// or withdrawal_failed; empty otherwise.
 	Reason string `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Withdraw intent identifier once the withdrawal is accepted; follows the
 	// same lifecycle as a user withdrawal.
@@ -1419,7 +1423,8 @@ type AutoWithdrawRun struct {
 	State AutoWithdrawRunState `protobuf:"varint,4,opt,name=state,proto3,enum=chain.withdraw.v1.AutoWithdrawRunState" json:"state,omitempty"`
 	// Machine-readable reason for a skipped run: nothing_to_pay,
 	// price_unavailable (an asset was not paid because no current price valued
-	// it) or rule_superseded; empty otherwise.
+	// it) or rule_superseded; for a failed run that paid nothing because a
+	// conversion failed, conversion_failed; empty otherwise.
 	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	// One step per destination of the rule version, ordered by asset_id.
 	// Empty while the run is planned.
@@ -1886,7 +1891,11 @@ type AutoWithdrawPreviewAsset struct {
 	// dust (less than one whole on-chain unit stays) or, on a rule with a
 	// payout asset, converts (the asset is converted into the payout asset
 	// instead; see conversion) or why it would not be converted (see
-	// conversion.skip_reason); empty when the whole balance pays.
+	// conversion.skip_reason). An otherwise payable destination holds its
+	// full balance for supply_missing (no supply sample for its route),
+	// supply_stale (the last sample is too old), or amount_exceeds_supply
+	// (the proposed payout exceeds current route supply). Empty when the
+	// whole balance pays. Execution checks supply again.
 	HoldReason string `protobuf:"bytes,7,opt,name=hold_reason,json=holdReason,proto3" json:"hold_reason,omitempty"`
 	// The least one payout of the asset pays, in 18-decimal asset units: the
 	// destination's min_amount_e18, or its min_floor_e18 when that is higher

@@ -240,6 +240,12 @@ const (
 	IdKind_ID_KIND_FUNDING_CHANGE IdKind = 44
 	// Auto-withdraw rule identifier.
 	IdKind_ID_KIND_AUTO_WITHDRAW_RULE IdKind = 45
+	// Public liquidation receipt identifier.
+	IdKind_ID_KIND_LIQUIDATION_RECEIPT IdKind = 46
+	// Lending pool loss identifier: one covering of a loss by a pool.
+	IdKind_ID_KIND_LENDING_LOSS IdKind = 47
+	// Lending fund holding lot identifier.
+	IdKind_ID_KIND_FUND_LOT IdKind = 48
 )
 
 // Enum value maps for IdKind.
@@ -291,54 +297,60 @@ var (
 		43: "ID_KIND_DAILY_CLAIM",
 		44: "ID_KIND_FUNDING_CHANGE",
 		45: "ID_KIND_AUTO_WITHDRAW_RULE",
+		46: "ID_KIND_LIQUIDATION_RECEIPT",
+		47: "ID_KIND_LENDING_LOSS",
+		48: "ID_KIND_FUND_LOT",
 	}
 	IdKind_value = map[string]int32{
-		"ID_KIND_UNSPECIFIED":        0,
-		"ID_KIND_ACCOUNT":            1,
-		"ID_KIND_ORDER":              2,
-		"ID_KIND_TRIGGER":            3,
-		"ID_KIND_ORDER_LIST":         4,
-		"ID_KIND_BATCH_REQUEST":      5,
-		"ID_KIND_TRANSFER":           6,
-		"ID_KIND_DUST_CONVERSION":    7,
-		"ID_KIND_POLICY":             8,
-		"ID_KIND_INVITE":             9,
-		"ID_KIND_ADDRESS_BOOK_ENTRY": 10,
-		"ID_KIND_ADDRESS_BOOK_TAG":   11,
-		"ID_KIND_COUNTERPARTY":       12,
-		"ID_KIND_WHITELIST_ENTRY":    13,
-		"ID_KIND_QUICK_SWAP":         14,
-		"ID_KIND_SWAP":               15,
-		"ID_KIND_REFERRAL_PARTNER":   16,
-		"ID_KIND_AUTO_WITHDRAW_RUN":  17,
-		"ID_KIND_FEE_CREDIT":         18,
-		"ID_KIND_ALLOWLIST_CHANGE":   19,
-		"ID_KIND_PRICE_ALERT":        20,
-		"ID_KIND_NOTIFICATION":       21,
-		"ID_KIND_STATUS_EVENT":       22,
-		"ID_KIND_CHANGELOG_CHANGE":   23,
-		"ID_KIND_STATEMENT_EXPORT":   24,
-		"ID_KIND_CONNECTED_APP":      25,
-		"ID_KIND_STRATEGY":           26,
-		"ID_KIND_PROPOSAL":           27,
-		"ID_KIND_BACKTEST":           28,
-		"ID_KIND_BOT":                29,
-		"ID_KIND_LISTING":            30,
-		"ID_KIND_FUNDS_RETURN":       31,
-		"ID_KIND_CONVERSATION":       32,
-		"ID_KIND_MESSAGE":            33,
-		"ID_KIND_ASSISTANT_RUN":      34,
-		"ID_KIND_APPROVAL":           35,
-		"ID_KIND_MEMORY":             36,
-		"ID_KIND_IMAGE":              37,
-		"ID_KIND_SETUP":              38,
-		"ID_KIND_FLOW":               39,
-		"ID_KIND_API_KEY":            40,
-		"ID_KIND_DUST_QUOTE":         41,
-		"ID_KIND_WITHDRAW_BATCH":     42,
-		"ID_KIND_DAILY_CLAIM":        43,
-		"ID_KIND_FUNDING_CHANGE":     44,
-		"ID_KIND_AUTO_WITHDRAW_RULE": 45,
+		"ID_KIND_UNSPECIFIED":         0,
+		"ID_KIND_ACCOUNT":             1,
+		"ID_KIND_ORDER":               2,
+		"ID_KIND_TRIGGER":             3,
+		"ID_KIND_ORDER_LIST":          4,
+		"ID_KIND_BATCH_REQUEST":       5,
+		"ID_KIND_TRANSFER":            6,
+		"ID_KIND_DUST_CONVERSION":     7,
+		"ID_KIND_POLICY":              8,
+		"ID_KIND_INVITE":              9,
+		"ID_KIND_ADDRESS_BOOK_ENTRY":  10,
+		"ID_KIND_ADDRESS_BOOK_TAG":    11,
+		"ID_KIND_COUNTERPARTY":        12,
+		"ID_KIND_WHITELIST_ENTRY":     13,
+		"ID_KIND_QUICK_SWAP":          14,
+		"ID_KIND_SWAP":                15,
+		"ID_KIND_REFERRAL_PARTNER":    16,
+		"ID_KIND_AUTO_WITHDRAW_RUN":   17,
+		"ID_KIND_FEE_CREDIT":          18,
+		"ID_KIND_ALLOWLIST_CHANGE":    19,
+		"ID_KIND_PRICE_ALERT":         20,
+		"ID_KIND_NOTIFICATION":        21,
+		"ID_KIND_STATUS_EVENT":        22,
+		"ID_KIND_CHANGELOG_CHANGE":    23,
+		"ID_KIND_STATEMENT_EXPORT":    24,
+		"ID_KIND_CONNECTED_APP":       25,
+		"ID_KIND_STRATEGY":            26,
+		"ID_KIND_PROPOSAL":            27,
+		"ID_KIND_BACKTEST":            28,
+		"ID_KIND_BOT":                 29,
+		"ID_KIND_LISTING":             30,
+		"ID_KIND_FUNDS_RETURN":        31,
+		"ID_KIND_CONVERSATION":        32,
+		"ID_KIND_MESSAGE":             33,
+		"ID_KIND_ASSISTANT_RUN":       34,
+		"ID_KIND_APPROVAL":            35,
+		"ID_KIND_MEMORY":              36,
+		"ID_KIND_IMAGE":               37,
+		"ID_KIND_SETUP":               38,
+		"ID_KIND_FLOW":                39,
+		"ID_KIND_API_KEY":             40,
+		"ID_KIND_DUST_QUOTE":          41,
+		"ID_KIND_WITHDRAW_BATCH":      42,
+		"ID_KIND_DAILY_CLAIM":         43,
+		"ID_KIND_FUNDING_CHANGE":      44,
+		"ID_KIND_AUTO_WITHDRAW_RULE":  45,
+		"ID_KIND_LIQUIDATION_RECEIPT": 46,
+		"ID_KIND_LENDING_LOSS":        47,
+		"ID_KIND_FUND_LOT":            48,
 	}
 )
 
@@ -508,7 +520,7 @@ const file_polyester_api_options_proto_rawDesc = "" +
 	"\rSESSION_TOKEN\x10\x01\x12\v\n" +
 	"\aAPI_KEY\x10\x02\x12\x12\n" +
 	"\x0eBROKER_API_KEY\x10\x03\x12\x11\n" +
-	"\rADMIN_API_KEY\x10\x04*\x85\f\n" +
+	"\rADMIN_API_KEY\x10\x04*\xf1\f\n" +
 	"\x06IdKind\x12\x17\n" +
 	"\x13ID_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x0fID_KIND_ACCOUNT\x10\x01\x1a\a\x8a\xb5\x18\x03acc\x12\x1a\n" +
@@ -556,7 +568,10 @@ const file_polyester_api_options_proto_rawDesc = "" +
 	"\x16ID_KIND_WITHDRAW_BATCH\x10*\x1a\a\x8a\xb5\x18\x03twb\x12 \n" +
 	"\x13ID_KIND_DAILY_CLAIM\x10+\x1a\a\x8a\xb5\x18\x03dcl\x12#\n" +
 	"\x16ID_KIND_FUNDING_CHANGE\x10,\x1a\a\x8a\xb5\x18\x03fch\x12(\n" +
-	"\x1aID_KIND_AUTO_WITHDRAW_RULE\x10-\x1a\b\x8a\xb5\x18\x04awrl:8\n" +
+	"\x1aID_KIND_AUTO_WITHDRAW_RULE\x10-\x1a\b\x8a\xb5\x18\x04awrl\x12(\n" +
+	"\x1bID_KIND_LIQUIDATION_RECEIPT\x10.\x1a\a\x8a\xb5\x18\x03liq\x12!\n" +
+	"\x14ID_KIND_LENDING_LOSS\x10/\x1a\a\x8a\xb5\x18\x03lls\x12\x1d\n" +
+	"\x10ID_KIND_FUND_LOT\x100\x1a\a\x8a\xb5\x18\x03lot:8\n" +
 	"\x06public\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\bR\x06public:8\n" +
 	"\x06hidden\x12\x1e.google.protobuf.MethodOptions\x18҆\x03 \x01(\bR\x06hidden:h\n" +
 	"\x0fmfa_requirement\x12\x1e.google.protobuf.MethodOptions\x18ӆ\x03 \x01(\x0e2\x1d.polyester.api.MFARequirementR\x0emfaRequirement:|\n" +
