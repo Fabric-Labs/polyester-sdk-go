@@ -58,6 +58,13 @@ type Order struct {
 	// book.
 	DisplayQty QtyScaled `json:"display_qty,omitempty"`
 	HiddenQty  QtyScaled `json:"hidden_qty,omitempty"`
+	// StpReducedQuantity is the base quantity self-trade prevention in
+	// "decrement" mode has removed from this order, scaled as OrigQty; a
+	// replacement starts at zero under its new order ID. Nil when the read
+	// does not carry it, as for orders recorded before it was reported: the
+	// amount is then unknown, never zero. A present zero means nothing was
+	// removed.
+	StpReducedQuantity *QtyScaled `json:"stp_reduced_quantity,omitempty"`
 	// Price is a limit order's limit price. For a market order, whatever placed
 	// it (a direct market order, the market order of a stop-loss, take-profit,
 	// attached leg or TWAP slice, or a trailing stop's), it is its protection
@@ -394,6 +401,13 @@ type UserTrade struct {
 	// Proto3 omits false, so sparse wire encoding only sets this when a rebate was earned.
 	FeeIsRebate bool          `json:"fee_is_rebate,omitempty"`
 	Lineage     *OrderLineage `json:"lineage,omitempty"`
+	// IntegratorID is the public account ID of the main account of the
+	// integrator the order was placed for; empty when the order names none.
+	IntegratorID string `json:"integrator_id,omitempty"`
+	// IntegratorFeeAmountE18 is the exact integrator fee magnitude in fixed
+	// 18-decimal units of FeeAsset, charged on top of FeeAmountE18 and never
+	// part of it; "0" when the order names no integrator.
+	IntegratorFeeAmountE18 string `json:"integrator_fee_amount_e18,omitempty"`
 }
 
 // UserTradesList holds paginated user trades.
