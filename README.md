@@ -1581,6 +1581,20 @@ restart can read the last hour rather than the whole history; an explicit
 `EndTsNs` of 0 returns an empty page, and a start after any other end is an
 `*errors.ValidationError` before sending.
 
+The same options filter by side and market: `Side` (`buy` or `sell`) on all
+three, `Symbols` or `SymbolIDs` (several markets, at most 100) on
+`models.ListOpenOrdersOptions` and `models.ListOrderHistoryOptions`, and
+`Status` (`filled`, `canceled` or `rejected`) on the history. A page token is
+bound to its filters, so pass the same options with each `NextPageToken`.
+Another side or status, a market of 0, or both a history's single `symbol`
+and a market list is refused before sending.
+
+```go
+sell, filled := "sell", "filled"
+history, err := client.Orders.ListHistory(ctx, nil, nil, nil, nil, nil, 100, false, false, nil,
+	models.ListOrderHistoryOptions{Side: &sell, Status: &filled, Symbols: []string{"BTC-USDT", "ETH-USDT"}})
+```
+
 To read every generation of one logical order (an order and the orders that
 replaced it), pass its `Order.Lineage.ID` as `LineageID`: in a trailing
 `models.ListOpenOrdersOptions` to `Orders.ListOpen` for the open generation,

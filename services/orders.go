@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"strings"
 	"time"
 
@@ -109,6 +110,12 @@ func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subA
 			return models.OrdersList{}, err
 		}
 		req.LineageId = lineage
+		if req.Side, err = codecs.OrderSideFilter(opts[0].Side); err != nil {
+			return models.OrdersList{}, err
+		}
+		if req.SymbolId, err = s.readSymbolIDs(ctx, opts[0].Symbols, opts[0].SymbolIDs, "orders.ListOpen"); err != nil {
+			return models.OrdersList{}, err
+		}
 	}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.OrdersList{}, err
@@ -138,6 +145,58 @@ func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subA
 		return models.OrdersList{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.readClient().GetOpenOrders, req, scaledRead(decode.OrdersListFromOpen, scaleOrdersList, scales))
+}
+
+// readSymbolIDs resolves an order read's markets, given by name or by ID
+// (not both), dropping repeats: at most 100 positive IDs; none for all.
+func (s *OrdersService) readSymbolIDs(ctx context.Context, symbols []string, symbolIDs []uint32, label string) ([]uint32, error) {
+	if len(symbols) > 0 && len(symbolIDs) > 0 {
+		return nil, &sdkerrors.ValidationError{Msg: label + " accepts Symbols or SymbolIDs, not both"}
+	}
+	markets := func(yield func(uint32, error) bool) {
+		for _, id := range symbolIDs {
+			if !yield(id, nil) {
+				return
+			}
+		}
+	}
+	if len(symbols) > 0 {
+		if err := s.ensureCatalogs(ctx); err != nil {
+			return nil, err
+		}
+		markets = func(yield func(uint32, error) bool) {
+			for _, name := range symbols {
+				if !yield(resolveTradedSymbolID(s.catalogs, &name, nil, label+" symbols")) {
+					return
+				}
+			}
+		}
+	}
+	return distinctMarkets(markets, label)
+}
+
+// distinctMarkets reads markets once, dropping repeats, and stops at the
+// first error, a market of 0, or the 101st distinct market.
+func distinctMarkets(markets iter.Seq2[uint32, error], label string) ([]uint32, error) {
+	var out []uint32
+	seen := make(map[uint32]struct{})
+	for id, err := range markets {
+		if err != nil {
+			return nil, err
+		}
+		if id == 0 {
+			return nil, &sdkerrors.ValidationError{Msg: label + " symbol_ids must be positive"}
+		}
+		if _, repeat := seen[id]; repeat {
+			continue
+		}
+		if len(out) == maxCancelAllSymbolIDs {
+			return nil, &sdkerrors.ValidationError{Msg: label + " accepts at most 100 markets"}
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out, nil
 }
 
 // lineageFilter is the lineage_id of an optional lineage filter: nil when
@@ -195,6 +254,18 @@ func (s *OrdersService) ListHistory(ctx context.Context, account AccountScope, s
 		return models.OrdersList{}, err
 	}
 	if req.LineageId, err = lineageFilter(options.LineageID); err != nil {
+		return models.OrdersList{}, err
+	}
+	if req.Side, err = codecs.OrderSideFilter(options.Side); err != nil {
+		return models.OrdersList{}, err
+	}
+	if req.Status, err = codecs.OrderHistoryStatusFilter(options.Status); err != nil {
+		return models.OrdersList{}, err
+	}
+	if (symbol != nil || symbolID != nil) && (len(options.Symbols) > 0 || len(options.SymbolIDs) > 0) {
+		return models.OrdersList{}, &sdkerrors.ValidationError{Msg: "orders.ListHistory accepts symbol or symbol_id, or Symbols or SymbolIDs, not both"}
+	}
+	if req.SymbolId, err = s.readSymbolIDs(ctx, options.Symbols, options.SymbolIDs, "orders.ListHistory"); err != nil {
 		return models.OrdersList{}, err
 	}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {

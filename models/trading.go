@@ -442,6 +442,21 @@ type ListOrderHistoryOptions struct {
 	// A page token is bound to it: send the same LineageID with it. The open
 	// generation is listed by ListOpen with ListOpenOrdersOptions.LineageID.
 	LineageID *string
+	// Symbols or SymbolIDs (at most one of them, and neither with the
+	// symbol or symbolID ListHistory takes) keep the orders of these
+	// markets, at most 100 after repeats are dropped; empty keeps every
+	// market. A name the catalogs don't list, a blank one, and an ID of 0 are
+	// refused before sending.
+	Symbols   []string
+	SymbolIDs []uint32
+	// Side keeps the orders on one side, "buy" or "sell" in any case; nil
+	// keeps both. Another value is refused before sending with
+	// ERROR_CODE_INVALID_SIDE.
+	Side *string
+	// Status keeps the orders that ended so: "filled", "canceled" or
+	// "rejected", in any case; nil keeps every one. Another value is refused
+	// before sending.
+	Status *string
 }
 
 // ListOpenOrdersOptions are optional GetOpenOrders filters.
@@ -451,6 +466,16 @@ type ListOpenOrdersOptions struct {
 	// processed it is the order being replaced, and its replacement once it
 	// was accepted. A later generation's order ID matches nothing.
 	LineageID *string
+	// Symbols or SymbolIDs (at most one of them) keep the orders of these
+	// markets, at most 100 after repeats are dropped; empty keeps every
+	// market. A name the catalogs don't list, a blank one, and an ID of 0 are
+	// refused before sending.
+	Symbols   []string
+	SymbolIDs []uint32
+	// Side keeps the orders on one side, "buy" or "sell" in any case; nil
+	// keeps both. Another value is refused before sending with
+	// ERROR_CODE_INVALID_SIDE.
+	Side *string
 }
 
 // ListUserTradesOptions are optional GetUserTrades filters.
@@ -468,6 +493,10 @@ type ListUserTradesOptions struct {
 	// and returns an empty page. Any other end earlier than StartTsNs is
 	// refused with *errors.ValidationError before sending.
 	EndTsNs *uint64
+	// Side keeps the fills on one side, "buy" or "sell" in any case; nil
+	// keeps both. Another value is refused before sending with
+	// ERROR_CODE_INVALID_SIDE.
+	Side *string
 }
 
 // ModifyOrderResult is returned from order modify RPCs.
