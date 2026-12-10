@@ -814,7 +814,7 @@ policy, granted from an interactive session: `READ_API_KEYS`
 the invites of `SubAccounts.Get`), `READ_GUARD_SIGNER_STATUS`
 (`GuardSigner.GetStatus`), `READ_STATEMENTS` (`Statements.CreateExport`,
 `GetExport`, `CancelExport`, `ListExports`, `Exports`,
-`GetExportDownloadURL` and the statement files; `READ_BALANCES` and
+`GetExportDownloadURL`, `GetHistory` and the statement files; `READ_BALANCES` and
 `READ_INTERNAL_TRANSFERS` do not grant it), `READ_FUNDING_FLOWS`
 (`Lifecycle.ListAccountFlows`, `AccountFlows`, `GetAccountFlow`) and
 `CONVERT_DUST` (`DustConversions.Quote`, `Convert`, `Get`, `List`, `All`). A key without a policy has none of these, and
@@ -2796,7 +2796,10 @@ idempotency key with another type is refused like any other changed field.
 A balances period must start inside the account history: an earlier start is
 refused with `errors.CodeStatementHistoryUnavailable`
 (`errors.IsStatementHistoryUnavailable`), and
-`errors.APIError.HistoryAvailableFrom` says where to start instead. If the
+`errors.APIError.HistoryAvailableFrom` says where to start instead.
+`Statements.GetHistory` reads that start before creating an export: its
+`HistoryAvailableFrom` is the same for every account, and nil while no balance
+history is available yet. If the
 history moves later before the file is produced, the export ends `failed` with
 `FailureReason` `history_unavailable` and `HistoryAvailableFrom` set. `Account`
 and `SubAccountID` select the account as for `Transfers.List`, and without
