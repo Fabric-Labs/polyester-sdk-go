@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
+	"iter"
 	"strings"
 	"time"
 
@@ -153,30 +153,48 @@ func (s *OrdersService) readSymbolIDs(ctx context.Context, symbols []string, sym
 	if len(symbols) > 0 && len(symbolIDs) > 0 {
 		return nil, &sdkerrors.ValidationError{Msg: label + " accepts Symbols or SymbolIDs, not both"}
 	}
-	ids := slices.Clone(symbolIDs)
+	markets := func(yield func(uint32, error) bool) {
+		for _, id := range symbolIDs {
+			if !yield(id, nil) {
+				return
+			}
+		}
+	}
 	if len(symbols) > 0 {
 		if err := s.ensureCatalogs(ctx); err != nil {
 			return nil, err
 		}
-		for _, name := range symbols {
-			id, err := resolveTradedSymbolID(s.catalogs, &name, nil, label+" symbols")
-			if err != nil {
-				return nil, err
+		markets = func(yield func(uint32, error) bool) {
+			for _, name := range symbols {
+				if !yield(resolveTradedSymbolID(s.catalogs, &name, nil, label+" symbols")) {
+					return
+				}
 			}
-			ids = append(ids, id)
 		}
 	}
+	return distinctMarkets(markets, label)
+}
+
+// distinctMarkets reads markets once, dropping repeats, and stops at the
+// first error, a market of 0, or the 101st distinct market.
+func distinctMarkets(markets iter.Seq2[uint32, error], label string) ([]uint32, error) {
 	var out []uint32
-	for _, id := range ids {
+	seen := make(map[uint32]struct{})
+	for id, err := range markets {
+		if err != nil {
+			return nil, err
+		}
 		if id == 0 {
 			return nil, &sdkerrors.ValidationError{Msg: label + " symbol_ids must be positive"}
 		}
-		if !slices.Contains(out, id) {
-			out = append(out, id)
+		if _, repeat := seen[id]; repeat {
+			continue
 		}
-	}
-	if len(out) > maxCancelAllSymbolIDs {
-		return nil, &sdkerrors.ValidationError{Msg: label + " accepts at most 100 markets"}
+		if len(out) == maxCancelAllSymbolIDs {
+			return nil, &sdkerrors.ValidationError{Msg: label + " accepts at most 100 markets"}
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
 	}
 	return out, nil
 }

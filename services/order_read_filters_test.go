@@ -142,3 +142,36 @@ func TestOrderReadsRefuseBadFiltersBeforeSending(t *testing.T) {
 		})
 	}
 }
+
+// The market list is read once, and refused at the 101st distinct market
+// without reading further, however long the list is.
+func TestOrderReadMarketsStopAtThe101stDistinctMarket(t *testing.T) {
+	read := 0
+	endless := func(yield func(uint32, error) bool) {
+		for id := uint32(1); ; id++ {
+			read++
+			// Each market twice: repeats are dropped, not counted.
+			for range 2 {
+				if !yield(id, nil) {
+					return
+				}
+			}
+		}
+	}
+	_, err := distinctMarkets(endless, "orders.ListHistory")
+	var validation *sdkerrors.ValidationError
+	if !stderrors.As(err, &validation) || validation.Msg != "orders.ListHistory accepts at most 100 markets" {
+		t.Fatalf("err = %v, want the 100-market refusal", err)
+	}
+	if read != 101 {
+		t.Fatalf("read %d distinct markets, want to stop at the 101st", read)
+	}
+
+	huge := make([]uint32, 250_000)
+	for i := range huge {
+		huge[i] = uint32(i + 1)
+	}
+	if msg, err := orderHistoryCall(nil, nil, models.ListOrderHistoryOptions{SymbolIDs: huge})(t, nil); !stderrors.As(err, &validation) || msg != nil {
+		t.Fatalf("err = %v, sent %v: want 250000 markets refused before sending", err, msg)
+	}
+}
