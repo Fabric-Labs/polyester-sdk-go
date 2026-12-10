@@ -129,3 +129,70 @@ func ApiPolicyFromView(msg *authv1.ApiPolicyView, cats *catalogs.Manager) *model
 func ApiPolicyMessageFromProto(msg *authv1.ApiPolicyView) *models.ApiPolicy {
 	return ApiPolicyFromView(msg, nil)
 }
+
+// policyView checks a policy a read returns: present, with its ID and its
+// template lineage complete.
+func policyView(op string, present bool, id, templateID, revision uint64) error {
+	if !present {
+		return &sdkerrors.ResponseContractError{Operation: op, Msg: "missing policy"}
+	}
+	if err := requireID(op, "policy id", id); err != nil {
+		return err
+	}
+	return requireTemplateLineage(op, templateID, revision)
+}
+
+func subaccountPolicy(op string, msg *authv1.SubaccountPolicyView, cats *catalogs.Manager) (models.SubaccountPolicy, error) {
+	if err := policyView(op, msg != nil, msg.GetId(), msg.GetSourceTemplateId(), msg.GetSourceTemplateRevision()); err != nil {
+		return models.SubaccountPolicy{}, err
+	}
+	return *SubaccountPolicyFromView(msg, cats), nil
+}
+
+func apiPolicy(op string, msg *authv1.ApiPolicyView, cats *catalogs.Manager) (models.ApiPolicy, error) {
+	if err := policyView(op, msg != nil, msg.GetId(), msg.GetSourceTemplateId(), msg.GetSourceTemplateRevision()); err != nil {
+		return models.ApiPolicy{}, err
+	}
+	return *ApiPolicyFromView(msg, cats), nil
+}
+
+// SubaccountPoliciesListFromProto decodes a ListSubaccountPolicies reply. A
+// policy without its ID or with half a template lineage returns a
+// *errors.ResponseContractError.
+func SubaccountPoliciesListFromProto(msg *authv1.ListSubaccountPoliciesResponse, cats *catalogs.Manager) (models.SubaccountPoliciesList, error) {
+	out := models.SubaccountPoliciesList{Policies: make([]models.SubaccountPolicy, 0, len(msg.GetPolicies()))}
+	for _, view := range msg.GetPolicies() {
+		policy, err := subaccountPolicy("ListSubaccountPolicies", view, cats)
+		if err != nil {
+			return models.SubaccountPoliciesList{}, err
+		}
+		out.Policies = append(out.Policies, policy)
+	}
+	return out, nil
+}
+
+// SubaccountPolicyFromGet decodes a GetSubaccountPolicy reply; one without
+// its policy returns a *errors.ResponseContractError.
+func SubaccountPolicyFromGet(msg *authv1.GetSubaccountPolicyResponse, cats *catalogs.Manager) (models.SubaccountPolicy, error) {
+	return subaccountPolicy("GetSubaccountPolicy", msg.GetPolicy(), cats)
+}
+
+// ApiPoliciesListFromProto decodes a ListApiPolicies reply, as
+// SubaccountPoliciesListFromProto does.
+func ApiPoliciesListFromProto(msg *authv1.ListApiPoliciesResponse, cats *catalogs.Manager) (models.ApiPoliciesList, error) {
+	out := models.ApiPoliciesList{Policies: make([]models.ApiPolicy, 0, len(msg.GetPolicies()))}
+	for _, view := range msg.GetPolicies() {
+		policy, err := apiPolicy("ListApiPolicies", view, cats)
+		if err != nil {
+			return models.ApiPoliciesList{}, err
+		}
+		out.Policies = append(out.Policies, policy)
+	}
+	return out, nil
+}
+
+// ApiPolicyFromGet decodes a GetApiPolicy reply; one without its policy
+// returns a *errors.ResponseContractError.
+func ApiPolicyFromGet(msg *authv1.GetApiPolicyResponse, cats *catalogs.Manager) (models.ApiPolicy, error) {
+	return apiPolicy("GetApiPolicy", msg.GetPolicy(), cats)
+}
