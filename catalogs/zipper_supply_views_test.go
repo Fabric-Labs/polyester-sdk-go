@@ -13,8 +13,8 @@ var (
 )
 
 // supplyViewsManager is a manager whose funding config lists routes 3 and 8,
-// both available since supplyLoadedAt.
-func supplyViewsManager(t *testing.T) *Manager {
+// both available since supplyLoadedAt, and any extra variants.
+func supplyViewsManager(t *testing.T, extra ...models.ZipperAssetChainVariant) *Manager {
 	t.Helper()
 	loaded := supplyLoadedAt
 	m := NewManager()
@@ -22,10 +22,10 @@ func supplyViewsManager(t *testing.T) *Manager {
 		Chains: []models.ZipperChainConfig{{ChainID: 1, Code: "eth", Name: "Ethereum"}},
 		Assets: []models.ZipperAssetConfig{{
 			Asset: "USDT", LedgerID: 42, QuantityScale: 6,
-			Variants: []models.ZipperAssetChainVariant{
+			Variants: append([]models.ZipperAssetChainVariant{
 				{ZippedAssetID: 3, ChainID: 1, Supply: "26731161.624958", SupplyStatus: models.SupplyStatusAvailable, SupplyObservedAt: &loaded},
 				{ZippedAssetID: 8, ChainID: 1, Supply: "7772628.683075", SupplyStatus: models.SupplyStatusAvailable, SupplyObservedAt: &loaded},
-			},
+			}, extra...),
 		}},
 		TsMs: 1_796_849_342_000,
 	})
@@ -141,4 +141,35 @@ func TestPatchZipperSupplyUnchangedKeepsTheConfig(t *testing.T) {
 	if m.DepositWithdrawConfig != before {
 		t.Error("an unchanged update replaced DepositWithdrawConfig")
 	}
+}
+
+// A route on a chain the config does not list is in DepositWithdrawConfig and
+// ZipperConfig but not in the typed zipper catalog. An update naming only it
+// still patches the config and reports a change.
+func TestPatchZipperSupplyReachesARouteOnAnUnlistedChain(t *testing.T) {
+	loaded := supplyLoadedAt
+	m := supplyViewsManager(t, models.ZipperAssetChainVariant{
+		ZippedAssetID: 9, ChainID: 99, Supply: "5", SupplyStatus: models.SupplyStatusAvailable, SupplyObservedAt: &loaded,
+	})
+	if _, ok := supplyViews(t, m, 9)["zipper"]; ok {
+		t.Fatal("route 9 on unlisted chain 99 is in the typed zipper catalog")
+	}
+	updated := supplyUpdatedAt
+	if !m.PatchZipperSupply([]models.ZippedAssetSupplyUpdate{{
+		ZippedAssetID: 9, Supply: "6", Status: models.SupplyStatusAvailable, ObservedAt: &updated,
+	}}) {
+		t.Fatal("PatchZipperSupply reported no change")
+	}
+	views := supplyViews(t, m, 9)
+	want := supplyView{"6", models.SupplyStatusAvailable, supplyUpdatedAt}
+	for _, name := range []string{"deposit_withdraw_config", "zipper_config"} {
+		got, ok := views[name]
+		if !ok {
+			t.Fatalf("route 9 missing from %s", name)
+		}
+		if got.supply != want.supply || got.status != want.status || !got.observedAt.Equal(want.observedAt) {
+			t.Errorf("route 9 in %s = %+v, want %+v", name, got, want)
+		}
+	}
+	requireEveryView(t, m, 3, supplyView{"26731161.624958", models.SupplyStatusAvailable, supplyLoadedAt})
 }
