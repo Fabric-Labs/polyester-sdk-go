@@ -393,3 +393,14 @@ func TestAlertsServiceUnavailableIsRetryableOnlyUnderItsOwnStatus(t *testing.T) 
 		assertTypedOutcome(t, mappedWithDetail(t, status, detail), outcomeUnknown, "SERVICE_UNAVAILABLE")
 	}
 }
+
+// The price band read's REST-only codes, whose contract status is 503
+// ("Retry after a second."), are a refusal that changed nothing, to retry.
+func TestPriceBandRESTUnavailableIsARefusalToRetry(t *testing.T) {
+	for _, code := range []string{"PRICE_BAND_STALE", "PRICE_BAND_UNKNOWN"} {
+		pkg, recognised := RESTCodeService("/marketdata.v1.MarketDataService/GetPriceBand", code)
+		if !recognised || ClassifyCode(pkg, code, connect.CodeUnavailable) != CodeRetryLater {
+			t.Fatalf("%s: pkg %q recognised %v", code, pkg, recognised)
+		}
+	}
+}

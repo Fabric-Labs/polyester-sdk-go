@@ -190,3 +190,46 @@ func assertTimeRangeRefused(t *testing.T, err error, method string) {
 		t.Fatalf("%s: error %q does not name the method and range", method, msg)
 	}
 }
+
+// One call reads at most 31 days: bounds further apart, by one nanosecond or
+// more, are refused before sending with the contract's
+// ERROR_CODE_TIME_RANGE_TOO_LONG naming start_ts_ns, as the API answers them.
+// Exactly 31 days, and a start alone however far back (the server ends its
+// window at its own clock), are sent.
+func TestL2HistoryAndTradesRefuseARangeOver31Days(t *testing.T) {
+	const days31 = uint64(31 * 24 * time.Hour)
+	end := uint64(1_700_000_000_000_000_000)
+	client, server := newTimeWindowClient(t, "binary")
+	ctx := context.Background()
+	for _, start := range []uint64{end - days31 - 1, 1} {
+		_, historyErr := client.Orders.ListHistory(ctx, nil, nil, nil, nil, nil, 10, false, false, nil,
+			models.ListOrderHistoryOptions{StartTsNs: &start, EndTsNs: &end})
+		_, tradesErr := client.Trades.List(ctx, nil, nil, nil, nil, 10, nil, nil,
+			models.ListUserTradesOptions{StartTsNs: &start, EndTsNs: &end})
+		for name, err := range map[string]error{"history": historyErr, "trades": tradesErr} {
+			var validation *sdkerrors.ValidationError
+			if !errors.As(err, &validation) || validation.Code != "ERROR_CODE_TIME_RANGE_TOO_LONG" ||
+				len(validation.Violations) != 1 || validation.Violations[0].FieldPath != "start_ts_ns" ||
+				validation.Violations[0].RuleID != "TIME_RANGE_TOO_LONG" || sdkerrors.IsRetryable(err) {
+				t.Fatalf("%s %d: %T %+v", name, start, err, err)
+			}
+		}
+	}
+	if n := server.requests.Load(); n != 0 {
+		t.Fatalf("a refused range was sent: %d requests", n)
+	}
+	exact, far := end-days31, uint64(1)
+	for _, tc := range []timeWindow{{&exact, &end}, {&far, nil}} {
+		if _, err := client.Orders.ListHistory(ctx, nil, nil, nil, nil, nil, 10, false, false, nil,
+			models.ListOrderHistoryOptions{StartTsNs: tc.start, EndTsNs: tc.end}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Trades.List(ctx, nil, nil, nil, nil, 10, nil, nil,
+			models.ListUserTradesOptions{StartTsNs: tc.start, EndTsNs: tc.end}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := server.requests.Load(); n != 4 {
+		t.Fatalf("requests = %d, want 4", n)
+	}
+}

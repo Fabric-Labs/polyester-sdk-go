@@ -55,6 +55,7 @@ const (
 	strategiesPackage     = "strategies.v1"
 	notificationsPackage  = "notifications.v1"
 	marketOverviewPackage = "marketoverview.v1"
+	marketDataPackage     = "marketdata.v1"
 	authPackage           = "auth.v1"
 )
 
@@ -72,7 +73,10 @@ var serviceCodes = map[string][]map[string]int32{
 	strategiesPackage:     {strategiesv1.ErrorCode_value},
 	notificationsPackage:  {notificationsv1.ErrorCode_value},
 	marketOverviewPackage: {marketoverviewv1.ErrorCode_value},
-	authPackage:           {authv1.AuthErrorCode_value, authv1.ProfileErrorCode_value},
+	// The price band read answers these over REST only; no ErrorDetail
+	// carries them.
+	marketDataPackage: {{"PRICE_BAND_STALE": 0, "PRICE_BAND_UNKNOWN": 0}},
+	authPackage:       {authv1.AuthErrorCode_value, authv1.ProfileErrorCode_value},
 }
 
 // genericOutcomeUnknownCodes are the generic set: generic codes with which a
@@ -150,6 +154,7 @@ func typedDetailCode(detail any) (pkg, code string, ok bool) {
 var unavailableStatusCodes = map[string]bool{
 	"ACCOUNT_ROUTING_INVALID":                true,
 	"ACCOUNT_SHARD_UNAVAILABLE":              true,
+	"BATCH_OUTCOME_UNAVAILABLE":              true,
 	"CAPITAL_VIEW_UNAVAILABLE":               true,
 	"CHAIN_METADATA_UNAVAILABLE":             true,
 	"DESTINATION_VALIDATION_UNAVAILABLE":     true,
@@ -159,6 +164,8 @@ var unavailableStatusCodes = map[string]bool{
 	"ORDER_PLACEMENT_PENDING":                true,
 	"PAIR_BACKLOGGED":                        true,
 	"POLICY_UNAVAILABLE":                     true,
+	"PRICE_BAND_STALE":                       true,
+	"PRICE_BAND_UNKNOWN":                     true,
 	"QUICKSWAP_ACCOUNT_OWNER_UNKNOWN":        true,
 	"QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE":   true,
 	"QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE": true,
@@ -177,16 +184,18 @@ var unavailableStatusCodes = map[string]bool{
 // unavailableRefusalServices are the services whose code, answered with its
 // own unavailable status, is a refusal that changed nothing: those whose
 // codes the contract's code table gives a status (orders and triggers,
-// withdraw, internal transfers, ledger), and alerts, whose
-// SERVICE_UNAVAILABLE the contract documents as unavailable. The other
+// withdraw, internal transfers, ledger, and market data's REST-only price
+// band codes), and alerts, whose SERVICE_UNAVAILABLE the contract documents
+// as unavailable. The other
 // services' codes, auth and claims codes included, read as their mappings
 // read them.
 var unavailableRefusalServices = map[string]bool{
-	ordersPackage:   true,
-	withdrawPackage: true,
-	transferPackage: true,
-	ledgerPackage:   true,
-	alertsPackage:   true,
+	ordersPackage:     true,
+	withdrawPackage:   true,
+	transferPackage:   true,
+	ledgerPackage:     true,
+	alertsPackage:     true,
+	marketDataPackage: true,
 }
 
 // retryableRefusalCodes are refusals that changed nothing and may be retried,

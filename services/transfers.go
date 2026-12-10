@@ -42,16 +42,23 @@ type ListTransfersParams struct {
 	Limit int
 	// Reversed lists newest first; false lists oldest first.
 	Reversed bool
-	// Since lists transfers at or after this time, in UTC epoch microseconds;
-	// nil sets no lower bound. The API refuses a bound above
+	// Since lists transfers at or after this time, in UTC epoch
+	// microseconds. One call reads at most 31 days: nil (or 0) reads the 7
+	// days before Until, and without Until the window ends at the server's
+	// clock, which refuses a Since alone more than 31 days back with
+	// ERROR_CODE_TIME_RANGE_TOO_LONG. Step the range back to read older
+	// transfers; a page token keeps its first page's range. The API refuses
+	// a bound above
 	// 9223372036854775 (the largest nanosecond time in int64, in whole
 	// microseconds). Such a bound is sent as given, except with a
 	// sub-account of 0: the API checks the bound first, so it is refused
 	// before sending with the API's refusal of the bound.
 	Since *int64
 	// Until lists transfers at or before this time, in UTC epoch
-	// microseconds; nil sets no upper bound. Both bounds are inclusive and
-	// sent as given. An Until of 0 is a bound at the epoch: the page is
+	// microseconds; nil ends the window at the server's clock (or at Since,
+	// when that is later). Both bounds are inclusive and sent as given, but
+	// bounds more than 31 days apart are refused before sending with
+	// ERROR_CODE_TIME_RANGE_TOO_LONG. An Until of 0 is a bound at the epoch: the page is
 	// empty, and the API refuses a page token with it. A negative Until, or
 	// one before Since (other than 0), is refused before sending with an
 	// *errors.ValidationError. A bound above 9223372036854775 is sent or
@@ -146,6 +153,16 @@ func (s *TransfersService) ListWith(ctx context.Context, params ListTransfersPar
 		return models.TransfersList{}, err
 	} else if parsed != nil {
 		req.SubaccountId = parsed
+	}
+	// Last, as the handler checks it: one call reads at most 31 days. A bound
+	// alone is the server's to resolve against its own clock, and a bound
+	// above the maximum is sent for the server to refuse first.
+	if req.TsMinUs != 0 && req.TsMaxUs != nil && *req.TsMaxUs != 0 && transferBoundRefusal(req) == nil &&
+		*req.TsMaxUs-req.TsMinUs > uint64(codecs.HistoryListMaxRange.Microseconds()) {
+		return models.TransfersList{}, &errors.ValidationError{
+			Msg:  "since is more than 31 days before until; ask for at most 31 days per call",
+			Code: ledgerrdv1.ErrorCode_ERROR_CODE_TIME_RANGE_TOO_LONG.String(),
+		}
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.client().ListTransfers, req, decode.TransfersListFromProto)
 }
