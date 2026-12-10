@@ -538,6 +538,36 @@ func TestActivityDetailsKeepUnsetAndUnknownValues(t *testing.T) {
 	}
 }
 
+// A details kind whose payload is nil, which an in-process caller can build
+// but the wire cannot carry, decodes without panicking; a nil policy payload
+// reads as empty details.
+func TestActivityDetailsKindWithANilPayload(t *testing.T) {
+	for _, tc := range activityDetailsCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			details := &authv1.ActivityDetails{}
+			empty := reflect.New(reflect.TypeOf(tc.msg.Kind).Elem())
+			reflect.ValueOf(details).Elem().FieldByName("Kind").Set(empty)
+			got := decodeActivityBothWays(t, &authv1.ActivityEvent{Details: details})
+			if tc.name == "policy" && !reflect.DeepEqual(got.Details, &models.ActivityDetails{Policy: &models.ActivityPolicyDetails{}}) {
+				t.Fatalf("Details = %+v, want empty policy details", got.Details)
+			}
+		})
+	}
+}
+
+// A policy event's API key label keeps an explicit empty label, an
+// unlabeled key, apart from no label at all.
+func TestActivityPolicyAPIKeyLabelKeepsEmptyApartFromUnset(t *testing.T) {
+	for name, label := range map[string]*string{"unset": nil, "empty": proto.String("")} {
+		t.Run(name, func(t *testing.T) {
+			got := decodeActivityBothWays(t, &authv1.ActivityEvent{Details: &authv1.ActivityDetails{Kind: &authv1.ActivityDetails_Policy{Policy: &authv1.ActivityPolicyDetails{ApiKeyLabel: label}}}})
+			if !reflect.DeepEqual(got.Details.Policy.APIKeyLabel, label) {
+				t.Fatalf("APIKeyLabel = %v, want %v", got.Details.Policy.APIKeyLabel, label)
+			}
+		})
+	}
+}
+
 // A flag change keeps a side the event did not report as nil, apart from a
 // reported false, and encodes it as null.
 func TestActivityBoolChangeKeepsAnUnsetSide(t *testing.T) {

@@ -98,10 +98,12 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 			SubaccountPolicyID:     idChange(d.GetSubaccountPolicyId()),
 			StrategyBotID:          optionalPublicID(d.GetStrategyBotId()),
 			APIKeyID:               d.GetApiKeyId(),
-			APIKeyLabel:            cloneOptionalString(d.ApiKeyLabel),
 		}
 		if c := d.GetActions(); c != nil {
 			details.Actions = &models.ActivityListChange[authv1.PolicyAction]{Added: slices.Clone(c.GetAdded()), Removed: slices.Clone(c.GetRemoved())}
+		}
+		if d != nil {
+			details.APIKeyLabel = cloneOptionalString(d.ApiKeyLabel)
 		}
 		if c := d.GetSpotMarkets(); c != nil {
 			details.SpotMarkets = &models.ActivityListChange[uint32]{Added: spotMarketSymbolIDs(c.GetAdded()), Removed: spotMarketSymbolIDs(c.GetRemoved())}
