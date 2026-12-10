@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"math"
 	"strings"
 	"time"
 
@@ -222,6 +223,17 @@ func lineageFilter(lineageID *string) (*uint64, error) {
 func validateTimeRange(method string, startTsNs, endTsNs *uint64) error {
 	if startTsNs != nil && endTsNs != nil && *endTsNs != 0 && *startTsNs > *endTsNs {
 		return &sdkerrors.ValidationError{Msg: fmt.Sprintf("%s start_ts_ns (%d) must be <= end_ts_ns (%d) when both are set", method, *startTsNs, *endTsNs)}
+	}
+	// One call reads at most 31 days. A start of 0 is omitted and an end of 0
+	// is the empty page; the server resolves a range with one end against
+	// its own clock, so only two set bounds are checked here. A bound past
+	// MaxInt64 the server refuses first, with its own code.
+	if startTsNs != nil && endTsNs != nil && *startTsNs != 0 && *endTsNs != 0 &&
+		*startTsNs <= math.MaxInt64 && *endTsNs <= math.MaxInt64 &&
+		*endTsNs-*startTsNs > uint64(codecs.HistoryListMaxRange.Nanoseconds()) {
+		return localrefusal.Field(orderv1.ErrorCode_ERROR_CODE_TIME_RANGE_TOO_LONG,
+			method+" start_ts_ns is more than 31 days before end_ts_ns; ask for at most 31 days per call",
+			"start_ts_ns", "TIME_RANGE_TOO_LONG")
 	}
 	return nil
 }

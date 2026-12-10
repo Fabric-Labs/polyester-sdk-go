@@ -443,12 +443,18 @@ type ListTriggersOptions struct {
 // ListOrderHistoryOptions are optional GetOrderHistory filters.
 type ListOrderHistoryOptions struct {
 	// StartTsNs is the inclusive start of the time range, in nanoseconds
-	// since the Unix epoch (UTC); nil sends no lower bound.
+	// since the Unix epoch (UTC). One call reads at most 31 days: nil (or 0)
+	// reads the 7 days before the end. Every filter reads within the range,
+	// and a page token keeps its first page's range: send the same bounds
+	// with it, and step the range back to read older history.
 	StartTsNs *uint64
 	// EndTsNs is the inclusive end of the time range, in nanoseconds since
-	// the Unix epoch (UTC); nil sends no upper bound. An explicit 0 is sent
-	// and returns an empty page. Any other end earlier than StartTsNs is
-	// refused with *errors.ValidationError before sending.
+	// the Unix epoch (UTC). nil ends it at the server's clock (or at
+	// StartTsNs, when that is later). An explicit 0 is sent and returns an
+	// empty page. Any other end earlier than StartTsNs is refused with
+	// *errors.ValidationError before sending, and one more than 31 days after
+	// it with ERROR_CODE_TIME_RANGE_TOO_LONG (naming start_ts_ns), as is, by
+	// the server, a StartTsNs alone more than 31 days back.
 	EndTsNs *uint64
 	// LineageID lists the ended generations of one logical order, newest
 	// (highest lineage generation) first: its Order.Lineage.ID, the order ID
@@ -500,12 +506,18 @@ type ListUserTradesOptions struct {
 	ThroughGeneration *uint32
 	IncludeTransfers  bool
 	// StartTsNs is the inclusive start of the time range, in nanoseconds
-	// since the Unix epoch (UTC); nil sends no lower bound.
+	// since the Unix epoch (UTC). One call reads at most 31 days: nil (or 0)
+	// reads the 7 days before the end. Every filter reads within the range,
+	// and a page token keeps its first page's range: send the same bounds
+	// with it, and step the range back to read older history.
 	StartTsNs *uint64
 	// EndTsNs is the inclusive end of the time range, in nanoseconds since
-	// the Unix epoch (UTC); nil sends no upper bound. An explicit 0 is sent
-	// and returns an empty page. Any other end earlier than StartTsNs is
-	// refused with *errors.ValidationError before sending.
+	// the Unix epoch (UTC). nil ends it at the server's clock (or at
+	// StartTsNs, when that is later). An explicit 0 is sent and returns an
+	// empty page. Any other end earlier than StartTsNs is refused with
+	// *errors.ValidationError before sending, and one more than 31 days after
+	// it with ERROR_CODE_TIME_RANGE_TOO_LONG (naming start_ts_ns), as is, by
+	// the server, a StartTsNs alone more than 31 days back.
 	EndTsNs *uint64
 	// Side keeps the fills on one side, "buy" or "sell" in any case; nil
 	// keeps both. Another value is refused before sending with

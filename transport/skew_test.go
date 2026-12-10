@@ -340,3 +340,25 @@ func TestCorruptGzipBodyProvesNothing(t *testing.T) {
 		t.Fatalf("got %T %+v", err, err)
 	}
 }
+
+// A REST create without an order, and a REST batch create without items,
+// answer 400 VALIDATION_ERROR naming the field and rule: they read as the
+// ConnectRPC answer, and as the SDK's own refusal of an empty batch, an
+// ERROR_CODE_VALIDATION_ERROR with that one violation.
+func TestRESTCreateWithoutAnOrderOrItemsIsAValidationError(t *testing.T) {
+	for _, tc := range []struct{ procedure, field, rule string }{
+		{"/orders.v1.OrdersService/CreateOrder", "order", "required"},
+		{"/orders.v1.OrdersService/BatchCreateOrders", "items", "min_items"},
+	} {
+		err := callProcedureAgainst(t, tc.procedure, http.StatusBadRequest, "application/problem+json",
+			`{"status":400,"code":"VALIDATION_ERROR","detail":"d","violations":[{"fieldPath":"`+tc.field+`","ruleId":"`+tc.rule+`","message":"m"}]}`)
+		var validationErr *sdkerrors.ValidationError
+		if !errors.As(err, &validationErr) || validationErr.Code != "ERROR_CODE_VALIDATION_ERROR" || sdkerrors.IsRetryable(err) {
+			t.Fatalf("%s: err=%T %+v", tc.procedure, err, err)
+		}
+		got := sdkerrors.Violations(err)
+		if len(got) != 1 || got[0].FieldPath != tc.field || got[0].RuleID != tc.rule {
+			t.Fatalf("%s: violations=%#v", tc.procedure, got)
+		}
+	}
+}
