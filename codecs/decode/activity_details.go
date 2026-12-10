@@ -237,11 +237,19 @@ func textChange(c *authv1.ActivityTextChange) *models.ActivityChange[string] {
 	return &models.ActivityChange[string]{From: c.GetFrom(), To: c.GetTo()}
 }
 
-func boolChange(c *authv1.ActivityBoolChange) *models.ActivityChange[bool] {
+// boolChange keeps a side the event did not report as nil, apart from false.
+func boolChange(c *authv1.ActivityBoolChange) *models.ActivityChange[*bool] {
 	if c == nil {
 		return nil
 	}
-	return &models.ActivityChange[bool]{From: c.GetFrom(), To: c.GetTo()}
+	side := func(v *bool) *bool {
+		if v == nil {
+			return nil
+		}
+		b := *v
+		return &b
+	}
+	return &models.ActivityChange[*bool]{From: side(c.From), To: side(c.To)}
 }
 
 func uintChange(c *authv1.ActivityUintChange) *models.ActivityChange[uint64] {
