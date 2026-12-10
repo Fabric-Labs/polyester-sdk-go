@@ -3886,7 +3886,10 @@ and `GetAccountFlow`. They take `Account` or `SubAccountID` like the other
 account reads, and filter by `FlowKinds`, `FlowStates`, `TxRef`,
 `PolyesterChainIDs`, `ZippedAssetIDs` and `UnifiedAssetIDs`, ordered by
 `OrderBy` (`last_activity` or `started_at`); an API key needs
-`READ_FUNDING_FLOWS` on its policy.
+`READ_FUNDING_FLOWS` on its policy. `StartTime` and `EndTime` bound every
+flow list, `ListFlowsWith` included, on that timestamp: without `StartTime`
+the API reads only the 7 days before the end (now, without `EndTime`), and a
+window over 31 days is refused.
 
 ```go
 for flow, err := range client.Lifecycle.AccountFlows(ctx, services.ListAccountFlowsParams{
