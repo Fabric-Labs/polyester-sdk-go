@@ -367,6 +367,13 @@ type ValidationError struct {
 	Code       string
 	Metadata   map[string]string
 	Violations []FieldViolation
+	// Reason is why a market data request the caller can correct was
+	// refused (a bad page token, an unknown symbol, a timeframe a series
+	// lacks), from its marketdata.v1.ErrorDetail: for display, never to
+	// branch on, since its wording can change. Branch on the message, the
+	// stable code (such as PAGE_TOKEN_INVALID). Empty for every other error,
+	// and over REST, whose problem Detail carries the same text. See Reason.
+	Reason string
 	// Retryable is true for a refusal that changed nothing and may be sent
 	// again, from the service that defines its code: orders
 	// ERROR_CODE_ACCOUNT_REPAIRING and CodeRequestDeadlineExceeded. The
@@ -429,6 +436,20 @@ func (e *ValidationError) Is(target error) bool { return target == ErrPolyester 
 // Unwrap returns the SDK's own name for the mistake behind a refusal it made
 // before sending, or nil. Branch on Code, not on it.
 func (e *ValidationError) Unwrap() error { return e.fault }
+
+// Reason returns the reason a market data refusal err carries (see
+// ValidationError.Reason), or "".
+func Reason(err error) string {
+	var validationErr *ValidationError
+	if errors.As(err, &validationErr) {
+		return validationErr.Reason
+	}
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.Reason
+	}
+	return ""
+}
 
 // Violations returns the field violations err carries, or nil.
 func Violations(err error) []FieldViolation {
@@ -694,6 +715,13 @@ type APIError struct {
 	// ClaimID names today's daily reward claim on a CodeClaimOutcomeUnknown
 	// error; empty otherwise.
 	ClaimID string
+	// Reason is why a market data request the caller can correct was
+	// refused (a bad page token, an unknown symbol, a timeframe a series
+	// lacks), from its marketdata.v1.ErrorDetail: for display, never to
+	// branch on, since its wording can change. Branch on the message, the
+	// stable code (such as PAGE_TOKEN_INVALID). Empty for every other error,
+	// and over REST, whose problem Detail carries the same text. See Reason.
+	Reason string
 	// Retryable is true for a refusal that changed nothing and may be sent
 	// again, read from the service that answered it: orders
 	// ERROR_CODE_ACCOUNT_REPAIRING and CodeRequestDeadlineExceeded,

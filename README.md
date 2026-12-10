@@ -863,6 +863,16 @@ any (orders and triggers name a message rule's field, as `timeout_sec`),
 else the request validation's. Without a service code it reads
 `invalid_argument`, as before.
 
+A market data request the caller can correct (candles, trades and the other
+`MarketData` reads) is refused with its stable code as the error's message:
+`BAD_REQUEST`, `INVALID_ARGUMENT`, `UNKNOWN_SYMBOL`, `NOT_FOUND` or
+`PAGE_TOKEN_INVALID`. Branch on that. `errors.Reason(err)` returns the
+server's text for it, from its `marketdata.v1.ErrorDetail` (the `Reason` of
+the `*errors.ValidationError` or `*errors.APIError`), for display: for example
+`bad page_token` against `page_token does not match request`; either way,
+request the first page again. Its wording can change. It is empty on any
+other error, and over REST, whose problem `Detail` carries the same text.
+
 The orders and triggers calls refuse many mistakes before sending, with an
 `*errors.ValidationError`; `errors.AnswerStatus(err)` is 0 for such a
 refusal. For a request with one mistake, its `Code` is the contract's code

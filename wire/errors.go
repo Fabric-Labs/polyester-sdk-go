@@ -16,6 +16,7 @@ import (
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	polyesterapiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api/v1"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
@@ -138,9 +139,34 @@ func MapConnectError(err error) error {
 			status = answer.Status
 		}
 		sdkerrors.AttachAnswer(mapped, status, retryAfterSeconds(connectErr))
+		attachMarketDataReason(mapped, connectErr)
 	}
 	redactChain(mapped)
 	return mapped
+}
+
+// attachMarketDataReason sets the reason of the marketdata.v1.ErrorDetail
+// err carries on mapped, a refusal the caller can correct.
+func attachMarketDataReason(mapped error, err *connect.Error) {
+	for _, detail := range err.Details() {
+		if detail == nil {
+			continue
+		}
+		value, valueErr := detail.Value()
+		md, ok := value.(*marketdatav1.ErrorDetail)
+		if valueErr != nil || !ok || md.GetReason() == "" {
+			continue
+		}
+		var validationErr *sdkerrors.ValidationError
+		var apiErr *sdkerrors.APIError
+		switch {
+		case errors.As(mapped, &validationErr):
+			validationErr.Reason = md.GetReason()
+		case errors.As(mapped, &apiErr):
+			apiErr.Reason = md.GetReason()
+		}
+		return
+	}
 }
 
 func mapConnectError(err error) error {
