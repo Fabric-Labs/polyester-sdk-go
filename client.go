@@ -329,7 +329,7 @@ func New(cfg Config) (*Client, error) {
 		DustConversions:      services.NewDustConversionsService(factory, cfg.DefaultSubAccountID),
 		Deposit:              services.NewDepositService(factory, cfg.DefaultSubAccountID),
 		APIKeys:              services.NewApiKeysService(factory, cfg.DefaultSubAccountID, rt, defaultAccountID),
-		Policies:             services.NewPoliciesService(rt, defaultAccountID),
+		Policies:             services.NewPoliciesService(factory, cats, rt, defaultAccountID, cfg.DefaultSubAccountID),
 		SubAccounts:          services.NewSubAccountsService(factory, cfg.DefaultSubAccountID, rt, defaultAccountID),
 		AddressBook:          services.NewAddressBookService(factory, cfg.DefaultSubAccountID, rt, defaultAccountID),
 		SocialVerification:   services.NewSocialVerificationService(factory),
