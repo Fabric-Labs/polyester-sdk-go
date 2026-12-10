@@ -262,7 +262,20 @@ func AnswerCode(status int) connect.Code {
 // service's code. The triggers service shares the orders service's codes.
 func RESTCodeService(procedure, code string) (pkg string, recognised bool) {
 	pkg = ProcedurePackage(procedure)
+	if isPriceBandRoute(procedure) {
+		pkg = marketDataPackage
+	}
 	return pkg, pkg != "" && namesCode(pkg, code)
+}
+
+// isPriceBandRoute reports whether path is the price band read's REST route,
+// GET /v1/spot/markets/{symbol}/price-band, the one that answers market
+// data's REST-only codes.
+func isPriceBandRoute(path string) bool {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	n := len(parts)
+	return n >= 5 && parts[n-5] == "v1" && parts[n-4] == "spot" && parts[n-3] == "markets" &&
+		parts[n-2] != "" && parts[n-1] == "price-band"
 }
 
 // statusEchoCodes are status names a REST problem can carry as its code

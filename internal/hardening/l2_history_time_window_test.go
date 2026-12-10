@@ -233,3 +233,24 @@ func TestL2HistoryAndTradesRefuseARangeOver31Days(t *testing.T) {
 		t.Fatalf("requests = %d, want 4", n)
 	}
 }
+
+// A bound past the largest the API reads (MaxInt64 nanoseconds) is the API's
+// to refuse first, with ERROR_CODE_INVALID_START_TIME or
+// ERROR_CODE_INVALID_END_TIME, before it resolves the range: the SDK's range
+// guard leaves it to the API, however far apart the bounds are.
+func TestL2HistoryAndTradesSendABoundPastTheLargestForTheAPI(t *testing.T) {
+	start, end := uint64(9220693636854775807), uint64(9223372036854775808)
+	client, server := newTimeWindowClient(t, "binary")
+	ctx := context.Background()
+	if _, err := client.Orders.ListHistory(ctx, nil, nil, nil, nil, nil, 10, false, false, nil,
+		models.ListOrderHistoryOptions{StartTsNs: &start, EndTsNs: &end}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Trades.List(ctx, nil, nil, nil, nil, 10, nil, nil,
+		models.ListUserTradesOptions{StartTsNs: &start, EndTsNs: &end}); err != nil {
+		t.Fatal(err)
+	}
+	if n := server.requests.Load(); n != 2 {
+		t.Fatalf("requests = %d, want 2", n)
+	}
+}
