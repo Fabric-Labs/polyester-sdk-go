@@ -38,7 +38,17 @@ func (f *fakePolicies) record(h http.Header, msg proto.Message) error {
 	}
 	f.sent = append(f.sent, proto.Clone(msg))
 	if f.deny {
-		return connect.NewError(connect.CodePermissionDenied, stderrors.New("the key may not read policies"))
+		// The API's refusal of a key without the read's permission.
+		denied := connect.NewError(connect.CodePermissionDenied, stderrors.New("API key lacks READ_API_POLICIES"))
+		detail, err := connect.NewErrorDetail(&authv1.AuthErrorDetail{
+			Code:    authv1.AuthErrorCode_AUTH_API_KEY_ACCESS_DENIED,
+			Message: "API key lacks READ_API_POLICIES",
+		})
+		if err != nil {
+			return err
+		}
+		denied.AddDetail(detail)
+		return denied
 	}
 	return nil
 }
@@ -312,7 +322,9 @@ func TestPolicyReadsRefuseAReplyThatBreaksTheContract(t *testing.T) {
 	}
 }
 
-// A key without the read permission gets the API's permission_denied.
+// A key without the read's permission is refused with the API's typed
+// denial, an *errors.APIError naming AUTH_API_KEY_ACCESS_DENIED, as on every
+// other read.
 func TestPolicyReadsReturnTheRefusal(t *testing.T) {
 	client := newPoliciesClient(t, &fakePolicies{deny: true}, nil)
 	ctx := context.Background()
@@ -328,9 +340,10 @@ func TestPolicyReadsReturnTheRefusal(t *testing.T) {
 			return err
 		},
 	} {
-		var authErr *sdkerrors.AuthError
-		if err := call(); !stderrors.As(err, &authErr) || authErr.Code != "permission_denied" {
-			t.Fatalf("%s = %T %v, want the API's permission_denied", name, err, err)
+		err := call()
+		var apiErr *sdkerrors.APIError
+		if !stderrors.As(err, &apiErr) || sdkerrors.AuthErrorCode(err) != authv1.AuthErrorCode_AUTH_API_KEY_ACCESS_DENIED.String() {
+			t.Fatalf("%s = %T %v, want an *errors.APIError naming AUTH_API_KEY_ACCESS_DENIED", name, err, err)
 		}
 	}
 }
