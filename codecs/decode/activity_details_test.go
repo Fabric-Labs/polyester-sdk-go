@@ -380,6 +380,8 @@ func activityDetailsCases() []activityDetailsCase {
 				LimitsChanged:   true,
 				PauseAssetId:    7,
 				PauseReason:     "destination_not_whitelisted",
+				RuleId:          88,
+				Name:            "weekly sweep",
 			}}},
 			want: &models.ActivityDetails{AutoWithdrawRule: &models.ActivityAutoWithdrawRuleDetails{
 				Version: &models.ActivityChange[uint64]{From: 3, To: 4},
@@ -395,6 +397,21 @@ func activityDetailsCases() []activityDetailsCase {
 				LimitsChanged:   true,
 				PauseAssetID:    7,
 				PauseReason:     "destination_not_whitelisted",
+				RuleID:          codecs.FormatID(88),
+				Name:            "weekly sweep",
+			}},
+		},
+		{
+			name: "deposit_destination",
+			msg: &authv1.ActivityDetails{Kind: &authv1.ActivityDetails_DepositDestination{DepositDestination: &authv1.ActivityDepositDestinationDetails{
+				PreviousDestination: authv1.ActivityDepositDestination_ACTIVITY_DEPOSIT_DESTINATION_TRADING,
+				Destination:         authv1.ActivityDepositDestination_ACTIVITY_DEPOSIT_DESTINATION_FUNDING,
+				Chain:               &authv1.ActivityChainConfirmation{TransactionHash: txHash, BlockTime: blockTimeProto},
+			}}},
+			want: &models.ActivityDetails{DepositDestination: &models.ActivityDepositDestinationDetails{
+				PreviousDestination: authv1.ActivityDepositDestination_ACTIVITY_DEPOSIT_DESTINATION_TRADING,
+				Destination:         authv1.ActivityDepositDestination_ACTIVITY_DEPOSIT_DESTINATION_FUNDING,
+				Chain:               &models.ActivityChainConfirmation{TransactionHash: txHash, BlockTime: blockTime},
 			}},
 		},
 		{

@@ -198,6 +198,15 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 			LimitsChanged:       d.GetLimitsChanged(),
 			PauseAssetID:        d.GetPauseAssetId(),
 			PauseReason:         d.GetPauseReason(),
+			RuleID:              optionalPublicID(d.GetRuleId()),
+			Name:                d.GetName(),
+		}}
+	case *authv1.ActivityDetails_DepositDestination:
+		d := kind.DepositDestination
+		return &models.ActivityDetails{DepositDestination: &models.ActivityDepositDestinationDetails{
+			PreviousDestination: d.GetPreviousDestination(),
+			Destination:         d.GetDestination(),
+			Chain:               chainConfirmation(d.GetChain()),
 		}}
 	case *authv1.ActivityDetails_BridgeDeposits:
 		return &models.ActivityDetails{BridgeDeposits: &models.ActivityBridgeDepositsDetails{
