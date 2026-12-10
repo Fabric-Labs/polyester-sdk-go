@@ -105,6 +105,9 @@ type ActivityDetails struct {
 	// ("enabled") the crediting of its bridge deposits; the account is the
 	// event's item.
 	BridgeDeposits *ActivityBridgeDepositsDetails `json:"bridge_deposits,omitempty"`
+	// DepositDestination is a change of the account's default deposit
+	// destination; the account is the event's item.
+	DepositDestination *ActivityDepositDestinationDetails `json:"deposit_destination,omitempty"`
 }
 
 // ActivityChainConfirmation is the transaction that confirmed a change on
@@ -200,6 +203,21 @@ type ActivityAutoWithdrawRuleDetails struct {
 	// itself, 0 and "" otherwise.
 	PauseAssetID uint32 `json:"pause_asset_id,omitempty"`
 	PauseReason  string `json:"pause_reason,omitempty"`
+	// RuleID is the rule's public ID; Name is its label after the event,
+	// empty when it has none.
+	RuleID string `json:"rule_id,omitempty"`
+	Name   string `json:"name,omitempty"`
+}
+
+// ActivityDepositDestinationDetails is a default deposit destination change,
+// recorded once the chain confirms it. PreviousDestination is unspecified
+// when no destination was recorded before: read it as unknown, not as an
+// error, and say only which destination was set.
+type ActivityDepositDestinationDetails struct {
+	PreviousDestination authv1.ActivityDepositDestination `json:"previous_destination,omitempty"`
+	Destination         authv1.ActivityDepositDestination `json:"destination,omitempty"`
+	// Chain is the transaction that confirmed the change.
+	Chain *ActivityChainConfirmation `json:"chain,omitempty"`
 }
 
 // ActivityBridgeDepositsDetails is what a bridge deposit pause event

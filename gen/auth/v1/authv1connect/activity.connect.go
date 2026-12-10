@@ -43,9 +43,9 @@ type AccountActivityServiceClient interface {
 	// List the security and activity events of the caller's main account and
 	// all its sub-accounts in one feed, newest first: sign-ins, API key, MFA,
 	// policy, member, invite and saved-destination changes, and guard signer,
-	// whitelist, auto-withdraw rule and bridge deposit pause changes. Only the
-	// main account's own session, or an API key with READ_ACCOUNT_ACTIVITY, may
-	// call it. A key scoped to a sub-account reads only that sub-account's
+	// whitelist, auto-withdraw rule, bridge deposit pause and default deposit
+	// destination changes. Only the main account's own session, or an API key
+	// with READ_ACCOUNT_ACTIVITY, may call it. A key scoped to a sub-account reads only that sub-account's
 	// events.
 	ListAccountActivity(context.Context, *connect.Request[v1.ListAccountActivityRequest]) (*connect.Response[v1.ListAccountActivityResponse], error)
 }
@@ -85,9 +85,9 @@ type AccountActivityServiceHandler interface {
 	// List the security and activity events of the caller's main account and
 	// all its sub-accounts in one feed, newest first: sign-ins, API key, MFA,
 	// policy, member, invite and saved-destination changes, and guard signer,
-	// whitelist, auto-withdraw rule and bridge deposit pause changes. Only the
-	// main account's own session, or an API key with READ_ACCOUNT_ACTIVITY, may
-	// call it. A key scoped to a sub-account reads only that sub-account's
+	// whitelist, auto-withdraw rule, bridge deposit pause and default deposit
+	// destination changes. Only the main account's own session, or an API key
+	// with READ_ACCOUNT_ACTIVITY, may call it. A key scoped to a sub-account reads only that sub-account's
 	// events.
 	ListAccountActivity(context.Context, *connect.Request[v1.ListAccountActivityRequest]) (*connect.Response[v1.ListAccountActivityResponse], error)
 }

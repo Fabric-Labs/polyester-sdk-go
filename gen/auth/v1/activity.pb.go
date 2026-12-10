@@ -248,10 +248,10 @@ const file_auth_v1_activity_proto_rawDesc = "" +
 	" list_account_activity.time_range\x12!end_time must be after start_time\x1aO!has(this.start_time) || !has(this.end_time) || this.end_time > this.start_time\"\x7f\n" +
 	"\x1bListAccountActivityResponse\x12.\n" +
 	"\x06events\x18\x01 \x03(\v2\x16.auth.v1.ActivityEventR\x06events\x120\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken2\x8c\x05\n" +
-	"\x16AccountActivityService\x12\xe4\x04\n" +
-	"\x13ListAccountActivity\x12#.auth.v1.ListAccountActivityRequest\x1a$.auth.v1.ListAccountActivityResponse\"\x81\x04\xbaG\xde\x03\n" +
-	"\fAuth Service\x12\x15List Account Activity\x1a\xb6\x03List the security and activity events of the caller's main account and all its sub-accounts in one feed, newest first: sign-ins, API key, MFA, policy, member, invite and saved-destination changes, and guard signer, whitelist, auto-withdraw rule and bridge deposit pause changes. Only the main account's own session, or an API key with READ_ACCOUNT_ACTIVITY, may call it. A key scoped to a sub-account reads only that sub-account's events.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/auth/activity\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
+	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken2\xa9\x05\n" +
+	"\x16AccountActivityService\x12\x81\x05\n" +
+	"\x13ListAccountActivity\x12#.auth.v1.ListAccountActivityRequest\x1a$.auth.v1.ListAccountActivityResponse\"\x9e\x04\xbaG\xfb\x03\n" +
+	"\fAuth Service\x12\x15List Account Activity\x1a\xd3\x03List the security and activity events of the caller's main account and all its sub-accounts in one feed, newest first: sign-ins, API key, MFA, policy, member, invite and saved-destination changes, and guard signer, whitelist, auto-withdraw rule, bridge deposit pause and default deposit destination changes. Only the main account's own session, or an API key with READ_ACCOUNT_ACTIVITY, may call it. A key scoped to a sub-account reads only that sub-account's events.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/auth/activity\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
 
 var (
 	file_auth_v1_activity_proto_rawDescOnce sync.Once

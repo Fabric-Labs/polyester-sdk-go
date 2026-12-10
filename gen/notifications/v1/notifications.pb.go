@@ -10,8 +10,10 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	v12 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
+	v14 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	v13 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
+	v15 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
+	v13 "github.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1"
 	v11 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1"
 	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -127,21 +129,34 @@ const (
 	// could not cover the amount, and nothing was paid. Category
 	// AUTO_WITHDRAW; detail auto_withdraw.
 	NotificationType_AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE NotificationType = 9
+	// A bot's orders keep being refused or not sent. Category BOTS; detail
+	// bot. A bot gets at most one a day, the first once several orders in a
+	// row were refused or not sent, or one that no retry can fix was.
+	NotificationType_BOT_ORDERS_REFUSED NotificationType = 10
+	// A bot that was told its orders kept being refused placed an order the
+	// exchange accepted again. Category BOTS; detail bot.
+	NotificationType_BOT_ORDERS_RESUMED NotificationType = 11
+	// A bot paused. Category BOTS; detail bot. A pause after an environment
+	// reset is not notified: the reset is announced apart.
+	NotificationType_BOT_PAUSED NotificationType = 12
 )
 
 // Enum value maps for NotificationType.
 var (
 	NotificationType_name = map[int32]string{
-		0: "TYPE_UNSPECIFIED",
-		1: "PRICE_ALERT",
-		2: "TELEGRAM_APPROVAL",
-		3: "BROKER_ALLOWLIST_CHANGE",
-		4: "TELEGRAM_LINKED",
-		5: "ADMIN_KEY_ACTION",
-		6: "AUTO_WITHDRAW_PAYOUT_SENT",
-		7: "AUTO_WITHDRAW_PAYOUT_FAILED",
-		8: "AUTO_WITHDRAW_RULE_PAUSED",
-		9: "AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE",
+		0:  "TYPE_UNSPECIFIED",
+		1:  "PRICE_ALERT",
+		2:  "TELEGRAM_APPROVAL",
+		3:  "BROKER_ALLOWLIST_CHANGE",
+		4:  "TELEGRAM_LINKED",
+		5:  "ADMIN_KEY_ACTION",
+		6:  "AUTO_WITHDRAW_PAYOUT_SENT",
+		7:  "AUTO_WITHDRAW_PAYOUT_FAILED",
+		8:  "AUTO_WITHDRAW_RULE_PAUSED",
+		9:  "AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE",
+		10: "BOT_ORDERS_REFUSED",
+		11: "BOT_ORDERS_RESUMED",
+		12: "BOT_PAUSED",
 	}
 	NotificationType_value = map[string]int32{
 		"TYPE_UNSPECIFIED":                                  0,
@@ -154,6 +169,9 @@ var (
 		"AUTO_WITHDRAW_PAYOUT_FAILED":                       7,
 		"AUTO_WITHDRAW_RULE_PAUSED":                         8,
 		"AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE": 9,
+		"BOT_ORDERS_REFUSED":                                10,
+		"BOT_ORDERS_RESUMED":                                11,
+		"BOT_PAUSED":                                        12,
 	}
 )
 
@@ -198,6 +216,8 @@ const (
 	// Auto-withdraw payouts and rules of the account, its sub-accounts and the
 	// QuickSwap broker vaults the caller manages payouts of.
 	NotificationCategory_AUTO_WITHDRAW NotificationCategory = 3
+	// The caller's trading bots.
+	NotificationCategory_BOTS NotificationCategory = 4
 )
 
 // Enum value maps for NotificationCategory.
@@ -207,12 +227,14 @@ var (
 		1: "ALERTS",
 		2: "SECURITY",
 		3: "AUTO_WITHDRAW",
+		4: "BOTS",
 	}
 	NotificationCategory_value = map[string]int32{
 		"CATEGORY_UNSPECIFIED": 0,
 		"ALERTS":               1,
 		"SECURITY":             2,
 		"AUTO_WITHDRAW":        3,
+		"BOTS":                 4,
 	}
 )
 
@@ -859,6 +881,7 @@ type Notification struct {
 	//	*Notification_TelegramLink
 	//	*Notification_AdminKeyAction
 	//	*Notification_AutoWithdraw
+	//	*Notification_Bot
 	Detail        isNotification_Detail `protobuf_oneof:"detail"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1004,6 +1027,15 @@ func (x *Notification) GetAutoWithdraw() *AutoWithdrawNotice {
 	return nil
 }
 
+func (x *Notification) GetBot() *BotNotice {
+	if x != nil {
+		if x, ok := x.Detail.(*Notification_Bot); ok {
+			return x.Bot
+		}
+	}
+	return nil
+}
+
 type isNotification_Detail interface {
 	isNotification_Detail()
 }
@@ -1038,6 +1070,11 @@ type Notification_AutoWithdraw struct {
 	AutoWithdraw *AutoWithdrawNotice `protobuf:"bytes,15,opt,name=auto_withdraw,json=autoWithdraw,proto3,oneof"`
 }
 
+type Notification_Bot struct {
+	// The bot it is about.
+	Bot *BotNotice `protobuf:"bytes,16,opt,name=bot,proto3,oneof"`
+}
+
 func (*Notification_PriceAlert) isNotification_Detail() {}
 
 func (*Notification_TelegramApproval) isNotification_Detail() {}
@@ -1049,6 +1086,8 @@ func (*Notification_TelegramLink) isNotification_Detail() {}
 func (*Notification_AdminKeyAction) isNotification_Detail() {}
 
 func (*Notification_AutoWithdraw) isNotification_Detail() {}
+
+func (*Notification_Bot) isNotification_Detail() {}
 
 // PriceAlertNotice is a price alert that fired, as it was when it fired.
 type PriceAlertNotice struct {
@@ -2033,6 +2072,231 @@ func (*AdminKeyActionNotice_ApiKeyChanges) isAdminKeyActionNotice_Changes() {}
 
 func (*AdminKeyActionNotice_PolicyChanges) isAdminKeyActionNotice_Changes() {}
 
+// BotNotice is what happened to one of the caller's trading bots, as it was
+// when the notification was created. It carries typed values only: codes,
+// reasons, times, counts and markets, never words a bot or service wrote. Read the bot with strategies.v1.StrategiesService.GetBot for
+// where it stands now, the latest refusal's message included.
+type BotNotice struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public bot ID.
+	BotId uint64 `protobuf:"fixed64,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	// The name the caller gave the bot, when the notification was created: 1
+	// to 64 characters. It is the owner's own label from the bot's record,
+	// shown only in the owner's notification center, as the bot's page shows
+	// it.
+	BotName string `protobuf:"bytes,2,opt,name=bot_name,json=botName,proto3" json:"bot_name,omitempty"`
+	// Public ID of the bot's own subaccount.
+	SubaccountId uint64 `protobuf:"fixed64,3,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
+	// BOT_ORDERS_REFUSED: the bot's orders refused or not sent so far.
+	// BOT_ORDERS_RESUMED: those the accepted order ended, the last of them
+	// included. Not set for BOT_PAUSED.
+	Refusals *BotNoticeRefusals `protobuf:"bytes,4,opt,name=refusals,proto3" json:"refusals,omitempty"`
+	// BOT_ORDERS_REFUSED only: true when an earlier notification already
+	// reported these refusals, and they still continue a day or more later.
+	Continuing bool `protobuf:"varint,5,opt,name=continuing,proto3" json:"continuing,omitempty"`
+	// BOT_ORDERS_RESUMED only: when the exchange accepted the bot's order.
+	ResumedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=resumed_at,json=resumedAt,proto3" json:"resumed_at,omitempty"`
+	// BOT_PAUSED only: why the bot paused, as Bot.pause_reason read then.
+	PauseReason v13.Bot_PauseReason `protobuf:"varint,7,opt,name=pause_reason,json=pauseReason,proto3,enum=strategies.v1.Bot_PauseReason" json:"pause_reason,omitempty"`
+	// BOT_PAUSED only: when the bot paused.
+	PausedAt      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=paused_at,json=pausedAt,proto3" json:"paused_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotNotice) Reset() {
+	*x = BotNotice{}
+	mi := &file_notifications_v1_notifications_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotNotice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotNotice) ProtoMessage() {}
+
+func (x *BotNotice) ProtoReflect() protoreflect.Message {
+	mi := &file_notifications_v1_notifications_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotNotice.ProtoReflect.Descriptor instead.
+func (*BotNotice) Descriptor() ([]byte, []int) {
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *BotNotice) GetBotId() uint64 {
+	if x != nil {
+		return x.BotId
+	}
+	return 0
+}
+
+func (x *BotNotice) GetBotName() string {
+	if x != nil {
+		return x.BotName
+	}
+	return ""
+}
+
+func (x *BotNotice) GetSubaccountId() uint64 {
+	if x != nil {
+		return x.SubaccountId
+	}
+	return 0
+}
+
+func (x *BotNotice) GetRefusals() *BotNoticeRefusals {
+	if x != nil {
+		return x.Refusals
+	}
+	return nil
+}
+
+func (x *BotNotice) GetContinuing() bool {
+	if x != nil {
+		return x.Continuing
+	}
+	return false
+}
+
+func (x *BotNotice) GetResumedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ResumedAt
+	}
+	return nil
+}
+
+func (x *BotNotice) GetPauseReason() v13.Bot_PauseReason {
+	if x != nil {
+		return x.PauseReason
+	}
+	return v13.Bot_PauseReason(0)
+}
+
+func (x *BotNotice) GetPausedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PausedAt
+	}
+	return nil
+}
+
+// BotNoticeRefusals is a run of a bot's orders refused or not sent, as
+// Bot.attention reported it.
+type BotNoticeRefusals struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// How many of the bot's orders were refused or not sent since the first of
+	// them: at least 1.
+	RefusedOrders uint32 `protobuf:"varint,1,opt,name=refused_orders,json=refusedOrders,proto3" json:"refused_orders,omitempty"`
+	// When the first of them was refused or not sent.
+	Since *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
+	// What refused the latest, as Bot.attention.latest.code: a refusal this
+	// version doesn't name is REFUSAL_CODE_UNSPECIFIED.
+	LatestCode v13.BotRefusalCode `protobuf:"varint,3,opt,name=latest_code,json=latestCode,proto3,enum=strategies.v1.BotRefusalCode" json:"latest_code,omitempty"`
+	// The exchange's error code, set exactly when latest_code is
+	// EXCHANGE_REFUSED, as Bot.attention.latest.exchange_code: it keeps the
+	// exchange's number even when this version doesn't name it.
+	LatestExchangeCode v14.ErrorCode `protobuf:"varint,4,opt,name=latest_exchange_code,json=latestExchangeCode,proto3,enum=orders.v1.ErrorCode" json:"latest_exchange_code,omitempty"`
+	// Numeric spot market identifier of the latest's market.
+	LatestSymbolId uint32 `protobuf:"varint,5,opt,name=latest_symbol_id,json=latestSymbolId,proto3" json:"latest_symbol_id,omitempty"`
+	// Its market symbol, for example BTC-USDT, at most 64 characters, as the
+	// exchange's market catalog named latest_symbol_id when the notification
+	// was created.
+	LatestSymbol string `protobuf:"bytes,6,opt,name=latest_symbol,json=latestSymbol,proto3" json:"latest_symbol,omitempty"`
+	// When the latest was refused or not sent.
+	LatestAt      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotNoticeRefusals) Reset() {
+	*x = BotNoticeRefusals{}
+	mi := &file_notifications_v1_notifications_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotNoticeRefusals) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotNoticeRefusals) ProtoMessage() {}
+
+func (x *BotNoticeRefusals) ProtoReflect() protoreflect.Message {
+	mi := &file_notifications_v1_notifications_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotNoticeRefusals.ProtoReflect.Descriptor instead.
+func (*BotNoticeRefusals) Descriptor() ([]byte, []int) {
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *BotNoticeRefusals) GetRefusedOrders() uint32 {
+	if x != nil {
+		return x.RefusedOrders
+	}
+	return 0
+}
+
+func (x *BotNoticeRefusals) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *BotNoticeRefusals) GetLatestCode() v13.BotRefusalCode {
+	if x != nil {
+		return x.LatestCode
+	}
+	return v13.BotRefusalCode(0)
+}
+
+func (x *BotNoticeRefusals) GetLatestExchangeCode() v14.ErrorCode {
+	if x != nil {
+		return x.LatestExchangeCode
+	}
+	return v14.ErrorCode(0)
+}
+
+func (x *BotNoticeRefusals) GetLatestSymbolId() uint32 {
+	if x != nil {
+		return x.LatestSymbolId
+	}
+	return 0
+}
+
+func (x *BotNoticeRefusals) GetLatestSymbol() string {
+	if x != nil {
+		return x.LatestSymbol
+	}
+	return ""
+}
+
+func (x *BotNoticeRefusals) GetLatestAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LatestAt
+	}
+	return nil
+}
+
 // ListNotificationsRequest lists the caller's notifications.
 type ListNotificationsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2061,7 +2325,7 @@ type ListNotificationsRequest struct {
 
 func (x *ListNotificationsRequest) Reset() {
 	*x = ListNotificationsRequest{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[11]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2073,7 +2337,7 @@ func (x *ListNotificationsRequest) String() string {
 func (*ListNotificationsRequest) ProtoMessage() {}
 
 func (x *ListNotificationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[11]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2086,7 +2350,7 @@ func (x *ListNotificationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNotificationsRequest.ProtoReflect.Descriptor instead.
 func (*ListNotificationsRequest) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{11}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListNotificationsRequest) GetCategories() []NotificationCategory {
@@ -2144,7 +2408,7 @@ type ListNotificationsResponse struct {
 
 func (x *ListNotificationsResponse) Reset() {
 	*x = ListNotificationsResponse{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[12]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2156,7 +2420,7 @@ func (x *ListNotificationsResponse) String() string {
 func (*ListNotificationsResponse) ProtoMessage() {}
 
 func (x *ListNotificationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[12]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2169,7 +2433,7 @@ func (x *ListNotificationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNotificationsResponse.ProtoReflect.Descriptor instead.
 func (*ListNotificationsResponse) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{12}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListNotificationsResponse) GetNotifications() []*Notification {
@@ -2197,7 +2461,7 @@ type GetNotificationRequest struct {
 
 func (x *GetNotificationRequest) Reset() {
 	*x = GetNotificationRequest{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[13]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2209,7 +2473,7 @@ func (x *GetNotificationRequest) String() string {
 func (*GetNotificationRequest) ProtoMessage() {}
 
 func (x *GetNotificationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[13]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2222,7 +2486,7 @@ func (x *GetNotificationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNotificationRequest.ProtoReflect.Descriptor instead.
 func (*GetNotificationRequest) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{13}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetNotificationRequest) GetNotificationId() uint64 {
@@ -2243,7 +2507,7 @@ type GetNotificationResponse struct {
 
 func (x *GetNotificationResponse) Reset() {
 	*x = GetNotificationResponse{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[14]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2255,7 +2519,7 @@ func (x *GetNotificationResponse) String() string {
 func (*GetNotificationResponse) ProtoMessage() {}
 
 func (x *GetNotificationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[14]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2268,7 +2532,7 @@ func (x *GetNotificationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNotificationResponse.ProtoReflect.Descriptor instead.
 func (*GetNotificationResponse) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{14}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetNotificationResponse) GetNotification() *Notification {
@@ -2287,7 +2551,7 @@ type GetNotificationCountsRequest struct {
 
 func (x *GetNotificationCountsRequest) Reset() {
 	*x = GetNotificationCountsRequest{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[15]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2299,7 +2563,7 @@ func (x *GetNotificationCountsRequest) String() string {
 func (*GetNotificationCountsRequest) ProtoMessage() {}
 
 func (x *GetNotificationCountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[15]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2312,7 +2576,7 @@ func (x *GetNotificationCountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNotificationCountsRequest.ProtoReflect.Descriptor instead.
 func (*GetNotificationCountsRequest) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{15}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{17}
 }
 
 // TypeCount counts the caller's notifications of one type.
@@ -2332,7 +2596,7 @@ type TypeCount struct {
 
 func (x *TypeCount) Reset() {
 	*x = TypeCount{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[16]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2344,7 +2608,7 @@ func (x *TypeCount) String() string {
 func (*TypeCount) ProtoMessage() {}
 
 func (x *TypeCount) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[16]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2357,7 +2621,7 @@ func (x *TypeCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeCount.ProtoReflect.Descriptor instead.
 func (*TypeCount) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{16}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *TypeCount) GetType() NotificationType {
@@ -2405,7 +2669,7 @@ type GetNotificationCountsResponse struct {
 
 func (x *GetNotificationCountsResponse) Reset() {
 	*x = GetNotificationCountsResponse{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[17]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2417,7 +2681,7 @@ func (x *GetNotificationCountsResponse) String() string {
 func (*GetNotificationCountsResponse) ProtoMessage() {}
 
 func (x *GetNotificationCountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[17]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2430,7 +2694,7 @@ func (x *GetNotificationCountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNotificationCountsResponse.ProtoReflect.Descriptor instead.
 func (*GetNotificationCountsResponse) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{17}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetNotificationCountsResponse) GetTotal() uint64 {
@@ -2465,7 +2729,7 @@ type MarkNotificationsReadRequest struct {
 
 func (x *MarkNotificationsReadRequest) Reset() {
 	*x = MarkNotificationsReadRequest{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[18]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2477,7 +2741,7 @@ func (x *MarkNotificationsReadRequest) String() string {
 func (*MarkNotificationsReadRequest) ProtoMessage() {}
 
 func (x *MarkNotificationsReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[18]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2490,7 +2754,7 @@ func (x *MarkNotificationsReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkNotificationsReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkNotificationsReadRequest) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{18}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MarkNotificationsReadRequest) GetNotificationIds() []uint64 {
@@ -2512,7 +2776,7 @@ type MarkNotificationsReadResponse struct {
 
 func (x *MarkNotificationsReadResponse) Reset() {
 	*x = MarkNotificationsReadResponse{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[19]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2524,7 +2788,7 @@ func (x *MarkNotificationsReadResponse) String() string {
 func (*MarkNotificationsReadResponse) ProtoMessage() {}
 
 func (x *MarkNotificationsReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[19]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2537,7 +2801,7 @@ func (x *MarkNotificationsReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkNotificationsReadResponse.ProtoReflect.Descriptor instead.
 func (*MarkNotificationsReadResponse) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{19}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MarkNotificationsReadResponse) GetChanged() uint32 {
@@ -2558,7 +2822,7 @@ type MarkNotificationsUnreadRequest struct {
 
 func (x *MarkNotificationsUnreadRequest) Reset() {
 	*x = MarkNotificationsUnreadRequest{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[20]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2570,7 +2834,7 @@ func (x *MarkNotificationsUnreadRequest) String() string {
 func (*MarkNotificationsUnreadRequest) ProtoMessage() {}
 
 func (x *MarkNotificationsUnreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[20]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2583,7 +2847,7 @@ func (x *MarkNotificationsUnreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkNotificationsUnreadRequest.ProtoReflect.Descriptor instead.
 func (*MarkNotificationsUnreadRequest) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{20}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *MarkNotificationsUnreadRequest) GetNotificationIds() []uint64 {
@@ -2606,7 +2870,7 @@ type MarkNotificationsUnreadResponse struct {
 
 func (x *MarkNotificationsUnreadResponse) Reset() {
 	*x = MarkNotificationsUnreadResponse{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[21]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2618,7 +2882,7 @@ func (x *MarkNotificationsUnreadResponse) String() string {
 func (*MarkNotificationsUnreadResponse) ProtoMessage() {}
 
 func (x *MarkNotificationsUnreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[21]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2631,7 +2895,7 @@ func (x *MarkNotificationsUnreadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkNotificationsUnreadResponse.ProtoReflect.Descriptor instead.
 func (*MarkNotificationsUnreadResponse) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{21}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *MarkNotificationsUnreadResponse) GetChanged() uint32 {
@@ -2657,7 +2921,7 @@ type MarkAllNotificationsReadRequest struct {
 
 func (x *MarkAllNotificationsReadRequest) Reset() {
 	*x = MarkAllNotificationsReadRequest{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[22]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2669,7 +2933,7 @@ func (x *MarkAllNotificationsReadRequest) String() string {
 func (*MarkAllNotificationsReadRequest) ProtoMessage() {}
 
 func (x *MarkAllNotificationsReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[22]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2682,7 +2946,7 @@ func (x *MarkAllNotificationsReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkAllNotificationsReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkAllNotificationsReadRequest) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{22}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *MarkAllNotificationsReadRequest) GetCategories() []NotificationCategory {
@@ -2711,7 +2975,7 @@ type MarkAllNotificationsReadResponse struct {
 
 func (x *MarkAllNotificationsReadResponse) Reset() {
 	*x = MarkAllNotificationsReadResponse{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[23]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2723,7 +2987,7 @@ func (x *MarkAllNotificationsReadResponse) String() string {
 func (*MarkAllNotificationsReadResponse) ProtoMessage() {}
 
 func (x *MarkAllNotificationsReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[23]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2736,7 +3000,7 @@ func (x *MarkAllNotificationsReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkAllNotificationsReadResponse.ProtoReflect.Descriptor instead.
 func (*MarkAllNotificationsReadResponse) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{23}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *MarkAllNotificationsReadResponse) GetChanged() uint64 {
@@ -2749,8 +3013,8 @@ func (x *MarkAllNotificationsReadResponse) GetChanged() uint64 {
 // AutoWithdrawNotice is one auto-withdraw payout outcome or rule pause, as
 // the auto-withdraw records show it. The notification's type says which.
 // Read the rule with chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule
-// for the account it belongs to (subaccount_id, or the main account) and its
-// runs with ListAutoWithdrawRuns; for a QuickSwap broker vault, read the run
+// (rule_id) and its runs with ListAutoWithdrawRuns (subaccount_id, or the
+// main account, and rule_id); for a QuickSwap broker vault, read the run
 // with swap.quickswap.v1.QuickSwapBrokerService.GetPayout (broker and run_id)
 // and the rule with ListVaultPayoutRules.
 type AutoWithdrawNotice struct {
@@ -2784,7 +3048,7 @@ type AutoWithdrawNotice struct {
 	// AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE, the fixed amount the
 	// destination was to receive; the network fee comes on top of it. Unset for
 	// AUTO_WITHDRAW_RULE_PAUSED.
-	AmountE18 *v13.U128 `protobuf:"bytes,8,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
+	AmountE18 *v15.U128 `protobuf:"bytes,8,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
 	// External destination chain identifier of the payout; 0 for a pause no
 	// payout caused.
 	DestinationChainId uint64 `protobuf:"varint,9,opt,name=destination_chain_id,json=destinationChainId,proto3" json:"destination_chain_id,omitempty"`
@@ -2805,9 +3069,7 @@ type AutoWithdrawNotice struct {
 	// withdrawal_refused, withdrawal_released or withdrawal_failed; for
 	// AUTO_WITHDRAW_RULE_PAUSED, the pause's reason
 	// (chain.withdraw.v1.AutoWithdrawPause.reason): destination_not_whitelisted,
-	// destination_invalid, authority_revoked, or reauthorization_required when
-	// the rule's signed authorization expired and a person who may manage the
-	// rule must sign it again with a fresh step-up; empty otherwise.
+	// destination_invalid or authority_revoked; empty otherwise.
 	Reason string `protobuf:"bytes,13,opt,name=reason,proto3" json:"reason,omitempty"`
 	// When it happened: when the payout completed, failed or was skipped, or
 	// when the rule paused.
@@ -2818,7 +3080,7 @@ type AutoWithdrawNotice struct {
 
 func (x *AutoWithdrawNotice) Reset() {
 	*x = AutoWithdrawNotice{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[24]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2830,7 +3092,7 @@ func (x *AutoWithdrawNotice) String() string {
 func (*AutoWithdrawNotice) ProtoMessage() {}
 
 func (x *AutoWithdrawNotice) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[24]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2843,7 +3105,7 @@ func (x *AutoWithdrawNotice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutoWithdrawNotice.ProtoReflect.Descriptor instead.
 func (*AutoWithdrawNotice) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{24}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *AutoWithdrawNotice) GetAccountId() uint64 {
@@ -2895,7 +3157,7 @@ func (x *AutoWithdrawNotice) GetAssetId() uint32 {
 	return 0
 }
 
-func (x *AutoWithdrawNotice) GetAmountE18() *v13.U128 {
+func (x *AutoWithdrawNotice) GetAmountE18() *v15.U128 {
 	if x != nil {
 		return x.AmountE18
 	}
@@ -2968,7 +3230,7 @@ type TelegramLinkNotice struct {
 
 func (x *TelegramLinkNotice) Reset() {
 	*x = TelegramLinkNotice{}
-	mi := &file_notifications_v1_notifications_proto_msgTypes[25]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2980,7 +3242,7 @@ func (x *TelegramLinkNotice) String() string {
 func (*TelegramLinkNotice) ProtoMessage() {}
 
 func (x *TelegramLinkNotice) ProtoReflect() protoreflect.Message {
-	mi := &file_notifications_v1_notifications_proto_msgTypes[25]
+	mi := &file_notifications_v1_notifications_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2993,7 +3255,7 @@ func (x *TelegramLinkNotice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TelegramLinkNotice.ProtoReflect.Descriptor instead.
 func (*TelegramLinkNotice) Descriptor() ([]byte, []int) {
-	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{25}
+	return file_notifications_v1_notifications_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *TelegramLinkNotice) GetLinkedAt() *timestamppb.Timestamp {
@@ -3042,9 +3304,9 @@ var File_notifications_v1_notifications_proto protoreflect.FileDescriptor
 
 const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\n" +
-	"$notifications/v1/notifications.proto\x12\x10notifications.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x19auth/v1/subaccounts.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\x1a(swap/quickswap/v1/quickswap_broker.proto\">\n" +
+	"$notifications/v1/notifications.proto\x12\x10notifications.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x19auth/v1/subaccounts.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\x1a\x1estrategies/v1/strategies.proto\x1a(swap/quickswap/v1/quickswap_broker.proto\">\n" +
 	"\vErrorDetail\x12/\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x1b.notifications.v1.ErrorCodeR\x04code\"\xc1\x06\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x1b.notifications.v1.ErrorCodeR\x04code\"\xf2\x06\n" +
 	"\fNotification\x12-\n" +
 	"\x0fnotification_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x15R\x0enotificationId\x126\n" +
 	"\x04type\x18\x02 \x01(\x0e2\".notifications.v1.NotificationTypeR\x04type\x12B\n" +
@@ -3061,7 +3323,8 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x10broker_allowlist\x18\f \x01(\v2'.notifications.v1.BrokerAllowlistNoticeH\x00R\x0fbrokerAllowlist\x12K\n" +
 	"\rtelegram_link\x18\r \x01(\v2$.notifications.v1.TelegramLinkNoticeH\x00R\ftelegramLink\x12R\n" +
 	"\x10admin_key_action\x18\x0e \x01(\v2&.notifications.v1.AdminKeyActionNoticeH\x00R\x0eadminKeyAction\x12K\n" +
-	"\rauto_withdraw\x18\x0f \x01(\v2$.notifications.v1.AutoWithdrawNoticeH\x00R\fautoWithdrawB\b\n" +
+	"\rauto_withdraw\x18\x0f \x01(\v2$.notifications.v1.AutoWithdrawNoticeH\x00R\fautoWithdraw\x12/\n" +
+	"\x03bot\x18\x10 \x01(\v2\x1b.notifications.v1.BotNoticeH\x00R\x03botB\b\n" +
 	"\x06detail\"\xdd\x02\n" +
 	"\x10PriceAlertNotice\x12\x1f\n" +
 	"\balert_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x14R\aalertId\x12\x1b\n" +
@@ -3149,7 +3412,28 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0epolicy_changes\x18\x0e \x01(\v2\x1e.auth.v1.ActivityPolicyDetailsH\x00R\rpolicyChanges\x12>\n" +
 	"\x1cip_allowlist_added_not_shown\x18\x0f \x01(\rR\x18ipAllowlistAddedNotShown\x12B\n" +
 	"\x1eip_allowlist_removed_not_shown\x18\x10 \x01(\rR\x1aipAllowlistRemovedNotShownB\t\n" +
-	"\achanges\"\xf7\x02\n" +
+	"\achanges\"\xb7\x03\n" +
+	"\tBotNotice\x12)\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12$\n" +
+	"\bbot_name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\abotName\x127\n" +
+	"\rsubaccount_id\x18\x03 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12?\n" +
+	"\brefusals\x18\x04 \x01(\v2#.notifications.v1.BotNoticeRefusalsR\brefusals\x12\x1e\n" +
+	"\n" +
+	"continuing\x18\x05 \x01(\bR\n" +
+	"continuing\x129\n" +
+	"\n" +
+	"resumed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tresumedAt\x12K\n" +
+	"\fpause_reason\x18\a \x01(\x0e2\x1e.strategies.v1.Bot.PauseReasonB\b\xbaH\x05\x82\x01\x02\x10\x01R\vpauseReason\x127\n" +
+	"\tpaused_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bpausedAt\"\x8f\x03\n" +
+	"\x11BotNoticeRefusals\x12%\n" +
+	"\x0erefused_orders\x18\x01 \x01(\rR\rrefusedOrders\x120\n" +
+	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12H\n" +
+	"\vlatest_code\x18\x03 \x01(\x0e2\x1d.strategies.v1.BotRefusalCodeB\b\xbaH\x05\x82\x01\x02\x10\x01R\n" +
+	"latestCode\x12F\n" +
+	"\x14latest_exchange_code\x18\x04 \x01(\x0e2\x14.orders.v1.ErrorCodeR\x12latestExchangeCode\x12(\n" +
+	"\x10latest_symbol_id\x18\x05 \x01(\rR\x0elatestSymbolId\x12,\n" +
+	"\rlatest_symbol\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x18@R\flatestSymbol\x127\n" +
+	"\tlatest_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\blatestAt\"\xf7\x02\n" +
 	"\x18ListNotificationsRequest\x12[\n" +
 	"\n" +
 	"categories\x18\x01 \x03(\x0e2&.notifications.v1.NotificationCategoryB\x13\xbaH\x10\x92\x01\r\x10\b\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\n" +
@@ -3224,7 +3508,7 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16NOTIFICATION_NOT_FOUND\x10\x01\x12\x17\n" +
-	"\x13SERVICE_UNAVAILABLE\x10\x02*\xae\x02\n" +
+	"\x13SERVICE_UNAVAILABLE\x10\x02*\xee\x02\n" +
 	"\x10NotificationType\x12\x14\n" +
 	"\x10TYPE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vPRICE_ALERT\x10\x01\x12\x15\n" +
@@ -3235,13 +3519,19 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x19AUTO_WITHDRAW_PAYOUT_SENT\x10\x06\x12\x1f\n" +
 	"\x1bAUTO_WITHDRAW_PAYOUT_FAILED\x10\a\x12\x1d\n" +
 	"\x19AUTO_WITHDRAW_RULE_PAUSED\x10\b\x125\n" +
-	"1AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE\x10\t*]\n" +
+	"1AUTO_WITHDRAW_PAYOUT_SKIPPED_INSUFFICIENT_BALANCE\x10\t\x12\x16\n" +
+	"\x12BOT_ORDERS_REFUSED\x10\n" +
+	"\x12\x16\n" +
+	"\x12BOT_ORDERS_RESUMED\x10\v\x12\x0e\n" +
+	"\n" +
+	"BOT_PAUSED\x10\f*g\n" +
 	"\x14NotificationCategory\x12\x18\n" +
 	"\x14CATEGORY_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
 	"\x06ALERTS\x10\x01\x12\f\n" +
 	"\bSECURITY\x10\x02\x12\x11\n" +
-	"\rAUTO_WITHDRAW\x10\x03*=\n" +
+	"\rAUTO_WITHDRAW\x10\x03\x12\b\n" +
+	"\x04BOTS\x10\x04*=\n" +
 	"\tReadState\x12\x1a\n" +
 	"\x16READ_STATE_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
@@ -3328,7 +3618,7 @@ func file_notifications_v1_notifications_proto_rawDescGZIP() []byte {
 }
 
 var file_notifications_v1_notifications_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_notifications_v1_notifications_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_notifications_v1_notifications_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_notifications_v1_notifications_proto_goTypes = []any{
 	(ErrorCode)(0),                           // 0: notifications.v1.ErrorCode
 	(NotificationType)(0),                    // 1: notifications.v1.NotificationType
@@ -3352,96 +3642,110 @@ var file_notifications_v1_notifications_proto_goTypes = []any{
 	(*BrokerAllowlistNotice)(nil),            // 19: notifications.v1.BrokerAllowlistNotice
 	(*BrokerAllowlistChangeState)(nil),       // 20: notifications.v1.BrokerAllowlistChangeState
 	(*AdminKeyActionNotice)(nil),             // 21: notifications.v1.AdminKeyActionNotice
-	(*ListNotificationsRequest)(nil),         // 22: notifications.v1.ListNotificationsRequest
-	(*ListNotificationsResponse)(nil),        // 23: notifications.v1.ListNotificationsResponse
-	(*GetNotificationRequest)(nil),           // 24: notifications.v1.GetNotificationRequest
-	(*GetNotificationResponse)(nil),          // 25: notifications.v1.GetNotificationResponse
-	(*GetNotificationCountsRequest)(nil),     // 26: notifications.v1.GetNotificationCountsRequest
-	(*TypeCount)(nil),                        // 27: notifications.v1.TypeCount
-	(*GetNotificationCountsResponse)(nil),    // 28: notifications.v1.GetNotificationCountsResponse
-	(*MarkNotificationsReadRequest)(nil),     // 29: notifications.v1.MarkNotificationsReadRequest
-	(*MarkNotificationsReadResponse)(nil),    // 30: notifications.v1.MarkNotificationsReadResponse
-	(*MarkNotificationsUnreadRequest)(nil),   // 31: notifications.v1.MarkNotificationsUnreadRequest
-	(*MarkNotificationsUnreadResponse)(nil),  // 32: notifications.v1.MarkNotificationsUnreadResponse
-	(*MarkAllNotificationsReadRequest)(nil),  // 33: notifications.v1.MarkAllNotificationsReadRequest
-	(*MarkAllNotificationsReadResponse)(nil), // 34: notifications.v1.MarkAllNotificationsReadResponse
-	(*AutoWithdrawNotice)(nil),               // 35: notifications.v1.AutoWithdrawNotice
-	(*TelegramLinkNotice)(nil),               // 36: notifications.v1.TelegramLinkNotice
-	(*timestamppb.Timestamp)(nil),            // 37: google.protobuf.Timestamp
-	(v1.AlertDirection)(0),                   // 38: alerts.v1.AlertDirection
-	(v1.AlertPriceSource)(0),                 // 39: alerts.v1.AlertPriceSource
-	(v11.AllowlistChangeStatus)(0),           // 40: swap.quickswap.v1.AllowlistChangeStatus
-	(v11.AllowlistChangeFailure)(0),          // 41: swap.quickswap.v1.AllowlistChangeFailure
-	(*v12.ActivityApiKeyDetails)(nil),        // 42: auth.v1.ActivityApiKeyDetails
-	(*v12.ActivityPolicyDetails)(nil),        // 43: auth.v1.ActivityPolicyDetails
-	(*v13.U128)(nil),                         // 44: polyester.type.v1.U128
+	(*BotNotice)(nil),                        // 22: notifications.v1.BotNotice
+	(*BotNoticeRefusals)(nil),                // 23: notifications.v1.BotNoticeRefusals
+	(*ListNotificationsRequest)(nil),         // 24: notifications.v1.ListNotificationsRequest
+	(*ListNotificationsResponse)(nil),        // 25: notifications.v1.ListNotificationsResponse
+	(*GetNotificationRequest)(nil),           // 26: notifications.v1.GetNotificationRequest
+	(*GetNotificationResponse)(nil),          // 27: notifications.v1.GetNotificationResponse
+	(*GetNotificationCountsRequest)(nil),     // 28: notifications.v1.GetNotificationCountsRequest
+	(*TypeCount)(nil),                        // 29: notifications.v1.TypeCount
+	(*GetNotificationCountsResponse)(nil),    // 30: notifications.v1.GetNotificationCountsResponse
+	(*MarkNotificationsReadRequest)(nil),     // 31: notifications.v1.MarkNotificationsReadRequest
+	(*MarkNotificationsReadResponse)(nil),    // 32: notifications.v1.MarkNotificationsReadResponse
+	(*MarkNotificationsUnreadRequest)(nil),   // 33: notifications.v1.MarkNotificationsUnreadRequest
+	(*MarkNotificationsUnreadResponse)(nil),  // 34: notifications.v1.MarkNotificationsUnreadResponse
+	(*MarkAllNotificationsReadRequest)(nil),  // 35: notifications.v1.MarkAllNotificationsReadRequest
+	(*MarkAllNotificationsReadResponse)(nil), // 36: notifications.v1.MarkAllNotificationsReadResponse
+	(*AutoWithdrawNotice)(nil),               // 37: notifications.v1.AutoWithdrawNotice
+	(*TelegramLinkNotice)(nil),               // 38: notifications.v1.TelegramLinkNotice
+	(*timestamppb.Timestamp)(nil),            // 39: google.protobuf.Timestamp
+	(v1.AlertDirection)(0),                   // 40: alerts.v1.AlertDirection
+	(v1.AlertPriceSource)(0),                 // 41: alerts.v1.AlertPriceSource
+	(v11.AllowlistChangeStatus)(0),           // 42: swap.quickswap.v1.AllowlistChangeStatus
+	(v11.AllowlistChangeFailure)(0),          // 43: swap.quickswap.v1.AllowlistChangeFailure
+	(*v12.ActivityApiKeyDetails)(nil),        // 44: auth.v1.ActivityApiKeyDetails
+	(*v12.ActivityPolicyDetails)(nil),        // 45: auth.v1.ActivityPolicyDetails
+	(v13.Bot_PauseReason)(0),                 // 46: strategies.v1.Bot.PauseReason
+	(v13.BotRefusalCode)(0),                  // 47: strategies.v1.BotRefusalCode
+	(v14.ErrorCode)(0),                       // 48: orders.v1.ErrorCode
+	(*v15.U128)(nil),                         // 49: polyester.type.v1.U128
 }
 var file_notifications_v1_notifications_proto_depIdxs = []int32{
 	0,  // 0: notifications.v1.ErrorDetail.code:type_name -> notifications.v1.ErrorCode
 	1,  // 1: notifications.v1.Notification.type:type_name -> notifications.v1.NotificationType
 	2,  // 2: notifications.v1.Notification.category:type_name -> notifications.v1.NotificationCategory
-	37, // 3: notifications.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
-	37, // 4: notifications.v1.Notification.read_at:type_name -> google.protobuf.Timestamp
+	39, // 3: notifications.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
+	39, // 4: notifications.v1.Notification.read_at:type_name -> google.protobuf.Timestamp
 	13, // 5: notifications.v1.Notification.price_alert:type_name -> notifications.v1.PriceAlertNotice
 	16, // 6: notifications.v1.Notification.telegram_approval:type_name -> notifications.v1.TelegramApprovalNotice
 	19, // 7: notifications.v1.Notification.broker_allowlist:type_name -> notifications.v1.BrokerAllowlistNotice
-	36, // 8: notifications.v1.Notification.telegram_link:type_name -> notifications.v1.TelegramLinkNotice
+	38, // 8: notifications.v1.Notification.telegram_link:type_name -> notifications.v1.TelegramLinkNotice
 	21, // 9: notifications.v1.Notification.admin_key_action:type_name -> notifications.v1.AdminKeyActionNotice
-	35, // 10: notifications.v1.Notification.auto_withdraw:type_name -> notifications.v1.AutoWithdrawNotice
-	38, // 11: notifications.v1.PriceAlertNotice.direction:type_name -> alerts.v1.AlertDirection
-	39, // 12: notifications.v1.PriceAlertNotice.price_source:type_name -> alerts.v1.AlertPriceSource
-	37, // 13: notifications.v1.PriceAlertNotice.triggered_at:type_name -> google.protobuf.Timestamp
-	15, // 14: notifications.v1.NoticeField.amount:type_name -> notifications.v1.AssetAmount
-	4,  // 15: notifications.v1.TelegramApprovalNotice.action:type_name -> notifications.v1.TelegramApprovalAction
-	14, // 16: notifications.v1.TelegramApprovalNotice.parameters:type_name -> notifications.v1.NoticeField
-	37, // 17: notifications.v1.TelegramApprovalNotice.approved_at:type_name -> google.protobuf.Timestamp
-	18, // 18: notifications.v1.TelegramApprovalNotice.outcome:type_name -> notifications.v1.TelegramApprovalOutcome
-	5,  // 19: notifications.v1.TelegramApprovalOutcome.result:type_name -> notifications.v1.TelegramApprovalResult
-	6,  // 20: notifications.v1.TelegramApprovalOutcome.not_sent_reason:type_name -> notifications.v1.TelegramApprovalNotSentReason
-	17, // 21: notifications.v1.TelegramApprovalOutcome.items:type_name -> notifications.v1.TelegramApprovalOutcomeItem
-	37, // 22: notifications.v1.TelegramApprovalOutcome.recorded_at:type_name -> google.protobuf.Timestamp
-	7,  // 23: notifications.v1.BrokerAllowlistNotice.event:type_name -> notifications.v1.BrokerAllowlistEvent
-	8,  // 24: notifications.v1.BrokerAllowlistNotice.action:type_name -> notifications.v1.BrokerAllowlistAction
-	20, // 25: notifications.v1.BrokerAllowlistNotice.current_state:type_name -> notifications.v1.BrokerAllowlistChangeState
-	40, // 26: notifications.v1.BrokerAllowlistChangeState.status:type_name -> swap.quickswap.v1.AllowlistChangeStatus
-	41, // 27: notifications.v1.BrokerAllowlistChangeState.failure:type_name -> swap.quickswap.v1.AllowlistChangeFailure
-	37, // 28: notifications.v1.BrokerAllowlistChangeState.closed_at:type_name -> google.protobuf.Timestamp
-	37, // 29: notifications.v1.BrokerAllowlistChangeState.payable_from:type_name -> google.protobuf.Timestamp
-	9,  // 30: notifications.v1.AdminKeyActionNotice.action:type_name -> notifications.v1.AdminKeyAction
-	37, // 31: notifications.v1.AdminKeyActionNotice.changed_at:type_name -> google.protobuf.Timestamp
-	42, // 32: notifications.v1.AdminKeyActionNotice.api_key_changes:type_name -> auth.v1.ActivityApiKeyDetails
-	43, // 33: notifications.v1.AdminKeyActionNotice.policy_changes:type_name -> auth.v1.ActivityPolicyDetails
-	2,  // 34: notifications.v1.ListNotificationsRequest.categories:type_name -> notifications.v1.NotificationCategory
-	3,  // 35: notifications.v1.ListNotificationsRequest.read_state:type_name -> notifications.v1.ReadState
-	37, // 36: notifications.v1.ListNotificationsRequest.start_time:type_name -> google.protobuf.Timestamp
-	37, // 37: notifications.v1.ListNotificationsRequest.end_time:type_name -> google.protobuf.Timestamp
-	12, // 38: notifications.v1.ListNotificationsResponse.notifications:type_name -> notifications.v1.Notification
-	12, // 39: notifications.v1.GetNotificationResponse.notification:type_name -> notifications.v1.Notification
-	1,  // 40: notifications.v1.TypeCount.type:type_name -> notifications.v1.NotificationType
-	2,  // 41: notifications.v1.TypeCount.category:type_name -> notifications.v1.NotificationCategory
-	27, // 42: notifications.v1.GetNotificationCountsResponse.types:type_name -> notifications.v1.TypeCount
-	2,  // 43: notifications.v1.MarkAllNotificationsReadRequest.categories:type_name -> notifications.v1.NotificationCategory
-	44, // 44: notifications.v1.AutoWithdrawNotice.amount_e18:type_name -> polyester.type.v1.U128
-	10, // 45: notifications.v1.AutoWithdrawNotice.funds_location:type_name -> notifications.v1.AutoWithdrawFundsLocation
-	37, // 46: notifications.v1.AutoWithdrawNotice.occurred_at:type_name -> google.protobuf.Timestamp
-	37, // 47: notifications.v1.TelegramLinkNotice.linked_at:type_name -> google.protobuf.Timestamp
-	22, // 48: notifications.v1.NotificationService.ListNotifications:input_type -> notifications.v1.ListNotificationsRequest
-	24, // 49: notifications.v1.NotificationService.GetNotification:input_type -> notifications.v1.GetNotificationRequest
-	26, // 50: notifications.v1.NotificationService.GetNotificationCounts:input_type -> notifications.v1.GetNotificationCountsRequest
-	29, // 51: notifications.v1.NotificationService.MarkNotificationsRead:input_type -> notifications.v1.MarkNotificationsReadRequest
-	31, // 52: notifications.v1.NotificationService.MarkNotificationsUnread:input_type -> notifications.v1.MarkNotificationsUnreadRequest
-	33, // 53: notifications.v1.NotificationService.MarkAllNotificationsRead:input_type -> notifications.v1.MarkAllNotificationsReadRequest
-	23, // 54: notifications.v1.NotificationService.ListNotifications:output_type -> notifications.v1.ListNotificationsResponse
-	25, // 55: notifications.v1.NotificationService.GetNotification:output_type -> notifications.v1.GetNotificationResponse
-	28, // 56: notifications.v1.NotificationService.GetNotificationCounts:output_type -> notifications.v1.GetNotificationCountsResponse
-	30, // 57: notifications.v1.NotificationService.MarkNotificationsRead:output_type -> notifications.v1.MarkNotificationsReadResponse
-	32, // 58: notifications.v1.NotificationService.MarkNotificationsUnread:output_type -> notifications.v1.MarkNotificationsUnreadResponse
-	34, // 59: notifications.v1.NotificationService.MarkAllNotificationsRead:output_type -> notifications.v1.MarkAllNotificationsReadResponse
-	54, // [54:60] is the sub-list for method output_type
-	48, // [48:54] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	37, // 10: notifications.v1.Notification.auto_withdraw:type_name -> notifications.v1.AutoWithdrawNotice
+	22, // 11: notifications.v1.Notification.bot:type_name -> notifications.v1.BotNotice
+	40, // 12: notifications.v1.PriceAlertNotice.direction:type_name -> alerts.v1.AlertDirection
+	41, // 13: notifications.v1.PriceAlertNotice.price_source:type_name -> alerts.v1.AlertPriceSource
+	39, // 14: notifications.v1.PriceAlertNotice.triggered_at:type_name -> google.protobuf.Timestamp
+	15, // 15: notifications.v1.NoticeField.amount:type_name -> notifications.v1.AssetAmount
+	4,  // 16: notifications.v1.TelegramApprovalNotice.action:type_name -> notifications.v1.TelegramApprovalAction
+	14, // 17: notifications.v1.TelegramApprovalNotice.parameters:type_name -> notifications.v1.NoticeField
+	39, // 18: notifications.v1.TelegramApprovalNotice.approved_at:type_name -> google.protobuf.Timestamp
+	18, // 19: notifications.v1.TelegramApprovalNotice.outcome:type_name -> notifications.v1.TelegramApprovalOutcome
+	5,  // 20: notifications.v1.TelegramApprovalOutcome.result:type_name -> notifications.v1.TelegramApprovalResult
+	6,  // 21: notifications.v1.TelegramApprovalOutcome.not_sent_reason:type_name -> notifications.v1.TelegramApprovalNotSentReason
+	17, // 22: notifications.v1.TelegramApprovalOutcome.items:type_name -> notifications.v1.TelegramApprovalOutcomeItem
+	39, // 23: notifications.v1.TelegramApprovalOutcome.recorded_at:type_name -> google.protobuf.Timestamp
+	7,  // 24: notifications.v1.BrokerAllowlistNotice.event:type_name -> notifications.v1.BrokerAllowlistEvent
+	8,  // 25: notifications.v1.BrokerAllowlistNotice.action:type_name -> notifications.v1.BrokerAllowlistAction
+	20, // 26: notifications.v1.BrokerAllowlistNotice.current_state:type_name -> notifications.v1.BrokerAllowlistChangeState
+	42, // 27: notifications.v1.BrokerAllowlistChangeState.status:type_name -> swap.quickswap.v1.AllowlistChangeStatus
+	43, // 28: notifications.v1.BrokerAllowlistChangeState.failure:type_name -> swap.quickswap.v1.AllowlistChangeFailure
+	39, // 29: notifications.v1.BrokerAllowlistChangeState.closed_at:type_name -> google.protobuf.Timestamp
+	39, // 30: notifications.v1.BrokerAllowlistChangeState.payable_from:type_name -> google.protobuf.Timestamp
+	9,  // 31: notifications.v1.AdminKeyActionNotice.action:type_name -> notifications.v1.AdminKeyAction
+	39, // 32: notifications.v1.AdminKeyActionNotice.changed_at:type_name -> google.protobuf.Timestamp
+	44, // 33: notifications.v1.AdminKeyActionNotice.api_key_changes:type_name -> auth.v1.ActivityApiKeyDetails
+	45, // 34: notifications.v1.AdminKeyActionNotice.policy_changes:type_name -> auth.v1.ActivityPolicyDetails
+	23, // 35: notifications.v1.BotNotice.refusals:type_name -> notifications.v1.BotNoticeRefusals
+	39, // 36: notifications.v1.BotNotice.resumed_at:type_name -> google.protobuf.Timestamp
+	46, // 37: notifications.v1.BotNotice.pause_reason:type_name -> strategies.v1.Bot.PauseReason
+	39, // 38: notifications.v1.BotNotice.paused_at:type_name -> google.protobuf.Timestamp
+	39, // 39: notifications.v1.BotNoticeRefusals.since:type_name -> google.protobuf.Timestamp
+	47, // 40: notifications.v1.BotNoticeRefusals.latest_code:type_name -> strategies.v1.BotRefusalCode
+	48, // 41: notifications.v1.BotNoticeRefusals.latest_exchange_code:type_name -> orders.v1.ErrorCode
+	39, // 42: notifications.v1.BotNoticeRefusals.latest_at:type_name -> google.protobuf.Timestamp
+	2,  // 43: notifications.v1.ListNotificationsRequest.categories:type_name -> notifications.v1.NotificationCategory
+	3,  // 44: notifications.v1.ListNotificationsRequest.read_state:type_name -> notifications.v1.ReadState
+	39, // 45: notifications.v1.ListNotificationsRequest.start_time:type_name -> google.protobuf.Timestamp
+	39, // 46: notifications.v1.ListNotificationsRequest.end_time:type_name -> google.protobuf.Timestamp
+	12, // 47: notifications.v1.ListNotificationsResponse.notifications:type_name -> notifications.v1.Notification
+	12, // 48: notifications.v1.GetNotificationResponse.notification:type_name -> notifications.v1.Notification
+	1,  // 49: notifications.v1.TypeCount.type:type_name -> notifications.v1.NotificationType
+	2,  // 50: notifications.v1.TypeCount.category:type_name -> notifications.v1.NotificationCategory
+	29, // 51: notifications.v1.GetNotificationCountsResponse.types:type_name -> notifications.v1.TypeCount
+	2,  // 52: notifications.v1.MarkAllNotificationsReadRequest.categories:type_name -> notifications.v1.NotificationCategory
+	49, // 53: notifications.v1.AutoWithdrawNotice.amount_e18:type_name -> polyester.type.v1.U128
+	10, // 54: notifications.v1.AutoWithdrawNotice.funds_location:type_name -> notifications.v1.AutoWithdrawFundsLocation
+	39, // 55: notifications.v1.AutoWithdrawNotice.occurred_at:type_name -> google.protobuf.Timestamp
+	39, // 56: notifications.v1.TelegramLinkNotice.linked_at:type_name -> google.protobuf.Timestamp
+	24, // 57: notifications.v1.NotificationService.ListNotifications:input_type -> notifications.v1.ListNotificationsRequest
+	26, // 58: notifications.v1.NotificationService.GetNotification:input_type -> notifications.v1.GetNotificationRequest
+	28, // 59: notifications.v1.NotificationService.GetNotificationCounts:input_type -> notifications.v1.GetNotificationCountsRequest
+	31, // 60: notifications.v1.NotificationService.MarkNotificationsRead:input_type -> notifications.v1.MarkNotificationsReadRequest
+	33, // 61: notifications.v1.NotificationService.MarkNotificationsUnread:input_type -> notifications.v1.MarkNotificationsUnreadRequest
+	35, // 62: notifications.v1.NotificationService.MarkAllNotificationsRead:input_type -> notifications.v1.MarkAllNotificationsReadRequest
+	25, // 63: notifications.v1.NotificationService.ListNotifications:output_type -> notifications.v1.ListNotificationsResponse
+	27, // 64: notifications.v1.NotificationService.GetNotification:output_type -> notifications.v1.GetNotificationResponse
+	30, // 65: notifications.v1.NotificationService.GetNotificationCounts:output_type -> notifications.v1.GetNotificationCountsResponse
+	32, // 66: notifications.v1.NotificationService.MarkNotificationsRead:output_type -> notifications.v1.MarkNotificationsReadResponse
+	34, // 67: notifications.v1.NotificationService.MarkNotificationsUnread:output_type -> notifications.v1.MarkNotificationsUnreadResponse
+	36, // 68: notifications.v1.NotificationService.MarkAllNotificationsRead:output_type -> notifications.v1.MarkAllNotificationsReadResponse
+	63, // [63:69] is the sub-list for method output_type
+	57, // [57:63] is the sub-list for method input_type
+	57, // [57:57] is the sub-list for extension type_name
+	57, // [57:57] is the sub-list for extension extendee
+	0,  // [0:57] is the sub-list for field type_name
 }
 
 func init() { file_notifications_v1_notifications_proto_init() }
@@ -3456,6 +3760,7 @@ func file_notifications_v1_notifications_proto_init() {
 		(*Notification_TelegramLink)(nil),
 		(*Notification_AdminKeyAction)(nil),
 		(*Notification_AutoWithdraw)(nil),
+		(*Notification_Bot)(nil),
 	}
 	file_notifications_v1_notifications_proto_msgTypes[10].OneofWrappers = []any{
 		(*AdminKeyActionNotice_ApiKeyChanges)(nil),
@@ -3467,7 +3772,7 @@ func file_notifications_v1_notifications_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_notifications_v1_notifications_proto_rawDesc), len(file_notifications_v1_notifications_proto_rawDesc)),
 			NumEnums:      11,
-			NumMessages:   26,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

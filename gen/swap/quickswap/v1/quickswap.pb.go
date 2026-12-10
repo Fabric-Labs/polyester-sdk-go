@@ -443,6 +443,10 @@ const (
 	// or refunded. Shown on the payout statuses that follow, chosen as for
 	// INSUFFICIENT_LIQUIDITY.
 	QuickSwapReason_ORDER_REJECTED QuickSwapReason = 30
+	// The actual destination output was below the route's configured
+	// withdrawal minimum at the end of execution. Its withdrawal is NOT_SENT.
+	// Payable refunds and returns continue independently.
+	QuickSwapReason_DESTINATION_BELOW_MINIMUM QuickSwapReason = 31
 )
 
 // Enum value maps for QuickSwapReason.
@@ -471,6 +475,7 @@ var (
 		28: "SOURCE_WALLET_SCREENING_FAILED",
 		29: "INSUFFICIENT_LIQUIDITY",
 		30: "ORDER_REJECTED",
+		31: "DESTINATION_BELOW_MINIMUM",
 	}
 	QuickSwapReason_value = map[string]int32{
 		"REASON_UNSPECIFIED":             0,
@@ -496,6 +501,7 @@ var (
 		"SOURCE_WALLET_SCREENING_FAILED": 28,
 		"INSUFFICIENT_LIQUIDITY":         29,
 		"ORDER_REJECTED":                 30,
+		"DESTINATION_BELOW_MINIMUM":      31,
 	}
 )
 
@@ -684,7 +690,8 @@ const (
 	WithdrawalState_FAILED WithdrawalState = 4
 	// Final: no transaction was or will be made for this withdrawal, because
 	// its amount was below the withdrawal minimum of its asset and network
-	// (REFUND_BELOW_MINIMUM); unsent_amount is that amount.
+	// (DESTINATION_BELOW_MINIMUM or REFUND_BELOW_MINIMUM); unsent_amount is
+	// that amount in whole token units.
 	WithdrawalState_NOT_SENT WithdrawalState = 5
 )
 
@@ -800,15 +807,13 @@ const (
 	// it is REASON_UNSPECIFIED. The broker contacts Polyester broker support
 	// with the swap_id.
 	QuickSwapStatus_HELD QuickSwapStatus = 12
-	// Terminal: every withdrawal is final (FINALIZED or NOT_SENT) and at least
-	// one is a DESTINATION withdrawal. A DESTINATION withdrawal is never
-	// NOT_SENT.
+	// Terminal: every withdrawal is final and the destination was paid.
 	QuickSwapStatus_COMPLETED QuickSwapStatus = 13
-	// Terminal: every withdrawal is final, none is DESTINATION, and at least one
-	// is REFUND (FINALIZED or NOT_SENT).
+	// Terminal: every withdrawal is final and the intermediate asset was
+	// refunded, or its refund was below the minimum with no payable role.
 	QuickSwapStatus_REFUNDED QuickSwapStatus = 14
-	// Terminal: every withdrawal is final and all are RETURN (FINALIZED or
-	// NOT_SENT).
+	// Terminal: every withdrawal is final and the source funds were returned,
+	// or their return was below the minimum with no payable role or refund.
 	QuickSwapStatus_RETURNED QuickSwapStatus = 15
 	// Terminal: the funding window ended without an eligible deposit
 	// (FUNDING_WINDOW_ENDED), or the QuickSwap never got a deposit address
@@ -820,11 +825,11 @@ const (
 	// becomes HELD, with that deposit ON_HOLD, the one change of a terminal
 	// status.
 	QuickSwapStatus_EXPIRED QuickSwapStatus = 16
-	// Terminal: the deposit was blocked by its risk screen
-	// (SOURCE_SCREENING_BLOCKED), and Zipper's compliance team transferred the
-	// funds out on the deposit's network to an address of its choosing, not
-	// necessarily the user's. Nothing was returned to return_address or
-	// refunded. Its one withdrawal is that COMPLIANCE_TRANSFER, FINALIZED.
+	// Terminal: with DESTINATION_BELOW_MINIMUM, destination output was below
+	// the configured withdrawal minimum and no withdrawal was sent. With
+	// SOURCE_SCREENING_BLOCKED, Zipper's compliance team transferred the blocked
+	// deposit to an address of its choosing on the deposit's network. Its one
+	// withdrawal is that COMPLIANCE_TRANSFER, FINALIZED.
 	QuickSwapStatus_CLOSED QuickSwapStatus = 17
 )
 
@@ -3483,7 +3488,9 @@ type QuickSwap struct {
 	// destination output); REASON_UNSPECIFIED otherwise. When a payout
 	// completes but a refund or return was NOT_SENT, the status follows the
 	// paid withdrawals (for example COMPLETED) and the reason is
-	// REFUND_BELOW_MINIMUM. A FAILED withdrawal of the consuming deposit's
+	// REFUND_BELOW_MINIMUM. A destination below its configured minimum takes
+	// precedence over an unpaid refund or return (DESTINATION_BELOW_MINIMUM).
+	// A FAILED withdrawal of the consuming deposit's
 	// funds takes precedence: the status is HELD and the reason
 	// WITHDRAWAL_FAILED (see WithdrawalState).
 	Reason QuickSwapReason `protobuf:"varint,4,opt,name=reason,proto3,enum=swap.quickswap.v1.QuickSwapReason" json:"reason,omitempty"`
@@ -3551,7 +3558,8 @@ type QuickSwap struct {
 	// When the QuickSwap ended; unset while not terminal. It is when the last
 	// decision that made status terminal was taken, never when that decision
 	// was observed. For a QuickSwap that ends on its withdrawals (COMPLETED,
-	// REFUNDED, RETURNED) it is the latest of: when its execution finished
+	// REFUNDED, RETURNED, or CLOSED with DESTINATION_BELOW_MINIMUM) it is
+	// the latest of: when its execution finished
 	// (execution.finished_at, when execution is present), when each of those
 	// withdrawals became final (finalized_at), and when a queued withdrawal
 	// was decided without being sent: left unsent (NOT_SENT), or removed from
@@ -5117,7 +5125,7 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"EVALUATING\x10\x01\x12\f\n" +
 	"\bELIGIBLE\x10\x02\x12\x0f\n" +
 	"\vRETURN_ONLY\x10\x03\x12\v\n" +
-	"\aON_HOLD\x10\x04*\xf7\x04\n" +
+	"\aON_HOLD\x10\x04*\x96\x05\n" +
 	"\x0fQuickSwapReason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17SOURCE_SCREENING_FAILED\x10\x01\x12\x18\n" +
@@ -5141,7 +5149,8 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\rMARKET_CLOSED\x10\x1b\x12\"\n" +
 	"\x1eSOURCE_WALLET_SCREENING_FAILED\x10\x1c\x12\x1a\n" +
 	"\x16INSUFFICIENT_LIQUIDITY\x10\x1d\x12\x12\n" +
-	"\x0eORDER_REJECTED\x10\x1e*g\n" +
+	"\x0eORDER_REJECTED\x10\x1e\x12\x1d\n" +
+	"\x19DESTINATION_BELOW_MINIMUM\x10\x1f*g\n" +
 	"\x12DepositReturnState\x12\x16\n" +
 	"\x12RETURN_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eRETURN_PENDING\x10\x01\x12\x14\n" +

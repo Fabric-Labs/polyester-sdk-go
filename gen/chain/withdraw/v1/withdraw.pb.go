@@ -170,6 +170,33 @@ const (
 	// (Spot Trading Write) on it, for the markets the conversions trade. SWAP
 	// alone does not allow a Swap's orders.
 	ErrorCode_ERROR_CODE_SPOT_TRADING_NOT_PERMITTED ErrorCode = 53
+	// The auto-withdraw rule_id is not a valid rule ID. Nothing was read or
+	// changed.
+	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_RULE_ID_INVALID ErrorCode = 54
+	// No rule of the caller's accounts has this auto-withdraw rule_id, or the
+	// rule belongs to another account than the one the request names.
+	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_RULE_NOT_FOUND ErrorCode = 55
+	// The auto-withdraw rule was deleted: it can no longer be changed, paused
+	// or resumed. Its ID still names its runs and its account activity.
+	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_RULE_DELETED ErrorCode = 56
+	// The account already holds as many auto-withdraw rules as it may.
+	// ErrorDetail.max_rules is the limit.
+	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_RULE_LIMIT_REACHED ErrorCode = 57
+	// The auto-withdraw rule's name is longer than 64 characters or contains
+	// a character that is not printable.
+	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_RULE_NAME_INVALID ErrorCode = 58
+	// Two destinations of one auto-withdraw rule pay the same asset.
+	ErrorCode_ERROR_CODE_DUPLICATE_DESTINATION_ASSET ErrorCode = 59
+	// The auto-withdraw rule sets no payout: set sweep.
+	ErrorCode_ERROR_CODE_PAYOUT_MODE_REQUIRED ErrorCode = 60
+	// A sweep destination's max_amount_e18 is below its min_amount_e18.
+	ErrorCode_ERROR_CODE_SWEEP_MAX_BELOW_MIN ErrorCode = 61
+	// The auto-withdraw rule's conversion lists no source asset. A rule set
+	// before source assets were listed must be set again with them before it
+	// resumes.
+	ErrorCode_ERROR_CODE_CONVERSION_SOURCES_REQUIRED ErrorCode = 62
+	// A conversion source asset is listed twice, or is the payout asset.
+	ErrorCode_ERROR_CODE_CONVERSION_SOURCE_INVALID ErrorCode = 63
 )
 
 // Enum value maps for ErrorCode.
@@ -229,6 +256,16 @@ var (
 		51: "ERROR_CODE_DESTINATION_SWAP_DEPOSIT_ADDRESS",
 		52: "ERROR_CODE_WITHDRAWALS_PAUSED",
 		53: "ERROR_CODE_SPOT_TRADING_NOT_PERMITTED",
+		54: "ERROR_CODE_AUTO_WITHDRAW_RULE_ID_INVALID",
+		55: "ERROR_CODE_AUTO_WITHDRAW_RULE_NOT_FOUND",
+		56: "ERROR_CODE_AUTO_WITHDRAW_RULE_DELETED",
+		57: "ERROR_CODE_AUTO_WITHDRAW_RULE_LIMIT_REACHED",
+		58: "ERROR_CODE_AUTO_WITHDRAW_RULE_NAME_INVALID",
+		59: "ERROR_CODE_DUPLICATE_DESTINATION_ASSET",
+		60: "ERROR_CODE_PAYOUT_MODE_REQUIRED",
+		61: "ERROR_CODE_SWEEP_MAX_BELOW_MIN",
+		62: "ERROR_CODE_CONVERSION_SOURCES_REQUIRED",
+		63: "ERROR_CODE_CONVERSION_SOURCE_INVALID",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                          0,
@@ -285,6 +322,16 @@ var (
 		"ERROR_CODE_DESTINATION_SWAP_DEPOSIT_ADDRESS":     51,
 		"ERROR_CODE_WITHDRAWALS_PAUSED":                   52,
 		"ERROR_CODE_SPOT_TRADING_NOT_PERMITTED":           53,
+		"ERROR_CODE_AUTO_WITHDRAW_RULE_ID_INVALID":        54,
+		"ERROR_CODE_AUTO_WITHDRAW_RULE_NOT_FOUND":         55,
+		"ERROR_CODE_AUTO_WITHDRAW_RULE_DELETED":           56,
+		"ERROR_CODE_AUTO_WITHDRAW_RULE_LIMIT_REACHED":     57,
+		"ERROR_CODE_AUTO_WITHDRAW_RULE_NAME_INVALID":      58,
+		"ERROR_CODE_DUPLICATE_DESTINATION_ASSET":          59,
+		"ERROR_CODE_PAYOUT_MODE_REQUIRED":                 60,
+		"ERROR_CODE_SWEEP_MAX_BELOW_MIN":                  61,
+		"ERROR_CODE_CONVERSION_SOURCES_REQUIRED":          62,
+		"ERROR_CODE_CONVERSION_SOURCE_INVALID":            63,
 	}
 )
 
@@ -603,18 +650,21 @@ type ErrorDetail struct {
 	// Stable error code matching the REST problem+json code field.
 	Code ErrorCode `protobuf:"varint,1,opt,name=code,proto3,enum=chain.withdraw.v1.ErrorCode" json:"code,omitempty"`
 	// Field the error is about, as a protobuf field path such as
-	// destinations[0].min_amount_e18; empty when the error concerns no single
-	// field. Usually a field of the request. A refused auto-withdraw resume
-	// names a field of the stored rule instead, such as
-	// destinations[1].destination_address of AutoWithdrawRule, which the
-	// request does not carry.
+	// sweep.destinations[0].min_amount_e18; empty when the error concerns no
+	// single field. Usually a field of the request. A refused auto-withdraw
+	// resume names a field of the stored rule instead, such as
+	// sweep.destinations[1].target.destination_address of AutoWithdrawRule,
+	// which the request does not carry.
 	FieldPath string `protobuf:"bytes,2,opt,name=field_path,json=fieldPath,proto3" json:"field_path,omitempty"`
 	// Set only with MIN_AMOUNT_BELOW_FLOOR: the least amount, in 18-decimal
 	// asset units, the destination's min_amount_e18 may be.
 	MinFloorE18 *v1.U128 `protobuf:"bytes,3,opt,name=min_floor_e18,json=minFloorE18,proto3" json:"min_floor_e18,omitempty"`
 	// Set only with EXTERNAL_DESTINATION_COOLING_DOWN, when known: the time
 	// from which the destination can be paid.
-	PayableFrom   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=payable_from,json=payableFrom,proto3" json:"payable_from,omitempty"`
+	PayableFrom *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=payable_from,json=payableFrom,proto3" json:"payable_from,omitempty"`
+	// Set only with AUTO_WITHDRAW_RULE_LIMIT_REACHED: the most auto-withdraw
+	// rules the account may hold.
+	MaxRules      uint32 `protobuf:"varint,5,opt,name=max_rules,json=maxRules,proto3" json:"max_rules,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -675,6 +725,13 @@ func (x *ErrorDetail) GetPayableFrom() *timestamppb.Timestamp {
 		return x.PayableFrom
 	}
 	return nil
+}
+
+func (x *ErrorDetail) GetMaxRules() uint32 {
+	if x != nil {
+		return x.MaxRules
+	}
+	return 0
 }
 
 // TradingWithdrawIntentPayload is the client-signed typed withdraw request.
@@ -1723,13 +1780,14 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x1dCreateTradingWithdrawResponse\x12\x1b\n" +
 	"\tintent_id\x18\x01 \x01(\tR\bintentId\"B\n" +
 	"#CreateWalletTradingWithdrawResponse\x12\x1b\n" +
-	"\tintent_id\x18\x01 \x01(\tR\bintentId\"\xda\x01\n" +
+	"\tintent_id\x18\x01 \x01(\tR\bintentId\"\xf7\x01\n" +
 	"\vErrorDetail\x120\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1c.chain.withdraw.v1.ErrorCodeR\x04code\x12\x1d\n" +
 	"\n" +
 	"field_path\x18\x02 \x01(\tR\tfieldPath\x12;\n" +
 	"\rmin_floor_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128R\vminFloorE18\x12=\n" +
-	"\fpayable_from\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vpayableFrom\"\xce\x03\n" +
+	"\fpayable_from\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vpayableFrom\x12\x1b\n" +
+	"\tmax_rules\x18\x05 \x01(\rR\bmaxRules\"\xce\x03\n" +
 	"\x1cTradingWithdrawIntentPayload\x12M\n" +
 	"\x06action\x18\x01 \x01(\x0e2(.chain.withdraw.v1.TradingWithdrawActionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06action\x12\"\n" +
 	"\basset_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\aassetId\x120\n" +
@@ -1799,7 +1857,7 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x10unified_asset_id\x18\x02 \x01(\rR\x0eunifiedAssetId\x12\x19\n" +
 	"\bchain_id\x18\x03 \x01(\rR\achainId\x12%\n" +
 	"\x0eztoken_address\x18\x04 \x01(\tR\rztokenAddress\x12G\n" +
-	"\x06reason\x18\x05 \x01(\x0e2/.chain.withdraw.v1.WalletAssetUnavailableReasonR\x06reason*\xb7\x10\n" +
+	"\x06reason\x18\x05 \x01(\x0e2/.chain.withdraw.v1.WalletAssetUnavailableReasonR\x06reason*\xe9\x13\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_CODE_INSUFFICIENT_FUNDS\x10\x01\x12\x1e\n" +
@@ -1855,7 +1913,17 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x1aERROR_CODE_ROUTE_SUSPENDED\x102\x12/\n" +
 	"+ERROR_CODE_DESTINATION_SWAP_DEPOSIT_ADDRESS\x103\x12!\n" +
 	"\x1dERROR_CODE_WITHDRAWALS_PAUSED\x104\x12)\n" +
-	"%ERROR_CODE_SPOT_TRADING_NOT_PERMITTED\x105*V\n" +
+	"%ERROR_CODE_SPOT_TRADING_NOT_PERMITTED\x105\x12,\n" +
+	"(ERROR_CODE_AUTO_WITHDRAW_RULE_ID_INVALID\x106\x12+\n" +
+	"'ERROR_CODE_AUTO_WITHDRAW_RULE_NOT_FOUND\x107\x12)\n" +
+	"%ERROR_CODE_AUTO_WITHDRAW_RULE_DELETED\x108\x12/\n" +
+	"+ERROR_CODE_AUTO_WITHDRAW_RULE_LIMIT_REACHED\x109\x12.\n" +
+	"*ERROR_CODE_AUTO_WITHDRAW_RULE_NAME_INVALID\x10:\x12*\n" +
+	"&ERROR_CODE_DUPLICATE_DESTINATION_ASSET\x10;\x12#\n" +
+	"\x1fERROR_CODE_PAYOUT_MODE_REQUIRED\x10<\x12\"\n" +
+	"\x1eERROR_CODE_SWEEP_MAX_BELOW_MIN\x10=\x12*\n" +
+	"&ERROR_CODE_CONVERSION_SOURCES_REQUIRED\x10>\x12(\n" +
+	"$ERROR_CODE_CONVERSION_SOURCE_INVALID\x10?*V\n" +
 	"\x15TradingWithdrawAction\x12\x16\n" +
 	"\x12ACTION_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
