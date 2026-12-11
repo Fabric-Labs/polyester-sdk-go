@@ -2210,10 +2210,10 @@ buy requires `limitPrice`, its maximum price: the most the child pays per
 unit, which also sizes the funds set aside for it. It must be at least the
 activation price, or the price it watches when there is none, and a rise
 that fires above it still fires, with the child filling only at or below
-it. A sell refuses `limitPrice`. Before sending, a buy without `limitPrice`, or
+it. A sell refuses a nonzero `limitPrice` (0 is sent as none). Before sending, a buy without `limitPrice`, or
 with a zero one, is refused with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
 (`buy_required`), one below the activation price with `ERROR_CODE_BAD_PRICE`,
-a sell with `limitPrice` with `ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY`, and
+a sell with a nonzero `limitPrice` with `ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY`, and
 a sell with `orderType` `limit` with `ERROR_CODE_TRAILING_CHILD_NOT_MARKET`. A
 missing or zero maximum on a buy,
 and a `limitPrice` on a sell (`sell_unset`), also carry a violation naming

@@ -101,3 +101,25 @@ func TestAMissingBuyBackMaximumIsTriggerBuyRequiresLimit(t *testing.T) {
 		requireSideRule(t, tc, orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required")
 	}
 }
+
+// A maximum of 0 is no maximum on the wire, which the API accepts on a
+// trailing stop that sells: a standalone sell trailing stop and an attached
+// trailing stop on an order that buys send it as unset, never refused with
+// ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY.
+func TestAZeroMaximumOnASellingTrailingStopIsSentAsNone(t *testing.T) {
+	for _, zero := range []*models.PriceInput{refPrice("0"), refTicks(0)} {
+		req, err := CreateTriggerToProto(1, "BTC-USDT", "trailing_stop", nil, "sell", models.QtyFromDecimal("0.001"), "", zero, "", "", nil, nil, false, 8,
+			CreateTriggerOptions{TrailingDistanceBps: refI32(100)})
+		if err != nil || req.GetTrigger().GetTrailingStop().GetLimitPriceTicks() != 0 {
+			t.Fatalf("standalone sell with a zero maximum: %v, %v", req.GetTrigger().GetTrailingStop(), err)
+		}
+		for name, encode := range map[string]func(models.CreateOrderRequest, int, int) (any, error){
+			"create":  func(r models.CreateOrderRequest, q, qq int) (any, error) { return CreateOrderToProto(r, q, qq) },
+			"preview": func(r models.CreateOrderRequest, q, qq int) (any, error) { return PreviewOrderToProto(r, q, qq) },
+		} {
+			if _, err := encode(attachedTrailing("buy", zero), 8, 2); err != nil {
+				t.Fatalf("%s: attached zero maximum on a buy order: %v", name, err)
+			}
+		}
+	}
+}

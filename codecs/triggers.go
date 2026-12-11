@@ -471,7 +471,10 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		case !sell && !hasLimitPrice:
 			held.keep(handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "trailing_stop with side=buy requires limit_price, the maximum price the child pays", limitPath, "buy_required")))
 		case sell && hasLimitPrice:
-			held.keep(handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", limitPath, "sell_unset")))
+			// A maximum of 0 is none on the wire, which a sell takes.
+			if ticks, err := orderPriceTicks(*limitPrice, "limit_price", symbol); err != nil || ticks != 0 {
+				held.keep(handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", limitPath, "sell_unset")))
+			}
 		case hasLimitPrice:
 			ticks, err := orderPriceTicks(*limitPrice, "limit_price", symbol)
 			if err != nil {
