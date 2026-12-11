@@ -117,7 +117,7 @@ type TriggersServiceClient interface {
 	// `include_triggers`; without it, armed stops and running TWAPs and POVs
 	// can still place orders after either.
 	// A trigger that has ended (completed, canceled or failed) answers a
-	// cancel with ERROR_CODE_TRIGGER_STATUS_INVALID for at least 60 s after it
+	// cancel with ERROR_CODE_TRIGGER_STATUS_INVALID for at least 90 s after it
 	// ends, including a repeat of a cancel that succeeded and a cancel retried
 	// after a timeout: treat it as already done, and read the trigger to see
 	// how it ended. After that it may answer ERROR_CODE_TRIGGER_NOT_FOUND
@@ -387,7 +387,7 @@ type TriggersServiceHandler interface {
 	// `include_triggers`; without it, armed stops and running TWAPs and POVs
 	// can still place orders after either.
 	// A trigger that has ended (completed, canceled or failed) answers a
-	// cancel with ERROR_CODE_TRIGGER_STATUS_INVALID for at least 60 s after it
+	// cancel with ERROR_CODE_TRIGGER_STATUS_INVALID for at least 90 s after it
 	// ends, including a repeat of a cancel that succeeded and a cancel retried
 	// after a timeout: treat it as already done, and read the trigger to see
 	// how it ended. After that it may answer ERROR_CODE_TRIGGER_NOT_FOUND
