@@ -48,13 +48,15 @@ type SystemServiceClient interface {
 	// Get the version and source revision of the build the environment serves.
 	// This public read supports cacheable ConnectRPC GET.
 	GetVersion(context.Context, *connect.Request[v1.GetVersionRequest]) (*connect.Response[v1.GetVersionResponse], error)
-	// Get the server time in milliseconds since the Unix epoch. A request signed
-	// with an API key is accepted only while its X-API-TIMESTAMP is at most 1000
-	// ms ahead of the server time and at most its receive window behind it: the
-	// X-API-RECV-WINDOW header, from 1 to 60000 ms, or 5000 ms when omitted.
-	// Otherwise it is refused unprocessed with TIMESTAMP_SKEW, which carries the
-	// server time and the window too. Clients measure their clock's offset from
-	// this time, allowing for half the round trip. Answers are never cached.
+	// Get the server time in milliseconds since the Unix epoch. A request's
+	// X-API-TIMESTAMP, which a request signed with an API key always sends and a
+	// request with a session token may send to set a deadline, is accepted only
+	// while it is at most 1000 ms ahead of the server time and at most its
+	// receive window behind it: the X-API-RECV-WINDOW header, from 1 to 60000 ms,
+	// or 5000 ms when omitted. Otherwise the request is refused unprocessed with
+	// TIMESTAMP_SKEW, which carries the server time and the window too. Clients
+	// measure their clock's offset from this time, allowing for half the round
+	// trip. Answers are never cached.
 	GetTime(context.Context, *connect.Request[v1.GetTimeRequest]) (*connect.Response[v1.GetTimeResponse], error)
 	// List scheduled maintenance and incidents, latest start first. Events with
 	// the same start time are listed in reverse creation order. With no states,
@@ -125,13 +127,15 @@ type SystemServiceHandler interface {
 	// Get the version and source revision of the build the environment serves.
 	// This public read supports cacheable ConnectRPC GET.
 	GetVersion(context.Context, *connect.Request[v1.GetVersionRequest]) (*connect.Response[v1.GetVersionResponse], error)
-	// Get the server time in milliseconds since the Unix epoch. A request signed
-	// with an API key is accepted only while its X-API-TIMESTAMP is at most 1000
-	// ms ahead of the server time and at most its receive window behind it: the
-	// X-API-RECV-WINDOW header, from 1 to 60000 ms, or 5000 ms when omitted.
-	// Otherwise it is refused unprocessed with TIMESTAMP_SKEW, which carries the
-	// server time and the window too. Clients measure their clock's offset from
-	// this time, allowing for half the round trip. Answers are never cached.
+	// Get the server time in milliseconds since the Unix epoch. A request's
+	// X-API-TIMESTAMP, which a request signed with an API key always sends and a
+	// request with a session token may send to set a deadline, is accepted only
+	// while it is at most 1000 ms ahead of the server time and at most its
+	// receive window behind it: the X-API-RECV-WINDOW header, from 1 to 60000 ms,
+	// or 5000 ms when omitted. Otherwise the request is refused unprocessed with
+	// TIMESTAMP_SKEW, which carries the server time and the window too. Clients
+	// measure their clock's offset from this time, allowing for half the round
+	// trip. Answers are never cached.
 	GetTime(context.Context, *connect.Request[v1.GetTimeRequest]) (*connect.Response[v1.GetTimeResponse], error)
 	// List scheduled maintenance and incidents, latest start first. Events with
 	// the same start time are listed in reverse creation order. With no states,

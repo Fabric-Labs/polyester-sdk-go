@@ -87,7 +87,7 @@ type TrailingStopInput struct {
 // the client order ID rule, sent unchanged (an ID with surrounding spaces is
 // refused, not trimmed, and an empty one is refused); one is generated when it
 // is nil. A refused ClientListID is an *errors.ValidationError whose Code is
-// ERROR_CODE_CLIENT_LIST_ID_INVALID. While the OCO is active and for 60 seconds after both legs ended,
+// ERROR_CODE_CLIENT_LIST_ID_INVALID. While the OCO is active and for 90 seconds after both legs ended,
 // a create with the same ClientListID and the same intent returns the same
 // OCO, so send a create whose outcome is unknown again with the same
 // ClientListID. SelfTradePreventionMode is expire_taker, expire_maker or

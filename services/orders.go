@@ -453,7 +453,7 @@ func (s *OrdersService) Preview(ctx context.Context, req models.CreateOrderReque
 // ERROR_CODE_ORDER_ALREADY_TERMINAL (errors.IsOrderAlreadyTerminal): treat it
 // as already done and read the order for how it ended. It can also fail with
 // ERROR_CODE_ORDER_UNKNOWN (errors.IsOrderUnknown) for an order that has
-// ended: by client order ID more than a minute after it ended, and by order
+// ended: by client order ID more than 90 seconds after it ended, and by order
 // ID once the exchange can no longer confirm the order (after a market
 // listing or a recovery, for example), as for an order ID never placed. So
 // ERROR_CODE_ORDER_UNKNOWN does not prove the order never existed: for an
@@ -894,7 +894,7 @@ func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, i
 // replacement IDs are successors. Poll GetBatchReplaceStatus to reconcile item
 // phases and IDs, not to infer execution finality. Reuse the same requestID
 // when retrying the same logical batch: an identical retry replays the
-// admission for 60 seconds from acceptance, with the original AcceptedTsNs.
+// admission for 90 seconds from acceptance, with the original AcceptedTsNs.
 // Read the status within that window; after it, reconcile the individual
 // orders and never send an accepted batch again. Only a batch that admitted
 // at least one item keeps its result: one whose every item was rejected keeps
@@ -929,7 +929,7 @@ func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, 
 // replacement: its admission and each item's current phase. A working
 // successor is live, but not necessarily execution-final.
 //
-// The status is retained for 60 seconds from the batch's acceptance and is
+// The status is retained for 90 seconds from the batch's acceptance and is
 // readable as soon as BatchReplace returns; each item's phase then advances
 // asynchronously. batchRequestID is the exact 64-bit BatchRequestID that
 // BatchReplace returned.
@@ -981,7 +981,7 @@ func (s *OrdersService) GetBatchReplaceStatus(ctx context.Context, account Accou
 // send the modification again because its result is not found.
 //
 // Use a fresh request ID for each distinct modification. One used again after
-// its 60-second replay names the newest modification accepted under it; on
+// its 90-second replay names the newest modification accepted under it; on
 // reuse, compare the result's TsNs with when the modification was sent. The
 // read is available as soon as ModifyWith returns and costs one unit of the
 // account's trading read limit.
@@ -1011,7 +1011,7 @@ func batchReplaceStatusOf(id uint64) func(*orderv1.GetBatchReplaceStatusResponse
 
 // batchReplaceStatusWindow is how long GetBatchReplaceStatus keeps a batch's
 // status, from its acceptance.
-var batchReplaceStatusWindow = 60 * time.Second
+var batchReplaceStatusWindow = 90 * time.Second
 
 // batchReplacePoll is the wait between WaitBatchReplace status reads.
 var batchReplacePoll = unavailableRetry{first: 50 * time.Millisecond, max: 500 * time.Millisecond}
@@ -1030,7 +1030,7 @@ var batchReplacePoll = unavailableRetry{first: 50 * time.Millisecond, max: 500 *
 // a successor order; the planned ID in BatchReplace's admission answer does
 // not.
 //
-// The status is kept for 60 s from the batch's acceptance. When that window
+// The status is kept for 90 s from the batch's acceptance. When that window
 // ends with an item still admitted, WaitBatchReplace returns the last status
 // with *errors.BatchReplaceWindowExpiredError: reconcile the orders with order
 // reads. A read still in flight when the window ends is abandoned. Bound the

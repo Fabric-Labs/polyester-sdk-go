@@ -2979,7 +2979,7 @@ func (x *GetOrderResponse) GetExecutionsComplete() bool {
 }
 
 // GetBatchReplaceStatusRequest retrieves one accepted batch by server identity.
-// A batch's status is retained for 60 seconds from its acceptance, the same
+// A batch's status is retained for 90 seconds from its acceptance, the same
 // time-limited window in which an identical retry replays its admission. It
 // is readable as soon as BatchReplaceOrders returns; each item's execution
 // phase then advances asynchronously. UNAVAILABLE means the status cannot be
@@ -3048,7 +3048,7 @@ func (x *GetBatchReplaceStatusRequest) GetBatchRequestId() uint64 {
 // GetModifyOrderResultRequest retrieves one modification by the request_id
 // ModifyOrder was sent with. A modification's final result is retained for 5
 // minutes after its answer; an identical ModifyOrder retry replays it only
-// during the first 60 seconds of that. It is readable as soon as ModifyOrder
+// during the first 90 seconds of that. It is readable as soon as ModifyOrder
 // returns, including when it returned ORDER_MODIFY_OUTCOME_UNKNOWN.
 // UNAVAILABLE means the result cannot be established yet: retry the same
 // request. NOT_FOUND means the account has no modification in flight and no
@@ -3057,7 +3057,7 @@ func (x *GetBatchReplaceStatusRequest) GetBatchRequestId() uint64 {
 // NOT_FOUND never proves that a modification was rejected. After the window,
 // reconcile the order itself, and never send a modification again because
 // its result is not found. Use a fresh request_id for each distinct
-// modification. A request_id used again after its 60 second replay names
+// modification. A request_id used again after its 90 second replay names
 // the newest modification accepted under it; a reuse rejected before it was
 // accepted leaves no result, so the read still returns the earlier answer.
 // On reuse, compare the result's ts_ns with when the modification was sent.

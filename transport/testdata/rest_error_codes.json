@@ -1,5 +1,5 @@
 {
-  "source": "Fabric-Labs/polyester-proto develop-20261211T050006Z 1e486d6b03b0cde80e2624dd8273d20590053075 docs/errors.json: every distinct code, HTTP status and ConnectRPC code of its catalogs but QuickSwap (swap-api), which this SDK does not wrap",
+  "source": "Fabric-Labs/polyester-proto develop-20261211T104112Z 8dd7656caf382db1b8e655035cdb39ecc132bead docs/errors.json: every distinct code, HTTP status and ConnectRPC code of its catalogs but QuickSwap (swap-api), which this SDK does not wrap",
   "codes": [
     {"code": "ACCOUNT_NOT_READY", "status": 400, "connect": "failed_precondition"},
     {"code": "ACCOUNT_ORDERS_SUSPENDED", "status": 400, "connect": "failed_precondition"},
@@ -257,6 +257,7 @@
     {"code": "REPLACE_ONTO_OWN_ID", "status": 400, "connect": "invalid_argument"},
     {"code": "REQUEST_DEADLINE_EXCEEDED", "status": 400, "connect": "failed_precondition"},
     {"code": "REQUEST_RECEIPTS_EXHAUSTED", "status": 429, "connect": "resource_exhausted"},
+    {"code": "REQUEST_TIMESTAMP_AHEAD", "status": 400, "connect": "failed_precondition"},
     {"code": "REQUEST_TOO_LARGE", "status": 413, "connect": "resource_exhausted"},
     {"code": "RESERVATION_CAPACITY_REACHED", "status": 429, "connect": "resource_exhausted"},
     {"code": "RESOURCE_EXHAUSTED", "status": 429, "connect": "resource_exhausted"},

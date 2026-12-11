@@ -85,7 +85,7 @@ type OrdersServiceClient interface {
 	// while an earlier cancel of the order is still in progress is accepted
 	// again and changes nothing.
 	// By client order ID, an ended order returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least a minute after it ends;
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends;
 	// later the client order ID may name no order, and the cancel returns
 	// ERROR_CODE_ORDER_UNKNOWN.
 	// By order ID, an ended order returns ERROR_CODE_ORDER_ALREADY_TERMINAL
@@ -183,7 +183,7 @@ type OrdersServiceClient interface {
 	// ERROR_CODE_ORDER_ALREADY_TERMINAL; one naming no order is refused with
 	// ERROR_CODE_ORDER_UNKNOWN. An ended order is told apart as for
 	// CancelOrder: by client order ID it returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least a minute after it ends; by
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends; by
 	// order ID it returns ERROR_CODE_ORDER_UNKNOWN once the exchange can no
 	// longer confirm that it placed an order under that ID. Read the order with
 	// OrdersReadService.GetOrder to tell the two apart.
@@ -365,7 +365,7 @@ type OrdersServiceHandler interface {
 	// while an earlier cancel of the order is still in progress is accepted
 	// again and changes nothing.
 	// By client order ID, an ended order returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least a minute after it ends;
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends;
 	// later the client order ID may name no order, and the cancel returns
 	// ERROR_CODE_ORDER_UNKNOWN.
 	// By order ID, an ended order returns ERROR_CODE_ORDER_ALREADY_TERMINAL
@@ -463,7 +463,7 @@ type OrdersServiceHandler interface {
 	// ERROR_CODE_ORDER_ALREADY_TERMINAL; one naming no order is refused with
 	// ERROR_CODE_ORDER_UNKNOWN. An ended order is told apart as for
 	// CancelOrder: by client order ID it returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least a minute after it ends; by
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends; by
 	// order ID it returns ERROR_CODE_ORDER_UNKNOWN once the exchange can no
 	// longer confirm that it placed an order under that ID. Read the order with
 	// OrdersReadService.GetOrder to tell the two apart.

@@ -166,6 +166,7 @@ orderbook.v1.GetOrderBookResponse.symbol_id	covered	models.OrderbookData.Symbol 
 orderbook.v1.GetOrderBookResponse.ts	covered	models.OrderbookData.Ts (nil when the reply has none)
 orders.v1.ErrorDetail.cause_code	covered	errors.LadderLevelCause.CauseCode
 orders.v1.ErrorDetail.code	covered	errors.APIError.Code, errors.ValidationError.Code, errors.RateLimitError.Code
+orders.v1.ErrorDetail.deadline_horizon	covered	errors.APIError.DeadlineHorizon
 orders.v1.ErrorDetail.existing_order_id	covered	errors.APIError.ExistingOrderID
 orders.v1.ErrorDetail.level_index	covered	errors.LadderLevelCause.LevelIndex
 orders.v1.ErrorDetail.rate_limit	covered	errors.RateLimitError.Detail

@@ -2340,10 +2340,10 @@ type TriggerIntent struct {
 	// including all its subaccounts. Defaults to EXPIRE_MAKER.
 	SelfTradePreventionMode v1.SelfTradePreventionMode `protobuf:"varint,4,opt,name=self_trade_prevention_mode,json=selfTradePreventionMode,proto3,enum=orders.v1.SelfTradePreventionMode" json:"self_trade_prevention_mode,omitempty"`
 	// Client-provided trigger ID for idempotency, unique per sub-account, pair
-	// and trigger type. While the trigger is active and for 60 seconds after it
+	// and trigger type. While the trigger is active and for 90 seconds after it
 	// reaches a terminal status, retrying the create with the identical intent
 	// returns the same trigger, and a different intent with the same ID returns
-	// CONFLICT_DUPLICATE_CLIENT_TRIGGER_ID. After those 60 seconds the ID is
+	// CONFLICT_DUPLICATE_CLIENT_TRIGGER_ID. After those 90 seconds the ID is
 	// free: a create that uses it is a new intent and creates a new trigger. To
 	// learn the outcome of an earlier create after that window, find it with
 	// the ListTriggers client_trigger_id filter instead of retrying the create.
@@ -2796,7 +2796,7 @@ type OcoIntent struct {
 	// DECREMENT is not supported.
 	SelfTradePreventionMode v1.SelfTradePreventionMode `protobuf:"varint,4,opt,name=self_trade_prevention_mode,json=selfTradePreventionMode,proto3,enum=orders.v1.SelfTradePreventionMode" json:"self_trade_prevention_mode,omitempty"`
 	// Client-provided OCO ID for idempotency, unique per sub-account and pair
-	// among OCOs. While the OCO is active and for 60 seconds after both legs
+	// among OCOs. While the OCO is active and for 90 seconds after both legs
 	// ended, retrying the create with the identical intent returns the same
 	// OCO, and a different intent with the same ID returns
 	// CONFLICT_DUPLICATE_CLIENT_TRIGGER_ID. 1 to 36 ASCII characters using
@@ -3320,7 +3320,7 @@ type ListTriggersRequest struct {
 	// client_trigger_id, running or ended. Use it to find a trigger whose
 	// create failed with TRIGGER_CREATE_OUTCOME_UNKNOWN. An ID is unique per
 	// sub-account, pair and trigger type only while its trigger is active and
-	// for 60 seconds after it ends; then a new create can use it again. So the
+	// for 90 seconds after it ends; then a new create can use it again. So the
 	// filter can match several triggers, newest first: add symbol_id and
 	// trigger_type to keep one ID's scope. The newest of them is the latest
 	// create with the ID, not necessarily the create being resolved, which may
@@ -4445,7 +4445,7 @@ func (x *CancelAllTriggersResponse) GetTsNs() uint64 {
 // Supported for stop-loss, take-profit and trailing-stop triggers; a running
 // ladder, TWAP or POV supports only cancel and answers
 // TRIGGER_NOT_MODIFIABLE. A trigger of any type that has ended answers
-// TRIGGER_STATUS_INVALID for at least 60 s after it ends; after that it may
+// TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may
 // answer TRIGGER_NOT_FOUND.
 type ModifyTriggerRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4761,7 +4761,7 @@ func (x *ModifyTriggerResponse) GetTsNs() uint64 {
 // stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP
 // or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger
 // of any type that has ended answers TRIGGER_STATUS_INVALID for at least
-// 60 s after it ends; after that it may answer TRIGGER_NOT_FOUND.
+// 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND.
 type PauseTriggerRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Trigger ID to pause.
@@ -4895,7 +4895,7 @@ func (x *PauseTriggerResponse) GetTsNs() uint64 {
 // stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP
 // or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger
 // of any type that has ended answers TRIGGER_STATUS_INVALID for at least
-// 60 s after it ends; after that it may answer TRIGGER_NOT_FOUND.
+// 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND.
 type ResumeTriggerRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Trigger ID to resume.
@@ -6630,17 +6630,17 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x11ListTriggerEvents\x12%.triggers.v1.ListTriggerEventsRequest\x1a&.triggers.v1.ListTriggerEventsResponse\"\xce\x02\xbaG\x9c\x02\n" +
 	"\x10Triggers Service\x12\x13List Trigger Events\x1a\xf2\x01List append-only trigger events for a trigger, including child-order actions, with optional event-category filtering and reverse-time pagination. Costs two units of the account's trading read limit per 100 rows the limit asks for, rounded up.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\"\x12 /v1/triggers/{trigger_id}/events\x12\xcc\x04\n" +
 	"\rCancelTrigger\x12!.triggers.v1.CancelTriggerRequest\x1a\".triggers.v1.CancelTriggerResponse\"\xf3\x03\xbaG\xc8\x03\n" +
-	"\x10Triggers Service\x12\x0eCancel Trigger\x1a\xa3\x03Cancel a trigger by trigger ID and release its reserved quantity. Use Cancel All Triggers to cancel every trigger matching symbols, side and trigger types in one request; Cancel All Orders and the dead-man switch cancel triggers only with include_triggers. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 60 s after it ends; after that it may answer TRIGGER_NOT_FOUND. Treat either as already done.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b*\x19/v1/triggers/{trigger_id}\x12\xe7\x03\n" +
+	"\x10Triggers Service\x12\x0eCancel Trigger\x1a\xa3\x03Cancel a trigger by trigger ID and release its reserved quantity. Use Cancel All Triggers to cancel every trigger matching symbols, side and trigger types in one request; Cancel All Orders and the dead-man switch cancel triggers only with include_triggers. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND. Treat either as already done.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b*\x19/v1/triggers/{trigger_id}\x12\xe7\x03\n" +
 	"\x13BatchCancelTriggers\x12'.triggers.v1.BatchCancelTriggersRequest\x1a(.triggers.v1.BatchCancelTriggersResponse\"\xfc\x02\xbaG\xce\x02\n" +
 	"\x10Triggers Service\x12\x15Batch Cancel Triggers\x1a\xa2\x02Cancel up to 50 triggers by trigger ID in one request. Returns per-trigger accept or reject results in request order with aggregate counts. Each trigger counts one against the cancel rate limit; a retry with the same request_id and trigger IDs within 2 minutes returns the original results.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/v1/triggers/cancel-batch\x12\x91\a\n" +
 	"\x11CancelAllTriggers\x12%.triggers.v1.CancelAllTriggersRequest\x1a&.triggers.v1.CancelAllTriggersResponse\"\xac\x06\xbaG\x80\x06\n" +
 	"\x10Triggers Service\x12\x13Cancel All Triggers\x1a\xd6\x05Cancel all of the account's triggers that match an optional list of symbols, a side and a list of trigger types in one request, with a dry-run count. It cancels no order. Every matching trigger created before the requestId was first accepted ends canceled with reason TRIGGER_CANCEL_REASON_CANCEL_ALL, releases its reserved funds and places no order after the response; a trigger created later keeps running. An order's attached legs and an OCO's two legs end together when any of them matches. Every request counts 10 against the cancel rate limit, however many triggers match, a dry run and a retry included. A retry with the same requestId and criteria within 2 minutes returns the original count and cancels nothing again.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/triggers/cancel-all\x12\xb3\x04\n" +
 	"\rModifyTrigger\x12!.triggers.v1.ModifyTriggerRequest\x1a\".triggers.v1.ModifyTriggerResponse\"\xda\x03\xbaG\xac\x03\n" +
-	"\x10Triggers Service\x12\x0eModify Trigger\x1a\x87\x03Modify a trigger by trigger ID using a limited patch for trigger pricing and trailing/slippage parameters. Supported for stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 60 s after it ends; after that it may answer TRIGGER_NOT_FOUND.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e:\x01*\x1a\x19/v1/triggers/{trigger_id}\x12\xfd\x03\n" +
+	"\x10Triggers Service\x12\x0eModify Trigger\x1a\x87\x03Modify a trigger by trigger ID using a limited patch for trigger pricing and trailing/slippage parameters. Supported for stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e:\x01*\x1a\x19/v1/triggers/{trigger_id}\x12\xfd\x03\n" +
 	"\fPauseTrigger\x12 .triggers.v1.PauseTriggerRequest\x1a!.triggers.v1.PauseTriggerResponse\"\xa7\x03\xbaG\xf3\x02\n" +
-	"\x10Triggers Service\x12\rPause Trigger\x1a\xcf\x02Pause a trigger by trigger ID without deleting it. Supported for stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 60 s after it ends; after that it may answer TRIGGER_NOT_FOUND.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/triggers/{trigger_id}/pause\x12\xf6\x05\n" +
+	"\x10Triggers Service\x12\rPause Trigger\x1a\xcf\x02Pause a trigger by trigger ID without deleting it. Supported for stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/triggers/{trigger_id}/pause\x12\xf6\x05\n" +
 	"\rResumeTrigger\x12!.triggers.v1.ResumeTriggerRequest\x1a\".triggers.v1.ResumeTriggerResponse\"\x9d\x05\xbaG\xe8\x04\n" +
-	"\x10Triggers Service\x12\x0eResume Trigger\x1a\xc3\x04Resume a paused trigger by trigger ID. Supported for stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A standalone stop-loss or take-profit resumes ARMED, and a trailing stop ARMED, or CREATED while its activation price has not activated it. An attached leg resumes RUNNING once its parent order has a settled fill, else CREATED; an OCO leg resumes RUNNING. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 60 s after it ends; after that it may answer TRIGGER_NOT_FOUND.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02%:\x01*\" /v1/triggers/{trigger_id}/resume\x1a\v\x8a\xb5\x18\atradingB\xae\x01\xbaGg:e\n" +
+	"\x10Triggers Service\x12\x0eResume Trigger\x1a\xc3\x04Resume a paused trigger by trigger ID. Supported for stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A standalone stop-loss or take-profit resumes ARMED, and a trailing stop ARMED, or CREATED while its activation price has not activated it. An attached leg resumes RUNNING once its parent order has a settled fill, else CREATED; an OCO leg resumes RUNNING. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02%:\x01*\" /v1/triggers/{trigger_id}/resume\x1a\v\x8a\xb5\x18\atradingB\xae\x01\xbaGg:e\n" +
 	"\x10Triggers Service\x12QPublic surface for managing standalone triggers (Stop orders, TWAP, Ladder, POV).ZBgithub.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1;triggersv1b\x06proto3"
 
 var (

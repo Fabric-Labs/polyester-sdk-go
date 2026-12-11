@@ -129,6 +129,7 @@
     {"catalog": "orders-api-write:ordererrors","code": "REDUCE_ONLY_BLOCKED","status": 400,"retryable": false},
     {"catalog": "orders-api-write:ordererrors","code": "REPLACE_ONTO_OWN_ID","status": 400,"retryable": false},
     {"catalog": "orders-api-write:ordererrors","code": "REQUEST_DEADLINE_EXCEEDED","status": 400,"retryable": true},
+    {"catalog": "orders-api-write:ordererrors","code": "REQUEST_TIMESTAMP_AHEAD","status": 400,"retryable": true},
     {"catalog": "orders-api-write:ordererrors","code": "RISK_LIMIT","status": 400,"retryable": false},
     {"catalog": "orders-api-write:ordererrors","code": "SELF_TRADE_PREVENTED","status": 400,"retryable": false},
     {"catalog": "orders-api-write:ordererrors","code": "SLIPPAGE_BOUNDS_CONFLICT","status": 400,"retryable": false},

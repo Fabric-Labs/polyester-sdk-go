@@ -436,6 +436,11 @@ func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error
 			if orderDetail.ExistingOrderId != nil {
 				apiErr.ExistingOrderID = codecs.FormatUint64ID(orderDetail.GetExistingOrderId())
 			}
+			if horizon := orderDetail.GetDeadlineHorizon(); horizon != nil {
+				apiErr.DeadlineHorizon = &sdkerrors.DeadlineHorizon{
+					ServerTimeMs: horizon.GetServerTimeMs(), DeadlineMs: horizon.GetDeadlineMs(), MaxDeadlineAheadMs: horizon.GetMaxDeadlineAheadMs(),
+				}
+			}
 			return apiErr
 		}
 		if requestViolations, ok := value.(*validate.Violations); ok && len(requestViolations.GetViolations()) > 0 {

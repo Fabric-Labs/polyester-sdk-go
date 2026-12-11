@@ -201,7 +201,7 @@ var unavailableRefusalServices = map[string]bool{
 // retryableRefusalCodes are refusals that changed nothing and may be retried,
 // read so only from the service that defines them.
 var retryableRefusalCodes = map[string]map[string]bool{
-	ordersPackage:   {"ACCOUNT_REPAIRING": true, "REQUEST_DEADLINE_EXCEEDED": true},
+	ordersPackage:   {"ACCOUNT_REPAIRING": true, "REQUEST_DEADLINE_EXCEEDED": true, "REQUEST_TIMESTAMP_AHEAD": true},
 	transferPackage: {"DUST_BUSY": true},
 }
 

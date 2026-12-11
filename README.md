@@ -716,8 +716,9 @@ On REST outcome-unknown and refusal errors (including HTTP 400, 409, 412 and 422
 
 `ERROR_CODE_ACCOUNT_REPAIRING` and `AUTH_TEMPORARILY_UNAVAILABLE` changed
 nothing and `errors.IsRetryable` reports true: retry the same request shortly.
-`ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED` and
-`ERROR_CODE_DUST_BUSY` are retryable only from the service that defines them
+`ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
+`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD` and `ERROR_CODE_DUST_BUSY` are retryable
+only from the service that defines them
 (orders and triggers, or internal transfers for the dust code); from another
 service such a code is unrecognised and not retryable.
 `errors.CodeRequestDeadlineExceeded` (`ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
@@ -727,6 +728,22 @@ before it was sent on for admission. It is an `errors.APIError` that
 `errors.IsRequestDeadlineExceeded` reports; nothing changed, it is never an
 unknown outcome, and `errors.IsRetryable` reports true: sending it again signs
 it with a fresh timestamp.
+`errors.CodeRequestTimestampAhead` (`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD`, 330,
+REST 400 `REQUEST_TIMESTAMP_AHEAD`, Connect `failed_precondition`) refuses an
+order or trigger write whose deadline (its timestamp plus its receive window
+plus 1 ms) lay more than 61001 ms ahead of the exchange clock when the
+exchange recorded it. It refuses only this attempt: nothing was executed, it
+is never an unknown outcome, and `errors.IsRequestTimestampAhead` and
+`errors.IsRetryable` report it. Its `APIError.DeadlineHorizon` says what
+decided (`ServerTimeMs`, `DeadlineMs`, `MaxDeadlineAheadMs`, from the
+ConnectRPC detail's `deadline_horizon` or the REST problem's
+`deadlineHorizon`); never correct a clock with `ServerTimeMs`. The SDK never
+sends it again by itself. If an earlier attempt of the same write has an
+unknown outcome, reconcile it (read the order back by its client order ID)
+instead of sending the write again: an ordinary SDK call signs again with a
+fresh timestamp and so a later deadline, and a create without a client order
+ID has no identity the exchange can recognise, so a resend can place a second
+order.
 `errors.TimestampSkewError` (`TIMESTAMP_SKEW`) means the API-key signature
 timestamp fell outside the server's window, for example after waiting in a
 large concurrent burst or with a drifting clock. It changed nothing and is
@@ -1181,7 +1198,7 @@ ended it included, fails with `ERROR_CODE_ORDER_ALREADY_TERMINAL`:
 `errors.IsOrderAlreadyTerminal(err)` reports it. Treat it as already done and
 read the order for how it ended. An ended order can also fail a cancel or
 modify with `ERROR_CODE_ORDER_UNKNOWN` (`errors.IsOrderUnknown(err)`): by
-client order ID more than a minute after it ended, and by order ID once the
+client order ID more than 90 seconds after it ended, and by order ID once the
 exchange can no longer confirm it (after a market listing or a recovery, for
 example). So `ERROR_CODE_ORDER_UNKNOWN` does not prove that an order never
 existed. For an order you placed and know has ended (you saw its final update,
@@ -1498,7 +1515,7 @@ Persist the returned `BatchRequestID`, then call `Orders.WaitBatchReplace`. It
 polls `Orders.GetBatchReplaceStatus` (50 ms, doubling up to 500 ms) until no
 item is `admitted`, that is until each is `working`, `rejected` or `terminal`,
 and returns that status; `working` only means the order is live. The status is
-retained for 60 seconds from acceptance and is readable as soon as
+retained for 90 seconds from acceptance and is readable as soon as
 `BatchReplace` returns. `UNAVAILABLE` (`errors.ServerError`) means it can't
 be established yet: send the same read again within the window. A read writes
 nothing, so that is safe, although `errors.IsRetryable` is false for this
@@ -1521,7 +1538,7 @@ admission counts still count such an item as accepted.
 
 The admission answer's `ReplacementOrderID` is the planned successor, not proof
 of an order: only a status item's `ReplacementOrderID` or an order read
-confirms one. The status is kept for 60 seconds from acceptance. When that
+confirms one. The status is kept for 90 seconds from acceptance. When that
 window ends with an item still `admitted`, `WaitBatchReplace` returns the last
 status and `*errors.BatchReplaceWindowExpiredError`, even when a status read is
 still in flight; a later status read proves nothing, so reconcile the orders

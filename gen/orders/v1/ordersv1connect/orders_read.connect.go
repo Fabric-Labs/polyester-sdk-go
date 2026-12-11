@@ -88,7 +88,7 @@ type OrdersReadServiceClient interface {
 	// most 31 days; a GetOrder execution cursor does not continue it.
 	// Recent accepted orders may wait briefly for read availability; retry UNAVAILABLE with the same lookup key.
 	// The successor of a BatchReplaceOrders item refused when it applied reads
-	// REJECTED with the refusal's code, at version 1, for 60 seconds from the
+	// REJECTED with the refusal's code, at version 1, for 90 seconds from the
 	// batch's acceptance: its order ID, batch_request_id, the batch's admission
 	// as its created time, and its own lineage at generation 1. It has no
 	// terminal time: the refusal's own time is its BatchReplaceItemReject's
@@ -97,14 +97,14 @@ type OrdersReadServiceClient interface {
 	// prevention mode and fee asset are unset, and its price and quantities read
 	// 0 as placeholders. The client takes its terms from the batch it sent.
 	// When the item named a new client order ID, a read by that ID returns the
-	// same order for the same 60 seconds, with client_order_id set to it; a
+	// same order for the same 90 seconds, with client_order_id set to it; a
 	// read by its order ID leaves client_order_id unset. A cancel by that ID
 	// answers ERROR_CODE_ORDER_ALREADY_TERMINAL.
 	// After that window it is not found: see BatchReplaceOrdersRequest.
 	// Costs one unit of the account's trading read limit.
 	GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error)
 	// Retrieve the execution status of one accepted batch replacement, retained
-	// for 60 seconds from its acceptance. Retry UNAVAILABLE with the same
+	// for 90 seconds from its acceptance. Retry UNAVAILABLE with the same
 	// request; NOT_FOUND means no retained batch, never a rejected replacement.
 	// Costs one unit of the account's trading read limit.
 	GetBatchReplaceStatus(context.Context, *connect.Request[v1.GetBatchReplaceStatusRequest]) (*connect.Response[v1.GetBatchReplaceStatusResponse], error)
@@ -241,7 +241,7 @@ type OrdersReadServiceHandler interface {
 	// most 31 days; a GetOrder execution cursor does not continue it.
 	// Recent accepted orders may wait briefly for read availability; retry UNAVAILABLE with the same lookup key.
 	// The successor of a BatchReplaceOrders item refused when it applied reads
-	// REJECTED with the refusal's code, at version 1, for 60 seconds from the
+	// REJECTED with the refusal's code, at version 1, for 90 seconds from the
 	// batch's acceptance: its order ID, batch_request_id, the batch's admission
 	// as its created time, and its own lineage at generation 1. It has no
 	// terminal time: the refusal's own time is its BatchReplaceItemReject's
@@ -250,14 +250,14 @@ type OrdersReadServiceHandler interface {
 	// prevention mode and fee asset are unset, and its price and quantities read
 	// 0 as placeholders. The client takes its terms from the batch it sent.
 	// When the item named a new client order ID, a read by that ID returns the
-	// same order for the same 60 seconds, with client_order_id set to it; a
+	// same order for the same 90 seconds, with client_order_id set to it; a
 	// read by its order ID leaves client_order_id unset. A cancel by that ID
 	// answers ERROR_CODE_ORDER_ALREADY_TERMINAL.
 	// After that window it is not found: see BatchReplaceOrdersRequest.
 	// Costs one unit of the account's trading read limit.
 	GetOrder(context.Context, *connect.Request[v1.GetOrderRequest]) (*connect.Response[v1.GetOrderResponse], error)
 	// Retrieve the execution status of one accepted batch replacement, retained
-	// for 60 seconds from its acceptance. Retry UNAVAILABLE with the same
+	// for 90 seconds from its acceptance. Retry UNAVAILABLE with the same
 	// request; NOT_FOUND means no retained batch, never a rejected replacement.
 	// Costs one unit of the account's trading read limit.
 	GetBatchReplaceStatus(context.Context, *connect.Request[v1.GetBatchReplaceStatusRequest]) (*connect.Response[v1.GetBatchReplaceStatusResponse], error)
