@@ -312,7 +312,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 	// Field 2, qty_scaled.
 	qtyScaled, err := triggerQtyScaled(qty, quantityScale, pairFree, symbol, &symbolID)
 	if err != nil {
-		return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID)
+		return nil, coded(tooPreciseAt(err, "trigger.qty_scaled"), orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID)
 	}
 	intent := &triggersv1.TriggerIntent{
 		SymbolId:  symbolID,
@@ -358,7 +358,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		}
 		triggerTicks, err := positivePriceTicks(price, "trigger_price", symbol)
 		if err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
+			return nil, coded(tooPreciseAt(err, "trigger."+typeKey+".trigger_price_ticks"), orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
 		}
 		// Field 2, side.
 		if labels.sideErr != nil {
@@ -370,6 +370,9 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 			return nil, err
 		}
 		child, err := conditionalChildToProto(orderType, tif, limitPrice, symbol, postOnly, labels.side, opts.MaxSlippageTicks, opts.MaxSlippageBps)
+		if err != nil {
+			err = tooPreciseAt(err, "trigger."+typeKey+".child."+childLimitField(tif)+".price_ticks")
+		}
 		if err != nil && !held.keep(err) {
 			return nil, err
 		}
@@ -433,7 +436,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 			// price must be positive.
 			ticks, err := positivePriceTicks(*opts.ActivationPrice, "activation_price", symbol)
 			if err != nil {
-				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID)
+				return nil, coded(tooPreciseAt(err, "trigger.trailing_stop.activation_price_ticks"), orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID)
 			}
 			trailing.ActivationPriceTicks = ticks
 		}
@@ -478,7 +481,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		case hasLimitPrice:
 			ticks, err := orderPriceTicks(*limitPrice, "limit_price", symbol)
 			if err != nil {
-				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
+				return nil, coded(tooPreciseAt(err, limitPath), orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 			}
 			if ticks <= 0 {
 				refused := fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "limit_price must be positive", limitPath, "buy_required")
@@ -533,7 +536,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 			}
 			ticks, err := positivePriceTicks(*limitPrice, "limit_price", symbol)
 			if err != nil {
-				return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
+				return nil, coded(tooPreciseAt(err, "trigger.twap.limit_gtc.price_ticks"), orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 			}
 			twap.Execution = &triggersv1.TwapTrigger_LimitGtc{LimitGtc: &triggersv1.TwapLimitGtc{PriceTicks: ticks}}
 		default:
@@ -547,9 +550,11 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		hasMax := opts.LadderPriceMax != nil && opts.LadderPriceMax.IsSet()
 		if hasMin {
 			ladder.PriceMinTicks, minErr = positivePriceTicks(*opts.LadderPriceMin, "ladder_price_min", symbol)
+			minErr = tooPreciseAt(minErr, "trigger.ladder.price_min_ticks")
 		}
 		if hasMax {
 			ladder.PriceMaxTicks, maxErr = positivePriceTicks(*opts.LadderPriceMax, "ladder_price_max", symbol)
+			maxErr = tooPreciseAt(maxErr, "trigger.ladder.price_max_ticks")
 		}
 		// The contract's ladder_trigger.range rule, the strategy's own,
 		// comes before its fields.
@@ -606,7 +611,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		}
 		ticks, err := orderPriceTicks(price, "limit_price", symbol)
 		if err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
+			return nil, coded(tooPreciseAt(err, "trigger.pov.limit_price_ticks"), orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 		}
 		if negative || ticks <= 0 {
 			return nil, &errors.ValidationError{Msg: "a pov requires a positive limit_price", Code: orderv1.ErrorCode_ERROR_CODE_POV_LIMIT_PRICE_REQUIRED.String()}
@@ -925,7 +930,7 @@ func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts
 	if opts.TriggerPrice != nil && opts.TriggerPrice.IsSet() {
 		ticks, err := positivePriceTicks(*opts.TriggerPrice, "trigger_price", symbol)
 		if err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
+			return nil, coded(tooPreciseAt(err, "trigger_price_ticks"), orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
 		}
 		req.TriggerPriceTicks = &ticks
 	}
@@ -947,7 +952,7 @@ func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts
 	if opts.ActivationPrice != nil && opts.ActivationPrice.IsSet() {
 		ticks, err := orderPriceTicks(*opts.ActivationPrice, "activation_price", symbol)
 		if err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID)
+			return nil, coded(tooPreciseAt(err, "activation_price_ticks"), orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID)
 		}
 		req.ActivationPriceTicks = &ticks
 	}
@@ -1076,7 +1081,7 @@ func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale in
 	if err != nil {
 		// The code a standalone trigger's quantity answers, as the API
 		// answers an OCO's.
-		return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID)
+		return nil, coded(tooPreciseAt(err, "oco.qty_scaled"), orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID)
 	}
 	intent := &triggersv1.OcoIntent{SymbolId: symbolID, Side: side, QtyScaled: qtyScaled}
 	// Field 4, self_trade_prevention_mode. The contract does not support
@@ -1128,11 +1133,11 @@ func ocoLegToProto(leg models.RiskLegInput, fieldName, symbol string) (*triggers
 	// A leg's prices are refused with the codes the API answers for an OCO:
 	// ERROR_CODE_TRIGGER_PRICE_INVALID and ERROR_CODE_BAD_PRICE.
 	if _, err := positivePriceTicks(leg.TriggerPrice, fieldName+".trigger_price", symbol); err != nil {
-		return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
+		return nil, coded(tooPreciseAt(err, "oco."+fieldName+".trigger_price_ticks"), orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
 	}
 	if leg.LimitPrice != nil {
 		if _, err := positivePriceTicks(*leg.LimitPrice, fieldName+".limit_price", symbol); err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
+			return nil, coded(tooPreciseAt(err, "oco."+fieldName+".child.limit_gtc.price_ticks"), orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 		}
 	}
 	ticks, source, child, err := riskLegToProto(leg, fieldName, symbol, true, nil)
@@ -1277,6 +1282,30 @@ func newTriggerRequestID() string {
 // coded gives a trigger refusal the SDK makes before sending the code the API
 // answers for the same mistake, so a refusal reads alike either way. A
 // refusal that already carries a code keeps it.
+// tooPreciseAt names path, with the grid rule, on err when it refuses a value
+// more precise than the pair takes (ERROR_CODE_PRICE_TICK_SIZE or
+// ERROR_CODE_QTY_STEP_SIZE), as an order's refusal names its field. Any other
+// error, nil included, is returned as it is.
+func tooPreciseAt(err error, path string) error {
+	if grid := gridField(err, orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, path, "tick_size"); grid != nil {
+		return grid
+	}
+	if grid := gridField(err, orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, path, "step_size"); grid != nil {
+		return grid
+	}
+	return err
+}
+
+// childLimitField is the limit execution field a stop-loss or take-profit
+// child with tif is sent under.
+func childLimitField(tif string) string {
+	switch strings.ToLower(tif) {
+	case "ioc", "fok":
+		return "limit_" + strings.ToLower(tif)
+	}
+	return "limit_gtc"
+}
+
 func coded(err error, code orderv1.ErrorCode) error {
 	validation, ok := err.(*errors.ValidationError)
 	if !ok || validation.Code != "" {

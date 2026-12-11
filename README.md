@@ -982,7 +982,15 @@ refused as the API refuses a value off the pair's grid:
 with `tick_size`, naming the field (`order.base_qty_scaled`,
 `order.limit_gtc.price_ticks`,
 `order.attached_risk.take_profit.trigger_price_ticks`, a modify's
-`new_price_ticks`, a batch item's `items[1].new_qty_scaled`). The API checks
+`new_price_ticks`, a batch item's `items[1].new_qty_scaled`). A trigger's
+and an OCO's are refused the same way, on `Triggers.Create`,
+`Triggers.CreateOco` and `Triggers.Modify`: `trigger.qty_scaled` or
+`oco.qty_scaled` with `step_size`, and with `tick_size` the price field the
+API names (`trigger.stop_loss.trigger_price_ticks`,
+`trigger.take_profit.child.limit_gtc.price_ticks`,
+`trigger.trailing_stop.activation_price_ticks`,
+`trigger.ladder.price_min_ticks`, `oco.take_profit.trigger_price_ticks`, a
+modify's `trigger_price_ticks`). The API checks
 the grid after its one order check (on `Orders.Modify` and
 `Orders.BatchReplace`, after the request's fields and the sub-account), the
 limit price first, then the attached legs' prices, then the quantity, so any
