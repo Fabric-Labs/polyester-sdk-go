@@ -737,11 +737,13 @@ is never an unknown outcome, and `errors.IsRequestTimestampAhead` and
 `errors.IsRetryable` report it. Its `APIError.DeadlineHorizon` says what
 decided (`ServerTimeMs`, `DeadlineMs`, `MaxDeadlineAheadMs`, from the
 ConnectRPC detail's `deadline_horizon` or the REST problem's
-`deadlineHorizon`): the same request passes `DeadlineMs - ServerTimeMs -
-MaxDeadlineAheadMs` milliseconds later. The SDK never sends it again by
-itself; when an earlier attempt's outcome is unknown, send it again with the
-same deadline, never a later one, and never correct a clock with
-`ServerTimeMs`.
+`deadlineHorizon`); never correct a clock with `ServerTimeMs`. The SDK never
+sends it again by itself. If an earlier attempt of the same write has an
+unknown outcome, reconcile it (read the order back by its client order ID)
+instead of sending the write again: an ordinary SDK call signs again with a
+fresh timestamp and so a later deadline, and a create without a client order
+ID has no identity the exchange can recognise, so a resend can place a second
+order.
 `errors.TimestampSkewError` (`TIMESTAMP_SKEW`) means the API-key signature
 timestamp fell outside the server's window, for example after waiting in a
 large concurrent burst or with a drifting clock. It changed nothing and is

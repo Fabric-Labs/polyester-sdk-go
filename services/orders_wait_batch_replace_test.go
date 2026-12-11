@@ -118,6 +118,9 @@ func TestWaitBatchReplaceStopsAtTheStatusWindow(t *testing.T) {
 	if !errors.As(err, &expired) || expired.BatchRequestID != codecs.FormatID(77) {
 		t.Fatalf("err=%T %v", err, err)
 	}
+	if want := "batch replace " + codecs.FormatID(77) + " still has admitted items at the end of its 90 s status window; reconcile its orders with order reads"; err.Error() != want {
+		t.Fatalf("err=%q, want %q", err.Error(), want)
+	}
 	if sdkerrors.IsRetryable(err) {
 		t.Fatal("waiting again after the window proves nothing")
 	}

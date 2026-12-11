@@ -453,7 +453,7 @@ func (s *OrdersService) Preview(ctx context.Context, req models.CreateOrderReque
 // ERROR_CODE_ORDER_ALREADY_TERMINAL (errors.IsOrderAlreadyTerminal): treat it
 // as already done and read the order for how it ended. It can also fail with
 // ERROR_CODE_ORDER_UNKNOWN (errors.IsOrderUnknown) for an order that has
-// ended: by client order ID more than a minute after it ended, and by order
+// ended: by client order ID more than 90 seconds after it ended, and by order
 // ID once the exchange can no longer confirm the order (after a market
 // listing or a recovery, for example), as for an order ID never placed. So
 // ERROR_CODE_ORDER_UNKNOWN does not prove the order never existed: for an
@@ -894,7 +894,7 @@ func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, i
 // replacement IDs are successors. Poll GetBatchReplaceStatus to reconcile item
 // phases and IDs, not to infer execution finality. Reuse the same requestID
 // when retrying the same logical batch: an identical retry replays the
-// admission for 60 seconds from acceptance, with the original AcceptedTsNs.
+// admission for 90 seconds from acceptance, with the original AcceptedTsNs.
 // Read the status within that window; after it, reconcile the individual
 // orders and never send an accepted batch again. Only a batch that admitted
 // at least one item keeps its result: one whose every item was rejected keeps
@@ -981,7 +981,7 @@ func (s *OrdersService) GetBatchReplaceStatus(ctx context.Context, account Accou
 // send the modification again because its result is not found.
 //
 // Use a fresh request ID for each distinct modification. One used again after
-// its 60-second replay names the newest modification accepted under it; on
+// its 90-second replay names the newest modification accepted under it; on
 // reuse, compare the result's TsNs with when the modification was sent. The
 // read is available as soon as ModifyWith returns and costs one unit of the
 // account's trading read limit.

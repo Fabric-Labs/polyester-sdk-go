@@ -171,9 +171,12 @@ func IsRequestDeadlineExceeded(err error) bool {
 // REQUEST_TIMESTAMP_AHEAD, Connect failed_precondition). It refuses only this
 // attempt: nothing was executed and it is never an unknown outcome, so
 // IsRetryable reports it. APIError.DeadlineHorizon says what decided. The SDK
-// never sends it again by itself; when an earlier attempt's outcome is
-// unknown, send it again with the same deadline, never a later one. Read it
-// with IsRequestTimestampAhead.
+// never sends it again by itself. If an earlier attempt of the same write has
+// an unknown outcome, reconcile it (read the order back by its client order
+// ID) instead of sending the write again: an ordinary SDK call signs again
+// with a fresh timestamp and so a later deadline, and a create without a
+// client order ID has no identity the exchange can recognise, so a resend can
+// place a second order. Read it with IsRequestTimestampAhead.
 const CodeRequestTimestampAhead = "ERROR_CODE_REQUEST_TIMESTAMP_AHEAD"
 
 // IsRequestTimestampAhead reports whether err refuses a write whose deadline
@@ -997,7 +1000,7 @@ func (e *ResponseContractError) Error() string {
 }
 func (e *ResponseContractError) Is(target error) bool { return target == ErrPolyester }
 
-// BatchReplaceWindowExpiredError indicates that a batch replace's 60-second
+// BatchReplaceWindowExpiredError indicates that a batch replace's 90-second
 // status window ended while an item still read admitted. After the window, a
 // status read proves nothing (not found does not mean rejected): reconcile the
 // orders themselves with order reads, keyed by each item's old order ID.
@@ -1007,7 +1010,7 @@ type BatchReplaceWindowExpiredError struct {
 
 func (e *BatchReplaceWindowExpiredError) Error() string {
 	return "batch replace " + e.BatchRequestID +
-		" still has admitted items at the end of its 60 s status window; reconcile its orders with order reads"
+		" still has admitted items at the end of its 90 s status window; reconcile its orders with order reads"
 }
 func (e *BatchReplaceWindowExpiredError) Is(target error) bool { return target == ErrPolyester }
 
@@ -1302,7 +1305,7 @@ func IsOrderAlreadyTerminal(err error) bool {
 // exchange knows no order under the ID or client order ID it names
 // (ERROR_CODE_ORDER_UNKNOWN, ConnectRPC not_found). It does not prove the
 // order never existed: an order that has ended is refused with it by client
-// order ID more than a minute after it ended, and by order ID once the
+// order ID more than 90 seconds after it ended, and by order ID once the
 // exchange can no longer confirm the order, for example after a market
 // listing or a recovery. For an order the caller placed and knows has ended,
 // treat it as done, as for IsOrderAlreadyTerminal; otherwise read the order
