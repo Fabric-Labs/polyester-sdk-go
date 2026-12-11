@@ -466,7 +466,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		// a market order and takes none (TRAILING_LIMIT_PRICE_BUY_ONLY). Both
 		// side rules are the handler's.
 		hasLimitPrice := limitPrice != nil && limitPrice.IsSet()
-		const limitPath = "trigger.strategy.trailing_stop.limit_price_ticks"
+		const limitPath = "trigger.trailing_stop.limit_price_ticks"
 		switch {
 		case !sell && !hasLimitPrice:
 			held.keep(handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "trailing_stop with side=buy requires limit_price, the maximum price the child pays", limitPath, "buy_required")))

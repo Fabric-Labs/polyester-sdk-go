@@ -60,7 +60,7 @@ func TestAMaximumOnASellingTrailingStopIsTrailingLimitPriceBuyOnly(t *testing.T)
 			_, err := PreviewOrderToProto(attachedTrailing("buy", maximum), 8, 2)
 			return err
 		}},
-		{"standalone trigger", "trigger.strategy.trailing_stop.limit_price_ticks", func() error {
+		{"standalone trigger", "trigger.trailing_stop.limit_price_ticks", func() error {
 			return standaloneTrailing("sell", maximum)
 		}},
 	} {
@@ -94,7 +94,7 @@ func TestAMissingBuyBackMaximumIsTriggerBuyRequiresLimit(t *testing.T) {
 			_, err := BatchReplaceOrdersToProto([]models.BatchReplaceItem{{Key: key, NewAttachedRisk: zero}}, 1, nil, refStr("batch-1"), 8)
 			return err
 		}},
-		{"standalone trigger", "trigger.strategy.trailing_stop.limit_price_ticks", func() error {
+		{"standalone trigger", "trigger.trailing_stop.limit_price_ticks", func() error {
 			return standaloneTrailing("buy", nil)
 		}},
 	} {

@@ -2217,7 +2217,7 @@ a sell with `limitPrice` with `ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY`, and
 a sell with `orderType` `limit` with `ERROR_CODE_TRAILING_CHILD_NOT_MARKET`. A
 missing or zero maximum on a buy,
 and a `limitPrice` on a sell (`sell_unset`), also carry a violation naming
-`trigger.strategy.trailing_stop.limit_price_ticks`.
+`trigger.trailing_stop.limit_price_ticks`.
 
 ```go
 maxPrice := models.PriceFromDecimal("65000")

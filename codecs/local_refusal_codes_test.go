@@ -338,7 +338,7 @@ func TestTriggerCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		edit(&base)
 		return base
 	}
-	buyLimit := "trigger.strategy.trailing_stop.limit_price_ticks"
+	buyLimit := "trigger.trailing_stop.limit_price_ticks"
 	for _, tc := range []localRefusal{
 		{name: "trigger type label", err: create("iceberg", "buy", "market", nil, "", "", false, CreateTriggerOptions{}),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, msg: "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov"},
