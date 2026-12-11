@@ -463,7 +463,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		trailing.Side = labels.side
 		// Field 7, limit_price_ticks. A buy needs its maximum price, and 0
 		// is none on the wire (TRIGGER_BUY_REQUIRES_LIMIT). A sell's child is
-		// a market order and takes none (TRAILING_CHILD_NOT_MARKET). Both
+		// a market order and takes none (TRAILING_LIMIT_PRICE_BUY_ONLY). Both
 		// side rules are the handler's.
 		hasLimitPrice := limitPrice != nil && limitPrice.IsSet()
 		const limitPath = "trigger.strategy.trailing_stop.limit_price_ticks"
@@ -471,7 +471,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		case !sell && !hasLimitPrice:
 			held.keep(handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "trailing_stop with side=buy requires limit_price, the maximum price the child pays", limitPath, "buy_required")))
 		case sell && hasLimitPrice:
-			held.keep(handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", limitPath, "sell_unset")))
+			held.keep(handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", limitPath, "sell_unset")))
 		case hasLimitPrice:
 			ticks, err := orderPriceTicks(*limitPrice, "limit_price", symbol)
 			if err != nil {

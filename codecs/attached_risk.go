@@ -407,8 +407,9 @@ func trailingNoMaximumError(in *models.AttachedRiskInput, policy *orderv1.RiskPo
 // validateTrailingLimitForSide applies the parent-side rule of an attached
 // trailing stop's buy-back limit: a sell parent's trailing stop buys back and
 // needs its maximum price (ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT), while a buy
-// parent's sells with a market child and takes none (ERROR_CODE_BAD_PRICE,
-// as the API's order check answers it). The API's order check applies it
+// parent's sells with a market child and takes none
+// (ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, as the API's order check
+// answers it). The API's order check applies it
 // last, after the attached risk's own fields. Paths that do not know the
 // parent's side leave this rule to the server.
 func validateTrailingLimitForSide(policy *orderv1.RiskPolicy, side orderv1.Side, fieldName string) error {
@@ -421,7 +422,7 @@ func validateTrailingLimitForSide(policy *orderv1.RiskPolicy, side orderv1.Side,
 		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
 			fieldName+".trailing_stop.limit_price is required when the parent order sells: the maximum price its buy-back pays")
 	case side == orderv1.Side_BUY && trailing.GetLimitPriceTicks() != 0:
-		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "sell_unset",
+		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, "sell_unset",
 			fieldName+".trailing_stop.limit_price must be unset when the parent order buys")
 	}
 	return nil

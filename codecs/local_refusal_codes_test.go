@@ -210,7 +210,7 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		}), code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, msg: "attached_risk.trailing_stop allows at most one of max_slippage_ticks or max_slippage_bps"},
 		{name: "attached selling trailing stop with a limit", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), LimitPrice: refPrice("70000")}}
-		}), code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "attached_risk.trailing_stop.limit_price must be unset when the parent order buys",
+		}), code: orderv1.ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, msg: "attached_risk.trailing_stop.limit_price must be unset when the parent order buys",
 			path: "order.attached_risk.trailing_stop.limit_price_ticks", rule: "sell_unset"},
 		{name: "qty bound to another pair", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.Qty = models.QtyFromScaled(models.MustQtyScaled(100_000).WithSymbol("ETH-USDT"))
@@ -385,7 +385,7 @@ func TestTriggerCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "buy trailing stop with a zero limit", err: create("trailing_stop", "buy", "", refPrice("0"), "", "", false, trailing),
 			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, msg: "limit_price must be positive", path: buyLimit, rule: "buy_required"},
 		{name: "sell trailing stop with a limit", err: create("trailing_stop", "sell", "", refPrice("60000"), "", "", false, trailing),
-			code: orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, msg: "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", path: buyLimit, rule: "sell_unset"},
+			code: orderv1.ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, msg: "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", path: buyLimit, rule: "sell_unset"},
 		{name: "sell trailing stop with a limit child", err: create("trailing_stop", "sell", "limit", nil, "", "", false, trailing),
 			code: orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, msg: "order_type=limit applies only to buy trailing_stop children"},
 		{name: "buy trailing stop limit below activation", err: create("trailing_stop", "buy", "", refPrice("60000"), "", "", false, with(trailing, func(o *CreateTriggerOptions) { o.ActivationPrice = refPrice("61000") })),

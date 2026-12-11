@@ -304,7 +304,7 @@ func TestAttachedTrailingLimitChecksUseServerCodes(t *testing.T) {
 		"sell parent with zero limit": {"sell", &models.TrailingStopInput{DistanceBps: ptr(int32(150)), LimitPrice: ptr(models.PriceFromDecimal("0"))},
 			"ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT", "buy_required", true},
 		"buy parent with limit": {"buy", &models.TrailingStopInput{DistanceBps: ptr(int32(150)), LimitPrice: ptr(models.PriceFromDecimal("2500"))},
-			"ERROR_CODE_BAD_PRICE", "sell_unset", false},
+			"ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY", "sell_unset", false},
 		"limit below activation": {"sell", &models.TrailingStopInput{
 			DistanceBps:     ptr(int32(150)),
 			ActivationPrice: ptr(models.PriceFromDecimal("2600")),

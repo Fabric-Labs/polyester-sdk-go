@@ -1448,11 +1448,13 @@ creates and previews (a batch create sends it, and the API rejects that
 item with the same code), and refused with a code and a
 violation on `order.attached_risk.trailing_stop.limit_price_ticks`: set on a
 buy parent, whose trailing stop sells with a market child,
-`ERROR_CODE_BAD_PRICE` (`sell_unset`), missing or zero on a sell
-parent `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT` (`buy_required`), below
+`ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY` (`sell_unset`), missing or zero on
+a sell parent `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT` (`buy_required`), below
 `ActivationPrice` `ERROR_CODE_BAD_PRICE` (`buy_at_least_activation`). Modify
 and batch replace don't know the parent's side, so they send a positive one as
-given. They refuse a zero or negative one before sending, with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
+given, and the API answers one on a buy parent with
+`ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY`. They refuse a zero one, which the
+wire reads as none, before sending, with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
 (`buy_required`) on `new_attached_risk.trailing_stop.limit_price_ticks`, which
 a batch replace names under the item's index
 (`items[i].new_attached_risk.trailing_stop.limit_price_ticks`): leave
@@ -2208,8 +2210,9 @@ that fires above it still fires, with the child filling only at or below
 it. A sell refuses `limitPrice`. Before sending, a buy without `limitPrice`, or
 with a zero one, is refused with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
 (`buy_required`), one below the activation price with `ERROR_CODE_BAD_PRICE`,
-and a sell with `limitPrice` or `orderType` `limit` with
-`ERROR_CODE_TRAILING_CHILD_NOT_MARKET`. A missing or zero maximum on a buy,
+a sell with `limitPrice` with `ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY`, and
+a sell with `orderType` `limit` with `ERROR_CODE_TRAILING_CHILD_NOT_MARKET`. A
+missing or zero maximum on a buy,
 and a `limitPrice` on a sell (`sell_unset`), also carry a violation naming
 `trigger.strategy.trailing_stop.limit_price_ticks`.
 
