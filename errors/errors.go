@@ -164,6 +164,42 @@ func IsRequestDeadlineExceeded(err error) bool {
 	return err != nil && apiErrorCode(err) == CodeRequestDeadlineExceeded
 }
 
+// CodeRequestTimestampAhead is the code of an *APIError for an order or
+// trigger write whose deadline (its timestamp plus its receive window plus
+// 1 ms) lay more than 61001 ms ahead of the exchange clock when the exchange
+// recorded it (ERROR_CODE_REQUEST_TIMESTAMP_AHEAD, 330; REST 400
+// REQUEST_TIMESTAMP_AHEAD, Connect failed_precondition). It refuses only this
+// attempt: nothing was executed and it is never an unknown outcome, so
+// IsRetryable reports it. APIError.DeadlineHorizon says what decided. The SDK
+// never sends it again by itself; when an earlier attempt's outcome is
+// unknown, send it again with the same deadline, never a later one. Read it
+// with IsRequestTimestampAhead.
+const CodeRequestTimestampAhead = "ERROR_CODE_REQUEST_TIMESTAMP_AHEAD"
+
+// IsRequestTimestampAhead reports whether err refuses a write whose deadline
+// lay too far ahead of the exchange clock
+// (ERROR_CODE_REQUEST_TIMESTAMP_AHEAD).
+func IsRequestTimestampAhead(err error) bool {
+	return err != nil && apiErrorCode(err) == CodeRequestTimestampAhead
+}
+
+// DeadlineHorizon is what decided a CodeRequestTimestampAhead refusal: the
+// request is accepted while DeadlineMs minus ServerTimeMs is at most
+// MaxDeadlineAheadMs, so the same request passes that many milliseconds
+// over the limit later.
+type DeadlineHorizon struct {
+	// ServerTimeMs is the exchange clock reading that decided, in
+	// milliseconds since the Unix epoch (UTC), rounded down. It is not the
+	// clock System.GetTime reads: never correct a clock with it.
+	ServerTimeMs int64 `json:"server_time_ms"`
+	// DeadlineMs is the request's deadline, in milliseconds since the Unix
+	// epoch (UTC): its timestamp plus its receive window plus 1.
+	DeadlineMs int64 `json:"deadline_ms"`
+	// MaxDeadlineAheadMs is how far a deadline may lie ahead of
+	// ServerTimeMs: 61001.
+	MaxDeadlineAheadMs uint32 `json:"max_deadline_ahead_ms"`
+}
+
 // AuthErrorCode returns the auth.v1.AuthErrorCode name of err, such as
 // "AUTH_SIGNATURE_INVALID", or "" when err carries no auth reason. It reads
 // the Connect auth.v1.AuthErrorDetail code and the REST problem code alike: a
@@ -376,7 +412,8 @@ type ValidationError struct {
 	Reason string
 	// Retryable is true for a refusal that changed nothing and may be sent
 	// again, from the service that defines its code: orders
-	// ERROR_CODE_ACCOUNT_REPAIRING and CodeRequestDeadlineExceeded. The
+	// ERROR_CODE_ACCOUNT_REPAIRING, CodeRequestDeadlineExceeded and
+	// CodeRequestTimestampAhead. The
 	// same code from another service is not retryable. IsRetryable reports
 	// it.
 	Retryable bool
@@ -705,6 +742,10 @@ type APIError struct {
 	// history_available_from or the REST problem's historyAvailableFrom; nil
 	// otherwise, or when the answer names none.
 	HistoryAvailableFrom *time.Time
+	// DeadlineHorizon is what decided a CodeRequestTimestampAhead refusal,
+	// from the ConnectRPC detail's deadline_horizon or the REST problem's
+	// deadlineHorizon; nil otherwise, or when the answer names none.
+	DeadlineHorizon *DeadlineHorizon
 	// RetryAt is the auth detail's retry_after: the time from which the same
 	// request may succeed, on an AUTH_SOCIAL_ACCOUNT_COOLDOWN or
 	// AUTH_SOCIAL_CHANGE_LIMIT_REACHED refusal; nil otherwise.
@@ -882,8 +923,8 @@ func (e *APIError) Is(target error) bool { return target == ErrPolyester }
 // drifted. The request changed nothing: retrying signs it again with a fresh
 // timestamp. Bound concurrency or correct the clock if it recurs.
 type TimestampSkewError struct {
-	// Window is the window the server checked the timestamp against: its
-	// time when it refused the request, the receive window and how far a
+	// Window is the window the server checked the timestamp against: the
+	// clock reading it was checked against, the receive window and how far a
 	// timestamp may run ahead. nil when the refusal names none. A client can
 	// estimate its clock offset from it as ServerTimeMs minus the time the
 	// request was signed.
@@ -901,8 +942,8 @@ type TimestampSkewError struct {
 // a request signed with an API key: at most MaxFutureMs ahead of its time
 // and at most RecvWindowMs behind it.
 type TimestampWindow struct {
-	// ServerTimeMs is the server's time when it refused the request, in
-	// milliseconds since the Unix epoch (UTC).
+	// ServerTimeMs is the clock reading the timestamp was checked against, in
+	// milliseconds since the Unix epoch (UTC), rounded down.
 	ServerTimeMs int64 `json:"server_time_ms"`
 	// RecvWindowMs is the receive window the timestamp was checked against:
 	// the request's X-API-RECV-WINDOW, or 5000 when it sent none.

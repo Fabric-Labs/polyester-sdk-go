@@ -716,8 +716,9 @@ On REST outcome-unknown and refusal errors (including HTTP 400, 409, 412 and 422
 
 `ERROR_CODE_ACCOUNT_REPAIRING` and `AUTH_TEMPORARILY_UNAVAILABLE` changed
 nothing and `errors.IsRetryable` reports true: retry the same request shortly.
-`ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED` and
-`ERROR_CODE_DUST_BUSY` are retryable only from the service that defines them
+`ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
+`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD` and `ERROR_CODE_DUST_BUSY` are retryable
+only from the service that defines them
 (orders and triggers, or internal transfers for the dust code); from another
 service such a code is unrecognised and not retryable.
 `errors.CodeRequestDeadlineExceeded` (`ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
@@ -727,6 +728,20 @@ before it was sent on for admission. It is an `errors.APIError` that
 `errors.IsRequestDeadlineExceeded` reports; nothing changed, it is never an
 unknown outcome, and `errors.IsRetryable` reports true: sending it again signs
 it with a fresh timestamp.
+`errors.CodeRequestTimestampAhead` (`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD`, 330,
+REST 400 `REQUEST_TIMESTAMP_AHEAD`, Connect `failed_precondition`) refuses an
+order or trigger write whose deadline (its timestamp plus its receive window
+plus 1 ms) lay more than 61001 ms ahead of the exchange clock when the
+exchange recorded it. It refuses only this attempt: nothing was executed, it
+is never an unknown outcome, and `errors.IsRequestTimestampAhead` and
+`errors.IsRetryable` report it. Its `APIError.DeadlineHorizon` says what
+decided (`ServerTimeMs`, `DeadlineMs`, `MaxDeadlineAheadMs`, from the
+ConnectRPC detail's `deadline_horizon` or the REST problem's
+`deadlineHorizon`): the same request passes `DeadlineMs - ServerTimeMs -
+MaxDeadlineAheadMs` milliseconds later. The SDK never sends it again by
+itself; when an earlier attempt's outcome is unknown, send it again with the
+same deadline, never a later one, and never correct a clock with
+`ServerTimeMs`.
 `errors.TimestampSkewError` (`TIMESTAMP_SKEW`) means the API-key signature
 timestamp fell outside the server's window, for example after waiting in a
 large concurrent burst or with a drifting clock. It changed nothing and is

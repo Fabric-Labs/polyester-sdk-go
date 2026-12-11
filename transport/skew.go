@@ -169,6 +169,9 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		// Raw: an optional extension of any other JSON type must never fail
 		// the decode of the whole problem; problemInstant reads it.
 		HistoryAvailableFrom json.RawMessage `json:"historyAvailableFrom"`
+		// DeadlineHorizon is the REQUEST_TIMESTAMP_AHEAD problem's
+		// deadlineHorizon; problemDeadlineHorizon reads it.
+		DeadlineHorizon json.RawMessage `json:"deadlineHorizon"`
 		// ClaimID names the claim of a CLAIM_OUTCOME_UNKNOWN problem.
 		ClaimID string `json:"claim_id"`
 	}
@@ -473,6 +476,9 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 			// The problem names where the account history starts, as the
 			// ConnectRPC detail's history_available_from does.
 			apiErr.HistoryAvailableFrom = problemInstant(detail.HistoryAvailableFrom)
+		}
+		if code == sdkerrors.CodeRequestTimestampAhead {
+			apiErr.DeadlineHorizon = problemDeadlineHorizon(detail.DeadlineHorizon)
 		}
 		mapped = apiErr
 	default:
@@ -784,6 +790,27 @@ func problemTimestampWindow(raw json.RawMessage) *sdkerrors.TimestampWindow {
 		return nil
 	}
 	return &sdkerrors.TimestampWindow{ServerTimeMs: server, RecvWindowMs: uint32(recv), MaxFutureMs: uint32(future)}
+}
+
+// problemDeadlineHorizon reads a REQUEST_TIMESTAMP_AHEAD problem's
+// deadlineHorizon, whose int64 members are decimal strings; nil when the
+// problem has none or it does not read as one.
+func problemDeadlineHorizon(raw json.RawMessage) *sdkerrors.DeadlineHorizon {
+	var horizon struct {
+		ServerTimeMs       json.Number `json:"serverTimeMs"`
+		DeadlineMs         json.Number `json:"deadlineMs"`
+		MaxDeadlineAheadMs json.Number `json:"maxDeadlineAheadMs"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &horizon) != nil {
+		return nil
+	}
+	server, err1 := strconv.ParseInt(horizon.ServerTimeMs.String(), 10, 64)
+	deadline, err2 := strconv.ParseInt(horizon.DeadlineMs.String(), 10, 64)
+	ahead, err3 := strconv.ParseUint(horizon.MaxDeadlineAheadMs.String(), 10, 32)
+	if err1 != nil || err2 != nil || err3 != nil {
+		return nil
+	}
+	return &sdkerrors.DeadlineHorizon{ServerTimeMs: server, DeadlineMs: deadline, MaxDeadlineAheadMs: uint32(ahead)}
 }
 
 func problemRateLimit(raw json.RawMessage) *sdkerrors.RateLimitDetail {
