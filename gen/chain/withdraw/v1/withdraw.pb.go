@@ -159,11 +159,6 @@ const (
 	// deposit address is not affected. On an auto-withdraw destination,
 	// ErrorDetail.field_path names the destination.
 	ErrorCode_ERROR_CODE_DESTINATION_SWAP_DEPOSIT_ADDRESS ErrorCode = 51
-	// Withdrawals from Trading are paused for scheduled maintenance. Nothing
-	// was reserved and no withdrawal was created. Retry once maintenance has
-	// ended, with the same idempotency key. A retry of a withdrawal that
-	// already exists is not refused: it returns that withdrawal.
-	ErrorCode_ERROR_CODE_WITHDRAWALS_PAUSED ErrorCode = 52
 	// An auto-withdraw rule with a payout asset converts the account's other
 	// assets through Swaps, whose orders are spot orders, and the
 	// sub-account's policy does not allow spot trading: enable TRADE_SPOT
@@ -254,7 +249,6 @@ var (
 		49: "ERROR_CODE_EXTERNAL_DESTINATION_COOLING_DOWN",
 		50: "ERROR_CODE_ROUTE_SUSPENDED",
 		51: "ERROR_CODE_DESTINATION_SWAP_DEPOSIT_ADDRESS",
-		52: "ERROR_CODE_WITHDRAWALS_PAUSED",
 		53: "ERROR_CODE_SPOT_TRADING_NOT_PERMITTED",
 		54: "ERROR_CODE_AUTO_WITHDRAW_RULE_ID_INVALID",
 		55: "ERROR_CODE_AUTO_WITHDRAW_RULE_NOT_FOUND",
@@ -320,7 +314,6 @@ var (
 		"ERROR_CODE_EXTERNAL_DESTINATION_COOLING_DOWN":    49,
 		"ERROR_CODE_ROUTE_SUSPENDED":                      50,
 		"ERROR_CODE_DESTINATION_SWAP_DEPOSIT_ADDRESS":     51,
-		"ERROR_CODE_WITHDRAWALS_PAUSED":                   52,
 		"ERROR_CODE_SPOT_TRADING_NOT_PERMITTED":           53,
 		"ERROR_CODE_AUTO_WITHDRAW_RULE_ID_INVALID":        54,
 		"ERROR_CODE_AUTO_WITHDRAW_RULE_NOT_FOUND":         55,
@@ -1857,7 +1850,7 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x10unified_asset_id\x18\x02 \x01(\rR\x0eunifiedAssetId\x12\x19\n" +
 	"\bchain_id\x18\x03 \x01(\rR\achainId\x12%\n" +
 	"\x0eztoken_address\x18\x04 \x01(\tR\rztokenAddress\x12G\n" +
-	"\x06reason\x18\x05 \x01(\x0e2/.chain.withdraw.v1.WalletAssetUnavailableReasonR\x06reason*\xe9\x13\n" +
+	"\x06reason\x18\x05 \x01(\x0e2/.chain.withdraw.v1.WalletAssetUnavailableReasonR\x06reason*\xc6\x13\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_CODE_INSUFFICIENT_FUNDS\x10\x01\x12\x1e\n" +
@@ -1911,8 +1904,7 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x1bERROR_CODE_VERSION_CONFLICT\x100\x120\n" +
 	",ERROR_CODE_EXTERNAL_DESTINATION_COOLING_DOWN\x101\x12\x1e\n" +
 	"\x1aERROR_CODE_ROUTE_SUSPENDED\x102\x12/\n" +
-	"+ERROR_CODE_DESTINATION_SWAP_DEPOSIT_ADDRESS\x103\x12!\n" +
-	"\x1dERROR_CODE_WITHDRAWALS_PAUSED\x104\x12)\n" +
+	"+ERROR_CODE_DESTINATION_SWAP_DEPOSIT_ADDRESS\x103\x12)\n" +
 	"%ERROR_CODE_SPOT_TRADING_NOT_PERMITTED\x105\x12,\n" +
 	"(ERROR_CODE_AUTO_WITHDRAW_RULE_ID_INVALID\x106\x12+\n" +
 	"'ERROR_CODE_AUTO_WITHDRAW_RULE_NOT_FOUND\x107\x12)\n" +

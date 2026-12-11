@@ -1201,14 +1201,14 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\x14INTERVAL_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
 	"ONE_MINUTE\x10\x01\x12\f\n" +
-	"\bONE_HOUR\x10\x022\xc0\x05\n" +
-	"\x12LendingReadService\x12\xc1\x01\n" +
-	"\tListPools\x12\x1c.lending.v1.ListPoolsRequest\x1a\x1d.lending.v1.ListPoolsResponse\"w\xbaGp\n" +
-	"\rLending Pools\x12\x12List lending pools\x1aKList the lending pools with their supply, borrowing, rates, caps and state.\x88\xb5\x18\x01\x12\xa0\x01\n" +
-	"\aGetPool\x12\x1a.lending.v1.GetPoolRequest\x1a\x1b.lending.v1.GetPoolResponse\"\\\xbaGU\n" +
-	"\rLending Pools\x12\x12Get a lending pool\x1a0Get one lending pool by its asset and pool kind.\x88\xb5\x18\x01\x12\xb5\x02\n" +
-	"\x12GetPoolRateHistory\x12%.lending.v1.GetPoolRateHistoryRequest\x1a&.lending.v1.GetPoolRateHistoryResponse\"\xcf\x01\xbaG\xc7\x01\n" +
-	"\rLending Pools\x12!Get a lending pool's rate history\x1a\x92\x01Get one pool's borrow APR, utilization, supply and borrowing over a time window, one point per minute or per hour, oldest first, with gaps marked.\x88\xb5\x18\x01\x1a\v\x8a\xb5\x18\atradingB\xb6\x01\xbaGq:o\n" +
+	"\bONE_HOUR\x10\x022\xfe\x05\n" +
+	"\x12LendingReadService\x12\xc5\x01\n" +
+	"\tListPools\x12\x1c.lending.v1.ListPoolsRequest\x1a\x1d.lending.v1.ListPoolsResponse\"{\xbaGp\n" +
+	"\rLending Pools\x12\x12List lending pools\x1aKList the lending pools with their supply, borrowing, rates, caps and state.\x88\xb5\x18\x01\xb0\xb5\x18\x01\x12\xb2\x01\n" +
+	"\aGetPool\x12\x1a.lending.v1.GetPoolRequest\x1a\x1b.lending.v1.GetPoolResponse\"n\xbaGU\n" +
+	"\rLending Pools\x12\x12Get a lending pool\x1a0Get one lending pool by its asset and pool kind.\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\x12\xdd\x02\n" +
+	"\x12GetPoolRateHistory\x12%.lending.v1.GetPoolRateHistoryRequest\x1a&.lending.v1.GetPoolRateHistoryResponse\"\xf7\x01\xbaG\xc7\x01\n" +
+	"\rLending Pools\x12!Get a lending pool's rate history\x1a\x92\x01Get one pool's borrow APR, utilization, supply and borrowing over a time window, one point per minute or per hour, oldest first, with gaps marked.\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x1a\v\x8a\xb5\x18\atradingB\xb6\x01\xbaGq:o\n" +
 	"\rLending Pools\x12^Public, read-only view of the lending pools: supply, borrowing, rates, caps and their history.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
