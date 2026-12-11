@@ -929,7 +929,7 @@ func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, 
 // replacement: its admission and each item's current phase. A working
 // successor is live, but not necessarily execution-final.
 //
-// The status is retained for 60 seconds from the batch's acceptance and is
+// The status is retained for 90 seconds from the batch's acceptance and is
 // readable as soon as BatchReplace returns; each item's phase then advances
 // asynchronously. batchRequestID is the exact 64-bit BatchRequestID that
 // BatchReplace returned.
@@ -1011,7 +1011,7 @@ func batchReplaceStatusOf(id uint64) func(*orderv1.GetBatchReplaceStatusResponse
 
 // batchReplaceStatusWindow is how long GetBatchReplaceStatus keeps a batch's
 // status, from its acceptance.
-var batchReplaceStatusWindow = 60 * time.Second
+var batchReplaceStatusWindow = 90 * time.Second
 
 // batchReplacePoll is the wait between WaitBatchReplace status reads.
 var batchReplacePoll = unavailableRetry{first: 50 * time.Millisecond, max: 500 * time.Millisecond}
@@ -1030,7 +1030,7 @@ var batchReplacePoll = unavailableRetry{first: 50 * time.Millisecond, max: 500 *
 // a successor order; the planned ID in BatchReplace's admission answer does
 // not.
 //
-// The status is kept for 60 s from the batch's acceptance. When that window
+// The status is kept for 90 s from the batch's acceptance. When that window
 // ends with an item still admitted, WaitBatchReplace returns the last status
 // with *errors.BatchReplaceWindowExpiredError: reconcile the orders with order
 // reads. A read still in flight when the window ends is abandoned. Bound the

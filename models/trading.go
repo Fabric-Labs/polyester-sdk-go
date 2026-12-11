@@ -11,14 +11,14 @@ import (
 //
 // A refused batch replacement carries no order terms. When a
 // BatchReplaceOrders item is admitted and then refused as it applies, the
-// successor order it would have created never exists, but for 60 seconds
+// successor order it would have created never exists, but for 90 seconds
 // from the batch's acceptance Orders.Get of that successor's ID answers it:
 // Status "rejected" with the refusal in RejectReason, BatchRequestID set,
 // Version 1, CreatedTsNs the batch's admission, no TerminalTsNs, and its own
 // Lineage at generation 1. Its SymbolID is 0, and Side, OrderType, TIF,
 // SelfTradePreventionMode and FeeAsset are empty; its quantities and prices
 // read 0 as placeholders. Take its terms from the batch you sent. After the
-// 60 seconds it is not found. Open orders, order history and the order
+// 90 seconds it is not found. Open orders, order history and the order
 // streams always carry the terms.
 type Order struct {
 	OrderID string `json:"order_id"`

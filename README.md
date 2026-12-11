@@ -1196,7 +1196,7 @@ ended it included, fails with `ERROR_CODE_ORDER_ALREADY_TERMINAL`:
 `errors.IsOrderAlreadyTerminal(err)` reports it. Treat it as already done and
 read the order for how it ended. An ended order can also fail a cancel or
 modify with `ERROR_CODE_ORDER_UNKNOWN` (`errors.IsOrderUnknown(err)`): by
-client order ID more than a minute after it ended, and by order ID once the
+client order ID more than 90 seconds after it ended, and by order ID once the
 exchange can no longer confirm it (after a market listing or a recovery, for
 example). So `ERROR_CODE_ORDER_UNKNOWN` does not prove that an order never
 existed. For an order you placed and know has ended (you saw its final update,
@@ -1513,7 +1513,7 @@ Persist the returned `BatchRequestID`, then call `Orders.WaitBatchReplace`. It
 polls `Orders.GetBatchReplaceStatus` (50 ms, doubling up to 500 ms) until no
 item is `admitted`, that is until each is `working`, `rejected` or `terminal`,
 and returns that status; `working` only means the order is live. The status is
-retained for 60 seconds from acceptance and is readable as soon as
+retained for 90 seconds from acceptance and is readable as soon as
 `BatchReplace` returns. `UNAVAILABLE` (`errors.ServerError`) means it can't
 be established yet: send the same read again within the window. A read writes
 nothing, so that is safe, although `errors.IsRetryable` is false for this
@@ -1536,7 +1536,7 @@ admission counts still count such an item as accepted.
 
 The admission answer's `ReplacementOrderID` is the planned successor, not proof
 of an order: only a status item's `ReplacementOrderID` or an order read
-confirms one. The status is kept for 60 seconds from acceptance. When that
+confirms one. The status is kept for 90 seconds from acceptance. When that
 window ends with an item still `admitted`, `WaitBatchReplace` returns the last
 status and `*errors.BatchReplaceWindowExpiredError`, even when a status read is
 still in flight; a later status read proves nothing, so reconcile the orders

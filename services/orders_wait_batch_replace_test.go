@@ -105,8 +105,8 @@ func TestWaitBatchReplacePollsUntilNoItemIsAdmitted(t *testing.T) {
 }
 
 func TestWaitBatchReplaceStopsAtTheStatusWindow(t *testing.T) {
-	// Accepted 59.7 s ago: the 60 s status window ends during the wait.
-	acceptedAt := time.Now().Add(-59700 * time.Millisecond)
+	// Accepted 300 ms short of the status window: it ends during the wait.
+	acceptedAt := time.Now().Add(-(batchReplaceStatusWindow - 300*time.Millisecond))
 	handler := &batchStatusHandler{responses: []func() (*orderv1.GetBatchReplaceStatusResponse, error){
 		batchStatus(acceptedAt, orderv1.BatchReplacePhase_BATCH_REPLACE_PHASE_ADMITTED, ""),
 	}}
@@ -175,7 +175,7 @@ func slowly(delay time.Duration, next func() (*orderv1.GetBatchReplaceStatusResp
 // A status read still in flight when the window ends is abandoned: the wait
 // does not outlast the window it promises.
 func TestWaitBatchReplaceBoundsAnInFlightReadByTheWindow(t *testing.T) {
-	acceptedAt := time.Now().Add(-59700 * time.Millisecond)
+	acceptedAt := time.Now().Add(-(batchReplaceStatusWindow - 300*time.Millisecond))
 	handler := &batchStatusHandler{responses: []func() (*orderv1.GetBatchReplaceStatusResponse, error){
 		batchStatus(acceptedAt, orderv1.BatchReplacePhase_BATCH_REPLACE_PHASE_ADMITTED, ""),
 		slowly(1500*time.Millisecond, batchStatus(acceptedAt, orderv1.BatchReplacePhase_BATCH_REPLACE_PHASE_WORKING, "")),
@@ -224,7 +224,7 @@ func TestWaitBatchReplaceStopsAtTheWindowWhileUnavailable(t *testing.T) {
 	clock := useFakeClock(t)
 	// The window ends 300 ms from now: polls after 50 ms and 150 ms fit,
 	// and the next wait, to 350 ms, would end past it.
-	acceptedAt := clock.Now().Add(-59700 * time.Millisecond)
+	acceptedAt := clock.Now().Add(-(batchReplaceStatusWindow - 300*time.Millisecond))
 	handler := &batchStatusHandler{responses: []func() (*orderv1.GetBatchReplaceStatusResponse, error){
 		batchStatus(acceptedAt, orderv1.BatchReplacePhase_BATCH_REPLACE_PHASE_ADMITTED, ""),
 		func() (*orderv1.GetBatchReplaceStatusResponse, error) {
