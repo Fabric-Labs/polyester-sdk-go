@@ -86,7 +86,7 @@ func TestGuardSignerApprovalKeepsNonceAndDeadline(t *testing.T) {
 			ctx := context.Background()
 			guard := guardApprovalService(t, wire, true)
 
-			single, err := guard.SignProtectedAction(ctx, "withdraw", nil, nil, nil, nil, nil, nil)
+			single, err := guard.SignProtectedAction(ctx, "funding_set_internal_whitelist_required", nil, nil, nil, nil, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,7 +95,7 @@ func TestGuardSignerApprovalKeepsNonceAndDeadline(t *testing.T) {
 			}
 			assertFixtureApproval(t, *single, "ab01")
 
-			batch, err := guard.BatchSignProtectedActions(ctx, []map[string]any{{"action": "withdraw"}, {"action": "withdraw"}}, nil, nil)
+			batch, err := guard.BatchSignProtectedActions(ctx, []map[string]any{{"action": "funding_set_internal_whitelist_required"}, {"action": "funding_set_internal_whitelist_required"}}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
