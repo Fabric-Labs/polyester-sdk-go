@@ -206,14 +206,16 @@ func TestBatchReplaceAnswersRequestValidationBeforeItsHandler(t *testing.T) {
 		{name: "maximum below activation and a later item's new price 0", got: replace(
 			models.BatchReplaceItem{Key: key("a"), NewAttachedRisk: below},
 			models.BatchReplaceItem{Key: key("b"), NewPrice: refPrice("0")},
-		), code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "new_price must be positive", path: "items[1].new_price_ticks", rule: "int64.gt"},
+		), code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "new_price must be positive", path: "items[1].new_price_ticks", rule: "int64.gt"},
 		{name: "maximum below activation alone", got: replace(models.BatchReplaceItem{Key: key("a"), NewAttachedRisk: below}),
 			code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: belowMsg, path: "items[0].new_attached_risk.trailing_stop.limit_price_ticks", rule: "buy_at_least_activation"},
 		{name: "take profit trigger price 0 and child limit price 0", got: replace(models.BatchReplaceItem{Key: key("a"), NewAttachedRisk: &models.AttachedRiskInput{
 			TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("0"), LimitPrice: refPrice("0")},
-		}}), code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, msg: "items[0]: new_attached_risk.take_profit.trigger_price must be positive"},
+		}}), code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, msg: "new_attached_risk.take_profit.trigger_price must be positive",
+			path: "items[0].new_attached_risk.take_profit.trigger_price_ticks", rule: "int64.gt"},
 		{name: "trailing cap ticks 0 and maximum below activation", got: replace(models.BatchReplaceItem{Key: key("a"), NewAttachedRisk: &models.AttachedRiskInput{
 			TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), MaxSlippageTicks: refI64(0), ActivationPrice: refPrice("80000"), LimitPrice: refPrice("70000")},
-		}}), code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID, msg: "items[0]: new_attached_risk.trailing_stop.max_slippage_ticks must be positive"},
+		}}), code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID, msg: "new_attached_risk.trailing_stop.max_slippage_ticks must be positive",
+			path: "items[0].new_attached_risk.trailing_stop.max_slippage_ticks", rule: "int64.gt"},
 	})
 }

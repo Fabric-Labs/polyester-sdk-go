@@ -59,8 +59,12 @@ type SwapServiceClient interface {
 	//   - FAILED_PRECONDITION: ROUTE_UNSUPPORTED, DIRECTION_UNSUPPORTED,
 	//     PROTECTION_UNACHIEVABLE or SUBACCOUNT_INACTIVE.
 	//   - NOT_FOUND: SUBACCOUNT_NOT_FOUND.
-	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
+	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED; or, when the route's markets
+	//     are not all allowed spot trading (TRADE_SPOT), API_KEY_SPOT_TRADING_NOT_PERMITTED
+	//     (the calling API key's policy, named first) or
+	//     SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED (the sub-account's policy).
 	//   - UNAVAILABLE: QUOTE_UNAVAILABLE or SERVICE_UNAVAILABLE; retry later.
+	//   - INTERNAL: INTERNAL_ERROR.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	QuoteSwap(context.Context, *connect.Request[v1.QuoteSwapRequest]) (*connect.Response[v1.QuoteSwapResponse], error)
 	// CreateSwap creates the Swap for idempotency_key and executes it at once.
@@ -71,8 +75,8 @@ type SwapServiceClient interface {
 	// by repeating the request unchanged.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, AMOUNT_OUT_OF_RANGE or
-	//     INVALID_SUBACCOUNT_ID.
+	//   - INVALID_ARGUMENT: malformed request, AMOUNT_OUT_OF_RANGE,
+	//     MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM or INVALID_SUBACCOUNT_ID.
 	//   - FAILED_PRECONDITION: ROUTE_UNSUPPORTED, DIRECTION_UNSUPPORTED,
 	//     PROTECTION_UNACHIEVABLE, QUOTE_EXPIRED or SUBACCOUNT_INACTIVE; nothing is
 	//     created.
@@ -82,9 +86,14 @@ type SwapServiceClient interface {
 	//     conversions. Retry the same key once a Swap ends, refreshing an
 	//     expired quote. A previously accepted key still returns its Swap.
 	//   - NOT_FOUND: SUBACCOUNT_NOT_FOUND.
-	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
+	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED; or, when the route's markets
+	//     are not all allowed spot trading (TRADE_SPOT), API_KEY_SPOT_TRADING_NOT_PERMITTED
+	//     (the calling API key's policy, named first) or
+	//     SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED (the sub-account's policy);
+	//     nothing is created.
 	//   - UNAVAILABLE, DEADLINE_EXCEEDED: QUOTE_UNAVAILABLE, SERVICE_UNAVAILABLE
 	//     or an unknown outcome; retry the same request.
+	//   - INTERNAL: INTERNAL_ERROR; nothing is created.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	CreateSwap(context.Context, *connect.Request[v1.CreateSwapRequest]) (*connect.Response[v1.CreateSwapResponse], error)
 	// GetSwap reads every purpose by swap_id. An idempotency key selects USER.
@@ -96,6 +105,7 @@ type SwapServiceClient interface {
 	// - NOT_FOUND: SWAP_NOT_FOUND.
 	// - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - INTERNAL: INTERNAL_ERROR.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	GetSwap(context.Context, *connect.Request[v1.GetSwapRequest]) (*connect.Response[v1.GetSwapResponse], error)
 	// CancelSwap cancels one of the caller's Swaps that has not ended. From
@@ -136,6 +146,7 @@ type SwapServiceClient interface {
 	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	//   - UNAVAILABLE, DEADLINE_EXCEEDED: SERVICE_UNAVAILABLE or an unknown
 	//     outcome; retry the same request.
+	//   - INTERNAL: INTERNAL_ERROR; nothing is canceled.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	CancelSwap(context.Context, *connect.Request[v1.CancelSwapRequest]) (*connect.Response[v1.CancelSwapResponse], error)
 	// ListSwaps lists the caller's Swaps funded by one account, the root
@@ -158,6 +169,7 @@ type SwapServiceClient interface {
 	//   - NOT_FOUND: SUBACCOUNT_NOT_FOUND.
 	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - INTERNAL: INTERNAL_ERROR.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListSwaps(context.Context, *connect.Request[v1.ListSwapsRequest]) (*connect.Response[v1.ListSwapsResponse], error)
 	// ListSwapOrders lists every spot order of one of the caller's Swaps,
@@ -175,6 +187,7 @@ type SwapServiceClient interface {
 	// - NOT_FOUND: SWAP_NOT_FOUND.
 	// - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - INTERNAL: INTERNAL_ERROR.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	ListSwapOrders(context.Context, *connect.Request[v1.ListSwapOrdersRequest]) (*connect.Response[v1.ListSwapOrdersResponse], error)
 }
@@ -280,8 +293,12 @@ type SwapServiceHandler interface {
 	//   - FAILED_PRECONDITION: ROUTE_UNSUPPORTED, DIRECTION_UNSUPPORTED,
 	//     PROTECTION_UNACHIEVABLE or SUBACCOUNT_INACTIVE.
 	//   - NOT_FOUND: SUBACCOUNT_NOT_FOUND.
-	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
+	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED; or, when the route's markets
+	//     are not all allowed spot trading (TRADE_SPOT), API_KEY_SPOT_TRADING_NOT_PERMITTED
+	//     (the calling API key's policy, named first) or
+	//     SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED (the sub-account's policy).
 	//   - UNAVAILABLE: QUOTE_UNAVAILABLE or SERVICE_UNAVAILABLE; retry later.
+	//   - INTERNAL: INTERNAL_ERROR.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	QuoteSwap(context.Context, *connect.Request[v1.QuoteSwapRequest]) (*connect.Response[v1.QuoteSwapResponse], error)
 	// CreateSwap creates the Swap for idempotency_key and executes it at once.
@@ -292,8 +309,8 @@ type SwapServiceHandler interface {
 	// by repeating the request unchanged.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, AMOUNT_OUT_OF_RANGE or
-	//     INVALID_SUBACCOUNT_ID.
+	//   - INVALID_ARGUMENT: malformed request, AMOUNT_OUT_OF_RANGE,
+	//     MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM or INVALID_SUBACCOUNT_ID.
 	//   - FAILED_PRECONDITION: ROUTE_UNSUPPORTED, DIRECTION_UNSUPPORTED,
 	//     PROTECTION_UNACHIEVABLE, QUOTE_EXPIRED or SUBACCOUNT_INACTIVE; nothing is
 	//     created.
@@ -303,9 +320,14 @@ type SwapServiceHandler interface {
 	//     conversions. Retry the same key once a Swap ends, refreshing an
 	//     expired quote. A previously accepted key still returns its Swap.
 	//   - NOT_FOUND: SUBACCOUNT_NOT_FOUND.
-	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
+	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED; or, when the route's markets
+	//     are not all allowed spot trading (TRADE_SPOT), API_KEY_SPOT_TRADING_NOT_PERMITTED
+	//     (the calling API key's policy, named first) or
+	//     SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED (the sub-account's policy);
+	//     nothing is created.
 	//   - UNAVAILABLE, DEADLINE_EXCEEDED: QUOTE_UNAVAILABLE, SERVICE_UNAVAILABLE
 	//     or an unknown outcome; retry the same request.
+	//   - INTERNAL: INTERNAL_ERROR; nothing is created.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	CreateSwap(context.Context, *connect.Request[v1.CreateSwapRequest]) (*connect.Response[v1.CreateSwapResponse], error)
 	// GetSwap reads every purpose by swap_id. An idempotency key selects USER.
@@ -317,6 +339,7 @@ type SwapServiceHandler interface {
 	// - NOT_FOUND: SWAP_NOT_FOUND.
 	// - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - INTERNAL: INTERNAL_ERROR.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	GetSwap(context.Context, *connect.Request[v1.GetSwapRequest]) (*connect.Response[v1.GetSwapResponse], error)
 	// CancelSwap cancels one of the caller's Swaps that has not ended. From
@@ -357,6 +380,7 @@ type SwapServiceHandler interface {
 	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	//   - UNAVAILABLE, DEADLINE_EXCEEDED: SERVICE_UNAVAILABLE or an unknown
 	//     outcome; retry the same request.
+	//   - INTERNAL: INTERNAL_ERROR; nothing is canceled.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	CancelSwap(context.Context, *connect.Request[v1.CancelSwapRequest]) (*connect.Response[v1.CancelSwapResponse], error)
 	// ListSwaps lists the caller's Swaps funded by one account, the root
@@ -379,6 +403,7 @@ type SwapServiceHandler interface {
 	//   - NOT_FOUND: SUBACCOUNT_NOT_FOUND.
 	//   - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - INTERNAL: INTERNAL_ERROR.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListSwaps(context.Context, *connect.Request[v1.ListSwapsRequest]) (*connect.Response[v1.ListSwapsResponse], error)
 	// ListSwapOrders lists every spot order of one of the caller's Swaps,
@@ -396,6 +421,7 @@ type SwapServiceHandler interface {
 	// - NOT_FOUND: SWAP_NOT_FOUND.
 	// - PERMISSION_DENIED: SWAP_NOT_PERMITTED.
 	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - INTERNAL: INTERNAL_ERROR.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	ListSwapOrders(context.Context, *connect.Request[v1.ListSwapOrdersRequest]) (*connect.Response[v1.ListSwapOrdersResponse], error)
 }

@@ -32,7 +32,8 @@ func RiskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string) (
 // wire, and an activation price of 0 none. Its encoder refuses a trailing
 // maximum of 0 unless the parent buys (trailingNoMaximumError).
 func riskPolicyToProto(in *models.AttachedRiskInput, fieldName, symbol string, mode itemChecks) (*orderv1.RiskPolicy, error) {
-	checks := &orderChecks{mode: mode}
+	_, onOrder := orderRiskPath(fieldName, "")
+	checks := &orderChecks{mode: mode, request: !onOrder}
 	policy, err := encodeRiskPolicy(in, fieldName, symbol, checks)
 	if err != nil {
 		return nil, checks.answer(err)
@@ -66,12 +67,9 @@ func encodeRiskPolicy(in *models.AttachedRiskInput, fieldName, symbol string, ch
 	if in.OCO && (in.TakeProfit == nil || !hasStop) && refuse {
 		path, rule := ocoShapeRule(fieldName)
 		refused := schemaError(fieldName+".oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)", path, rule)
-		// An order's one order check answers its OCO shape after a leg's
-		// mistake with a precise code; a modify's or batch replace's request
-		// validation answers the policy's rule before its legs.
-		if fieldName != "attached_risk" {
-			return nil, refused
-		}
+		// An order's one order check, and a modify's or batch replace's
+		// request validation, answer its OCO shape after a leg's mistake
+		// with a precise code.
 		checks.holdShape(refused)
 	}
 	policy := &orderv1.RiskPolicy{Oco: in.OCO}
@@ -123,11 +121,15 @@ func orderRiskPath(fieldName, field string) (string, bool) {
 }
 
 // riskRefusal codes err, a refusal of the attached risk leg fieldName's
-// field, with code. On an order a value that is not positive also names the
-// field with the rule ID the order check answers, positive.
+// field, with code. A value that is not positive also names the field: on an
+// order with the rule ID the order check answers, positive; on a modify or
+// batch replace item with the contract's int64.gt, which its request
+// validation answers.
 func riskRefusal(err error, code orderv1.ErrorCode, fieldName, field string) error {
 	if path, ok := orderRiskPath(fieldName, field); ok {
 		err = codedNotPositive(err, code, path)
+	} else {
+		err = notPositiveField(err, code, fieldName+"."+field, "int64.gt")
 	}
 	return coded(err, code)
 }
@@ -212,7 +214,7 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 			if onOrder {
 				return nil, fieldRefusal(code, msg, path("trailing_distance_ticks"), "positive")
 			}
-			return nil, &errors.ValidationError{Msg: msg, Code: code.String()}
+			return nil, fieldRefusal(code, msg, fieldName+".trailing_distance_ticks", "int64.gt")
 		}
 		out.TrailingDistance = &orderv1.TrailingStopPolicy_TrailingDistanceTicks{TrailingDistanceTicks: *in.DistanceTicks}
 	case in.DistanceBps != nil:
@@ -220,7 +222,7 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 			if onOrder {
 				return nil, codedField(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, path("trailing_distance_bps"), "range")
 			}
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID)
+			return nil, codedField(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, fieldName+".trailing_distance_bps", "int32.gt")
 		}
 		out.TrailingDistance = &orderv1.TrailingStopPolicy_TrailingDistanceBps{TrailingDistanceBps: *in.DistanceBps}
 	}
@@ -234,7 +236,7 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 			if onOrder {
 				return nil, fieldRefusal(code, msg, path("max_slippage_ticks"), "positive")
 			}
-			return nil, &errors.ValidationError{Msg: msg, Code: code.String()}
+			return nil, fieldRefusal(code, msg, fieldName+".max_slippage_ticks", "int64.gt")
 		}
 		out.MaxSlippage = &orderv1.TrailingStopPolicy_MaxSlippageTicks{MaxSlippageTicks: *in.MaxSlippageTicks}
 	}
@@ -258,7 +260,7 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 			case onOrder:
 				return nil, codedField(err, code, path("max_slippage_bps"), "range")
 			default:
-				return nil, coded(err, code)
+				return nil, codedField(err, code, fieldName+".max_slippage_bps", "int32.gt")
 			}
 		} else {
 			out.MaxSlippage = &orderv1.TrailingStopPolicy_MaxSlippageBps{MaxSlippageBps: *in.MaxSlippageBps}
@@ -405,8 +407,9 @@ func trailingNoMaximumError(in *models.AttachedRiskInput, policy *orderv1.RiskPo
 // validateTrailingLimitForSide applies the parent-side rule of an attached
 // trailing stop's buy-back limit: a sell parent's trailing stop buys back and
 // needs its maximum price (ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT), while a buy
-// parent's sells with a market child and takes none (ERROR_CODE_BAD_PRICE,
-// as the API's order check answers it). The API's order check applies it
+// parent's sells with a market child and takes none
+// (ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, as the API's order check
+// answers it). The API's order check applies it
 // last, after the attached risk's own fields. Paths that do not know the
 // parent's side leave this rule to the server.
 func validateTrailingLimitForSide(policy *orderv1.RiskPolicy, side orderv1.Side, fieldName string) error {
@@ -419,7 +422,7 @@ func validateTrailingLimitForSide(policy *orderv1.RiskPolicy, side orderv1.Side,
 		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, "buy_required",
 			fieldName+".trailing_stop.limit_price is required when the parent order sells: the maximum price its buy-back pays")
 	case side == orderv1.Side_BUY && trailing.GetLimitPriceTicks() != 0:
-		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "sell_unset",
+		return trailingLimitError(fieldName+".trailing_stop", orderv1.ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, "sell_unset",
 			fieldName+".trailing_stop.limit_price must be unset when the parent order buys")
 	}
 	return nil

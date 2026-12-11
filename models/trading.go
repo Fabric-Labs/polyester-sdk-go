@@ -11,14 +11,14 @@ import (
 //
 // A refused batch replacement carries no order terms. When a
 // BatchReplaceOrders item is admitted and then refused as it applies, the
-// successor order it would have created never exists, but for 60 seconds
+// successor order it would have created never exists, but for 90 seconds
 // from the batch's acceptance Orders.Get of that successor's ID answers it:
 // Status "rejected" with the refusal in RejectReason, BatchRequestID set,
 // Version 1, CreatedTsNs the batch's admission, no TerminalTsNs, and its own
 // Lineage at generation 1. Its SymbolID is 0, and Side, OrderType, TIF,
 // SelfTradePreventionMode and FeeAsset are empty; its quantities and prices
 // read 0 as placeholders. Take its terms from the batch you sent. After the
-// 60 seconds it is not found. Open orders, order history and the order
+// 90 seconds it is not found. Open orders, order history and the order
 // streams always carry the terms.
 type Order struct {
 	OrderID string `json:"order_id"`
@@ -58,6 +58,13 @@ type Order struct {
 	// book.
 	DisplayQty QtyScaled `json:"display_qty,omitempty"`
 	HiddenQty  QtyScaled `json:"hidden_qty,omitempty"`
+	// StpReducedQuantity is the base quantity self-trade prevention in
+	// "decrement" mode has removed from this order, scaled as OrigQty; a
+	// replacement starts at zero under its new order ID. Nil when the read
+	// does not carry it, as for orders recorded before it was reported: the
+	// amount is then unknown, never zero. A present zero means nothing was
+	// removed.
+	StpReducedQuantity *QtyScaled `json:"stp_reduced_quantity,omitempty"`
 	// Price is a limit order's limit price. For a market order, whatever placed
 	// it (a direct market order, the market order of a stop-loss, take-profit,
 	// attached leg or TWAP slice, or a trailing stop's), it is its protection
@@ -394,6 +401,13 @@ type UserTrade struct {
 	// Proto3 omits false, so sparse wire encoding only sets this when a rebate was earned.
 	FeeIsRebate bool          `json:"fee_is_rebate,omitempty"`
 	Lineage     *OrderLineage `json:"lineage,omitempty"`
+	// IntegratorID is the public account ID of the main account of the
+	// integrator the order was placed for; empty when the order names none.
+	IntegratorID string `json:"integrator_id,omitempty"`
+	// IntegratorFeeAmountE18 is the exact integrator fee magnitude in fixed
+	// 18-decimal units of FeeAsset, charged on top of FeeAmountE18 and never
+	// part of it; "0" when the order names no integrator.
+	IntegratorFeeAmountE18 string `json:"integrator_fee_amount_e18,omitempty"`
 }
 
 // UserTradesList holds paginated user trades.
@@ -429,12 +443,18 @@ type ListTriggersOptions struct {
 // ListOrderHistoryOptions are optional GetOrderHistory filters.
 type ListOrderHistoryOptions struct {
 	// StartTsNs is the inclusive start of the time range, in nanoseconds
-	// since the Unix epoch (UTC); nil sends no lower bound.
+	// since the Unix epoch (UTC). One call reads at most 31 days: nil (or 0)
+	// reads the 7 days before the end. Every filter reads within the range,
+	// and a page token keeps its first page's range: send the same bounds
+	// with it, and step the range back to read older history.
 	StartTsNs *uint64
 	// EndTsNs is the inclusive end of the time range, in nanoseconds since
-	// the Unix epoch (UTC); nil sends no upper bound. An explicit 0 is sent
-	// and returns an empty page. Any other end earlier than StartTsNs is
-	// refused with *errors.ValidationError before sending.
+	// the Unix epoch (UTC). nil ends it at the server's clock (or at
+	// StartTsNs, when that is later). An explicit 0 is sent and returns an
+	// empty page. Any other end earlier than StartTsNs is refused with
+	// *errors.ValidationError before sending, and one more than 31 days after
+	// it with ERROR_CODE_TIME_RANGE_TOO_LONG (naming start_ts_ns), as is, by
+	// the server, a StartTsNs alone more than 31 days back.
 	EndTsNs *uint64
 	// LineageID lists the ended generations of one logical order, newest
 	// (highest lineage generation) first: its Order.Lineage.ID, the order ID
@@ -442,6 +462,21 @@ type ListOrderHistoryOptions struct {
 	// A page token is bound to it: send the same LineageID with it. The open
 	// generation is listed by ListOpen with ListOpenOrdersOptions.LineageID.
 	LineageID *string
+	// Symbols or SymbolIDs (at most one of them, and neither with the
+	// symbol or symbolID ListHistory takes) keep the orders of these
+	// markets, at most 100 after repeats are dropped; empty keeps every
+	// market. A name the catalogs don't list, a blank one, and an ID of 0 are
+	// refused before sending.
+	Symbols   []string
+	SymbolIDs []uint32
+	// Side keeps the orders on one side, "buy" or "sell" in any case; nil
+	// keeps both. Another value is refused before sending with
+	// ERROR_CODE_INVALID_SIDE.
+	Side *string
+	// Status keeps the orders that ended so: "filled", "canceled" or
+	// "rejected", in any case; nil keeps every one. Another value is refused
+	// before sending.
+	Status *string
 }
 
 // ListOpenOrdersOptions are optional GetOpenOrders filters.
@@ -451,6 +486,16 @@ type ListOpenOrdersOptions struct {
 	// processed it is the order being replaced, and its replacement once it
 	// was accepted. A later generation's order ID matches nothing.
 	LineageID *string
+	// Symbols or SymbolIDs (at most one of them) keep the orders of these
+	// markets, at most 100 after repeats are dropped; empty keeps every
+	// market. A name the catalogs don't list, a blank one, and an ID of 0 are
+	// refused before sending.
+	Symbols   []string
+	SymbolIDs []uint32
+	// Side keeps the orders on one side, "buy" or "sell" in any case; nil
+	// keeps both. Another value is refused before sending with
+	// ERROR_CODE_INVALID_SIDE.
+	Side *string
 }
 
 // ListUserTradesOptions are optional GetUserTrades filters.
@@ -461,13 +506,23 @@ type ListUserTradesOptions struct {
 	ThroughGeneration *uint32
 	IncludeTransfers  bool
 	// StartTsNs is the inclusive start of the time range, in nanoseconds
-	// since the Unix epoch (UTC); nil sends no lower bound.
+	// since the Unix epoch (UTC). One call reads at most 31 days: nil (or 0)
+	// reads the 7 days before the end. Every filter reads within the range,
+	// and a page token keeps its first page's range: send the same bounds
+	// with it, and step the range back to read older history.
 	StartTsNs *uint64
 	// EndTsNs is the inclusive end of the time range, in nanoseconds since
-	// the Unix epoch (UTC); nil sends no upper bound. An explicit 0 is sent
-	// and returns an empty page. Any other end earlier than StartTsNs is
-	// refused with *errors.ValidationError before sending.
+	// the Unix epoch (UTC). nil ends it at the server's clock (or at
+	// StartTsNs, when that is later). An explicit 0 is sent and returns an
+	// empty page. Any other end earlier than StartTsNs is refused with
+	// *errors.ValidationError before sending, and one more than 31 days after
+	// it with ERROR_CODE_TIME_RANGE_TOO_LONG (naming start_ts_ns), as is, by
+	// the server, a StartTsNs alone more than 31 days back.
 	EndTsNs *uint64
+	// Side keeps the fills on one side, "buy" or "sell" in any case; nil
+	// keeps both. Another value is refused before sending with
+	// ERROR_CODE_INVALID_SIDE.
+	Side *string
 }
 
 // ModifyOrderResult is returned from order modify RPCs.

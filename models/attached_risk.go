@@ -48,14 +48,18 @@ type RiskLegInput struct {
 // the API rejects that item with the same code) and refuse it
 // with a *errors.ValidationError whose Code and violation name the field
 // order.attached_risk.trailing_stop.limit_price_ticks: set on a buy parent,
-// whose trailing stop sells with a market child, ERROR_CODE_BAD_PRICE (rule
-// sell_unset), missing on a
+// whose trailing stop sells with a market child,
+// ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY (rule sell_unset), missing on a
 // sell parent ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT (buy_required), below
 // ActivationPrice ERROR_CODE_BAD_PRICE (buy_at_least_activation). Modify and
 // batch replace don't know the parent's side, so they send a positive one as
-// given. They refuse a zero or negative one before sending, with ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT
-// (buy_required) on new_attached_risk.trailing_stop.limit_price_ticks: leave
-// LimitPrice nil when the parent order buys.
+// given, and the API answers a maximum on a buy parent with
+// ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY. They refuse a maximum of 0, which
+// the wire reads as none, before sending, with
+// ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT (buy_required) on
+// new_attached_risk.trailing_stop.limit_price_ticks, as the API answers a
+// selling parent's missing maximum: leave LimitPrice nil when the parent
+// order buys.
 type TrailingStopInput struct {
 	// DistanceTicks is the trailing distance as a price delta in 1e-9
 	// quote-unit ticks, the scale of every price tick: 50 USDT is
@@ -83,7 +87,7 @@ type TrailingStopInput struct {
 // the client order ID rule, sent unchanged (an ID with surrounding spaces is
 // refused, not trimmed, and an empty one is refused); one is generated when it
 // is nil. A refused ClientListID is an *errors.ValidationError whose Code is
-// ERROR_CODE_CLIENT_LIST_ID_INVALID. While the OCO is active and for 60 seconds after both legs ended,
+// ERROR_CODE_CLIENT_LIST_ID_INVALID. While the OCO is active and for 90 seconds after both legs ended,
 // a create with the same ClientListID and the same intent returns the same
 // OCO, so send a create whose outcome is unknown again with the same
 // ClientListID. SelfTradePreventionMode is expire_taker, expire_maker or

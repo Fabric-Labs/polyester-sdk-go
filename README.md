@@ -33,7 +33,7 @@ Requires a recent Go toolchain (see `go.mod`).
 | API keys (list/get/subscribe/local keypair generation) | Yes |
 | Subaccounts (list/get/members/invites/activity/subscribe) | Yes |
 | Address book (list/view/subscribe/create/update) | Yes |
-| Policies (realtime subscribe) | Yes |
+| Policies (list/get/subscribe) | Yes |
 | Guard signer | Yes |
 | VIP tiers + status | Yes |
 | Spot fee rates | Yes |
@@ -716,8 +716,9 @@ On REST outcome-unknown and refusal errors (including HTTP 400, 409, 412 and 422
 
 `ERROR_CODE_ACCOUNT_REPAIRING` and `AUTH_TEMPORARILY_UNAVAILABLE` changed
 nothing and `errors.IsRetryable` reports true: retry the same request shortly.
-`ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED` and
-`ERROR_CODE_DUST_BUSY` are retryable only from the service that defines them
+`ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
+`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD` and `ERROR_CODE_DUST_BUSY` are retryable
+only from the service that defines them
 (orders and triggers, or internal transfers for the dust code); from another
 service such a code is unrecognised and not retryable.
 `errors.CodeRequestDeadlineExceeded` (`ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
@@ -727,6 +728,22 @@ before it was sent on for admission. It is an `errors.APIError` that
 `errors.IsRequestDeadlineExceeded` reports; nothing changed, it is never an
 unknown outcome, and `errors.IsRetryable` reports true: sending it again signs
 it with a fresh timestamp.
+`errors.CodeRequestTimestampAhead` (`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD`, 330,
+REST 400 `REQUEST_TIMESTAMP_AHEAD`, Connect `failed_precondition`) refuses an
+order or trigger write whose deadline (its timestamp plus its receive window
+plus 1 ms) lay more than 61001 ms ahead of the exchange clock when the
+exchange recorded it. It refuses only this attempt: nothing was executed, it
+is never an unknown outcome, and `errors.IsRequestTimestampAhead` and
+`errors.IsRetryable` report it. Its `APIError.DeadlineHorizon` says what
+decided (`ServerTimeMs`, `DeadlineMs`, `MaxDeadlineAheadMs`, from the
+ConnectRPC detail's `deadline_horizon` or the REST problem's
+`deadlineHorizon`); never correct a clock with `ServerTimeMs`. The SDK never
+sends it again by itself. If an earlier attempt of the same write has an
+unknown outcome, reconcile it (read the order back by its client order ID)
+instead of sending the write again: an ordinary SDK call signs again with a
+fresh timestamp and so a later deadline, and a create without a client order
+ID has no identity the exchange can recognise, so a resend can place a second
+order.
 `errors.TimestampSkewError` (`TIMESTAMP_SKEW`) means the API-key signature
 timestamp fell outside the server's window, for example after waiting in a
 large concurrent burst or with a drifting clock. It changed nothing and is
@@ -814,7 +831,7 @@ policy, granted from an interactive session: `READ_API_KEYS`
 the invites of `SubAccounts.Get`), `READ_GUARD_SIGNER_STATUS`
 (`GuardSigner.GetStatus`), `READ_STATEMENTS` (`Statements.CreateExport`,
 `GetExport`, `CancelExport`, `ListExports`, `Exports`,
-`GetExportDownloadURL` and the statement files; `READ_BALANCES` and
+`GetExportDownloadURL`, `GetHistory` and the statement files; `READ_BALANCES` and
 `READ_INTERNAL_TRANSFERS` do not grant it), `READ_FUNDING_FLOWS`
 (`Lifecycle.ListAccountFlows`, `AccountFlows`, `GetAccountFlow`) and
 `CONVERT_DUST` (`DustConversions.Quote`, `Convert`, `Get`, `List`, `All`). A key without a policy has none of these, and
@@ -832,10 +849,15 @@ way. The address book needs `READ_ADDRESS_BOOK` (or
 `MANAGE_ADDRESS_BOOK`) for the main account's book as for a sub-account's;
 without it a read is refused with `AUTH_SUBACCOUNT_ACCESS_DENIED`. A key
 cannot read the Guard Signer status of a sub-account another main account
-owns, even one shared with it. The
-other account permissions (`READ_API_POLICIES`, `READ_SUBACCOUNT_POLICIES`,
-`READ_SUBACCOUNT_PERMISSIONS`, `READ_PROFILE`, `READ_ACCOUNT_DIRECTORY`,
-`READ_CHECKPOINTS` and `READ_REWARDS`) open calls this SDK does not wrap.
+owns, even one shared with it. `READ_SUBACCOUNT_POLICIES`
+(`Policies.ListSubaccountPolicies`, `GetSubaccountPolicy` and `Subscribe`) and
+`READ_API_POLICIES` (`Policies.ListAPIPolicies`, `GetAPIPolicy` and
+`SubscribeAPIPolicies`) open the policy reads. The other account permissions
+(`READ_SUBACCOUNT_PERMISSIONS`, `READ_PROFILE`, `READ_ACCOUNT_DIRECTORY`,
+`READ_CHECKPOINTS`, `READ_REWARDS`, and `READ_LENDING` and
+`MANAGE_LENDING_SETTINGS` for the lending settings) open calls this SDK does
+not wrap. `ENABLE_MARGIN` switches margin on from a signed-in session with a
+fresh step-up only: no API key can use it, whatever its policy lists.
 `READ_DAILY_CLAIMS` and `CLAIM_DAILY_REWARD` open `DailyClaims` (see
 [Daily rewards](#daily-rewards)). Each grants only its own
 calls. A key without the permission is refused with `permission_denied` and
@@ -861,6 +883,16 @@ any (orders and triggers name a message rule's field, as `timeout_sec`),
 else the request validation's. Without a service code it reads
 `invalid_argument`, as before.
 
+A market data request the caller can correct (candles, trades and the other
+`MarketData` reads) is refused with its stable code as the error's message:
+`BAD_REQUEST`, `INVALID_ARGUMENT`, `UNKNOWN_SYMBOL`, `NOT_FOUND` or
+`PAGE_TOKEN_INVALID`. Branch on that. `errors.Reason(err)` returns the
+server's text for it, from its `marketdata.v1.ErrorDetail` (the `Reason` of
+the `*errors.ValidationError` or `*errors.APIError`), for display: for example
+`bad page_token` against `page_token does not match request`; either way,
+request the first page again. Its wording can change. It is empty on any
+other error, and over REST, whose problem `Detail` carries the same text.
+
 The orders and triggers calls refuse many mistakes before sending, with an
 `*errors.ValidationError`; `errors.AnswerStatus(err)` is 0 for such a
 refusal. For a request with one mistake, its `Code` is the contract's code
@@ -874,23 +906,28 @@ violation compares equal to the one the API would send. The error's own
 `Msg` is the SDK's sentence. A rule the API's handler checks, such as
 `CreateOrder`'s, keeps the SDK's message. A mistake that only the
 contract's request schema covers is refused with
-`ERROR_CODE_VALIDATION_ERROR`. Where the contract names a code the API does
-not answer yet, the contract's code wins: an order key's order ID of 0 is
-`ERROR_CODE_INVALID_ORDER_ID`. A mistake the contract has no code for and
+`ERROR_CODE_VALIDATION_ERROR`, unless the API's request validation names a
+precise code for the field's rule. On `Orders.Modify` and
+`Orders.BatchReplace` items a `NewPrice` or `NewQty` that is not positive is
+`ERROR_CODE_BAD_PRICE` or `ERROR_CODE_BAD_QTY` (`new_price_ticks` /
+`int64.gt`), and a new attached risk leg's value its leg's code
+(`ERROR_CODE_TRIGGER_PRICE_INVALID`,
+`new_attached_risk.take_profit.trigger_price_ticks` / `int64.gt`). On those
+and `Orders.Cancel` an order key's order ID of 0 is
+`ERROR_CODE_INVALID_ORDER_ID`, `order_id` / `fixed64.gt`. A mistake the contract has no code for and
 the API never sees, such as a malformed decimal, carries no code. On
 `Orders.Create`, `Orders.Preview` and `Orders.BatchCreate` the rule ID is the
 one `CreateOrder` answers (a sell's `MaxQuoteDebitScaled`:
 `order.max_quote_debit_scaled` / `buy_only`); on the other calls it is the
-schema's (a modify's zero `NewPrice`: `new_price_ticks`
-/ `int64.gt`). A rule on a whole message names that message: a modify with
+schema's (a modify's zero `NewPrice`: `new_price_ticks` / `int64.gt`). A rule on a whole message names that message: a modify with
 nothing to change names no field (`""` / `modify_order.patch_required`), a
 batch cancel item without a key names `items[i]`. A batch create or batch
 replace item's field is named under its index: `items[1].execution`,
 `items[1].new_price_ticks`.
 A batch create, batch cancel or batch replace item's refusal that names no
 field names the item before its message: `items[1]: new_price must be a valid
-decimal string`, `items[1]: order_id must be a non-zero public ID`,
-`items[1]: new_attached_risk.take_profit.trigger_price must be positive`.
+decimal string`, `items[1]: order_id must be a base58 public ID, without
+spaces; pass an integer ID through FormatID`.
 An order with no `Side` is refused `ERROR_CODE_INVALID_SIDE`, `order.side` /
 `defined`; with no size (none of `Qty`, `MaxQuoteDebitScaled` and
 `QuoteProceedsScaled`), `ERROR_CODE_VALIDATION_ERROR`, `order.sizing` /
@@ -906,9 +943,15 @@ none.
 
 A request with several mistakes gets one refusal: the mistake the API meets
 first, with that mistake's own code. The API validates a request's schema
-before its handler runs and answers its first violation, message rules (CEL)
-first, then oneof rules, then fields in declaration order; its handler's
-checks follow, in the handler's order. `Orders.Create`, `Orders.Preview` and
+before its handler runs, message rules (CEL) first, then oneof rules, then
+fields in declaration order, and answers the first violation with a precise
+code, else its first; its handler's checks follow, in the handler's order.
+On `Orders.Modify` and `Orders.BatchReplace` a mistake with a precise code
+(such as `ERROR_CODE_BAD_PRICE`, `ERROR_CODE_INVALID_ORDER_ID` or
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID`, of any item) answers before a mistake
+of the request's shape, `ERROR_CODE_VALIDATION_ERROR`: nothing to change, no
+key, a malformed request ID, an OCO without its legs, a symbol ID of 0, two
+items targeting the same order. `Orders.Create`, `Orders.Preview` and
 `Orders.BatchCreate` items follow the one order check the API applies to all
 three alike, in its order: the symbol ID, side, size, client order ID, fee
 asset, STP mode, execution, limit price, peg, then the attached risk (each
@@ -921,30 +964,40 @@ with attached risk (`buy_only`, `sell_only`, `no_attached_risk`), no
 `OrderType`, a quote size outside IOC (`ioc_only`), an OCO without its legs
 (`oco_legs`). A mistake the API checks after the order, such as a sell's
 slippage cap of 10000, answers last. So a modify with nothing to change and
-a malformed client order ID key is refused `""` /
-`modify_order.patch_required`, one with a zero `NewPrice` and a malformed
-`NewClientOrderID` `new_price_ticks` / `int64.gt`, an order with neither a
-size nor an `OrderType` `order.sizing` / `required`, and an order with no
-size and a malformed client order ID `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. A
-batch is refused for
-too many items first, then, on `Orders.BatchReplace`, for two items targeting
-the same order, then for its symbol ID and request ID, then for being empty
-or for its items in order. A mistake that can't be put on the wire, such as a
-label the contract has no value for, is refused where the SDK meets it, with
-its own code. A quantity finer than the pair's scale and a price finer than a
-tick, an attached leg's included, are refused as the API refuses a value off
-the pair's grid: `ERROR_CODE_QTY_STEP_SIZE` with `step_size`, or
-`ERROR_CODE_PRICE_TICK_SIZE` with `tick_size`, naming the field
-(`order.base_qty_scaled`, `order.limit_gtc.price_ticks`,
+a malformed client order ID key is refused
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID`, `client_order_id` / `string.pattern`,
+one with a malformed request ID and a zero `NewPrice` `ERROR_CODE_BAD_PRICE`,
+`new_price_ticks` / `int64.gt`, an order with neither a size nor an
+`OrderType` `order.sizing` / `required`, and an order with no size and a
+malformed client order ID `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. A batch is
+refused for too many items first, then, on `Orders.BatchReplace`, for two
+items targeting the same order, then for its symbol ID and request ID, then
+for being empty or for its items in order, a mistake with a precise code
+first. A mistake that can't be put on the wire, such as a label the contract
+has no value for, is refused where the SDK meets it, with its own code, after
+a mistake of the request's shape already met. A quantity finer than the
+pair's scale and a price finer than a tick, an attached leg's included, are
+refused as the API refuses a value off the pair's grid:
+`ERROR_CODE_QTY_STEP_SIZE` with `step_size`, or `ERROR_CODE_PRICE_TICK_SIZE`
+with `tick_size`, naming the field (`order.base_qty_scaled`,
+`order.limit_gtc.price_ticks`,
 `order.attached_risk.take_profit.trigger_price_ticks`, a modify's
-`new_price_ticks`, a batch item's `items[1].new_qty_scaled`). The API checks the
-grid after its one order check (on `Orders.Modify` and `Orders.BatchReplace`,
-after the request's fields and the sub-account), the limit price first, then
-the attached legs' prices, then the quantity, so any of those mistakes answers
-first. On `Orders.BatchReplace` any item's trailing maximum below its
-activation price, which refuses the whole request, answers before any item's
-value off the grid. An iceberg display finer than the scale keeps
-`ERROR_CODE_ICEBERG_DISPLAY_INVALID` alone, as the API answers it. A
+`new_price_ticks`, a batch item's `items[1].new_qty_scaled`). A trigger's
+and an OCO's are refused the same way, on `Triggers.Create`,
+`Triggers.CreateOco` and `Triggers.Modify`: `trigger.qty_scaled` or
+`oco.qty_scaled` with `step_size`, and with `tick_size` the price field the
+API names (`trigger.stop_loss.trigger_price_ticks`,
+`trigger.take_profit.child.limit_gtc.price_ticks`,
+`trigger.trailing_stop.activation_price_ticks`,
+`trigger.ladder.price_min_ticks`, `oco.take_profit.trigger_price_ticks`, a
+modify's `trigger_price_ticks`). The API checks
+the grid after its one order check (on `Orders.Modify` and
+`Orders.BatchReplace`, after the request's fields and the sub-account), the
+limit price first, then the attached legs' prices, then the quantity, so any
+of those mistakes answers first. On `Orders.BatchReplace` any item's trailing
+maximum below its activation price, which refuses the whole request, answers
+before any item's value off the grid. An iceberg display finer than the scale
+keeps `ERROR_CODE_ICEBERG_DISPLAY_INVALID` alone, as the API answers it. A
 sub-account ID of 0 is checked
 where the API checks it, in its handler: after the request's schema and
 before the handler's own checks (on `Orders.Create` and `Orders.Preview`,
@@ -1033,7 +1086,9 @@ first: `""` / `cancel_order.key_required` or `items[i]` /
 `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. An order key's order ID that is no valid order
 identifier (it decodes to 0, as `"1"` does, is not base58, is out of range,
 or has a leading `1`) is refused with `ERROR_CODE_INVALID_ORDER_ID`, on every
-call that takes an order key. The prefix `trg:` is reserved for the orders a trigger places (a stop's
+call that takes an order key, except a batch cancel item's order ID of 0: the
+contract ignores it, so it is no key, refused by the item's key rule
+(`ERROR_CODE_VALIDATION_ERROR`, `items[i]` / `batch_cancel_item.key_required`). The prefix `trg:` is reserved for the orders a trigger places (a stop's
 order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
 client order IDs the API assigns: a new order (`Orders.Create`,
 `Orders.Preview`) whose client order ID starts with `trg:` is refused before
@@ -1151,7 +1206,7 @@ ended it included, fails with `ERROR_CODE_ORDER_ALREADY_TERMINAL`:
 `errors.IsOrderAlreadyTerminal(err)` reports it. Treat it as already done and
 read the order for how it ended. An ended order can also fail a cancel or
 modify with `ERROR_CODE_ORDER_UNKNOWN` (`errors.IsOrderUnknown(err)`): by
-client order ID more than a minute after it ended, and by order ID once the
+client order ID more than 90 seconds after it ended, and by order ID once the
 exchange can no longer confirm it (after a market listing or a recovery, for
 example). So `ERROR_CODE_ORDER_UNKNOWN` does not prove that an order never
 existed. For an order you placed and know has ended (you saw its final update,
@@ -1421,11 +1476,13 @@ creates and previews (a batch create sends it, and the API rejects that
 item with the same code), and refused with a code and a
 violation on `order.attached_risk.trailing_stop.limit_price_ticks`: set on a
 buy parent, whose trailing stop sells with a market child,
-`ERROR_CODE_BAD_PRICE` (`sell_unset`), missing or zero on a sell
-parent `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT` (`buy_required`), below
+`ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY` (`sell_unset`), missing or zero on
+a sell parent `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT` (`buy_required`), below
 `ActivationPrice` `ERROR_CODE_BAD_PRICE` (`buy_at_least_activation`). Modify
 and batch replace don't know the parent's side, so they send a positive one as
-given. They refuse a zero or negative one before sending, with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
+given, and the API answers one on a buy parent with
+`ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY`. They refuse a zero one, which the
+wire reads as none, before sending, with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
 (`buy_required`) on `new_attached_risk.trailing_stop.limit_price_ticks`, which
 a batch replace names under the item's index
 (`items[i].new_attached_risk.trailing_stop.limit_price_ticks`): leave
@@ -1466,7 +1523,7 @@ Persist the returned `BatchRequestID`, then call `Orders.WaitBatchReplace`. It
 polls `Orders.GetBatchReplaceStatus` (50 ms, doubling up to 500 ms) until no
 item is `admitted`, that is until each is `working`, `rejected` or `terminal`,
 and returns that status; `working` only means the order is live. The status is
-retained for 60 seconds from acceptance and is readable as soon as
+retained for 90 seconds from acceptance and is readable as soon as
 `BatchReplace` returns. `UNAVAILABLE` (`errors.ServerError`) means it can't
 be established yet: send the same read again within the window. A read writes
 nothing, so that is safe, although `errors.IsRetryable` is false for this
@@ -1489,7 +1546,7 @@ admission counts still count such an item as accepted.
 
 The admission answer's `ReplacementOrderID` is the planned successor, not proof
 of an order: only a status item's `ReplacementOrderID` or an order read
-confirms one. The status is kept for 60 seconds from acceptance. When that
+confirms one. The status is kept for 90 seconds from acceptance. When that
 window ends with an item still `admitted`, `WaitBatchReplace` returns the last
 status and `*errors.BatchReplaceWindowExpiredError`, even when a status read is
 still in flight; a later status read proves nothing, so reconcile the orders
@@ -1561,10 +1618,28 @@ cannot be resolved to a non-zero `symbol_id`.
 
 `Orders.ListHistory` (trailing `models.ListOrderHistoryOptions`) and
 `Trades.List` (`models.ListUserTradesOptions`) take an inclusive time window,
-`StartTsNs` and `EndTsNs` (Unix nanoseconds), sent only when non-nil, so a
-restart can read the last hour rather than the whole history; an explicit
-`EndTsNs` of 0 returns an empty page, and a start after any other end is an
-`*errors.ValidationError` before sending.
+`StartTsNs` and `EndTsNs` (Unix nanoseconds), sent only when non-nil. One call
+reads at most 31 days: without a start it reads only the 7 days before the end
+(the server's clock without an end), so a catch-up after more than 7 days must
+pass a start, and older history is read by stepping 31-day windows back. Bounds
+further apart than 31 days are refused before sending with
+`ERROR_CODE_TIME_RANGE_TOO_LONG`, an explicit `EndTsNs` of 0 returns an empty
+page, and a start after any other end is an `*errors.ValidationError` before
+sending. `Transfers.ListWith` reads its `Since` / `Until` the same way.
+
+The same options filter by side and market: `Side` (`buy` or `sell`) on all
+three, `Symbols` or `SymbolIDs` (several markets, at most 100) on
+`models.ListOpenOrdersOptions` and `models.ListOrderHistoryOptions`, and
+`Status` (`filled`, `canceled` or `rejected`) on the history. A page token is
+bound to its filters, so pass the same options with each `NextPageToken`.
+Another side or status, a market of 0, or both a history's single `symbol`
+and a market list is refused before sending.
+
+```go
+sell, filled := "sell", "filled"
+history, err := client.Orders.ListHistory(ctx, nil, nil, nil, nil, nil, 100, false, false, nil,
+	models.ListOrderHistoryOptions{Side: &sell, Status: &filled, Symbols: []string{"BTC-USDT", "ETH-USDT"}})
+```
 
 To read every generation of one logical order (an order and the orders that
 replaced it), pass its `Order.Lineage.ID` as `LineageID`: in a trailing
@@ -2160,13 +2235,14 @@ buy requires `limitPrice`, its maximum price: the most the child pays per
 unit, which also sizes the funds set aside for it. It must be at least the
 activation price, or the price it watches when there is none, and a rise
 that fires above it still fires, with the child filling only at or below
-it. A sell refuses `limitPrice`. Before sending, a buy without `limitPrice`, or
+it. A sell refuses a nonzero `limitPrice` (0 is sent as none). Before sending, a buy without `limitPrice`, or
 with a zero one, is refused with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
 (`buy_required`), one below the activation price with `ERROR_CODE_BAD_PRICE`,
-and a sell with `limitPrice` or `orderType` `limit` with
-`ERROR_CODE_TRAILING_CHILD_NOT_MARKET`. A missing or zero maximum on a buy,
+a sell with a nonzero `limitPrice` with `ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY`, and
+a sell with `orderType` `limit` with `ERROR_CODE_TRAILING_CHILD_NOT_MARKET`. A
+missing or zero maximum on a buy,
 and a `limitPrice` on a sell (`sell_unset`), also carry a violation naming
-`trigger.strategy.trailing_stop.limit_price_ticks`.
+`trigger.trailing_stop.limit_price_ticks`.
 
 ```go
 maxPrice := models.PriceFromDecimal("65000")
@@ -2781,7 +2857,10 @@ idempotency key with another type is refused like any other changed field.
 A balances period must start inside the account history: an earlier start is
 refused with `errors.CodeStatementHistoryUnavailable`
 (`errors.IsStatementHistoryUnavailable`), and
-`errors.APIError.HistoryAvailableFrom` says where to start instead. If the
+`errors.APIError.HistoryAvailableFrom` says where to start instead.
+`Statements.GetHistory` reads that start before creating an export: its
+`HistoryAvailableFrom` is the same for every account, and nil while no balance
+history is available yet. If the
 history moves later before the file is produced, the export ends `failed` with
 `FailureReason` `history_unavailable` and `HistoryAvailableFrom` set. `Account`
 and `SubAccountID` select the account as for `Transfers.List`, and without
@@ -3663,6 +3742,26 @@ if err != nil {
 defer subPolicies.Close()
 ```
 
+To load the policies at start-up, or again after a gap in a stream, read
+them: `Policies.ListSubaccountPolicies` and `GetSubaccountPolicy` take the
+sub-account as `Balances.List` does (without one, the policies the main
+account owns; with one, a member reads the policy attached to that
+sub-account), and `Policies.ListAPIPolicies` and `GetAPIPolicy` take an
+optional API key ID (`ak_...`) for delegated administration, sent as given.
+The lists are not paged. A get refuses a policy ID that is no public ID before
+sending, and a reply naming another policy returns an
+`*errors.ResponseContractError`.
+
+```go
+policies, err := client.Policies.ListSubaccountPolicies(ctx, nil, nil)
+if err != nil {
+	log.Fatal(err)
+}
+for _, p := range policies.Policies {
+	fmt.Println(p.PolicyID, p.Name, p.Revision)
+}
+```
+
 ### Managed snapshot-then-stream
 
 Snapshot retries retain buffered publications until a successful refresh merges
@@ -3871,7 +3970,10 @@ and `GetAccountFlow`. They take `Account` or `SubAccountID` like the other
 account reads, and filter by `FlowKinds`, `FlowStates`, `TxRef`,
 `PolyesterChainIDs`, `ZippedAssetIDs` and `UnifiedAssetIDs`, ordered by
 `OrderBy` (`last_activity` or `started_at`); an API key needs
-`READ_FUNDING_FLOWS` on its policy.
+`READ_FUNDING_FLOWS` on its policy. `StartTime` and `EndTime` bound every
+flow list, `ListFlowsWith` included, on that timestamp: without `StartTime`
+the API reads only the 7 days before the end (now, without `EndTime`), and a
+window over 31 days is refused.
 
 ```go
 for flow, err := range client.Lifecycle.AccountFlows(ctx, services.ListAccountFlowsParams{

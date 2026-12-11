@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
+	"math"
 	"strings"
 	"time"
 
@@ -109,6 +111,12 @@ func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subA
 			return models.OrdersList{}, err
 		}
 		req.LineageId = lineage
+		if req.Side, err = codecs.OrderSideFilter(opts[0].Side); err != nil {
+			return models.OrdersList{}, err
+		}
+		if req.SymbolId, err = s.readSymbolIDs(ctx, opts[0].Symbols, opts[0].SymbolIDs, "orders.ListOpen"); err != nil {
+			return models.OrdersList{}, err
+		}
 	}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.OrdersList{}, err
@@ -140,6 +148,58 @@ func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subA
 	return UnaryAuthDecoded(ctx, s.transport, s.readClient().GetOpenOrders, req, scaledRead(decode.OrdersListFromOpen, scaleOrdersList, scales))
 }
 
+// readSymbolIDs resolves an order read's markets, given by name or by ID
+// (not both), dropping repeats: at most 100 positive IDs; none for all.
+func (s *OrdersService) readSymbolIDs(ctx context.Context, symbols []string, symbolIDs []uint32, label string) ([]uint32, error) {
+	if len(symbols) > 0 && len(symbolIDs) > 0 {
+		return nil, &sdkerrors.ValidationError{Msg: label + " accepts Symbols or SymbolIDs, not both"}
+	}
+	markets := func(yield func(uint32, error) bool) {
+		for _, id := range symbolIDs {
+			if !yield(id, nil) {
+				return
+			}
+		}
+	}
+	if len(symbols) > 0 {
+		if err := s.ensureCatalogs(ctx); err != nil {
+			return nil, err
+		}
+		markets = func(yield func(uint32, error) bool) {
+			for _, name := range symbols {
+				if !yield(resolveTradedSymbolID(s.catalogs, &name, nil, label+" symbols")) {
+					return
+				}
+			}
+		}
+	}
+	return distinctMarkets(markets, label)
+}
+
+// distinctMarkets reads markets once, dropping repeats, and stops at the
+// first error, a market of 0, or the 101st distinct market.
+func distinctMarkets(markets iter.Seq2[uint32, error], label string) ([]uint32, error) {
+	var out []uint32
+	seen := make(map[uint32]struct{})
+	for id, err := range markets {
+		if err != nil {
+			return nil, err
+		}
+		if id == 0 {
+			return nil, &sdkerrors.ValidationError{Msg: label + " symbol_ids must be positive"}
+		}
+		if _, repeat := seen[id]; repeat {
+			continue
+		}
+		if len(out) == maxCancelAllSymbolIDs {
+			return nil, &sdkerrors.ValidationError{Msg: label + " accepts at most 100 markets"}
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
 // lineageFilter is the lineage_id of an optional lineage filter: nil when
 // absent; an ID that is not an order ID, or zero, is refused.
 func lineageFilter(lineageID *string) (*uint64, error) {
@@ -163,6 +223,17 @@ func lineageFilter(lineageID *string) (*uint64, error) {
 func validateTimeRange(method string, startTsNs, endTsNs *uint64) error {
 	if startTsNs != nil && endTsNs != nil && *endTsNs != 0 && *startTsNs > *endTsNs {
 		return &sdkerrors.ValidationError{Msg: fmt.Sprintf("%s start_ts_ns (%d) must be <= end_ts_ns (%d) when both are set", method, *startTsNs, *endTsNs)}
+	}
+	// One call reads at most 31 days. A start of 0 is omitted and an end of 0
+	// is the empty page; the server resolves a range with one end against
+	// its own clock, so only two set bounds are checked here. A bound past
+	// MaxInt64 the server refuses first, with its own code.
+	if startTsNs != nil && endTsNs != nil && *startTsNs != 0 && *endTsNs != 0 &&
+		*startTsNs <= math.MaxInt64 && *endTsNs <= math.MaxInt64 &&
+		*endTsNs-*startTsNs > uint64(codecs.HistoryListMaxRange.Nanoseconds()) {
+		return localrefusal.Field(orderv1.ErrorCode_ERROR_CODE_TIME_RANGE_TOO_LONG,
+			method+" start_ts_ns is more than 31 days before end_ts_ns; ask for at most 31 days per call",
+			"start_ts_ns", "TIME_RANGE_TOO_LONG")
 	}
 	return nil
 }
@@ -195,6 +266,18 @@ func (s *OrdersService) ListHistory(ctx context.Context, account AccountScope, s
 		return models.OrdersList{}, err
 	}
 	if req.LineageId, err = lineageFilter(options.LineageID); err != nil {
+		return models.OrdersList{}, err
+	}
+	if req.Side, err = codecs.OrderSideFilter(options.Side); err != nil {
+		return models.OrdersList{}, err
+	}
+	if req.Status, err = codecs.OrderHistoryStatusFilter(options.Status); err != nil {
+		return models.OrdersList{}, err
+	}
+	if (symbol != nil || symbolID != nil) && (len(options.Symbols) > 0 || len(options.SymbolIDs) > 0) {
+		return models.OrdersList{}, &sdkerrors.ValidationError{Msg: "orders.ListHistory accepts symbol or symbol_id, or Symbols or SymbolIDs, not both"}
+	}
+	if req.SymbolId, err = s.readSymbolIDs(ctx, options.Symbols, options.SymbolIDs, "orders.ListHistory"); err != nil {
 		return models.OrdersList{}, err
 	}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
@@ -370,7 +453,7 @@ func (s *OrdersService) Preview(ctx context.Context, req models.CreateOrderReque
 // ERROR_CODE_ORDER_ALREADY_TERMINAL (errors.IsOrderAlreadyTerminal): treat it
 // as already done and read the order for how it ended. It can also fail with
 // ERROR_CODE_ORDER_UNKNOWN (errors.IsOrderUnknown) for an order that has
-// ended: by client order ID more than a minute after it ended, and by order
+// ended: by client order ID more than 90 seconds after it ended, and by order
 // ID once the exchange can no longer confirm the order (after a market
 // listing or a recovery, for example), as for an order ID never placed. So
 // ERROR_CODE_ORDER_UNKNOWN does not prove the order never existed: for an
@@ -811,7 +894,7 @@ func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, i
 // replacement IDs are successors. Poll GetBatchReplaceStatus to reconcile item
 // phases and IDs, not to infer execution finality. Reuse the same requestID
 // when retrying the same logical batch: an identical retry replays the
-// admission for 60 seconds from acceptance, with the original AcceptedTsNs.
+// admission for 90 seconds from acceptance, with the original AcceptedTsNs.
 // Read the status within that window; after it, reconcile the individual
 // orders and never send an accepted batch again. Only a batch that admitted
 // at least one item keeps its result: one whose every item was rejected keeps
@@ -846,7 +929,7 @@ func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, 
 // replacement: its admission and each item's current phase. A working
 // successor is live, but not necessarily execution-final.
 //
-// The status is retained for 60 seconds from the batch's acceptance and is
+// The status is retained for 90 seconds from the batch's acceptance and is
 // readable as soon as BatchReplace returns; each item's phase then advances
 // asynchronously. batchRequestID is the exact 64-bit BatchRequestID that
 // BatchReplace returned.
@@ -898,7 +981,7 @@ func (s *OrdersService) GetBatchReplaceStatus(ctx context.Context, account Accou
 // send the modification again because its result is not found.
 //
 // Use a fresh request ID for each distinct modification. One used again after
-// its 60-second replay names the newest modification accepted under it; on
+// its 90-second replay names the newest modification accepted under it; on
 // reuse, compare the result's TsNs with when the modification was sent. The
 // read is available as soon as ModifyWith returns and costs one unit of the
 // account's trading read limit.
@@ -928,7 +1011,7 @@ func batchReplaceStatusOf(id uint64) func(*orderv1.GetBatchReplaceStatusResponse
 
 // batchReplaceStatusWindow is how long GetBatchReplaceStatus keeps a batch's
 // status, from its acceptance.
-var batchReplaceStatusWindow = 60 * time.Second
+var batchReplaceStatusWindow = 90 * time.Second
 
 // batchReplacePoll is the wait between WaitBatchReplace status reads.
 var batchReplacePoll = unavailableRetry{first: 50 * time.Millisecond, max: 500 * time.Millisecond}
@@ -947,7 +1030,7 @@ var batchReplacePoll = unavailableRetry{first: 50 * time.Millisecond, max: 500 *
 // a successor order; the planned ID in BatchReplace's admission answer does
 // not.
 //
-// The status is kept for 60 s from the batch's acceptance. When that window
+// The status is kept for 90 s from the batch's acceptance. When that window
 // ends with an item still admitted, WaitBatchReplace returns the last status
 // with *errors.BatchReplaceWindowExpiredError: reconcile the orders with order
 // reads. A read still in flight when the window ends is abandoned. Bound the

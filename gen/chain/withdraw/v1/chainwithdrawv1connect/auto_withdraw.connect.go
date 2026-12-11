@@ -39,43 +39,92 @@ const (
 	// AutoWithdrawServiceSetAutoWithdrawRuleEnabledProcedure is the fully-qualified name of the
 	// AutoWithdrawService's SetAutoWithdrawRuleEnabled RPC.
 	AutoWithdrawServiceSetAutoWithdrawRuleEnabledProcedure = "/chain.withdraw.v1.AutoWithdrawService/SetAutoWithdrawRuleEnabled"
+	// AutoWithdrawServiceDeleteAutoWithdrawRuleProcedure is the fully-qualified name of the
+	// AutoWithdrawService's DeleteAutoWithdrawRule RPC.
+	AutoWithdrawServiceDeleteAutoWithdrawRuleProcedure = "/chain.withdraw.v1.AutoWithdrawService/DeleteAutoWithdrawRule"
+	// AutoWithdrawServiceListAutoWithdrawRulesProcedure is the fully-qualified name of the
+	// AutoWithdrawService's ListAutoWithdrawRules RPC.
+	AutoWithdrawServiceListAutoWithdrawRulesProcedure = "/chain.withdraw.v1.AutoWithdrawService/ListAutoWithdrawRules"
 	// AutoWithdrawServiceGetAutoWithdrawRuleProcedure is the fully-qualified name of the
 	// AutoWithdrawService's GetAutoWithdrawRule RPC.
 	AutoWithdrawServiceGetAutoWithdrawRuleProcedure = "/chain.withdraw.v1.AutoWithdrawService/GetAutoWithdrawRule"
 	// AutoWithdrawServiceListAutoWithdrawRunsProcedure is the fully-qualified name of the
 	// AutoWithdrawService's ListAutoWithdrawRuns RPC.
 	AutoWithdrawServiceListAutoWithdrawRunsProcedure = "/chain.withdraw.v1.AutoWithdrawService/ListAutoWithdrawRuns"
-	// AutoWithdrawServicePreviewAutoWithdrawRunProcedure is the fully-qualified name of the
-	// AutoWithdrawService's PreviewAutoWithdrawRun RPC.
-	AutoWithdrawServicePreviewAutoWithdrawRunProcedure = "/chain.withdraw.v1.AutoWithdrawService/PreviewAutoWithdrawRun"
+	// AutoWithdrawServicePreviewAutoWithdrawRunsProcedure is the fully-qualified name of the
+	// AutoWithdrawService's PreviewAutoWithdrawRuns RPC.
+	AutoWithdrawServicePreviewAutoWithdrawRunsProcedure = "/chain.withdraw.v1.AutoWithdrawService/PreviewAutoWithdrawRuns"
 )
 
 // AutoWithdrawServiceClient is a client for the chain.withdraw.v1.AutoWithdrawService service.
 type AutoWithdrawServiceClient interface {
-	// Create the account's rule, or replace its latest version with a new
-	// one. Requires a session login with withdraw rights on the account and
-	// a fresh single-use step-up; every destination must be on the account's
-	// external withdraw whitelist.
+	// Create a rule, or replace the latest version of one with a new version.
+	// Requires a session login with withdraw rights on the account and a fresh
+	// single-use step-up; every destination must be on the account's external
+	// withdraw whitelist.
 	//
-	// A refused destination answers a typed code whose ErrorDetail.field_path
-	// names the field, such as destinations[0].min_amount_e18:
+	// Without rule_id it creates a rule, at most once per step-up: a retry
+	// with the same step-up and the same content returns the rule it created.
+	// A second rule on the account answers AUTO_WITHDRAW_RULE_LIMIT_REACHED,
+	// with ErrorDetail.max_rules. With rule_id it writes the rule's next
+	// version; a deleted rule answers AUTO_WITHDRAW_RULE_DELETED, and a stale
+	// expected_version answers VERSION_CONFLICT.
+	//
+	// A refused field answers a typed code whose ErrorDetail.field_path names
+	// it, such as sweep.destinations[0].min_amount_e18:
+	// AUTO_WITHDRAW_RULE_NAME_INVALID, PAYOUT_MODE_REQUIRED (no payout set),
+	// DUPLICATE_DESTINATION_ASSET, SWEEP_MAX_BELOW_MIN,
 	// EXTERNAL_DESTINATION_NOT_WHITELISTED, DESTINATION_INVALID (not a valid
 	// address on its chain), ROUTE_UNSUPPORTED (no enabled withdrawal route
-	// pays the asset to that chain) or MIN_AMOUNT_BELOW_FLOOR (its
-	// ErrorDetail.min_floor_e18 is the floor). A stale expected_version
-	// answers VERSION_CONFLICT.
+	// pays the asset to that chain), MIN_AMOUNT_BELOW_FLOOR (its
+	// ErrorDetail.min_floor_e18 is the floor), CONVERSION_SOURCES_REQUIRED or
+	// CONVERSION_SOURCE_INVALID (a source repeated, or the payout asset). A
+	// rule with a conversion converts the account's assets through Swaps,
+	// whose orders are spot orders: on a subaccount whose policy does not
+	// include TRADE_SPOT it answers SPOT_TRADING_NOT_PERMITTED, since SWAP
+	// alone does not allow them.
 	SetAutoWithdrawRule(context.Context, *connect.Request[v1.SetAutoWithdrawRuleRequest]) (*connect.Response[v1.SetAutoWithdrawRuleResponse], error)
-	// Pause or resume the account's rule, keeping its schedule and
-	// destinations. Requires a session login with withdraw rights on the
-	// account. Pausing needs no step-up. Resuming needs a fresh single-use
-	// step-up, checks again that every destination is still a valid
-	// destination on the account's external withdraw whitelist, and clears a
-	// pause the rule set itself; a refused destination answers the typed codes
-	// of SetAutoWithdrawRule, and the rule stays paused. A rule already in the
-	// requested state is returned unchanged. A stale expected_version answers
-	// VERSION_CONFLICT.
+	// Pause or resume a rule, keeping its schedule and destinations. Requires
+	// a session login with withdraw rights on the account. Pausing needs no
+	// step-up. Resuming needs a fresh single-use step-up, checks again that
+	// every destination is still a valid destination on the account's
+	// external withdraw whitelist, and clears a pause the rule set itself; a
+	// refused destination answers the typed codes of SetAutoWithdrawRule, and
+	// the rule stays paused. A rule with a conversion that lists no source
+	// asset answers CONVERSION_SOURCES_REQUIRED and stays paused: set it
+	// again with its sources. A rule already in the requested state is
+	// returned unchanged. A stale expected_version answers VERSION_CONFLICT,
+	// and a deleted rule AUTO_WITHDRAW_RULE_DELETED. Resuming a rule with a
+	// conversion on a subaccount whose policy does not include TRADE_SPOT
+	// answers SPOT_TRADING_NOT_PERMITTED, and the rule stays paused.
+	// A malformed rule_id answers AUTO_WITHDRAW_RULE_ID_INVALID, and a rule
+	// ID of no rule of the caller's accounts answers
+	// AUTO_WITHDRAW_RULE_NOT_FOUND.
 	SetAutoWithdrawRuleEnabled(context.Context, *connect.Request[v1.SetAutoWithdrawRuleEnabledRequest]) (*connect.Response[v1.SetAutoWithdrawRuleEnabledResponse], error)
-	// Read the account's latest rule version.
+	// Delete a rule. It stops paying at once: a run in progress pays nothing
+	// further. Requires a session login with withdraw rights on the account,
+	// and no step-up. A deleted rule's ID keeps naming its runs and its
+	// account activity, and a later write naming it answers
+	// AUTO_WITHDRAW_RULE_DELETED. A stale expected_version answers
+	// VERSION_CONFLICT.
+	// A malformed rule_id answers AUTO_WITHDRAW_RULE_ID_INVALID, and a rule
+	// ID of no rule of the caller's accounts answers
+	// AUTO_WITHDRAW_RULE_NOT_FOUND.
+	DeleteAutoWithdrawRule(context.Context, *connect.Request[v1.DeleteAutoWithdrawRuleRequest]) (*connect.Response[v1.DeleteAutoWithdrawRuleResponse], error)
+	// Read the latest version of each of the account's rules that is not
+	// deleted.
+	//
+	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
+	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
+	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
+	// key that names an account other than its own, such as a root-account key
+	// naming a subaccount, gets "api key target scope mismatch".
+	ListAutoWithdrawRules(context.Context, *connect.Request[v1.ListAutoWithdrawRulesRequest]) (*connect.Response[v1.ListAutoWithdrawRulesResponse], error)
+	// Read the latest version of one rule. A deleted rule answers
+	// AUTO_WITHDRAW_RULE_DELETED.
+	// A malformed rule_id answers AUTO_WITHDRAW_RULE_ID_INVALID, and a rule
+	// ID of no rule of the caller's accounts answers
+	// AUTO_WITHDRAW_RULE_NOT_FOUND.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
 	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
@@ -83,7 +132,8 @@ type AutoWithdrawServiceClient interface {
 	// key that names an account other than its own, such as a root-account key
 	// naming a subaccount, gets "api key target scope mismatch".
 	GetAutoWithdrawRule(context.Context, *connect.Request[v1.GetAutoWithdrawRuleRequest]) (*connect.Response[v1.GetAutoWithdrawRuleResponse], error)
-	// List the account's auto-withdraw runs with their payouts, newest first.
+	// List the account's auto-withdraw runs with their payouts, newest first,
+	// of every rule or of one.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
 	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
@@ -91,13 +141,13 @@ type AutoWithdrawServiceClient interface {
 	// key that names an account other than its own, such as a root-account key
 	// naming a subaccount, gets "api key target scope mismatch".
 	ListAutoWithdrawRuns(context.Context, *connect.Request[v1.ListAutoWithdrawRunsRequest]) (*connect.Response[v1.ListAutoWithdrawRunsResponse], error)
-	// Preview the account's next auto-withdraw run from its balances now:
-	// when it starts, whether it would pay, and per asset what it would pay,
-	// what would stay and why, its USD value and the expected network fee. It
-	// plans exactly as the run does; balances, prices and fees can change
-	// before the run starts. A price that is not current leaves the value
-	// unset instead of failing the read. When prices cannot be read at all,
-	// the values stay unset too, unless the rule has a USD minimum: prices
+	// Preview the next run of each of the account's rules from its balances
+	// now: when it starts, whether it would pay, and per asset what it would
+	// pay, what would stay and why, its USD value and the expected network
+	// fee. It plans exactly as the run does; balances, prices and fees can
+	// change before the run starts. A price that is not current leaves the
+	// value unset instead of failing the read. When prices cannot be read at
+	// all, the values stay unset too, unless a rule has a USD minimum: prices
 	// then decide what pays, so the read answers UNAVAILABLE and can be
 	// retried.
 	//
@@ -106,7 +156,7 @@ type AutoWithdrawServiceClient interface {
 	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
 	// key that names an account other than its own, such as a root-account key
 	// naming a subaccount, gets "api key target scope mismatch".
-	PreviewAutoWithdrawRun(context.Context, *connect.Request[v1.PreviewAutoWithdrawRunRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunResponse], error)
+	PreviewAutoWithdrawRuns(context.Context, *connect.Request[v1.PreviewAutoWithdrawRunsRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunsResponse], error)
 }
 
 // NewAutoWithdrawServiceClient constructs a client for the chain.withdraw.v1.AutoWithdrawService
@@ -132,6 +182,18 @@ func NewAutoWithdrawServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(autoWithdrawServiceMethods.ByName("SetAutoWithdrawRuleEnabled")),
 			connect.WithClientOptions(opts...),
 		),
+		deleteAutoWithdrawRule: connect.NewClient[v1.DeleteAutoWithdrawRuleRequest, v1.DeleteAutoWithdrawRuleResponse](
+			httpClient,
+			baseURL+AutoWithdrawServiceDeleteAutoWithdrawRuleProcedure,
+			connect.WithSchema(autoWithdrawServiceMethods.ByName("DeleteAutoWithdrawRule")),
+			connect.WithClientOptions(opts...),
+		),
+		listAutoWithdrawRules: connect.NewClient[v1.ListAutoWithdrawRulesRequest, v1.ListAutoWithdrawRulesResponse](
+			httpClient,
+			baseURL+AutoWithdrawServiceListAutoWithdrawRulesProcedure,
+			connect.WithSchema(autoWithdrawServiceMethods.ByName("ListAutoWithdrawRules")),
+			connect.WithClientOptions(opts...),
+		),
 		getAutoWithdrawRule: connect.NewClient[v1.GetAutoWithdrawRuleRequest, v1.GetAutoWithdrawRuleResponse](
 			httpClient,
 			baseURL+AutoWithdrawServiceGetAutoWithdrawRuleProcedure,
@@ -144,10 +206,10 @@ func NewAutoWithdrawServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(autoWithdrawServiceMethods.ByName("ListAutoWithdrawRuns")),
 			connect.WithClientOptions(opts...),
 		),
-		previewAutoWithdrawRun: connect.NewClient[v1.PreviewAutoWithdrawRunRequest, v1.PreviewAutoWithdrawRunResponse](
+		previewAutoWithdrawRuns: connect.NewClient[v1.PreviewAutoWithdrawRunsRequest, v1.PreviewAutoWithdrawRunsResponse](
 			httpClient,
-			baseURL+AutoWithdrawServicePreviewAutoWithdrawRunProcedure,
-			connect.WithSchema(autoWithdrawServiceMethods.ByName("PreviewAutoWithdrawRun")),
+			baseURL+AutoWithdrawServicePreviewAutoWithdrawRunsProcedure,
+			connect.WithSchema(autoWithdrawServiceMethods.ByName("PreviewAutoWithdrawRuns")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -157,9 +219,11 @@ func NewAutoWithdrawServiceClient(httpClient connect.HTTPClient, baseURL string,
 type autoWithdrawServiceClient struct {
 	setAutoWithdrawRule        *connect.Client[v1.SetAutoWithdrawRuleRequest, v1.SetAutoWithdrawRuleResponse]
 	setAutoWithdrawRuleEnabled *connect.Client[v1.SetAutoWithdrawRuleEnabledRequest, v1.SetAutoWithdrawRuleEnabledResponse]
+	deleteAutoWithdrawRule     *connect.Client[v1.DeleteAutoWithdrawRuleRequest, v1.DeleteAutoWithdrawRuleResponse]
+	listAutoWithdrawRules      *connect.Client[v1.ListAutoWithdrawRulesRequest, v1.ListAutoWithdrawRulesResponse]
 	getAutoWithdrawRule        *connect.Client[v1.GetAutoWithdrawRuleRequest, v1.GetAutoWithdrawRuleResponse]
 	listAutoWithdrawRuns       *connect.Client[v1.ListAutoWithdrawRunsRequest, v1.ListAutoWithdrawRunsResponse]
-	previewAutoWithdrawRun     *connect.Client[v1.PreviewAutoWithdrawRunRequest, v1.PreviewAutoWithdrawRunResponse]
+	previewAutoWithdrawRuns    *connect.Client[v1.PreviewAutoWithdrawRunsRequest, v1.PreviewAutoWithdrawRunsResponse]
 }
 
 // SetAutoWithdrawRule calls chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRule.
@@ -173,6 +237,16 @@ func (c *autoWithdrawServiceClient) SetAutoWithdrawRuleEnabled(ctx context.Conte
 	return c.setAutoWithdrawRuleEnabled.CallUnary(ctx, req)
 }
 
+// DeleteAutoWithdrawRule calls chain.withdraw.v1.AutoWithdrawService.DeleteAutoWithdrawRule.
+func (c *autoWithdrawServiceClient) DeleteAutoWithdrawRule(ctx context.Context, req *connect.Request[v1.DeleteAutoWithdrawRuleRequest]) (*connect.Response[v1.DeleteAutoWithdrawRuleResponse], error) {
+	return c.deleteAutoWithdrawRule.CallUnary(ctx, req)
+}
+
+// ListAutoWithdrawRules calls chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRules.
+func (c *autoWithdrawServiceClient) ListAutoWithdrawRules(ctx context.Context, req *connect.Request[v1.ListAutoWithdrawRulesRequest]) (*connect.Response[v1.ListAutoWithdrawRulesResponse], error) {
+	return c.listAutoWithdrawRules.CallUnary(ctx, req)
+}
+
 // GetAutoWithdrawRule calls chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule.
 func (c *autoWithdrawServiceClient) GetAutoWithdrawRule(ctx context.Context, req *connect.Request[v1.GetAutoWithdrawRuleRequest]) (*connect.Response[v1.GetAutoWithdrawRuleResponse], error) {
 	return c.getAutoWithdrawRule.CallUnary(ctx, req)
@@ -183,38 +257,81 @@ func (c *autoWithdrawServiceClient) ListAutoWithdrawRuns(ctx context.Context, re
 	return c.listAutoWithdrawRuns.CallUnary(ctx, req)
 }
 
-// PreviewAutoWithdrawRun calls chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRun.
-func (c *autoWithdrawServiceClient) PreviewAutoWithdrawRun(ctx context.Context, req *connect.Request[v1.PreviewAutoWithdrawRunRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunResponse], error) {
-	return c.previewAutoWithdrawRun.CallUnary(ctx, req)
+// PreviewAutoWithdrawRuns calls chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRuns.
+func (c *autoWithdrawServiceClient) PreviewAutoWithdrawRuns(ctx context.Context, req *connect.Request[v1.PreviewAutoWithdrawRunsRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunsResponse], error) {
+	return c.previewAutoWithdrawRuns.CallUnary(ctx, req)
 }
 
 // AutoWithdrawServiceHandler is an implementation of the chain.withdraw.v1.AutoWithdrawService
 // service.
 type AutoWithdrawServiceHandler interface {
-	// Create the account's rule, or replace its latest version with a new
-	// one. Requires a session login with withdraw rights on the account and
-	// a fresh single-use step-up; every destination must be on the account's
-	// external withdraw whitelist.
+	// Create a rule, or replace the latest version of one with a new version.
+	// Requires a session login with withdraw rights on the account and a fresh
+	// single-use step-up; every destination must be on the account's external
+	// withdraw whitelist.
 	//
-	// A refused destination answers a typed code whose ErrorDetail.field_path
-	// names the field, such as destinations[0].min_amount_e18:
+	// Without rule_id it creates a rule, at most once per step-up: a retry
+	// with the same step-up and the same content returns the rule it created.
+	// A second rule on the account answers AUTO_WITHDRAW_RULE_LIMIT_REACHED,
+	// with ErrorDetail.max_rules. With rule_id it writes the rule's next
+	// version; a deleted rule answers AUTO_WITHDRAW_RULE_DELETED, and a stale
+	// expected_version answers VERSION_CONFLICT.
+	//
+	// A refused field answers a typed code whose ErrorDetail.field_path names
+	// it, such as sweep.destinations[0].min_amount_e18:
+	// AUTO_WITHDRAW_RULE_NAME_INVALID, PAYOUT_MODE_REQUIRED (no payout set),
+	// DUPLICATE_DESTINATION_ASSET, SWEEP_MAX_BELOW_MIN,
 	// EXTERNAL_DESTINATION_NOT_WHITELISTED, DESTINATION_INVALID (not a valid
 	// address on its chain), ROUTE_UNSUPPORTED (no enabled withdrawal route
-	// pays the asset to that chain) or MIN_AMOUNT_BELOW_FLOOR (its
-	// ErrorDetail.min_floor_e18 is the floor). A stale expected_version
-	// answers VERSION_CONFLICT.
+	// pays the asset to that chain), MIN_AMOUNT_BELOW_FLOOR (its
+	// ErrorDetail.min_floor_e18 is the floor), CONVERSION_SOURCES_REQUIRED or
+	// CONVERSION_SOURCE_INVALID (a source repeated, or the payout asset). A
+	// rule with a conversion converts the account's assets through Swaps,
+	// whose orders are spot orders: on a subaccount whose policy does not
+	// include TRADE_SPOT it answers SPOT_TRADING_NOT_PERMITTED, since SWAP
+	// alone does not allow them.
 	SetAutoWithdrawRule(context.Context, *connect.Request[v1.SetAutoWithdrawRuleRequest]) (*connect.Response[v1.SetAutoWithdrawRuleResponse], error)
-	// Pause or resume the account's rule, keeping its schedule and
-	// destinations. Requires a session login with withdraw rights on the
-	// account. Pausing needs no step-up. Resuming needs a fresh single-use
-	// step-up, checks again that every destination is still a valid
-	// destination on the account's external withdraw whitelist, and clears a
-	// pause the rule set itself; a refused destination answers the typed codes
-	// of SetAutoWithdrawRule, and the rule stays paused. A rule already in the
-	// requested state is returned unchanged. A stale expected_version answers
-	// VERSION_CONFLICT.
+	// Pause or resume a rule, keeping its schedule and destinations. Requires
+	// a session login with withdraw rights on the account. Pausing needs no
+	// step-up. Resuming needs a fresh single-use step-up, checks again that
+	// every destination is still a valid destination on the account's
+	// external withdraw whitelist, and clears a pause the rule set itself; a
+	// refused destination answers the typed codes of SetAutoWithdrawRule, and
+	// the rule stays paused. A rule with a conversion that lists no source
+	// asset answers CONVERSION_SOURCES_REQUIRED and stays paused: set it
+	// again with its sources. A rule already in the requested state is
+	// returned unchanged. A stale expected_version answers VERSION_CONFLICT,
+	// and a deleted rule AUTO_WITHDRAW_RULE_DELETED. Resuming a rule with a
+	// conversion on a subaccount whose policy does not include TRADE_SPOT
+	// answers SPOT_TRADING_NOT_PERMITTED, and the rule stays paused.
+	// A malformed rule_id answers AUTO_WITHDRAW_RULE_ID_INVALID, and a rule
+	// ID of no rule of the caller's accounts answers
+	// AUTO_WITHDRAW_RULE_NOT_FOUND.
 	SetAutoWithdrawRuleEnabled(context.Context, *connect.Request[v1.SetAutoWithdrawRuleEnabledRequest]) (*connect.Response[v1.SetAutoWithdrawRuleEnabledResponse], error)
-	// Read the account's latest rule version.
+	// Delete a rule. It stops paying at once: a run in progress pays nothing
+	// further. Requires a session login with withdraw rights on the account,
+	// and no step-up. A deleted rule's ID keeps naming its runs and its
+	// account activity, and a later write naming it answers
+	// AUTO_WITHDRAW_RULE_DELETED. A stale expected_version answers
+	// VERSION_CONFLICT.
+	// A malformed rule_id answers AUTO_WITHDRAW_RULE_ID_INVALID, and a rule
+	// ID of no rule of the caller's accounts answers
+	// AUTO_WITHDRAW_RULE_NOT_FOUND.
+	DeleteAutoWithdrawRule(context.Context, *connect.Request[v1.DeleteAutoWithdrawRuleRequest]) (*connect.Response[v1.DeleteAutoWithdrawRuleResponse], error)
+	// Read the latest version of each of the account's rules that is not
+	// deleted.
+	//
+	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
+	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
+	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
+	// key that names an account other than its own, such as a root-account key
+	// naming a subaccount, gets "api key target scope mismatch".
+	ListAutoWithdrawRules(context.Context, *connect.Request[v1.ListAutoWithdrawRulesRequest]) (*connect.Response[v1.ListAutoWithdrawRulesResponse], error)
+	// Read the latest version of one rule. A deleted rule answers
+	// AUTO_WITHDRAW_RULE_DELETED.
+	// A malformed rule_id answers AUTO_WITHDRAW_RULE_ID_INVALID, and a rule
+	// ID of no rule of the caller's accounts answers
+	// AUTO_WITHDRAW_RULE_NOT_FOUND.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
 	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
@@ -222,7 +339,8 @@ type AutoWithdrawServiceHandler interface {
 	// key that names an account other than its own, such as a root-account key
 	// naming a subaccount, gets "api key target scope mismatch".
 	GetAutoWithdrawRule(context.Context, *connect.Request[v1.GetAutoWithdrawRuleRequest]) (*connect.Response[v1.GetAutoWithdrawRuleResponse], error)
-	// List the account's auto-withdraw runs with their payouts, newest first.
+	// List the account's auto-withdraw runs with their payouts, newest first,
+	// of every rule or of one.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
 	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
@@ -230,13 +348,13 @@ type AutoWithdrawServiceHandler interface {
 	// key that names an account other than its own, such as a root-account key
 	// naming a subaccount, gets "api key target scope mismatch".
 	ListAutoWithdrawRuns(context.Context, *connect.Request[v1.ListAutoWithdrawRunsRequest]) (*connect.Response[v1.ListAutoWithdrawRunsResponse], error)
-	// Preview the account's next auto-withdraw run from its balances now:
-	// when it starts, whether it would pay, and per asset what it would pay,
-	// what would stay and why, its USD value and the expected network fee. It
-	// plans exactly as the run does; balances, prices and fees can change
-	// before the run starts. A price that is not current leaves the value
-	// unset instead of failing the read. When prices cannot be read at all,
-	// the values stay unset too, unless the rule has a USD minimum: prices
+	// Preview the next run of each of the account's rules from its balances
+	// now: when it starts, whether it would pay, and per asset what it would
+	// pay, what would stay and why, its USD value and the expected network
+	// fee. It plans exactly as the run does; balances, prices and fees can
+	// change before the run starts. A price that is not current leaves the
+	// value unset instead of failing the read. When prices cannot be read at
+	// all, the values stay unset too, unless a rule has a USD minimum: prices
 	// then decide what pays, so the read answers UNAVAILABLE and can be
 	// retried.
 	//
@@ -245,7 +363,7 @@ type AutoWithdrawServiceHandler interface {
 	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
 	// key that names an account other than its own, such as a root-account key
 	// naming a subaccount, gets "api key target scope mismatch".
-	PreviewAutoWithdrawRun(context.Context, *connect.Request[v1.PreviewAutoWithdrawRunRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunResponse], error)
+	PreviewAutoWithdrawRuns(context.Context, *connect.Request[v1.PreviewAutoWithdrawRunsRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunsResponse], error)
 }
 
 // NewAutoWithdrawServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -267,6 +385,18 @@ func NewAutoWithdrawServiceHandler(svc AutoWithdrawServiceHandler, opts ...conne
 		connect.WithSchema(autoWithdrawServiceMethods.ByName("SetAutoWithdrawRuleEnabled")),
 		connect.WithHandlerOptions(opts...),
 	)
+	autoWithdrawServiceDeleteAutoWithdrawRuleHandler := connect.NewUnaryHandler(
+		AutoWithdrawServiceDeleteAutoWithdrawRuleProcedure,
+		svc.DeleteAutoWithdrawRule,
+		connect.WithSchema(autoWithdrawServiceMethods.ByName("DeleteAutoWithdrawRule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	autoWithdrawServiceListAutoWithdrawRulesHandler := connect.NewUnaryHandler(
+		AutoWithdrawServiceListAutoWithdrawRulesProcedure,
+		svc.ListAutoWithdrawRules,
+		connect.WithSchema(autoWithdrawServiceMethods.ByName("ListAutoWithdrawRules")),
+		connect.WithHandlerOptions(opts...),
+	)
 	autoWithdrawServiceGetAutoWithdrawRuleHandler := connect.NewUnaryHandler(
 		AutoWithdrawServiceGetAutoWithdrawRuleProcedure,
 		svc.GetAutoWithdrawRule,
@@ -279,10 +409,10 @@ func NewAutoWithdrawServiceHandler(svc AutoWithdrawServiceHandler, opts ...conne
 		connect.WithSchema(autoWithdrawServiceMethods.ByName("ListAutoWithdrawRuns")),
 		connect.WithHandlerOptions(opts...),
 	)
-	autoWithdrawServicePreviewAutoWithdrawRunHandler := connect.NewUnaryHandler(
-		AutoWithdrawServicePreviewAutoWithdrawRunProcedure,
-		svc.PreviewAutoWithdrawRun,
-		connect.WithSchema(autoWithdrawServiceMethods.ByName("PreviewAutoWithdrawRun")),
+	autoWithdrawServicePreviewAutoWithdrawRunsHandler := connect.NewUnaryHandler(
+		AutoWithdrawServicePreviewAutoWithdrawRunsProcedure,
+		svc.PreviewAutoWithdrawRuns,
+		connect.WithSchema(autoWithdrawServiceMethods.ByName("PreviewAutoWithdrawRuns")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/chain.withdraw.v1.AutoWithdrawService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -291,12 +421,16 @@ func NewAutoWithdrawServiceHandler(svc AutoWithdrawServiceHandler, opts ...conne
 			autoWithdrawServiceSetAutoWithdrawRuleHandler.ServeHTTP(w, r)
 		case AutoWithdrawServiceSetAutoWithdrawRuleEnabledProcedure:
 			autoWithdrawServiceSetAutoWithdrawRuleEnabledHandler.ServeHTTP(w, r)
+		case AutoWithdrawServiceDeleteAutoWithdrawRuleProcedure:
+			autoWithdrawServiceDeleteAutoWithdrawRuleHandler.ServeHTTP(w, r)
+		case AutoWithdrawServiceListAutoWithdrawRulesProcedure:
+			autoWithdrawServiceListAutoWithdrawRulesHandler.ServeHTTP(w, r)
 		case AutoWithdrawServiceGetAutoWithdrawRuleProcedure:
 			autoWithdrawServiceGetAutoWithdrawRuleHandler.ServeHTTP(w, r)
 		case AutoWithdrawServiceListAutoWithdrawRunsProcedure:
 			autoWithdrawServiceListAutoWithdrawRunsHandler.ServeHTTP(w, r)
-		case AutoWithdrawServicePreviewAutoWithdrawRunProcedure:
-			autoWithdrawServicePreviewAutoWithdrawRunHandler.ServeHTTP(w, r)
+		case AutoWithdrawServicePreviewAutoWithdrawRunsProcedure:
+			autoWithdrawServicePreviewAutoWithdrawRunsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -314,6 +448,14 @@ func (UnimplementedAutoWithdrawServiceHandler) SetAutoWithdrawRuleEnabled(contex
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chain.withdraw.v1.AutoWithdrawService.SetAutoWithdrawRuleEnabled is not implemented"))
 }
 
+func (UnimplementedAutoWithdrawServiceHandler) DeleteAutoWithdrawRule(context.Context, *connect.Request[v1.DeleteAutoWithdrawRuleRequest]) (*connect.Response[v1.DeleteAutoWithdrawRuleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chain.withdraw.v1.AutoWithdrawService.DeleteAutoWithdrawRule is not implemented"))
+}
+
+func (UnimplementedAutoWithdrawServiceHandler) ListAutoWithdrawRules(context.Context, *connect.Request[v1.ListAutoWithdrawRulesRequest]) (*connect.Response[v1.ListAutoWithdrawRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRules is not implemented"))
+}
+
 func (UnimplementedAutoWithdrawServiceHandler) GetAutoWithdrawRule(context.Context, *connect.Request[v1.GetAutoWithdrawRuleRequest]) (*connect.Response[v1.GetAutoWithdrawRuleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRule is not implemented"))
 }
@@ -322,6 +464,6 @@ func (UnimplementedAutoWithdrawServiceHandler) ListAutoWithdrawRuns(context.Cont
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRuns is not implemented"))
 }
 
-func (UnimplementedAutoWithdrawServiceHandler) PreviewAutoWithdrawRun(context.Context, *connect.Request[v1.PreviewAutoWithdrawRunRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRun is not implemented"))
+func (UnimplementedAutoWithdrawServiceHandler) PreviewAutoWithdrawRuns(context.Context, *connect.Request[v1.PreviewAutoWithdrawRunsRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRuns is not implemented"))
 }

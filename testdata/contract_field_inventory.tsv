@@ -96,6 +96,8 @@ chain.lifecycle.v1.ListAccountFlowsRequest.subaccount_id	covered	ListAccountFlow
 chain.lifecycle.v1.ListAccountFlowsRequest.tx_ref	covered	ListAccountFlowsParams.TxRef
 chain.lifecycle.v1.ListAccountFlowsRequest.unified_asset_ids	covered	ListAccountFlowsParams.UnifiedAssetIDs
 chain.lifecycle.v1.ListAccountFlowsRequest.zipped_asset_ids	covered	ListAccountFlowsParams.ZippedAssetIDs
+chain.lifecycle.v1.ListAccountFlowsRequest.start_ms	covered	ListAccountFlowsParams.StartTime
+chain.lifecycle.v1.ListAccountFlowsRequest.end_ms	covered	ListAccountFlowsParams.EndTime
 chain.lifecycle.v1.ListAccountFlowsResponse.flows	covered	models.LifecycleFlowsList.Flows
 chain.lifecycle.v1.ListAccountFlowsResponse.next_page_token	covered	models.LifecycleFlowsList.NextPageToken
 chain.lifecycle.v1.RequestFee.amount_e18	covered	models.LifecycleRequestFee.Amount
@@ -164,6 +166,7 @@ orderbook.v1.GetOrderBookResponse.symbol_id	covered	models.OrderbookData.Symbol 
 orderbook.v1.GetOrderBookResponse.ts	covered	models.OrderbookData.Ts (nil when the reply has none)
 orders.v1.ErrorDetail.cause_code	covered	errors.LadderLevelCause.CauseCode
 orders.v1.ErrorDetail.code	covered	errors.APIError.Code, errors.ValidationError.Code, errors.RateLimitError.Code
+orders.v1.ErrorDetail.deadline_horizon	covered	errors.APIError.DeadlineHorizon
 orders.v1.ErrorDetail.existing_order_id	covered	errors.APIError.ExistingOrderID
 orders.v1.ErrorDetail.level_index	covered	errors.LadderLevelCause.LevelIndex
 orders.v1.ErrorDetail.rate_limit	covered	errors.RateLimitError.Detail
@@ -323,6 +326,7 @@ auth.v1.ActivityDetails.guard_signer	covered	models.ActivityDetails.GuardSigner
 auth.v1.ActivityDetails.whitelist	covered	models.ActivityDetails.Whitelist
 auth.v1.ActivityDetails.auto_withdraw_rule	covered	models.ActivityDetails.AutoWithdrawRule
 auth.v1.ActivityDetails.bridge_deposits	covered	models.ActivityDetails.BridgeDeposits
+auth.v1.ActivityDetails.deposit_destination	covered	models.ActivityDetails.DepositDestination
 auth.v1.ActivityTextChange.from	covered	models.ActivityChange.From
 auth.v1.ActivityTextChange.to	covered	models.ActivityChange.To
 auth.v1.ActivityBoolChange.from	covered	models.ActivityChange.From
@@ -382,6 +386,9 @@ auth.v1.ActivityPolicyDetails.source_template_id	covered	models.ActivityPolicyDe
 auth.v1.ActivityPolicyDetails.source_template_revision	covered	models.ActivityPolicyDetails.SourceTemplateRevision
 auth.v1.ActivityPolicyDetails.subaccount_policy_id	covered	models.ActivityPolicyDetails.SubaccountPolicyID
 auth.v1.ActivityPolicyDetails.strategy_bot_id	covered	models.ActivityPolicyDetails.StrategyBotID
+auth.v1.ActivityPolicyDetails.spot_markets	covered	models.ActivityPolicyDetails.SpotMarkets
+auth.v1.ActivityPolicyDetails.api_key_id	covered	models.ActivityPolicyDetails.APIKeyID
+auth.v1.ActivityPolicyDetails.api_key_label	covered	models.ActivityPolicyDetails.APIKeyLabel
 auth.v1.ActivitySubaccountDetails.label	covered	models.ActivitySubaccountDetails.Label
 auth.v1.ActivitySubaccountDetails.status	covered	models.ActivitySubaccountDetails.Status
 auth.v1.ActivitySubaccountDetails.icon	covered	models.ActivitySubaccountDetails.Icon
@@ -397,6 +404,9 @@ auth.v1.ActivityInviteDetails.status	covered	models.ActivityInviteDetails.Status
 auth.v1.ActivityDestinationDetails.label	covered	models.ActivityDestinationDetails.Label
 auth.v1.ActivityDestinationDetails.note_changed	covered	models.ActivityDestinationDetails.NoteChanged
 auth.v1.ActivityDestinationDetails.tag_ids	covered	models.ActivityDestinationDetails.TagIDs
+auth.v1.ActivityDestinationDetails.source_account_id	covered	models.ActivityDestinationDetails.SourceAccountID
+auth.v1.ActivityDestinationDetails.source_address_book_entry_id	covered	models.ActivityDestinationDetails.SourceAddressBookEntryID
+auth.v1.ActivityDestinationDetails.target_account_id	covered	models.ActivityDestinationDetails.TargetAccountID
 auth.v1.ActivityBrokerAllowlistDetails.action	covered	models.ActivityBrokerAllowlistDetails.Action
 auth.v1.ActivityBrokerAllowlistDetails.destination	covered	models.ActivityBrokerAllowlistDetails.Destination
 auth.v1.ActivityBrokerAllowlistDetails.destination_chain_id	covered	models.ActivityBrokerAllowlistDetails.DestinationChainID
@@ -425,7 +435,12 @@ auth.v1.ActivityAutoWithdrawRuleDetails.schedule_changed	covered	models.Activity
 auth.v1.ActivityAutoWithdrawRuleDetails.limits_changed	covered	models.ActivityAutoWithdrawRuleDetails.LimitsChanged
 auth.v1.ActivityAutoWithdrawRuleDetails.pause_asset_id	covered	models.ActivityAutoWithdrawRuleDetails.PauseAssetID
 auth.v1.ActivityAutoWithdrawRuleDetails.pause_reason	covered	models.ActivityAutoWithdrawRuleDetails.PauseReason
+auth.v1.ActivityAutoWithdrawRuleDetails.rule_id	covered	models.ActivityAutoWithdrawRuleDetails.RuleID
+auth.v1.ActivityAutoWithdrawRuleDetails.name	covered	models.ActivityAutoWithdrawRuleDetails.Name
 auth.v1.ActivityBridgeDepositsDetails.chain	covered	models.ActivityBridgeDepositsDetails.Chain
+auth.v1.ActivityDepositDestinationDetails.previous_destination	covered	models.ActivityDepositDestinationDetails.PreviousDestination
+auth.v1.ActivityDepositDestinationDetails.destination	covered	models.ActivityDepositDestinationDetails.Destination
+auth.v1.ActivityDepositDestinationDetails.chain	covered	models.ActivityDepositDestinationDetails.Chain
 ledger.read.v1.AssetBalance.asset_id	covered	models.AssetBalance.AssetID
 ledger.read.v1.AssetBalance.available	covered	models.AssetBalance.Available
 ledger.read.v1.AssetBalance.funding	covered	models.AssetBalance.Funding

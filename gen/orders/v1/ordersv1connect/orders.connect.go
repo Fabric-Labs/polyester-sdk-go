@@ -85,7 +85,7 @@ type OrdersServiceClient interface {
 	// while an earlier cancel of the order is still in progress is accepted
 	// again and changes nothing.
 	// By client order ID, an ended order returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least a minute after it ends;
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends;
 	// later the client order ID may name no order, and the cancel returns
 	// ERROR_CODE_ORDER_UNKNOWN.
 	// By order ID, an ended order returns ERROR_CODE_ORDER_ALREADY_TERMINAL
@@ -183,7 +183,7 @@ type OrdersServiceClient interface {
 	// ERROR_CODE_ORDER_ALREADY_TERMINAL; one naming no order is refused with
 	// ERROR_CODE_ORDER_UNKNOWN. An ended order is told apart as for
 	// CancelOrder: by client order ID it returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least a minute after it ends; by
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends; by
 	// order ID it returns ERROR_CODE_ORDER_UNKNOWN once the exchange can no
 	// longer confirm that it placed an order under that ID. Read the order with
 	// OrdersReadService.GetOrder to tell the two apart.
@@ -192,10 +192,17 @@ type OrdersServiceClient interface {
 	// admission. A request can be refused as a whole before admission, changing
 	// nothing: for example an invalid request_id or number of items, an item that
 	// names no order, supplies no patch field or breaks a field rule, or a failed
-	// authentication, permission or receive-window check. Once a request reaches
-	// admission, each item is admitted or rejected on its own. An item naming an
-	// ended order is refused with ERROR_CODE_ORDER_ALREADY_TERMINAL or
-	// ERROR_CODE_ORDER_UNKNOWN as for ModifyOrder.
+	// authentication, permission or receive-window check. An item's
+	// new_attached_risk is the exception: an invalid value in it rejects only
+	// that item, with the code and field of its first invalid value, while the
+	// other items are still admitted. The request is still refused when the
+	// policy's shape is invalid: an oco without a take profit and exactly one
+	// stop leg, a leg without its child execution, a child limit price that is
+	// not positive, or a trailing activation or maximum price that is negative or
+	// a maximum below the activation. Once a request reaches admission, each item
+	// is admitted or rejected on its own. An item naming an ended order is
+	// refused with ERROR_CODE_ORDER_ALREADY_TERMINAL or ERROR_CODE_ORDER_UNKNOWN
+	// as for ModifyOrder.
 	BatchReplaceOrders(context.Context, *connect.Request[v1.BatchReplaceOrdersRequest]) (*connect.Response[v1.BatchReplaceOrdersResponse], error)
 	// Cancels multiple orders by explicit ID in a single request. A request can
 	// be refused as a whole before admission, canceling nothing: for example an
@@ -358,7 +365,7 @@ type OrdersServiceHandler interface {
 	// while an earlier cancel of the order is still in progress is accepted
 	// again and changes nothing.
 	// By client order ID, an ended order returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least a minute after it ends;
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends;
 	// later the client order ID may name no order, and the cancel returns
 	// ERROR_CODE_ORDER_UNKNOWN.
 	// By order ID, an ended order returns ERROR_CODE_ORDER_ALREADY_TERMINAL
@@ -456,7 +463,7 @@ type OrdersServiceHandler interface {
 	// ERROR_CODE_ORDER_ALREADY_TERMINAL; one naming no order is refused with
 	// ERROR_CODE_ORDER_UNKNOWN. An ended order is told apart as for
 	// CancelOrder: by client order ID it returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least a minute after it ends; by
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends; by
 	// order ID it returns ERROR_CODE_ORDER_UNKNOWN once the exchange can no
 	// longer confirm that it placed an order under that ID. Read the order with
 	// OrdersReadService.GetOrder to tell the two apart.
@@ -465,10 +472,17 @@ type OrdersServiceHandler interface {
 	// admission. A request can be refused as a whole before admission, changing
 	// nothing: for example an invalid request_id or number of items, an item that
 	// names no order, supplies no patch field or breaks a field rule, or a failed
-	// authentication, permission or receive-window check. Once a request reaches
-	// admission, each item is admitted or rejected on its own. An item naming an
-	// ended order is refused with ERROR_CODE_ORDER_ALREADY_TERMINAL or
-	// ERROR_CODE_ORDER_UNKNOWN as for ModifyOrder.
+	// authentication, permission or receive-window check. An item's
+	// new_attached_risk is the exception: an invalid value in it rejects only
+	// that item, with the code and field of its first invalid value, while the
+	// other items are still admitted. The request is still refused when the
+	// policy's shape is invalid: an oco without a take profit and exactly one
+	// stop leg, a leg without its child execution, a child limit price that is
+	// not positive, or a trailing activation or maximum price that is negative or
+	// a maximum below the activation. Once a request reaches admission, each item
+	// is admitted or rejected on its own. An item naming an ended order is
+	// refused with ERROR_CODE_ORDER_ALREADY_TERMINAL or ERROR_CODE_ORDER_UNKNOWN
+	// as for ModifyOrder.
 	BatchReplaceOrders(context.Context, *connect.Request[v1.BatchReplaceOrdersRequest]) (*connect.Response[v1.BatchReplaceOrdersResponse], error)
 	// Cancels multiple orders by explicit ID in a single request. A request can
 	// be refused as a whole before admission, canceling nothing: for example an

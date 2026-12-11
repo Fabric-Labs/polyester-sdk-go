@@ -336,3 +336,32 @@ func TestRESTRetryableCodeOnlyFromItsOwnService(t *testing.T) {
 		}
 	}
 }
+
+// The price band read's REST route answers PRICE_BAND_STALE and
+// PRICE_BAND_UNKNOWN at 503 ("Retry after a second."): through the REST
+// transport, as over its ConnectRPC procedure, a refusal that changed
+// nothing, to retry.
+func TestPriceBandRESTRouteUnavailableIsARefusalToRetry(t *testing.T) {
+	for _, code := range []string{"PRICE_BAND_STALE", "PRICE_BAND_UNKNOWN"} {
+		srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet || r.URL.Path != "/v1/spot/markets/BTC-USDT/price-band" {
+				t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			}
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = fmt.Fprintf(w, `{"status":503,"code":%q,"detail":"retry after a second"}`, code)
+		}))
+		cfg := DefaultConfig()
+		cfg.APIURL = srv.URL
+		factory := NewFactory(cfg, nil, nil)
+		resp, err := factory.HTTP.Get(srv.URL + "/v1/spot/markets/BTC-USDT/price-band")
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		srv.Close()
+		mapped := MapError(err)
+		if mapped == nil || !sdkerrors.IsRetryable(mapped) || sdkerrors.MutationOutcomeUnknown(mapped) {
+			t.Fatalf("%s: %T %+v", code, mapped, mapped)
+		}
+	}
+}

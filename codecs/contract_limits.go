@@ -105,6 +105,18 @@ func CheckAssetInfoIDs(ids []uint32) error {
 // CreateStatementExportRequest; a unit test rebuilds that rule from it.
 const StatementExportMaxPeriod = 8784 * time.Hour
 
+// FlowListMaxRange is the longest window, from start to end, one ListFlows
+// or ListAccountFlows request reads. The contract states it only in the
+// start_ms comment; a longer window is refused with
+// ERROR_CODE_TIME_RANGE_TOO_LONG.
+const FlowListMaxRange = HistoryListMaxRange
+
+// HistoryListMaxRange is the longest window, both bounds inclusive, one
+// history list reads per call: GetOrderHistory, GetUserTrades, ListTransfers
+// and the flow lists. A longer one is refused with
+// ERROR_CODE_TIME_RANGE_TOO_LONG.
+const HistoryListMaxRange = 31 * 24 * time.Hour
+
 // CheckContractString refuses value with a *errors.ValidationError when it
 // breaks the contract's string rules on msg's field: its min_len and max_len
 // in characters and its pattern. label names the field in the message.

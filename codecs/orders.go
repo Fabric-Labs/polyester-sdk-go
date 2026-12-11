@@ -151,8 +151,14 @@ const (
 // mistake of the order's shape, which the API answers with
 // ERROR_CODE_VALIDATION_ERROR, and the first mistake it checks after the
 // order check (one marked by handlerCheck), which answers last.
+//
+// With request set they are a modify's or batch replace's checks, which the
+// API's request validation answers: a held shape refusal answers only when
+// no mistake with a precise code of that validation (requestCheckRefusal)
+// follows.
 type orderChecks struct {
 	mode           itemChecks
+	request        bool
 	shape, handler error
 	// grid is the first refusal of a value off the pair's grid, gridRank its
 	// place in the order the API checks the grid in (see gridRank).
@@ -202,6 +208,19 @@ func (c *orderChecks) holdShape(err error) {
 	}
 }
 
+// holdValidation holds err when it refuses a mistake the API's request
+// validation answers with ERROR_CODE_VALIDATION_ERROR, and returns nil for
+// the checks to run on; any other error is returned as it is.
+func (c *orderChecks) holdValidation(err error) error {
+	var validation *errors.ValidationError
+	if !stderrors.As(err, &validation) || validation.Code != orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR.String() ||
+		stderrors.Is(err, refusalfault.ErrHandlerCheck) {
+		return err
+	}
+	c.holdShape(err)
+	return nil
+}
+
 // keep holds err when it is the refusal of a mistake the API checks after
 // the order check (marked by handlerCheck), and reports whether it was one.
 // The first one held answers, except that on a batch replace item a mistake
@@ -246,7 +265,7 @@ func (c *orderChecks) settle() error {
 // returned where it was found.
 func (c *orderChecks) answer(err error) error {
 	switch {
-	case c.shape != nil && !orderCheckRefusal(err):
+	case c.shape != nil && !c.answersFirst(err):
 		return c.shape
 	case c.grid != nil && !orderCheckRefusal(err):
 		return c.grid
@@ -254,6 +273,55 @@ func (c *orderChecks) answer(err error) error {
 		return c.handler
 	}
 	return err
+}
+
+// answersFirst reports whether err, a refusal found after a held shape
+// refusal, answers before it: on an order one with a code of the API's order
+// check, on a modify or batch replace one with a precise code of its request
+// validation.
+func (c *orderChecks) answersFirst(err error) bool {
+	if c.request {
+		return requestCheckRefusal(err)
+	}
+	return orderCheckRefusal(err)
+}
+
+// requestCheckCodes are the precise codes a modify's or batch replace's
+// request validation answers for a field's mistake, as the API's one order
+// check names them (ordercheck.Code of the violation's path and rule): any of
+// them answers before ERROR_CODE_VALIDATION_ERROR,
+// the code of the request's shape (no change, no key, a malformed request
+// ID, an OCO without its legs, a symbol ID of 0, two batch items with one
+// target).
+var requestCheckCodes = map[string]bool{}
+
+func init() {
+	for _, code := range []orderv1.ErrorCode{
+		orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID,
+		orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID,
+		orderv1.ErrorCode_ERROR_CODE_BAD_PRICE,
+		orderv1.ErrorCode_ERROR_CODE_BAD_QTY,
+		orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID,
+		orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT,
+	} {
+		requestCheckCodes[code.String()] = true
+	}
+}
+
+// requestCheckRefusal reports whether err refuses a mistake with a precise
+// code of a modify's or batch replace's request validation, which names the
+// field's violation. One the API's handler checks after it (marked by
+// handlerCheck) does not, nor one that can't be put on the wire (a label
+// the contract has no value for, an order ID that is no public ID), which
+// names no violation and answers where it is met: after a held shape.
+func requestCheckRefusal(err error) bool {
+	var validation *errors.ValidationError
+	return stderrors.As(err, &validation) && requestCheckCodes[validation.Code] && len(validation.Violations) > 0 &&
+		!stderrors.Is(err, refusalfault.ErrHandlerCheck)
 }
 
 // orderCheckCodes are the codes of the API's one order check, which answers
@@ -280,6 +348,7 @@ func init() {
 		orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID,
 		orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID,
 		orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT,
+		orderv1.ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY,
 	} {
 		orderCheckCodes[code.String()] = true
 	}
@@ -591,7 +660,7 @@ func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, 
 			if err != nil {
 				return err
 			}
-			market.ClientRefPriceTicks = ticks
+			market.ClientRefPriceTicks = &ticks
 		}
 		// A sell's cap of 10000, which the API refuses after its order
 		// check, is held.
@@ -765,9 +834,7 @@ func orderPegToProto(peg models.OrderPeg, orderType string, baseSized, hasAttach
 
 // marketClientRefPriceTicks resolves an explicit market client reference
 // price, refusing it before sending with ERROR_CODE_BAD_PRICE unless it is
-// positive. MarketIoc.client_ref_price_ticks has no presence, so a 0 would
-// reach the server as no reference price at all and the order would be
-// priced as if the caller had omitted it.
+// positive, as the API refuses an explicit zero or negative reference.
 func marketClientRefPriceTicks(in models.PriceInput, symbol string) (int64, error) {
 	const field = "market_client_ref_price"
 	notPositive := &errors.ValidationError{Msg: field + " must be positive", Code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE.String()}
@@ -886,6 +953,12 @@ func ModifyOrderToProto(
 }
 
 // modifyOrderToProto is ModifyOrderToProto without the sub-account.
+//
+// The API's request validation reports every mistake of the request and
+// answers the first with a precise code (BAD_PRICE, INVALID_ORDER_ID, ...),
+// so a mistake of the request's shape, ERROR_CODE_VALIDATION_ERROR (no
+// change, no key, a malformed request ID, an OCO without its legs, a symbol
+// ID of 0), is held and answers only when none follows.
 func modifyOrderToProto(
 	symbol string,
 	symbolID uint32,
@@ -899,14 +972,11 @@ func modifyOrderToProto(
 	newClientOrderID *string,
 	quantityScale int,
 ) (*orderv1.ModifyOrderRequest, error) {
-	// The checks follow the order the API validates the request in, and the
-	// first mistake is refused: the patch rule, the key oneof and its
-	// fields, then request_id, new_price_ticks, new_qty_scaled,
-	// new_attached_risk, behavior, new_client_order_id and symbol_id. A
-	// mistake the API's handler checks after them (a value off the pair's
-	// grid, an attached risk's handler rule) is held until they pass.
-	var checks orderChecks
-	proto, err := encodeModify(symbol, symbolID, key, requestID, newPrice, newQty, newAttachedRisk, clearAttachedRisk, behavior, newClientOrderID, quantityScale, &checks)
+	// A mistake of the request's shape and one the API's handler checks
+	// after the request's fields (a value off the pair's grid, an attached
+	// risk's handler rule) are held while the checks run on.
+	checks := &orderChecks{request: true}
+	proto, err := encodeModify(symbol, symbolID, key, requestID, newPrice, newQty, newAttachedRisk, clearAttachedRisk, behavior, newClientOrderID, quantityScale, checks)
 	if err != nil {
 		return nil, checks.answer(err)
 	}
@@ -916,8 +986,9 @@ func modifyOrderToProto(
 	return proto, nil
 }
 
-// encodeModify is modifyOrderToProto's encoding, with the refusals the API's
-// handler answers after the request's fields held in checks.
+// encodeModify is modifyOrderToProto's encoding, with the refusals of the
+// request's shape and those the API's handler answers after the request's
+// fields held in checks.
 func encodeModify(
 	symbol string,
 	symbolID uint32,
@@ -932,15 +1003,19 @@ func encodeModify(
 	quantityScale int,
 	checks *orderChecks,
 ) (*orderv1.ModifyOrderRequest, error) {
+	// The checks follow the order the API validates the request in: the
+	// patch rule, the key oneof and its fields, then request_id,
+	// new_price_ticks, new_qty_scaled, new_attached_risk, behavior,
+	// new_client_order_id and symbol_id.
 	if (newPrice == nil || !newPrice.IsSet()) && (newQty == nil || !newQty.IsSet()) && newAttachedRisk == nil && !clearAttachedRisk {
-		return nil, schemaError("modify requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", "", "modify_order.patch_required")
+		checks.holdShape(schemaError("modify requires new_price, new_qty, new_attached_risk, and/or clear_attached_risk", "", "modify_order.patch_required"))
 	}
 	proto := &orderv1.ModifyOrderRequest{SymbolId: symbolID}
-	if err := ApplyOrderKeyToModify(proto, key); err != nil {
+	if err := checks.holdValidation(ApplyOrderKeyToModify(proto, key)); err != nil {
 		return nil, err
 	}
 	resolvedRequestID, err := writeRequestID(requestID, "mod")
-	if err != nil {
+	if err := checks.holdValidation(err); err != nil {
 		return nil, err
 	}
 	proto.RequestId = resolvedRequestID
@@ -965,7 +1040,7 @@ func encodeModify(
 		proto.NewQtyScaled = &qty
 	}
 	risk, err := ReplacementRiskPolicyToProto(newAttachedRisk, clearAttachedRisk, symbol)
-	if err != nil && !checks.keep(err) {
+	if err != nil && !checks.keep(err) && checks.holdValidation(err) != nil {
 		return nil, err
 	}
 	proto.NewAttachedRisk = risk
@@ -977,14 +1052,14 @@ func encodeModify(
 		proto.Behavior = b
 	}
 	validatedNewID, err := optionalClientOrderID(newClientOrderID, "new_client_order_id", "new_client_order_id")
-	if err != nil {
+	if err := checks.holdValidation(err); err != nil {
 		return nil, err
 	}
 	if validatedNewID != nil {
 		proto.NewClientOrderId = *validatedNewID
 	}
 	if symbolID == 0 {
-		return nil, localrefusal.Contract(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "modify requires a resolved non-zero symbol_id", &orderv1.ModifyOrderRequest{}, "symbol_id", "uint32.gt")
+		checks.holdShape(localrefusal.Contract(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "modify requires a resolved non-zero symbol_id", &orderv1.ModifyOrderRequest{}, "symbol_id", "uint32.gt"))
 	}
 	return proto, nil
 }
@@ -994,18 +1069,20 @@ func encodeModify(
 // or new_qty_scaled) of the item at item ("" for a modify): one finer than a
 // tick or the scale is held in checks as the API's handler answers a value off
 // the pair's grid, naming the field with ruleID (tick_size or step_size),
-// after the request's fields; one that is not positive is the request's
-// schema refusal of it, returned. nil when err is nil or held.
+// after the request's fields; one that is not positive is the request
+// validation's refusal of it, with the field's code (ERROR_CODE_BAD_PRICE or
+// ERROR_CODE_BAD_QTY) and the contract's int64.gt, returned. nil when err is
+// nil or held.
 func holdReplacementGrid(checks *orderChecks, err error, item, field, ruleID string) error {
-	code := orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE
+	code, notPositive := orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE
 	if ruleID == "step_size" {
-		code = orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE
+		code, notPositive = orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, orderv1.ErrorCode_ERROR_CODE_BAD_QTY
 	}
 	if grid := gridField(err, code, itemPath(item, field), ruleID); grid != nil {
 		checks.keep(handlerCheck(grid))
 		return nil
 	}
-	return itemRefusal(item, schemaNotPositive(err, itemPath(item, field)))
+	return itemRefusal(item, notPositiveField(err, notPositive, itemPath(item, field), "int64.gt"))
 }
 
 const maxCancelAllSymbolIDs = 100
@@ -1061,6 +1138,40 @@ func cancelAllOrdersToProto(symbolIDs []uint32, side *string, dryRun bool, reque
 	}
 	proto.RequestId = resolvedRequestID
 	return proto, nil
+}
+
+// OrderSideFilter reads an order or fill read's side filter, "buy" or
+// "sell" in any case; nil is no filter. Another value is refused with
+// ERROR_CODE_INVALID_SIDE.
+func OrderSideFilter(side *string) (orderv1.Side, error) {
+	if side == nil {
+		return orderv1.Side_SIDE_UNSPECIFIED, nil
+	}
+	value, ok := orderSideToProto[strings.ToLower(*side)]
+	if !ok {
+		return value, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
+	}
+	return value, nil
+}
+
+// orderHistoryStatuses are the statuses an order in the history ended with.
+var orderHistoryStatuses = map[string]orderv1.OrderStatus{
+	"filled":   orderv1.OrderStatus_FILLED,
+	"canceled": orderv1.OrderStatus_CANCELED,
+	"rejected": orderv1.OrderStatus_REJECTED,
+}
+
+// OrderHistoryStatusFilter reads an order history's status filter,
+// "filled", "canceled" or "rejected" in any case; nil is no filter.
+func OrderHistoryStatusFilter(status *string) (orderv1.OrderStatus, error) {
+	if status == nil {
+		return orderv1.OrderStatus_ORDER_STATUS_UNSPECIFIED, nil
+	}
+	value, ok := orderHistoryStatuses[strings.ToLower(*status)]
+	if !ok {
+		return value, &errors.ValidationError{Msg: "status must be filled, canceled or rejected"}
+	}
+	return value, nil
 }
 
 // CancelAllAfterToProto encodes cancel-all-after request.

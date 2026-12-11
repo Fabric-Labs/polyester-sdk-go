@@ -246,7 +246,7 @@ func accountSubscribes(rt RealtimeClient, def *string) []accountSubscribe {
 	book := NewAddressBookService(nil, nil, rt, def)
 	balances := NewBalancesService(nil, nil, nil, rt, def)
 	lifecycle := NewLifecycleService(nil, rt, nil)
-	policies := NewPoliciesService(rt, def)
+	policies := NewPoliciesService(nil, nil, rt, def, nil)
 	subAccounts := NewSubAccountsService(nil, nil, rt, def)
 	trades := NewTradesService(nil, nil, nil, rt, def)
 	transfers := NewTransfersService(nil, nil, rt, def)

@@ -805,8 +805,8 @@ func (x *ListStatusEventsRequest) GetPageToken() string {
 // ListStatusEventsResponse returns matching status events.
 type ListStatusEventsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Matching events ordered by start_time descending, then id descending:
-	// the latest start first.
+	// Matching events ordered by start time descending. Among events with the
+	// same start time, the most recently created event comes first.
 	Events []*StatusEvent `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
 	// Cursor for the next page. Empty when no more results exist.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
@@ -931,16 +931,16 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\bACCOUNTS\x10\x06\x12\a\n" +
 	"\x03API\x10\a\x12\r\n" +
 	"\tQUICKSWAP\x10\b\x12\a\n" +
-	"\x03APP\x10\t2\xd2\a\n" +
+	"\x03APP\x10\t2\xf3\b\n" +
 	"\rSystemService\x12\xd9\x01\n" +
 	"\n" +
 	"GetVersion\x12\x1c.system.v1.GetVersionRequest\x1a\x1d.system.v1.GetVersionResponse\"\x8d\x01\xbaGi\n" +
-	"\x0eSystem Service\x12\vGet Version\x1aHGet the version and source revision of the build the environment serves.Z\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/system/version\x90\x02\x01\x12\xaa\x03\n" +
-	"\aGetTime\x12\x19.system.v1.GetTimeRequest\x1a\x1a.system.v1.GetTimeResponse\"\xe7\x02\xbaG\xcc\x02\n" +
-	"\x0eSystem Service\x12\x0fGet Server Time\x1a\xa6\x02Get the server time in milliseconds since the Unix epoch. A request signed with an API key is accepted only while its X-API-TIMESTAMP is at most 1000 ms ahead of the server time and at most its receive window behind it: the X-API-RECV-WINDOW header, from 1 to 60000 ms, or 5000 ms when omitted.Z\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\n" +
-	"\x12\b/v1/time\x90\x02\x01\x12\xa8\x02\n" +
-	"\x10ListStatusEvents\x12\".system.v1.ListStatusEventsRequest\x1a#.system.v1.ListStatusEventsResponse\"\xca\x01\xbaG\x9f\x01\n" +
-	"\x0eSystem Service\x12\x12List Status Events\x1awList scheduled maintenance and incidents, the latest start first. With no states, it lists current and upcoming events.Z\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/system/status-events\x90\x02\x01\x1a\r\x8a\xb5\x18\tchangelogB\xaf\x01\xbaGl:j\n" +
+	"\x0eSystem Service\x12\vGet Version\x1aHGet the version and source revision of the build the environment serves.Z\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/system/version\x90\x02\x01\x12\x88\x04\n" +
+	"\aGetTime\x12\x19.system.v1.GetTimeRequest\x1a\x1a.system.v1.GetTimeResponse\"\xc5\x03\xbaG\xaa\x03\n" +
+	"\x0eSystem Service\x12\x0fGet Server Time\x1a\x84\x03Get the server time in milliseconds since the Unix epoch. A request's X-API-TIMESTAMP, which a request signed with an API key always sends and a request with a session token may send to set a deadline, is accepted only while it is at most 1000 ms ahead of the server time and at most its receive window behind it: the X-API-RECV-WINDOW header, from 1 to 60000 ms, or 5000 ms when omitted.Z\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\n" +
+	"\x12\b/v1/time\x90\x02\x01\x12\xeb\x02\n" +
+	"\x10ListStatusEvents\x12\".system.v1.ListStatusEventsRequest\x1a#.system.v1.ListStatusEventsResponse\"\x8d\x02\xbaG\xe2\x01\n" +
+	"\x0eSystem Service\x12\x12List Status Events\x1a\xb9\x01List scheduled maintenance and incidents, latest start first. Events with the same start time are listed in reverse creation order. With no states, it lists current and upcoming events.Z\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/system/status-events\x90\x02\x01\x1a\r\x8a\xb5\x18\tchangelogB\xaf\x01\xbaGl:j\n" +
 	"\x0eSystem Service\x12XThe build an environment serves, its clock, and its scheduled maintenance and incidents.Z>github.com/Fabric-Labs/polyester-sdk-go/gen/system/v1;systemv1b\x06proto3"
 
 var (

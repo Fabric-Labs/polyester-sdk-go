@@ -182,13 +182,20 @@ const (
 	// The API key request signature does not verify against the request, or the key is unknown.
 	// The REST problem code is SIGNATURE_INVALID.
 	AuthErrorCode_AUTH_SIGNATURE_INVALID AuthErrorCode = 48
-	// The API key request timestamp is malformed, more than 1 second ahead of the server
-	// clock, or older than the request's receive window (X-API-RECV-WINDOW, 5 seconds when
-	// omitted) when the request arrived. The request was not processed. The detail's
-	// timestamp_window carries the server time and the window the timestamp was checked
-	// against; the REST problem carries the same as its timestampWindow member. Sync the
-	// clock, for example with the server time from GET /v1/time or this refusal, then sign
-	// the request again with a fresh timestamp. The REST problem code is TIMESTAMP_SKEW.
+	// The request timestamp (X-API-TIMESTAMP) is malformed, more than 1 second ahead of
+	// the server clock, or older than the request's receive window (X-API-RECV-WINDOW, 5
+	// seconds when omitted) when the request arrived. A request signed with an API key always
+	// sends the timestamp; a request with a session token may send it to set a deadline. The
+	// request was not processed, and the credential is still valid. The detail's
+	// timestamp_window carries the clock reading and the window the timestamp was checked
+	// against; the REST problem carries the same as its timestampWindow member. The rule is
+	// exact in its fields: a timestamp is accepted from server_time_ms minus recv_window_ms
+	// to server_time_ms plus max_future_ms, both inclusive, and a well-formed timestamp was
+	// refused because it lies outside that. Sync the clock, for example with the server time
+	// from GET /v1/time or this refusal, then send the request again with a fresh timestamp,
+	// signed again for an API key: a timestamp equal to server_time_ms is accepted until
+	// recv_window_ms later. A client that set the timestamp as a deadline treats the request
+	// as expired instead. The REST problem code is TIMESTAMP_SKEW, with HTTP 401.
 	AuthErrorCode_AUTH_TIMESTAMP_SKEW AuthErrorCode = 49
 	// The API key request lacks its timestamp or signature header, or a signed
 	// WebSocket login lacks a valid X-API-NONCE. The REST problem code is
@@ -209,9 +216,10 @@ const (
 	// submitted account address cannot be registered with it. Wallets are not moved between
 	// accounts. Log in with the account address this wallet already uses.
 	AuthErrorCode_AUTH_WALLET_ALREADY_LINKED AuthErrorCode = 55
-	// The API key request's X-API-RECV-WINDOW header is not a single whole number of
-	// milliseconds from 1 to 60000. The request was not processed. The REST problem code is
-	// RECV_WINDOW_INVALID.
+	// The request's X-API-RECV-WINDOW header is not a single whole number of milliseconds
+	// from 1 to 60000, or a request with a session token sent it without X-API-TIMESTAMP.
+	// The request was not processed, and the credential is still valid. The REST problem
+	// code is RECV_WINDOW_INVALID, with HTTP 401.
 	AuthErrorCode_AUTH_RECV_WINDOW_INVALID AuthErrorCode = 56
 	// Too many of this API key's signed requests are still within their receive windows,
 	// or too many of every key's, for another to be accepted. The request was not
@@ -307,6 +315,10 @@ const (
 	// AUTH_STRATEGY_BOT_MANAGED instead. HTTP 412,
 	// AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED.
 	AuthErrorCode_AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED AuthErrorCode = 78
+	// The step-up proof was already used by a completed operation and cannot
+	// authorize another. Discard it and complete a fresh step-up, then retry
+	// with the new proof. HTTP 403, AUTH_STEP_UP_PROOF_CONSUMED.
+	AuthErrorCode_AUTH_STEP_UP_PROOF_CONSUMED AuthErrorCode = 79
 )
 
 // Enum value maps for AuthErrorCode.
@@ -389,6 +401,7 @@ var (
 		76: "AUTH_STRATEGY_BOT_OPERATION_CONFLICT",
 		77: "AUTH_SUBACCOUNT_IDEMPOTENCY_CONFLICT",
 		78: "AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED",
+		79: "AUTH_STEP_UP_PROOF_CONSUMED",
 	}
 	AuthErrorCode_value = map[string]int32{
 		"AUTH_UNSPECIFIED":                         0,
@@ -468,6 +481,7 @@ var (
 		"AUTH_STRATEGY_BOT_OPERATION_CONFLICT":     76,
 		"AUTH_SUBACCOUNT_IDEMPOTENCY_CONFLICT":     77,
 		"AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED": 78,
+		"AUTH_STEP_UP_PROOF_CONSUMED":              79,
 	}
 )
 
@@ -1034,15 +1048,18 @@ func (x *AuthErrorDetail) GetTimestampWindow() *TimestampWindow {
 	return nil
 }
 
-// TimestampWindow is the window in which the server accepts the timestamp of
-// a request signed with an API key: from server_time_ms minus recv_window_ms
-// to server_time_ms plus max_future_ms, both inclusive. Compare
-// server_time_ms with the clock that signed the request to correct its
-// offset.
+// TimestampWindow is the window in which the server accepts a request's
+// X-API-TIMESTAMP, which a request signed with an API key always sends and a
+// request with a session token may send: from server_time_ms minus
+// recv_window_ms to server_time_ms plus max_future_ms, both inclusive. Compare
+// server_time_ms with the clock that set the timestamp to correct its offset.
 type TimestampWindow struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Server time when the request was refused, in milliseconds since the Unix
-	// epoch (UTC).
+	// The server clock reading the timestamp was checked against, in
+	// milliseconds since the Unix epoch (UTC), rounded down: the reading that
+	// decided the refusal, not the time the answer was written. A signed
+	// trading WebSocket login is checked a second time when its single-use
+	// nonce is recorded; when that check refuses it, this is its reading.
 	ServerTimeMs int64 `protobuf:"varint,1,opt,name=server_time_ms,json=serverTimeMs,proto3" json:"server_time_ms,omitempty"`
 	// Receive window the timestamp was checked against, in milliseconds: the
 	// request's X-API-RECV-WINDOW, from 1 to 60000, or 5000 when the header is
@@ -1243,7 +1260,7 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x13AcceptTermsResponse*A\n" +
 	"\x16WalletChallengePurpose\x12\x1c\n" +
 	"\x18WALLET_PROOF_UNSPECIFIED\x10\x00\x12\t\n" +
-	"\x05LOGIN\x10\x01*\xfa\x13\n" +
+	"\x05LOGIN\x10\x01*\x9b\x14\n" +
 	"\rAuthErrorCode\x12\x14\n" +
 	"\x10AUTH_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15AUTH_USERNAME_INVALID\x10\x01\x12\x17\n" +
@@ -1322,7 +1339,8 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"'AUTH_STRATEGY_BOT_SUBACCOUNT_INELIGIBLE\x10K\x12(\n" +
 	"$AUTH_STRATEGY_BOT_OPERATION_CONFLICT\x10L\x12(\n" +
 	"$AUTH_SUBACCOUNT_IDEMPOTENCY_CONFLICT\x10M\x12,\n" +
-	"(AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED\x10N2\xa6\b\n" +
+	"(AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED\x10N\x12\x1f\n" +
+	"\x1bAUTH_STEP_UP_PROOF_CONSUMED\x10O2\xa6\b\n" +
 	"\vAuthService\x12\xf4\x01\n" +
 	"\x15CreateWalletChallenge\x12%.auth.v1.CreateWalletChallengeRequest\x1a&.auth.v1.CreateWalletChallengeResponse\"\x8b\x01\xbaG`\n" +
 	"\fAuth Service\x12\x17Create Wallet Challenge\x1a7Create a short-lived EIP-4361 message for wallet login.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/v1/auth/wallet-challenge\x12\x9e\x02\n" +

@@ -49,7 +49,7 @@ var contractFieldMessages = []protoreflect.FullName{
 	"auth.v1.ActivityDestinationDetails", "auth.v1.ActivityBrokerAllowlistDetails",
 	"auth.v1.ActivitySecurityDetails", "auth.v1.ActivityChainConfirmation", "auth.v1.ActivityGuardSignerDetails",
 	"auth.v1.ActivityWhitelistDetails", "auth.v1.ActivityAutoWithdrawDestination", "auth.v1.ActivityAutoWithdrawRuleDetails",
-	"auth.v1.ActivityBridgeDepositsDetails",
+	"auth.v1.ActivityBridgeDepositsDetails", "auth.v1.ActivityDepositDestinationDetails",
 	"marketdata.v1.GetIndexPriceCandlesRequest", "marketdata.v1.GetIndexPriceCandlesResponse",
 	"chain.lifecycle.v1.GetAccountFlowRequest", "chain.lifecycle.v1.GetAccountFlowResponse",
 	"chain.lifecycle.v1.ListAccountFlowsRequest", "chain.lifecycle.v1.ListAccountFlowsResponse",

@@ -908,18 +908,26 @@ func (m *Manager) QuantityScaleForZippedAssetID(zippedAssetID uint32) (int, bool
 	return 0, false
 }
 
-// PatchZipperSupply applies supply updates to the in-memory catalog.
+// PatchZipperSupply applies supply updates to every view of the funding
+// config: Zipper, DepositWithdrawConfig and the ZipperConfig map built from
+// it all report each updated route's Supply, SupplyStatus and
+// SupplyObservedAt. It reports whether a route changed in either view.
+//
+// Each view is patched on its own: a route on a chain the config does not list
+// is in DepositWithdrawConfig and ZipperConfig but not in Zipper, and an
+// update naming it still reaches the config.
 func (m *Manager) PatchZipperSupply(updates []models.ZippedAssetSupplyUpdate) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.Zipper == nil || len(updates) == 0 {
 		return false
 	}
-	patched := PatchZipperCatalogSupply(m.Zipper, updates)
-	if patched == m.Zipper {
+	z := PatchZipperCatalogSupply(m.Zipper, updates)
+	c := PatchDepositWithdrawConfigSupply(m.DepositWithdrawConfig, updates)
+	if z == m.Zipper && c == m.DepositWithdrawConfig {
 		return false
 	}
-	m.Zipper = patched
+	m.Zipper, m.DepositWithdrawConfig = z, c
 	return true
 }
 

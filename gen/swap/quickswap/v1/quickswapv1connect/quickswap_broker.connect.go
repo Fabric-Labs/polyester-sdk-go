@@ -128,8 +128,9 @@ const (
 // QuickSwapBrokerServiceClient is a client for the swap.quickswap.v1.QuickSwapBrokerService
 // service.
 type QuickSwapBrokerServiceClient interface {
-	// List recorded broker provisioning, membership, invitation, ownership and
-	// vault allowlist activity. Requires an Owner, Admin or Finance session.
+	// List broker provisioning, membership, invitation and ownership events, along
+	// with changes to vault allowlists, auto-withdraw rules and default deposit
+	// destinations. Requires an Owner, Admin or Finance session.
 	ListBrokerActivity(context.Context, *connect.Request[v1.ListBrokerActivityRequest]) (*connect.Response[v1.ListBrokerActivityResponse], error)
 	// GetBroker returns the broker, its limits and current usage of them, and
 	// the caller's role.
@@ -344,7 +345,8 @@ type QuickSwapBrokerServiceClient interface {
 	//     another broker's vault.
 	//   - UNAVAILABLE: the payout cannot be read; retry the same request.
 	GetPayout(context.Context, *connect.Request[v1.GetPayoutRequest]) (*connect.Response[v1.GetPayoutResponse], error)
-	// ListUpcomingPayouts previews the next payout run of each vault.
+	// ListUpcomingPayouts previews the next payout run of each payout rule of
+	// each vault.
 	//
 	// The preview uses the vault's balances now: when the run starts, whether
 	// it would pay, and per asset what it would pay, what would stay and why,
@@ -358,12 +360,14 @@ type QuickSwapBrokerServiceClient interface {
 	//     malformed.
 	//   - UNAVAILABLE: a preview cannot be read; no partial page is returned.
 	ListUpcomingPayouts(context.Context, *connect.Request[v1.ListUpcomingPayoutsRequest]) (*connect.Response[v1.ListUpcomingPayoutsResponse], error)
-	// ListVaultPayoutRules reads the payout rule of each of the broker's vaults.
+	// ListVaultPayoutRules reads the payout rules of each of the broker's
+	// vaults.
 	//
-	// Each vault also lists the assets it holds or was credited in that its
-	// rule pays no destination for, and the payout asset its rule converts
-	// them into, if any. Every broker role and the broker's API keys can read,
-	// without step-up; only Owner and Finance members change rules.
+	// Each vault lists the latest version of each of its rules that is not
+	// deleted, with its rule_id, and the assets it holds or was credited in
+	// that no rule pays a destination for. Every broker role and the broker's
+	// API keys can read, without step-up; only Owner and Finance members
+	// change rules.
 	//
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND or VAULT_NOT_FOUND.
@@ -396,7 +400,7 @@ type QuickSwapBrokerServiceClient interface {
 	//
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND or VAULT_NOT_FOUND.
-	//   - UNAVAILABLE: the allowlist or the vault's payout rule cannot be read;
+	//   - UNAVAILABLE: the allowlist or the vault's payout rules cannot be read;
 	//     no partial list is returned.
 	ListVaultAllowlist(context.Context, *connect.Request[v1.ListVaultAllowlistRequest]) (*connect.Response[v1.ListVaultAllowlistResponse], error)
 	// ListVaultAllowlistChanges lists one vault's payout address allowlist
@@ -814,8 +818,9 @@ func (c *quickSwapBrokerServiceClient) RequestVaultAllowlistChange(ctx context.C
 // QuickSwapBrokerServiceHandler is an implementation of the
 // swap.quickswap.v1.QuickSwapBrokerService service.
 type QuickSwapBrokerServiceHandler interface {
-	// List recorded broker provisioning, membership, invitation, ownership and
-	// vault allowlist activity. Requires an Owner, Admin or Finance session.
+	// List broker provisioning, membership, invitation and ownership events, along
+	// with changes to vault allowlists, auto-withdraw rules and default deposit
+	// destinations. Requires an Owner, Admin or Finance session.
 	ListBrokerActivity(context.Context, *connect.Request[v1.ListBrokerActivityRequest]) (*connect.Response[v1.ListBrokerActivityResponse], error)
 	// GetBroker returns the broker, its limits and current usage of them, and
 	// the caller's role.
@@ -1030,7 +1035,8 @@ type QuickSwapBrokerServiceHandler interface {
 	//     another broker's vault.
 	//   - UNAVAILABLE: the payout cannot be read; retry the same request.
 	GetPayout(context.Context, *connect.Request[v1.GetPayoutRequest]) (*connect.Response[v1.GetPayoutResponse], error)
-	// ListUpcomingPayouts previews the next payout run of each vault.
+	// ListUpcomingPayouts previews the next payout run of each payout rule of
+	// each vault.
 	//
 	// The preview uses the vault's balances now: when the run starts, whether
 	// it would pay, and per asset what it would pay, what would stay and why,
@@ -1044,12 +1050,14 @@ type QuickSwapBrokerServiceHandler interface {
 	//     malformed.
 	//   - UNAVAILABLE: a preview cannot be read; no partial page is returned.
 	ListUpcomingPayouts(context.Context, *connect.Request[v1.ListUpcomingPayoutsRequest]) (*connect.Response[v1.ListUpcomingPayoutsResponse], error)
-	// ListVaultPayoutRules reads the payout rule of each of the broker's vaults.
+	// ListVaultPayoutRules reads the payout rules of each of the broker's
+	// vaults.
 	//
-	// Each vault also lists the assets it holds or was credited in that its
-	// rule pays no destination for, and the payout asset its rule converts
-	// them into, if any. Every broker role and the broker's API keys can read,
-	// without step-up; only Owner and Finance members change rules.
+	// Each vault lists the latest version of each of its rules that is not
+	// deleted, with its rule_id, and the assets it holds or was credited in
+	// that no rule pays a destination for. Every broker role and the broker's
+	// API keys can read, without step-up; only Owner and Finance members
+	// change rules.
 	//
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND or VAULT_NOT_FOUND.
@@ -1082,7 +1090,7 @@ type QuickSwapBrokerServiceHandler interface {
 	//
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND or VAULT_NOT_FOUND.
-	//   - UNAVAILABLE: the allowlist or the vault's payout rule cannot be read;
+	//   - UNAVAILABLE: the allowlist or the vault's payout rules cannot be read;
 	//     no partial list is returned.
 	ListVaultAllowlist(context.Context, *connect.Request[v1.ListVaultAllowlistRequest]) (*connect.Response[v1.ListVaultAllowlistResponse], error)
 	// ListVaultAllowlistChanges lists one vault's payout address allowlist

@@ -304,6 +304,65 @@ func (FlowParticipation) EnumDescriptor() ([]byte, []int) {
 	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{4}
 }
 
+// ErrorCode enumerates stable machine-readable error codes for the lifecycle
+// read API. They mirror the REST problem+json "code" field for parity between
+// REST and ConnectRPC clients.
+type ErrorCode int32
+
+const (
+	// Error code was not provided.
+	ErrorCode_ERROR_CODE_UNSPECIFIED ErrorCode = 0
+	// The time range of a list request is longer than 31 days. Nothing was
+	// read. Ask for at most 31 days per call, and step the range back to read
+	// older history.
+	ErrorCode_ERROR_CODE_TIME_RANGE_TOO_LONG ErrorCode = 1
+	// The page_token cannot continue this request: it is malformed, was issued
+	// for another request, or carries another time range than the request's.
+	// Nothing was read. Request the first page again without a page_token.
+	ErrorCode_ERROR_CODE_PAGE_TOKEN_INVALID ErrorCode = 2
+)
+
+// Enum value maps for ErrorCode.
+var (
+	ErrorCode_name = map[int32]string{
+		0: "ERROR_CODE_UNSPECIFIED",
+		1: "ERROR_CODE_TIME_RANGE_TOO_LONG",
+		2: "ERROR_CODE_PAGE_TOKEN_INVALID",
+	}
+	ErrorCode_value = map[string]int32{
+		"ERROR_CODE_UNSPECIFIED":         0,
+		"ERROR_CODE_TIME_RANGE_TOO_LONG": 1,
+		"ERROR_CODE_PAGE_TOKEN_INVALID":  2,
+	}
+)
+
+func (x ErrorCode) Enum() *ErrorCode {
+	p := new(ErrorCode)
+	*p = x
+	return p
+}
+
+func (x ErrorCode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ErrorCode) Descriptor() protoreflect.EnumDescriptor {
+	return file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[5].Descriptor()
+}
+
+func (ErrorCode) Type() protoreflect.EnumType {
+	return &file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[5]
+}
+
+func (x ErrorCode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ErrorCode.Descriptor instead.
+func (ErrorCode) EnumDescriptor() ([]byte, []int) {
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{5}
+}
+
 // FlowStep is the public lifecycle step shown in API and realtime read
 // models. It is business-facing and intentionally hides the lower-level
 // technical milestone taxonomy.
@@ -380,11 +439,11 @@ func (x FlowStep) String() string {
 }
 
 func (FlowStep) Descriptor() protoreflect.EnumDescriptor {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[5].Descriptor()
+	return file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[6].Descriptor()
 }
 
 func (FlowStep) Type() protoreflect.EnumType {
-	return &file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[5]
+	return &file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[6]
 }
 
 func (x FlowStep) Number() protoreflect.EnumNumber {
@@ -393,7 +452,7 @@ func (x FlowStep) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FlowStep.Descriptor instead.
 func (FlowStep) EnumDescriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{5}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{6}
 }
 
 type FlowStepActivityKind int32
@@ -436,11 +495,11 @@ func (x FlowStepActivityKind) String() string {
 }
 
 func (FlowStepActivityKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[6].Descriptor()
+	return file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[7].Descriptor()
 }
 
 func (FlowStepActivityKind) Type() protoreflect.EnumType {
-	return &file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[6]
+	return &file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[7]
 }
 
 func (x FlowStepActivityKind) Number() protoreflect.EnumNumber {
@@ -449,7 +508,7 @@ func (x FlowStepActivityKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FlowStepActivityKind.Descriptor instead.
 func (FlowStepActivityKind) EnumDescriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{6}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{7}
 }
 
 // FlowTimelineStatus describes how a progress timeline item relates to the
@@ -494,11 +553,11 @@ func (x FlowTimelineStatus) String() string {
 }
 
 func (FlowTimelineStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[7].Descriptor()
+	return file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[8].Descriptor()
 }
 
 func (FlowTimelineStatus) Type() protoreflect.EnumType {
-	return &file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[7]
+	return &file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes[8]
 }
 
 func (x FlowTimelineStatus) Number() protoreflect.EnumNumber {
@@ -507,7 +566,7 @@ func (x FlowTimelineStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FlowTimelineStatus.Descriptor instead.
 func (FlowTimelineStatus) EnumDescriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{7}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{8}
 }
 
 // GetFlowResponse returns one lifecycle flow with summary, factual steps, and
@@ -618,7 +677,10 @@ type ListFlowsByTxRequest struct {
 	// is 500.
 	Limit uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Opaque keyset cursor returned by a previous response. The cursor is
-	// exclusive and bound to the transaction hash and lookup mode.
+	// exclusive and bound to the transaction hash and lookup mode. Omit it, or
+	// send it empty, for the first page. A token that cannot continue this
+	// request, a blank one or one longer than 512 characters included, fails
+	// with invalid_argument (ERROR_CODE_PAGE_TOKEN_INVALID).
 	PageToken     string `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -719,6 +781,13 @@ type ListFlowsRequest struct {
 	// selector, participation, every filter including scope, sort direction,
 	// and ordering timestamp. The order and repetition of kinds or states do
 	// not affect the cursor. The page limit may change between requests.
+	// The cursor keeps the time range of the first page, so its pages stay in
+	// that range even when the range was omitted. Cursors page within the
+	// range; to read further back, call again with an older range. Omit it, or
+	// send it empty, for the first page. A token that cannot continue this
+	// request, a blank one or one longer than 512 characters included, or one
+	// sent with another time range, fails with invalid_argument
+	// (ERROR_CODE_PAGE_TOKEN_INVALID).
 	PageToken string `protobuf:"bytes,12,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Timestamp used for ordering and pagination. Defaults to last activity.
 	OrderBy ListOrderBy `protobuf:"varint,13,opt,name=order_by,json=orderBy,proto3,enum=chain.lifecycle.v1.ListOrderBy" json:"order_by,omitempty"`
@@ -728,6 +797,16 @@ type ListFlowsRequest struct {
 	// `PARTICIPATION_RECIPIENT` only the transfers it receives from another
 	// account. Requires `smart_account_address`.
 	Participation FlowParticipation `protobuf:"varint,14,opt,name=participation,proto3,enum=chain.lifecycle.v1.FlowParticipation" json:"participation,omitempty"`
+	// Inclusive lower bound on the ordering timestamp (`order_by`), in
+	// milliseconds since epoch (UTC). Omit or 0 for 7 days before the end. The
+	// range from start to end is at most 31 days; a longer one is refused with
+	// ERROR_CODE_TIME_RANGE_TOO_LONG. Every filter reads within this range.
+	StartMs *uint64 `protobuf:"varint,15,opt,name=start_ms,json=startMs,proto3,oneof" json:"start_ms,omitempty"`
+	// Inclusive upper bound on the ordering timestamp (`order_by`), in
+	// milliseconds since epoch (UTC). Omit or 0 for now, or for start_ms when
+	// it is later than the server's clock, which may run behind yours. Must not
+	// be earlier than start_ms when both are set.
+	EndMs         *uint64 `protobuf:"varint,16,opt,name=end_ms,json=endMs,proto3,oneof" json:"end_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -862,6 +941,20 @@ func (x *ListFlowsRequest) GetParticipation() FlowParticipation {
 	return FlowParticipation_PARTICIPATION_UNSPECIFIED
 }
 
+func (x *ListFlowsRequest) GetStartMs() uint64 {
+	if x != nil && x.StartMs != nil {
+		return *x.StartMs
+	}
+	return 0
+}
+
+func (x *ListFlowsRequest) GetEndMs() uint64 {
+	if x != nil && x.EndMs != nil {
+		return *x.EndMs
+	}
+	return 0
+}
+
 type isListFlowsRequest_AccountSelector interface {
 	isListFlowsRequest_AccountSelector()
 }
@@ -963,6 +1056,13 @@ type ListAccountFlowsRequest struct {
 	// scope, sort direction, and ordering timestamp. The order and repetition
 	// of kinds or states do not affect the cursor. The page limit may change
 	// between requests. Another account cannot use the cursor.
+	// The cursor keeps the time range of the first page, so its pages stay in
+	// that range even when the range was omitted. Cursors page within the
+	// range; to read further back, call again with an older range. Omit it, or
+	// send it empty, for the first page. A token that cannot continue this
+	// request, a blank one or one longer than 512 characters included, or one
+	// sent with another time range, fails with invalid_argument
+	// (ERROR_CODE_PAGE_TOKEN_INVALID).
 	PageToken string `protobuf:"bytes,11,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Timestamp used for ordering and pagination. Defaults to last activity.
 	OrderBy ListOrderBy `protobuf:"varint,12,opt,name=order_by,json=orderBy,proto3,enum=chain.lifecycle.v1.ListOrderBy" json:"order_by,omitempty"`
@@ -971,6 +1071,16 @@ type ListAccountFlowsRequest struct {
 	// flows it owns, and `PARTICIPATION_RECIPIENT` only the transfers it
 	// receives from another account.
 	Participation FlowParticipation `protobuf:"varint,13,opt,name=participation,proto3,enum=chain.lifecycle.v1.FlowParticipation" json:"participation,omitempty"`
+	// Inclusive lower bound on the ordering timestamp (`order_by`), in
+	// milliseconds since epoch (UTC). Omit or 0 for 7 days before the end. The
+	// range from start to end is at most 31 days; a longer one is refused with
+	// ERROR_CODE_TIME_RANGE_TOO_LONG. Every filter reads within this range.
+	StartMs *uint64 `protobuf:"varint,14,opt,name=start_ms,json=startMs,proto3,oneof" json:"start_ms,omitempty"`
+	// Inclusive upper bound on the ordering timestamp (`order_by`), in
+	// milliseconds since epoch (UTC). Omit or 0 for now, or for start_ms when
+	// it is later than the server's clock, which may run behind yours. Must not
+	// be earlier than start_ms when both are set.
+	EndMs         *uint64 `protobuf:"varint,15,opt,name=end_ms,json=endMs,proto3,oneof" json:"end_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1096,6 +1206,20 @@ func (x *ListAccountFlowsRequest) GetParticipation() FlowParticipation {
 	return FlowParticipation_PARTICIPATION_UNSPECIFIED
 }
 
+func (x *ListAccountFlowsRequest) GetStartMs() uint64 {
+	if x != nil && x.StartMs != nil {
+		return *x.StartMs
+	}
+	return 0
+}
+
+func (x *ListAccountFlowsRequest) GetEndMs() uint64 {
+	if x != nil && x.EndMs != nil {
+		return *x.EndMs
+	}
+	return 0
+}
+
 // ListAccountFlowsResponse returns one page of the account's flow summaries.
 type ListAccountFlowsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1152,6 +1276,52 @@ func (x *ListAccountFlowsResponse) GetNextPageToken() string {
 	return ""
 }
 
+// ErrorDetail is attached to ConnectRPC errors for structured error handling.
+type ErrorDetail struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable error code matching the REST problem+json "code" field.
+	Code          ErrorCode `protobuf:"varint,1,opt,name=code,proto3,enum=chain.lifecycle.v1.ErrorCode" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ErrorDetail) Reset() {
+	*x = ErrorDetail{}
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ErrorDetail) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ErrorDetail) ProtoMessage() {}
+
+func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ErrorDetail.ProtoReflect.Descriptor instead.
+func (*ErrorDetail) Descriptor() ([]byte, []int) {
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ErrorDetail) GetCode() ErrorCode {
+	if x != nil {
+		return x.Code
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
 // GetAccountFlowRequest selects one lifecycle flow of the authenticated
 // account by its public flow id.
 type GetAccountFlowRequest struct {
@@ -1168,7 +1338,7 @@ type GetAccountFlowRequest struct {
 
 func (x *GetAccountFlowRequest) Reset() {
 	*x = GetAccountFlowRequest{}
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[7]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1180,7 +1350,7 @@ func (x *GetAccountFlowRequest) String() string {
 func (*GetAccountFlowRequest) ProtoMessage() {}
 
 func (x *GetAccountFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[7]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1193,7 +1363,7 @@ func (x *GetAccountFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountFlowRequest.ProtoReflect.Descriptor instead.
 func (*GetAccountFlowRequest) Descriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{7}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetAccountFlowRequest) GetSubaccountId() uint64 {
@@ -1222,7 +1392,7 @@ type GetAccountFlowResponse struct {
 
 func (x *GetAccountFlowResponse) Reset() {
 	*x = GetAccountFlowResponse{}
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[8]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1234,7 +1404,7 @@ func (x *GetAccountFlowResponse) String() string {
 func (*GetAccountFlowResponse) ProtoMessage() {}
 
 func (x *GetAccountFlowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[8]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1247,7 +1417,7 @@ func (x *GetAccountFlowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountFlowResponse.ProtoReflect.Descriptor instead.
 func (*GetAccountFlowResponse) Descriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{8}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetAccountFlowResponse) GetFlow() *FlowDetailView {
@@ -1313,7 +1483,7 @@ type FlowTxMatchView struct {
 
 func (x *FlowTxMatchView) Reset() {
 	*x = FlowTxMatchView{}
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[9]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1325,7 +1495,7 @@ func (x *FlowTxMatchView) String() string {
 func (*FlowTxMatchView) ProtoMessage() {}
 
 func (x *FlowTxMatchView) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[9]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1338,7 +1508,7 @@ func (x *FlowTxMatchView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowTxMatchView.ProtoReflect.Descriptor instead.
 func (*FlowTxMatchView) Descriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{9}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *FlowTxMatchView) GetFlowId() string {
@@ -1498,7 +1668,7 @@ type ListFlowsByTxResponse struct {
 
 func (x *ListFlowsByTxResponse) Reset() {
 	*x = ListFlowsByTxResponse{}
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[10]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1510,7 +1680,7 @@ func (x *ListFlowsByTxResponse) String() string {
 func (*ListFlowsByTxResponse) ProtoMessage() {}
 
 func (x *ListFlowsByTxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[10]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1523,7 +1693,7 @@ func (x *ListFlowsByTxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFlowsByTxResponse.ProtoReflect.Descriptor instead.
 func (*ListFlowsByTxResponse) Descriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{10}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListFlowsByTxResponse) GetTxHash() string {
@@ -1651,7 +1821,7 @@ type FlowSummaryView struct {
 
 func (x *FlowSummaryView) Reset() {
 	*x = FlowSummaryView{}
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[11]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1663,7 +1833,7 @@ func (x *FlowSummaryView) String() string {
 func (*FlowSummaryView) ProtoMessage() {}
 
 func (x *FlowSummaryView) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[11]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1676,7 +1846,7 @@ func (x *FlowSummaryView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowSummaryView.ProtoReflect.Descriptor instead.
 func (*FlowSummaryView) Descriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{11}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *FlowSummaryView) GetSmartAccountAddress() string {
@@ -1924,7 +2094,7 @@ type FlowSummaryProgressView struct {
 
 func (x *FlowSummaryProgressView) Reset() {
 	*x = FlowSummaryProgressView{}
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[12]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1936,7 +2106,7 @@ func (x *FlowSummaryProgressView) String() string {
 func (*FlowSummaryProgressView) ProtoMessage() {}
 
 func (x *FlowSummaryProgressView) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[12]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1949,7 +2119,7 @@ func (x *FlowSummaryProgressView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowSummaryProgressView.ProtoReflect.Descriptor instead.
 func (*FlowSummaryProgressView) Descriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{12}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *FlowSummaryProgressView) GetCurrentStepStartedAtUnixMs() uint64 {
@@ -2089,7 +2259,7 @@ type FlowStepView struct {
 
 func (x *FlowStepView) Reset() {
 	*x = FlowStepView{}
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[13]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2101,7 +2271,7 @@ func (x *FlowStepView) String() string {
 func (*FlowStepView) ProtoMessage() {}
 
 func (x *FlowStepView) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[13]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2114,7 +2284,7 @@ func (x *FlowStepView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowStepView.ProtoReflect.Descriptor instead.
 func (*FlowStepView) Descriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{13}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *FlowStepView) GetSequence() uint32 {
@@ -2319,7 +2489,7 @@ type FlowStepActivityView struct {
 
 func (x *FlowStepActivityView) Reset() {
 	*x = FlowStepActivityView{}
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[14]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2331,7 +2501,7 @@ func (x *FlowStepActivityView) String() string {
 func (*FlowStepActivityView) ProtoMessage() {}
 
 func (x *FlowStepActivityView) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[14]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2344,7 +2514,7 @@ func (x *FlowStepActivityView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowStepActivityView.ProtoReflect.Descriptor instead.
 func (*FlowStepActivityView) Descriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{14}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *FlowStepActivityView) GetSequence() uint32 {
@@ -2485,7 +2655,7 @@ type FlowTimelineItemView struct {
 
 func (x *FlowTimelineItemView) Reset() {
 	*x = FlowTimelineItemView{}
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[15]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2497,7 +2667,7 @@ func (x *FlowTimelineItemView) String() string {
 func (*FlowTimelineItemView) ProtoMessage() {}
 
 func (x *FlowTimelineItemView) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[15]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2510,7 +2680,7 @@ func (x *FlowTimelineItemView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowTimelineItemView.ProtoReflect.Descriptor instead.
 func (*FlowTimelineItemView) Descriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{15}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *FlowTimelineItemView) GetSequence() uint32 {
@@ -2558,7 +2728,7 @@ type FlowDetailView struct {
 
 func (x *FlowDetailView) Reset() {
 	*x = FlowDetailView{}
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[16]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2570,7 +2740,7 @@ func (x *FlowDetailView) String() string {
 func (*FlowDetailView) ProtoMessage() {}
 
 func (x *FlowDetailView) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[16]
+	mi := &file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2583,7 +2753,7 @@ func (x *FlowDetailView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FlowDetailView.ProtoReflect.Descriptor instead.
 func (*FlowDetailView) Descriptor() ([]byte, []int) {
-	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{16}
+	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *FlowDetailView) GetSummary() *FlowSummaryView {
@@ -2622,7 +2792,8 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"lookupKind\x12\x1e\n" +
 	"\x05limit\x18\x03 \x01(\rB\b\xbaH\x05*\x03\x18\xf4\x03R\x05limit\x12'\n" +
 	"\n" +
-	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\"\xef\a\n" +
+	"page_token\x18\x04 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\"\x82\n" +
+	"\n" +
 	"\x10ListFlowsRequest\x12\x1e\n" +
 	"\x05limit\x18\x01 \x01(\rB\b\xbaH\x05*\x03\x18\xf4\x03R\x05limit\x126\n" +
 	"\x04sort\x18\x02 \x01(\x0e2\x18.chain.lifecycle.v1.SortB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04sort\x12N\n" +
@@ -2643,12 +2814,17 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\n" +
 	"page_token\x18\f \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\x12D\n" +
 	"\border_by\x18\r \x01(\x0e2\x1f.chain.lifecycle.v1.ListOrderByB\b\xbaH\x05\x82\x01\x02\x10\x01R\aorderBy\x12U\n" +
-	"\rparticipation\x18\x0e \x01(\x0e2%.chain.lifecycle.v1.FlowParticipationB\b\xbaH\x05\x82\x01\x02\x10\x01R\rparticipation:\xa4\x01\xbaH\xa0\x01\x1a\x9d\x01\n" +
+	"\rparticipation\x18\x0e \x01(\x0e2%.chain.lifecycle.v1.FlowParticipationB\b\xbaH\x05\x82\x01\x02\x10\x01R\rparticipation\x12\x1e\n" +
+	"\bstart_ms\x18\x0f \x01(\x04H\x01R\astartMs\x88\x01\x01\x12\x1a\n" +
+	"\x06end_ms\x18\x10 \x01(\x04H\x02R\x05endMs\x88\x01\x01:\xe3\x02\xbaH\xdf\x02\x1a\xbc\x01\n" +
+	"-chain_lifecycle.list_flows_ordered_time_range\x12,start_ms must be <= end_ms when both are set\x1a]!has(this.start_ms) || !has(this.end_ms) || this.end_ms == 0u || this.start_ms <= this.end_ms\x1a\x9d\x01\n" +
 	"1chain_lifecycle.list_flows_participation_selector\x12,participation requires smart_account_address\x1a:this.participation == 0 || has(this.smart_account_address)B\x12\n" +
-	"\x10account_selector\"\x80\x01\n" +
+	"\x10account_selectorB\v\n" +
+	"\t_start_msB\t\n" +
+	"\a_end_ms\"\x80\x01\n" +
 	"\x11ListFlowsResponse\x129\n" +
 	"\x05flows\x18\x01 \x03(\v2#.chain.lifecycle.v1.FlowSummaryViewR\x05flows\x120\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\xbc\x06\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\xde\b\n" +
 	"\x17ListAccountFlowsRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xf4\x03R\x05limit\x126\n" +
@@ -2669,11 +2845,18 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\n" +
 	"page_token\x18\v \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\x12D\n" +
 	"\border_by\x18\f \x01(\x0e2\x1f.chain.lifecycle.v1.ListOrderByB\b\xbaH\x05\x82\x01\x02\x10\x01R\aorderBy\x12U\n" +
-	"\rparticipation\x18\r \x01(\x0e2%.chain.lifecycle.v1.FlowParticipationB\b\xbaH\x05\x82\x01\x02\x10\x01R\rparticipationB\x10\n" +
-	"\x0e_subaccount_id\"\x87\x01\n" +
+	"\rparticipation\x18\r \x01(\x0e2%.chain.lifecycle.v1.FlowParticipationB\b\xbaH\x05\x82\x01\x02\x10\x01R\rparticipation\x12\x1e\n" +
+	"\bstart_ms\x18\x0e \x01(\x04H\x01R\astartMs\x88\x01\x01\x12\x1a\n" +
+	"\x06end_ms\x18\x0f \x01(\x04H\x02R\x05endMs\x88\x01\x01:\xcb\x01\xbaH\xc7\x01\x1a\xc4\x01\n" +
+	"5chain_lifecycle.list_account_flows_ordered_time_range\x12,start_ms must be <= end_ms when both are set\x1a]!has(this.start_ms) || !has(this.end_ms) || this.end_ms == 0u || this.start_ms <= this.end_msB\x10\n" +
+	"\x0e_subaccount_idB\v\n" +
+	"\t_start_msB\t\n" +
+	"\a_end_ms\"\x87\x01\n" +
 	"\x18ListAccountFlowsResponse\x129\n" +
 	"\x05flows\x18\x01 \x03(\v2#.chain.lifecycle.v1.FlowSummaryViewR\x05flows\x120\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\x9f\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"@\n" +
+	"\vErrorDetail\x121\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x1d.chain.lifecycle.v1.ErrorCodeR\x04code\"\x9f\x01\n" +
 	"\x15GetAccountFlowRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12D\n" +
 	"\aflow_id\x18\x02 \x01(\tB+\xbaH$r\"\x10\x06\x18@2\x1c^flow_[1-9A-HJ-NP-Za-km-z]+$\x88\xb5\x18'R\x06flowIdB\x10\n" +
@@ -2834,7 +3017,11 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\x11FlowParticipation\x12\x1d\n" +
 	"\x19PARTICIPATION_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13PARTICIPATION_OWNER\x10\x01\x12\x1b\n" +
-	"\x17PARTICIPATION_RECIPIENT\x10\x02*\xb8\x02\n" +
+	"\x17PARTICIPATION_RECIPIENT\x10\x02*n\n" +
+	"\tErrorCode\x12\x1a\n" +
+	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eERROR_CODE_TIME_RANGE_TOO_LONG\x10\x01\x12!\n" +
+	"\x1dERROR_CODE_PAGE_TOKEN_INVALID\x10\x02*\xb8\x02\n" +
 	"\bFlowStep\x12\x19\n" +
 	"\x15FLOW_STEP_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10FLOW_STEP_SOURCE\x10\x01\x12\x16\n" +
@@ -2858,19 +3045,19 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\x1bTIMELINE_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19TIMELINE_STATUS_COMPLETED\x10\x01\x12\x1b\n" +
 	"\x17TIMELINE_STATUS_CURRENT\x10\x02\x12\x1b\n" +
-	"\x17TIMELINE_STATUS_PLANNED\x10\x032\xc2\v\n" +
-	"\x14LifecycleReadService\x12\x95\x02\n" +
-	"\vGetFlowById\x12&.chain.lifecycle.v1.GetFlowByIdRequest\x1a#.chain.lifecycle.v1.GetFlowResponse\"\xb8\x01\xbaG\x8f\x01\n" +
-	"\tLifecycle\x12\x0eGet Flow By Id\x1arRetrieve one lifecycle flow by public flow id: a flow that carries a chain transaction, or one the ledger settled.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/chain/flows/{flow_id}\x12\x85\x02\n" +
-	"\tListFlows\x12$.chain.lifecycle.v1.ListFlowsRequest\x1a%.chain.lifecycle.v1.ListFlowsResponse\"\xaa\x01\xbaG\x8b\x01\n" +
+	"\x17TIMELINE_STATUS_PLANNED\x10\x032\x91\r\n" +
+	"\x14LifecycleReadService\x12\xa8\x02\n" +
+	"\vGetFlowById\x12&.chain.lifecycle.v1.GetFlowByIdRequest\x1a#.chain.lifecycle.v1.GetFlowResponse\"\xcb\x01\xbaG\x8f\x01\n" +
+	"\tLifecycle\x12\x0eGet Flow By Id\x1arRetrieve one lifecycle flow by public flow id: a flow that carries a chain transaction, or one the ledger settled.\x88\xb5\x18\x01\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/chain/flows/{flow_id}\x12\xc5\x02\n" +
+	"\tListFlows\x12$.chain.lifecycle.v1.ListFlowsRequest\x1a%.chain.lifecycle.v1.ListFlowsResponse\"\xea\x01\xbaG\x8b\x01\n" +
 	"\tLifecycle\x12\n" +
-	"List Flows\x1arList lifecycle flows that carry a chain transaction, with optional smart account, chain, asset, and state filters.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/chain/flows\x12\x91\x02\n" +
-	"\rListFlowsByTx\x12(.chain.lifecycle.v1.ListFlowsByTxRequest\x1a).chain.lifecycle.v1.ListFlowsByTxResponse\"\xaa\x01\xbaGt\n" +
-	"\tLifecycle\x12\x10List Flows By Tx\x1aUList lifecycle flows that carry a chain transaction and reference a transaction hash.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02)\x12'/v1/chain/flows/by-tx/{tx_hash}/matches\x12\xbe\x02\n" +
-	"\x10ListAccountFlows\x12+.chain.lifecycle.v1.ListAccountFlowsRequest\x1a,.chain.lifecycle.v1.ListAccountFlowsResponse\"\xce\x01\xbaG\xa5\x01\n" +
-	"\tLifecycle\x12\x12List Account Flows\x1a\x83\x01List the account's own and received lifecycle flows, including those without a chain transaction. API keys need READ_FUNDING_FLOWS.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/chain/account-flows\x12\xa9\x02\n" +
-	"\x0eGetAccountFlow\x12).chain.lifecycle.v1.GetAccountFlowRequest\x1a*.chain.lifecycle.v1.GetAccountFlowResponse\"\xbf\x01\xbaG\x8c\x01\n" +
-	"\tLifecycle\x12\x10Get Account Flow\x1amRetrieve one lifecycle flow the account owns or receives by public flow id. API keys need READ_FUNDING_FLOWS.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02#\x12!/v1/chain/account-flows/{flow_id}\x1a\t\x8a\xb5\x18\x05chainB\x94\x01\xbaG@:>\n" +
+	"List Flows\x1arList lifecycle flows that carry a chain transaction, with optional smart account, chain, asset, and state filters.\x88\xb5\x18\x01\xaa\xb5\x18\x13TIME_RANGE_TOO_LONG\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/chain/flows\x12\xba\x02\n" +
+	"\rListFlowsByTx\x12(.chain.lifecycle.v1.ListFlowsByTxRequest\x1a).chain.lifecycle.v1.ListFlowsByTxResponse\"\xd3\x01\xbaGt\n" +
+	"\tLifecycle\x12\x10List Flows By Tx\x1aUList lifecycle flows that carry a chain transaction and reference a transaction hash.\x88\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02)\x12'/v1/chain/flows/by-tx/{tx_hash}/matches\x12\xfe\x02\n" +
+	"\x10ListAccountFlows\x12+.chain.lifecycle.v1.ListAccountFlowsRequest\x1a,.chain.lifecycle.v1.ListAccountFlowsResponse\"\x8e\x02\xbaG\xa5\x01\n" +
+	"\tLifecycle\x12\x12List Account Flows\x1a\x83\x01List the account's own and received lifecycle flows, including those without a chain transaction. API keys need READ_FUNDING_FLOWS.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13TIME_RANGE_TOO_LONG\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/chain/account-flows\x12\xbc\x02\n" +
+	"\x0eGetAccountFlow\x12).chain.lifecycle.v1.GetAccountFlowRequest\x1a*.chain.lifecycle.v1.GetAccountFlowResponse\"\xd2\x01\xbaG\x8c\x01\n" +
+	"\tLifecycle\x12\x10Get Account Flow\x1amRetrieve one lifecycle flow the account owns or receives by public flow id. API keys need READ_FUNDING_FLOWS.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02#\x12!/v1/chain/account-flows/{flow_id}\x1a\t\x8a\xb5\x18\x05chainB\x94\x01\xbaG@:>\n" +
 	"\tLifecycle\x121Read lifecycle flow state, history, and progress.ZOgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1;chainlifecyclev1b\x06proto3"
 
 var (
@@ -2885,116 +3072,119 @@ func file_chain_lifecycle_v1_lifecycle_read_proto_rawDescGZIP() []byte {
 	return file_chain_lifecycle_v1_lifecycle_read_proto_rawDescData
 }
 
-var file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_chain_lifecycle_v1_lifecycle_read_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_chain_lifecycle_v1_lifecycle_read_proto_goTypes = []any{
 	(TxLookupKind)(0),                // 0: chain.lifecycle.v1.TxLookupKind
 	(ListScope)(0),                   // 1: chain.lifecycle.v1.ListScope
 	(Sort)(0),                        // 2: chain.lifecycle.v1.Sort
 	(ListOrderBy)(0),                 // 3: chain.lifecycle.v1.ListOrderBy
 	(FlowParticipation)(0),           // 4: chain.lifecycle.v1.FlowParticipation
-	(FlowStep)(0),                    // 5: chain.lifecycle.v1.FlowStep
-	(FlowStepActivityKind)(0),        // 6: chain.lifecycle.v1.FlowStepActivityKind
-	(FlowTimelineStatus)(0),          // 7: chain.lifecycle.v1.FlowTimelineStatus
-	(*GetFlowResponse)(nil),          // 8: chain.lifecycle.v1.GetFlowResponse
-	(*GetFlowByIdRequest)(nil),       // 9: chain.lifecycle.v1.GetFlowByIdRequest
-	(*ListFlowsByTxRequest)(nil),     // 10: chain.lifecycle.v1.ListFlowsByTxRequest
-	(*ListFlowsRequest)(nil),         // 11: chain.lifecycle.v1.ListFlowsRequest
-	(*ListFlowsResponse)(nil),        // 12: chain.lifecycle.v1.ListFlowsResponse
-	(*ListAccountFlowsRequest)(nil),  // 13: chain.lifecycle.v1.ListAccountFlowsRequest
-	(*ListAccountFlowsResponse)(nil), // 14: chain.lifecycle.v1.ListAccountFlowsResponse
-	(*GetAccountFlowRequest)(nil),    // 15: chain.lifecycle.v1.GetAccountFlowRequest
-	(*GetAccountFlowResponse)(nil),   // 16: chain.lifecycle.v1.GetAccountFlowResponse
-	(*FlowTxMatchView)(nil),          // 17: chain.lifecycle.v1.FlowTxMatchView
-	(*ListFlowsByTxResponse)(nil),    // 18: chain.lifecycle.v1.ListFlowsByTxResponse
-	(*FlowSummaryView)(nil),          // 19: chain.lifecycle.v1.FlowSummaryView
-	(*FlowSummaryProgressView)(nil),  // 20: chain.lifecycle.v1.FlowSummaryProgressView
-	(*FlowStepView)(nil),             // 21: chain.lifecycle.v1.FlowStepView
-	(*FlowStepActivityView)(nil),     // 22: chain.lifecycle.v1.FlowStepActivityView
-	(*FlowTimelineItemView)(nil),     // 23: chain.lifecycle.v1.FlowTimelineItemView
-	(*FlowDetailView)(nil),           // 24: chain.lifecycle.v1.FlowDetailView
-	(FlowKind)(0),                    // 25: chain.lifecycle.v1.FlowKind
-	(FlowState)(0),                   // 26: chain.lifecycle.v1.FlowState
-	(FlowDomain)(0),                  // 27: chain.lifecycle.v1.FlowDomain
-	(*AssetIds)(nil),                 // 28: chain.lifecycle.v1.AssetIds
-	(*v1.U128)(nil),                  // 29: polyester.type.v1.U128
-	(LifecycleReason)(0),             // 30: chain.lifecycle.v1.LifecycleReason
-	(*v11.ZipperReasonDetails)(nil),  // 31: chain.zipper.v1.ZipperReasonDetails
-	(*RequestFee)(nil),               // 32: chain.lifecycle.v1.RequestFee
-	(LifecycleSource)(0),             // 33: chain.lifecycle.v1.LifecycleSource
+	(ErrorCode)(0),                   // 5: chain.lifecycle.v1.ErrorCode
+	(FlowStep)(0),                    // 6: chain.lifecycle.v1.FlowStep
+	(FlowStepActivityKind)(0),        // 7: chain.lifecycle.v1.FlowStepActivityKind
+	(FlowTimelineStatus)(0),          // 8: chain.lifecycle.v1.FlowTimelineStatus
+	(*GetFlowResponse)(nil),          // 9: chain.lifecycle.v1.GetFlowResponse
+	(*GetFlowByIdRequest)(nil),       // 10: chain.lifecycle.v1.GetFlowByIdRequest
+	(*ListFlowsByTxRequest)(nil),     // 11: chain.lifecycle.v1.ListFlowsByTxRequest
+	(*ListFlowsRequest)(nil),         // 12: chain.lifecycle.v1.ListFlowsRequest
+	(*ListFlowsResponse)(nil),        // 13: chain.lifecycle.v1.ListFlowsResponse
+	(*ListAccountFlowsRequest)(nil),  // 14: chain.lifecycle.v1.ListAccountFlowsRequest
+	(*ListAccountFlowsResponse)(nil), // 15: chain.lifecycle.v1.ListAccountFlowsResponse
+	(*ErrorDetail)(nil),              // 16: chain.lifecycle.v1.ErrorDetail
+	(*GetAccountFlowRequest)(nil),    // 17: chain.lifecycle.v1.GetAccountFlowRequest
+	(*GetAccountFlowResponse)(nil),   // 18: chain.lifecycle.v1.GetAccountFlowResponse
+	(*FlowTxMatchView)(nil),          // 19: chain.lifecycle.v1.FlowTxMatchView
+	(*ListFlowsByTxResponse)(nil),    // 20: chain.lifecycle.v1.ListFlowsByTxResponse
+	(*FlowSummaryView)(nil),          // 21: chain.lifecycle.v1.FlowSummaryView
+	(*FlowSummaryProgressView)(nil),  // 22: chain.lifecycle.v1.FlowSummaryProgressView
+	(*FlowStepView)(nil),             // 23: chain.lifecycle.v1.FlowStepView
+	(*FlowStepActivityView)(nil),     // 24: chain.lifecycle.v1.FlowStepActivityView
+	(*FlowTimelineItemView)(nil),     // 25: chain.lifecycle.v1.FlowTimelineItemView
+	(*FlowDetailView)(nil),           // 26: chain.lifecycle.v1.FlowDetailView
+	(FlowKind)(0),                    // 27: chain.lifecycle.v1.FlowKind
+	(FlowState)(0),                   // 28: chain.lifecycle.v1.FlowState
+	(FlowDomain)(0),                  // 29: chain.lifecycle.v1.FlowDomain
+	(*AssetIds)(nil),                 // 30: chain.lifecycle.v1.AssetIds
+	(*v1.U128)(nil),                  // 31: polyester.type.v1.U128
+	(LifecycleReason)(0),             // 32: chain.lifecycle.v1.LifecycleReason
+	(*v11.ZipperReasonDetails)(nil),  // 33: chain.zipper.v1.ZipperReasonDetails
+	(*RequestFee)(nil),               // 34: chain.lifecycle.v1.RequestFee
+	(LifecycleSource)(0),             // 35: chain.lifecycle.v1.LifecycleSource
 }
 var file_chain_lifecycle_v1_lifecycle_read_proto_depIdxs = []int32{
-	24, // 0: chain.lifecycle.v1.GetFlowResponse.flow:type_name -> chain.lifecycle.v1.FlowDetailView
+	26, // 0: chain.lifecycle.v1.GetFlowResponse.flow:type_name -> chain.lifecycle.v1.FlowDetailView
 	0,  // 1: chain.lifecycle.v1.ListFlowsByTxRequest.lookup_kind:type_name -> chain.lifecycle.v1.TxLookupKind
 	2,  // 2: chain.lifecycle.v1.ListFlowsRequest.sort:type_name -> chain.lifecycle.v1.Sort
-	25, // 3: chain.lifecycle.v1.ListFlowsRequest.flow_kinds:type_name -> chain.lifecycle.v1.FlowKind
-	26, // 4: chain.lifecycle.v1.ListFlowsRequest.flow_states:type_name -> chain.lifecycle.v1.FlowState
+	27, // 3: chain.lifecycle.v1.ListFlowsRequest.flow_kinds:type_name -> chain.lifecycle.v1.FlowKind
+	28, // 4: chain.lifecycle.v1.ListFlowsRequest.flow_states:type_name -> chain.lifecycle.v1.FlowState
 	1,  // 5: chain.lifecycle.v1.ListFlowsRequest.scope:type_name -> chain.lifecycle.v1.ListScope
 	3,  // 6: chain.lifecycle.v1.ListFlowsRequest.order_by:type_name -> chain.lifecycle.v1.ListOrderBy
 	4,  // 7: chain.lifecycle.v1.ListFlowsRequest.participation:type_name -> chain.lifecycle.v1.FlowParticipation
-	19, // 8: chain.lifecycle.v1.ListFlowsResponse.flows:type_name -> chain.lifecycle.v1.FlowSummaryView
+	21, // 8: chain.lifecycle.v1.ListFlowsResponse.flows:type_name -> chain.lifecycle.v1.FlowSummaryView
 	2,  // 9: chain.lifecycle.v1.ListAccountFlowsRequest.sort:type_name -> chain.lifecycle.v1.Sort
-	25, // 10: chain.lifecycle.v1.ListAccountFlowsRequest.flow_kinds:type_name -> chain.lifecycle.v1.FlowKind
-	26, // 11: chain.lifecycle.v1.ListAccountFlowsRequest.flow_states:type_name -> chain.lifecycle.v1.FlowState
+	27, // 10: chain.lifecycle.v1.ListAccountFlowsRequest.flow_kinds:type_name -> chain.lifecycle.v1.FlowKind
+	28, // 11: chain.lifecycle.v1.ListAccountFlowsRequest.flow_states:type_name -> chain.lifecycle.v1.FlowState
 	1,  // 12: chain.lifecycle.v1.ListAccountFlowsRequest.scope:type_name -> chain.lifecycle.v1.ListScope
 	3,  // 13: chain.lifecycle.v1.ListAccountFlowsRequest.order_by:type_name -> chain.lifecycle.v1.ListOrderBy
 	4,  // 14: chain.lifecycle.v1.ListAccountFlowsRequest.participation:type_name -> chain.lifecycle.v1.FlowParticipation
-	19, // 15: chain.lifecycle.v1.ListAccountFlowsResponse.flows:type_name -> chain.lifecycle.v1.FlowSummaryView
-	24, // 16: chain.lifecycle.v1.GetAccountFlowResponse.flow:type_name -> chain.lifecycle.v1.FlowDetailView
-	25, // 17: chain.lifecycle.v1.FlowTxMatchView.flow_kind:type_name -> chain.lifecycle.v1.FlowKind
-	27, // 18: chain.lifecycle.v1.FlowTxMatchView.source_domain:type_name -> chain.lifecycle.v1.FlowDomain
-	27, // 19: chain.lifecycle.v1.FlowTxMatchView.destination_domain:type_name -> chain.lifecycle.v1.FlowDomain
-	5,  // 20: chain.lifecycle.v1.FlowTxMatchView.current_step:type_name -> chain.lifecycle.v1.FlowStep
-	28, // 21: chain.lifecycle.v1.FlowTxMatchView.asset_ids:type_name -> chain.lifecycle.v1.AssetIds
-	29, // 22: chain.lifecycle.v1.FlowTxMatchView.amount_e18:type_name -> polyester.type.v1.U128
-	30, // 23: chain.lifecycle.v1.FlowTxMatchView.lifecycle_reason:type_name -> chain.lifecycle.v1.LifecycleReason
-	31, // 24: chain.lifecycle.v1.FlowTxMatchView.zipper_reason:type_name -> chain.zipper.v1.ZipperReasonDetails
-	17, // 25: chain.lifecycle.v1.ListFlowsByTxResponse.matches:type_name -> chain.lifecycle.v1.FlowTxMatchView
-	25, // 26: chain.lifecycle.v1.FlowSummaryView.flow_kind:type_name -> chain.lifecycle.v1.FlowKind
-	5,  // 27: chain.lifecycle.v1.FlowSummaryView.current_step:type_name -> chain.lifecycle.v1.FlowStep
-	28, // 28: chain.lifecycle.v1.FlowSummaryView.asset_ids:type_name -> chain.lifecycle.v1.AssetIds
-	29, // 29: chain.lifecycle.v1.FlowSummaryView.amount_e18:type_name -> polyester.type.v1.U128
-	32, // 30: chain.lifecycle.v1.FlowSummaryView.request_fee:type_name -> chain.lifecycle.v1.RequestFee
-	27, // 31: chain.lifecycle.v1.FlowSummaryView.source_domain:type_name -> chain.lifecycle.v1.FlowDomain
-	27, // 32: chain.lifecycle.v1.FlowSummaryView.destination_domain:type_name -> chain.lifecycle.v1.FlowDomain
-	33, // 33: chain.lifecycle.v1.FlowSummaryView.latest_lifecycle_source:type_name -> chain.lifecycle.v1.LifecycleSource
-	30, // 34: chain.lifecycle.v1.FlowSummaryView.lifecycle_reason:type_name -> chain.lifecycle.v1.LifecycleReason
-	31, // 35: chain.lifecycle.v1.FlowSummaryView.zipper_reason:type_name -> chain.zipper.v1.ZipperReasonDetails
-	20, // 36: chain.lifecycle.v1.FlowSummaryView.current_progress:type_name -> chain.lifecycle.v1.FlowSummaryProgressView
-	23, // 37: chain.lifecycle.v1.FlowSummaryView.progress_timeline:type_name -> chain.lifecycle.v1.FlowTimelineItemView
-	4,  // 38: chain.lifecycle.v1.FlowSummaryView.participation:type_name -> chain.lifecycle.v1.FlowParticipation
-	5,  // 39: chain.lifecycle.v1.FlowStepView.step:type_name -> chain.lifecycle.v1.FlowStep
-	28, // 40: chain.lifecycle.v1.FlowStepView.asset_ids:type_name -> chain.lifecycle.v1.AssetIds
-	29, // 41: chain.lifecycle.v1.FlowStepView.amount_e18:type_name -> polyester.type.v1.U128
-	32, // 42: chain.lifecycle.v1.FlowStepView.request_fee:type_name -> chain.lifecycle.v1.RequestFee
-	33, // 43: chain.lifecycle.v1.FlowStepView.lifecycle_source:type_name -> chain.lifecycle.v1.LifecycleSource
-	30, // 44: chain.lifecycle.v1.FlowStepView.lifecycle_reason:type_name -> chain.lifecycle.v1.LifecycleReason
-	31, // 45: chain.lifecycle.v1.FlowStepView.zipper_reason:type_name -> chain.zipper.v1.ZipperReasonDetails
-	22, // 46: chain.lifecycle.v1.FlowStepView.activities:type_name -> chain.lifecycle.v1.FlowStepActivityView
-	33, // 47: chain.lifecycle.v1.FlowStepActivityView.lifecycle_source:type_name -> chain.lifecycle.v1.LifecycleSource
-	30, // 48: chain.lifecycle.v1.FlowStepActivityView.lifecycle_reason:type_name -> chain.lifecycle.v1.LifecycleReason
-	31, // 49: chain.lifecycle.v1.FlowStepActivityView.zipper_reason:type_name -> chain.zipper.v1.ZipperReasonDetails
-	6,  // 50: chain.lifecycle.v1.FlowStepActivityView.kind:type_name -> chain.lifecycle.v1.FlowStepActivityKind
-	29, // 51: chain.lifecycle.v1.FlowStepActivityView.amount_e18:type_name -> polyester.type.v1.U128
-	5,  // 52: chain.lifecycle.v1.FlowTimelineItemView.step:type_name -> chain.lifecycle.v1.FlowStep
-	7,  // 53: chain.lifecycle.v1.FlowTimelineItemView.status:type_name -> chain.lifecycle.v1.FlowTimelineStatus
-	19, // 54: chain.lifecycle.v1.FlowDetailView.summary:type_name -> chain.lifecycle.v1.FlowSummaryView
-	21, // 55: chain.lifecycle.v1.FlowDetailView.observed_steps:type_name -> chain.lifecycle.v1.FlowStepView
-	9,  // 56: chain.lifecycle.v1.LifecycleReadService.GetFlowById:input_type -> chain.lifecycle.v1.GetFlowByIdRequest
-	11, // 57: chain.lifecycle.v1.LifecycleReadService.ListFlows:input_type -> chain.lifecycle.v1.ListFlowsRequest
-	10, // 58: chain.lifecycle.v1.LifecycleReadService.ListFlowsByTx:input_type -> chain.lifecycle.v1.ListFlowsByTxRequest
-	13, // 59: chain.lifecycle.v1.LifecycleReadService.ListAccountFlows:input_type -> chain.lifecycle.v1.ListAccountFlowsRequest
-	15, // 60: chain.lifecycle.v1.LifecycleReadService.GetAccountFlow:input_type -> chain.lifecycle.v1.GetAccountFlowRequest
-	8,  // 61: chain.lifecycle.v1.LifecycleReadService.GetFlowById:output_type -> chain.lifecycle.v1.GetFlowResponse
-	12, // 62: chain.lifecycle.v1.LifecycleReadService.ListFlows:output_type -> chain.lifecycle.v1.ListFlowsResponse
-	18, // 63: chain.lifecycle.v1.LifecycleReadService.ListFlowsByTx:output_type -> chain.lifecycle.v1.ListFlowsByTxResponse
-	14, // 64: chain.lifecycle.v1.LifecycleReadService.ListAccountFlows:output_type -> chain.lifecycle.v1.ListAccountFlowsResponse
-	16, // 65: chain.lifecycle.v1.LifecycleReadService.GetAccountFlow:output_type -> chain.lifecycle.v1.GetAccountFlowResponse
-	61, // [61:66] is the sub-list for method output_type
-	56, // [56:61] is the sub-list for method input_type
-	56, // [56:56] is the sub-list for extension type_name
-	56, // [56:56] is the sub-list for extension extendee
-	0,  // [0:56] is the sub-list for field type_name
+	21, // 15: chain.lifecycle.v1.ListAccountFlowsResponse.flows:type_name -> chain.lifecycle.v1.FlowSummaryView
+	5,  // 16: chain.lifecycle.v1.ErrorDetail.code:type_name -> chain.lifecycle.v1.ErrorCode
+	26, // 17: chain.lifecycle.v1.GetAccountFlowResponse.flow:type_name -> chain.lifecycle.v1.FlowDetailView
+	27, // 18: chain.lifecycle.v1.FlowTxMatchView.flow_kind:type_name -> chain.lifecycle.v1.FlowKind
+	29, // 19: chain.lifecycle.v1.FlowTxMatchView.source_domain:type_name -> chain.lifecycle.v1.FlowDomain
+	29, // 20: chain.lifecycle.v1.FlowTxMatchView.destination_domain:type_name -> chain.lifecycle.v1.FlowDomain
+	6,  // 21: chain.lifecycle.v1.FlowTxMatchView.current_step:type_name -> chain.lifecycle.v1.FlowStep
+	30, // 22: chain.lifecycle.v1.FlowTxMatchView.asset_ids:type_name -> chain.lifecycle.v1.AssetIds
+	31, // 23: chain.lifecycle.v1.FlowTxMatchView.amount_e18:type_name -> polyester.type.v1.U128
+	32, // 24: chain.lifecycle.v1.FlowTxMatchView.lifecycle_reason:type_name -> chain.lifecycle.v1.LifecycleReason
+	33, // 25: chain.lifecycle.v1.FlowTxMatchView.zipper_reason:type_name -> chain.zipper.v1.ZipperReasonDetails
+	19, // 26: chain.lifecycle.v1.ListFlowsByTxResponse.matches:type_name -> chain.lifecycle.v1.FlowTxMatchView
+	27, // 27: chain.lifecycle.v1.FlowSummaryView.flow_kind:type_name -> chain.lifecycle.v1.FlowKind
+	6,  // 28: chain.lifecycle.v1.FlowSummaryView.current_step:type_name -> chain.lifecycle.v1.FlowStep
+	30, // 29: chain.lifecycle.v1.FlowSummaryView.asset_ids:type_name -> chain.lifecycle.v1.AssetIds
+	31, // 30: chain.lifecycle.v1.FlowSummaryView.amount_e18:type_name -> polyester.type.v1.U128
+	34, // 31: chain.lifecycle.v1.FlowSummaryView.request_fee:type_name -> chain.lifecycle.v1.RequestFee
+	29, // 32: chain.lifecycle.v1.FlowSummaryView.source_domain:type_name -> chain.lifecycle.v1.FlowDomain
+	29, // 33: chain.lifecycle.v1.FlowSummaryView.destination_domain:type_name -> chain.lifecycle.v1.FlowDomain
+	35, // 34: chain.lifecycle.v1.FlowSummaryView.latest_lifecycle_source:type_name -> chain.lifecycle.v1.LifecycleSource
+	32, // 35: chain.lifecycle.v1.FlowSummaryView.lifecycle_reason:type_name -> chain.lifecycle.v1.LifecycleReason
+	33, // 36: chain.lifecycle.v1.FlowSummaryView.zipper_reason:type_name -> chain.zipper.v1.ZipperReasonDetails
+	22, // 37: chain.lifecycle.v1.FlowSummaryView.current_progress:type_name -> chain.lifecycle.v1.FlowSummaryProgressView
+	25, // 38: chain.lifecycle.v1.FlowSummaryView.progress_timeline:type_name -> chain.lifecycle.v1.FlowTimelineItemView
+	4,  // 39: chain.lifecycle.v1.FlowSummaryView.participation:type_name -> chain.lifecycle.v1.FlowParticipation
+	6,  // 40: chain.lifecycle.v1.FlowStepView.step:type_name -> chain.lifecycle.v1.FlowStep
+	30, // 41: chain.lifecycle.v1.FlowStepView.asset_ids:type_name -> chain.lifecycle.v1.AssetIds
+	31, // 42: chain.lifecycle.v1.FlowStepView.amount_e18:type_name -> polyester.type.v1.U128
+	34, // 43: chain.lifecycle.v1.FlowStepView.request_fee:type_name -> chain.lifecycle.v1.RequestFee
+	35, // 44: chain.lifecycle.v1.FlowStepView.lifecycle_source:type_name -> chain.lifecycle.v1.LifecycleSource
+	32, // 45: chain.lifecycle.v1.FlowStepView.lifecycle_reason:type_name -> chain.lifecycle.v1.LifecycleReason
+	33, // 46: chain.lifecycle.v1.FlowStepView.zipper_reason:type_name -> chain.zipper.v1.ZipperReasonDetails
+	24, // 47: chain.lifecycle.v1.FlowStepView.activities:type_name -> chain.lifecycle.v1.FlowStepActivityView
+	35, // 48: chain.lifecycle.v1.FlowStepActivityView.lifecycle_source:type_name -> chain.lifecycle.v1.LifecycleSource
+	32, // 49: chain.lifecycle.v1.FlowStepActivityView.lifecycle_reason:type_name -> chain.lifecycle.v1.LifecycleReason
+	33, // 50: chain.lifecycle.v1.FlowStepActivityView.zipper_reason:type_name -> chain.zipper.v1.ZipperReasonDetails
+	7,  // 51: chain.lifecycle.v1.FlowStepActivityView.kind:type_name -> chain.lifecycle.v1.FlowStepActivityKind
+	31, // 52: chain.lifecycle.v1.FlowStepActivityView.amount_e18:type_name -> polyester.type.v1.U128
+	6,  // 53: chain.lifecycle.v1.FlowTimelineItemView.step:type_name -> chain.lifecycle.v1.FlowStep
+	8,  // 54: chain.lifecycle.v1.FlowTimelineItemView.status:type_name -> chain.lifecycle.v1.FlowTimelineStatus
+	21, // 55: chain.lifecycle.v1.FlowDetailView.summary:type_name -> chain.lifecycle.v1.FlowSummaryView
+	23, // 56: chain.lifecycle.v1.FlowDetailView.observed_steps:type_name -> chain.lifecycle.v1.FlowStepView
+	10, // 57: chain.lifecycle.v1.LifecycleReadService.GetFlowById:input_type -> chain.lifecycle.v1.GetFlowByIdRequest
+	12, // 58: chain.lifecycle.v1.LifecycleReadService.ListFlows:input_type -> chain.lifecycle.v1.ListFlowsRequest
+	11, // 59: chain.lifecycle.v1.LifecycleReadService.ListFlowsByTx:input_type -> chain.lifecycle.v1.ListFlowsByTxRequest
+	14, // 60: chain.lifecycle.v1.LifecycleReadService.ListAccountFlows:input_type -> chain.lifecycle.v1.ListAccountFlowsRequest
+	17, // 61: chain.lifecycle.v1.LifecycleReadService.GetAccountFlow:input_type -> chain.lifecycle.v1.GetAccountFlowRequest
+	9,  // 62: chain.lifecycle.v1.LifecycleReadService.GetFlowById:output_type -> chain.lifecycle.v1.GetFlowResponse
+	13, // 63: chain.lifecycle.v1.LifecycleReadService.ListFlows:output_type -> chain.lifecycle.v1.ListFlowsResponse
+	20, // 64: chain.lifecycle.v1.LifecycleReadService.ListFlowsByTx:output_type -> chain.lifecycle.v1.ListFlowsByTxResponse
+	15, // 65: chain.lifecycle.v1.LifecycleReadService.ListAccountFlows:output_type -> chain.lifecycle.v1.ListAccountFlowsResponse
+	18, // 66: chain.lifecycle.v1.LifecycleReadService.GetAccountFlow:output_type -> chain.lifecycle.v1.GetAccountFlowResponse
+	62, // [62:67] is the sub-list for method output_type
+	57, // [57:62] is the sub-list for method input_type
+	57, // [57:57] is the sub-list for extension type_name
+	57, // [57:57] is the sub-list for extension extendee
+	0,  // [0:57] is the sub-list for field type_name
 }
 
 func init() { file_chain_lifecycle_v1_lifecycle_read_proto_init() }
@@ -3007,16 +3197,16 @@ func file_chain_lifecycle_v1_lifecycle_read_proto_init() {
 		(*ListFlowsRequest_SmartAccountAddress)(nil),
 	}
 	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[5].OneofWrappers = []any{}
-	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[7].OneofWrappers = []any{}
-	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[9].OneofWrappers = []any{}
-	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[11].OneofWrappers = []any{}
+	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[8].OneofWrappers = []any{}
+	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[10].OneofWrappers = []any{}
+	file_chain_lifecycle_v1_lifecycle_read_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc), len(file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   17,
+			NumEnums:      9,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

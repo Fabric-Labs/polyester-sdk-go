@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
@@ -91,6 +92,9 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 			// invalid names a supplied sub-account that is no public ID: the
 			// call is refused before sending, never sent for the main account.
 			invalid bool
+			// aliases names an account map whose subaccountId and
+			// sub_account_id differ: refused before sending, naming both.
+			aliases bool
 		}{
 			{name: "empty", sub: ptr(""), invalid: true}, {name: "blank", sub: ptr(" "), invalid: true},
 			{name: "omitted", want: defaultID},
@@ -98,6 +102,9 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 			{name: "explicit", sub: ptr(codecs.FormatID(44)), want: 44},
 			{name: "selector_id", account: codecs.FormatID(44), want: 44},
 			{name: "selector_dict", account: map[string]string{"subaccountId": codecs.FormatID(44)}, want: 44},
+			{name: "selector_dict_snake", account: map[string]string{"sub_account_id": codecs.FormatID(44)}, want: 44},
+			{name: "selector_dict_equal_aliases", account: map[string]string{"subaccountId": codecs.FormatID(44), "sub_account_id": codecs.FormatID(44)}, want: 44},
+			{name: "selector_dict_unequal_aliases", account: map[string]string{"subaccountId": codecs.FormatID(44), "sub_account_id": codecs.FormatID(45)}, aliases: true},
 			{name: "selector_empty", account: "", invalid: true},
 			{name: "selector_blank", account: "\u00a0", invalid: true},
 			{name: "conflict_main_empty", account: "main", sub: ptr(""), refused: true},
@@ -113,6 +120,7 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 				book := NewAddressBookService(factory, &defaultSub, nil, nil)
 				deposit := NewDepositService(factory, &defaultSub)
 				triggers := NewTriggersService(factory, cats, &defaultSub, nil, nil, nil, nil)
+				pnl := NewProfitAndLossService(factory, cats, &defaultSub)
 				ctx := context.Background()
 				a, s := control.account, control.sub
 				intent := scopeOrder(s)
@@ -122,7 +130,17 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 				var callErr error
 				oneAction := []map[string]any{{"action": "funding_set_internal_whitelist_required"}}
 				calls := map[string]func(){
-					"balances.List":    func() { _, callErr = balances.List(ctx, a, s) },
+					"balances.List": func() { _, callErr = balances.List(ctx, a, s) },
+					"pnl.Get": func() {
+						_, callErr = pnl.Get(ctx, ProfitAndLossParams{Account: a, SubAccountID: s, Window: "today"})
+					},
+					"pnl.TradingStatistics": func() {
+						_, callErr = pnl.GetTradingStatistics(ctx, ProfitAndLossParams{Account: a, SubAccountID: s, Window: "today"})
+					},
+					"pnl.ListDaily": func() {
+						day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+						_, callErr = pnl.ListDaily(ctx, ListDailyProfitAndLossParams{Account: a, SubAccountID: s, StartTime: day, EndTime: day.AddDate(0, 0, 1)})
+					},
 					"balances.History": func() { _, callErr = balances.GetBalanceHistory(ctx, a, "1d", s, 0, nil) },
 					"balances.Equity":  func() { _, callErr = balances.GetEquityHistory(ctx, a, "1d", s, nil, "account") },
 					"orders.Create":    func() { _, callErr = orders.Create(ctx, intent, a) },
@@ -205,6 +223,17 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 							if len(captures) != 0 {
 								<-captures
 								t.Error("an invalid sub-account reached transport")
+							}
+							return
+						}
+						if control.aliases {
+							var validation *sdkerrors.ValidationError
+							if !stderrors.As(callErr, &validation) || !strings.Contains(callErr.Error(), "subaccountId") || !strings.Contains(callErr.Error(), "sub_account_id") {
+								t.Errorf("got %v, want a ValidationError naming subaccountId and sub_account_id", callErr)
+							}
+							if len(captures) != 0 {
+								<-captures
+								t.Error("an account map with unequal aliases reached transport")
 							}
 							return
 						}

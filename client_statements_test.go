@@ -35,6 +35,7 @@ type fakeStatementExports struct {
 	cancel   *ledgerrdv1.CancelStatementExportResponse
 	url      *ledgerrdv1.GetStatementExportDownloadUrlResponse
 	list     *ledgerrdv1.ListStatementExportsResponse
+	history  *ledgerrdv1.GetStatementHistoryResponse
 	// reply, when set, builds the created export from the request.
 	reply func(*ledgerrdv1.CreateStatementExportRequest) *ledgerrdv1.StatementExport
 }
@@ -80,6 +81,16 @@ func (f *fakeStatementExports) ListStatementExports(_ context.Context, req *conn
 	defer f.mu.Unlock()
 	f.signed(req.Header())
 	return connect.NewResponse(f.list), nil
+}
+
+func (f *fakeStatementExports) GetStatementHistory(_ context.Context, req *connect.Request[ledgerrdv1.GetStatementHistoryRequest]) (*connect.Response[ledgerrdv1.GetStatementHistoryResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.signed(req.Header())
+	if f.history == nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, stderrors.New("the caller may not read statements"))
+	}
+	return connect.NewResponse(f.history), nil
 }
 
 func newStatementExportsClient(t *testing.T, fake *fakeStatementExports, defaultSub *string) *Client {
@@ -287,5 +298,45 @@ func TestStatementsCreateExportSendsEachType(t *testing.T) {
 		if got != want {
 			t.Fatalf("%s sent type %v, want %v", label, got, want)
 		}
+	}
+}
+
+// GetHistory reads where the balance history behind balances and PDF
+// statements starts, to the nanosecond, with a signed request; nil while no
+// history is available yet.
+func TestStatementsGetHistoryReadsWhereTheHistoryStarts(t *testing.T) {
+	from := time.Date(2026, 3, 1, 0, 0, 0, 123456789, time.UTC)
+	for name, tc := range map[string]struct {
+		reply *ledgerrdv1.GetStatementHistoryResponse
+		want  *time.Time
+	}{
+		"available":     {reply: &ledgerrdv1.GetStatementHistoryResponse{HistoryAvailableFrom: timestamppb.New(from)}, want: &from},
+		"not available": {reply: &ledgerrdv1.GetStatementHistoryResponse{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := &fakeStatementExports{history: tc.reply}
+			client := newStatementExportsClient(t, fake, nil)
+			history, err := client.Statements.GetHistory(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if fake.unsigned != 0 {
+				t.Fatalf("%d unsigned requests, want every request signed", fake.unsigned)
+			}
+			got := history.HistoryAvailableFrom
+			if (got == nil) != (tc.want == nil) || (got != nil && !got.Equal(*tc.want)) {
+				t.Fatalf("HistoryAvailableFrom = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// A caller that may not read statements gets the API's permission_denied.
+func TestStatementsGetHistoryReturnsTheRefusal(t *testing.T) {
+	client := newStatementExportsClient(t, &fakeStatementExports{}, nil)
+	_, err := client.Statements.GetHistory(context.Background())
+	var authErr *sdkerrors.AuthError
+	if !stderrors.As(err, &authErr) || authErr.Code != "permission_denied" {
+		t.Fatalf("err = %T %v, want the API's permission_denied *errors.AuthError", err, err)
 	}
 }

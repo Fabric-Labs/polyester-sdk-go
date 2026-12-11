@@ -210,7 +210,7 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		}), code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, msg: "attached_risk.trailing_stop allows at most one of max_slippage_ticks or max_slippage_bps"},
 		{name: "attached selling trailing stop with a limit", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), LimitPrice: refPrice("70000")}}
-		}), code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "attached_risk.trailing_stop.limit_price must be unset when the parent order buys",
+		}), code: orderv1.ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, msg: "attached_risk.trailing_stop.limit_price must be unset when the parent order buys",
 			path: "order.attached_risk.trailing_stop.limit_price_ticks", rule: "sell_unset"},
 		{name: "qty bound to another pair", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.Qty = models.QtyFromScaled(models.MustQtyScaled(100_000).WithSymbol("ETH-USDT"))
@@ -277,7 +277,7 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "modify new price zero", err: func() error {
 			_, err := ModifyOrderToProto("BTC-USDT", 1, byID, nil, nil, refPrice("0"), nil, nil, false, nil, nil, 8)
 			return err
-		}(), code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
+		}(), code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "modify behavior label", err: modify(byID, nil, refStr("amend")),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_MODIFY_BEHAVIOR, msg: "behavior must be amend_or_replace, amend_only, or replace_only"},
 		{name: "cancel key client order id too long", err: cancelKey(models.OrderKeyByClientID(strings.Repeat("a", 37))),
@@ -338,7 +338,7 @@ func TestTriggerCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		edit(&base)
 		return base
 	}
-	buyLimit := "trigger.strategy.trailing_stop.limit_price_ticks"
+	buyLimit := "trigger.trailing_stop.limit_price_ticks"
 	for _, tc := range []localRefusal{
 		{name: "trigger type label", err: create("iceberg", "buy", "market", nil, "", "", false, CreateTriggerOptions{}),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, msg: "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov"},
@@ -385,7 +385,7 @@ func TestTriggerCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "buy trailing stop with a zero limit", err: create("trailing_stop", "buy", "", refPrice("0"), "", "", false, trailing),
 			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT, msg: "limit_price must be positive", path: buyLimit, rule: "buy_required"},
 		{name: "sell trailing stop with a limit", err: create("trailing_stop", "sell", "", refPrice("60000"), "", "", false, trailing),
-			code: orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, msg: "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", path: buyLimit, rule: "sell_unset"},
+			code: orderv1.ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY, msg: "trailing_stop with side=sell does not accept limit_price; only a buy has a maximum price", path: buyLimit, rule: "sell_unset"},
 		{name: "sell trailing stop with a limit child", err: create("trailing_stop", "sell", "limit", nil, "", "", false, trailing),
 			code: orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, msg: "order_type=limit applies only to buy trailing_stop children"},
 		{name: "buy trailing stop limit below activation", err: create("trailing_stop", "buy", "", refPrice("60000"), "", "", false, with(trailing, func(o *CreateTriggerOptions) { o.ActivationPrice = refPrice("61000") })),
@@ -397,13 +397,13 @@ func TestTriggerCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "trigger price finer than a tick", err: func() error {
 			_, err := CreateTriggerToProto(1, "BTC-USDT", "stop_loss", refPrice("60000.0000000001"), "sell", models.QtyFromDecimal("0.001"), "market", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{})
 			return err
-		}(), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "trigger_price supports at most 9 decimal places: 60000.0000000001"},
+		}(), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "trigger_price supports at most 9 decimal places: 60000.0000000001", path: "trigger.stop_loss.trigger_price_ticks", rule: "tick_size"},
 		{name: "trigger qty finer than the pair's scale", err: func() error {
 			_, err := CreateTriggerToProto(1, "BTC-USDT", "stop_loss", refPrice("60000"), "sell", models.QtyFromDecimal("0.000000001"), "market", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{})
 			return err
-		}(), code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "qty supports at most 8 decimal places: 0.000000001"},
+		}(), code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "qty supports at most 8 decimal places: 0.000000001", path: "trigger.qty_scaled", rule: "step_size"},
 		{name: "trigger limit price finer than a tick", err: create("stop_loss", "sell", "limit", refPrice("59000.0000000001"), "", "", false, CreateTriggerOptions{}),
-			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "limit_price supports at most 9 decimal places: 59000.0000000001"},
+			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "limit_price supports at most 9 decimal places: 59000.0000000001", path: "trigger.stop_loss.child.limit_gtc.price_ticks", rule: "tick_size"},
 	} {
 		requireLocalRefusal(t, tc)
 	}
@@ -435,7 +435,7 @@ func TestOcoAndTriggerModifyRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "oco leg price source label", err: oco(func(in *models.CreateOcoInput) { in.TakeProfit.TriggerPriceSource = "book" }),
 			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "take_profit.trigger_price_source must be last, index, or mark"},
 		{name: "oco qty finer than the pair's scale", err: oco(func(in *models.CreateOcoInput) { in.Qty = models.QtyFromDecimal("0.000000001") }),
-			code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "qty supports at most 8 decimal places: 0.000000001"},
+			code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "qty supports at most 8 decimal places: 0.000000001", path: "oco.qty_scaled", rule: "step_size"},
 		{name: "modify slippage ticks and bps", err: func() error {
 			_, err := ModifyTriggerToProto("2", 1, "BTC-USDT", nil, ModifyTriggerOptions{MaxSlippageTicks: refI64(1), MaxSlippageBps: refI32(1)})
 			return err
@@ -443,7 +443,7 @@ func TestOcoAndTriggerModifyRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "modify trigger price finer than a tick", err: func() error {
 			_, err := ModifyTriggerToProto("2", 1, "BTC-USDT", nil, ModifyTriggerOptions{TriggerPrice: refPrice("1.0000000001")})
 			return err
-		}(), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "trigger_price supports at most 9 decimal places: 1.0000000001"},
+		}(), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "trigger_price supports at most 9 decimal places: 1.0000000001", path: "trigger_price_ticks", rule: "tick_size"},
 	} {
 		requireLocalRefusal(t, tc)
 	}

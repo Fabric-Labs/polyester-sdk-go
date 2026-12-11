@@ -97,9 +97,16 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 			SourceTemplateRevision: d.GetSourceTemplateRevision(),
 			SubaccountPolicyID:     idChange(d.GetSubaccountPolicyId()),
 			StrategyBotID:          optionalPublicID(d.GetStrategyBotId()),
+			APIKeyID:               d.GetApiKeyId(),
 		}
 		if c := d.GetActions(); c != nil {
 			details.Actions = &models.ActivityListChange[authv1.PolicyAction]{Added: slices.Clone(c.GetAdded()), Removed: slices.Clone(c.GetRemoved())}
+		}
+		if d != nil {
+			details.APIKeyLabel = cloneOptionalString(d.ApiKeyLabel)
+		}
+		if c := d.GetSpotMarkets(); c != nil {
+			details.SpotMarkets = &models.ActivityListChange[uint32]{Added: spotMarketSymbolIDs(c.GetAdded()), Removed: spotMarketSymbolIDs(c.GetRemoved())}
 		}
 		return &models.ActivityDetails{Policy: details}
 	case *authv1.ActivityDetails_Subaccount:
@@ -140,6 +147,10 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 		details := &models.ActivityDestinationDetails{
 			Label:       textChange(d.GetLabel()),
 			NoteChanged: d.GetNoteChanged(),
+
+			SourceAccountID:          optionalPublicID(d.GetSourceAccountId()),
+			SourceAddressBookEntryID: optionalPublicID(d.GetSourceAddressBookEntryId()),
+			TargetAccountID:          optionalPublicID(d.GetTargetAccountId()),
 		}
 		if c := d.GetTagIds(); c != nil {
 			details.TagIDs = &models.ActivityListChange[string]{Added: publicIDs(c.GetAddedIds()), Removed: publicIDs(c.GetRemovedIds())}
@@ -187,6 +198,15 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 			LimitsChanged:       d.GetLimitsChanged(),
 			PauseAssetID:        d.GetPauseAssetId(),
 			PauseReason:         d.GetPauseReason(),
+			RuleID:              optionalPublicID(d.GetRuleId()),
+			Name:                d.GetName(),
+		}}
+	case *authv1.ActivityDetails_DepositDestination:
+		d := kind.DepositDestination
+		return &models.ActivityDetails{DepositDestination: &models.ActivityDepositDestinationDetails{
+			PreviousDestination: d.GetPreviousDestination(),
+			Destination:         d.GetDestination(),
+			Chain:               chainConfirmation(d.GetChain()),
 		}}
 	case *authv1.ActivityDetails_BridgeDeposits:
 		return &models.ActivityDetails{BridgeDeposits: &models.ActivityBridgeDepositsDetails{
@@ -228,11 +248,19 @@ func textChange(c *authv1.ActivityTextChange) *models.ActivityChange[string] {
 	return &models.ActivityChange[string]{From: c.GetFrom(), To: c.GetTo()}
 }
 
-func boolChange(c *authv1.ActivityBoolChange) *models.ActivityChange[bool] {
+// boolChange keeps a side the event did not report as nil, apart from false.
+func boolChange(c *authv1.ActivityBoolChange) *models.ActivityChange[*bool] {
 	if c == nil {
 		return nil
 	}
-	return &models.ActivityChange[bool]{From: c.GetFrom(), To: c.GetTo()}
+	side := func(v *bool) *bool {
+		if v == nil {
+			return nil
+		}
+		b := *v
+		return &b
+	}
+	return &models.ActivityChange[*bool]{From: side(c.From), To: side(c.To)}
 }
 
 func uintChange(c *authv1.ActivityUintChange) *models.ActivityChange[uint64] {
@@ -263,6 +291,17 @@ func optionalPublicID(id uint64) string {
 		return ""
 	}
 	return codecs.FormatID(id)
+}
+
+func spotMarketSymbolIDs(rules []*authv1.SpotMarketRule) []uint32 {
+	if len(rules) == 0 {
+		return nil
+	}
+	out := make([]uint32, len(rules))
+	for i, r := range rules {
+		out[i] = r.GetSymbolId()
+	}
+	return out
 }
 
 func publicIDs(ids []uint64) []string {

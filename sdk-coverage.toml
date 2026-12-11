@@ -20,7 +20,7 @@ reason = "Wallet login is intentionally outside the API-key SDK surface."
 
 [[allowlist]]
 service = "auth.v1.PolicyService"
-reason = "Unwrapped for now; admin keys can call them. Policy reads accept API keys with READ_SUBACCOUNT_POLICIES or READ_API_POLICIES, and SetApiKeyPolicy, SetSubaccountPolicy and UpdateSubaccountPolicy accept an admin API key with MANAGE_API_KEY_POLICIES or MANAGE_SUBACCOUNT_POLICIES; this SDK exposes policy updates through realtime subscribe. The other policy writes require an interactive session."
+reason = "Policy writes are not wrapped: they take an interactive session, and SetApiKeyPolicy, SetSubaccountPolicy and UpdateSubaccountPolicy also an admin API key with its MANAGE_* permission. The list/get reads (READ_API_POLICIES, READ_SUBACCOUNT_POLICIES) are wrapped, with realtime subscribe."
 
 [[allowlist]]
 service = "auth.v1.ProfileService"
@@ -139,8 +139,16 @@ procedure = "/chain.withdraw.v1.AutoWithdrawService/SetAutoWithdrawRuleEnabled"
 reason = "Pausing and resuming an auto-withdraw rule requires an interactive session (resuming also a fresh MFA step-up); API keys are not accepted."
 
 [[allowlist]]
-procedure = "/chain.withdraw.v1.AutoWithdrawService/PreviewAutoWithdrawRun"
-reason = "The auto-withdraw run preview accepts API keys with READ_AUTO_WITHDRAW but is not wrapped in this SDK, like the other auto-withdraw reads."
+procedure = "/chain.withdraw.v1.AutoWithdrawService/PreviewAutoWithdrawRuns"
+reason = "The auto-withdraw runs preview accepts API keys with READ_AUTO_WITHDRAW but is not wrapped in this SDK, like the other auto-withdraw reads."
+
+[[allowlist]]
+procedure = "/chain.withdraw.v1.AutoWithdrawService/ListAutoWithdrawRules"
+reason = "Auto-withdraw rule reads are not wrapped in the API-key SDK."
+
+[[allowlist]]
+procedure = "/chain.withdraw.v1.AutoWithdrawService/DeleteAutoWithdrawRule"
+reason = "Deleting an auto-withdraw rule requires an interactive session; API keys are not accepted."
 
 [[allowlist]]
 service = "ai.v1.AssistantService"
@@ -194,3 +202,91 @@ reason = "Strategy bot access is managed in the web app; not part of this SDK ye
 [[allowlist]]
 procedure = "/auth.v1.ApiKeyService/EndStrategyBotAccess"
 reason = "Strategy bot access is managed in the web app; not part of this SDK yet."
+
+[[allowlist]]
+procedure = "/integrators.v1.IntegratorApprovalService/ApproveIntegratorFee"
+reason = "Integrator registration and fee approvals are managed from a signed-in session; not part of this SDK yet."
+
+[[allowlist]]
+procedure = "/integrators.v1.IntegratorApprovalService/GetIntegrator"
+reason = "Integrator registration and fee approvals are managed from a signed-in session; not part of this SDK yet."
+
+[[allowlist]]
+procedure = "/integrators.v1.IntegratorApprovalService/ListIntegratorFeeApprovals"
+reason = "Integrator registration and fee approvals are managed from a signed-in session; not part of this SDK yet."
+
+[[allowlist]]
+procedure = "/integrators.v1.IntegratorApprovalService/RevokeIntegratorFee"
+reason = "Integrator registration and fee approvals are managed from a signed-in session; not part of this SDK yet."
+
+[[allowlist]]
+procedure = "/integrators.v1.IntegratorRegistrationService/DeregisterIntegrator"
+reason = "Integrator registration and fee approvals are managed from a signed-in session; not part of this SDK yet."
+
+[[allowlist]]
+procedure = "/integrators.v1.IntegratorRegistrationService/GetIntegratorProfile"
+reason = "Integrator registration and fee approvals are managed from a signed-in session; not part of this SDK yet."
+
+[[allowlist]]
+procedure = "/integrators.v1.IntegratorRegistrationService/RegisterIntegrator"
+reason = "Integrator registration and fee approvals are managed from a signed-in session; not part of this SDK yet."
+
+[[allowlist]]
+procedure = "/integrators.v1.IntegratorRegistrationService/UpdateIntegrator"
+reason = "Integrator registration and fee approvals are managed from a signed-in session; not part of this SDK yet."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingExplorerService/GetEmergencyFund"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingExplorerService/GetFundLot"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingExplorerService/GetLiquidationReceipt"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingExplorerService/GetPoolLoss"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingExplorerService/ListEmergencyFundEntries"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingExplorerService/ListFundHoldings"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingExplorerService/ListLiquidationReceipts"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingExplorerService/ListPoolLosses"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingReadService/GetPool"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingReadService/GetPoolRateHistory"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingReadService/ListPools"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingSettingsService/GetLendingSettings"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingSettingsService/SetAutoLend"
+reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingSettingsService/UpdateLendingSettings"
+reason = "Lending wrappers arrive in a later release."
