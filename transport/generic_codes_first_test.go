@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	aiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1"
+	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
@@ -319,6 +320,7 @@ func genericConnectDetails() map[string]proto.Message {
 		"swap/SERVICE_UNAVAILABLE":       &swapv1.ErrorDetail{Code: swapv1.ErrorCode_SERVICE_UNAVAILABLE},
 		"ai/SERVICE_UNAVAILABLE":         &aiv1.ErrorDetail{Code: aiv1.ErrorCode_SERVICE_UNAVAILABLE},
 		"strategies/SERVICE_UNAVAILABLE": &strategiesv1.ErrorDetail{Code: strategiesv1.ErrorCode_SERVICE_UNAVAILABLE},
+		"alerts/SERVICE_UNAVAILABLE":     &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_SERVICE_UNAVAILABLE},
 	}
 }
 

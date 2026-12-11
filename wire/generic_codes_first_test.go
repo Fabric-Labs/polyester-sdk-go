@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	aiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1"
+	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
@@ -35,6 +36,7 @@ func TestTheGenericSetIsTheDocumentedOne(t *testing.T) {
 		swapPackage:       {"SERVICE_UNAVAILABLE"},
 		aiPackage:         {"SERVICE_UNAVAILABLE"},
 		strategiesPackage: {"SERVICE_UNAVAILABLE"},
+		alertsPackage:     {"SERVICE_UNAVAILABLE"},
 	}
 	got := map[string][]string{}
 	for pkg, codes := range genericOutcomeUnknownCodes {
@@ -77,6 +79,9 @@ func genericDetail(t *testing.T, pkg, name string) (proto.Message, string) {
 	case strategiesPackage:
 		number, code = strategiesv1.ErrorCode_value[name], name
 		detail = &strategiesv1.ErrorDetail{Code: strategiesv1.ErrorCode(number)}
+	case alertsPackage:
+		number, code = alertsv1.ErrorCode_value[name], name
+		detail = &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode(number)}
 	default:
 		t.Fatalf("no detail for package %s", pkg)
 	}
@@ -272,7 +277,6 @@ func TestGenericNameFromAnotherServiceIsNotGeneric(t *testing.T) {
 		generic   bool
 	}{
 		{ledgerPackage, "UPSTREAM_ERROR", false},
-		{alertsPackage, "SERVICE_UNAVAILABLE", false},
 		{claimsPackage, "SERVICE_UNAVAILABLE", false},
 		{notificationsPackage, "SERVICE_UNAVAILABLE", false},
 		{marketOverviewPackage, "UPSTREAM_ERROR", false},
@@ -280,6 +284,7 @@ func TestGenericNameFromAnotherServiceIsNotGeneric(t *testing.T) {
 		{authPackage, "INTERNAL_ERROR", false},
 		{ordersPackage, "ERROR_CODE_UPSTREAM_ERROR", true},
 		{withdrawPackage, "SERVICE_UNAVAILABLE", true},
+		{alertsPackage, "SERVICE_UNAVAILABLE", true},
 	} {
 		if got := ClassifyCode(tc.pkg, tc.name, connect.CodeFailedPrecondition) == CodeOutcomeUnknown; got != tc.generic {
 			t.Fatalf("%s %s generic = %v, want %v", tc.pkg, tc.name, got, tc.generic)

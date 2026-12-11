@@ -127,6 +127,7 @@ func TestREST503TypedCodeClassifiesAsItsServicesDetail(t *testing.T) {
 		{swapWrite, "SERVICE_UNAVAILABLE", restUnknown},
 		{aiWrite, "SERVICE_UNAVAILABLE", restUnknown},
 		{strategiesWrite, "SERVICE_UNAVAILABLE", restUnknown},
+		{alertsWrite, "SERVICE_UNAVAILABLE", restUnknown},
 
 		// (a) A code whose own contract status is 503, from a service that
 		// defines it: definite and retryable.
@@ -146,7 +147,6 @@ func TestREST503TypedCodeClassifiesAsItsServicesDetail(t *testing.T) {
 		{transferWrite, "STEP_UP_UNAVAILABLE", restRetryLater},
 		{ledgerRead, "UPSTREAM_ERROR", restRetryLater},
 		{ledgerRead, "WALLET_RESOLUTION_UNAVAILABLE", restRetryLater},
-		{alertsWrite, "SERVICE_UNAVAILABLE", restRetryLater},
 		// (d) "Please try again later."
 		{claimsWrite, "CLAIM_TEMPORARILY_UNAVAILABLE", restRetryLater},
 
