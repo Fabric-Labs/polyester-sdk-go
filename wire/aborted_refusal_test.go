@@ -48,9 +48,8 @@ var retryableUnderAborted = map[string]map[string]bool{
 // server's refusal and not retryable, in every decoded service: the
 // assistant, swap, QuickSwap, strategies, notifications, market overview and
 // profile services included. The exceptions are the codes read before it,
-// an unknown outcome (a code ending in _OUTCOME_UNKNOWN, the generic set,
-// and alerts SERVICE_UNAVAILABLE, which is retryable only under its own
-// status), and the codes the contract marks retryable.
+// an unknown outcome (a code ending in _OUTCOME_UNKNOWN and the generic
+// set), and the codes the contract marks retryable.
 func TestRecognisedCodeAnsweredAbortedIsADefiniteRefusal(t *testing.T) {
 	details := []proto.Message{
 		&orderv1.ErrorDetail{}, &withdrawv1.ErrorDetail{}, &transferv1.ErrorDetail{}, &ledgerrdv1.ErrorDetail{},
@@ -77,8 +76,7 @@ func TestRecognisedCodeAnsweredAbortedIsADefiniteRefusal(t *testing.T) {
 			detail.Set(field, protoreflect.ValueOfEnum(value.Number()))
 			err := mappedWithDetail(t, connect.CodeAborted, detail.Interface())
 			unknown, retryable := sdkerrors.MutationOutcomeUnknown(err), sdkerrors.IsRetryable(err)
-			wantUnknown := strings.HasSuffix(name, "_OUTCOME_UNKNOWN") || IsGenericOutcomeUnknownCode(pkg, name) ||
-				(pkg == alertsPackage && name == "SERVICE_UNAVAILABLE")
+			wantUnknown := strings.HasSuffix(name, "_OUTCOME_UNKNOWN") || IsGenericOutcomeUnknownCode(pkg, name)
 			wantRetryable := retryableUnderAborted[pkg][name]
 			if unknown != wantUnknown || retryable != wantRetryable {
 				t.Errorf("%s %s answered aborted: %T %+v unknown=%v retryable=%v, want unknown=%v retryable=%v",

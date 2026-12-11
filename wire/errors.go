@@ -485,8 +485,6 @@ func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error
 			case alertsv1.ErrorCode_PRICE_UNAVAILABLE:
 				// No current price to record: nothing was created or changed.
 				return &sdkerrors.ServerError{Msg: msg, Code: code, AdmissionRefused: true}
-			case alertsv1.ErrorCode_SERVICE_UNAVAILABLE:
-				return &sdkerrors.ServerError{Msg: msg, Code: code}
 			case alertsv1.ErrorCode_SUBACCOUNT_KEY_REFUSED:
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}

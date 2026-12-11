@@ -122,6 +122,7 @@ func TestTypedUnavailableCodeIsADefiniteDecision(t *testing.T) {
 		{"swap/SERVICE_UNAVAILABLE", &swapv1.ErrorDetail{Code: swapv1.ErrorCode_SERVICE_UNAVAILABLE}, outcomeUnknown, "SERVICE_UNAVAILABLE"},
 		{"ai/SERVICE_UNAVAILABLE", &aiv1.ErrorDetail{Code: aiv1.ErrorCode_SERVICE_UNAVAILABLE}, outcomeUnknown, "SERVICE_UNAVAILABLE"},
 		{"strategies/SERVICE_UNAVAILABLE", &strategiesv1.ErrorDetail{Code: strategiesv1.ErrorCode_SERVICE_UNAVAILABLE}, outcomeUnknown, "SERVICE_UNAVAILABLE"},
+		{"alerts/SERVICE_UNAVAILABLE", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_SERVICE_UNAVAILABLE}, outcomeUnknown, "SERVICE_UNAVAILABLE"},
 
 		// (a) The code's own contract status is unavailable.
 		{"orders/FEE_SCHEDULE_UNAVAILABLE", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_FEE_SCHEDULE_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_FEE_SCHEDULE_UNAVAILABLE"},
@@ -140,7 +141,6 @@ func TestTypedUnavailableCodeIsADefiniteDecision(t *testing.T) {
 		{"transfer/BATCH_OUTCOME_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE"},
 		{"ledger/UPSTREAM_ERROR", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}, definiteRetryLater, "ERROR_CODE_UPSTREAM_ERROR"},
 		{"ledger/WALLET_RESOLUTION_UNAVAILABLE", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE"},
-		{"alerts/SERVICE_UNAVAILABLE", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_SERVICE_UNAVAILABLE}, definiteRetryLater, "SERVICE_UNAVAILABLE"},
 		// (d) "Please try again later."
 		{"claims/CLAIM_TEMPORARILY_UNAVAILABLE", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE"},
 		// As before: a refusal answered unavailable that the SDK already
@@ -384,15 +384,17 @@ func TestAuthCodeAnsweredUnavailableKeepsItsReading(t *testing.T) {
 	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeUnavailable, &authv1.AuthErrorDetail{Code: authv1.AuthErrorCode_AUTH_TEMPORARILY_UNAVAILABLE}), definiteRetryLater, "AUTH_TEMPORARILY_UNAVAILABLE")
 }
 
-// Alerts SERVICE_UNAVAILABLE is definite and retryable only answered
-// unavailable, its own status; under any other status it reads as before, an
-// unknown outcome.
-func TestAlertsServiceUnavailableIsRetryableOnlyUnderItsOwnStatus(t *testing.T) {
+// The price alert service can answer SERVICE_UNAVAILABLE after its write
+// committed, so it is an unknown outcome under every status, its own
+// unavailable included. PRICE_UNAVAILABLE, decided before any write, stays a
+// refusal to retry.
+func TestAlertsServiceUnavailableIsAnUnknownOutcomeUnderEveryStatus(t *testing.T) {
 	detail := &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_SERVICE_UNAVAILABLE}
-	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeUnavailable, detail), definiteRetryLater, "SERVICE_UNAVAILABLE")
-	for _, status := range []connect.Code{connect.CodeInternal, connect.CodeFailedPrecondition, connect.CodeAborted} {
+	for _, status := range everyConnectCode() {
 		assertTypedOutcome(t, mappedWithDetail(t, status, detail), outcomeUnknown, "SERVICE_UNAVAILABLE")
 	}
+	price := &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_PRICE_UNAVAILABLE}
+	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeUnavailable, price), definiteRetryLater, "PRICE_UNAVAILABLE")
 }
 
 // The price band read's REST-only codes, whose contract status is 503

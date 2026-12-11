@@ -693,7 +693,8 @@ type ServerError struct {
 	// it may have applied (orders ERROR_CODE_UPSTREAM_ERROR and
 	// ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
 	// withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
-	// withdraw, internal transfers, swap, the assistant and strategies), and
+	// withdraw, internal transfers, swap, the assistant, strategies and price
+	// alerts), and
 	// for every 5xx answer to InternalTransfers.CreateBatch.
 	// MutationOutcomeUnknown reports it and IsRetryable does not.
 	OutcomeUnknown bool
@@ -1219,7 +1220,8 @@ func IsRetryable(err error) bool {
 //     applied, under any status: orders ERROR_CODE_UPSTREAM_ERROR and
 //     ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
 //     withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
-//     withdraw, internal transfers, swap, the assistant and strategies. The
+//     withdraw, internal transfers, swap, the assistant, strategies and
+//     price alerts. The
 //     triggers service answers with the orders codes. Such a code is read
 //     before anything else the answer carries, so a rate-limit hint, field
 //     violations or an HTTP 401, 403 or 501 does not change it. Send the

@@ -29,10 +29,11 @@ const (
 	AlertCodeIdempotencyConflict = "IDEMPOTENCY_CONFLICT"
 	// AlertCodeServiceUnavailable: the alert service cannot answer now ("A
 	// required service is temporarily unavailable; retry the same request").
-	// A *ServerError. Answered unavailable, its own status, it changed
-	// nothing and IsRetryable reports it; under any other status its outcome
-	// is unknown. Send the same request again after a while: Create or
-	// Update with the same idempotency key.
+	// A *ServerError. The service can answer it after its write committed,
+	// so under every status, its own unavailable included, the outcome of a
+	// Create, Update or Cancel is unknown: MutationOutcomeUnknown reports it
+	// and IsRetryable does not. Send it again only with the same idempotency
+	// key (Cancel again), or read the alerts back.
 	AlertCodeServiceUnavailable = "SERVICE_UNAVAILABLE"
 	// AlertCodeSubaccountKeyRefused: alerts belong to the main account; an API
 	// key scoped to a sub-account is refused (permission_denied). An

@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	aiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1"
+	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
@@ -319,6 +320,7 @@ func genericConnectDetails() map[string]proto.Message {
 		"swap/SERVICE_UNAVAILABLE":       &swapv1.ErrorDetail{Code: swapv1.ErrorCode_SERVICE_UNAVAILABLE},
 		"ai/SERVICE_UNAVAILABLE":         &aiv1.ErrorDetail{Code: aiv1.ErrorCode_SERVICE_UNAVAILABLE},
 		"strategies/SERVICE_UNAVAILABLE": &strategiesv1.ErrorDetail{Code: strategiesv1.ErrorCode_SERVICE_UNAVAILABLE},
+		"alerts/SERVICE_UNAVAILABLE":     &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_SERVICE_UNAVAILABLE},
 	}
 }
 
@@ -483,5 +485,25 @@ func TestRESTRecognisedCodeAnswered409IsADefiniteRefusal(t *testing.T) {
 	}
 	if checked < 150 {
 		t.Fatalf("only %d codes checked", checked)
+	}
+}
+
+// A price alert's SERVICE_UNAVAILABLE in a REST problem is an unknown
+// outcome at every status, and keeps the alerts.v1 name it has, so
+// errors.AlertErrorCode still reads it.
+func TestRESTAlertsServiceUnavailableKeepsItsAlertCode(t *testing.T) {
+	server := newScriptedServer(t)
+	for _, status := range classStatuses {
+		if status == http.StatusGatewayTimeout {
+			continue
+		}
+		answer := scriptedAnswer{status: status, contentType: "application/problem+json", body: restProblem(status, "SERVICE_UNAVAILABLE", false, false)}
+		err := server.call(t, "/alerts.v1.PriceAlertService/CreateAlert", answer)
+		if !sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) {
+			t.Errorf("%d: %T %+v, want an unknown outcome that is not retryable", status, err, err)
+		}
+		if got := sdkerrors.AlertErrorCode(err); got != sdkerrors.AlertCodeServiceUnavailable {
+			t.Errorf("%d: AlertErrorCode = %q, want %q (%T %+v)", status, got, sdkerrors.AlertCodeServiceUnavailable, err, err)
+		}
 	}
 }

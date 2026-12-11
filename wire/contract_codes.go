@@ -93,6 +93,8 @@ var genericOutcomeUnknownCodes = map[string]map[string]bool{
 	swapPackage:       {"SERVICE_UNAVAILABLE": true},
 	aiPackage:         {"SERVICE_UNAVAILABLE": true},
 	strategiesPackage: {"SERVICE_UNAVAILABLE": true},
+	// The price alert service can answer it after its write committed.
+	alertsPackage: {"SERVICE_UNAVAILABLE": true},
 }
 
 // IsGenericOutcomeUnknownCode reports whether code, with or without its
@@ -185,16 +187,13 @@ var unavailableStatusCodes = map[string]bool{
 // own unavailable status, is a refusal that changed nothing: those whose
 // codes the contract's code table gives a status (orders and triggers,
 // withdraw, internal transfers, ledger, and market data's REST-only price
-// band codes), and alerts, whose SERVICE_UNAVAILABLE the contract documents
-// as unavailable. The other
-// services' codes, auth and claims codes included, read as their mappings
-// read them.
+// band codes). The other services' codes, auth, claims and alerts codes
+// included, read as their mappings read them.
 var unavailableRefusalServices = map[string]bool{
 	ordersPackage:     true,
 	withdrawPackage:   true,
 	transferPackage:   true,
 	ledgerPackage:     true,
-	alertsPackage:     true,
 	marketDataPackage: true,
 }
 
