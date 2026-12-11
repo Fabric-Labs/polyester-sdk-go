@@ -21,7 +21,7 @@ jobs:
         uses: actions/checkout@v4
 
       # setup-go's go-version-file installs go.mod's `go` line (1.26), not its
-      # `toolchain` line (go1.27.4). govulncheck then mixes the two and cannot
+      # `toolchain` line (go1.27.5). govulncheck then mixes the two and cannot
       # type-check the go1.27 standard library ("generic method requires
       # go1.27 or later"), so install the toolchain go.mod pins and run
       # everything on that one Go.
@@ -113,7 +113,7 @@ jobs:
       - name: golangci-lint
         # verify:false skips remote JSON Schema fetch from golangci-lint.run
         # (flaky timeouts). Invalid config still fails at `golangci-lint run`.
-        # goinstall compiles the linter with the go.mod toolchain (go1.27.4).
+        # goinstall compiles the linter with the go.mod toolchain (go1.27.5).
         # v2.15.0 reads Go 1.27 export data; v2.6.2 failed with "export data
         # version 5 is greater than maximum supported version 2".
         uses: golangci/golangci-lint-action@v9

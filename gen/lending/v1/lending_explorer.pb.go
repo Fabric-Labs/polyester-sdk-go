@@ -4186,25 +4186,25 @@ const file_lending_v1_lending_explorer_proto_rawDesc = "" +
 	"\bFillSide\x12\x19\n" +
 	"\x15FILL_SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03BUY\x10\x01\x12\b\n" +
-	"\x04SELL\x10\x022\xda\x0f\n" +
-	"\x16LendingExplorerService\x12\x8c\x02\n" +
-	"\x10GetEmergencyFund\x12#.lending.v1.GetEmergencyFundRequest\x1a$.lending.v1.GetEmergencyFundResponse\"\xac\x01\xbaG\xa4\x01\n" +
-	"\x10Lending Explorer\x12\x17Get the emergency funds\x1awGet every regular pool's emergency fund, with the treasury's backstop beside it, and their total USD value for display.\x88\xb5\x18\x01\x12\xa8\x02\n" +
-	"\x18ListEmergencyFundEntries\x12+.lending.v1.ListEmergencyFundEntriesRequest\x1a,.lending.v1.ListEmergencyFundEntriesResponse\"\xb0\x01\xbaG\xa8\x01\n" +
-	"\x10Lending Explorer\x12\x1bList emergency fund entries\x1awList the committed movements into and out of one pool's emergency fund and the treasury's backstop of it, newest first.\x88\xb5\x18\x01\x12\x83\x02\n" +
-	"\x0eListPoolLosses\x12!.lending.v1.ListPoolLossesRequest\x1a\".lending.v1.ListPoolLossesResponse\"\xa9\x01\xbaG\xa1\x01\n" +
-	"\x10Lending Explorer\x12\x10List pool losses\x1a{List one pool's losses, newest first, each with its declarations, the payments toward it and the cut that ended it, if any.\x88\xb5\x18\x01\x12\xf2\x01\n" +
-	"\vGetPoolLoss\x12\x1e.lending.v1.GetPoolLossRequest\x1a\x1f.lending.v1.GetPoolLossResponse\"\xa1\x01\xbaG\x99\x01\n" +
-	"\x10Lending Explorer\x12\x0fGet a pool loss\x1atGet one pool loss by its public ID, with its declarations, the payments toward it and the cut that ended it, if any.\x88\xb5\x18\x01\x12\xf1\x01\n" +
-	"\x10ListFundHoldings\x12#.lending.v1.ListFundHoldingsRequest\x1a$.lending.v1.ListFundHoldingsResponse\"\x91\x01\xbaG\x89\x01\n" +
-	"\x10Lending Explorer\x12\x12List fund holdings\x1aaList what the emergency funds and the treasury hold in kind, one holding at a time, newest first.\x88\xb5\x18\x01\x12\xc4\x01\n" +
+	"\x04SELL\x10\x022\x94\x11\n" +
+	"\x16LendingExplorerService\x12\x90\x02\n" +
+	"\x10GetEmergencyFund\x12#.lending.v1.GetEmergencyFundRequest\x1a$.lending.v1.GetEmergencyFundResponse\"\xb0\x01\xbaG\xa4\x01\n" +
+	"\x10Lending Explorer\x12\x17Get the emergency funds\x1awGet every regular pool's emergency fund, with the treasury's backstop beside it, and their total USD value for display.\x88\xb5\x18\x01\xb0\xb5\x18\x01\x12\xd0\x02\n" +
+	"\x18ListEmergencyFundEntries\x12+.lending.v1.ListEmergencyFundEntriesRequest\x1a,.lending.v1.ListEmergencyFundEntriesResponse\"\xd8\x01\xbaG\xa8\x01\n" +
+	"\x10Lending Explorer\x12\x1bList emergency fund entries\x1awList the committed movements into and out of one pool's emergency fund and the treasury's backstop of it, newest first.\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\xab\x02\n" +
+	"\x0eListPoolLosses\x12!.lending.v1.ListPoolLossesRequest\x1a\".lending.v1.ListPoolLossesResponse\"\xd1\x01\xbaG\xa1\x01\n" +
+	"\x10Lending Explorer\x12\x10List pool losses\x1a{List one pool's losses, newest first, each with its declarations, the payments toward it and the cut that ended it, if any.\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x84\x02\n" +
+	"\vGetPoolLoss\x12\x1e.lending.v1.GetPoolLossRequest\x1a\x1f.lending.v1.GetPoolLossResponse\"\xb3\x01\xbaG\x99\x01\n" +
+	"\x10Lending Explorer\x12\x0fGet a pool loss\x1atGet one pool loss by its public ID, with its declarations, the payments toward it and the cut that ended it, if any.\x88\xb5\x18\x01\xaa\xb5\x18\x0eLOSS_NOT_FOUND\x12\x87\x02\n" +
+	"\x10ListFundHoldings\x12#.lending.v1.ListFundHoldingsRequest\x1a$.lending.v1.ListFundHoldingsResponse\"\xa7\x01\xbaG\x89\x01\n" +
+	"\x10Lending Explorer\x12\x12List fund holdings\x1aaList what the emergency funds and the treasury hold in kind, one holding at a time, newest first.\x88\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\xd6\x01\n" +
 	"\n" +
-	"GetFundLot\x12\x1d.lending.v1.GetFundLotRequest\x1a\x1e.lending.v1.GetFundLotResponse\"w\xbaGp\n" +
-	"\x10Lending Explorer\x12\x12Get a fund holding\x1aHGet one holding of the emergency funds or the treasury by its public ID.\x88\xb5\x18\x01\x12\xee\x01\n" +
-	"\x17ListLiquidationReceipts\x12*.lending.v1.ListLiquidationReceiptsRequest\x1a+.lending.v1.ListLiquidationReceiptsResponse\"z\xbaGs\n" +
-	"\x10Lending Explorer\x12\x19List liquidation receipts\x1aDList liquidation receipts, newest first, without naming any account.\x88\xb5\x18\x01\x12\xd1\x01\n" +
-	"\x15GetLiquidationReceipt\x12(.lending.v1.GetLiquidationReceiptRequest\x1a).lending.v1.GetLiquidationReceiptResponse\"c\xbaG\\\n" +
-	"\x10Lending Explorer\x12\x19Get a liquidation receipt\x1a-Get one liquidation receipt by its public ID.\x88\xb5\x18\x01\x1a\v\x8a\xb5\x18\atradingB\xf3\x01\xbaG\xad\x01:\xaa\x01\n" +
+	"GetFundLot\x12\x1d.lending.v1.GetFundLotRequest\x1a\x1e.lending.v1.GetFundLotResponse\"\x88\x01\xbaGp\n" +
+	"\x10Lending Explorer\x12\x12Get a fund holding\x1aHGet one holding of the emergency funds or the treasury by its public ID.\x88\xb5\x18\x01\xaa\xb5\x18\rLOT_NOT_FOUND\x12\x85\x02\n" +
+	"\x17ListLiquidationReceipts\x12*.lending.v1.ListLiquidationReceiptsRequest\x1a+.lending.v1.ListLiquidationReceiptsResponse\"\x90\x01\xbaGs\n" +
+	"\x10Lending Explorer\x12\x19List liquidation receipts\x1aDList liquidation receipts, newest first, without naming any account.\x88\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\xe6\x01\n" +
+	"\x15GetLiquidationReceipt\x12(.lending.v1.GetLiquidationReceiptRequest\x1a).lending.v1.GetLiquidationReceiptResponse\"x\xbaG\\\n" +
+	"\x10Lending Explorer\x12\x19Get a liquidation receipt\x1a-Get one liquidation receipt by its public ID.\x88\xb5\x18\x01\xaa\xb5\x18\x11RECEIPT_NOT_FOUND\x1a\v\x8a\xb5\x18\atradingB\xf3\x01\xbaG\xad\x01:\xaa\x01\n" +
 	"\x10Lending Explorer\x12\x95\x01Public, read-only view of the lending pools' emergency funds, their losses and holdings, and every liquidation's receipt, without naming any account.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (

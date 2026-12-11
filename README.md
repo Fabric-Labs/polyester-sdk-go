@@ -837,7 +837,10 @@ owns, even one shared with it. `READ_SUBACCOUNT_POLICIES`
 `READ_API_POLICIES` (`Policies.ListAPIPolicies`, `GetAPIPolicy` and
 `SubscribeAPIPolicies`) open the policy reads. The other account permissions
 (`READ_SUBACCOUNT_PERMISSIONS`, `READ_PROFILE`, `READ_ACCOUNT_DIRECTORY`,
-`READ_CHECKPOINTS` and `READ_REWARDS`) open calls this SDK does not wrap.
+`READ_CHECKPOINTS`, `READ_REWARDS`, and `READ_LENDING` and
+`MANAGE_LENDING_SETTINGS` for the lending settings) open calls this SDK does
+not wrap. `ENABLE_MARGIN` switches margin on from a signed-in session with a
+fresh step-up only: no API key can use it, whatever its policy lists.
 `READ_DAILY_CLAIMS` and `CLAIM_DAILY_REWARD` open `DailyClaims` (see
 [Daily rewards](#daily-rewards)). Each grants only its own
 calls. A key without the permission is refused with `permission_denied` and
@@ -1448,11 +1451,13 @@ creates and previews (a batch create sends it, and the API rejects that
 item with the same code), and refused with a code and a
 violation on `order.attached_risk.trailing_stop.limit_price_ticks`: set on a
 buy parent, whose trailing stop sells with a market child,
-`ERROR_CODE_BAD_PRICE` (`sell_unset`), missing or zero on a sell
-parent `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT` (`buy_required`), below
+`ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY` (`sell_unset`), missing or zero on
+a sell parent `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT` (`buy_required`), below
 `ActivationPrice` `ERROR_CODE_BAD_PRICE` (`buy_at_least_activation`). Modify
 and batch replace don't know the parent's side, so they send a positive one as
-given. They refuse a zero or negative one before sending, with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
+given, and the API answers one on a buy parent with
+`ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY`. They refuse a zero one, which the
+wire reads as none, before sending, with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
 (`buy_required`) on `new_attached_risk.trailing_stop.limit_price_ticks`, which
 a batch replace names under the item's index
 (`items[i].new_attached_risk.trailing_stop.limit_price_ticks`): leave
@@ -2205,13 +2210,14 @@ buy requires `limitPrice`, its maximum price: the most the child pays per
 unit, which also sizes the funds set aside for it. It must be at least the
 activation price, or the price it watches when there is none, and a rise
 that fires above it still fires, with the child filling only at or below
-it. A sell refuses `limitPrice`. Before sending, a buy without `limitPrice`, or
+it. A sell refuses a nonzero `limitPrice` (0 is sent as none). Before sending, a buy without `limitPrice`, or
 with a zero one, is refused with `ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT`
 (`buy_required`), one below the activation price with `ERROR_CODE_BAD_PRICE`,
-and a sell with `limitPrice` or `orderType` `limit` with
-`ERROR_CODE_TRAILING_CHILD_NOT_MARKET`. A missing or zero maximum on a buy,
+a sell with a nonzero `limitPrice` with `ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY`, and
+a sell with `orderType` `limit` with `ERROR_CODE_TRAILING_CHILD_NOT_MARKET`. A
+missing or zero maximum on a buy,
 and a `limitPrice` on a sell (`sell_unset`), also carry a violation naming
-`trigger.strategy.trailing_stop.limit_price_ticks`.
+`trigger.trailing_stop.limit_price_ticks`.
 
 ```go
 maxPrice := models.PriceFromDecimal("65000")

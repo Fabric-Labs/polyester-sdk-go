@@ -938,14 +938,14 @@ const file_lending_v1_lending_settings_proto_rawDesc = "" +
 	"\x11OpenOrderPriority\x12\x18\n" +
 	"\x14PRIORITY_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13CANCEL_ORDERS_FIRST\x10\x01\x12\x0f\n" +
-	"\vKEEP_QUOTES\x10\x022\xe2\x06\n" +
-	"\x16LendingSettingsService\x12\xfb\x01\n" +
-	"\x12GetLendingSettings\x12%.lending.v1.GetLendingSettingsRequest\x1a&.lending.v1.GetLendingSettingsResponse\"\x95\x01\xbaG\x8b\x01\n" +
-	"\x10Lending Settings\x12\x14Get lending settings\x1aaRead the account's lending settings as saved and as in force, and its auto-lend setting per pool.\xa2\xb5\x18\x02\x01\x02\x12\xd5\x02\n" +
-	"\x15UpdateLendingSettings\x12(.lending.v1.UpdateLendingSettingsRequest\x1a).lending.v1.UpdateLendingSettingsResponse\"\xe6\x01\xbaG\xd8\x01\n" +
-	"\x10Lending Settings\x12\x17Update lending settings\x1a\xaa\x01Change the account's lending settings named by the update mask, if the expected revision is the stored one. Switching margin on needs a session login and a fresh step-up.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\x12\xe4\x01\n" +
-	"\vSetAutoLend\x12\x1e.lending.v1.SetAutoLendRequest\x1a\x1f.lending.v1.SetAutoLendResponse\"\x93\x01\xbaG\x89\x01\n" +
-	"\x10Lending Settings\x12\rSet auto-lend\x1afSet the account's auto-lend switch and floor for one pool, if the expected revision is the stored one.\xa2\xb5\x18\x02\x01\x02\x1a\v\x8a\xb5\x18\atradingB\xa8\x01\xbaGc:a\n" +
+	"\vKEEP_QUOTES\x10\x022\xda\b\n" +
+	"\x16LendingSettingsService\x12\xff\x01\n" +
+	"\x12GetLendingSettings\x12%.lending.v1.GetLendingSettingsRequest\x1a&.lending.v1.GetLendingSettingsResponse\"\x99\x01\xbaG\x8b\x01\n" +
+	"\x10Lending Settings\x12\x14Get lending settings\x1aaRead the account's lending settings as saved and as in force, and its auto-lend setting per pool.\xa2\xb5\x18\x02\x01\x02\xb0\xb5\x18\x01\x12\xd0\x03\n" +
+	"\x15UpdateLendingSettings\x12(.lending.v1.UpdateLendingSettingsRequest\x1a).lending.v1.UpdateLendingSettingsResponse\"\xe1\x02\xbaG\xd8\x01\n" +
+	"\x10Lending Settings\x12\x17Update lending settings\x1a\xaa\x01Change the account's lending settings named by the update mask, if the expected revision is the stored one. Switching margin on needs a session login and a fresh step-up.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aSETTINGS_REVISION_CONFLICT\xaa\xb5\x18\x17SETTINGS_CHANGE_PENDING\xaa\xb5\x18\x11ACCOUNT_NOT_READY\xaa\xb5\x18\x15RANKING_ASSET_UNKNOWN\xaa\xb5\x18\x10STEP_UP_REQUIRED\x12\xdd\x02\n" +
+	"\vSetAutoLend\x12\x1e.lending.v1.SetAutoLendRequest\x1a\x1f.lending.v1.SetAutoLendResponse\"\x8c\x02\xbaG\x89\x01\n" +
+	"\x10Lending Settings\x12\rSet auto-lend\x1afSet the account's auto-lend switch and floor for one pool, if the expected revision is the stored one.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x15AUTO_LEND_UNAVAILABLE\xaa\xb5\x18\x1aSETTINGS_REVISION_CONFLICT\xaa\xb5\x18\x17SETTINGS_CHANGE_PENDING\xaa\xb5\x18\x11ACCOUNT_NOT_READY\x1a\v\x8a\xb5\x18\atradingB\xa8\x01\xbaGc:a\n" +
 	"\x10Lending Settings\x12MAn account's margin and lending settings, and its auto-lend setting per pool.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (

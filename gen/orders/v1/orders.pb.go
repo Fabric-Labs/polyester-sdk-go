@@ -1099,6 +1099,14 @@ const (
 	// that leg ended instead of placing another. The other leg keeps protecting
 	// the rest. Only a trigger's failure reason.
 	ErrorCode_ERROR_CODE_LEG_CHILD_LIMIT ErrorCode = 331
+	// A trailing stop's maximum price (limit_price_ticks) was set on a trailing
+	// stop that sells. Only a trailing stop that buys takes a maximum price; one
+	// that sells takes no absolute maximum, and its slippage protection bounds
+	// its exit instead.
+	// Answered for a SELL trailing stop trigger, and for the trailing stop
+	// attached to an order that buys, whose exit sells. Nothing changed: unset
+	// the maximum price and send again.
+	ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY ErrorCode = 329
 )
 
 // Enum value maps for ErrorCode.
@@ -1328,6 +1336,7 @@ var (
 		327: "ERROR_CODE_INTEGRATOR_FEE_INVALID",
 		328: "ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED",
 		331: "ERROR_CODE_LEG_CHILD_LIMIT",
+		329: "ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                             0,
@@ -1554,6 +1563,7 @@ var (
 		"ERROR_CODE_INTEGRATOR_FEE_INVALID":                  327,
 		"ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED":    328,
 		"ERROR_CODE_LEG_CHILD_LIMIT":                         331,
+		"ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY":           329,
 	}
 )
 
@@ -4137,10 +4147,13 @@ type TrailingStopPolicy struct {
 	TriggerPriceSource TriggerPriceSource `protobuf:"varint,8,opt,name=trigger_price_source,json=triggerPriceSource,proto3,enum=orders.v1.TriggerPriceSource" json:"trigger_price_source,omitempty"`
 	// Positive maximum price of a trailing stop that buys back, in quote units
 	// scaled by 1e9: the most its exit pays per unit, at which the quote it may
-	// spend is reserved with the exit's fee. Required when the parent order
-	// sells, so the trailing stop buys; must be unset when the parent order
-	// buys. A rise that fires above it still fires, and the exit fills only at
-	// or below it. Changing it with ModifyOrder replaces the leg.
+	// spend is reserved with the exit's fee. Only for a trailing stop that buys:
+	// required when the parent order sells, so the trailing stop buys
+	// (ERROR_CODE_TRIGGER_BUY_REQUIRES_LIMIT when missing). Must be unset when
+	// the parent order buys, so the trailing stop sells: set, the order or
+	// modify is rejected with ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY. A rise
+	// that fires above it still fires, and the exit fills only at or below it.
+	// Changing it with ModifyOrder replaces the leg.
 	LimitPriceTicks int64 `protobuf:"varint,4,opt,name=limit_price_ticks,json=limitPriceTicks,proto3" json:"limit_price_ticks,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -7031,7 +7044,7 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\fPegReference\x12\x1d\n" +
 	"\x19PEG_REFERENCE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bBEST_BID\x10\x01\x12\f\n" +
-	"\bBEST_ASK\x10\x02*\xdbE\n" +
+	"\bBEST_ASK\x10\x02*\x8aF\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12\x1f\n" +
@@ -7257,7 +7270,8 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"(ERROR_CODE_INTEGRATOR_FEE_TOTAL_TOO_HIGH\x10\xc6\x02\x12&\n" +
 	"!ERROR_CODE_INTEGRATOR_FEE_INVALID\x10\xc7\x02\x124\n" +
 	"/ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED\x10\xc8\x02\x12\x1f\n" +
-	"\x1aERROR_CODE_LEG_CHILD_LIMIT\x10\xcb\x02*k\n" +
+	"\x1aERROR_CODE_LEG_CHILD_LIMIT\x10\xcb\x02\x12-\n" +
+	"(ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY\x10\xc9\x02*k\n" +
 	"\x12TriggerPriceSource\x12$\n" +
 	" TRIGGER_PRICE_SOURCE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +

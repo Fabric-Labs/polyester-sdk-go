@@ -1670,7 +1670,9 @@ type TrailingStopTrigger struct {
 	// set aside for it with the child's fee; at least the activation price, or
 	// at least the price it watches (trigger_price_source) when no activation
 	// price is set. A rise that fires above it still fires, and the child fills
-	// only at or below it. Must be unset when `side` is SELL. Fixed at create.
+	// only at or below it. Only for a trailing stop that buys: must be unset
+	// when `side` is SELL, or the trigger is rejected with
+	// ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY. Fixed at create.
 	LimitPriceTicks int64 `protobuf:"varint,7,opt,name=limit_price_ticks,json=limitPriceTicks,proto3" json:"limit_price_ticks,omitempty"`
 	// Price the trailing stop watches: its activation, its peak or trough and
 	// its fire all follow this price. Unspecified or LAST_PRICE watches the last
