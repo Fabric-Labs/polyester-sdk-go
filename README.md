@@ -837,7 +837,10 @@ owns, even one shared with it. `READ_SUBACCOUNT_POLICIES`
 `READ_API_POLICIES` (`Policies.ListAPIPolicies`, `GetAPIPolicy` and
 `SubscribeAPIPolicies`) open the policy reads. The other account permissions
 (`READ_SUBACCOUNT_PERMISSIONS`, `READ_PROFILE`, `READ_ACCOUNT_DIRECTORY`,
-`READ_CHECKPOINTS` and `READ_REWARDS`) open calls this SDK does not wrap.
+`READ_CHECKPOINTS`, `READ_REWARDS`, and `READ_LENDING` and
+`MANAGE_LENDING_SETTINGS` for the lending settings) open calls this SDK does
+not wrap. `ENABLE_MARGIN` switches margin on from a signed-in session with a
+fresh step-up only: no API key can use it, whatever its policy lists.
 `READ_DAILY_CLAIMS` and `CLAIM_DAILY_REWARD` open `DailyClaims` (see
 [Daily rewards](#daily-rewards)). Each grants only its own
 calls. A key without the permission is refused with `permission_denied` and
