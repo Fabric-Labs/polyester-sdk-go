@@ -610,7 +610,7 @@ applies decides:
    `ERROR_CODE_UPSTREAM_ERROR` and `ERROR_CODE_UNAVAILABLE`;
    `ERROR_CODE_INTERNAL_ERROR` from orders, triggers, withdraw, internal
    transfers and claims; `SERVICE_UNAVAILABLE` from withdraw, internal
-   transfers, swap, the assistant and strategies. Nothing else the answer
+   transfers, swap, the assistant, strategies and price alerts. Nothing else the answer
    carries changes that: not a rate-limit hint or `Retry-After`, field
    violations, another error detail, or the HTTP status, 401, 403 and 501
    included. The same name from any other service is not generic. Send the
@@ -624,12 +624,12 @@ applies decides:
    status, a 5xx and 504 included.
 3. Definite and retryable: a code whose own contract status is unavailable
    (HTTP 503), answered ConnectRPC `unavailable` or HTTP 503 by an orders,
-   triggers, withdraw, internal transfer, ledger or alerts call. For example
+   triggers, withdraw, internal transfer or ledger call. For example
    `FEE_SCHEDULE_UNAVAILABLE`, `POLICY_UNAVAILABLE`,
    `QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE`, `ACCOUNT_SHARD_UNAVAILABLE`,
    `CAPITAL_VIEW_UNAVAILABLE`, `CHAIN_METADATA_UNAVAILABLE`,
-   `STEP_UP_UNAVAILABLE`, `WALLET_RESOLUTION_UNAVAILABLE`, ledger
-   `UPSTREAM_ERROR` and alerts `SERVICE_UNAVAILABLE`. Retry later, after any
+   `STEP_UP_UNAVAILABLE`, `WALLET_RESOLUTION_UNAVAILABLE` and ledger
+   `UPSTREAM_ERROR`. Retry later, after any
    `RetryAfter`. `ACCOUNT_ROUTING_INVALID` is the exception: the trigger was
    not admitted, it is not retryable; contact support if it persists. Claims
    `ERROR_CODE_CONFLICT` ("Retry the request.") is retryable when answered
