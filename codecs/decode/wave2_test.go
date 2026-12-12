@@ -25,7 +25,10 @@ func TestDepositAddressFromProto(t *testing.T) {
 			{ChainId: 1, DepositAddress: "0xabc"},
 		},
 	}
-	result := decode.DepositAddressesListFromProto(msg)
+	result, err := decode.DepositAddressesListFromProto(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(result.Addresses) != 1 || result.Addresses[0].ChainID != 1 || result.Addresses[0].DepositAddress != "0xabc" {
 		t.Fatalf("addresses=%+v", result.Addresses)
 	}

@@ -34,7 +34,7 @@ func (s *FeeService) GetSpotFeeRates(ctx context.Context, account AccountScope, 
 	if err := awaitCatalogs(ctx, s.catalogs, false); err != nil {
 		return models.SpotFeeRatesList{}, err
 	}
-	return UnaryAuth(ctx, s.transport, s.client().GetSpotFeeRates, req, func(msg *feesv1.GetSpotFeeRatesResponse) models.SpotFeeRatesList {
+	return UnaryAuthDecoded(ctx, s.transport, s.client().GetSpotFeeRates, req, func(msg *feesv1.GetSpotFeeRatesResponse) (models.SpotFeeRatesList, error) {
 		return decode.SpotFeeRatesListFromProto(msg, s.catalogs)
 	})
 }

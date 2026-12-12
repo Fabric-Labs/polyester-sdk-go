@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"reflect"
 	"sync"
@@ -11,6 +12,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
+	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	ledger "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1/ledgerrdv1connect"
 	market "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
@@ -224,6 +226,15 @@ func TestReadPublicEquityBTCPricesAndOmittedControl(t *testing.T) {
 			service := NewBalancesService(factory, cats, nil, nil, nil)
 			for _, prices := range [][]int64{{60000000000001, 61000000000009}, {}} {
 				result, err := service.GetEquityHistory(context.Background(), nil, "1d", nil, nil, "account")
+				if len(prices) == 0 {
+					// Omitted prices on two points break the contract: one
+					// price per point.
+					var contractErr *sdkerrors.ResponseContractError
+					if !errors.As(err, &contractErr) {
+						t.Fatalf("omitted prices: err=%v, want ResponseContractError", err)
+					}
+					continue
+				}
 				if err != nil {
 					t.Fatal(err)
 				}

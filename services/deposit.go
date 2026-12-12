@@ -34,7 +34,7 @@ func (s *DepositService) ListAddresses(ctx context.Context, chainID uint32, acco
 	if err := s.scoped.ApplyOptionalSubaccountID(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.DepositAddressesList{}, err
 	}
-	return UnaryAuth(ctx, s.transport, s.client().ListDepositAddresses, req, decode.DepositAddressesListFromProto)
+	return UnaryAuthDecoded(ctx, s.transport, s.client().ListDepositAddresses, req, decode.DepositAddressesListFromProto)
 }
 
 // CreateAddress creates a deposit address on chainID. An API key needs
