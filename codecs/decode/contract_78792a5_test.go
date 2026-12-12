@@ -268,3 +268,29 @@ func TestOcoAndBatchCancelKeepServerTimes(t *testing.T) {
 		}
 	}
 }
+
+// A standalone trigger create keeps its admission time as the OCO create
+// does: accepted_at_ts_ns when sent, else its paired accepted_at, else 0.
+func TestTriggerCreateKeepsItsAdmissionTime(t *testing.T) {
+	const exact = uint64(1_762_560_000_123_456_789)
+	stamp := timestamppb.New(time.Unix(1_762_560_000, 987_654_321))
+	const fromStamp = uint64(1_762_560_000_987_654_321)
+
+	for _, tc := range []struct {
+		name string
+		msg  *triggersv1.CreateTriggerResponse
+		want uint64
+	}{
+		{"both", &triggersv1.CreateTriggerResponse{TriggerId: 7, AcceptedAtTsNs: exact, AcceptedAt: stamp}, exact},
+		{"accepted_at only", &triggersv1.CreateTriggerResponse{TriggerId: 7, AcceptedAt: stamp}, fromStamp},
+		{"neither", &triggersv1.CreateTriggerResponse{TriggerId: 7}, 0},
+	} {
+		got, err := TriggerMutationFromProto(tc.msg)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got.AcceptedTsNs != tc.want {
+			t.Fatalf("%s: AcceptedTsNs = %d, want %d", tc.name, got.AcceptedTsNs, tc.want)
+		}
+	}
+}
