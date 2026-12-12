@@ -1,10 +1,14 @@
 package decode_test
 
 import (
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
+	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	vipv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/vip/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -130,5 +134,89 @@ func TestVIPStatusFromProtoMetricQuality(t *testing.T) {
 	}
 	if none := decode.VIPStatusFromProto(&vipv1.GetVIPStatusResponse{}); none.SettledVolumeQuality != nil || none.AverageAopQuality != nil {
 		t.Fatalf("absent quality must stay nil: %+v", none)
+	}
+}
+
+// vipCatalog keeps the contract: VIP0 without an AOP threshold, VIP1 to
+// VIP10 with one.
+func vipCatalog() *vipv1.ListVIPTiersResponse {
+	msg := &vipv1.ListVIPTiersResponse{
+		PolicyVersion:        1,
+		EffectiveFrom:        &timestamppb.Timestamp{Seconds: 1_700_000_000},
+		RetentionThresholdBp: 8000,
+	}
+	for tier := uint32(0); tier <= 10; tier++ {
+		row := &vipv1.VIPTier{Tier: tier, VolumeThresholdUsd: fmt.Sprint(tier * 100_000), MakerFeeRatePercent: "0.02", TakerFeeRatePercent: "0.05"}
+		if tier > 0 {
+			aop := fmt.Sprintf("%d.5", tier*10_000)
+			row.AopThresholdUsd = &aop
+		}
+		msg.Tiers = append(msg.Tiers, row)
+	}
+	return msg
+}
+
+func vipStatus() *vipv1.GetVIPStatusResponse {
+	settled, average := "100", "50"
+	return &vipv1.GetVIPStatusResponse{
+		Tier: 1, VolumeTier: 1, AopTier: 1,
+		SettledVolume_30DUsd: &settled, AverageAop_30DUsd: &average,
+		PolicyVersion: 1, PolicyEffectiveFrom: &timestamppb.Timestamp{Seconds: 10},
+		NextTierThresholds: &vipv1.NextVIPTierThresholds{Tier: 2, VolumeThresholdUsd: "500000", AopThresholdUsd: "150000"},
+	}
+}
+
+// The contract's rules on the tier catalog and status that the TypeScript
+// SDK enforces too, and the AOP threshold's own pattern: each breach is a
+// *errors.ResponseContractError, never returned.
+func TestVIPCatalogAndStatusRefuseWhatTheContractForbids(t *testing.T) {
+	if _, err := decode.VIPTiersListFromProto(vipCatalog()); err != nil {
+		t.Fatalf("control catalog: %v", err)
+	}
+	if _, err := decode.VIPStatusFromProto(vipStatus()); err != nil {
+		t.Fatalf("control status: %v", err)
+	}
+	str := func(s string) *string { return &s }
+	catalog := map[string]func(*vipv1.ListVIPTiersResponse){
+		"retention 0":           func(m *vipv1.ListVIPTiersResponse) { m.RetentionThresholdBp = 0 },
+		"retention above 10000": func(m *vipv1.ListVIPTiersResponse) { m.RetentionThresholdBp = 10_001 },
+		"empty AOP":             func(m *vipv1.ListVIPTiersResponse) { m.Tiers[1].AopThresholdUsd = str("") },
+		"AOP over 40 characters": func(m *vipv1.ListVIPTiersResponse) {
+			m.Tiers[1].AopThresholdUsd = str(strings.Repeat("1", 21) + "." + strings.Repeat("1", 19))
+		},
+		"AOP of 0":          func(m *vipv1.ListVIPTiersResponse) { m.Tiers[1].AopThresholdUsd = str("0") },
+		"AOP with a sign":   func(m *vipv1.ListVIPTiersResponse) { m.Tiers[1].AopThresholdUsd = str("-5") },
+		"VIP1 without AOP":  func(m *vipv1.ListVIPTiersResponse) { m.Tiers[1].AopThresholdUsd = nil },
+		"VIP10 without AOP": func(m *vipv1.ListVIPTiersResponse) { m.Tiers[10].AopThresholdUsd = nil },
+		"blank volume":      func(m *vipv1.ListVIPTiersResponse) { m.Tiers[2].VolumeThresholdUsd = " " },
+		"blank maker rate":  func(m *vipv1.ListVIPTiersResponse) { m.Tiers[2].MakerFeeRatePercent = "" },
+		"blank taker rate":  func(m *vipv1.ListVIPTiersResponse) { m.Tiers[2].TakerFeeRatePercent = "" },
+		"no effective_from": func(m *vipv1.ListVIPTiersResponse) { m.EffectiveFrom = nil },
+	}
+	for name, edit := range catalog {
+		msg := vipCatalog()
+		edit(msg)
+		_, err := decode.VIPTiersListFromProto(msg)
+		var contractErr *sdkerrors.ResponseContractError
+		if !errors.As(err, &contractErr) || contractErr.Operation != "ListVIPTiers" {
+			t.Errorf("%s: err=%v, want ResponseContractError", name, err)
+		}
+	}
+	status := map[string]func(*vipv1.GetVIPStatusResponse){
+		"no policy_effective_from": func(m *vipv1.GetVIPStatusResponse) { m.PolicyEffectiveFrom = nil },
+		"blank settled volume":     func(m *vipv1.GetVIPStatusResponse) { m.SettledVolume_30DUsd = str(" ") },
+		"blank average AOP":        func(m *vipv1.GetVIPStatusResponse) { m.AverageAop_30DUsd = str("") },
+		"next tier 0":              func(m *vipv1.GetVIPStatusResponse) { m.NextTierThresholds.Tier = 0 },
+		"next tier blank volume":   func(m *vipv1.GetVIPStatusResponse) { m.NextTierThresholds.VolumeThresholdUsd = "" },
+		"next tier blank AOP":      func(m *vipv1.GetVIPStatusResponse) { m.NextTierThresholds.AopThresholdUsd = " " },
+	}
+	for name, edit := range status {
+		msg := vipStatus()
+		edit(msg)
+		_, err := decode.VIPStatusFromProto(msg)
+		var contractErr *sdkerrors.ResponseContractError
+		if !errors.As(err, &contractErr) || contractErr.Operation != "GetVIPStatus" {
+			t.Errorf("%s: err=%v, want ResponseContractError", name, err)
+		}
 	}
 }
