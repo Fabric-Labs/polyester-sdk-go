@@ -2,11 +2,13 @@ package decode_test
 
 import (
 	"encoding/json"
+	"errors"
 	"google.golang.org/protobuf/encoding/protojson"
 	"strings"
 	"testing"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
+	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	feesv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/fees/v1"
 )
 
@@ -73,5 +75,32 @@ func TestSpotFeeRateReserveBreakdownAndDefaults(t *testing.T) {
 	emptyRaw, _ := json.Marshal(decode.SpotFeeRateFromProto(&feesv1.SpotFeeRate{}, nil))
 	if strings.Contains(string(emptyRaw), "breakdown") || strings.Contains(string(emptyRaw), "next_change_at") {
 		t.Fatalf("optional fields invented: %s", emptyRaw)
+	}
+}
+
+// Every rate is required (min_len 1 in the contract): a row without one is
+// refused, never read as "".
+func TestSpotFeeRatesRefuseARowWithoutARate(t *testing.T) {
+	for _, missing := range []string{"maker", "taker", "reserve", "post_only_reserve"} {
+		row := &feesv1.SpotFeeRate{
+			SymbolId: 7, MakerFeeRatePercent: "0.01", TakerFeeRatePercent: "0.04",
+			ReserveFeeRatePercent: "0.1", PostOnlyReserveFeeRatePercent: "0.08",
+		}
+		switch missing {
+		case "maker":
+			row.MakerFeeRatePercent = ""
+		case "taker":
+			row.TakerFeeRatePercent = ""
+		case "reserve":
+			row.ReserveFeeRatePercent = ""
+		case "post_only_reserve":
+			row.PostOnlyReserveFeeRatePercent = ""
+		}
+		_, err := decode.SpotFeeRatesListFromProto(&feesv1.GetSpotFeeRatesResponse{FeeRates: []*feesv1.SpotFeeRate{row}}, nil)
+		var contractErr *sdkerrors.ResponseContractError
+		if !errors.As(err, &contractErr) || contractErr.Operation != "GetSpotFeeRates" ||
+			!strings.Contains(contractErr.Msg, missing+"_fee_rate_percent") {
+			t.Fatalf("%s: err=%v", missing, err)
+		}
 	}
 }

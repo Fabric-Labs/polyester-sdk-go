@@ -152,6 +152,40 @@ func TestBalanceHistoryRefusesMisalignedSeries(t *testing.T) {
 	}
 }
 
+// As a balance history refuses a series without one balance per point, an
+// equity history refuses an equity or BTC price series without one value per
+// point; both refuse a window that ends before it starts.
+func TestEquityHistoryRefusesMalformedAnswers(t *testing.T) {
+	answer := func(edit func(*ledgerrdv1.GetEquityHistorySeriesResponse)) *ledgerrdv1.GetEquityHistorySeriesResponse {
+		msg := &ledgerrdv1.GetEquityHistorySeriesResponse{
+			StartTsSec: 100, EndTsSec: 200, Points: 2,
+			Series:     []*ledgerrdv1.EquitySeries{{EquityQ: []int64{1, 2}}},
+			BtcPricesQ: []int64{10, 20},
+		}
+		edit(msg)
+		return msg
+	}
+	for name, msg := range map[string]*ledgerrdv1.GetEquityHistorySeriesResponse{
+		"short equity series": answer(func(m *ledgerrdv1.GetEquityHistorySeriesResponse) { m.Series[0].EquityQ = []int64{1} }),
+		"short btc prices":    answer(func(m *ledgerrdv1.GetEquityHistorySeriesResponse) { m.BtcPricesQ = []int64{10} }),
+		"start after end":     answer(func(m *ledgerrdv1.GetEquityHistorySeriesResponse) { m.StartTsSec = 300 }),
+	} {
+		_, err := decode.EquityHistoryFromProto(msg)
+		var contractErr *sdkerrors.ResponseContractError
+		if !errors.As(err, &contractErr) || contractErr.Operation != "GetEquityHistorySeries" {
+			t.Fatalf("%s: err=%v, want ResponseContractError", name, err)
+		}
+	}
+	if _, err := decode.EquityHistoryFromProto(answer(func(*ledgerrdv1.GetEquityHistorySeriesResponse) {})); err != nil {
+		t.Fatalf("aligned history: %v", err)
+	}
+	_, err := decode.BalanceHistoryFromProto(&ledgerrdv1.GetBalanceHistoryResponse{StartTsSec: 300, EndTsSec: 200})
+	var contractErr *sdkerrors.ResponseContractError
+	if !errors.As(err, &contractErr) || contractErr.Operation != "GetBalanceHistory" {
+		t.Fatalf("balance window: err=%v, want ResponseContractError", err)
+	}
+}
+
 func TestEquityHistoryFromProto(t *testing.T) {
 	msg := &ledgerrdv1.GetEquityHistorySeriesResponse{
 		Range:      ledgerrdv1.BalanceRange_DAY_30,
