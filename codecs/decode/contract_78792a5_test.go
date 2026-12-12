@@ -294,3 +294,51 @@ func TestTriggerCreateKeepsItsAdmissionTime(t *testing.T) {
 		}
 	}
 }
+
+// A cancel, pause, resume or modify keeps the server's time to the
+// nanosecond, as a batch cancel and an OCO cancel do: ts_ns when sent, else
+// its paired ts, else 0. A create keeps its admission time and no ts.
+func TestTriggerMutationsKeepTheirServerTime(t *testing.T) {
+	const exact = uint64(1_762_560_000_123_456_789)
+	stamp := timestamppb.New(time.Unix(1_762_560_000, 987_654_321))
+	const fromStamp = uint64(1_762_560_000_987_654_321)
+	canceled := triggersv1.TriggerStatus_STATUS_CANCELED
+	decoders := map[string]func(tsNs uint64, ts *timestamppb.Timestamp) (models.TriggerMutationResult, error){
+		"cancel": func(tsNs uint64, ts *timestamppb.Timestamp) (models.TriggerMutationResult, error) {
+			return TriggerMutationFromCancel(&triggersv1.CancelTriggerResponse{TriggerId: 7, Status: canceled, TsNs: tsNs, Ts: ts})
+		},
+		"pause": func(tsNs uint64, ts *timestamppb.Timestamp) (models.TriggerMutationResult, error) {
+			return TriggerMutationFromPause(&triggersv1.PauseTriggerResponse{TriggerId: 7, Status: canceled, TsNs: tsNs, Ts: ts})
+		},
+		"resume": func(tsNs uint64, ts *timestamppb.Timestamp) (models.TriggerMutationResult, error) {
+			return TriggerMutationFromResume(&triggersv1.ResumeTriggerResponse{TriggerId: 7, Status: canceled, TsNs: tsNs, Ts: ts})
+		},
+		"modify": func(tsNs uint64, ts *timestamppb.Timestamp) (models.TriggerMutationResult, error) {
+			return TriggerMutationFromModify(&triggersv1.ModifyTriggerResponse{TriggerId: 7, Status: canceled, TsNs: tsNs, Ts: ts})
+		},
+	}
+	for name, decode := range decoders {
+		for _, tc := range []struct {
+			shape string
+			tsNs  uint64
+			ts    *timestamppb.Timestamp
+			want  uint64
+		}{
+			{"both", exact, stamp, exact},
+			{"ts only", 0, stamp, fromStamp},
+			{"neither", 0, nil, 0},
+		} {
+			got, err := decode(tc.tsNs, tc.ts)
+			if err != nil {
+				t.Fatalf("%s %s: %v", name, tc.shape, err)
+			}
+			if got.TsNs != tc.want || got.AcceptedTsNs != 0 {
+				t.Fatalf("%s %s: TsNs=%d AcceptedTsNs=%d, want %d and 0", name, tc.shape, got.TsNs, got.AcceptedTsNs, tc.want)
+			}
+		}
+	}
+	created, err := TriggerMutationFromProto(&triggersv1.CreateTriggerResponse{TriggerId: 7, AcceptedAtTsNs: exact, AcceptedAt: stamp})
+	if err != nil || created.AcceptedTsNs != exact || created.TsNs != 0 {
+		t.Fatalf("create: %+v %v", created, err)
+	}
+}
