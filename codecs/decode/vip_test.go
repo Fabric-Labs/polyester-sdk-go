@@ -35,7 +35,10 @@ func TestVIPTiersPreserveOptionalAopAndTimestamps(t *testing.T) {
 			},
 		},
 	}
-	result := decode.VIPTiersListFromProto(msg)
+	result, err := decode.VIPTiersListFromProto(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if result.PolicyVersion != 7 || result.RetentionThresholdBp != 9500 {
 		t.Fatalf("catalog=%+v", result)
 	}
@@ -65,7 +68,10 @@ func TestVIPStatusOmitsUnsetQualificationFields(t *testing.T) {
 		PolicyVersion:       1,
 		PolicyEffectiveFrom: &timestamppb.Timestamp{Seconds: 1_700_000_100},
 	}
-	status := decode.VIPStatusFromProto(msg)
+	status, err := decode.VIPStatusFromProto(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if status.Tier != 0 {
 		t.Fatalf("tier=%d", status.Tier)
 	}
@@ -104,7 +110,10 @@ func TestVIPStatusSurfacesNextTierAndMetrics(t *testing.T) {
 			AopThresholdUsd:    "150000",
 		},
 	}
-	status := decode.VIPStatusFromProto(msg)
+	status, err := decode.VIPStatusFromProto(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if status.SettledVolume30DUsd == nil || *status.SettledVolume30DUsd != "250000.12" {
 		t.Fatalf("settled=%v", status.SettledVolume30DUsd)
 	}
@@ -118,21 +127,26 @@ func TestVIPStatusSurfacesNextTierAndMetrics(t *testing.T) {
 }
 
 func TestVIPStatusFromProtoMetricQuality(t *testing.T) {
-	status := decode.VIPStatusFromProto(&vipv1.GetVIPStatusResponse{
-		Tier: 2,
+	policyFrom := &timestamppb.Timestamp{Seconds: 10}
+	status, err := decode.VIPStatusFromProto(&vipv1.GetVIPStatusResponse{
+		Tier:                2,
+		PolicyEffectiveFrom: policyFrom,
 		SettledVolumeQuality: &vipv1.VIPMetricQuality{
 			Status:          vipv1.VIPMetricStatus_PRICE_UNAVAILABLE,
 			IncompleteHours: 3,
 		},
 		AverageAopQuality: &vipv1.VIPMetricQuality{Status: vipv1.VIPMetricStatus_COMPLETE},
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if q := status.SettledVolumeQuality; q == nil || q.Status != "price_unavailable" || q.IncompleteHours != 3 {
 		t.Fatalf("settled volume quality %+v", q)
 	}
 	if q := status.AverageAopQuality; q == nil || q.Status != "complete" || q.IncompleteHours != 0 {
 		t.Fatalf("average AOP quality %+v", q)
 	}
-	if none := decode.VIPStatusFromProto(&vipv1.GetVIPStatusResponse{}); none.SettledVolumeQuality != nil || none.AverageAopQuality != nil {
+	if none, err := decode.VIPStatusFromProto(&vipv1.GetVIPStatusResponse{PolicyEffectiveFrom: policyFrom}); err != nil || none.SettledVolumeQuality != nil || none.AverageAopQuality != nil {
 		t.Fatalf("absent quality must stay nil: %+v", none)
 	}
 }
