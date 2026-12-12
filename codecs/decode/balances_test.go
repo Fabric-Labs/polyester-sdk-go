@@ -200,8 +200,12 @@ func TestEquityHistoryFromProto(t *testing.T) {
 			},
 			EquityQ: []int64{999},
 		}},
+		BtcPricesQ: []int64{1},
 	}
-	result := decode.EquityHistoryFromProto(msg)
+	result, err := decode.EquityHistoryFromProto(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if result.Range != "30d" || result.QuoteAsset != "USD" {
 		t.Fatalf("result=%+v", result)
 	}
@@ -233,8 +237,12 @@ func TestEquityHistoryFromProtoPortfolioAccount(t *testing.T) {
 				EquityQ: []int64{10, 20},
 			},
 		},
+		BtcPricesQ: []int64{1, 2},
 	}
-	result := decode.EquityHistoryFromProto(msg)
+	result, err := decode.EquityHistoryFromProto(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(result.Series) != 2 {
 		t.Fatalf("series=%+v", result.Series)
 	}

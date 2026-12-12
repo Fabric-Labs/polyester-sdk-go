@@ -91,7 +91,7 @@ func (s *BalancesService) GetEquityHistory(ctx context.Context, account AccountS
 	} else if parsed != nil {
 		req.SubaccountId = parsed
 	}
-	return UnaryAuth(ctx, s.transport, s.client().GetEquityHistorySeries, req, decode.EquityHistoryFromProto)
+	return UnaryAuthDecoded(ctx, s.transport, s.client().GetEquityHistorySeries, req, decode.EquityHistoryFromProto)
 }
 
 func accountCodesProto(codes []uint32) []ledgerv1.AccountCode {

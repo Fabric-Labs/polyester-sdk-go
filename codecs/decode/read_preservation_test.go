@@ -55,7 +55,9 @@ func TestReadTransferOpaqueToken(t *testing.T) {
 
 func TestReadEquityBTCPrices(t *testing.T) {
 	for _, jsonWire := range []bool{false, true} {
-		for _, prices := range [][]int64{{60000000000001, 61000000000009}, {}} {
+		// One price per point; a history without them is refused
+		// (TestEquityHistoryRefusesMalformedAnswers).
+		for _, prices := range [][]int64{{60000000000001, 61000000000009}} {
 			raw := &ledger.GetEquityHistorySeriesResponse{StartTsSec: 100, EndTsSec: 400, Bucket: "5m", Points: 2, Series: []*ledger.EquitySeries{{EquityQ: []int64{12345, -6789}}}, BtcPricesQ: prices}
 			msg := &ledger.GetEquityHistorySeriesResponse{}
 			if jsonWire {
@@ -75,7 +77,10 @@ func TestReadEquityBTCPrices(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			result := decode.EquityHistoryFromProto(msg)
+			result, err := decode.EquityHistoryFromProto(msg)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if result.Points != 2 || result.StartTsSec != 100 || result.EndTsSec != 400 || len(result.Series) != 1 || !reflect.DeepEqual(result.Series[0].EquityQ, []int64{12345, -6789}) {
 				t.Fatal(result)
 			}

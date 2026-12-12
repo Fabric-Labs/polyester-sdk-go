@@ -16,14 +16,19 @@ func TestSpotFeeRatesDecodeRows(t *testing.T) {
 	msg := &feesv1.GetSpotFeeRatesResponse{
 		FeeRates: []*feesv1.SpotFeeRate{
 			{
-				SymbolId:            7,
-				MakerFeeRatePercent: "0.01",
-				TakerFeeRatePercent: "0.04",
-				VipTier:             2,
+				SymbolId:                      7,
+				MakerFeeRatePercent:           "0.01",
+				TakerFeeRatePercent:           "0.04",
+				ReserveFeeRatePercent:         "0.1",
+				PostOnlyReserveFeeRatePercent: "0.08",
+				VipTier:                       2,
 			},
 		},
 	}
-	result := decode.SpotFeeRatesListFromProto(msg, nil)
+	result, err := decode.SpotFeeRatesListFromProto(msg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(result.FeeRates) != 1 {
 		t.Fatalf("rows=%d", len(result.FeeRates))
 	}
@@ -38,10 +43,13 @@ func TestSpotFeeRatesDecodeRows(t *testing.T) {
 
 func TestSpotFeeRateReserveBreakdownAndDefaults(t *testing.T) {
 	var msg feesv1.SpotFeeRate
-	if err := protojson.Unmarshal([]byte(`{"symbolId":7,"reserveFeeRatePercent":"0.09","postOnlyReserveFeeRatePercent":"0.08","nextChangeAt":"2026-11-06T00:00:00Z","breakdown":{"tierMakerFeeRatePercent":"-0.08","tierTakerFeeRatePercent":"0.135","marketMultiplier":{"makerMultiplierPercent":"90","takerMultiplierPercent":"20","effectiveFrom":"2026-11-01T00:00:00Z"},"referralDiscount":{"makerDiscountPercent":"5","takerDiscountPercent":"10","effectiveFrom":"2026-11-01T00:00:00Z"}}}`), &msg); err != nil {
+	if err := protojson.Unmarshal([]byte(`{"symbolId":7,"makerFeeRatePercent":"0.01","takerFeeRatePercent":"0.04","reserveFeeRatePercent":"0.09","postOnlyReserveFeeRatePercent":"0.08","nextChangeAt":"2026-11-06T00:00:00Z","breakdown":{"tierMakerFeeRatePercent":"-0.08","tierTakerFeeRatePercent":"0.135","marketMultiplier":{"makerMultiplierPercent":"90","takerMultiplierPercent":"20","effectiveFrom":"2026-11-01T00:00:00Z"},"referralDiscount":{"makerDiscountPercent":"5","takerDiscountPercent":"10","effectiveFrom":"2026-11-01T00:00:00Z"}}}`), &msg); err != nil {
 		t.Fatal(err)
 	}
-	row := decode.SpotFeeRateFromProto(&msg, nil)
+	row, err := decode.SpotFeeRateFromProto(&msg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	raw, err := json.Marshal(row)
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +80,15 @@ func TestSpotFeeRateReserveBreakdownAndDefaults(t *testing.T) {
 	if referral["taker_discount_percent"] != "10" {
 		t.Fatalf("referral=%v", referral)
 	}
-	emptyRaw, _ := json.Marshal(decode.SpotFeeRateFromProto(&feesv1.SpotFeeRate{}, nil))
+	// Every rate is required; breakdown and next_change_at absent stay absent.
+	empty, err := decode.SpotFeeRateFromProto(&feesv1.SpotFeeRate{
+		MakerFeeRatePercent: "0.01", TakerFeeRatePercent: "0.04",
+		ReserveFeeRatePercent: "0.1", PostOnlyReserveFeeRatePercent: "0.08",
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	emptyRaw, _ := json.Marshal(empty)
 	if strings.Contains(string(emptyRaw), "breakdown") || strings.Contains(string(emptyRaw), "next_change_at") {
 		t.Fatalf("optional fields invented: %s", emptyRaw)
 	}

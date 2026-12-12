@@ -53,6 +53,9 @@ func BalancesListFromProto(msg *ledgerrdv1.GetBalancesResponse) models.BalancesL
 // points returns a *errors.ResponseContractError: a server on the previous
 // contract sends none.
 func BalanceHistoryFromProto(msg *ledgerrdv1.GetBalanceHistoryResponse) (models.BalanceHistory, error) {
+	if err := historyWindow("GetBalanceHistory", msg.GetStartTsSec(), msg.GetEndTsSec()); err != nil {
+		return models.BalanceHistory{}, err
+	}
 	series := make([]models.BalanceHistorySeries, 0, len(msg.GetSeries()))
 	points := int(msg.GetPoints())
 	for _, s := range msg.GetSeries() {
@@ -73,12 +76,43 @@ func BalanceHistoryFromProto(msg *ledgerrdv1.GetBalanceHistoryResponse) (models.
 	return models.BalanceHistory{Range: balanceRangeLabels[msg.GetRange()], Bucket: msg.GetBucket(), StartTsSec: int64(msg.GetStartTsSec()), EndTsSec: int64(msg.GetEndTsSec()), Points: points, Series: series}, nil
 }
 
-func EquityHistoryFromProto(msg *ledgerrdv1.GetEquityHistorySeriesResponse) models.EquityHistory {
+// historyWindow refuses a history whose first point comes after its last.
+func historyWindow(operation string, start, end uint32) error {
+	if start > end {
+		return &sdkerrors.ResponseContractError{
+			Operation: operation,
+			Msg:       fmt.Sprintf("start_ts_sec %d is after end_ts_sec %d", start, end),
+		}
+	}
+	return nil
+}
+
+// EquityHistoryFromProto decodes equity chart series. An equity series or
+// BTC price series without one value per point, or a window that ends
+// before it starts, returns a *errors.ResponseContractError, as a balance
+// history's misaligned series does.
+func EquityHistoryFromProto(msg *ledgerrdv1.GetEquityHistorySeriesResponse) (models.EquityHistory, error) {
+	if err := historyWindow("GetEquityHistorySeries", msg.GetStartTsSec(), msg.GetEndTsSec()); err != nil {
+		return models.EquityHistory{}, err
+	}
+	points := int(msg.GetPoints())
 	series := make([]models.EquityHistorySeries, 0, len(msg.GetSeries()))
-	for _, s := range msg.GetSeries() {
+	for i, s := range msg.GetSeries() {
+		if len(s.GetEquityQ()) != points {
+			return models.EquityHistory{}, &sdkerrors.ResponseContractError{
+				Operation: "GetEquityHistorySeries",
+				Msg:       fmt.Sprintf("series %d has %d values, expected %d points", i, len(s.GetEquityQ()), points),
+			}
+		}
 		series = append(series, equityHistorySeriesFromProto(s))
 	}
-	return models.EquityHistory{Range: balanceRangeLabels[msg.GetRange()], Bucket: msg.GetBucket(), StartTsSec: int64(msg.GetStartTsSec()), EndTsSec: int64(msg.GetEndTsSec()), QuoteAsset: msg.GetQuoteAsset(), Points: int(msg.GetPoints()), Series: series, BTCPricesQ: append([]int64{}, msg.GetBtcPricesQ()...)}
+	if len(msg.GetBtcPricesQ()) != points {
+		return models.EquityHistory{}, &sdkerrors.ResponseContractError{
+			Operation: "GetEquityHistorySeries",
+			Msg:       fmt.Sprintf("btc_prices_q has %d values, expected %d points", len(msg.GetBtcPricesQ()), points),
+		}
+	}
+	return models.EquityHistory{Range: balanceRangeLabels[msg.GetRange()], Bucket: msg.GetBucket(), StartTsSec: int64(msg.GetStartTsSec()), EndTsSec: int64(msg.GetEndTsSec()), QuoteAsset: msg.GetQuoteAsset(), Points: int(msg.GetPoints()), Series: series, BTCPricesQ: append([]int64{}, msg.GetBtcPricesQ()...)}, nil
 }
 
 func equityHistorySeriesFromProto(s *ledgerrdv1.EquitySeries) models.EquityHistorySeries {
