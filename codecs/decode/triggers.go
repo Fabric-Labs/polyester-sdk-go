@@ -125,13 +125,16 @@ func TriggerTypeLabel(triggerType triggersv1.TriggerType) string {
 	return strings.ToLower(triggerType.String())
 }
 
-func triggerMutationResult(operation string, triggerID uint64, status triggersv1.TriggerStatus) (models.TriggerMutationResult, error) {
+// triggerMutationResult decodes a cancel, pause, resume or modify: its time
+// is ts_ns, else its paired ts (pairedTsNs).
+func triggerMutationResult(operation string, triggerID uint64, status triggersv1.TriggerStatus, tsNs uint64, ts *timestamppb.Timestamp) (models.TriggerMutationResult, error) {
 	if err := requireID(operation, "trigger_id", triggerID); err != nil {
 		return models.TriggerMutationResult{}, err
 	}
 	return models.TriggerMutationResult{
 		TriggerID: codecs.FormatUint64ID(triggerID),
 		Status:    TriggerStatusLabel(status),
+		TsNs:      pairedTsNs(tsNs, ts),
 	}, nil
 }
 
@@ -578,25 +581,25 @@ func TriggerMutationFromProto(msg *triggersv1.CreateTriggerResponse) (models.Tri
 // TriggerMutationFromCancel decodes cancel trigger response. A reply without
 // a trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromCancel(msg *triggersv1.CancelTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("CancelTrigger", msg.GetTriggerId(), msg.GetStatus())
+	return triggerMutationResult("CancelTrigger", msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
 }
 
 // TriggerMutationFromPause decodes pause trigger response. A reply without a
 // trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromPause(msg *triggersv1.PauseTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("PauseTrigger", msg.GetTriggerId(), msg.GetStatus())
+	return triggerMutationResult("PauseTrigger", msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
 }
 
 // TriggerMutationFromResume decodes resume trigger response. A reply without
 // a trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromResume(msg *triggersv1.ResumeTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("ResumeTrigger", msg.GetTriggerId(), msg.GetStatus())
+	return triggerMutationResult("ResumeTrigger", msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
 }
 
 // TriggerMutationFromModify decodes modify trigger response. A reply without
 // a trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromModify(msg *triggersv1.ModifyTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("ModifyTrigger", msg.GetTriggerId(), msg.GetStatus())
+	return triggerMutationResult("ModifyTrigger", msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
 }
 
 // CreateOcoFromProto decodes an OCO create response. A reply without the OCO

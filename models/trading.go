@@ -1394,11 +1394,15 @@ type TriggersList struct {
 // TriggerMutationResult is a trigger mutation outcome. AcceptedTsNs is when a
 // create's admission completed, in nanoseconds since the Unix epoch, as
 // CreateOcoResult.AcceptedTsNs is; 0 when the server sent no time, and for a
-// cancel, pause, resume or modify.
+// cancel, pause, resume or modify. TsNs is the server time of a cancel,
+// pause, resume or modify, in nanoseconds since the Unix epoch, as
+// CancelAllTriggersResult.TsNs is; 0 when the server sent no time, and for a
+// create.
 type TriggerMutationResult struct {
 	TriggerID    string `json:"trigger_id,omitempty"`
 	Status       string `json:"status,omitempty"`
 	AcceptedTsNs uint64 `json:"accepted_ts_ns,omitempty"`
+	TsNs         uint64 `json:"ts_ns,omitempty"`
 }
 
 // CreateOcoResult is the admission of an OCO. OrderListID is the OCO's ID,
