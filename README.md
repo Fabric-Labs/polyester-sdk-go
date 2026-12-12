@@ -2258,6 +2258,10 @@ Stop-loss, take-profit and trailing-stop creates take `triggerPriceSource`:
 trigger with `index_price_unavailable`. It is fixed at create and reads back
 as `Details.TriggerPriceSource`.
 
+A create's result carries `AcceptedTsNs`, when admission completed, in
+nanoseconds since the Unix epoch, as `CreateOcoResult.AcceptedTsNs` does (0
+when the server sent no time; always 0 for a cancel, pause, resume or modify).
+
 List/get projections use the wire side (attached trailing stops may be buy
 or sell, opposite the parent); a buy's maximum price reads back as
 `Trigger.LimitPrice`. Attached triggers expose `ParentOrderID` when present.
