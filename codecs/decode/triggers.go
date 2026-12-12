@@ -569,8 +569,9 @@ func TriggerMutationFromProto(msg *triggersv1.CreateTriggerResponse) (models.Tri
 		return models.TriggerMutationResult{}, err
 	}
 	return models.TriggerMutationResult{
-		TriggerID: codecs.FormatUint64ID(msg.GetTriggerId()),
-		Status:    "accepted",
+		TriggerID:    codecs.FormatUint64ID(msg.GetTriggerId()),
+		Status:       "accepted",
+		AcceptedTsNs: pairedTsNs(msg.GetAcceptedAtTsNs(), msg.GetAcceptedAt()),
 	}, nil
 }
 

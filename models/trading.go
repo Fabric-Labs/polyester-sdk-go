@@ -1391,10 +1391,14 @@ type TriggersList struct {
 	NextPageToken string    `json:"next_page_token,omitempty"`
 }
 
-// TriggerMutationResult is a trigger mutation outcome.
+// TriggerMutationResult is a trigger mutation outcome. AcceptedTsNs is when a
+// create's admission completed, in nanoseconds since the Unix epoch, as
+// CreateOcoResult.AcceptedTsNs is; 0 when the server sent no time, and for a
+// cancel, pause, resume or modify.
 type TriggerMutationResult struct {
-	TriggerID string `json:"trigger_id,omitempty"`
-	Status    string `json:"status,omitempty"`
+	TriggerID    string `json:"trigger_id,omitempty"`
+	Status       string `json:"status,omitempty"`
+	AcceptedTsNs uint64 `json:"accepted_ts_ns,omitempty"`
 }
 
 // CreateOcoResult is the admission of an OCO. OrderListID is the OCO's ID,
