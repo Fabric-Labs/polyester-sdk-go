@@ -1447,6 +1447,10 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) applyLive(items []TPublica
 // waits, returns, in this order: ctx's error when ctx ended, ErrClientClosed
 // when the client closed, the failure that stopped the stream, and nil
 // after a Close of the stream.
+//
+// It runs on the caller's goroutine, and so do the callbacks it calls
+// (FetchSnapshot, ApplySnapshot, OnSnapshotRefresh, OnError), all before it
+// returns: Close does not wait for a RefreshSnapshot you call yourself.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) RefreshSnapshot(ctx context.Context) error {
 	return s.refreshUntilApplied(ctx, ctx)
 }
