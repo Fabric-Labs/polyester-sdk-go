@@ -45,3 +45,16 @@ func TestCellBookFullIsNamedBeforeTheGeneratedProtosNameIt(t *testing.T) {
 		t.Fatalf("trigger failure reason = %q", order.FailureReason)
 	}
 }
+
+// A fire refused because the book was full reads cell_book_full too.
+func TestAFireRefusedForAFullBookReadsCellBookFull(t *testing.T) {
+	reason := triggersv1.TriggerFailureReason(322)
+	event := TriggerEventMessageFromProto(&triggersv1.TriggerEvent{
+		TriggerId:         5,
+		EventType:         triggersv1.TriggerEventType_EVENT_FIRE_REFUSED,
+		FireRefusalReason: &reason,
+	})
+	if event.FireRefusalReason != "cell_book_full" {
+		t.Fatalf("fire refusal reason = %q", event.FireRefusalReason)
+	}
+}

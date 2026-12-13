@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/unpublished"
 )
 
 const prefix = "ERROR_CODE_"
@@ -17,18 +18,19 @@ const prefix = "ERROR_CODE_"
 const CellBookFull = "ERROR_CODE_CELL_BOOK_FULL"
 
 // Unpublished are the ErrorCode values the contract defines that this SDK's
-// generated orders/v1 does not name yet, by name. The next generation from
-// the published protos names them; until then this table reads them.
-var Unpublished = map[string]int32{CellBookFull: 338}
+// generated orders/v1 does not name yet (unpublished.OrderCodes), by name.
+// The next generation from the published protos names them; until then this
+// table reads them.
+var Unpublished = func() map[string]int32 {
+	values := make(map[string]int32, len(unpublished.OrderCodes))
+	for number, name := range unpublished.OrderCodes {
+		values[name] = number
+	}
+	return values
+}()
 
 // unpublishedNames is Unpublished by number.
-var unpublishedNames = func() map[int32]string {
-	names := make(map[int32]string, len(Unpublished))
-	for name, number := range Unpublished {
-		names[number] = name
-	}
-	return names
-}()
+var unpublishedNames = unpublished.OrderCodes
 
 // Known reports whether this SDK names code: the generated enum or
 // Unpublished does.
