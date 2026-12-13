@@ -42,7 +42,7 @@ Requires a recent Go toolchain (see `go.mod`).
 | Daily rewards (status + claim) | Yes |
 | Product changelog (posts + changes) | Yes |
 | Server build version | Yes |
-| Price alerts (devnet) | Yes |
+| Price alerts | Yes |
 | Balances and equity history | Yes |
 | Orders (create, cancel, modify, batch, cancel-all) | Yes |
 | User trades | Yes |
