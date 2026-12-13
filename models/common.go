@@ -61,7 +61,8 @@ type CreateOrderRequest struct {
 	// ClientOrderID is optional. Set a stable non-empty value so you can
 	// reconcile after an ambiguous failure. Look up that id before creating
 	// again; a second create with the same id is always a conflict if the
-	// first attempt admitted.
+	// first attempt admitted. It is sent exactly as given, never trimmed:
+	// empty sends none, and a whitespace-only one is refused before sending.
 	ClientOrderID *string `json:"client_order_id,omitempty"`
 	PostOnly      bool    `json:"post_only,omitempty"`
 	// ExpiresAt is required RFC3339 UTC when TIF is "gtd"; rejected otherwise.
@@ -118,10 +119,12 @@ type OrderPeg struct {
 
 // BatchReplaceItem is one item in orders.batch_replace.
 type BatchReplaceItem struct {
-	Key              OrderKey    `json:"key"`
-	NewPrice         *PriceInput `json:"new_price,omitempty"`
-	NewQty           *QtyInput   `json:"new_qty,omitempty"`
-	NewClientOrderID *string     `json:"new_client_order_id,omitempty"`
+	Key      OrderKey    `json:"key"`
+	NewPrice *PriceInput `json:"new_price,omitempty"`
+	NewQty   *QtyInput   `json:"new_qty,omitempty"`
+	// NewClientOrderID is sent exactly as given, never trimmed: nil or empty
+	// keeps the order's, and a whitespace-only one is refused before sending.
+	NewClientOrderID *string `json:"new_client_order_id,omitempty"`
 	// NewAttachedRisk replaces the order's attached risk policy. A positive
 	// trailing stop LimitPrice is sent as given, since the item does not
 	// name the parent's side. A zero or negative one is refused before

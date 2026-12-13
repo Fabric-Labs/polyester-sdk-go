@@ -500,9 +500,12 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 	clientOrderID, err := optionalNewClientOrderID(req.ClientOrderID, "client_order_id", "order.client_order_id")
 	if err != nil {
 		// Its format, length and reserved prefix are the API's to answer on
-		// the item; a string that is no UTF-8 can't be put on the wire.
-		sent := strings.TrimSpace(*req.ClientOrderID)
+		// the item, so it is sent as given; a string that is no UTF-8 can't
+		// be put on the wire, and a blank one is refused everywhere.
+		sent := *req.ClientOrderID
 		switch {
+		case blankClientOrderID(sent, "client_order_id") != nil:
+			return nil, err
 		case refuse && checks.keep(err):
 			// The reserved trigger prefix: the account cell refuses it after
 			// the order check, so it answers after the order's other
