@@ -17,6 +17,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	privatewsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/privatews/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/callbackmark"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/clock"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
@@ -109,6 +110,13 @@ type orderConsumer struct {
 	// catchUp is set for a consumer that joined a running subscription: the
 	// cached view follows its OrderStreamConnected.
 	catchUp bool
+
+	// callbacksMu guards callbacks and finished. callbacks counts the
+	// SetOnError calls in flight; Done closes once the consumer has finished
+	// and none is left, so a Close never returns while one runs.
+	callbacksMu sync.Mutex
+	callbacks   int
+	finished    bool
 }
 
 type subState int
@@ -301,7 +309,7 @@ func (p *privateOrderStream) remove(s *orderStreamSub, c *orderConsumer) {
 	p.mu.Lock()
 	if _, ok := s.consumers[c]; ok {
 		delete(s.consumers, c)
-		p.finish(c, nil)
+		p.finish(c, nil, nil)
 		if len(s.consumers) == 0 {
 			p.teardown(s)
 		}
@@ -313,8 +321,10 @@ func (p *privateOrderStream) remove(s *orderStreamSub, c *orderConsumer) {
 }
 
 // finish closes a consumer's queue; the consumer must already be out of its
-// subscription's set, so nothing sends to it any more.
-func (p *privateOrderStream) finish(c *orderConsumer, err error) {
+// subscription's set, so nothing sends to it any more. callback, when not
+// nil, gets err once Err and the closed queue show it. Done closes once every
+// error callback of the consumer has returned.
+func (p *privateOrderStream) finish(c *orderConsumer, err error, callback func(error)) {
 	sub := c.sub
 	sub.mu.Lock()
 	if err != nil {
@@ -323,7 +333,16 @@ func (p *privateOrderStream) finish(c *orderConsumer, err error) {
 	sub.closed = true
 	sub.mu.Unlock()
 	close(sub.ch)
-	sub.markFinished()
+	if err != nil {
+		notify(c, callback, err)
+	}
+	c.callbacksMu.Lock()
+	c.finished = true
+	idle := c.callbacks == 0
+	c.callbacksMu.Unlock()
+	if idle {
+		sub.markFinished()
+	}
 	if c.stopCtx != nil {
 		c.stopCtx()
 	}
@@ -352,8 +371,7 @@ func (p *privateOrderStream) offer(s *orderStreamSub, c *orderConsumer, event Or
 	sub.mu.Unlock()
 	err := &sdkerrors.QueueOverflowError{Msg: "private order stream queue full; consumer too slow"}
 	delete(s.consumers, c)
-	p.finish(c, err)
-	notify(callback, err)
+	p.finish(c, err, callback)
 	if len(s.consumers) == 0 {
 		p.teardown(s)
 	}
@@ -372,7 +390,7 @@ func (p *privateOrderStream) report(s *orderStreamSub, err error) {
 		callback := c.sub.onError
 		c.sub.mu.Unlock()
 		p.offer(s, c, OrderStreamError{Err: err})
-		notify(callback, err)
+		notify(c, callback, err)
 	}
 }
 
@@ -382,11 +400,28 @@ func (p *privateOrderStream) reportAll(err error) {
 	}
 }
 
-// notify runs a SetOnError callback off the stream's goroutines.
-func notify(callback func(error), err error) {
-	if callback != nil {
-		go callErrorCallback(callback, err)
+// notify runs a SetOnError callback off the stream's goroutines, which call
+// it under the stream lock. It counts as a callback of the consumer's
+// subscription (internal/callbackmark), so a Close from inside it returns
+// without waiting, and the consumer's Done waits for it. Called before the
+// consumer finishes.
+func notify(c *orderConsumer, callback func(error), err error) {
+	if callback == nil {
+		return
 	}
+	c.callbacksMu.Lock()
+	c.callbacks++
+	c.callbacksMu.Unlock()
+	go func() {
+		callbackmark.Run(c.sub, func() { callErrorCallback(callback, err) })
+		c.callbacksMu.Lock()
+		c.callbacks--
+		last := c.finished && c.callbacks == 0
+		c.callbacksMu.Unlock()
+		if last {
+			c.sub.markFinished()
+		}
+	}()
 }
 
 func (p *privateOrderStream) snapshotSubs() []*orderStreamSub {
@@ -1130,7 +1165,7 @@ func (p *privateOrderStream) teardown(s *orderStreamSub) {
 	delete(p.subs, s.channel)
 	for c := range s.consumers {
 		delete(s.consumers, c)
-		p.finish(c, nil)
+		p.finish(c, nil, nil)
 	}
 	p.clearRetry(s)
 	p.clearAck(s)
@@ -1162,7 +1197,8 @@ func (p *privateOrderStream) terminate(s *orderStreamSub, err error) {
 	}
 	for c := range s.consumers {
 		delete(s.consumers, c)
-		p.finish(c, err)
+		// report gave err to the callbacks.
+		p.finish(c, err, nil)
 	}
 	p.teardown(s)
 }
