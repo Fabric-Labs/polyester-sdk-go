@@ -31,9 +31,8 @@ var alertIdempotencyKeyPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
 // The exchange evaluates alerts; a price that arrives late, or a feed that
 // stops updating, never fires one.
 //
-// Price alerts are available on devnet; they are not yet routed on testnet,
-// where every call fails. Alerts belong to the main account: an API key
-// scoped to the main account manages them, and a key scoped to a sub-account
+// Alerts belong to the main account: an API key scoped to the main account
+// manages them, and a key scoped to a sub-account
 // is refused with an *errors.AuthError whose Code is
 // errors.AlertCodeSubaccountKeyRefused. An API key also needs its API-key
 // policy to grant the call's permission: READ_PRICE_ALERTS for List and All,
