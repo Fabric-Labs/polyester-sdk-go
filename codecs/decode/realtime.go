@@ -205,18 +205,19 @@ func FlowSummaryFromBytes(payload []byte) (models.LifecycleFlowSummary, error) {
 	return FlowSummaryMessageFromProto(&msg), nil
 }
 
-// FlowDetailFromBytes parses a lifecycle flow detail publication.
-func FlowDetailFromBytes(payload []byte) (models.LifecycleFlowSummary, error) {
+// FlowDetailFromBytes parses a lifecycle flow detail publication: the flow's
+// summary and its observed steps.
+func FlowDetailFromBytes(payload []byte) (models.LifecycleFlowDetail, error) {
 	var msg lifecyclev1.FlowDetailView
 	if err := unmarshalProto(payload, &msg); err != nil {
-		return models.LifecycleFlowSummary{}, err
+		return models.LifecycleFlowDetail{}, err
 	}
 	if msg.GetSummary() == nil {
-		return models.LifecycleFlowSummary{}, &sdkerrors.RealtimeError{
+		return models.LifecycleFlowDetail{}, &sdkerrors.RealtimeError{
 			Msg: "proto decode: flow detail is missing summary",
 		}
 	}
-	return FlowSummaryMessageFromProto(msg.GetSummary()), nil
+	return FlowDetailMessageFromProto(&msg), nil
 }
 
 // AccountIdentityFromBytes parses a public identity update.

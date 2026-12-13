@@ -4064,6 +4064,30 @@ while open) and `EstimatedCompletionAt` (nil while `IsDelayed`; read
 progress bar. A transaction lookup carries the amount, asset, transactions,
 route and `LastActivityAt`, but no fee, progress or other times.
 
+`GetFlow`, `GetAccountFlow` and `SubscribeFlowDetail` return a
+`models.LifecycleFlowDetail`: the flow's summary, with every field above, and
+`ObservedSteps`, the steps observed so far in order. Each step has its amount,
+request fee, milestone transaction and its chain, source, reason, confirmation
+and validation counts, time, and `Activities`, the facts that advanced it,
+such as each validation vote or the ledger transfer that settled it
+(`LedgerTransferID`, a decimal transfer ID as `Transfers.List` returns it). The
+`refunded` step of a withdrawal Zipper rejected names the smart account it
+returned the amount to, net of the kept fee, in `RefundAddress`. Flow lists
+carry summaries only.
+
+```go
+flowID := "flow_hrkCBpzj338"
+flow, err := client.Lifecycle.GetFlow(ctx, nil, &flowID)
+if err != nil {
+	return err
+}
+for _, step := range flow.ObservedSteps {
+	for _, activity := range step.Activities {
+		fmt.Println(step.Sequence, step.Step, activity.TxRef, activity.TxChainID)
+	}
+}
+```
+
 `ZipperRequestID` is the Zipper request behind a deposit or withdrawal, on
 every flow read and transaction match: an unsigned decimal kept as text, which
 can pass 64 bits, `"0"` for request zero and nil before the request exists or

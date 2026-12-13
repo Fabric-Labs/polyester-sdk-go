@@ -16,6 +16,9 @@ auth.v1.AuthErrorDetail.message	covered	errors.APIError.Msg
 auth.v1.AuthErrorDetail.retry_after	covered	errors.APIError.RetryAt
 chain.lifecycle.v1.AssetIds.unified_asset_id	covered	models.LifecycleFlowSummary.UnifiedAssetID, models.LifecycleRequestFee.UnifiedAssetID
 chain.lifecycle.v1.AssetIds.zipped_asset_id	covered	models.LifecycleFlowSummary.ZippedAssetID, models.LifecycleRequestFee.ZippedAssetID
+chain.lifecycle.v1.FlowDetailView.from_live_state	omitted	whether the server answered from in-memory state or from stored history: server provenance, not flow state; the summary and the observed steps are the same either way
+chain.lifecycle.v1.FlowDetailView.observed_steps	covered	models.LifecycleFlowDetail.ObservedSteps
+chain.lifecycle.v1.FlowDetailView.summary	covered	models.LifecycleFlowDetail.LifecycleFlowSummary
 chain.lifecycle.v1.FlowSummaryProgressView.approve_count	covered	models.LifecycleFlowProgress.ApproveCount
 chain.lifecycle.v1.FlowSummaryProgressView.current_confirmations	covered	models.LifecycleFlowProgress.CurrentConfirmations
 chain.lifecycle.v1.FlowSummaryProgressView.current_step_expected_duration_ms	covered	models.LifecycleFlowProgress.CurrentStepExpectedDurationMs
@@ -56,6 +59,45 @@ chain.lifecycle.v1.FlowSummaryView.tx_occurrence_index	covered	models.LifecycleF
 chain.lifecycle.v1.FlowSummaryView.updated_at_unix_ms	covered	models.LifecycleFlowSummary.UpdatedAt
 chain.lifecycle.v1.FlowSummaryView.zipper_reason	covered	models.LifecycleFlowSummary.ZipperReason
 chain.lifecycle.v1.FlowSummaryView.zipper_request_id	covered	models.LifecycleFlowSummary.ZipperRequestID
+chain.lifecycle.v1.FlowStepActivityView.amount_e18	covered	models.LifecycleFlowStepActivity.Amount
+chain.lifecycle.v1.FlowStepActivityView.approve_count	covered	models.LifecycleFlowStepActivity.ApproveCount
+chain.lifecycle.v1.FlowStepActivityView.current_confirmations	covered	models.LifecycleFlowStepActivity.CurrentConfirmations
+chain.lifecycle.v1.FlowStepActivityView.kind	covered	models.LifecycleFlowStepActivity.Kind
+chain.lifecycle.v1.FlowStepActivityView.ledger_transfer_id	covered	models.LifecycleFlowStepActivity.LedgerTransferID
+chain.lifecycle.v1.FlowStepActivityView.lifecycle_reason	covered	models.LifecycleFlowStepActivity.LifecycleReason
+chain.lifecycle.v1.FlowStepActivityView.lifecycle_source	covered	models.LifecycleFlowStepActivity.LifecycleSource
+chain.lifecycle.v1.FlowStepActivityView.occurred_at_unix_ms	covered	models.LifecycleFlowStepActivity.OccurredAt
+chain.lifecycle.v1.FlowStepActivityView.reject_count	covered	models.LifecycleFlowStepActivity.RejectCount
+chain.lifecycle.v1.FlowStepActivityView.required_approvals	covered	models.LifecycleFlowStepActivity.RequiredApprovals
+chain.lifecycle.v1.FlowStepActivityView.required_confirmations	covered	models.LifecycleFlowStepActivity.RequiredConfirmations
+chain.lifecycle.v1.FlowStepActivityView.required_rejections	covered	models.LifecycleFlowStepActivity.RequiredRejections
+chain.lifecycle.v1.FlowStepActivityView.sequence	covered	models.LifecycleFlowStepActivity.Sequence
+chain.lifecycle.v1.FlowStepActivityView.tx_chain_id	covered	models.LifecycleFlowStepActivity.TxChainID
+chain.lifecycle.v1.FlowStepActivityView.tx_ref	covered	models.LifecycleFlowStepActivity.TxRef
+chain.lifecycle.v1.FlowStepActivityView.validator_count	covered	models.LifecycleFlowStepActivity.ValidatorCount
+chain.lifecycle.v1.FlowStepActivityView.zipper_reason	covered	models.LifecycleFlowStepActivity.ZipperReason
+chain.lifecycle.v1.FlowStepView.activities	covered	models.LifecycleFlowStep.Activities
+chain.lifecycle.v1.FlowStepView.amount_e18	covered	models.LifecycleFlowStep.Amount
+chain.lifecycle.v1.FlowStepView.approve_count	covered	models.LifecycleFlowStep.ApproveCount
+chain.lifecycle.v1.FlowStepView.asset_ids	covered	models.LifecycleFlowStep.ZippedAssetID, UnifiedAssetID
+chain.lifecycle.v1.FlowStepView.block_time_moving_average_ms	covered	models.LifecycleFlowStep.BlockTimeMovingAverageMs
+chain.lifecycle.v1.FlowStepView.current_confirmations	covered	models.LifecycleFlowStep.CurrentConfirmations
+chain.lifecycle.v1.FlowStepView.lifecycle_reason	covered	models.LifecycleFlowStep.LifecycleReason
+chain.lifecycle.v1.FlowStepView.lifecycle_source	covered	models.LifecycleFlowStep.LifecycleSource
+chain.lifecycle.v1.FlowStepView.milestone_tx_chain_id	covered	models.LifecycleFlowStep.MilestoneTxChainID
+chain.lifecycle.v1.FlowStepView.milestone_tx_ref	covered	models.LifecycleFlowStep.MilestoneTxRef
+chain.lifecycle.v1.FlowStepView.occurred_at_unix_ms	covered	models.LifecycleFlowStep.OccurredAt
+chain.lifecycle.v1.FlowStepView.polyester_chain_id	covered	models.LifecycleFlowStep.PolyesterChainID
+chain.lifecycle.v1.FlowStepView.refund_address	covered	models.LifecycleFlowStep.RefundAddress
+chain.lifecycle.v1.FlowStepView.reject_count	covered	models.LifecycleFlowStep.RejectCount
+chain.lifecycle.v1.FlowStepView.request_fee	covered	models.LifecycleFlowStep.RequestFee
+chain.lifecycle.v1.FlowStepView.required_approvals	covered	models.LifecycleFlowStep.RequiredApprovals
+chain.lifecycle.v1.FlowStepView.required_confirmations	covered	models.LifecycleFlowStep.RequiredConfirmations
+chain.lifecycle.v1.FlowStepView.required_rejections	covered	models.LifecycleFlowStep.RequiredRejections
+chain.lifecycle.v1.FlowStepView.sequence	covered	models.LifecycleFlowStep.Sequence
+chain.lifecycle.v1.FlowStepView.step	covered	models.LifecycleFlowStep.Step
+chain.lifecycle.v1.FlowStepView.validator_count	covered	models.LifecycleFlowStep.ValidatorCount
+chain.lifecycle.v1.FlowStepView.zipper_reason	covered	models.LifecycleFlowStep.ZipperReason
 chain.lifecycle.v1.FlowTimelineItemView.expected_duration_ms	covered	models.LifecycleFlowTimelineItem.ExpectedDurationMs
 chain.lifecycle.v1.FlowTimelineItemView.sequence	covered	models.LifecycleFlowTimelineItem.Sequence
 chain.lifecycle.v1.FlowTimelineItemView.status	covered	models.LifecycleFlowTimelineItem.Status
@@ -82,7 +124,7 @@ chain.lifecycle.v1.FlowTxMatchView.zipper_reason	covered	models.LifecycleFlowSum
 chain.lifecycle.v1.FlowTxMatchView.zipper_request_id	covered	models.LifecycleFlowSummary.ZipperRequestID
 chain.lifecycle.v1.GetAccountFlowRequest.flow_id	covered	Lifecycle.GetAccountFlow flowID
 chain.lifecycle.v1.GetAccountFlowRequest.subaccount_id	covered	Lifecycle.GetAccountFlow account, subAccountID
-chain.lifecycle.v1.GetAccountFlowResponse.flow	covered	models.LifecycleFlowSummary (the flow's summary; detail steps are not modelled, as for GetFlow)
+chain.lifecycle.v1.GetAccountFlowResponse.flow	covered	models.LifecycleFlowDetail
 chain.lifecycle.v1.ListAccountFlowsRequest.flow_kinds	covered	ListAccountFlowsParams.FlowKinds
 chain.lifecycle.v1.ListAccountFlowsRequest.flow_states	covered	ListAccountFlowsParams.FlowStates
 chain.lifecycle.v1.ListAccountFlowsRequest.limit	covered	ListAccountFlowsParams.Limit
