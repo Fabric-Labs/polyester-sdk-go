@@ -508,14 +508,20 @@ import "github.com/Fabric-Labs/polyester-sdk-go/models"
 symbol := "BTC-USDT"
 tif := "gtc"
 clientOrderID := "my-bot-001"
-price := models.PriceFromDecimal("100")
+// A post-only bid far below the market, so it rests on the book instead of
+// trading. client.Catalogs.PairConstraintsForSymbol(symbol) has the pair's
+// rules: the price must respect its PriceBand (a buy is refused above the
+// band's upper limit) and TickSize, the quantity must clear MinQtyBase and
+// fit StepSize, and quantity × price (0.001 × 30,000 = 30 USDT) must clear
+// MinNotionalQuote.
+price := models.PriceFromDecimal("30000")
 
 result, err := client.Orders.Create(ctx, models.CreateOrderRequest{
 	Symbol:        &symbol,
 	Side:          "buy",
 	OrderType:     "limit",
 	TIF:           &tif,
-	Qty:           models.QtyFromDecimal("0.01"),
+	Qty:           models.QtyFromDecimal("0.001"),
 	Price:         &price,
 	PostOnly:      true,
 	ClientOrderID: &clientOrderID,
@@ -525,7 +531,9 @@ if err != nil {
 }
 fmt.Println(result.Status, result.OrderID)
 
-_, err = client.Orders.Cancel(ctx, nil, models.OrderKeyByClientID(clientOrderID), &symbol, nil, nil)
+if _, err := client.Orders.Cancel(ctx, nil, models.OrderKeyByClientID(clientOrderID), &symbol, nil, nil); err != nil {
+	log.Fatal(err)
+}
 ```
 
 A market order always executes immediate-or-cancel: the contract's only
@@ -1447,6 +1455,9 @@ limit stopped it first.
 baseScale, _ := client.Catalogs.BaseQuantityScaleForSymbol(symbol)
 quoteScale, _ := client.Catalogs.QuoteQuantityScaleForSymbol(symbol)
 detail, err := client.Orders.Get(ctx, nil, models.OrderKeyByID(orderID), nil, false, false)
+if err != nil {
+	log.Fatal(err)
+}
 if used, ok := detail.Order.QuoteUsed(baseScale); ok {
 	unspent, _ := detail.Order.QuoteUnspent(baseScale, quoteScale)
 	fmt.Println("used", used, "unspent", unspent)
@@ -1682,10 +1693,27 @@ only.
 
 ```go
 tiers, err := client.VIP.ListVIPTiers(ctx)
+if err != nil {
+	log.Fatal(err)
+}
 status, err := client.VIP.GetVIPStatus(ctx)
+if err != nil {
+	log.Fatal(err)
+}
 fees, err := client.Fees.GetSpotFeeRates(ctx, nil, nil, nil)
+if err != nil {
+	log.Fatal(err)
+}
 catalog, err := client.RateLimits.GetRateLimitConfig(ctx)
+if err != nil {
+	log.Fatal(err)
+}
 limits, err := client.RateLimits.GetTradingRateLimits(ctx, nil, nil)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(len(tiers.Tiers), "tiers; VIP", status.Tier, "with", len(fees.FeeRates), "fee rates")
+fmt.Println(len(catalog.Rules), "catalog rules;", len(limits.Rules), "rules for this account")
 ```
 
 ## Profit and loss
@@ -1925,19 +1953,28 @@ alert, err := client.Alerts.Create(ctx, services.CreateAlertParams{
 	Channels:       []string{"in_app", "telegram"},
 	IdempotencyKey: "bot-7:alert-1", // a retry returns the alert created first
 })
+if err != nil {
+	return err
+}
 // Later: move the level, keyed so a retry applies at most once.
 price := models.PriceFromDecimal("91000")
 res, err := client.Alerts.Update(ctx, services.UpdateAlertParams{
 	AlertID: alert.AlertID, Price: &price,
 	ExpectedRevision: alert.Revision, IdempotencyKey: "bot-7:alert-1:move-1",
 })
+if err != nil {
+	return err
+}
+fmt.Println(res.Outcome, res.Alert.Revision)
 for a, err := range client.Alerts.All(ctx, services.ListAlertsParams{Statuses: []string{"active"}}) {
 	if err != nil {
 		return err
 	}
 	fmt.Println(a.AlertID, a.Direction, a.Price.Ticks())
 }
-_, err = client.Alerts.Cancel(ctx, alert.AlertID)
+if _, err := client.Alerts.Cancel(ctx, alert.AlertID); err != nil {
+	return err
+}
 ```
 
 An alert watches the market's last traded price (`PriceSource: "last"`) or
@@ -2101,7 +2138,14 @@ for post, err := range client.Changelog.Posts(ctx, models.ListChangelogPostsOpti
     fmt.Println(post.Slug, post.Title, post.BreakingChangeCount)
 }
 post, err := client.Changelog.GetPost(ctx, "2026-09-24")
+if err != nil {
+    return err
+}
+fmt.Println(post.Title, len(post.Sections))
 breaking, err := client.Changelog.BreakingChangesSince(ctx, time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC))
+if err != nil {
+    return err
+}
 for _, entry := range breaking {
     fmt.Println(entry.PostSlug, entry.Change.ID, entry.Change.Title, entry.Change.MigrationGuidance)
 }
@@ -2579,12 +2623,19 @@ and both execute. Wait on the hash instead:
 
 ```go
 account, err := chain.NewSmartAccount(ownerPrivateKeyHex, &polyester.TestnetEnvironment, nil)
+if err != nil {
+    return err
+}
 var withdraw chain.ChainCall // from chain.EncodeFundingWithdrawToChain
 receipt, err := account.SendCalls([]chain.ChainCall{withdraw}, true, 60*time.Second)
 if unknown, ok := err.(*chain.UserOperationOutcomeUnknownError); ok && errors.MutationOutcomeUnknown(err) {
     // Same operation, no second signature.
     receipt, err = account.WaitForReceipt(unknown.UserOperationHash, 2*time.Minute, time.Second)
 }
+if err != nil {
+    return err
+}
+fmt.Println(receipt.TransactionHash, receipt.Success)
 ```
 
 If that wait fails too, no receipt was read in time: the operation may still be

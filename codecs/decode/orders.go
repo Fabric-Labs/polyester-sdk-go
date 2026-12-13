@@ -124,8 +124,8 @@ func orderRejectReasonLabel(code orderv1.ErrorCode) string {
 	if code == orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return ""
 	}
-	if name, ok := orderv1.ErrorCode_name[int32(code)]; ok {
-		return strings.ToLower(strings.TrimPrefix(name, "ERROR_CODE_"))
+	if ordercode.Known(code) {
+		return strings.ToLower(strings.TrimPrefix(ordercode.Name(code), "ERROR_CODE_"))
 	}
 	return ordercode.Name(code)
 }

@@ -7,9 +7,11 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,8 +30,11 @@ import (
 // statements become the body of a function in a package that declares the
 // names the README's prose assumes (ctx, client, err, symbol, orderID, ...;
 // see readmePrelude). Names a fragment declares at its top level are marked
-// used, so a fragment may show a result without printing it. Errors name the
-// README line.
+// used, so a fragment may show a result without printing it. A fragment that
+// declares or reads an error must handle its errors, so only what its last
+// statement declares is marked: an error or result it declares earlier and
+// never reads fails, as it would in a reader's code. Errors name the README
+// line.
 func TestREADMEGoExamplesCompile(t *testing.T) {
 	goBin, err := exec.LookPath("go")
 	if err != nil {
@@ -98,6 +103,47 @@ func TestREADMEGoExamplesCompile(t *testing.T) {
 		t.Fatalf("README Go examples do not compile against this module (%d blocks):\n%s%s",
 			len(blocks), strings.Join(append(parseErrs, ""), "\n"),
 			strings.ReplaceAll(string(out), repoRoot+string(filepath.Separator), ""))
+	}
+}
+
+// readmeOrderMinNotional is BTC-USDT's minimum order notional, in USDT, on the
+// environments the README's order example targets. Raise it when the pair's
+// minimum rises.
+const readmeOrderMinNotional = "5"
+
+// TestREADMEOrderExampleClearsMinNotional checks that the order the README's
+// "Create and cancel orders" example places is large enough to be accepted,
+// so the example reaches its cancel call.
+func TestREADMEOrderExampleClearsMinNotional(t *testing.T) {
+	data, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, ok := strings.Cut(string(data), "\n## Create and cancel orders\n")
+	if ok {
+		_, section, ok = strings.Cut(section, "```go\n")
+	}
+	if !ok {
+		t.Fatal(`README.md has no "Create and cancel orders" example`)
+	}
+	section, _, _ = strings.Cut(section, "```")
+	decimal := func(name string) *big.Rat {
+		t.Helper()
+		m := regexp.MustCompile(`models\.`+name+`\("([0-9.]+)"\)`).FindAllStringSubmatch(section, -1)
+		if len(m) != 1 {
+			t.Fatalf("want one models.%s in the section, found %d", name, len(m))
+		}
+		v, ok := new(big.Rat).SetString(m[0][1])
+		if !ok {
+			t.Fatalf("models.%s(%q) is not a decimal", name, m[0][1])
+		}
+		return v
+	}
+	notional := new(big.Rat).Mul(decimal("QtyFromDecimal"), decimal("PriceFromDecimal"))
+	minimum, _ := new(big.Rat).SetString(readmeOrderMinNotional)
+	if notional.Cmp(minimum) < 0 {
+		t.Fatalf("the example's order is %s USDT, below the pair's minimum notional of %s USDT",
+			notional.FloatString(2), readmeOrderMinNotional)
 	}
 }
 
@@ -278,10 +324,17 @@ func wrapReadmeFragment(b readmeBlock, readme string) (string, error) {
 	}
 	sort.Strings(specs)
 
-	// Mark the fragment's top-level names used.
+	// Mark the fragment's top-level names used. A fragment that declares or
+	// reads an error must handle its errors: only what its last statement
+	// declares, the result it shows, is marked, so an error or result it
+	// declares earlier and never reads fails as it would in a reader's code.
 	inner := file.Decls[0].(*ast.FuncDecl).Body.List[0].(*ast.BlockStmt)
+	marked := inner.List
+	if (declared["err"] || readsErr(inner)) && len(marked) > 0 {
+		marked = marked[len(marked)-1:]
+	}
 	var uses []string
-	for _, st := range inner.List {
+	for _, st := range marked {
 		var names []*ast.Ident
 		switch st := st.(type) {
 		case *ast.AssignStmt:
@@ -318,6 +371,37 @@ func wrapReadmeFragment(b readmeBlock, readme string) (string, error) {
 	fmt.Fprintf(&out, "func %s() error {\n{\n//line %s:%d\n%s\n//line %s:1\n%s\n}\nreturn nil\n}\n",
 		fn, readme, bodyLine, body, fn+"_generated", strings.Join(uses, "\n"))
 	return out.String(), nil
+}
+
+// readsErr reports whether block reads a variable named err anywhere, rather
+// than only assigning it.
+func readsErr(block *ast.BlockStmt) bool {
+	assigned := map[*ast.Ident]bool{}
+	ast.Inspect(block, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				if id, ok := lhs.(*ast.Ident); ok {
+					assigned[id] = true
+				}
+			}
+		case *ast.RangeStmt:
+			for _, e := range []ast.Expr{n.Key, n.Value} {
+				if id, ok := e.(*ast.Ident); ok {
+					assigned[id] = true
+				}
+			}
+		}
+		return true
+	})
+	reads := false
+	ast.Inspect(block, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && id.Name == "err" && !assigned[id] {
+			reads = true
+		}
+		return !reads
+	})
+	return reads
 }
 
 // importName is the name an import spec binds: its alias, or the last path
