@@ -31,9 +31,10 @@ import (
 // names the README's prose assumes (ctx, client, err, symbol, orderID, ...;
 // see readmePrelude). Names a fragment declares at its top level are marked
 // used, so a fragment may show a result without printing it. A fragment that
-// reads an error handles its errors, so only what its last statement
-// declares is marked: an error or result it declares earlier and never reads
-// fails, as it would in a reader's code. Errors name the README line.
+// declares or reads an error must handle its errors, so only what its last
+// statement declares is marked: an error or result it declares earlier and
+// never reads fails, as it would in a reader's code. Errors name the README
+// line.
 func TestREADMEGoExamplesCompile(t *testing.T) {
 	goBin, err := exec.LookPath("go")
 	if err != nil {
@@ -323,13 +324,13 @@ func wrapReadmeFragment(b readmeBlock, readme string) (string, error) {
 	}
 	sort.Strings(specs)
 
-	// Mark the fragment's top-level names used. A fragment that reads an
-	// error handles its errors: only what its last statement declares, the
-	// result it shows, is marked, so an error or result it declares earlier
-	// and never reads fails as it would in a reader's code.
+	// Mark the fragment's top-level names used. A fragment that declares or
+	// reads an error must handle its errors: only what its last statement
+	// declares, the result it shows, is marked, so an error or result it
+	// declares earlier and never reads fails as it would in a reader's code.
 	inner := file.Decls[0].(*ast.FuncDecl).Body.List[0].(*ast.BlockStmt)
 	marked := inner.List
-	if readsErr(inner) && len(marked) > 0 {
+	if (declared["err"] || readsErr(inner)) && len(marked) > 0 {
 		marked = marked[len(marked)-1:]
 	}
 	var uses []string

@@ -509,9 +509,11 @@ symbol := "BTC-USDT"
 tif := "gtc"
 clientOrderID := "my-bot-001"
 // A post-only bid far below the market, so it rests on the book instead of
-// trading. Quantity × price (0.001 × 30,000 = 30 USDT) must clear the pair's
-// minimum notional: read it, and the tick and step sizes, from
-// client.Catalogs.PairConstraintsForSymbol(symbol).
+// trading. client.Catalogs.PairConstraintsForSymbol(symbol) has the pair's
+// rules: the price must respect its PriceBand (a buy is refused above the
+// band's upper limit) and TickSize, the quantity must clear MinQtyBase and
+// fit StepSize, and quantity × price (0.001 × 30,000 = 30 USDT) must clear
+// MinNotionalQuote.
 price := models.PriceFromDecimal("30000")
 
 result, err := client.Orders.Create(ctx, models.CreateOrderRequest{
@@ -1453,6 +1455,9 @@ limit stopped it first.
 baseScale, _ := client.Catalogs.BaseQuantityScaleForSymbol(symbol)
 quoteScale, _ := client.Catalogs.QuoteQuantityScaleForSymbol(symbol)
 detail, err := client.Orders.Get(ctx, nil, models.OrderKeyByID(orderID), nil, false, false)
+if err != nil {
+	log.Fatal(err)
+}
 if used, ok := detail.Order.QuoteUsed(baseScale); ok {
 	unspent, _ := detail.Order.QuoteUnspent(baseScale, quoteScale)
 	fmt.Println("used", used, "unspent", unspent)
@@ -1688,10 +1693,27 @@ only.
 
 ```go
 tiers, err := client.VIP.ListVIPTiers(ctx)
+if err != nil {
+	log.Fatal(err)
+}
 status, err := client.VIP.GetVIPStatus(ctx)
+if err != nil {
+	log.Fatal(err)
+}
 fees, err := client.Fees.GetSpotFeeRates(ctx, nil, nil, nil)
+if err != nil {
+	log.Fatal(err)
+}
 catalog, err := client.RateLimits.GetRateLimitConfig(ctx)
+if err != nil {
+	log.Fatal(err)
+}
 limits, err := client.RateLimits.GetTradingRateLimits(ctx, nil, nil)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(len(tiers.Tiers), "tiers; VIP", status.Tier, "with", len(fees.FeeRates), "fee rates")
+fmt.Println(len(catalog.Rules), "catalog rules;", len(limits.Rules), "rules for this account")
 ```
 
 ## Profit and loss
