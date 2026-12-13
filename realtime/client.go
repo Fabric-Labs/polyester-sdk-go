@@ -793,9 +793,10 @@ type SnapshotThenStream[TSnapshot any, TPublication any] struct {
 	connectOnce sync.Once
 	refreshRun  bool
 	refreshNext bool
-	// refreshWorker counts the worker RequestSnapshotRefresh starts: run
-	// waits for it before done closes. refreshCancel ends its context when
-	// the stream is disposed.
+	// refreshWorker counts the worker RequestSnapshotRefresh starts and the
+	// initial refresh Start runs: run waits for them before done closes.
+	// refreshCancel ends the worker's context when the stream is disposed;
+	// the run's own cancel ends Start's.
 	refreshWorker sync.WaitGroup
 	refreshCancel context.CancelFunc
 	// refreshSem serializes refreshes; see the lock order above.
@@ -972,8 +973,19 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) Start(ctx context.Context)
 		return ctx.Err()
 	}
 	// The run's context: the caller's cancellation and the stream's own stop
-	// both end the initial fetch.
+	// both end the initial fetch. The run waits for this refresh, as for a
+	// requested one, so done never closes while one of its callbacks runs;
+	// it is let go before failStart, whose Close waits for done.
+	s.mu.Lock()
+	counted := !s.disposed
+	if counted {
+		s.refreshWorker.Add(1)
+	}
+	s.mu.Unlock()
 	err = s.refreshUntilApplied(runCtx, ctx)
+	if counted {
+		s.refreshWorker.Done()
+	}
 	if err == nil && !s.isStopped() {
 		return nil
 	}
@@ -1760,13 +1772,18 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) disposeLocked() {
 	}
 }
 
-// endRefreshes disposes of the stream, whose run is ending, and waits for
-// the worker RequestSnapshotRefresh started, so done never closes while one
-// of its callbacks may still run. Once disposed, no worker starts.
+// endRefreshes disposes of the stream, whose run is ending, ends the run's
+// context, which Start's initial refresh fetches under, and waits for that
+// refresh and the worker RequestSnapshotRefresh started, so done never closes
+// while one of their callbacks may still run. Once disposed, neither starts.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) endRefreshes() {
 	s.mu.Lock()
 	s.disposeLocked()
+	cancel := s.cancel
 	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 	s.refreshWorker.Wait()
 }
 
@@ -1776,8 +1793,9 @@ func (s *SnapshotThenStream[TSnapshot, TPublication]) endRefreshes() {
 // returns: the callback may be running on the worker, on a refresh the worker
 // waits for, or while holding the refresh lock another refresh waits for, so
 // waiting could never end. The worker exits once the callback returns. Every
-// other Close waits for the worker, and for a refresh RequestSnapshotRefresh
-// started, on a stream never started too.
+// other Close waits for the worker, which waits for Start's initial refresh
+// and for a refresh RequestSnapshotRefresh started; on a stream never
+// started, Close waits for the latter itself.
 func (s *SnapshotThenStream[TSnapshot, TPublication]) Close() {
 	s.Stop()
 	s.mu.Lock()

@@ -389,10 +389,20 @@ func (p *privateOrderStream) report(s *orderStreamSub, err error) {
 		c.sub.mu.Lock()
 		callback := c.sub.onError
 		c.sub.mu.Unlock()
+		// Counted before the offer, which can fail the consumer: its Done
+		// then waits for this callback too.
+		start := holdCallback(c, callback, err)
 		p.offer(s, c, OrderStreamError{Err: err})
-		notify(c, callback, err)
+		if testHookReportOffered != nil {
+			testHookReportOffered()
+		}
+		start()
 	}
 }
+
+// testHookReportOffered, when set by a test, runs in report between a
+// consumer's error event and the start of its error callback.
+var testHookReportOffered func()
 
 func (p *privateOrderStream) reportAll(err error) {
 	for _, s := range p.snapshotSubs() {
@@ -406,22 +416,33 @@ func (p *privateOrderStream) reportAll(err error) {
 // without waiting, and the consumer's Done waits for it. Called before the
 // consumer finishes.
 func notify(c *orderConsumer, callback func(error), err error) {
+	holdCallback(c, callback, err)()
+}
+
+// holdCallback counts callback with err as running on c, so c's Done waits
+// for it, and returns what starts it, as notify does. Called before the
+// consumer finishes; start must be called.
+func holdCallback(c *orderConsumer, callback func(error), err error) (start func()) {
 	if callback == nil {
-		return
+		return func() {}
 	}
 	c.callbacksMu.Lock()
 	c.callbacks++
 	c.callbacksMu.Unlock()
-	go func() {
-		callbackmark.Run(c.sub, func() { callErrorCallback(callback, err) })
-		c.callbacksMu.Lock()
-		c.callbacks--
-		last := c.finished && c.callbacks == 0
-		c.callbacksMu.Unlock()
-		if last {
-			c.sub.markFinished()
-		}
-	}()
+	return func() { go runErrorCallback(c, callback, err) }
+}
+
+// runErrorCallback runs a callback holdCallback counted, then closes c's Done
+// if c has finished and it was the last.
+func runErrorCallback(c *orderConsumer, callback func(error), err error) {
+	callbackmark.Run(c.sub, func() { callErrorCallback(callback, err) })
+	c.callbacksMu.Lock()
+	c.callbacks--
+	last := c.finished && c.callbacks == 0
+	c.callbacksMu.Unlock()
+	if last {
+		c.sub.markFinished()
+	}
 }
 
 func (p *privateOrderStream) snapshotSubs() []*orderStreamSub {

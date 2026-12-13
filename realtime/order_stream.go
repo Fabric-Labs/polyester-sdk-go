@@ -132,6 +132,12 @@ func (OrderStreamError) isOrderStreamEvent()        {}
 // queue overflow, and every error also goes to the SetOnError callback.
 // Close or cancel ctx to stop.
 //
+// The SetOnError callback runs on a goroutine of its own. Done closes, and
+// Close returns, only once every callback the subscription started has
+// returned, and none starts after; Close called from inside the callback
+// signals shutdown and returns at once. So a callback must not wait for Done,
+// or for a Close made elsewhere, which wait for it.
+//
 // Live events are shared by every subscription of the same account: treat
 // them as read-only, and copy every nested value you change, not only the
 // slice (see OrderStreamEvent).

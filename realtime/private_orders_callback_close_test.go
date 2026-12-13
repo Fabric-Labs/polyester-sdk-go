@@ -184,3 +184,58 @@ func TestPrivateOrdersClientCloseFromEveryErrorCallbackDoesNotDeadlock(t *testin
 	}
 	waitNoPrivateStreamGoroutines(t)
 }
+
+// A terminal error whose event overflows the queue: the overflow fails the
+// consumer and starts its callback, and the terminal error's callback starts
+// after. Done must not close in between, with one callback returned and the
+// other not yet started. The hook holds the stream between the two until Done
+// closes or 200 ms pass.
+func TestPrivateOrdersOverflowDuringReportCountsBothCallbacksBeforeDone(t *testing.T) {
+	var held atomic.Pointer[Subscription[OrderStreamEvent]]
+	testHookReportOffered = func() {
+		select {
+		case <-held.Load().Done():
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	t.Cleanup(func() { testHookReportOffered = nil })
+	f := newFakePrivateServer(t)
+	c := NewClient("ws://127.0.0.1:1", f.srv.URL, testCreds(t), nil, 2)
+	c.privateTiming = testTiming()
+	t.Cleanup(c.Close)
+	sub := subscribeOrders(t, c, testAccount)
+	held.Store(sub)
+
+	var started, afterDone atomic.Int32
+	var closed, sawClosed atomic.Bool
+	sub.SetOnError(func(err error) {
+		select {
+		case <-sub.Done():
+			afterDone.Add(1)
+		default:
+		}
+		started.Add(1)
+		if !errors.As(err, new(*sdkerrors.QueueOverflowError)) {
+			time.Sleep(20 * time.Millisecond)
+		}
+		if closed.Load() {
+			sawClosed.Store(true)
+		}
+	})
+	ws := f.accept(t)
+	ws.expectAuth(t)
+	ws.confirm(t, "s1", ws.expectSubscribe(t))
+	// Connected and this unit fill the queue of 2, left unread.
+	ws.send(t, "s1", 1, unitFrame("c1", nil, nil))
+	ws.closeWith(4403)
+	waitFor(t, sub.Done(), "Done")
+	sub.Close()
+	closed.Store(true)
+	if got := started.Load(); got != 2 {
+		t.Fatalf("callbacks started before Done closed: %d, want 2 (overflow and 4403)", got)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if afterDone.Load() != 0 || sawClosed.Load() || started.Load() != 2 {
+		t.Fatalf("a callback ran after Done or Close (after Done %d, started %d)", afterDone.Load(), started.Load())
+	}
+}

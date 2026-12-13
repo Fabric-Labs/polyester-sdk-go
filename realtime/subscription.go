@@ -57,8 +57,10 @@ type Event[T any] struct {
 // Close cancels the subscription context and waits until the run loop has
 // fully stopped (websocket teardown included). Close called from the
 // subscription's run goroutine (the decoder or the SetOnError callback it
-// calls) or from the SetOnError callback a token renewal failure calls only
-// signals shutdown and returns, as the managed streams' Close does.
+// calls), from the SetOnError callback a token renewal failure calls, or from
+// an order stream's SetOnError callback only signals shutdown and returns, as
+// the managed streams' Close does. An order stream's Done closes, and its
+// Close returns, only once every SetOnError callback it started has returned.
 type Subscription[T any] struct {
 	ch         chan T
 	done       chan struct{}
@@ -111,8 +113,11 @@ func (s *Subscription[T]) Err() error {
 // callback the run loop calls) or from the SetOnError callback a token
 // renewal failure calls, on a goroutine the run loop waits for, it only
 // signals shutdown and returns: waiting could never end. The run loop exits
-// once the callback returns. Every other Close waits for it, a Close from
-// SetOnError's immediate call on the caller's goroutine included.
+// once the callback returns. A Close from an order stream's SetOnError
+// callback, which that stream's Done waits for, also only signals shutdown
+// and returns. Every other Close waits for the run loop, and for an order
+// stream's running SetOnError callbacks, a Close from SetOnError's immediate
+// call on the caller's goroutine included.
 func (s *Subscription[T]) Close() {
 	s.closeOnce.Do(func() {
 		s.mu.Lock()
