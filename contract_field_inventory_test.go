@@ -32,8 +32,10 @@ import (
 // detail's observed steps and their activities included), and the
 // balance read, profit and loss, trigger cancel-all, activity actor, item and
 // details, index price candle and internal transfer batch abandon messages,
-// the ledger read error detail, and the POV trigger, POV progress and
-// changelog post artwork messages.
+// the ledger read error detail, the POV trigger, POV progress and
+// changelog post artwork messages, and the requests and replies of
+// SubaccountService's sub-account, member and invite lists with the
+// sub-account, member and invite messages they carry.
 var contractFieldMessages = []protoreflect.FullName{
 	"auth.v1.AuthErrorDetail",
 	"chain.lifecycle.v1.FlowSummaryView", "chain.lifecycle.v1.FlowTxMatchView", "chain.lifecycle.v1.AssetIds",
@@ -80,6 +82,9 @@ var contractFieldMessages = []protoreflect.FullName{
 	"pnl.v1.GetTradingStatisticsRequest", "pnl.v1.GetTradingStatisticsResponse",
 	"triggers.v1.CancelAllTriggersRequest", "triggers.v1.CancelAllTriggersResponse",
 	"triggers.v1.PovTrigger", "triggers.v1.PovDetails", "changelog.v1.PostArtwork",
+	"auth.v1.ListSubaccountsRequest", "auth.v1.ListSubaccountsResponse", "auth.v1.Subaccount",
+	"auth.v1.ListSubaccountMembersRequest", "auth.v1.ListSubaccountMembersResponse", "auth.v1.SubaccountMemberView",
+	"auth.v1.ListSubaccountInvitesRequest", "auth.v1.ListSubaccountInvitesResponse", "auth.v1.SubaccountInvite",
 }
 
 // contractFieldTypes resolves the SDK types an inventory line names, so a
@@ -165,6 +170,12 @@ var contractFieldTypes = map[string]reflect.Type{
 	"models.Trigger":                         reflect.TypeFor[models.Trigger](),
 	"models.TriggerDetails":                  reflect.TypeFor[models.TriggerDetails](),
 	"models.ChangelogPostArtwork":            reflect.TypeFor[models.ChangelogPostArtwork](),
+	"models.SubAccountsList":                 reflect.TypeFor[models.SubAccountsList](),
+	"models.SubAccount":                      reflect.TypeFor[models.SubAccount](),
+	"models.SubAccountMembersList":           reflect.TypeFor[models.SubAccountMembersList](),
+	"models.SubAccountMember":                reflect.TypeFor[models.SubAccountMember](),
+	"models.SubAccountInvitesList":           reflect.TypeFor[models.SubAccountInvitesList](),
+	"models.SubAccountInvite":                reflect.TypeFor[models.SubAccountInvite](),
 }
 
 // Every field of the contract's new request and reply messages is listed in
