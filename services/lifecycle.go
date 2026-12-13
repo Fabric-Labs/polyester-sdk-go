@@ -369,14 +369,15 @@ func checkFilterIDs(name string, ids []uint32) error {
 // GetAccountFlow reads one flow the selected account owns or receives,
 // including one no chain transaction started; any other flow is not found.
 // Account and subAccountID select the account as for ListAccountFlows. The
-// call is signed; an API key needs READ_FUNDING_FLOWS on its policy.
-func (s *LifecycleService) GetAccountFlow(ctx context.Context, flowID string, account AccountScope, subAccountID *string) (models.LifecycleFlowSummary, error) {
+// call is signed; an API key needs READ_FUNDING_FLOWS on its policy. The flow
+// comes with its observed steps, as GetFlow returns them.
+func (s *LifecycleService) GetAccountFlow(ctx context.Context, flowID string, account AccountScope, subAccountID *string) (models.LifecycleFlowDetail, error) {
 	if err := checkFlowID(flowID); err != nil {
-		return models.LifecycleFlowSummary{}, err
+		return models.LifecycleFlowDetail{}, err
 	}
 	req := &lifecyclev1.GetAccountFlowRequest{FlowId: flowID}
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
-		return models.LifecycleFlowSummary{}, err
+		return models.LifecycleFlowDetail{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.signedClient().GetAccountFlow, req, echoed("GetAccountFlow", "flow_id", flowID, func(msg *lifecyclev1.GetAccountFlowResponse) (string, bool) {
 		return msg.GetFlow().GetSummary().GetFlowId(), msg.GetFlow().GetSummary() != nil
@@ -428,7 +429,10 @@ func flowParticipationFromLabel(label string) (lifecyclev1.FlowParticipation, er
 	return 0, &errors.ValidationError{Msg: "participation must be one of 'owner' or 'recipient'"}
 }
 
-func (s *LifecycleService) GetFlow(ctx context.Context, intentID, flowID *string) (models.LifecycleFlowSummary, error) {
+// GetFlow reads one flow a chain transaction started, by flowID, or by
+// intentID when flowID is nil: its summary and its observed steps
+// (ObservedSteps), each with the activities that advanced it.
+func (s *LifecycleService) GetFlow(ctx context.Context, intentID, flowID *string) (models.LifecycleFlowDetail, error) {
 	// Only a nil flow ID is unset: a supplied one never falls back to the
 	// intent ID.
 	resolved := flowID
@@ -436,10 +440,10 @@ func (s *LifecycleService) GetFlow(ctx context.Context, intentID, flowID *string
 		resolved = intentID
 	}
 	if resolved == nil {
-		return models.LifecycleFlowSummary{}, &errors.ValidationError{Msg: "flow_id or intent_id is required"}
+		return models.LifecycleFlowDetail{}, &errors.ValidationError{Msg: "flow_id or intent_id is required"}
 	}
 	if err := checkFlowID(*resolved); err != nil {
-		return models.LifecycleFlowSummary{}, err
+		return models.LifecycleFlowDetail{}, err
 	}
 	req := &lifecyclev1.GetFlowByIdRequest{FlowId: *resolved}
 	return UnaryPublicDecoded(ctx, s.transport, s.client().GetFlowById, req, echoed("GetFlowById", "flow_id", *resolved, func(msg *lifecyclev1.GetFlowResponse) (string, bool) {
@@ -501,7 +505,9 @@ func (s *LifecycleService) SubscribeOpenFlows(ctx context.Context, accountID any
 	return SubscribePublicProto(ctx, s.realtime, "public:chain:lifecycle:flows:proto", decode.FlowSummaryFromBytes)
 }
 
-func (s *LifecycleService) SubscribeFlowDetail(ctx context.Context, flowID string) (*realtime.Subscription[realtime.Event[models.LifecycleFlowSummary]], error) {
+// SubscribeFlowDetail streams one flow's detail: each update carries its
+// summary and its observed steps, as GetFlow returns them.
+func (s *LifecycleService) SubscribeFlowDetail(ctx context.Context, flowID string) (*realtime.Subscription[realtime.Event[models.LifecycleFlowDetail]], error) {
 	if err := checkFlowID(flowID); err != nil {
 		return nil, err
 	}

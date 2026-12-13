@@ -1228,6 +1228,135 @@ type LifecycleFlowTimelineItem struct {
 	ExpectedDurationMs uint64 `json:"expected_duration_ms,omitempty"`
 }
 
+// LifecycleFlowDetail is one lifecycle flow with the steps observed for it,
+// as Lifecycle.GetFlow, Lifecycle.GetAccountFlow and the flow detail stream
+// return it. The embedded summary is the flow's header, as flow lists carry
+// it.
+type LifecycleFlowDetail struct {
+	LifecycleFlowSummary
+	// ObservedSteps are the visible steps observed for the flow, ordered by
+	// Sequence. An open flow's LatestStep may be ahead of the last observed
+	// step. Nil when the server sends none.
+	ObservedSteps []LifecycleFlowStep `json:"observed_steps,omitempty"`
+}
+
+// LifecycleFlowStep is one observed step of a lifecycle flow. The counts are
+// 0 when they do not apply to the step: confirmations to a step waiting on
+// source-chain confirmations, approvals and rejections to a validation step.
+type LifecycleFlowStep struct {
+	// Sequence is the step's one-based observed position.
+	Sequence uint32 `json:"sequence,omitempty"`
+	// Step names the step as LifecycleFlowSummary.LatestStep does.
+	Step string `json:"step,omitempty"`
+	// ZippedAssetID and UnifiedAssetID name the step's asset, as on
+	// LifecycleFlowSummary; 0 when the server sends none.
+	ZippedAssetID  uint32 `json:"zipped_asset_id,omitempty"`
+	UnifiedAssetID uint32 `json:"unified_asset_id,omitempty"`
+	// PolyesterChainID is the Polyester Chain of the step; 0 when it is not
+	// known.
+	PolyesterChainID uint32 `json:"polyester_chain_id,omitempty"`
+	// Amount is what the step moved, exact, at the 18-decimal ledger scale in
+	// units of UnifiedAssetID. A step after a fee was taken carries the net
+	// amount, so it may differ from the flow's gross Amount. Nil when the
+	// server sends none, as on the step that pays out a deposit Zipper's
+	// compliance screening rejected (a "refunded" step, or a "failed" step
+	// with LifecycleReason "zipper_compliance_transferred"): Zipper does not
+	// report what it paid out.
+	Amount *AssetAmountScaled `json:"amount,omitempty"`
+	// RequestFee is the request's fee when one applies to this step; nil
+	// otherwise.
+	RequestFee *LifecycleRequestFee `json:"request_fee,omitempty"`
+	// MilestoneTxRef references the transaction most relevant to the step.
+	// It is opaque, as LifecycleFlowSummary.LatestTxRef is: a chain
+	// transaction hash, or another reference such as a ledger transfer's
+	// decimal ID. Empty when there is none.
+	MilestoneTxRef string `json:"milestone_tx_ref,omitempty"`
+	// MilestoneTxChainID is the chain that holds MilestoneTxRef, a chain ID
+	// of the deposit and withdrawal config (Catalogs.Zipper), for its
+	// explorer link; 0 when MilestoneTxRef is empty or is not a chain
+	// transaction.
+	MilestoneTxChainID uint32 `json:"milestone_tx_chain_id,omitempty"`
+	// LifecycleSource names what observed the step: "relayer" (the source
+	// chain), "polyester_chain", "executor", "ledger" or "lifecycle" (an
+	// outcome lifecycle tracking concluded, such as an unconfirmed deposit
+	// source transaction); "unspecified" when the server sends none, and
+	// "unknown_source_<n>" for a source newer than this SDK.
+	LifecycleSource string `json:"lifecycle_source,omitempty"`
+	// LifecycleReason names why a failed, dropped or otherwise notable step
+	// ended as it did, with the labels of LifecycleFlowSummary.LifecycleReason;
+	// "unspecified" when the step carries none.
+	LifecycleReason string               `json:"lifecycle_reason,omitempty"`
+	ZipperReason    *ZipperReasonDetails `json:"zipper_reason,omitempty"`
+	// CurrentConfirmations and RequiredConfirmations count source-chain
+	// confirmations.
+	CurrentConfirmations  uint32 `json:"current_confirmations,omitempty"`
+	RequiredConfirmations uint32 `json:"required_confirmations,omitempty"`
+	// ApproveCount and RejectCount count validation votes, ValidatorCount is
+	// the validator set's size, RequiredApprovals the approvals the step
+	// needs and RequiredRejections the rejections that would fail it.
+	ApproveCount       uint32 `json:"approve_count,omitempty"`
+	RejectCount        uint32 `json:"reject_count,omitempty"`
+	ValidatorCount     uint32 `json:"validator_count,omitempty"`
+	RequiredApprovals  uint32 `json:"required_approvals,omitempty"`
+	RequiredRejections uint32 `json:"required_rejections,omitempty"`
+	// OccurredAt is when the step occurred (UTC); nil when the server sends
+	// none.
+	OccurredAt *time.Time `json:"occurred_at,omitempty"`
+	// BlockTimeMovingAverageMs is the source chain's recent average block
+	// time, in milliseconds; 0 when it is not known.
+	BlockTimeMovingAverageMs uint64 `json:"block_time_moving_average_ms,omitempty"`
+	// Activities are the on-chain and ledger facts that advanced the step,
+	// such as each validation vote; nil when the server sends none.
+	Activities []LifecycleFlowStepActivity `json:"activities,omitempty"`
+	// RefundAddress is set only on the "refunded" step of a withdrawal Zipper
+	// rejected: the Polyester Chain smart account that sent it, to which
+	// Zipper returned Amount, net of the request fee it kept, as zTokens.
+	// They stay in that smart account; nothing moves them back to Funding or
+	// Trading.
+	RefundAddress string `json:"refund_address,omitempty"`
+}
+
+// LifecycleFlowStepActivity is one fact that advanced an observed step of a
+// lifecycle flow. Its counts read as LifecycleFlowStep's do.
+type LifecycleFlowStepActivity struct {
+	// Sequence is the activity's position within the flow.
+	Sequence uint32 `json:"sequence,omitempty"`
+	// TxRef references the activity's transaction, opaque as
+	// LifecycleFlowStep.MilestoneTxRef is, and TxChainID is the chain that
+	// holds it, as LifecycleFlowStep.MilestoneTxChainID is.
+	TxRef     string `json:"tx_ref,omitempty"`
+	TxChainID uint32 `json:"tx_chain_id,omitempty"`
+	// OccurredAt is when the activity occurred (UTC); nil when the server
+	// sends none.
+	OccurredAt *time.Time `json:"occurred_at,omitempty"`
+	// LifecycleSource and LifecycleReason read as LifecycleFlowStep's do.
+	LifecycleSource       string               `json:"lifecycle_source,omitempty"`
+	LifecycleReason       string               `json:"lifecycle_reason,omitempty"`
+	ZipperReason          *ZipperReasonDetails `json:"zipper_reason,omitempty"`
+	CurrentConfirmations  uint32               `json:"current_confirmations,omitempty"`
+	RequiredConfirmations uint32               `json:"required_confirmations,omitempty"`
+	ApproveCount          uint32               `json:"approve_count,omitempty"`
+	RejectCount           uint32               `json:"reject_count,omitempty"`
+	ValidatorCount        uint32               `json:"validator_count,omitempty"`
+	// Kind groups the activity for display: "minted" (the mapped asset was
+	// minted on Polyester Chain), "funding" or "trading" (that account
+	// received the credit); "unspecified" when the server sends none, and
+	// "unknown_activity_kind_<n>" for a kind newer than this SDK.
+	Kind               string `json:"kind,omitempty"`
+	RequiredApprovals  uint32 `json:"required_approvals,omitempty"`
+	RequiredRejections uint32 `json:"required_rejections,omitempty"`
+	// Amount is what the activity's movement posted, exact, at the 18-decimal
+	// ledger scale; it may be net of a fee. Nil when the server sends none,
+	// as on the activities of a step without an Amount.
+	Amount *AssetAmountScaled `json:"amount,omitempty"`
+	// LedgerTransferID is the ledger transfer of a ledger settlement
+	// activity: the unsigned 128-bit decimal transfer ID, as
+	// LedgerTransfer.TransferID carries it (convert with
+	// codecs.FormatTransferRef for the "xfr_" spelling of statement and
+	// ledger files). Empty for other activities.
+	LedgerTransferID string `json:"ledger_transfer_id,omitempty"`
+}
+
 // LifecycleFlowsList lists lifecycle flows.
 type LifecycleFlowsList struct {
 	Flows         []LifecycleFlowSummary `json:"flows"`

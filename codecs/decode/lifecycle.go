@@ -112,6 +112,46 @@ func flowStepLabel(step lifecyclev1.FlowStep) string {
 	}
 }
 
+// lifecycleSourceLabel names a LifecycleSource lowercased without its
+// SOURCE_ prefix. A value newer than this SDK reads unknown_source_<n>, never
+// as unspecified.
+func lifecycleSourceLabel(source lifecyclev1.LifecycleSource) string {
+	switch source {
+	case lifecyclev1.LifecycleSource_SOURCE_UNSPECIFIED:
+		return "unspecified"
+	case lifecyclev1.LifecycleSource_SOURCE_RELAYER:
+		return "relayer"
+	case lifecyclev1.LifecycleSource_SOURCE_POLYESTER_CHAIN:
+		return "polyester_chain"
+	case lifecyclev1.LifecycleSource_SOURCE_EXECUTOR:
+		return "executor"
+	case lifecyclev1.LifecycleSource_SOURCE_LEDGER:
+		return "ledger"
+	case lifecyclev1.LifecycleSource_SOURCE_LIFECYCLE:
+		return "lifecycle"
+	default:
+		return fmt.Sprintf("unknown_source_%d", int32(source))
+	}
+}
+
+// flowStepActivityKindLabel names a FlowStepActivityKind lowercased without
+// its ACTIVITY_ prefix. A value newer than this SDK reads
+// unknown_activity_kind_<n>, never as unspecified.
+func flowStepActivityKindLabel(kind lifecyclev1.FlowStepActivityKind) string {
+	switch kind {
+	case lifecyclev1.FlowStepActivityKind_ACTIVITY_UNSPECIFIED:
+		return "unspecified"
+	case lifecyclev1.FlowStepActivityKind_ACTIVITY_MINTED:
+		return "minted"
+	case lifecyclev1.FlowStepActivityKind_ACTIVITY_FUNDING:
+		return "funding"
+	case lifecyclev1.FlowStepActivityKind_ACTIVITY_TRADING:
+		return "trading"
+	default:
+		return fmt.Sprintf("unknown_activity_kind_%d", int32(kind))
+	}
+}
+
 // flowParticipationLabel names a FlowParticipation the way the REST API
 // spells it, lowercased. A value newer than this SDK reads
 // unknown_participation_<n>, never as unspecified.
@@ -294,17 +334,11 @@ func FlowsListFromProto(msg *lifecyclev1.ListFlowsResponse) (models.LifecycleFlo
 	return models.LifecycleFlowsList{Flows: out, NextPageToken: msg.GetNextPageToken()}, nil
 }
 
-func FlowFromGetResponse(msg *lifecyclev1.GetFlowResponse) (models.LifecycleFlowSummary, error) {
-	if msg.GetFlow() == nil {
-		return models.LifecycleFlowSummary{}, &sdkerrors.ResponseContractError{Operation: "GetFlowById", Msg: "missing flow"}
-	}
-	if msg.GetFlow().GetSummary() == nil {
-		return models.LifecycleFlowSummary{}, &sdkerrors.ResponseContractError{Operation: "GetFlowById", Msg: "missing flow summary"}
-	}
-	if err := requireStringID("GetFlowById", "flow_id", msg.GetFlow().GetSummary().GetFlowId()); err != nil {
-		return models.LifecycleFlowSummary{}, err
-	}
-	return flowSummary(msg.GetFlow().GetSummary()), nil
+// FlowFromGetResponse decodes one flow with its observed steps. A reply
+// without the flow, its summary or its ID returns a
+// *errors.ResponseContractError.
+func FlowFromGetResponse(msg *lifecyclev1.GetFlowResponse) (models.LifecycleFlowDetail, error) {
+	return flowDetailReply("GetFlowById", msg.GetFlow())
 }
 
 // AccountFlowsListFromProto decodes one page of the caller's own flows. A flow
@@ -320,20 +354,93 @@ func AccountFlowsListFromProto(msg *lifecyclev1.ListAccountFlowsResponse) (model
 	return models.LifecycleFlowsList{Flows: out, NextPageToken: msg.GetNextPageToken()}, nil
 }
 
-// AccountFlowFromGetResponse decodes one of the caller's own flows. A reply
-// without the flow, its summary or its ID returns a
+// AccountFlowFromGetResponse decodes one of the caller's own flows with its
+// observed steps. A reply without the flow, its summary or its ID returns a
 // *errors.ResponseContractError.
-func AccountFlowFromGetResponse(msg *lifecyclev1.GetAccountFlowResponse) (models.LifecycleFlowSummary, error) {
-	if msg.GetFlow() == nil {
-		return models.LifecycleFlowSummary{}, &sdkerrors.ResponseContractError{Operation: "GetAccountFlow", Msg: "missing flow"}
+func AccountFlowFromGetResponse(msg *lifecyclev1.GetAccountFlowResponse) (models.LifecycleFlowDetail, error) {
+	return flowDetailReply("GetAccountFlow", msg.GetFlow())
+}
+
+func flowDetailReply(operation string, msg *lifecyclev1.FlowDetailView) (models.LifecycleFlowDetail, error) {
+	if msg == nil {
+		return models.LifecycleFlowDetail{}, &sdkerrors.ResponseContractError{Operation: operation, Msg: "missing flow"}
 	}
-	if msg.GetFlow().GetSummary() == nil {
-		return models.LifecycleFlowSummary{}, &sdkerrors.ResponseContractError{Operation: "GetAccountFlow", Msg: "missing flow summary"}
+	if msg.GetSummary() == nil {
+		return models.LifecycleFlowDetail{}, &sdkerrors.ResponseContractError{Operation: operation, Msg: "missing flow summary"}
 	}
-	if err := requireStringID("GetAccountFlow", "flow_id", msg.GetFlow().GetSummary().GetFlowId()); err != nil {
-		return models.LifecycleFlowSummary{}, err
+	if err := requireStringID(operation, "flow_id", msg.GetSummary().GetFlowId()); err != nil {
+		return models.LifecycleFlowDetail{}, err
 	}
-	return flowSummary(msg.GetFlow().GetSummary()), nil
+	return FlowDetailMessageFromProto(msg), nil
+}
+
+// FlowDetailMessageFromProto decodes one lifecycle flow detail message: its
+// summary and every observed step, with each step's activities.
+func FlowDetailMessageFromProto(msg *lifecyclev1.FlowDetailView) models.LifecycleFlowDetail {
+	out := models.LifecycleFlowDetail{LifecycleFlowSummary: flowSummary(msg.GetSummary())}
+	if steps := msg.GetObservedSteps(); len(steps) > 0 {
+		out.ObservedSteps = make([]models.LifecycleFlowStep, 0, len(steps))
+		for _, step := range steps {
+			out.ObservedSteps = append(out.ObservedSteps, flowStep(step))
+		}
+	}
+	return out
+}
+
+func flowStep(msg *lifecyclev1.FlowStepView) models.LifecycleFlowStep {
+	out := models.LifecycleFlowStep{
+		Sequence:                 msg.GetSequence(),
+		Step:                     flowStepLabel(msg.GetStep()),
+		ZippedAssetID:            msg.GetAssetIds().GetZippedAssetId(),
+		UnifiedAssetID:           msg.GetAssetIds().GetUnifiedAssetId(),
+		PolyesterChainID:         msg.GetPolyesterChainId(),
+		Amount:                   optionalLedgerAmount(msg.GetAmountE18()),
+		RequestFee:               requestFee(msg.GetRequestFee()),
+		MilestoneTxRef:           msg.GetMilestoneTxRef(),
+		MilestoneTxChainID:       msg.GetMilestoneTxChainId(),
+		LifecycleSource:          lifecycleSourceLabel(msg.GetLifecycleSource()),
+		LifecycleReason:          lifecycleReasonLabel(msg.GetLifecycleReason()),
+		ZipperReason:             zipperReasonFromProto(msg.GetZipperReason()),
+		CurrentConfirmations:     msg.GetCurrentConfirmations(),
+		RequiredConfirmations:    msg.GetRequiredConfirmations(),
+		ApproveCount:             msg.GetApproveCount(),
+		RejectCount:              msg.GetRejectCount(),
+		ValidatorCount:           msg.GetValidatorCount(),
+		RequiredApprovals:        msg.GetRequiredApprovals(),
+		RequiredRejections:       msg.GetRequiredRejections(),
+		OccurredAt:               unixMsTime(msg.GetOccurredAtUnixMs()),
+		BlockTimeMovingAverageMs: msg.GetBlockTimeMovingAverageMs(),
+		RefundAddress:            msg.GetRefundAddress(),
+	}
+	if activities := msg.GetActivities(); len(activities) > 0 {
+		out.Activities = make([]models.LifecycleFlowStepActivity, 0, len(activities))
+		for _, activity := range activities {
+			out.Activities = append(out.Activities, flowStepActivity(activity))
+		}
+	}
+	return out
+}
+
+func flowStepActivity(msg *lifecyclev1.FlowStepActivityView) models.LifecycleFlowStepActivity {
+	return models.LifecycleFlowStepActivity{
+		Sequence:              msg.GetSequence(),
+		TxRef:                 msg.GetTxRef(),
+		TxChainID:             msg.GetTxChainId(),
+		OccurredAt:            unixMsTime(msg.GetOccurredAtUnixMs()),
+		LifecycleSource:       lifecycleSourceLabel(msg.GetLifecycleSource()),
+		LifecycleReason:       lifecycleReasonLabel(msg.GetLifecycleReason()),
+		ZipperReason:          zipperReasonFromProto(msg.GetZipperReason()),
+		CurrentConfirmations:  msg.GetCurrentConfirmations(),
+		RequiredConfirmations: msg.GetRequiredConfirmations(),
+		ApproveCount:          msg.GetApproveCount(),
+		RejectCount:           msg.GetRejectCount(),
+		ValidatorCount:        msg.GetValidatorCount(),
+		Kind:                  flowStepActivityKindLabel(msg.GetKind()),
+		RequiredApprovals:     msg.GetRequiredApprovals(),
+		RequiredRejections:    msg.GetRequiredRejections(),
+		Amount:                optionalLedgerAmount(msg.GetAmountE18()),
+		LedgerTransferID:      msg.GetLedgerTransferId(),
+	}
 }
 
 func flowTxMatch(msg *lifecyclev1.FlowTxMatchView) models.LifecycleFlowSummary {

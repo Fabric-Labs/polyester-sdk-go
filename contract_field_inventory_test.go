@@ -28,7 +28,8 @@ import (
 
 // contractFieldMessages are the request and reply messages public contracts
 // 1945423c, 5c2119f and 0.93.5 added or changed, and the messages nested in their new
-// replies, the lifecycle flow views every flow read and update decodes, and the
+// replies, the lifecycle flow views every flow read and update decodes (a flow
+// detail's observed steps and their activities included), and the
 // balance read, profit and loss, trigger cancel-all, activity actor, item and
 // details, index price candle and internal transfer batch abandon messages,
 // the ledger read error detail, and the POV trigger, POV progress and
@@ -37,6 +38,7 @@ var contractFieldMessages = []protoreflect.FullName{
 	"auth.v1.AuthErrorDetail",
 	"chain.lifecycle.v1.FlowSummaryView", "chain.lifecycle.v1.FlowTxMatchView", "chain.lifecycle.v1.AssetIds",
 	"chain.lifecycle.v1.RequestFee", "chain.lifecycle.v1.FlowSummaryProgressView", "chain.lifecycle.v1.FlowTimelineItemView",
+	"chain.lifecycle.v1.FlowDetailView", "chain.lifecycle.v1.FlowStepView", "chain.lifecycle.v1.FlowStepActivityView",
 	"auth.v1.ListAccountActivityRequest", "auth.v1.ListAccountActivityResponse", "auth.v1.ActivityEvent", "auth.v1.ActivityActor",
 	"auth.v1.ActivityItem", "auth.v1.ActivityDetails", "auth.v1.ActivityTextChange",
 	"auth.v1.ActivityBoolChange", "auth.v1.ActivityUintChange", "auth.v1.ActivityTimeChange",
@@ -97,6 +99,9 @@ var contractFieldTypes = map[string]reflect.Type{
 	"models.InternalTransferBatchLegResult":  reflect.TypeFor[models.InternalTransferBatchLegResult](),
 	"models.InternalTransferBatchResult":     reflect.TypeFor[models.InternalTransferBatchResult](),
 	"models.LifecycleFlowsList":              reflect.TypeFor[models.LifecycleFlowsList](),
+	"models.LifecycleFlowDetail":             reflect.TypeFor[models.LifecycleFlowDetail](),
+	"models.LifecycleFlowStep":               reflect.TypeFor[models.LifecycleFlowStep](),
+	"models.LifecycleFlowStepActivity":       reflect.TypeFor[models.LifecycleFlowStepActivity](),
 	"models.LifecycleFlowSummary":            reflect.TypeFor[models.LifecycleFlowSummary](),
 	"models.LifecycleRequestFee":             reflect.TypeFor[models.LifecycleRequestFee](),
 	"models.LifecycleFlowProgress":           reflect.TypeFor[models.LifecycleFlowProgress](),

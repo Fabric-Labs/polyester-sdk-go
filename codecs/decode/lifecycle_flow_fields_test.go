@@ -162,7 +162,7 @@ func TestListFlowsKeepsAmountTransactionsAndTimes(t *testing.T) {
 
 func TestGetFlowKeepsAmountTransactionsAndTimes(t *testing.T) {
 	flow := mustReply(decode.FlowFromGetResponse(&lifecyclev1.GetFlowResponse{Flow: &lifecyclev1.FlowDetailView{Summary: openWithdrawView(t)}}))
-	checkOpenWithdraw(t, flow)
+	checkOpenWithdraw(t, flow.LifecycleFlowSummary)
 }
 
 func TestAccountFlowsKeepAmountTransactionsAndTimes(t *testing.T) {
@@ -175,7 +175,7 @@ func TestAccountFlowsKeepAmountTransactionsAndTimes(t *testing.T) {
 
 func TestGetAccountFlowKeepsAmountTransactionsAndTimes(t *testing.T) {
 	flow := mustReply(decode.AccountFlowFromGetResponse(&lifecyclev1.GetAccountFlowResponse{Flow: &lifecyclev1.FlowDetailView{Summary: openWithdrawView(t)}}))
-	checkOpenWithdraw(t, flow)
+	checkOpenWithdraw(t, flow.LifecycleFlowSummary)
 }
 
 func TestRealtimeFlowUpdateKeepsAmountTransactionsAndTimes(t *testing.T) {
@@ -199,7 +199,7 @@ func TestRealtimeFlowDetailKeepsAmountTransactionsAndTimes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkOpenWithdraw(t, flow)
+	checkOpenWithdraw(t, flow.LifecycleFlowSummary)
 }
 
 // A terminal flow has its terminal time, and a delayed one no estimate; a
@@ -292,8 +292,8 @@ func TestFlowsKeepTheZipperRequestID(t *testing.T) {
 		reads := map[string]models.LifecycleFlowSummary{
 			"ListFlows":        mustReply(decode.FlowsListFromProto(&lifecyclev1.ListFlowsResponse{Flows: []*lifecyclev1.FlowSummaryView{summary}})).Flows[0],
 			"ListAccountFlows": mustReply(decode.AccountFlowsListFromProto(&lifecyclev1.ListAccountFlowsResponse{Flows: []*lifecyclev1.FlowSummaryView{summary}})).Flows[0],
-			"GetFlowById":      mustReply(decode.FlowFromGetResponse(&lifecyclev1.GetFlowResponse{Flow: detail})),
-			"GetAccountFlow":   mustReply(decode.AccountFlowFromGetResponse(&lifecyclev1.GetAccountFlowResponse{Flow: detail})),
+			"GetFlowById":      mustReply(decode.FlowFromGetResponse(&lifecyclev1.GetFlowResponse{Flow: detail})).LifecycleFlowSummary,
+			"GetAccountFlow":   mustReply(decode.AccountFlowFromGetResponse(&lifecyclev1.GetAccountFlowResponse{Flow: detail})).LifecycleFlowSummary,
 			"realtime":         decode.FlowSummaryMessageFromProto(summary),
 			"ListFlowsByTx": mustReply(decode.FlowsByTxListFromProto(&lifecyclev1.ListFlowsByTxResponse{Matches: []*lifecyclev1.FlowTxMatchView{{
 				FlowId: "flow_z", ZipperRequestId: proto.String(id),
