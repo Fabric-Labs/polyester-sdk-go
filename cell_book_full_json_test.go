@@ -58,3 +58,31 @@ func TestJSONAnswersKeepCellBookFull(t *testing.T) {
 		t.Fatalf("events = %+v", events.Events)
 	}
 }
+
+// Reading the names keeps the JSON parse as strict as it is: an answer with
+// trailing data or a repeated field is refused, named or not.
+func TestJSONAnswersNamingCellBookFullStayStrict(t *testing.T) {
+	for name, body := range map[string]string{
+		"trailing data":  `{"order":{"orderId":"42","status":"ORDER_STATUS_REJECTED","rejectReason":"ERROR_CODE_CELL_BOOK_FULL"}}{}`,
+		"repeated field": `{"order":{"orderId":"41","orderId":"42","status":"ORDER_STATUS_REJECTED","rejectReason":"ERROR_CODE_CELL_BOOK_FULL"}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(io.Discard, r.Body)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, body)
+			}))
+			t.Cleanup(srv.Close)
+			keypair := auth.GenerateEd25519Keypair()
+			client, err := New(Config{APIURL: srv.URL, APIKeyID: "ak_json", APIPrivateKey: keypair.SecretKeyHex, WireFormat: "json", SkipCatalogHydration: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = client.Close() })
+			read, err := client.Orders.Get(context.Background(), nil, models.OrderKeyByID(codecs.FormatID(42)), nil, false, false)
+			if err == nil {
+				t.Fatalf("read %+v, want the answer refused", read.Order)
+			}
+		})
+	}
+}

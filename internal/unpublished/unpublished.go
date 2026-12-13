@@ -7,6 +7,9 @@ package unpublished
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
+	"strconv"
 )
 
 // OrderCodes are orders.v1 ErrorCode values, by number, as their full names.
@@ -28,8 +31,11 @@ var jsonFields = []struct {
 }
 
 // JSONWithEnumNumbers returns a ProtoJSON body with every name of these
-// tables, in a field that carries its enum, as the number; nil when the body
-// names none of them, or is no JSON, so it is read as sent.
+// tables, as the string value of a field that carries its enum, replaced by
+// the number; every other byte is the body's own. It returns nil when the
+// body names none of them, or when walking it fails, so the body is parsed as
+// sent and the parse's own errors (trailing data, a repeated field, bad
+// syntax) surface exactly as they would without this table.
 func JSONWithEnumNumbers(body []byte) []byte {
 	named := false
 	for _, field := range jsonFields {
@@ -40,37 +46,87 @@ func JSONWithEnumNumbers(body []byte) []byte {
 	if !named {
 		return nil
 	}
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.UseNumber()
-	var value any
-	if decoder.Decode(&value) != nil {
+	spans, err := enumNameSpans(body)
+	if err != nil || len(spans) == 0 {
 		return nil
 	}
-	replace(value)
-	var out bytes.Buffer
-	encoder := json.NewEncoder(&out)
-	encoder.SetEscapeHTML(false)
-	if encoder.Encode(value) != nil {
-		return nil
+	out := make([]byte, 0, len(body))
+	last := 0
+	for _, span := range spans {
+		out = append(out, body[last:span.start]...)
+		out = strconv.AppendInt(out, int64(span.number), 10)
+		last = span.end
 	}
-	return bytes.TrimSpace(out.Bytes())
+	return append(out, body[last:]...)
 }
 
-func replace(value any) {
-	switch v := value.(type) {
-	case map[string]any:
-		for key, field := range v {
-			if name, ok := field.(string); ok {
-				if number, ok := enumNumber(key, name); ok {
-					v[key] = number
-				}
-				continue
+// span is the bytes of one string token, quotes included, and the number
+// that replaces it.
+type span struct {
+	start, end int
+	number     int32
+}
+
+// frame is one open object or array of the walk.
+type frame struct {
+	object  bool
+	wantKey bool
+	key     string
+}
+
+// enumNameSpans walks body's tokens and returns, in order, the spans of the
+// string values that name a table's value in a field that carries its enum.
+func enumNameSpans(body []byte) ([]span, error) {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	var stack []*frame
+	var spans []span
+	for {
+		token, err := decoder.Token()
+		if err == io.EOF {
+			if len(stack) != 0 {
+				return nil, io.ErrUnexpectedEOF
 			}
-			replace(field)
+			return spans, nil
 		}
-	case []any:
-		for _, item := range v {
-			replace(item)
+		if err != nil {
+			return nil, err
+		}
+		var top *frame
+		if len(stack) > 0 {
+			top = stack[len(stack)-1]
+		}
+		if delim, ok := token.(json.Delim); ok {
+			switch delim {
+			case '{', '[':
+				if top != nil && top.object {
+					top.wantKey = true
+				}
+				stack = append(stack, &frame{object: delim == '{', wantKey: delim == '{'})
+			default:
+				stack = stack[:len(stack)-1]
+			}
+			continue
+		}
+		if top != nil && top.object && top.wantKey {
+			key, _ := token.(string)
+			top.key, top.wantKey = key, false
+			continue
+		}
+		if value, ok := token.(string); ok && top != nil && top.object {
+			if number, ok := enumNumber(top.key, value); ok {
+				end := int(decoder.InputOffset())
+				// The names hold no quote, so the token's opening quote is
+				// the last one before its closing quote.
+				start := bytes.LastIndexByte(body[:end-1], '"')
+				if start < 0 || body[end-1] != '"' {
+					return nil, errors.New("unexpected string token")
+				}
+				spans = append(spans, span{start: start, end: end, number: number})
+			}
+		}
+		if top != nil && top.object {
+			top.wantKey = true
 		}
 	}
 }
