@@ -161,8 +161,10 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 			code: validationError, msg: sameTarget(0, 1, `order_id "`+FormatID(7)+`"`), rule: uniqueTargets},
 		{name: "batch replace same client order id twice", got: replace(1, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByClientID("c1"), NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByClientID("c1"), NewPrice: refPrice("2")}),
 			code: validationError, msg: sameTarget(1, 2, `client_order_id "c1"`), rule: uniqueTargets},
+		// A padded client order ID is never trimmed: it targets no other
+		// item's order, and breaks the rule itself.
 		{name: "batch replace same client order id, once padded", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByClientID(" c1"), NewPrice: refPrice("1")}, models.BatchReplaceItem{Key: models.OrderKeyByClientID("c1"), NewPrice: refPrice("1")}),
-			code: validationError, msg: sameTarget(0, 1, `client_order_id "c1"`), rule: uniqueTargets},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[0].client_order_id", rule: "string.pattern", scope: "batch_replace"},
 		{name: "batch replace two items without a key", got: replace(1, nil, models.BatchReplaceItem{NewPrice: refPrice("1")}, models.BatchReplaceItem{NewPrice: refPrice("1")}),
 			code: validationError, msg: sameTarget(0, 1, noTarget), rule: uniqueTargets},
 		{name: "batch replace order_id 0 and an item without a key", got: replace(1, nil, models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(0)), NewPrice: refPrice("1")}, models.BatchReplaceItem{NewPrice: refPrice("1")}),

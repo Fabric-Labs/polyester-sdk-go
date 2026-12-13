@@ -33,8 +33,8 @@ type orderKeyRules struct {
 var (
 	getOrderKeyRules = orderKeyRules{clientOrderID: schemaViolation("client_order_id")}
 	// A cancel's key rule reads an empty client order ID as none: it
-	// refuses a blank one, which the SDK sends trimmed, before the field's
-	// own rules.
+	// refuses an empty one, and the SDK a blank one as it, before the
+	// field's own rules.
 	cancelOrderKeyRules = orderKeyRules{req: &orderv1.CancelOrderRequest{}, missingRule: "cancel_order.key_required",
 		clientOrderID: blankAsMissing("", "cancel_order.key_required", schemaViolation("client_order_id")), orderID: "order_id"}
 	modifyOrderKeyRules = orderKeyRules{req: &orderv1.ModifyOrderRequest{}, missingPath: "key", missingRule: "required",

@@ -9,13 +9,14 @@ import (
 )
 
 func TestCorrelationIDValidation(t *testing.T) {
-	valid := " A.B_c:1/2-3 "
+	valid := "A.B_c:1/2-3"
 	got, err := optionalNewClientOrderID(&valid, "client_order_id", "order.client_order_id")
-	if err != nil || got == nil || *got != "A.B_c:1/2-3" {
+	if err != nil || got == nil || *got != valid {
 		t.Fatalf("got=%v err=%v", got, err)
 	}
 
-	for _, value := range []string{"bad id", "id!", string(make([]byte, clientIDMaxLen+1))} {
+	// Never trimmed: a padded one breaks the rule.
+	for _, value := range []string{" A.B_c:1/2-3 ", "bad id", "id!", string(make([]byte, clientIDMaxLen+1))} {
 		_, err := optionalNewClientOrderID(&value, "client_order_id", "order.client_order_id")
 		var validationErr *sdkerrors.ValidationError
 		if !errors.As(err, &validationErr) {

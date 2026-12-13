@@ -19,23 +19,32 @@ const (
 
 func validateCorrelationID(value, field string, maxLen int) (string, error) {
 	trimmed := strings.TrimSpace(value)
-	if len(trimmed) == 0 || len(trimmed) > maxLen {
-		return "", &errors.ValidationError{
+	if err := checkCorrelationID(trimmed, field, maxLen); err != nil {
+		return "", err
+	}
+	return trimmed, nil
+}
+
+// checkCorrelationID checks value, exactly as given: 1 to maxLen characters
+// of [A-Za-z0-9._:/-].
+func checkCorrelationID(value, field string, maxLen int) error {
+	if len(value) == 0 || len(value) > maxLen {
+		return &errors.ValidationError{
 			Msg: fmt.Sprintf("%s must be 1 to %d characters", field, maxLen),
 		}
 	}
-	for _, char := range trimmed {
+	for _, char := range value {
 		allowed := char >= 'a' && char <= 'z' ||
 			char >= 'A' && char <= 'Z' ||
 			char >= '0' && char <= '9' ||
 			strings.ContainsRune("._:/-", char)
 		if !allowed {
-			return "", &errors.ValidationError{
+			return &errors.ValidationError{
 				Msg: field + " contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -",
 			}
 		}
 	}
-	return trimmed, nil
+	return nil
 }
 
 // ExactRequestID checks a request ID the caller supplied, exactly as given:
@@ -75,11 +84,11 @@ func writeRequestID(requestID *string, prefix string) (string, error) {
 }
 
 // clientIDViolation names the field violation of a refused client order ID,
-// which the SDK sends trimmed: its request path and the rule ID the API
-// answers for trimmed. A non-nil req is the request (or the batch item) whose
+// which the SDK sends as given: its request path and the rule ID the API
+// answers for id. A non-nil req is the request (or the batch item) whose
 // contract rules at path name the violation, for a path whose rules differ
-// between requests; ruleID is then the rule named when trimmed keeps them.
-type clientIDViolation func(trimmed string) (req proto.Message, path, ruleID string)
+// between requests; ruleID is then the rule named when id keeps them.
+type clientIDViolation func(id string) (req proto.Message, path, ruleID string)
 
 // formatViolation is the violation CreateOrder answers for a client order ID
 // at path: the rule ID "format", whatever is wrong with it. An empty path
@@ -94,38 +103,51 @@ func formatViolation(path string) clientIDViolation {
 // schemaViolation is the violation protovalidate answers for a client order
 // ID at path: string.min_len, string.max_len or string.pattern.
 func schemaViolation(path string) clientIDViolation {
-	return func(trimmed string) (proto.Message, string, string) {
-		return nil, path, localrefusal.StringRule(trimmed, clientIDMaxLen)
+	return func(id string) (proto.Message, string, string) {
+		return nil, path, localrefusal.StringRule(id, clientIDMaxLen)
 	}
 }
 
 // schemaViolationIn is schemaViolation of the client order ID at path in req,
-// whose rules there differ from other requests': the first of them trimmed
+// whose rules there differ from other requests': the first of them id
 // breaks.
 func schemaViolationIn(req proto.Message, path string) clientIDViolation {
-	return func(trimmed string) (proto.Message, string, string) {
-		return req, path, localrefusal.StringRule(trimmed, clientIDMaxLen)
+	return func(id string) (proto.Message, string, string) {
+		return req, path, localrefusal.StringRule(id, clientIDMaxLen)
 	}
 }
 
-// requiredClientOrderID checks a client order ID: 1 to 36 characters of
-// [A-Za-z0-9._:/-] once trimmed. A refusal carries
+// requiredClientOrderID checks a client order ID exactly as given, never
+// trimmed: 1 to 36 characters of [A-Za-z0-9._:/-], so a padded one is
+// refused. A blank one is refused as an empty one is. A refusal carries
 // ERROR_CODE_INVALID_CLIENT_ORDER_ID and, unless violation is nil, the field
 // violation it names.
 func requiredClientOrderID(value, field string, violation clientIDViolation) (string, error) {
-	validated, err := validateCorrelationID(value, field, clientIDMaxLen)
-	if err != nil {
+	checked := value
+	if strings.TrimSpace(value) == "" {
+		checked = ""
+	}
+	if err := checkCorrelationID(checked, field, clientIDMaxLen); err != nil {
 		if violation != nil {
-			trimmed := strings.TrimSpace(value)
-			req, path, rule := violation(trimmed)
+			req, path, rule := violation(checked)
 			if req != nil {
-				return "", localrefusal.ContractString(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, err.Error(), req, path, trimmed, rule)
+				return "", localrefusal.ContractString(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, err.Error(), req, path, checked, rule)
 			}
 			return "", codedField(err, orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, path, rule)
 		}
 		return "", coded(err, orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID)
 	}
-	return validated, nil
+	return value, nil
+}
+
+// blankClientOrderID is the refusal of an optional client order ID that is
+// not empty but only whitespace, when it is: sent as none, it would place
+// the order without its caller's lookup key. Empty is Go's "not set".
+func blankClientOrderID(value, field string) error {
+	if value == "" || strings.TrimSpace(value) != "" {
+		return nil
+	}
+	return &errors.ValidationError{Msg: field + " must not be blank; leave it empty or nil for no client order ID"}
 }
 
 // ReservedClientOrderIDPrefix starts the client order ID of every order a
@@ -135,8 +157,8 @@ func requiredClientOrderID(value, field string, violation clientIDViolation) (st
 // own name when modified or replaced.
 const ReservedClientOrderIDPrefix = "trg:"
 
-// ValidateClientOrderID validates and normalizes the required client order ID
-// of a new order: 1 to 36 characters of [A-Za-z0-9._:/-], not starting with
+// ValidateClientOrderID validates the required client order ID of a new
+// order, exactly as given: 1 to 36 characters of [A-Za-z0-9._:/-], not starting with
 // ReservedClientOrderIDPrefix. A refusal carries
 // ERROR_CODE_INVALID_CLIENT_ORDER_ID. An existing order, a trigger's child
 // included, is still addressed by its client order ID with
@@ -166,14 +188,18 @@ func newClientOrderID(value, field, path string) (string, error) {
 }
 
 // optionalClientOrderID checks an optional client order ID as
-// requiredClientOrderID does: nil or blank sends none. A modify's or
+// requiredClientOrderID does: nil or empty sends none, and a whitespace-only
+// one is refused (blankClientOrderID). A modify's or
 // replacement's new client order ID goes through it without the
 // reserved-prefix check: an order a trigger placed may keep its own "trg:"
 // name, which only the API can tell. A refusal names path with the
 // protovalidate rule the API answers.
 func optionalClientOrderID(value *string, field, path string) (*string, error) {
-	if value == nil || strings.TrimSpace(*value) == "" {
+	if value == nil || *value == "" {
 		return nil, nil
+	}
+	if err := blankClientOrderID(*value, field); err != nil {
+		return nil, err
 	}
 	validated, err := requiredClientOrderID(*value, field, schemaViolation(path))
 	if err != nil {
@@ -183,10 +209,14 @@ func optionalClientOrderID(value *string, field, path string) (*string, error) {
 }
 
 // optionalNewClientOrderID is newClientOrderID for the optional client order
-// ID of a new order: nil or blank sends none.
+// ID of a new order: nil or empty sends none, and a whitespace-only one is
+// refused (blankClientOrderID).
 func optionalNewClientOrderID(value *string, field, path string) (*string, error) {
-	if value == nil || strings.TrimSpace(*value) == "" {
+	if value == nil || *value == "" {
 		return nil, nil
+	}
+	if err := blankClientOrderID(*value, field); err != nil {
+		return nil, err
 	}
 	checked, err := newClientOrderID(*value, field, path)
 	if err != nil {

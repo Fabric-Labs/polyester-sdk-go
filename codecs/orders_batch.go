@@ -4,7 +4,6 @@ import (
 	stderrors "errors"
 	"fmt"
 	"strconv"
-	"strings"
 
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"google.golang.org/protobuf/proto"
@@ -110,6 +109,11 @@ func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *s
 	for i, item := range items {
 		if item.SubAccountID != nil {
 			return nil, itemRefusal(fmt.Sprintf("items[%d]", i), &errors.ValidationError{Msg: "batch_create item sub_account_id is unsupported; use the batch-level subAccountID"})
+		}
+		if item.ClientOrderID != nil {
+			if err := blankClientOrderID(*item.ClientOrderID, "client_order_id"); err != nil {
+				return nil, itemRefusal(fmt.Sprintf("items[%d]", i), err)
+			}
 		}
 		if len(itemScales) != 0 {
 			quantityScale, quoteQuantityScale = itemScales[i].Base, itemScales[i].Quote
@@ -416,7 +420,7 @@ func uniqueBatchReplaceTargets(items []models.BatchReplaceItem) error {
 
 // batchReplaceTarget is the target the API's unique_targets rule reads from
 // an item with key, as the SDK puts the key on the wire (a client order ID
-// trimmed), and its name for a refusal. An order ID that is no public ID
+// as given), and its name for a refusal. An order ID that is no public ID
 // can't be put on the wire and has no target (ok is false): its item is
 // refused where it is met.
 func batchReplaceTarget(key models.OrderKey) (target, name string, ok bool) {
@@ -432,7 +436,6 @@ func batchReplaceTarget(key models.OrderKey) (target, name string, ok bool) {
 		return "o:" + strconv.FormatUint(id, 10), fmt.Sprintf("order_id %q", orderID), true
 	}
 	clientOrderID, _ := key.ClientOrderID()
-	clientOrderID = strings.TrimSpace(clientOrderID)
 	if clientOrderID == "" {
 		return "c:", none, true
 	}

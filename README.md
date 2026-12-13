@@ -1073,13 +1073,18 @@ tests for it, and `errors.AuthErrorCode` still reads its code. Show "The
 owner's role can't be changed", and don't offer these actions for the member
 whose role is `OWNER`.
 Client order ids accept 1 to 36 ASCII letters, digits, `.`, `_`, `:`, `/`, and
-`-`; any other is refused before sending with
+`-`. The SDK sends one exactly as given, never trimmed, so one with
+surrounding whitespace breaks the rule. An empty optional one
+(`ClientOrderID`, `NewClientOrderID`) sends none; a whitespace-only one is
+refused before sending with an `errors.ValidationError` and no code, never
+sent as none, on create, batch create items, modify and batch replace. Any
+other that breaks the rule is refused before sending with
 `ERROR_CODE_INVALID_CLIENT_ORDER_ID`, and the violation names the field and
 the rule the API answers: `order.client_order_id` / `format` on a new order
 (a batch create sends it, and the API rejects that item); `client_order_id` or
 `new_client_order_id` / `string.min_len`, `string.max_len` or
 `string.pattern` on an order key or a modify, under `items[i].` in a batch
-cancel or batch replace. A blank client order ID key is sent empty, so on
+cancel or batch replace. A blank client order ID key is refused as an empty one, so on
 `Orders.Cancel` and a batch cancel item the request's key rule refuses it
 first: `""` / `cancel_order.key_required` or `items[i]` /
 `batch_cancel_item.key_required`, still with
@@ -1514,7 +1519,7 @@ quantity, with no successor.
 
 Each item must target a different order. Two items with the same order ID, the
 same client order ID (compared exactly, case included, as the SDK sends it:
-trimmed), or no target at all (no key, or an order ID of 0) are refused before
+as given), or no target at all (no key, or an order ID of 0) are refused before
 sending with `ERROR_CODE_VALIDATION_ERROR`, `""` /
 `batch_replace_orders.unique_targets`, the request's own rule, which the API
 checks before any field. Only a batch of more than 50 items is refused first.
