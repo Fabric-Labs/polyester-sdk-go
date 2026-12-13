@@ -111,9 +111,19 @@ func TriggerCancelReasonLabel(reason triggersv1.TriggerCancelReason) string {
 	return codecs.ProtoEnumName(reason, reason.Number())
 }
 
+// unpublishedFailureReasons are the TriggerFailureReason values the
+// contract defines that this SDK's generated triggers/v1 does not name yet,
+// as their labels. The next generation from the published protos names them.
+var unpublishedFailureReasons = map[int32]string{322: "cell_book_full"}
+
 // TriggerFailureReasonLabel maps proto failure reason to a friendly label.
 // Unspecified (0) and unset decode as "".
 func TriggerFailureReasonLabel(reason triggersv1.TriggerFailureReason) string {
+	if _, generated := triggersv1.TriggerFailureReason_name[int32(reason)]; !generated {
+		if label, ok := unpublishedFailureReasons[int32(reason)]; ok {
+			return label
+		}
+	}
 	return codecs.ProtoEnumName(reason, reason.Number())
 }
 

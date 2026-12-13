@@ -12,10 +12,39 @@ import (
 
 const prefix = "ERROR_CODE_"
 
+// CellBookFull is ERROR_CODE_CELL_BOOK_FULL (338): the market's order book
+// held its maximum number of resting orders, so the order could not rest.
+const CellBookFull = "ERROR_CODE_CELL_BOOK_FULL"
+
+// Unpublished are the ErrorCode values the contract defines that this SDK's
+// generated orders/v1 does not name yet, by name. The next generation from
+// the published protos names them; until then this table reads them.
+var Unpublished = map[string]int32{CellBookFull: 338}
+
+// unpublishedNames is Unpublished by number.
+var unpublishedNames = func() map[int32]string {
+	names := make(map[int32]string, len(Unpublished))
+	for name, number := range Unpublished {
+		names[number] = name
+	}
+	return names
+}()
+
+// Known reports whether this SDK names code: the generated enum or
+// Unpublished does.
+func Known(code orderv1.ErrorCode) bool {
+	_, generated := orderv1.ErrorCode_name[int32(code)]
+	_, unpublished := unpublishedNames[int32(code)]
+	return generated || unpublished
+}
+
 // Name names code by its full ErrorCode name, ERROR_CODE_UNSPECIFIED for
 // zero. A number this SDK does not know reads UNKNOWN_ERROR_CODE(n).
 func Name(code orderv1.ErrorCode) string {
 	if name, ok := orderv1.ErrorCode_name[int32(code)]; ok {
+		return name
+	}
+	if name, ok := unpublishedNames[int32(code)]; ok {
 		return name
 	}
 	return fmt.Sprintf("UNKNOWN_ERROR_CODE(%d)", int32(code))
@@ -35,6 +64,9 @@ func FromName(name string) string {
 	}
 	if value, ok := orderv1.ErrorCode_value[prefixed]; ok {
 		return Name(orderv1.ErrorCode(value))
+	}
+	if _, ok := Unpublished[prefixed]; ok {
+		return prefixed
 	}
 	return name
 }
