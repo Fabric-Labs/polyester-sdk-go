@@ -216,8 +216,7 @@ type Client struct {
 	GuardSigner        *services.GuardSignerService
 	VIP                *services.VIPService
 	Changelog          *services.ChangelogService
-	// Alerts manages price alerts with a main-account API key. Available on
-	// devnet; not yet routed on testnet.
+	// Alerts manages price alerts with a main-account API key.
 	Alerts     *services.AlertsService
 	Fees       *services.FeeService
 	RateLimits *services.RateLimitService

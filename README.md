@@ -42,7 +42,7 @@ Requires a recent Go toolchain (see `go.mod`).
 | Daily rewards (status + claim) | Yes |
 | Product changelog (posts + changes) | Yes |
 | Server build version | Yes |
-| Price alerts (devnet) | Yes |
+| Price alerts | Yes |
 | Balances and equity history | Yes |
 | Orders (create, cancel, modify, batch, cancel-all) | Yes |
 | User trades | Yes |
@@ -1932,10 +1932,9 @@ func main() {
 
 ## Price alerts
 
-Price alerts are available on devnet; they are not yet routed on testnet,
-where these calls fail. `client.Alerts` creates durable alerts ("tell me when
-BTC-USDT falls to 90,000") that the exchange evaluates and delivers to the
-in-app inbox or your linked Telegram account. Alerts belong to the main
+`client.Alerts` creates durable alerts ("tell me when BTC-USDT falls to
+90,000") that the exchange evaluates and delivers to the in-app inbox or your
+linked Telegram account. Alerts belong to the main
 account: use an API key scoped to the main account. A key scoped to a
 sub-account is refused with an `*errors.AuthError` whose code
 `errors.AlertErrorCode(err)` reports as `errors.AlertCodeSubaccountKeyRefused`.

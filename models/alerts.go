@@ -4,8 +4,7 @@ import "time"
 
 // PriceAlert is a durable price alert: it watches one market's price and
 // fires once when the price crosses its level. Alerts belong to the main
-// account. Price alerts are available on devnet; they are not yet routed on
-// testnet.
+// account.
 type PriceAlert struct {
 	// AlertID is the alert's public ID.
 	AlertID  string `json:"alert_id"`
