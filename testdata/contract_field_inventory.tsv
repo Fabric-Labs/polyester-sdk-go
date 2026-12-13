@@ -4,8 +4,10 @@
 # loss, trigger cancel-all, activity actor, item and details, and index
 # price candle messages, and of the internal transfer batch abandon request
 # and reply, and of the POV trigger, POV progress and changelog post artwork
-# messages. A guard test walks these messages and fails when a field is missing
-# here or listed but gone, so no field of them is dropped by accident.
+# messages, and of the sub-account, member and invite list requests and
+# replies and the messages they carry. A guard test walks these messages
+# and fails when a field is missing here or listed but gone, so no field of
+# them is dropped by accident.
 #
 # covered: the SDK parameter (request) or model field (reply) that carries it.
 # omitted: not exposed, with the reason.
@@ -630,3 +632,47 @@ marketdata.v1.GetIndexPriceCandlesResponse.low	covered	models.IndexPriceCandle.L
 marketdata.v1.GetIndexPriceCandlesResponse.close	covered	models.IndexPriceCandle.Close
 marketdata.v1.GetIndexPriceCandlesResponse.source	covered	models.IndexPriceCandle.Source
 marketdata.v1.GetIndexPriceCandlesResponse.next_page_token	covered	models.IndexPriceCandlesResult.NextPageToken
+auth.v1.ListSubaccountsResponse.subaccounts	covered	models.SubAccountsList.Subaccounts
+auth.v1.ListSubaccountsResponse.total_created	covered	models.SubAccountsList.TotalCreated
+auth.v1.Subaccount.id	covered	models.SubAccount.SubaccountID
+auth.v1.Subaccount.role	covered	models.SubAccount.Role
+auth.v1.Subaccount.label	covered	models.SubAccount.Label
+auth.v1.Subaccount.icon	covered	models.SubAccount.Icon
+auth.v1.Subaccount.color	covered	models.SubAccount.Color
+auth.v1.Subaccount.status	covered	models.SubAccount.Status
+auth.v1.Subaccount.smart_account_address	covered	models.SubAccount.SmartAccountAddress
+auth.v1.Subaccount.owner_username	covered	models.SubAccount.OwnerUsername
+auth.v1.Subaccount.owner_avatar_url	covered	models.SubAccount.OwnerAvatarURL
+auth.v1.Subaccount.owner_root_smart_account_address	covered	models.SubAccount.OwnerRootSmartAccountAddress
+auth.v1.Subaccount.subaccount_policy_id	covered	models.SubAccount.SubaccountPolicyID
+auth.v1.Subaccount.require_member_mfa	covered	models.SubAccount.RequireMemberMFA
+auth.v1.Subaccount.smart_account_salt_nonce	covered	models.SubAccount.SmartAccountSaltNonce
+auth.v1.Subaccount.updated_at	covered	models.SubAccount.UpdatedAt
+auth.v1.Subaccount.revision	covered	models.SubAccount.Revision
+auth.v1.Subaccount.removed	covered	models.SubAccount.Removed
+auth.v1.Subaccount.idempotency_key	omitted	the key given to CreateSubaccount, sent only to the owner on an interactive session, the only caller that can create a sub-account; this SDK authenticates with API keys and does not wrap sub-account creation, so no read it makes carries the key
+auth.v1.Subaccount.strategy_bot	covered	models.SubAccount.StrategyBot
+auth.v1.ListSubaccountMembersRequest.subaccount_id	covered	SubAccounts.ListMembers account, subAccountID
+auth.v1.ListSubaccountMembersResponse.members	covered	models.SubAccountMembersList.Members
+auth.v1.SubaccountMemberView.account_id	covered	models.SubAccountMember.GranteeAccountID
+auth.v1.SubaccountMemberView.role	covered	models.SubAccountMember.Role
+auth.v1.SubaccountMemberView.username	covered	models.SubAccountMember.Username
+auth.v1.SubaccountMemberView.smart_account_address	covered	models.SubAccountMember.SmartAccountAddress
+auth.v1.SubaccountMemberView.avatar_url	covered	models.SubAccountMember.AvatarURL
+auth.v1.SubaccountMemberView.mfa_enrolled	covered	models.SubAccountMember.MFAEnrolled
+auth.v1.ListSubaccountInvitesRequest.direction	covered	SubAccounts.ListInvites direction
+auth.v1.ListSubaccountInvitesResponse.invites	covered	models.SubAccountInvitesList.Invites
+auth.v1.SubaccountInvite.id	covered	models.SubAccountInvite.InviteID
+auth.v1.SubaccountInvite.subaccount_id	covered	models.SubAccountInvite.SubaccountID
+auth.v1.SubaccountInvite.grantee_account_id	covered	models.SubAccountInvite.GranteeAccountID
+auth.v1.SubaccountInvite.inviter_account_id	covered	models.SubAccountInvite.InviterAccountID
+auth.v1.SubaccountInvite.role	covered	models.SubAccountInvite.Role
+auth.v1.SubaccountInvite.status	covered	models.SubAccountInvite.Status
+auth.v1.SubaccountInvite.created_at	covered	models.SubAccountInvite.CreatedAt
+auth.v1.SubaccountInvite.responded_at	covered	models.SubAccountInvite.RespondedAt
+auth.v1.SubaccountInvite.grantee_username	covered	models.SubAccountInvite.GranteeUsername
+auth.v1.SubaccountInvite.inviter_username	covered	models.SubAccountInvite.InviterUsername
+auth.v1.SubaccountInvite.subaccount_label	covered	models.SubAccountInvite.SubaccountLabel
+auth.v1.SubaccountInvite.inviter_root_smart_account_address	covered	models.SubAccountInvite.InviterRootSmartAccountAddress
+auth.v1.SubaccountInvite.grantee_root_smart_account_address	covered	models.SubAccountInvite.GranteeRootSmartAccountAddress
+auth.v1.SubaccountInvite.require_member_mfa	covered	models.SubAccountInvite.RequireMemberMFA

@@ -77,8 +77,9 @@ func optionalTime(ts *timestamppb.Timestamp) *time.Time {
 // SubaccountMessageFromProto decodes one subaccount message.
 func SubaccountMessageFromProto(msg *authv1.Subaccount) models.SubAccount { return subAccount(msg) }
 
-// SubaccountsListFromProto decodes the account's sub-accounts. A sub-account
-// without its ID returns a *errors.ResponseContractError.
+// SubaccountsListFromProto decodes the account's sub-accounts and the number
+// the root has ever created. A sub-account without its ID returns a
+// *errors.ResponseContractError.
 func SubaccountsListFromProto(msg *authv1.ListSubaccountsResponse) (models.SubAccountsList, error) {
 	out := make([]models.SubAccount, 0, len(msg.GetSubaccounts()))
 	for _, s := range msg.GetSubaccounts() {
@@ -87,7 +88,7 @@ func SubaccountsListFromProto(msg *authv1.ListSubaccountsResponse) (models.SubAc
 		}
 		out = append(out, subAccount(s))
 	}
-	return models.SubAccountsList{Subaccounts: out}, nil
+	return models.SubAccountsList{Subaccounts: out, TotalCreated: msg.GetTotalCreated()}, nil
 }
 
 // requireInviteIDs refuses an invite without its ID or its sub-account's ID.

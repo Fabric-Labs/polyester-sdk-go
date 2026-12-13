@@ -52,6 +52,10 @@ type SubAccount struct {
 // SubAccountsList lists subaccounts.
 type SubAccountsList struct {
 	Subaccounts []SubAccount `json:"subaccounts"`
+	// TotalCreated counts every sub-account the root account has ever
+	// created, soft-deleted ones included. It is not len(Subaccounts),
+	// which lists the sub-accounts owned by or shared with the caller.
+	TotalCreated uint32 `json:"total_created"`
 }
 
 // GetSubaccountResult is a detailed subaccount view.

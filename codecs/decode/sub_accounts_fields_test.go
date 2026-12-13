@@ -96,6 +96,22 @@ func TestSubaccountReadsKeepEveryContractField(t *testing.T) {
 	}
 }
 
+// Contract subaccounts.proto: ListSubaccountsResponse.total_created counts
+// every sub-account the root ever created, soft-deleted ones included, so it
+// can exceed the sub-accounts listed, even when none is. List keeps it.
+func TestSubaccountsListKeepsTotalCreated(t *testing.T) {
+	list := mustReply(SubaccountsListFromProto(&authv1.ListSubaccountsResponse{
+		Subaccounts: []*authv1.Subaccount{{Id: 9}}, TotalCreated: 3,
+	}))
+	if len(list.Subaccounts) != 1 || list.TotalCreated != 3 {
+		t.Errorf("List = %d sub-accounts, TotalCreated %d; want 1 and 3", len(list.Subaccounts), list.TotalCreated)
+	}
+	allDeleted := mustReply(SubaccountsListFromProto(&authv1.ListSubaccountsResponse{TotalCreated: 2}))
+	if len(allDeleted.Subaccounts) != 0 || allDeleted.TotalCreated != 2 {
+		t.Errorf("List = %d sub-accounts, TotalCreated %d; want 0 and 2", len(allDeleted.Subaccounts), allDeleted.TotalCreated)
+	}
+}
+
 // Fields the server leaves out stay absent: no inviter, no policy, no
 // response time and no salt nonce read as "", nil and nil.
 func TestSubaccountReadsLeaveUnsentFieldsAbsent(t *testing.T) {
