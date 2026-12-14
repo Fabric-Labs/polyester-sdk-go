@@ -11,7 +11,8 @@ import (
 )
 
 // A live reset replaces the managed book whatever its sequence, and a
-// reconnect snapshot older than the book in its epoch is never published.
+// reconnect snapshot older than the book, of an older epoch or behind it in
+// the same one, is never published.
 
 type bookSeen struct {
 	seq       string
@@ -105,6 +106,77 @@ func TestManagedBookLiveResetAtTheBookSequenceReplacesTheBook(t *testing.T) {
 	expectView(t, sub, "view of the reset", bookSeen{"101", true, 7})
 }
 
+func TestManagedBookTwoLiveResetsInARowEachReplaceTheBook(t *testing.T) {
+	sub, market, gaps := openEpochBook(t)
+	market.send(t, 20, tierDelta{start: 0, end: 1, reset: true, bids: map[int64]int64{tierBestBid: 1}})
+	expectView(t, sub, "view of the first reset", bookSeen{"1", true, 1})
+	market.send(t, 20, tierDelta{start: 0, end: 1, reset: true, bids: map[int64]int64{tierBestBid: 3}})
+	expectView(t, sub, "view of the second reset", bookSeen{"1", true, 3})
+	market.send(t, 20, tierDelta{start: 1, end: 2, bids: map[int64]int64{tierBestBid: 2}})
+	expectView(t, sub, "view after the resets", bookSeen{"2", true, 2})
+	if gaps() != 0 {
+		t.Fatalf("gaps = %d", gaps())
+	}
+}
+
+// resetsDuringRefresh refreshes the book from a snapshot at 101, as it is,
+// while the given deltas arrive: they are buffered behind it.
+func resetsDuringRefresh(t *testing.T, sub *orderbook.Subscription, market *tierMarket, deltas ...tierDelta) {
+	t.Helper()
+	market.update(func(m *tierMarket) {
+		m.seq, m.bids[tierBestBid] = 101, 101
+		m.beforeSnapshot = func() {
+			for _, delta := range deltas {
+				market.send(t, 20, delta)
+			}
+			// Held back until the deltas reached the client.
+			time.Sleep(300 * time.Millisecond)
+		}
+	})
+	if err := sub.RefreshSnapshot(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestManagedBookBufferedResetAfterOnePastTheSnapshotReplacesTheBook(t *testing.T) {
+	sub, market, gaps := openEpochBook(t)
+	resetsDuringRefresh(t, sub, market,
+		tierDelta{start: 0, end: 150, reset: true, bids: map[int64]int64{tierBestBid: 150}},
+		tierDelta{start: 0, end: 150, reset: true, bids: map[int64]int64{tierBestBid: 7}},
+	)
+	expectView(t, sub, "view after the refresh", bookSeen{"150", true, 7})
+	market.send(t, 20, tierDelta{start: 150, end: 151, bids: map[int64]int64{tierBestBid: 8}})
+	expectView(t, sub, "view of 151", bookSeen{"151", true, 8})
+	if gaps() != 0 {
+		t.Fatalf("gaps = %d", gaps())
+	}
+}
+
+func TestManagedBookBufferedResetRestartingLowerAfterOnePastTheSnapshotApplies(t *testing.T) {
+	sub, market, gaps := openEpochBook(t)
+	resetsDuringRefresh(t, sub, market,
+		tierDelta{start: 0, end: 150, reset: true, bids: map[int64]int64{tierBestBid: 150}},
+		tierDelta{start: 0, end: 1, reset: true, bids: map[int64]int64{tierBestBid: 1}},
+		tierDelta{start: 1, end: 2, bids: map[int64]int64{tierBestBid: 2}},
+	)
+	expectView(t, sub, "view after the refresh", bookSeen{"2", true, 2})
+	if gaps() != 0 {
+		t.Fatalf("gaps = %d", gaps())
+	}
+}
+
+func TestManagedBookControlBufferedStaleResetBeforeAnyAppliedDeltaIsDropped(t *testing.T) {
+	sub, market, gaps := openEpochBook(t)
+	resetsDuringRefresh(t, sub, market,
+		tierDelta{start: 100, end: 101, bids: map[int64]int64{tierBestBid: 9}},
+		tierDelta{start: 0, end: 50, reset: true, bids: map[int64]int64{tierBestBid: 50}},
+	)
+	expectView(t, sub, "view after the refresh", bookSeen{"101", true, 101})
+	if gaps() != 0 {
+		t.Fatalf("gaps = %d", gaps())
+	}
+}
+
 func TestManagedBookControlLiveResetToAHigherSequenceReplacesTheBook(t *testing.T) {
 	sub, market, gaps := openEpochBook(t)
 	market.send(t, 20, tierDelta{start: 0, end: 200, reset: true, bids: map[int64]int64{tierBestBid: 200}})
@@ -119,6 +191,22 @@ func TestManagedBookControlLiveResetToAHigherSequenceReplacesTheBook(t *testing.
 func TestManagedBookReconnectSnapshotBehindTheBookInItsEpochIsNotPublished(t *testing.T) {
 	sub, market, gaps := openEpochBook(t)
 	// The snapshot read after the reconnect still answers the book at 100.
+	restart(t, market)
+	market.send(t, 20, tierDelta{start: 101, end: 102, bids: map[int64]int64{tierBestBid: 102}})
+	expectView(t, sub, "view after the reconnect", bookSeen{"102", true, 102})
+	if gaps() != 0 {
+		t.Fatalf("gaps = %d", gaps())
+	}
+	assertSnapshots(t, market, "20", "20")
+	if err := sub.Err(); err != nil {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestManagedBookReconnectSnapshotOfAnOlderEpochIsNotPublished(t *testing.T) {
+	sub, market, gaps := openEpochBook(t)
+	// An older epoch is older whatever its sequence.
+	market.update(func(m *tierMarket) { m.epoch, m.seq, m.bids[tierBestBid] = 6, 5000, 5000 })
 	restart(t, market)
 	market.send(t, 20, tierDelta{start: 101, end: 102, bids: map[int64]int64{tierBestBid: 102}})
 	expectView(t, sub, "view after the reconnect", bookSeen{"102", true, 102})

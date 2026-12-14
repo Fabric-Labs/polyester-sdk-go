@@ -91,6 +91,10 @@ type tierMarket struct {
 
 	// served, when set, replaces the requested tier a snapshot names.
 	served *typev1.DepthTier
+	// beforeSnapshot, when set, runs once before the next snapshot is read,
+	// without the lock: a publication sent from it reaches the client while
+	// the snapshot is still being read.
+	beforeSnapshot func()
 
 	connections atomic.Int64
 	subscribed  chan string
@@ -150,6 +154,13 @@ func sortedProtoLevels(side map[int64]int64, descending bool) []*orderbookv1.Pri
 }
 
 func (m *tierMarket) GetOrderBook(_ context.Context, req *connect.Request[orderbookv1.GetOrderBookRequest]) (*connect.Response[orderbookv1.GetOrderBookResponse], error) {
+	m.mu.Lock()
+	before := m.beforeSnapshot
+	m.beforeSnapshot = nil
+	m.mu.Unlock()
+	if before != nil {
+		before()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	levels, _ := codecs.LevelsForDepthTier(req.Msg.GetDepth())
