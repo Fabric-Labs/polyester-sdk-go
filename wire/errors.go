@@ -147,7 +147,8 @@ func MapConnectError(err error) error {
 }
 
 // attachDustNotEligible sets the refused balances of the
-// transfer.v1.DustNotEligibleDetail err carries on mapped.
+// transfer.v1.DustNotEligibleDetail err carries on mapped, and whether the
+// payout rounds down to zero instead.
 func attachDustNotEligible(mapped error, err *connect.Error) {
 	var apiErr *sdkerrors.APIError
 	if !errors.As(mapped, &apiErr) {
@@ -170,6 +171,7 @@ func attachDustNotEligible(mapped error, err *connect.Error) {
 			})
 		}
 		apiErr.DustNotEligible = sources
+		apiErr.DustPayoutRoundsToZero = dust.GetPayoutRoundsToZero()
 		return
 	}
 }

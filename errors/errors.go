@@ -783,10 +783,15 @@ type APIError struct {
 	// refusal of DustConversions.QuoteWith or Convert refuses and why, from
 	// the ConnectRPC refusal's transfer.v1.DustNotEligibleDetail, in
 	// ascending asset ID order. It is empty, not nil, when that detail names
-	// no balance (the payout rounds down to zero). Nil for every other error,
-	// and over REST, whose refusal names the refused asset IDs only in its
-	// message.
+	// no balance: DustPayoutRoundsToZero is then true. Nil for every other
+	// error, and over REST, whose refusal names the refused asset IDs only in
+	// its message.
 	DustNotEligible []DustIneligibleSource
+	// DustPayoutRoundsToZero is true on an ERROR_CODE_DUST_NOT_ELIGIBLE
+	// refusal whose DustNotEligibleDetail says every quoted balance still
+	// converts but their payout, less the fee, rounds down to zero in the
+	// target asset. Never true for a quote. False otherwise, and over REST.
+	DustPayoutRoundsToZero bool
 	// Retryable is true for a refusal that changed nothing and may be sent
 	// again, read from the service that answered it: orders
 	// ERROR_CODE_ACCOUNT_REPAIRING and CodeRequestDeadlineExceeded,

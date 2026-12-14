@@ -35,7 +35,8 @@ import (
 // DUST_DAILY_LIMIT mean try much later and are not retryable;
 // ERROR_CODE_DUST_BUSY is retryable shortly (errors.IsRetryable). With
 // DUST_NOT_ELIGIBLE, errors.APIError.DustNotEligible names each balance that
-// does not convert and why.
+// does not convert and why, and DustPayoutRoundsToZero whether the payout
+// rounds down to zero instead.
 type DustConversionsService struct {
 	transport *transport.Factory
 	scoped    ScopedSubAccount

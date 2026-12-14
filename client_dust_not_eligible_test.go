@@ -133,3 +133,28 @@ func TestDustNotEligibleRESTProblemNamesNoBalance(t *testing.T) {
 		t.Fatalf("code %q, DustNotEligible %+v, message %q", apiErr.Code, apiErr.DustNotEligible, apiErr.Error())
 	}
 }
+
+// A payout that rounds down to zero names no balance: DustPayoutRoundsToZero
+// is true and DustNotEligible empty but not nil.
+func TestDustPayoutRoundsToZeroNamesNoBalance(t *testing.T) {
+	apiErr := connectDustRefusal(t, dustRefusal(transferv1.ErrorCode_ERROR_CODE_DUST_NOT_ELIGIBLE, &transferv1.DustNotEligibleDetail{PayoutRoundsToZero: true}))
+	if apiErr.Code != "ERROR_CODE_DUST_NOT_ELIGIBLE" || !apiErr.DustPayoutRoundsToZero || apiErr.DustNotEligible == nil || len(apiErr.DustNotEligible) != 0 {
+		t.Fatalf("code %q, DustPayoutRoundsToZero %v, DustNotEligible %#v", apiErr.Code, apiErr.DustPayoutRoundsToZero, apiErr.DustNotEligible)
+	}
+}
+
+// Refused balances, a refusal without the detail and another refusal do not
+// read as a payout rounding to zero.
+func TestDustPayoutRoundsToZeroIsFalseOtherwise(t *testing.T) {
+	for name, err := range map[string]error{
+		"refused balances": dustRefusal(transferv1.ErrorCode_ERROR_CODE_DUST_NOT_ELIGIBLE, dustNotEligibleDetail(
+			dustSource(12, transferv1.DustAssetEligibility_DUST_ASSET_ELIGIBILITY_TRADABLE),
+		)),
+		"DUST_NOT_ELIGIBLE without its detail": dustRefusal(transferv1.ErrorCode_ERROR_CODE_DUST_NOT_ELIGIBLE),
+		"DUST_QUOTE_EXPIRED":                   dustRefusal(transferv1.ErrorCode_ERROR_CODE_DUST_QUOTE_EXPIRED),
+	} {
+		if apiErr := connectDustRefusal(t, err); apiErr.DustPayoutRoundsToZero {
+			t.Fatalf("%s: DustPayoutRoundsToZero is true", name)
+		}
+	}
+}

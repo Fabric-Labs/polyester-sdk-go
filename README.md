@@ -3064,8 +3064,11 @@ message names the refused asset IDs; `no_balance` means the account holds none
 of a selected asset. The `*errors.APIError`'s `DustNotEligible` lists each
 refused balance as an `errors.DustIneligibleSource`: its `AssetID` and its
 `Eligibility`, labelled as `models.DustBalance.Eligibility` is (`unknown(n)`
-for a value newer than this SDK). It is nil for every other error and over
-REST, whose refusal names the refused IDs only in its message:
+for a value newer than this SDK). When every balance still converts but the
+payout, less the fee, rounds down to zero, the list is empty and
+`DustPayoutRoundsToZero` is true. The list is nil, and the flag false, for
+every other error and over REST, whose refusal names the refused IDs only in
+its message:
 
 ```go
 import (
@@ -3078,6 +3081,9 @@ var apiErr *errors.APIError
 if stderrors.As(err, &apiErr) {
 	for _, source := range apiErr.DustNotEligible {
 		fmt.Println(source.AssetID, source.Eligibility)
+	}
+	if apiErr.DustPayoutRoundsToZero {
+		fmt.Println("the payout rounds down to zero")
 	}
 }
 ```
