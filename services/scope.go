@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/big"
 	"reflect"
+	"strings"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
@@ -17,8 +18,9 @@ import (
 //   - nil (unset) or "active": the client's DefaultSubAccountID, or the main
 //     account when none is configured;
 //   - "main": always the main account, whatever DefaultSubAccountID is;
-//   - any other string: that sub-account's base58 public ID, read strictly:
-//     "", a blank string or any other text that is no public ID is refused;
+//   - any other string: that sub-account's base58 public ID, bare or with
+//     the API's "acc_" prefix, read strictly: "", a blank string or any other
+//     text that is no public ID is refused;
 //   - map[string]string{"subaccountId": id} (or "sub_account_id"): that
 //     sub-account. A map with both keys must give the same ID under each;
 //     different IDs are refused before sending.
@@ -103,12 +105,13 @@ func scopedSubAccountID(account AccountScope, subAccountID *string, defaultVal *
 	}
 }
 
-// ResolveAccountID returns the public account ID from value, or from
-// defaultVal when value is unset (nil or a nil pointer). Each may be a public
-// ID string, which must be base58 as the API reads it, or a positive integer,
-// which is encoded as its public ID (42 is "j"). A supplied string is never
-// unset: an empty or blank one, one that decodes to 0 such as "1", and any
-// other value are a ValidationError.
+// ResolveAccountID returns the bare base58 public account ID from value, or
+// from defaultVal when value is unset (nil or a nil pointer). Each may be a
+// public ID string, bare base58 as the API reads it or "acc_" and the base58
+// ID as the API writes it, or a positive integer, which is encoded as its
+// public ID (42 is "j"). A supplied string is never unset: an empty or blank
+// one, one that decodes to 0 such as "1", and any other value are a
+// ValidationError.
 func ResolveAccountID(value any, defaultVal any) (string, error) {
 	for _, v := range []any{value, defaultVal} {
 		id, set, err := publicID(v, "account_id")
@@ -119,7 +122,7 @@ func ResolveAccountID(value any, defaultVal any) (string, error) {
 			if _, err := codecs.ParseAccountID(id, "account_id"); err != nil {
 				return "", err
 			}
-			return id, nil
+			return strings.TrimPrefix(id, codecs.AccountIDPrefix), nil
 		}
 	}
 	return "", &errors.ValidationError{Msg: "account_id is required; set Config.DefaultAccountID or pass account_id explicitly"}

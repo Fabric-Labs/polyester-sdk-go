@@ -53,9 +53,15 @@ var (
 		"decimal string 00023": "00023",
 		"leading space":        " 23",
 		"trailing space":       "23 ",
-		// The REST form is for channel names and REST replies only: an
-		// account is passed as its bare base58 public ID.
-		"REST account ID": "acc_23",
+		// An account may be passed as the API writes it, "acc_" and the
+		// base58 public ID; any other prefix, or a doubled one, is refused.
+		"upper-case prefix":  "ACC_23",
+		"mixed-case prefix":  "Acc_23",
+		"prefix alone":       "acc_",
+		"doubled prefix":     "acc_acc_23",
+		"spaced prefix":      " acc_23",
+		"space after prefix": "acc_ 23",
+		"prefixed zero":      "acc_1",
 		// A supplied ID is parsed whatever it holds: empty or blank text is
 		// no ID and never means "unset", the default or the main account.
 		"empty":                       "",
@@ -312,6 +318,7 @@ func TestAccountSubscribesAddressTheIntegerAccount(t *testing.T) {
 		"int64 42":         {int64(42), codecs.FormatID(42)},
 		"uint64 max":       {uint64(math.MaxUint64), maxUint64PublicID},
 		"public ID string": {codecs.FormatID(42), codecs.FormatID(42)},
+		"REST account ID":  {"acc_" + codecs.FormatID(42), codecs.FormatID(42)},
 	}
 	for _, sub := range accountSubscribes(rt, &def) {
 		for name, tc := range cases {
@@ -412,6 +419,7 @@ func TestOrdersSubscribeAddressesTheIntegerAccount(t *testing.T) {
 		"int 42":           {42, 42},
 		"uint64 max":       {uint64(math.MaxUint64), math.MaxUint64},
 		"public ID string": {codecs.FormatID(42), 42},
+		"REST account ID":  {"acc_" + codecs.FormatID(42), 42},
 	} {
 		sub, err := orders.Subscribe(context.Background(), tc.value)
 		if err != nil {

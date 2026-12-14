@@ -171,7 +171,7 @@ func statementExportFormat(label string, exportType ledgerrdv1.StatementExportTy
 
 // GetExport reads one statement export by its public ID.
 func (s *StatementsService) GetExport(ctx context.Context, exportID string) (models.StatementExport, error) {
-	id, err := codecs.ParseAccountID(exportID, "export_id")
+	id, err := codecs.IDToInt(exportID, "export_id")
 	if err != nil {
 		return models.StatementExport{}, err
 	}
@@ -188,7 +188,7 @@ func (s *StatementsService) GetExport(ctx context.Context, exportID string) (mod
 // with ERROR_CODE_STATEMENT_EXPORT_NOT_CANCELABLE. An API key needs
 // READ_STATEMENTS.
 func (s *StatementsService) CancelExport(ctx context.Context, exportID string) (models.StatementExport, error) {
-	id, err := codecs.ParseAccountID(exportID, "export_id")
+	id, err := codecs.IDToInt(exportID, "export_id")
 	if err != nil {
 		return models.StatementExport{}, err
 	}
@@ -209,7 +209,7 @@ func (s *StatementsService) CancelExport(ctx context.Context, exportID string) (
 // less than 5 seconds left) with ERROR_CODE_STATEMENT_EXPORT_EXPIRED. An API
 // key needs READ_STATEMENTS.
 func (s *StatementsService) GetExportDownloadURL(ctx context.Context, exportID string) (models.StatementExportDownloadURL, error) {
-	id, err := codecs.ParseAccountID(exportID, "export_id")
+	id, err := codecs.IDToInt(exportID, "export_id")
 	if err != nil {
 		return models.StatementExportDownloadURL{}, err
 	}
