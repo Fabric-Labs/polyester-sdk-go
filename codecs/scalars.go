@@ -176,13 +176,21 @@ func parseID(value string, label string) (uint64, error) {
 // 0 is the main account, and an account ID of 0 names no account. So "1"
 // (FormatID(0)), "0" or "00" would address another account than the caller
 // named. Omit a sub-account ID to address the main account.
+//
+// The ID is taken bare or as the API writes it (GET /v1/auth/me returns
+// accountId so): AccountIDPrefix and the base58 public ID. Only that exact
+// lower-case prefix is taken, once; any other spelling is refused.
 func ParseAccountID(value string, label string) (uint64, error) {
-	return IDToInt(value, label)
+	if value == AccountIDPrefix {
+		return 0, refusalfault.New(label+" must be a base58 public ID: "+AccountIDPrefix+" names no account without one", refusalfault.ErrMalformedID)
+	}
+	return IDToInt(strings.TrimPrefix(value, AccountIDPrefix), label)
 }
 
 // AccountIDPrefix starts an account or sub-account ID as REST writes it and
 // as private realtime channel names carry it: "acc_" and the base58 public
-// ID. The SDK takes and returns the bare base58 public ID.
+// ID. The SDK takes an account ID bare or with it, and returns the bare
+// base58 public ID.
 const AccountIDPrefix = "acc_"
 
 // RESTAccountID writes a canonical base58 account or sub-account public ID

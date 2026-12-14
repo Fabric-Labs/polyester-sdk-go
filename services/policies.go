@@ -68,7 +68,7 @@ func (s *PoliciesService) ListSubaccountPolicies(ctx context.Context, account Ac
 // or names 0, is refused before sending; a reply naming another policy, or
 // none, returns a *errors.ResponseContractError.
 func (s *PoliciesService) GetSubaccountPolicy(ctx context.Context, policyID string, account AccountScope, subAccountID *string) (models.SubaccountPolicy, error) {
-	id, err := codecs.ParseAccountID(policyID, "policy_id")
+	id, err := codecs.IDToInt(policyID, "policy_id")
 	if err != nil {
 		return models.SubaccountPolicy{}, err
 	}
@@ -102,7 +102,7 @@ func (s *PoliciesService) ListAPIPolicies(ctx context.Context, keyID *string) (m
 // reply naming another policy, or none, returns a
 // *errors.ResponseContractError.
 func (s *PoliciesService) GetAPIPolicy(ctx context.Context, policyID string, keyID *string) (models.ApiPolicy, error) {
-	id, err := codecs.ParseAccountID(policyID, "policy_id")
+	id, err := codecs.IDToInt(policyID, "policy_id")
 	if err != nil {
 		return models.ApiPolicy{}, err
 	}

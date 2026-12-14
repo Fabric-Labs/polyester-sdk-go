@@ -26,8 +26,8 @@ func SubscribePublicProtoBatch[T any](ctx context.Context, rt RealtimeClient, ch
 }
 
 // SubscribeAccountProto subscribes to a private account-scoped channel.
-// accountID resolves as in ResolveAccountID, a bare base58 public ID or an
-// integer; every "{account_id}" in channelTemplate becomes that account's
+// accountID resolves as in ResolveAccountID, a base58 public ID (bare or
+// with its "acc_" prefix) or an integer; every "{account_id}" in channelTemplate becomes that account's
 // REST account ID ("acc_" and the base58 ID), which private channel names
 // require.
 func SubscribeAccountProto[T any](ctx context.Context, rt RealtimeClient, channelTemplate string, accountID any, defaultAccountID *string, decode func([]byte) (T, error)) (*realtime.Subscription[realtime.Event[T]], error) {

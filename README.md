@@ -243,7 +243,9 @@ creation; wrap it with `auth.NewSecret`. Use `auth.NewCredentials` for a 64-byte
 `ed25519.PrivateKey` you already hold.
 
 `DefaultAccountID` is the **Account ID** string from your Profile page. Use the
-value exactly as shown in the app. Do not use an internal numeric id.
+value exactly as shown in the app, or the `accountId` the API returns from
+`GET /v1/auth/me`: the bare base58 ID and the same ID with its `acc_` prefix are
+both accepted. Do not use an internal numeric id.
 Username is optional; API-key authentication with the Account ID is valid.
 
 `DefaultAccountID` is optional for public market-data calls. It is required for
@@ -3524,8 +3526,9 @@ and protobuf record/field lengths are capped at 8 MiB.
 A private channel names its account by the account's REST ID: `acc_` and the
 base58 public ID, as in `private:ledger:balances:acc_6MSXSqCnTag:proto`. The
 API refuses a channel with a bare ID. Pass the account to `Subscribe` methods
-as before, as the bare base58 public ID (an `acc_` ID is refused before
-connecting) or an integer: the SDK writes the channel name. A template given to
+as the bare base58 public ID, as the API's `acc_` ID, or as an integer: the SDK
+writes the channel name, with one `acc_`. Any other prefix, such as `ACC_` or a
+doubled `acc_acc_`, is refused before connecting. A template given to
 `services.SubscribeAccountProto` or `SubscribeAccountProtoBatch` gets the same
 `acc_` ID for each `{account_id}`; a channel you pass to `realtime.SubscribeProto`
 yourself must spell it. `codecs.RESTAccountID` and `codecs.ParseRESTAccountID`
