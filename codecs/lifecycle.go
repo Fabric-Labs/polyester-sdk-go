@@ -1,22 +1,20 @@
 package codecs
 
 import (
-	"strings"
-
+	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	lifecyclev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
 )
 
-// TxLookupKindFromLabel maps a tx lookup kind label to the proto enum.
-func TxLookupKindFromLabel(value string) lifecyclev1.TxLookupKind {
-	kindName := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(value), "-", "_"))
-	if kindName == "" {
-		return lifecyclev1.TxLookupKind_TX_ANY
+// TxLookupKindFromLabel maps a transaction lookup kind to the proto enum:
+// "source" (only the transaction that started a flow) or "any" (any
+// transaction of a flow). Any other value, "" and other spellings included,
+// is a *errors.ValidationError.
+func TxLookupKindFromLabel(value string) (lifecyclev1.TxLookupKind, error) {
+	switch value {
+	case "source":
+		return lifecyclev1.TxLookupKind_TX_SOURCE, nil
+	case "any":
+		return lifecyclev1.TxLookupKind_TX_ANY, nil
 	}
-	if !strings.HasPrefix(kindName, "TX_") {
-		kindName = "TX_" + kindName
-	}
-	if v, ok := lifecyclev1.TxLookupKind_value[kindName]; ok && v != 0 {
-		return lifecyclev1.TxLookupKind(v)
-	}
-	return lifecyclev1.TxLookupKind_TX_ANY
+	return 0, &errors.ValidationError{Msg: "lookup_kind must be 'source' or 'any'"}
 }

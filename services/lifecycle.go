@@ -454,14 +454,19 @@ func (s *LifecycleService) GetFlow(ctx context.Context, intentID, flowID *string
 // GetFlowByTx returns all matches in the first response page for a transaction.
 // A chain transaction can contain multiple bundled lifecycle flows. Use
 // ListFlowsByTx to follow NextPageToken when the result spans multiple pages.
+// lookupKind is "source" or "any", as for ListFlowsByTx.
 func (s *LifecycleService) GetFlowByTx(ctx context.Context, txHash, lookupKind string, limit int) (models.LifecycleFlowsList, error) {
 	parsedLimit, err := PaginationLimitOrDefault(limit, 50, "limit")
 	if err != nil {
 		return models.LifecycleFlowsList{}, err
 	}
+	kind, err := codecs.TxLookupKindFromLabel(lookupKind)
+	if err != nil {
+		return models.LifecycleFlowsList{}, err
+	}
 	req := &lifecyclev1.ListFlowsByTxRequest{
 		TxHash:     txHash,
-		LookupKind: codecs.TxLookupKindFromLabel(lookupKind),
+		LookupKind: kind,
 		Limit:      parsedLimit,
 	}
 	if err := codecs.CheckPageLimit(req); err != nil {
@@ -470,14 +475,22 @@ func (s *LifecycleService) GetFlowByTx(ctx context.Context, txHash, lookupKind s
 	return UnaryPublicDecoded(ctx, s.transport, s.client().ListFlowsByTx, req, decode.FlowFromGetByTxResponse)
 }
 
+// ListFlowsByTx returns one page of the flows a chain transaction references.
+// lookupKind is "any" (any transaction of a flow) or "source" (only the
+// transaction that started it); any other value, "" included, is refused with
+// a *errors.ValidationError before anything is sent.
 func (s *LifecycleService) ListFlowsByTx(ctx context.Context, txHash, lookupKind string, limit int, pageToken *string) (models.LifecycleFlowsList, error) {
 	parsedLimit, err := PaginationLimitOrDefault(limit, 50, "limit")
 	if err != nil {
 		return models.LifecycleFlowsList{}, err
 	}
+	kind, err := codecs.TxLookupKindFromLabel(lookupKind)
+	if err != nil {
+		return models.LifecycleFlowsList{}, err
+	}
 	req := &lifecyclev1.ListFlowsByTxRequest{
 		TxHash:     txHash,
-		LookupKind: codecs.TxLookupKindFromLabel(lookupKind),
+		LookupKind: kind,
 		Limit:      parsedLimit,
 	}
 	if err := codecs.CheckPageLimit(req); err != nil {
