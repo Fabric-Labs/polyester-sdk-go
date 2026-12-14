@@ -142,7 +142,10 @@ func GetSubaccountFromProto(msg *authv1.GetSubaccountResponse) (models.GetSubacc
 	// Nil when none is attached: the server leaves policy unset.
 	out.Policy = SubaccountPolicyMessageFromProto(msg.GetPolicy())
 	if msg.GetBalances() != nil {
-		balances := BalancesListFromProto(msg.GetBalances())
+		balances, err := balancesList("GetSubaccount", msg.GetBalances())
+		if err != nil {
+			return models.GetSubaccountResult{}, err
+		}
 		out.Balances = &balances
 	}
 	return out, nil

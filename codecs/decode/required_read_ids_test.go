@@ -31,7 +31,7 @@ func TestReadReplyDecodersRefuseZeroRequiredID(t *testing.T) {
 		return &orderv1.Order{OrderId: id, Lineage: &orderv1.OrderLineage{Id: lineageID, Generation: 1}}
 	}
 	trade := func(lineageID uint64) *orderv1.UserTrade {
-		return &orderv1.UserTrade{OrderId: 9, Lineage: &orderv1.OrderLineage{Id: lineageID, Generation: 1}}
+		return &orderv1.UserTrade{MatchId: 1, OrderId: 9, SymbolId: 1, Lineage: &orderv1.OrderLineage{Id: lineageID, Generation: 1}}
 	}
 	invite := func(id, subaccountID uint64) *authv1.SubaccountInvite {
 		return &authv1.SubaccountInvite{Id: id, SubaccountId: subaccountID}
@@ -126,7 +126,7 @@ func TestReadReplyDecodersRefuseZeroRequiredID(t *testing.T) {
 				return ignoreResult(decode.UserTradesListFromProto(&orderv1.GetUserTradesResponse{Trades: []*orderv1.UserTrade{trade(0)}}))
 			},
 			func() error {
-				return ignoreResult(decode.UserTradesListFromProto(&orderv1.GetUserTradesResponse{Trades: []*orderv1.UserTrade{trade(3), {OrderId: 9}}}))
+				return ignoreResult(decode.UserTradesListFromProto(&orderv1.GetUserTradesResponse{Trades: []*orderv1.UserTrade{trade(3), {MatchId: 2, OrderId: 9, SymbolId: 1}}}))
 			}},
 		{"ListAlerts",
 			func() error {

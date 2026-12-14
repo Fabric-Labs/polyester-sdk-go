@@ -400,9 +400,19 @@ func requireLineageID(operation string, lineage *orderv1.OrderLineage) error {
 	return requireID(operation, "lineage.id", lineage.GetId())
 }
 
-// requireTradeLineageIDs refuses a trade whose lineage is present without its ID.
-func requireTradeLineageIDs(operation string, trades []*orderv1.UserTrade) error {
+// requireTradeIDs refuses a trade without its match ID, order ID or market,
+// or with a lineage that has no ID.
+func requireTradeIDs(operation string, trades []*orderv1.UserTrade) error {
 	for _, t := range trades {
+		if err := requireID(operation, "match_id", t.GetMatchId()); err != nil {
+			return err
+		}
+		if err := requireID(operation, "order_id", t.GetOrderId()); err != nil {
+			return err
+		}
+		if err := requireID(operation, "symbol_id", uint64(t.GetSymbolId())); err != nil {
+			return err
+		}
 		if err := requireLineageID(operation, t.GetLineage()); err != nil {
 			return err
 		}
@@ -492,10 +502,11 @@ func qtyFromScaled(value int64, field string) (*models.QtyScaled, error) {
 	return &qty, nil
 }
 
-// UserTradesListFromProto decodes user trades list. A trade with a lineage
-// without its ID returns a *errors.ResponseContractError.
+// UserTradesListFromProto decodes user trades list. A trade without its
+// match_id, order_id or symbol_id, or with a lineage without its ID, returns a
+// *errors.ResponseContractError.
 func UserTradesListFromProto(msg *orderv1.GetUserTradesResponse) (models.UserTradesList, error) {
-	if err := requireTradeLineageIDs("GetUserTrades", msg.GetTrades()); err != nil {
+	if err := requireTradeIDs("GetUserTrades", msg.GetTrades()); err != nil {
 		return models.UserTradesList{}, err
 	}
 	trades, err := userTradesFromProto(msg.GetTrades())
@@ -514,7 +525,8 @@ func UserTradesListFromProto(msg *orderv1.GetUserTradesResponse) (models.UserTra
 }
 
 // GetOrderFromProto decodes get order response. A reply without its order, an
-// order without its ID, or an order or trade lineage without its ID, returns a
+// order without its ID, a trade without its match_id, order_id or symbol_id,
+// or an order or trade lineage without its ID, returns a
 // *errors.ResponseContractError.
 func GetOrderFromProto(msg *orderv1.GetOrderResponse) (models.GetOrderResult, error) {
 	if msg.GetOrder() == nil {
@@ -523,7 +535,7 @@ func GetOrderFromProto(msg *orderv1.GetOrderResponse) (models.GetOrderResult, er
 	if err := requireOrderIDs("GetOrder", msg.GetOrder()); err != nil {
 		return models.GetOrderResult{}, err
 	}
-	if err := requireTradeLineageIDs("GetOrder", msg.GetTrades()); err != nil {
+	if err := requireTradeIDs("GetOrder", msg.GetTrades()); err != nil {
 		return models.GetOrderResult{}, err
 	}
 	var order *models.Order

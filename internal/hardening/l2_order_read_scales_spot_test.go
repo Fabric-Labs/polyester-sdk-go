@@ -32,7 +32,7 @@ func TestL2OrderReadsScaleFromTheSpotConfigWithoutTheFundingConfig(t *testing.T)
 		"GetOrder":        &orderv1.GetOrderResponse{Order: order},
 		"GetOpenOrders":   &orderv1.GetOpenOrdersResponse{Orders: []*orderv1.Order{order}},
 		"GetOrderHistory": &orderv1.GetOrderHistoryResponse{Orders: []*orderv1.Order{order}},
-		"GetUserTrades":   &orderv1.GetUserTradesResponse{Trades: []*orderv1.UserTrade{{SymbolId: 1, MatchId: 9, QtyScaled: 4_148_504}}},
+		"GetUserTrades":   &orderv1.GetUserTradesResponse{Trades: []*orderv1.UserTrade{{SymbolId: 1, MatchId: 9, OrderId: 7, QtyScaled: 4_148_504}}},
 		"GetTrigger":      &triggersv1.GetTriggerResponse{Trigger: trigger},
 	}
 	for _, state := range []fundingState{fundingPending, fundingFailed} {

@@ -34,9 +34,18 @@ func AssetBalanceFromProto(msg *ledgerrdv1.AssetBalance) models.AssetBalance {
 	}
 }
 
-func BalancesListFromProto(msg *ledgerrdv1.GetBalancesResponse) models.BalancesList {
+// BalancesListFromProto decodes a GetBalances reply. A balance without its
+// asset_id returns a *errors.ResponseContractError.
+func BalancesListFromProto(msg *ledgerrdv1.GetBalancesResponse) (models.BalancesList, error) {
+	return balancesList("GetBalances", msg)
+}
+
+func balancesList(operation string, msg *ledgerrdv1.GetBalancesResponse) (models.BalancesList, error) {
 	out := make([]models.AssetBalance, 0, len(msg.GetBalances()))
 	for _, b := range msg.GetBalances() {
+		if err := requireID(operation, "asset_id", uint64(b.GetAssetId())); err != nil {
+			return models.BalancesList{}, err
+		}
 		out = append(out, AssetBalanceFromProto(b))
 	}
 	return models.BalancesList{
@@ -44,14 +53,14 @@ func BalancesListFromProto(msg *ledgerrdv1.GetBalancesResponse) models.BalancesL
 		TradingEpoch:              msg.GetTradingEpoch(),
 		TradingSequence:           msg.GetTradingSequence(),
 		TradingAppliedThroughTsNs: msg.GetTradingAppliedThroughTsNs(),
-	}
+	}, nil
 }
 
 // BalanceHistoryFromProto decodes balance chart series. Each point is the
 // exact balance at the 18-decimal ledger scale, decoded from its U128 without
-// rounding. A series whose number of balances differs from the response's
-// points returns a *errors.ResponseContractError: a server on the previous
-// contract sends none.
+// rounding. A series without its asset_id, or whose number of balances
+// differs from the response's points, returns a *errors.ResponseContractError:
+// a server on the previous contract sends no balances.
 func BalanceHistoryFromProto(msg *ledgerrdv1.GetBalanceHistoryResponse) (models.BalanceHistory, error) {
 	if err := historyWindow("GetBalanceHistory", msg.GetStartTsSec(), msg.GetEndTsSec()); err != nil {
 		return models.BalanceHistory{}, err
@@ -59,6 +68,9 @@ func BalanceHistoryFromProto(msg *ledgerrdv1.GetBalanceHistoryResponse) (models.
 	series := make([]models.BalanceHistorySeries, 0, len(msg.GetSeries()))
 	points := int(msg.GetPoints())
 	for _, s := range msg.GetSeries() {
+		if err := requireID("GetBalanceHistory", "asset_id", uint64(s.GetAssetId())); err != nil {
+			return models.BalanceHistory{}, err
+		}
 		raw := s.GetBalance()
 		if len(raw) != points {
 			return models.BalanceHistory{}, &sdkerrors.ResponseContractError{
