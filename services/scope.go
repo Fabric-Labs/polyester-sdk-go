@@ -22,8 +22,8 @@ import (
 //     the API's "acc_" prefix, read strictly: "", a blank string or any other
 //     text that is no public ID is refused;
 //   - map[string]string{"subaccountId": id} (or "sub_account_id"): that
-//     sub-account. A map with both keys must give the same ID under each;
-//     different IDs are refused before sending.
+//     sub-account. A map with both keys must name the same sub-account under
+//     each, in either form; different IDs are refused before sending.
 //
 // Any other value is a *errors.ValidationError. Pass either an account or a
 // sub-account ID, not both.
@@ -46,13 +46,15 @@ func ResolveSubAccountID(value *string, defaultVal *string) *string {
 
 // ScopedSubAccountID resolves the sub-account of a call from account (see
 // AccountScope) or the legacy subAccountID, falling back to defaultVal only
-// when both are unset or account is "active". nil means the main account.
+// when both are unset or account is "active". nil means the main account;
+// any other sub-account is returned as its bare base58 public ID, as
+// ResolveAccountID returns an account.
 func ScopedSubAccountID(account AccountScope, subAccountID *string, defaultVal *string) (*string, error) {
 	return checkedSubAccountID(account, subAccountID, defaultVal, false)
 }
 
 // checkedSubAccountID is ScopedSubAccountID. With passZero, a sub-account ID
-// that decodes to 0 is returned as given rather than refused.
+// that decodes to 0 is returned (bare) rather than refused.
 func checkedSubAccountID(account AccountScope, subAccountID *string, defaultVal *string, passZero bool) (*string, error) {
 	sub, err := scopedSubAccountID(account, subAccountID, defaultVal)
 	if err != nil || sub == nil {
@@ -61,12 +63,27 @@ func checkedSubAccountID(account AccountScope, subAccountID *string, defaultVal 
 	// A supplied, selected or default sub-account is a public ID: a blank or
 	// malformed one is refused here, never read as the main account.
 	if _, err := codecs.ParseAccountID(*sub, "sub_account_id"); err != nil {
-		if passZero && stderrors.Is(err, refusalfault.ErrZeroID) {
-			return sub, nil
+		if !passZero || !stderrors.Is(err, refusalfault.ErrZeroID) {
+			return nil, err
 		}
-		return nil, err
 	}
-	return sub, nil
+	bare := strings.TrimPrefix(*sub, codecs.AccountIDPrefix)
+	return &bare, nil
+}
+
+// sameSubAccount reports whether a and b, an account dict's two keys, name
+// one sub-account: the same text, the same ID bare and with its "acc_"
+// prefix, or two spellings of 0, which is then refused as 0.
+func sameSubAccount(a, b string) bool {
+	if a == b {
+		return true
+	}
+	x, errA := codecs.ParseAccountID(a, "sub_account_id")
+	y, errB := codecs.ParseAccountID(b, "sub_account_id")
+	if errA == nil && errB == nil {
+		return x == y
+	}
+	return stderrors.Is(errA, refusalfault.ErrZeroID) && stderrors.Is(errB, refusalfault.ErrZeroID)
 }
 
 func scopedSubAccountID(account AccountScope, subAccountID *string, defaultVal *string) (*string, error) {
@@ -86,7 +103,7 @@ func scopedSubAccountID(account AccountScope, subAccountID *string, defaultVal *
 	case map[string]string:
 		scoped, ok := v["subaccountId"]
 		snake, hasSnake := v["sub_account_id"]
-		if ok && hasSnake && scoped != snake {
+		if ok && hasSnake && !sameSubAccount(scoped, snake) {
 			return nil, &errors.ValidationError{Msg: fmt.Sprintf("account dict names two sub-accounts: subaccountId %q and sub_account_id %q; pass one", scoped, snake)}
 		}
 		if !ok {
@@ -192,7 +209,8 @@ func LifecycleAccountFields(smartAccountAddress string) map[string]string {
 }
 
 // ResolveSubAccountID resolves the sub-account from subAccountID, a public ID
-// string or a positive integer (encoded as its public ID), or from account.
+// string or a positive integer (encoded as its public ID), or from account,
+// as its bare base58 public ID; nil means the main account.
 func (s *ScopedSubAccount) ResolveSubAccountID(subAccountID any, account AccountScope) (*string, error) {
 	id, set, err := publicID(subAccountID, "sub_account_id")
 	if err != nil {
