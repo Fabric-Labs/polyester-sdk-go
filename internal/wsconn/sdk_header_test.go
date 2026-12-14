@@ -55,19 +55,25 @@ func TestEveryHandshakeNamesTheSDK(t *testing.T) {
 	hardening.CaptureUpdateWarnings(t)
 	url, seen := handshakeServer(t, "")
 	dial(t, url, wsconn.DialOptions{})
-	// A caller's own header is kept, and the SDK's added to it.
-	dial(t, url, wsconn.DialOptions{Header: http.Header{"X-Probe": []string{"1"}}})
+	// A caller's own headers are kept, its User-Agent included, and the
+	// SDK's added to them.
+	dial(t, url, wsconn.DialOptions{Header: http.Header{"X-Probe": {"1"}, "User-Agent": {"mine"}}})
 	got := seen()
 	if len(got) != 2 {
 		t.Fatalf("%d handshakes", len(got))
 	}
 	for i, header := range got {
-		if header.Get("Polyester-SDK") != "go/"+useragent.Version() || header.Get("User-Agent") != useragent.String() {
-			t.Fatalf("handshake %d: Polyester-SDK %q, User-Agent %q", i, header.Get("Polyester-SDK"), header.Get("User-Agent"))
+		if header.Get("Polyester-SDK") != "go/"+useragent.Version() {
+			t.Fatalf("handshake %d: Polyester-SDK %q", i, header.Get("Polyester-SDK"))
 		}
 	}
-	if got[1].Get("X-Probe") != "1" {
-		t.Fatalf("the caller's header was dropped: %v", got[1])
+	// The User-Agent is what it was: net/http's default when the caller
+	// sets none, never the SDK's.
+	if agent := got[0].Get("User-Agent"); agent == "" || strings.HasPrefix(agent, "polyester-sdk-go") {
+		t.Fatalf("handshake 0: User-Agent %q, want net/http's default", agent)
+	}
+	if got[1].Get("X-Probe") != "1" || got[1].Get("User-Agent") != "mine" {
+		t.Fatalf("the caller's headers were changed: %v", got[1])
 	}
 }
 

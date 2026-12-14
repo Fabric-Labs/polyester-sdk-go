@@ -388,8 +388,9 @@ type DialOptions struct {
 	// Proxy chooses the proxy of the client Dial makes when HTTPClient is
 	// nil; nil connects directly.
 	Proxy func(*http.Request) (*url.URL, error)
-	// Header is sent with the handshake, with the SDK's User-Agent and
-	// Polyester-SDK headers where it does not set them.
+	// Header is sent with the handshake, with the SDK's Polyester-SDK
+	// header where it does not set one. Its User-Agent, or net/http's
+	// default when it sets none, is sent as it is.
 	Header http.Header
 	// NoUpdateWarning leaves the handshake answer's Polyester-SDK-Latest
 	// header unread (see useragent.NoteResponse).
@@ -453,7 +454,9 @@ func Dial(ctx context.Context, rawURL string, opts DialOptions) (*Conn, *http.Re
 	if header == nil {
 		header = http.Header{}
 	}
-	useragent.SetHeaders(header)
+	if header.Get(useragent.SDKHeader) == "" {
+		header.Set(useragent.SDKHeader, useragent.SDK())
+	}
 	ws, resp, err := websocket.Dial(ctx, rawURL, &websocket.DialOptions{
 		HTTPClient:   &client,
 		HTTPHeader:   header,
