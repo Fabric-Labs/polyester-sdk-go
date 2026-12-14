@@ -85,9 +85,9 @@ type OrdersServiceClient interface {
 	// while an earlier cancel of the order is still in progress is accepted
 	// again and changes nothing.
 	// By client order ID, an ended order returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends;
-	// later the client order ID may name no order, and the cancel returns
-	// ERROR_CODE_ORDER_UNKNOWN.
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for 90 seconds after it becomes
+	// terminal. After that, the ID is free to reuse. If no order holds it,
+	// the cancel returns ERROR_CODE_ORDER_UNKNOWN.
 	// By order ID, an ended order returns ERROR_CODE_ORDER_ALREADY_TERMINAL
 	// while the exchange can still confirm that it placed an order under that
 	// ID. After some exchange maintenance, such as a market listing or a
@@ -124,17 +124,15 @@ type OrdersServiceClient interface {
 	// unknown, is no barrier: orders sent before it may stay open, so retry it
 	// or read open orders before relying on it.
 	//
-	// By default it cancels orders, not triggers; with `include_triggers` it
-	// also stops the account's matching triggers (see the field). Open orders
-	// that triggers placed match like any other order and are canceled: a TWAP's working slice, a
-	// ladder's levels, the order a fired stop placed, and the working exit of
-	// an attached take-profit, stop-loss or trailing stop. The triggers
-	// themselves are not canceled, and their reserved funds stay reserved:
+	// By default the request selects matching orders, including a TWAP's working
+	// slice, a ladder's levels, a fired stop's order, and working OCO or attached
+	// exits. Canceling those orders can also end their strategies.
 	//   - A stop-loss, take-profit or trailing stop that has not fired stays
 	//     armed and places its order when its condition is met.
-	//   - A TWAP keeps running and places its next slice when it is due.
+	//   - A running TWAP or POV can still place future slices.
 	//   - A ladder ends once none of its levels remains open: canceled when
 	//     none of them filled, completed when any did.
+	//   - Canceling the working exit of a standalone OCO ends both legs.
 	//   - An attached leg whose working exit is canceled ends canceled, and so
 	//     do the parent's other legs when oco is set. Attached legs without a
 	//     working exit keep protecting the parent's filled position, even when
@@ -145,13 +143,17 @@ type OrdersServiceClient interface {
 	//     TRIGGER_FAILURE_REASON_MIN_NOTIONAL, because its exit could never be
 	//     placed, while the parent's other legs whose exits meet the minimums
 	//     keep protecting it (RiskPolicy).
-	//   - A paused trigger stays paused and can be resumed.
+	//   - A paused trigger that remains open stays paused and can be resumed.
 	//
-	// To stop all automated trading in one request, set `include_triggers`:
-	// every matching trigger ends canceled with reason
+	// Active and paused triggers retain the funds they still need. When a
+	// trigger ends, its unused reserved funds are released.
+	//
+	// To also stop matching triggers directly, set `include_triggers`.
+	// Every matching trigger ends canceled with reason
 	// TRIGGER_CANCEL_REASON_CANCEL_ALL, none places an order after the
-	// response, and `matched_triggers` counts them. To cancel triggers without
-	// canceling orders, use triggers.v1.TriggersService.CancelAllTriggers.
+	// response, and `matched_triggers` counts them. Use
+	// triggers.v1.TriggersService.CancelAllTriggers to target triggers and the
+	// orders they still manage while leaving unrelated orders open.
 	//
 	// Every request counts 10 against the account's cancel rate limit,
 	// however many orders it cancels: a dry run and a retry with the same
@@ -159,15 +161,12 @@ type OrdersServiceClient interface {
 	CancelAllOrders(context.Context, *connect.Request[v1.CancelAllOrdersRequest]) (*connect.Response[v1.CancelAllOrdersResponse], error)
 	// Set cancel-all-after (dead-man switch).
 	// Arms or disables automatic cancel-all if heartbeat is not refreshed before expiry.
-	// When the switch fires, it cancels what CancelAllOrders with the same
-	// symbol and side scope cancels: open orders, including those that
-	// triggers placed, and, only with `include_triggers`, the matching
-	// triggers. Without it, standalone stop-loss, take-profit and trailing
-	// stops and running TWAPs stay active and can place new orders after it
-	// fires, and attached legs end or keep protecting the position exactly
-	// as after CancelAllOrders, including a leg that ends failed with
-	// TRIGGER_FAILURE_REASON_MIN_NOTIONAL because its parent's partial fill
-	// is too small for its exit.
+	// When the switch fires, it follows the same cancellation rules as
+	// CancelAllOrders for the same symbol and side scope. Without
+	// `include_triggers`, it selects orders. Closing those orders can end
+	// ladders, standalone OCOs and attached legs. Armed standalone stops and
+	// running TWAPs and POVs can still place orders after expiry. Set
+	// `include_triggers` to also stop matching triggers directly.
 	CancelAllAfter(context.Context, *connect.Request[v1.CancelAllAfterRequest]) (*connect.Response[v1.CancelAllAfterResponse], error)
 	// Places multiple orders in a single request. A request can be refused as a
 	// whole before admission, admitting nothing: for example an invalid
@@ -183,8 +182,8 @@ type OrdersServiceClient interface {
 	// ERROR_CODE_ORDER_ALREADY_TERMINAL; one naming no order is refused with
 	// ERROR_CODE_ORDER_UNKNOWN. An ended order is told apart as for
 	// CancelOrder: by client order ID it returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends; by
-	// order ID it returns ERROR_CODE_ORDER_UNKNOWN once the exchange can no
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for 90 seconds after it becomes terminal.
+	// By order ID it returns ERROR_CODE_ORDER_UNKNOWN once the exchange can no
 	// longer confirm that it placed an order under that ID. Read the order with
 	// OrdersReadService.GetOrder to tell the two apart.
 	ModifyOrder(context.Context, *connect.Request[v1.ModifyOrderRequest]) (*connect.Response[v1.ModifyOrderResponse], error)
@@ -365,9 +364,9 @@ type OrdersServiceHandler interface {
 	// while an earlier cancel of the order is still in progress is accepted
 	// again and changes nothing.
 	// By client order ID, an ended order returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends;
-	// later the client order ID may name no order, and the cancel returns
-	// ERROR_CODE_ORDER_UNKNOWN.
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for 90 seconds after it becomes
+	// terminal. After that, the ID is free to reuse. If no order holds it,
+	// the cancel returns ERROR_CODE_ORDER_UNKNOWN.
 	// By order ID, an ended order returns ERROR_CODE_ORDER_ALREADY_TERMINAL
 	// while the exchange can still confirm that it placed an order under that
 	// ID. After some exchange maintenance, such as a market listing or a
@@ -404,17 +403,15 @@ type OrdersServiceHandler interface {
 	// unknown, is no barrier: orders sent before it may stay open, so retry it
 	// or read open orders before relying on it.
 	//
-	// By default it cancels orders, not triggers; with `include_triggers` it
-	// also stops the account's matching triggers (see the field). Open orders
-	// that triggers placed match like any other order and are canceled: a TWAP's working slice, a
-	// ladder's levels, the order a fired stop placed, and the working exit of
-	// an attached take-profit, stop-loss or trailing stop. The triggers
-	// themselves are not canceled, and their reserved funds stay reserved:
+	// By default the request selects matching orders, including a TWAP's working
+	// slice, a ladder's levels, a fired stop's order, and working OCO or attached
+	// exits. Canceling those orders can also end their strategies.
 	//   - A stop-loss, take-profit or trailing stop that has not fired stays
 	//     armed and places its order when its condition is met.
-	//   - A TWAP keeps running and places its next slice when it is due.
+	//   - A running TWAP or POV can still place future slices.
 	//   - A ladder ends once none of its levels remains open: canceled when
 	//     none of them filled, completed when any did.
+	//   - Canceling the working exit of a standalone OCO ends both legs.
 	//   - An attached leg whose working exit is canceled ends canceled, and so
 	//     do the parent's other legs when oco is set. Attached legs without a
 	//     working exit keep protecting the parent's filled position, even when
@@ -425,13 +422,17 @@ type OrdersServiceHandler interface {
 	//     TRIGGER_FAILURE_REASON_MIN_NOTIONAL, because its exit could never be
 	//     placed, while the parent's other legs whose exits meet the minimums
 	//     keep protecting it (RiskPolicy).
-	//   - A paused trigger stays paused and can be resumed.
+	//   - A paused trigger that remains open stays paused and can be resumed.
 	//
-	// To stop all automated trading in one request, set `include_triggers`:
-	// every matching trigger ends canceled with reason
+	// Active and paused triggers retain the funds they still need. When a
+	// trigger ends, its unused reserved funds are released.
+	//
+	// To also stop matching triggers directly, set `include_triggers`.
+	// Every matching trigger ends canceled with reason
 	// TRIGGER_CANCEL_REASON_CANCEL_ALL, none places an order after the
-	// response, and `matched_triggers` counts them. To cancel triggers without
-	// canceling orders, use triggers.v1.TriggersService.CancelAllTriggers.
+	// response, and `matched_triggers` counts them. Use
+	// triggers.v1.TriggersService.CancelAllTriggers to target triggers and the
+	// orders they still manage while leaving unrelated orders open.
 	//
 	// Every request counts 10 against the account's cancel rate limit,
 	// however many orders it cancels: a dry run and a retry with the same
@@ -439,15 +440,12 @@ type OrdersServiceHandler interface {
 	CancelAllOrders(context.Context, *connect.Request[v1.CancelAllOrdersRequest]) (*connect.Response[v1.CancelAllOrdersResponse], error)
 	// Set cancel-all-after (dead-man switch).
 	// Arms or disables automatic cancel-all if heartbeat is not refreshed before expiry.
-	// When the switch fires, it cancels what CancelAllOrders with the same
-	// symbol and side scope cancels: open orders, including those that
-	// triggers placed, and, only with `include_triggers`, the matching
-	// triggers. Without it, standalone stop-loss, take-profit and trailing
-	// stops and running TWAPs stay active and can place new orders after it
-	// fires, and attached legs end or keep protecting the position exactly
-	// as after CancelAllOrders, including a leg that ends failed with
-	// TRIGGER_FAILURE_REASON_MIN_NOTIONAL because its parent's partial fill
-	// is too small for its exit.
+	// When the switch fires, it follows the same cancellation rules as
+	// CancelAllOrders for the same symbol and side scope. Without
+	// `include_triggers`, it selects orders. Closing those orders can end
+	// ladders, standalone OCOs and attached legs. Armed standalone stops and
+	// running TWAPs and POVs can still place orders after expiry. Set
+	// `include_triggers` to also stop matching triggers directly.
 	CancelAllAfter(context.Context, *connect.Request[v1.CancelAllAfterRequest]) (*connect.Response[v1.CancelAllAfterResponse], error)
 	// Places multiple orders in a single request. A request can be refused as a
 	// whole before admission, admitting nothing: for example an invalid
@@ -463,8 +461,8 @@ type OrdersServiceHandler interface {
 	// ERROR_CODE_ORDER_ALREADY_TERMINAL; one naming no order is refused with
 	// ERROR_CODE_ORDER_UNKNOWN. An ended order is told apart as for
 	// CancelOrder: by client order ID it returns
-	// ERROR_CODE_ORDER_ALREADY_TERMINAL for at least 90 seconds after it ends; by
-	// order ID it returns ERROR_CODE_ORDER_UNKNOWN once the exchange can no
+	// ERROR_CODE_ORDER_ALREADY_TERMINAL for 90 seconds after it becomes terminal.
+	// By order ID it returns ERROR_CODE_ORDER_UNKNOWN once the exchange can no
 	// longer confirm that it placed an order under that ID. Read the order with
 	// OrdersReadService.GetOrder to tell the two apart.
 	ModifyOrder(context.Context, *connect.Request[v1.ModifyOrderRequest]) (*connect.Response[v1.ModifyOrderResponse], error)

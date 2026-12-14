@@ -254,8 +254,8 @@ const (
 	// is that instant.
 	ErrorCode_ERROR_CODE_STATEMENT_HISTORY_UNAVAILABLE ErrorCode = 19
 	// The time range of a list request is longer than 31 days. Nothing was
-	// read. Ask for at most 31 days per call, and step the range back to read
-	// older history.
+	// read. Ask for at most 31 days per call, or omit the lower bound to page
+	// through the whole history.
 	ErrorCode_ERROR_CODE_TIME_RANGE_TOO_LONG ErrorCode = 20
 	// The page_token cannot continue this request: it is malformed, or was
 	// issued for another account scope. Request the first page again without
@@ -404,6 +404,7 @@ type AssetBalance struct {
 	Reserved *v1.U128 `protobuf:"bytes,4,opt,name=reserved,proto3" json:"reserved,omitempty"`
 	// Amount currently available for new trading activity at fixed 18-decimal
 	// ledger scale. This value already accounts for active reservations.
+	// Example: Equal to `trading` minus `reserved`.
 	Available *v1.U128 `protobuf:"bytes,5,opt,name=available,proto3" json:"available,omitempty"`
 	// Opaque monotonic revision for the funding value. Higher means newer; zero
 	// means no funding state has been observed. Trading values have no
@@ -1510,6 +1511,7 @@ type GetPortfolioEquityHistorySeriesResponse struct {
 	Points uint32 `protobuf:"varint,6,opt,name=points,proto3" json:"points,omitempty"`
 	// Master account first, followed by up to nine owned subaccounts ordered by
 	// current equity descending, then Remaining when other subaccounts exist.
+	// Uses the `portfolio_account` grouping.
 	Series []*EquitySeries `protobuf:"bytes,7,rep,name=series,proto3" json:"series,omitempty"`
 	// BTC-USDT close price at each timestamp, scaled by 1e9 (same as price_ticks).
 	// Enables client-side conversion to BTC denomination without refetch.
@@ -1869,9 +1871,10 @@ type ListTransfersRequest struct {
 	// rows are returned oldest first.
 	Reversed bool `protobuf:"varint,3,opt,name=reversed,proto3" json:"reversed,omitempty"`
 	// Optional lower transfer timestamp bound in microseconds since epoch (UTC),
-	// inclusive. Omit or 0 for 7 days before the upper bound. The range from
-	// lower to upper bound is at most 31 days; a longer one is refused with
-	// ERROR_CODE_TIME_RANGE_TOO_LONG.
+	// inclusive. Omit or 0 for no lower bound: the list then covers the whole
+	// transfer history up to the upper bound, and page_token leads through all
+	// of it. When set, the range from lower to upper bound is at most 31 days; a
+	// longer one is refused with ERROR_CODE_TIME_RANGE_TOO_LONG.
 	TsMinUs uint64 `protobuf:"varint,4,opt,name=ts_min_us,json=tsMinUs,proto3" json:"ts_min_us,omitempty"`
 	// Optional upper transfer timestamp bound in microseconds since epoch (UTC),
 	// inclusive. Omit for now, or for ts_min_us when it is later than the
@@ -1884,12 +1887,13 @@ type ListTransfersRequest struct {
 	Ledger uint32 `protobuf:"varint,7,opt,name=ledger,proto3" json:"ledger,omitempty"`
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to the authenticated account, sub-account scope, filters, timestamp
-	// bounds, and sort direction. It keeps the time range of the first page, so
-	// its pages stay in that range even when the bounds were omitted. Cursors
-	// page within the range; to read further back, call again with an older
-	// range. Omit it, or send it empty, for the first page. A token that
-	// cannot continue this request, a blank one or one longer than 512
-	// characters included, fails with invalid_argument
+	// bounds, and sort direction. Send each next_page_token back until it comes
+	// back empty: with ts_min_us omitted the pages lead through the whole
+	// transfer history, and with ts_min_us set they stay inside the range. The
+	// upper bound is the first page's, so an omitted ts_max_us stays the time
+	// of the first page. Omit page_token, or send it empty, for the first page.
+	// A token that cannot continue this request, a blank one or one longer
+	// than 512 characters included, fails with invalid_argument
 	// (ERROR_CODE_PAGE_TOKEN_INVALID).
 	PageToken     string `protobuf:"bytes,9,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2285,7 +2289,9 @@ type ListTransfersResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Transfer rows in requested order.
 	Transfers []*TransferRow `protobuf:"bytes,1,rep,name=transfers,proto3" json:"transfers,omitempty"`
-	// Opaque cursor for the next page. Empty when no more results exist.
+	// Opaque cursor for the next page. Empty when no more results exist: only
+	// an empty token ends the list. A page can hold fewer rows than limit and
+	// still be followed by another, and the last page can be empty.
 	NextPageToken string `protobuf:"bytes,3,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -147,6 +147,7 @@ type RewardAward struct {
 	// Canonical asset identifier.
 	AssetId uint32 `protobuf:"varint,4,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
 	// Exact integer amount in the asset's smallest base unit.
+	// Encoded as a base-10 integer string.
 	AmountBaseUnits string `protobuf:"bytes,5,opt,name=amount_base_units,json=amountBaseUnits,proto3" json:"amount_base_units,omitempty"`
 	// Selected delivery method.
 	FulfillmentMethod RewardFulfillmentMethod `protobuf:"varint,6,opt,name=fulfillment_method,json=fulfillmentMethod,proto3,enum=rewards.v1.RewardFulfillmentMethod" json:"fulfillment_method,omitempty"`
@@ -158,13 +159,16 @@ type RewardAward struct {
 	Network string `protobuf:"bytes,9,opt,name=network,proto3" json:"network,omitempty"`
 	// Current fulfillment revision for optimistic concurrency.
 	FulfillmentRevision uint64 `protobuf:"varint,10,opt,name=fulfillment_revision,json=fulfillmentRevision,proto3" json:"fulfillment_revision,omitempty"`
-	// Recipient payout destination once submitted. Empty until provided.
+	// Recipient payout destination once submitted.
+	// Empty when `fulfillment_state` is `AWAITING_DESTINATION`.
 	DestinationAddress string `protobuf:"bytes,11,opt,name=destination_address,json=destinationAddress,proto3" json:"destination_address,omitempty"`
-	// External transaction identifier once staff records delivery. Empty until delivered.
+	// External transaction identifier once delivery is recorded.
+	// Set only when `fulfillment_state` is `PAID`.
 	TransactionId string `protobuf:"bytes,12,opt,name=transaction_id,json=transactionId,proto3" json:"transaction_id,omitempty"`
 	// Time the recipient first acknowledged revealing this award. Absent until explicitly acknowledged; shared across sessions and devices.
 	RevealedAt *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=revealed_at,json=revealedAt,proto3" json:"revealed_at,omitempty"`
 	// Time the recipient first acknowledged seeing delivery of this paid award. Absent until explicitly acknowledged; independent of revealed_at.
+	// Set only when `fulfillment_state` is `PAID`.
 	DeliverySeenAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=delivery_seen_at,json=deliverySeenAt,proto3" json:"delivery_seen_at,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

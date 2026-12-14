@@ -1772,18 +1772,21 @@ type FlowSummaryView struct {
 	// summary. This is not necessarily the source of the entire flow.
 	LatestLifecycleSource LifecycleSource `protobuf:"varint,16,opt,name=latest_lifecycle_source,json=latestLifecycleSource,proto3,enum=chain.lifecycle.v1.LifecycleSource" json:"latest_lifecycle_source,omitempty"`
 	// Product-facing reason for failed, dropped, or otherwise notable flows.
+	// Example: Omitted when `current_step` is `FLOW_STEP_SOURCE`.
 	LifecycleReason LifecycleReason `protobuf:"varint,17,opt,name=lifecycle_reason,json=lifecycleReason,proto3,enum=chain.lifecycle.v1.LifecycleReason" json:"lifecycle_reason,omitempty"`
 	// Specific reason details when a notable outcome has a catalog entry.
+	// Example: Omitted when `current_step` is `FLOW_STEP_SOURCE`.
 	ZipperReason *v11.ZipperReasonDetails `protobuf:"bytes,35,opt,name=zipper_reason,json=zipperReason,proto3" json:"zipper_reason,omitempty"`
 	// First observed business timestamp in milliseconds since epoch (UTC).
 	StartedAtUnixMs uint64 `protobuf:"varint,18,opt,name=started_at_unix_ms,json=startedAtUnixMs,proto3" json:"started_at_unix_ms,omitempty"`
 	// Last summary update timestamp in milliseconds since epoch (UTC).
 	UpdatedAtUnixMs uint64 `protobuf:"varint,19,opt,name=updated_at_unix_ms,json=updatedAtUnixMs,proto3" json:"updated_at_unix_ms,omitempty"`
-	// Terminal timestamp in milliseconds since epoch (UTC), or zero while open.
+	// Terminal timestamp in milliseconds since epoch (UTC).
+	// Zero when `is_terminal` is false.
 	TerminalAtUnixMs uint64 `protobuf:"varint,20,opt,name=terminal_at_unix_ms,json=terminalAtUnixMs,proto3" json:"terminal_at_unix_ms,omitempty"`
 	// Timestamp used for list ordering in milliseconds since epoch (UTC).
 	LastActivityAtUnixMs uint64 `protobuf:"varint,21,opt,name=last_activity_at_unix_ms,json=lastActivityAtUnixMs,proto3" json:"last_activity_at_unix_ms,omitempty"`
-	// True when the flow is still progressing.
+	// True when `is_terminal` is false.
 	IsOpen bool `protobuf:"varint,22,opt,name=is_open,json=isOpen,proto3" json:"is_open,omitempty"`
 	// True when the flow reached a final state.
 	IsTerminal bool `protobuf:"varint,23,opt,name=is_terminal,json=isTerminal,proto3" json:"is_terminal,omitempty"`

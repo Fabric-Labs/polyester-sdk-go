@@ -6570,7 +6570,8 @@ type CancelTriggerPreview struct {
 	// A TWAP's, ladder's or POV's quantity filled so far, an exact decimal
 	// string in the base asset. Omitted for other types.
 	FilledQuantity *string `protobuf:"bytes,8,opt,name=filled_quantity,json=filledQuantity,proto3,oneof" json:"filled_quantity,omitempty"`
-	// A TWAP's slices done so far. Omitted for other types.
+	// A TWAP's slices done so far: the slices it placed, less the one still
+	// working. Omitted for other types, and when it is not known.
 	SlicesDone *uint32 `protobuf:"varint,9,opt,name=slices_done,json=slicesDone,proto3,oneof" json:"slices_done,omitempty"`
 	// A TWAP's number of slices. Omitted for other types.
 	SliceCount *uint32 `protobuf:"varint,10,opt,name=slice_count,json=sliceCount,proto3,oneof" json:"slice_count,omitempty"`

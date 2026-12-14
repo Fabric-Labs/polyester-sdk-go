@@ -7,6 +7,7 @@
 package tradewsv1
 
 import (
+	v12 "github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	v11 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -24,7 +25,8 @@ const (
 )
 
 // ClientFrame is the protobuf write-websocket envelope. Its payloads reuse the
-// public Orders API request contracts so every transport shares one order model.
+// public Orders, Triggers and Lending API request contracts, so every
+// transport shares one model.
 type ClientFrame struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Monotonic per-connection client sequence number, starting at 1.
@@ -90,6 +92,8 @@ type ClientFrame struct {
 	//	*ClientFrame_CancelAllAfter
 	//	*ClientFrame_CreateOco
 	//	*ClientFrame_CancelOco
+	//	*ClientFrame_Supply
+	//	*ClientFrame_Withdraw
 	Payload       isClientFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -259,6 +263,24 @@ func (x *ClientFrame) GetCancelOco() *v11.CancelOcoRequest {
 	return nil
 }
 
+func (x *ClientFrame) GetSupply() *v12.SupplyRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_Supply); ok {
+			return x.Supply
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetWithdraw() *v12.WithdrawRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_Withdraw); ok {
+			return x.Withdraw
+		}
+	}
+	return nil
+}
+
 type isClientFrame_Payload interface {
 	isClientFrame_Payload()
 }
@@ -350,6 +372,26 @@ type ClientFrame_CancelOco struct {
 	CancelOco *v11.CancelOcoRequest `protobuf:"bytes,20,opt,name=cancel_oco,json=cancelOco,proto3,oneof"`
 }
 
+type ClientFrame_Supply struct {
+	// Supply command using the public Lending API request contract: its
+	// request_id and not_after, and its answer and refusals, are the Lending
+	// API's. A copy sent again over this WebSocket or the Lending API under
+	// the same request_id and terms, until its not_after, is taken at most
+	// once and replays the first answer. The frame's timestamp rules apply
+	// as to every command; the request's own not_after bounds when it can be
+	// taken. Lending commands are answered in no set order with this
+	// connection's other commands, orders and other lending commands alike:
+	// a client that needs one taken before another command acts waits for
+	// its answer first.
+	Supply *v12.SupplyRequest `protobuf:"bytes,21,opt,name=supply,proto3,oneof"`
+}
+
+type ClientFrame_Withdraw struct {
+	// Withdraw command using the public Lending API request contract, as
+	// supply is, and in no set order with other commands, as supply.
+	Withdraw *v12.WithdrawRequest `protobuf:"bytes,22,opt,name=withdraw,proto3,oneof"` // 23 is held for cancel_withdrawal, which returns in a later release.
+}
+
 func (*ClientFrame_Ping) isClientFrame_Payload() {}
 
 func (*ClientFrame_CreateOrder) isClientFrame_Payload() {}
@@ -371,6 +413,10 @@ func (*ClientFrame_CancelAllAfter) isClientFrame_Payload() {}
 func (*ClientFrame_CreateOco) isClientFrame_Payload() {}
 
 func (*ClientFrame_CancelOco) isClientFrame_Payload() {}
+
+func (*ClientFrame_Supply) isClientFrame_Payload() {}
+
+func (*ClientFrame_Withdraw) isClientFrame_Payload() {}
 
 // PingRequest carries an opaque payload that is echoed by PongResponse.
 type PingRequest struct {
@@ -623,7 +669,7 @@ func (x *PongResponse) GetPayload() []byte {
 	return nil
 }
 
-// AckResponse carries the command-specific public Orders API acknowledgement.
+// AckResponse carries the command-specific public API acknowledgement.
 type AckResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Result:
@@ -638,6 +684,8 @@ type AckResponse struct {
 	//	*AckResponse_CancelAllAfter
 	//	*AckResponse_CreateOco
 	//	*AckResponse_CancelOco
+	//	*AckResponse_Supply
+	//	*AckResponse_Withdraw
 	Result        isAckResponse_Result `protobuf_oneof:"result"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -770,6 +818,24 @@ func (x *AckResponse) GetCancelOco() *v11.CancelOcoResponse {
 	return nil
 }
 
+func (x *AckResponse) GetSupply() *v12.SupplyResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AckResponse_Supply); ok {
+			return x.Supply
+		}
+	}
+	return nil
+}
+
+func (x *AckResponse) GetWithdraw() *v12.WithdrawResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AckResponse_Withdraw); ok {
+			return x.Withdraw
+		}
+	}
+	return nil
+}
+
 type isAckResponse_Result interface {
 	isAckResponse_Result()
 }
@@ -828,6 +894,18 @@ type AckResponse_CancelOco struct {
 	CancelOco *v11.CancelOcoResponse `protobuf:"bytes,10,opt,name=cancel_oco,json=cancelOco,proto3,oneof"`
 }
 
+type AckResponse_Supply struct {
+	// Taken supply: its lending_request_id. The outcome is read with the
+	// request lookup, not on this acknowledgement.
+	Supply *v12.SupplyResponse `protobuf:"bytes,11,opt,name=supply,proto3,oneof"`
+}
+
+type AckResponse_Withdraw struct {
+	// Taken withdrawal: its lending_request_id. The outcome is read with the
+	// request lookup.
+	Withdraw *v12.WithdrawResponse `protobuf:"bytes,12,opt,name=withdraw,proto3,oneof"` // 13 is held for cancel_withdrawal, which returns in a later release.
+}
+
 func (*AckResponse_CreateOrder) isAckResponse_Result() {}
 
 func (*AckResponse_CancelOrder) isAckResponse_Result() {}
@@ -848,6 +926,10 @@ func (*AckResponse_CreateOco) isAckResponse_Result() {}
 
 func (*AckResponse_CancelOco) isAckResponse_Result() {}
 
+func (*AckResponse_Supply) isAckResponse_Result() {}
+
+func (*AckResponse_Withdraw) isAckResponse_Result() {}
+
 // CommandReject reports a command-level failure without closing the session.
 type CommandReject struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -860,7 +942,11 @@ type CommandReject struct {
 	// Rejection time in nanoseconds since the Unix epoch (UTC). For
 	// REQUEST_TIMESTAMP_AHEAD it is the clock reading that decided the
 	// rejection, as ClientFrame.timestamp_ms describes.
-	TsNs          int64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	TsNs int64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	// A lending command's refusal, as the Lending API answers it: its code,
+	// and with POSITION_CHANGED the position's current revision. code then
+	// carries the same ErrorCode name. Absent for every other command.
+	LendingError  *v12.ErrorDetail `protobuf:"bytes,5,opt,name=lending_error,json=lendingError,proto3" json:"lending_error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -921,6 +1007,13 @@ func (x *CommandReject) GetTsNs() int64 {
 		return x.TsNs
 	}
 	return 0
+}
+
+func (x *CommandReject) GetLendingError() *v12.ErrorDetail {
+	if x != nil {
+		return x.LendingError
+	}
+	return nil
 }
 
 // OverloadResponse reports that the session exceeded server admission limits.
@@ -1038,7 +1131,7 @@ var File_tradews_v1_trade_ws_proto protoreflect.FileDescriptor
 const file_tradews_v1_trade_ws_proto_rawDesc = "" +
 	"\n" +
 	"\x19tradews/v1/trade_ws.proto\x12\n" +
-	"tradews.v1\x1a\x16orders/v1/orders.proto\x1a\x1atriggers/v1/triggers.proto\"\xbc\a\n" +
+	"tradews.v1\x1a\x18lending/v1/lending.proto\x1a lending/v1/lending_service.proto\x1a\x16orders/v1/orders.proto\x1a\x1atriggers/v1/triggers.proto\"\xac\b\n" +
 	"\vClientFrame\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12%\n" +
 	"\x0ecorrelation_id\x18\x02 \x01(\tR\rcorrelationId\x12!\n" +
@@ -1057,7 +1150,9 @@ const file_tradews_v1_trade_ws_proto_rawDesc = "" +
 	"\n" +
 	"create_oco\x18\x13 \x01(\v2\x1d.triggers.v1.CreateOcoRequestH\x00R\tcreateOco\x12>\n" +
 	"\n" +
-	"cancel_oco\x18\x14 \x01(\v2\x1d.triggers.v1.CancelOcoRequestH\x00R\tcancelOcoB\t\n" +
+	"cancel_oco\x18\x14 \x01(\v2\x1d.triggers.v1.CancelOcoRequestH\x00R\tcancelOco\x123\n" +
+	"\x06supply\x18\x15 \x01(\v2\x19.lending.v1.SupplyRequestH\x00R\x06supply\x129\n" +
+	"\bwithdraw\x18\x16 \x01(\v2\x1b.lending.v1.WithdrawRequestH\x00R\bwithdrawB\t\n" +
 	"\apayload\"'\n" +
 	"\vPingRequest\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\"\xdf\x02\n" +
@@ -1072,7 +1167,7 @@ const file_tradews_v1_trade_ws_proto_rawDesc = "" +
 	"\bterminal\x18\x0e \x01(\v2 .tradews.v1.TerminalSessionEventH\x00R\bterminalB\t\n" +
 	"\apayload\"(\n" +
 	"\fPongResponse\x12\x18\n" +
-	"\apayload\x18\x01 \x01(\fR\apayload\"\x94\x06\n" +
+	"\apayload\x18\x01 \x01(\fR\apayload\"\x86\a\n" +
 	"\vAckResponse\x12C\n" +
 	"\fcreate_order\x18\x01 \x01(\v2\x1e.orders.v1.CreateOrderResponseH\x00R\vcreateOrder\x12C\n" +
 	"\fcancel_order\x18\x02 \x01(\v2\x1e.orders.v1.CancelOrderResponseH\x00R\vcancelOrder\x12C\n" +
@@ -1086,13 +1181,16 @@ const file_tradews_v1_trade_ws_proto_rawDesc = "" +
 	"create_oco\x18\t \x01(\v2\x1e.triggers.v1.CreateOcoResponseH\x00R\tcreateOco\x12?\n" +
 	"\n" +
 	"cancel_oco\x18\n" +
-	" \x01(\v2\x1e.triggers.v1.CancelOcoResponseH\x00R\tcancelOcoB\b\n" +
-	"\x06result\"~\n" +
+	" \x01(\v2\x1e.triggers.v1.CancelOcoResponseH\x00R\tcancelOco\x124\n" +
+	"\x06supply\x18\v \x01(\v2\x1a.lending.v1.SupplyResponseH\x00R\x06supply\x12:\n" +
+	"\bwithdraw\x18\f \x01(\v2\x1c.lending.v1.WithdrawResponseH\x00R\bwithdrawB\b\n" +
+	"\x06result\"\xbc\x01\n" +
 	"\rCommandReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x12,\n" +
 	"\x05error\x18\x03 \x01(\v2\x16.orders.v1.ErrorDetailR\x05error\x12\x13\n" +
-	"\x05ts_ns\x18\x04 \x01(\x03R\x04tsNs\">\n" +
+	"\x05ts_ns\x18\x04 \x01(\x03R\x04tsNs\x12<\n" +
+	"\rlending_error\x18\x05 \x01(\v2\x17.lending.v1.ErrorDetailR\flendingError\">\n" +
 	"\x10OverloadResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"B\n" +
@@ -1132,17 +1230,22 @@ var file_tradews_v1_trade_ws_proto_goTypes = []any{
 	(*v1.CancelAllAfterRequest)(nil),      // 15: orders.v1.CancelAllAfterRequest
 	(*v11.CreateOcoRequest)(nil),          // 16: triggers.v1.CreateOcoRequest
 	(*v11.CancelOcoRequest)(nil),          // 17: triggers.v1.CancelOcoRequest
-	(*v1.CreateOrderResponse)(nil),        // 18: orders.v1.CreateOrderResponse
-	(*v1.CancelOrderResponse)(nil),        // 19: orders.v1.CancelOrderResponse
-	(*v1.ModifyOrderResponse)(nil),        // 20: orders.v1.ModifyOrderResponse
-	(*v1.CancelAllOrdersResponse)(nil),    // 21: orders.v1.CancelAllOrdersResponse
-	(*v1.BatchCreateOrdersResponse)(nil),  // 22: orders.v1.BatchCreateOrdersResponse
-	(*v1.BatchReplaceOrdersResponse)(nil), // 23: orders.v1.BatchReplaceOrdersResponse
-	(*v1.BatchCancelOrdersResponse)(nil),  // 24: orders.v1.BatchCancelOrdersResponse
-	(*v1.CancelAllAfterResponse)(nil),     // 25: orders.v1.CancelAllAfterResponse
-	(*v11.CreateOcoResponse)(nil),         // 26: triggers.v1.CreateOcoResponse
-	(*v11.CancelOcoResponse)(nil),         // 27: triggers.v1.CancelOcoResponse
-	(*v1.ErrorDetail)(nil),                // 28: orders.v1.ErrorDetail
+	(*v12.SupplyRequest)(nil),             // 18: lending.v1.SupplyRequest
+	(*v12.WithdrawRequest)(nil),           // 19: lending.v1.WithdrawRequest
+	(*v1.CreateOrderResponse)(nil),        // 20: orders.v1.CreateOrderResponse
+	(*v1.CancelOrderResponse)(nil),        // 21: orders.v1.CancelOrderResponse
+	(*v1.ModifyOrderResponse)(nil),        // 22: orders.v1.ModifyOrderResponse
+	(*v1.CancelAllOrdersResponse)(nil),    // 23: orders.v1.CancelAllOrdersResponse
+	(*v1.BatchCreateOrdersResponse)(nil),  // 24: orders.v1.BatchCreateOrdersResponse
+	(*v1.BatchReplaceOrdersResponse)(nil), // 25: orders.v1.BatchReplaceOrdersResponse
+	(*v1.BatchCancelOrdersResponse)(nil),  // 26: orders.v1.BatchCancelOrdersResponse
+	(*v1.CancelAllAfterResponse)(nil),     // 27: orders.v1.CancelAllAfterResponse
+	(*v11.CreateOcoResponse)(nil),         // 28: triggers.v1.CreateOcoResponse
+	(*v11.CancelOcoResponse)(nil),         // 29: triggers.v1.CancelOcoResponse
+	(*v12.SupplyResponse)(nil),            // 30: lending.v1.SupplyResponse
+	(*v12.WithdrawResponse)(nil),          // 31: lending.v1.WithdrawResponse
+	(*v1.ErrorDetail)(nil),                // 32: orders.v1.ErrorDetail
+	(*v12.ErrorDetail)(nil),               // 33: lending.v1.ErrorDetail
 }
 var file_tradews_v1_trade_ws_proto_depIdxs = []int32{
 	1,  // 0: tradews.v1.ClientFrame.ping:type_name -> tradews.v1.PingRequest
@@ -1156,27 +1259,32 @@ var file_tradews_v1_trade_ws_proto_depIdxs = []int32{
 	15, // 8: tradews.v1.ClientFrame.cancel_all_after:type_name -> orders.v1.CancelAllAfterRequest
 	16, // 9: tradews.v1.ClientFrame.create_oco:type_name -> triggers.v1.CreateOcoRequest
 	17, // 10: tradews.v1.ClientFrame.cancel_oco:type_name -> triggers.v1.CancelOcoRequest
-	3,  // 11: tradews.v1.ServerFrame.pong:type_name -> tradews.v1.PongResponse
-	4,  // 12: tradews.v1.ServerFrame.ack:type_name -> tradews.v1.AckResponse
-	5,  // 13: tradews.v1.ServerFrame.reject:type_name -> tradews.v1.CommandReject
-	6,  // 14: tradews.v1.ServerFrame.overload:type_name -> tradews.v1.OverloadResponse
-	7,  // 15: tradews.v1.ServerFrame.terminal:type_name -> tradews.v1.TerminalSessionEvent
-	18, // 16: tradews.v1.AckResponse.create_order:type_name -> orders.v1.CreateOrderResponse
-	19, // 17: tradews.v1.AckResponse.cancel_order:type_name -> orders.v1.CancelOrderResponse
-	20, // 18: tradews.v1.AckResponse.modify_order:type_name -> orders.v1.ModifyOrderResponse
-	21, // 19: tradews.v1.AckResponse.cancel_all_orders:type_name -> orders.v1.CancelAllOrdersResponse
-	22, // 20: tradews.v1.AckResponse.batch_create_orders:type_name -> orders.v1.BatchCreateOrdersResponse
-	23, // 21: tradews.v1.AckResponse.batch_replace_orders:type_name -> orders.v1.BatchReplaceOrdersResponse
-	24, // 22: tradews.v1.AckResponse.batch_cancel_orders:type_name -> orders.v1.BatchCancelOrdersResponse
-	25, // 23: tradews.v1.AckResponse.cancel_all_after:type_name -> orders.v1.CancelAllAfterResponse
-	26, // 24: tradews.v1.AckResponse.create_oco:type_name -> triggers.v1.CreateOcoResponse
-	27, // 25: tradews.v1.AckResponse.cancel_oco:type_name -> triggers.v1.CancelOcoResponse
-	28, // 26: tradews.v1.CommandReject.error:type_name -> orders.v1.ErrorDetail
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	18, // 11: tradews.v1.ClientFrame.supply:type_name -> lending.v1.SupplyRequest
+	19, // 12: tradews.v1.ClientFrame.withdraw:type_name -> lending.v1.WithdrawRequest
+	3,  // 13: tradews.v1.ServerFrame.pong:type_name -> tradews.v1.PongResponse
+	4,  // 14: tradews.v1.ServerFrame.ack:type_name -> tradews.v1.AckResponse
+	5,  // 15: tradews.v1.ServerFrame.reject:type_name -> tradews.v1.CommandReject
+	6,  // 16: tradews.v1.ServerFrame.overload:type_name -> tradews.v1.OverloadResponse
+	7,  // 17: tradews.v1.ServerFrame.terminal:type_name -> tradews.v1.TerminalSessionEvent
+	20, // 18: tradews.v1.AckResponse.create_order:type_name -> orders.v1.CreateOrderResponse
+	21, // 19: tradews.v1.AckResponse.cancel_order:type_name -> orders.v1.CancelOrderResponse
+	22, // 20: tradews.v1.AckResponse.modify_order:type_name -> orders.v1.ModifyOrderResponse
+	23, // 21: tradews.v1.AckResponse.cancel_all_orders:type_name -> orders.v1.CancelAllOrdersResponse
+	24, // 22: tradews.v1.AckResponse.batch_create_orders:type_name -> orders.v1.BatchCreateOrdersResponse
+	25, // 23: tradews.v1.AckResponse.batch_replace_orders:type_name -> orders.v1.BatchReplaceOrdersResponse
+	26, // 24: tradews.v1.AckResponse.batch_cancel_orders:type_name -> orders.v1.BatchCancelOrdersResponse
+	27, // 25: tradews.v1.AckResponse.cancel_all_after:type_name -> orders.v1.CancelAllAfterResponse
+	28, // 26: tradews.v1.AckResponse.create_oco:type_name -> triggers.v1.CreateOcoResponse
+	29, // 27: tradews.v1.AckResponse.cancel_oco:type_name -> triggers.v1.CancelOcoResponse
+	30, // 28: tradews.v1.AckResponse.supply:type_name -> lending.v1.SupplyResponse
+	31, // 29: tradews.v1.AckResponse.withdraw:type_name -> lending.v1.WithdrawResponse
+	32, // 30: tradews.v1.CommandReject.error:type_name -> orders.v1.ErrorDetail
+	33, // 31: tradews.v1.CommandReject.lending_error:type_name -> lending.v1.ErrorDetail
+	32, // [32:32] is the sub-list for method output_type
+	32, // [32:32] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_tradews_v1_trade_ws_proto_init() }
@@ -1196,6 +1304,8 @@ func file_tradews_v1_trade_ws_proto_init() {
 		(*ClientFrame_CancelAllAfter)(nil),
 		(*ClientFrame_CreateOco)(nil),
 		(*ClientFrame_CancelOco)(nil),
+		(*ClientFrame_Supply)(nil),
+		(*ClientFrame_Withdraw)(nil),
 	}
 	file_tradews_v1_trade_ws_proto_msgTypes[2].OneofWrappers = []any{
 		(*ServerFrame_Pong)(nil),
@@ -1215,6 +1325,8 @@ func file_tradews_v1_trade_ws_proto_init() {
 		(*AckResponse_CancelAllAfter)(nil),
 		(*AckResponse_CreateOco)(nil),
 		(*AckResponse_CancelOco)(nil),
+		(*AckResponse_Supply)(nil),
+		(*AckResponse_Withdraw)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

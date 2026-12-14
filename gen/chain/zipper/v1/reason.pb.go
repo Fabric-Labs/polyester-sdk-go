@@ -89,6 +89,10 @@ const (
 	ZipperReasonCode_WITHDRAWAL_DESTINATION_INVALID ZipperReasonCode = 2005
 	// Withdrawal asset is unavailable on the destination network.
 	ZipperReasonCode_WITHDRAWAL_ASSET_UNAVAILABLE ZipperReasonCode = 2006
+	// The withdrawal was rejected after manual review before payout.
+	ZipperReasonCode_WITHDRAWAL_REJECTED_BEFORE_PAYOUT ZipperReasonCode = 2007
+	// The withdrawal failed after manual review of its destination transaction.
+	ZipperReasonCode_WITHDRAWAL_FAILED_AFTER_DESTINATION_TRANSACTION ZipperReasonCode = 2008
 	// EVM withdrawal destination address is invalid.
 	ZipperReasonCode_EVM_WITHDRAWAL_DESTINATION_INVALID ZipperReasonCode = 2101
 	// Bitcoin withdrawal destination address is invalid.
@@ -167,6 +171,8 @@ var (
 		2004: "WITHDRAWAL_SENDER_INVALID",
 		2005: "WITHDRAWAL_DESTINATION_INVALID",
 		2006: "WITHDRAWAL_ASSET_UNAVAILABLE",
+		2007: "WITHDRAWAL_REJECTED_BEFORE_PAYOUT",
+		2008: "WITHDRAWAL_FAILED_AFTER_DESTINATION_TRANSACTION",
 		2101: "EVM_WITHDRAWAL_DESTINATION_INVALID",
 		2201: "BTC_WITHDRAWAL_DESTINATION_INVALID",
 		2202: "BCH_WITHDRAWAL_DESTINATION_INVALID",
@@ -189,57 +195,59 @@ var (
 		9005: "ERROR_STATUS_UNKNOWN",
 	}
 	ZipperReasonCode_value = map[string]int32{
-		"REASON_UNSPECIFIED":                     0,
-		"DEPOSIT_WAIT_EXPIRED":                   1001,
-		"DEPOSIT_AMOUNT_INVALID":                 1002,
-		"DEPOSIT_AMOUNT_BELOW_MINIMUM":           1003,
-		"DEPOSIT_AMOUNT_NOT_ABOVE_FEE":           1004,
-		"DEPOSIT_NET_AMOUNT_BELOW_MINIMUM":       1005,
-		"EVM_DEPOSIT_SOURCE_TX_INVALID":          1101,
-		"EVM_DEPOSIT_SOURCE_TX_ZERO":             1102,
-		"EVM_DEPOSIT_SOURCE_TX_NOT_FOUND":        1103,
-		"EVM_DEPOSIT_SOURCE_TX_REVERTED":         1104,
-		"EVM_DEPOSIT_TRANSFER_MISMATCH":          1105,
-		"UTXO_DEPOSIT_TRANSACTION_MISMATCH":      1201,
-		"BTC_DEPOSIT_TRANSACTION_MISMATCH":       1202,
-		"BCH_DEPOSIT_TRANSACTION_MISMATCH":       1203,
-		"DOGE_DEPOSIT_TRANSACTION_MISMATCH":      1204,
-		"LTC_DEPOSIT_TRANSACTION_MISMATCH":       1205,
-		"UTXO_DEPOSIT_SOURCE_IS_DEPOSIT_ADDRESS": 1206,
-		"SOLANA_DEPOSIT_SIGNATURE_INVALID":       1301,
-		"SOLANA_DEPOSIT_TRANSACTION_FAILED":      1302,
-		"SOLANA_DEPOSIT_TRANSFER_MISMATCH":       1303,
-		"XRP_DEPOSIT_SOURCE_HASH_INDEX_INVALID":  1401,
-		"XRP_DEPOSIT_SOURCE_ADDRESS_INVALID":     1402,
-		"XRP_DEPOSIT_ADDRESS_INVALID":            1403,
-		"XRP_DEPOSIT_PAYMENT_MISMATCH":           1404,
-		"REJECTION_UNMAPPED":                     1999,
-		"WITHDRAWAL_AMOUNT_INVALID":              2001,
-		"WITHDRAWAL_AMOUNT_BELOW_MINIMUM":        2002,
-		"WITHDRAWAL_ASSET_INVALID":               2003,
-		"WITHDRAWAL_SENDER_INVALID":              2004,
-		"WITHDRAWAL_DESTINATION_INVALID":         2005,
-		"WITHDRAWAL_ASSET_UNAVAILABLE":           2006,
-		"EVM_WITHDRAWAL_DESTINATION_INVALID":     2101,
-		"BTC_WITHDRAWAL_DESTINATION_INVALID":     2201,
-		"BCH_WITHDRAWAL_DESTINATION_INVALID":     2202,
-		"DOGE_WITHDRAWAL_DESTINATION_INVALID":    2203,
-		"LTC_WITHDRAWAL_DESTINATION_INVALID":     2204,
-		"SOLANA_WITHDRAWAL_DESTINATION_INVALID":  2301,
-		"XRP_WITHDRAWAL_CLASSIC_ADDRESS_INVALID": 2401,
-		"XRP_WITHDRAWAL_DESTINATION_TAG_INVALID": 2402,
-		"WITHDRAWAL_LIQUIDITY_INSUFFICIENT":      3001,
-		"COMPLIANCE_HIGH_RISK_ADDRESS":           3002,
-		"COMPLIANCE_ADDRESS_BLOCKED":             3003,
-		"COMPLIANCE_ADDRESS_RETURN":              3004,
-		"REQUEST_VERIFICATION_REJECTED":          3901,
-		"REJECTED":                               3902,
-		"ERROR_UNMAPPED":                         9000,
-		"ERROR_NETWORK_UNSUPPORTED":              9001,
-		"ERROR_REQUEST_PROCESSING_FAILED":        9002,
-		"ERROR_REQUEST_VERIFICATION_FAILED":      9003,
-		"ERROR_RESULT_SUBMISSION_FAILED":         9004,
-		"ERROR_STATUS_UNKNOWN":                   9005,
+		"REASON_UNSPECIFIED":                              0,
+		"DEPOSIT_WAIT_EXPIRED":                            1001,
+		"DEPOSIT_AMOUNT_INVALID":                          1002,
+		"DEPOSIT_AMOUNT_BELOW_MINIMUM":                    1003,
+		"DEPOSIT_AMOUNT_NOT_ABOVE_FEE":                    1004,
+		"DEPOSIT_NET_AMOUNT_BELOW_MINIMUM":                1005,
+		"EVM_DEPOSIT_SOURCE_TX_INVALID":                   1101,
+		"EVM_DEPOSIT_SOURCE_TX_ZERO":                      1102,
+		"EVM_DEPOSIT_SOURCE_TX_NOT_FOUND":                 1103,
+		"EVM_DEPOSIT_SOURCE_TX_REVERTED":                  1104,
+		"EVM_DEPOSIT_TRANSFER_MISMATCH":                   1105,
+		"UTXO_DEPOSIT_TRANSACTION_MISMATCH":               1201,
+		"BTC_DEPOSIT_TRANSACTION_MISMATCH":                1202,
+		"BCH_DEPOSIT_TRANSACTION_MISMATCH":                1203,
+		"DOGE_DEPOSIT_TRANSACTION_MISMATCH":               1204,
+		"LTC_DEPOSIT_TRANSACTION_MISMATCH":                1205,
+		"UTXO_DEPOSIT_SOURCE_IS_DEPOSIT_ADDRESS":          1206,
+		"SOLANA_DEPOSIT_SIGNATURE_INVALID":                1301,
+		"SOLANA_DEPOSIT_TRANSACTION_FAILED":               1302,
+		"SOLANA_DEPOSIT_TRANSFER_MISMATCH":                1303,
+		"XRP_DEPOSIT_SOURCE_HASH_INDEX_INVALID":           1401,
+		"XRP_DEPOSIT_SOURCE_ADDRESS_INVALID":              1402,
+		"XRP_DEPOSIT_ADDRESS_INVALID":                     1403,
+		"XRP_DEPOSIT_PAYMENT_MISMATCH":                    1404,
+		"REJECTION_UNMAPPED":                              1999,
+		"WITHDRAWAL_AMOUNT_INVALID":                       2001,
+		"WITHDRAWAL_AMOUNT_BELOW_MINIMUM":                 2002,
+		"WITHDRAWAL_ASSET_INVALID":                        2003,
+		"WITHDRAWAL_SENDER_INVALID":                       2004,
+		"WITHDRAWAL_DESTINATION_INVALID":                  2005,
+		"WITHDRAWAL_ASSET_UNAVAILABLE":                    2006,
+		"WITHDRAWAL_REJECTED_BEFORE_PAYOUT":               2007,
+		"WITHDRAWAL_FAILED_AFTER_DESTINATION_TRANSACTION": 2008,
+		"EVM_WITHDRAWAL_DESTINATION_INVALID":              2101,
+		"BTC_WITHDRAWAL_DESTINATION_INVALID":              2201,
+		"BCH_WITHDRAWAL_DESTINATION_INVALID":              2202,
+		"DOGE_WITHDRAWAL_DESTINATION_INVALID":             2203,
+		"LTC_WITHDRAWAL_DESTINATION_INVALID":              2204,
+		"SOLANA_WITHDRAWAL_DESTINATION_INVALID":           2301,
+		"XRP_WITHDRAWAL_CLASSIC_ADDRESS_INVALID":          2401,
+		"XRP_WITHDRAWAL_DESTINATION_TAG_INVALID":          2402,
+		"WITHDRAWAL_LIQUIDITY_INSUFFICIENT":               3001,
+		"COMPLIANCE_HIGH_RISK_ADDRESS":                    3002,
+		"COMPLIANCE_ADDRESS_BLOCKED":                      3003,
+		"COMPLIANCE_ADDRESS_RETURN":                       3004,
+		"REQUEST_VERIFICATION_REJECTED":                   3901,
+		"REJECTED":                                        3902,
+		"ERROR_UNMAPPED":                                  9000,
+		"ERROR_NETWORK_UNSUPPORTED":                       9001,
+		"ERROR_REQUEST_PROCESSING_FAILED":                 9002,
+		"ERROR_REQUEST_VERIFICATION_FAILED":               9003,
+		"ERROR_RESULT_SUBMISSION_FAILED":                  9004,
+		"ERROR_STATUS_UNKNOWN":                            9005,
 	}
 )
 
@@ -275,13 +283,9 @@ type ZipperReasonDetails struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable code assigned to the specific outcome.
 	Code ZipperReasonCode `protobuf:"varint,1,opt,name=code,proto3,enum=chain.zipper.v1.ZipperReasonCode" json:"code,omitempty"`
-	// Stable reason identifier suitable for localization lookup. A withdrawal
-	// whose execution failed (lifecycle reason ZIPPER_WITHDRAW_EXECUTION_FAILED)
-	// has `withdrawal.execution_failed.under_review`, whatever the code.
+	// Stable reason identifier suitable for localization lookup.
 	ReasonId string `protobuf:"bytes,2,opt,name=reason_id,json=reasonId,proto3" json:"reason_id,omitempty"`
-	// User-displayable English explanation of the outcome. For a withdrawal
-	// whose execution failed, that it failed and is under review by the bridge
-	// operator, and that its funds were not returned to the account.
+	// User-displayable English explanation of the outcome.
 	Message       string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -346,7 +350,7 @@ const file_chain_zipper_v1_reason_proto_rawDesc = "" +
 	"\x13ZipperReasonDetails\x125\n" +
 	"\x04code\x18\x01 \x01(\x0e2!.chain.zipper.v1.ZipperReasonCodeR\x04code\x12\x1b\n" +
 	"\treason_id\x18\x02 \x01(\tR\breasonId\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage*\xc1\x0e\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage*\x9f\x0f\n" +
 	"\x10ZipperReasonCode\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x14DEPOSIT_WAIT_EXPIRED\x10\xe9\a\x12\x1b\n" +
@@ -385,7 +389,9 @@ const file_chain_zipper_v1_reason_proto_rawDesc = "" +
 	"\x18WITHDRAWAL_ASSET_INVALID\x10\xd3\x0f\x12\x1e\n" +
 	"\x19WITHDRAWAL_SENDER_INVALID\x10\xd4\x0f\x12#\n" +
 	"\x1eWITHDRAWAL_DESTINATION_INVALID\x10\xd5\x0f\x12!\n" +
-	"\x1cWITHDRAWAL_ASSET_UNAVAILABLE\x10\xd6\x0f\x12'\n" +
+	"\x1cWITHDRAWAL_ASSET_UNAVAILABLE\x10\xd6\x0f\x12&\n" +
+	"!WITHDRAWAL_REJECTED_BEFORE_PAYOUT\x10\xd7\x0f\x124\n" +
+	"/WITHDRAWAL_FAILED_AFTER_DESTINATION_TRANSACTION\x10\xd8\x0f\x12'\n" +
 	"\"EVM_WITHDRAWAL_DESTINATION_INVALID\x10\xb5\x10\x12'\n" +
 	"\"BTC_WITHDRAWAL_DESTINATION_INVALID\x10\x99\x11\x12'\n" +
 	"\"BCH_WITHDRAWAL_DESTINATION_INVALID\x10\x9a\x11\x12(\n" +

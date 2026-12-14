@@ -70,6 +70,7 @@ type QuickSwapExplorerServiceClient interface {
 	// GetQuickSwapStats returns the activity of completed QuickSwaps of every
 	// broker over a window: its totals and the previous window's, a time
 	// series and every route's totals.
+	// Both windows count only QuickSwaps created after the most recent environment reset.
 	//
 	// Each window's outcome is shared for about a minute: an error too is
 	// returned for up to a minute before the statistics are read again.
@@ -163,6 +164,7 @@ type QuickSwapExplorerServiceHandler interface {
 	// GetQuickSwapStats returns the activity of completed QuickSwaps of every
 	// broker over a window: its totals and the previous window's, a time
 	// series and every route's totals.
+	// Both windows count only QuickSwaps created after the most recent environment reset.
 	//
 	// Each window's outcome is shared for about a minute: an error too is
 	// returned for up to a minute before the statistics are read again.

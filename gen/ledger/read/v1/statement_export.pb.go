@@ -486,11 +486,14 @@ type StatementExport struct {
 	Bytes uint64 `protobuf:"varint,10,opt,name=bytes,proto3" json:"bytes,omitempty"`
 	// When the export was created.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// When the file became READY; unset before.
+	// When the file became ready. This timestamp remains set if the file expires.
+	// Set only when `status` is `STATEMENT_EXPORT_STATUS_READY` or `STATEMENT_EXPORT_STATUS_EXPIRED`.
 	ReadyAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=ready_at,json=readyAt,proto3" json:"ready_at,omitempty"`
-	// When a READY file expires, 7 days after ready_at; unset before READY.
+	// When the file expires, 7 days after ready_at.
+	// Set only when `status` is `STATEMENT_EXPORT_STATUS_READY` or `STATEMENT_EXPORT_STATUS_EXPIRED`.
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	// Why the export FAILED; unspecified otherwise.
+	// Why the export failed.
+	// Set only when `status` is `STATEMENT_EXPORT_STATUS_FAILED`.
 	FailureReason StatementExportFailureReason `protobuf:"varint,14,opt,name=failure_reason,json=failureReason,proto3,enum=ledger.read.v1.StatementExportFailureReason" json:"failure_reason,omitempty"`
 	// File format the export produces, as requested: CSV or PDF; CSV for an
 	// export created without one.
@@ -1098,7 +1101,8 @@ func (x *CancelStatementExportRequest) GetExportId() uint64 {
 // CancelStatementExportResponse is the canceled export.
 type CancelStatementExportResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The export, CANCELED.
+	// The canceled export.
+	// Example: `status` is `STATEMENT_EXPORT_STATUS_CANCELED`.
 	Export        *StatementExport `protobuf:"bytes,1,opt,name=export,proto3" json:"export,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1406,18 +1410,19 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\x04type\x18\x0f \x01(\x0e2#.ledger.read.v1.StatementExportTypeR\x04type\x12P\n" +
 	"\x16history_available_from\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x14historyAvailableFrom\x12-\n" +
 	"\x12reporting_currency\x18\x11 \x01(\tR\x11reportingCurrencyB\x10\n" +
-	"\x0e_subaccount_id\"\xf6\x06\n" +
+	"\x0e_subaccount_id\"\xd5\b\n" +
 	"\x1cCreateStatementExportRequest\x12<\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12A\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12F\n" +
 	"\n" +
-	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\tstartTime\x12=\n" +
-	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\aendTime\x12\x19\n" +
+	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\v\xbaH\b\xc8\x01\x01\xb2\x01\x02*\x00R\tstartTime\x12H\n" +
+	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x11\xbaH\x0e\xc8\x01\x01\xb2\x01\b\"\x06\b\x84\xfa\x85\xae\"R\aendTime\x12\x19\n" +
 	"\basset_id\x18\x04 \x01(\rR\aassetId\x12I\n" +
 	"\x0fidempotency_key\x18\x05 \x01(\tB \xbaH\x1d\xc8\x01\x01r\x18\x10\x01\x18@2\x12^[A-Za-z0-9._:-]+$R\x0eidempotencyKey\x12G\n" +
 	"\x06format\x18\b \x01(\x0e2%.ledger.read.v1.StatementExportFormatB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06format\x12D\n" +
 	"\x04type\x18\x06 \x01(\x0e2#.ledger.read.v1.StatementExportTypeB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04type\x12;\n" +
-	"\x12reporting_currency\x18\a \x01(\tB\f\xbaH\tr\aR\x00R\x03USDR\x11reportingCurrency:\xd1\x02\xbaH\xcd\x02\x1a\xc0\x01\n" +
-	"$create_statement_export.period_valid\x12?end_time must be after start_time and at most 366 days after it\x1aWthis.end_time > this.start_time && this.end_time - this.start_time <= duration('8784h')\x1a\x87\x01\n" +
+	"\x12reporting_currency\x18\a \x01(\tB\f\xbaH\tr\aR\x00R\x03USDR\x11reportingCurrency:\xa0\x04\xbaH\x9c\x04\x1aj\n" +
+	"$create_statement_export.period_order\x12!end_time must be after start_time\x1a\x1fthis.end_time > this.start_time\x1a\xa3\x02\n" +
+	"%create_statement_export.period_window\x122end_time must be at most 366 days after start_time\x1a\xc5\x01this.start_time <= timestamp('1970-01-01T00:00:00Z') || this.end_time > timestamp('2262-04-11T23:47:16Z') || this.end_time <= this.start_time || this.end_time - this.start_time <= duration('8784h')\x1a\x87\x01\n" +
 	"2create_statement_export.pdf_account_statement_only\x12-format PDF is for type ACCOUNT_STATEMENT only\x1a\"this.format != 2 || this.type == 1B\x10\n" +
 	"\x0e_subaccount_id\"X\n" +
 	"\x1dCreateStatementExportResponse\x127\n" +

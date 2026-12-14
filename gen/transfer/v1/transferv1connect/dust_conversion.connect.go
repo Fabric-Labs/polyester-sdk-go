@@ -86,7 +86,9 @@ type DustConversionServiceClient interface {
 	//     more than 1% below the quote), DUST_NOT_ELIGIBLE (a quoted balance is no
 	//     longer dust, or the payout rounds to zero; over ConnectRPC a
 	//     DustNotEligibleDetail says which balances and why), DUST_TARGET_UNAVAILABLE, DUST_BALANCE_CHANGED (a source
-	//     balance moved since the quote) or DUST_CONVERSION_FAILED.
+	//     balance moved since the quote), ACCOUNT_LIQUIDATING (the account is
+	//     being liquidated; quote again once the liquidation has ended) or
+	//     DUST_CONVERSION_FAILED.
 	//   - RESOURCE_EXHAUSTED: DUST_WINDOW_ACTIVE (the account converted within the
 	//     last 6 hours or a conversion is still processing), DUST_DAILY_LIMIT or
 	//     DUST_BUSY (retry shortly).
@@ -228,7 +230,9 @@ type DustConversionServiceHandler interface {
 	//     more than 1% below the quote), DUST_NOT_ELIGIBLE (a quoted balance is no
 	//     longer dust, or the payout rounds to zero; over ConnectRPC a
 	//     DustNotEligibleDetail says which balances and why), DUST_TARGET_UNAVAILABLE, DUST_BALANCE_CHANGED (a source
-	//     balance moved since the quote) or DUST_CONVERSION_FAILED.
+	//     balance moved since the quote), ACCOUNT_LIQUIDATING (the account is
+	//     being liquidated; quote again once the liquidation has ended) or
+	//     DUST_CONVERSION_FAILED.
 	//   - RESOURCE_EXHAUSTED: DUST_WINDOW_ACTIVE (the account converted within the
 	//     last 6 hours or a conversion is still processing), DUST_DAILY_LIMIT or
 	//     DUST_BUSY (retry shortly).

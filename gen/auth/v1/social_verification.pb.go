@@ -254,6 +254,7 @@ type SocialVerification struct {
 	// Time in UTC when the current challenge code was issued.
 	RequestedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=requested_at,json=requestedAt,proto3" json:"requested_at,omitempty"`
 	// Time in UTC when the current challenge code expires.
+	// Exactly 15 minutes after `requested_at`.
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Time in UTC when the linked provider account was last verified. Empty while
 	// no account is linked; kept, like provider_user_id, while a restarted
@@ -263,11 +264,13 @@ type SocialVerification struct {
 	Attempts int32 `protobuf:"varint,9,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	// Last verification error, if the most recent check failed. Empty when there
 	// is no recorded error.
+	// Omitted when `status` is `STATUS_PENDING_USER_ACTION`.
 	LastError string `protobuf:"bytes,10,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
 	// Stable machine-readable error code for the current failed verification.
 	// Unspecified when no typed error applies. REST JSON writes the value
 	// without the AUTH_ prefix, for example SOCIAL_ACCOUNT_COOLDOWN; ConnectRPC
 	// writes its full name, AUTH_SOCIAL_ACCOUNT_COOLDOWN.
+	// Set only when `status` is `STATUS_FAILED`.
 	ErrorCode AuthErrorCode `protobuf:"varint,16,opt,name=error_code,json=errorCode,proto3,enum=auth.v1.AuthErrorCode" json:"error_code,omitempty"`
 	// Time in UTC when this verification state last changed.
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
@@ -518,6 +521,7 @@ type StartSocialVerificationResponse struct {
 	ChallengeCode string `protobuf:"bytes,1,opt,name=challenge_code,json=challengeCode,proto3" json:"challenge_code,omitempty"`
 	// Time in UTC when the challenge code expires. Social verification challenges
 	// expire after 15 minutes.
+	// Equal to `verification.expires_at`.
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Current verification state after issuing the challenge.
 	Verification *SocialVerification `protobuf:"bytes,3,opt,name=verification,proto3" json:"verification,omitempty"`

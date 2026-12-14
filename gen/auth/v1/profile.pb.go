@@ -40,6 +40,9 @@ const (
 	ProfileErrorCode_PROFILE_URL_INVALID ProfileErrorCode = 3
 	// URL scheme is not allowed (e.g., non-http(s)).
 	ProfileErrorCode_PROFILE_URL_SCHEME_INVALID ProfileErrorCode = 4
+	// Avatar URL is not an uploaded avatar on the Polyester avatar host under
+	// the caller's own root account.
+	ProfileErrorCode_PROFILE_AVATAR_URL_NOT_ALLOWED ProfileErrorCode = 5
 )
 
 // Enum value maps for ProfileErrorCode.
@@ -50,13 +53,15 @@ var (
 		2: "PROFILE_FIELD_TOO_LONG",
 		3: "PROFILE_URL_INVALID",
 		4: "PROFILE_URL_SCHEME_INVALID",
+		5: "PROFILE_AVATAR_URL_NOT_ALLOWED",
 	}
 	ProfileErrorCode_value = map[string]int32{
-		"PROFILE_UNSPECIFIED":        0,
-		"PROFILE_INVALID_FIELD":      1,
-		"PROFILE_FIELD_TOO_LONG":     2,
-		"PROFILE_URL_INVALID":        3,
-		"PROFILE_URL_SCHEME_INVALID": 4,
+		"PROFILE_UNSPECIFIED":            0,
+		"PROFILE_INVALID_FIELD":          1,
+		"PROFILE_FIELD_TOO_LONG":         2,
+		"PROFILE_URL_INVALID":            3,
+		"PROFILE_URL_SCHEME_INVALID":     4,
+		"PROFILE_AVATAR_URL_NOT_ALLOWED": 5,
 	}
 )
 
@@ -343,8 +348,13 @@ type UserProfilePatch struct {
 	// Public website URL. Use an empty string to clear it. Non-empty values must
 	// be valid http(s) URLs up to 256 characters.
 	Website *string `protobuf:"bytes,3,opt,name=website,proto3,oneof" json:"website,omitempty"`
-	// Avatar URL. Use an empty string to clear it. Non-empty values must be valid
-	// http(s) URLs up to 256 characters.
+	// Avatar URL. Use an empty string to clear it. A non-empty value must be an
+	// uploaded avatar on the Polyester avatar host, under the caller's own root
+	// account: `https://<avatar host>/<account_id>/<file>`, where `account_id` is
+	// the caller's `acc_` account ID and `<file>` is one path segment of
+	// letters, digits, dots, underscores, or hyphens starting with a letter or
+	// digit. User info, ports, query strings, fragments, and percent-encoding
+	// are refused with `PROFILE_AVATAR_URL_NOT_ALLOWED`. Up to 256 characters.
 	AvatarUrl     *string `protobuf:"bytes,5,opt,name=avatar_url,json=avatarUrl,proto3,oneof" json:"avatar_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -873,13 +883,14 @@ const file_auth_v1_profile_proto_rawDesc = "" +
 	"\voffer_token\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80 R\n" +
 	"offerToken\x12*\n" +
-	"\foption_index\x18\x02 \x01(\rB\a\xbaH\x04*\x02\x10\x05R\voptionIndex*\x9b\x01\n" +
+	"\foption_index\x18\x02 \x01(\rB\a\xbaH\x04*\x02\x10\x05R\voptionIndex*\xbf\x01\n" +
 	"\x10ProfileErrorCode\x12\x17\n" +
 	"\x13PROFILE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15PROFILE_INVALID_FIELD\x10\x01\x12\x1a\n" +
 	"\x16PROFILE_FIELD_TOO_LONG\x10\x02\x12\x17\n" +
 	"\x13PROFILE_URL_INVALID\x10\x03\x12\x1e\n" +
-	"\x1aPROFILE_URL_SCHEME_INVALID\x10\x042\xa0\v\n" +
+	"\x1aPROFILE_URL_SCHEME_INVALID\x10\x04\x12\"\n" +
+	"\x1ePROFILE_AVATAR_URL_NOT_ALLOWED\x10\x052\xa0\v\n" +
 	"\x0eProfileService\x12\xe4\x01\n" +
 	"\n" +
 	"GetProfile\x12\x1a.auth.v1.GetProfileRequest\x1a\x14.auth.v1.UserProfile\"\xa3\x01\xbaG\x81\x01\n" +

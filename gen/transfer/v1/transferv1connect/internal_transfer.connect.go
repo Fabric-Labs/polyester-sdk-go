@@ -64,6 +64,8 @@ type InternalTransferServiceClient interface {
 	// interactive transfers require fresh step-up. Without them the transfer is
 	// refused PERMISSION_DENIED with auth code AUTH_MFA_ELEVATION_REQUIRED or
 	// AUTH_STEP_UP_REQUIRED; REST answers HTTP 403 with that auth code.
+	// A used proof returns AUTH_STEP_UP_PROOF_CONSUMED. A proof already
+	// claimed by another request returns AUTH_STEP_UP_ALREADY_CLAIMED.
 	CreateInternalTransfer(context.Context, *connect.Request[v1.CreateInternalTransferRequest]) (*connect.Response[v1.CreateInternalTransferResponse], error)
 	// Move up to 500 Trading to Trading transfers together, authorized by one
 	// MFA check: every leg is credited, or none moves. Every leg passes the
@@ -74,8 +76,10 @@ type InternalTransferServiceClient interface {
 	// explicitly whitelisted destinations; any other leg requires one fresh
 	// step-up for the whole batch. Without them the batch is refused
 	// PERMISSION_DENIED with auth code AUTH_MFA_ELEVATION_REQUIRED or
-	// AUTH_STEP_UP_REQUIRED; REST answers HTTP 403 with that auth code. A batch
-	// whose outcome is not known within the request answers BATCH_PROCESSING
+	// AUTH_STEP_UP_REQUIRED; REST answers HTTP 403 with that auth code.
+	// A used proof returns AUTH_STEP_UP_PROOF_CONSUMED. A proof already
+	// claimed by another request returns AUTH_STEP_UP_ALREADY_CLAIMED.
+	// A batch whose outcome is not known within the request answers BATCH_PROCESSING
 	// and completes on its own; a retry with the same idempotency key returns
 	// its current state. If that key already holds a batch whose outcome cannot
 	// be returned, the retry returns BATCH_OUTCOME_UNAVAILABLE. Retry the same
@@ -219,6 +223,8 @@ type InternalTransferServiceHandler interface {
 	// interactive transfers require fresh step-up. Without them the transfer is
 	// refused PERMISSION_DENIED with auth code AUTH_MFA_ELEVATION_REQUIRED or
 	// AUTH_STEP_UP_REQUIRED; REST answers HTTP 403 with that auth code.
+	// A used proof returns AUTH_STEP_UP_PROOF_CONSUMED. A proof already
+	// claimed by another request returns AUTH_STEP_UP_ALREADY_CLAIMED.
 	CreateInternalTransfer(context.Context, *connect.Request[v1.CreateInternalTransferRequest]) (*connect.Response[v1.CreateInternalTransferResponse], error)
 	// Move up to 500 Trading to Trading transfers together, authorized by one
 	// MFA check: every leg is credited, or none moves. Every leg passes the
@@ -229,8 +235,10 @@ type InternalTransferServiceHandler interface {
 	// explicitly whitelisted destinations; any other leg requires one fresh
 	// step-up for the whole batch. Without them the batch is refused
 	// PERMISSION_DENIED with auth code AUTH_MFA_ELEVATION_REQUIRED or
-	// AUTH_STEP_UP_REQUIRED; REST answers HTTP 403 with that auth code. A batch
-	// whose outcome is not known within the request answers BATCH_PROCESSING
+	// AUTH_STEP_UP_REQUIRED; REST answers HTTP 403 with that auth code.
+	// A used proof returns AUTH_STEP_UP_PROOF_CONSUMED. A proof already
+	// claimed by another request returns AUTH_STEP_UP_ALREADY_CLAIMED.
+	// A batch whose outcome is not known within the request answers BATCH_PROCESSING
 	// and completes on its own; a retry with the same idempotency key returns
 	// its current state. If that key already holds a batch whose outcome cannot
 	// be returned, the retry returns BATCH_OUTCOME_UNAVAILABLE. Retry the same

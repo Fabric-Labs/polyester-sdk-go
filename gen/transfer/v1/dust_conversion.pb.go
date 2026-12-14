@@ -755,9 +755,9 @@ func (x *QuoteDustConversionRequest) GetSourceAssetIds() []uint32 {
 // QuoteDustConversionResponse is a quote valid for 30 seconds.
 type QuoteDustConversionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Quote identifier CreateDustConversion takes. Empty when no balance is
+	// Quote identifier CreateDustConversion takes. Omitted when no balance is
 	// eligible or their payout rounds to zero; balances still says why.
-	QuoteId string `protobuf:"bytes,1,opt,name=quote_id,json=quoteId,proto3" json:"quote_id,omitempty"`
+	QuoteId *string `protobuf:"bytes,1,opt,name=quote_id,json=quoteId,proto3,oneof" json:"quote_id,omitempty"`
 	// After this time CreateDustConversion refuses the quote with
 	// ERROR_CODE_DUST_QUOTE_EXPIRED.
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
@@ -811,8 +811,8 @@ func (*QuoteDustConversionResponse) Descriptor() ([]byte, []int) {
 }
 
 func (x *QuoteDustConversionResponse) GetQuoteId() string {
-	if x != nil {
-		return x.QuoteId
+	if x != nil && x.QuoteId != nil {
+		return *x.QuoteId
 	}
 	return ""
 }
@@ -1376,9 +1376,9 @@ const file_transfer_v1_dust_conversion_proto_rawDesc = "" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12/\n" +
 	"\x0ftarget_asset_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\rtargetAssetId\x12:\n" +
 	"\x10source_asset_ids\x18\x03 \x03(\rB\x10\xbaH\r\x92\x01\n" +
-	"\x10\x14\x18\x01\"\x04*\x02 \x00R\x0esourceAssetIds\"\x9a\x03\n" +
-	"\x1bQuoteDustConversionResponse\x12\x1f\n" +
-	"\bquote_id\x18\x01 \x01(\tB\x04\x88\xb5\x18)R\aquoteId\x129\n" +
+	"\x10\x14\x18\x01\"\x04*\x02 \x00R\x0esourceAssetIds\"\xac\x03\n" +
+	"\x1bQuoteDustConversionResponse\x12$\n" +
+	"\bquote_id\x18\x01 \x01(\tB\x04\x88\xb5\x18)H\x00R\aquoteId\x88\x01\x01\x129\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12&\n" +
 	"\x0ftarget_asset_id\x18\x03 \x01(\rR\rtargetAssetId\x12\x17\n" +
@@ -1387,7 +1387,8 @@ const file_transfer_v1_dust_conversion_proto_rawDesc = "" +
 	"\n" +
 	"payout_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\tpayoutE18\x124\n" +
 	"\bbalances\x18\a \x03(\v2\x18.transfer.v1.DustBalanceR\bbalances\x123\n" +
-	"\x06prices\x18\b \x03(\v2\x1b.transfer.v1.DustAssetPriceR\x06prices\"\xa7\x01\n" +
+	"\x06prices\x18\b \x03(\v2\x1b.transfer.v1.DustAssetPriceR\x06pricesB\v\n" +
+	"\t_quote_id\"\xa7\x01\n" +
 	"\x1bCreateDustConversionRequest\x12)\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x123\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tB\n" +
@@ -1527,6 +1528,7 @@ func file_transfer_v1_dust_conversion_proto_init() {
 		return
 	}
 	file_transfer_v1_internal_transfer_proto_init()
+	file_transfer_v1_dust_conversion_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
