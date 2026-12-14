@@ -82,6 +82,7 @@ type tierMarket struct {
 	bids        map[int64]int64
 	asks        map[int64]int64
 	seq         uint64
+	epoch       uint64
 	unavailable bool
 	snapshots   []string
 	delivered   map[string]int
@@ -90,6 +91,10 @@ type tierMarket struct {
 
 	// served, when set, replaces the requested tier a snapshot names.
 	served *typev1.DepthTier
+	// beforeSnapshot, when set, runs once before the next snapshot is read,
+	// without the lock: a publication sent from it reaches the client while
+	// the snapshot is still being read.
+	beforeSnapshot func()
 
 	connections atomic.Int64
 	subscribed  chan string
@@ -103,6 +108,7 @@ func newTierMarket(levels int) *tierMarket {
 		bids:       map[int64]int64{},
 		asks:       map[int64]int64{},
 		seq:        100,
+		epoch:      1,
 		delivered:  map[string]int{},
 		conns:      map[string][]*tierConn{},
 		published:  map[int]tierView{},
@@ -149,6 +155,13 @@ func sortedProtoLevels(side map[int64]int64, descending bool) []*orderbookv1.Pri
 
 func (m *tierMarket) GetOrderBook(_ context.Context, req *connect.Request[orderbookv1.GetOrderBookRequest]) (*connect.Response[orderbookv1.GetOrderBookResponse], error) {
 	m.mu.Lock()
+	before := m.beforeSnapshot
+	m.beforeSnapshot = nil
+	m.mu.Unlock()
+	if before != nil {
+		before()
+	}
+	m.mu.Lock()
 	defer m.mu.Unlock()
 	levels, _ := codecs.LevelsForDepthTier(req.Msg.GetDepth())
 	m.snapshots = append(m.snapshots, fmt.Sprint(levels))
@@ -157,7 +170,7 @@ func (m *tierMarket) GetOrderBook(_ context.Context, req *connect.Request[orderb
 		response.Depth = *m.served
 	}
 	if !m.unavailable {
-		response.BookEpoch = 1
+		response.BookEpoch = m.epoch
 		bids, asks := m.viewLocked(levels)
 		response.Bids = sortedProtoLevels(bids, true)
 		response.Asks = sortedProtoLevels(asks, false)

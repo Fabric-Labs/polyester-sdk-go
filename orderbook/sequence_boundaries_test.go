@@ -18,18 +18,24 @@ func TestApplyDeltaSequenceBoundaries(t *testing.T) {
 		wantSeq    uint64
 		reset      bool
 		outOfSync  bool
+		buffered   bool
 	}{
-		{"2^53 continues", 1 << 53, "9007199254740992", "9007199254740993", 1<<53 + 1, false, false},
-		{"2^63-1 reset", 10, "9223372036854775807", "9223372036854775807", math.MaxInt64, true, false},
-		{"2^63 reset", 10, "9223372036854775808", "9223372036854775809", 1<<63 + 1, true, false},
-		{"2^63 continues", 1 << 63, "9223372036854775808", "9223372036854775809", 1<<63 + 1, false, false},
-		{"2^64-1 reset", 10, "18446744073709551614", "18446744073709551615", math.MaxUint64, true, false},
-		{"2^64 malformed", 10, "18446744073709551615", "18446744073709551616", 10, true, true},
-		{"stale at a book past 2^63", 1<<63 + 5, "9223372036854775808", "9223372036854775809", 1<<63 + 5, true, false},
+		{"2^53 continues", 1 << 53, "9007199254740992", "9007199254740993", 1<<53 + 1, false, false, false},
+		{"2^63-1 reset", 10, "9223372036854775807", "9223372036854775807", math.MaxInt64, true, false, false},
+		{"2^63 reset", 10, "9223372036854775808", "9223372036854775809", 1<<63 + 1, true, false, false},
+		{"2^63 continues", 1 << 63, "9223372036854775808", "9223372036854775809", 1<<63 + 1, false, false, false},
+		{"2^64-1 reset", 10, "18446744073709551614", "18446744073709551615", math.MaxUint64, true, false, false},
+		{"2^64 malformed", 10, "18446744073709551615", "18446744073709551616", 10, true, true, false},
+		{"buffered stale at a book past 2^63", 1<<63 + 5, "9223372036854775808", "9223372036854775809", 1<<63 + 5, true, false, true},
+		{"live reset restarting at a book past 2^63", 1<<63 + 5, "9223372036854775808", "9223372036854775809", 1<<63 + 1, true, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bids := BookSide{}
-			seq, outOfSync := ApplyDelta(bids, BookSide{}, tc.current, models.OrderBookDeltaUpdate{
+			apply := ApplyDelta
+			if tc.buffered {
+				apply = ApplyBufferedDelta
+			}
+			seq, outOfSync := apply(bids, BookSide{}, tc.current, models.OrderBookDeltaUpdate{
 				BookSeqStart: tc.start, BookSeqEnd: tc.end, Reset: tc.reset,
 				Bids: []models.PriceQtyPair{{PriceTicks: 100, QtyScaled: 5}},
 			})
