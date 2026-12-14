@@ -51,12 +51,13 @@ func TestLadderRefusesNonLimitOrderType(t *testing.T) {
 	}
 }
 
-// Modify takes 0 to 10000 bps as ModifyTriggerRequest does; the
-// server decides 10000 by side and trigger type (a buy stop-loss or
-// take-profit market child takes it). 10001 and negatives are refused before
-// sending.
-func TestModifyAcceptsTenThousandBps(t *testing.T) {
-	for _, bps := range []int32{0, 1, 9999, 10_000} {
+// Modify takes any bps from 0 as ModifyTriggerRequest does; the server
+// decides by side and trigger type: a buy stop-loss or take-profit market
+// child takes 10000, and above 10000 a trailing stop answers
+// MAX_SLIPPAGE_INVALID and a stop-loss or take-profit SLIPPAGE_BPS_INVALID.
+// Only a negative value is refused before sending.
+func TestModifySendsBpsFromZero(t *testing.T) {
+	for _, bps := range []int32{0, 1, 9999, 10_000, 10_001, 2_147_483_647} {
 		h := &triggerControlHandler{}
 		svc := newTriggerControlService(t, h)
 		value := bps
@@ -70,14 +71,15 @@ func TestModifyAcceptsTenThousandBps(t *testing.T) {
 		}
 		h.mu.Unlock()
 	}
-	for _, bps := range []int32{10_001, -1} {
+	for _, bps := range []int32{-1, -2_147_483_648} {
 		h := &triggerControlHandler{}
 		svc := newTriggerControlService(t, h)
 		value := bps
 		_, err := svc.Modify(context.Background(), nil, codecs.FormatID(9), nil, nil, nil, codecs.ModifyTriggerOptions{MaxSlippageBps: &value})
 		var validation *sdkerrors.ValidationError
-		if !errors.As(err, &validation) || !strings.Contains(validation.Msg, "between 0 and 10000") {
-			t.Errorf("modify max_slippage_bps=%d: want ValidationError naming 0 to 10000, got %v", bps, err)
+		if !errors.As(err, &validation) || !strings.Contains(validation.Msg, "must not be negative") ||
+			validation.Code != "ERROR_CODE_SLIPPAGE_BPS_INVALID" {
+			t.Errorf("modify max_slippage_bps=%d: want SLIPPAGE_BPS_INVALID for a negative value, got %v", bps, err)
 		}
 		h.mu.Lock()
 		if len(h.modify) != 0 {

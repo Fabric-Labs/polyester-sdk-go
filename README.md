@@ -2367,12 +2367,14 @@ of a market-child stop-loss or take-profit can be changed; a cleared cap on a
 market child falls back to the pair default. A child's limit price is fixed
 at create: cancel the trigger and create a new one to change it. Send an explicit zero
 (`PriceFromTicksInt(0)` or `*int32(0)`) to clear an existing activation
-price or maximum-slippage cap. Modify `MaxSlippageBps` takes 0 to 10000, as
-`ModifyTriggerRequest` does: `0` clears the cap, and the server decides 10000
-by the trigger's side and type. A buy stop-loss or take-profit market child
-takes 10000, as at create; a sell, or a trailing stop on either side, answers
-`ERROR_CODE_MAX_SLIPPAGE_INVALID`. Values above 10000 or below 0 are refused
-before sending.
+price or maximum-slippage cap. Modify `MaxSlippageBps` takes any value from 0,
+as `ModifyTriggerRequest` does: `0` clears the cap, and the server decides from
+10000 by the trigger's side and type. A buy stop-loss or take-profit market
+child takes 10000, as at create; a sell, or a trailing stop on either side,
+answers `ERROR_CODE_MAX_SLIPPAGE_INVALID` for it. Above 10000 a trailing stop
+answers `ERROR_CODE_MAX_SLIPPAGE_INVALID` and a stop-loss or take-profit
+`ERROR_CODE_SLIPPAGE_BPS_INVALID`. Only a negative value is refused before
+sending, with `ERROR_CODE_SLIPPAGE_BPS_INVALID`.
 Create/modify `TrailingDistanceBps` must be 1–10000, and 1–9999 for a sell
 trailing stop, whose trigger price 100% away would be zero; zero does not
 clear a trailing distance. A sell trailing stop created at 10000 is refused

@@ -122,7 +122,6 @@ func TestModifyTriggerRefusalsCarryTheAPIsFieldCodes(t *testing.T) {
 		{"activation price malformed", ModifyTriggerOptions{ActivationPrice: refPrice("-1")}, orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID},
 		{"trailing distance bps zero", ModifyTriggerOptions{TrailingDistanceBps: refI32(0)}, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID},
 		{"slippage ticks negative", ModifyTriggerOptions{MaxSlippageTicks: refI64(-1)}, orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID},
-		{"slippage bps above 10000", ModifyTriggerOptions{MaxSlippageBps: refI32(10_001)}, orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID},
 		{"slippage bps negative", ModifyTriggerOptions{MaxSlippageBps: refI32(-1)}, orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID},
 	} {
 		_, err := ModifyTriggerToProto("2", 1, "BTC-USDT", nil, tc.opts)
@@ -132,6 +131,11 @@ func TestModifyTriggerRefusalsCarryTheAPIsFieldCodes(t *testing.T) {
 		if _, err := ModifyTriggerToProto("2", 1, "BTC-USDT", nil, opts); err != nil {
 			t.Fatalf("a zero cap clears it: %v", err)
 		}
+	}
+	// Above 10000 the server answers by the trigger's type, which a modify
+	// does not name: sent, not refused.
+	if _, err := ModifyTriggerToProto("2", 1, "BTC-USDT", nil, ModifyTriggerOptions{MaxSlippageBps: refI32(10_001)}); err != nil {
+		t.Fatalf("a modify above 10000 bps is sent: %v", err)
 	}
 }
 

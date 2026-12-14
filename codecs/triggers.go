@@ -877,7 +877,10 @@ type ModifyTriggerOptions struct {
 	TrailingDistanceBps *int32
 	ActivationPrice     *models.PriceInput
 	MaxSlippageTicks    *int64
-	MaxSlippageBps      *int32
+	// MaxSlippageBps is any value from 0; 0 clears the cap. The patch names
+	// no side or type, so the server decides from 10000; only a negative
+	// value is refused before sending.
+	MaxSlippageBps *int32
 }
 
 // ModifyTriggerToProto encodes a trigger patch. A zero symbolID targets the
@@ -963,12 +966,15 @@ func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts
 		req.MaxSlippage = &triggersv1.ModifyTriggerRequest_MaxSlippageTicks{MaxSlippageTicks: *opts.MaxSlippageTicks}
 	}
 	if opts.MaxSlippageBps != nil {
-		// 0 to 10000, as ModifyTriggerRequest takes it: the patch does not
-		// name the trigger's side or type, so the server decides 10000 (a
-		// buy stop-loss or take-profit market child takes it; a sell or a
-		// trailing stop answers MAX_SLIPPAGE_INVALID).
-		if err := validateBps("max_slippage_bps", *opts.MaxSlippageBps, true); err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID)
+		// Any value from 0, as ModifyTriggerRequest takes it; 0 clears the
+		// cap. The patch does not name the trigger's side or type, so the
+		// server decides from 10000: a buy stop-loss or take-profit market
+		// child takes 10000, a sell or a trailing stop answers
+		// MAX_SLIPPAGE_INVALID for it, and above 10000 a trailing stop
+		// answers MAX_SLIPPAGE_INVALID and a stop-loss or take-profit
+		// SLIPPAGE_BPS_INVALID.
+		if *opts.MaxSlippageBps < 0 {
+			return nil, &errors.ValidationError{Msg: "max_slippage_bps must not be negative; send 0 to clear the cap", Code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID.String()}
 		}
 		req.MaxSlippage = &triggersv1.ModifyTriggerRequest_MaxSlippageBps{MaxSlippageBps: *opts.MaxSlippageBps}
 	}
