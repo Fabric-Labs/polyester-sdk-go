@@ -135,10 +135,10 @@ const (
 	// request or another attached leg's exit closing its parent's position. A
 	// ladder is canceled when the ladder itself is canceled. A ladder whose
 	// child orders the user canceled with none filled, one by one, with a
-	// cancel-all or by the dead man's switch, is canceled too, with a user
-	// request reason, once none of them remains open. A ladder whose child
-	// orders were canceled only by self-trade prevention, or by the exchange
-	// while it recovered the account, with none filled, completes instead.
+	// cancel-all, by the dead man's switch or by cancel-on-disconnect, is
+	// canceled too, with a user request reason, once none of them remains open.
+	// With no fills, a ladder whose child orders were canceled only by
+	// self-trade prevention or during account recovery completes instead.
 	TriggerStatus_STATUS_CANCELED TriggerStatus = 5
 	// Trigger failed (for example, reservation failure, child order rejection).
 	// A ladder fails when every child order was rejected before it was placed
@@ -335,10 +335,11 @@ type TriggerCancelReason int32
 const (
 	// No cancellation reason was provided.
 	TriggerCancelReason_TRIGGER_CANCEL_REASON_UNSPECIFIED TriggerCancelReason = 0
-	// The user explicitly canceled the trigger, or canceled an order that
-	// ended it, alone, with a cancel-all or by the dead-man switch: an
-	// attached leg's working exit (with oco set, the parent's other legs end
-	// with it), or a level of a ladder that ended with nothing filled.
+	// The user explicitly canceled the trigger, or an order cancellation ended
+	// it. This includes a single cancel, cancel-all, the dead-man switch and
+	// cancel-on-disconnect. Canceling a working exit ends its attached leg
+	// and the other legs when oco is set. Canceling a ladder level can end a
+	// ladder with nothing filled.
 	TriggerCancelReason_TRIGGER_CANCEL_REASON_USER_REQUEST TriggerCancelReason = 1
 	// Another leg of the same OCO made the last exit, leaving no position to
 	// protect: a take-profit or stop-loss of an OCO created with CreateOco,
@@ -372,10 +373,13 @@ const (
 	// The market was disabled: the exchange ended the POV order and released
 	// its reserved funds.
 	TriggerCancelReason_TRIGGER_CANCEL_REASON_PAIR_DRAIN_POV TriggerCancelReason = 15
-	// The market was halted: the exchange ended every open trigger of the
-	// market, attached take-profit and stop-loss included, and released its
-	// reserved funds. The market's open orders were canceled at the same time.
-	// The market refuses new triggers until it trades again.
+	// The exchange stopped the market to protect its integrity. It ended every
+	// open trigger, including attached legs and POV orders, and released their
+	// remaining reserved funds. It also canceled the market's open orders and
+	// refuses new triggers until the market trades again. A pair status of
+	// halted, cancel-only or reduce-only does not itself cancel triggers. A
+	// TWAP whose slice comes due in one of those states ends failed with
+	// TRIGGER_FAILURE_REASON_MARKET_HALTED, and a POV stops sending slices.
 	TriggerCancelReason_TRIGGER_CANCEL_REASON_MARKET_HALTED TriggerCancelReason = 13
 	// The account's cancel-all, or its dead-man switch, with triggers included
 	// stopped the trigger: its reserved funds were released and its open
@@ -477,7 +481,9 @@ const (
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_RISK_LIMIT TriggerFailureReason = 6
 	// The child order reused a client order ID that was already accepted.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_DUPLICATE_CLIENT_ID TriggerFailureReason = 7
-	// Trading was halted for the requested market.
+	// The market refused a child order in halted, cancel-only or reduce-only
+	// trading. This refusal ends a TWAP as failed. A POV that receives it
+	// stays running and can resume sending slices before its deadline.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_HALTED TriggerFailureReason = 8
 	// The market could not accept the child order at that time.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_ENGINE_BUSY TriggerFailureReason = 9
@@ -689,6 +695,9 @@ const (
 	// that leg ended instead of placing another. The other leg keeps protecting
 	// the rest.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT TriggerFailureReason = 318
+	// The market's order book held its maximum number of resting orders, so
+	// the child order could not rest.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CELL_BOOK_FULL TriggerFailureReason = 322
 	// The terminal state did not contain a failure reason.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_MISSING_REASON_CODE TriggerFailureReason = 998
 	// An internal invariant or processing failure caused the trigger to fail.
@@ -797,6 +806,7 @@ var (
 		254: "TRIGGER_FAILURE_REASON_POV_RATE_INVALID",
 		255: "TRIGGER_FAILURE_REASON_POV_DURATION_INVALID",
 		318: "TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT",
+		322: "TRIGGER_FAILURE_REASON_CELL_BOOK_FULL",
 		998: "TRIGGER_FAILURE_REASON_MISSING_REASON_CODE",
 		999: "TRIGGER_FAILURE_REASON_INTERNAL_ERROR",
 	}
@@ -900,6 +910,7 @@ var (
 		"TRIGGER_FAILURE_REASON_POV_RATE_INVALID":                  254,
 		"TRIGGER_FAILURE_REASON_POV_DURATION_INVALID":              255,
 		"TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT":                   318,
+		"TRIGGER_FAILURE_REASON_CELL_BOOK_FULL":                    322,
 		"TRIGGER_FAILURE_REASON_MISSING_REASON_CODE":               998,
 		"TRIGGER_FAILURE_REASON_INTERNAL_ERROR":                    999,
 	}
@@ -1984,7 +1995,11 @@ func (x *TwapLimitGtc) GetPriceTicks() int64 {
 	return 0
 }
 
-// TwapTrigger configures a proven TWAP execution mode.
+// TwapTrigger configures TWAP slice timing and execution.
+// If a slice comes due while the pair is halted, cancel-only or reduce-only,
+// the TWAP ends failed with TRIGGER_FAILURE_REASON_MARKET_HALTED. In post-only
+// trading, a slice that is not post-only ends the TWAP failed with
+// TRIGGER_FAILURE_REASON_PAIR_POST_ONLY.
 type TwapTrigger struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Child side. Required.
@@ -2238,12 +2253,19 @@ func (x *LadderTrigger) GetPostOnly() bool {
 // it, the POV fails with insufficient funds. Each slice's unfilled part
 // returns to the reservation, and what is left is released when the POV ends.
 // A POV is RUNNING from its creation. It supports only cancel; modify,
-// pause and resume answer TRIGGER_NOT_MODIFIABLE. A cancel-all or the
-// dead-man switch ends it only with include_triggers, with reason
-// TRIGGER_CANCEL_REASON_CANCEL_ALL. While the market is halted, in an
-// auction call, post-only or cancel-only, it sends no slice, and its
-// duration keeps running. When its duration ends before its quantity fills,
-// it ends canceled with TRIGGER_CANCEL_REASON_EXPIRED.
+// pause and resume answer TRIGGER_NOT_MODIFIABLE. CancelAllTriggers ends a
+// matching POV with reason TRIGGER_CANCEL_REASON_CANCEL_ALL. CancelAllOrders
+// and the dead-man switch do the same when include_triggers is set.
+//
+// While the pair is halted, cancel-only, reduce-only or post-only, or in an
+// auction call, the POV sends no slices and its duration keeps running. It
+// resumes when the pair returns to continuous trading before its duration
+// ends. If its duration ends before its quantity fills, the POV is canceled
+// with TRIGGER_CANCEL_REASON_EXPIRED and its remaining reserve is released.
+// Disabling the pair ends the POV with TRIGGER_CANCEL_REASON_PAIR_DRAIN_POV.
+// If the exchange stops the market to protect its integrity, the POV ends
+// with TRIGGER_CANCEL_REASON_MARKET_HALTED. Both cancellations release its
+// remaining reserve.
 type PovTrigger struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Child side. Required.
@@ -4030,8 +4052,10 @@ type BatchCancelTriggersRequest struct {
 	// and cancels nothing.
 	SubaccountId *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
 	// Idempotency key (required). Retrying with the same request_id and the same
-	// trigger_ids within 2 minutes returns the original results and cancels
-	// nothing again. The same request_id with other trigger_ids rejects every
+	// trigger_ids within 90 seconds of the first attempt returns the original
+	// results and cancels nothing again. After 90 seconds the ID is free: a
+	// repeat is a new request, evaluated again against the triggers as they
+	// are then. The same request_id with other trigger_ids rejects every
 	// item with ERROR_CODE_CONFLICT_IDEMPOTENCY_KEY_REUSE.
 	// A batch in which no item counted against the rate limit (every item was
 	// rate limited, or rejected before reaching admission) keeps no result: a
@@ -4258,8 +4282,8 @@ func (x *BatchCancelTriggersResponse) GetTsNs() uint64 {
 	return 0
 }
 
-// CancelAllTriggersRequest cancels every matching trigger of an account in one
-// request and cancels no order: see CancelAllTriggers.
+// CancelAllTriggersRequest cancels matching triggers and the orders they
+// still manage in one request. See CancelAllTriggers.
 type CancelAllTriggersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional public subaccount ID. When omitted, subaccount-scoped API keys
@@ -4281,12 +4305,13 @@ type CancelAllTriggersRequest struct {
 	// slash, or hyphen.
 	RequestId string `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// Trigger types to cancel, as ListTriggers' trigger_type reports them.
-	// Empty matches every type. At most 5 distinct types. An order's attached
-	// take-profit, stop-loss and trailing legs end together, and so do an
-	// OCO's two legs: when any of them matches, all of them are canceled and
-	// counted. For example, canceling STOP_LOSS also cancels the take-profit or
-	// trailing leg attached to the same order as a matching stop-loss, and the
-	// take-profit of an OCO whose stop-loss matches.
+	// Empty matches every type. At most 5 distinct types. Only the attached
+	// legs of a matching type are canceled: the order's other attached legs
+	// keep running, as when CancelTrigger cancels one leg. For example,
+	// canceling STOP_LOSS leaves the take-profit or trailing leg attached to
+	// the same order active. An OCO's two legs end together: when either
+	// matches, both are canceled and counted, so canceling STOP_LOSS also
+	// cancels the take-profit of an OCO whose stop-loss matches.
 	TriggerTypes  []TriggerType `protobuf:"varint,6,rep,packed,name=trigger_types,json=triggerTypes,proto3,enum=triggers.v1.TriggerType" json:"trigger_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4676,7 +4701,9 @@ type ModifyTriggerRequest_MaxSlippageBps struct {
 	// side, and a sell stop-loss or take-profit, accept 1 to 9999: 10000 is
 	// rejected with ERROR_CODE_MAX_SLIPPAGE_INVALID, because a 100% cap would
 	// leave a sell no positive price, and a trailing stop takes none on
-	// either side.
+	// either side. Above 10000, a trailing stop is rejected with
+	// ERROR_CODE_MAX_SLIPPAGE_INVALID and a stop-loss or take-profit with
+	// ERROR_CODE_SLIPPAGE_BPS_INVALID.
 	MaxSlippageBps int32 `protobuf:"varint,16,opt,name=max_slippage_bps,json=maxSlippageBps,proto3,oneof"`
 }
 
@@ -6274,11 +6301,11 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x122\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1a.triggers.v1.TriggerStatusR\x06status\x12*\n" +
 	"\x02ts\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\"\xdd\x01\n" +
+	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\"\xe0\x01\n" +
 	"\x1aBatchCancelTriggersRequest\x12.\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12=\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12@\n" +
 	"\n" +
-	"request_id\x18\x02 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12>\n" +
+	"request_id\x18\x02 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12>\n" +
 	"\vtrigger_ids\x18\x03 \x03(\x06B\x1d\xbaH\x16\x92\x01\x13\b\x01\x102\x18\x01\"\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x03R\n" +
 	"triggerIdsB\x10\n" +
 	"\x0e_subaccount_id\"\x99\x02\n" +
@@ -6297,15 +6324,15 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x0eaccepted_count\x18\x02 \x01(\rR\racceptedCount\x12%\n" +
 	"\x0erejected_count\x18\x03 \x01(\rR\rrejectedCount\x12*\n" +
 	"\x02ts\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x05 \x01(\x04R\x04tsNs\"\xe6\x02\n" +
+	"\x05ts_ns\x18\x05 \x01(\x04R\x04tsNs\"\xe9\x02\n" +
 	"\x18CancelAllTriggersRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12-\n" +
 	"\n" +
 	"symbol_ids\x18\x02 \x03(\rB\x0e\xbaH\v\x92\x01\b\x10d\"\x04*\x02 \x00R\tsymbolIds\x12-\n" +
 	"\x04side\x18\x03 \x01(\x0e2\x0f.orders.v1.SideB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\x12\x17\n" +
-	"\adry_run\x18\x04 \x01(\bR\x06dryRun\x12=\n" +
+	"\adry_run\x18\x04 \x01(\bR\x06dryRun\x12@\n" +
 	"\n" +
-	"request_id\x18\x05 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12R\n" +
+	"request_id\x18\x05 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12R\n" +
 	"\rtrigger_types\x18\x06 \x03(\x0e2\x18.triggers.v1.TriggerTypeB\x13\xbaH\x10\x92\x01\r\x10\x05\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\ftriggerTypesB\x10\n" +
 	"\x0e_subaccount_id\"\x96\x02\n" +
 	"\x19CancelAllTriggersResponse\x12O\n" +
@@ -6316,7 +6343,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tSUBMITTED\x10\x01\x12\v\n" +
-	"\aDRY_RUN\x10\x02\"\xbf\x05\n" +
+	"\aDRY_RUN\x10\x02\"\xbc\x05\n" +
 	"\x14ModifyTriggerRequest\x121\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x03R\ttriggerId\x12.\n" +
@@ -6329,9 +6356,8 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x15trailing_distance_bps\x18\r \x01(\x05B\n" +
 	"\xbaH\a\x1a\x05\x18\x90N(\x01H\x00R\x13trailingDistanceBps\x12B\n" +
 	"\x16activation_price_ticks\x18\x0e \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x05R\x14activationPriceTicks\x88\x01\x01\x127\n" +
-	"\x12max_slippage_ticks\x18\x0f \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x01R\x10maxSlippageTicks\x126\n" +
-	"\x10max_slippage_bps\x18\x10 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\x90N(\x00H\x01R\x0emaxSlippageBpsB\x13\n" +
+	"\x12max_slippage_ticks\x18\x0f \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x01R\x10maxSlippageTicks\x123\n" +
+	"\x10max_slippage_bps\x18\x10 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00H\x01R\x0emaxSlippageBpsB\x13\n" +
 	"\x11trailing_distanceB\x0e\n" +
 	"\fmax_slippageB\x10\n" +
 	"\x0e_subaccount_idB\x16\n" +
@@ -6498,7 +6524,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"#TRIGGER_CANCEL_REASON_MARKET_HALTED\x10\r\x12$\n" +
 	" TRIGGER_CANCEL_REASON_CANCEL_ALL\x10\x10\x12.\n" +
 	")TRIGGER_CANCEL_REASON_MISSING_REASON_CODE\x10\xe6\a\x12)\n" +
-	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\xdf&\n" +
+	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\x8b'\n" +
 	"\x14TriggerFailureReason\x12&\n" +
 	"\"TRIGGER_FAILURE_REASON_UNSPECIFIED\x10\x00\x12)\n" +
 	"%TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL\x10\x01\x12(\n" +
@@ -6599,7 +6625,8 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"'TRIGGER_FAILURE_REASON_TRIGGER_STOPPING\x10\x87\x02\x12,\n" +
 	"'TRIGGER_FAILURE_REASON_POV_RATE_INVALID\x10\xfe\x01\x120\n" +
 	"+TRIGGER_FAILURE_REASON_POV_DURATION_INVALID\x10\xff\x01\x12+\n" +
-	"&TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT\x10\xbe\x02\x12/\n" +
+	"&TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT\x10\xbe\x02\x12*\n" +
+	"%TRIGGER_FAILURE_REASON_CELL_BOOK_FULL\x10\xc2\x02\x12/\n" +
 	"*TRIGGER_FAILURE_REASON_MISSING_REASON_CODE\x10\xe6\a\x12*\n" +
 	"%TRIGGER_FAILURE_REASON_INTERNAL_ERROR\x10\xe7\a*l\n" +
 	"\x12LadderDistribution\x12#\n" +
@@ -6612,13 +6639,13 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x1aLADDER_OUTCOME_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fALL_ADMITTED\x10\x01\x12\x14\n" +
 	"\x10MIXED_REJECTIONS\x10\x02\x12\x19\n" +
-	"\x15ALL_CHILDREN_REJECTED\x10\x032\xcd6\n" +
+	"\x15ALL_CHILDREN_REJECTED\x10\x032\x8c:\n" +
 	"\x0fTriggersService\x12\x87\x02\n" +
 	"\rCreateTrigger\x12!.triggers.v1.CreateTriggerRequest\x1a\".triggers.v1.CreateTriggerResponse\"\xae\x01\xbaG\x8d\x01\n" +
-	"\x10Triggers Service\x12\x0eCreate Trigger\x1aiCreate a standalone trigger order. Supports stop, trailing, TWAP, ladder, and POV trigger configurations.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x11:\x01*\"\f/v1/triggers\x12\x81\x05\n" +
-	"\tCreateOco\x12\x1d.triggers.v1.CreateOcoRequest\x1a\x1e.triggers.v1.CreateOcoResponse\"\xb4\x04\xbaG\x8f\x04\n" +
+	"\x10Triggers Service\x12\x0eCreate Trigger\x1aiCreate a standalone trigger order. Supports stop, trailing, TWAP, ladder, and POV trigger configurations.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x11:\x01*\"\f/v1/triggers\x12\x8d\x05\n" +
+	"\tCreateOco\x12\x1d.triggers.v1.CreateOcoRequest\x1a\x1e.triggers.v1.CreateOcoResponse\"\xc0\x04\xbaG\x9b\x04\n" +
 	"\x10Triggers Service\x12\n" +
-	"Create OCO\x1a\xee\x03Create a one-cancels-the-other order list: a take-profit and a stop-loss over a quantity the account already holds. The quantity is reserved once for both legs. When one leg's order trades the whole quantity, the other is canceled; a partly filled order's rest stays protected by the other leg. Cancel All Triggers cancels OCOs, and so do Cancel All Orders and the dead-man switch with include_triggers; without it they cancel no OCO, but an OCO leg's working order they cancel cancels the OCO.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/v1/triggers/oco\x12\x90\x05\n" +
+	"Create OCO\x1a\xfa\x03Create a one-cancels-the-other order list: a take-profit and a stop-loss over a quantity the account already holds. The quantity is reserved once for both legs. When one leg's order trades the whole quantity, the other is canceled; a partly filled order's rest stays protected by the other leg. Cancel All Triggers cancels OCOs. Cancel All Orders and the dead-man switch can end an OCO by canceling its working exit. Set include_triggers to stop matching OCOs directly, even when they have no working exit.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/v1/triggers/oco\x12\x90\x05\n" +
 	"\tCancelOco\x12\x1d.triggers.v1.CancelOcoRequest\x1a\x1e.triggers.v1.CancelOcoResponse\"\xc3\x04\xbaG\x91\x04\n" +
 	"\x10Triggers Service\x12\n" +
 	"Cancel OCO\x1a\xf0\x03Cancel an OCO by its ID: both legs end CANCELED and the reserved quantity is released. Cancelling either leg with Cancel Trigger does the same. An OCO ID that Create OCO returned for the same account answers TRIGGER_STATUS_INVALID or TRIGGER_NOT_FOUND once the OCO has ended; treat either as already done. An ID that is not an OCO of the account, such as a trigger, leg or order ID, is refused with either code and nothing is canceled; these codes alone do not establish that the ID named an OCO.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\"* /v1/triggers/oco/{order_list_id}\x12\xb5\x04\n" +
@@ -6628,13 +6655,13 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\fListTriggers\x12 .triggers.v1.ListTriggersRequest\x1a!.triggers.v1.ListTriggersResponse\"\xcb\x03\xbaG\xad\x03\n" +
 	"\x10Triggers Service\x12\rList Triggers\x1a\x89\x03List triggers for an account with optional symbol, status, trigger-type and client trigger ID filters. An ended trigger can usually still be listed; an empty result does not prove a trigger was never created. Follow realtime trigger updates and use this list to recover and reconcile, not to poll. Costs one unit of the account's trading read limit per 100 rows the limit asks for, rounded up.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x0e\x12\f/v1/triggers\x12\xb3\x03\n" +
 	"\x11ListTriggerEvents\x12%.triggers.v1.ListTriggerEventsRequest\x1a&.triggers.v1.ListTriggerEventsResponse\"\xce\x02\xbaG\x9c\x02\n" +
-	"\x10Triggers Service\x12\x13List Trigger Events\x1a\xf2\x01List append-only trigger events for a trigger, including child-order actions, with optional event-category filtering and reverse-time pagination. Costs two units of the account's trading read limit per 100 rows the limit asks for, rounded up.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\"\x12 /v1/triggers/{trigger_id}/events\x12\xcc\x04\n" +
-	"\rCancelTrigger\x12!.triggers.v1.CancelTriggerRequest\x1a\".triggers.v1.CancelTriggerResponse\"\xf3\x03\xbaG\xc8\x03\n" +
-	"\x10Triggers Service\x12\x0eCancel Trigger\x1a\xa3\x03Cancel a trigger by trigger ID and release its reserved quantity. Use Cancel All Triggers to cancel every trigger matching symbols, side and trigger types in one request; Cancel All Orders and the dead-man switch cancel triggers only with include_triggers. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND. Treat either as already done.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b*\x19/v1/triggers/{trigger_id}\x12\xe7\x03\n" +
-	"\x13BatchCancelTriggers\x12'.triggers.v1.BatchCancelTriggersRequest\x1a(.triggers.v1.BatchCancelTriggersResponse\"\xfc\x02\xbaG\xce\x02\n" +
-	"\x10Triggers Service\x12\x15Batch Cancel Triggers\x1a\xa2\x02Cancel up to 50 triggers by trigger ID in one request. Returns per-trigger accept or reject results in request order with aggregate counts. Each trigger counts one against the cancel rate limit; a retry with the same request_id and trigger IDs within 2 minutes returns the original results.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/v1/triggers/cancel-batch\x12\x91\a\n" +
-	"\x11CancelAllTriggers\x12%.triggers.v1.CancelAllTriggersRequest\x1a&.triggers.v1.CancelAllTriggersResponse\"\xac\x06\xbaG\x80\x06\n" +
-	"\x10Triggers Service\x12\x13Cancel All Triggers\x1a\xd6\x05Cancel all of the account's triggers that match an optional list of symbols, a side and a list of trigger types in one request, with a dry-run count. It cancels no order. Every matching trigger created before the requestId was first accepted ends canceled with reason TRIGGER_CANCEL_REASON_CANCEL_ALL, releases its reserved funds and places no order after the response; a trigger created later keeps running. An order's attached legs and an OCO's two legs end together when any of them matches. Every request counts 10 against the cancel rate limit, however many triggers match, a dry run and a retry included. A retry with the same requestId and criteria within 2 minutes returns the original count and cancels nothing again.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/triggers/cancel-all\x12\xb3\x04\n" +
+	"\x10Triggers Service\x12\x13List Trigger Events\x1a\xf2\x01List append-only trigger events for a trigger, including child-order actions, with optional event-category filtering and reverse-time pagination. Costs two units of the account's trading read limit per 100 rows the limit asks for, rounded up.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\"\x12 /v1/triggers/{trigger_id}/events\x12\xcc\x05\n" +
+	"\rCancelTrigger\x12!.triggers.v1.CancelTriggerRequest\x1a\".triggers.v1.CancelTriggerResponse\"\xf3\x04\xbaG\xc8\x04\n" +
+	"\x10Triggers Service\x12\x0eCancel Trigger\x1a\xa3\x04Cancel a trigger by trigger ID and release its reserved quantity. Use Cancel All Triggers to cancel every trigger matching symbols, side and trigger types and the orders they still manage. Cancel All Orders and the dead-man switch can end ladders, standalone OCOs and attached legs by canceling orders. Set include_triggers on those operations to also stop matching triggers directly. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND. Treat either as already done.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b*\x19/v1/triggers/{trigger_id}\x12\xfd\x03\n" +
+	"\x13BatchCancelTriggers\x12'.triggers.v1.BatchCancelTriggersRequest\x1a(.triggers.v1.BatchCancelTriggersResponse\"\x92\x03\xbaG\xe4\x02\n" +
+	"\x10Triggers Service\x12\x15Batch Cancel Triggers\x1a\xb8\x02Cancel up to 50 triggers by trigger ID in one request. Returns per-trigger accept or reject results in request order with aggregate counts. Each trigger counts one against the cancel rate limit; a retry with the same request_id and trigger IDs within 90 seconds of the first attempt returns the original results.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/v1/triggers/cancel-batch\x12\xae\t\n" +
+	"\x11CancelAllTriggers\x12%.triggers.v1.CancelAllTriggersRequest\x1a&.triggers.v1.CancelAllTriggersResponse\"\xc9\b\xbaG\x9d\b\n" +
+	"\x10Triggers Service\x12\x13Cancel All Triggers\x1a\xf3\aCancel all of the account's triggers that match an optional list of symbols, a side and a list of trigger types in one request, with a dry-run count. It also cancels the orders those triggers still manage, including a TWAP's working slice, a ladder's open levels and an attached leg's working exit. An order placed by a stop that already fired and the parent order of canceled attached legs stay open. Every matching trigger created before the requestId was first accepted ends canceled with reason TRIGGER_CANCEL_REASON_CANCEL_ALL, releases its reserved funds and places no order after the response; a trigger created later keeps running. Only attached legs of a matching type end: an order's other attached legs keep running. An OCO's two legs end together when either matches. Every request counts 10 against the cancel rate limit, however many triggers match, a dry run and a retry included. A retry with the same requestId and criteria within 2 minutes returns the original count and cancels nothing again.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/triggers/cancel-all\x12\xb3\x04\n" +
 	"\rModifyTrigger\x12!.triggers.v1.ModifyTriggerRequest\x1a\".triggers.v1.ModifyTriggerResponse\"\xda\x03\xbaG\xac\x03\n" +
 	"\x10Triggers Service\x12\x0eModify Trigger\x1a\x87\x03Modify a trigger by trigger ID using a limited patch for trigger pricing and trailing/slippage parameters. Supported for stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e:\x01*\x1a\x19/v1/triggers/{trigger_id}\x12\xfd\x03\n" +
 	"\fPauseTrigger\x12 .triggers.v1.PauseTriggerRequest\x1a!.triggers.v1.PauseTriggerResponse\"\xa7\x03\xbaG\xf3\x02\n" +

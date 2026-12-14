@@ -59,7 +59,7 @@ func (h *claimsHandler) GetDailyClaimStatus(_ context.Context, _ *connect.Reques
 		State:             claimsv1.DailyClaimState_CLAIM_PAYOUT_DELAYED,
 		ResetAt:           claimResetAt,
 		Rewards:           claimRewards,
-		ClaimId:           "claim-1",
+		ClaimId:           proto.String("claim-1"),
 		Campaign:          claimCampaign,
 		SubaccountId:      42,
 		PayoutDelayReason: claimsv1.ErrorCode_ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE,

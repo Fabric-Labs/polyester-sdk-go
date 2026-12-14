@@ -125,6 +125,10 @@ const (
 	// issued for another account or list. Request the first page again
 	// without a page_token.
 	ErrorCode_ERROR_CODE_PAGE_TOKEN_INVALID ErrorCode = 41
+	// The source account is being liquidated, so no collateral can leave it.
+	// Nothing moved. Retrying does not help while the liquidation runs: send
+	// the request again once it has ended.
+	ErrorCode_ERROR_CODE_ACCOUNT_LIQUIDATING ErrorCode = 42
 )
 
 // Enum value maps for ErrorCode.
@@ -172,6 +176,7 @@ var (
 		39: "ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH",
 		40: "ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE",
 		41: "ERROR_CODE_PAGE_TOKEN_INVALID",
+		42: "ERROR_CODE_ACCOUNT_LIQUIDATING",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                 0,
@@ -216,6 +221,7 @@ var (
 		"ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH": 39,
 		"ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE":   40,
 		"ERROR_CODE_PAGE_TOKEN_INVALID":          41,
+		"ERROR_CODE_ACCOUNT_LIQUIDATING":         42,
 	}
 )
 
@@ -1795,7 +1801,7 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\vtransfer_id\x18\x02 \x01(\tB\x04\x88\xb5\x18\x06R\n" +
 	"transferId\x12\x1d\n" +
 	"\aflow_id\x18\x03 \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x12)\n" +
-	"\x11accepted_at_ts_ns\x18\x04 \x01(\x04R\x0eacceptedAtTsNs*\xeb\v\n" +
+	"\x11accepted_at_ts_ns\x18\x04 \x01(\x04R\x0eacceptedAtTsNs*\x8f\f\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_CODE_INSUFFICIENT_FUNDS\x10\x01\x12\x1e\n" +
@@ -1839,7 +1845,8 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"$ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED\x10&\x12*\n" +
 	"&ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH\x10'\x12(\n" +
 	"$ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE\x10(\x12!\n" +
-	"\x1dERROR_CODE_PAGE_TOKEN_INVALID\x10)*\xb5\x01\n" +
+	"\x1dERROR_CODE_PAGE_TOKEN_INVALID\x10)\x12\"\n" +
+	"\x1eERROR_CODE_ACCOUNT_LIQUIDATING\x10**\xb5\x01\n" +
 	"\x16InternalTransferStatus\x12(\n" +
 	"$INTERNAL_TRANSFER_STATUS_UNSPECIFIED\x10\x00\x12%\n" +
 	"!INTERNAL_TRANSFER_STATUS_ACCEPTED\x10\x01\x12%\n" +

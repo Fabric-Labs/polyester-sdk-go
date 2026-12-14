@@ -51,6 +51,12 @@ const (
 	// AutoWithdrawServiceListAutoWithdrawRunsProcedure is the fully-qualified name of the
 	// AutoWithdrawService's ListAutoWithdrawRuns RPC.
 	AutoWithdrawServiceListAutoWithdrawRunsProcedure = "/chain.withdraw.v1.AutoWithdrawService/ListAutoWithdrawRuns"
+	// AutoWithdrawServiceListAutoWithdrawChecksProcedure is the fully-qualified name of the
+	// AutoWithdrawService's ListAutoWithdrawChecks RPC.
+	AutoWithdrawServiceListAutoWithdrawChecksProcedure = "/chain.withdraw.v1.AutoWithdrawService/ListAutoWithdrawChecks"
+	// AutoWithdrawServiceGetAutoWithdrawRunProcedure is the fully-qualified name of the
+	// AutoWithdrawService's GetAutoWithdrawRun RPC.
+	AutoWithdrawServiceGetAutoWithdrawRunProcedure = "/chain.withdraw.v1.AutoWithdrawService/GetAutoWithdrawRun"
 	// AutoWithdrawServicePreviewAutoWithdrawRunsProcedure is the fully-qualified name of the
 	// AutoWithdrawService's PreviewAutoWithdrawRuns RPC.
 	AutoWithdrawServicePreviewAutoWithdrawRunsProcedure = "/chain.withdraw.v1.AutoWithdrawService/PreviewAutoWithdrawRuns"
@@ -63,10 +69,11 @@ type AutoWithdrawServiceClient interface {
 	// single-use step-up; every destination must be on the account's external
 	// withdraw whitelist.
 	//
-	// Without rule_id it creates a rule, at most once per step-up: a retry
-	// with the same step-up and the same content returns the rule it created.
-	// A second rule on the account answers AUTO_WITHDRAW_RULE_LIMIT_REACHED,
-	// with ErrorDetail.max_rules. With rule_id it writes the rule's next
+	// Without rule_id it creates a rule, at most once per step-up. A retry
+	// with the same step-up and content returns the rule while it exists.
+	// After the rule is deleted, the retry answers AUTH_STEP_UP_PROOF_CONSUMED.
+	// Creating a ninth live rule answers AUTO_WITHDRAW_RULE_LIMIT_REACHED,
+	// with ErrorDetail.max_rules = 8. With rule_id it writes the rule's next
 	// version; a deleted rule answers AUTO_WITHDRAW_RULE_DELETED, and a stale
 	// expected_version answers VERSION_CONFLICT.
 	//
@@ -141,6 +148,11 @@ type AutoWithdrawServiceClient interface {
 	// key that names an account other than its own, such as a root-account key
 	// naming a subaccount, gets "api key target scope mismatch".
 	ListAutoWithdrawRuns(context.Context, *connect.Request[v1.ListAutoWithdrawRunsRequest]) (*connect.Response[v1.ListAutoWithdrawRunsResponse], error)
+	// List scheduled checks newest first, including retained balances, runs, deferrals and missed slots. API keys require READ_AUTO_WITHDRAW.
+	ListAutoWithdrawChecks(context.Context, *connect.Request[v1.ListAutoWithdrawChecksRequest]) (*connect.Response[v1.ListAutoWithdrawChecksResponse], error)
+	// Read a run of the selected account by its public ID. API keys require READ_AUTO_WITHDRAW.
+	// An ID without a visible run returns AUTO_WITHDRAW_RUN_NOT_FOUND.
+	GetAutoWithdrawRun(context.Context, *connect.Request[v1.GetAutoWithdrawRunRequest]) (*connect.Response[v1.GetAutoWithdrawRunResponse], error)
 	// Preview the next run of each of the account's rules from its balances
 	// now: when it starts, whether it would pay, and per asset what it would
 	// pay, what would stay and why, its USD value and the expected network
@@ -206,6 +218,18 @@ func NewAutoWithdrawServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(autoWithdrawServiceMethods.ByName("ListAutoWithdrawRuns")),
 			connect.WithClientOptions(opts...),
 		),
+		listAutoWithdrawChecks: connect.NewClient[v1.ListAutoWithdrawChecksRequest, v1.ListAutoWithdrawChecksResponse](
+			httpClient,
+			baseURL+AutoWithdrawServiceListAutoWithdrawChecksProcedure,
+			connect.WithSchema(autoWithdrawServiceMethods.ByName("ListAutoWithdrawChecks")),
+			connect.WithClientOptions(opts...),
+		),
+		getAutoWithdrawRun: connect.NewClient[v1.GetAutoWithdrawRunRequest, v1.GetAutoWithdrawRunResponse](
+			httpClient,
+			baseURL+AutoWithdrawServiceGetAutoWithdrawRunProcedure,
+			connect.WithSchema(autoWithdrawServiceMethods.ByName("GetAutoWithdrawRun")),
+			connect.WithClientOptions(opts...),
+		),
 		previewAutoWithdrawRuns: connect.NewClient[v1.PreviewAutoWithdrawRunsRequest, v1.PreviewAutoWithdrawRunsResponse](
 			httpClient,
 			baseURL+AutoWithdrawServicePreviewAutoWithdrawRunsProcedure,
@@ -223,6 +247,8 @@ type autoWithdrawServiceClient struct {
 	listAutoWithdrawRules      *connect.Client[v1.ListAutoWithdrawRulesRequest, v1.ListAutoWithdrawRulesResponse]
 	getAutoWithdrawRule        *connect.Client[v1.GetAutoWithdrawRuleRequest, v1.GetAutoWithdrawRuleResponse]
 	listAutoWithdrawRuns       *connect.Client[v1.ListAutoWithdrawRunsRequest, v1.ListAutoWithdrawRunsResponse]
+	listAutoWithdrawChecks     *connect.Client[v1.ListAutoWithdrawChecksRequest, v1.ListAutoWithdrawChecksResponse]
+	getAutoWithdrawRun         *connect.Client[v1.GetAutoWithdrawRunRequest, v1.GetAutoWithdrawRunResponse]
 	previewAutoWithdrawRuns    *connect.Client[v1.PreviewAutoWithdrawRunsRequest, v1.PreviewAutoWithdrawRunsResponse]
 }
 
@@ -257,6 +283,16 @@ func (c *autoWithdrawServiceClient) ListAutoWithdrawRuns(ctx context.Context, re
 	return c.listAutoWithdrawRuns.CallUnary(ctx, req)
 }
 
+// ListAutoWithdrawChecks calls chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawChecks.
+func (c *autoWithdrawServiceClient) ListAutoWithdrawChecks(ctx context.Context, req *connect.Request[v1.ListAutoWithdrawChecksRequest]) (*connect.Response[v1.ListAutoWithdrawChecksResponse], error) {
+	return c.listAutoWithdrawChecks.CallUnary(ctx, req)
+}
+
+// GetAutoWithdrawRun calls chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRun.
+func (c *autoWithdrawServiceClient) GetAutoWithdrawRun(ctx context.Context, req *connect.Request[v1.GetAutoWithdrawRunRequest]) (*connect.Response[v1.GetAutoWithdrawRunResponse], error) {
+	return c.getAutoWithdrawRun.CallUnary(ctx, req)
+}
+
 // PreviewAutoWithdrawRuns calls chain.withdraw.v1.AutoWithdrawService.PreviewAutoWithdrawRuns.
 func (c *autoWithdrawServiceClient) PreviewAutoWithdrawRuns(ctx context.Context, req *connect.Request[v1.PreviewAutoWithdrawRunsRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunsResponse], error) {
 	return c.previewAutoWithdrawRuns.CallUnary(ctx, req)
@@ -270,10 +306,11 @@ type AutoWithdrawServiceHandler interface {
 	// single-use step-up; every destination must be on the account's external
 	// withdraw whitelist.
 	//
-	// Without rule_id it creates a rule, at most once per step-up: a retry
-	// with the same step-up and the same content returns the rule it created.
-	// A second rule on the account answers AUTO_WITHDRAW_RULE_LIMIT_REACHED,
-	// with ErrorDetail.max_rules. With rule_id it writes the rule's next
+	// Without rule_id it creates a rule, at most once per step-up. A retry
+	// with the same step-up and content returns the rule while it exists.
+	// After the rule is deleted, the retry answers AUTH_STEP_UP_PROOF_CONSUMED.
+	// Creating a ninth live rule answers AUTO_WITHDRAW_RULE_LIMIT_REACHED,
+	// with ErrorDetail.max_rules = 8. With rule_id it writes the rule's next
 	// version; a deleted rule answers AUTO_WITHDRAW_RULE_DELETED, and a stale
 	// expected_version answers VERSION_CONFLICT.
 	//
@@ -348,6 +385,11 @@ type AutoWithdrawServiceHandler interface {
 	// key that names an account other than its own, such as a root-account key
 	// naming a subaccount, gets "api key target scope mismatch".
 	ListAutoWithdrawRuns(context.Context, *connect.Request[v1.ListAutoWithdrawRunsRequest]) (*connect.Response[v1.ListAutoWithdrawRunsResponse], error)
+	// List scheduled checks newest first, including retained balances, runs, deferrals and missed slots. API keys require READ_AUTO_WITHDRAW.
+	ListAutoWithdrawChecks(context.Context, *connect.Request[v1.ListAutoWithdrawChecksRequest]) (*connect.Response[v1.ListAutoWithdrawChecksResponse], error)
+	// Read a run of the selected account by its public ID. API keys require READ_AUTO_WITHDRAW.
+	// An ID without a visible run returns AUTO_WITHDRAW_RUN_NOT_FOUND.
+	GetAutoWithdrawRun(context.Context, *connect.Request[v1.GetAutoWithdrawRunRequest]) (*connect.Response[v1.GetAutoWithdrawRunResponse], error)
 	// Preview the next run of each of the account's rules from its balances
 	// now: when it starts, whether it would pay, and per asset what it would
 	// pay, what would stay and why, its USD value and the expected network
@@ -409,6 +451,18 @@ func NewAutoWithdrawServiceHandler(svc AutoWithdrawServiceHandler, opts ...conne
 		connect.WithSchema(autoWithdrawServiceMethods.ByName("ListAutoWithdrawRuns")),
 		connect.WithHandlerOptions(opts...),
 	)
+	autoWithdrawServiceListAutoWithdrawChecksHandler := connect.NewUnaryHandler(
+		AutoWithdrawServiceListAutoWithdrawChecksProcedure,
+		svc.ListAutoWithdrawChecks,
+		connect.WithSchema(autoWithdrawServiceMethods.ByName("ListAutoWithdrawChecks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	autoWithdrawServiceGetAutoWithdrawRunHandler := connect.NewUnaryHandler(
+		AutoWithdrawServiceGetAutoWithdrawRunProcedure,
+		svc.GetAutoWithdrawRun,
+		connect.WithSchema(autoWithdrawServiceMethods.ByName("GetAutoWithdrawRun")),
+		connect.WithHandlerOptions(opts...),
+	)
 	autoWithdrawServicePreviewAutoWithdrawRunsHandler := connect.NewUnaryHandler(
 		AutoWithdrawServicePreviewAutoWithdrawRunsProcedure,
 		svc.PreviewAutoWithdrawRuns,
@@ -429,6 +483,10 @@ func NewAutoWithdrawServiceHandler(svc AutoWithdrawServiceHandler, opts ...conne
 			autoWithdrawServiceGetAutoWithdrawRuleHandler.ServeHTTP(w, r)
 		case AutoWithdrawServiceListAutoWithdrawRunsProcedure:
 			autoWithdrawServiceListAutoWithdrawRunsHandler.ServeHTTP(w, r)
+		case AutoWithdrawServiceListAutoWithdrawChecksProcedure:
+			autoWithdrawServiceListAutoWithdrawChecksHandler.ServeHTTP(w, r)
+		case AutoWithdrawServiceGetAutoWithdrawRunProcedure:
+			autoWithdrawServiceGetAutoWithdrawRunHandler.ServeHTTP(w, r)
 		case AutoWithdrawServicePreviewAutoWithdrawRunsProcedure:
 			autoWithdrawServicePreviewAutoWithdrawRunsHandler.ServeHTTP(w, r)
 		default:
@@ -462,6 +520,14 @@ func (UnimplementedAutoWithdrawServiceHandler) GetAutoWithdrawRule(context.Conte
 
 func (UnimplementedAutoWithdrawServiceHandler) ListAutoWithdrawRuns(context.Context, *connect.Request[v1.ListAutoWithdrawRunsRequest]) (*connect.Response[v1.ListAutoWithdrawRunsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawRuns is not implemented"))
+}
+
+func (UnimplementedAutoWithdrawServiceHandler) ListAutoWithdrawChecks(context.Context, *connect.Request[v1.ListAutoWithdrawChecksRequest]) (*connect.Response[v1.ListAutoWithdrawChecksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chain.withdraw.v1.AutoWithdrawService.ListAutoWithdrawChecks is not implemented"))
+}
+
+func (UnimplementedAutoWithdrawServiceHandler) GetAutoWithdrawRun(context.Context, *connect.Request[v1.GetAutoWithdrawRunRequest]) (*connect.Response[v1.GetAutoWithdrawRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chain.withdraw.v1.AutoWithdrawService.GetAutoWithdrawRun is not implemented"))
 }
 
 func (UnimplementedAutoWithdrawServiceHandler) PreviewAutoWithdrawRuns(context.Context, *connect.Request[v1.PreviewAutoWithdrawRunsRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunsResponse], error) {

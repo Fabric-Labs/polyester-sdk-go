@@ -74,8 +74,8 @@ func (PoolKind) EnumDescriptor() ([]byte, []int) {
 }
 
 // ErrorCode identifies the stable, machine-readable errors of the lending
-// read, settings and explorer APIs. REST answers the value name as the
-// problem code. Each RPC's comment says which codes it returns.
+// command, read, settings and explorer APIs. REST answers the value name as
+// the problem code. Each RPC's comment says which codes it returns.
 type ErrorCode int32
 
 const (
@@ -98,10 +98,11 @@ const (
 	ErrorCode_RANKING_ASSET_UNKNOWN ErrorCode = 4
 	// Auto-lend is not offered for the pool named. FailedPrecondition.
 	ErrorCode_AUTO_LEND_UNAVAILABLE ErrorCode = 5
-	// The change switches margin on, which needs a session login and a fresh,
-	// single-use step-up proof; the request carried none, or one that was
-	// already used or expired. Complete a step-up challenge and send the
-	// request again with its proof. PermissionDenied.
+	// The change switches margin on and the step-up proof is missing, invalid
+	// or expired. A proof used by a completed request returns
+	// AUTH_STEP_UP_PROOF_CONSUMED. A proof already claimed by another request
+	// returns AUTH_STEP_UP_ALREADY_CLAIMED. Complete a fresh step-up and send
+	// the request again with the new proof. PermissionDenied.
 	ErrorCode_STEP_UP_REQUIRED ErrorCode = 6
 	// No liquidation has the receipt ID named. NotFound.
 	ErrorCode_RECEIPT_NOT_FOUND ErrorCode = 7
@@ -109,16 +110,100 @@ const (
 	ErrorCode_LOSS_NOT_FOUND ErrorCode = 8
 	// No fund holding has the lot ID named. NotFound.
 	ErrorCode_LOT_NOT_FOUND ErrorCode = 9
-	// The previous change to this setting is still being applied to the
-	// account's trading, so a new one cannot be taken yet. Nothing was
-	// written. Retry once the previous change is in force. Never answered to
-	// a change that only switches margin off: switching margin off is taken
-	// even while an earlier change, an enable included, is being applied.
+	// An earlier change is still being applied to the account's trading, so a
+	// new one cannot be taken yet: for the account's lending settings, a
+	// change to any of their fields; for auto-lend, a change to that pool's
+	// setting. Nothing was written. Retry once the earlier change is in
+	// force. Never answered to a change that only switches margin off:
+	// switching margin off is not held back by an earlier change, an enable
+	// included, though it still needs its authority and the current revision.
 	// Aborted.
 	ErrorCode_SETTINGS_CHANGE_PENDING ErrorCode = 10
 	// The account is not ready for lending settings yet. Nothing was written.
 	// FailedPrecondition.
 	ErrorCode_ACCOUNT_NOT_READY ErrorCode = 11
+	// The supply or withdrawal carried no not_after. Every copy of it is
+	// refused the same way, so it never took effect: send the intent again at
+	// once, with a deadline. InvalidArgument.
+	ErrorCode_NOT_AFTER_REQUIRED ErrorCode = 12
+	// not_after is more than 15 minutes after the time the request was taken.
+	// This request can never take effect: send the intent again at once as a
+	// new request, with a new request_id and a nearer deadline.
+	// InvalidArgument.
+	ErrorCode_NOT_AFTER_TOO_FAR ErrorCode = 13
+	// This delivery arrived after not_after and was refused; no later one can
+	// take effect. An earlier delivery of the same request may have: look the
+	// request up, and do not send the intent under a new request_id while the
+	// answer is UNRESOLVED. FailedPrecondition.
+	ErrorCode_REQUEST_EXPIRED ErrorCode = 14
+	// The request_id is held by a queued withdrawal of the account. A
+	// request_id is never used twice. This request stays alive until its
+	// not_after. FailedPrecondition.
+	ErrorCode_REQUEST_ID_IN_USE ErrorCode = 15
+	// The request_id was already taken, within its 15 minutes, for other
+	// terms: another command, pool, amount, expected revision or not_after.
+	// Use a new request_id for a new request. FailedPrecondition.
+	ErrorCode_REQUEST_ID_CONFLICT ErrorCode = 16
+	// The position's revision is not expected_position_revision, and nothing
+	// moved. ErrorDetail.current_position_revision carries the current one.
+	// Below it, the request can never take effect: read the account and
+	// decide again. Above it, the request stays alive until its not_after.
+	// FailedPrecondition.
+	ErrorCode_POSITION_CHANGED ErrorCode = 17
+	// The position's revision count, or the account's count of lending
+	// requests taken, has reached its bound, so the position, or the account,
+	// takes no further supply or withdrawal. Nothing moved. Final.
+	// FailedPrecondition.
+	ErrorCode_POSITION_REVISION_EXHAUSTED ErrorCode = 18
+	// The pool cannot take a request now: its current state is not known yet.
+	// Nothing was taken; the request stays alive until its not_after, and the
+	// same request may be sent again. Unavailable.
+	ErrorCode_POOL_UNAVAILABLE ErrorCode = 19
+	// The free balance does not cover the supply, or the free part of the
+	// position does not cover the withdrawal, or a withdrawal of everything
+	// found nothing free. The request stays alive until its not_after.
+	// FailedPrecondition.
+	ErrorCode_INSUFFICIENT_FUNDS ErrorCode = 20
+	// The account has too many requests in flight to take another now. Keep
+	// the same request_id and terms, and send it again later; it stays alive
+	// until its not_after. ResourceExhausted.
+	ErrorCode_REQUEST_RECEIPTS_EXHAUSTED ErrorCode = 21
+	// No new lending position can be opened for the account now. Keep the
+	// same request_id and terms, and send it again later; it stays alive
+	// until its not_after. ResourceExhausted.
+	ErrorCode_POSITIONS_FULL ErrorCode = 22
+	// An earlier copy of the same request is still being taken. Send the same
+	// request again, with the same request_id and terms: it answers as the
+	// first copy did. Never a final refusal. Unavailable.
+	ErrorCode_REQUEST_IN_PROGRESS ErrorCode = 23
+	// The service had too many requests waiting to reach the account to take
+	// this one now. Nothing was sent, so nothing was taken: send the same
+	// request again shortly. Unavailable.
+	ErrorCode_OVERLOADED ErrorCode = 24
+	// The request was sent but no answer came in time, so whether it was
+	// taken is not known. Never a final refusal: send the same request again,
+	// with the same request_id and terms, which answers as the first delivery
+	// did (a cancel sent again changes nothing), or read the request with the
+	// request lookup. Unavailable.
+	ErrorCode_OUTCOME_UNKNOWN ErrorCode = 25
+	// The account's request rate limit, which lending commands share with
+	// order entry, is exhausted. Nothing was taken: send the same request
+	// again later, before its not_after. ResourceExhausted.
+	ErrorCode_RATE_LIMIT_EXCEEDED ErrorCode = 29
+	// The venue's shared admission capacity is exhausted right now; the
+	// account's own limit was not reached. Nothing was taken: send the same
+	// request again shortly, before its not_after. ResourceExhausted.
+	ErrorCode_SYSTEM_RATE_LIMITED ErrorCode = 30
+	// The account's rate limits cannot be evaluated right now, so the request
+	// was refused rather than taken without a limit. Nothing was taken: send
+	// the same request again later, before its not_after. Unavailable.
+	ErrorCode_RATE_LIMIT_POLICY_UNAVAILABLE ErrorCode = 31
+	// An earlier change to this setting could not be completed, and the
+	// setting takes no further change until the venue has resolved it. Nothing
+	// was written. The same request is refused again until then, so do not
+	// retry it: contact support. Never answered to a change that only
+	// switches margin off, which is still taken. FailedPrecondition.
+	ErrorCode_SETTINGS_FROZEN ErrorCode = 32
 )
 
 // Enum value maps for ErrorCode.
@@ -136,20 +221,56 @@ var (
 		9:  "LOT_NOT_FOUND",
 		10: "SETTINGS_CHANGE_PENDING",
 		11: "ACCOUNT_NOT_READY",
+		12: "NOT_AFTER_REQUIRED",
+		13: "NOT_AFTER_TOO_FAR",
+		14: "REQUEST_EXPIRED",
+		15: "REQUEST_ID_IN_USE",
+		16: "REQUEST_ID_CONFLICT",
+		17: "POSITION_CHANGED",
+		18: "POSITION_REVISION_EXHAUSTED",
+		19: "POOL_UNAVAILABLE",
+		20: "INSUFFICIENT_FUNDS",
+		21: "REQUEST_RECEIPTS_EXHAUSTED",
+		22: "POSITIONS_FULL",
+		23: "REQUEST_IN_PROGRESS",
+		24: "OVERLOADED",
+		25: "OUTCOME_UNKNOWN",
+		29: "RATE_LIMIT_EXCEEDED",
+		30: "SYSTEM_RATE_LIMITED",
+		31: "RATE_LIMIT_POLICY_UNAVAILABLE",
+		32: "SETTINGS_FROZEN",
 	}
 	ErrorCode_value = map[string]int32{
-		"ERROR_UNSPECIFIED":          0,
-		"POOL_NOT_FOUND":             1,
-		"PAGE_TOKEN_INVALID":         2,
-		"SETTINGS_REVISION_CONFLICT": 3,
-		"RANKING_ASSET_UNKNOWN":      4,
-		"AUTO_LEND_UNAVAILABLE":      5,
-		"STEP_UP_REQUIRED":           6,
-		"RECEIPT_NOT_FOUND":          7,
-		"LOSS_NOT_FOUND":             8,
-		"LOT_NOT_FOUND":              9,
-		"SETTINGS_CHANGE_PENDING":    10,
-		"ACCOUNT_NOT_READY":          11,
+		"ERROR_UNSPECIFIED":             0,
+		"POOL_NOT_FOUND":                1,
+		"PAGE_TOKEN_INVALID":            2,
+		"SETTINGS_REVISION_CONFLICT":    3,
+		"RANKING_ASSET_UNKNOWN":         4,
+		"AUTO_LEND_UNAVAILABLE":         5,
+		"STEP_UP_REQUIRED":              6,
+		"RECEIPT_NOT_FOUND":             7,
+		"LOSS_NOT_FOUND":                8,
+		"LOT_NOT_FOUND":                 9,
+		"SETTINGS_CHANGE_PENDING":       10,
+		"ACCOUNT_NOT_READY":             11,
+		"NOT_AFTER_REQUIRED":            12,
+		"NOT_AFTER_TOO_FAR":             13,
+		"REQUEST_EXPIRED":               14,
+		"REQUEST_ID_IN_USE":             15,
+		"REQUEST_ID_CONFLICT":           16,
+		"POSITION_CHANGED":              17,
+		"POSITION_REVISION_EXHAUSTED":   18,
+		"POOL_UNAVAILABLE":              19,
+		"INSUFFICIENT_FUNDS":            20,
+		"REQUEST_RECEIPTS_EXHAUSTED":    21,
+		"POSITIONS_FULL":                22,
+		"REQUEST_IN_PROGRESS":           23,
+		"OVERLOADED":                    24,
+		"OUTCOME_UNKNOWN":               25,
+		"RATE_LIMIT_EXCEEDED":           29,
+		"SYSTEM_RATE_LIMITED":           30,
+		"RATE_LIMIT_POLICY_UNAVAILABLE": 31,
+		"SETTINGS_FROZEN":               32,
 	}
 )
 
@@ -192,9 +313,12 @@ func (ErrorCode) EnumDescriptor() ([]byte, []int) {
 type ErrorDetail struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable error code.
-	Code          ErrorCode `protobuf:"varint,1,opt,name=code,proto3,enum=lending.v1.ErrorCode" json:"code,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Code ErrorCode `protobuf:"varint,1,opt,name=code,proto3,enum=lending.v1.ErrorCode" json:"code,omitempty"`
+	// With POSITION_CHANGED only: the position's current revision, the whole
+	// value, to compare with expected_position_revision. 0 otherwise.
+	CurrentPositionRevision uint64 `protobuf:"fixed64,2,opt,name=current_position_revision,json=currentPositionRevision,proto3" json:"current_position_revision,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *ErrorDetail) Reset() {
@@ -234,17 +358,25 @@ func (x *ErrorDetail) GetCode() ErrorCode {
 	return ErrorCode_ERROR_UNSPECIFIED
 }
 
+func (x *ErrorDetail) GetCurrentPositionRevision() uint64 {
+	if x != nil {
+		return x.CurrentPositionRevision
+	}
+	return 0
+}
+
 var File_lending_v1_lending_proto protoreflect.FileDescriptor
 
 const file_lending_v1_lending_proto_rawDesc = "" +
 	"\n" +
 	"\x18lending/v1/lending.proto\x12\n" +
-	"lending.v1\"8\n" +
+	"lending.v1\"t\n" +
 	"\vErrorDetail\x12)\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x15.lending.v1.ErrorCodeR\x04code*2\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x15.lending.v1.ErrorCodeR\x04code\x12:\n" +
+	"\x19current_position_revision\x18\x02 \x01(\x06R\x17currentPositionRevision*2\n" +
 	"\bPoolKind\x12\x19\n" +
 	"\x15POOL_KIND_UNSPECIFIED\x10\x00\x12\v\n" +
-	"\aREGULAR\x10\x01*\xac\x02\n" +
+	"\aREGULAR\x10\x01*\xe1\x05\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0ePOOL_NOT_FOUND\x10\x01\x12\x16\n" +
@@ -258,7 +390,26 @@ const file_lending_v1_lending_proto_rawDesc = "" +
 	"\rLOT_NOT_FOUND\x10\t\x12\x1b\n" +
 	"\x17SETTINGS_CHANGE_PENDING\x10\n" +
 	"\x12\x15\n" +
-	"\x11ACCOUNT_NOT_READY\x10\vBBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
+	"\x11ACCOUNT_NOT_READY\x10\v\x12\x16\n" +
+	"\x12NOT_AFTER_REQUIRED\x10\f\x12\x15\n" +
+	"\x11NOT_AFTER_TOO_FAR\x10\r\x12\x13\n" +
+	"\x0fREQUEST_EXPIRED\x10\x0e\x12\x15\n" +
+	"\x11REQUEST_ID_IN_USE\x10\x0f\x12\x17\n" +
+	"\x13REQUEST_ID_CONFLICT\x10\x10\x12\x14\n" +
+	"\x10POSITION_CHANGED\x10\x11\x12\x1f\n" +
+	"\x1bPOSITION_REVISION_EXHAUSTED\x10\x12\x12\x14\n" +
+	"\x10POOL_UNAVAILABLE\x10\x13\x12\x16\n" +
+	"\x12INSUFFICIENT_FUNDS\x10\x14\x12\x1e\n" +
+	"\x1aREQUEST_RECEIPTS_EXHAUSTED\x10\x15\x12\x12\n" +
+	"\x0ePOSITIONS_FULL\x10\x16\x12\x17\n" +
+	"\x13REQUEST_IN_PROGRESS\x10\x17\x12\x0e\n" +
+	"\n" +
+	"OVERLOADED\x10\x18\x12\x13\n" +
+	"\x0fOUTCOME_UNKNOWN\x10\x19\x12\x17\n" +
+	"\x13RATE_LIMIT_EXCEEDED\x10\x1d\x12\x17\n" +
+	"\x13SYSTEM_RATE_LIMITED\x10\x1e\x12!\n" +
+	"\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x10\x1f\x12\x13\n" +
+	"\x0fSETTINGS_FROZEN\x10 BBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
 	file_lending_v1_lending_proto_rawDescOnce sync.Once

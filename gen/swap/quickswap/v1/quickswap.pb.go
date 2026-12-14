@@ -447,6 +447,9 @@ const (
 	// withdrawal minimum at the end of execution. Its withdrawal is NOT_SENT.
 	// Payable refunds and returns continue independently.
 	QuickSwapReason_DESTINATION_BELOW_MINIMUM QuickSwapReason = 31
+	// The swap was ended by a scheduled environment reset before it settled;
+	// any funds received stay on the account for recovery.
+	QuickSwapReason_ENVIRONMENT_RESET QuickSwapReason = 32
 )
 
 // Enum value maps for QuickSwapReason.
@@ -476,6 +479,7 @@ var (
 		29: "INSUFFICIENT_LIQUIDITY",
 		30: "ORDER_REJECTED",
 		31: "DESTINATION_BELOW_MINIMUM",
+		32: "ENVIRONMENT_RESET",
 	}
 	QuickSwapReason_value = map[string]int32{
 		"REASON_UNSPECIFIED":             0,
@@ -502,6 +506,7 @@ var (
 		"INSUFFICIENT_LIQUIDITY":         29,
 		"ORDER_REJECTED":                 30,
 		"DESTINATION_BELOW_MINIMUM":      31,
+		"ENVIRONMENT_RESET":              32,
 	}
 )
 
@@ -829,7 +834,8 @@ const (
 	// the configured withdrawal minimum and no withdrawal was sent. With
 	// SOURCE_SCREENING_BLOCKED, Zipper's compliance team transferred the blocked
 	// deposit to an address of its choosing on the deposit's network. Its one
-	// withdrawal is that COMPLIANCE_TRANSFER, FINALIZED.
+	// withdrawal is that COMPLIANCE_TRANSFER, FINALIZED. With ENVIRONMENT_RESET,
+	// the swap ended before settlement and any funds received stay on the account for recovery.
 	QuickSwapStatus_CLOSED QuickSwapStatus = 17
 )
 
@@ -981,11 +987,6 @@ const (
 	ErrorCode_BROKER_NOT_FOUND ErrorCode = 21
 	// The caller's role, or a broker API key, may not perform the action.
 	ErrorCode_ACTION_DENIED ErrorCode = 22
-	// The action needs a fresh step-up proof of the acting member in the
-	// X-Auth-Step-Up header, and none was sent or it was already used or
-	// expired. Complete an MFA challenge for fresh step-up and repeat the
-	// request with the new proof.
-	ErrorCode_STEP_UP_REQUIRED ErrorCode = 23
 	// The ID names no vault of the broker: neither its default vault nor one
 	// of its affiliate vaults. GetVault and SetVaultStatus take affiliate
 	// vaults only, so they also return it for the default vault.
@@ -1121,6 +1122,34 @@ const (
 	// min_amount_out, its refusal answers instead: AMOUNT_OUT_OF_RANGE with
 	// deposit limits, or PROTECTION_UNACHIEVABLE.
 	ErrorCode_MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM ErrorCode = 60
+	// A vault account ID is required.
+	ErrorCode_VAULT_ACCOUNT_ID_REQUIRED ErrorCode = 61
+	// Invalid payout rule ID.
+	ErrorCode_AUTO_WITHDRAW_RULE_ID_INVALID ErrorCode = 62
+	// Payout rule not found.
+	ErrorCode_AUTO_WITHDRAW_RULE_NOT_FOUND ErrorCode = 63
+	// Unsupported asset.
+	ErrorCode_UNSUPPORTED_ASSET ErrorCode = 64
+	// Unsupported check outcome.
+	ErrorCode_UNSUPPORTED_OUTCOME_FILTER ErrorCode = 65
+	// Duplicate check outcome.
+	ErrorCode_DUPLICATE_OUTCOME_FILTER ErrorCode = 66
+	// Invalid timestamp.
+	ErrorCode_INVALID_TIME_FORMAT ErrorCode = 67
+	// Invalid time window.
+	ErrorCode_INVALID_TIME_WINDOW ErrorCode = 68
+	// Invalid page size.
+	ErrorCode_LIMIT_INVALID ErrorCode = 69
+	// Page size exceeds the maximum.
+	ErrorCode_LIMIT_OUT_OF_RANGE ErrorCode = 70
+	// Page token does not match the request.
+	ErrorCode_PAGE_TOKEN_MISMATCH ErrorCode = 71
+	// The vault allowlist label contains invalid text or was supplied on a removal.
+	ErrorCode_ALLOWLIST_LABEL_INVALID ErrorCode = 72
+	// A vault allowlist change must specify add or remove.
+	ErrorCode_ALLOWLIST_ACTION_INVALID ErrorCode = 73
+	// A vault allowlist request field is malformed. See field_path.
+	ErrorCode_ALLOWLIST_FIELD_INVALID ErrorCode = 74
 )
 
 // Enum value maps for ErrorCode.
@@ -1145,7 +1174,6 @@ var (
 		20: "AFFILIATE_VAULT_UNKNOWN",
 		21: "BROKER_NOT_FOUND",
 		22: "ACTION_DENIED",
-		23: "STEP_UP_REQUIRED",
 		24: "VAULT_NOT_FOUND",
 		25: "KEY_NOT_FOUND",
 		26: "KEY_LIMIT",
@@ -1183,6 +1211,20 @@ var (
 		58: "PARTNER_APPLICATION_EXISTS",
 		59: "AFFILIATE_VAULT_DISABLED",
 		60: "MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM",
+		61: "VAULT_ACCOUNT_ID_REQUIRED",
+		62: "AUTO_WITHDRAW_RULE_ID_INVALID",
+		63: "AUTO_WITHDRAW_RULE_NOT_FOUND",
+		64: "UNSUPPORTED_ASSET",
+		65: "UNSUPPORTED_OUTCOME_FILTER",
+		66: "DUPLICATE_OUTCOME_FILTER",
+		67: "INVALID_TIME_FORMAT",
+		68: "INVALID_TIME_WINDOW",
+		69: "LIMIT_INVALID",
+		70: "LIMIT_OUT_OF_RANGE",
+		71: "PAGE_TOKEN_MISMATCH",
+		72: "ALLOWLIST_LABEL_INVALID",
+		73: "ALLOWLIST_ACTION_INVALID",
+		74: "ALLOWLIST_FIELD_INVALID",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":                  0,
@@ -1204,7 +1246,6 @@ var (
 		"AFFILIATE_VAULT_UNKNOWN":            20,
 		"BROKER_NOT_FOUND":                   21,
 		"ACTION_DENIED":                      22,
-		"STEP_UP_REQUIRED":                   23,
 		"VAULT_NOT_FOUND":                    24,
 		"KEY_NOT_FOUND":                      25,
 		"KEY_LIMIT":                          26,
@@ -1242,6 +1283,20 @@ var (
 		"PARTNER_APPLICATION_EXISTS":         58,
 		"AFFILIATE_VAULT_DISABLED":           59,
 		"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM": 60,
+		"VAULT_ACCOUNT_ID_REQUIRED":          61,
+		"AUTO_WITHDRAW_RULE_ID_INVALID":      62,
+		"AUTO_WITHDRAW_RULE_NOT_FOUND":       63,
+		"UNSUPPORTED_ASSET":                  64,
+		"UNSUPPORTED_OUTCOME_FILTER":         65,
+		"DUPLICATE_OUTCOME_FILTER":           66,
+		"INVALID_TIME_FORMAT":                67,
+		"INVALID_TIME_WINDOW":                68,
+		"LIMIT_INVALID":                      69,
+		"LIMIT_OUT_OF_RANGE":                 70,
+		"PAGE_TOKEN_MISMATCH":                71,
+		"ALLOWLIST_LABEL_INVALID":            72,
+		"ALLOWLIST_ACTION_INVALID":           73,
+		"ALLOWLIST_FIELD_INVALID":            74,
 	}
 )
 
@@ -2064,6 +2119,7 @@ func (x *QuoteFee) GetAccountId() uint64 {
 type ReferralPricing struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Broker fee without the referral: the request's broker_bps.
+	// At least `discount_bps` plus `commission_bps`.
 	BaseBrokerBps uint32 `protobuf:"varint,1,opt,name=base_broker_bps,json=baseBrokerBps,proto3" json:"base_broker_bps,omitempty"`
 	// Discount off the end user's fee.
 	DiscountBps uint32 `protobuf:"varint,2,opt,name=discount_bps,json=discountBps,proto3" json:"discount_bps,omitempty"`
@@ -3483,6 +3539,7 @@ type QuickSwap struct {
 	// The broker's idempotency key that created this QuickSwap.
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Current status.
+	// Example value: `AWAITING_DEPOSIT`.
 	Status QuickSwapStatus `protobuf:"varint,3,opt,name=status,proto3,enum=swap.quickswap.v1.QuickSwapStatus" json:"status,omitempty"`
 	// Why the status is notable (held, returning, delayed, terminal without
 	// destination output); REASON_UNSPECIFIED otherwise. When a payout
@@ -3493,6 +3550,7 @@ type QuickSwap struct {
 	// A FAILED withdrawal of the consuming deposit's
 	// funds takes precedence: the status is HELD and the reason
 	// WITHDRAWAL_FAILED (see WithdrawalState).
+	// Example: Omitted when `status` is `AWAITING_DEPOSIT`.
 	Reason QuickSwapReason `protobuf:"varint,4,opt,name=reason,proto3,enum=swap.quickswap.v1.QuickSwapReason" json:"reason,omitempty"`
 	// True when status is terminal; authoritative, including for status values
 	// added later. Polling can stop at a terminal status. A terminal status
@@ -3505,6 +3563,7 @@ type QuickSwap struct {
 	// An EXPIRED QuickSwap whose dropped or replaced deposit confirms after all
 	// becomes HELD (see QuickSwapStatus.EXPIRED). Read again if the end user
 	// reports such a deposit or needs the final retirement time.
+	// True when `status` is terminal.
 	IsTerminal bool `protobuf:"varint,5,opt,name=is_terminal,json=isTerminal,proto3" json:"is_terminal,omitempty"`
 	// Accepted economic terms.
 	Terms *QuickSwapTerms `protobuf:"bytes,6,opt,name=terms,proto3" json:"terms,omitempty"`
@@ -3538,15 +3597,18 @@ type QuickSwap struct {
 	Screening *Screening `protobuf:"bytes,16,opt,name=screening,proto3" json:"screening,omitempty"`
 	// Detected deposits, oldest first, at most 50. A deposit detected earlier
 	// can appear later and shift the others' index (see Deposit.index).
+	// Example: Empty when `status` is `AWAITING_DEPOSIT`.
 	Deposits []*Deposit `protobuf:"bytes,17,rep,name=deposits,proto3" json:"deposits,omitempty"`
 	// True when more than 50 deposits were detected; only the first 50 are
 	// listed.
 	DepositsTruncated bool `protobuf:"varint,18,opt,name=deposits_truncated,json=depositsTruncated,proto3" json:"deposits_truncated,omitempty"`
 	// Execution progress; absent before execution starts.
+	// Example: Omitted when `status` is `AWAITING_DEPOSIT`.
 	Execution *ExecutionProgress `protobuf:"bytes,20,opt,name=execution,proto3" json:"execution,omitempty"`
 	// Withdrawals, at most 50, oldest first by when each was created.
 	// Withdrawals created at the same time are ordered by role (WithdrawalRole
 	// value), then by deposit_index.
+	// Example: Empty when `status` is `AWAITING_DEPOSIT`.
 	Withdrawals []*Withdrawal `protobuf:"bytes,21,rep,name=withdrawals,proto3" json:"withdrawals,omitempty"`
 	// True when more than 50 withdrawals exist; only the 50 oldest, in that
 	// order, are listed.
@@ -3569,6 +3631,7 @@ type QuickSwap struct {
 	// of a deposit other than the one that funded the QuickSwap
 	// (deposit_index) does not end it and can become final after terminal_at.
 	// With FUNDING_WINDOW_ENDED it is funding_expires_at (see EXPIRED).
+	// Set only when `is_terminal` is true.
 	TerminalAt *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=terminal_at,json=terminalAt,proto3" json:"terminal_at,omitempty"`
 	// Monotonic state version: a snapshot with a lower version is older. Zero
 	// while ALLOCATING; 1 once the deposit address is issued (AWAITING_DEPOSIT),
@@ -3611,11 +3674,12 @@ type QuickSwap struct {
 	// another amount after the value was recorded keeps the value of the
 	// earlier amount: it is never repriced. For a completed QuickSwap,
 	// ExplorerQuickSwap.destination_valued_amount states the amount. At the
-	// destination asset's USD price when that payout was requested, in base
-	// units of 18 decimals, rounded down. Set only once that withdrawal is
+	// live destination asset's USD price once the withdrawal is requested,
+	// in base units of 18 decimals, rounded down. Shown once that withdrawal is
 	// FINALIZED; unset for good when no current price valued the payout
-	// within minutes of its request or the QuickSwap predates USD values;
+	// within minutes of its request or the payout predates USD values;
 	// never zero for unknown.
+	// Omitted when `status` is `AWAITING_DEPOSIT`.
 	DeliveredValueUsd *TokenAmount `protobuf:"bytes,32,opt,name=delivered_value_usd,json=deliveredValueUsd,proto3" json:"delivered_value_usd,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -3934,11 +3998,11 @@ type ChargedFee struct {
 	// Amount charged, in base units of 18 decimals.
 	Amount *TokenAmount `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"`
 	// USD value of amount, each fee summed in it valued at its asset's USD
-	// price when it was charged, in base units of 18 decimals, rounded down.
-	// Each fee is valued once, within minutes of being charged, and never
-	// repriced. Unset while any fee summed in amount has no USD value: one
-	// charged in the last few minutes, one no current price valued in time,
-	// or one charged before USD values existed; never zero for unknown.
+	// price when the charge is recorded, in base units of 18 decimals,
+	// rounded down. Each fee is valued once, within minutes of recording the
+	// charge, and never repriced. Unset while any fee summed in amount has no
+	// USD value: a newly recorded fee, one no current price valued in time,
+	// or one recorded before USD values existed. Never zero for unknown.
 	ValueUsd      *TokenAmount `protobuf:"bytes,5,opt,name=value_usd,json=valueUsd,proto3" json:"value_usd,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4651,8 +4715,12 @@ type ErrorDetail struct {
 	// network of route_minimum_amount_out, the request's
 	// destination_zipped_asset_id. Unset when route_minimum_amount_out is.
 	DestinationZippedAssetId uint32 `protobuf:"varint,7,opt,name=destination_zipped_asset_id,json=destinationZippedAssetId,proto3" json:"destination_zipped_asset_id,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Request field refused, in protobuf field notation.
+	FieldPath string `protobuf:"bytes,8,opt,name=field_path,json=fieldPath,proto3" json:"field_path,omitempty"`
+	// Maximum permitted page size for LIMIT_OUT_OF_RANGE.
+	MaxLimit      uint32 `protobuf:"varint,9,opt,name=max_limit,json=maxLimit,proto3" json:"max_limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ErrorDetail) Reset() {
@@ -4730,6 +4798,20 @@ func (x *ErrorDetail) GetRouteMinimumAmountOut() *TokenAmount {
 func (x *ErrorDetail) GetDestinationZippedAssetId() uint32 {
 	if x != nil {
 		return x.DestinationZippedAssetId
+	}
+	return 0
+}
+
+func (x *ErrorDetail) GetFieldPath() string {
+	if x != nil {
+		return x.FieldPath
+	}
+	return ""
+}
+
+func (x *ErrorDetail) GetMaxLimit() uint32 {
+	if x != nil {
+		return x.MaxLimit
 	}
 	return 0
 }
@@ -5088,7 +5170,7 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\bselector\x12\x05\xbaH\x02\b\x01\"S\n" +
 	"\x14GetQuickSwapResponse\x12;\n" +
 	"\n" +
-	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xa8\x03\n" +
+	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xe4\x03\n" +
 	"\vErrorDetail\x120\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1c.swap.quickswap.v1.ErrorCodeR\x04code\x12\x1d\n" +
 	"\aswap_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x12L\n" +
@@ -5096,7 +5178,10 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\x12max_deposit_amount\x18\x04 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x10maxDepositAmount\x12\x14\n" +
 	"\x05field\x18\x05 \x01(\tR\x05field\x12W\n" +
 	"\x18route_minimum_amount_out\x18\x06 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x15routeMinimumAmountOut\x12=\n" +
-	"\x1bdestination_zipped_asset_id\x18\a \x01(\rR\x18destinationZippedAssetId*N\n" +
+	"\x1bdestination_zipped_asset_id\x18\a \x01(\rR\x18destinationZippedAssetId\x12\x1d\n" +
+	"\n" +
+	"field_path\x18\b \x01(\tR\tfieldPath\x12\x1b\n" +
+	"\tmax_limit\x18\t \x01(\rR\bmaxLimit*N\n" +
 	"\n" +
 	"QuoteBasis\x12\x15\n" +
 	"\x11BASIS_UNSPECIFIED\x10\x00\x12\x11\n" +
@@ -5125,7 +5210,7 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"EVALUATING\x10\x01\x12\f\n" +
 	"\bELIGIBLE\x10\x02\x12\x0f\n" +
 	"\vRETURN_ONLY\x10\x03\x12\v\n" +
-	"\aON_HOLD\x10\x04*\x96\x05\n" +
+	"\aON_HOLD\x10\x04*\xad\x05\n" +
 	"\x0fQuickSwapReason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17SOURCE_SCREENING_FAILED\x10\x01\x12\x18\n" +
@@ -5150,7 +5235,8 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\x1eSOURCE_WALLET_SCREENING_FAILED\x10\x1c\x12\x1a\n" +
 	"\x16INSUFFICIENT_LIQUIDITY\x10\x1d\x12\x12\n" +
 	"\x0eORDER_REJECTED\x10\x1e\x12\x1d\n" +
-	"\x19DESTINATION_BELOW_MINIMUM\x10\x1f*g\n" +
+	"\x19DESTINATION_BELOW_MINIMUM\x10\x1f\x12\x15\n" +
+	"\x11ENVIRONMENT_RESET\x10 *g\n" +
 	"\x12DepositReturnState\x12\x16\n" +
 	"\x12RETURN_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eRETURN_PENDING\x10\x01\x12\x14\n" +
@@ -5196,7 +5282,7 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\bRETURNED\x10\x0f\x12\v\n" +
 	"\aEXPIRED\x10\x10\x12\n" +
 	"\n" +
-	"\x06CLOSED\x10\x11*\xbd\v\n" +
+	"\x06CLOSED\x10\x11*\xae\x0e\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ROUTE_UNSUPPORTED\x10\x01\x12\x17\n" +
@@ -5216,8 +5302,7 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\fBROKER_LIMIT\x10\x13\x12\x1b\n" +
 	"\x17AFFILIATE_VAULT_UNKNOWN\x10\x14\x12\x14\n" +
 	"\x10BROKER_NOT_FOUND\x10\x15\x12\x11\n" +
-	"\rACTION_DENIED\x10\x16\x12\x14\n" +
-	"\x10STEP_UP_REQUIRED\x10\x17\x12\x13\n" +
+	"\rACTION_DENIED\x10\x16\x12\x13\n" +
 	"\x0fVAULT_NOT_FOUND\x10\x18\x12\x11\n" +
 	"\rKEY_NOT_FOUND\x10\x19\x12\r\n" +
 	"\tKEY_LIMIT\x10\x1a\x12\f\n" +
@@ -5254,7 +5339,21 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\x12PAGE_TOKEN_INVALID\x109\x12\x1e\n" +
 	"\x1aPARTNER_APPLICATION_EXISTS\x10:\x12\x1c\n" +
 	"\x18AFFILIATE_VAULT_DISABLED\x10;\x12&\n" +
-	"\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\x10<2\xc2\x0e\n" +
+	"\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\x10<\x12\x1d\n" +
+	"\x19VAULT_ACCOUNT_ID_REQUIRED\x10=\x12!\n" +
+	"\x1dAUTO_WITHDRAW_RULE_ID_INVALID\x10>\x12 \n" +
+	"\x1cAUTO_WITHDRAW_RULE_NOT_FOUND\x10?\x12\x15\n" +
+	"\x11UNSUPPORTED_ASSET\x10@\x12\x1e\n" +
+	"\x1aUNSUPPORTED_OUTCOME_FILTER\x10A\x12\x1c\n" +
+	"\x18DUPLICATE_OUTCOME_FILTER\x10B\x12\x17\n" +
+	"\x13INVALID_TIME_FORMAT\x10C\x12\x17\n" +
+	"\x13INVALID_TIME_WINDOW\x10D\x12\x11\n" +
+	"\rLIMIT_INVALID\x10E\x12\x16\n" +
+	"\x12LIMIT_OUT_OF_RANGE\x10F\x12\x17\n" +
+	"\x13PAGE_TOKEN_MISMATCH\x10G\x12\x1b\n" +
+	"\x17ALLOWLIST_LABEL_INVALID\x10H\x12\x1c\n" +
+	"\x18ALLOWLIST_ACTION_INVALID\x10I\x12\x1b\n" +
+	"\x17ALLOWLIST_FIELD_INVALID\x10J2\xc2\x0e\n" +
 	"\x10QuickSwapService\x12\xcc\x05\n" +
 	"\x0eQuoteQuickSwap\x12(.swap.quickswap.v1.QuoteQuickSwapRequest\x1a).swap.quickswap.v1.QuoteQuickSwapResponse\"\xe4\x04\xbaG\x91\x01\n" +
 	"\tQuickSwap\x12\x0fQuote QuickSwap\x1a[Price QuickSwap terms, with estimated output and fees, without reserving a deposit address.Z\x16\n" +

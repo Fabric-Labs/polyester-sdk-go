@@ -411,11 +411,10 @@ const (
 	ErrorCode_ERROR_CODE_MIN_NOTIONAL ErrorCode = 7
 	// Quantity does not align with the pair step size.
 	ErrorCode_ERROR_CODE_QTY_STEP_SIZE ErrorCode = 8
-	// Client order ID is already in use on this account, by an open order or by
-	// an order that ended recently; an ended order keeps its client order ID
-	// reserved for at least 90 seconds. Reuse returns this code even with the
-	// same payload. Use GetOrder to reconcile, then retry with a new client
-	// order ID.
+	// The client order ID is already reserved on this account by an active order
+	// or by an order that became terminal less than 90 seconds ago. Reuse returns
+	// this code even with the same payload. Use GetOrder to reconcile, then retry
+	// with a new client order ID.
 	ErrorCode_ERROR_CODE_CONFLICT_DUPLICATE_CLIENT_ORDER_ID ErrorCode = 9
 	// Service is temporarily unavailable.
 	ErrorCode_ERROR_CODE_UNAVAILABLE ErrorCode = 10
@@ -504,7 +503,7 @@ const (
 	ErrorCode_ERROR_CODE_PAIR_REDUCE_ONLY ErrorCode = 54
 	// Account-level risk limits were exceeded.
 	ErrorCode_ERROR_CODE_RISK_LIMIT ErrorCode = 55
-	// Market is halted.
+	// The market refused the request because the pair was halted.
 	ErrorCode_ERROR_CODE_MARKET_HALTED ErrorCode = 56
 	// Referenced account could not be resolved by the trading service.
 	ErrorCode_ERROR_CODE_ACCOUNT_UNKNOWN ErrorCode = 57
@@ -707,10 +706,6 @@ const (
 	// refresh of the same order can get this code. Retry after a short backoff.
 	// For a batch item, resend only that item in a new batch under a fresh request
 	// ID, because the rejected batch's request ID returns this rejection again.
-	// A modify that adds or changes an attached take-profit, stop-loss or
-	// trailing leg also gets this code while a cancel of triggers is ending
-	// the order's attached legs, which end together; retry it once they have
-	// ended.
 	ErrorCode_ERROR_CODE_ORDER_MODIFY_IN_PROGRESS ErrorCode = 226
 	// The placement of the order, or of the replacement an earlier replace
 	// created, has not been confirmed yet, so it cannot be modified. It may already
@@ -1139,6 +1134,11 @@ const (
 	// that leg ended instead of placing another. The other leg keeps protecting
 	// the rest. Only a trigger's failure reason.
 	ErrorCode_ERROR_CODE_LEG_CHILD_LIMIT ErrorCode = 331
+	// An exit order placed by one of the OCO's legs is still working, so neither
+	// leg, the one that placed it included, can be edited, paused or resumed
+	// now; canceling the OCO is still accepted. Nothing changed; retry once that
+	// order completes, or cancel the OCO.
+	ErrorCode_ERROR_CODE_OCO_EXIT_WORKING ErrorCode = 337
 	// A trailing stop's maximum price (limit_price_ticks) was set on a trailing
 	// stop that sells. Only a trailing stop that buys takes a maximum price; one
 	// that sells takes no absolute maximum, and its slippage protection bounds
@@ -1147,6 +1147,28 @@ const (
 	// attached to an order that buys, whose exit sells. Nothing changed: unset
 	// the maximum price and send again.
 	ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY ErrorCode = 329
+	// Markets on the same trading engine as this one are busy with earlier
+	// requests from accounts served with yours, so this request was not
+	// admitted and nothing was reserved. Retry shortly.
+	ErrorCode_ERROR_CODE_CELL_BACKLOGGED ErrorCode = 332
+	// The exchange is busy with earlier requests from accounts served with
+	// yours, so this request was not admitted and nothing was reserved. Retry
+	// shortly.
+	ErrorCode_ERROR_CODE_SHARD_BACKLOGGED ErrorCode = 333
+	// The order book of the market holds its maximum number of resting orders,
+	// so this order cannot rest. Nothing changed. Retry once orders have left
+	// the book.
+	ErrorCode_ERROR_CODE_CELL_BOOK_FULL ErrorCode = 338
+	// The market is listed but not open for trading right now. The order or
+	// trigger was not placed and nothing changed.
+	// Answered for a new order, an order preview, a batch create item and a new
+	// trigger, OCO or ladder, when the market's status would otherwise accept
+	// it. A status that refuses the request answers its own code first
+	// (PAIR_DISABLED, PAIR_CANCEL_ONLY, PAIR_POST_ONLY, PAIR_REDUCE_ONLY or
+	// MARKET_HALTED), and a symbol that is not listed answers UNKNOWN_SYMBOL.
+	// Retry once the market's public configuration shows it open; retrying
+	// sooner returns the same answer.
+	ErrorCode_ERROR_CODE_PAIR_NOT_IN_SERVICE ErrorCode = 335
 )
 
 // Enum value maps for ErrorCode.
@@ -1377,7 +1399,12 @@ var (
 		328: "ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED",
 		330: "ERROR_CODE_REQUEST_TIMESTAMP_AHEAD",
 		331: "ERROR_CODE_LEG_CHILD_LIMIT",
+		337: "ERROR_CODE_OCO_EXIT_WORKING",
 		329: "ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY",
+		332: "ERROR_CODE_CELL_BACKLOGGED",
+		333: "ERROR_CODE_SHARD_BACKLOGGED",
+		338: "ERROR_CODE_CELL_BOOK_FULL",
+		335: "ERROR_CODE_PAIR_NOT_IN_SERVICE",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                             0,
@@ -1605,7 +1632,12 @@ var (
 		"ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED":    328,
 		"ERROR_CODE_REQUEST_TIMESTAMP_AHEAD":                 330,
 		"ERROR_CODE_LEG_CHILD_LIMIT":                         331,
+		"ERROR_CODE_OCO_EXIT_WORKING":                        337,
 		"ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY":           329,
+		"ERROR_CODE_CELL_BACKLOGGED":                         332,
+		"ERROR_CODE_SHARD_BACKLOGGED":                        333,
+		"ERROR_CODE_CELL_BOOK_FULL":                          338,
+		"ERROR_CODE_PAIR_NOT_IN_SERVICE":                     335,
 	}
 )
 
@@ -2108,6 +2140,9 @@ const (
 	// A retry returns its original outcome and counts without the historical
 	// listing. Read open orders for current state and use order updates for
 	// final outcomes. No new cancellations are requested by the retry.
+	// One initial response has this status too, with an empty listing and
+	// exact counts: more than 200 orders matched and `failed_cancels` counts
+	// one of the 200 oldest.
 	CancelAllOrdersResponse_NOT_RETAINED_READ_OPEN_ORDERS CancelAllOrdersResponse_ListingStatus = 2
 )
 
@@ -2733,6 +2768,9 @@ type OrderIntent struct {
 	//	*OrderIntent_LimitGtd
 	Execution isOrderIntent_Execution `protobuf_oneof:"execution"`
 	// Optional account-scoped identifier for correlation, lookup, and cancellation.
+	// The ID is reserved while its order is active. If it is still bound to that
+	// order when it becomes terminal, it is free to reuse 90 seconds after that
+	// transition.
 	// While this identifier is retained, reuse returns
 	// CONFLICT_DUPLICATE_CLIENT_ORDER_ID for every new submission, even with the
 	// same payload. This identifier enables GetOrder reconciliation after a
@@ -4398,7 +4436,12 @@ type TrailingStopPolicy_TrailingDistanceTicks struct {
 }
 
 type TrailingStopPolicy_TrailingDistanceBps struct {
-	// Trailing distance in basis points (1 bp = 0.01%), from 1 to 10000.
+	// Trailing distance in basis points (1 bp = 0.01%). The trailing stop
+	// exits on the side opposite the parent order. A SELL exit (the parent
+	// buys) accepts 1 to 9999 inclusive and a BUY exit (the parent sells)
+	// accepts 1 to 10000 inclusive. A SELL distance of 10000 would give a
+	// zero trigger price, so the order, or a modify that sets it, is rejected
+	// with ERROR_CODE_TRAILING_DISTANCE_INVALID.
 	TrailingDistanceBps int32 `protobuf:"varint,2,opt,name=trailing_distance_bps,json=trailingDistanceBps,proto3,oneof"`
 }
 
@@ -4483,10 +4526,11 @@ func (*TrailingStopPolicy_MaxSlippageBps) isTrailingStopPolicy_MaxSlippage() {}
 // size; a remainder below one step stays in the balance. If another leg's
 // condition is met while that exit works, the working exit is canceled; once
 // it ends, that leg is checked again against the latest price it watches and,
-// if its condition still holds, exits what remains. After an exit ends, the legs keep
-// protecting whatever position remains, unless you canceled the exit: canceling
-// a leg's exit order, alone or with a cancel-all, ends that leg, and with oco
-// set the other leg too. Canceling a leg itself with CancelTrigger ends only
+// if its condition still holds, exits what remains. After an exit ends, the legs
+// keep protecting the remaining position unless the exit was canceled by a
+// single cancel, cancel-all, the dead-man switch or cancel-on-disconnect.
+// Such a cancellation ends the exit's leg and, with oco set, the other leg
+// too. Canceling a leg itself with CancelTrigger ends only
 // that leg, whether or not oco is set, and the other leg stays active.
 //
 // The legs end once the parent order is terminal and no position they can
@@ -4646,11 +4690,11 @@ func (*RiskPolicy_StopLoss) isRiskPolicy_StopLeg() {}
 
 func (*RiskPolicy_TrailingStop) isRiskPolicy_StopLeg() {}
 
-// CancelAllOrdersRequest cancels all matching open orders for an account,
-// and with `include_triggers` its matching triggers too: see CancelAllOrders
-// for what happens to stop-loss, take-profit and trailing stops, TWAPs,
-// ladders and attached legs without it. To cancel triggers without
-// canceling orders, use triggers.v1.TriggersService.CancelAllTriggers.
+// CancelAllOrdersRequest cancels matching open orders for an account.
+// Canceling those orders can end ladders, standalone OCOs and attached legs.
+// Set `include_triggers` to also stop matching triggers directly.
+// To target triggers and the orders they still manage, use
+// triggers.v1.TriggersService.CancelAllTriggers.
 type CancelAllOrdersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional public subaccount ID. When omitted, subaccount-scoped API keys
@@ -4671,14 +4715,15 @@ type CancelAllOrdersRequest struct {
 	// slash, or hyphen.
 	RequestId string `protobuf:"bytes,6,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// If true, also stops the account's triggers in the same scope: every
-	// stop-loss, take-profit, trailing stop, TWAP, ladder, standalone OCO (both
+	// stop-loss, take-profit, trailing stop, TWAP, POV, ladder, standalone OCO (both
 	// its legs) and attached take-profit, stop-loss or trailing leg on the
 	// matched symbols whose orders trade on the side filter, created before the
 	// request was accepted. Each ends canceled with reason
 	// `TRIGGER_CANCEL_REASON_CANCEL_ALL` and releases its reserved funds, its
 	// open orders are canceled with the others, and none places an order after
-	// the response. Defaults to false: only orders are canceled and triggers
-	// keep running. Part of the criteria a retry must keep.
+	// the response. Defaults to false. Canceling orders can still end ladders,
+	// standalone OCOs and attached legs as described in CancelAllOrders.
+	// Part of the criteria a retry must keep.
 	IncludeTriggers bool `protobuf:"varint,7,opt,name=include_triggers,json=includeTriggers,proto3" json:"include_triggers,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -4848,7 +4893,9 @@ type CancelAllOrdersResponse struct {
 	// original status, counts and timestamp, an empty list, and
 	// `listing_status = NOT_RETAINED_READ_OPEN_ORDERS`. It requests no new
 	// cancellations. Read open orders for current state and use order updates
-	// for final outcomes.
+	// for final outcomes. An initial response is listed the same way, empty
+	// with `listing_status = NOT_RETAINED_READ_OPEN_ORDERS`, when more than 200
+	// orders matched and `failed_cancels` counts one of the 200 oldest.
 	CancelledOrders []*CancelledOrder `protobuf:"bytes,7,rep,name=cancelled_orders,json=cancelledOrders,proto3" json:"cancelled_orders,omitempty"`
 	// Number of orders whose cancellation was requested, including those not
 	// listed in `cancelled_orders`. Equals `submitted_cancels`. Zero when
@@ -4975,9 +5022,8 @@ func (x *CancelAllOrdersResponse) GetMatchedTriggers() uint32 {
 }
 
 // CancelAllAfterRequest arms/disables a dead-man switch for automatic cancel-all.
-// When the switch fires, it cancels what a CancelAllOrders with the same
-// scope cancels: open orders, and triggers only with `include_triggers`.
-// See CancelAllAfter.
+// When the switch fires, it follows the same order and trigger cancellation
+// rules as CancelAllOrders for the same scope. See CancelAllAfter.
 type CancelAllAfterRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional public subaccount ID. When omitted, subaccount-scoped API keys
@@ -5001,9 +5047,10 @@ type CancelAllAfterRequest struct {
 	// scope, as CancelAllOrders with `include_triggers` does: those created
 	// before the expiry time, even when the expiry is processed later, and
 	// none of them places an order once it is processed. A trigger created at
-	// or after the expiry time is not stopped. Defaults to false: only orders
-	// are canceled on expiry. Each arm or refresh sets it again; a disable
-	// ignores it.
+	// or after the expiry time is outside the direct trigger cancellation scope.
+	// Defaults to false. Canceling orders on expiry can still end ladders,
+	// standalone OCOs and attached legs. Each arm or refresh sets it again.
+	// A disable ignores it.
 	IncludeTriggers bool `protobuf:"varint,6,opt,name=include_triggers,json=includeTriggers,proto3" json:"include_triggers,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -5083,10 +5130,11 @@ func (x *CancelAllAfterRequest) GetIncludeTriggers() bool {
 
 // DeadManSwitchScope describes the recorded scope of an armed dead-man switch.
 // Expiry cancels working orders in this scope, including orders that
-// triggers placed. Unless the switch was armed with `include_triggers`, it
-// cancels no trigger: armed stop-loss, take-profit and trailing stops and
-// running TWAPs remain active and may create further orders after expiry.
-// Cancel them with triggers.v1.TriggersService.CancelAllTriggers.
+// triggers placed. Closing those orders can end ladders, standalone OCOs and
+// attached legs. Without `include_triggers`, armed standalone stops and
+// running TWAPs and POVs remain active and can place orders after expiry.
+// To stop them and cancel any orders they still manage, use
+// triggers.v1.TriggersService.CancelAllTriggers.
 type DeadManSwitchScope struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public ID of the account or sub-account whose orders are canceled.
@@ -6627,8 +6675,10 @@ type BatchCancelOrdersRequest struct {
 	// account.
 	SubaccountId *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
 	// Idempotency key (required). Retrying with the same request_id and items
-	// within 2 minutes returns each decided item's original result and retries
-	// the items still unresolved, never canceling an order twice.
+	// within 90 seconds of the first attempt returns each decided item's
+	// original result and retries the items still unresolved, never canceling
+	// an order twice. After 90 seconds the ID is free: a repeat is a new
+	// request, evaluated again against the orders as they are then.
 	// A batch in which no item counted against the rate limit (every item was
 	// rate limited, or rejected before reaching admission) keeps no result: a
 	// repeat of it is evaluated as a new request.
@@ -6954,15 +7004,15 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x03oco\x18\x04 \x01(\bR\x03oco:\xdb\x01\xbaH\xd7\x01\x1a\xd4\x01\n" +
 	"(risk_policy.oco_requires_tp_and_one_stop\x12Noco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)\x1aX!this.oco || (has(this.take_profit) && (has(this.stop_loss) != has(this.trailing_stop)))B\n" +
 	"\n" +
-	"\bstop_leg\"\xbb\x02\n" +
+	"\bstop_leg\"\xbe\x02\n" +
 	"\x16CancelAllOrdersRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12-\n" +
 	"\n" +
 	"symbol_ids\x18\x02 \x03(\rB\x0e\xbaH\v\x92\x01\b\x10d\"\x04*\x02 \x00R\tsymbolIds\x12-\n" +
 	"\x04side\x18\x03 \x01(\x0e2\x0f.orders.v1.SideB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\x12\x17\n" +
-	"\adry_run\x18\x04 \x01(\bR\x06dryRun\x12=\n" +
+	"\adry_run\x18\x04 \x01(\bR\x06dryRun\x12@\n" +
 	"\n" +
-	"request_id\x18\x06 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12)\n" +
+	"request_id\x18\x06 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12)\n" +
 	"\x10include_triggers\x18\a \x01(\bR\x0fincludeTriggersB\x10\n" +
 	"\x0e_subaccount_id\"Y\n" +
 	"\x0eCancelledOrder\x12\x1f\n" +
@@ -6988,16 +7038,16 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\rListingStatus\x12\x17\n" +
 	"\x13LISTING_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bINCLUDED\x10\x01\x12!\n" +
-	"\x1dNOT_RETAINED_READ_OPEN_ORDERS\x10\x02\"\xe4\x03\n" +
+	"\x1dNOT_RETAINED_READ_OPEN_ORDERS\x10\x02\"\xe7\x03\n" +
 	"\x15CancelAllAfterRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x1f\n" +
 	"\vtimeout_sec\x18\x02 \x01(\rR\n" +
 	"timeoutSec\x12'\n" +
 	"\tsymbol_id\x18\x03 \x01(\rB\n" +
 	"\xbaH\a\xd8\x01\x01*\x02 \x00R\bsymbolId\x12-\n" +
-	"\x04side\x18\x04 \x01(\x0e2\x0f.orders.v1.SideB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\x12=\n" +
+	"\x04side\x18\x04 \x01(\x0e2\x0f.orders.v1.SideB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\x12@\n" +
 	"\n" +
-	"request_id\x18\x05 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12)\n" +
+	"request_id\x18\x05 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12)\n" +
 	"\x10include_triggers\x18\x06 \x01(\bR\x0fincludeTriggers:\xa5\x01\xbaH\xa1\x01\x1a\x9e\x01\n" +
 	"\x1ecancel_all_after.timeout_range\x12+timeout_sec must be 0 or between 10 and 120\x1aOthis.timeout_sec == 0u || (this.timeout_sec >= 10u && this.timeout_sec <= 120u)B\x10\n" +
 	"\x0e_subaccount_id\"\x85\x01\n" +
@@ -7049,13 +7099,13 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x0eaccepted_count\x18\x02 \x01(\rR\racceptedCount\x12%\n" +
 	"\x0erejected_count\x18\x03 \x01(\rR\rrejectedCount\x12*\n" +
 	"\x02ts\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x05 \x01(\x04R\x04tsNs\"\xfc\x06\n" +
+	"\x05ts_ns\x18\x05 \x01(\x04R\x04tsNs\"\xff\x06\n" +
 	"\x12ModifyOrderRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01\x12/\n" +
 	"\border_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x02H\x00R\aorderId\x12H\n" +
-	"\x0fclient_order_id\x18\x03 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18$2\x13^[A-Za-z0-9._:/-]+$H\x00R\rclientOrderId\x12=\n" +
+	"\x0fclient_order_id\x18\x03 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18$2\x13^[A-Za-z0-9._:/-]+$H\x00R\rclientOrderId\x12@\n" +
 	"\n" +
-	"request_id\x18\x04 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x124\n" +
+	"request_id\x18\x04 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x124\n" +
 	"\x0fnew_price_ticks\x18\x05 \x01(\x03B\a\xbaH\x04\"\x02 \x00H\x02R\rnewPriceTicks\x88\x01\x01\x122\n" +
 	"\x0enew_qty_scaled\x18\x06 \x01(\x03B\a\xbaH\x04\"\x02 \x00H\x03R\fnewQtyScaled\x88\x01\x01\x12A\n" +
 	"\x11new_attached_risk\x18\a \x01(\v2\x15.orders.v1.RiskPolicyR\x0fnewAttachedRisk\x12?\n" +
@@ -7104,12 +7154,12 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x0fclient_order_id\x18\x05 \x01(\tR\rclientOrderId\x12\x12\n" +
 	"\x04code\x18\x06 \x01(\tR\x04code\x12,\n" +
 	"\x05error\x18\a \x01(\v2\x16.orders.v1.ErrorDetailR\x05error\x12?\n" +
-	"\faction_taken\x18\b \x01(\x0e2\x1c.orders.v1.ModifyActionTakenR\vactionTaken\"\xc9\x03\n" +
+	"\faction_taken\x18\b \x01(\x0e2\x1c.orders.v1.ModifyActionTakenR\vactionTaken\"\xcc\x03\n" +
 	"\x19BatchReplaceOrdersRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12$\n" +
-	"\tsymbol_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\x12=\n" +
+	"\tsymbol_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\x12@\n" +
 	"\n" +
-	"request_id\x18\x03 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12B\n" +
+	"request_id\x18\x03 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12B\n" +
 	"\x05items\x18\x04 \x03(\v2 .orders.v1.BatchReplaceOrderItemB\n" +
 	"\xbaH\a\x92\x01\x04\b\x01\x102R\x05items:\xc0\x01\xbaH\xbc\x01\x1a\xb9\x01\n" +
 	"#batch_replace_orders.unique_targets\x12.each item target must be unique within a batch\x1abthis.items.map(i, i.order_id > 0u ? \"o:\" + string(i.order_id) : \"c:\" + i.client_order_id).unique()B\x10\n" +
@@ -7138,11 +7188,11 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bACCEPTED\x10\x01\x12\f\n" +
-	"\bREJECTED\x10\x02\"\xd9\x01\n" +
+	"\bREJECTED\x10\x02\"\xdc\x01\n" +
 	"\x18BatchCancelOrdersRequest\x12.\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12=\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12@\n" +
 	"\n" +
-	"request_id\x18\x02 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12<\n" +
+	"request_id\x18\x02 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12<\n" +
 	"\x05items\x18\x03 \x03(\v2\x1a.orders.v1.BatchCancelItemB\n" +
 	"\xbaH\a\x92\x01\x04\b\x01\x102R\x05itemsB\x10\n" +
 	"\x0e_subaccount_id\"\xe6\x01\n" +
@@ -7180,7 +7230,7 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\fPegReference\x12\x1d\n" +
 	"\x19PEG_REFERENCE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bBEST_BID\x10\x01\x12\f\n" +
-	"\bBEST_ASK\x10\x02*\xb3F\n" +
+	"\bBEST_ASK\x10\x02*\xddG\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12\x1f\n" +
@@ -7407,8 +7457,13 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"!ERROR_CODE_INTEGRATOR_FEE_INVALID\x10\xc7\x02\x124\n" +
 	"/ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED\x10\xc8\x02\x12'\n" +
 	"\"ERROR_CODE_REQUEST_TIMESTAMP_AHEAD\x10\xca\x02\x12\x1f\n" +
-	"\x1aERROR_CODE_LEG_CHILD_LIMIT\x10\xcb\x02\x12-\n" +
-	"(ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY\x10\xc9\x02*k\n" +
+	"\x1aERROR_CODE_LEG_CHILD_LIMIT\x10\xcb\x02\x12 \n" +
+	"\x1bERROR_CODE_OCO_EXIT_WORKING\x10\xd1\x02\x12-\n" +
+	"(ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY\x10\xc9\x02\x12\x1f\n" +
+	"\x1aERROR_CODE_CELL_BACKLOGGED\x10\xcc\x02\x12 \n" +
+	"\x1bERROR_CODE_SHARD_BACKLOGGED\x10\xcd\x02\x12\x1e\n" +
+	"\x19ERROR_CODE_CELL_BOOK_FULL\x10\xd2\x02\x12#\n" +
+	"\x1eERROR_CODE_PAIR_NOT_IN_SERVICE\x10\xcf\x02*k\n" +
 	"\x12TriggerPriceSource\x12$\n" +
 	" TRIGGER_PRICE_SOURCE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -7438,19 +7493,19 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x1fBatchReplaceItemAdmissionStatus\x123\n" +
 	"/BATCH_REPLACE_ITEM_ADMISSION_STATUS_UNSPECIFIED\x10\x00\x120\n" +
 	",BATCH_REPLACE_ITEM_ADMISSION_STATUS_ADMITTED\x10\x01\x120\n" +
-	",BATCH_REPLACE_ITEM_ADMISSION_STATUS_REJECTED\x10\x022\xd7:\n" +
+	",BATCH_REPLACE_ITEM_ADMISSION_STATUS_REJECTED\x10\x022\xb5<\n" +
 	"\rOrdersService\x12\xbb\x04\n" +
 	"\fPreviewOrder\x12\x1e.orders.v1.PreviewOrderRequest\x1a\x1f.orders.v1.PreviewOrderResponse\"\xe9\x03\xbaG\xdf\x03\n" +
 	"\x0eOrders Service\x12\rPreview Order\x1a\xbd\x03Check current order eligibility and available balance without creating an order or reservation. Returns resolved sizing and price protection when available. A post-only limit is checked against a recent best opposite price, at the price a peg sets for a pegged order; the check is skipped when no recent price is available or a pegged order's price cannot be set from it, and the market can move, so CreateOrder may still return POST_ONLY_CROSS.\xa2\xb5\x18\x02\x01\x02\x12\xb0\x02\n" +
 	"\vCreateOrder\x12\x1d.orders.v1.CreateOrderRequest\x1a\x1e.orders.v1.CreateOrderResponse\"\xe1\x01\xbaG\xd7\x01\n" +
 	"\x0eOrders Service\x12\fCreate Order\x1a\xb6\x01Create a single order with side, type, quantity, and optional price fields. Supports optional client order IDs and attached risk instructions (take-profit, stop-loss, trailing stop).\xa2\xb5\x18\x02\x01\x02\x12\xe4\x01\n" +
 	"\vCancelOrder\x12\x1d.orders.v1.CancelOrderRequest\x1a\x1e.orders.v1.CancelOrderResponse\"\x95\x01\xbaG\x8b\x01\n" +
-	"\x0eOrders Service\x12\fCancel Order\x1akCancel a single open order by order ID or client order ID. Supports optional subaccount and symbol scoping.\xa2\xb5\x18\x02\x01\x02\x12\xaa\x10\n" +
-	"\x0fCancelAllOrders\x12!.orders.v1.CancelAllOrdersRequest\x1a\".orders.v1.CancelAllOrdersResponse\"\xcf\x0f\xbaG\xc5\x0f\n" +
-	"\x0eOrders Service\x12\x11Cancel All Orders\x1a\x9f\x0fCancel all matching open orders for an account. Supports an optional list of symbols and a side filter plus dry-run preview. Returns up to 200 canceled order IDs, oldest first, with the total count. Unless it is a dry run, it covers every matching order admitted before its requestId was first admitted, from any interface, including orders not yet open and replacement orders: an order whose create or replace response arrived before the first request with this requestId was sent is covered, while requests still in flight or with an unknown outcome have no defined order with it. A retry with the same requestId keeps the original scope and covers no order admitted since; use a fresh requestId for a new cancellation. Each covered order eventually ends; any still open when the cancellation applies is canceled. It cancels open orders, including those that triggers placed (TWAP slices, ladder levels and exit orders). By default it does not cancel triggers: standalone stop-loss, take-profit and trailing triggers and TWAPs keep running and can place new orders; a ladder stops once its levels are canceled. An attached stop-loss, take-profit or trailing leg whose exit order is canceled ends, and so do the parent's other legs when oco is set, so the position loses that protection. Other attached legs keep protecting the parent's filled quantity; those of a parent canceled before any fill end with it. A leg whose exit of a partially filled parent's quantity would be below the pair's minimum order value could never be placed, so it ends failed with reason MIN_NOTIONAL when the parent is canceled, while the parent's other legs whose exits meet the minimums keep protecting that quantity. Set include_triggers to also stop every matching trigger, attached legs included, in the same request; matched_triggers counts them. Every request counts 10 against the cancel rate limit, however many orders it cancels, a dry run and a retry included.\xa2\xb5\x18\x02\x01\x02\x12\x96\n" +
+	"\x0eOrders Service\x12\fCancel Order\x1akCancel a single open order by order ID or client order ID. Supports optional subaccount and symbol scoping.\xa2\xb5\x18\x02\x01\x02\x12\xec\x11\n" +
+	"\x0fCancelAllOrders\x12!.orders.v1.CancelAllOrdersRequest\x1a\".orders.v1.CancelAllOrdersResponse\"\x91\x11\xbaG\x87\x11\n" +
+	"\x0eOrders Service\x12\x11Cancel All Orders\x1a\xe1\x10Cancel all matching open orders for an account. Supports an optional list of symbols and a side filter plus dry-run preview. Returns up to 200 canceled order IDs, oldest first, with the total count. Unless it is a dry run, it covers every matching order admitted before its requestId was first admitted, from any interface, including orders not yet open and replacement orders: an order whose create or replace response arrived before the first request with this requestId was sent is covered, while requests still in flight or with an unknown outcome have no defined order with it. A retry with the same requestId keeps the original scope and covers no order admitted since; use a fresh requestId for a new cancellation. Each covered order eventually ends; any still open when the cancellation applies is canceled. The default sweep selects orders, including TWAP slices, ladder levels and exit orders. Armed standalone stops and running TWAPs and POVs can still place new orders. A ladder ends when its last level closes. Canceling a standalone OCO's working exit ends both legs. An attached stop-loss, take-profit or trailing leg whose exit order is canceled ends, and so do the parent's other legs when oco is set, so the position loses that protection. Other attached legs keep protecting the parent's filled quantity; those of a parent canceled before any fill end with it. A leg whose exit of a partially filled parent's quantity would be below the pair's minimum order value could never be placed, so it ends failed with reason MIN_NOTIONAL when the parent is canceled, while the parent's other legs whose exits meet the minimums keep protecting that quantity. Triggers that continue retain the funds they still need. Triggers that end release their unused reserved funds. Set include_triggers to also stop every matching trigger, attached legs included, in the same request; matched_triggers counts them. Use Cancel All Triggers to target triggers and the orders they still manage while leaving unrelated orders open. Every request counts 10 against the cancel rate limit, however many orders it cancels, a dry run and a retry included.\xa2\xb5\x18\x02\x01\x02\x12\xb2\n" +
 	"\n" +
-	"\x0eCancelAllAfter\x12 .orders.v1.CancelAllAfterRequest\x1a!.orders.v1.CancelAllAfterResponse\"\xbe\t\xbaG\xb4\t\n" +
-	"\x0eOrders Service\x12\"Cancel All After (Dead-Man Switch)\x1a\xfd\bSet or disable a dead-man switch timeout for automatic cancel-all. Supports optional symbol and side scope with idempotent heartbeat refresh. On expiry it cancels open orders in scope, including those that triggers placed (TWAP slices, ladder levels and exit orders). By default it does not cancel triggers: standalone stop-loss, take-profit and trailing triggers and TWAPs keep running and can place new orders; a ladder stops once its levels are canceled. An attached stop-loss, take-profit or trailing leg whose exit order is canceled ends, and so do the parent's other legs when oco is set, so the position loses that protection. Other attached legs keep protecting the parent's filled quantity; those of a parent canceled before any fill end with it. A leg whose exit of a partially filled parent's quantity would be below the pair's minimum order value could never be placed, so it ends failed with reason MIN_NOTIONAL when the parent is canceled, while the parent's other legs whose exits meet the minimums keep protecting that quantity. Set include_triggers to also stop every matching trigger, attached legs included, when the switch fires.\xa2\xb5\x18\x02\x01\x02\x12\xe3\x05\n" +
+	"\x0eCancelAllAfter\x12 .orders.v1.CancelAllAfterRequest\x1a!.orders.v1.CancelAllAfterResponse\"\xda\t\xbaG\xd0\t\n" +
+	"\x0eOrders Service\x12\"Cancel All After (Dead-Man Switch)\x1a\x99\tSet or disable a dead-man switch timeout for automatic cancel-all. Supports optional symbol and side scope with idempotent heartbeat refresh. On expiry it cancels open orders in scope, including those that triggers placed (TWAP slices, ladder levels and exit orders). Armed standalone stops and running TWAPs and POVs can still place new orders unless the switch also targets triggers. A ladder ends when its last level closes. Canceling a standalone OCO's working exit ends both legs. An attached stop-loss, take-profit or trailing leg whose exit order is canceled ends, and so do the parent's other legs when oco is set, so the position loses that protection. Other attached legs keep protecting the parent's filled quantity; those of a parent canceled before any fill end with it. A leg whose exit of a partially filled parent's quantity would be below the pair's minimum order value could never be placed, so it ends failed with reason MIN_NOTIONAL when the parent is canceled, while the parent's other legs whose exits meet the minimums keep protecting that quantity. Set include_triggers to also stop every matching trigger, attached legs included, when the switch fires.\xa2\xb5\x18\x02\x01\x02\x12\xe3\x05\n" +
 	"\x11BatchCreateOrders\x12#.orders.v1.BatchCreateOrdersRequest\x1a$.orders.v1.BatchCreateOrdersResponse\"\x82\x05\xbaG\xf8\x04\n" +
 	"\x0eOrders Service\x12\x13Batch Create Orders\x1a\xd0\x04Create up to 20 orders in a single request with per-item results. Supports mixed symbols and attached risk payloads. A request can be refused as a whole before admission, admitting nothing: for example an invalid request ID or number of items, an item whose fields cannot be decoded over REST (a malformed decimal, or more than one execution or sizing field), or a failed authentication, permission or receive-window check. Once a request reaches admission, each item is admitted or rejected on its own, never all-or-nothing: a rejected item does not stop the other items from being admitted.\xa2\xb5\x18\x02\x01\x02\x12\x98\x02\n" +
 	"\vModifyOrder\x12\x1d.orders.v1.ModifyOrderRequest\x1a\x1e.orders.v1.ModifyOrderResponse\"\xc9\x01\xbaG\xbf\x01\n" +

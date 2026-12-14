@@ -246,6 +246,9 @@ const (
 	IdKind_ID_KIND_LENDING_LOSS IdKind = 47
 	// Lending fund holding lot identifier.
 	IdKind_ID_KIND_FUND_LOT IdKind = 48
+	// Lending request identifier: one admission of a supply or a withdrawal.
+	// Unique within its account only: always read with that account.
+	IdKind_ID_KIND_LENDING_REQUEST IdKind = 49
 )
 
 // Enum value maps for IdKind.
@@ -300,6 +303,7 @@ var (
 		46: "ID_KIND_LIQUIDATION_RECEIPT",
 		47: "ID_KIND_LENDING_LOSS",
 		48: "ID_KIND_FUND_LOT",
+		49: "ID_KIND_LENDING_REQUEST",
 	}
 	IdKind_value = map[string]int32{
 		"ID_KIND_UNSPECIFIED":         0,
@@ -351,6 +355,7 @@ var (
 		"ID_KIND_LIQUIDATION_RECEIPT": 46,
 		"ID_KIND_LENDING_LOSS":        47,
 		"ID_KIND_FUND_LOT":            48,
+		"ID_KIND_LENDING_REQUEST":     49,
 	}
 )
 
@@ -535,7 +540,7 @@ const file_polyester_api_options_proto_rawDesc = "" +
 	"\rSESSION_TOKEN\x10\x01\x12\v\n" +
 	"\aAPI_KEY\x10\x02\x12\x12\n" +
 	"\x0eBROKER_API_KEY\x10\x03\x12\x11\n" +
-	"\rADMIN_API_KEY\x10\x04*\xf1\f\n" +
+	"\rADMIN_API_KEY\x10\x04*\x97\r\n" +
 	"\x06IdKind\x12\x17\n" +
 	"\x13ID_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x0fID_KIND_ACCOUNT\x10\x01\x1a\a\x8a\xb5\x18\x03acc\x12\x1a\n" +
@@ -586,7 +591,8 @@ const file_polyester_api_options_proto_rawDesc = "" +
 	"\x1aID_KIND_AUTO_WITHDRAW_RULE\x10-\x1a\b\x8a\xb5\x18\x04awrl\x12(\n" +
 	"\x1bID_KIND_LIQUIDATION_RECEIPT\x10.\x1a\a\x8a\xb5\x18\x03liq\x12!\n" +
 	"\x14ID_KIND_LENDING_LOSS\x10/\x1a\a\x8a\xb5\x18\x03lls\x12\x1d\n" +
-	"\x10ID_KIND_FUND_LOT\x100\x1a\a\x8a\xb5\x18\x03lot:8\n" +
+	"\x10ID_KIND_FUND_LOT\x100\x1a\a\x8a\xb5\x18\x03lot\x12$\n" +
+	"\x17ID_KIND_LENDING_REQUEST\x101\x1a\a\x8a\xb5\x18\x03lrq:8\n" +
 	"\x06public\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\bR\x06public:8\n" +
 	"\x06hidden\x12\x1e.google.protobuf.MethodOptions\x18҆\x03 \x01(\bR\x06hidden:h\n" +
 	"\x0fmfa_requirement\x12\x1e.google.protobuf.MethodOptions\x18ӆ\x03 \x01(\x0e2\x1d.polyester.api.MFARequirementR\x0emfaRequirement:|\n" +

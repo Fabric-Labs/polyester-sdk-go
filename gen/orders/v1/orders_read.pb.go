@@ -11,6 +11,7 @@ import (
 	v11 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
+	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -166,9 +167,10 @@ const (
 	CancelReason_CANCEL_REASON_STRATEGY_CANCEL CancelReason = 15
 	// The exchange canceled the order for a reason it does not name.
 	CancelReason_CANCEL_REASON_SYSTEM CancelReason = 16
-	// The market was halted: the exchange canceled every open order of the
-	// market. Fills before the cancel stand. The market refuses new orders until
-	// it trades again.
+	// The exchange stopped the market to protect its integrity and canceled its
+	// open orders. Fills before cancellation stand. The market refuses new
+	// orders until it trades again. A change to the halted pair status alone
+	// does not cancel orders with this reason.
 	CancelReason_CANCEL_REASON_MARKET_HALTED CancelReason = 17
 	// The order's attached take-profit, stop-loss or trailing stop fired while
 	// the order still rested: the exchange canceled the order's unfilled
@@ -719,7 +721,8 @@ type AttachedRiskLegState struct {
 	Status AttachedRiskLegState_Status `protobuf:"varint,1,opt,name=status,proto3,enum=orders.v1.AttachedRiskLegState_Status" json:"status,omitempty"`
 	// Time the leg was armed, in nanoseconds since epoch (UTC). Zero if not armed.
 	ArmedTsNs uint64 `protobuf:"varint,2,opt,name=armed_ts_ns,json=armedTsNs,proto3" json:"armed_ts_ns,omitempty"`
-	// Time the leg reached a terminal state, in nanoseconds since epoch (UTC). Zero if not terminal.
+	// Time the leg reached a terminal state, in nanoseconds since epoch (UTC).
+	// Set only when `status` is `COMPLETED` or `CANCELED` or `FAILED`.
 	TerminalTsNs uint64 `protobuf:"varint,3,opt,name=terminal_ts_ns,json=terminalTsNs,proto3" json:"terminal_ts_ns,omitempty"`
 	// Trigger identifier for this attached-risk leg.
 	TriggerId *uint64 `protobuf:"fixed64,4,opt,name=trigger_id,json=triggerId,proto3,oneof" json:"trigger_id,omitempty"`
@@ -1234,15 +1237,19 @@ type Order struct {
 	OrigQtyScaled int64 `protobuf:"varint,12,opt,name=orig_qty_scaled,json=origQtyScaled,proto3" json:"orig_qty_scaled,omitempty"`
 	// Cumulative filled quantity across the lineage through this generation,
 	// scaled by the pair's base_quantity_scale from GetSpotConfig for symbol_id.
+	// Example: Zero when `status` is `PENDING` or `REJECTED`.
+	// Equal to `orig_qty_scaled` when `status` is `FILLED`.
 	CumQtyScaled int64 `protobuf:"varint,13,opt,name=cum_qty_scaled,json=cumQtyScaled,proto3" json:"cum_qty_scaled,omitempty"`
 	// Cumulative filled base quantity inherited from predecessors when this
 	// replacement was accepted, scaled by the pair's base_quantity_scale from
 	// GetSpotConfig for symbol_id. Zero for the original order and immutable
 	// within a generation. cum_qty_scaled minus this value is the quantity
 	// executed by this generation, not the quantity new to a client session.
+	// Zero when `cum_qty_scaled` is zero.
 	InheritedCumQtyScaled int64 `protobuf:"varint,33,opt,name=inherited_cum_qty_scaled,json=inheritedCumQtyScaled,proto3" json:"inherited_cum_qty_scaled,omitempty"`
 	// Remaining working quantity scaled by the pair's base_quantity_scale from
-	// GetSpotConfig for symbol_id. Zero for terminal orders.
+	// GetSpotConfig for symbol_id.
+	// Zero when `status` is `FILLED` or `CANCELED` or `REJECTED`.
 	LeavesQtyScaled int64 `protobuf:"varint,20,opt,name=leaves_qty_scaled,json=leavesQtyScaled,proto3" json:"leaves_qty_scaled,omitempty"`
 	// Iceberg display quantity the order was placed with, scaled by the pair's
 	// base_quantity_scale from GetSpotConfig for symbol_id: the most of the
@@ -1266,11 +1273,12 @@ type Order struct {
 	// Average execution price across the lineage through this generation,
 	// in quote units scaled by 1e9, rounded down. Zero if no fills.
 	// avg_price_e18 carries the exact average.
+	// Zero when `cum_qty_scaled` is zero.
 	AvgPriceTicks int64 `protobuf:"varint,14,opt,name=avg_price_ticks,json=avgPriceTicks,proto3" json:"avg_price_ticks,omitempty"`
 	// Average execution price across the lineage through this generation, in
 	// quote units scaled by 1e18: the exact executed quote amount divided by
-	// cum_qty_scaled, rounded half to even at the 18th decimal. Unset if no
-	// fills.
+	// cum_qty_scaled, rounded half to even at the 18th decimal.
+	// Omitted when `cum_qty_scaled` is zero.
 	AvgPriceE18 *v1.U128 `protobuf:"bytes,36,opt,name=avg_price_e18,json=avgPriceE18,proto3" json:"avg_price_e18,omitempty"`
 	// Exact quote amount of the fills across the lineage through this
 	// generation, before fees: the sum over the fills of their quantity,
@@ -1295,6 +1303,7 @@ type Order struct {
 	// is this amount less fee_total's amount_e18, or plus it when fee_total's
 	// is_rebate is true. What it did not receive is
 	// submitted_quote_proceeds_scaled less this amount.
+	// Omitted when `cum_qty_scaled` is zero.
 	CumNotional *v1.U128 `protobuf:"bytes,37,opt,name=cum_notional,json=cumNotional,proto3" json:"cum_notional,omitempty"`
 	// Total fee of the fills across the lineage through this generation, net
 	// of rebates, in the order's fee asset. A fill's fee is recorded once the
@@ -1312,6 +1321,7 @@ type Order struct {
 	// with a filled quantity above zero, read the order by its ID, and read it
 	// again, a few hundred milliseconds apart, until the fee total's quantity
 	// equals the order's filled quantity.
+	// Omitted when `cum_qty_scaled` is zero.
 	FeeTotal *OrderFeeTotal `protobuf:"bytes,38,opt,name=fee_total,json=feeTotal,proto3" json:"fee_total,omitempty"`
 	// Price in quote units scaled by 1e9. For a LIMIT order, its limit price.
 	// For a MARKET order, whatever placed it, its protection price: the worst
@@ -1331,14 +1341,15 @@ type Order struct {
 	PriceTicks int64 `protobuf:"varint,15,opt,name=price_ticks,json=priceTicks,proto3" json:"price_ticks,omitempty"`
 	// Creation timestamp in nanoseconds since epoch (UTC).
 	CreatedTsNs uint64 `protobuf:"varint,16,opt,name=created_ts_ns,json=createdTsNs,proto3" json:"created_ts_ns,omitempty"`
-	// Terminal timestamp in nanoseconds since epoch (UTC). Zero for open orders.
+	// Terminal timestamp in nanoseconds since epoch (UTC).
+	// Zero when `status` is `PENDING` or `PENDING_CANCEL` or `WORKING`.
 	TerminalTsNs uint64 `protobuf:"varint,17,opt,name=terminal_ts_ns,json=terminalTsNs,proto3" json:"terminal_ts_ns,omitempty"`
 	// For a REJECTED order, why it was refused: the same error code the Orders
-	// API returns for the same refusal. Not set for every other status; JSON and
-	// REST responses then omit it.
+	// API returns for the same refusal.
+	// Set only when `status` is `REJECTED`.
 	RejectReason ErrorCode `protobuf:"varint,34,opt,name=reject_reason,json=rejectReason,proto3,enum=orders.v1.ErrorCode" json:"reject_reason,omitempty"`
-	// For a CANCELED order, why it ended. Not set for every other status; JSON
-	// and REST responses then omit it.
+	// Why the order ended.
+	// Set only when `status` is `CANCELED`.
 	CancelReason CancelReason `protobuf:"varint,35,opt,name=cancel_reason,json=cancelReason,proto3,enum=orders.v1.CancelReason" json:"cancel_reason,omitempty"`
 	// Attached risk controls + runtime state on the parent order.
 	// Empty when no attached risk exists. Order reads include it only when the
@@ -3410,7 +3421,7 @@ var File_orders_v1_orders_read_proto protoreflect.FileDescriptor
 
 const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\n" +
-	"\x1borders/v1/orders_read.proto\x12\torders.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17ledger/v1/catalog.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xe1\x02\n" +
+	"\x1borders/v1/orders_read.proto\x12\torders.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17ledger/v1/catalog.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xe1\x02\n" +
 	"\vOrderOrigin\x12;\n" +
 	"\x05scope\x18\x01 \x01(\x0e2\x1b.orders.v1.OrderOriginScopeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05scope\x12H\n" +
 	"\ftrigger_type\x18\x02 \x01(\x0e2\x1b.orders.v1.OrderTriggerTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\vtriggerType\x12(\n" +
@@ -3666,11 +3677,11 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\x1cGetBatchReplaceStatusRequest\x12<\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12<\n" +
 	"\x10batch_request_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x05R\x0ebatchRequestIdB\x10\n" +
-	"\x0e_subaccount_id\"\xac\x01\n" +
+	"\x0e_subaccount_id\"\xaf\x01\n" +
 	"\x1bGetModifyOrderResultRequest\x12<\n" +
-	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12=\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12@\n" +
 	"\n" +
-	"request_id\x18\x02 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestIdB\x10\n" +
+	"request_id\x18\x02 \x01(\tB!\xe0A\x02\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestIdB\x10\n" +
 	"\x0e_subaccount_id\"\xae\x01\n" +
 	"\x1cGetModifyOrderResultResponse\x12\x1d\n" +
 	"\n" +

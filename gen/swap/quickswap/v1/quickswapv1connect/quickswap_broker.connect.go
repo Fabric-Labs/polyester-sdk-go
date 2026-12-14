@@ -99,6 +99,9 @@ const (
 	// QuickSwapBrokerServiceGetBrokerStatsProcedure is the fully-qualified name of the
 	// QuickSwapBrokerService's GetBrokerStats RPC.
 	QuickSwapBrokerServiceGetBrokerStatsProcedure = "/swap.quickswap.v1.QuickSwapBrokerService/GetBrokerStats"
+	// QuickSwapBrokerServiceListPayoutChecksProcedure is the fully-qualified name of the
+	// QuickSwapBrokerService's ListPayoutChecks RPC.
+	QuickSwapBrokerServiceListPayoutChecksProcedure = "/swap.quickswap.v1.QuickSwapBrokerService/ListPayoutChecks"
 	// QuickSwapBrokerServiceListPayoutsProcedure is the fully-qualified name of the
 	// QuickSwapBrokerService's ListPayouts RPC.
 	QuickSwapBrokerServiceListPayoutsProcedure = "/swap.quickswap.v1.QuickSwapBrokerService/ListPayouts"
@@ -182,7 +185,7 @@ type QuickSwapBrokerServiceClient interface {
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND, or MEMBER_NOT_FOUND when the account does
 	//     not exist.
-	//   - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	//   - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	//   - ALREADY_EXISTS: ALREADY_MEMBER.
 	InviteMember(context.Context, *connect.Request[v1.InviteMemberRequest]) (*connect.Response[v1.InviteMemberResponse], error)
 	// SetMemberRole changes a member's role to any role but OWNER. The Owner's
@@ -192,7 +195,7 @@ type QuickSwapBrokerServiceClient interface {
 	//
 	// Errors:
 	// - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	// - FAILED_PRECONDITION: OWNER_IMMUTABLE.
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
 	// RemoveMember removes a member, ending their access immediately, or
@@ -202,7 +205,7 @@ type QuickSwapBrokerServiceClient interface {
 	//
 	// Errors:
 	// - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	// - FAILED_PRECONDITION: OWNER_IMMUTABLE.
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
 	// TransferOwnership makes another member the Owner of the broker.
@@ -213,7 +216,7 @@ type QuickSwapBrokerServiceClient interface {
 	//
 	// Errors:
 	// - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	TransferOwnership(context.Context, *connect.Request[v1.TransferOwnershipRequest]) (*connect.Response[v1.TransferOwnershipResponse], error)
 	// ListKeys lists the broker's API keys, without secrets, a page at a time.
 	//
@@ -226,7 +229,7 @@ type QuickSwapBrokerServiceClient interface {
 	//
 	// Errors:
 	// - NOT_FOUND: BROKER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	// - FAILED_PRECONDITION: KEY_LIMIT.
 	CreateKey(context.Context, *connect.Request[v1.CreateKeyRequest]) (*connect.Response[v1.CreateKeyResponse], error)
 	// RotateKey replaces a working key by a new one. The old key keeps working
@@ -236,7 +239,7 @@ type QuickSwapBrokerServiceClient interface {
 	//
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND.
-	//   - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	//   - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	//   - FAILED_PRECONDITION: KEY_LIMIT, when the broker would have more than
 	//     two working keys during the overlap.
 	RotateKey(context.Context, *connect.Request[v1.RotateKeyRequest]) (*connect.Response[v1.RotateKeyResponse], error)
@@ -246,7 +249,7 @@ type QuickSwapBrokerServiceClient interface {
 	//
 	// Errors:
 	// - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	// - FAILED_PRECONDITION: LAST_KEY.
 	RevokeKey(context.Context, *connect.Request[v1.RevokeKeyRequest]) (*connect.Response[v1.RevokeKeyResponse], error)
 	// CreateAffiliateVault creates, or returns, the affiliate vault with label.
@@ -308,8 +311,9 @@ type QuickSwapBrokerServiceClient interface {
 	// GetBrokerStats reads the broker's QuickSwap activity in a window, in
 	// columns per UTC hour, day or month.
 	//
-	// QuickSwaps created by status, deposits credited, payouts delivered and
-	// fees charged, as exact amounts per asset and USD values, for the broker
+	// QuickSwaps created by status, funded counts, deposits credited, payouts
+	// delivered and fees charged, with exact amounts per asset, USD values and
+	// USD valuation coverage, for the broker
 	// as a whole and, with a breakdown, for every route, vault, source asset
 	// or destination asset with activity in the window. Per-bucket columns go
 	// to the totals, the 10 groups with the most deposited USD, an optional
@@ -322,6 +326,9 @@ type QuickSwapBrokerServiceClient interface {
 	//   - NOT_FOUND: BROKER_NOT_FOUND.
 	//   - UNAVAILABLE: the statistics are temporarily unavailable; retry.
 	GetBrokerStats(context.Context, *connect.Request[v1.GetBrokerStatsRequest]) (*connect.Response[v1.GetBrokerStatsResponse], error)
+	// ListPayoutChecks lists scheduled payout decisions for one vault, newest first.
+	// Read every rule or filter by rule, asset, outcome and UTC slot window.
+	ListPayoutChecks(context.Context, *connect.Request[v1.ListPayoutChecksRequest]) (*connect.Response[v1.ListPayoutChecksResponse], error)
 	// ListPayouts lists the payout runs of the broker's vaults.
 	//
 	// Newest first, filtered by vault, status and scheduled slot, each run
@@ -424,7 +431,7 @@ type QuickSwapBrokerServiceClient interface {
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND or VAULT_NOT_FOUND;
 	//     ALLOWLIST_DESTINATION_NOT_LISTED for a removal.
-	//   - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	//   - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	//   - INVALID_ARGUMENT: ALLOWLIST_DESTINATION_INVALID, or a label on a
 	//     removal or with leading or trailing whitespace.
 	//   - ALREADY_EXISTS: ALLOWLIST_DESTINATION_EXISTS.
@@ -578,6 +585,12 @@ func NewQuickSwapBrokerServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(quickSwapBrokerServiceMethods.ByName("GetBrokerStats")),
 			connect.WithClientOptions(opts...),
 		),
+		listPayoutChecks: connect.NewClient[v1.ListPayoutChecksRequest, v1.ListPayoutChecksResponse](
+			httpClient,
+			baseURL+QuickSwapBrokerServiceListPayoutChecksProcedure,
+			connect.WithSchema(quickSwapBrokerServiceMethods.ByName("ListPayoutChecks")),
+			connect.WithClientOptions(opts...),
+		),
 		listPayouts: connect.NewClient[v1.ListPayoutsRequest, v1.ListPayoutsResponse](
 			httpClient,
 			baseURL+QuickSwapBrokerServiceListPayoutsProcedure,
@@ -653,6 +666,7 @@ type quickSwapBrokerServiceClient struct {
 	getQuickSwap                *connect.Client[v1.QuickSwapBrokerServiceGetQuickSwapRequest, v1.QuickSwapBrokerServiceGetQuickSwapResponse]
 	getFeeTotals                *connect.Client[v1.GetFeeTotalsRequest, v1.GetFeeTotalsResponse]
 	getBrokerStats              *connect.Client[v1.GetBrokerStatsRequest, v1.GetBrokerStatsResponse]
+	listPayoutChecks            *connect.Client[v1.ListPayoutChecksRequest, v1.ListPayoutChecksResponse]
 	listPayouts                 *connect.Client[v1.ListPayoutsRequest, v1.ListPayoutsResponse]
 	getPayout                   *connect.Client[v1.GetPayoutRequest, v1.GetPayoutResponse]
 	listUpcomingPayouts         *connect.Client[v1.ListUpcomingPayoutsRequest, v1.ListUpcomingPayoutsResponse]
@@ -773,6 +787,11 @@ func (c *quickSwapBrokerServiceClient) GetBrokerStats(ctx context.Context, req *
 	return c.getBrokerStats.CallUnary(ctx, req)
 }
 
+// ListPayoutChecks calls swap.quickswap.v1.QuickSwapBrokerService.ListPayoutChecks.
+func (c *quickSwapBrokerServiceClient) ListPayoutChecks(ctx context.Context, req *connect.Request[v1.ListPayoutChecksRequest]) (*connect.Response[v1.ListPayoutChecksResponse], error) {
+	return c.listPayoutChecks.CallUnary(ctx, req)
+}
+
 // ListPayouts calls swap.quickswap.v1.QuickSwapBrokerService.ListPayouts.
 func (c *quickSwapBrokerServiceClient) ListPayouts(ctx context.Context, req *connect.Request[v1.ListPayoutsRequest]) (*connect.Response[v1.ListPayoutsResponse], error) {
 	return c.listPayouts.CallUnary(ctx, req)
@@ -872,7 +891,7 @@ type QuickSwapBrokerServiceHandler interface {
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND, or MEMBER_NOT_FOUND when the account does
 	//     not exist.
-	//   - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	//   - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	//   - ALREADY_EXISTS: ALREADY_MEMBER.
 	InviteMember(context.Context, *connect.Request[v1.InviteMemberRequest]) (*connect.Response[v1.InviteMemberResponse], error)
 	// SetMemberRole changes a member's role to any role but OWNER. The Owner's
@@ -882,7 +901,7 @@ type QuickSwapBrokerServiceHandler interface {
 	//
 	// Errors:
 	// - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	// - FAILED_PRECONDITION: OWNER_IMMUTABLE.
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
 	// RemoveMember removes a member, ending their access immediately, or
@@ -892,7 +911,7 @@ type QuickSwapBrokerServiceHandler interface {
 	//
 	// Errors:
 	// - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	// - FAILED_PRECONDITION: OWNER_IMMUTABLE.
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
 	// TransferOwnership makes another member the Owner of the broker.
@@ -903,7 +922,7 @@ type QuickSwapBrokerServiceHandler interface {
 	//
 	// Errors:
 	// - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	TransferOwnership(context.Context, *connect.Request[v1.TransferOwnershipRequest]) (*connect.Response[v1.TransferOwnershipResponse], error)
 	// ListKeys lists the broker's API keys, without secrets, a page at a time.
 	//
@@ -916,7 +935,7 @@ type QuickSwapBrokerServiceHandler interface {
 	//
 	// Errors:
 	// - NOT_FOUND: BROKER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	// - FAILED_PRECONDITION: KEY_LIMIT.
 	CreateKey(context.Context, *connect.Request[v1.CreateKeyRequest]) (*connect.Response[v1.CreateKeyResponse], error)
 	// RotateKey replaces a working key by a new one. The old key keeps working
@@ -926,7 +945,7 @@ type QuickSwapBrokerServiceHandler interface {
 	//
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND.
-	//   - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	//   - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	//   - FAILED_PRECONDITION: KEY_LIMIT, when the broker would have more than
 	//     two working keys during the overlap.
 	RotateKey(context.Context, *connect.Request[v1.RotateKeyRequest]) (*connect.Response[v1.RotateKeyResponse], error)
@@ -936,7 +955,7 @@ type QuickSwapBrokerServiceHandler interface {
 	//
 	// Errors:
 	// - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	// - FAILED_PRECONDITION: LAST_KEY.
 	RevokeKey(context.Context, *connect.Request[v1.RevokeKeyRequest]) (*connect.Response[v1.RevokeKeyResponse], error)
 	// CreateAffiliateVault creates, or returns, the affiliate vault with label.
@@ -998,8 +1017,9 @@ type QuickSwapBrokerServiceHandler interface {
 	// GetBrokerStats reads the broker's QuickSwap activity in a window, in
 	// columns per UTC hour, day or month.
 	//
-	// QuickSwaps created by status, deposits credited, payouts delivered and
-	// fees charged, as exact amounts per asset and USD values, for the broker
+	// QuickSwaps created by status, funded counts, deposits credited, payouts
+	// delivered and fees charged, with exact amounts per asset, USD values and
+	// USD valuation coverage, for the broker
 	// as a whole and, with a breakdown, for every route, vault, source asset
 	// or destination asset with activity in the window. Per-bucket columns go
 	// to the totals, the 10 groups with the most deposited USD, an optional
@@ -1012,6 +1032,9 @@ type QuickSwapBrokerServiceHandler interface {
 	//   - NOT_FOUND: BROKER_NOT_FOUND.
 	//   - UNAVAILABLE: the statistics are temporarily unavailable; retry.
 	GetBrokerStats(context.Context, *connect.Request[v1.GetBrokerStatsRequest]) (*connect.Response[v1.GetBrokerStatsResponse], error)
+	// ListPayoutChecks lists scheduled payout decisions for one vault, newest first.
+	// Read every rule or filter by rule, asset, outcome and UTC slot window.
+	ListPayoutChecks(context.Context, *connect.Request[v1.ListPayoutChecksRequest]) (*connect.Response[v1.ListPayoutChecksResponse], error)
 	// ListPayouts lists the payout runs of the broker's vaults.
 	//
 	// Newest first, filtered by vault, status and scheduled slot, each run
@@ -1114,7 +1137,7 @@ type QuickSwapBrokerServiceHandler interface {
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND or VAULT_NOT_FOUND;
 	//     ALLOWLIST_DESTINATION_NOT_LISTED for a removal.
-	//   - PERMISSION_DENIED: ACTION_DENIED or STEP_UP_REQUIRED.
+	//   - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	//   - INVALID_ARGUMENT: ALLOWLIST_DESTINATION_INVALID, or a label on a
 	//     removal or with leading or trailing whitespace.
 	//   - ALREADY_EXISTS: ALLOWLIST_DESTINATION_EXISTS.
@@ -1264,6 +1287,12 @@ func NewQuickSwapBrokerServiceHandler(svc QuickSwapBrokerServiceHandler, opts ..
 		connect.WithSchema(quickSwapBrokerServiceMethods.ByName("GetBrokerStats")),
 		connect.WithHandlerOptions(opts...),
 	)
+	quickSwapBrokerServiceListPayoutChecksHandler := connect.NewUnaryHandler(
+		QuickSwapBrokerServiceListPayoutChecksProcedure,
+		svc.ListPayoutChecks,
+		connect.WithSchema(quickSwapBrokerServiceMethods.ByName("ListPayoutChecks")),
+		connect.WithHandlerOptions(opts...),
+	)
 	quickSwapBrokerServiceListPayoutsHandler := connect.NewUnaryHandler(
 		QuickSwapBrokerServiceListPayoutsProcedure,
 		svc.ListPayouts,
@@ -1358,6 +1387,8 @@ func NewQuickSwapBrokerServiceHandler(svc QuickSwapBrokerServiceHandler, opts ..
 			quickSwapBrokerServiceGetFeeTotalsHandler.ServeHTTP(w, r)
 		case QuickSwapBrokerServiceGetBrokerStatsProcedure:
 			quickSwapBrokerServiceGetBrokerStatsHandler.ServeHTTP(w, r)
+		case QuickSwapBrokerServiceListPayoutChecksProcedure:
+			quickSwapBrokerServiceListPayoutChecksHandler.ServeHTTP(w, r)
 		case QuickSwapBrokerServiceListPayoutsProcedure:
 			quickSwapBrokerServiceListPayoutsHandler.ServeHTTP(w, r)
 		case QuickSwapBrokerServiceGetPayoutProcedure:
@@ -1469,6 +1500,10 @@ func (UnimplementedQuickSwapBrokerServiceHandler) GetFeeTotals(context.Context, 
 
 func (UnimplementedQuickSwapBrokerServiceHandler) GetBrokerStats(context.Context, *connect.Request[v1.GetBrokerStatsRequest]) (*connect.Response[v1.GetBrokerStatsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("swap.quickswap.v1.QuickSwapBrokerService.GetBrokerStats is not implemented"))
+}
+
+func (UnimplementedQuickSwapBrokerServiceHandler) ListPayoutChecks(context.Context, *connect.Request[v1.ListPayoutChecksRequest]) (*connect.Response[v1.ListPayoutChecksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("swap.quickswap.v1.QuickSwapBrokerService.ListPayoutChecks is not implemented"))
 }
 
 func (UnimplementedQuickSwapBrokerServiceHandler) ListPayouts(context.Context, *connect.Request[v1.ListPayoutsRequest]) (*connect.Response[v1.ListPayoutsResponse], error) {

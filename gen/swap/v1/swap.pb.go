@@ -421,6 +421,12 @@ const (
 	// nothing: no Swap was created, reserved or canceled. Unlike
 	// SERVICE_UNAVAILABLE, it is not an outage that retrying resolves.
 	ErrorCode_INTERNAL_ERROR ErrorCode = 20
+	// CreateSwap's idempotency_key starts with "aw:", a prefix reserved for
+	// auto-withdraw's conversions, in a request that is otherwise valid: a
+	// request that also breaks a field rule is refused with its field
+	// violations instead. Nothing is read or created: use a key with another
+	// prefix.
+	ErrorCode_IDEMPOTENCY_KEY_RESERVED ErrorCode = 21
 )
 
 // Enum value maps for ErrorCode.
@@ -447,6 +453,7 @@ var (
 		18: "API_KEY_SPOT_TRADING_NOT_PERMITTED",
 		19: "MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM",
 		20: "INTERNAL_ERROR",
+		21: "IDEMPOTENCY_KEY_RESERVED",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":                     0,
@@ -470,6 +477,7 @@ var (
 		"API_KEY_SPOT_TRADING_NOT_PERMITTED":    18,
 		"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM":    19,
 		"INTERNAL_ERROR":                        20,
+		"IDEMPOTENCY_KEY_RESERVED":              21,
 	}
 )
 
@@ -2114,7 +2122,8 @@ type CreateSwapRequest struct {
 	// Client-chosen key, unique per caller, that makes creation idempotent: the
 	// same key and request return the same Swap; another request with the same
 	// key is IDEMPOTENCY_CONFLICT. Keys starting "aw:" are reserved for
-	// auto-withdraw's conversions and refused (INVALID_ARGUMENT).
+	// auto-withdraw's conversions: an otherwise valid request with one is
+	// refused with IDEMPOTENCY_KEY_RESERVED (INVALID_ARGUMENT).
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Terms to execute.
 	Terms *SwapTerms `protobuf:"bytes,2,opt,name=terms,proto3" json:"terms,omitempty"`
@@ -3096,7 +3105,7 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\aREFUSED\x10\x03\x12\x0e\n" +
 	"\n" +
 	"NOT_PLACED\x10\x04\x12\x0f\n" +
-	"\vUNCONFIRMED\x10\x05*\xb6\x04\n" +
+	"\vUNCONFIRMED\x10\x05*\xd4\x04\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ROUTE_UNSUPPORTED\x10\x01\x12\x17\n" +
@@ -3119,24 +3128,25 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\x10\x11\x12&\n" +
 	"\"API_KEY_SPOT_TRADING_NOT_PERMITTED\x10\x12\x12&\n" +
 	"\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\x10\x13\x12\x12\n" +
-	"\x0eINTERNAL_ERROR\x10\x142\xdf\b\n" +
-	"\vSwapService\x12\xaa\x01\n" +
-	"\tQuoteSwap\x12\x19.swap.v1.QuoteSwapRequest\x1a\x1a.swap.v1.QuoteSwapResponse\"f\xbaG]\n" +
+	"\x0eINTERNAL_ERROR\x10\x14\x12\x1c\n" +
+	"\x18IDEMPOTENCY_KEY_RESERVED\x10\x152\xd0\x12\n" +
+	"\vSwapService\x12\xf6\x03\n" +
+	"\tQuoteSwap\x12\x19.swap.v1.QuoteSwapRequest\x1a\x1a.swap.v1.QuoteSwapResponse\"\xb1\x03\xbaG]\n" +
 	"\x04Swap\x12\n" +
-	"Quote Swap\x1aIPrice a Swap of the account's Trading balance without reserving anything.\xa2\xb5\x18\x02\x01\x02\x12\xcb\x01\n" +
+	"Quote Swap\x1aIPrice a Swap of the account's Trading balance without reserving anything.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\x94\x05\n" +
 	"\n" +
-	"CreateSwap\x12\x1a.swap.v1.CreateSwapRequest\x1a\x1b.swap.v1.CreateSwapResponse\"\x83\x01\xbaGz\n" +
-	"\x04Swap\x12\vCreate Swap\x1aeCreate and execute a Swap of the account's Trading balance, or return the Swap of an idempotency key.\xa2\xb5\x18\x02\x01\x02\x12\x8a\x01\n" +
-	"\aGetSwap\x12\x17.swap.v1.GetSwapRequest\x1a\x18.swap.v1.GetSwapResponse\"L\xbaGC\n" +
-	"\x04Swap\x12\bGet Swap\x1a1Get one Swap by identifier or by idempotency key.\xa2\xb5\x18\x02\x01\x02\x12\xc5\x01\n" +
+	"CreateSwap\x12\x1a.swap.v1.CreateSwapRequest\x1a\x1b.swap.v1.CreateSwapResponse\"\xcc\x04\xbaGz\n" +
+	"\x04Swap\x12\vCreate Swap\x1aeCreate and execute a Swap of the account's Trading balance, or return the Swap of an idempotency key.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\rQUOTE_EXPIRED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18\x0fOPEN_SWAP_LIMIT\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x18IDEMPOTENCY_KEY_RESERVED\x12\xf4\x01\n" +
+	"\aGetSwap\x12\x17.swap.v1.GetSwapRequest\x1a\x18.swap.v1.GetSwapResponse\"\xb5\x01\xbaGC\n" +
+	"\x04Swap\x12\bGet Swap\x1a1Get one Swap by identifier or by idempotency key.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\xdc\x02\n" +
 	"\n" +
-	"CancelSwap\x12\x1a.swap.v1.CancelSwapRequest\x1a\x1b.swap.v1.CancelSwapResponse\"~\xbaGu\n" +
-	"\x04Swap\x12\vCancel Swap\x1a`Cancel a Swap that has not ended: no further slice starts, and what already traded stays traded.\xa2\xb5\x18\x02\x01\x02\x12\xbf\x01\n" +
-	"\tListSwaps\x12\x19.swap.v1.ListSwapsRequest\x1a\x1a.swap.v1.ListSwapsResponse\"{\xbaGr\n" +
+	"CancelSwap\x12\x1a.swap.v1.CancelSwapRequest\x1a\x1b.swap.v1.CancelSwapResponse\"\x94\x02\xbaGu\n" +
+	"\x04Swap\x12\vCancel Swap\x1a`Cancel a Swap that has not ended: no further slice starts, and what already traded stays traded.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12SWAP_ALREADY_FINAL\xaa\xb5\x18\x13SWAP_NOT_CANCELABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\xb0\x02\n" +
+	"\tListSwaps\x12\x19.swap.v1.ListSwapsRequest\x1a\x1a.swap.v1.ListSwapsResponse\"\xeb\x01\xbaGr\n" +
 	"\x04Swap\x12\n" +
-	"List Swaps\x1a^List the Swaps funded by one account, newest first, optionally only those that have not ended.\xa2\xb5\x18\x02\x01\x02\x12\xb0\x01\n" +
-	"\x0eListSwapOrders\x12\x1e.swap.v1.ListSwapOrdersRequest\x1a\x1f.swap.v1.ListSwapOrdersResponse\"]\xbaGT\n" +
-	"\x04Swap\x12\x10List Swap Orders\x1a:List every spot order of one Swap, newest first, in pages.\xa2\xb5\x18\x02\x01\x02\x1a\v\x8a\xb5\x18\atradingB\xa5\x01\xbaGf:d\n" +
+	"List Swaps\x1a^List the Swaps funded by one account, newest first, optionally only those that have not ended.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\x9a\x02\n" +
+	"\x0eListSwapOrders\x12\x1e.swap.v1.ListSwapOrdersRequest\x1a\x1f.swap.v1.ListSwapOrdersResponse\"\xc6\x01\xbaGT\n" +
+	"\x04Swap\x12\x10List Swap Orders\x1a:List every spot order of one Swap, newest first, in pages.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x1a\v\x8a\xb5\x18\atradingB\xa5\x01\xbaGf:d\n" +
 	"\x04Swap\x12\\Convert one asset of an account's Trading balance into another through the spot order books.Z:github.com/Fabric-Labs/polyester-sdk-go/gen/swap/v1;swapv1b\x06proto3"
 
 var (

@@ -241,6 +241,11 @@ const (
 	// Switch margin on for the sub-account. Needs a session login and a fresh
 	// step-up, and is never available to API keys.
 	SubaccountPermission_SUBACCOUNT_PERMISSION_ENABLE_MARGIN SubaccountPermission = 36
+	// Supply to a lending pool from the sub-account's free balance.
+	SubaccountPermission_SUBACCOUNT_PERMISSION_LENDING_SUPPLY SubaccountPermission = 37
+	// Withdraw from a lending pool to the sub-account's free balance, and
+	// cancel a queued withdrawal.
+	SubaccountPermission_SUBACCOUNT_PERMISSION_LENDING_WITHDRAW SubaccountPermission = 38
 )
 
 // Enum value maps for SubaccountPermission.
@@ -283,6 +288,8 @@ var (
 		34: "SUBACCOUNT_PERMISSION_READ_LENDING",
 		35: "SUBACCOUNT_PERMISSION_MANAGE_LENDING_SETTINGS",
 		36: "SUBACCOUNT_PERMISSION_ENABLE_MARGIN",
+		37: "SUBACCOUNT_PERMISSION_LENDING_SUPPLY",
+		38: "SUBACCOUNT_PERMISSION_LENDING_WITHDRAW",
 	}
 	SubaccountPermission_value = map[string]int32{
 		"SUBACCOUNT_PERMISSION_UNSPECIFIED":                    0,
@@ -322,6 +329,8 @@ var (
 		"SUBACCOUNT_PERMISSION_READ_LENDING":                   34,
 		"SUBACCOUNT_PERMISSION_MANAGE_LENDING_SETTINGS":        35,
 		"SUBACCOUNT_PERMISSION_ENABLE_MARGIN":                  36,
+		"SUBACCOUNT_PERMISSION_LENDING_SUPPLY":                 37,
+		"SUBACCOUNT_PERMISSION_LENDING_WITHDRAW":               38,
 	}
 )
 
@@ -2058,9 +2067,11 @@ type ListSubaccountsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Sub-accounts owned by or shared with the caller, ordered by sub-account ID ascending.
 	Subaccounts []*Subaccount `protobuf:"bytes,1,rep,name=subaccounts,proto3" json:"subaccounts,omitempty"`
-	// Total number of sub-accounts that have ever been created for this root,
-	// including soft-deleted ones. Request CreateSubaccountChallenge to obtain
-	// the canonical next smart-account address and salt.
+	// For root-scoped callers, the total number of sub-accounts ever created for
+	// this root, including soft-deleted ones. For sub-account-scoped API keys,
+	// the number of sub-accounts visible to the caller.
+	// Request CreateSubaccountChallenge to obtain the canonical next
+	// smart-account address and salt.
 	TotalCreated  uint32 `protobuf:"varint,2,opt,name=total_created,json=totalCreated,proto3" json:"total_created,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3137,7 +3148,8 @@ type SubaccountInvite struct {
 	Status SubaccountInviteStatus `protobuf:"varint,6,opt,name=status,proto3,enum=auth.v1.SubaccountInviteStatus" json:"status,omitempty"`
 	// Time when the invitation was created.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// Time when the invitation was accepted, declined, or cancelled. Empty while pending.
+	// Time when the invitation was accepted, declined, or cancelled.
+	// Empty when `status` is `SUBACCOUNT_INVITE_STATUS_PENDING`.
 	RespondedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=responded_at,json=respondedAt,proto3" json:"responded_at,omitempty"`
 	// Optional usernames for better UX in invite lists.
 	GranteeUsername string `protobuf:"bytes,9,opt,name=grantee_username,json=granteeUsername,proto3" json:"grantee_username,omitempty"`
@@ -3546,7 +3558,8 @@ func (x *RespondSubaccountInviteRequest) GetAction() SubaccountInviteAction {
 // Response containing the updated invitation.
 type RespondSubaccountInviteResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Invitation after applying the response action.
+	// Resolved invitation with the time when it was accepted, declined, or canceled.
+	// Example: `status` is `SUBACCOUNT_INVITE_STATUS_ACCEPTED`.
 	Invite        *SubaccountInvite `protobuf:"bytes,1,opt,name=invite,proto3" json:"invite,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7382,7 +7395,7 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x10LEVERAGED_TRADER\x10\x03\x12\f\n" +
 	"\bTREASURY\x10\x04\x12\t\n" +
 	"\x05ADMIN\x10\x05\x12\t\n" +
-	"\x05OWNER\x10\x06*\x85\r\n" +
+	"\x05OWNER\x10\x06*\xdb\r\n" +
 	"\x14SubaccountPermission\x12%\n" +
 	"!SUBACCOUNT_PERMISSION_UNSPECIFIED\x10\x00\x12)\n" +
 	"%SUBACCOUNT_PERMISSION_READ_SUBACCOUNT\x10\x01\x12+\n" +
@@ -7421,7 +7434,9 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"%SUBACCOUNT_PERMISSION_STOP_STRATEGIES\x10!\x12&\n" +
 	"\"SUBACCOUNT_PERMISSION_READ_LENDING\x10\"\x121\n" +
 	"-SUBACCOUNT_PERMISSION_MANAGE_LENDING_SETTINGS\x10#\x12'\n" +
-	"#SUBACCOUNT_PERMISSION_ENABLE_MARGIN\x10$*\xde\x01\n" +
+	"#SUBACCOUNT_PERMISSION_ENABLE_MARGIN\x10$\x12(\n" +
+	"$SUBACCOUNT_PERMISSION_LENDING_SUPPLY\x10%\x12*\n" +
+	"&SUBACCOUNT_PERMISSION_LENDING_WITHDRAW\x10&*\xde\x01\n" +
 	"\x16SubaccountInviteStatus\x12(\n" +
 	"$SUBACCOUNT_INVITE_STATUS_UNSPECIFIED\x10\x00\x12$\n" +
 	" SUBACCOUNT_INVITE_STATUS_PENDING\x10\x01\x12%\n" +

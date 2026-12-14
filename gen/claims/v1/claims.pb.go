@@ -496,16 +496,18 @@ type GetDailyClaimStatusResponse struct {
 	ResetAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=reset_at,json=resetAt,proto3" json:"reset_at,omitempty"`
 	// Assets and amounts available or already granted for the current UTC day. Future rewards are not returned.
 	Rewards []*DailyClaimReward `protobuf:"bytes,3,rep,name=rewards,proto3" json:"rewards,omitempty"`
-	// Claim identifier. Empty until a claim has been created.
-	ClaimId string `protobuf:"bytes,4,opt,name=claim_id,json=claimId,proto3" json:"claim_id,omitempty"`
+	// Claim identifier. Omitted until today's claim has been created.
+	// Omitted when `state` is `CLAIM_AVAILABLE` or `CLAIM_UNAVAILABLE`.
+	ClaimId *string `protobuf:"bytes,4,opt,name=claim_id,json=claimId,proto3,oneof" json:"claim_id,omitempty"`
 	// Campaign associated with the current reward or existing claim. Omitted when no campaign applies.
 	Campaign *ClaimCampaign `protobuf:"bytes,5,opt,name=campaign,proto3" json:"campaign,omitempty"`
 	// Subaccount public id that receives today's claimed reward. Zero or omitted when no claim
 	// has been created yet or when the reward is paid to the root account.
+	// Omitted when `state` is `CLAIM_AVAILABLE` or `CLAIM_UNAVAILABLE`.
 	SubaccountId uint64 `protobuf:"fixed64,6,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
 	// Why the payout of today's claim is delayed: the claim reward is temporarily unavailable, or
-	// reward payouts for this campaign are paused. Set only while the state is payout delayed;
-	// unspecified or omitted otherwise.
+	// reward payouts for this campaign are paused.
+	// Set only when `state` is `CLAIM_PAYOUT_DELAYED`.
 	PayoutDelayReason ErrorCode `protobuf:"varint,7,opt,name=payout_delay_reason,json=payoutDelayReason,proto3,enum=claims.v1.ErrorCode" json:"payout_delay_reason,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
@@ -563,8 +565,8 @@ func (x *GetDailyClaimStatusResponse) GetRewards() []*DailyClaimReward {
 }
 
 func (x *GetDailyClaimStatusResponse) GetClaimId() string {
-	if x != nil {
-		return x.ClaimId
+	if x != nil && x.ClaimId != nil {
+		return *x.ClaimId
 	}
 	return ""
 }
@@ -700,6 +702,7 @@ type ClaimDailyRewardResponse struct {
 	// Claim identifier.
 	ClaimId string `protobuf:"bytes,1,opt,name=claim_id,json=claimId,proto3" json:"claim_id,omitempty"`
 	// Current claim state.
+	// Example value: `CLAIM_CLAIMED`.
 	State DailyClaimState `protobuf:"varint,2,opt,name=state,proto3,enum=claims.v1.DailyClaimState" json:"state,omitempty"`
 	// Time when the claim completed. Omitted while the claim is processing.
 	ClaimedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=claimed_at,json=claimedAt,proto3" json:"claimed_at,omitempty"`
@@ -824,15 +827,16 @@ const file_claims_v1_claims_proto_rawDesc = "" +
 	"asset_code\x18\x02 \x01(\tR\tassetCode\x126\n" +
 	"\n" +
 	"amount_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128R\tamountE18\"\x1c\n" +
-	"\x1aGetDailyClaimStatusRequest\"\x85\x03\n" +
+	"\x1aGetDailyClaimStatusRequest\"\x97\x03\n" +
 	"\x1bGetDailyClaimStatusResponse\x120\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x1a.claims.v1.DailyClaimStateR\x05state\x125\n" +
 	"\breset_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aresetAt\x125\n" +
-	"\arewards\x18\x03 \x03(\v2\x1b.claims.v1.DailyClaimRewardR\arewards\x12\x1f\n" +
-	"\bclaim_id\x18\x04 \x01(\tB\x04\x88\xb5\x18+R\aclaimId\x124\n" +
+	"\arewards\x18\x03 \x03(\v2\x1b.claims.v1.DailyClaimRewardR\arewards\x12$\n" +
+	"\bclaim_id\x18\x04 \x01(\tB\x04\x88\xb5\x18+H\x00R\aclaimId\x88\x01\x01\x124\n" +
 	"\bcampaign\x18\x05 \x01(\v2\x18.claims.v1.ClaimCampaignR\bcampaign\x12)\n" +
 	"\rsubaccount_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12D\n" +
-	"\x13payout_delay_reason\x18\a \x01(\x0e2\x14.claims.v1.ErrorCodeR\x11payoutDelayReason\"U\n" +
+	"\x13payout_delay_reason\x18\a \x01(\x0e2\x14.claims.v1.ErrorCodeR\x11payoutDelayReasonB\v\n" +
+	"\t_claim_id\"U\n" +
 	"\x17ClaimDailyRewardRequest\x12:\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\"V\n" +
 	"\x12DailyClaimTransfer\x12\x19\n" +
@@ -945,6 +949,7 @@ func file_claims_v1_claims_proto_init() {
 	if File_claims_v1_claims_proto != nil {
 		return
 	}
+	file_claims_v1_claims_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

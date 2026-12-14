@@ -177,12 +177,16 @@ const (
 	// The account already holds as many auto-withdraw rules as it may.
 	// ErrorDetail.max_rules is the limit.
 	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_RULE_LIMIT_REACHED ErrorCode = 57
-	// The auto-withdraw rule's name is longer than 64 characters or contains
-	// a character that is not printable.
+	// An auto-withdraw rule name is optional. If supplied, use up to 64 Unicode
+	// code points with no leading or trailing whitespace. Use printable
+	// characters, including emoji. Zero-width joiners (ZWJ), zero-width
+	// non-joiners (ZWNJ), and variation selectors are allowed. Bidirectional
+	// control characters are refused, and the name must contain a visible
+	// character.
 	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_RULE_NAME_INVALID ErrorCode = 58
 	// Two destinations of one auto-withdraw rule pay the same asset.
 	ErrorCode_ERROR_CODE_DUPLICATE_DESTINATION_ASSET ErrorCode = 59
-	// The auto-withdraw rule sets no payout: set sweep.
+	// The auto-withdraw rule requires one payout mode.
 	ErrorCode_ERROR_CODE_PAYOUT_MODE_REQUIRED ErrorCode = 60
 	// A sweep destination's max_amount_e18 is below its min_amount_e18.
 	ErrorCode_ERROR_CODE_SWEEP_MAX_BELOW_MIN ErrorCode = 61
@@ -192,6 +196,60 @@ const (
 	ErrorCode_ERROR_CODE_CONVERSION_SOURCES_REQUIRED ErrorCode = 62
 	// A conversion source asset is listed twice, or is the payout asset.
 	ErrorCode_ERROR_CODE_CONVERSION_SOURCE_INVALID ErrorCode = 63
+	// An outcome filter names an unknown or unspecified outcome.
+	ErrorCode_ERROR_CODE_UNSUPPORTED_OUTCOME_FILTER ErrorCode = 64
+	// The same outcome occurs twice in the filter.
+	ErrorCode_ERROR_CODE_DUPLICATE_OUTCOME_FILTER ErrorCode = 65
+	// A time bound is malformed.
+	ErrorCode_ERROR_CODE_INVALID_TIME_FORMAT ErrorCode = 66
+	// The exclusive end must follow the inclusive start.
+	ErrorCode_ERROR_CODE_INVALID_TIME_WINDOW ErrorCode = 67
+	// The requested limit must be a non-negative integer.
+	ErrorCode_ERROR_CODE_LIMIT_INVALID ErrorCode = 68
+	// The requested limit exceeds ErrorDetail.max_limit.
+	ErrorCode_ERROR_CODE_LIMIT_OUT_OF_RANGE ErrorCode = 69
+	// The page token is malformed or cannot be authenticated.
+	ErrorCode_ERROR_CODE_PAGE_TOKEN_INVALID ErrorCode = 70
+	// The page token belongs to another caller, account, filter or window.
+	ErrorCode_ERROR_CODE_PAGE_TOKEN_MISMATCH ErrorCode = 71
+	// No run with this ID is visible in the selected account.
+	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_RUN_NOT_FOUND ErrorCode = 72
+	// The JSON request named both sweep and fixed.
+	ErrorCode_ERROR_CODE_MIXED_PAYOUT_MODES ErrorCode = 73
+	// The net fixed amount must be a whole destination unit. See unit_e18.
+	ErrorCode_ERROR_CODE_FIXED_AMOUNT_NOT_WHOLE_UNIT ErrorCode = 74
+	// The net amount plus its fee is below the route minimum. See min_floor_e18.
+	ErrorCode_ERROR_CODE_FIXED_AMOUNT_BELOW_MINIMUM ErrorCode = 75
+	// Fixed payouts pay in kind and cannot specify a conversion.
+	ErrorCode_ERROR_CODE_FIXED_PAYOUT_IN_CONVERSION_RULE ErrorCode = 76
+	// No supported swap route converts this source asset into the payout asset.
+	ErrorCode_ERROR_CODE_CONVERSION_ROUTE_UNSUPPORTED ErrorCode = 77
+	// A converting rule needs exactly one destination, for its payout asset.
+	ErrorCode_ERROR_CODE_CONVERSION_PAYOUT_ASSET_MISMATCH ErrorCode = 78
+	// The fixed amount plus the current fee exceeds the maximum debit.
+	ErrorCode_ERROR_CODE_FIXED_AMOUNT_EXCEEDS_MAX ErrorCode = 79
+	// The sweep maximum is below the current destination floor.
+	ErrorCode_ERROR_CODE_SWEEP_MAX_BELOW_FLOOR ErrorCode = 80
+	// The pause or resume request must explicitly set enabled.
+	ErrorCode_ERROR_CODE_ENABLED_REQUIRED ErrorCode = 81
+	// The conversion duration is malformed or out of range.
+	ErrorCode_ERROR_CODE_CONVERSION_TWAP_DURATION_INVALID ErrorCode = 82
+	// The expected version is malformed, missing or repeated.
+	ErrorCode_ERROR_CODE_EXPECTED_VERSION_INVALID ErrorCode = 83
+	// A field is available only in responses.
+	ErrorCode_ERROR_CODE_OUTPUT_ONLY_FIELD ErrorCode = 84
+	// A conversion source limit must be a whole source asset unit.
+	ErrorCode_ERROR_CODE_CONVERSION_SOURCE_AMOUNT_PRECISION ErrorCode = 85
+	// The destination memo or tag is invalid on its network.
+	ErrorCode_ERROR_CODE_DESTINATION_MEMO_INVALID ErrorCode = 86
+	// A payout needs between one and 32 destinations.
+	ErrorCode_ERROR_CODE_DESTINATION_COUNT_INVALID ErrorCode = 87
+	// An auto-withdraw request field is malformed. See field_path.
+	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_FIELD_INVALID ErrorCode = 88
+	// The account is being liquidated, so no collateral can leave it. Nothing
+	// moved. Retrying does not help while the liquidation runs: send the
+	// request again once it has ended.
+	ErrorCode_ERROR_CODE_ACCOUNT_LIQUIDATING ErrorCode = 89
 )
 
 // Enum value maps for ErrorCode.
@@ -260,6 +318,32 @@ var (
 		61: "ERROR_CODE_SWEEP_MAX_BELOW_MIN",
 		62: "ERROR_CODE_CONVERSION_SOURCES_REQUIRED",
 		63: "ERROR_CODE_CONVERSION_SOURCE_INVALID",
+		64: "ERROR_CODE_UNSUPPORTED_OUTCOME_FILTER",
+		65: "ERROR_CODE_DUPLICATE_OUTCOME_FILTER",
+		66: "ERROR_CODE_INVALID_TIME_FORMAT",
+		67: "ERROR_CODE_INVALID_TIME_WINDOW",
+		68: "ERROR_CODE_LIMIT_INVALID",
+		69: "ERROR_CODE_LIMIT_OUT_OF_RANGE",
+		70: "ERROR_CODE_PAGE_TOKEN_INVALID",
+		71: "ERROR_CODE_PAGE_TOKEN_MISMATCH",
+		72: "ERROR_CODE_AUTO_WITHDRAW_RUN_NOT_FOUND",
+		73: "ERROR_CODE_MIXED_PAYOUT_MODES",
+		74: "ERROR_CODE_FIXED_AMOUNT_NOT_WHOLE_UNIT",
+		75: "ERROR_CODE_FIXED_AMOUNT_BELOW_MINIMUM",
+		76: "ERROR_CODE_FIXED_PAYOUT_IN_CONVERSION_RULE",
+		77: "ERROR_CODE_CONVERSION_ROUTE_UNSUPPORTED",
+		78: "ERROR_CODE_CONVERSION_PAYOUT_ASSET_MISMATCH",
+		79: "ERROR_CODE_FIXED_AMOUNT_EXCEEDS_MAX",
+		80: "ERROR_CODE_SWEEP_MAX_BELOW_FLOOR",
+		81: "ERROR_CODE_ENABLED_REQUIRED",
+		82: "ERROR_CODE_CONVERSION_TWAP_DURATION_INVALID",
+		83: "ERROR_CODE_EXPECTED_VERSION_INVALID",
+		84: "ERROR_CODE_OUTPUT_ONLY_FIELD",
+		85: "ERROR_CODE_CONVERSION_SOURCE_AMOUNT_PRECISION",
+		86: "ERROR_CODE_DESTINATION_MEMO_INVALID",
+		87: "ERROR_CODE_DESTINATION_COUNT_INVALID",
+		88: "ERROR_CODE_AUTO_WITHDRAW_FIELD_INVALID",
+		89: "ERROR_CODE_ACCOUNT_LIQUIDATING",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                          0,
@@ -325,6 +409,32 @@ var (
 		"ERROR_CODE_SWEEP_MAX_BELOW_MIN":                  61,
 		"ERROR_CODE_CONVERSION_SOURCES_REQUIRED":          62,
 		"ERROR_CODE_CONVERSION_SOURCE_INVALID":            63,
+		"ERROR_CODE_UNSUPPORTED_OUTCOME_FILTER":           64,
+		"ERROR_CODE_DUPLICATE_OUTCOME_FILTER":             65,
+		"ERROR_CODE_INVALID_TIME_FORMAT":                  66,
+		"ERROR_CODE_INVALID_TIME_WINDOW":                  67,
+		"ERROR_CODE_LIMIT_INVALID":                        68,
+		"ERROR_CODE_LIMIT_OUT_OF_RANGE":                   69,
+		"ERROR_CODE_PAGE_TOKEN_INVALID":                   70,
+		"ERROR_CODE_PAGE_TOKEN_MISMATCH":                  71,
+		"ERROR_CODE_AUTO_WITHDRAW_RUN_NOT_FOUND":          72,
+		"ERROR_CODE_MIXED_PAYOUT_MODES":                   73,
+		"ERROR_CODE_FIXED_AMOUNT_NOT_WHOLE_UNIT":          74,
+		"ERROR_CODE_FIXED_AMOUNT_BELOW_MINIMUM":           75,
+		"ERROR_CODE_FIXED_PAYOUT_IN_CONVERSION_RULE":      76,
+		"ERROR_CODE_CONVERSION_ROUTE_UNSUPPORTED":         77,
+		"ERROR_CODE_CONVERSION_PAYOUT_ASSET_MISMATCH":     78,
+		"ERROR_CODE_FIXED_AMOUNT_EXCEEDS_MAX":             79,
+		"ERROR_CODE_SWEEP_MAX_BELOW_FLOOR":                80,
+		"ERROR_CODE_ENABLED_REQUIRED":                     81,
+		"ERROR_CODE_CONVERSION_TWAP_DURATION_INVALID":     82,
+		"ERROR_CODE_EXPECTED_VERSION_INVALID":             83,
+		"ERROR_CODE_OUTPUT_ONLY_FIELD":                    84,
+		"ERROR_CODE_CONVERSION_SOURCE_AMOUNT_PRECISION":   85,
+		"ERROR_CODE_DESTINATION_MEMO_INVALID":             86,
+		"ERROR_CODE_DESTINATION_COUNT_INVALID":            87,
+		"ERROR_CODE_AUTO_WITHDRAW_FIELD_INVALID":          88,
+		"ERROR_CODE_ACCOUNT_LIQUIDATING":                  89,
 	}
 )
 
@@ -649,15 +759,21 @@ type ErrorDetail struct {
 	// sweep.destinations[1].target.destination_address of AutoWithdrawRule,
 	// which the request does not carry.
 	FieldPath string `protobuf:"bytes,2,opt,name=field_path,json=fieldPath,proto3" json:"field_path,omitempty"`
-	// Set only with MIN_AMOUNT_BELOW_FLOOR: the least amount, in 18-decimal
-	// asset units, the destination's min_amount_e18 may be.
+	// Least accepted amount in 18-decimal asset units. For
+	// FIXED_AMOUNT_BELOW_MINIMUM this is the route minimum less the current
+	// fee. For MIN_AMOUNT_BELOW_FLOOR it is the least sweep min_amount_e18.
 	MinFloorE18 *v1.U128 `protobuf:"bytes,3,opt,name=min_floor_e18,json=minFloorE18,proto3" json:"min_floor_e18,omitempty"`
 	// Set only with EXTERNAL_DESTINATION_COOLING_DOWN, when known: the time
 	// from which the destination can be paid.
 	PayableFrom *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=payable_from,json=payableFrom,proto3" json:"payable_from,omitempty"`
 	// Set only with AUTO_WITHDRAW_RULE_LIMIT_REACHED: the most auto-withdraw
 	// rules the account may hold.
-	MaxRules      uint32 `protobuf:"varint,5,opt,name=max_rules,json=maxRules,proto3" json:"max_rules,omitempty"`
+	MaxRules uint32 `protobuf:"varint,5,opt,name=max_rules,json=maxRules,proto3" json:"max_rules,omitempty"`
+	// Maximum permitted page size for LIMIT_OUT_OF_RANGE.
+	MaxLimit uint32 `protobuf:"varint,6,opt,name=max_limit,json=maxLimit,proto3" json:"max_limit,omitempty"`
+	// Smallest whole destination unit, in 18-decimal asset units, with
+	// FIXED_AMOUNT_NOT_WHOLE_UNIT.
+	UnitE18       *v1.U128 `protobuf:"bytes,7,opt,name=unit_e18,json=unitE18,proto3" json:"unit_e18,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -725,6 +841,20 @@ func (x *ErrorDetail) GetMaxRules() uint32 {
 		return x.MaxRules
 	}
 	return 0
+}
+
+func (x *ErrorDetail) GetMaxLimit() uint32 {
+	if x != nil {
+		return x.MaxLimit
+	}
+	return 0
+}
+
+func (x *ErrorDetail) GetUnitE18() *v1.U128 {
+	if x != nil {
+		return x.UnitE18
+	}
+	return nil
 }
 
 // TradingWithdrawIntentPayload is the client-signed typed withdraw request.
@@ -1773,14 +1903,16 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x1dCreateTradingWithdrawResponse\x12\x1b\n" +
 	"\tintent_id\x18\x01 \x01(\tR\bintentId\"B\n" +
 	"#CreateWalletTradingWithdrawResponse\x12\x1b\n" +
-	"\tintent_id\x18\x01 \x01(\tR\bintentId\"\xf7\x01\n" +
+	"\tintent_id\x18\x01 \x01(\tR\bintentId\"\xc8\x02\n" +
 	"\vErrorDetail\x120\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1c.chain.withdraw.v1.ErrorCodeR\x04code\x12\x1d\n" +
 	"\n" +
 	"field_path\x18\x02 \x01(\tR\tfieldPath\x12;\n" +
 	"\rmin_floor_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128R\vminFloorE18\x12=\n" +
 	"\fpayable_from\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vpayableFrom\x12\x1b\n" +
-	"\tmax_rules\x18\x05 \x01(\rR\bmaxRules\"\xce\x03\n" +
+	"\tmax_rules\x18\x05 \x01(\rR\bmaxRules\x12\x1b\n" +
+	"\tmax_limit\x18\x06 \x01(\rR\bmaxLimit\x122\n" +
+	"\bunit_e18\x18\a \x01(\v2\x17.polyester.type.v1.U128R\aunitE18\"\xce\x03\n" +
 	"\x1cTradingWithdrawIntentPayload\x12M\n" +
 	"\x06action\x18\x01 \x01(\x0e2(.chain.withdraw.v1.TradingWithdrawActionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06action\x12\"\n" +
 	"\basset_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\aassetId\x120\n" +
@@ -1850,7 +1982,7 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x10unified_asset_id\x18\x02 \x01(\rR\x0eunifiedAssetId\x12\x19\n" +
 	"\bchain_id\x18\x03 \x01(\rR\achainId\x12%\n" +
 	"\x0eztoken_address\x18\x04 \x01(\tR\rztokenAddress\x12G\n" +
-	"\x06reason\x18\x05 \x01(\x0e2/.chain.withdraw.v1.WalletAssetUnavailableReasonR\x06reason*\xc6\x13\n" +
+	"\x06reason\x18\x05 \x01(\x0e2/.chain.withdraw.v1.WalletAssetUnavailableReasonR\x06reason*\xe0\x1b\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_CODE_INSUFFICIENT_FUNDS\x10\x01\x12\x1e\n" +
@@ -1915,7 +2047,33 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x1fERROR_CODE_PAYOUT_MODE_REQUIRED\x10<\x12\"\n" +
 	"\x1eERROR_CODE_SWEEP_MAX_BELOW_MIN\x10=\x12*\n" +
 	"&ERROR_CODE_CONVERSION_SOURCES_REQUIRED\x10>\x12(\n" +
-	"$ERROR_CODE_CONVERSION_SOURCE_INVALID\x10?*V\n" +
+	"$ERROR_CODE_CONVERSION_SOURCE_INVALID\x10?\x12)\n" +
+	"%ERROR_CODE_UNSUPPORTED_OUTCOME_FILTER\x10@\x12'\n" +
+	"#ERROR_CODE_DUPLICATE_OUTCOME_FILTER\x10A\x12\"\n" +
+	"\x1eERROR_CODE_INVALID_TIME_FORMAT\x10B\x12\"\n" +
+	"\x1eERROR_CODE_INVALID_TIME_WINDOW\x10C\x12\x1c\n" +
+	"\x18ERROR_CODE_LIMIT_INVALID\x10D\x12!\n" +
+	"\x1dERROR_CODE_LIMIT_OUT_OF_RANGE\x10E\x12!\n" +
+	"\x1dERROR_CODE_PAGE_TOKEN_INVALID\x10F\x12\"\n" +
+	"\x1eERROR_CODE_PAGE_TOKEN_MISMATCH\x10G\x12*\n" +
+	"&ERROR_CODE_AUTO_WITHDRAW_RUN_NOT_FOUND\x10H\x12!\n" +
+	"\x1dERROR_CODE_MIXED_PAYOUT_MODES\x10I\x12*\n" +
+	"&ERROR_CODE_FIXED_AMOUNT_NOT_WHOLE_UNIT\x10J\x12)\n" +
+	"%ERROR_CODE_FIXED_AMOUNT_BELOW_MINIMUM\x10K\x12.\n" +
+	"*ERROR_CODE_FIXED_PAYOUT_IN_CONVERSION_RULE\x10L\x12+\n" +
+	"'ERROR_CODE_CONVERSION_ROUTE_UNSUPPORTED\x10M\x12/\n" +
+	"+ERROR_CODE_CONVERSION_PAYOUT_ASSET_MISMATCH\x10N\x12'\n" +
+	"#ERROR_CODE_FIXED_AMOUNT_EXCEEDS_MAX\x10O\x12$\n" +
+	" ERROR_CODE_SWEEP_MAX_BELOW_FLOOR\x10P\x12\x1f\n" +
+	"\x1bERROR_CODE_ENABLED_REQUIRED\x10Q\x12/\n" +
+	"+ERROR_CODE_CONVERSION_TWAP_DURATION_INVALID\x10R\x12'\n" +
+	"#ERROR_CODE_EXPECTED_VERSION_INVALID\x10S\x12 \n" +
+	"\x1cERROR_CODE_OUTPUT_ONLY_FIELD\x10T\x121\n" +
+	"-ERROR_CODE_CONVERSION_SOURCE_AMOUNT_PRECISION\x10U\x12'\n" +
+	"#ERROR_CODE_DESTINATION_MEMO_INVALID\x10V\x12(\n" +
+	"$ERROR_CODE_DESTINATION_COUNT_INVALID\x10W\x12*\n" +
+	"&ERROR_CODE_AUTO_WITHDRAW_FIELD_INVALID\x10X\x12\"\n" +
+	"\x1eERROR_CODE_ACCOUNT_LIQUIDATING\x10Y*V\n" +
 	"\x15TradingWithdrawAction\x12\x16\n" +
 	"\x12ACTION_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -1990,36 +2148,37 @@ var file_chain_withdraw_v1_withdraw_proto_depIdxs = []int32{
 	0,  // 0: chain.withdraw.v1.ErrorDetail.code:type_name -> chain.withdraw.v1.ErrorCode
 	20, // 1: chain.withdraw.v1.ErrorDetail.min_floor_e18:type_name -> polyester.type.v1.U128
 	21, // 2: chain.withdraw.v1.ErrorDetail.payable_from:type_name -> google.protobuf.Timestamp
-	1,  // 3: chain.withdraw.v1.TradingWithdrawIntentPayload.action:type_name -> chain.withdraw.v1.TradingWithdrawAction
-	20, // 4: chain.withdraw.v1.TradingWithdrawIntentPayload.amount_e18:type_name -> polyester.type.v1.U128
-	20, // 5: chain.withdraw.v1.TradingWithdrawIntentPayload.nonce:type_name -> polyester.type.v1.U128
-	7,  // 6: chain.withdraw.v1.CreateTradingWithdrawRequest.payload:type_name -> chain.withdraw.v1.TradingWithdrawIntentPayload
-	7,  // 7: chain.withdraw.v1.CreateWalletTradingWithdrawRequest.payload:type_name -> chain.withdraw.v1.TradingWithdrawIntentPayload
-	20, // 8: chain.withdraw.v1.TradingToFundingBatchLeg.amount_e18:type_name -> polyester.type.v1.U128
-	10, // 9: chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest.legs:type_name -> chain.withdraw.v1.TradingToFundingBatchLeg
-	20, // 10: chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest.nonce:type_name -> polyester.type.v1.U128
-	20, // 11: chain.withdraw.v1.TradingToFundingBatchLegResult.amount_e18:type_name -> polyester.type.v1.U128
-	12, // 12: chain.withdraw.v1.CreateWalletTradingToFundingBatchResponse.legs:type_name -> chain.withdraw.v1.TradingToFundingBatchLegResult
-	2,  // 13: chain.withdraw.v1.ValidateWithdrawDestinationResponse.code:type_name -> chain.withdraw.v1.WithdrawDestinationValidationCode
-	20, // 14: chain.withdraw.v1.WalletBalance.amount_e18:type_name -> polyester.type.v1.U128
-	17, // 15: chain.withdraw.v1.GetWalletBalancesResponse.balances:type_name -> chain.withdraw.v1.WalletBalance
-	19, // 16: chain.withdraw.v1.GetWalletBalancesResponse.unavailable_assets:type_name -> chain.withdraw.v1.UnavailableWalletAsset
-	3,  // 17: chain.withdraw.v1.UnavailableWalletAsset.reason:type_name -> chain.withdraw.v1.WalletAssetUnavailableReason
-	16, // 18: chain.withdraw.v1.WithdrawService.GetWalletBalances:input_type -> chain.withdraw.v1.GetWalletBalancesRequest
-	14, // 19: chain.withdraw.v1.WithdrawService.ValidateWithdrawDestination:input_type -> chain.withdraw.v1.ValidateWithdrawDestinationRequest
-	8,  // 20: chain.withdraw.v1.WithdrawService.CreateTradingWithdraw:input_type -> chain.withdraw.v1.CreateTradingWithdrawRequest
-	9,  // 21: chain.withdraw.v1.WithdrawService.CreateWalletTradingWithdraw:input_type -> chain.withdraw.v1.CreateWalletTradingWithdrawRequest
-	11, // 22: chain.withdraw.v1.WithdrawService.CreateWalletTradingToFundingBatch:input_type -> chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest
-	18, // 23: chain.withdraw.v1.WithdrawService.GetWalletBalances:output_type -> chain.withdraw.v1.GetWalletBalancesResponse
-	15, // 24: chain.withdraw.v1.WithdrawService.ValidateWithdrawDestination:output_type -> chain.withdraw.v1.ValidateWithdrawDestinationResponse
-	4,  // 25: chain.withdraw.v1.WithdrawService.CreateTradingWithdraw:output_type -> chain.withdraw.v1.CreateTradingWithdrawResponse
-	5,  // 26: chain.withdraw.v1.WithdrawService.CreateWalletTradingWithdraw:output_type -> chain.withdraw.v1.CreateWalletTradingWithdrawResponse
-	13, // 27: chain.withdraw.v1.WithdrawService.CreateWalletTradingToFundingBatch:output_type -> chain.withdraw.v1.CreateWalletTradingToFundingBatchResponse
-	23, // [23:28] is the sub-list for method output_type
-	18, // [18:23] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	20, // 3: chain.withdraw.v1.ErrorDetail.unit_e18:type_name -> polyester.type.v1.U128
+	1,  // 4: chain.withdraw.v1.TradingWithdrawIntentPayload.action:type_name -> chain.withdraw.v1.TradingWithdrawAction
+	20, // 5: chain.withdraw.v1.TradingWithdrawIntentPayload.amount_e18:type_name -> polyester.type.v1.U128
+	20, // 6: chain.withdraw.v1.TradingWithdrawIntentPayload.nonce:type_name -> polyester.type.v1.U128
+	7,  // 7: chain.withdraw.v1.CreateTradingWithdrawRequest.payload:type_name -> chain.withdraw.v1.TradingWithdrawIntentPayload
+	7,  // 8: chain.withdraw.v1.CreateWalletTradingWithdrawRequest.payload:type_name -> chain.withdraw.v1.TradingWithdrawIntentPayload
+	20, // 9: chain.withdraw.v1.TradingToFundingBatchLeg.amount_e18:type_name -> polyester.type.v1.U128
+	10, // 10: chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest.legs:type_name -> chain.withdraw.v1.TradingToFundingBatchLeg
+	20, // 11: chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest.nonce:type_name -> polyester.type.v1.U128
+	20, // 12: chain.withdraw.v1.TradingToFundingBatchLegResult.amount_e18:type_name -> polyester.type.v1.U128
+	12, // 13: chain.withdraw.v1.CreateWalletTradingToFundingBatchResponse.legs:type_name -> chain.withdraw.v1.TradingToFundingBatchLegResult
+	2,  // 14: chain.withdraw.v1.ValidateWithdrawDestinationResponse.code:type_name -> chain.withdraw.v1.WithdrawDestinationValidationCode
+	20, // 15: chain.withdraw.v1.WalletBalance.amount_e18:type_name -> polyester.type.v1.U128
+	17, // 16: chain.withdraw.v1.GetWalletBalancesResponse.balances:type_name -> chain.withdraw.v1.WalletBalance
+	19, // 17: chain.withdraw.v1.GetWalletBalancesResponse.unavailable_assets:type_name -> chain.withdraw.v1.UnavailableWalletAsset
+	3,  // 18: chain.withdraw.v1.UnavailableWalletAsset.reason:type_name -> chain.withdraw.v1.WalletAssetUnavailableReason
+	16, // 19: chain.withdraw.v1.WithdrawService.GetWalletBalances:input_type -> chain.withdraw.v1.GetWalletBalancesRequest
+	14, // 20: chain.withdraw.v1.WithdrawService.ValidateWithdrawDestination:input_type -> chain.withdraw.v1.ValidateWithdrawDestinationRequest
+	8,  // 21: chain.withdraw.v1.WithdrawService.CreateTradingWithdraw:input_type -> chain.withdraw.v1.CreateTradingWithdrawRequest
+	9,  // 22: chain.withdraw.v1.WithdrawService.CreateWalletTradingWithdraw:input_type -> chain.withdraw.v1.CreateWalletTradingWithdrawRequest
+	11, // 23: chain.withdraw.v1.WithdrawService.CreateWalletTradingToFundingBatch:input_type -> chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest
+	18, // 24: chain.withdraw.v1.WithdrawService.GetWalletBalances:output_type -> chain.withdraw.v1.GetWalletBalancesResponse
+	15, // 25: chain.withdraw.v1.WithdrawService.ValidateWithdrawDestination:output_type -> chain.withdraw.v1.ValidateWithdrawDestinationResponse
+	4,  // 26: chain.withdraw.v1.WithdrawService.CreateTradingWithdraw:output_type -> chain.withdraw.v1.CreateTradingWithdrawResponse
+	5,  // 27: chain.withdraw.v1.WithdrawService.CreateWalletTradingWithdraw:output_type -> chain.withdraw.v1.CreateWalletTradingWithdrawResponse
+	13, // 28: chain.withdraw.v1.WithdrawService.CreateWalletTradingToFundingBatch:output_type -> chain.withdraw.v1.CreateWalletTradingToFundingBatchResponse
+	24, // [24:29] is the sub-list for method output_type
+	19, // [19:24] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_chain_withdraw_v1_withdraw_proto_init() }

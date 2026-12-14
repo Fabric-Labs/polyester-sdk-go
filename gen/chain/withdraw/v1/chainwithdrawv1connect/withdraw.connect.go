@@ -69,6 +69,8 @@ type WithdrawServiceClient interface {
 	// that completed an MFA challenge in the last 30 minutes (otherwise
 	// AUTH_MFA_ELEVATION_REQUIRED). Other external,
 	// cross-owner, and delegated movements require a fresh single-use step-up.
+	// A proof already used for another request returns AUTH_STEP_UP_PROOF_CONSUMED.
+	// A proof already claimed by another request returns AUTH_STEP_UP_ALREADY_CLAIMED.
 	CreateWalletTradingWithdraw(context.Context, *connect.Request[v1.CreateWalletTradingWithdrawRequest]) (*connect.Response[v1.CreateWalletTradingWithdrawResponse], error)
 	// Move up to 100 amounts from one Trading account to Funding accounts with
 	// one wallet signature and one MFA check. All legs are accepted or none:
@@ -77,8 +79,10 @@ type WithdrawServiceClient interface {
 	// the payment fails every leg is refunded. When every leg goes to the
 	// caller's own accounts, a recent MFA is enough; any other leg needs one
 	// fresh single-use step-up for the whole batch. A session without recent
-	// MFA is refused with the auth error AUTH_MFA_ELEVATION_REQUIRED, and a
-	// missing or spent step-up with AUTH_STEP_UP_REQUIRED.
+	// MFA is refused with AUTH_MFA_ELEVATION_REQUIRED, and a missing step-up
+	// with AUTH_STEP_UP_REQUIRED. A proof already used for another request
+	// returns AUTH_STEP_UP_PROOF_CONSUMED. A proof already claimed by another
+	// request returns AUTH_STEP_UP_ALREADY_CLAIMED.
 	CreateWalletTradingToFundingBatch(context.Context, *connect.Request[v1.CreateWalletTradingToFundingBatchRequest]) (*connect.Response[v1.CreateWalletTradingToFundingBatchResponse], error)
 }
 
@@ -180,6 +184,8 @@ type WithdrawServiceHandler interface {
 	// that completed an MFA challenge in the last 30 minutes (otherwise
 	// AUTH_MFA_ELEVATION_REQUIRED). Other external,
 	// cross-owner, and delegated movements require a fresh single-use step-up.
+	// A proof already used for another request returns AUTH_STEP_UP_PROOF_CONSUMED.
+	// A proof already claimed by another request returns AUTH_STEP_UP_ALREADY_CLAIMED.
 	CreateWalletTradingWithdraw(context.Context, *connect.Request[v1.CreateWalletTradingWithdrawRequest]) (*connect.Response[v1.CreateWalletTradingWithdrawResponse], error)
 	// Move up to 100 amounts from one Trading account to Funding accounts with
 	// one wallet signature and one MFA check. All legs are accepted or none:
@@ -188,8 +194,10 @@ type WithdrawServiceHandler interface {
 	// the payment fails every leg is refunded. When every leg goes to the
 	// caller's own accounts, a recent MFA is enough; any other leg needs one
 	// fresh single-use step-up for the whole batch. A session without recent
-	// MFA is refused with the auth error AUTH_MFA_ELEVATION_REQUIRED, and a
-	// missing or spent step-up with AUTH_STEP_UP_REQUIRED.
+	// MFA is refused with AUTH_MFA_ELEVATION_REQUIRED, and a missing step-up
+	// with AUTH_STEP_UP_REQUIRED. A proof already used for another request
+	// returns AUTH_STEP_UP_PROOF_CONSUMED. A proof already claimed by another
+	// request returns AUTH_STEP_UP_ALREADY_CLAIMED.
 	CreateWalletTradingToFundingBatch(context.Context, *connect.Request[v1.CreateWalletTradingToFundingBatchRequest]) (*connect.Response[v1.CreateWalletTradingToFundingBatchResponse], error)
 }
 

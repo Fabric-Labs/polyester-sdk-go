@@ -495,7 +495,7 @@ type StrategiesServiceClient interface {
 	// the exchange to apply the bot's limits, then answers SETTING_ACCESS:
 	// call again.
 	//
-	// A deploy that creates a subaccount needs the user's signed
+	// Every deploy creates the bot's subaccount, which needs the user's signed
 	// authorization: request a challenge with CreateSubaccountChallenge, have
 	// the user sign it, and pass it as subaccount_authorization.
 	//
@@ -1864,7 +1864,7 @@ type StrategiesServiceHandler interface {
 	// the exchange to apply the bot's limits, then answers SETTING_ACCESS:
 	// call again.
 	//
-	// A deploy that creates a subaccount needs the user's signed
+	// Every deploy creates the bot's subaccount, which needs the user's signed
 	// authorization: request a challenge with CreateSubaccountChallenge, have
 	// the user sign it, and pass it as subaccount_authorization.
 	//

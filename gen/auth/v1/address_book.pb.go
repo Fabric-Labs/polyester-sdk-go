@@ -258,7 +258,8 @@ type AccountScopeRef struct {
 	ScopeType AccountScopeType `protobuf:"varint,1,opt,name=scope_type,json=scopeType,proto3,enum=auth.v1.AccountScopeType" json:"scope_type,omitempty"`
 	// Root account that owns this address book.
 	RootAccountId uint64 `protobuf:"fixed64,2,opt,name=root_account_id,json=rootAccountId,proto3" json:"root_account_id,omitempty"`
-	// Subaccount for subaccount-scoped books. Empty for root account books.
+	// Subaccount for subaccount-scoped books.
+	// Set only when `scope_type` is `SCOPE_SUBACCOUNT`.
 	SubaccountId  uint64 `protobuf:"fixed64,3,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -12,13 +12,14 @@ import (
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestDustQuoteDecodesExactAmountsLabelsAndPrices(t *testing.T) {
 	asOf := time.Date(2026, 11, 14, 11, 59, 58, 0, time.UTC)
 	quote, err := decode.DustQuoteFromProto(&transferv1.QuoteDustConversionResponse{
-		QuoteId: "dq_1", ExpiresAt: timestamppb.New(asOf.Add(32 * time.Second)), TargetAssetId: 3, FeeBps: 200,
+		QuoteId: proto.String("dq_1"), ExpiresAt: timestamppb.New(asOf.Add(32 * time.Second)), TargetAssetId: 3, FeeBps: 200,
 		GrossUsdE18: &typev1.U128{Lo: 5500000000000000000}, PayoutE18: &typev1.U128{Hi: 1, Lo: 7},
 		Balances: []*transferv1.DustBalance{
 			{AssetId: 10, AmountE18: &typev1.U128{Lo: 5000000000000000001}, Eligibility: transferv1.DustAssetEligibility_DUST_ASSET_ELIGIBILITY_ELIGIBLE, UsdValueE18: &typev1.U128{Lo: 2500000000000000000}},

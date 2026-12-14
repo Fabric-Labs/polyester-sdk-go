@@ -38,7 +38,8 @@ const (
 	// The market is not listed.
 	ErrorCode_UNKNOWN_SYMBOL ErrorCode = 2
 	// The market has no current price of the requested price source, so the
-	// alert cannot record the price it starts from. Retry shortly.
+	// alert cannot record the price it starts from. Nothing changed; retry
+	// shortly.
 	ErrorCode_PRICE_UNAVAILABLE ErrorCode = 3
 	// The market has no index price; use LAST_PRICE.
 	ErrorCode_PRICE_SOURCE_UNSUPPORTED ErrorCode = 4
@@ -56,7 +57,11 @@ const (
 	// The idempotency key was already used with a different request. The
 	// original alert, or the original update, stands.
 	ErrorCode_IDEMPOTENCY_CONFLICT ErrorCode = 9
-	// A required service is temporarily unavailable; retry the same request.
+	// A required service is temporarily unavailable. A ListAlerts call changed
+	// nothing: retry it. On CreateAlert, UpdateAlert or CancelAlert the outcome
+	// is unknown, since the change may have been applied: resend the same
+	// request with the same idempotency_key (CancelAlert is idempotent), or read
+	// the alerts back with ListAlerts.
 	ErrorCode_SERVICE_UNAVAILABLE ErrorCode = 10
 	// The API key is scoped to a subaccount. Price alerts belong to the root
 	// account: use a session or an API key of the root account.
@@ -72,6 +77,13 @@ const (
 	// The alert asks for TELEGRAM, but Telegram delivery is not available in
 	// this environment. Choose IN_APP only.
 	ErrorCode_TELEGRAM_UNAVAILABLE ErrorCode = 14
+	// The caller already has an active alert of the same market, direction,
+	// price source and price, so nothing was created, or, for UpdateAlert,
+	// nothing changed: the update would have given the alert that condition (a
+	// new direction or price, or a TRIGGERED alert set again). ErrorDetail's
+	// existing_alert_id is that other alert: keep it, change it, or cancel one of
+	// the two.
+	ErrorCode_ALERT_ALREADY_EXISTS ErrorCode = 15
 )
 
 // Enum value maps for ErrorCode.
@@ -92,6 +104,7 @@ var (
 		12: "ALERT_UPDATE_LIMIT_REACHED",
 		13: "TELEGRAM_NOT_LINKED",
 		14: "TELEGRAM_UNAVAILABLE",
+		15: "ALERT_ALREADY_EXISTS",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":          0,
@@ -109,6 +122,7 @@ var (
 		"ALERT_UPDATE_LIMIT_REACHED": 12,
 		"TELEGRAM_NOT_LINKED":        13,
 		"TELEGRAM_UNAVAILABLE":       14,
+		"ALERT_ALREADY_EXISTS":       15,
 	}
 )
 
@@ -431,9 +445,12 @@ func (AlertChannel) EnumDescriptor() ([]byte, []int) {
 type ErrorDetail struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable error code.
-	Code          ErrorCode `protobuf:"varint,1,opt,name=code,proto3,enum=alerts.v1.ErrorCode" json:"code,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Code ErrorCode `protobuf:"varint,1,opt,name=code,proto3,enum=alerts.v1.ErrorCode" json:"code,omitempty"`
+	// The caller's active alert the request matches, for ALERT_ALREADY_EXISTS.
+	// Omitted for every other code.
+	ExistingAlertId uint64 `protobuf:"fixed64,2,opt,name=existing_alert_id,json=existingAlertId,proto3" json:"existing_alert_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ErrorDetail) Reset() {
@@ -471,6 +488,13 @@ func (x *ErrorDetail) GetCode() ErrorCode {
 		return x.Code
 	}
 	return ErrorCode_ERROR_UNSPECIFIED
+}
+
+func (x *ErrorDetail) GetExistingAlertId() uint64 {
+	if x != nil {
+		return x.ExistingAlertId
+	}
+	return 0
 }
 
 // PriceAlert is one price alert of the caller.
@@ -1231,9 +1255,10 @@ var File_alerts_v1_price_alerts_proto protoreflect.FileDescriptor
 
 const file_alerts_v1_price_alerts_proto_rawDesc = "" +
 	"\n" +
-	"\x1calerts/v1/price_alerts.proto\x12\talerts.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"7\n" +
+	"\x1calerts/v1/price_alerts.proto\x12\talerts.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"i\n" +
 	"\vErrorDetail\x12(\n" +
-	"\x04code\x18\x01 \x01(\x0e2\x14.alerts.v1.ErrorCodeR\x04code\"\x98\x05\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x14.alerts.v1.ErrorCodeR\x04code\x120\n" +
+	"\x11existing_alert_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x14R\x0fexistingAlertId\"\x98\x05\n" +
 	"\n" +
 	"PriceAlert\x12\x1f\n" +
 	"\balert_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x14R\aalertId\x12\x1b\n" +
@@ -1291,7 +1316,7 @@ const file_alerts_v1_price_alerts_proto_rawDesc = "" +
 	"\x12CancelAlertRequest\x12-\n" +
 	"\balert_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x14R\aalertId\"B\n" +
 	"\x13CancelAlertResponse\x12+\n" +
-	"\x05alert\x18\x01 \x01(\v2\x15.alerts.v1.PriceAlertR\x05alert*\xfc\x02\n" +
+	"\x05alert\x18\x01 \x01(\v2\x15.alerts.v1.PriceAlertR\x05alert*\x96\x03\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fALERT_NOT_FOUND\x10\x01\x12\x12\n" +
@@ -1308,7 +1333,8 @@ const file_alerts_v1_price_alerts_proto_rawDesc = "" +
 	"\x16SUBACCOUNT_KEY_REFUSED\x10\v\x12\x1e\n" +
 	"\x1aALERT_UPDATE_LIMIT_REACHED\x10\f\x12\x17\n" +
 	"\x13TELEGRAM_NOT_LINKED\x10\r\x12\x18\n" +
-	"\x14TELEGRAM_UNAVAILABLE\x10\x0e*A\n" +
+	"\x14TELEGRAM_UNAVAILABLE\x10\x0e\x12\x18\n" +
+	"\x14ALERT_ALREADY_EXISTS\x10\x0f*A\n" +
 	"\x0eAlertDirection\x12\x19\n" +
 	"\x15DIRECTION_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05ABOVE\x10\x01\x12\t\n" +

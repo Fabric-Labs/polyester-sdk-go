@@ -454,7 +454,8 @@ func (*GetVIPStatusRequest) Descriptor() ([]byte, []int) {
 }
 
 // GetVIPStatusResponse contains the authenticated caller-root VIP assignment
-// and the qualification facts available for that assignment.
+// and the root's rolling 30-day qualification facts as of the most recent
+// hourly VIP evaluation.
 type GetVIPStatusResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Effective VIP tier in the inclusive range 0 through 10.
@@ -483,25 +484,31 @@ type GetVIPStatusResponse struct {
 	// UTC time from which the explicit VIP assignment is effective. Omitted
 	// while a new account is using the default VIP0 tier.
 	EffectiveFrom *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=effective_from,json=effectiveFrom,proto3,oneof" json:"effective_from,omitempty"`
-	// UTC time at which the explicit assignment was evaluated. Omitted while a
-	// new account is using the default VIP0 tier.
+	// UTC time of the most recent hourly VIP evaluation or change of the
+	// explicit assignment, whichever is later. It advances at each hourly
+	// evaluation, also when the assignment does not change. Omitted while the
+	// account has no explicit assignment.
 	EvaluatedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=evaluated_at,json=evaluatedAt,proto3,oneof" json:"evaluated_at,omitempty"`
-	// UTC cutoff of the rolling metrics used for this assignment. Omitted when
-	// neither settled_volume_30d_usd nor average_aop_30d_usd is present.
+	// UTC cutoff of the most recent hourly VIP evaluation, which is the end of
+	// the rolling 30-day window that settled_volume_30d_usd and
+	// average_aop_30d_usd cover. Omitted when neither settled_volume_30d_usd
+	// nor average_aop_30d_usd is present.
 	MetricsAsOf *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=metrics_as_of,json=metricsAsOf,proto3,oneof" json:"metrics_as_of,omitempty"`
 	// Entry thresholds for the tier immediately above the effective tier.
 	// Omitted when the effective tier is VIP10.
 	NextTierThresholds *NextVIPTierThresholds `protobuf:"bytes,11,opt,name=next_tier_thresholds,json=nextTierThresholds,proto3,oneof" json:"next_tier_thresholds,omitempty"`
 	// Completeness of the rolling 30-day settled spot volume. An incomplete
 	// volume metric can raise the volume tier when its proven lower bound meets
-	// a higher threshold, but it never lowers the tier. Omitted when the
-	// assignment carries no automatic qualification evidence, such as the
-	// default VIP0 tier of a new account.
+	// a higher threshold, but it never lowers the tier. Present from the first
+	// hourly VIP evaluation on, also for an account using the default VIP0
+	// tier and also when settled_volume_30d_usd is omitted. Omitted before the
+	// first hourly VIP evaluation.
 	SettledVolumeQuality *VIPMetricQuality `protobuf:"bytes,12,opt,name=settled_volume_quality,json=settledVolumeQuality,proto3" json:"settled_volume_quality,omitempty"`
 	// Completeness of the rolling 30-day average portfolio value. An incomplete
-	// average portfolio value keeps its previous tier. Omitted when the
-	// assignment carries no automatic qualification evidence, such as the
-	// default VIP0 tier of a new account.
+	// average portfolio value keeps its previous tier. Present from the first
+	// hourly VIP evaluation on, also for an account using the default VIP0
+	// tier and also when average_aop_30d_usd is omitted. Omitted before the
+	// first hourly VIP evaluation.
 	AverageAopQuality *VIPMetricQuality `protobuf:"bytes,13,opt,name=average_aop_quality,json=averageAopQuality,proto3" json:"average_aop_quality,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
