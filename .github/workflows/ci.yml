@@ -75,6 +75,12 @@ jobs:
       - name: Public disclosure (README / CHANGELOG)
         run: python3 scripts/check_public_disclosure.py
 
+      # The minimum SDK version each environment accepts, which the backend
+      # reads from main. Offline unless a minimum is set, which must then be
+      # released.
+      - name: Environments file
+        run: python3 scripts/check_environments.py
+
       # Fails when an RPC is unwrapped and not allowlisted, or when the
       # committed sdk-capabilities.json or README capability table is stale.
       # Refresh both locally with --write-capabilities and commit them.
