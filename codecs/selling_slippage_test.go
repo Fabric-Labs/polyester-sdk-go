@@ -42,13 +42,13 @@ func TestAttachedTrailingStopCapsSlippageAt9999BpsOnEitherSide(t *testing.T) {
 	}
 }
 
-// Modify takes 0 to 10000 bps, as ModifyTriggerRequest does: the server
-// decides 10000 by the trigger's side and type.
-func TestTriggerModifyTakesSlippageUpTo10000Bps(t *testing.T) {
-	over := int32(10_001)
-	_, err := ModifyTriggerToProto("2", 7, "", nil, ModifyTriggerOptions{MaxSlippageBps: &over})
-	wantValidation(t, err, "between 0 and 10000")
-	for _, ok := range []int32{0, 9_999, 10_000} {
+// Modify takes any bps from 0, as ModifyTriggerRequest does: the server
+// decides 10000 and above by the trigger's side and type.
+func TestTriggerModifyTakesSlippageFromZero(t *testing.T) {
+	negative := int32(-1)
+	_, err := ModifyTriggerToProto("2", 7, "", nil, ModifyTriggerOptions{MaxSlippageBps: &negative})
+	wantValidation(t, err, "max_slippage_bps must not be negative; send 0 to clear the cap")
+	for _, ok := range []int32{0, 9_999, 10_000, 10_001} {
 		req, err := ModifyTriggerToProto("2", 7, "", nil, ModifyTriggerOptions{MaxSlippageBps: &ok})
 		if err != nil || req.GetMaxSlippageBps() != ok {
 			t.Fatalf("modify %d bps: %v %+v", ok, err, req)

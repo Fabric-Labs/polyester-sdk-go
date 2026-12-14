@@ -65,9 +65,11 @@ func TestTriggerSlippageBpsCap(t *testing.T) {
 		t.Fatalf("want ValidationError, got %T %v", err, err)
 	}
 
-	_, err = ModifyTriggerToProto("2", 7, "", nil, ModifyTriggerOptions{MaxSlippageBps: &tooHigh})
-	if err == nil {
-		t.Fatal("expected modify BPS cap rejection")
+	// A modify does not name the trigger's type: above 10000 is sent, and the
+	// server answers MAX_SLIPPAGE_INVALID for a trailing stop.
+	req, err := ModifyTriggerToProto("2", 7, "", nil, ModifyTriggerOptions{MaxSlippageBps: &tooHigh})
+	if err != nil || req.GetMaxSlippageBps() != tooHigh {
+		t.Fatalf("modify %d bps: %v %+v", tooHigh, err, req)
 	}
 	zero := int32(0)
 	if _, err := ModifyTriggerToProto("2", 7, "", nil, ModifyTriggerOptions{MaxSlippageBps: &zero}); err != nil {
