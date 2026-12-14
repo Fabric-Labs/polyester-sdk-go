@@ -82,6 +82,7 @@ type tierMarket struct {
 	bids        map[int64]int64
 	asks        map[int64]int64
 	seq         uint64
+	epoch       uint64
 	unavailable bool
 	snapshots   []string
 	delivered   map[string]int
@@ -103,6 +104,7 @@ func newTierMarket(levels int) *tierMarket {
 		bids:       map[int64]int64{},
 		asks:       map[int64]int64{},
 		seq:        100,
+		epoch:      1,
 		delivered:  map[string]int{},
 		conns:      map[string][]*tierConn{},
 		published:  map[int]tierView{},
@@ -157,7 +159,7 @@ func (m *tierMarket) GetOrderBook(_ context.Context, req *connect.Request[orderb
 		response.Depth = *m.served
 	}
 	if !m.unavailable {
-		response.BookEpoch = 1
+		response.BookEpoch = m.epoch
 		bids, asks := m.viewLocked(levels)
 		response.Bids = sortedProtoLevels(bids, true)
 		response.Asks = sortedProtoLevels(asks, false)

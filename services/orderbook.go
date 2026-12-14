@@ -208,6 +208,16 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 		// bookTs is the server timestamp of the latest snapshot or delta
 		// applied to the book, nil when it carried none.
 		bookTs *time.Time
+		// appliedEpoch and appliedSeq are the (BookEpoch, BookSeq) of the book
+		// last shown available, once hasApplied. A snapshot behind it in the
+		// same epoch is older than the book; a newer epoch may restart lower.
+		// Deltas carry no epoch: a reset that restarts the sequence keeps it.
+		appliedEpoch, appliedSeq uint64
+		hasApplied               bool
+		// snapshotDiscarded is set by the latest fetch when its snapshot was
+		// behind the book and left it as it was. Refreshes run one at a time,
+		// so the ApplySnapshot that follows reads its own fetch's value.
+		snapshotDiscarded bool
 	)
 
 	// Views wait their turn to reach OnEvent and then Updates(): one built
@@ -323,7 +333,11 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 	// After a gap the book waits for the stream's next reset, which carries
 	// the whole view: a snapshot fetched now need not line up with the stream
 	// either, so the SDK does not fetch one.
-	applyDelta := func(delta models.OrderBookDeltaUpdate) (render, gapStarted bool) {
+	//
+	// A live reset replaces the book and ends the wait whatever its sequence;
+	// one buffered behind a snapshot may predate it, and applies only when it
+	// advances the sequence.
+	applyDelta := func(delta models.OrderBookDeltaUpdate, buffered bool) (render, gapStarted bool) {
 		mu.Lock()
 		defer mu.Unlock()
 		// A delta buffered behind a terminal failure must not change or render the book.
@@ -334,7 +348,11 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 			return false, false
 		}
 		previousSeq := currentBookSeq
-		newSeq, outOfSequence := orderbook.ApplyDelta(bids, asks, currentBookSeq, delta)
+		apply := orderbook.ApplyDelta
+		if buffered {
+			apply = orderbook.ApplyBufferedDelta
+		}
+		newSeq, outOfSequence := apply(bids, asks, currentBookSeq, delta)
 		currentBookSeq = newSeq
 		if outOfSequence {
 			if awaitingReset {
@@ -343,22 +361,27 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 			awaitingReset = true
 			return true, true
 		}
+		applied := newSeq != previousSeq || (delta.Reset && !buffered)
 		if awaitingReset {
-			if newSeq == previousSeq {
-				// A stale reset: still waiting.
+			if !applied {
+				// A buffered reset the book already holds: still waiting.
 				return false, false
 			}
 			awaitingReset = false
 		}
-		if newSeq != previousSeq {
+		if applied {
 			// Applied: the book is now this delta's view.
 			bookTs = delta.Ts
+			if bookAvailable && hasApplied {
+				appliedSeq = newSeq
+			}
 		}
 		return true, false
 	}
-	// A live delta is one book state: one view.
-	handleDelta := func(delta models.OrderBookDeltaUpdate) {
-		render, gapStarted := applyDelta(delta)
+	// A live delta is one book state: one view. A drained one may predate
+	// the snapshot just applied, as a buffered one may.
+	handleDelta := func(delta models.OrderBookDeltaUpdate, buffered bool) {
+		render, gapStarted := applyDelta(delta, buffered)
 		if gapStarted && opts.OnSequenceGap != nil {
 			opts.OnSequenceGap()
 		}
@@ -439,10 +462,25 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 					return models.OrderbookData{}, err
 				}
 				mu.Lock()
+				// Older than the book already shown, such as a lagging read
+				// after a reconnect: keep the book, which continues from the
+				// deltas buffered meanwhile.
+				snapshotDiscarded = msg.GetAvailable() && hasApplied &&
+					msg.GetBookEpoch() == appliedEpoch && msg.GetBookSeq() < appliedSeq
+				if snapshotDiscarded {
+					data, err := orderbook.BuildOrderbookData(symbol, depth, currentBookSeq, bids, asks, bucketTicks, quantityScale)
+					data.Available = bookAvailable && !awaitingReset
+					data.Ts = copyTime(bookTs)
+					mu.Unlock()
+					return data, err
+				}
 				bids = nextBids
 				asks = nextAsks
 				currentBookSeq = msg.GetBookSeq()
 				bookAvailable = msg.GetAvailable()
+				if bookAvailable {
+					appliedEpoch, appliedSeq, hasApplied = msg.GetBookEpoch(), currentBookSeq, true
+				}
 				bookTs = nil
 				if ts := msg.GetTs(); ts != nil {
 					value := ts.AsTime()
@@ -468,12 +506,19 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 		},
 		ApplySnapshot: func(snapshot models.OrderbookData, buffered []models.OrderBookDeltaUpdate) {
 			_ = snapshot
+			mu.Lock()
+			discarded := snapshotDiscarded
+			snapshotDiscarded = false
+			mu.Unlock()
 			// The snapshot and the deltas buffered behind it are one book state,
 			// so they yield one view: a view per delta would queue stale copies.
-			gap := false
+			// Behind a discarded snapshot they continue the book as it was, and
+			// one that no longer lines up waits for the next reset.
+			gap, changed := false, false
 			for _, delta := range buffered {
-				_, gapStarted := applyDelta(delta)
+				render, gapStarted := applyDelta(delta, true)
 				gap = gap || gapStarted
+				changed = changed || render
 			}
 			if gap && opts.OnSequenceGap != nil {
 				opts.OnSequenceGap()
@@ -482,6 +527,9 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 			available := bookAvailable
 			repeated := !available && lastViewUnavailable && len(buffered) == 0
 			mu.Unlock()
+			if discarded {
+				repeated = !changed
+			}
 			if !repeated {
 				emitFrom("apply_snapshot")
 			}
@@ -489,7 +537,12 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 		},
 		ApplyLivePublications: func(deltas []models.OrderBookDeltaUpdate) {
 			for _, delta := range deltas {
-				handleDelta(delta)
+				handleDelta(delta, false)
+			}
+		},
+		ApplyDrainedPublications: func(deltas []models.OrderBookDeltaUpdate) {
+			for _, delta := range deltas {
+				handleDelta(delta, true)
 			}
 		},
 		MaxBuffered: 200,

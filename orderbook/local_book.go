@@ -150,12 +150,28 @@ func ParseBucketTicks(bucket string) (int, error) {
 // levels: it applies only to a book at exactly its BookSeqStart, the previous
 // delta's BookSeqEnd. A delta whose BookSeqEnd is at most currentBookSeq is
 // already in the book and is dropped. A reset carries the whole view and
-// replaces the book whenever it advances the sequence. Any other delta (one
+// replaces the book whatever its sequence, which may restart lower or stay
+// unchanged: the book continues from its BookSeqEnd. Any other delta (one
 // that starts before or after currentBookSeq, a malformed sequence or a
 // malformed level) is out of sequence: it is not applied, the book and
 // sequence are unchanged, and the book no longer follows the stream until the
 // next reset.
+//
+// Use ApplyBufferedDelta for a delta received while the book's snapshot was
+// read, which may predate it.
 func ApplyDelta(bids, asks BookSide, currentBookSeq uint64, delta models.OrderBookDeltaUpdate) (uint64, bool) {
+	return applyDelta(bids, asks, currentBookSeq, delta, false)
+}
+
+// ApplyBufferedDelta is ApplyDelta for a delta received while the book's
+// snapshot was read: it may predate that snapshot, so a reset that ends at or
+// before currentBookSeq is dropped like any other delta the book already
+// holds, and cannot rewind the snapshot.
+func ApplyBufferedDelta(bids, asks BookSide, currentBookSeq uint64, delta models.OrderBookDeltaUpdate) (uint64, bool) {
+	return applyDelta(bids, asks, currentBookSeq, delta, true)
+}
+
+func applyDelta(bids, asks BookSide, currentBookSeq uint64, delta models.OrderBookDeltaUpdate, buffered bool) (uint64, bool) {
 	// Reject the whole update atomically. Skipping corrupt rows while advancing
 	// the sequence permanently leaves stale quantity in the local book. A
 	// positive quantity at price zero is a level BucketSide refuses to render,
@@ -170,10 +186,10 @@ func ApplyDelta(bids, asks BookSide, currentBookSeq uint64, delta models.OrderBo
 	if startErr != nil || endErr != nil || seqEnd < seqStart {
 		return currentBookSeq, true
 	}
-	// A reset may replace the current snapshot only when it advances the
-	// sequence. Validate this before clearing either side so buffered stale or
-	// equal resets cannot rewind a newer snapshot.
-	if seqEnd <= currentBookSeq {
+	// A live reset replaces the book whatever its sequence. A buffered one may
+	// predate the snapshot: it replaces it only when it advances the sequence,
+	// so a stale or equal reset cannot rewind a newer snapshot.
+	if seqEnd <= currentBookSeq && (!delta.Reset || buffered) {
 		return currentBookSeq, false
 	}
 	// A delta diffs the view at seqStart: applied to any other view, a level

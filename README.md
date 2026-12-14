@@ -2670,7 +2670,13 @@ only to a book at exactly its `BookSeqStart` (the previous update's
 does not line up is a gap: `OnSequenceGap` is called once, the book emits one
 view with `Available` false and then waits for the stream's next `reset`, a full
 view published about every 30 s and after a gap, instead of fetching snapshots
-that need not line up either. Call `RefreshSnapshot` to rebuild sooner.
+that need not line up either. Call `RefreshSnapshot` to rebuild sooner. A reset
+always replaces the book, whatever its sequence: after a reset the sequence may
+restart lower or stay unchanged, and the book continues from the reset's
+`BookSeqEnd`. A snapshot read after a reconnect or by `RefreshSnapshot` that is
+behind the book in the same `BookEpoch` is discarded: the book keeps its levels
+and continues from the stream, and the older book is never published. A newer
+epoch replaces the book even at a lower sequence.
 
 Pass `DefaultAccountID` (your Profile **Account ID**) on the client for bucket
 transfers and other account-scoped ledger operations.

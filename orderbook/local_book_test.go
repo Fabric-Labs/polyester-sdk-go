@@ -132,21 +132,31 @@ func TestApplyDeltaResetSequenceSafety(t *testing.T) {
 		name        string
 		start       string
 		end         string
+		buffered    bool
 		wantSeq     uint64
 		wantRefresh bool
 		wantOldBook bool
 	}{
-		{name: "stale", start: "95", end: "96", wantSeq: 100, wantOldBook: true},
-		{name: "equal", start: "100", end: "100", wantSeq: 100, wantOldBook: true},
-		{name: "overlap with newer end", start: "99", end: "101", wantSeq: 101},
-		{name: "newer", start: "101", end: "102", wantSeq: 102},
-		{name: "malformed", start: "bad", end: "102", wantSeq: 100, wantRefresh: true, wantOldBook: true},
+		{name: "buffered stale", start: "95", end: "96", buffered: true, wantSeq: 100, wantOldBook: true},
+		{name: "buffered equal", start: "100", end: "100", buffered: true, wantSeq: 100, wantOldBook: true},
+		{name: "buffered overlap with newer end", start: "99", end: "101", buffered: true, wantSeq: 101},
+		{name: "buffered newer", start: "101", end: "102", buffered: true, wantSeq: 102},
+		{name: "buffered malformed", start: "bad", end: "102", buffered: true, wantSeq: 100, wantRefresh: true, wantOldBook: true},
+		// A live reset replaces the book whatever its sequence.
+		{name: "live lower", start: "95", end: "96", wantSeq: 96},
+		{name: "live equal", start: "100", end: "100", wantSeq: 100},
+		{name: "live newer", start: "101", end: "102", wantSeq: 102},
+		{name: "live malformed", start: "bad", end: "102", wantSeq: 100, wantRefresh: true, wantOldBook: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			bids := BookSide{100: 5}
 			asks := BookSide{200: 3}
-			seq, needsRefresh := ApplyDelta(bids, asks, 100, models.OrderBookDeltaUpdate{
+			apply := ApplyDelta
+			if tc.buffered {
+				apply = ApplyBufferedDelta
+			}
+			seq, needsRefresh := apply(bids, asks, 100, models.OrderBookDeltaUpdate{
 				BookSeqStart: tc.start,
 				BookSeqEnd:   tc.end,
 				Reset:        true,
