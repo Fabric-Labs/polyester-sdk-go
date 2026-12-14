@@ -66,6 +66,9 @@ type Config struct {
 	// requests still in flight, and later ones, return too; Events delivers
 	// the queued events, then closes.
 	AutoReconnect *bool
+	// DisableUpdateWarning leaves the handshake answers' Polyester-SDK-Latest
+	// header unread: no update warning comes from this stream.
+	DisableUpdateWarning bool
 }
 
 // URL is the market-data stream URL on the WebSocket host base, such as
@@ -543,6 +546,7 @@ func (c *Client) dial(ctx context.Context) (*wsconn.Conn, error) {
 		Proxy:            http.ProxyFromEnvironment,
 		Header:           header,
 		HandshakeTimeout: handshakeTimeout,
+		NoUpdateWarning:  c.cfg.DisableUpdateWarning,
 	})
 	if resp != nil && resp.Body != nil {
 		_ = resp.Body.Close()

@@ -76,6 +76,18 @@ type Client struct {
 	// quantityScales finds a pair's base quantity scale for the private
 	// order stream's orders and fills; unset leaves them unscaled.
 	quantityScales atomic.Pointer[decode.BaseQuantityScales]
+	// noUpdateWarning leaves the WebSocket handshake answers'
+	// Polyester-SDK-Latest header unread; see DisableUpdateWarning.
+	noUpdateWarning atomic.Bool
+}
+
+// DisableUpdateWarning has the client's WebSocket handshakes log no update
+// warning (see useragent.NoteResponse). The token requests go through the
+// HTTP client the client was made with, which notes its own answers.
+func (c *Client) DisableUpdateWarning() {
+	if c != nil {
+		c.noUpdateWarning.Store(true)
+	}
 }
 
 // SetBaseQuantityScales sets how the private order stream finds a pair's base
@@ -105,8 +117,10 @@ func NewClient(wsURL string, apiURL string, credentials *auth.Credentials, httpC
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 10 * time.Second}
 	}
-	// Token requests are signed: they never follow a redirect.
-	httpClient = useragent.WrapClient(auth.RefuseSignedRedirects(httpClient))
+	// Token requests are signed: they never follow a redirect. This wrapper
+	// only names the SDK: the caller's client notes the answers when it is
+	// the SDK's own, and every WebSocket handshake notes its answer.
+	httpClient = useragent.Wrap(auth.RefuseSignedRedirects(httpClient), true)
 	c := &Client{
 		wsURL:         normalizeWSURL(wsURL),
 		apiURL:        apiURL,
@@ -401,6 +415,7 @@ func runSubscriptionOnce[T any](
 	conn, resp, err := wsconn.Dial(ctx, c.wsURL, wsconn.DialOptions{
 		HandshakeTimeout: 10 * time.Second,
 		Subprotocols:     []string{centrifugoProtobufSubprotocol},
+		NoUpdateWarning:  c.noUpdateWarning.Load(),
 	})
 	if err != nil {
 		return upgradeAnswerError(&sdkerrors.RealtimeError{Msg: redact.URLError(err).Error()}, resp)

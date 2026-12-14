@@ -373,6 +373,7 @@ var restOnlyCodes = map[string]struct{}{
 	"REQUEST_TOO_LARGE":                    {},
 	"ROLE_ACTION_DENY":                     {},
 	"ROLE_SPOT_TRADE_DENY":                 {},
+	"SDK_VERSION_UNSUPPORTED":              {},
 	"SERVER_ERROR":                         {},
 	"SUBACCOUNT_POLICY_DENY":               {},
 	"TRAILING_STOP_ORDER_TYPE_UNSUPPORTED": {},
