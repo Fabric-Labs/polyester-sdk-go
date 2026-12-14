@@ -3061,9 +3061,28 @@ A selected balance is judged as without a selection, except that a balance
 listed `source_limit` can be selected. When any selected balance does not
 convert, the whole quote is refused with `ERROR_CODE_DUST_NOT_ELIGIBLE`, whose
 message names the refused asset IDs; `no_balance` means the account holds none
-of a selected asset. The per-balance reasons
-(`transfer.v1.DustNotEligibleDetail`) are not exposed on `*errors.APIError`;
-read the refused IDs from the message. A quote is valid for 30 seconds and
+of a selected asset. The `*errors.APIError`'s `DustNotEligible` lists each
+refused balance as an `errors.DustIneligibleSource`: its `AssetID` and its
+`Eligibility`, labelled as `models.DustBalance.Eligibility` is (`unknown(n)`
+for a value newer than this SDK). It is nil for every other error and over
+REST, whose refusal names the refused IDs only in its message:
+
+```go
+import (
+	stderrors "errors"
+
+	"github.com/Fabric-Labs/polyester-sdk-go/errors"
+)
+
+var apiErr *errors.APIError
+if stderrors.As(err, &apiErr) {
+	for _, source := range apiErr.DustNotEligible {
+		fmt.Println(source.AssetID, source.Eligibility)
+	}
+}
+```
+
+A quote is valid for 30 seconds and
 reserves nothing. `Convert` answers `completed`, or `processing` when the
 outcome is not known yet; retrying it with the same idempotency key returns the
 same conversion. `ListBalances` needs `READ_BALANCES`; `Quote`, `Convert`,

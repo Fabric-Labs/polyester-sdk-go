@@ -140,9 +140,49 @@ func MapConnectError(err error) error {
 		}
 		sdkerrors.AttachAnswer(mapped, status, retryAfterSeconds(connectErr))
 		attachMarketDataReason(mapped, connectErr)
+		attachDustNotEligible(mapped, connectErr)
 	}
 	redactChain(mapped)
 	return mapped
+}
+
+// attachDustNotEligible sets the refused balances of the
+// transfer.v1.DustNotEligibleDetail err carries on mapped.
+func attachDustNotEligible(mapped error, err *connect.Error) {
+	var apiErr *sdkerrors.APIError
+	if !errors.As(mapped, &apiErr) {
+		return
+	}
+	for _, detail := range err.Details() {
+		if detail == nil {
+			continue
+		}
+		value, valueErr := detail.Value()
+		dust, ok := value.(*transferv1.DustNotEligibleDetail)
+		if valueErr != nil || !ok {
+			continue
+		}
+		sources := make([]sdkerrors.DustIneligibleSource, 0, len(dust.GetSources()))
+		for _, source := range dust.GetSources() {
+			sources = append(sources, sdkerrors.DustIneligibleSource{
+				AssetID:     source.GetAssetId(),
+				Eligibility: dustEligibilityLabel(source.GetEligibility()),
+			})
+		}
+		apiErr.DustNotEligible = sources
+		return
+	}
+}
+
+// dustEligibilityLabel names a DustAssetEligibility as a dust balance's
+// eligibility reads: lowercase without its prefix, "unknown(n)" for a value
+// newer than this SDK.
+func dustEligibilityLabel(eligibility transferv1.DustAssetEligibility) string {
+	name, ok := transferv1.DustAssetEligibility_name[int32(eligibility)]
+	if !ok {
+		return fmt.Sprintf("unknown(%d)", int32(eligibility))
+	}
+	return strings.ToLower(strings.TrimPrefix(name, "DUST_ASSET_ELIGIBILITY_"))
 }
 
 // attachMarketDataReason sets the reason of the marketdata.v1.ErrorDetail
