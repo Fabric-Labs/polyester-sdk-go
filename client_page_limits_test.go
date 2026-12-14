@@ -266,7 +266,7 @@ func TestEveryListCallRefusesALimitAboveItsContractMaximum(t *testing.T) {
 			return err
 		}},
 		{"lifecycle.ListFlowsByTx", 500, func(limit int) error {
-			_, err := client.Lifecycle.ListFlowsByTx(ctx, "0x"+strings.Repeat("ab", 32), "", limit, nil)
+			_, err := client.Lifecycle.ListFlowsByTx(ctx, "0x"+strings.Repeat("ab", 32), "any", limit, nil)
 			return err
 		}},
 		{"addressBook.ListEntries", 500, func(limit int) error {
