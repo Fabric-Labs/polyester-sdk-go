@@ -4171,6 +4171,22 @@ for page.NextPageToken != "" {
 `Lifecycle.GetFlowByTx` also returns the complete first page. Use
 `Lifecycle.ListFlowsByTx` when following pagination.
 
+## Environments
+
+`environments.json` at the repository root names, for each Polyester
+environment (`devnet`, `testnet` and `mainnet`), the oldest version of this SDK
+it accepts. The backend reads the file from `main`: an SDK older than an
+environment's `minimum` is refused there, and one older than the latest release
+gets a warning. `null` sets no minimum.
+
+A minimum is a tag with its leading `v`, such as `v1.2.3` (a devnet build is `v1.2.4-devnet.<timestamp>`). Testnet and mainnet take only a stable release; devnet may
+also take a devnet build. The version must already be released, tagged in this repository.
+
+Raising a minimum cuts off every older version of the SDK in that environment,
+so the file changes only by pull request. CI checks it with
+`python3 scripts/check_environments.py`: the three environments, each with
+exactly one `minimum`, in this SDK's version form, and released.
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).
