@@ -30,14 +30,17 @@ func TestBalancesListFromProtoKeepsTradingPosition(t *testing.T) {
 		TradingSequence:           42,
 		TradingAppliedThroughTsNs: 1767225600123456789,
 	}
-	result := decode.BalancesListFromProto(msg)
+	result, err := decode.BalancesListFromProto(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if result.TradingEpoch != 1<<63+7 || result.TradingSequence != 42 || result.TradingAppliedThroughTsNs != 1767225600123456789 {
 		t.Fatalf("position=%+v", result)
 	}
 	if len(result.Balances) != 1 || result.Balances[0].Trading != "5" || result.Balances[0].FundingRevision != 81 {
 		t.Fatalf("balances=%+v", result.Balances)
 	}
-	if empty := decode.BalancesListFromProto(&ledgerrdv1.GetBalancesResponse{}); empty.TradingEpoch != 0 || empty.TradingSequence != 0 || empty.Balances == nil {
+	if empty, err := decode.BalancesListFromProto(&ledgerrdv1.GetBalancesResponse{}); err != nil || empty.TradingEpoch != 0 || empty.TradingSequence != 0 || empty.Balances == nil {
 		t.Fatalf("empty=%+v", empty)
 	}
 }

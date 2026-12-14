@@ -51,7 +51,7 @@ func (s *BalancesService) List(ctx context.Context, account AccountScope, subAcc
 	} else if parsed != nil {
 		req.SubaccountId = parsed
 	}
-	return UnaryAuth(ctx, s.transport, s.client().GetBalances, req, decode.BalancesListFromProto)
+	return UnaryAuthDecoded(ctx, s.transport, s.client().GetBalances, req, decode.BalancesListFromProto)
 }
 
 func (s *BalancesService) GetBalanceHistory(ctx context.Context, account AccountScope, rangeKey string, subAccountID *string, ledger uint32, accountCodes []uint32) (models.BalanceHistory, error) {

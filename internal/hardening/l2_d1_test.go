@@ -42,12 +42,12 @@ func (h *getOrderSeq) GetOrder(context.Context, *connect.Request[orderv1.GetOrde
 		Order: order,
 		Trades: []*orderv1.UserTrade{
 			{
-				SymbolId: 1, QtyScaled: 40,
+				SymbolId: 1, MatchId: 1, OrderId: 1, QtyScaled: 40,
 				FeeAmountE18:           &typev1.U128{Lo: 1},
 				FeeAsset:               orderv1.FeeAsset_BASE,
 				ReferralShareAmountE18: &typev1.U128{Lo: 1},
 			},
-			{SymbolId: 1, QtyScaled: 60},
+			{SymbolId: 1, MatchId: 2, OrderId: 1, QtyScaled: 60},
 		},
 	}), nil
 }

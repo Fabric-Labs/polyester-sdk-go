@@ -222,8 +222,22 @@ func dustBalances(in []*transferv1.DustBalance) []models.DustBalance {
 	return out
 }
 
-// DustBalancesFromProto decodes a ListDustBalances reply.
+// requireDustAssetIDs refuses a dust balance without its asset_id.
+func requireDustAssetIDs(operation string, in []*transferv1.DustBalance) error {
+	for _, b := range in {
+		if err := requireID(operation, "asset_id", uint64(b.GetAssetId())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// DustBalancesFromProto decodes a ListDustBalances reply. A balance without
+// its asset_id returns a *errors.ResponseContractError.
 func DustBalancesFromProto(msg *transferv1.ListDustBalancesResponse) (models.DustBalances, error) {
+	if err := requireDustAssetIDs("ListDustBalances", msg.GetBalances()); err != nil {
+		return models.DustBalances{}, err
+	}
 	target := msg.GetTargetAssetId()
 	return models.DustBalances{
 		TargetAssetID:   target,
@@ -236,9 +250,13 @@ func DustBalancesFromProto(msg *transferv1.ListDustBalancesResponse) (models.Dus
 	}, nil
 }
 
-// DustQuoteFromProto decodes a QuoteDustConversion reply. A price whose scale
-// this SDK can't format exactly returns a *errors.ResponseContractError.
+// DustQuoteFromProto decodes a QuoteDustConversion reply. A balance without
+// its asset_id, or a price whose scale this SDK can't format exactly, returns
+// a *errors.ResponseContractError.
 func DustQuoteFromProto(msg *transferv1.QuoteDustConversionResponse) (models.DustQuote, error) {
+	if err := requireDustAssetIDs("QuoteDustConversion", msg.GetBalances()); err != nil {
+		return models.DustQuote{}, err
+	}
 	prices := make([]models.DustAssetPrice, 0, len(msg.GetPrices()))
 	for _, p := range msg.GetPrices() {
 		if p.GetPriceScale() > codecs.MaxProtocolScale {

@@ -188,9 +188,14 @@ func MarketOverviewSparklineFromProto(m *marketoverviewv1.Sparkline, symbol stri
 }
 
 // MarketOverviewListFromProto decodes a ListMarketOverview response. A row
-// with a negative best bid or ask size returns a
+// without its symbol_id, or with a negative best bid or ask size, returns a
 // *errors.ResponseContractError.
 func MarketOverviewListFromProto(msg *marketoverviewv1.ListMarketOverviewResponse, cats *catalogs.Manager) (models.MarketOverviewList, error) {
+	for _, row := range msg.GetMarkets() {
+		if err := requireID("ListMarketOverview", "symbol_id", uint64(row.GetSymbolId())); err != nil {
+			return models.MarketOverviewList{}, err
+		}
+	}
 	out, err := marketOverviewEntriesFromProto(msg.GetMarkets(), cats)
 	if err != nil {
 		return models.MarketOverviewList{}, err
