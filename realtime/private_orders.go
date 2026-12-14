@@ -76,6 +76,9 @@ type privateStreamConfig struct {
 	// quantityScales attaches a pair's base quantity scale to the stream's
 	// orders and fills; nil leaves them unscaled.
 	quantityScales decode.BaseQuantityScales
+	// noUpdateWarning reports whether the handshake answers' update header
+	// stays unread.
+	noUpdateWarning func() bool
 }
 
 // streamSession spans one run of the stream, from its first subscription to
@@ -541,6 +544,7 @@ func (p *privateOrderStream) dial(ctx context.Context) (*wsconn.Conn, error) {
 	ws, resp, err := wsconn.Dial(ctx, p.cfg.url, wsconn.DialOptions{
 		HandshakeTimeout: p.cfg.timing.dialTimeout,
 		Subprotocols:     []string{privateWSSubprotocol},
+		NoUpdateWarning:  p.cfg.noUpdateWarning != nil && p.cfg.noUpdateWarning(),
 	})
 	if err != nil {
 		return nil, upgradeAnswerError(&sdkerrors.RealtimeError{Msg: "private order stream: " + redact.URLError(err).Error()}, resp)

@@ -30,6 +30,9 @@ type Config struct {
 	// milliseconds (1 to 60000); 0 sends no window and the server applies
 	// 5000.
 	RecvWindowMS int
+	// DisableUpdateWarning leaves the answers' Polyester-SDK-Latest header
+	// unread: no update warning comes from this client.
+	DisableUpdateWarning bool
 }
 
 // WireFormatFromString parses a wire format name.
@@ -76,7 +79,7 @@ func NewFactory(cfg Config, creds *auth.Credentials, httpClient *http.Client) *F
 	f := &Factory{
 		Config:         cfg,
 		Credentials:    creds,
-		HTTP:           wrapHTTPClient(httpClient),
+		HTTP:           wrapHTTPClient(httpClient, cfg.DisableUpdateWarning),
 		base:           httpClient,
 		releaseSecrets: registerClientSecrets(cfg, creds, httpClient),
 	}
@@ -107,10 +110,10 @@ func registerClientSecrets(cfg Config, creds *auth.Credentials, httpClient *http
 	return redact.Register(secrets...)
 }
 
-func wrapHTTPClient(client *http.Client) *http.Client {
+func wrapHTTPClient(client *http.Client, noUpdateWarning bool) *http.Client {
 	recording := *client
 	recording.Transport = responseRefRoundTripper{base: unsentResendRoundTripper{base: client.Transport}}
-	return wrapTimestampSkew(useragent.WrapClient(auth.RefuseSignedRedirects(&recording)))
+	return wrapTimestampSkew(useragent.Wrap(auth.RefuseSignedRedirects(&recording), noUpdateWarning))
 }
 
 // FreshHTTP returns an HTTP client like HTTP whose requests open connections
@@ -131,7 +134,7 @@ func (f *Factory) FreshHTTP() (*http.Client, func()) {
 	fresh := pooled.Clone()
 	client := *f.base
 	client.Transport = fresh
-	return wrapHTTPClient(&client), fresh.CloseIdleConnections
+	return wrapHTTPClient(&client, f.Config.DisableUpdateWarning), fresh.CloseIdleConnections
 }
 
 // ConnectOptions returns client options for generated Connect clients.

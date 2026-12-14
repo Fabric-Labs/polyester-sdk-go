@@ -206,3 +206,18 @@ func TestJSONRPCFailedAnswerCarriesItsMetadata(t *testing.T) {
 		t.Fatalf("retry after %v", got)
 	}
 }
+
+func TestJSONRPCRequestsNameTheSDK(t *testing.T) {
+	var sdk, agent string
+	srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sdk, agent = r.Header.Get("Polyester-SDK"), r.Header.Get("User-Agent")
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":"0x1"}`))
+	}))
+	t.Cleanup(srv.Close)
+	if _, err := NewJSONRPCClient(srv.URL, time.Second).Request("eth_chainId", nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(sdk, "go/") || !strings.HasPrefix(agent, "polyester-sdk-go") {
+		t.Fatalf("Polyester-SDK %q, User-Agent %q", sdk, agent)
+	}
+}

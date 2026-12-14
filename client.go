@@ -64,6 +64,15 @@ type Config struct {
 	// as MarketOverview.List return rows with an empty Symbol and no
 	// quantity scale.
 	SkipCatalogHydration bool
+	// DisableUpdateWarning turns off the update warning of this client's
+	// answers. Every request names the SDK in its Polyester-SDK header
+	// ("go/<version>"), and an environment whose latest SDK release is newer
+	// answers with Polyester-SDK-Latest; the first such answer in the process
+	// logs one warning with slog.Default, naming the release and how to
+	// update. The environment variable POLYESTER_SDK_NO_UPDATE_WARNING=1 turns
+	// it off for every client. The warning never changes an answer or fails a
+	// call.
+	DisableUpdateWarning bool
 	HTTPClient           *http.Client
 	// RecvWindow is the receive window of every signed API request: the
 	// server processes a request only until its signing timestamp plus
@@ -234,8 +243,11 @@ type Client struct {
 	closeOnce sync.Once
 	// marketStreams are the market-data stream clients MarketStream opened
 	// that have not stopped; Close closes them.
-	marketStreams        []*marketstream.Client
-	marketStreamsMu      sync.Mutex
+	marketStreams   []*marketstream.Client
+	marketStreamsMu sync.Mutex
+	// noUpdateWarning is Config.DisableUpdateWarning, for the streams
+	// MarketStream opens.
+	noUpdateWarning      bool
 	closed               bool
 	catalogHydrationDone chan struct{}
 	fundingHydrationDone chan struct{}
@@ -289,14 +301,18 @@ func New(cfg Config) (*Client, error) {
 		return nil, err
 	}
 	tcfg := transport.Config{
-		APIURL:       cfg.APIURL,
-		WSURL:        cfg.WSURL,
-		Timeout:      cfg.Timeout,
-		WireFormat:   wireFormat,
-		RecvWindowMS: recvWindowMS,
+		APIURL:               cfg.APIURL,
+		WSURL:                cfg.WSURL,
+		Timeout:              cfg.Timeout,
+		WireFormat:           wireFormat,
+		RecvWindowMS:         recvWindowMS,
+		DisableUpdateWarning: cfg.DisableUpdateWarning,
 	}
 	factory := transport.NewFactory(tcfg, creds, cfg.HTTPClient)
 	rt := realtime.NewClient(cfg.WSURL, cfg.APIURL, creds, factory.HTTP, 1000)
+	if cfg.DisableUpdateWarning {
+		rt.DisableUpdateWarning()
+	}
 	cats := catalogs.NewManager()
 	rt.SetBaseQuantityScales(cats.BaseQuantityScaleForSymbolID)
 
@@ -304,6 +320,7 @@ func New(cfg Config) (*Client, error) {
 
 	catalogHydrationDone := make(chan struct{})
 	client := &Client{
+		noUpdateWarning:      cfg.DisableUpdateWarning,
 		Environment:          env,
 		APIURL:               cfg.APIURL,
 		WSURL:                cfg.WSURL,
@@ -607,6 +624,7 @@ func (c *Client) MarketStream(ctx context.Context, cfg marketstream.Config) (*ma
 	if cfg.History == nil {
 		cfg.History = marketstream.HistoryFromMarketData(c.MarketData)
 	}
+	cfg.DisableUpdateWarning = cfg.DisableUpdateWarning || c.noUpdateWarning
 	c.marketStreamsMu.Lock()
 	if c.closed {
 		c.marketStreamsMu.Unlock()

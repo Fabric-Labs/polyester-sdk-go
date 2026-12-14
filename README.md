@@ -2026,6 +2026,29 @@ strings; `Release()` returns the release a build follows (`0.10.0`). Don't
 compare `Version` as a semantic version. The call needs no API key and is never
 signed.
 
+## Update warnings
+
+Every request to Polyester, ConnectRPC calls, token requests and WebSocket
+handshakes included, names this SDK in a `Polyester-SDK` header:
+`go/<version>`, the version the User-Agent carries. An environment whose latest
+SDK release is newer answers with `Polyester-SDK-Latest: <version>`. The first
+such answer in the process logs one warning with `slog.Default()`, and no
+other answer logs it again:
+
+```text
+polyester-sdk v0.35.0 is outdated: v0.36.0 is available. Update with: go get github.com/Fabric-Labs/polyester-sdk-go@v0.36.0
+```
+
+The warning never changes an answer or fails a call. Turn it off for every
+client with the environment variable `POLYESTER_SDK_NO_UPDATE_WARNING=1` (or
+`true`), or for one client with `Config.DisableUpdateWarning: true`.
+
+An environment that no longer accepts this SDK's version refuses every call
+with `SDK_VERSION_UNSUPPORTED`: a REST problem (HTTP 400) is an
+`*errors.APIError` with that `Code`, and over ConnectRPC the refusal is
+`failed_precondition`. Either way the error's message is the server's, naming
+the version to upgrade to.
+
 ## Maintenance and incident status
 
 `client.ListStatusEvents(ctx, opts)` returns one page of the environment's

@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Fabric-Labs/polyester-sdk-go/useragent"
 	"github.com/coder/websocket"
 )
 
@@ -387,8 +388,13 @@ type DialOptions struct {
 	// Proxy chooses the proxy of the client Dial makes when HTTPClient is
 	// nil; nil connects directly.
 	Proxy func(*http.Request) (*url.URL, error)
-	// Header is sent with the handshake.
+	// Header is sent with the handshake, with the SDK's Polyester-SDK
+	// header where it does not set one. Its User-Agent, or net/http's
+	// default when it sets none, is sent as it is.
 	Header http.Header
+	// NoUpdateWarning leaves the handshake answer's Polyester-SDK-Latest
+	// header unread (see useragent.NoteResponse).
+	NoUpdateWarning bool
 	// Subprotocols are offered to the server, in order.
 	Subprotocols []string
 	// HandshakeTimeout bounds the handshake; 0 leaves it to ctx.
@@ -444,11 +450,21 @@ func Dial(ctx context.Context, rawURL string, opts DialOptions) (*Conn, *http.Re
 		client.Transport = transport
 	}
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	header := opts.Header.Clone()
+	if header == nil {
+		header = http.Header{}
+	}
+	if header.Get(useragent.SDKHeader) == "" {
+		header.Set(useragent.SDKHeader, useragent.SDK())
+	}
 	ws, resp, err := websocket.Dial(ctx, rawURL, &websocket.DialOptions{
 		HTTPClient:   &client,
-		HTTPHeader:   opts.Header,
+		HTTPHeader:   header,
 		Subprotocols: opts.Subprotocols,
 	})
+	if resp != nil && !opts.NoUpdateWarning {
+		useragent.NoteResponse(resp.Header)
+	}
 	raw := slot.get()
 	if err != nil {
 		if raw != nil {
