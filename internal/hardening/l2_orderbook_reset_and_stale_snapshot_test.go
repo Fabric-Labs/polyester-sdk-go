@@ -2,6 +2,7 @@ package hardening_test
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -39,10 +40,16 @@ func expectView(t *testing.T, sub *orderbook.Subscription, what string, want boo
 // moves it to 101 with 101.
 func openEpochBook(t *testing.T) (*orderbook.Subscription, *tierMarket, func() int64) {
 	t.Helper()
+	return openEpochBookWith(t, services.CreateSubscriptionOptions{})
+}
+
+func openEpochBookWith(t *testing.T, opts services.CreateSubscriptionOptions) (*orderbook.Subscription, *tierMarket, func() int64) {
+	t.Helper()
 	service, market := newTierService(t, 600)
 	market.update(func(m *tierMarket) { m.epoch, m.seq, m.bids[tierBestBid] = 7, 100, 100 })
 	onGap, gaps := gapCounter()
-	sub := tierBook(t, service, services.CreateSubscriptionOptions{Depth: 10, OnSequenceGap: onGap})
+	opts.Depth, opts.OnSequenceGap = 10, onGap
+	sub := tierBook(t, service, opts)
 	if got := market.nextSubscribed(t); got != tierChannel(20) {
 		t.Fatalf("subscribed %q", got)
 	}
@@ -174,6 +181,58 @@ func TestManagedBookControlBufferedStaleResetBeforeAnyAppliedDeltaIsDropped(t *t
 	expectView(t, sub, "view after the refresh", bookSeen{"101", true, 101})
 	if gaps() != 0 {
 		t.Fatalf("gaps = %d", gaps())
+	}
+}
+
+func TestManagedBookBufferedResetAtOrBelowTheSnapshotIsDropped(t *testing.T) {
+	for _, end := range []uint64{50, 101} {
+		sub, market, gaps := openEpochBook(t)
+		resetsDuringRefresh(t, sub, market,
+			tierDelta{start: 0, end: end, reset: true, bids: map[int64]int64{tierBestBid: 9}},
+		)
+		expectView(t, sub, "view after the refresh", bookSeen{"101", true, 101})
+		if gaps() != 0 {
+			t.Fatalf("reset ending at %d: gaps = %d", end, gaps())
+		}
+	}
+}
+
+// OnEvent runs while the refreshed snapshot is applied: a publication that
+// arrives meanwhile is drained behind it, before the stream is ready again.
+func TestManagedBookDrainedResetAtOrBelowTheSnapshotIsDropped(t *testing.T) {
+	for _, end := range []uint64{50, 101} {
+		var during atomic.Pointer[func()]
+		sub, market, gaps := openEpochBookWith(t, services.CreateSubscriptionOptions{
+			OnEvent: func(models.OrderbookData) {
+				if hook := during.Swap(nil); hook != nil {
+					(*hook)()
+				}
+			},
+		})
+		market.update(func(m *tierMarket) { m.seq, m.bids[tierBestBid] = 101, 101 })
+		hook := func() {
+			market.send(t, 20, tierDelta{start: 0, end: end, reset: true, bids: map[int64]int64{tierBestBid: 9}})
+			// Held until the reset reached the client, which drains it.
+			time.Sleep(300 * time.Millisecond)
+		}
+		during.Store(&hook)
+		if err := sub.RefreshSnapshot(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		market.send(t, 20, tierDelta{start: 101, end: 102, bids: map[int64]int64{tierBestBid: 102}})
+		// Already-held updates may repeat the view; none shows the reset.
+		for {
+			view := seenOf(nextTierView(t, sub, "view after the refresh"))
+			if view == (bookSeen{"102", true, 102}) {
+				break
+			}
+			if view != (bookSeen{"101", true, 101}) {
+				t.Fatalf("reset ending at %d: view %+v", end, view)
+			}
+		}
+		if gaps() != 0 {
+			t.Fatalf("reset ending at %d: gaps = %d", end, gaps())
+		}
 	}
 }
 

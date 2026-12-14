@@ -2680,7 +2680,10 @@ newer and take the live rule. A snapshot read after a reconnect or by
 `RefreshSnapshot` that is older than the book, of an older `BookEpoch` whatever its sequence or behind it
 in the same epoch, is discarded: the book keeps its levels and continues from
 the stream, and the older book is never published. A newer epoch replaces the
-book even at a lower sequence.
+book even at a lower sequence. Deltas carry no epoch, so the book learns the
+epoch only from snapshots: after an epoch change seen only through a live reset,
+a lagging snapshot of the old epoch can briefly replace the book, until the next
+reset.
 
 Pass `DefaultAccountID` (your Profile **Account ID**) on the client for bucket
 transfers and other account-scoped ledger operations.
