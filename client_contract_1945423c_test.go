@@ -92,7 +92,7 @@ func (a *contractAPI) ListDustBalances(_ context.Context, req *connect.Request[t
 
 func (a *contractAPI) QuoteDustConversion(_ context.Context, req *connect.Request[transferv1.QuoteDustConversionRequest]) (*connect.Response[transferv1.QuoteDustConversionResponse], error) {
 	a.record(req.Header(), req.Msg)
-	resp := &transferv1.QuoteDustConversionResponse{TargetAssetId: req.Msg.GetTargetAssetId(), QuoteId: "dq_1"}
+	resp := &transferv1.QuoteDustConversionResponse{TargetAssetId: req.Msg.GetTargetAssetId(), QuoteId: proto.String("dq_1")}
 	for _, id := range req.Msg.GetSourceAssetIds() {
 		resp.Balances = append(resp.Balances, &transferv1.DustBalance{AssetId: id, Eligibility: transferv1.DustAssetEligibility_DUST_ASSET_ELIGIBILITY_ELIGIBLE})
 	}
