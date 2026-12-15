@@ -69,11 +69,18 @@ func MarketOverviewBatchFromBytes(payload []byte) (models.MarketOverviewList, er
 }
 
 // MarketOverviewBatchDecoder returns a batch decoder that fills display Symbol from catalogs.
+// A batch with a row without its symbol_id returns a
+// *errors.ResponseContractError, as ListMarketOverview does.
 func MarketOverviewBatchDecoder(cats *catalogs.Manager) func([]byte) (models.MarketOverviewList, error) {
 	return func(payload []byte) (models.MarketOverviewList, error) {
 		var batch marketoverviewv1.MarketOverviewBatch
 		if err := unmarshalProto(payload, &batch); err != nil {
 			return models.MarketOverviewList{}, err
+		}
+		for _, row := range batch.GetMarkets() {
+			if err := requireID("MarketOverviewBatch", "symbol_id", uint64(row.GetSymbolId())); err != nil {
+				return models.MarketOverviewList{}, err
+			}
 		}
 		out, err := marketOverviewEntriesFromProto(batch.GetMarkets(), cats)
 		if err != nil {
@@ -86,11 +93,18 @@ func MarketOverviewBatchDecoder(cats *catalogs.Manager) func([]byte) (models.Mar
 // BalanceUpdateFromBytes parses a balance stream publication as the
 // generated ledger.read.v1.BalanceUpdate, unchanged: one TRADING step of the
 // account's Trading balances at (trading_epoch, trading_sequence), or one
-// FUNDING change with its funding_revision.
+// FUNDING change with its funding_revision. An update with a transfer leg
+// without its transfer ID ("0" included) returns a
+// *errors.ResponseContractError, as Transfers.List does.
 func BalanceUpdateFromBytes(payload []byte) (*ledgerrdv1.BalanceUpdate, error) {
 	msg := &ledgerrdv1.BalanceUpdate{}
 	if err := unmarshalProto(payload, msg); err != nil {
 		return nil, err
+	}
+	for _, row := range msg.GetTransfers() {
+		if _, err := requirePublicID("BalanceUpdate", "transfers.transfer_id", row, "transfer_id"); err != nil {
+			return nil, err
+		}
 	}
 	return msg, nil
 }
@@ -168,10 +182,14 @@ func TriggerEventBatchFromBytes(payload []byte) ([]models.TriggerEvent, error) {
 	return out, nil
 }
 
-// ApiKeyFromBytes parses an API key publication.
+// ApiKeyFromBytes parses an API key publication. One without its key ID
+// returns a *errors.ResponseContractError, as ListApiKeys does.
 func ApiKeyFromBytes(payload []byte) (models.ApiKeySummary, error) {
 	var msg authv1.ApiKey
 	if err := unmarshalProto(payload, &msg); err != nil {
+		return models.ApiKeySummary{}, err
+	}
+	if err := requireAPIKeyIDs("ApiKey publication", &msg); err != nil {
 		return models.ApiKeySummary{}, err
 	}
 	if row := ApiKeyMessageFromProto(&msg); row != nil {
@@ -226,10 +244,15 @@ func ApiPolicyFromBytes(payload []byte) (models.ApiPolicy, error) {
 	return models.ApiPolicy{}, nil
 }
 
-// FlowSummaryFromBytes parses a lifecycle flow summary publication.
+// FlowSummaryFromBytes parses a lifecycle flow summary publication. One
+// without its flow ID returns a *errors.ResponseContractError, as the flow
+// reads do.
 func FlowSummaryFromBytes(payload []byte) (models.LifecycleFlowSummary, error) {
 	var msg lifecyclev1.FlowSummaryView
 	if err := unmarshalProto(payload, &msg); err != nil {
+		return models.LifecycleFlowSummary{}, err
+	}
+	if err := requireStringID("FlowSummary publication", "flow_id", msg.GetFlowId()); err != nil {
 		return models.LifecycleFlowSummary{}, err
 	}
 	return FlowSummaryMessageFromProto(&msg), nil
@@ -246,6 +269,9 @@ func FlowDetailFromBytes(payload []byte) (models.LifecycleFlowDetail, error) {
 		return models.LifecycleFlowDetail{}, &sdkerrors.RealtimeError{
 			Msg: "proto decode: flow detail is missing summary",
 		}
+	}
+	if err := requireStringID("FlowDetail publication", "flow_id", msg.GetSummary().GetFlowId()); err != nil {
+		return models.LifecycleFlowDetail{}, err
 	}
 	return FlowDetailMessageFromProto(&msg), nil
 }

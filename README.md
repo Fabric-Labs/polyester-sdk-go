@@ -2781,7 +2781,9 @@ for _, bal := range balances.Balances {
 receipt that every Trading transfer at or before that time is in the
 balances. `Balances.Subscribe` delivers each publication of the balance stream
 as the generated `ledgerrdv1.BalanceUpdate`, exactly as published; the SDK
-does not buffer, reorder or merge them.
+does not buffer, reorder or merge them. An update with a transfer leg without
+its transfer ID (`"0"` included) breaks the contract and is reported as an
+`*errors.ResponseContractError`.
 
 A TRADING update (`Account` is `ledgerv1.AccountCode_TRADING`) is one numbered
 step of the Trading balances: its position, `Complete`, the assets it changed

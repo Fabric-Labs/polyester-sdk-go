@@ -48,8 +48,6 @@ func (sharedTxIDPages) GetOrder(_ context.Context, r *connect.Request[orderv1.Ge
 			leg(false, trading, "tx-7"),
 			// Same tx_id and side, another account bucket: a different leg.
 			leg(true, ledgerv1.AccountCode_FUNDING, "tx-7"),
-			// No tx_id: never merged.
-			leg(true, trading, ""),
 		},
 		ExecutionsComplete: true,
 	}), nil
@@ -82,7 +80,6 @@ func TestWaitForOrderTradesCompleteKeysLegsByTxIDAccountAndSide(t *testing.T) {
 		fmt.Sprintf("tx-7/%d/true", trading),
 		fmt.Sprintf("tx-7/%d/false", trading),
 		fmt.Sprintf("tx-7/%d/true", funding),
-		fmt.Sprintf("/%d/true", trading),
 	}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("transfers = %v, want %v", got, want)

@@ -503,11 +503,26 @@ func qtyFromScaled(value int64, field string) (*models.QtyScaled, error) {
 	return &qty, nil
 }
 
+// requireOrderTransferIDs refuses a settlement transfer leg without its
+// transfer ID (tx_id, "0" included).
+func requireOrderTransferIDs(operation string, transfers []*orderv1.OrderTransfer) error {
+	for _, t := range transfers {
+		if _, err := requirePublicID(operation, "transfers.tx_id", t, "tx_id"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // UserTradesListFromProto decodes user trades list. A trade without its
-// match_id, order_id or symbol_id, or with a lineage without its ID, returns a
+// match_id, order_id or symbol_id, or with a lineage without its ID, or a
+// settlement transfer without its tx_id, returns a
 // *errors.ResponseContractError.
 func UserTradesListFromProto(msg *orderv1.GetUserTradesResponse) (models.UserTradesList, error) {
 	if err := requireTradeIDs("GetUserTrades", msg.GetTrades()); err != nil {
+		return models.UserTradesList{}, err
+	}
+	if err := requireOrderTransferIDs("GetUserTrades", msg.GetTransfers()); err != nil {
 		return models.UserTradesList{}, err
 	}
 	trades, err := userTradesFromProto(msg.GetTrades())
@@ -527,8 +542,8 @@ func UserTradesListFromProto(msg *orderv1.GetUserTradesResponse) (models.UserTra
 
 // GetOrderFromProto decodes get order response. A reply without its order, an
 // order without its ID, a trade without its match_id, order_id or symbol_id,
-// or an order or trade lineage without its ID, returns a
-// *errors.ResponseContractError.
+// an order or trade lineage without its ID, or a settlement transfer without
+// its tx_id, returns a *errors.ResponseContractError.
 func GetOrderFromProto(msg *orderv1.GetOrderResponse) (models.GetOrderResult, error) {
 	if msg.GetOrder() == nil {
 		return models.GetOrderResult{}, &sdkerrors.ResponseContractError{Operation: "GetOrder", Msg: "missing order"}
@@ -537,6 +552,9 @@ func GetOrderFromProto(msg *orderv1.GetOrderResponse) (models.GetOrderResult, er
 		return models.GetOrderResult{}, err
 	}
 	if err := requireTradeIDs("GetOrder", msg.GetTrades()); err != nil {
+		return models.GetOrderResult{}, err
+	}
+	if err := requireOrderTransferIDs("GetOrder", msg.GetTransfers()); err != nil {
 		return models.GetOrderResult{}, err
 	}
 	var order *models.Order
@@ -870,6 +888,11 @@ func BatchReplaceFromProto(msg *orderv1.BatchReplaceOrdersResponse) (models.Batc
 				Msg:       fmt.Sprintf("batch replace response has unknown item status: %d", item.GetStatus()),
 			}
 		}
+		if itemStatus == "admitted" && item.GetActionTaken() == orderv1.ModifyActionTaken_REPLACED {
+			if err := requireID("BatchReplaceOrders", "REPLACED item replacement_order_id", item.GetReplacementOrderId()); err != nil {
+				return models.BatchReplaceOrdersResult{}, err
+			}
+		}
 		results = append(results, models.BatchReplaceAdmissionItem{
 			ItemIndex:          item.GetItemIndex(),
 			Status:             itemStatus,
@@ -930,6 +953,12 @@ func BatchReplaceStatusFromProto(msg *orderv1.GetBatchReplaceStatusResponse) (mo
 		}
 		if phase == "rejected" {
 			rejectedPhases++
+		}
+		// An admitted or working REPLACED item has its successor assigned.
+		if (phase == "admitted" || phase == "working") && item.GetActionTaken() == orderv1.ModifyActionTaken_REPLACED {
+			if err := requireID("GetBatchReplaceStatus", "REPLACED item replacement_order_id", item.GetReplacementOrderId()); err != nil {
+				return models.BatchReplaceStatusResult{}, err
+			}
 		}
 		replacementOrderID := ""
 		if item.GetReplacementOrderId() != 0 {
@@ -1094,6 +1123,11 @@ func BatchCancelFromProto(msg *orderv1.BatchCancelOrdersResponse) (models.BatchC
 		default:
 			return models.BatchCancelOrdersResult{}, &sdkerrors.ResponseContractError{Operation: "BatchCancelOrders",
 				Msg: fmt.Sprintf("batch cancel response has unknown status: %d", item.GetStatus()),
+			}
+		}
+		if status == "accepted" {
+			if err := requireID("BatchCancelOrders", "accepted item order_id", item.GetOrderId()); err != nil {
+				return models.BatchCancelOrdersResult{}, err
 			}
 		}
 		results = append(results, models.BatchCancelResultItem{

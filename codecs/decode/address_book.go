@@ -316,20 +316,34 @@ func withdrawWhitelistView(msg *authv1.WithdrawWhitelistView) *models.WithdrawWh
 	return out
 }
 
+// requireViewEntryIDs refuses an entry of the address book view without its ID,
+// or with a tag_ids element of 0, which names no tag.
+func requireViewEntryIDs(entryID uint64, tagIDs []uint64) error {
+	if err := requireID("GetAddressBookView", "address_book_entry_id", entryID); err != nil {
+		return err
+	}
+	for _, id := range tagIDs {
+		if err := requireID("GetAddressBookView", "tag_ids", id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // AddressBookViewFromProto decodes the composed address book view. Its IDs
-// are public IDs, as ListEntries returns them. An entry without its ID
-// returns a *errors.ResponseContractError.
+// are public IDs, as ListEntries returns them. An entry without its ID, or
+// with a tag ID of 0, returns a *errors.ResponseContractError.
 func AddressBookViewFromProto(msg *authv1.GetAddressBookViewResponse) (models.AddressBookView, error) {
 	if msg == nil {
 		return models.AddressBookView{}, nil
 	}
 	for _, item := range msg.GetEntries().GetExternal() {
-		if err := requireID("GetAddressBookView", "address_book_entry_id", item.GetAddressBookEntryId()); err != nil {
+		if err := requireViewEntryIDs(item.GetAddressBookEntryId(), item.GetTagIds()); err != nil {
 			return models.AddressBookView{}, err
 		}
 	}
 	for _, item := range msg.GetEntries().GetInternal() {
-		if err := requireID("GetAddressBookView", "address_book_entry_id", item.GetAddressBookEntryId()); err != nil {
+		if err := requireViewEntryIDs(item.GetAddressBookEntryId(), item.GetTagIds()); err != nil {
 			return models.AddressBookView{}, err
 		}
 	}
