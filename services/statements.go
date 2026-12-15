@@ -18,9 +18,9 @@ import (
 )
 
 // StatementsService exports an account's balance movements for a period as
-// one CSV file produced in the background: an account statement, with fees
-// and the balance after each entry, a ledger, one row per transfer leg, or
-// the account's balances at both ends of the period.
+// one CSV, XLSX or PDF file produced in the background: an account
+// statement, with fees and the balance after each entry, a ledger, one row
+// per transfer leg, or the account's balances at both ends of the period.
 // An API key needs READ_STATEMENTS on its policy (READ_BALANCES and
 // READ_INTERNAL_TRANSFERS do not grant it).
 type StatementsService struct {
@@ -72,10 +72,11 @@ type CreateStatementExportOptions struct {
 	// request: the same IdempotencyKey with another currency is refused with
 	// ERROR_CODE_IDEMPOTENCY_KEY_REUSED.
 	ReportingCurrency string
-	// Format is the file's format: models.StatementExportFormatCSV, or
+	// Format is the file's format: models.StatementExportFormatCSV or
+	// models.StatementExportFormatXLSX for every type, or
 	// models.StatementExportFormatPDF for an account statement only; empty is
 	// CSV. Another format, or a PDF of another type, is refused before
-	// sending.
+	// sending. It is part of the request, as ReportingCurrency is.
 	Format string
 }
 
@@ -151,21 +152,23 @@ func statementExportType(label string) (ledgerrdv1.StatementExportType, error) {
 }
 
 // statementExportFormat maps a models.StatementExportFormat* label to the
-// contract's format: empty is unset, which the server reads as CSV. A PDF is
-// for an account statement only.
+// contract's format: empty is unset, which the server reads as CSV. CSV and
+// XLSX are for every type, a PDF for an account statement only.
 func statementExportFormat(label string, exportType ledgerrdv1.StatementExportType) (ledgerrdv1.StatementExportFormat, error) {
 	switch label {
 	case "":
 		return ledgerrdv1.StatementExportFormat_STATEMENT_EXPORT_FORMAT_UNSPECIFIED, nil
 	case models.StatementExportFormatCSV:
 		return ledgerrdv1.StatementExportFormat_CSV, nil
+	case models.StatementExportFormatXLSX:
+		return ledgerrdv1.StatementExportFormat_XLSX, nil
 	case models.StatementExportFormatPDF:
 		if exportType != ledgerrdv1.StatementExportType_ACCOUNT_STATEMENT {
 			return 0, &errors.ValidationError{Msg: fmt.Sprintf("statement export Format %q is for Type %q only", models.StatementExportFormatPDF, models.StatementExportTypeAccountStatement)}
 		}
 		return ledgerrdv1.StatementExportFormat_PDF, nil
 	default:
-		return 0, &errors.ValidationError{Msg: fmt.Sprintf("statement export Format must be %q, %q or empty; got %q", models.StatementExportFormatCSV, models.StatementExportFormatPDF, label)}
+		return 0, &errors.ValidationError{Msg: fmt.Sprintf("statement export Format must be %q, %q, %q or empty; got %q", models.StatementExportFormatCSV, models.StatementExportFormatXLSX, models.StatementExportFormatPDF, label)}
 	}
 }
 
