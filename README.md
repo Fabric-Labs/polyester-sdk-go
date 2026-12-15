@@ -3504,9 +3504,10 @@ uses the environment's proxy (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). The
 handshake times out after 10 seconds, or sooner with a shorter
 `HTTPClient.Timeout` (a longer one does not extend it), and redirects are
 never followed. An `*http.Transport`, or no `Transport` (which means
-`http.DefaultTransport`), is cloned for each connection, so no connection
-goes back to its pool or comes from it; any other `RoundTripper` is used as
-it is, and its pooling is yours. An upgrade the server
+`http.DefaultTransport`) while that is an `*http.Transport`, is cloned for
+each connection, so no connection goes back to its pool or comes from it;
+any other `RoundTripper`, a wrapper you put in `http.DefaultTransport`
+included, is used as it is, and its pooling is yours. An upgrade the server
 refuses ends the attempt with a `*errors.RealtimeError` carrying its HTTP
 status (such as 429 or 503), and the next connection waits at least the
 answer's `Retry-After`, up to 24 hours. A close, 1013 (try again later)
@@ -3585,6 +3586,17 @@ WebSocket subprotocol, send binary length-delimited Centrifugo commands, and
 decode protobuf publication payloads from `:proto` channels. ConnectRPC's
 optional JSON wire mode does not apply to realtime. Incoming WebSocket messages
 and protobuf record/field lengths are capped at 8 MiB.
+
+`Config.HTTPClient` performs the WebSocket handshakes of the Centrifugo
+channels and of the private order stream (see [Live orders](#live-orders)), as
+it does the market stream's: its `Transport` supplies the proxy, the TLS
+settings and the dialer. Left nil, they use the environment's proxy
+(`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). Redirects are never followed. An
+`*http.Transport`, or no `Transport` (which means `http.DefaultTransport`) while
+that is an `*http.Transport`, is cloned for each connection; any other
+`RoundTripper`, a wrapper you put in `http.DefaultTransport` included, is used
+as it is. The realtime token requests go through the same client. A `realtime.Client` built with `realtime.NewClient` does its handshakes
+with the HTTP client it was given, or one set with `SetHandshakeHTTPClient`.
 
 A private channel names its account by the account's REST ID: `acc_` and the
 base58 public ID, as in `private:ledger:balances:acc_6MSXSqCnTag:proto`. The
@@ -3668,7 +3680,9 @@ to retry, it ends with `*errors.QueueOverflowError` wrapping that failure, so
 
 `Orders.Subscribe` streams an account's orders over the private WebSocket
 (`/v1/ws/private` on the API host, `wss://` for `https://`, subprotocol
-`polyester.v1.proto`). Orders decode to the same `models.Order` as the order
+`polyester.v1.proto`). Its handshake goes through `Config.HTTPClient`, or
+without one the environment's proxy, as the Centrifugo channels' does (see
+[Realtime](#realtime)). Orders decode to the same `models.Order` as the order
 reads. Events arrive on `Messages()`; switch on their type:
 
 ```go

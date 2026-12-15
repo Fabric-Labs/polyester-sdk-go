@@ -310,6 +310,10 @@ func New(cfg Config) (*Client, error) {
 	}
 	factory := transport.NewFactory(tcfg, creds, cfg.HTTPClient)
 	rt := realtime.NewClient(cfg.WSURL, cfg.APIURL, creds, factory.HTTP, 1000)
+	// The token requests go through the SDK's client; the WebSocket
+	// handshakes use the caller's own, as the market stream's do, or the
+	// environment's proxy without one.
+	rt.SetHandshakeHTTPClient(cfg.HTTPClient)
 	if cfg.DisableUpdateWarning {
 		rt.DisableUpdateWarning()
 	}
