@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/services"
 )
 
@@ -63,11 +63,11 @@ func TestStatementsExportReadsXLSX(t *testing.T) {
 	client := newStatementExportsClient(t, fake, nil)
 	ctx := context.Background()
 
-	got, err := client.Statements.GetExport(ctx, codecs.FormatID(id))
+	got, err := client.Statements.GetExport(ctx, publicid.Format(publicid.StatementExport, id))
 	if err != nil || got.Format != "xlsx" || got.Type != models.StatementExportTypeLedger {
 		t.Fatalf("GetExport = %+v, %v", got, err)
 	}
-	canceled, err := client.Statements.CancelExport(ctx, codecs.FormatID(id))
+	canceled, err := client.Statements.CancelExport(ctx, publicid.Format(publicid.StatementExport, id))
 	if err != nil || canceled.Format != "xlsx" {
 		t.Fatalf("CancelExport = %+v, %v", canceled, err)
 	}
