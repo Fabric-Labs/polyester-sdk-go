@@ -348,9 +348,11 @@ const (
 	// directly or through USDT or USDC.
 	ErrorCode_ROUTE_UNSUPPORTED ErrorCode = 1
 	// The amount is outside the market's current limits. The error carries the
-	// limits (min_amount_e18, max_amount_e18) when known. A min_amount_out_e18
-	// below the route's minimum output fails with
-	// MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM instead.
+	// limits (min_amount_e18, max_amount_e18) when known; min_amount_e18 never
+	// exceeds max_amount_e18. A min_amount_out_e18 below the route's minimum
+	// output fails with MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM instead, and a TWAP
+	// with more slices than current depth takes fails with
+	// SLICE_COUNT_EXCEEDS_DEPTH.
 	ErrorCode_AMOUNT_OUT_OF_RANGE ErrorCode = 2
 	// No price is currently available for the route; retry later.
 	ErrorCode_QUOTE_UNAVAILABLE ErrorCode = 3
@@ -427,6 +429,16 @@ const (
 	// violations instead. Nothing is read or created: use a key with another
 	// prefix.
 	ErrorCode_IDEMPOTENCY_KEY_RESERVED ErrorCode = 21
+	// The TWAP has more slices than current order-book depth takes. Every slice
+	// must be a valid order of at least min_slice_amount_e18, so the schedule
+	// needs its slice count times that amount, more than the largest amount
+	// current depth absorbs (max_amount_e18): no amount quotes on this
+	// schedule. The error carries max_slices, a slice count to try for the
+	// amount, capped at max_amount_e18: quote again with at most that many
+	// slices, and with at most max_amount_e18. Below two, quote a market Swap
+	// instead, which is priced against the market's own minimum and answers
+	// AMOUNT_OUT_OF_RANGE with limits when the amount is outside them.
+	ErrorCode_SLICE_COUNT_EXCEEDS_DEPTH ErrorCode = 22
 )
 
 // Enum value maps for ErrorCode.
@@ -454,6 +466,7 @@ var (
 		19: "MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM",
 		20: "INTERNAL_ERROR",
 		21: "IDEMPOTENCY_KEY_RESERVED",
+		22: "SLICE_COUNT_EXCEEDS_DEPTH",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":                     0,
@@ -478,6 +491,7 @@ var (
 		"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM":    19,
 		"INTERNAL_ERROR":                        20,
 		"IDEMPOTENCY_KEY_RESERVED":              21,
+		"SLICE_COUNT_EXCEEDS_DEPTH":             22,
 	}
 )
 
@@ -2750,21 +2764,25 @@ type ErrorDetail struct {
 	// AMOUNT_OUT_OF_RANGE only: the smallest amount that currently quotes, in
 	// 18-decimal units of the source asset. Guidance, not a guarantee.
 	MinAmountE18 *v1.U128 `protobuf:"bytes,3,opt,name=min_amount_e18,json=minAmountE18,proto3" json:"min_amount_e18,omitempty"`
-	// AMOUNT_OUT_OF_RANGE only: the largest amount current depth absorbs in one
-	// order within the market's maximum order quantity, in 18-decimal units of
-	// the source asset. A buy above it would buy more than the maximum order
-	// quantity, so it is refused rather than partly executed.
+	// AMOUNT_OUT_OF_RANGE and SLICE_COUNT_EXCEEDS_DEPTH only: the largest
+	// amount current depth absorbs in one order within the market's maximum
+	// order quantity, in 18-decimal units of the source asset. A buy above it
+	// would buy more than the maximum order quantity, so it is refused rather
+	// than partly executed.
 	MaxAmountE18 *v1.U128 `protobuf:"bytes,4,opt,name=max_amount_e18,json=maxAmountE18,proto3" json:"max_amount_e18,omitempty"`
 	// OPEN_SWAP_LIMIT only: maximum number of concurrent open Swaps.
 	MaxOpenSwaps uint32 `protobuf:"varint,5,opt,name=max_open_swaps,json=maxOpenSwaps,proto3" json:"max_open_swaps,omitempty"`
-	// AMOUNT_OUT_OF_RANGE for a TWAP of two or more slices only: the smallest
-	// amount each slice takes on the route that set min_amount_e18, under this
-	// request's terms, in 18-decimal units of the source asset. Set only when
-	// the amount is below min_amount_e18 and that route's slices set that
-	// minimum: min_amount_e18 is then the slice count times this amount, more
-	// than a Swap of the whole amount at market needs on that route. Unset for
-	// every other AMOUNT_OUT_OF_RANGE: when min_amount_e18 is what the whole
-	// amount needs at market, or the amount is above max_amount_e18.
+	// AMOUNT_OUT_OF_RANGE for a TWAP of two or more slices, and
+	// SLICE_COUNT_EXCEEDS_DEPTH, only: the smallest amount each slice takes on
+	// the route that set min_amount_e18 (SLICE_COUNT_EXCEEDS_DEPTH: on the
+	// route that set max_slices), under this request's terms, in 18-decimal
+	// units of the source asset. Always set with SLICE_COUNT_EXCEEDS_DEPTH. With
+	// AMOUNT_OUT_OF_RANGE, set only when the amount is below min_amount_e18 and
+	// that route's slices set that minimum: min_amount_e18 is then the slice
+	// count times this amount, more than a Swap of the whole amount at market
+	// needs on that route. Unset for every other AMOUNT_OUT_OF_RANGE: when
+	// min_amount_e18 is what the whole amount needs at market, or the amount
+	// is above max_amount_e18.
 	//
 	// The amount divided by this amount, rounded down, is a slice count to try
 	// in a new quote, not a ceiling. It describes the route that set
@@ -2791,8 +2809,21 @@ type ErrorDetail struct {
 	// value (AMOUNT_OUT_OF_RANGE). Unset for other codes and for a TWAP of
 	// more than one slice.
 	RouteMinimumAmountOutE18 *v1.U128 `protobuf:"bytes,7,opt,name=route_minimum_amount_out_e18,json=routeMinimumAmountOutE18,proto3" json:"route_minimum_amount_out_e18,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// SLICE_COUNT_EXCEEDS_DEPTH only: a slice count to try in a new quote, not
+	// a guarantee. It depends on the amount: the requested amount, capped at
+	// max_amount_e18, divided by min_slice_amount_e18, rounded down, so another
+	// amount gives another count. It is fewer than the requested schedule's
+	// slices. A new quote in that many slices can still be refused, for example
+	// PROTECTION_UNACHIEVABLE, since every slice is held to the whole amount's
+	// rate. 0 means the amount is below one slice's minimum, and 1 that it
+	// fills one slice only: quote a market Swap instead, which answers
+	// AMOUNT_OUT_OF_RANGE with limits when the amount is below the market's
+	// minimum. Like min_slice_amount_e18, it describes one route and this
+	// request's terms only: quote again after changing the amount, the
+	// schedule or the protection.
+	MaxSlices     uint32 `protobuf:"varint,8,opt,name=max_slices,json=maxSlices,proto3" json:"max_slices,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ErrorDetail) Reset() {
@@ -2872,6 +2903,13 @@ func (x *ErrorDetail) GetRouteMinimumAmountOutE18() *v1.U128 {
 		return x.RouteMinimumAmountOutE18
 	}
 	return nil
+}
+
+func (x *ErrorDetail) GetMaxSlices() uint32 {
+	if x != nil {
+		return x.MaxSlices
+	}
+	return 0
 }
 
 var File_swap_v1_swap_proto protoreflect.FileDescriptor
@@ -3057,7 +3095,7 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"l\n" +
 	"\x16ListSwapOrdersResponse\x12*\n" +
 	"\x06orders\x18\x01 \x03(\v2\x12.swap.v1.SwapOrderR\x06orders\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x9b\x03\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xba\x03\n" +
 	"\vErrorDetail\x12&\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x12.swap.v1.ErrorCodeR\x04code\x12\x1d\n" +
 	"\aswap_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x0fR\x06swapId\x12=\n" +
@@ -3065,7 +3103,9 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\x0emax_amount_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128R\fmaxAmountE18\x12$\n" +
 	"\x0emax_open_swaps\x18\x05 \x01(\rR\fmaxOpenSwaps\x12H\n" +
 	"\x14min_slice_amount_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\x11minSliceAmountE18\x12W\n" +
-	"\x1croute_minimum_amount_out_e18\x18\a \x01(\v2\x17.polyester.type.v1.U128R\x18routeMinimumAmountOutE18*/\n" +
+	"\x1croute_minimum_amount_out_e18\x18\a \x01(\v2\x17.polyester.type.v1.U128R\x18routeMinimumAmountOutE18\x12\x1d\n" +
+	"\n" +
+	"max_slices\x18\b \x01(\rR\tmaxSlices*/\n" +
 	"\x04Side\x12\x14\n" +
 	"\x10SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03BUY\x10\x01\x12\b\n" +
@@ -3105,7 +3145,7 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\aREFUSED\x10\x03\x12\x0e\n" +
 	"\n" +
 	"NOT_PLACED\x10\x04\x12\x0f\n" +
-	"\vUNCONFIRMED\x10\x05*\xd4\x04\n" +
+	"\vUNCONFIRMED\x10\x05*\xf3\x04\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ROUTE_UNSUPPORTED\x10\x01\x12\x17\n" +
@@ -3129,14 +3169,15 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\"API_KEY_SPOT_TRADING_NOT_PERMITTED\x10\x12\x12&\n" +
 	"\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\x10\x13\x12\x12\n" +
 	"\x0eINTERNAL_ERROR\x10\x14\x12\x1c\n" +
-	"\x18IDEMPOTENCY_KEY_RESERVED\x10\x152\xd0\x12\n" +
-	"\vSwapService\x12\xf6\x03\n" +
-	"\tQuoteSwap\x12\x19.swap.v1.QuoteSwapRequest\x1a\x1a.swap.v1.QuoteSwapResponse\"\xb1\x03\xbaG]\n" +
+	"\x18IDEMPOTENCY_KEY_RESERVED\x10\x15\x12\x1d\n" +
+	"\x19SLICE_COUNT_EXCEEDS_DEPTH\x10\x162\x8a\x13\n" +
+	"\vSwapService\x12\x93\x04\n" +
+	"\tQuoteSwap\x12\x19.swap.v1.QuoteSwapRequest\x1a\x1a.swap.v1.QuoteSwapResponse\"\xce\x03\xbaG]\n" +
 	"\x04Swap\x12\n" +
-	"Quote Swap\x1aIPrice a Swap of the account's Trading balance without reserving anything.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\x94\x05\n" +
+	"Quote Swap\x1aIPrice a Swap of the account's Trading balance without reserving anything.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x19SLICE_COUNT_EXCEEDS_DEPTH\x12\xb1\x05\n" +
 	"\n" +
-	"CreateSwap\x12\x1a.swap.v1.CreateSwapRequest\x1a\x1b.swap.v1.CreateSwapResponse\"\xcc\x04\xbaGz\n" +
-	"\x04Swap\x12\vCreate Swap\x1aeCreate and execute a Swap of the account's Trading balance, or return the Swap of an idempotency key.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\rQUOTE_EXPIRED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18\x0fOPEN_SWAP_LIMIT\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x18IDEMPOTENCY_KEY_RESERVED\x12\xf4\x01\n" +
+	"CreateSwap\x12\x1a.swap.v1.CreateSwapRequest\x1a\x1b.swap.v1.CreateSwapResponse\"\xe9\x04\xbaGz\n" +
+	"\x04Swap\x12\vCreate Swap\x1aeCreate and execute a Swap of the account's Trading balance, or return the Swap of an idempotency key.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\rQUOTE_EXPIRED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18\x0fOPEN_SWAP_LIMIT\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x18IDEMPOTENCY_KEY_RESERVED\xaa\xb5\x18\x19SLICE_COUNT_EXCEEDS_DEPTH\x12\xf4\x01\n" +
 	"\aGetSwap\x12\x17.swap.v1.GetSwapRequest\x1a\x18.swap.v1.GetSwapResponse\"\xb5\x01\xbaGC\n" +
 	"\x04Swap\x12\bGet Swap\x1a1Get one Swap by identifier or by idempotency key.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\xdc\x02\n" +
 	"\n" +

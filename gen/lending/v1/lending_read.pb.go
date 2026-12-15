@@ -1196,9 +1196,15 @@ type RatePoint struct {
 	SuppliedE18 *v1.U128 `protobuf:"bytes,4,opt,name=supplied_e18,json=suppliedE18,proto3" json:"supplied_e18,omitempty"`
 	// Total the borrowers owed at the end of the interval, in units of the
 	// asset × 10^18, as Pool.borrowed_e18.
-	BorrowedE18   *v1.U128 `protobuf:"bytes,5,opt,name=borrowed_e18,json=borrowedE18,proto3" json:"borrowed_e18,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BorrowedE18 *v1.U128 `protobuf:"bytes,5,opt,name=borrowed_e18,json=borrowedE18,proto3" json:"borrowed_e18,omitempty"`
+	// Lender APR fixed at the end of the interval, in force for the next one,
+	// in percent: the borrow APR for that interval after the protocol spread,
+	// times the share of the lenders' total that is borrowed. A simple annual
+	// rate, not compounded, unlike Pool.lender_apy_percent. An empty string
+	// means no lender APR is recorded for the interval.
+	LenderAprPercent string `protobuf:"bytes,6,opt,name=lender_apr_percent,json=lenderAprPercent,proto3" json:"lender_apr_percent,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RatePoint) Reset() {
@@ -1264,6 +1270,13 @@ func (x *RatePoint) GetBorrowedE18() *v1.U128 {
 		return x.BorrowedE18
 	}
 	return nil
+}
+
+func (x *RatePoint) GetLenderAprPercent() string {
+	if x != nil {
+		return x.LenderAprPercent
+	}
+	return ""
 }
 
 // RateGap is a span of time for which the history has no figures. No point
@@ -2328,14 +2341,15 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"*\b\x10\x80\x80\x80\x80\x02 \x00R\aassetId\x12>\n" +
 	"\tpool_kind\x18\x02 \x01(\x0e2\x14.lending.v1.PoolKindB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\bpoolKind\"7\n" +
 	"\x0fGetPoolResponse\x12$\n" +
-	"\x04pool\x18\x01 \x01(\v2\x10.lending.v1.PoolR\x04pool\"\x9d\x02\n" +
+	"\x04pool\x18\x01 \x01(\v2\x10.lending.v1.PoolR\x04pool\"\xcb\x02\n" +
 	"\tRatePoint\x129\n" +
 	"\n" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x12,\n" +
 	"\x12borrow_apr_percent\x18\x02 \x01(\tR\x10borrowAprPercent\x12/\n" +
 	"\x13utilization_percent\x18\x03 \x01(\tR\x12utilizationPercent\x12:\n" +
 	"\fsupplied_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128R\vsuppliedE18\x12:\n" +
-	"\fborrowed_e18\x18\x05 \x01(\v2\x17.polyester.type.v1.U128R\vborrowedE18\"{\n" +
+	"\fborrowed_e18\x18\x05 \x01(\v2\x17.polyester.type.v1.U128R\vborrowedE18\x12,\n" +
+	"\x12lender_apr_percent\x18\x06 \x01(\tR\x10lenderAprPercent\"{\n" +
 	"\aRateGap\x129\n" +
 	"\n" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +

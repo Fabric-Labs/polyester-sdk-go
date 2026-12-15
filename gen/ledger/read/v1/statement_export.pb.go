@@ -99,6 +99,8 @@ const (
 	// PDF, a printable account statement of at most 20,000 rows, for
 	// ACCOUNT_STATEMENT only; see StatementExport.
 	StatementExportFormat_PDF StatementExportFormat = 2
+	// One worksheet for any type, with every CSV field stored as text.
+	StatementExportFormat_XLSX StatementExportFormat = 3
 )
 
 // Enum value maps for StatementExportFormat.
@@ -107,11 +109,13 @@ var (
 		0: "STATEMENT_EXPORT_FORMAT_UNSPECIFIED",
 		1: "CSV",
 		2: "PDF",
+		3: "XLSX",
 	}
 	StatementExportFormat_value = map[string]int32{
 		"STATEMENT_EXPORT_FORMAT_UNSPECIFIED": 0,
 		"CSV":                                 1,
 		"PDF":                                 2,
+		"XLSX":                                3,
 	}
 )
 
@@ -225,7 +229,8 @@ const (
 	// operation's movements before the asset's rows are selected. Split the
 	// period into shorter exports. A PDF export also fails so when its file
 	// would hold more than 20,000 rows, or more than a PDF can print: create
-	// a CSV export, or split the period.
+	// a CSV export, or split the period. XLSX permits 1,048,575 data rows
+	// plus the header.
 	StatementExportFailureReason_STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE StatementExportFailureReason = 1
 	// The file could not be produced in time. Create a new export.
 	StatementExportFailureReason_STATEMENT_EXPORT_FAILURE_REASON_UNAVAILABLE StatementExportFailureReason = 2
@@ -280,10 +285,14 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 }
 
 // StatementExport is a whole-period account statement, ledger or balances
-// file produced in the background as one CSV file, or an account statement
-// as one PDF file (format).
+// file produced in the background as CSV or XLSX, or as PDF for an account
+// statement.
 //
-// The file is RFC 4180 CSV in UTF-8 with CRLF line endings: the header row,
+// CSV uses RFC 4180 in UTF-8 with CRLF line endings. XLSX has one worksheet
+// with the same fields in the same order, all stored as text to preserve
+// identifiers, decimal precision and timestamps. Its bold header is frozen
+// and filterable. The worksheet holds at most 1,048,575 data rows.
+// Both formats contain the header row,
 // then the rows of the period up to complete_through. ACCOUNT_STATEMENT and
 // LEDGER rows come oldest first, and a period without movements yields the
 // header row alone. Every type reads the same ledger movements of the
@@ -416,12 +425,14 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 //     for 60 seconds from signing that needs no credentials, so a browser can
 //     save the file straight to disk.
 //   - An authenticated `GET /v1/statements/exports/{exportId}/file` returns the
-//     file as `text/csv`, or `application/pdf` for a PDF, and supports HTTP
+//     file as `text/csv`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+//     for XLSX, or `application/pdf` for PDF, and supports HTTP
 //     `Range` requests.
 //
 // Both save the file as `account-statement-<exportId>.csv`,
-// `ledger-<exportId>.csv` or `balances-<exportId>.csv`, by type, or
-// `account-statement-<exportId>.pdf` for a PDF. Before the file is READY
+// `ledger-<exportId>.csv` or `balances-<exportId>.csv`, by type. XLSX uses
+// the same names ending in `.xlsx`. PDF uses `account-statement-<exportId>.pdf`.
+// Before the file is READY
 // both answer FAILED_PRECONDITION with STATEMENT_EXPORT_NOT_READY, REST
 // `409 Conflict`; a FAILED export answers STATEMENT_EXPORT_FAILED, REST `409`;
 // an EXPIRED export, or a file already deleted, answers
@@ -434,22 +445,27 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 // for an export the caller cannot read, and `503 UPSTREAM_ERROR`, with
 // `Retry-After`, when the request can be retried.
 //
-// A PDF file (format PDF) is an ACCOUNT_STATEMENT as a printable statement.
-// Its movements are the rows of the CSV file of the same export, in the same
-// order: each row's time to the second, type, account bucket, asset, amount,
-// fee and balance, with `entry_id` as its reference, and with the row's price
-// and value when the export has a reporting_currency. A balance summary comes
+// A PDF file (format PDF) is an ACCOUNT_STATEMENT as a printable statement,
+// on landscape A4 pages. Its activity is the rows of the CSV file of the same
+// export, entry by entry in the same order. An entry, the rows that share an
+// `entry_id`, is one line of the activity: its time to the second, its type,
+// one sentence saying what it did, and `entry_id` as its reference. Under it,
+// each of its rows shows its product, which the row's type and account bucket
+// name, its asset, amount, fee and balance, every figure as the CSV file
+// holds it. A trade's rows come base asset first, then quote. The activity
+// shows no price or value. A portfolio summary and the opening balances come
 // first: the BALANCES rows of the same period, each account bucket and asset
-// with its opening balance, its closing balance and the change between them,
+// with its closing balance, its opening balance and the change between them,
 // and with their prices and values when the export has a reporting_currency.
 // The summary's totals are empty when an asset has no price, never a sum of
 // the priced assets only. The statement names the account by its public
-// account ID, and its subaccount by its public subaccount ID. A PDF period
-// must start inside the account history, as a BALANCES period must. A PDF
-// file holds at most 20,000 rows: an export with more fails with
+// account ID, by its smart account address and its root account's username
+// when it has them, and its subaccount by its public subaccount ID. A PDF
+// period must start inside the account history, as a BALANCES period must. A
+// PDF file holds at most 20,000 rows: an export with more fails with
 // STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE, and a CSV export, or a shorter
-// period, gets its rows. An export's PDF file is the same bytes whenever it is
-// produced.
+// period, gets its rows. An export's PDF file is the same bytes for the same
+// records and account names.
 //
 // An export belongs to the root account whose session or API key created it.
 // Any session or API key of that root that may read the export's account can
@@ -495,7 +511,7 @@ type StatementExport struct {
 	// Why the export failed.
 	// Set only when `status` is `STATEMENT_EXPORT_STATUS_FAILED`.
 	FailureReason StatementExportFailureReason `protobuf:"varint,14,opt,name=failure_reason,json=failureReason,proto3,enum=ledger.read.v1.StatementExportFailureReason" json:"failure_reason,omitempty"`
-	// File format the export produces, as requested: CSV or PDF; CSV for an
+	// File format the export produces, as requested: CSV, XLSX or PDF. CSV for an
 	// export created without one.
 	Format StatementExportFormat `protobuf:"varint,18,opt,name=format,proto3,enum=ledger.read.v1.StatementExportFormat" json:"format,omitempty"`
 	// Kind of file the export produces, as requested.
@@ -691,7 +707,8 @@ type CreateStatementExportRequest struct {
 	// key returns the same export; the same key with different request fields
 	// is refused.
 	IdempotencyKey string `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	// File format to produce: CSV when unset, or PDF for an ACCOUNT_STATEMENT;
+	// CSV (the default) and XLSX are available for every type. XLSX holds
+	// up to 1,048,575 data rows. PDF is available only for ACCOUNT_STATEMENT.
 	// PDF with another type is INVALID_ARGUMENT. A PDF file holds at most
 	// 20,000 rows, and an export with more fails with
 	// STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE; its period must start inside
@@ -995,7 +1012,8 @@ type GetStatementExportDownloadUrlResponse struct {
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Name the download saves the file as, `account-statement-<exportId>.csv`,
 	// `ledger-<exportId>.csv` or `balances-<exportId>.csv`, by the export's
-	// type, or `account-statement-<exportId>.pdf` for a PDF.
+	// type. XLSX uses the same names ending in `.xlsx`. PDF uses
+	// `account-statement-<exportId>.pdf`.
 	Filename      string `protobuf:"bytes,3,opt,name=filename,proto3" json:"filename,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1334,7 +1352,7 @@ type GetStatementHistoryResponse struct {
 	// same instant CreateStatementExport refuses an earlier start with, as
 	// STATEMENT_HISTORY_UNAVAILABLE with history_available_from. Unset while no
 	// balance history is available yet; such an export is then accepted and
-	// waits for it. ACCOUNT_STATEMENT and LEDGER CSV exports may start earlier.
+	// waits for it. ACCOUNT_STATEMENT and LEDGER CSV or XLSX exports may start earlier.
 	//
 	// This is the value at the time of the read. CreateStatementExport checks
 	// the period again, and stays the authority: if the start moves later
@@ -1461,11 +1479,12 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\x11ACCOUNT_STATEMENT\x10\x01\x12\n" +
 	"\n" +
 	"\x06LEDGER\x10\x02\x12\f\n" +
-	"\bBALANCES\x10\x03*R\n" +
+	"\bBALANCES\x10\x03*\\\n" +
 	"\x15StatementExportFormat\x12'\n" +
 	"#STATEMENT_EXPORT_FORMAT_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03CSV\x10\x01\x12\a\n" +
-	"\x03PDF\x10\x02*\x9e\x02\n" +
+	"\x03PDF\x10\x02\x12\b\n" +
+	"\x04XLSX\x10\x03*\x9e\x02\n" +
 	"\x15StatementExportStatus\x12'\n" +
 	"#STATEMENT_EXPORT_STATUS_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSTATEMENT_EXPORT_STATUS_QUEUED\x10\x01\x12&\n" +
@@ -1478,10 +1497,10 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"+STATEMENT_EXPORT_FAILURE_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE\x10\x01\x12/\n" +
 	"+STATEMENT_EXPORT_FAILURE_REASON_UNAVAILABLE\x10\x02\x127\n" +
-	"3STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE\x10\x032\xdc\x0e\n" +
-	"\x16StatementExportService\x12\xda\x02\n" +
-	"\x15CreateStatementExport\x12,.ledger.read.v1.CreateStatementExportRequest\x1a-.ledger.read.v1.CreateStatementExportResponse\"\xe3\x01\xbaG\xb8\x01\n" +
-	"\x11Statement Exports\x12\x17Create Statement Export\x1a\x89\x01Create a whole-period account statement, ledger or balances file, CSV or PDF, produced in the background. Idempotent per idempotency key.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/statements/exports\x12\x84\x02\n" +
+	"3STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE\x10\x032\xe3\x0e\n" +
+	"\x16StatementExportService\x12\xe1\x02\n" +
+	"\x15CreateStatementExport\x12,.ledger.read.v1.CreateStatementExportRequest\x1a-.ledger.read.v1.CreateStatementExportResponse\"\xea\x01\xbaG\xbf\x01\n" +
+	"\x11Statement Exports\x12\x17Create Statement Export\x1a\x90\x01Create a whole-period account statement, ledger or balances file in CSV or XLSX, or an account statement in PDF. Idempotent per idempotency key.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/statements/exports\x12\x84\x02\n" +
 	"\x12GetStatementExport\x12).ledger.read.v1.GetStatementExportRequest\x1a*.ledger.read.v1.GetStatementExportResponse\"\x96\x01\xbaG`\n" +
 	"\x11Statement Exports\x12\x14Get Statement Export\x1a5Get a statement export's status, progress and expiry.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02$\x12\"/v1/statements/exports/{export_id}\x90\x02\x01\x12\xf3\x02\n" +
 	"\x1dGetStatementExportDownloadUrl\x124.ledger.read.v1.GetStatementExportDownloadUrlRequest\x1a5.ledger.read.v1.GetStatementExportDownloadUrlResponse\"\xe4\x01\xbaG\xa0\x01\n" +
@@ -1491,8 +1510,8 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\x14ListStatementExports\x12+.ledger.read.v1.ListStatementExportsRequest\x1a,.ledger.read.v1.ListStatementExportsResponse\"\x89\x01\xbaG_\n" +
 	"\x11Statement Exports\x12\x16List Statement Exports\x1a2List an account's statement exports, newest first.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/exports\x90\x02\x01\x12\x90\x02\n" +
 	"\x13GetStatementHistory\x12*.ledger.read.v1.GetStatementHistoryRequest\x1a+.ledger.read.v1.GetStatementHistoryResponse\"\x9f\x01\xbaGu\n" +
-	"\x11Statement Exports\x12\x15Get Statement History\x1aIGet the earliest instant a balances or PDF statement export may start at.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/history\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountB\xf2\x01\xbaG\xa7\x01:\xa4\x01\n" +
-	"\x11Statement Exports\x12\x8e\x01Whole-period account statement, ledger and balances files produced in the background as one CSV file, or an account statement as one PDF file.ZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
+	"\x11Statement Exports\x12\x15Get Statement History\x1aIGet the earliest instant a balances or PDF statement export may start at.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/history\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountB\xdc\x01\xbaG\x91\x01:\x8e\x01\n" +
+	"\x11Statement Exports\x12yWhole-period account statement, ledger and balances files in CSV or XLSX, with PDF also available for account statements.ZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
 
 var (
 	file_ledger_read_v1_statement_export_proto_rawDescOnce sync.Once

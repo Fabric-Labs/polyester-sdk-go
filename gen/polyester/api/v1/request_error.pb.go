@@ -32,6 +32,10 @@ const (
 	// decompressed. Nothing was done. The same request is refused again, so do
 	// not retry it unchanged: send a smaller one.
 	RequestErrorCode_REQUEST_TOO_LARGE RequestErrorCode = 1
+	// The official SDK that sent the request is older than the oldest version
+	// this environment supports. Nothing was done. The message names that
+	// version: upgrade the SDK to it or later, then retry.
+	RequestErrorCode_SDK_VERSION_UNSUPPORTED RequestErrorCode = 2
 )
 
 // Enum value maps for RequestErrorCode.
@@ -39,10 +43,12 @@ var (
 	RequestErrorCode_name = map[int32]string{
 		0: "CODE_UNSPECIFIED",
 		1: "REQUEST_TOO_LARGE",
+		2: "SDK_VERSION_UNSUPPORTED",
 	}
 	RequestErrorCode_value = map[string]int32{
-		"CODE_UNSPECIFIED":  0,
-		"REQUEST_TOO_LARGE": 1,
+		"CODE_UNSPECIFIED":        0,
+		"REQUEST_TOO_LARGE":       1,
+		"SDK_VERSION_UNSUPPORTED": 2,
 	}
 )
 
@@ -76,8 +82,9 @@ func (RequestErrorCode) EnumDescriptor() ([]byte, []int) {
 // RequestErrorDetail is the error detail of a request every API refuses the
 // same way, before any procedure-specific handling. A ConnectRPC, gRPC or
 // gRPC-web error carries it with the code resource_exhausted for
-// REQUEST_TOO_LARGE; a REST request gets HTTP 413 with the problem code
-// REQUEST_TOO_LARGE instead.
+// REQUEST_TOO_LARGE and failed_precondition for SDK_VERSION_UNSUPPORTED. A
+// REST request gets HTTP 413 with the problem code REQUEST_TOO_LARGE, or HTTP
+// 400 with the problem code SDK_VERSION_UNSUPPORTED, instead.
 type RequestErrorDetail struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Machine-readable reason for the refusal.
@@ -140,10 +147,11 @@ const file_polyester_api_v1_request_error_proto_rawDesc = "" +
 	"\x12RequestErrorDetail\x126\n" +
 	"\x04code\x18\x01 \x01(\x0e2\".polyester.api.v1.RequestErrorCodeR\x04code\x12\x1f\n" +
 	"\vlimit_bytes\x18\x02 \x01(\x04R\n" +
-	"limitBytes*?\n" +
+	"limitBytes*\\\n" +
 	"\x10RequestErrorCode\x12\x14\n" +
 	"\x10CODE_UNSPECIFIED\x10\x00\x12\x15\n" +
-	"\x11REQUEST_TOO_LARGE\x10\x01BMZKgithub.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api/v1;polyesterapiv1b\x06proto3"
+	"\x11REQUEST_TOO_LARGE\x10\x01\x12\x1b\n" +
+	"\x17SDK_VERSION_UNSUPPORTED\x10\x02BMZKgithub.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api/v1;polyesterapiv1b\x06proto3"
 
 var (
 	file_polyester_api_v1_request_error_proto_rawDescOnce sync.Once

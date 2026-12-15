@@ -4661,14 +4661,14 @@ type SeriesHistory struct {
 	// settings).
 	BarsNeeded uint32 `protobuf:"varint,3,opt,name=bars_needed,json=barsNeeded,proto3" json:"bars_needed,omitempty"`
 	// Closed candles of the series in the history the live bot will see,
-	// counted up to bars_needed. On a market whose own candles start at its
-	// listing, an estimate from the listing time, counted from the first whole
-	// minute after it: the actual history can be shorter when the market had
-	// no trades for a while after its listing.
+	// counted up to bars_needed: the candles of the market's published series,
+	// reference candles before its listing and its own from it on, that
+	// exist. It counts history, not freshness: a quiet market can still
+	// withhold a value until its next trade.
 	BarsAvailable uint32 `protobuf:"varint,4,opt,name=bars_available,json=barsAvailable,proto3" json:"bars_available,omitempty"`
-	// When the series' bars_needed-th closed candle closes. Unset when
-	// bars_available is bars_needed. An estimate, as bars_available is: later
-	// when the market had no trades for a while after its listing.
+	// When the series' bars_needed-th closed candle closes, if a candle closes
+	// in every bucket from now on, or from its listing while that is ahead.
+	// Unset when bars_available is bars_needed.
 	ReadyAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=ready_at,json=readyAt,proto3" json:"ready_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

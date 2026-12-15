@@ -674,6 +674,14 @@ const (
 	// trigger is armed, or for a trailing stop created, fires or activates the
 	// trigger normally.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY TriggerFailureReason = 244
+	// The market accepted cancellations only when the trigger fired, so the
+	// fire placed no order. An attached take-profit, stop-loss or trailing stop
+	// stays active and fires again once the market trades.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY TriggerFailureReason = 246
+	// The market accepted no new spot orders when the trigger fired, so the
+	// fire placed no order. An attached take-profit, stop-loss or trailing stop
+	// stays active and fires again once the market trades.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY TriggerFailureReason = 247
 	// Self-trade prevention expired the order of an attached take-profit,
 	// stop-loss or trailing stop because it would have traded with another of
 	// the account's resting orders. Reported only as a fire refusal reason
@@ -801,6 +809,8 @@ var (
 		239: "TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING",
 		241: "TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE",
 		244: "TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY",
+		246: "TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY",
+		247: "TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY",
 		249: "TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED",
 		263: "TRIGGER_FAILURE_REASON_TRIGGER_STOPPING",
 		254: "TRIGGER_FAILURE_REASON_POV_RATE_INVALID",
@@ -905,6 +915,8 @@ var (
 		"TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING":                 239,
 		"TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE":           241,
 		"TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY": 244,
+		"TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY":                  246,
+		"TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY":                  247,
 		"TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED":              249,
 		"TRIGGER_FAILURE_REASON_TRIGGER_STOPPING":                  263,
 		"TRIGGER_FAILURE_REASON_POV_RATE_INVALID":                  254,
@@ -5624,12 +5636,19 @@ type Trigger struct {
 	TerminalReason isTrigger_TerminalReason `protobuf_oneof:"terminal_reason"`
 	// Child quantity scaled by the pair's base_quantity_scale from GetSpotConfig.
 	// An attached leg shows its parent order's quantity until a parent fill
-	// arms it, then the filled position it protects, rounded down to the
-	// pair's quantity step. A leg that ends with
+	// arms it. An armed attached leg and an OCO leg show the remaining
+	// position: the filled position they protect minus what the legs' earlier
+	// orders executed, rounded down to the pair's quantity step. It is not a
+	// total of what the leg's orders executed. A leg that has ended keeps the
+	// remaining position it was last sized to. That can be the quantity of its
+	// last order, a remainder under the pair's minimums, or 0. A paused leg
+	// keeps the quantity it had when it was paused until it resumes. For the
+	// total a leg executed, add up the filled quantities of the orders
+	// GetOrderHistory returns for its trigger_id. A leg that ends with
 	// TRIGGER_FAILURE_REASON_MIN_NOTIONAL or TRIGGER_FAILURE_REASON_MIN_QUANTITY
 	// when its parent order ends shows that rounded filled quantity, the one
 	// it was checked at. While a leg's order is working, an OCO leg and an
-	// attached leg still show the whole position they protect, the working
+	// attached leg still show the whole remaining position, the working
 	// order's part included. Amending or replacing that order with ModifyOrder
 	// does not change it: quantity taken off the order stays protected
 	// (EVENT_EXIT_MODIFIED). The working order's own price and remaining
@@ -6524,7 +6543,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"#TRIGGER_CANCEL_REASON_MARKET_HALTED\x10\r\x12$\n" +
 	" TRIGGER_CANCEL_REASON_CANCEL_ALL\x10\x10\x12.\n" +
 	")TRIGGER_CANCEL_REASON_MISSING_REASON_CODE\x10\xe6\a\x12)\n" +
-	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\x8b'\n" +
+	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\xe7'\n" +
 	"\x14TriggerFailureReason\x12&\n" +
 	"\"TRIGGER_FAILURE_REASON_UNSPECIFIED\x10\x00\x12)\n" +
 	"%TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL\x10\x01\x12(\n" +
@@ -6620,7 +6639,9 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"/TRIGGER_FAILURE_REASON_ORDER_LIMITS_UNAVAILABLE\x10\xee\x01\x12-\n" +
 	"(TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING\x10\xef\x01\x123\n" +
 	".TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE\x10\xf1\x01\x12=\n" +
-	"8TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY\x10\xf4\x01\x120\n" +
+	"8TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY\x10\xf4\x01\x12,\n" +
+	"'TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY\x10\xf6\x01\x12,\n" +
+	"'TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY\x10\xf7\x01\x120\n" +
 	"+TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED\x10\xf9\x01\x12,\n" +
 	"'TRIGGER_FAILURE_REASON_TRIGGER_STOPPING\x10\x87\x02\x12,\n" +
 	"'TRIGGER_FAILURE_REASON_POV_RATE_INVALID\x10\xfe\x01\x120\n" +

@@ -54,8 +54,8 @@ type SwapServiceClient interface {
 	// taker fee. Nothing is reserved.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, AMOUNT_OUT_OF_RANGE or
-	//     INVALID_SUBACCOUNT_ID.
+	//   - INVALID_ARGUMENT: malformed request, AMOUNT_OUT_OF_RANGE,
+	//     SLICE_COUNT_EXCEEDS_DEPTH or INVALID_SUBACCOUNT_ID.
 	//   - FAILED_PRECONDITION: ROUTE_UNSUPPORTED, DIRECTION_UNSUPPORTED,
 	//     PROTECTION_UNACHIEVABLE or SUBACCOUNT_INACTIVE.
 	//   - NOT_FOUND: SUBACCOUNT_NOT_FOUND.
@@ -76,7 +76,8 @@ type SwapServiceClient interface {
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request, AMOUNT_OUT_OF_RANGE,
-	//     MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM, INVALID_SUBACCOUNT_ID or, for an
+	//     SLICE_COUNT_EXCEEDS_DEPTH, MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM,
+	//     INVALID_SUBACCOUNT_ID or, for an
 	//     otherwise valid request, IDEMPOTENCY_KEY_RESERVED (a key starting
 	//     "aw:").
 	//   - FAILED_PRECONDITION: ROUTE_UNSUPPORTED, DIRECTION_UNSUPPORTED,
@@ -294,8 +295,8 @@ type SwapServiceHandler interface {
 	// taker fee. Nothing is reserved.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, AMOUNT_OUT_OF_RANGE or
-	//     INVALID_SUBACCOUNT_ID.
+	//   - INVALID_ARGUMENT: malformed request, AMOUNT_OUT_OF_RANGE,
+	//     SLICE_COUNT_EXCEEDS_DEPTH or INVALID_SUBACCOUNT_ID.
 	//   - FAILED_PRECONDITION: ROUTE_UNSUPPORTED, DIRECTION_UNSUPPORTED,
 	//     PROTECTION_UNACHIEVABLE or SUBACCOUNT_INACTIVE.
 	//   - NOT_FOUND: SUBACCOUNT_NOT_FOUND.
@@ -316,7 +317,8 @@ type SwapServiceHandler interface {
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request, AMOUNT_OUT_OF_RANGE,
-	//     MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM, INVALID_SUBACCOUNT_ID or, for an
+	//     SLICE_COUNT_EXCEEDS_DEPTH, MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM,
+	//     INVALID_SUBACCOUNT_ID or, for an
 	//     otherwise valid request, IDEMPOTENCY_KEY_RESERVED (a key starting
 	//     "aw:").
 	//   - FAILED_PRECONDITION: ROUTE_UNSUPPORTED, DIRECTION_UNSUPPORTED,

@@ -204,6 +204,12 @@ const (
 	// retry it: contact support. Never answered to a change that only
 	// switches margin off, which is still taken. FailedPrecondition.
 	ErrorCode_SETTINGS_FROZEN ErrorCode = 32
+	// The pool's state the account is priced on is older than the account's
+	// own position, so a withdrawal by amount cannot be priced yet. Nothing
+	// was taken; the request stays alive until its not_after, and the same
+	// request may be sent again. It clears once the pool publishes its next
+	// state, usually within one accrual interval. Unavailable.
+	ErrorCode_POOL_STATE_BEHIND ErrorCode = 33
 )
 
 // Enum value maps for ErrorCode.
@@ -239,6 +245,7 @@ var (
 		30: "SYSTEM_RATE_LIMITED",
 		31: "RATE_LIMIT_POLICY_UNAVAILABLE",
 		32: "SETTINGS_FROZEN",
+		33: "POOL_STATE_BEHIND",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":             0,
@@ -271,6 +278,7 @@ var (
 		"SYSTEM_RATE_LIMITED":           30,
 		"RATE_LIMIT_POLICY_UNAVAILABLE": 31,
 		"SETTINGS_FROZEN":               32,
+		"POOL_STATE_BEHIND":             33,
 	}
 )
 
@@ -376,7 +384,7 @@ const file_lending_v1_lending_proto_rawDesc = "" +
 	"\x19current_position_revision\x18\x02 \x01(\x06R\x17currentPositionRevision*2\n" +
 	"\bPoolKind\x12\x19\n" +
 	"\x15POOL_KIND_UNSPECIFIED\x10\x00\x12\v\n" +
-	"\aREGULAR\x10\x01*\xe1\x05\n" +
+	"\aREGULAR\x10\x01*\xf8\x05\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0ePOOL_NOT_FOUND\x10\x01\x12\x16\n" +
@@ -409,7 +417,8 @@ const file_lending_v1_lending_proto_rawDesc = "" +
 	"\x13RATE_LIMIT_EXCEEDED\x10\x1d\x12\x17\n" +
 	"\x13SYSTEM_RATE_LIMITED\x10\x1e\x12!\n" +
 	"\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x10\x1f\x12\x13\n" +
-	"\x0fSETTINGS_FROZEN\x10 BBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
+	"\x0fSETTINGS_FROZEN\x10 \x12\x15\n" +
+	"\x11POOL_STATE_BEHIND\x10!BBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
 	file_lending_v1_lending_proto_rawDescOnce sync.Once
