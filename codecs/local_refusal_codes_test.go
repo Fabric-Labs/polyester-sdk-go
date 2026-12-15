@@ -222,7 +222,7 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		}), msg: "price: price symbol mismatch: value is for ETH-USDT, destination is BTC-USDT"},
 		{name: "order fee asset label keeps no code", err: createOrder(func(r *models.CreateOrderRequest) { r.FeeAsset = refStr("btc") }),
 			msg: "fee_asset must be quote or base"},
-		{name: "malformed qty keeps no code", err: createOrder(func(r *models.CreateOrderRequest) { r.Qty = models.QtyFromDecimal("-1") }),
+		{name: "malformed qty keeps no code", err: createOrder(func(r *models.CreateOrderRequest) { r.Qty = models.QtyFromDecimal("- 1") }),
 			msg: "qty must be a valid decimal string"},
 	} {
 		requireLocalRefusal(t, tc)

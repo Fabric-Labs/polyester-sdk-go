@@ -1171,8 +1171,8 @@ placed, and the call returns no error for it. Read each item's outcome in
 
 An item's own mistake that the API answers on the item is sent as written, so
 the API rejects that item alone and places the others: a `SymbolID` of 0, a
-missing `Side`, size or `OrderType`, a quantity or price that is not positive
-(a limit order without a price included), `MaxQuoteDebitScaled` on a sell,
+missing `Side`, size or `OrderType`, a quantity or price of 0 (a limit order
+without a price included), `MaxQuoteDebitScaled` on a sell,
 `QuoteProceedsScaled` on a buy or either on a resting limit order, a `base`
 fee asset on a sell, a GTD `ExpiresAt` that is missing or out of range, a
 `Peg` on an order that can't take one, a market slippage cap out of range, any
@@ -1190,7 +1190,10 @@ empty batch or more than 20 items, an item `SubAccountID`, an unknown label
 (`Side`, `OrderType`, `TIF`, fee asset, self-trade prevention mode, peg
 reference or trigger price source), two sizes or two values of another oneof
 (two stop legs, two trailing distances, two slippage caps), a decimal that
-does not parse or is finer than its scale, a field the item's execution has
+does not parse or is finer than its scale, a negative quantity, limit price,
+`MaxQuoteDebitScaled` or `QuoteProceedsScaled` given as a decimal
+(`ERROR_CODE_BAD_QTY` or `ERROR_CODE_BAD_PRICE` at `items[i].<field>` /
+`positive`, the wire carrying no sign for it), a field the item's execution has
 no slot for (a price on a market order, a market setting or a slippage cap on
 a limit order, any execution field without an `OrderType`), an attached risk
 with no leg or a trailing stop's `ActivationPrice` of 0 (the wire would carry
