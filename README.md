@@ -3814,6 +3814,12 @@ if err := sub.Err(); err != nil {
   not delivered, and fills stay readable from trade history. A resubscribe the
   server does not confirm within 30 s reports `OrderStreamError` and tries again
   with backoff.
+- **Contract errors.** A snapshot or unit that breaks the contract, such as
+  an order, lineage, removal or order event without its ID, or an
+  `order_unavailable` naming order 0, is reported as `OrderStreamError`
+  wrapping an `*errors.ResponseContractError`. Nothing of it is delivered or
+  kept, and the stream subscribes again: from the last applied position
+  after a unit, with a fresh snapshot after a snapshot.
 - **Stale.** `OrderStale` with `Stale` true says the view, or with reason
   `order_unavailable` only the orders in `OrderIDs`, is behind; a later one
   replaces it. It stays stale across a resubscribe or reconnect, and

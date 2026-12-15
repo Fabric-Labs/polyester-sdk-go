@@ -97,10 +97,15 @@ func BalanceUpdateFromBytes(payload []byte) (*ledgerrdv1.BalanceUpdate, error) {
 
 // UserTradeBatchFromBytes parses a private user trade publication: a batch
 // of fills, oldest first per trading symbol. (match_id, order_id) identifies a
-// fill; a repeated identity replaces the earlier copy.
+// fill; a repeated identity replaces the earlier copy. A batch with a fill
+// without its match ID, order ID or market, or with a lineage without its ID,
+// returns a *errors.ResponseContractError, as the trade reads do.
 func UserTradeBatchFromBytes(payload []byte) ([]models.UserTrade, error) {
 	var msg orderv1.UserTradeBatch
 	if err := unmarshalProto(payload, &msg); err != nil {
+		return nil, err
+	}
+	if err := requireTradeIDs("UserTradeBatch", msg.GetEvents()); err != nil {
 		return nil, err
 	}
 	return userTradesFromProto(msg.GetEvents())
@@ -108,11 +113,18 @@ func UserTradeBatchFromBytes(payload []byte) ([]models.UserTrade, error) {
 
 // LedgerTransferBatchFromBytes parses a ledger transfer publication: a batch
 // of transfer legs, oldest first. (transfer_id, account_code, is_debit)
-// identifies a leg; a repeated identity replaces the earlier copy.
+// identifies a leg; a repeated identity replaces the earlier copy. A batch
+// with a leg without its transfer ID ("0" included) returns a
+// *errors.ResponseContractError, as Transfers.List does.
 func LedgerTransferBatchFromBytes(payload []byte) ([]models.LedgerTransfer, error) {
 	var msg ledgerrdv1.TransferRowBatch
 	if err := unmarshalProto(payload, &msg); err != nil {
 		return nil, err
+	}
+	for _, row := range msg.GetEvents() {
+		if _, err := requirePublicID("TransferRowBatch", "transfer_id", row, "transfer_id"); err != nil {
+			return nil, err
+		}
 	}
 	out := make([]models.LedgerTransfer, 0, len(msg.GetEvents()))
 	for _, row := range msg.GetEvents() {
@@ -121,10 +133,14 @@ func LedgerTransferBatchFromBytes(payload []byte) ([]models.LedgerTransfer, erro
 	return out, nil
 }
 
-// TriggerFromBytes parses a trigger publication.
+// TriggerFromBytes parses a trigger publication. One without its trigger ID
+// returns a *errors.ResponseContractError.
 func TriggerFromBytes(payload []byte) (models.Trigger, error) {
 	var msg triggersv1.Trigger
 	if err := unmarshalProto(payload, &msg); err != nil {
+		return models.Trigger{}, err
+	}
+	if err := requireID("Trigger publication", "trigger_id", msg.GetTriggerId()); err != nil {
 		return models.Trigger{}, err
 	}
 	return TriggerFromProto(&msg)
@@ -133,10 +149,17 @@ func TriggerFromBytes(payload []byte) (models.Trigger, error) {
 // TriggerEventBatchFromBytes parses a trigger event publication: a batch of
 // events, oldest first per trading symbol. (trigger_id, event_type, child_seq,
 // ts_ns) identifies an event; a repeated identity replaces the earlier copy.
+// A batch with an event without its trigger ID returns a
+// *errors.ResponseContractError, as Triggers.ListEvents does.
 func TriggerEventBatchFromBytes(payload []byte) ([]models.TriggerEvent, error) {
 	var msg triggersv1.TriggerEventBatch
 	if err := unmarshalProto(payload, &msg); err != nil {
 		return nil, err
+	}
+	for _, event := range msg.GetEvents() {
+		if err := requireID("TriggerEventBatch", "trigger_id", event.GetTriggerId()); err != nil {
+			return nil, err
+		}
 	}
 	out := make([]models.TriggerEvent, 0, len(msg.GetEvents()))
 	for _, event := range msg.GetEvents() {
@@ -157,22 +180,28 @@ func ApiKeyFromBytes(payload []byte) (models.ApiKeySummary, error) {
 	return models.ApiKeySummary{}, nil
 }
 
-// SubaccountFromBytes parses a subaccount publication.
+// SubaccountFromBytes parses a subaccount publication. One without its ID
+// returns a *errors.ResponseContractError.
 func SubaccountFromBytes(payload []byte) (models.SubAccount, error) {
 	var msg authv1.Subaccount
 	if err := unmarshalProto(payload, &msg); err != nil {
 		return models.SubAccount{}, err
 	}
+	if err := requireID("Subaccount publication", "id", msg.GetId()); err != nil {
+		return models.SubAccount{}, err
+	}
 	return SubaccountMessageFromProto(&msg), nil
 }
 
-// SubaccountPolicyFromBytes parses a subaccount policy publication.
+// SubaccountPolicyFromBytes parses a subaccount policy publication. One
+// without its ID or with half a template lineage returns a
+// *errors.ResponseContractError, as the policy reads do.
 func SubaccountPolicyFromBytes(payload []byte) (models.SubaccountPolicy, error) {
 	var msg authv1.SubaccountPolicyView
 	if err := unmarshalProto(payload, &msg); err != nil {
 		return models.SubaccountPolicy{}, err
 	}
-	if err := requireTemplateLineage("SubaccountPolicy publication", msg.GetSourceTemplateId(), msg.GetSourceTemplateRevision()); err != nil {
+	if err := policyView("SubaccountPolicy publication", true, msg.GetId(), msg.GetSourceTemplateId(), msg.GetSourceTemplateRevision()); err != nil {
 		return models.SubaccountPolicy{}, err
 	}
 	if row := SubaccountPolicyMessageFromProto(&msg); row != nil {
@@ -181,13 +210,14 @@ func SubaccountPolicyFromBytes(payload []byte) (models.SubaccountPolicy, error) 
 	return models.SubaccountPolicy{}, nil
 }
 
-// ApiPolicyFromBytes parses an API key policy publication.
+// ApiPolicyFromBytes parses an API key policy publication, as
+// SubaccountPolicyFromBytes does.
 func ApiPolicyFromBytes(payload []byte) (models.ApiPolicy, error) {
 	var msg authv1.ApiPolicyView
 	if err := unmarshalProto(payload, &msg); err != nil {
 		return models.ApiPolicy{}, err
 	}
-	if err := requireTemplateLineage("ApiPolicy publication", msg.GetSourceTemplateId(), msg.GetSourceTemplateRevision()); err != nil {
+	if err := policyView("ApiPolicy publication", true, msg.GetId(), msg.GetSourceTemplateId(), msg.GetSourceTemplateRevision()); err != nil {
 		return models.ApiPolicy{}, err
 	}
 	if row := ApiPolicyMessageFromProto(&msg); row != nil {

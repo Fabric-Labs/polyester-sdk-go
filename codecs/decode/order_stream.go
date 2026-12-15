@@ -24,11 +24,49 @@ func OrdersFromProto(msgs []*orderv1.Order) ([]models.Order, error) {
 	return out, nil
 }
 
+// OrderStreamOrdersFromProto decodes the orders of a private order stream
+// snapshot or unit as OrdersFromProto does. An order without its order ID,
+// or with a lineage without its ID, returns a *errors.ResponseContractError
+// naming operation, as the order reads refuse it: the stream neither keeps
+// nor delivers any order of such a frame.
+func OrderStreamOrdersFromProto(operation string, msgs []*orderv1.Order) ([]models.Order, error) {
+	if err := requireOrderIDs(operation, msgs...); err != nil {
+		return nil, err
+	}
+	return OrdersFromProto(msgs)
+}
+
+// OrderUnitRemovedIDsFromProto returns the public IDs of the orders a private
+// order stream unit removes, in order. A removed order ID of 0, which names
+// no order, returns a *errors.ResponseContractError.
+func OrderUnitRemovedIDsFromProto(unit *privatewsv1.Unit) ([]string, error) {
+	out := make([]string, 0, len(unit.GetRemovedOrderIds()))
+	for _, id := range unit.GetRemovedOrderIds() {
+		if err := requireID("Unit", "removed_order_ids", id); err != nil {
+			return nil, err
+		}
+		out = append(out, codecs.FormatFieldID(unit, "removed_order_ids", id))
+	}
+	return out, nil
+}
+
+// UnavailableOrderIDsFromProto returns the public IDs of the orders an
+// Unavailable of the private order stream names, in order. An order ID of 0
+// returns a *errors.ResponseContractError.
+func UnavailableOrderIDsFromProto(msg *privatewsv1.Unavailable) ([]string, error) {
+	for _, id := range msg.GetOrderIds() {
+		if err := requireID("Unavailable", "order_ids", id); err != nil {
+			return nil, err
+		}
+	}
+	return codecs.PublicIDs(msg, "order_ids"), nil
+}
+
 // OrderUnitEventsFromProto decodes a private order stream unit's events, in
 // order. orders are the unit's changed orders; a fill takes its quantity's
 // symbol from its order there. Events of a kind this SDK does not know are
-// skipped. A fill with a negative quantity returns a
-// *errors.ResponseContractError.
+// skipped. An order event without its order ID, or a fill with a negative
+// quantity, returns a *errors.ResponseContractError.
 func OrderUnitEventsFromProto(events []*privatewsv1.UnitEvent, orders []*orderv1.Order) ([]models.OrderUnitEvent, error) {
 	out := make([]models.OrderUnitEvent, 0, len(events))
 	for _, event := range events {
@@ -47,6 +85,9 @@ func OrderUnitEventsFromProto(events []*privatewsv1.UnitEvent, orders []*orderv1
 }
 
 func orderEventFromProto(msg *privatewsv1.OrderEvent, orders []*orderv1.Order) (*models.OrderEvent, error) {
+	if err := requireID("OrderEvent", "order_id", msg.GetOrderId()); err != nil {
+		return nil, err
+	}
 	event := &models.OrderEvent{
 		OrderID: codecs.PublicID(msg, "order_id"),
 		Version: msg.GetVersion(),
