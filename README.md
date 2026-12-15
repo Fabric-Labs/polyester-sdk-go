@@ -3504,9 +3504,10 @@ uses the environment's proxy (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). The
 handshake times out after 10 seconds, or sooner with a shorter
 `HTTPClient.Timeout` (a longer one does not extend it), and redirects are
 never followed. An `*http.Transport`, or no `Transport` (which means
-`http.DefaultTransport`), is cloned for each connection, so no connection
-goes back to its pool or comes from it; any other `RoundTripper` is used as
-it is, and its pooling is yours. An upgrade the server
+`http.DefaultTransport`) while that is an `*http.Transport`, is cloned for
+each connection, so no connection goes back to its pool or comes from it;
+any other `RoundTripper`, a wrapper you put in `http.DefaultTransport`
+included, is used as it is, and its pooling is yours. An upgrade the server
 refuses ends the attempt with a `*errors.RealtimeError` carrying its HTTP
 status (such as 429 or 503), and the next connection waits at least the
 answer's `Retry-After`, up to 24 hours. A close, 1013 (try again later)
@@ -3590,10 +3591,11 @@ and protobuf record/field lengths are capped at 8 MiB.
 channels and of the private order stream (see [Live orders](#live-orders)), as
 it does the market stream's: its `Transport` supplies the proxy, the TLS
 settings and the dialer. Left nil, they use the environment's proxy
-(`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). Redirects are never followed, and an
-`*http.Transport`, or no `Transport` (which means `http.DefaultTransport`), is
-cloned for each connection. The realtime token requests go through the same
-client. A `realtime.Client` built with `realtime.NewClient` does its handshakes
+(`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). Redirects are never followed. An
+`*http.Transport`, or no `Transport` (which means `http.DefaultTransport`) while
+that is an `*http.Transport`, is cloned for each connection; any other
+`RoundTripper`, a wrapper you put in `http.DefaultTransport` included, is used
+as it is. The realtime token requests go through the same client. A `realtime.Client` built with `realtime.NewClient` does its handshakes
 with the HTTP client it was given, or one set with `SetHandshakeHTTPClient`.
 
 A private channel names its account by the account's REST ID: `acc_` and the

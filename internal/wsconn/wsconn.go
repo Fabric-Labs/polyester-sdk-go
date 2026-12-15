@@ -380,10 +380,11 @@ type DialOptions struct {
 	// HTTPClient performs the handshake; its Transport supplies the proxy,
 	// the TLS settings and the dialer. nil: a client of its own that uses
 	// Proxy. Redirects are never followed: a redirect is a refused upgrade.
-	// An *http.Transport (nil Transport: http.DefaultTransport) is cloned
-	// for each dial, so no connection, a refused upgrade's included, goes
-	// back to its pool or comes from it. Any other RoundTripper is used as
-	// it is: its pooling is the caller's.
+	// An *http.Transport (nil Transport: http.DefaultTransport, when that is
+	// one) is cloned for each dial, so no connection, a refused upgrade's
+	// included, goes back to its pool or comes from it. Any other
+	// RoundTripper, a replaced http.DefaultTransport included, is used as it
+	// is: its pooling is the caller's.
 	HTTPClient *http.Client
 	// Proxy chooses the proxy of the client Dial makes when HTTPClient is
 	// nil; nil connects directly.
@@ -487,22 +488,23 @@ func Dial(ctx context.Context, rawURL string, opts DialOptions) (*Conn, *http.Re
 }
 
 // dialTransport is the transport of one dial whose connection slot keeps:
-// a clone of base when it is an *http.Transport (http.DefaultTransport when
-// nil and the caller gave a client), else, without a caller's client, a new
-// one that uses proxy. Any other RoundTripper gives nil: it is used as it is.
+// without a caller's client, a new one that uses proxy; else a clone of base
+// (http.DefaultTransport when nil) when it is an *http.Transport. Any other
+// RoundTripper, a replaced http.DefaultTransport included, gives nil: it is
+// used as it is.
 func dialTransport(base http.RoundTripper, own bool, proxy func(*http.Request) (*url.URL, error), slot *rawSlot) *http.Transport {
 	var transport *http.Transport
-	switch t := base.(type) {
-	case nil:
-		if own {
-			transport = &http.Transport{Proxy: proxy}
-		} else {
-			transport = http.DefaultTransport.(*http.Transport).Clone()
+	if base == nil && own {
+		transport = &http.Transport{Proxy: proxy}
+	} else {
+		if base == nil {
+			base = http.DefaultTransport
 		}
-	case *http.Transport:
+		t, ok := base.(*http.Transport)
+		if !ok {
+			return nil
+		}
 		transport = t.Clone()
-	default:
-		return nil
 	}
 	dial := transport.DialContext
 	if legacy := transport.Dial; dial == nil && legacy != nil { //nolint:staticcheck // a caller's Transport may set only the deprecated Dial
