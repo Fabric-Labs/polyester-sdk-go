@@ -38,7 +38,11 @@ func DailyClaimFromProto(msg *claimsv1.ClaimDailyRewardResponse) (models.DailyCl
 	}
 	transfers := make([]models.DailyClaimTransfer, 0, len(msg.GetTransfers()))
 	for _, t := range msg.GetTransfers() {
-		transfers = append(transfers, models.DailyClaimTransfer{AssetID: t.GetAssetId(), TransferID: codecs.PublicID(t, "transfer_id")})
+		transferID, err := requirePublicID(op, "transfers.transfer_id", t, "transfer_id")
+		if err != nil {
+			return models.DailyClaim{}, err
+		}
+		transfers = append(transfers, models.DailyClaimTransfer{AssetID: t.GetAssetId(), TransferID: transferID})
 	}
 	return models.DailyClaim{
 		ClaimID:      msg.GetClaimId(),
