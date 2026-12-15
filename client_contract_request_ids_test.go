@@ -27,7 +27,7 @@ func newRecordingClient(t *testing.T) (*Client, func() []string) {
 	})
 	t.Cleanup(srv.Close)
 	keypair := auth.GenerateEd25519Keypair()
-	accountID := "2"
+	accountID := "acc_2"
 	client, err := New(Config{APIURL: srv.BaseURL(), APIKeyID: "ak_test", APIPrivateKey: keypair.SecretKeyHex,
 		DefaultAccountID: &accountID, SkipCatalogHydration: true})
 	if err != nil {

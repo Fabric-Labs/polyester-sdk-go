@@ -73,7 +73,7 @@ func newTimeWindowClient(t *testing.T, wire string) (*polyester.Client, *timeWin
 		APIURL:           srv.URL,
 		APIKeyID:         "ak_time_window_test",
 		APIPrivateKey:    auth.NewSecret(auth.GenerateEd25519Keypair().SecretKeyHex.Reveal()),
-		DefaultAccountID: new("7"),
+		DefaultAccountID: new("acc_7"),
 		WireFormat:       wire,
 		Timeout:          5 * time.Second,
 	})

@@ -4,12 +4,12 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	ledgerv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/v1"
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -249,7 +249,7 @@ func TestEquityHistoryFromProtoPortfolioAccount(t *testing.T) {
 	if len(result.Series) != 2 {
 		t.Fatalf("series=%+v", result.Series)
 	}
-	if result.Series[0].PortfolioAccountID != codecs.FormatUint64ID(42) {
+	if result.Series[0].PortfolioAccountID != publicid.Format(publicid.Account, 42) {
 		t.Fatalf("named portfolio id=%q", result.Series[0].PortfolioAccountID)
 	}
 	if result.Series[0].PortfolioRemaining || result.Series[0].AccountCode != 0 {

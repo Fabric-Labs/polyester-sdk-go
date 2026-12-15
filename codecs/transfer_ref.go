@@ -17,10 +17,11 @@ const transferRefPrefix = "xfr_"
 // maxTransferID is the largest unsigned 128-bit transfer ID.
 var maxTransferID = new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 128), big.NewInt(1))
 
-// FormatTransferRef writes a ConnectRPC transfer ID, an unsigned 128-bit
-// decimal string such as models.LedgerTransfer.TransferID, as a transfer
-// reference: "xfr_" and the base58 of the value, as statement and ledger
-// files written from devnet 0.94.2 on name it (models.StatementRow.EntryID,
+// FormatTransferRef writes a transfer ID as ConnectRPC carries it, an
+// unsigned 128-bit decimal string such as an older statement or ledger file
+// writes, as a transfer reference: "xfr_" and the base58 of the value, as
+// the SDK returns it (models.LedgerTransfer.TransferID) and as files written
+// from devnet 0.94.2 on name it (models.StatementRow.EntryID,
 // models.LedgerRow.TransferID). "0" is "xfr_1".
 //
 // Anything but decimal digits, a leading zero, and a value above the largest
@@ -40,10 +41,9 @@ func FormatTransferRef(transferID string) (string, error) {
 }
 
 // ParseTransferRef reads a transfer reference, "xfr_" and the base58 of the
-// transfer's unsigned 128-bit value, as statement and ledger files written
-// from devnet 0.94.2 on carry it, and returns the decimal transfer ID
-// ConnectRPC uses. Compare the result with models.LedgerTransfer.TransferID,
-// as Transfers.List returns it, to join a file's row to its transfer.
+// transfer's unsigned 128-bit value, as the SDK returns it and as statement
+// and ledger files written from devnet 0.94.2 on carry it, and returns the
+// decimal transfer ID ConnectRPC carries, as an older file writes it.
 // "xfr_1" is "0".
 //
 // Another prefix or none (matched case by case), no digits, a character

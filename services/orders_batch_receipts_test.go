@@ -11,11 +11,11 @@ import (
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -143,7 +143,7 @@ func TestBatchCreateKeepsEachRejectionsFieldViolations(t *testing.T) {
 				t.Fatalf("calls=%d result=%+v", h.calls, result)
 			}
 			want := []map[string]any{
-				{"status": "accepted", "order_id": codecs.FormatID(42), "client_order_id": "passive"},
+				{"status": "accepted", "order_id": publicid.Format(publicid.Order, 42), "client_order_id": "passive"},
 				{"status": "rejected", "client_order_id": "off-tick", "code": "ERROR_CODE_PRICE_TICK_SIZE", "violations": violationFields(tickField, "tick_size", tickMessage)},
 				{"status": "rejected", "client_order_id": "tiny", "code": "ERROR_CODE_MIN_QTY", "violations": violationFields(qtyField, "minimum", qtyMessage)},
 				{"status": "rejected", "client_order_id": "plain", "code": "ERROR_CODE_BAD_PRICE"},
@@ -189,9 +189,9 @@ func TestBatchCreateAdmitsEachItemOnItsOwn(t *testing.T) {
 				t.Fatalf("calls=%d result=%+v", h.calls, result)
 			}
 			want := []struct{ status, orderID, code string }{
-				{"accepted", codecs.FormatID(41), ""},
+				{"accepted", publicid.Format(publicid.Order, 41), ""},
 				{"rejected", "", "ERROR_CODE_MIN_NOTIONAL"},
-				{"accepted", codecs.FormatID(43), ""},
+				{"accepted", publicid.Format(publicid.Order, 43), ""},
 			}
 			for i, item := range result.Results {
 				if item.Status != want[i].status || item.OrderID != want[i].orderID || item.Code != want[i].code {
@@ -233,14 +233,14 @@ func TestBatchCancelAndReplaceKeepEachRejectionsFieldViolations(t *testing.T) {
 			}
 			service := newBatchReceiptService(t, h, wire)
 			canceled, err := service.BatchCancel(context.Background(), nil, []models.BatchCancelItem{
-				{Key: models.OrderKeyByID(codecs.FormatID(42))}, {Key: models.OrderKeyByID(codecs.FormatID(45))},
+				{Key: models.OrderKeyByID(publicid.Format(publicid.Order, 42))}, {Key: models.OrderKeyByID(publicid.Format(publicid.Order, 45))},
 			}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			wantCancel := []map[string]any{
-				{"status": "accepted", "order_id": codecs.FormatID(42)},
-				{"status": "rejected", "order_id": codecs.FormatID(45), "code": "ERROR_CODE_MIN_QTY", "violations": violationFields(qtyField, "minimum", qtyMessage)},
+				{"status": "accepted", "order_id": publicid.Format(publicid.Order, 42)},
+				{"status": "rejected", "order_id": publicid.Format(publicid.Order, 45), "code": "ERROR_CODE_MIN_QTY", "violations": violationFields(qtyField, "minimum", qtyMessage)},
 			}
 			for i, item := range canceled.Results {
 				if got := publicFields(t, item); !reflect.DeepEqual(got, wantCancel[i]) {
@@ -249,14 +249,14 @@ func TestBatchCancelAndReplaceKeepEachRejectionsFieldViolations(t *testing.T) {
 			}
 			price := models.PriceFromDecimal("101")
 			replaced, err := service.BatchReplace(context.Background(), nil, []models.BatchReplaceItem{
-				{Key: models.OrderKeyByID(codecs.FormatID(42)), NewPrice: &price}, {Key: models.OrderKeyByID(codecs.FormatID(44)), NewPrice: &price},
+				{Key: models.OrderKeyByID(publicid.Format(publicid.Order, 42)), NewPrice: &price}, {Key: models.OrderKeyByID(publicid.Format(publicid.Order, 44)), NewPrice: &price},
 			}, "BTC-USDT", nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			wantReplace := []map[string]any{
-				{"item_index": float64(0), "status": "admitted", "old_order_id": codecs.FormatID(42), "replacement_order_id": codecs.FormatID(43), "action_taken": "replaced"},
-				{"item_index": float64(1), "status": "rejected", "old_order_id": codecs.FormatID(44), "code": "ERROR_CODE_PRICE_TICK_SIZE", "violations": violationFields(tickField, "tick_size", tickMessage)},
+				{"item_index": float64(0), "status": "admitted", "old_order_id": publicid.Format(publicid.Order, 42), "replacement_order_id": publicid.Format(publicid.Order, 43), "action_taken": "replaced"},
+				{"item_index": float64(1), "status": "rejected", "old_order_id": publicid.Format(publicid.Order, 44), "code": "ERROR_CODE_PRICE_TICK_SIZE", "violations": violationFields(tickField, "tick_size", tickMessage)},
 			}
 			for i, item := range replaced.Results {
 				if got := publicFields(t, item); !reflect.DeepEqual(got, wantReplace[i]) {
@@ -286,7 +286,7 @@ func TestBatchCancelKeepsAnUnresolvedOrderIDEmpty(t *testing.T) {
 			}}
 			service := newBatchReceiptService(t, h, wire)
 			result, err := service.BatchCancel(context.Background(), nil, []models.BatchCancelItem{
-				{Key: models.OrderKeyByID(codecs.FormatID(42))}, {Key: models.OrderKeyByClientID("missing")}, {Key: models.OrderKeyByID(codecs.FormatID(77))},
+				{Key: models.OrderKeyByID(publicid.Format(publicid.Order, 42))}, {Key: models.OrderKeyByClientID("missing")}, {Key: models.OrderKeyByID(publicid.Format(publicid.Order, 77))},
 			}, nil, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -295,7 +295,7 @@ func TestBatchCancelKeepsAnUnresolvedOrderIDEmpty(t *testing.T) {
 				t.Fatalf("calls=%d result=%+v", h.calls, result)
 			}
 			got := []string{result.Results[0].OrderID, result.Results[1].OrderID, result.Results[2].OrderID}
-			if want := []string{codecs.FormatID(42), "", codecs.FormatID(77)}; !reflect.DeepEqual(got, want) {
+			if want := []string{publicid.Format(publicid.Order, 42), "", publicid.Format(publicid.Order, 77)}; !reflect.DeepEqual(got, want) {
 				t.Fatalf("order IDs=%q want %q", got, want)
 			}
 			if result.Results[1].ClientOrderID != "missing" || result.Results[1].Code != "ERROR_CODE_ORDER_UNKNOWN" {

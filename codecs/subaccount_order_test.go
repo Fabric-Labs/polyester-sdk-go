@@ -16,9 +16,9 @@ import (
 // before it.
 func TestSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 	one := uint32(1)
-	zeroSub := refStr(FormatID(0))
+	zeroSub := refStr(accID(0))
 	bad := refStr("a b")
-	byID := models.OrderKeyByID(FormatID(7))
+	byID := models.OrderKeyByID(ordID(7))
 	limitBuy := models.CreateOrderRequest{Symbol: refStr("BTC-USDT"), SymbolID: &one, Side: "buy", OrderType: "limit", Price: refPrice("60000"), Qty: models.QtyFromDecimal("0.001"), SubAccountID: zeroSub}
 	marketSell := with(limitBuy, func(r *models.CreateOrderRequest) { r.Side, r.OrderType, r.Price = "sell", "market", nil })
 	modify := func(newPrice *models.PriceInput, risk *models.AttachedRiskInput) encodedRefusal {
@@ -46,7 +46,7 @@ func TestSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 	}
 	trailingBuy := &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), LimitPrice: refPrice("0")}}
 	const (
-		zeroSubMsg   = "sub_account_id must be a non-zero public ID"
+		zeroSubMsg   = "sub_account_id must be a non-zero \"acc_\" public ID"
 		badRequestID = "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
 		triggerQty   = orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID
 	)
@@ -55,7 +55,7 @@ func TestSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 		{name: "modify sub-account 0 alone", got: modify(refPrice("1"), nil), msg: zeroSubMsg},
 		{name: "cancel all sub-account 0 alone", got: encode(CancelAllOrdersToProto(zeroSub, nil, nil, false, nil)), msg: zeroSubMsg},
 		{name: "trigger cancel all sub-account 0 alone", got: encode(CancelAllTriggersToProto(zeroSub, nil, nil, nil, false, nil)), msg: zeroSubMsg},
-		{name: "trigger batch cancel sub-account 0 alone", got: encode(BatchCancelTriggersToProto([]string{FormatID(2)}, zeroSub, nil)),
+		{name: "trigger batch cancel sub-account 0 alone", got: encode(BatchCancelTriggersToProto([]string{trgID(2)}, zeroSub, nil)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT, msg: zeroSubMsg},
 
 		// Create: the sub-account first.
@@ -123,9 +123,9 @@ func TestSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 			msg: zeroSubMsg},
 		{name: "oco sub-account 0 and leg mark price", got: oco(func(in *models.CreateOcoInput) { in.StopLoss.TriggerPriceSource = "mark" }),
 			msg: zeroSubMsg},
-		{name: "trigger modify sub-account 0 and trigger price 0", got: encode(ModifyTriggerToProto(FormatID(2), 1, "BTC-USDT", zeroSub, ModifyTriggerOptions{TriggerPrice: refPrice("0")})),
+		{name: "trigger modify sub-account 0 and trigger price 0", got: encode(ModifyTriggerToProto(trgID(2), 1, "BTC-USDT", zeroSub, ModifyTriggerOptions{TriggerPrice: refPrice("0")})),
 			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, msg: "trigger_price must be positive"},
-		{name: "trigger modify sub-account 0 and nothing to change", got: encode(ModifyTriggerToProto(FormatID(2), 1, "BTC-USDT", zeroSub, ModifyTriggerOptions{})),
+		{name: "trigger modify sub-account 0 and nothing to change", got: encode(ModifyTriggerToProto(trgID(2), 1, "BTC-USDT", zeroSub, ModifyTriggerOptions{})),
 			msg: zeroSubMsg},
 	})
 }

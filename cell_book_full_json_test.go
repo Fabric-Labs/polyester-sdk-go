@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // Over the JSON wire format the server names ERROR_CODE_CELL_BOOK_FULL and
@@ -42,7 +42,7 @@ func TestJSONAnswersKeepCellBookFull(t *testing.T) {
 	t.Cleanup(func() { _ = client.Close() })
 	ctx := context.Background()
 
-	read, err := client.Orders.Get(ctx, nil, models.OrderKeyByID(codecs.FormatID(42)), nil, false, false)
+	read, err := client.Orders.Get(ctx, nil, models.OrderKeyByID(publicid.Format(publicid.Order, 42)), nil, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestJSONAnswersKeepCellBookFull(t *testing.T) {
 		t.Fatalf("reject reason = %q", read.Order.RejectReason)
 	}
 
-	events, err := client.Triggers.ListEvents(ctx, nil, codecs.FormatID(7), nil, 0, nil, nil)
+	events, err := client.Triggers.ListEvents(ctx, nil, publicid.Format(publicid.Trigger, 7), nil, 0, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestJSONAnswersNamingCellBookFullStayStrict(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = client.Close() })
-			read, err := client.Orders.Get(context.Background(), nil, models.OrderKeyByID(codecs.FormatID(42)), nil, false, false)
+			read, err := client.Orders.Get(context.Background(), nil, models.OrderKeyByID(publicid.Format(publicid.Order, 42)), nil, false, false)
 			if err == nil {
 				t.Fatalf("read %+v, want the answer refused", read.Order)
 			}

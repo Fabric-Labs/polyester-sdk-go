@@ -13,12 +13,13 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
-// A public ID that decodes to 0 ("1" and "11" are base58 forms of 0) names
-// nothing, and "0" or "00" is no base58 ID: every call that takes one refuses
-// it locally with a ValidationError and sends no request.
+// A public ID that decodes to 0 ("<prefix>_1") names nothing, and "1", "11",
+// "0" or "00" is no public ID: every call that takes one refuses it locally
+// with a ValidationError and sends no request.
 func TestCallsRefusePublicIDThatDecodesToZero(t *testing.T) {
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -76,16 +77,25 @@ func TestCallsRefusePublicIDThatDecodesToZero(t *testing.T) {
 		"addressBook.DeleteEntry": func(id string) error { return addressBook.DeleteEntry(ctx, id) },
 		"addressBook.DeleteTag":   func(id string) error { return addressBook.DeleteTag(ctx, id) },
 	}
+	kinds := map[string]publicid.Kind{
+		"triggers.Get": publicid.Trigger, "triggers.Cancel": publicid.Trigger, "triggers.Pause": publicid.Trigger,
+		"triggers.Resume": publicid.Trigger, "triggers.ListEvents": publicid.Trigger, "triggers.CancelOco": publicid.OrderList,
+		"orders.Get": publicid.Order, "orders.Cancel": publicid.Order, "orders.GetBatchReplaceStatus": publicid.BatchRequest,
+		"addressBook.DeleteEntry": publicid.AddressBookEntry, "addressBook.DeleteTag": publicid.AddressBookTag,
+	}
 	for name, call := range calls {
-		for _, id := range []string{"1", "11"} {
-			err := call(id)
-			var validation *sdkerrors.ValidationError
-			if !errors.As(err, &validation) || !strings.Contains(validation.Msg, "non-zero") {
-				t.Errorf("%s(%q): got %v, want a non-zero ValidationError", name, id, err)
-			}
+		kind, ok := kinds[name]
+		if !ok {
+			t.Fatalf("%s has no kind", name)
 		}
-		// "0" is no base58 digit, so these are no public ID at all.
-		for _, id := range []string{"0", "00"} {
+		id := publicid.Format(kind, 0)
+		err := call(id)
+		var validation *sdkerrors.ValidationError
+		if !errors.As(err, &validation) || !strings.Contains(validation.Msg, "non-zero") {
+			t.Errorf("%s(%q): got %v, want a non-zero ValidationError", name, id, err)
+		}
+		// A bare zero, or "0", which is no base58 digit, is no public ID.
+		for _, id := range []string{"1", "11", "0", "00", publicid.Prefix(kind) + "_11"} {
 			var validation *sdkerrors.ValidationError
 			if err := call(id); !errors.As(err, &validation) {
 				t.Errorf("%s(%q): got %v, want a ValidationError", name, id, err)

@@ -11,9 +11,9 @@ import (
 	"time"
 
 	polyester "github.com/Fabric-Labs/polyester-sdk-go"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/testutil"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func TestAddressBookListBooks(t *testing.T) {
@@ -46,8 +46,8 @@ func TestAddressBookGetView(t *testing.T) {
 		}
 	}
 	for _, id := range ids {
-		n, err := codecs.IDToInt(id, "address_book_entry_id")
-		if err != nil || codecs.FormatID(n) != id {
+		n, err := publicid.Parse(publicid.AddressBookEntry, id)
+		if err != nil || n == 0 {
 			t.Fatalf("view entry ID %q is not a public ID (%v)", id, err)
 		}
 	}

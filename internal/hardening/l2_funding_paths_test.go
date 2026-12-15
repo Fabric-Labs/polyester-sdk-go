@@ -82,7 +82,7 @@ func newFundingHarness(t *testing.T, state fundingState) *fundingHarness {
 		}
 	}()
 	kp := auth.GenerateEd25519Keypair()
-	accountID := "1"
+	accountID := "acc_1"
 	client, err := polyester.New(polyester.Config{
 		APIURL:           srv.BaseURL(),
 		WSURL:            "ws://" + ws.Addr().String() + "/connection/websocket",

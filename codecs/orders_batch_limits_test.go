@@ -21,7 +21,7 @@ func contractItemsLimit(t *testing.T, message proto.Message) int {
 func batchCancelItems(n int) []models.BatchCancelItem {
 	items := make([]models.BatchCancelItem, n)
 	for i := range items {
-		items[i] = models.BatchCancelItem{Key: models.OrderKeyByID("2")}
+		items[i] = models.BatchCancelItem{Key: models.OrderKeyByID("ord_2")}
 	}
 	return items
 }
@@ -31,7 +31,7 @@ func batchReplaceItems(n int) []models.BatchReplaceItem {
 	items := make([]models.BatchReplaceItem, n)
 	for i := range items {
 		p := models.PriceFromDecimal("1")
-		items[i] = models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(uint64(i + 1))), NewPrice: &p}
+		items[i] = models.BatchReplaceItem{Key: models.OrderKeyByID(ordID(uint64(i + 1))), NewPrice: &p}
 	}
 	return items
 }

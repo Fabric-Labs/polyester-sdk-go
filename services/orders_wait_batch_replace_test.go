@@ -10,11 +10,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -86,7 +86,7 @@ func TestWaitBatchReplacePollsUntilNoItemIsAdmitted(t *testing.T) {
 	}}
 	service := newBatchStatusService(t, handler)
 
-	status, err := service.WaitBatchReplace(context.Background(), nil, codecs.FormatID(77), nil)
+	status, err := service.WaitBatchReplace(context.Background(), nil, publicid.Format(publicid.BatchRequest, 77), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,12 +113,12 @@ func TestWaitBatchReplaceStopsAtTheStatusWindow(t *testing.T) {
 	service := newBatchStatusService(t, handler)
 
 	started := time.Now()
-	status, err := service.WaitBatchReplace(context.Background(), nil, codecs.FormatID(77), nil)
+	status, err := service.WaitBatchReplace(context.Background(), nil, publicid.Format(publicid.BatchRequest, 77), nil)
 	var expired *sdkerrors.BatchReplaceWindowExpiredError
-	if !errors.As(err, &expired) || expired.BatchRequestID != codecs.FormatID(77) {
+	if !errors.As(err, &expired) || expired.BatchRequestID != publicid.Format(publicid.BatchRequest, 77) {
 		t.Fatalf("err=%T %v", err, err)
 	}
-	if want := "batch replace " + codecs.FormatID(77) + " still has admitted items at the end of its 90 s status window; reconcile its orders with order reads"; err.Error() != want {
+	if want := "batch replace " + publicid.Format(publicid.BatchRequest, 77) + " still has admitted items at the end of its 90 s status window; reconcile its orders with order reads"; err.Error() != want {
 		t.Fatalf("err=%q, want %q", err.Error(), want)
 	}
 	if sdkerrors.IsRetryable(err) {
@@ -144,7 +144,7 @@ func TestWaitBatchReplaceStopsAtTheWindowWhileNotFound(t *testing.T) {
 	saved := batchReplaceStatusWindow
 	batchReplaceStatusWindow = 300 * time.Millisecond
 	t.Cleanup(func() { batchReplaceStatusWindow = saved })
-	_, err := service.WaitBatchReplace(context.Background(), nil, codecs.FormatID(77), nil)
+	_, err := service.WaitBatchReplace(context.Background(), nil, publicid.Format(publicid.BatchRequest, 77), nil)
 	var expired *sdkerrors.BatchReplaceWindowExpiredError
 	if !errors.As(err, &expired) {
 		t.Fatalf("err=%T %v", err, err)
@@ -158,7 +158,7 @@ func TestWaitBatchReplaceSurfacesOtherErrors(t *testing.T) {
 		},
 	}}
 	service := newBatchStatusService(t, handler)
-	if _, err := service.WaitBatchReplace(context.Background(), nil, codecs.FormatID(77), nil); err == nil {
+	if _, err := service.WaitBatchReplace(context.Background(), nil, publicid.Format(publicid.BatchRequest, 77), nil); err == nil {
 		t.Fatal("expected the refusal")
 	}
 	handler.mu.Lock()
@@ -186,7 +186,7 @@ func TestWaitBatchReplaceBoundsAnInFlightReadByTheWindow(t *testing.T) {
 	service := newBatchStatusService(t, handler)
 
 	started := time.Now()
-	status, err := service.WaitBatchReplace(context.Background(), nil, codecs.FormatID(77), nil)
+	status, err := service.WaitBatchReplace(context.Background(), nil, publicid.Format(publicid.BatchRequest, 77), nil)
 	elapsed := time.Since(started)
 	var expired *sdkerrors.BatchReplaceWindowExpiredError
 	if !errors.As(err, &expired) {
@@ -210,7 +210,7 @@ func TestWaitBatchReplaceKeepsCallerCancellation(t *testing.T) {
 	defer cancel()
 
 	started := time.Now()
-	_, err := service.WaitBatchReplace(ctx, nil, codecs.FormatID(77), nil)
+	_, err := service.WaitBatchReplace(ctx, nil, publicid.Format(publicid.BatchRequest, 77), nil)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err=%T %v", err, err)
 	}
@@ -236,7 +236,7 @@ func TestWaitBatchReplaceStopsAtTheWindowWhileUnavailable(t *testing.T) {
 	}}
 	service := newBatchStatusService(t, handler)
 
-	status, err := service.WaitBatchReplace(context.Background(), nil, codecs.FormatID(77), nil)
+	status, err := service.WaitBatchReplace(context.Background(), nil, publicid.Format(publicid.BatchRequest, 77), nil)
 	var expired *sdkerrors.BatchReplaceWindowExpiredError
 	if !errors.As(err, &expired) {
 		t.Fatalf("err=%T %v", err, err)

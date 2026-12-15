@@ -12,13 +12,13 @@ import (
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
 )
@@ -78,7 +78,7 @@ func scheduledSlices() []*triggersv1.TriggerEvent {
 
 func checkScheduledSlices(t *testing.T, events []models.TriggerEvent) {
 	t.Helper()
-	if len(events) != 3 || events[0].ChildOrderID != codecs.FormatID(101) || events[1].ChildOrderID != codecs.FormatID(102) {
+	if len(events) != 3 || events[0].ChildOrderID != publicid.Format(publicid.Order, 101) || events[1].ChildOrderID != publicid.Format(publicid.Order, 102) {
 		t.Fatalf("events=%+v", events)
 	}
 	if fields := publicFields(t, events[0]); fields["fire_price"] != nil {
@@ -98,7 +98,7 @@ func TestListEventsKeepsAnAbsentFirePriceAbsent(t *testing.T) {
 	for _, wire := range []string{"binary", "json"} {
 		t.Run(wire, func(t *testing.T) {
 			service := newTwapService(t, &twapHandler{events: scheduledSlices()}, wire)
-			list, err := service.ListEvents(context.Background(), nil, "9", nil, 0, nil, nil)
+			list, err := service.ListEvents(context.Background(), nil, "trg_9", nil, 0, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

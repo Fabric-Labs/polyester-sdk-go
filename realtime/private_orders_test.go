@@ -23,6 +23,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 )
@@ -302,7 +303,7 @@ func newTestOrderClient(t *testing.T, f *fakePrivateServer, timing privateStream
 
 func subscribeOrders(t *testing.T, c *Client, account uint64) *Subscription[OrderStreamEvent] {
 	t.Helper()
-	sub, err := c.SubscribeOrders(context.Background(), codecs.FormatID(account))
+	sub, err := c.SubscribeOrders(context.Background(), publicid.Format(publicid.Account, account))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +381,7 @@ func orderIDs(orders []models.Order) []string {
 func ids(values ...uint64) []string {
 	out := make([]string, 0, len(values))
 	for _, v := range values {
-		out = append(out, codecs.FormatID(v))
+		out = append(out, publicid.Format(publicid.Order, v))
 	}
 	return out
 }
@@ -536,7 +537,7 @@ func TestPrivateOrdersUnitDecodesOrdersRemovalsAndEvents(t *testing.T) {
 		t.Fatalf("events %#v", unit.Events)
 	}
 	event := unit.Events[0].Order
-	if event.OrderID != codecs.FormatID(1) || event.Kind != models.OrderEventFilled || event.Version != 2 ||
+	if event.OrderID != publicid.Format(publicid.Order, 1) || event.Kind != models.OrderEventFilled || event.Version != 2 ||
 		event.Fill == nil || event.Fill.MatchID != "99" || event.Fill.Role != "maker" ||
 		event.Fill.Qty.Scaled() != 10 || event.Fill.Price.Ticks() != 1_000_000_000 {
 		t.Fatalf("order event %#v fill %#v", event, event.Fill)
@@ -545,7 +546,7 @@ func TestPrivateOrdersUnitDecodesOrdersRemovalsAndEvents(t *testing.T) {
 		t.Fatalf("fill quantity symbol %v", symbolID)
 	}
 	outcome := unit.Events[1].Outcome
-	if outcome.Kind != models.OrderOutcomeCancelRejected || outcome.OrderID != codecs.FormatID(2) ||
+	if outcome.Kind != models.OrderOutcomeCancelRejected || outcome.OrderID != publicid.Format(publicid.Order, 2) ||
 		outcome.ClientOrderID != "cl-2" || outcome.Reason != "insufficient_funds" || outcome.NewOrderID != "" {
 		t.Fatalf("outcome %#v", outcome)
 	}
@@ -593,7 +594,7 @@ func TestPrivateOrdersDecodeTypedEndReasons(t *testing.T) {
 		t.Fatalf("events %#v", unit.Events)
 	}
 	if event := unit.Events[0].Order; event.Kind != models.OrderEventReplaced || event.CancelReason != "replaced" ||
-		event.RejectReason != "" || event.ReplacementOrderID != codecs.FormatID(3) {
+		event.RejectReason != "" || event.ReplacementOrderID != publicid.Format(publicid.Order, 3) {
 		t.Fatalf("order event %#v", event)
 	}
 }
@@ -1036,7 +1037,7 @@ func TestPrivateOrdersContextCancelStopsGoroutines(t *testing.T) {
 	f := newFakePrivateServer(t)
 	c := newTestOrderClient(t, f, testTiming())
 	ctx, cancel := context.WithCancel(context.Background())
-	sub, err := c.SubscribeOrders(ctx, codecs.FormatID(testAccount))
+	sub, err := c.SubscribeOrders(ctx, publicid.Format(publicid.Account, testAccount))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1104,7 +1105,7 @@ func TestSubscribeOrdersValidatesInput(t *testing.T) {
 	}
 	c := NewClient("ws://127.0.0.1:1", "http://127.0.0.1:1", testCreds(t), nil, 1)
 	defer c.Close()
-	for _, account := range []string{"", "0OIl", "1"} {
+	for _, account := range []string{"", "0OIl", "1", "acc_1", publicid.Format(publicid.Order, 42), codecs.FormatID(42)} {
 		if _, err := c.SubscribeOrders(context.Background(), account); err == nil {
 			t.Fatalf("account %q: want a validation error", account)
 		}
@@ -1206,7 +1207,7 @@ func TestPrivateOrdersCloseDuringSubscribeTearsTheStreamDown(t *testing.T) {
 	}
 	subscribed := make(chan result, 1)
 	go func() {
-		sub, err := c.SubscribeOrders(context.Background(), codecs.FormatID(testAccount))
+		sub, err := c.SubscribeOrders(context.Background(), publicid.Format(publicid.Account, testAccount))
 		subscribed <- result{sub, err}
 	}()
 	<-reached
@@ -1239,7 +1240,7 @@ func TestPrivateOrdersCloseDuringSubscribeTearsTheStreamDown(t *testing.T) {
 		}
 	}
 	waitNoPrivateStreamGoroutines(t)
-	if _, err := c.SubscribeOrders(context.Background(), codecs.FormatID(testAccount)); !errors.Is(err, ErrClientClosed) {
+	if _, err := c.SubscribeOrders(context.Background(), publicid.Format(publicid.Account, testAccount)); !errors.Is(err, ErrClientClosed) {
 		t.Fatalf("SubscribeOrders after Close: %v, want ErrClientClosed", err)
 	}
 }
@@ -1260,7 +1261,7 @@ func TestPrivateOrdersCloseWhileSubscribeHoldsTheStream(t *testing.T) {
 	c.orders.mu.Lock()
 	result := make(chan *Subscription[OrderStreamEvent], 1)
 	go func() {
-		sub, err := c.SubscribeOrders(context.Background(), codecs.FormatID(testAccount))
+		sub, err := c.SubscribeOrders(context.Background(), publicid.Format(publicid.Account, testAccount))
 		if err != nil {
 			result <- nil
 			return
@@ -1450,7 +1451,7 @@ func TestPrivateOrdersLastCloseDoesNotWaitForAStalledServer(t *testing.T) {
 		t.Fatalf("Close took %v with a server that stopped reading", took)
 	}
 	// The stream's lock is free: another subscribe goes through at once.
-	other, err := c.SubscribeOrders(context.Background(), codecs.FormatID(testAccount+1))
+	other, err := c.SubscribeOrders(context.Background(), publicid.Format(publicid.Account, testAccount+1))
 	if err != nil {
 		t.Fatal(err)
 	}

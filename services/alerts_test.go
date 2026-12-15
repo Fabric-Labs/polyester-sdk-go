@@ -12,12 +12,12 @@ import (
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1/alertsv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -187,7 +187,7 @@ func TestAlertsCreateSendsTheAlertAndDecodesIt(t *testing.T) {
 		req.GetIdempotencyKey() != "run-7:tool-2" {
 		t.Fatalf("request = %v", req)
 	}
-	if got.AlertID != codecs.FormatUint64ID(1234) || got.SymbolID != 1 || got.Symbol != "BTC-USDT" ||
+	if got.AlertID != publicid.Format(publicid.PriceAlert, 1234) || got.SymbolID != 1 || got.Symbol != "BTC-USDT" ||
 		got.Direction != "below" || got.PriceSource != "index" || got.Price.Format() != "90000" ||
 		got.ReferencePrice.Format() != "95123.45" || !got.Armed || got.Status != "active" ||
 		!reflect.DeepEqual(got.Channels, []string{"in_app", "telegram"}) || got.Revision != 1 ||
@@ -258,7 +258,7 @@ func TestAlertsListFiltersAndAllWalksEveryPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Alerts) != 2 || page.NextPageToken != "p2" || page.Alerts[0].AlertID != codecs.FormatUint64ID(3) {
+	if len(page.Alerts) != 2 || page.NextPageToken != "p2" || page.Alerts[0].AlertID != publicid.Format(publicid.PriceAlert, 3) {
 		t.Fatalf("page = %+v", page)
 	}
 	var ids []string
@@ -270,7 +270,7 @@ func TestAlertsListFiltersAndAllWalksEveryPage(t *testing.T) {
 		ids = append(ids, alert.AlertID)
 		last = alert
 	}
-	want := []string{codecs.FormatUint64ID(3), codecs.FormatUint64ID(2), codecs.FormatUint64ID(1)}
+	want := []string{publicid.Format(publicid.PriceAlert, 3), publicid.Format(publicid.PriceAlert, 2), publicid.Format(publicid.PriceAlert, 1)}
 	if !reflect.DeepEqual(ids, want) {
 		t.Fatalf("ids = %v, want %v", ids, want)
 	}
@@ -319,7 +319,7 @@ func TestAlertsListRefusesInvalidFiltersBeforeSending(t *testing.T) {
 func TestAlertsUpdateSendsOnlyTheFieldsItSets(t *testing.T) {
 	fake := &fakeAlerts{}
 	service := newAlertsService(t, fake, nil)
-	alertID := codecs.FormatUint64ID(1234)
+	alertID := publicid.Format(publicid.PriceAlert, 1234)
 	price := models.PriceFromDecimal("91000")
 
 	got, err := service.Update(context.Background(), UpdateAlertParams{
@@ -368,11 +368,11 @@ func TestAlertsUpdateAndCancelRefuseInvalidInputBeforeSending(t *testing.T) {
 	for name, params := range map[string]UpdateAlertParams{
 		"no alert id":         {ExpectedRevision: 1},
 		"bad alert id":        {AlertID: "!!", ExpectedRevision: 1},
-		"no revision":         {AlertID: codecs.FormatUint64ID(1)},
-		"zero price":          {AlertID: codecs.FormatUint64ID(1), ExpectedRevision: 1, Price: &zero},
-		"bad direction":       {AlertID: codecs.FormatUint64ID(1), ExpectedRevision: 1, Direction: "up"},
-		"empty channels":      {AlertID: codecs.FormatUint64ID(1), ExpectedRevision: 1, Channels: []string{}},
-		"bad idempotency key": {AlertID: codecs.FormatUint64ID(1), ExpectedRevision: 1, IdempotencyKey: "a/b"},
+		"no revision":         {AlertID: publicid.Format(publicid.PriceAlert, 1)},
+		"zero price":          {AlertID: publicid.Format(publicid.PriceAlert, 1), ExpectedRevision: 1, Price: &zero},
+		"bad direction":       {AlertID: publicid.Format(publicid.PriceAlert, 1), ExpectedRevision: 1, Direction: "up"},
+		"empty channels":      {AlertID: publicid.Format(publicid.PriceAlert, 1), ExpectedRevision: 1, Channels: []string{}},
+		"bad idempotency key": {AlertID: publicid.Format(publicid.PriceAlert, 1), ExpectedRevision: 1, IdempotencyKey: "a/b"},
 	} {
 		_, err := service.Update(context.Background(), params)
 		var validation *sdkerrors.ValidationError
@@ -397,11 +397,11 @@ func TestAlertsUpdateAndCancelRefuseInvalidInputBeforeSending(t *testing.T) {
 func TestAlertsCancelReadsTheCancelledAlert(t *testing.T) {
 	fake := &fakeAlerts{}
 	service := newAlertsService(t, fake, nil)
-	got, err := service.Cancel(context.Background(), codecs.FormatUint64ID(77))
+	got, err := service.Cancel(context.Background(), publicid.Format(publicid.PriceAlert, 77))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.AlertID != codecs.FormatUint64ID(77) || got.Status != "cancelled" {
+	if got.AlertID != publicid.Format(publicid.PriceAlert, 77) || got.Status != "cancelled" {
 		t.Fatalf("alert = %+v", got)
 	}
 	fake.mu.Lock()
@@ -445,7 +445,7 @@ func TestAlertsRefusalsKeepTheirCodes(t *testing.T) {
 	} {
 		fake := &fakeAlerts{err: alertRefusal(t, tc.code, tc.detail)}
 		service := newAlertsService(t, fake, nil)
-		_, err := service.Cancel(context.Background(), codecs.FormatUint64ID(5))
+		_, err := service.Cancel(context.Background(), publicid.Format(publicid.PriceAlert, 5))
 		if got := sdkerrors.AlertErrorCode(err); got != tc.want {
 			t.Fatalf("%v: AlertErrorCode = %q, want %q (err %T %v)", tc.detail, got, tc.want, err, err)
 		}

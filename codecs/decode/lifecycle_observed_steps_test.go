@@ -183,7 +183,7 @@ func TestFlowDetailKeepsEveryObservedStepAndActivity(t *testing.T) {
 
 	settlement := flow.ObservedSteps[4]
 	ledger := settlement.Activities[0]
-	if settlement.LifecycleSource != "ledger" || settlement.MilestoneTxChainID != 0 || ledger.LedgerTransferID != "333030704870562447072956002232205656728" || ledger.Amount != nil || ledger.TxChainID != 0 {
+	if settlement.LifecycleSource != "ledger" || settlement.MilestoneTxChainID != 0 || ledger.LedgerTransferID != "xfr_XwRS7HYfy6VS34of8ZWKp3" || ledger.Amount != nil || ledger.TxChainID != 0 {
 		t.Errorf("settlement step = %+v", settlement)
 	}
 }

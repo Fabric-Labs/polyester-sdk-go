@@ -7,6 +7,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
@@ -72,13 +73,13 @@ func tagInputsToProto(tags []models.AddressBookTagInput) []*authv1.AddressBookTa
 	return out
 }
 
-func parseTagIDs(tagIDs []string) ([]uint64, error) {
+func parseTagIDs(msg proto.Message, tagIDs []string) ([]uint64, error) {
 	if len(tagIDs) == 0 {
 		return nil, nil
 	}
 	out := make([]uint64, 0, len(tagIDs))
 	for _, item := range tagIDs {
-		id, err := IDToInt(item, "tag_id")
+		id, err := ParseFieldID(msg, "tag_ids", item, "tag_id")
 		if err != nil {
 			return nil, err
 		}
@@ -133,7 +134,7 @@ func CreateAddressBookEntryToProto(
 	} else {
 		req.Entry = CreateEntryInternalToProto(internal)
 	}
-	ids, err := parseTagIDs(tagIDs)
+	ids, err := parseTagIDs(req, tagIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +173,7 @@ func BuildUpdateAddressBookEntryRequest(entryID uint64, patch AddressBookEntryPa
 		paths = append(paths, "note")
 	}
 	if patch.TagIDs != nil {
-		ids, err := parseTagIDs(*patch.TagIDs)
+		ids, err := parseTagIDs(spec, *patch.TagIDs)
 		if err != nil {
 			return nil, err
 		}

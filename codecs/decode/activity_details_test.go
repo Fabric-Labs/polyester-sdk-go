@@ -10,9 +10,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // activityTime is a detail time that is not whole milliseconds, so a
@@ -73,16 +73,16 @@ func TestActivityEventDecodesEveryItemKind(t *testing.T) {
 		kind models.ActivityItemKind
 		want string
 	}{
-		{&authv1.ActivityItem_AccountId{AccountId: 9000000001}, models.ActivityItemAccount, codecs.FormatID(9000000001)},
-		{&authv1.ActivityItem_SubaccountId{SubaccountId: 9000000002}, models.ActivityItemSubaccount, codecs.FormatID(9000000002)},
-		{&authv1.ActivityItem_InviteId{InviteId: 9000000003}, models.ActivityItemInvite, codecs.FormatID(9000000003)},
-		{&authv1.ActivityItem_SubaccountPolicyId{SubaccountPolicyId: 9000000004}, models.ActivityItemSubaccountPolicy, codecs.FormatID(9000000004)},
-		{&authv1.ActivityItem_ApiPolicyId{ApiPolicyId: 9000000005}, models.ActivityItemAPIPolicy, codecs.FormatID(9000000005)},
+		{&authv1.ActivityItem_AccountId{AccountId: 9000000001}, models.ActivityItemAccount, publicid.Format(publicid.Account, 9000000001)},
+		{&authv1.ActivityItem_SubaccountId{SubaccountId: 9000000002}, models.ActivityItemSubaccount, publicid.Format(publicid.Account, 9000000002)},
+		{&authv1.ActivityItem_InviteId{InviteId: 9000000003}, models.ActivityItemInvite, publicid.Format(publicid.Invite, 9000000003)},
+		{&authv1.ActivityItem_SubaccountPolicyId{SubaccountPolicyId: 9000000004}, models.ActivityItemSubaccountPolicy, publicid.Format(publicid.Policy, 9000000004)},
+		{&authv1.ActivityItem_ApiPolicyId{ApiPolicyId: 9000000005}, models.ActivityItemAPIPolicy, publicid.Format(publicid.Policy, 9000000005)},
 		{&authv1.ActivityItem_ApiKeyId{ApiKeyId: "ak_0123456789abcdef0123456789abcdef"}, models.ActivityItemAPIKey, "ak_0123456789abcdef0123456789abcdef"},
 		{&authv1.ActivityItem_MfaFactorId{MfaFactorId: "mfa_totp_1"}, models.ActivityItemMFAFactor, "mfa_totp_1"},
-		{&authv1.ActivityItem_AddressBookEntryId{AddressBookEntryId: 9000000008}, models.ActivityItemAddressBookEntry, codecs.FormatID(9000000008)},
-		{&authv1.ActivityItem_BrokerAllowlistChangeId{BrokerAllowlistChangeId: 9000000009}, models.ActivityItemBrokerAllowlistChange, codecs.FormatID(9000000009)},
-		{&authv1.ActivityItem_ConnectedAppId{ConnectedAppId: 9000000010}, models.ActivityItemConnectedApp, codecs.FormatID(9000000010)},
+		{&authv1.ActivityItem_AddressBookEntryId{AddressBookEntryId: 9000000008}, models.ActivityItemAddressBookEntry, publicid.Format(publicid.AddressBookEntry, 9000000008)},
+		{&authv1.ActivityItem_BrokerAllowlistChangeId{BrokerAllowlistChangeId: 9000000009}, models.ActivityItemBrokerAllowlistChange, publicid.Format(publicid.AllowlistChange, 9000000009)},
+		{&authv1.ActivityItem_ConnectedAppId{ConnectedAppId: 9000000010}, models.ActivityItemConnectedApp, publicid.Format(publicid.ConnectedApp, 9000000010)},
 	}
 	if got, want := len(cases), (&authv1.ActivityItem{}).ProtoReflect().Descriptor().Oneofs().ByName("id").Fields().Len(); got != want {
 		t.Fatalf("%d item kinds tested, the contract has %d", got, want)
@@ -193,8 +193,8 @@ func activityDetailsCases() []activityDetailsCase {
 				Color:         &models.ActivityChange[string]{From: "#112233", To: "#445566"},
 				IPAllowlist:   &models.ActivityListChange[string]{Added: []string{"203.0.113.0/24", "198.51.100.7"}, Removed: []string{"192.0.2.1"}},
 				ExpiresAt:     &models.ActivityChange[*time.Time]{From: keyExpiryFrom, To: keyExpiryTo},
-				APIPolicyID:   &models.ActivityChange[string]{From: codecs.FormatID(9000000021), To: codecs.FormatID(9000000022)},
-				StrategyBotID: codecs.FormatID(9000000023),
+				APIPolicyID:   &models.ActivityChange[string]{From: publicid.Format(publicid.Policy, 9000000021), To: publicid.Format(publicid.Policy, 9000000022)},
+				StrategyBotID: publicid.Format(publicid.Bot, 9000000023),
 			}},
 		},
 		{
@@ -231,10 +231,10 @@ func activityDetailsCases() []activityDetailsCase {
 				ReviewAt:               &models.ActivityChange[*time.Time]{From: reviewFrom, To: reviewTo},
 				ExpiresAt:              &models.ActivityChange[*time.Time]{From: policyExpiryFrom, To: policyExpiryTo},
 				AssistantPreset:        authv1.AssistantKeyPreset_TRADE_WITH_APPROVAL,
-				SourceTemplateID:       codecs.FormatID(9000000031),
+				SourceTemplateID:       publicid.Format(publicid.Policy, 9000000031),
 				SourceTemplateRevision: 4,
-				SubaccountPolicyID:     &models.ActivityChange[string]{From: codecs.FormatID(9000000032), To: codecs.FormatID(9000000033)},
-				StrategyBotID:          codecs.FormatID(9000000034),
+				SubaccountPolicyID:     &models.ActivityChange[string]{From: publicid.Format(publicid.Policy, 9000000032), To: publicid.Format(publicid.Policy, 9000000033)},
+				StrategyBotID:          publicid.Format(publicid.Bot, 9000000034),
 				SpotMarkets:            &models.ActivityListChange[uint32]{Added: []uint32{1, 7}, Removed: []uint32{3}},
 				APIKeyID:               "ak_policy_key",
 				APIKeyLabel:            proto.String("desk bot"),
@@ -279,7 +279,7 @@ func activityDetailsCases() []activityDetailsCase {
 				Status:           &authv1.ActivityInviteStatusChange{From: authv1.SubaccountInviteStatus_SUBACCOUNT_INVITE_STATUS_PENDING, To: authv1.SubaccountInviteStatus_SUBACCOUNT_INVITE_STATUS_ACCEPTED},
 			}}},
 			want: &models.ActivityDetails{Invite: &models.ActivityInviteDetails{
-				GranteeAccountID: codecs.FormatID(9000000041),
+				GranteeAccountID: publicid.Format(publicid.Account, 9000000041),
 				Role:             authv1.SubaccountRole_TREASURY,
 				BrokerRole:       authv1.ActivityBrokerRole_ACTIVITY_BROKER_AFFILIATE_MANAGER,
 				Status:           &models.ActivityChange[authv1.SubaccountInviteStatus]{From: authv1.SubaccountInviteStatus_SUBACCOUNT_INVITE_STATUS_PENDING, To: authv1.SubaccountInviteStatus_SUBACCOUNT_INVITE_STATUS_ACCEPTED},
@@ -299,11 +299,11 @@ func activityDetailsCases() []activityDetailsCase {
 			want: &models.ActivityDetails{Destination: &models.ActivityDestinationDetails{
 				Label:       &models.ActivityChange[string]{From: "cold wallet", To: "cold wallet (old)"},
 				NoteChanged: true,
-				TagIDs:      &models.ActivityListChange[string]{Added: []string{codecs.FormatID(9000000051), codecs.FormatID(9000000052)}, Removed: []string{codecs.FormatID(9000000053)}},
+				TagIDs:      &models.ActivityListChange[string]{Added: []string{publicid.Format(publicid.AddressBookTag, 9000000051), publicid.Format(publicid.AddressBookTag, 9000000052)}, Removed: []string{publicid.Format(publicid.AddressBookTag, 9000000053)}},
 
-				SourceAccountID:          codecs.FormatID(9000000054),
-				SourceAddressBookEntryID: codecs.FormatID(9000000055),
-				TargetAccountID:          codecs.FormatID(9000000056),
+				SourceAccountID:          publicid.Format(publicid.Account, 9000000054),
+				SourceAddressBookEntryID: publicid.Format(publicid.AddressBookEntry, 9000000055),
+				TargetAccountID:          publicid.Format(publicid.Account, 9000000056),
 			}},
 		},
 		{
@@ -397,7 +397,7 @@ func activityDetailsCases() []activityDetailsCase {
 				LimitsChanged:   true,
 				PauseAssetID:    7,
 				PauseReason:     "destination_not_whitelisted",
-				RuleID:          codecs.FormatID(88),
+				RuleID:          publicid.Format(publicid.AutoWithdrawRule, 88),
 				Name:            "weekly sweep",
 			}},
 		},
@@ -525,7 +525,7 @@ func TestActivityDetailsKeepUnsetAndUnknownValues(t *testing.T) {
 		Label:       &models.ActivityChange[string]{To: "new"},
 		Status:      &models.ActivityChange[authv1.ApiKeyStatus]{From: authv1.ApiKeyStatus_API_KEY_STATUS_UNSPECIFIED, To: authv1.ApiKeyStatus(99)},
 		ExpiresAt:   &models.ActivityChange[*time.Time]{To: expiry},
-		APIPolicyID: &models.ActivityChange[string]{To: codecs.FormatID(9000000022)},
+		APIPolicyID: &models.ActivityChange[string]{To: publicid.Format(publicid.Policy, 9000000022)},
 	}
 	if !reflect.DeepEqual(got.Details.APIKey, want) {
 		t.Fatalf("APIKey = %+v, want %+v", got.Details.APIKey, want)

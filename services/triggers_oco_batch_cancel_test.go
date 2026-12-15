@@ -15,6 +15,7 @@ import (
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -101,17 +102,17 @@ func TestCreateOcoSendsBothLegsAndReadsTheOco(t *testing.T) {
 	handler := &ocoHandler{}
 	service := newTriggerControlServiceWith(t, handler)
 	clientListID := "protect-btc-1"
-	sub := codecs.FormatID(42)
+	sub := publicid.Format(publicid.Account, 42)
 
 	got, err := service.CreateOco(context.Background(), nil, sellOco(&clientListID), &sub)
 	if err != nil {
 		t.Fatalf("create OCO: %v", err)
 	}
 	want := models.CreateOcoResult{
-		OrderListID:         codecs.FormatID(77),
+		OrderListID:         publicid.Format(publicid.OrderList, 77),
 		ClientListID:        clientListID,
-		TakeProfitTriggerID: codecs.FormatID(78),
-		StopLossTriggerID:   codecs.FormatID(79),
+		TakeProfitTriggerID: publicid.Format(publicid.Trigger, 78),
+		StopLossTriggerID:   publicid.Format(publicid.Trigger, 79),
 		AcceptedTsNs:        1_700_000_000_000_000_123,
 	}
 	if got != want {
@@ -258,13 +259,13 @@ func TestCreateOcoRefusesAnInvalidOcoBeforeSending(t *testing.T) {
 func TestCancelOcoSendsTheOcoIDAndReadsBothLegsCanceled(t *testing.T) {
 	handler := &ocoHandler{}
 	service := newTriggerControlServiceWith(t, handler)
-	sub := codecs.FormatID(42)
+	sub := publicid.Format(publicid.Account, 42)
 
-	got, err := service.CancelOco(context.Background(), nil, codecs.FormatID(77), &sub)
+	got, err := service.CancelOco(context.Background(), nil, publicid.Format(publicid.OrderList, 77), &sub)
 	if err != nil {
 		t.Fatalf("cancel OCO: %v", err)
 	}
-	if want := (models.CancelOcoResult{OrderListID: codecs.FormatID(77), Status: "canceled"}); got != want {
+	if want := (models.CancelOcoResult{OrderListID: publicid.Format(publicid.OrderList, 77), Status: "canceled"}); got != want {
 		t.Fatalf("result = %+v, want %+v", got, want)
 	}
 	subID := uint64(42)
@@ -295,7 +296,7 @@ func TestCancelOcoOfANonOcoIDKeepsTheContractCode(t *testing.T) {
 	handler := &ocoHandler{cancelErr: refusal}
 	service := newTriggerControlServiceWith(t, handler)
 
-	_, err = service.CancelOco(context.Background(), nil, codecs.FormatID(78), nil)
+	_, err = service.CancelOco(context.Background(), nil, publicid.Format(publicid.OrderList, 78), nil)
 	var apiErr *sdkerrors.APIError
 	if !errors.As(err, &apiErr) || apiErr.Code != "ERROR_CODE_TRIGGER_NOT_FOUND" || sdkerrors.IsRetryable(err) {
 		t.Fatalf("err = %T %+v, want a final TRIGGER_NOT_FOUND", err, err)
@@ -319,9 +320,9 @@ func TestBatchCancelTriggersSendsIDsInOrderAndReadsEachOutcome(t *testing.T) {
 		RejectedCount: 2,
 	}}
 	service := newTriggerControlServiceWith(t, handler)
-	sub := codecs.FormatID(42)
+	sub := publicid.Format(publicid.Account, 42)
 	requestID := "cancel-wave-1"
-	ids := []string{codecs.FormatID(12), codecs.FormatID(11), codecs.FormatID(13)}
+	ids := []string{publicid.Format(publicid.Trigger, 12), publicid.Format(publicid.Trigger, 11), publicid.Format(publicid.Trigger, 13)}
 
 	got, err := service.BatchCancel(context.Background(), nil, ids, &sub, &requestID)
 	if err != nil {
@@ -335,10 +336,10 @@ func TestBatchCancelTriggersSendsIDsInOrderAndReadsEachOutcome(t *testing.T) {
 	if got.AcceptedCount != 1 || got.RejectedCount != 2 || len(got.Results) != 3 {
 		t.Fatalf("result = %+v", got)
 	}
-	if r := got.Results[0]; r.Status != "accepted" || r.TriggerID != codecs.FormatID(12) || r.Code != "" {
+	if r := got.Results[0]; r.Status != "accepted" || r.TriggerID != publicid.Format(publicid.Trigger, 12) || r.Code != "" {
 		t.Fatalf("accepted item = %+v", r)
 	}
-	if r := got.Results[1]; r.Status != "rejected" || r.TriggerID != codecs.FormatID(11) || r.Code != "ERROR_CODE_TRIGGER_STATUS_INVALID" || r.RateLimit != nil {
+	if r := got.Results[1]; r.Status != "rejected" || r.TriggerID != publicid.Format(publicid.Trigger, 11) || r.Code != "ERROR_CODE_TRIGGER_STATUS_INVALID" || r.RateLimit != nil {
 		t.Fatalf("ended item = %+v", r)
 	}
 	if r := got.Results[2]; r.Status != "rejected" || r.Code != "ERROR_CODE_RATE_LIMIT_EXCEEDED" || r.RateLimit == nil || r.RateLimit.RetryAfterMs == nil || *r.RateLimit.RetryAfterMs != 1500 {
@@ -356,7 +357,7 @@ func TestBatchCancelTriggersRetrySendsTheSameRequest(t *testing.T) {
 	service := newTriggerControlServiceWith(t, handler)
 	requestID := "cancel-wave-2"
 	for range 2 {
-		if _, err := service.BatchCancel(context.Background(), nil, []string{codecs.FormatID(12)}, nil, &requestID); err != nil {
+		if _, err := service.BatchCancel(context.Background(), nil, []string{publicid.Format(publicid.Trigger, 12)}, nil, &requestID); err != nil {
 			t.Fatalf("batch cancel: %v", err)
 		}
 	}
@@ -364,7 +365,7 @@ func TestBatchCancelTriggersRetrySendsTheSameRequest(t *testing.T) {
 		t.Fatalf("retry = %v, want the first request %v", handler.batches[1], handler.batches[0])
 	}
 
-	if _, err := service.BatchCancel(context.Background(), nil, []string{codecs.FormatID(12)}, nil, nil); err != nil {
+	if _, err := service.BatchCancel(context.Background(), nil, []string{publicid.Format(publicid.Trigger, 12)}, nil, nil); err != nil {
 		t.Fatalf("batch cancel without a request ID: %v", err)
 	}
 	if generated := handler.batches[2].GetRequestId(); !strings.HasPrefix(generated, "batch-cancel-triggers-") {
@@ -375,7 +376,7 @@ func TestBatchCancelTriggersRetrySendsTheSameRequest(t *testing.T) {
 func TestBatchCancelTriggersRefusesAnInvalidBatchBeforeSending(t *testing.T) {
 	tooMany := make([]string, codecs.MaxBatchCancelTriggers+1)
 	for i := range tooMany {
-		tooMany[i] = codecs.FormatID(uint64(i + 1))
+		tooMany[i] = publicid.Format(publicid.Trigger, uint64(i+1))
 	}
 	badRequestID := "has space"
 	cases := map[string]struct {
@@ -384,10 +385,10 @@ func TestBatchCancelTriggersRefusesAnInvalidBatchBeforeSending(t *testing.T) {
 	}{
 		"no trigger":         {ids: nil},
 		"over the limit":     {ids: tooMany},
-		"repeated trigger":   {ids: []string{codecs.FormatID(12), codecs.FormatID(12)}},
+		"repeated trigger":   {ids: []string{publicid.Format(publicid.Trigger, 12), publicid.Format(publicid.Trigger, 12)}},
 		"zero trigger ID":    {ids: []string{"0"}},
 		"invalid trigger ID": {ids: []string{"not-an-id!"}},
-		"invalid request ID": {ids: []string{codecs.FormatID(12)}, requestID: &badRequestID},
+		"invalid request ID": {ids: []string{publicid.Format(publicid.Trigger, 12)}, requestID: &badRequestID},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -419,7 +420,7 @@ func TestBatchCancelTriggersRefusesAnInconsistentResponse(t *testing.T) {
 	for name, resp := range cases {
 		t.Run(name, func(t *testing.T) {
 			service := newTriggerControlServiceWith(t, &ocoHandler{batchResp: resp})
-			_, err := service.BatchCancel(context.Background(), nil, []string{codecs.FormatID(12)}, nil, nil)
+			_, err := service.BatchCancel(context.Background(), nil, []string{publicid.Format(publicid.Trigger, 12)}, nil, nil)
 			var contract *sdkerrors.ResponseContractError
 			if !errors.As(err, &contract) {
 				t.Fatalf("err = %T %v, want a response contract error", err, err)
@@ -432,7 +433,7 @@ func TestTriggerListFiltersByOcoAndReadsItsLegs(t *testing.T) {
 	listID := uint64(77)
 	handler := &ocoHandler{listTrigger: &triggersv1.Trigger{TriggerId: 78, SymbolId: 5, OrderListId: &listID, ClientListId: "protect-btc-1"}}
 	service := newTriggerControlServiceWith(t, handler)
-	ocoID := codecs.FormatID(77)
+	ocoID := publicid.Format(publicid.OrderList, 77)
 
 	got, err := service.List(context.Background(), nil, nil, nil, nil, 0, nil, models.ListTriggersOptions{OrderListID: &ocoID})
 	if err != nil {

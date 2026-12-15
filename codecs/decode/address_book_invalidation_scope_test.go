@@ -31,7 +31,7 @@ func TestAddressBookInvalidationKeepsTheSubaccountScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &models.AccountScope{ScopeType: "SCOPE_SUBACCOUNT", RootAccountID: "Xiw8QFupu6d", SubAccountID: "2nphEX67UQT"}
+	want := &models.AccountScope{ScopeType: "SCOPE_SUBACCOUNT", RootAccountID: "acc_Xiw8QFupu6d", SubAccountID: "acc_2nphEX67UQT"}
 	if got.Scope == nil || *got.Scope != *want {
 		t.Fatalf("scope = %+v, want %+v", got.Scope, want)
 	}
@@ -48,7 +48,7 @@ func TestAddressBookInvalidationRootScopeHasNoSubaccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &models.AccountScope{ScopeType: "SCOPE_ROOT", RootAccountID: "Xiw8QFupu6d"}
+	want := &models.AccountScope{ScopeType: "SCOPE_ROOT", RootAccountID: "acc_Xiw8QFupu6d"}
 	if got.Scope == nil || *got.Scope != *want {
 		t.Fatalf("scope = %+v, want %+v", got.Scope, want)
 	}

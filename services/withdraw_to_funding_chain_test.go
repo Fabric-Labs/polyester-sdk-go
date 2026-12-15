@@ -10,6 +10,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // A wallet withdraw to funding with a destination_chain_id is refused with
@@ -40,10 +41,10 @@ func TestWalletToFundingWithAChainIsRefusedAndSendsNothing(t *testing.T) {
 	)
 	requireCodedRefusals(t, sent, []codedRefusal{
 		{name: "a chain", call: wallet(sig, amount, "k", nil), code: chainCode, msg: chainMsg},
-		{name: "a chain, on a sub-account", call: wallet(sig, amount, "k", str(codecs.FormatID(43))), code: chainCode, msg: chainMsg},
+		{name: "a chain, on a sub-account", call: wallet(sig, amount, "k", str(publicid.Format(publicid.Account, 43))), code: chainCode, msg: chainMsg},
 		{name: "a chain and amount 0", call: wallet(sig, zero, "k", nil), code: chainCode, msg: chainMsg},
-		{name: "a chain and a malformed sub-account", call: wallet(sig, amount, "k", str("0OIl")), code: badSubaccount, msg: "sub_account_id " + notBase58},
-		{name: "a chain and sub-account 0", call: wallet(sig, amount, "k", str(codecs.FormatID(0))), msg: "sub_account_id must be a non-zero public ID"},
+		{name: "a chain and a malformed sub-account", call: wallet(sig, amount, "k", str("acc_0OIl")), code: badSubaccount, msg: "sub_account_id " + notBase58},
+		{name: "a chain and sub-account 0", call: wallet(sig, amount, "k", str(publicid.Format(publicid.Account, 0))), msg: "sub_account_id must be a non-zero \"acc_\" public ID"},
 		{name: "a chain and no signature", call: wallet(nil, amount, "k", nil), code: invalidRequest, msg: sigMsg, path: "payload_signature", rule: "bytes.min_len"},
 		{name: "a chain and idempotency_key empty", call: wallet(sig, amount, "", nil), code: invalidRequest, msg: "idempotency_key is required", path: "payload.idempotency_key", rule: "string.min_len"},
 	})

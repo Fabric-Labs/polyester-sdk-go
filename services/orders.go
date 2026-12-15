@@ -22,6 +22,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
+	"google.golang.org/protobuf/proto"
 )
 
 // OrdersService wraps order read/write RPCs.
@@ -106,7 +107,7 @@ func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subA
 		IncludeAttachedRisk: boolPtr(includeAttachedRisk), IncludeAttachedRiskState: boolPtr(includeAttachedRiskState),
 	}
 	if len(opts) == 1 {
-		lineage, err := lineageFilter(opts[0].LineageID)
+		lineage, err := lineageFilter(req, opts[0].LineageID)
 		if err != nil {
 			return models.OrdersList{}, err
 		}
@@ -135,7 +136,7 @@ func (s *OrdersService) ListOpen(ctx context.Context, account AccountScope, subA
 		return models.OrdersList{}, err
 	}
 	if triggerID != nil {
-		id, err := codecs.IDToInt(*triggerID, "trigger_id")
+		id, err := codecs.ParseFieldID(req, "trigger_id", *triggerID, "trigger_id")
 		if err != nil {
 			return models.OrdersList{}, err
 		}
@@ -202,11 +203,11 @@ func distinctMarkets(markets iter.Seq2[uint32, error], label string) ([]uint32, 
 
 // lineageFilter is the lineage_id of an optional lineage filter: nil when
 // absent; an ID that is not an order ID, or zero, is refused.
-func lineageFilter(lineageID *string) (*uint64, error) {
+func lineageFilter(req proto.Message, lineageID *string) (*uint64, error) {
 	if lineageID == nil {
 		return nil, nil
 	}
-	id, err := codecs.IDToInt(*lineageID, "lineage_id")
+	id, err := codecs.ParseFieldID(req, "lineage_id", *lineageID, "lineage_id")
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +266,7 @@ func (s *OrdersService) ListHistory(ctx context.Context, account AccountScope, s
 	if err := codecs.CheckPageLimit(req); err != nil {
 		return models.OrdersList{}, err
 	}
-	if req.LineageId, err = lineageFilter(options.LineageID); err != nil {
+	if req.LineageId, err = lineageFilter(req, options.LineageID); err != nil {
 		return models.OrdersList{}, err
 	}
 	if req.Side, err = codecs.OrderSideFilter(options.Side); err != nil {
@@ -294,7 +295,7 @@ func (s *OrdersService) ListHistory(ctx context.Context, account AccountScope, s
 		req.PageToken = *pageToken
 	}
 	if triggerID != nil {
-		id, err := codecs.IDToInt(*triggerID, "trigger_id")
+		id, err := codecs.ParseFieldID(req, "trigger_id", *triggerID, "trigger_id")
 		if err != nil {
 			return models.OrdersList{}, err
 		}
@@ -349,8 +350,8 @@ func (s *OrdersService) Get(ctx context.Context, account AccountScope, key model
 	}
 	decodeFn := scaledRead(decode.GetOrderFromProto, decode.ScaleGetOrderResult, scales)
 	if id, ok := req.Key.(*orderv1.GetOrderRequest_OrderId); ok {
-		decodeFn = echoed("GetOrder", "order_id", codecs.FormatID(id.OrderId), func(msg *orderv1.GetOrderResponse) (string, bool) {
-			return codecs.FormatID(msg.GetOrder().GetOrderId()), msg.GetOrder() != nil
+		decodeFn = echoed("GetOrder", "order_id", codecs.FormatFieldID(req, "order_id", id.OrderId), func(msg *orderv1.GetOrderResponse) (string, bool) {
+			return codecs.PublicID(msg.GetOrder(), "order_id"), msg.GetOrder() != nil
 		}, decodeFn)
 	} else {
 		decodeFn = echoed("GetOrder", "client_order_id", req.GetClientOrderId(), func(msg *orderv1.GetOrderResponse) (string, bool) {
@@ -953,11 +954,12 @@ func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, 
 // observed the refusal, so two reads may differ for the same refusal. Don't
 // use it to identify the refusal.
 func (s *OrdersService) GetBatchReplaceStatus(ctx context.Context, account AccountScope, batchRequestID string, subAccountID *string) (models.BatchReplaceStatusResult, error) {
-	id, err := codecs.IDToInt(batchRequestID, "batch_request_id")
+	req := &orderv1.GetBatchReplaceStatusRequest{}
+	id, err := codecs.ParseFieldID(req, "batch_request_id", batchRequestID, "batch_request_id")
 	if err != nil {
 		return models.BatchReplaceStatusResult{}, err
 	}
-	req := &orderv1.GetBatchReplaceStatusRequest{BatchRequestId: id}
+	req.BatchRequestId = id
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.BatchReplaceStatusResult{}, err
 	}
@@ -1004,8 +1006,8 @@ func (s *OrdersService) GetModifyResult(ctx context.Context, account AccountScop
 // with request ID id: a reply naming another batch is a
 // *errors.ResponseContractError.
 func batchReplaceStatusOf(id uint64) func(*orderv1.GetBatchReplaceStatusResponse) (models.BatchReplaceStatusResult, error) {
-	return echoed("GetBatchReplaceStatus", "batch_request_id", codecs.FormatID(id), func(msg *orderv1.GetBatchReplaceStatusResponse) (string, bool) {
-		return codecs.FormatID(msg.GetBatchRequestId()), true
+	return echoed("GetBatchReplaceStatus", "batch_request_id", codecs.FormatFieldID((*orderv1.GetBatchReplaceStatusRequest)(nil), "batch_request_id", id), func(msg *orderv1.GetBatchReplaceStatusResponse) (string, bool) {
+		return codecs.PublicID(msg, "batch_request_id"), true
 	}, decode.BatchReplaceStatusFromProto)
 }
 

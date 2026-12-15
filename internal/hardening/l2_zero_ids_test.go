@@ -15,14 +15,16 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/services"
 )
 
 // Account and sub-account IDs that decode to 0 are refused before anything
 // is sent. On the wire 0 is "unset": a sub-account ID of 0 is the main
-// account, and an account ID of 0 names no account. "1" is the public ID of 0
-// (codecs.FormatID(0)), and "0" and "00" read as decimal 0.
-var zeroIDForms = []string{"0", "00", "1", " 1 "}
+// account, and an account ID of 0 names no account. "acc_1" is the public ID
+// of 0; the bare "1" (codecs.FormatID(0)) and "0" and "00", which read as
+// decimal 0, are no public IDs at all.
+var zeroIDForms = []string{"acc_1", "0", "00", "1", " 1 "}
 
 // countingAPI counts every request that reaches it and fails each one.
 type countingAPI struct{ calls atomic.Int64 }
@@ -38,7 +40,7 @@ func zeroIDClient(t *testing.T, mutate func(*polyester.Config)) (*polyester.Clie
 	srv := hardening.NewTestServer(api)
 	t.Cleanup(srv.Close)
 	kp := auth.GenerateEd25519Keypair()
-	account := codecs.FormatID(7)
+	account := publicid.Format(publicid.Account, 7)
 	cfg := polyester.Config{
 		APIURL:               srv.URL,
 		WSURL:                "ws" + strings.TrimPrefix(srv.URL, "http") + "/connection/websocket",
@@ -90,12 +92,12 @@ type subAccountCall struct {
 // subAccountCalls covers every client method that takes a sub-account scope.
 func subAccountCalls() []subAccountCall {
 	btc := zeroIDStr("BTC-USDT")
-	key := models.OrderKeyByID(codecs.FormatID(42))
+	key := models.OrderKeyByID(publicid.Format(publicid.Order, 42))
 	order := func(sub *string) models.CreateOrderRequest {
 		price := models.PriceFromDecimal("50000")
 		return models.CreateOrderRequest{Symbol: btc, Side: "buy", OrderType: "limit", Qty: models.QtyFromDecimal("0.1"), Price: &price, SubAccountID: sub}
 	}
-	triggerID := codecs.FormatID(42)
+	triggerID := publicid.Format(publicid.Trigger, 42)
 	price := models.PriceFromDecimal("50000")
 	call := func(name string, fn func(context.Context, *polyester.Client, any, *string) error) subAccountCall {
 		return subAccountCall{name, fn}
@@ -150,7 +152,7 @@ func subAccountCalls() []subAccountCall {
 			return err
 		}),
 		call("Orders.GetBatchReplaceStatus", func(ctx context.Context, c *polyester.Client, a any, s *string) error {
-			_, err := c.Orders.GetBatchReplaceStatus(ctx, a, codecs.FormatID(42), s)
+			_, err := c.Orders.GetBatchReplaceStatus(ctx, a, publicid.Format(publicid.BatchRequest, 42), s)
 			return err
 		}),
 		call("Balances.List", func(ctx context.Context, c *polyester.Client, a any, s *string) error {
@@ -285,7 +287,7 @@ func TestL2ZeroSubAccountIDIsRefusedBeforeSending(t *testing.T) {
 func TestL2ZeroSubAccountIDControlsStillSend(t *testing.T) {
 	ctx := context.Background()
 	client, api := zeroIDClient(t, nil)
-	for name, sub := range map[string]*string{"omitted": nil, "42": zeroIDStr(codecs.FormatID(42))} {
+	for name, sub := range map[string]*string{"omitted": nil, "42": zeroIDStr(publicid.Format(publicid.Account, 42))} {
 		_, _ = client.Balances.List(ctx, nil, sub)
 		if calls := api.calls.Swap(0); calls == 0 {
 			t.Errorf("Balances.List %s sent nothing", name)
@@ -318,7 +320,7 @@ func TestL2ZeroSubAccountIDPublicCodecsAreRefused(t *testing.T) {
 	symbol := "BTC-USDT"
 	sid := uint32(1)
 	price := models.PriceFromDecimal("50000")
-	key := models.OrderKeyByID(codecs.FormatID(42))
+	key := models.OrderKeyByID(publicid.Format(publicid.Order, 42))
 	order := func(sub *string) models.CreateOrderRequest {
 		return models.CreateOrderRequest{Symbol: &symbol, SymbolID: &sid, Side: "buy", OrderType: "limit", Qty: models.QtyFromDecimal("0.1"), Price: &price, SubAccountID: sub}
 	}
@@ -366,7 +368,7 @@ func TestL2ZeroSubAccountIDPublicCodecsAreRefused(t *testing.T) {
 				return err
 			},
 			"ModifyTriggerToProto": func() error {
-				_, err := codecs.ModifyTriggerToProto(codecs.FormatID(42), sid, symbol, sub, codecs.ModifyTriggerOptions{TriggerPrice: &price})
+				_, err := codecs.ModifyTriggerToProto(publicid.Format(publicid.Trigger, 42), sid, symbol, sub, codecs.ModifyTriggerOptions{TriggerPrice: &price})
 				return err
 			},
 		}
@@ -374,7 +376,7 @@ func TestL2ZeroSubAccountIDPublicCodecsAreRefused(t *testing.T) {
 			requireZeroIDRefused(t, "codecs."+name+" "+zero, "sub_account_id", fn(), nil)
 		}
 	}
-	if got, err := codecs.ParseOptionalSubaccountID(zeroIDStr(codecs.FormatID(42))); err != nil || got == nil || *got != 42 {
+	if got, err := codecs.ParseOptionalSubaccountID(zeroIDStr(publicid.Format(publicid.Account, 42))); err != nil || got == nil || *got != 42 {
 		t.Errorf("ParseOptionalSubaccountID(42) = %v, %v", got, err)
 	}
 	if got, err := codecs.ParseOptionalSubaccountID(nil); err != nil || got != nil {

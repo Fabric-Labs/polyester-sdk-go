@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // The HTTP client NewClient is given does the WebSocket handshakes too: a
@@ -37,7 +37,7 @@ func TestHandshakesUseTheClientsHTTPClientProxy(t *testing.T) {
 		}
 	})
 	t.Run("order stream", func(t *testing.T) {
-		sub, err := c.SubscribeOrders(context.Background(), codecs.FormatID(42))
+		sub, err := c.SubscribeOrders(context.Background(), publicid.Format(publicid.Account, 42))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -8,12 +8,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	chainwithdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1/chainwithdrawv1connect"
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -88,9 +88,9 @@ func TestGetWalletBalancesDecodesEveryZTokenBalance(t *testing.T) {
 
 func TestGetWalletBalancesTargetsTheSubAccount(t *testing.T) {
 	handler := &walletBalancesHandler{}
-	defaultSub := codecs.FormatID(41)
+	defaultSub := publicid.Format(publicid.Account, 41)
 	service := newWalletBalancesService(t, handler, &defaultSub)
-	explicit := codecs.FormatID(42)
+	explicit := publicid.Format(publicid.Account, 42)
 
 	if _, err := service.GetWalletBalances(context.Background(), nil, nil); err != nil {
 		t.Fatal(err)

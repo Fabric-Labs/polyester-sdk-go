@@ -8,12 +8,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -86,7 +86,7 @@ func trailingLimitReadService(t *testing.T, wire string) *OrdersService {
 func trailingStopJSON(t *testing.T, orders []models.Order, id uint64) map[string]any {
 	t.Helper()
 	for _, order := range orders {
-		if order.OrderID != codecs.FormatUint64ID(id) {
+		if order.OrderID != publicid.Format(publicid.Order, id) {
 			continue
 		}
 		if order.AttachedRisk == nil || order.AttachedRisk.TrailingStop == nil {
@@ -111,11 +111,11 @@ func assertTrailingLimitRead(t *testing.T, orders []models.Order) {
 	for _, order := range orders {
 		limit := order.AttachedRisk.TrailingStop.LimitPrice
 		switch order.OrderID {
-		case codecs.FormatUint64ID(trailingLimitSellOrderID):
+		case publicid.Format(publicid.Order, trailingLimitSellOrderID):
 			if limit == nil || limit.Ticks() != trailingLimitTicks || limit.Format() != "85000" {
 				t.Fatalf("sell parent's TrailingStop.LimitPrice=%v, want 85000", limit)
 			}
-		case codecs.FormatUint64ID(trailingLimitBuyOrderID):
+		case publicid.Format(publicid.Order, trailingLimitBuyOrderID):
 			if limit != nil {
 				t.Fatalf("buy parent's TrailingStop.LimitPrice=%v, want nil", limit)
 			}
@@ -126,7 +126,7 @@ func assertTrailingLimitRead(t *testing.T, orders []models.Order) {
 			"distance_bps":         float64(100),
 			"activation_price":     map[string]any{"ticks": float64(0)},
 			"trigger_price_source": "last",
-			"state":                map[string]any{"status": "created", "trigger_id": codecs.FormatUint64ID(id + 100)},
+			"state":                map[string]any{"status": "created", "trigger_id": publicid.Format(publicid.Trigger, id+100)},
 		}
 	}
 
@@ -157,7 +157,7 @@ func TestOrderReadsExposeAttachedTrailingStopLimitPrice(t *testing.T) {
 			service := trailingLimitReadService(t, wire)
 			var orders []models.Order
 			for _, id := range []uint64{trailingLimitSellOrderID, trailingLimitBuyOrderID} {
-				got, err := service.Get(context.Background(), nil, models.OrderKeyByID(codecs.FormatUint64ID(id)), nil, true, true)
+				got, err := service.Get(context.Background(), nil, models.OrderKeyByID(publicid.Format(publicid.Order, id)), nil, true, true)
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -19,7 +19,7 @@ func TestBatchReplaceSendsATrailingStopModifyRefuses(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			risk := &models.AttachedRiskInput{TrailingStop: &trailing}
-			item := models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(7)), NewAttachedRisk: risk}
+			item := models.BatchReplaceItem{Key: models.OrderKeyByID(ordID(7)), NewAttachedRisk: risk}
 			batch, err := BatchReplaceOrdersToProto([]models.BatchReplaceItem{item}, 1, nil, nil, 8, "BTC-USDT")
 			if err != nil {
 				t.Fatalf("batch replace refused the item before sending: %v", err)
@@ -27,7 +27,7 @@ func TestBatchReplaceSendsATrailingStopModifyRefuses(t *testing.T) {
 			if batch.GetItems()[0].GetNewAttachedRisk().GetTrailingStop() == nil {
 				t.Fatalf("batch replace sent %v", batch.GetItems()[0])
 			}
-			if _, err := ModifyOrderToProto("BTC-USDT", 1, models.OrderKeyByID(FormatID(7)), nil, nil, nil, nil, risk, false, nil, nil, 8); err == nil {
+			if _, err := ModifyOrderToProto("BTC-USDT", 1, models.OrderKeyByID(ordID(7)), nil, nil, nil, nil, risk, false, nil, nil, 8); err == nil {
 				t.Fatal("modify sent what it refuses before sending")
 			}
 		})
@@ -38,7 +38,7 @@ func TestBatchReplaceSendsATrailingStopModifyRefuses(t *testing.T) {
 		"a cap of 0":       {DistanceBps: bps(100), MaxSlippageBps: bps(0)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			item := models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(7)), NewAttachedRisk: &models.AttachedRiskInput{TrailingStop: &trailing}}
+			item := models.BatchReplaceItem{Key: models.OrderKeyByID(ordID(7)), NewAttachedRisk: &models.AttachedRiskInput{TrailingStop: &trailing}}
 			if _, err := BatchReplaceOrdersToProto([]models.BatchReplaceItem{item}, 1, nil, nil, 8, "BTC-USDT"); err == nil {
 				t.Fatal("batch replace sent what it refuses before sending")
 			}

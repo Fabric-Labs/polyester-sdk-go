@@ -36,7 +36,7 @@ func InternalTransferFromProto(msg *transferv1.CreateInternalTransferResponse) (
 	}
 	return models.InternalTransferResult{
 		RequestID:  msg.GetRequestId(),
-		TransferID: msg.GetTransferId(),
+		TransferID: codecs.PublicID(msg, "transfer_id"),
 		AssetID:    aid,
 		AssetCode:  msg.GetAssetCode(),
 		Quantity: codecs.DecodeAssetAmountBig(

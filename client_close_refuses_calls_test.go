@@ -57,11 +57,11 @@ func TestCallsAfterCloseAreRefusedBeforeAnythingIsSent(t *testing.T) {
 			return err
 		},
 		"Orders.Cancel": func() error {
-			_, err := orders.Cancel(ctx, nil, models.OrderKeyByID("A"), nil, nil, nil)
+			_, err := orders.Cancel(ctx, nil, models.OrderKeyByID("ord_A"), nil, nil, nil)
 			return err
 		},
 		"Triggers.Cancel": func() error {
-			_, err := triggers.Cancel(ctx, nil, "A", nil)
+			_, err := triggers.Cancel(ctx, nil, "trg_A", nil)
 			return err
 		},
 		"StopAllTrading": func() error {

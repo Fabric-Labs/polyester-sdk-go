@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // GetBatchReplaceStatus: UNAVAILABLE is the SDK's retryable server error,
@@ -30,7 +30,7 @@ func TestGetBatchReplaceStatusErrorsAndExactBatchID(t *testing.T) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("batch replace status not found"))
 	}
 	ctx := context.Background()
-	maxID := codecs.FormatID(math.MaxUint64)
+	maxID := publicid.Format(publicid.BatchRequest, math.MaxUint64)
 
 	svc := newBatchStatusService(t, &batchStatusHandler{responses: []func() (*orderv1.GetBatchReplaceStatusResponse, error){unavailable}})
 	_, err := svc.GetBatchReplaceStatus(ctx, nil, maxID, nil)
@@ -53,7 +53,7 @@ func TestGetBatchReplaceStatusErrorsAndExactBatchID(t *testing.T) {
 		batchStatus(time.Now(), orderv1.BatchReplacePhase_BATCH_REPLACE_PHASE_WORKING, ""),
 	}})
 	status, err := svc.GetBatchReplaceStatus(ctx, nil, maxID, nil)
-	if err != nil || status.BatchRequestID != codecs.FormatUint64ID(math.MaxUint64) {
+	if err != nil || status.BatchRequestID != publicid.Format(publicid.BatchRequest, math.MaxUint64) {
 		t.Fatalf("status = %+v, err = %v", status, err)
 	}
 }

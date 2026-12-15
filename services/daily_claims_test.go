@@ -11,7 +11,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
@@ -19,6 +18,7 @@ import (
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -161,7 +161,7 @@ func TestDailyClaimsGetStatusDecodesEveryField(t *testing.T) {
 	}
 	checkRewards(t, status.Rewards)
 	checkCampaign(t, status.Campaign)
-	if status.SubaccountID != codecs.FormatID(42) {
+	if status.SubaccountID != publicid.Format(publicid.Account, 42) {
 		t.Fatalf("sub-account = %q", status.SubaccountID)
 	}
 	if status.PayoutDelayReason != sdkerrors.CodeClaimPayoutUnavailable {
@@ -209,7 +209,7 @@ func (h *statusReply) GetDailyClaimStatus(context.Context, *connect.Request[clai
 // the completion time and the destination it was paid to.
 func TestDailyClaimsClaimSendsDestinationAndDecodesTheClaim(t *testing.T) {
 	handler := &claimsHandler{}
-	sub := codecs.FormatID(42)
+	sub := publicid.Format(publicid.Account, 42)
 	claim, err := newDailyClaimsService(t, handler).Claim(context.Background(), ClaimDailyRewardParams{SubAccountID: &sub})
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +240,7 @@ func TestDailyClaimsRepeatedClaimReturnsTheSameClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other := codecs.FormatID(43)
+	other := publicid.Format(publicid.Account, 43)
 	second, err := service.Claim(context.Background(), ClaimDailyRewardParams{SubAccountID: &other})
 	if err != nil {
 		t.Fatal(err)

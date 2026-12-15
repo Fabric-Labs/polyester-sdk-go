@@ -213,7 +213,7 @@ func (s *AddressBookService) UpdateEntry(
 	tagIDs *[]string,
 	newTags *[]models.AddressBookTagInput,
 ) (models.AddressBookEntry, error) {
-	id, err := codecs.IDToInt(entryID, "address_book_entry_id")
+	id, err := codecs.ParseFieldID((*authv1.UpdateAddressBookEntryRequest)(nil), "address_book_entry_id", entryID, "address_book_entry_id")
 	if err != nil {
 		return models.AddressBookEntry{}, err
 	}
@@ -231,7 +231,7 @@ func (s *AddressBookService) UpdateEntry(
 }
 
 func (s *AddressBookService) DeleteEntry(ctx context.Context, entryID string) error {
-	id, err := codecs.IDToInt(entryID, "address_book_entry_id")
+	id, err := codecs.ParseFieldID((*authv1.DeleteAddressBookEntryRequest)(nil), "address_book_entry_id", entryID, "address_book_entry_id")
 	if err != nil {
 		return err
 	}
@@ -248,7 +248,7 @@ func (s *AddressBookService) CreateTag(ctx context.Context, account AccountScope
 }
 
 func (s *AddressBookService) UpdateTag(ctx context.Context, tagID string, name, color *string) (models.AddressBookTag, error) {
-	id, err := codecs.IDToInt(tagID, "tag_id")
+	id, err := codecs.ParseFieldID((*authv1.UpdateAddressBookTagRequest)(nil), "tag_id", tagID, "tag_id")
 	if err != nil {
 		return models.AddressBookTag{}, err
 	}
@@ -257,7 +257,7 @@ func (s *AddressBookService) UpdateTag(ctx context.Context, tagID string, name, 
 }
 
 func (s *AddressBookService) DeleteTag(ctx context.Context, tagID string) error {
-	id, err := codecs.IDToInt(tagID, "tag_id")
+	id, err := codecs.ParseFieldID((*authv1.DeleteAddressBookTagRequest)(nil), "tag_id", tagID, "tag_id")
 	if err != nil {
 		return err
 	}

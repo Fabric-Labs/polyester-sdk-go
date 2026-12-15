@@ -3,10 +3,10 @@ package decode_test
 import (
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -31,7 +31,7 @@ func TestTriggerFromProtoMapsStopPrice(t *testing.T) {
 		ClientTriggerId: "ct-1",
 	}
 	trigger := mustDecoded(decode.TriggerFromProto(msg))
-	if trigger.TriggerID != codecs.FormatUint64ID(7) {
+	if trigger.TriggerID != publicid.Format(publicid.Trigger, 7) {
 		t.Fatalf("trigger_id=%q", trigger.TriggerID)
 	}
 	if trigger.TriggerPrice.Ticks() != 50_000_000_000 || trigger.ClientTriggerID != "ct-1" {
@@ -78,7 +78,7 @@ func TestTriggerFromProtoProjectsTrailingStopSideAndParent(t *testing.T) {
 	if trigger.OrderType != "market" || trigger.TimeInForce != "ioc" {
 		t.Fatalf("child projection=%+v", trigger)
 	}
-	if trigger.ParentOrderID != codecs.FormatUint64ID(99) {
+	if trigger.ParentOrderID != publicid.Format(publicid.Order, 99) {
 		t.Fatalf("parent_order_id=%q", trigger.ParentOrderID)
 	}
 }
@@ -254,7 +254,7 @@ func TestTriggerEventsListFromProto(t *testing.T) {
 	if ev.EventType != "canceled" || ev.TriggerType != "take_profit" {
 		t.Fatalf("labels=%+v", ev)
 	}
-	if ev.SubaccountID != codecs.FormatUint64ID(9) || ev.ChildOrderID != codecs.FormatUint64ID(77) {
+	if ev.SubaccountID != publicid.Format(publicid.Account, 9) || ev.ChildOrderID != publicid.Format(publicid.Order, 77) {
 		t.Fatalf("ids=%+v", ev)
 	}
 	if ev.ChildSeq != 3 || ev.FirePrice == nil || ev.FirePrice.Ticks() != 100 || ev.CancelReason != "user_request" || ev.FailureReason != "" {
@@ -301,7 +301,7 @@ func TestGetTriggerFromProto(t *testing.T) {
 		Trigger: &triggersv1.Trigger{TriggerId: 3, SymbolId: 1},
 	}
 	trigger := mustReply(decode.GetTriggerFromProto(msg))
-	if trigger == nil || trigger.TriggerID != codecs.FormatUint64ID(3) {
+	if trigger == nil || trigger.TriggerID != publicid.Format(publicid.Trigger, 3) {
 		t.Fatalf("trigger=%+v", trigger)
 	}
 }

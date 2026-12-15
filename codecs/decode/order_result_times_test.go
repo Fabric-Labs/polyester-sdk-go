@@ -3,9 +3,9 @@ package decode_test
 import (
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -119,7 +119,7 @@ func TestBatchReplaceRejectionNamesExistingOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Results[0].ExistingOrderID != codecs.FormatID(77) || got.Results[1].ExistingOrderID != "" {
+	if got.Results[0].ExistingOrderID != publicid.Format(publicid.Order, 77) || got.Results[1].ExistingOrderID != "" {
 		t.Fatalf("existing order IDs = %q, %q", got.Results[0].ExistingOrderID, got.Results[1].ExistingOrderID)
 	}
 }

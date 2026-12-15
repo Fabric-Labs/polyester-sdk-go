@@ -3,9 +3,9 @@ package decode_test
 import (
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func TestSubaccountPolicyFromViewUsesSymbolID(t *testing.T) {
@@ -29,7 +29,7 @@ func TestSubaccountPolicyFromViewUsesSymbolID(t *testing.T) {
 	if policy == nil {
 		t.Fatal("expected policy")
 	}
-	if policy.PolicyID != codecs.FormatUint64ID(7) || policy.SpotMarketScope != "ALLOWLIST" {
+	if policy.PolicyID != publicid.Format(publicid.Policy, 7) || policy.SpotMarketScope != "ALLOWLIST" {
 		t.Fatalf("policy=%+v", policy)
 	}
 	if len(policy.SpotMarkets) != 1 || policy.SpotMarkets[0].SymbolID != 11 || policy.SpotMarkets[0].Symbol != "" {

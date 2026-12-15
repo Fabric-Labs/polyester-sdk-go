@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -89,7 +89,7 @@ func TestTriggerReadsRetryCatchingUpWithTheSameRequest(t *testing.T) {
 	handler := &triggerReadHandler{unavailable: 3}
 	service := newTriggerReadService(t, handler)
 
-	trigger, err := service.Get(context.Background(), nil, codecs.FormatID(9), nil)
+	trigger, err := service.Get(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil)
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestTriggerReadRetryGivesUpAfterItsBudget(t *testing.T) {
 	handler := &triggerReadHandler{unavailable: 1 << 30}
 	service := newTriggerReadService(t, handler)
 
-	_, err := service.Get(context.Background(), nil, codecs.FormatID(9), nil)
+	_, err := service.Get(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil)
 	// The read retried it on its own; what it returns is the generic code,
 	// an unknown outcome on any call and never reported retryable.
 	var serverErr *sdkerrors.ServerError
@@ -172,7 +172,7 @@ func TestTriggerReadRetryGivesUpAfterItsBudget(t *testing.T) {
 func TestTriggerReadRetryLeavesOtherErrorsAlone(t *testing.T) {
 	handler := &triggerReadHandler{failCode: connect.CodeFailedPrecondition}
 	service := newTriggerReadService(t, handler)
-	if _, err := service.Get(context.Background(), nil, codecs.FormatID(9), nil); err == nil {
+	if _, err := service.Get(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil); err == nil {
 		t.Fatal("expected the refusal")
 	}
 	handler.mu.Lock()
@@ -189,7 +189,7 @@ func TestTriggerReadRetryStopsWhenCanceled(t *testing.T) {
 	// The caller gives up while the second attempt is in flight.
 	handler := &triggerReadHandler{unavailable: 1 << 30, cancelOnGet: cancel, cancelAt: 2}
 	service := newTriggerReadService(t, handler)
-	if _, err := service.Get(ctx, nil, codecs.FormatID(9), nil); !errors.Is(err, context.Canceled) {
+	if _, err := service.Get(ctx, nil, publicid.Format(publicid.Trigger, 9), nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err=%T %v, want the caller's cancellation", err, err)
 	}
 	handler.mu.Lock()
@@ -212,8 +212,8 @@ func TestTriggerEventsRetryAndNotFound(t *testing.T) {
 	useFakeClock(t)
 	handler := &triggerReadHandler{unavailable: 2}
 	service := newTriggerReadService(t, handler)
-	sub, page, event := codecs.FormatID(12), "next-page", "fired"
-	result, err := service.ListEvents(context.Background(), nil, codecs.FormatID(9), &sub, 17, &event, &page)
+	sub, page, event := publicid.Format(publicid.Account, 12), "next-page", "fired"
+	result, err := service.ListEvents(context.Background(), nil, publicid.Format(publicid.Trigger, 9), &sub, 17, &event, &page)
 	if err != nil {
 		t.Fatalf("events read did not recover: %v", err)
 	}
@@ -235,8 +235,8 @@ func TestTriggerEventsRetryAndNotFound(t *testing.T) {
 	}
 	handler.failCode = connect.CodeNotFound
 	handler.mu.Unlock()
-	_, getErr := service.Get(context.Background(), nil, codecs.FormatID(9), nil)
-	_, eventsErr := service.ListEvents(context.Background(), nil, codecs.FormatID(9), nil, 17, nil, nil)
+	_, getErr := service.Get(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil)
+	_, eventsErr := service.ListEvents(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil, 17, nil, nil)
 	var getAPI, eventsAPI *sdkerrors.APIError
 	if !errors.As(getErr, &getAPI) || !errors.As(eventsErr, &eventsAPI) || getAPI.Code != eventsAPI.Code || getAPI.Code != "not_found" {
 		t.Fatalf("get=%T %v events=%T %v", getErr, getErr, eventsErr, eventsErr)

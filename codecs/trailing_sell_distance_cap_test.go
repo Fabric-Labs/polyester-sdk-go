@@ -26,7 +26,7 @@ func TestTrailingStopSellDistanceIsBelow100Percent(t *testing.T) {
 
 	// A modify carries no side: 10000 is sent, and the API refuses it for a
 	// SELL trailing stop.
-	if _, err := ModifyTriggerToProto("2", 1, "BTC-USDT", nil, ModifyTriggerOptions{TrailingDistanceBps: refI32(10_000)}); err != nil {
+	if _, err := ModifyTriggerToProto("trg_2", 1, "BTC-USDT", nil, ModifyTriggerOptions{TrailingDistanceBps: refI32(10_000)}); err != nil {
 		t.Fatalf("modify 10000 bps: %v", err)
 	}
 }

@@ -314,7 +314,7 @@ func runWaitSchedule(t *testing.T, seed uint64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	deadline := clock.Now().Add(s.timeout)
-	result, err := orders.WaitForOrderTradesComplete(ctx, nil, models.OrderKeyByID("2"), nil, s.timeout)
+	result, err := orders.WaitForOrderTradesComplete(ctx, nil, models.OrderKeyByID("ord_2"), nil, s.timeout)
 	want, wantTrades, wantComplete := timedOutcome(s)
 	replay := fmt.Sprintf("WAIT_SEED=%d (timeout %s, %d polls, want %s)", seed, s.timeout, len(s.polls), want)
 	if ctx.Err() != nil {

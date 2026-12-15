@@ -17,6 +17,7 @@ import (
 	chainwithdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -83,7 +84,7 @@ const (
 	invalidRequest = "ERROR_CODE_INVALID_REQUEST"
 	invalidAmount  = "ERROR_CODE_INVALID_AMOUNT"
 	badSubaccount  = "ERROR_CODE_INVALID_SUBACCOUNT_ID"
-	notBase58      = "must be a base58 public ID, without spaces; pass an integer ID through FormatID"
+	notBase58      = "must be a \"acc_\" public ID in canonical base58, as the API writes it (no spaces, no leading 1)"
 )
 
 // A withdraw refused before sending carries the code the withdraw API
@@ -149,12 +150,12 @@ func TestWithdrawRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "external without an address", call: external(sig, amount, ""), code: "ERROR_CODE_INVALID_DESTINATION_ADDRESS", msg: addressMsg},
 		{name: "external without an address, amount 0", call: external(sig, zero, ""), code: invalidAmount, msg: "amount must be positive"},
 		{name: "external without an address or a signature", call: external(nil, amount, ""), code: invalidRequest, msg: sigMsg, path: "payload_signature", rule: "bytes.min_len"},
-		{name: "wallet sub-account malformed", call: wallet(sig, amount, "0OIl"), code: badSubaccount, msg: "sub_account_id " + notBase58},
-		{name: "wallet sub-account 0", call: wallet(sig, amount, codecs.FormatID(0)), msg: "sub_account_id must be a non-zero public ID"},
+		{name: "wallet sub-account malformed", call: wallet(sig, amount, "acc_0OIl"), code: badSubaccount, msg: "sub_account_id " + notBase58},
+		{name: "wallet sub-account 0", call: wallet(sig, amount, publicid.Format(publicid.Account, 0)), msg: "sub_account_id must be a non-zero \"acc_\" public ID"},
 		{name: "wallet sub-account malformed, no signature", call: wallet(nil, amount, "0OIl"), code: invalidRequest, msg: sigMsg, path: "payload_signature", rule: "bytes.min_len"},
-		{name: "wallet sub-account malformed, amount 0", call: wallet(sig, zero, "0OIl"), code: badSubaccount, msg: "sub_account_id " + notBase58},
+		{name: "wallet sub-account malformed, amount 0", call: wallet(sig, zero, "acc_0OIl"), code: badSubaccount, msg: "sub_account_id " + notBase58},
 		{name: "wallet sub-account 0, idempotency_key empty", call: func() error {
-			sub := codecs.FormatID(0)
+			sub := publicid.Format(publicid.Account, 0)
 			_, err := withdraws.CreateWalletTradingWithdraw(ctx, "to_funding", 7, amount, "", sig, "0x0000000000000000000000000000000000000001", nil, &sub, 0, &deadline, "42", "", 0)
 			return err
 		}, code: invalidRequest, msg: "idempotency_key is required", path: "payload.idempotency_key", rule: "string.min_len"},
@@ -239,7 +240,7 @@ func TestInternalTransferRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 	amount := models.AssetAmountFromDecimal("1")
 	zero := models.AssetAmountFromDecimal("0")
 	str := func(v string) *string { return &v }
-	account := codecs.FormatID(8)
+	account := publicid.Format(publicid.Account, 8)
 	create := func(quantity models.AssetAmountInput, key string, sub, toAccount, toSubaccount *string) func() error {
 		return func() error {
 			_, err := transfers.Create(ctx, 7, quantity, key, nil, sub, toAccount, toSubaccount, nil, nil)
@@ -266,20 +267,20 @@ func TestInternalTransferRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 	requireCodedRefusals(t, sent, []codedRefusal{
 		{name: "create without a destination", call: create(amount, "k", nil, nil, nil), code: invalidRequest, msg: oneDestination, path: "destination", rule: "required"},
 		{name: "create with two destinations", call: create(amount, "k", nil, &account, &account), msg: oneDestination},
-		{name: "create destination account 0", call: create(amount, "k", nil, str(codecs.FormatID(0)), nil),
-			code: invalidRequest, msg: "destination_account_id must be a non-zero public ID", path: "destination_account_id", rule: "fixed64.gt"},
-		{name: "create destination sub-account 0", call: create(amount, "k", nil, nil, str(codecs.FormatID(0))),
-			code: invalidRequest, msg: "destination_subaccount_id must be a non-zero public ID", path: "destination_subaccount_id", rule: "fixed64.gt"},
-		{name: "create destination account malformed", call: create(amount, "k", nil, str("0OIl"), nil),
+		{name: "create destination account 0", call: create(amount, "k", nil, str(publicid.Format(publicid.Account, 0)), nil),
+			code: invalidRequest, msg: "destination_account_id must be a non-zero \"acc_\" public ID", path: "destination_account_id", rule: "fixed64.gt"},
+		{name: "create destination sub-account 0", call: create(amount, "k", nil, nil, str(publicid.Format(publicid.Account, 0))),
+			code: invalidRequest, msg: "destination_subaccount_id must be a non-zero \"acc_\" public ID", path: "destination_subaccount_id", rule: "fixed64.gt"},
+		{name: "create destination account malformed", call: create(amount, "k", nil, str("acc_0OIl"), nil),
 			code: "ERROR_CODE_INVALID_DESTINATION", msg: "destination_account_id " + notBase58},
 		{name: "create idempotency_key empty", call: create(amount, "", nil, &account, nil), code: invalidRequest, msg: keyMsg, path: "idempotency_key", rule: "string.min_len"},
 		{name: "create idempotency_key blank", call: create(amount, "  ", nil, &account, nil), code: invalidRequest, msg: keyMsg},
 		{name: "create amount 0", call: create(zero, "k", nil, &account, nil), code: invalidAmount, msg: "quantity must be positive"},
-		{name: "create sub-account malformed", call: create(amount, "k", str("0OIl"), &account, nil), code: badSubaccount, msg: "sub_account_id " + notBase58},
-		{name: "create sub-account 0", call: create(amount, "k", str(codecs.FormatID(0)), &account, nil), msg: "sub_account_id must be a non-zero public ID"},
+		{name: "create sub-account malformed", call: create(amount, "k", str("acc_0OIl"), &account, nil), code: badSubaccount, msg: "sub_account_id " + notBase58},
+		{name: "create sub-account 0", call: create(amount, "k", str(publicid.Format(publicid.Account, 0)), &account, nil), msg: "sub_account_id must be a non-zero \"acc_\" public ID"},
 		{name: "create idempotency_key empty, amount 0", call: create(zero, "", nil, &account, nil), code: invalidRequest, msg: keyMsg, path: "idempotency_key", rule: "string.min_len"},
-		{name: "create destination account 0, idempotency_key blank", call: create(amount, "  ", nil, str(codecs.FormatID(0)), nil),
-			code: invalidRequest, msg: "destination_account_id must be a non-zero public ID", path: "destination_account_id", rule: "fixed64.gt"},
+		{name: "create destination account 0, idempotency_key blank", call: create(amount, "  ", nil, str(publicid.Format(publicid.Account, 0)), nil),
+			code: invalidRequest, msg: "destination_account_id must be a non-zero \"acc_\" public ID", path: "destination_account_id", rule: "fixed64.gt"},
 
 		{name: "create asset 0", call: func() error {
 			_, err := transfers.Create(ctx, 0, amount, "k", nil, nil, &account, nil, nil, nil)
@@ -292,11 +293,11 @@ func TestInternalTransferRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "create idempotency_key too long", call: create(amount, long, nil, &account, nil),
 			code: invalidRequest, msg: "idempotency_key must be at most 128 characters", path: "idempotency_key", rule: "string.max_len"},
 		{name: "create with two destinations, idempotency_key empty", call: create(amount, "", nil, &account, &account), msg: oneDestination},
-		{name: "create sub-account malformed, idempotency_key blank", call: create(amount, "  ", str("0OIl"), &account, nil), code: badSubaccount, msg: "sub_account_id " + notBase58},
-		{name: "create sub-account 0, idempotency_key empty", call: create(amount, "", str(codecs.FormatID(0)), &account, nil),
+		{name: "create sub-account malformed, idempotency_key blank", call: create(amount, "  ", str("acc_0OIl"), &account, nil), code: badSubaccount, msg: "sub_account_id " + notBase58},
+		{name: "create sub-account 0, idempotency_key empty", call: create(amount, "", str(publicid.Format(publicid.Account, 0)), &account, nil),
 			code: invalidRequest, msg: keyMsg, path: "idempotency_key", rule: "string.min_len"},
 		{name: "create idempotency_key blank, amount 0", call: create(zero, "  ", nil, &account, nil), code: invalidRequest, msg: keyMsg},
-		{name: "create amount 0, destination account malformed", call: create(zero, "k", nil, str("0OIl"), nil), code: invalidAmount, msg: "quantity must be positive"},
+		{name: "create amount 0, destination account malformed", call: create(zero, "k", nil, str("acc_0OIl"), nil), code: invalidAmount, msg: "quantity must be positive"},
 
 		{name: "batch of no legs", call: batch("k"), code: invalidRequest, msg: "a batch takes at least 1 leg, not 0", path: "legs", rule: "repeated.min_items"},
 		{name: "batch leg asset 0", call: batch("k", leg(func(l *models.InternalTransferBatchLeg) { l.AssetID = 0 })),
@@ -318,13 +319,15 @@ func TestInternalTransferRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 
 		{name: "batch idempotency_key blank, leg amount 0", call: batch("  ", leg(func(l *models.InternalTransferBatchLeg) { l.Quantity = zero })),
 			code: invalidRequest, msg: keyMsg},
-		{name: "batch leg sub-account malformed", call: batch("k", leg(func(l *models.InternalTransferBatchLeg) { l.SubAccountID = str("0OIl") })),
+		{name: "batch leg sub-account malformed", call: batch("k", leg(func(l *models.InternalTransferBatchLeg) { l.SubAccountID = str("acc_0OIl") })),
 			code: badSubaccount, msg: "legs[0]: sub_account_id " + notBase58},
-		{name: "batch leg destination account 0", call: batch("k", leg(func(l *models.InternalTransferBatchLeg) { l.DestinationAccountID = str(codecs.FormatID(0)) })),
-			code: invalidRequest, msg: "legs[0]: destination_account_id must be a non-zero public ID", path: "legs[0].destination_account_id", rule: "fixed64.gt"},
-		{name: "batch leg destination account malformed", call: batch("k", leg(func(l *models.InternalTransferBatchLeg) { l.DestinationAccountID = str("0OIl") })),
+		{name: "batch leg destination account 0", call: batch("k", leg(func(l *models.InternalTransferBatchLeg) {
+			l.DestinationAccountID = str(publicid.Format(publicid.Account, 0))
+		})),
+			code: invalidRequest, msg: "legs[0]: destination_account_id must be a non-zero \"acc_\" public ID", path: "legs[0].destination_account_id", rule: "fixed64.gt"},
+		{name: "batch leg destination account malformed", call: batch("k", leg(func(l *models.InternalTransferBatchLeg) { l.DestinationAccountID = str("acc_0OIl") })),
 			code: "ERROR_CODE_INVALID_DESTINATION", msg: "legs[0]: destination_account_id " + notBase58},
-		{name: "batch leg amount 0, later leg sub-account malformed", call: batch("k", leg(func(l *models.InternalTransferBatchLeg) { l.Quantity = zero }), leg(func(l *models.InternalTransferBatchLeg) { l.SubAccountID = str("0OIl") })),
+		{name: "batch leg amount 0, later leg sub-account malformed", call: batch("k", leg(func(l *models.InternalTransferBatchLeg) { l.Quantity = zero }), leg(func(l *models.InternalTransferBatchLeg) { l.SubAccountID = str("acc_0OIl") })),
 			code: badSubaccount, msg: "legs[1]: sub_account_id " + notBase58},
 		{name: "batch read by key, leg asset 0", call: func() error {
 			_, err := transfers.GetBatchByKey(ctx, "k", []models.InternalTransferBatchLeg{leg(func(l *models.InternalTransferBatchLeg) { l.AssetID = 0 })})

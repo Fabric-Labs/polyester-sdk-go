@@ -38,7 +38,7 @@ func TestTrailingDistanceTicksArePriceTicks(t *testing.T) {
 			t.Fatalf("create %s: trailing_distance_ticks=%d want %d", tc.distance, got, tc.ticks)
 		}
 
-		modify, err := codecs.ModifyTriggerToProto("7", 0, "", nil, codecs.ModifyTriggerOptions{TrailingDistanceTicks: &distance})
+		modify, err := codecs.ModifyTriggerToProto("trg_7", 0, "", nil, codecs.ModifyTriggerOptions{TrailingDistanceTicks: &distance})
 		if err != nil {
 			t.Fatal(err)
 		}

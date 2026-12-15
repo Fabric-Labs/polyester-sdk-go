@@ -5,10 +5,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // orderReadPaths decodes one order through every typed order read: GetOrder,
@@ -65,7 +65,7 @@ func TestOrderReadsKeepTerminalTimeOriginAndMarketSlippage(t *testing.T) {
 				"origin": map[string]any{
 					"scope":        "standalone_trigger",
 					"trigger_type": "twap",
-					"trigger_id":   codecs.FormatUint64ID(77),
+					"trigger_id":   publicid.Format(publicid.Trigger, 77),
 					"child_seq":    float64(3),
 				},
 				"market_max_slippage_bps": float64(100),
@@ -91,8 +91,8 @@ func TestOrderReadsKeepTerminalTimeOriginAndMarketSlippage(t *testing.T) {
 				"origin": map[string]any{
 					"scope":           "attached_risk",
 					"trigger_type":    "stop_loss",
-					"trigger_id":      codecs.FormatUint64ID(78),
-					"parent_order_id": codecs.FormatUint64ID(10),
+					"trigger_id":      publicid.Format(publicid.Trigger, 78),
+					"parent_order_id": publicid.Format(publicid.Order, 10),
 				},
 				"market_client_ref_price": map[string]any{"ticks": float64(50_000_000_000)},
 				"market_max_slippage":     map[string]any{"ticks": float64(2_500_000)},
@@ -112,7 +112,7 @@ func TestOrderReadsKeepTerminalTimeOriginAndMarketSlippage(t *testing.T) {
 				"terminal_ts_ns": "1700000003000000000",
 				"origin": map[string]any{
 					"scope":   "swap",
-					"swap_id": "NQm6nKp8qEx", // base58 of 0x7fff_ffff_ffff_fff1
+					"swap_id": "swp_NQm6nKp8qEx", // "swp_" and the base58 of 0x7fff_ffff_ffff_fff1
 				},
 			},
 		},
@@ -159,7 +159,7 @@ func TestOrderOriginNamesItsSwap(t *testing.T) {
 	read := mustDecoded(decode.OrderFromProto(msg))
 	stream := mustDecoded(decode.OrdersFromProto([]*orderv1.Order{msg}))
 	for name, origin := range map[string]*models.OrderOrigin{"read": read.Origin, "stream": stream[0].Origin} {
-		if origin == nil || origin.Scope != "swap" || origin.SwapID != "j" /* base58 of 42 */ ||
+		if origin == nil || origin.Scope != "swap" || origin.SwapID != "swp_j" /* "swp_" and the base58 of 42 */ ||
 			origin.TriggerType != "" || origin.TriggerID != "" || origin.ParentOrderID != "" || origin.ChildSeq != 0 {
 			t.Fatalf("%s: origin = %+v", name, origin)
 		}

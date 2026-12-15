@@ -9,24 +9,14 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
-// referenceID is the public ID of an account or entry a row refers to; ""
-// for 0, the contract's "none" (a root scope's sub-account, an unsaved
-// destination's entry).
-func referenceID(id uint64) string {
-	if id == 0 {
-		return ""
-	}
-	return codecs.FormatID(id)
-}
-
 func accountScope(msg *authv1.AccountScopeRef) *models.AccountScope {
 	if msg == nil {
 		return nil
 	}
 	return &models.AccountScope{
 		ScopeType:     msg.GetScopeType().String(),
-		RootAccountID: referenceID(msg.GetRootAccountId()),
-		SubAccountID:  referenceID(msg.GetSubaccountId()),
+		RootAccountID: codecs.PublicID(msg, "root_account_id"),
+		SubAccountID:  codecs.PublicID(msg, "subaccount_id"),
 	}
 }
 
@@ -42,8 +32,8 @@ func internalAccount(msg *authv1.InternalTransferAccount) *models.InternalTransf
 		return nil
 	}
 	return &models.InternalTransferAccount{
-		RootAccountID:       referenceID(msg.GetRootAccountId()),
-		TargetAccountID:     referenceID(msg.GetTargetAccountId()),
+		RootAccountID:       codecs.PublicID(msg, "root_account_id"),
+		TargetAccountID:     codecs.PublicID(msg, "target_account_id"),
 		TargetScopeType:     msg.GetTargetScopeType().String(),
 		SmartAccountAddress: msg.GetSmartAccountAddress(),
 		RootUsername:        msg.GetRootUsername(),
@@ -51,23 +41,12 @@ func internalAccount(msg *authv1.InternalTransferAccount) *models.InternalTransf
 	}
 }
 
-func tagIDs(ids []uint64) []string {
-	if len(ids) == 0 {
-		return nil
-	}
-	out := make([]string, 0, len(ids))
-	for _, id := range ids {
-		out = append(out, codecs.FormatUint64ID(id))
-	}
-	return out
-}
-
 func tagFromProto(msg *authv1.AddressBookTag) models.AddressBookTag {
 	if msg == nil {
 		return models.AddressBookTag{}
 	}
 	return models.AddressBookTag{
-		TagID:     codecs.FormatUint64ID(msg.GetTagId()),
+		TagID:     codecs.PublicID(msg, "tag_id"),
 		Scope:     accountScope(msg.GetScope()),
 		Name:      msg.GetName(),
 		Color:     msg.GetColor(),
@@ -92,7 +71,7 @@ func entryFromProto(msg *authv1.AddressBookEntry) models.AddressBookEntry {
 		return models.AddressBookEntry{}
 	}
 	return models.AddressBookEntry{
-		AddressBookEntryID: codecs.FormatUint64ID(msg.GetAddressBookEntryId()),
+		AddressBookEntryID: codecs.PublicID(msg, "address_book_entry_id"),
 		Scope:              accountScope(msg.GetScope()),
 		Label:              msg.GetLabel(),
 		Kind:               msg.GetKind().String(),
@@ -207,11 +186,11 @@ func ListBooksFromProto(msg *authv1.ListAddressBooksResponse) models.AddressBook
 
 func externalEntryView(msg *authv1.ExternalAddressBookEntry) models.ExternalAddressBookEntryView {
 	return models.ExternalAddressBookEntryView{
-		AddressBookEntryID: codecs.FormatUint64ID(msg.GetAddressBookEntryId()),
+		AddressBookEntryID: codecs.PublicID(msg, "address_book_entry_id"),
 		Scope:              accountScope(msg.GetScope()),
 		Label:              msg.GetLabel(),
 		Note:               msg.GetNote(),
-		TagIDs:             tagIDs(msg.GetTagIds()),
+		TagIDs:             codecs.PublicIDs(msg, "tag_ids"),
 		WhitelistStatus:    msg.GetWhitelistStatus().String(),
 		PolychainChainID:   msg.GetPolychainChainId(),
 		Address:            msg.GetAddress(),
@@ -223,14 +202,14 @@ func externalEntryView(msg *authv1.ExternalAddressBookEntry) models.ExternalAddr
 
 func internalEntryView(msg *authv1.InternalAddressBookEntry) models.InternalAddressBookEntryView {
 	return models.InternalAddressBookEntryView{
-		AddressBookEntryID:  codecs.FormatUint64ID(msg.GetAddressBookEntryId()),
+		AddressBookEntryID:  codecs.PublicID(msg, "address_book_entry_id"),
 		Scope:               accountScope(msg.GetScope()),
 		Label:               msg.GetLabel(),
 		Note:                msg.GetNote(),
-		TagIDs:              tagIDs(msg.GetTagIds()),
+		TagIDs:              codecs.PublicIDs(msg, "tag_ids"),
 		WhitelistStatus:     msg.GetWhitelistStatus().String(),
-		RootAccountID:       referenceID(msg.GetRootAccountId()),
-		TargetAccountID:     referenceID(msg.GetTargetAccountId()),
+		RootAccountID:       codecs.PublicID(msg, "root_account_id"),
+		TargetAccountID:     codecs.PublicID(msg, "target_account_id"),
 		TargetScopeType:     msg.GetTargetScopeType().String(),
 		SmartAccountAddress: msg.GetSmartAccountAddress(),
 		RootUsername:        msg.GetRootUsername(),
@@ -272,7 +251,7 @@ func recentDestinations(msg *authv1.AddressBookRecentDestinationsView) *models.A
 			Scope:              accountScope(item.GetScope()),
 			LastDirection:      item.GetLastDirection().String(),
 			Saved:              item.GetSaved(),
-			AddressBookEntryID: referenceID(item.GetAddressBookEntryId()),
+			AddressBookEntryID: codecs.PublicID(item, "address_book_entry_id"),
 			UseCount:           item.GetUseCount(),
 			LastSeenAt:         timestampTime(item.GetLastSeenAt()),
 			PolychainChainID:   item.GetPolychainChainId(),
@@ -287,11 +266,11 @@ func recentDestinations(msg *authv1.AddressBookRecentDestinationsView) *models.A
 			Scope:               accountScope(item.GetScope()),
 			LastDirection:       item.GetLastDirection().String(),
 			Saved:               item.GetSaved(),
-			AddressBookEntryID:  referenceID(item.GetAddressBookEntryId()),
+			AddressBookEntryID:  codecs.PublicID(item, "address_book_entry_id"),
 			UseCount:            item.GetUseCount(),
 			LastSeenAt:          timestampTime(item.GetLastSeenAt()),
-			RootAccountID:       referenceID(item.GetRootAccountId()),
-			TargetAccountID:     referenceID(item.GetTargetAccountId()),
+			RootAccountID:       codecs.PublicID(item, "root_account_id"),
+			TargetAccountID:     codecs.PublicID(item, "target_account_id"),
 			TargetScopeType:     item.GetTargetScopeType().String(),
 			SmartAccountAddress: item.GetSmartAccountAddress(),
 			RootUsername:        item.GetRootUsername(),
@@ -308,7 +287,7 @@ func tagSummaries(items []*authv1.AddressBookTagSummary) []models.AddressBookTag
 	out := make([]models.AddressBookTagSummary, 0, len(items))
 	for _, item := range items {
 		if item != nil {
-			out = append(out, models.AddressBookTagSummary{TagID: codecs.FormatUint64ID(item.GetTagId()), Name: item.GetName(), Color: item.GetColor()})
+			out = append(out, models.AddressBookTagSummary{TagID: codecs.PublicID(item, "tag_id"), Name: item.GetName(), Color: item.GetColor()})
 		}
 	}
 	return out
@@ -397,12 +376,12 @@ func WithdrawWhitelistViewFromGetProto(msg *authv1.GetWithdrawWhitelistViewRespo
 
 func counterpartyFromProto(msg *authv1.TransferCounterparty) models.TransferCounterparty {
 	return models.TransferCounterparty{
-		CounterpartyID:     codecs.FormatUint64ID(msg.GetCounterpartyId()),
+		CounterpartyID:     codecs.PublicID(msg, "counterparty_id"),
 		Scope:              accountScope(msg.GetScope()),
 		Direction:          msg.GetDirection().String(),
 		Kind:               msg.GetKind().String(),
 		Saved:              msg.GetSaved(),
-		AddressBookEntryID: referenceID(msg.GetAddressBookEntryId()),
+		AddressBookEntryID: codecs.PublicID(msg, "address_book_entry_id"),
 		UseCount:           msg.GetUseCount(),
 		FirstSeenAt:        timestampTime(msg.GetFirstSeenAt()),
 		LastSeenAt:         timestampTime(msg.GetLastSeenAt()),
@@ -431,10 +410,10 @@ func destinationFromProto(msg *authv1.TransferDestination) models.AddressBookTra
 
 func whitelistEntryFromProto(msg *authv1.InternalTransferWhitelistEntry) models.InternalTransferWhitelistEntry {
 	return models.InternalTransferWhitelistEntry{
-		EntryID:             codecs.FormatUint64ID(msg.GetEntryId()),
+		EntryID:             codecs.PublicID(msg, "entry_id"),
 		Scope:               accountScope(msg.GetScope()),
-		RootAccountID:       referenceID(msg.GetRootAccountId()),
-		TargetAccountID:     referenceID(msg.GetTargetAccountId()),
+		RootAccountID:       codecs.PublicID(msg, "root_account_id"),
+		TargetAccountID:     codecs.PublicID(msg, "target_account_id"),
 		TargetScopeType:     msg.GetTargetScopeType().String(),
 		SmartAccountAddress: msg.GetSmartAccountAddress(),
 		RootUsername:        msg.GetRootUsername(),

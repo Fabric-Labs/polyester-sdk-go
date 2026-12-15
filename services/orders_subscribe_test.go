@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	privatewsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/privatews/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"google.golang.org/protobuf/proto"
 )
@@ -23,7 +23,7 @@ import (
 // through /v1/ws/private with a base-channel subscribe token for the default
 // account, and decodes orders to models.Order.
 func TestOrdersSubscribeUsesPrivateWebSocket(t *testing.T) {
-	account := codecs.FormatID(42)
+	account := publicid.Format(publicid.Account, 42)
 	var mu sync.Mutex
 	var channels []string
 	mux := http.NewServeMux()
@@ -109,14 +109,14 @@ func TestOrdersSubscribeUsesPrivateWebSocket(t *testing.T) {
 		t.Fatal("want OrderStreamConnected first")
 	}
 	snapshot, ok := next().(realtime.OrderSnapshot)
-	if !ok || len(snapshot.Orders) != 1 || snapshot.Orders[0].OrderID != codecs.FormatID(7) || snapshot.Orders[0].Status != "working" {
+	if !ok || len(snapshot.Orders) != 1 || snapshot.Orders[0].OrderID != publicid.Format(publicid.Order, 7) || snapshot.Orders[0].Status != "working" {
 		t.Fatalf("snapshot %#v", snapshot)
 	}
 	sub.Close()
 	<-serverDone
 	mu.Lock()
 	defer mu.Unlock()
-	if len(channels) != 1 || channels[0] != "private:spot:orders:acc_"+account {
+	if len(channels) != 1 || channels[0] != "private:spot:orders:"+account {
 		t.Fatalf("subscribe token channels %v", channels)
 	}
 }

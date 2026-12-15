@@ -8,11 +8,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -50,7 +50,7 @@ func TestExecutionPagingPinsOrderGeneration(t *testing.T) {
 	if len(handler.calls) != 2 || handler.calls[0].GetClientOrderId() != "reused-client-id" || handler.calls[1].GetOrderId() != 9 || handler.calls[1].GetPageToken() != "older-executions" {
 		t.Fatalf("cursor was not pinned to returned order: %v", handler.calls)
 	}
-	if result.Order.OrderID != codecs.FormatID(9) || !orderTradesComplete(result) {
+	if result.Order.OrderID != publicid.Format(publicid.Order, 9) || !orderTradesComplete(result) {
 		t.Fatalf("lineage history did not reconcile: %+v", result)
 	}
 }
@@ -100,7 +100,7 @@ func TestWaitForOrderTradesCompleteKeepsEachSettlementLegOnce(t *testing.T) {
 	cfg := transport.DefaultConfig()
 	cfg.APIURL = srv.URL
 	service := NewOrdersService(transport.NewFactory(cfg, creds, nil), nil, nil, nil, nil, nil, nil)
-	result, err := service.WaitForOrderTradesComplete(context.Background(), nil, models.OrderKeyByID("A"), nil, 3*time.Second)
+	result, err := service.WaitForOrderTradesComplete(context.Background(), nil, models.OrderKeyByID("ord_A"), nil, 3*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

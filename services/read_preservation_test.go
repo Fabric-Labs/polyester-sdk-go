@@ -23,6 +23,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -100,7 +101,7 @@ func TestReadPublicOpaquePaging(t *testing.T) {
 				switch operation {
 				case "transfers":
 					service := NewTransfersService(factory, nil, nil, nil)
-					sub := codecs.FormatID(42)
+					sub := publicid.Format(publicid.Account, 42)
 					since := int64(100)
 					first, err := service.List(ctx, nil, &sub, 1, true, &since)
 					if err != nil {

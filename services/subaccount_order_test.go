@@ -7,6 +7,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // A sub-account of 0 is refused where the API checks it, after the request's
@@ -14,8 +15,8 @@ import (
 func TestServiceSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 	orders, triggers, sent := newUnreachableServices(t)
 	ctx := context.Background()
-	zeroSub := codecs.FormatID(0)
-	byID := models.OrderKeyByID(codecs.FormatID(7))
+	zeroSub := publicid.Format(publicid.Account, 0)
+	byID := models.OrderKeyByID(publicid.Format(publicid.Order, 7))
 	one := uint32(1)
 	str := func(v string) *string { return &v }
 	price := func(v string) *models.PriceInput {
@@ -23,7 +24,7 @@ func TestServiceSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 		return &p
 	}
 	const (
-		zeroSubMsg   = "sub_account_id must be a non-zero public ID"
+		zeroSubMsg   = "sub_account_id must be a non-zero \"acc_\" public ID"
 		badRequestID = "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
 		validation   = orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR
 	)
@@ -85,17 +86,17 @@ func TestServiceSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 			return err
 		}, code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID, msg: "qty must be positive"},
 		{name: "triggers.modify sub-account 0 and trigger price 0", call: func() error {
-			_, err := triggers.Modify(ctx, nil, codecs.FormatID(2), &zeroSub, nil, nil, codecs.ModifyTriggerOptions{TriggerPrice: price("0")})
+			_, err := triggers.Modify(ctx, nil, publicid.Format(publicid.Trigger, 2), &zeroSub, nil, nil, codecs.ModifyTriggerOptions{TriggerPrice: price("0")})
 			return err
 		}, code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, msg: "trigger_price must be positive"},
 		{name: "triggers.modify sub-account 0 and nothing to change", call: func() error {
-			_, err := triggers.Modify(ctx, nil, codecs.FormatID(2), &zeroSub, nil, nil, codecs.ModifyTriggerOptions{})
+			_, err := triggers.Modify(ctx, nil, publicid.Format(publicid.Trigger, 2), &zeroSub, nil, nil, codecs.ModifyTriggerOptions{})
 			return err
 		}, msg: zeroSubMsg},
 		{name: "triggers.cancel sub-account 0 and trigger_id 0", call: func() error {
-			_, err := triggers.Cancel(ctx, nil, codecs.FormatID(0), &zeroSub)
+			_, err := triggers.Cancel(ctx, nil, publicid.Format(publicid.Trigger, 0), &zeroSub)
 			return err
-		}, code: validation, msg: "trigger_id must be a non-zero public ID", path: "trigger_id", rule: "fixed64.gt"},
+		}, code: validation, msg: "trigger_id must be a non-zero \"trg_\" public ID", path: "trigger_id", rule: "fixed64.gt"},
 	})
 }
 
@@ -105,9 +106,9 @@ func TestServiceSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 func TestServiceSubAccountZeroIsRefusedBeforeTheSymbol(t *testing.T) {
 	orders, triggers, sent := newUnreachableServices(t)
 	ctx := context.Background()
-	zeroSub := codecs.FormatID(0)
+	zeroSub := publicid.Format(publicid.Account, 0)
 	doge := "DOGE-USDT"
-	byID := models.OrderKeyByID(codecs.FormatID(7))
+	byID := models.OrderKeyByID(publicid.Format(publicid.Order, 7))
 	price := func(v string) *models.PriceInput {
 		p := models.PriceFromDecimal(v)
 		return &p
@@ -117,7 +118,7 @@ func TestServiceSubAccountZeroIsRefusedBeforeTheSymbol(t *testing.T) {
 		in.StopLoss = models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("50000")}
 		return in
 	}
-	const zeroSubMsg = "sub_account_id must be a non-zero public ID"
+	const zeroSubMsg = "sub_account_id must be a non-zero \"acc_\" public ID"
 	requireServiceRefusals(t, sent, []serviceRefusal{
 		{name: "orders.preview sub-account 0 and unknown symbol", call: func() error {
 			_, err := orders.Preview(ctx, models.CreateOrderRequest{Symbol: &doge, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("0.001"), SubAccountID: &zeroSub}, nil)
@@ -144,7 +145,7 @@ func TestServiceSubAccountZeroIsRefusedBeforeTheSymbol(t *testing.T) {
 			return err
 		}, msg: zeroSubMsg},
 		{name: "triggers.modify sub-account 0 and unknown symbol", call: func() error {
-			_, err := triggers.Modify(ctx, nil, codecs.FormatID(2), &zeroSub, &doge, nil, codecs.ModifyTriggerOptions{TriggerPrice: price("1")})
+			_, err := triggers.Modify(ctx, nil, publicid.Format(publicid.Trigger, 2), &zeroSub, &doge, nil, codecs.ModifyTriggerOptions{TriggerPrice: price("1")})
 			return err
 		}, msg: zeroSubMsg},
 	})

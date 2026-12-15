@@ -8,12 +8,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1/authv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
 )
@@ -51,7 +51,7 @@ type displayWant struct {
 var displayWants = []displayWant{
 	{"ak_11111111111111111111111111111111", "", "🤖", "violet-500", "alice"},
 	{"ak_22222222222222222222222222222222", "", "", "", ""},
-	{"ak_33333333333333333333333333333333", codecs.FormatID(displaySubaccount), "#", "", "desk-admin"},
+	{"ak_33333333333333333333333333333333", publicid.Format(publicid.Account, displaySubaccount), "#", "", "desk-admin"},
 }
 
 func requireDisplayKeys(t *testing.T, label string, keys []models.ApiKeySummary) {
@@ -148,7 +148,7 @@ func TestSubAccountsGetReturnsAPIKeysWhenAsked(t *testing.T) {
 		t.Run(wire, func(t *testing.T) {
 			svc := NewSubAccountsService(newDisplayFactory(t, wire), nil, nil, nil)
 			ctx := context.Background()
-			subID := codecs.FormatID(displaySubaccount)
+			subID := publicid.Format(publicid.Account, displaySubaccount)
 
 			plain, err := svc.Get(ctx, nil, &subID, false, false, false, false, false, "")
 			if err != nil {

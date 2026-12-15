@@ -29,7 +29,7 @@ const (
 )
 
 // subaccountChannelPrefixes are the private channels a sub-account's access
-// governs. The REST account ID ("acc_" and the base58 public ID) follows,
+// governs. The account's public ID ("acc_" and base58) follows,
 // then an optional ":proto".
 var subaccountChannelPrefixes = []string{
 	"private:ledger:balances:",
@@ -92,7 +92,7 @@ func subaccountChannelID(channel string) (uint64, bool) {
 		if rest == "" || strings.Contains(rest, ":") {
 			return 0, false
 		}
-		id, err := codecs.ParseRESTAccountID(rest, "account_id")
+		id, err := codecs.ParseAccountID(rest, "account_id")
 		if err != nil {
 			return 0, false
 		}
@@ -330,7 +330,7 @@ func listedSubaccountID(value any) (uint64, error) {
 	if !ok {
 		return 0, errors.New("missing id")
 	}
-	return codecs.ParseRESTAccountID(id, "id")
+	return codecs.ParseAccountID(id, "id")
 }
 
 func hasSubaccountRole(role any) bool {

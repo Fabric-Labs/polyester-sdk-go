@@ -46,7 +46,7 @@ func (s *DailyClaimsService) GetStatus(ctx context.Context) (models.DailyClaimSt
 
 // ClaimDailyRewardParams selects where today's reward is paid.
 type ClaimDailyRewardParams struct {
-	// SubAccountID, when set, is the base58 public ID of a sub-account the
+	// SubAccountID, when set, is the "acc_" public ID of a sub-account the
 	// main account owns that receives the reward; nil pays the main
 	// account. The client's DefaultSubAccountID is not applied. A
 	// sub-account shared with the main account but owned by another cannot

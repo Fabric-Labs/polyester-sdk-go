@@ -124,7 +124,7 @@ func orderListCalls() []pagedCall {
 		}},
 		{"orders.Get", func(ctx context.Context, c *Client, limit int) error {
 			value := uint32(limit)
-			_, err := c.Orders.Get(ctx, nil, models.OrderKeyByID("A"), nil, false, false, models.GetOrderOptions{Limit: &value})
+			_, err := c.Orders.Get(ctx, nil, models.OrderKeyByID("ord_A"), nil, false, false, models.GetOrderOptions{Limit: &value})
 			return err
 		}},
 		{"trades.List", func(ctx context.Context, c *Client, limit int) error {
@@ -140,7 +140,7 @@ func orderListCalls() []pagedCall {
 			return err
 		}},
 		{"triggers.ListEvents", func(ctx context.Context, c *Client, limit int) error {
-			_, err := c.Triggers.ListEvents(ctx, nil, "2", nil, limit, nil, nil)
+			_, err := c.Triggers.ListEvents(ctx, nil, "trg_2", nil, limit, nil, nil)
 			return err
 		}},
 	}
@@ -286,7 +286,7 @@ func TestEveryListCallRefusesALimitAboveItsContractMaximum(t *testing.T) {
 			return err
 		}},
 		{"subAccounts.ListActivity", 200, func(limit int) error {
-			sub := "2"
+			sub := "acc_2"
 			_, err := client.SubAccounts.ListActivity(ctx, nil, &sub, limit, nil)
 			return err
 		}},

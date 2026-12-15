@@ -9,7 +9,7 @@ import (
 )
 
 func TestScopedSubAccountIDActiveUsesDefault(t *testing.T) {
-	defaultSub := "Sub123"
+	defaultSub := "acc_Sub123"
 	got, err := services.ScopedSubAccountID("active", nil, &defaultSub)
 	if err != nil {
 		t.Fatal(err)
@@ -35,17 +35,17 @@ func TestScopedSubAccountIDActiveUsesDefault(t *testing.T) {
 }
 
 func TestScopedSubAccountIDDict(t *testing.T) {
-	got, err := services.ScopedSubAccountID(map[string]string{"subaccountId": "abc"}, nil, nil)
+	got, err := services.ScopedSubAccountID(map[string]string{"subaccountId": "acc_abc"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got == nil || *got != "abc" {
+	if got == nil || *got != "acc_abc" {
 		t.Fatalf("got=%v want abc", got)
 	}
 }
 
 func TestScopedSubAccountIDRejectsBoth(t *testing.T) {
-	legacy := "x"
+	legacy := "acc_x"
 	_, err := services.ScopedSubAccountID("main", &legacy, nil)
 	var validation *sdkerrors.ValidationError
 	if err == nil || !stderrors.As(err, &validation) {
@@ -54,15 +54,15 @@ func TestScopedSubAccountIDRejectsBoth(t *testing.T) {
 }
 
 func TestScopedSubAccountIDPrefersAccountScope(t *testing.T) {
-	defaultSub := "DefSub"
-	got, err := services.ScopedSubAccountID(map[string]string{"subaccountId": "scoped"}, nil, &defaultSub)
+	defaultSub := "acc_DefSub"
+	got, err := services.ScopedSubAccountID(map[string]string{"subaccountId": "acc_scoped"}, nil, &defaultSub)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got == nil || *got != "scoped" {
+	if got == nil || *got != "acc_scoped" {
 		t.Fatalf("got=%v want scoped", got)
 	}
-	legacy := "Legacy"
+	legacy := "acc_Legacy"
 	got, err = services.ScopedSubAccountID(nil, &legacy, &defaultSub)
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func TestScopedSubAccountIDPrefersAccountScope(t *testing.T) {
 }
 
 func TestScopedSubAccountMixinIgnoresTypedNilSubAccountID(t *testing.T) {
-	defaultSub := "DefSub2"
+	defaultSub := "acc_DefSub2"
 	scoped := services.ScopedSubAccount{DefaultSubAccountID: &defaultSub}
 	var sub *string
 	got, err := scoped.ResolveSubAccountID(sub, "active")
@@ -86,7 +86,7 @@ func TestScopedSubAccountMixinIgnoresTypedNilSubAccountID(t *testing.T) {
 }
 
 func TestScopedSubAccountMixinOnService(t *testing.T) {
-	defaultSub := "DefSub2"
+	defaultSub := "acc_DefSub2"
 	scoped := services.ScopedSubAccount{DefaultSubAccountID: &defaultSub}
 	got, err := scoped.ResolveSubAccountID(nil, "active")
 	if err != nil {
@@ -95,11 +95,11 @@ func TestScopedSubAccountMixinOnService(t *testing.T) {
 	if got == nil || *got != defaultSub {
 		t.Fatalf("got=%v want=%s", got, defaultSub)
 	}
-	got, err = scoped.ResolveSubAccountID(nil, map[string]string{"subaccountId": "x"})
+	got, err = scoped.ResolveSubAccountID(nil, map[string]string{"subaccountId": "acc_x"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got == nil || *got != "x" {
+	if got == nil || *got != "acc_x" {
 		t.Fatalf("got=%v want x", got)
 	}
 }

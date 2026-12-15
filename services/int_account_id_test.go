@@ -17,6 +17,7 @@ import (
 	privatewsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/privatews/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"google.golang.org/protobuf/proto"
 )
@@ -46,9 +47,10 @@ var (
 		"big over uint64": new(big.Int).Lsh(big.NewInt(1), 64),
 		"big zero":        new(big.Int),
 		"float":           42.0,
-		// A string is a base58 public ID, as the API reads it: a decimal
-		// string, or one with whitespace around it, is refused, never read
-		// as another account.
+		// A string is an "acc_" public ID, as the API reads it: a bare
+		// base58 or decimal string, or one with whitespace around it, is
+		// refused, never read as another account.
+		"bare digit string":    "42",
 		"decimal string 100":   "100",
 		"decimal string 00023": "00023",
 		"leading space":        " 23",
@@ -75,7 +77,7 @@ var (
 		"named string trailing space": accountIDNamedString("23 "),
 		"pointer to named spaced":     namedIDPtr(" 23"),
 	}
-	maxUint64PublicID = codecs.FormatID(math.MaxUint64)
+	maxUint64PublicID = publicid.Format(publicid.Account, math.MaxUint64)
 )
 
 // acceptedAccountIDs maps each accepted account ID input to the public ID it
@@ -85,22 +87,22 @@ func acceptedAccountIDs() map[string]struct {
 	want  string
 } {
 	big42 := big.NewInt(42)
-	publicID := codecs.FormatID(42)
+	publicID := publicid.Format(publicid.Account, 42)
 	return map[string]struct {
 		value any
 		want  string
 	}{
-		"int 42":           {42, codecs.FormatID(42)},
-		"int 100":          {100, codecs.FormatID(100)},
-		"uint64 23":        {uint64(23), codecs.FormatID(23)},
-		"uint32 42":        {uint32(42), codecs.FormatID(42)},
-		"named int 42":     {accountIDNamedInt(42), codecs.FormatID(42)},
-		"pointer int 42":   {func() *int { v := 42; return &v }(), codecs.FormatID(42)},
-		"big 42":           {big42, codecs.FormatID(42)},
+		"int 42":           {42, publicid.Format(publicid.Account, 42)},
+		"int 100":          {100, publicid.Format(publicid.Account, 100)},
+		"uint64 23":        {uint64(23), publicid.Format(publicid.Account, 23)},
+		"uint32 42":        {uint32(42), publicid.Format(publicid.Account, 42)},
+		"named int 42":     {accountIDNamedInt(42), publicid.Format(publicid.Account, 42)},
+		"pointer int 42":   {func() *int { v := 42; return &v }(), publicid.Format(publicid.Account, 42)},
+		"big 42":           {big42, publicid.Format(publicid.Account, 42)},
 		"uint64 max":       {uint64(math.MaxUint64), maxUint64PublicID},
 		"public ID string": {publicID, publicID},
 		"public ID ptr":    {&publicID, publicID},
-		"digit string":     {"42", "42"},
+		"prefixed digits":  {"acc_42", "acc_42"},
 	}
 }
 
@@ -112,7 +114,7 @@ func TestResolveAccountIDEncodesIntegersAsPublicIDs(t *testing.T) {
 		}
 	}
 	for name, value := range refusedAccountIDs {
-		def := codecs.FormatID(7)
+		def := publicid.Format(publicid.Account, 7)
 		got, err := ResolveAccountID(value, &def)
 		var validation *sdkerrors.ValidationError
 		if !errors.As(err, &validation) {
@@ -120,7 +122,7 @@ func TestResolveAccountIDEncodesIntegersAsPublicIDs(t *testing.T) {
 		}
 	}
 	def := 42
-	if got, err := ResolveAccountID(nil, def); err != nil || got != codecs.FormatID(42) {
+	if got, err := ResolveAccountID(nil, def); err != nil || got != publicid.Format(publicid.Account, 42) {
 		t.Errorf("integer default = %q, %v", got, err)
 	}
 }
@@ -133,7 +135,7 @@ func TestScopedSubAccountEncodesIntegerSubAccountIDs(t *testing.T) {
 			t.Errorf("%s: ResolveSubAccountID(%v) = %v, %v; want %q", name, tc.value, got, err, tc.want)
 			continue
 		}
-		if tc.want != codecs.FormatID(42) {
+		if tc.want != publicid.Format(publicid.Account, 42) {
 			continue
 		}
 		// The request field carries the account the caller named.
@@ -309,16 +311,16 @@ func TestAccountSubscribesAddressTheIntegerAccount(t *testing.T) {
 	fake := newFakeCentrifugo(t)
 	rt := realtime.NewClient(fake.wsURL, fake.apiURL, accountIDTestCredentials(t), nil, 16)
 	t.Cleanup(rt.Close)
-	def := codecs.FormatID(7)
+	def := publicid.Format(publicid.Account, 7)
 	cases := map[string]struct {
 		value any
 		want  string
 	}{
-		"int 42":           {42, codecs.FormatID(42)},
-		"int64 42":         {int64(42), codecs.FormatID(42)},
+		"int 42":           {42, publicid.Format(publicid.Account, 42)},
+		"int64 42":         {int64(42), publicid.Format(publicid.Account, 42)},
 		"uint64 max":       {uint64(math.MaxUint64), maxUint64PublicID},
-		"public ID string": {codecs.FormatID(42), codecs.FormatID(42)},
-		"REST account ID":  {"acc_" + codecs.FormatID(42), codecs.FormatID(42)},
+		"public ID string": {publicid.Format(publicid.Account, 42), publicid.Format(publicid.Account, 42)},
+		"REST account ID":  {publicid.Format(publicid.Account, 42), publicid.Format(publicid.Account, 42)},
 	}
 	for _, sub := range accountSubscribes(rt, &def) {
 		for name, tc := range cases {
@@ -331,7 +333,7 @@ func TestAccountSubscribesAddressTheIntegerAccount(t *testing.T) {
 				continue
 			}
 			closeSub()
-			want := strings.Replace(sub.template, "%s", tc.want, 1)
+			want := strings.Replace(sub.template, "acc_%s", tc.want, 1)
 			if len(channels) != 1 || channels[0] != want {
 				t.Errorf("%s(%s) channels %v; want %q", sub.name, name, channels, want)
 			}
@@ -409,7 +411,7 @@ func TestOrdersSubscribeAddressesTheIntegerAccount(t *testing.T) {
 	t.Cleanup(srv.Close)
 	rt := realtime.NewClient("ws://127.0.0.1:1", srv.URL, accountIDTestCredentials(t), nil, 16)
 	t.Cleanup(rt.Close)
-	def := codecs.FormatID(7)
+	def := publicid.Format(publicid.Account, 7)
 	orders := NewOrdersService(nil, nil, nil, rt, &def, nil, nil)
 
 	for name, tc := range map[string]struct {
@@ -418,8 +420,8 @@ func TestOrdersSubscribeAddressesTheIntegerAccount(t *testing.T) {
 	}{
 		"int 42":           {42, 42},
 		"uint64 max":       {uint64(math.MaxUint64), math.MaxUint64},
-		"public ID string": {codecs.FormatID(42), 42},
-		"REST account ID":  {"acc_" + codecs.FormatID(42), 42},
+		"public ID string": {publicid.Format(publicid.Account, 42), 42},
+		"REST account ID":  {publicid.Format(publicid.Account, 42), 42},
 	} {
 		sub, err := orders.Subscribe(context.Background(), tc.value)
 		if err != nil {
@@ -427,7 +429,7 @@ func TestOrdersSubscribeAddressesTheIntegerAccount(t *testing.T) {
 		}
 		select {
 		case c := <-got:
-			if c.account != tc.account || c.channel != "private:spot:orders:acc_"+codecs.FormatID(tc.account) {
+			if c.account != tc.account || c.channel != "private:spot:orders:"+publicid.Format(publicid.Account, tc.account) {
 				t.Errorf("%s: subscribed %+v; want account %d", name, c, tc.account)
 			}
 		case <-time.After(5 * time.Second):

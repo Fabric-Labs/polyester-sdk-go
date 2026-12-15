@@ -99,7 +99,7 @@ type ChangelogChangeException struct {
 
 // ChangelogChange is one product change in a changelog post.
 type ChangelogChange struct {
-	// ID is the change's public identifier in base58.
+	// ID is the change's public ID, "chg_" and base58.
 	ID                string   `json:"id"`
 	Title             string   `json:"title"`
 	Summary           string   `json:"summary"`

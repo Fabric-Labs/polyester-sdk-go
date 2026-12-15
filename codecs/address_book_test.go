@@ -8,6 +8,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func TestAddressBookEntryKindFromLabel(t *testing.T) {
@@ -110,7 +111,7 @@ func TestBuildUpdateAddressBookEntryRequestNewTagsMask(t *testing.T) {
 }
 
 func TestBuildUpdateAddressBookEntryRequestTagIDsAndNewTags(t *testing.T) {
-	tagID := FormatID(99)
+	tagID := publicid.Format(publicid.AddressBookTag, 99)
 	req, err := BuildUpdateAddressBookEntryRequest(7, AddressBookEntryPatch{
 		ExpectedRevision: 4,
 		TagIDs:           &[]string{tagID},

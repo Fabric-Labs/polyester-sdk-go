@@ -3,6 +3,7 @@ package decode
 import (
 	"fmt"
 
+	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
@@ -19,7 +20,7 @@ func DailyClaimStatusFromProto(msg *claimsv1.GetDailyClaimStatusResponse) (model
 		Rewards:           dailyClaimRewards(msg.GetRewards()),
 		ClaimID:           msg.GetClaimId(),
 		Campaign:          campaign,
-		SubaccountID:      referenceID(msg.GetSubaccountId()),
+		SubaccountID:      codecs.PublicID(msg, "subaccount_id"),
 		PayoutDelayReason: claimsErrorCodeName(msg.GetPayoutDelayReason()),
 	}, nil
 }
@@ -37,7 +38,7 @@ func DailyClaimFromProto(msg *claimsv1.ClaimDailyRewardResponse) (models.DailyCl
 	}
 	transfers := make([]models.DailyClaimTransfer, 0, len(msg.GetTransfers()))
 	for _, t := range msg.GetTransfers() {
-		transfers = append(transfers, models.DailyClaimTransfer{AssetID: t.GetAssetId(), TransferID: t.GetTransferId()})
+		transfers = append(transfers, models.DailyClaimTransfer{AssetID: t.GetAssetId(), TransferID: codecs.PublicID(t, "transfer_id")})
 	}
 	return models.DailyClaim{
 		ClaimID:      msg.GetClaimId(),
@@ -47,7 +48,7 @@ func DailyClaimFromProto(msg *claimsv1.ClaimDailyRewardResponse) (models.DailyCl
 		Transfers:    transfers,
 		ResetAt:      timestampTime(msg.GetResetAt()),
 		Campaign:     campaign,
-		SubaccountID: referenceID(msg.GetSubaccountId()),
+		SubaccountID: codecs.PublicID(msg, "subaccount_id"),
 	}, nil
 }
 

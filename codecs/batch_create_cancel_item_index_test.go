@@ -29,7 +29,7 @@ func TestBatchCreateAndCancelItemRefusalsNameTheItemIndex(t *testing.T) {
 		return err
 	}
 	cancel := func(key models.OrderKey) error {
-		_, err := BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByID(FormatID(7))}, {Key: key}}, nil, nil)
+		_, err := BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByID(ordID(7))}, {Key: key}}, nil, nil)
 		return err
 	}
 	for _, tc := range []struct {
@@ -63,12 +63,12 @@ func TestBatchCreateAndCancelItemRefusalsNameTheItemIndex(t *testing.T) {
 		{name: "create item sub-account", err: create(func(r *models.CreateOrderRequest) { r.SubAccountID = str("2") }),
 			msg: "items[1]: batch_create item sub_account_id is unsupported; use the batch-level subAccountID"},
 		// An order ID of 0 is no key: the item's key rule names the item.
-		{name: "cancel order ID 0", err: cancel(models.OrderKeyByID(FormatID(0))),
-			code: "ERROR_CODE_VALIDATION_ERROR", msg: "order_id must be a non-zero public ID", path: "items[1]", rule: "batch_cancel_item.key_required"},
-		{name: "cancel order ID not base58", err: cancel(models.OrderKeyByID("0OIl")),
-			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"},
-		{name: "cancel order ID not canonical", err: cancel(models.OrderKeyByID("1" + FormatID(7))),
-			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a public ID in canonical form, as the SDK writes it (no leading 1)"},
+		{name: "cancel order ID 0", err: cancel(models.OrderKeyByID(ordID(0))),
+			code: "ERROR_CODE_VALIDATION_ERROR", msg: "order_id must be a non-zero \"ord_\" public ID", path: "items[1]", rule: "batch_cancel_item.key_required"},
+		{name: "cancel order ID not base58", err: cancel(models.OrderKeyByID("ord_0OIl")),
+			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a \"ord_\" public ID in canonical base58, as the API writes it (no spaces, no leading 1)"},
+		{name: "cancel order ID not canonical", err: cancel(models.OrderKeyByID("ord_1" + FormatID(7))),
+			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a \"ord_\" public ID in canonical base58, as the API writes it (no spaces, no leading 1)"},
 		// Refusals that name a field keep their message: the path names the item.
 		{name: "create execution fields without an order type", err: create(func(r *models.CreateOrderRequest) { r.OrderType = "" }),
 			code: "ERROR_CODE_VALIDATION_ERROR", msg: "orders.create requires order_type 'limit' or 'market'", path: "items[1].execution", rule: "required"},
@@ -96,7 +96,7 @@ func TestBatchCreateAndCancelItemRefusalsNameTheItemIndex(t *testing.T) {
 	if _, err := OrderIntentToProto(order(func(r *models.CreateOrderRequest) { r.Price = price("abc") }), 8, 8); !stderrors.As(err, &validation) || validation.Msg != "price must be a valid decimal string" {
 		t.Errorf("one order alone: err = %v, want the unprefixed refusal", err)
 	}
-	if _, err := BatchCancelItemToProto(models.BatchCancelItem{Key: models.OrderKeyByID(FormatID(0))}); !stderrors.As(err, &validation) || validation.Msg != "order_id must be a non-zero public ID" {
+	if _, err := BatchCancelItemToProto(models.BatchCancelItem{Key: models.OrderKeyByID(ordID(0))}); !stderrors.As(err, &validation) || validation.Msg != "order_id must be a non-zero \"ord_\" public ID" {
 		t.Errorf("one cancel item alone: err = %v, want the unprefixed refusal", err)
 	}
 }

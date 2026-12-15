@@ -198,7 +198,7 @@ import (
 )
 
 func main() {
-	accountID := "YOUR_ACCOUNT_ID" // Profile → Account ID
+	accountID := "acc_YOUR_ACCOUNT_ID" // Profile → Account ID, such as acc_GirjJWxGoSZ
 	client, err := polyester.New(polyester.Config{
 		Environment:      &polyester.TestnetEnvironment,
 		APIKeyID:         "ak_...",
@@ -242,10 +242,10 @@ implicitly read environment variables unless you call `FromEnv`.
 creation; wrap it with `auth.NewSecret`. Use `auth.NewCredentials` for a 64-byte
 `ed25519.PrivateKey` you already hold.
 
-`DefaultAccountID` is the **Account ID** string from your Profile page. Use the
-value exactly as shown in the app, or the `accountId` the API returns from
-`GET /v1/auth/me`: the bare base58 ID and the same ID with its `acc_` prefix are
-both accepted. Do not use an internal numeric id.
+`DefaultAccountID` is the **Account ID** string from your Profile page, such as
+`acc_GirjJWxGoSZ`. Use the value exactly as shown in the app, or the `accountId`
+the API returns from `GET /v1/auth/me`: the `acc_` public ID. A bare base58 ID
+is refused (see [Public IDs](#public-ids)). Do not use an internal numeric id.
 Username is optional; API-key authentication with the Account ID is valid.
 
 `DefaultAccountID` is optional for public market-data calls. It is required for
@@ -318,7 +318,7 @@ order code plus field/rule/message metadata on `ValidationError`.
 **Recommended: explicit config**
 
 ```go
-accountID := "YOUR_ACCOUNT_ID"
+accountID := "acc_YOUR_ACCOUNT_ID"
 client, err := polyester.New(polyester.Config{
 	Environment:      &polyester.TestnetEnvironment,
 	APIKeyID:         "ak_...",
@@ -483,6 +483,45 @@ accepted for composition only and fails closed on transfer/withdraw encoding
 unless the request's `amount_scale` / `quantity_scale` is explicit. Prefer
 `AssetAmountFromDecimal`, or attach `.WithScale(scale)` before encoding.
 
+### Public IDs
+
+Every ID the SDK returns as text, and every ID parameter it takes as text, is a
+public ID: the kind's prefix, an underscore and the base58 of the value, the
+same form REST and the app show. `ord_XpsZERAyJ1Z` is an order, `acc_…` an
+account or sub-account, `trg_…` a trigger, `exp_…` a statement export, `xfr_…`
+a transfer, `cnv_…` a dust conversion, `pol_…` a policy, `alr_…` a price
+alert, and so on: paste one copied from REST, the app or an AI tool as it is.
+Each field's kind, and so its prefix, comes from the API contract. An unset ID
+is `""`. IDs the API already writes as finished text keep their form: flow IDs
+(`flow_…`), API key IDs (`ak_…`), dust quote IDs (`dq_…`), client order and
+trigger IDs, request IDs and addresses.
+
+A text ID parameter takes only the canonical public ID of its kind. A bare
+base58 ID, another kind's prefix (`trg_…` where an order ID is asked), a
+leading `1`, zero (`ord_1`) and a value out of range are refused before
+sending with `*errors.ValidationError` naming the parameter and the prefix it
+takes. Parameters that take an integer ID keep taking one.
+
+The `publicid` package writes and reads them:
+
+```go
+id := publicid.Format(publicid.Order, 42) // "ord_j"
+value, err := publicid.Parse(publicid.Order, "ord_XpsZERAyJ1Z")
+if err != nil {
+	return err
+}
+transfer, err := publicid.FormatDecimal(publicid.Transfer, "77001") // "xfr_Ptc"
+if err != nil {
+	return err
+}
+// ord_j 13279700488083146260 xfr_Ptc exp
+fmt.Println(id, value, transfer, publicid.Prefix(publicid.StatementExport))
+```
+
+`Parse` and `ParseDecimal` refuse any other spelling with a `*publicid.Error`
+whose `Reason` is `malformed`, `missing_kind`, `unknown_kind`, `wrong_kind` or
+`out_of_range`. `publicid.KindOf` reads the kind of a generated proto field.
+
 ### Choosing the account
 
 Calls that act on an account take an `account` argument (`services.AccountScope`)
@@ -493,7 +532,7 @@ and, on most calls, a legacy `subAccountID`. The account is:
 | `nil` (unset) | `Config.DefaultSubAccountID`, or the main account when none is set |
 | `"active"` | the same as `nil` |
 | `"main"` | always the main account, whatever `DefaultSubAccountID` is |
-| a sub-account ID, such as `"Bht3tfQZv8E"` | that sub-account |
+| a sub-account ID, such as `"acc_Bht3tfQZv8E"` | that sub-account |
 | `map[string]string{"subaccountId": id}` | that sub-account |
 
 A non-nil `subAccountID` names a sub-account; leave it nil for the account
@@ -936,8 +975,8 @@ replace item's field is named under its index: `items[1].execution`,
 `items[1].new_price_ticks`.
 A batch create, batch cancel or batch replace item's refusal that names no
 field names the item before its message: `items[1]: new_price must be a valid
-decimal string`, `items[1]: order_id must be a base58 public ID, without
-spaces; pass an integer ID through FormatID`.
+decimal string`, `items[1]: order_id must be a "ord_" public ID in canonical
+base58, as the API writes it (no spaces, no leading 1)`.
 An order with no `Side` is refused `ERROR_CODE_INVALID_SIDE`, `order.side` /
 `defined`; with no size (none of `Qty`, `MaxQuoteDebitScaled` and
 `QuoteProceedsScaled`), `ERROR_CODE_VALIDATION_ERROR`, `order.sizing` /
@@ -1099,8 +1138,8 @@ cancel or batch replace. A blank client order ID key is refused as an empty one,
 first: `""` / `cancel_order.key_required` or `items[i]` /
 `batch_cancel_item.key_required`, still with
 `ERROR_CODE_INVALID_CLIENT_ORDER_ID`. An order key's order ID that is no valid order
-identifier (it decodes to 0, as `"1"` does, is not base58, is out of range,
-or has a leading `1`) is refused with `ERROR_CODE_INVALID_ORDER_ID`, on every
+identifier (it decodes to 0, as `"ord_1"` does, is no `ord_` public ID, is out
+of range, or has a leading `1`) is refused with `ERROR_CODE_INVALID_ORDER_ID`, on every
 call that takes an order key, except a batch cancel item's order ID of 0: the
 contract ignores it, so it is no key, refused by the item's key rule
 (`ERROR_CODE_VALIDATION_ERROR`, `items[i]` / `batch_cancel_item.key_required`). The prefix `trg:` is reserved for the orders a trigger places (a stop's
@@ -2151,7 +2190,7 @@ newer than this SDK reads as `unknown(<n>)` instead of failing. Surfaces include
 `market_data`, `quickswap`, `rewards` and `assistant`, and `ChangelogSection.Surface` names the
 product area a section covers (empty for a section tied to none, such as the changes
 that need your attention). `ListChanges` accepts at most 11 surfaces. `Change.ID` is the
-change's base58 public ID. The service returns `Unavailable` (`*errors.ServerError`)
+change's public ID (`chg_…`). The service returns `Unavailable` (`*errors.ServerError`)
 while it is starting.
 
 ```go
@@ -2203,7 +2242,7 @@ is refused with `ERROR_CODE_CLIENT_TRIGGER_ID_INVALID` before sending
 otherwise.
 
 ```go
-parent := "7mfq2nWjXq"
+parent := "ord_7mfq2nWjXq"
 legs, err := client.Triggers.List(ctx, nil, nil, nil, nil, 50, nil,
 	models.ListTriggersOptions{TriggerType: "take_profit", ParentOrderID: &parent})
 ```
@@ -3005,12 +3044,11 @@ trades; a flow linked later shows in `Transfers.List` and in a new export.
 
 A statement's `EntryID` and a ledger's `TransferID` are kept as the file
 writes them. From devnet 0.94.2 on, files spell them as REST does: `xfr_` and
-the base58 of the 128-bit transfer ID (`xfr_1` is 0). Older files write the
-decimal. `Transfers.List` (`models.LedgerTransfer.TransferID`) keeps the
-decimal, so an `xfr_` row never matches a transfer as text, while an older
-file's row does. Convert before joining:
-`codecs.ParseTransferRef` turns `xfr_…` into the decimal, and
-`codecs.FormatTransferRef` does the reverse. Both refuse anything else with
+the base58 of the 128-bit transfer ID (`xfr_1` is 0), the form
+`Transfers.List` returns (`models.LedgerTransfer.TransferID`), so such a row
+matches its transfer as text. Older files write the decimal: convert it
+before joining. `codecs.FormatTransferRef` turns the decimal into `xfr_…`, and
+`codecs.ParseTransferRef` does the reverse. Both refuse anything else with
 `*errors.ValidationError`.
 
 ```go
@@ -3025,13 +3063,12 @@ for _, transfer := range page.Transfers {
 	byID[transfer.TransferID] = transfer
 }
 for _, row := range rows {
-	id, err := codecs.ParseTransferRef(row.TransferID)
-	if err != nil {
-		// A file written before 0.94.2 holds the decimal itself.
-		if _, decimalErr := codecs.FormatTransferRef(row.TransferID); decimalErr != nil {
+	id := row.TransferID
+	if !strings.HasPrefix(id, "xfr_") {
+		// A file written before 0.94.2 holds the decimal.
+		if id, err = codecs.FormatTransferRef(id); err != nil {
 			return err
 		}
-		id = row.TransferID
 	}
 	fmt.Println(row.Side, row.Amount, byID[id].TransferType)
 }
@@ -3141,7 +3178,7 @@ try much later and are not retryable; `DUST_BUSY` is retryable shortly.
 
 ```go
 scale := 18
-dest, sub := "0x2222222222222222222222222222222222222222", "YOUR_SUBACCOUNT_ID"
+dest, sub := "0x2222222222222222222222222222222222222222", "acc_YOUR_SUBACCOUNT_ID"
 result, err := client.InternalTransfers.CreateBatch(ctx, []models.InternalTransferBatchLeg{
 	{AssetID: 1, Quantity: models.AssetAmountFromDecimal("0.5"), QuantityScale: &scale, DestinationSmartAccountAddress: &dest},
 	{AssetID: 3, Quantity: models.AssetAmountFromDecimal("0.001"), QuantityScale: &scale, DestinationSmartAccountAddress: &dest, SubAccountID: &sub},
@@ -3598,17 +3635,15 @@ that is an `*http.Transport`, is cloned for each connection; any other
 as it is. The realtime token requests go through the same client. A `realtime.Client` built with `realtime.NewClient` does its handshakes
 with the HTTP client it was given, or one set with `SetHandshakeHTTPClient`.
 
-A private channel names its account by the account's REST ID: `acc_` and the
-base58 public ID, as in `private:ledger:balances:acc_6MSXSqCnTag:proto`. The
-API refuses a channel with a bare ID. Pass the account to `Subscribe` methods
-as the bare base58 public ID, as the API's `acc_` ID, or as an integer: the SDK
-writes the channel name, with one `acc_`. Any other prefix, such as `ACC_` or a
-doubled `acc_acc_`, is refused before connecting. A template given to
-`services.SubscribeAccountProto` or `SubscribeAccountProtoBatch` gets the same
-`acc_` ID for each `{account_id}`; a channel you pass to `realtime.SubscribeProto`
-yourself must spell it. `codecs.RESTAccountID` and `codecs.ParseRESTAccountID`
-convert between the two forms. Earlier SDK versions lose every private
-subscription on a backend that requires the prefix.
+A private channel names its account by the account's public ID: `acc_` and
+base58, as in `private:ledger:balances:acc_6MSXSqCnTag:proto`. The API refuses
+a channel with a bare ID. Pass the account to `Subscribe` methods as its
+`acc_` ID or as an integer: the SDK writes the channel name. A bare base58 ID
+or any other prefix, such as `ACC_` or a doubled `acc_acc_`, is refused before
+connecting. A template given to `services.SubscribeAccountProto` or
+`SubscribeAccountProtoBatch` gets the same `acc_` ID for each `{account_id}`;
+a channel you pass to `realtime.SubscribeProto` yourself must spell it
+(`publicid.Format(publicid.Account, id)` writes it from an integer).
 
 ### Reconnects and stream recovery
 

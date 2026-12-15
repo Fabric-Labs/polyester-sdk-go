@@ -171,13 +171,13 @@ func statementExportFormat(label string, exportType ledgerrdv1.StatementExportTy
 
 // GetExport reads one statement export by its public ID.
 func (s *StatementsService) GetExport(ctx context.Context, exportID string) (models.StatementExport, error) {
-	id, err := codecs.IDToInt(exportID, "export_id")
+	id, err := codecs.ParseFieldID((*ledgerrdv1.GetStatementExportRequest)(nil), "export_id", exportID, "export_id")
 	if err != nil {
 		return models.StatementExport{}, err
 	}
 	req := &ledgerrdv1.GetStatementExportRequest{ExportId: id}
-	return UnaryAuthDecoded(ctx, s.transport, s.exportsClient().GetStatementExport, req, echoed("GetStatementExport", "export_id", codecs.FormatID(id), func(msg *ledgerrdv1.GetStatementExportResponse) (string, bool) {
-		return codecs.FormatID(msg.GetExport().GetExportId()), msg.GetExport() != nil
+	return UnaryAuthDecoded(ctx, s.transport, s.exportsClient().GetStatementExport, req, echoed("GetStatementExport", "export_id", codecs.PublicID(req, "export_id"), func(msg *ledgerrdv1.GetStatementExportResponse) (string, bool) {
+		return codecs.PublicID(msg.GetExport(), "export_id"), msg.GetExport() != nil
 	}, decode.StatementExportFromGet))
 }
 
@@ -188,7 +188,7 @@ func (s *StatementsService) GetExport(ctx context.Context, exportID string) (mod
 // with ERROR_CODE_STATEMENT_EXPORT_NOT_CANCELABLE. An API key needs
 // READ_STATEMENTS.
 func (s *StatementsService) CancelExport(ctx context.Context, exportID string) (models.StatementExport, error) {
-	id, err := codecs.IDToInt(exportID, "export_id")
+	id, err := codecs.ParseFieldID((*ledgerrdv1.CancelStatementExportRequest)(nil), "export_id", exportID, "export_id")
 	if err != nil {
 		return models.StatementExport{}, err
 	}
@@ -209,7 +209,7 @@ func (s *StatementsService) CancelExport(ctx context.Context, exportID string) (
 // less than 5 seconds left) with ERROR_CODE_STATEMENT_EXPORT_EXPIRED. An API
 // key needs READ_STATEMENTS.
 func (s *StatementsService) GetExportDownloadURL(ctx context.Context, exportID string) (models.StatementExportDownloadURL, error) {
-	id, err := codecs.IDToInt(exportID, "export_id")
+	id, err := codecs.ParseFieldID((*ledgerrdv1.GetStatementExportDownloadUrlRequest)(nil), "export_id", exportID, "export_id")
 	if err != nil {
 		return models.StatementExportDownloadURL{}, err
 	}

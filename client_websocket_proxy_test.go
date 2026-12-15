@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 )
 
@@ -23,7 +23,7 @@ import (
 // on cfg's URLs or environment.
 func newProxyTestClient(t *testing.T, cfg Config) *Client {
 	t.Helper()
-	account := codecs.FormatID(42)
+	account := publicid.Format(publicid.Account, 42)
 	cfg.APIKeyID = "ak_proxy"
 	cfg.APIPrivateKey = auth.GenerateEd25519Keypair().SecretKeyHex
 	cfg.DefaultAccountID = &account

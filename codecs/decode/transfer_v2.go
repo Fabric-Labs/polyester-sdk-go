@@ -181,7 +181,7 @@ func internalTransferBatch(op string, msg internalTransferBatchReply, legs int) 
 		out.Legs = append(out.Legs, models.InternalTransferBatchLegResult{
 			LegIndex:     leg.GetLegIndex(),
 			Status:       enumLabel(leg.GetStatus(), "LEG_"),
-			TransferID:   leg.GetTransferId(),
+			TransferID:   codecs.PublicID(leg, "transfer_id"),
 			FlowID:       leg.GetFlowId(),
 			CreditedTsNs: leg.GetCreditedAtTsNs(),
 			AssetID:      assetID,
@@ -301,7 +301,7 @@ func dustConversion(op string, msg *transferv1.DustConversion) (models.DustConve
 		sources = append(sources, models.DustSource{AssetID: assetID, Amount: ledgerAmount(src.GetAmountE18(), &assetID)})
 	}
 	return models.DustConversion{
-		ConversionID:  msg.GetConversionId(),
+		ConversionID:  codecs.PublicID(msg, "conversion_id"),
 		QuoteID:       msg.GetQuoteId(),
 		State:         enumLabel(msg.GetState(), "DUST_CONVERSION_STATE_"),
 		RefusalCode:   transferErrorCodeLabel(msg.GetRefusalCode()),

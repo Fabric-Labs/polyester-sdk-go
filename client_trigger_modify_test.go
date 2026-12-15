@@ -17,7 +17,7 @@ func TestTriggersModifyRefusesATrailingDistanceOutsideTheContract(t *testing.T) 
 	ctx := context.Background()
 	client, capture := newLimitCaptureClient(t)
 	modify := func(opts codecs.ModifyTriggerOptions) error {
-		_, err := client.Triggers.Modify(ctx, nil, "2", nil, nil, nil, opts)
+		_, err := client.Triggers.Modify(ctx, nil, "trg_2", nil, nil, nil, opts)
 		return err
 	}
 	ticks := func(v int64) *int64 { return &v }

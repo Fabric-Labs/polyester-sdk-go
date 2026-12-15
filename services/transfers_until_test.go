@@ -76,7 +76,7 @@ func TestTransfersListWithRefusesAnUntilTheAPIRefuses(t *testing.T) {
 	rangeRule := []sdkerrors.FieldViolation{{FieldPath: "", RuleID: "list_transfers.timestamp_range_valid", Message: "ts_max_us must be >= ts_min_us when both are set"}}
 	const (
 		transferCodeMsg = "transfer_code must be a ledger.v1.TransferCode value, or 0 for every reason"
-		notAnIDMsg      = "sub_account_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"
+		notAnIDMsg      = "sub_account_id must be a \"acc_\" public ID in canonical base58, as the API writes it (no spaces, no leading 1)"
 	)
 	str := func(v string) *string { return &v }
 	for _, tc := range []struct {
@@ -90,12 +90,12 @@ func TestTransfersListWithRefusesAnUntilTheAPIRefuses(t *testing.T) {
 		{name: "until before since", params: ListTransfersParams{Since: ptr(1_700_000_000_000_001), Until: ptr(1_700_000_000_000_000)}, msg: rangeMsg, violations: rangeRule},
 		{name: "until before since and a limit over the maximum", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), Limit: 1001}, msg: rangeMsg, violations: rangeRule},
 		{name: "until before since and a transfer code outside int32", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), TransferCode: math.MaxInt32 + 1}, msg: transferCodeMsg},
-		{name: "until before since and a sub-account that is no public ID", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), SubAccountID: str("not-an-id")}, msg: notAnIDMsg},
+		{name: "until before since and a sub-account that is no public ID", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), SubAccountID: str("acc_not-an-id")}, msg: notAnIDMsg},
 		{name: "a limit over the maximum and a transfer code outside int32", params: ListTransfersParams{Limit: 1001, TransferCode: -1}, msg: transferCodeMsg},
 		{name: "a negative since and a limit over the maximum", params: ListTransfersParams{Since: ptr(-1), Limit: 1001}, msg: "since must be non-negative (UTC epoch microseconds)"},
-		{name: "until before since and a sub-account of 0", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), SubAccountID: str("1")}, msg: rangeMsg, violations: rangeRule},
-		{name: "a limit over the maximum and a sub-account of 0", params: ListTransfersParams{Limit: 1001, SubAccountID: str("1")}, msg: "limit 1001 exceeds 1000"},
-		{name: "a sub-account of 0", params: ListTransfersParams{SubAccountID: str("1")}, msg: "sub_account_id must be a non-zero public ID"},
+		{name: "until before since and a sub-account of 0", params: ListTransfersParams{Since: ptr(2), Until: ptr(1), SubAccountID: str("acc_1")}, msg: rangeMsg, violations: rangeRule},
+		{name: "a limit over the maximum and a sub-account of 0", params: ListTransfersParams{Limit: 1001, SubAccountID: str("acc_1")}, msg: "limit 1001 exceeds 1000"},
+		{name: "a sub-account of 0", params: ListTransfersParams{SubAccountID: str("acc_1")}, msg: "sub_account_id must be a non-zero \"acc_\" public ID"},
 	} {
 		h := &readPreservationHandler{}
 		factory, _ := newReadPreservationServices(t, h, "binary")

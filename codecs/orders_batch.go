@@ -426,7 +426,7 @@ func uniqueBatchReplaceTargets(items []models.BatchReplaceItem) error {
 func batchReplaceTarget(key models.OrderKey) (target, name string, ok bool) {
 	const none = "no order (no key, or an order_id of 0)"
 	if orderID, byID := key.OrderID(); byID {
-		id, err := IDToInt(orderID, "order_id")
+		id, err := ParseFieldID((*orderv1.CancelOrderRequest)(nil), "order_id", orderID, "order_id")
 		switch {
 		case stderrors.Is(err, refusalfault.ErrZeroID):
 			return "c:", none, true

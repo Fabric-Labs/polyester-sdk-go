@@ -8,6 +8,7 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 )
 
@@ -46,7 +47,7 @@ func TestSubAccountScopeRefusesABlankSubAccount(t *testing.T) {
 			t.Errorf("%s: sub-account = %v, %v; want the main account", name, got, err)
 		}
 	}
-	def := codecs.FormatID(5)
+	def := publicid.Format(publicid.Account, 5)
 	got, err := (&ScopedSubAccount{DefaultSubAccountID: &def}).ResolveSubAccountID(nil, nil)
 	if err != nil || got == nil || *got != def {
 		t.Errorf("unset sub-account with a default = %v, %v; want %q", got, err, def)

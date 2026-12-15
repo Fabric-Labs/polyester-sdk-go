@@ -68,7 +68,7 @@ func (s *PoliciesService) ListSubaccountPolicies(ctx context.Context, account Ac
 // or names 0, is refused before sending; a reply naming another policy, or
 // none, returns a *errors.ResponseContractError.
 func (s *PoliciesService) GetSubaccountPolicy(ctx context.Context, policyID string, account AccountScope, subAccountID *string) (models.SubaccountPolicy, error) {
-	id, err := codecs.IDToInt(policyID, "policy_id")
+	id, err := codecs.ParseFieldID((*authv1.GetSubaccountPolicyRequest)(nil), "policy_id", policyID, "policy_id")
 	if err != nil {
 		return models.SubaccountPolicy{}, err
 	}
@@ -76,8 +76,8 @@ func (s *PoliciesService) GetSubaccountPolicy(ctx context.Context, policyID stri
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.SubaccountPolicy{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.client().GetSubaccountPolicy, req, echoed("GetSubaccountPolicy", "policy_id", codecs.FormatUint64ID(id), func(msg *authv1.GetSubaccountPolicyResponse) (string, bool) {
-		return codecs.FormatUint64ID(msg.GetPolicy().GetId()), msg.GetPolicy() != nil
+	return UnaryAuthDecoded(ctx, s.transport, s.client().GetSubaccountPolicy, req, echoed("GetSubaccountPolicy", "policy_id", codecs.PublicID(req, "policy_id"), func(msg *authv1.GetSubaccountPolicyResponse) (string, bool) {
+		return codecs.PublicID(msg.GetPolicy(), "id"), msg.GetPolicy() != nil
 	}, func(msg *authv1.GetSubaccountPolicyResponse) (models.SubaccountPolicy, error) {
 		return decode.SubaccountPolicyFromGet(msg, s.catalogs)
 	}))
@@ -102,13 +102,13 @@ func (s *PoliciesService) ListAPIPolicies(ctx context.Context, keyID *string) (m
 // reply naming another policy, or none, returns a
 // *errors.ResponseContractError.
 func (s *PoliciesService) GetAPIPolicy(ctx context.Context, policyID string, keyID *string) (models.ApiPolicy, error) {
-	id, err := codecs.IDToInt(policyID, "policy_id")
+	id, err := codecs.ParseFieldID((*authv1.GetApiPolicyRequest)(nil), "policy_id", policyID, "policy_id")
 	if err != nil {
 		return models.ApiPolicy{}, err
 	}
 	req := &authv1.GetApiPolicyRequest{PolicyId: id, KeyId: keyID}
-	return UnaryAuthDecoded(ctx, s.transport, s.client().GetApiPolicy, req, echoed("GetApiPolicy", "policy_id", codecs.FormatUint64ID(id), func(msg *authv1.GetApiPolicyResponse) (string, bool) {
-		return codecs.FormatUint64ID(msg.GetPolicy().GetId()), msg.GetPolicy() != nil
+	return UnaryAuthDecoded(ctx, s.transport, s.client().GetApiPolicy, req, echoed("GetApiPolicy", "policy_id", codecs.PublicID(req, "policy_id"), func(msg *authv1.GetApiPolicyResponse) (string, bool) {
+		return codecs.PublicID(msg.GetPolicy(), "id"), msg.GetPolicy() != nil
 	}, func(msg *authv1.GetApiPolicyResponse) (models.ApiPolicy, error) {
 		return decode.ApiPolicyFromGet(msg, s.catalogs)
 	}))

@@ -278,7 +278,7 @@ func (h *startupHarness) config(timeout time.Duration) polyester.Config {
 	transport := h.srv.Client().Transport.(*http.Transport).Clone()
 	transport.Proxy = http.ProxyURL(h.proxy.url())
 	kp := auth.GenerateEd25519Keypair()
-	accountID := "1"
+	accountID := "acc_1"
 	return polyester.Config{
 		APIURL:           h.srv.URL,
 		WSURL:            "ws://127.0.0.1:1/unused",

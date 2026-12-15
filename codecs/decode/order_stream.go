@@ -48,14 +48,14 @@ func OrderUnitEventsFromProto(events []*privatewsv1.UnitEvent, orders []*orderv1
 
 func orderEventFromProto(msg *privatewsv1.OrderEvent, orders []*orderv1.Order) (*models.OrderEvent, error) {
 	event := &models.OrderEvent{
-		OrderID: codecs.FormatUint64ID(msg.GetOrderId()),
+		OrderID: codecs.PublicID(msg, "order_id"),
 		Version: msg.GetVersion(),
 		Kind:    orderEventKind(msg.GetKind()),
 	}
 	event.RejectReason = orderRejectReasonLabel(msg.GetRejectReason())
 	event.CancelReason = OrderCancelReasonLabel(msg.GetCancelReason())
 	if id := msg.GetReplacementOrderId(); id != 0 {
-		event.ReplacementOrderID = codecs.FormatUint64ID(id)
+		event.ReplacementOrderID = codecs.PublicID(msg, "replacement_order_id")
 	}
 	if fill := msg.GetFill(); fill != nil {
 		var symbolID *uint32
@@ -87,10 +87,10 @@ func commandOutcomeFromProto(msg *privatewsv1.CommandOutcome) *models.OrderComma
 		ClientOrderID: msg.GetClientOrderId(),
 	}
 	if id := msg.GetOrderId(); id != 0 {
-		outcome.OrderID = codecs.FormatUint64ID(id)
+		outcome.OrderID = codecs.PublicID(msg, "order_id")
 	}
 	if id := msg.GetNewOrderId(); id != 0 {
-		outcome.NewOrderID = codecs.FormatUint64ID(id)
+		outcome.NewOrderID = codecs.PublicID(msg, "new_order_id")
 	}
 	outcome.Reason = orderRejectReasonLabel(msg.GetReason())
 	return outcome

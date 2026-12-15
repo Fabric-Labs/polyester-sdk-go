@@ -11,13 +11,13 @@ import (
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orders "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggers "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
 )
@@ -155,7 +155,7 @@ func requireTypedReads(t *testing.T, cases []typedReadCase, loaded bool, check f
 				t.Fatalf("List returned %d triggers, want %d", len(list.Triggers), len(cases))
 			}
 			for i, c := range cases {
-				got, err := svc.Get(ctx, nil, codecs.FormatUint64ID(c.trigger.GetTriggerId()), nil)
+				got, err := svc.Get(ctx, nil, publicid.Format(publicid.Trigger, c.trigger.GetTriggerId()), nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -254,7 +254,7 @@ func TestListTriggerTypeAndParentOrderFilters(t *testing.T) {
 			handler := &typedReadHandler{}
 			svc := newTypedReadService(t, handler, wire, true)
 			ctx := context.Background()
-			parent := codecs.FormatID(12345)
+			parent := publicid.Format(publicid.Order, 12345)
 			if _, err := svc.List(ctx, nil, nil, nil, nil, 10, nil, models.ListTriggersOptions{TriggerType: "ladder", ParentOrderID: &parent}); err != nil {
 				t.Fatal(err)
 			}

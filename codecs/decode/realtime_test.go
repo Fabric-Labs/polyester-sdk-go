@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	lifecyclev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
 	orderbookv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -48,7 +48,7 @@ func TestApiPolicyFromBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if policy.PolicyID != codecs.FormatUint64ID(9) || policy.Name != "bots" || policy.Revision != 4 {
+	if policy.PolicyID != publicid.Format(publicid.Policy, 9) || policy.Name != "bots" || policy.Revision != 4 {
 		t.Fatalf("policy=%+v", policy)
 	}
 }
@@ -67,7 +67,7 @@ func TestSubaccountPolicyFromBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if policy.PolicyID != codecs.FormatUint64ID(7) || policy.Name != "trader" || policy.Revision != 3 {
+	if policy.PolicyID != publicid.Format(publicid.Policy, 7) || policy.Name != "trader" || policy.Revision != 3 {
 		t.Fatalf("policy=%+v", policy)
 	}
 }

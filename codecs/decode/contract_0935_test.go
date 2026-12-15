@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
@@ -13,6 +12,7 @@ import (
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -159,9 +159,9 @@ func TestAccountActivityNamesTheSubAccountAndActor(t *testing.T) {
 	if sub.CreatedAt != nil || sub.Source != "unknown(99)" || sub.IP != "203.0.113.7" || sub.UserAgent != "ua" {
 		t.Fatalf("sub-account event = %+v", sub)
 	}
-	wantKey := &models.SubAccountActivityActor{Kind: "api_key", AccountID: codecs.FormatID(9000000003), Username: "alice",
+	wantKey := &models.SubAccountActivityActor{Kind: "api_key", AccountID: publicid.Format(publicid.Account, 9000000003), Username: "alice",
 		APIKeyID: "ak_0123456789abcdef0123456789abcdef", APIKeyKind: "unknown(77)", APIKeyLabel: "bot"}
-	if sub.EventType != "api_key:created" || sub.SubaccountID != codecs.FormatID(9000000001) || !reflect.DeepEqual(sub.Actor, wantKey) {
+	if sub.EventType != "api_key:created" || sub.SubaccountID != publicid.Format(publicid.Account, 9000000001) || !reflect.DeepEqual(sub.Actor, wantKey) {
 		t.Fatalf("sub-account event = %+v, actor %+v", sub, sub.Actor)
 	}
 	if !reflect.DeepEqual(system.Actor, &models.SubAccountActivityActor{Kind: "system", SystemReason: "assistant_preset_updated"}) {

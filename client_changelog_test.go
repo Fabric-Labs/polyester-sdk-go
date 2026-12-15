@@ -340,8 +340,8 @@ func TestChangelogGetPostDecodesSectionsAndBase58IDs(t *testing.T) {
 	}
 	change := post.Sections[0].Changes[0]
 	// 1002 in base58 is "JH"; the decimal form must never leak.
-	if change.ID != "JH" {
-		t.Fatalf("change id = %q, want base58 JH", change.ID)
+	if change.ID != "chg_JH" {
+		t.Fatalf("change id = %q, want chg_JH", change.ID)
 	}
 	if change.Category != models.ChangelogCategoryImprovement {
 		t.Fatalf("category = %q", change.Category)

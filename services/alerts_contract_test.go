@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // brokenAlertAnswers are the broken answers of a mutation: no alert, or an
@@ -59,7 +59,7 @@ func TestAlertsMutationsRefuseAnAnswerWithoutTheAlert(t *testing.T) {
 				t.Fatalf("create returned %+v", got)
 			}
 
-			cancelled, err := service.Cancel(ctx, codecs.FormatID(123))
+			cancelled, err := service.Cancel(ctx, publicid.Format(publicid.PriceAlert, 123))
 			wantResponseContract(t, err, "CancelAlert")
 			if cancelled.AlertID != "" {
 				t.Fatalf("cancel returned %+v", cancelled)
@@ -70,7 +70,7 @@ func TestAlertsMutationsRefuseAnAnswerWithoutTheAlert(t *testing.T) {
 				fake.mu.Lock()
 				fake.outcome = &outcome
 				fake.mu.Unlock()
-				result, err := service.Update(ctx, UpdateAlertParams{AlertID: codecs.FormatID(123), ExpectedRevision: 1, Price: &price})
+				result, err := service.Update(ctx, UpdateAlertParams{AlertID: publicid.Format(publicid.PriceAlert, 123), ExpectedRevision: 1, Price: &price})
 				wantResponseContract(t, err, "UpdateAlert")
 				if result.Outcome != "" || result.Alert.AlertID != "" {
 					t.Fatalf("update (%v) returned %+v", outcome, result)
@@ -100,11 +100,11 @@ func TestAlertsUpdateReadsAPopulatedAlertForEveryOutcome(t *testing.T) {
 		fake.mu.Lock()
 		fake.outcome = &outcome
 		fake.mu.Unlock()
-		result, err := service.Update(context.Background(), UpdateAlertParams{AlertID: codecs.FormatID(123), ExpectedRevision: 1, Price: &price})
+		result, err := service.Update(context.Background(), UpdateAlertParams{AlertID: publicid.Format(publicid.PriceAlert, 123), ExpectedRevision: 1, Price: &price})
 		if err != nil {
 			t.Fatalf("%v: %v", outcome, err)
 		}
-		if result.Alert.AlertID != codecs.FormatUint64ID(123) || result.Alert.SymbolID != 1 || result.Alert.Revision != 2 || result.Outcome != want[outcome] {
+		if result.Alert.AlertID != publicid.Format(publicid.PriceAlert, 123) || result.Alert.SymbolID != 1 || result.Alert.Revision != 2 || result.Outcome != want[outcome] {
 			t.Fatalf("%v: result = %+v", outcome, result)
 		}
 	}
@@ -308,7 +308,7 @@ func TestAlertsUpdateRefusesAMarketBoundPrice(t *testing.T) {
 		"other market": ethBoundPrice(),
 		"alert market": models.PriceFromTicks(models.MustPriceTicks(90_000_000_000_000).WithSymbol("BTC-USDT")),
 	} {
-		_, err := service.Update(context.Background(), UpdateAlertParams{AlertID: codecs.FormatID(123), ExpectedRevision: 1, Price: &price})
+		_, err := service.Update(context.Background(), UpdateAlertParams{AlertID: publicid.Format(publicid.PriceAlert, 123), ExpectedRevision: 1, Price: &price})
 		var validation *sdkerrors.ValidationError
 		if !stderrors.As(err, &validation) || !strings.Contains(err.Error(), "unbound price") {
 			t.Fatalf("%s: err = %T %v, want *errors.ValidationError naming an unbound price", name, err, err)
@@ -324,7 +324,7 @@ func TestAlertsUpdateRefusesAMarketBoundPrice(t *testing.T) {
 		"ticks":   models.PriceFromTicksInt(91_000_000_000_000),
 		"decimal": models.PriceFromDecimal("91000"),
 	} {
-		if _, err := service.Update(context.Background(), UpdateAlertParams{AlertID: codecs.FormatID(123), ExpectedRevision: 1, Price: &price}); err != nil {
+		if _, err := service.Update(context.Background(), UpdateAlertParams{AlertID: publicid.Format(publicid.PriceAlert, 123), ExpectedRevision: 1, Price: &price}); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}

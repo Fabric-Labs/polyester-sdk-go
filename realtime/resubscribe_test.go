@@ -178,7 +178,7 @@ func (s *resumeServer) client() *Client {
 func (s *resumeServer) listSubaccounts(ids ...uint64) {
 	entries := []map[string]any{}
 	for _, id := range ids {
-		entries = append(entries, map[string]any{"id": "acc_" + codecs.FormatUint64ID(id), "role": "VIEWER"})
+		entries = append(entries, map[string]any{"id": "acc_" + codecs.FormatID(id), "role": "VIEWER"})
 	}
 	body, _ := json.Marshal(map[string]any{"subaccounts": entries})
 	respond := func() (int, string) { return http.StatusOK, string(body) }
@@ -333,7 +333,7 @@ func TestNoResumeWhenListedWithoutRole(t *testing.T) {
 	}
 	defer sub.Close()
 	s.awaitSubscribed(channel)
-	s.respondList(http.StatusOK, `{"subaccounts":[{"id":"acc_`+codecs.FormatUint64ID(testResumeSub)+`","role":"SUBACCOUNT_ROLE_UNSPECIFIED"}]}`)
+	s.respondList(http.StatusOK, `{"subaccounts":[{"id":"acc_`+codecs.FormatID(testResumeSub)+`","role":"SUBACCOUNT_ROLE_UNSPECIFIED"}]}`)
 	s.endSubscription(channel)
 	if ended := awaitEnded(t, sub, 5*time.Second); ended.Reason != sdkerrors.SubscriptionEndNotListed {
 		t.Fatalf("ended = %+v", ended)
@@ -504,7 +504,7 @@ func TestTemporaryListFailureRetriesThenResumes(t *testing.T) {
 	defer sub.Close()
 	s.awaitSubscribed(channel)
 	var calls atomic.Int64
-	ok, _ := json.Marshal(map[string]any{"subaccounts": []map[string]any{{"id": "acc_" + codecs.FormatUint64ID(testResumeSub), "role": "VIEWER"}}})
+	ok, _ := json.Marshal(map[string]any{"subaccounts": []map[string]any{{"id": "acc_" + codecs.FormatID(testResumeSub), "role": "VIEWER"}}})
 	respond := func() (int, string) {
 		if calls.Add(1) == 1 {
 			return http.StatusServiceUnavailable, `{}`
@@ -769,7 +769,7 @@ func TestRemovalWhileDecidingStopsBeforeAnyToken(t *testing.T) {
 			var once sync.Once
 			defer once.Do(func() { close(release) })
 			if tc.barrier == "list" {
-				body, _ := json.Marshal(map[string]any{"subaccounts": []map[string]any{{"id": "acc_" + codecs.FormatUint64ID(testResumeSub), "role": "VIEWER"}}})
+				body, _ := json.Marshal(map[string]any{"subaccounts": []map[string]any{{"id": "acc_" + codecs.FormatID(testResumeSub), "role": "VIEWER"}}})
 				held := func() (int, string) {
 					<-release
 					return http.StatusOK, string(body)

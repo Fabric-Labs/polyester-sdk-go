@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/services"
 	"google.golang.org/protobuf/proto"
@@ -112,7 +112,7 @@ func TestL2MarketTradeBatchEmitsEachTradeInOrder(t *testing.T) {
 
 func TestL2UserTradeBatchEmitsEachFillInOrder(t *testing.T) {
 	stream := newBatchStream(t)
-	account := codecs.FormatID(42)
+	account := publicid.Format(publicid.Account, 42)
 	sub, err := services.NewTradesService(nil, nil, nil, stream.rt, &account).Subscribe(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -128,9 +128,9 @@ func TestL2UserTradeBatchEmitsEachFillInOrder(t *testing.T) {
 		matchID, orderID, side string
 		maker                  bool
 	}{
-		{"20", codecs.FormatID(7), "buy", false},
-		{"21", codecs.FormatID(8), "sell", true},
-		{"22", codecs.FormatID(9), "buy", false},
+		{"20", publicid.Format(publicid.Order, 7), "buy", false},
+		{"21", publicid.Format(publicid.Order, 8), "sell", true},
+		{"22", publicid.Format(publicid.Order, 9), "buy", false},
 	} {
 		if got[i].MatchID != want.matchID || got[i].OrderID != want.orderID || got[i].Side != want.side || got[i].IsMaker != want.maker {
 			t.Fatalf("fill %d = %+v, want %+v", i, got[i], want)
@@ -140,7 +140,7 @@ func TestL2UserTradeBatchEmitsEachFillInOrder(t *testing.T) {
 
 func TestL2LedgerTransferBatchEmitsEachLegInOrder(t *testing.T) {
 	stream := newBatchStream(t)
-	account := codecs.FormatID(42)
+	account := publicid.Format(publicid.Account, 42)
 	sub, err := services.NewTransfersService(nil, nil, stream.rt, &account).Subscribe(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func TestL2LedgerTransferBatchEmitsEachLegInOrder(t *testing.T) {
 		t.Fatalf("legs = %+v", got)
 	}
 	for i, leg := range got {
-		if leg.TransferID != "340282366920938463463374607431768211455" || leg.TxID != "f1" {
+		if leg.TransferID != "xfr_YcVfxkQb6JRzqk5kF2tNLv" || leg.TxID != "f1" {
 			t.Fatalf("leg %d = %+v", i, leg)
 		}
 	}
@@ -163,7 +163,7 @@ func TestL2LedgerTransferBatchEmitsEachLegInOrder(t *testing.T) {
 
 func TestL2TriggerEventBatchEmitsEachEventInOrder(t *testing.T) {
 	stream := newBatchStream(t)
-	account := codecs.FormatID(42)
+	account := publicid.Format(publicid.Account, 42)
 	sub, err := services.NewTriggersService(nil, nil, nil, stream.rt, &account, nil, nil).SubscribeEvents(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)

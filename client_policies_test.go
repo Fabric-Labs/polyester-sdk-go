@@ -11,11 +11,11 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1/authv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 type fakePolicies struct {
@@ -144,7 +144,7 @@ func apiView(id uint64) *authv1.ApiPolicyView {
 // take it: none for the main account, the client's default sub-account when
 // the call names none, and the one it names.
 func TestPolicyReadsSendTheSubAccountScope(t *testing.T) {
-	sub, def := codecs.FormatID(subID), codecs.FormatID(defaultID)
+	sub, def := publicid.Format(publicid.Account, subID), publicid.Format(publicid.Account, defaultID)
 	for _, tc := range []struct {
 		name       string
 		defaultSub *string
@@ -168,7 +168,7 @@ func TestPolicyReadsSendTheSubAccountScope(t *testing.T) {
 			if got := fake.last().(*authv1.ListSubaccountPoliciesRequest).SubaccountId; !equalOptional(got, tc.want) {
 				t.Fatalf("list subaccount_id = %v, want %v", deref(got), deref(tc.want))
 			}
-			if _, err := client.Policies.GetSubaccountPolicy(context.Background(), codecs.FormatID(policyID), tc.account, tc.subAccount); err != nil {
+			if _, err := client.Policies.GetSubaccountPolicy(context.Background(), publicid.Format(publicid.Policy, policyID), tc.account, tc.subAccount); err != nil {
 				t.Fatal(err)
 			}
 			got := fake.last().(*authv1.GetSubaccountPolicyRequest)
@@ -199,7 +199,7 @@ func TestAPIPolicyReadsSendTheKeyAsGiven(t *testing.T) {
 	key := "ak_0123456789abcdef0123456789abcdef"
 	for _, keyID := range []*string{nil, &key} {
 		fake := &fakePolicies{api: []*authv1.ApiPolicyView{apiView(policyID)}}
-		def := codecs.FormatID(defaultID)
+		def := publicid.Format(publicid.Account, defaultID)
 		client := newPoliciesClient(t, fake, &def)
 		if _, err := client.Policies.ListAPIPolicies(context.Background(), keyID); err != nil {
 			t.Fatal(err)
@@ -207,7 +207,7 @@ func TestAPIPolicyReadsSendTheKeyAsGiven(t *testing.T) {
 		if got := fake.last().(*authv1.ListApiPoliciesRequest).KeyId; (got == nil) != (keyID == nil) || (got != nil && *got != key) {
 			t.Fatalf("list key_id = %v, want %v", got, keyID)
 		}
-		if _, err := client.Policies.GetAPIPolicy(context.Background(), codecs.FormatID(policyID), keyID); err != nil {
+		if _, err := client.Policies.GetAPIPolicy(context.Background(), publicid.Format(publicid.Policy, policyID), keyID); err != nil {
 			t.Fatal(err)
 		}
 		got := fake.last().(*authv1.GetApiPolicyRequest)
@@ -229,17 +229,17 @@ func TestPolicyReadsDecodeThePolicies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(subs.Policies) != 2 || subs.Policies[1].PolicyID != codecs.FormatID(otherID) {
+	if len(subs.Policies) != 2 || subs.Policies[1].PolicyID != publicid.Format(publicid.Policy, otherID) {
 		t.Fatalf("subaccount policies = %+v", subs)
 	}
 	p := subs.Policies[0]
-	if p.PolicyID != codecs.FormatID(policyID) || p.Name != "desk" || p.Revision != 3 || p.MaxOpenOrders != 50 || !p.TradingHalted ||
+	if p.PolicyID != publicid.Format(publicid.Policy, policyID) || p.Name != "desk" || p.Revision != 3 || p.MaxOpenOrders != 50 || !p.TradingHalted ||
 		p.SpotMarketScope != "ALLOWLIST" || len(p.Actions) != 1 || p.Actions[0] != "TRADE_SPOT" ||
 		len(p.SpotMarkets) != 1 || p.SpotMarkets[0].SymbolID != 1 ||
-		p.SourceTemplateID != codecs.FormatID(templateID) || p.SourceTemplateRevision != 2 {
+		p.SourceTemplateID != publicid.Format(publicid.Policy, templateID) || p.SourceTemplateRevision != 2 {
 		t.Fatalf("subaccount policy = %+v", p)
 	}
-	got, err := client.Policies.GetSubaccountPolicy(ctx, codecs.FormatID(policyID), nil, nil)
+	got, err := client.Policies.GetSubaccountPolicy(ctx, publicid.Format(publicid.Policy, policyID), nil, nil)
 	if err != nil || got.PolicyID != p.PolicyID || got.Name != "desk" {
 		t.Fatalf("get subaccount policy = %+v, %v", got, err)
 	}
@@ -247,12 +247,12 @@ func TestPolicyReadsDecodeThePolicies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(apis.Policies) != 1 || apis.Policies[0].PolicyID != codecs.FormatID(policyID) || apis.Policies[0].Name != "bot" ||
+	if len(apis.Policies) != 1 || apis.Policies[0].PolicyID != publicid.Format(publicid.Policy, policyID) || apis.Policies[0].Name != "bot" ||
 		apis.Policies[0].SpotMarketScope != "ALL" || apis.Policies[0].Actions[0] != "READ_PNL" {
 		t.Fatalf("API policies = %+v", apis)
 	}
-	api, err := client.Policies.GetAPIPolicy(ctx, codecs.FormatID(policyID), nil)
-	if err != nil || api.PolicyID != codecs.FormatID(policyID) || api.Name != "bot" {
+	api, err := client.Policies.GetAPIPolicy(ctx, publicid.Format(publicid.Policy, policyID), nil)
+	if err != nil || api.PolicyID != publicid.Format(publicid.Policy, policyID) || api.Name != "bot" {
 		t.Fatalf("get API policy = %+v, %v", api, err)
 	}
 }
@@ -298,7 +298,7 @@ func TestPolicyReadsRefuseAReplyThatBreaksTheContract(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			client := newPoliciesClient(t, fake, nil)
 			var contract *sdkerrors.ResponseContractError
-			if _, err := client.Policies.GetSubaccountPolicy(ctx, codecs.FormatID(policyID), nil, nil); !stderrors.As(err, &contract) {
+			if _, err := client.Policies.GetSubaccountPolicy(ctx, publicid.Format(publicid.Policy, policyID), nil, nil); !stderrors.As(err, &contract) {
 				t.Fatalf("GetSubaccountPolicy = %v, want a ResponseContractError", err)
 			}
 			if name == "half a lineage" {
@@ -307,7 +307,7 @@ func TestPolicyReadsRefuseAReplyThatBreaksTheContract(t *testing.T) {
 				}
 				return
 			}
-			if _, err := client.Policies.GetAPIPolicy(ctx, codecs.FormatID(policyID), nil); !stderrors.As(err, &contract) {
+			if _, err := client.Policies.GetAPIPolicy(ctx, publicid.Format(publicid.Policy, policyID), nil); !stderrors.As(err, &contract) {
 				t.Fatalf("GetAPIPolicy = %v, want a ResponseContractError", err)
 			}
 			if name == "no ID" {
@@ -331,12 +331,12 @@ func TestPolicyReadsReturnTheRefusal(t *testing.T) {
 	for name, call := range map[string]func() error{
 		"ListSubaccountPolicies": func() error { _, err := client.Policies.ListSubaccountPolicies(ctx, nil, nil); return err },
 		"GetSubaccountPolicy": func() error {
-			_, err := client.Policies.GetSubaccountPolicy(ctx, codecs.FormatID(policyID), nil, nil)
+			_, err := client.Policies.GetSubaccountPolicy(ctx, publicid.Format(publicid.Policy, policyID), nil, nil)
 			return err
 		},
 		"ListAPIPolicies": func() error { _, err := client.Policies.ListAPIPolicies(ctx, nil); return err },
 		"GetAPIPolicy": func() error {
-			_, err := client.Policies.GetAPIPolicy(ctx, codecs.FormatID(policyID), nil)
+			_, err := client.Policies.GetAPIPolicy(ctx, publicid.Format(publicid.Policy, policyID), nil)
 			return err
 		},
 	} {

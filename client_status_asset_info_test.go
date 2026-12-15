@@ -11,7 +11,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1/marketdatav1connect"
@@ -19,6 +18,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/system/v1/systemv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -124,7 +124,7 @@ func TestStatusEventsAreReadUnsignedAndResendTheFiltersWithEachToken(t *testing.
 		t.Fatalf("events = %+v", events)
 	}
 	want := models.StatusEvent{
-		ID: codecs.FormatID(42), Kind: "incident", State: "in_progress",
+		ID: publicid.Format(publicid.StatusEvent, 42), Kind: "incident", State: "in_progress",
 		Title: "SOL deposits delayed", Message: "SOL deposits are taking longer than usual to be credited.",
 		StartTime: &start, Services: []string{"deposits", "quickswap"}, Assets: []string{"SOL"},
 		Impact: models.StatusEventImpactDegraded, UpdatedAt: &noted,

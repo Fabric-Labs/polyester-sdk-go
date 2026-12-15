@@ -8,9 +8,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // Contract subaccounts.proto: SubaccountInvite carries subaccount_id,
@@ -31,8 +31,8 @@ func TestSubaccountReadsKeepEveryContractField(t *testing.T) {
 		RequireMemberMfa:               true,
 	}
 	wantInvite := models.SubAccountInvite{
-		InviteID: codecs.FormatID(4), SubaccountID: codecs.FormatID(2),
-		GranteeAccountID: codecs.FormatID(5), InviterAccountID: codecs.FormatID(7),
+		InviteID: publicid.Format(publicid.Invite, 4), SubaccountID: publicid.Format(publicid.Account, 2),
+		GranteeAccountID: publicid.Format(publicid.Account, 5), InviterAccountID: publicid.Format(publicid.Account, 7),
 		Role: "trader", Status: "SUBACCOUNT_INVITE_STATUS_ACCEPTED",
 		CreatedAt: &created, RespondedAt: &responded,
 		GranteeUsername: "bob", InviterUsername: "alice", SubaccountLabel: "desk",
@@ -46,7 +46,7 @@ func TestSubaccountReadsKeepEveryContractField(t *testing.T) {
 		AvatarUrl:           "https://example.com/a.png", MfaEnrolled: true,
 	}
 	wantMember := models.SubAccountMember{
-		GranteeAccountID: codecs.FormatID(3), Role: "admin", Username: "carol",
+		GranteeAccountID: publicid.Format(publicid.Account, 3), Role: "admin", Username: "carol",
 		SmartAccountAddress: "0x3333333333333333333333333333333333333333",
 		AvatarURL:           "https://example.com/a.png", MFAEnrolled: true,
 	}
@@ -71,7 +71,7 @@ func TestSubaccountReadsKeepEveryContractField(t *testing.T) {
 		t.Errorf("Get member = %+v, want %+v", got.Members[0], wantMember)
 	}
 	s := got.Subaccount
-	if s.SubaccountPolicyID != codecs.FormatID(8) || !s.RequireMemberMFA || s.SmartAccountSaltNonce == nil ||
+	if s.SubaccountPolicyID != publicid.Format(publicid.Policy, 8) || !s.RequireMemberMFA || s.SmartAccountSaltNonce == nil ||
 		*s.SmartAccountSaltNonce != 3 || s.Icon != "🚀" || s.Color != "teal" || s.OwnerUsername != "alice" ||
 		s.OwnerAvatarURL != "https://example.com/o.png" ||
 		s.OwnerRootSmartAccountAddress != "0x5555555555555555555555555555555555555555" || !s.StrategyBot {
@@ -91,7 +91,7 @@ func TestSubaccountReadsKeepEveryContractField(t *testing.T) {
 		t.Errorf("ListMembers = %+v, want %+v", members.Members[0], wantMember)
 	}
 	list := mustReply(SubaccountsListFromProto(&authv1.ListSubaccountsResponse{Subaccounts: []*authv1.Subaccount{sub}}))
-	if l := list.Subaccounts[0]; l.SubaccountPolicyID != codecs.FormatID(8) || !l.RequireMemberMFA {
+	if l := list.Subaccounts[0]; l.SubaccountPolicyID != publicid.Format(publicid.Policy, 8) || !l.RequireMemberMFA {
 		t.Errorf("List subaccount = %+v", l)
 	}
 }

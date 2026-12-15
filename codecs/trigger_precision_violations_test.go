@@ -37,7 +37,7 @@ func TestTriggerAndOcoPrecisionRefusalsNameTheirField(t *testing.T) {
 		return err
 	}
 	modify := func(opts ModifyTriggerOptions) error {
-		_, err := ModifyTriggerToProto("2", 1, "BTC-USDT", nil, opts)
+		_, err := ModifyTriggerToProto("trg_2", 1, "BTC-USDT", nil, opts)
 		return err
 	}
 	trailing := func(opts CreateTriggerOptions) CreateTriggerOptions {

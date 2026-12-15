@@ -22,6 +22,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -29,7 +30,7 @@ import (
 const privateWSSubprotocol = "polyester.v1.proto"
 
 // privateOrdersChannelPrefix names the channel the subscribe token is minted
-// for, followed by the account's REST ID ("acc_" and its base58 public ID).
+// for, followed by the account's public ID ("acc_" and base58).
 const privateOrdersChannelPrefix = "private:spot:orders:"
 
 // closeHeartbeatTimeout is the close code sent when the server went silent,
@@ -228,7 +229,7 @@ func newPrivateOrderStream(cfg privateStreamConfig) *privateOrderStream {
 }
 
 func (p *privateOrderStream) subscribe(ctx context.Context, account uint64) *Subscription[OrderStreamEvent] {
-	channel := privateOrdersChannelPrefix + codecs.RESTAccountID(codecs.FormatID(account))
+	channel := privateOrdersChannelPrefix + publicid.Format(publicid.Account, account)
 	sub := newSubscription[OrderStreamEvent](p.cfg.maxQueue, nil)
 	c := &orderConsumer{sub: sub}
 
@@ -924,7 +925,7 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 			if s.orders != nil {
 				delete(s.orders, id)
 			}
-			removed = append(removed, codecs.FormatUint64ID(id))
+			removed = append(removed, codecs.FormatFieldID(unit, "removed_order_ids", id))
 		}
 		p.deliver(s, OrderUnit{
 			Orders:          orders,
@@ -993,11 +994,7 @@ func decodeUnavailable(u *privatewsv1.Unavailable) (string, []string) {
 	if u.GetReason() != privatewsv1.UnavailableReason_ORDER_UNAVAILABLE {
 		return reason, nil
 	}
-	var orderIDs []string
-	for _, id := range u.GetOrderIds() {
-		orderIDs = append(orderIDs, codecs.FormatUint64ID(id))
-	}
-	return reason, orderIDs
+	return reason, codecs.PublicIDs(u, "order_ids")
 }
 
 func unavailableReason(reason privatewsv1.UnavailableReason) string {

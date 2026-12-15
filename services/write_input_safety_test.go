@@ -7,9 +7,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -193,7 +193,7 @@ func TestOrderWritesValidateScaleAgainstTheResolvedMarket(t *testing.T) {
 					return err
 				},
 				"modify": func(o *OrdersService) error {
-					_, err := o.ModifyWith(context.Background(), nil, ModifyParams{Symbol: symbol, Key: models.OrderKeyByID(codecs.FormatID(9)), NewQty: oneBTC(scale)})
+					_, err := o.ModifyWith(context.Background(), nil, ModifyParams{Symbol: symbol, Key: models.OrderKeyByID(publicid.Format(publicid.Order, 9)), NewQty: oneBTC(scale)})
 					return err
 				},
 			}

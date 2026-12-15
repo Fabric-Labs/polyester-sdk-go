@@ -42,7 +42,7 @@ func subAccount(msg *authv1.Subaccount) models.SubAccount {
 		saltNonce = &value
 	}
 	return models.SubAccount{
-		SubaccountID: codecs.FormatUint64ID(msg.GetId()),
+		SubaccountID: codecs.PublicID(msg, "id"),
 		// Unspecified (as on a removal) reads as "", never as a default role.
 		Role:                subaccountRoleName(msg.GetRole()),
 		Removed:             msg.GetRemoved(),
@@ -58,7 +58,7 @@ func subAccount(msg *authv1.Subaccount) models.SubAccount {
 
 		OwnerRootSmartAccountAddress: msg.GetOwnerRootSmartAccountAddress(),
 		// Zero means no policy is attached.
-		SubaccountPolicyID:    optionalID(msg.GetSubaccountPolicyId()),
+		SubaccountPolicyID:    codecs.PublicID(msg, "subaccount_policy_id"),
 		RequireMemberMFA:      msg.GetRequireMemberMfa(),
 		SmartAccountSaltNonce: saltNonce,
 		StrategyBot:           msg.GetStrategyBot(),
@@ -155,7 +155,7 @@ func subAccountMembers(members []*authv1.SubaccountMemberView) []models.SubAccou
 	out := make([]models.SubAccountMember, 0, len(members))
 	for _, m := range members {
 		out = append(out, models.SubAccountMember{
-			GranteeAccountID: codecs.FormatUint64ID(m.GetAccountId()), Role: subaccountRoleName(m.GetRole()),
+			GranteeAccountID: codecs.PublicID(m, "account_id"), Role: subaccountRoleName(m.GetRole()),
 			Username: m.GetUsername(), SmartAccountAddress: m.GetSmartAccountAddress(),
 			AvatarURL: m.GetAvatarUrl(), MFAEnrolled: m.GetMfaEnrolled(),
 		})
@@ -187,10 +187,10 @@ func inviteFromProto(inv *authv1.SubaccountInvite) models.SubAccountInvite {
 		return models.SubAccountInvite{}
 	}
 	return models.SubAccountInvite{
-		InviteID:         codecs.FormatUint64ID(inv.GetId()),
-		SubaccountID:     codecs.FormatUint64ID(inv.GetSubaccountId()),
-		GranteeAccountID: codecs.FormatUint64ID(inv.GetGranteeAccountId()),
-		InviterAccountID: optionalID(inv.GetInviterAccountId()),
+		InviteID:         codecs.PublicID(inv, "id"),
+		SubaccountID:     codecs.PublicID(inv, "subaccount_id"),
+		GranteeAccountID: codecs.PublicID(inv, "grantee_account_id"),
+		InviterAccountID: codecs.PublicID(inv, "inviter_account_id"),
 		Role:             subaccountRoleName(inv.GetRole()), Status: inv.GetStatus().String(),
 		CreatedAt:       optionalTime(inv.GetCreatedAt()),
 		RespondedAt:     optionalTime(inv.GetRespondedAt()),
@@ -253,7 +253,7 @@ func activityEvents(events []*authv1.ActivityEvent) []models.SubAccountActivityE
 			Details:   activityDetails(e.GetDetails()),
 		}
 		if e.GetSubaccountId() != 0 {
-			event.SubaccountID = codecs.FormatID(e.GetSubaccountId())
+			event.SubaccountID = codecs.PublicID(e, "subaccount_id")
 		}
 		out = append(out, event)
 	}
@@ -274,7 +274,7 @@ func activityActor(a *authv1.ActivityActor) *models.SubAccountActivityActor {
 		SystemReason: enumLabel(a.GetSystemReason(), "ACTIVITY_SYSTEM_"),
 	}
 	if a.GetAccountId() != 0 {
-		actor.AccountID = codecs.FormatID(a.GetAccountId())
+		actor.AccountID = codecs.PublicID(a, "account_id")
 	}
 	return actor
 }
