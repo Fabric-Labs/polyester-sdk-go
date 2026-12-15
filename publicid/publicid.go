@@ -155,7 +155,7 @@ func Wide(kind Kind) bool {
 	return kind == Transfer || kind == DustConversion
 }
 
-// Format writes id as a public ID of kind: Format(Order, 42) is "ord_jA".
+// Format writes id as a public ID of kind: Format(Order, 42) is "ord_j".
 // Zero is written "<prefix>_1", as the contract writes it; an SDK result
 // leaves an unset ID empty instead.
 func Format(kind Kind, id uint64) string {

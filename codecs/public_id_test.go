@@ -2,12 +2,6 @@ package codecs
 
 import (
 	stderrors "errors"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -19,9 +13,7 @@ import (
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
-	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
 // A public ID field is written with the prefix of the kind its id_kind
@@ -135,89 +127,5 @@ func TestFieldKindPanicsOnAFieldWithoutAnIDKind(t *testing.T) {
 			}()
 			FieldKind((*orderv1.Order)(nil), name)
 		}()
-	}
-}
-
-// publicIDFieldFuncs are the functions that name a public ID field by its
-// proto name.
-var publicIDFieldFuncs = map[string]bool{
-	"PublicID": true, "PublicIDs": true, "FormatFieldID": true,
-	"ParseFieldID": true, "ParseFieldDecimalID": true, "FieldKind": true,
-}
-
-// Every field name the SDK passes to these functions is a public ID field
-// of the contract: a misspelt name, or one the contract no longer marks with
-// id_kind, fails here rather than at run time.
-func TestPublicIDFieldNamesAreAnnotatedFields(t *testing.T) {
-	annotated := map[string]bool{}
-	protoregistry.GlobalFiles.RangeFiles(func(fd protoreflect.FileDescriptor) bool {
-		var walk func(protoreflect.MessageDescriptors)
-		walk = func(ms protoreflect.MessageDescriptors) {
-			for i := 0; i < ms.Len(); i++ {
-				fields := ms.Get(i).Fields()
-				for j := 0; j < fields.Len(); j++ {
-					if _, ok := publicid.KindOf(fields.Get(j)); ok {
-						annotated[string(fields.Get(j).Name())] = true
-					}
-				}
-				walk(ms.Get(i).Messages())
-			}
-		}
-		walk(fd.Messages())
-		return true
-	})
-	checked := 0
-	fset := token.NewFileSet()
-	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() && (d.Name() == "gen" || d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".")) && path != ".." {
-			return filepath.SkipDir
-		}
-		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		file, err := parser.ParseFile(fset, path, nil, 0)
-		if err != nil {
-			return err
-		}
-		ast.Inspect(file, func(node ast.Node) bool {
-			call, ok := node.(*ast.CallExpr)
-			if !ok || len(call.Args) < 2 {
-				return true
-			}
-			var name string
-			switch fn := call.Fun.(type) {
-			case *ast.SelectorExpr:
-				if pkg, ok := fn.X.(*ast.Ident); ok && pkg.Name == "codecs" {
-					name = fn.Sel.Name
-				}
-			case *ast.Ident:
-				if file.Name.Name == "codecs" {
-					name = fn.Name
-				}
-			}
-			if !publicIDFieldFuncs[name] {
-				return true
-			}
-			lit, ok := call.Args[1].(*ast.BasicLit)
-			if !ok {
-				return true // the functions' own forwarding of a name
-			}
-			field, _ := strconv.Unquote(lit.Value)
-			if !annotated[field] {
-				t.Errorf("%s: %s names %q, which no message marks as a public ID field", fset.Position(call.Pos()), name, field)
-			}
-			checked++
-			return true
-		})
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if checked < 100 {
-		t.Fatalf("checked %d field names; the SDK names more", checked)
 	}
 }

@@ -1,11 +1,13 @@
 package decode
 
 import (
+	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	analyticsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/analytics/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/wire"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // APIDataFromProto wraps any proto response as ApiData.
@@ -43,6 +45,18 @@ func requireStringID(operation, field, id string) error {
 		return &sdkerrors.ResponseContractError{Operation: operation, Msg: "missing " + field}
 	}
 	return nil
+}
+
+// requirePublicID returns the public ID msg carries in its required field
+// name, as codecs.PublicID writes it, and refuses a reply where it is unset
+// (0, or empty or "0" for an ID the wire carries as decimal text), as
+// requireID refuses 0.
+func requirePublicID(operation, field string, msg proto.Message, name protoreflect.Name) (string, error) {
+	id := codecs.PublicID(msg, name)
+	if id == "" {
+		return "", &sdkerrors.ResponseContractError{Operation: operation, Msg: "missing " + field}
+	}
+	return id, nil
 }
 
 // ZippedAssetSupplyGroupFromProto wraps a GetZippedAssetSupplyGroup reply as

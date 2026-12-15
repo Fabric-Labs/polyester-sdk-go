@@ -25,7 +25,8 @@ func internalTransferStatusLabel(status transferv1.InternalTransferStatus) strin
 }
 
 func InternalTransferFromProto(msg *transferv1.CreateInternalTransferResponse) (models.InternalTransferResult, error) {
-	if msg.GetRequestId() == "" || msg.GetTransferId() == "" {
+	transferID := codecs.PublicID(msg, "transfer_id")
+	if msg.GetRequestId() == "" || transferID == "" {
 		return models.InternalTransferResult{}, &sdkerrors.ResponseContractError{Operation: "CreateInternalTransfer", Msg: "missing request_id or transfer_id"}
 	}
 	aid := msg.GetAssetId()
@@ -36,7 +37,7 @@ func InternalTransferFromProto(msg *transferv1.CreateInternalTransferResponse) (
 	}
 	return models.InternalTransferResult{
 		RequestID:  msg.GetRequestId(),
-		TransferID: codecs.PublicID(msg, "transfer_id"),
+		TransferID: transferID,
 		AssetID:    aid,
 		AssetCode:  msg.GetAssetCode(),
 		Quantity: codecs.DecodeAssetAmountBig(

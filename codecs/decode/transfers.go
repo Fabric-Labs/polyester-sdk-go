@@ -53,7 +53,7 @@ func TransferSideFromProto(msg *ledgerrdv1.TransferSide) *models.TransferSide {
 func TransfersListFromProto(msg *ledgerrdv1.ListTransfersResponse) (models.TransfersList, error) {
 	out := make([]models.LedgerTransfer, 0, len(msg.GetTransfers()))
 	for _, t := range msg.GetTransfers() {
-		if err := requireStringID("ListTransfers", "transfer_id", t.GetTransferId()); err != nil {
+		if _, err := requirePublicID("ListTransfers", "transfer_id", t, "transfer_id"); err != nil {
 			return models.TransfersList{}, err
 		}
 		out = append(out, TransferRowFromProto(t))

@@ -3316,8 +3316,8 @@ from the server in batches; each subscription emits every event of a batch, in
 order, as its own message. A repeated identity replaces the earlier copy:
 `(MatchID, OrderID)` for a fill, `(TransferID, AccountCode, IsDebit)` for a
 transfer leg, and `(TriggerID, EventType, ChildSeq, TsNs)` for a trigger event.
-`LedgerTransfer.TransferID` is the unsigned 128-bit decimal ID both legs of a
-transfer share. An order's settlement legs (`models.OrderTransfer`, from
+`LedgerTransfer.TransferID` is the `xfr_` public ID both legs of a transfer
+share. An order's settlement legs (`models.OrderTransfer`, from
 `Orders.Get` or `Trades.List` with `IncludeTransfers`) join to ledger transfers
 on `OrderTransfer.TxID` = `LedgerTransfer.TransferID`, a leg identified by
 `(TransferID, AccountCode, IsDebit)`. `LedgerTransfer.BalanceAfter` is the account bucket's balance
@@ -4185,7 +4185,7 @@ route and `LastActivityAt`, but no fee, progress or other times.
 request fee, milestone transaction and its chain, source, reason, confirmation
 and validation counts, time, and `Activities`, the facts that advanced it,
 such as each validation vote or the ledger transfer that settled it
-(`LedgerTransferID`, a decimal transfer ID as `Transfers.List` returns it). The
+(`LedgerTransferID`, an `xfr_` transfer ID as `Transfers.List` returns it). The
 `refunded` step of a withdrawal Zipper rejected names the smart account it
 returned the amount to, net of the kept fee, in `RefundAddress`. Flow lists
 carry summaries only.
