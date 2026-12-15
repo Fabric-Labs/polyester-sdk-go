@@ -9,12 +9,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -82,7 +82,7 @@ func TestGetModifyResultPhases(t *testing.T) {
 	svc, handler := newModifyResultService(t, func() (*orderv1.GetModifyOrderResultResponse, error) {
 		return &orderv1.GetModifyOrderResultResponse{Phase: orderv1.ModifyOrderResultPhase_MODIFY_ORDER_RESULT_PHASE_IN_FLIGHT}, nil
 	})
-	sub := codecs.FormatID(42)
+	sub := publicid.Format(publicid.Account, 42)
 	got, err := svc.GetModifyResult(ctx, nil, "mm-quote-7:refresh/42", &sub)
 	if err != nil || got.RequestID != "mm-quote-7:refresh/42" || got.Phase != "in_flight" || got.Result != nil {
 		t.Fatalf("in flight = %+v, err = %v", got, err)
@@ -100,7 +100,7 @@ func TestGetModifyResultPhases(t *testing.T) {
 	if err != nil || got.Phase != "answered" || got.Result == nil {
 		t.Fatalf("applied = %+v, err = %v", got, err)
 	}
-	if r := got.Result; r.ActionTaken != "replaced" || r.OldOrderID != codecs.FormatUint64ID(10) || r.FinalOrderID != codecs.FormatUint64ID(11) || r.TakeProfitTriggerID != codecs.FormatUint64ID(77) || r.Code != "" || r.TsNs != 1_700_000_000_000_000_001 {
+	if r := got.Result; r.ActionTaken != "replaced" || r.OldOrderID != publicid.Format(publicid.Order, 10) || r.FinalOrderID != publicid.Format(publicid.Order, 11) || r.TakeProfitTriggerID != publicid.Format(publicid.Trigger, 77) || r.Code != "" || r.TsNs != 1_700_000_000_000_000_001 {
 		t.Fatalf("applied result = %+v", *r)
 	}
 

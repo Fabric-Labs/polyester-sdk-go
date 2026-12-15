@@ -69,7 +69,7 @@ func TestWaitForOrderTradesCompleteKeysLegsByTxIDAccountAndSide(t *testing.T) {
 	cfg := transport.DefaultConfig()
 	cfg.APIURL = srv.URL
 	service := NewOrdersService(transport.NewFactory(cfg, creds, nil), nil, nil, nil, nil, nil, nil)
-	result, err := service.WaitForOrderTradesComplete(context.Background(), nil, models.OrderKeyByID("A"), nil, 3*time.Second)
+	result, err := service.WaitForOrderTradesComplete(context.Background(), nil, models.OrderKeyByID("ord_A"), nil, 3*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

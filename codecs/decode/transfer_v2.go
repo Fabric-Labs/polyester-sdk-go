@@ -171,7 +171,8 @@ func internalTransferBatch(op string, msg internalTransferBatchReply, legs int) 
 		if leg.GetStatus() != legStatus {
 			return fail("%s batch has leg %d with status %d", status, i, int32(leg.GetStatus()))
 		}
-		if legStatus != transferv1.InternalTransferBatchLegStatus_LEG_NOT_MOVED && leg.GetTransferId() == "" {
+		transferID := codecs.PublicID(leg, "transfer_id")
+		if legStatus != transferv1.InternalTransferBatchLegStatus_LEG_NOT_MOVED && transferID == "" {
 			return fail("%s leg %d missing transfer_id", enumLabel(legStatus, "LEG_"), i)
 		}
 		if legStatus == transferv1.InternalTransferBatchLegStatus_LEG_CREDITED && leg.GetFlowId() == "" {
@@ -181,7 +182,7 @@ func internalTransferBatch(op string, msg internalTransferBatchReply, legs int) 
 		out.Legs = append(out.Legs, models.InternalTransferBatchLegResult{
 			LegIndex:     leg.GetLegIndex(),
 			Status:       enumLabel(leg.GetStatus(), "LEG_"),
-			TransferID:   leg.GetTransferId(),
+			TransferID:   transferID,
 			FlowID:       leg.GetFlowId(),
 			CreditedTsNs: leg.GetCreditedAtTsNs(),
 			AssetID:      assetID,
@@ -202,8 +203,8 @@ func resolvedDestination(msg *transferv1.ResolvedDestination) *models.ResolvedDe
 		return nil
 	}
 	return &models.ResolvedDestination{
-		RootAccountPublicID: msg.GetRootAccountPublicId(),
-		SubaccountPublicID:  msg.GetSubaccountPublicId(),
+		RootAccountPublicID: codecs.PublicID(msg, "root_account_public_id"),
+		SubaccountPublicID:  codecs.PublicID(msg, "subaccount_public_id"),
 		SmartAccountAddress: msg.GetSmartAccountAddress(),
 	}
 }
@@ -291,7 +292,8 @@ func dustConversion(op string, msg *transferv1.DustConversion) (models.DustConve
 	if msg == nil {
 		return models.DustConversion{}, &sdkerrors.ResponseContractError{Operation: op, Msg: "missing conversion"}
 	}
-	if err := requireStringID(op, "conversion_id", msg.GetConversionId()); err != nil {
+	conversionID, err := requirePublicID(op, "conversion_id", msg, "conversion_id")
+	if err != nil {
 		return models.DustConversion{}, err
 	}
 	target := msg.GetTargetAssetId()
@@ -301,7 +303,7 @@ func dustConversion(op string, msg *transferv1.DustConversion) (models.DustConve
 		sources = append(sources, models.DustSource{AssetID: assetID, Amount: ledgerAmount(src.GetAmountE18(), &assetID)})
 	}
 	return models.DustConversion{
-		ConversionID:  msg.GetConversionId(),
+		ConversionID:  conversionID,
 		QuoteID:       msg.GetQuoteId(),
 		State:         enumLabel(msg.GetState(), "DUST_CONVERSION_STATE_"),
 		RefusalCode:   transferErrorCodeLabel(msg.GetRefusalCode()),

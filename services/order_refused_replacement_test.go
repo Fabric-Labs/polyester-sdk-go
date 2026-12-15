@@ -10,11 +10,11 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	orders "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -98,7 +98,7 @@ func TestGetOrderDecodesARefusedBatchReplacementWithoutTerms(t *testing.T) {
 	for _, wire := range []string{"binary", "json"} {
 		t.Run(wire, func(t *testing.T) {
 			svc := newRefusedReplacementOrders(t, wire)
-			orderID := codecs.FormatID(2001504781434687193)
+			orderID := publicid.Format(publicid.Order, 2001504781434687193)
 			got, err := svc.Get(context.Background(), nil, models.OrderKeyByID(orderID), nil, false, false)
 			if err != nil {
 				t.Fatal(err)
@@ -108,7 +108,7 @@ func TestGetOrderDecodesARefusedBatchReplacementWithoutTerms(t *testing.T) {
 				t.Fatal("order missing")
 			}
 			if o.OrderID != orderID || o.Status != "rejected" || o.RejectReason != "modify_apply_expired" ||
-				o.Version != 1 || o.BatchRequestID != codecs.FormatID(2001504781434687001) || o.CreatedTsNs != "1763600000123456789" || o.TerminalTsNs != "" {
+				o.Version != 1 || o.BatchRequestID != publicid.Format(publicid.BatchRequest, 2001504781434687001) || o.CreatedTsNs != "1763600000123456789" || o.TerminalTsNs != "" {
 				t.Fatalf("order = %+v", *o)
 			}
 			if o.Lineage == nil || o.Lineage.ID != orderID || o.Lineage.Generation != 1 {
@@ -158,7 +158,7 @@ func TestGetOrderByClientOrderIDDecodesARefusedBatchReplacement(t *testing.T) {
 			}
 			o := got.Order
 			if o == nil || o.Status != "rejected" || o.ClientOrderID != "succ-1" || o.SymbolID != 0 ||
-				o.BatchRequestID != codecs.FormatID(2001504781434687001) || o.Version != 1 {
+				o.BatchRequestID != publicid.Format(publicid.BatchRequest, 2001504781434687001) || o.Version != 1 {
 				t.Fatalf("order = %+v", o)
 			}
 		})

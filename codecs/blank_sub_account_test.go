@@ -13,8 +13,8 @@ func TestBatchesAndTriggerModifyRefuseABlankSubAccount(t *testing.T) {
 	symbol, symbolID := "BTC-USDT", uint32(1)
 	price, qty := models.PriceFromDecimal("100"), models.QtyFromDecimal("1")
 	create := []models.CreateOrderRequest{{Symbol: &symbol, SymbolID: &symbolID, Side: "buy", OrderType: "limit", Qty: qty, Price: &price}}
-	cancel := []models.BatchCancelItem{{Key: models.OrderKeyByID(FormatID(100)), SymbolID: &symbolID}}
-	replace := []models.BatchReplaceItem{{Key: models.OrderKeyByID(FormatID(100)), NewPrice: &price}}
+	cancel := []models.BatchCancelItem{{Key: models.OrderKeyByID(ordID(100)), SymbolID: &symbolID}}
+	replace := []models.BatchReplaceItem{{Key: models.OrderKeyByID(ordID(100)), NewPrice: &price}}
 	trailing := int64(5)
 	calls := map[string]func(sub *string) error{
 		"BatchCreateOrdersToProto": func(sub *string) error {
@@ -30,7 +30,7 @@ func TestBatchesAndTriggerModifyRefuseABlankSubAccount(t *testing.T) {
 			return err
 		},
 		"ModifyTriggerToProto": func(sub *string) error {
-			_, err := ModifyTriggerToProto(FormatID(2), 0, "", sub, ModifyTriggerOptions{TrailingDistanceTicks: &trailing})
+			_, err := ModifyTriggerToProto(trgID(2), 0, "", sub, ModifyTriggerOptions{TrailingDistanceTicks: &trailing})
 			return err
 		},
 	}

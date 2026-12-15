@@ -54,11 +54,11 @@ func clientOrderIDCalls(client *Client, id string) map[string]func() error {
 			return err
 		},
 		"Modify": func() error {
-			_, err := client.Orders.Modify(ctx, nil, "BTC-USDT", models.OrderKeyByID("9"), nil, nil, &price, nil, nil, &id)
+			_, err := client.Orders.Modify(ctx, nil, "BTC-USDT", models.OrderKeyByID("ord_9"), nil, nil, &price, nil, nil, &id)
 			return err
 		},
 		"BatchReplace": func() error {
-			_, err := client.Orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: models.OrderKeyByID("9"), NewPrice: &price, NewClientOrderID: &id}}, "BTC-USDT", nil, nil)
+			_, err := client.Orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: models.OrderKeyByID("ord_9"), NewPrice: &price, NewClientOrderID: &id}}, "BTC-USDT", nil, nil)
 			return err
 		},
 	}

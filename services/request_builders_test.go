@@ -18,6 +18,7 @@ import (
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -110,9 +111,9 @@ func TestInternalTransferDestination(t *testing.T) {
 				service := NewInternalTransfersService(factory, nil, nil)
 				var account, subaccount *string
 				if destination == "account" {
-					account = ptr(codecs.FormatID(42))
+					account = ptr(publicid.Format(publicid.Account, 42))
 				} else {
-					subaccount = ptr(codecs.FormatID(42))
+					subaccount = ptr(publicid.Format(publicid.Account, 42))
 				}
 				_, err := service.Create(context.Background(), 7, requestBuilderAmount(), "local", nil, nil, account, subaccount, address, nil)
 				if err != nil {
@@ -137,9 +138,9 @@ func TestInternalTransferDestination(t *testing.T) {
 		reject                bool
 	}{
 		{"address only", nil, nil, ptr("0xlocal"), false},
-		{"account and address", ptr(codecs.FormatID(42)), nil, ptr("0xlocal"), true},
-		{"subaccount and address", nil, ptr(codecs.FormatID(42)), ptr("0xlocal"), true},
-		{"account and subaccount", ptr(codecs.FormatID(42)), ptr(codecs.FormatID(43)), nil, true},
+		{"account and address", ptr(publicid.Format(publicid.Account, 42)), nil, ptr("0xlocal"), true},
+		{"subaccount and address", nil, ptr(publicid.Format(publicid.Account, 42)), ptr("0xlocal"), true},
+		{"account and subaccount", ptr(publicid.Format(publicid.Account, 42)), ptr(publicid.Format(publicid.Account, 43)), nil, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			factory, requests := requestCaptureFactory(t)
@@ -174,10 +175,10 @@ func TestAPIKeyWithdrawSelectors(t *testing.T) {
 			{"omitted", nil, nil, false},
 			{"account", "42", nil, true}, {"main", "main", nil, true}, {"active", "active", nil, true},
 			{"dict", map[string]string{"subaccountId": "42"}, nil, true},
-			{"subaccount", nil, ptr(codecs.FormatID(42)), true}, {"empty subaccount", nil, ptr(""), true},
-			{"conflicting", "42", ptr(codecs.FormatID(43)), true},
+			{"subaccount", nil, ptr(publicid.Format(publicid.Account, 42)), true}, {"empty subaccount", nil, ptr(""), true},
+			{"conflicting", "42", ptr(publicid.Format(publicid.Account, 43)), true},
 		} {
-			for _, defaultSub := range []*string{nil, ptr(codecs.FormatID(42))} {
+			for _, defaultSub := range []*string{nil, ptr(publicid.Format(publicid.Account, 42))} {
 				t.Run(test.name+func() string {
 					if external {
 						return "/external"
@@ -225,13 +226,13 @@ func TestAPIKeyWithdrawSelectors(t *testing.T) {
 }
 
 func TestWalletWithdrawStillRoutesScope(t *testing.T) {
-	defaultSub, explicit := codecs.FormatID(42), codecs.FormatID(43)
+	defaultSub, explicit := publicid.Format(publicid.Account, 42), publicid.Format(publicid.Account, 43)
 	for _, test := range []struct {
 		account AccountScope
 		sub     *string
 		want    uint64
 	}{
-		{nil, nil, 42}, {nil, &explicit, 43}, {map[string]string{"subaccountId": codecs.FormatID(44)}, nil, 44},
+		{nil, nil, 42}, {nil, &explicit, 43}, {map[string]string{"subaccountId": publicid.Format(publicid.Account, 44)}, nil, 44},
 	} {
 		factory, requests := requestCaptureFactory(t)
 		deadline := uint64(1_800_000_000)
@@ -311,7 +312,7 @@ func TestTriggerRepresentations(t *testing.T) {
 				service := NewTriggersService(factory, cats, nil, nil, nil, nil, nil)
 				var err error
 				if modify {
-					_, err = service.Modify(context.Background(), nil, codecs.FormatID(5), nil, nil, nil, codecs.ModifyTriggerOptions{TrailingDistanceTicks: test.distanceTicks, TrailingDistanceBps: test.distanceBps, MaxSlippageTicks: test.capTicks, MaxSlippageBps: test.capBps})
+					_, err = service.Modify(context.Background(), nil, publicid.Format(publicid.Trigger, 5), nil, nil, nil, codecs.ModifyTriggerOptions{TrailingDistanceTicks: test.distanceTicks, TrailingDistanceBps: test.distanceBps, MaxSlippageTicks: test.capTicks, MaxSlippageBps: test.capBps})
 				} else {
 					opts := codecs.CreateTriggerOptions{TrailingDistanceTicks: test.distanceTicks, TrailingDistanceBps: test.distanceBps, MaxSlippageTicks: test.capTicks, MaxSlippageBps: test.capBps}
 					if opts.TrailingDistanceTicks == nil && opts.TrailingDistanceBps == nil {

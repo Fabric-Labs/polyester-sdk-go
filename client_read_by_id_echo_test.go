@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	lifecyclev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
@@ -20,6 +19,7 @@ import (
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -78,7 +78,7 @@ func TestReadByIDRefusesAReplyForAnotherObject(t *testing.T) {
 	statementExport := func(exportID uint64) *ledgerrdv1.StatementExport {
 		return &ledgerrdv1.StatementExport{ExportId: exportID, Status: ledgerrdv1.StatementExportStatus_STATEMENT_EXPORT_STATUS_QUEUED}
 	}
-	subaccountID := codecs.FormatID(9)
+	subaccountID := publicid.Format(publicid.Account, 9)
 	const keyID = "ak_0123456789abcdef0123456789abcdef"
 	cases := []struct {
 		name         string
@@ -89,12 +89,12 @@ func TestReadByIDRefusesAReplyForAnotherObject(t *testing.T) {
 			&orderv1.GetBatchReplaceStatusResponse{BatchRequestId: 8, AdmissionStatus: orderv1.BatchReplaceAdmissionStatus_BATCH_REPLACE_ADMISSION_STATUS_ADMITTED},
 			&orderv1.GetBatchReplaceStatusResponse{BatchRequestId: 7, AdmissionStatus: orderv1.BatchReplaceAdmissionStatus_BATCH_REPLACE_ADMISSION_STATUS_ADMITTED},
 			func(c *Client) error {
-				_, err := c.Orders.GetBatchReplaceStatus(ctx, nil, codecs.FormatID(7), nil)
+				_, err := c.Orders.GetBatchReplaceStatus(ctx, nil, publicid.Format(publicid.BatchRequest, 7), nil)
 				return err
 			}},
 		{"GetOrder by order ID", orderReply(43, "cid-1"), orderReply(42, "cid-1"),
 			func(c *Client) error {
-				_, err := c.Orders.Get(ctx, nil, models.OrderKeyByID(codecs.FormatID(42)), nil, false, false)
+				_, err := c.Orders.Get(ctx, nil, models.OrderKeyByID(publicid.Format(publicid.Order, 42)), nil, false, false)
 				return err
 			}},
 		{"GetOrder by client order ID", orderReply(42, "cid-2"), orderReply(42, "cid-1"),
@@ -106,14 +106,14 @@ func TestReadByIDRefusesAReplyForAnotherObject(t *testing.T) {
 			&triggersv1.GetTriggerResponse{Trigger: &triggersv1.Trigger{TriggerId: 6}},
 			&triggersv1.GetTriggerResponse{Trigger: &triggersv1.Trigger{TriggerId: 5}},
 			func(c *Client) error {
-				_, err := c.Triggers.Get(ctx, nil, codecs.FormatID(5), nil)
+				_, err := c.Triggers.Get(ctx, nil, publicid.Format(publicid.Trigger, 5), nil)
 				return err
 			}},
 		{"GetDustConversion",
 			&transferv1.GetDustConversionResponse{Conversion: &transferv1.DustConversion{ConversionId: "124"}},
 			&transferv1.GetDustConversionResponse{Conversion: &transferv1.DustConversion{ConversionId: "123"}},
 			func(c *Client) error {
-				_, err := c.DustConversions.Get(ctx, "123", nil, nil)
+				_, err := c.DustConversions.Get(ctx, "cnv_38", nil, nil)
 				return err
 			}},
 		{"GetFlowById",
@@ -163,7 +163,7 @@ func TestReadByIDRefusesAReplyForAnotherObject(t *testing.T) {
 			&ledgerrdv1.GetStatementExportResponse{Export: statementExport(78)},
 			&ledgerrdv1.GetStatementExportResponse{Export: statementExport(77)},
 			func(c *Client) error {
-				_, err := c.Statements.GetExport(ctx, codecs.FormatID(77))
+				_, err := c.Statements.GetExport(ctx, publicid.Format(publicid.StatementExport, 77))
 				return err
 			}},
 		// CancelExport already refused another export; kept here so every
@@ -172,7 +172,7 @@ func TestReadByIDRefusesAReplyForAnotherObject(t *testing.T) {
 			&ledgerrdv1.CancelStatementExportResponse{Export: statementExport(78)},
 			&ledgerrdv1.CancelStatementExportResponse{Export: statementExport(77)},
 			func(c *Client) error {
-				_, err := c.Statements.CancelExport(ctx, codecs.FormatID(77))
+				_, err := c.Statements.CancelExport(ctx, publicid.Format(publicid.StatementExport, 77))
 				return err
 			}},
 	}

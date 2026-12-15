@@ -81,7 +81,7 @@ func PriceAlertFromProto(msg *alertsv1.PriceAlert, cats *catalogs.Manager) model
 		channels = append(channels, alertChannelLabel(channel))
 	}
 	out := models.PriceAlert{
-		AlertID:        codecs.FormatUint64ID(msg.GetAlertId()),
+		AlertID:        codecs.PublicID(msg, "alert_id"),
 		SymbolID:       msg.GetSymbolId(),
 		Symbol:         symbol,
 		Direction:      alertDirectionLabel(msg.GetDirection()),

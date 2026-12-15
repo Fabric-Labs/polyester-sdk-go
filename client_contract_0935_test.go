@@ -11,7 +11,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1/authv1connect"
@@ -19,6 +18,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/system/v1/systemv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -115,10 +115,10 @@ func wantActivityEvent() models.SubAccountActivityEvent {
 		Source:       "api",
 		IP:           "203.0.113.7",
 		UserAgent:    "polyester-sdk-go",
-		SubaccountID: codecs.FormatID(9000000001),
+		SubaccountID: publicid.Format(publicid.Account, 9000000001),
 		Actor: &models.SubAccountActivityActor{
 			Kind:        "api_key",
-			AccountID:   codecs.FormatID(9000000003),
+			AccountID:   publicid.Format(publicid.Account, 9000000003),
 			Username:    "alice",
 			APIKeyID:    activityKeyID,
 			APIKeyKind:  "strategy_bot",
@@ -130,7 +130,7 @@ func wantActivityEvent() models.SubAccountActivityEvent {
 			Status:      &models.ActivityChange[authv1.ApiKeyStatus]{To: authv1.ApiKeyStatus_ACTIVE},
 			IPAllowlist: &models.ActivityListChange[string]{Added: []string{"203.0.113.0/24"}},
 			ExpiresAt:   &models.ActivityChange[*time.Time]{To: &expiry},
-			APIPolicyID: &models.ActivityChange[string]{To: codecs.FormatID(9000000004)},
+			APIPolicyID: &models.ActivityChange[string]{To: publicid.Format(publicid.Policy, 9000000004)},
 		}},
 	}
 }
@@ -193,7 +193,7 @@ func TestListAccountActivitySendsItsFilters(t *testing.T) {
 	end := start.AddDate(0, 0, 17)
 	key := activityKeyID
 	opts := models.ListAccountActivityOptions{
-		SubAccountIDs:      []string{codecs.FormatID(9000000001), codecs.FormatID(9000000002)},
+		SubAccountIDs:      []string{publicid.Format(publicid.Account, 9000000001), publicid.Format(publicid.Account, 9000000002)},
 		IncludeMainAccount: true,
 		EntityKinds:        []string{"session", "ACTIVITY_ENTITY_API_KEY", "guard_signer", "auto_withdraw_rule"},
 		EventActions:       []string{"failed", "exported", "ADDED"},
@@ -250,15 +250,15 @@ func TestListAccountActivitySendsItsFilters(t *testing.T) {
 	sentBefore := len(fake.requests)
 	tooMany := make([]string, 101)
 	for i := range tooMany {
-		tooMany[i] = codecs.FormatID(uint64(i + 1))
+		tooMany[i] = publicid.Format(publicid.Trigger, uint64(i+1))
 	}
 	empty := ""
-	numeric := codecs.FormatID(42)
+	numeric := publicid.Format(publicid.Account, 42)
 	upper := "ak_0123456789ABCDEF0123456789ABCDEF"
 	for name, bad := range map[string]models.ListAccountActivityOptions{
 		"limit over 200":          {Limit: 201},
 		"101 sub-accounts":        {SubAccountIDs: tooMany},
-		"repeated sub-account":    {SubAccountIDs: []string{codecs.FormatID(7), codecs.FormatID(7)}},
+		"repeated sub-account":    {SubAccountIDs: []string{publicid.Format(publicid.Account, 7), publicid.Format(publicid.Account, 7)}},
 		"empty sub-account":       {SubAccountIDs: []string{""}},
 		"unknown entity kind":     {EntityKinds: []string{"wallet"}},
 		"unspecified action":      {EventActions: []string{"unspecified"}},

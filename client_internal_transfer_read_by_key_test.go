@@ -11,10 +11,11 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func readByKeyLegs() []models.InternalTransferBatchLeg {
-	scale, dest, destAccount := 6, " 0x2222222222222222222222222222222222222222 ", codecs.FormatID(42)
+	scale, dest, destAccount := 6, " 0x2222222222222222222222222222222222222222 ", publicid.Format(publicid.Account, 42)
 	return []models.InternalTransferBatchLeg{
 		{AssetID: 1, Quantity: models.AssetAmountFromDecimal("1.5"), QuantityScale: &scale, DestinationSmartAccountAddress: &dest},
 		{AssetID: 3, Quantity: models.AssetAmountFromDecimal("0.000001"), QuantityScale: &scale, DestinationAccountID: &destAccount},
@@ -36,7 +37,7 @@ func acceptedRead(hash []byte) *transferv1.GetInternalTransferBatchResponse {
 // of the legs as CreateBatch encodes them, and returns the stored request
 // fingerprint. It writes nothing: a read never abandons the key.
 func TestInternalTransfersGetBatchByKeyMatchesTheCreate(t *testing.T) {
-	defaultSub := codecs.FormatID(9000000001)
+	defaultSub := publicid.Format(publicid.Account, 9000000001)
 	api := &contractAPI{batch: acceptAll}
 	client := newContractClient(t, api, &defaultSub)
 	if _, err := client.InternalTransfers.CreateBatch(context.Background(), readByKeyLegs(), "rebalance-1"); err != nil {

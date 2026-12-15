@@ -55,7 +55,7 @@ func TestAttachedRiskRefusalsCarryTheAPIsCodes(t *testing.T) {
 // refuses it: TRIGGER_PATCH_EMPTY, one violation with an empty field path and
 // rule patch_empty. A symbol alone is no field to change.
 func TestEmptyTriggerModifyIsTriggerPatchEmpty(t *testing.T) {
-	_, err := ModifyTriggerToProto(FormatID(1234567890), 1, "BTC-USDT", nil, ModifyTriggerOptions{})
+	_, err := ModifyTriggerToProto(trgID(1234567890), 1, "BTC-USDT", nil, ModifyTriggerOptions{})
 	var validation *sdkerrors.ValidationError
 	if !errors.As(err, &validation) || validation.Code != orderv1.ErrorCode_ERROR_CODE_TRIGGER_PATCH_EMPTY.String() {
 		t.Fatalf("err = %T %+v", err, err)

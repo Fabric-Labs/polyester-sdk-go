@@ -10,6 +10,7 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // A source read from an order or trigger is sent back unchanged on create
@@ -87,7 +88,7 @@ func TestTriggerPriceSourceRoundTripsFromReadsToWrites(t *testing.T) {
 	}
 	modify := func(risk *models.AttachedRiskInput) *orderv1.RiskPolicy {
 		t.Helper()
-		req, err := codecs.ModifyOrderToProto("BTC-USDT", 1, models.OrderKeyByID(codecs.FormatID(100)), nil, nil, nil, nil, risk, false, nil, nil, 8)
+		req, err := codecs.ModifyOrderToProto("BTC-USDT", 1, models.OrderKeyByID(publicid.Format(publicid.Order, 100)), nil, nil, nil, nil, risk, false, nil, nil, 8)
 		if err != nil {
 			t.Fatal(err)
 		}

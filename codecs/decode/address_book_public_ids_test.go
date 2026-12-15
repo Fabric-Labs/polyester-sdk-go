@@ -11,6 +11,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -57,11 +58,12 @@ func mustJSON(t *testing.T, v any) string {
 	return string(b)
 }
 
-// assertPublicIDs fails when a decimal ID leaks or a public ID is missing.
+// assertPublicIDs fails when a decimal ID leaks or a prefixed public ID is
+// missing.
 func assertPublicIDs(t *testing.T, what, got string, ids ...uint64) {
 	t.Helper()
 	for _, id := range ids {
-		if want := `"` + codecs.FormatID(id) + `"`; !strings.Contains(got, want) {
+		if want := "_" + codecs.FormatID(id) + `"`; !strings.Contains(got, want) {
 			t.Errorf("%s: public ID %s missing in %s", what, want, got)
 		}
 		if decimal := `"` + strconv.FormatUint(id, 10) + `"`; strings.Contains(got, decimal) {
@@ -135,7 +137,7 @@ func TestAddressBookListsAndWhitelistViewUsePublicIDs(t *testing.T) {
 // The typed entry and view carry the same values field by field.
 func TestAddressBookEntryAndViewTypedFields(t *testing.T) {
 	entry := entryFromProto(abInternalEntry())
-	wantScope := &models.AccountScope{ScopeType: "SCOPE_SUBACCOUNT", RootAccountID: codecs.FormatID(abRootID), SubAccountID: codecs.FormatID(abSubID)}
+	wantScope := &models.AccountScope{ScopeType: "SCOPE_SUBACCOUNT", RootAccountID: publicid.Format(publicid.Account, abRootID), SubAccountID: publicid.Format(publicid.Account, abSubID)}
 	if !reflect.DeepEqual(entry.Scope, wantScope) || entry.Note != "desk wallet" || entry.External != nil {
 		t.Fatalf("entry %+v scope %+v", entry, entry.Scope)
 	}
@@ -143,13 +145,13 @@ func TestAddressBookEntryAndViewTypedFields(t *testing.T) {
 		t.Fatalf("times %v %v", entry.CreatedAt, entry.UpdatedAt)
 	}
 	wantInternal := &models.InternalTransferAccount{
-		RootAccountID: codecs.FormatID(abRootID), TargetAccountID: codecs.FormatID(abTargetID), TargetScopeType: "SCOPE_ROOT",
+		RootAccountID: publicid.Format(publicid.Account, abRootID), TargetAccountID: publicid.Format(publicid.Account, abTargetID), TargetScopeType: "SCOPE_ROOT",
 		SmartAccountAddress: abSmartAddr, RootUsername: "alice", SubAccountLabel: "ops",
 	}
 	if !reflect.DeepEqual(entry.Internal, wantInternal) {
 		t.Fatalf("internal %+v", entry.Internal)
 	}
-	if entry.AddressBookEntryID != codecs.FormatID(abEntryID) || entry.Kind != "INTERNAL_ACCOUNT" || entry.Revision != 1 || len(entry.Tags) != 1 {
+	if entry.AddressBookEntryID != publicid.Format(publicid.AddressBookEntry, abEntryID) || entry.Kind != "INTERNAL_ACCOUNT" || entry.Revision != 1 || len(entry.Tags) != 1 {
 		t.Fatalf("existing fields changed: %+v", entry)
 	}
 	// An unset time stays nil, never the Unix epoch.
@@ -188,7 +190,7 @@ func TestAddressBookEntryAndViewTypedFields(t *testing.T) {
 		t.Fatalf("books %+v", view.Books)
 	}
 	ext, in := view.Entries.External[0], view.Entries.Internal[0]
-	if ext.AddressBookEntryID != codecs.FormatID(8) || ext.Address != "0xabc" || ext.PolychainChainID != 42161 || ext.Revision != 4 || ext.WhitelistStatus != "DESTINATION_WHITELIST_ACTIVE" {
+	if ext.AddressBookEntryID != publicid.Format(publicid.AddressBookEntry, 8) || ext.Address != "0xabc" || ext.PolychainChainID != 42161 || ext.Revision != 4 || ext.WhitelistStatus != "DESTINATION_WHITELIST_ACTIVE" {
 		t.Fatalf("external view entry %+v", ext)
 	}
 	if in.AddressBookEntryID != entry.AddressBookEntryID || !reflect.DeepEqual(in.TagIDs, []string{entry.Tags[0].TagID}) || in.TargetAccountID != wantInternal.TargetAccountID {
@@ -200,7 +202,7 @@ func TestAddressBookEntryAndViewTypedFields(t *testing.T) {
 	if !view.WithdrawWhitelist.ExternalWhitelistRequired || view.WithdrawWhitelist.ActiveEntries[0].CanonicalAddress != "0xabc" || !view.RecentDestinationsTruncated || view.ViewRevision != 3 {
 		t.Fatalf("view %+v", view)
 	}
-	if books := ListBooksFromProto(&authv1.ListAddressBooksResponse{Books: []*authv1.AddressBook{{Scope: abScope(), CallerRole: authv1.SubaccountRole_TRADER}}}); books.Books[0].CallerRole != "trader" || books.Books[0].Scope.RootAccountID != codecs.FormatID(abRootID) {
+	if books := ListBooksFromProto(&authv1.ListAddressBooksResponse{Books: []*authv1.AddressBook{{Scope: abScope(), CallerRole: authv1.SubaccountRole_TRADER}}}); books.Books[0].CallerRole != "trader" || books.Books[0].Scope.RootAccountID != publicid.Format(publicid.Account, abRootID) {
 		t.Fatalf("list books %+v", books)
 	}
 }

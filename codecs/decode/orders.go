@@ -10,6 +10,7 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"google.golang.org/protobuf/proto"
 )
 
 // OrderFromProto decodes an order message. A refused batch replacement,
@@ -42,7 +43,7 @@ func OrderFromProto(msg *orderv1.Order) (models.Order, error) {
 		return q
 	}
 	order := models.Order{
-		OrderID:       codecs.FormatUint64ID(msg.GetOrderId()),
+		OrderID:       codecs.PublicID(msg, "order_id"),
 		SymbolID:      sid,
 		ClientOrderID: msg.GetClientOrderId(),
 		Side:          codecs.OrderSideName(msg.GetSide()),
@@ -79,7 +80,7 @@ func OrderFromProto(msg *orderv1.Order) (models.Order, error) {
 		MarketMaxSlippage:    optionalPriceTicks(msg.GetMarketMaxSlippageTicks()),
 		MarketMaxSlippageBps: msg.GetMarketMaxSlippageBps(),
 		ExpireAt:             codecs.FormatExpireAt(msg.GetExpireAt()),
-		BatchRequestID:       optionalID(msg.GetBatchRequestId()),
+		BatchRequestID:       codecs.PublicID(msg, "batch_request_id"),
 		RejectReason:         orderRejectReasonLabel(msg.GetRejectReason()),
 		CancelReason:         OrderCancelReasonLabel(msg.GetCancelReason()),
 		AvgPriceE18:          u128(msg.GetAvgPriceE18()),
@@ -157,13 +158,13 @@ func orderOriginFromProto(msg *orderv1.OrderOrigin) *models.OrderOrigin {
 		ChildSeq:    msg.GetChildSeq(),
 	}
 	if msg.TriggerId != nil {
-		out.TriggerID = codecs.FormatUint64ID(msg.GetTriggerId())
+		out.TriggerID = codecs.PublicID(msg, "trigger_id")
 	}
 	if msg.ParentOrderId != nil {
-		out.ParentOrderID = codecs.FormatUint64ID(msg.GetParentOrderId())
+		out.ParentOrderID = codecs.PublicID(msg, "parent_order_id")
 	}
 	if msg.SwapId != nil {
-		out.SwapID = codecs.FormatUint64ID(msg.GetSwapId())
+		out.SwapID = codecs.PublicID(msg, "swap_id")
 	}
 	if *out == (models.OrderOrigin{}) {
 		return nil
@@ -176,7 +177,7 @@ func orderLineageFromProto(msg *orderv1.OrderLineage) *models.OrderLineage {
 		return nil
 	}
 	return &models.OrderLineage{
-		ID:         codecs.FormatUint64ID(msg.GetId()),
+		ID:         codecs.PublicID(msg, "id"),
 		Generation: msg.GetGeneration(),
 	}
 }
@@ -194,7 +195,7 @@ func orderTransferFromProto(msg *orderv1.OrderTransfer) models.OrderTransfer {
 		TransferCode: int32(msg.GetTransferCode()),
 		AccountCode:  int32(msg.GetAccountCode()),
 		TsNs:         strconv.FormatUint(msg.GetTsNs(), 10),
-		TxID:         msg.GetTxId(),
+		TxID:         codecs.PublicID(msg, "tx_id"),
 	}
 }
 
@@ -213,10 +214,10 @@ func attachedRiskLegStateFromProto(state *orderv1.AttachedRiskLegState) *models.
 		out.TerminalTsNs = strconv.FormatUint(state.GetTerminalTsNs(), 10)
 	}
 	if state.TriggerId != nil && state.GetTriggerId() != 0 {
-		out.TriggerID = codecs.FormatUint64ID(state.GetTriggerId())
+		out.TriggerID = codecs.PublicID(state, "trigger_id")
 	}
 	if state.ChildOrderId != nil && state.GetChildOrderId() != 0 {
-		out.ChildOrderID = codecs.FormatUint64ID(state.GetChildOrderId())
+		out.ChildOrderID = codecs.PublicID(state, "child_order_id")
 	}
 	return out
 }
@@ -442,7 +443,7 @@ func UserTradeFromProto(msg *orderv1.UserTrade) (models.UserTrade, error) {
 	return models.UserTrade{
 		SymbolID:               sid,
 		MatchID:                strconv.FormatUint(msg.GetMatchId(), 10),
-		OrderID:                codecs.FormatUint64ID(msg.GetOrderId()),
+		OrderID:                codecs.PublicID(msg, "order_id"),
 		Side:                   codecs.OrderSideName(msg.GetSide()),
 		IsMaker:                msg.GetIsMaker(),
 		Price:                  codecs.DecodePriceTicks(msg.GetPriceTicks(), ""),
@@ -453,7 +454,7 @@ func UserTradeFromProto(msg *orderv1.UserTrade) (models.UserTrade, error) {
 		TsNs:                   strconv.FormatUint(msg.GetTsNs(), 10),
 		FeeIsRebate:            msg.GetFeeIsRebate(),
 		Lineage:                orderLineageFromProto(msg.GetLineage()),
-		IntegratorID:           optionalID(msg.GetIntegratorId()),
+		IntegratorID:           codecs.PublicID(msg, "integrator_id"),
 		IntegratorFeeAmountE18: u128(msg.GetIntegratorFeeAmountE18()),
 	}, nil
 }
@@ -571,7 +572,7 @@ func OrderMutationFromProto(msg *orderv1.CreateOrderResponse) (models.OrderMutat
 	if msg.GetOrderId() == 0 {
 		return models.OrderMutationResult{}, &sdkerrors.ResponseContractError{Operation: "CreateOrder", Msg: "missing order_id"}
 	}
-	result := orderMutation("accepted", msg.GetOrderId(), msg.GetClientOrderId())
+	result := orderMutation("accepted", msg, msg.GetClientOrderId())
 	if value := msg.GetResolvedBaseQtyScaled(); value != 0 {
 		result.ResolvedBaseQtyScaled = strconv.FormatInt(value, 10)
 		qty, err := qtyFromScaled(value, "CreateOrderResponse.resolved_base_qty_scaled")
@@ -582,22 +583,19 @@ func OrderMutationFromProto(msg *orderv1.CreateOrderResponse) (models.OrderMutat
 	}
 	result.SubmittedMaxQuoteDebitScaled = optionalScaledString(msg.SubmittedMaxQuoteDebitScaled)
 	result.SubmittedQuoteProceedsScaled = optionalScaledString(msg.SubmittedQuoteProceedsScaled)
-	result.AttachedRiskTriggerIDs = attachedRiskTriggerIDs(msg.TakeProfitTriggerId, msg.StopLossTriggerId, msg.TrailingStopTriggerId)
+	result.AttachedRiskTriggerIDs = attachedRiskTriggerIDs(msg)
 	result.AcceptedTsNs = pairedTsNs(msg.GetAcceptedAtTsNs(), msg.GetAcceptedAt())
 	return result, nil
 }
 
-func attachedRiskTriggerIDs(takeProfit, stopLoss, trailingStop *uint64) models.AttachedRiskTriggerIDs {
-	format := func(id *uint64) string {
-		if id == nil || *id == 0 {
-			return ""
-		}
-		return codecs.FormatUint64ID(*id)
-	}
+// attachedRiskTriggerIDs reads the attached risk trigger IDs of msg, a reply
+// that carries them in take_profit_trigger_id, stop_loss_trigger_id and
+// trailing_stop_trigger_id.
+func attachedRiskTriggerIDs(msg proto.Message) models.AttachedRiskTriggerIDs {
 	return models.AttachedRiskTriggerIDs{
-		TakeProfitTriggerID:   format(takeProfit),
-		StopLossTriggerID:     format(stopLoss),
-		TrailingStopTriggerID: format(trailingStop),
+		TakeProfitTriggerID:   codecs.PublicID(msg, "take_profit_trigger_id"),
+		StopLossTriggerID:     codecs.PublicID(msg, "stop_loss_trigger_id"),
+		TrailingStopTriggerID: codecs.PublicID(msg, "trailing_stop_trigger_id"),
 	}
 }
 
@@ -607,7 +605,7 @@ func OrderMutationFromCancel(msg *orderv1.CancelOrderResponse) (models.OrderMuta
 	if msg.GetOrderId() == 0 || status == "" {
 		return models.OrderMutationResult{}, &sdkerrors.ResponseContractError{Operation: "CancelOrder", Msg: "missing order_id or status"}
 	}
-	return orderMutation(status, msg.GetOrderId(), ""), nil
+	return orderMutation(status, msg, ""), nil
 }
 
 func cancelOrderStatusName(status orderv1.CancelOrderResponse_Status) string {
@@ -619,10 +617,12 @@ func cancelOrderStatusName(status orderv1.CancelOrderResponse_Status) string {
 	}
 }
 
-func orderMutation(status string, orderID uint64, clientOrderID string) models.OrderMutationResult {
+// orderMutation is the result of an order write whose reply msg names the
+// order in its order_id.
+func orderMutation(status string, msg proto.Message, clientOrderID string) models.OrderMutationResult {
 	return models.OrderMutationResult{
 		Status:        status,
-		OrderID:       codecs.FormatUint64ID(orderID),
+		OrderID:       codecs.PublicID(msg, "order_id"),
 		ClientOrderID: clientOrderID,
 	}
 }
@@ -715,14 +715,12 @@ func ModifyOrderFromProto(msg *orderv1.ModifyOrderResponse) (models.ModifyOrderR
 		return models.ModifyOrderResult{}, &sdkerrors.ResponseContractError{Operation: "ModifyOrder", Msg: "missing action_taken, old_order_id, or final_order_id"}
 	}
 	return models.ModifyOrderResult{
-		ActionTaken:  action,
-		OldOrderID:   codecs.FormatUint64ID(msg.GetOldOrderId()),
-		FinalOrderID: codecs.FormatUint64ID(msg.GetFinalOrderId()),
-		Code:         ordercode.FromName(msg.GetCode()),
-		TsNs:         pairedTsNs(msg.GetTsNs(), msg.GetTs()),
-		AttachedRiskTriggerIDs: attachedRiskTriggerIDs(
-			msg.TakeProfitTriggerId, msg.StopLossTriggerId, msg.TrailingStopTriggerId,
-		),
+		ActionTaken:            action,
+		OldOrderID:             codecs.PublicID(msg, "old_order_id"),
+		FinalOrderID:           codecs.PublicID(msg, "final_order_id"),
+		Code:                   ordercode.FromName(msg.GetCode()),
+		TsNs:                   pairedTsNs(msg.GetTsNs(), msg.GetTs()),
+		AttachedRiskTriggerIDs: attachedRiskTriggerIDs(msg),
 	}, nil
 }
 
@@ -753,8 +751,8 @@ func ModifyOrderResultReadFromProto(msg *orderv1.GetModifyOrderResultResponse) (
 			return models.ModifyOrderResultRead{}, &sdkerrors.ResponseContractError{Operation: "GetModifyOrderResult", Msg: "answered result has neither an action nor a code"}
 		}
 		out.Result = &models.ModifyOrderResult{
-			OldOrderID:   optionalID(result.GetOldOrderId()),
-			FinalOrderID: optionalID(result.GetFinalOrderId()),
+			OldOrderID:   codecs.PublicID(result, "old_order_id"),
+			FinalOrderID: codecs.PublicID(result, "final_order_id"),
 			Code:         ordercode.FromName(result.GetCode()),
 			TsNs:         pairedTsNs(result.GetTsNs(), result.GetTs()),
 		}
@@ -779,15 +777,6 @@ func modifyActionName(v orderv1.ModifyActionTaken) string {
 	}
 }
 
-// optionalID formats a public ID the server may leave out: zero is none, so
-// it stays empty instead of becoming "0".
-func optionalID(id uint64) string {
-	if id == 0 {
-		return ""
-	}
-	return codecs.FormatID(id)
-}
-
 // CancelAllFromProto decodes cancel all response.
 func CancelAllFromProto(msg *orderv1.CancelAllOrdersResponse) (models.CancelAllOrdersResult, error) {
 	status := cancelAllStatusName(msg.GetStatus())
@@ -809,7 +798,7 @@ func CancelAllFromProto(msg *orderv1.CancelAllOrdersResponse) (models.CancelAllO
 			return models.CancelAllOrdersResult{}, err
 		}
 		cancelled = append(cancelled, models.CancelledOrder{
-			OrderID:       codecs.FormatUint64ID(order.GetOrderId()),
+			OrderID:       codecs.PublicID(order, "order_id"),
 			ClientOrderID: order.GetClientOrderId(),
 		})
 	}
@@ -884,12 +873,12 @@ func BatchReplaceFromProto(msg *orderv1.BatchReplaceOrdersResponse) (models.Batc
 		results = append(results, models.BatchReplaceAdmissionItem{
 			ItemIndex:          item.GetItemIndex(),
 			Status:             itemStatus,
-			OldOrderID:         optionalID(item.GetOldOrderId()),
-			ReplacementOrderID: optionalID(item.GetReplacementOrderId()),
+			OldOrderID:         codecs.PublicID(item, "old_order_id"),
+			ReplacementOrderID: codecs.PublicID(item, "replacement_order_id"),
 			ClientOrderID:      item.GetClientOrderId(),
 			Code:               ordercode.Refusal(item.GetError(), item.GetCode()),
 			ActionTaken:        modifyActionName(item.GetActionTaken()),
-			ExistingOrderID:    optionalID(item.GetError().GetExistingOrderId()),
+			ExistingOrderID:    codecs.PublicID(item.GetError(), "existing_order_id"),
 			RateLimit:          RateLimitDetailFromProto(item.GetError().GetRateLimit()),
 			Violations:         fieldViolationsFromProto(item.GetError()),
 		})
@@ -906,7 +895,7 @@ func BatchReplaceFromProto(msg *orderv1.BatchReplaceOrdersResponse) (models.Batc
 		}
 	}
 	return models.BatchReplaceOrdersResult{
-		BatchRequestID: codecs.FormatUint64ID(msg.GetBatchRequestId()),
+		BatchRequestID: codecs.PublicID(msg, "batch_request_id"),
 		Status:         status,
 		Results:        results,
 		AcceptedCount:  accepted,
@@ -944,12 +933,12 @@ func BatchReplaceStatusFromProto(msg *orderv1.GetBatchReplaceStatusResponse) (mo
 		}
 		replacementOrderID := ""
 		if item.GetReplacementOrderId() != 0 {
-			replacementOrderID = codecs.FormatUint64ID(item.GetReplacementOrderId())
+			replacementOrderID = codecs.PublicID(item, "replacement_order_id")
 		}
 		items = append(items, models.BatchReplaceStatusItem{
 			ItemIndex:          item.GetItemIndex(),
 			Phase:              phase,
-			OldOrderID:         codecs.FormatUint64ID(item.GetOldOrderId()),
+			OldOrderID:         codecs.PublicID(item, "old_order_id"),
 			ReplacementOrderID: replacementOrderID,
 			OrderStatus:        orderStatusName(item.GetOrderStatus()),
 			Code:               ordercode.FromName(item.GetCode()),
@@ -972,7 +961,7 @@ func BatchReplaceStatusFromProto(msg *orderv1.GetBatchReplaceStatusResponse) (mo
 		}
 	}
 	return models.BatchReplaceStatusResult{
-		BatchRequestID:  codecs.FormatUint64ID(msg.GetBatchRequestId()),
+		BatchRequestID:  codecs.PublicID(msg, "batch_request_id"),
 		AdmissionStatus: admission,
 		Items:           items,
 		AcceptedCount:   accepted,
@@ -1039,7 +1028,7 @@ func BatchCreateFromProto(msg *orderv1.BatchCreateOrdersResponse) (models.BatchC
 				return models.BatchCreateOrdersResult{}, err
 			}
 			out.Status = "accepted"
-			out.OrderID = codecs.FormatUint64ID(accepted.GetOrderId())
+			out.OrderID = codecs.PublicID(accepted, "order_id")
 			if value := accepted.GetResolvedBaseQtyScaled(); value != 0 {
 				out.ResolvedBaseQtyScaled = strconv.FormatInt(value, 10)
 				qty, err := qtyFromScaled(value, "BatchCreateResultItem.accepted.resolved_base_qty_scaled")
@@ -1050,7 +1039,7 @@ func BatchCreateFromProto(msg *orderv1.BatchCreateOrdersResponse) (models.BatchC
 			}
 			out.SubmittedMaxQuoteDebitScaled = optionalScaledString(accepted.SubmittedMaxQuoteDebitScaled)
 			out.SubmittedQuoteProceedsScaled = optionalScaledString(accepted.SubmittedQuoteProceedsScaled)
-			out.AttachedRiskTriggerIDs = attachedRiskTriggerIDs(accepted.TakeProfitTriggerId, accepted.StopLossTriggerId, accepted.TrailingStopTriggerId)
+			out.AttachedRiskTriggerIDs = attachedRiskTriggerIDs(accepted)
 		} else if rejected := item.GetRejected(); rejected != nil {
 			decodedRejected++
 			out.Status = "rejected"
@@ -1059,7 +1048,7 @@ func BatchCreateFromProto(msg *orderv1.BatchCreateOrdersResponse) (models.BatchC
 				out.RateLimit = RateLimitDetailFromProto(err.GetRateLimit())
 				out.Violations = fieldViolationsFromProto(err)
 				if err.ExistingOrderId != nil {
-					out.ExistingOrderID = codecs.FormatUint64ID(err.GetExistingOrderId())
+					out.ExistingOrderID = codecs.PublicID(err, "existing_order_id")
 				}
 			} else {
 				out.Code = ordercode.Name(orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED)
@@ -1109,7 +1098,7 @@ func BatchCancelFromProto(msg *orderv1.BatchCancelOrdersResponse) (models.BatchC
 		}
 		results = append(results, models.BatchCancelResultItem{
 			Status:        status,
-			OrderID:       optionalID(item.GetOrderId()),
+			OrderID:       codecs.PublicID(item, "order_id"),
 			ClientOrderID: item.GetClientOrderId(),
 			Code:          ordercode.Refusal(item.GetError(), item.GetCode()),
 			RateLimit:     RateLimitDetailFromProto(item.GetError().GetRateLimit()),
@@ -1155,7 +1144,7 @@ func deadManSwitchScopeFromProto(msg *orderv1.DeadManSwitchScope) *models.DeadMa
 		return nil
 	}
 	return &models.DeadManSwitchScope{
-		AccountID: codecs.FormatUint64ID(msg.GetAccountId()),
+		AccountID: codecs.PublicID(msg, "account_id"),
 		SymbolID:  msg.GetSymbolId(),
 		Side:      codecs.OrderSideName(msg.GetSide()),
 	}

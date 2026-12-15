@@ -235,7 +235,7 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 		_, err := ModifyOrderToProto("BTC-USDT", 1, key, nil, nil, refPrice("60000"), nil, nil, false, behavior, newClientOrderID, 8)
 		return err
 	}
-	byID := models.OrderKeyByID(FormatID(7))
+	byID := models.OrderKeyByID(ordID(7))
 	replace := func(item models.BatchReplaceItem) error {
 		_, err := BatchReplaceOrdersToProto([]models.BatchReplaceItem{item}, 1, nil, nil, 8, "BTC-USDT")
 		return err
@@ -255,7 +255,7 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 	replaces := make([]models.BatchReplaceItem, MaxBatchReplaceItems+1)
 	triggerIDs := make([]string, MaxBatchCancelTriggers+1)
 	for i := range triggerIDs {
-		triggerIDs[i] = FormatID(uint64(i + 1))
+		triggerIDs[i] = trgID(uint64(i + 1))
 	}
 	batchErr := func(_ any, err error) error { return err }
 	bad := "a b"
@@ -294,8 +294,8 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 			code: orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, msg: "batch_replace accepts at most 50 items"},
 		{name: "trigger batch cancel too large", err: batchErr(BatchCancelTriggersToProto(triggerIDs, nil, nil)),
 			code: orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, msg: "triggers.batch_cancel accepts at most 50 items"},
-		{name: "trigger batch cancel sub-account zero", err: batchErr(BatchCancelTriggersToProto([]string{FormatID(1)}, refStr(FormatID(0)), nil)),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT, msg: "sub_account_id must be a non-zero public ID"},
+		{name: "trigger batch cancel sub-account zero", err: batchErr(BatchCancelTriggersToProto([]string{trgID(1)}, refStr(accID(0)), nil)),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT, msg: "sub_account_id must be a non-zero \"acc_\" public ID"},
 		{name: "batch create empty", err: batchErr(BatchCreateOrdersToProto(nil, nil, nil, 8, 2)),
 			code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "batch_create requires at least one item", path: "items", rule: "min_items"},
 		{name: "cancel all over 100 symbols", err: batchErr(CancelAllOrdersToProto(nil, ids(101), nil, false, nil)),
@@ -437,11 +437,11 @@ func TestOcoAndTriggerModifyRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "oco qty finer than the pair's scale", err: oco(func(in *models.CreateOcoInput) { in.Qty = models.QtyFromDecimal("0.000000001") }),
 			code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "qty supports at most 8 decimal places: 0.000000001", path: "oco.qty_scaled", rule: "step_size"},
 		{name: "modify slippage ticks and bps", err: func() error {
-			_, err := ModifyTriggerToProto("2", 1, "BTC-USDT", nil, ModifyTriggerOptions{MaxSlippageTicks: refI64(1), MaxSlippageBps: refI32(1)})
+			_, err := ModifyTriggerToProto("trg_2", 1, "BTC-USDT", nil, ModifyTriggerOptions{MaxSlippageTicks: refI64(1), MaxSlippageBps: refI32(1)})
 			return err
 		}(), code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT, msg: "set at most one of max_slippage_ticks or max_slippage_bps"},
 		{name: "modify trigger price finer than a tick", err: func() error {
-			_, err := ModifyTriggerToProto("2", 1, "BTC-USDT", nil, ModifyTriggerOptions{TriggerPrice: refPrice("1.0000000001")})
+			_, err := ModifyTriggerToProto("trg_2", 1, "BTC-USDT", nil, ModifyTriggerOptions{TriggerPrice: refPrice("1.0000000001")})
 			return err
 		}(), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "trigger_price supports at most 9 decimal places: 1.0000000001", path: "trigger_price_ticks", rule: "tick_size"},
 	} {

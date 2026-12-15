@@ -185,9 +185,9 @@ func TestOrderWritesValidatePairIdentity(t *testing.T) {
 				case "batch_create":
 					_, err = service.BatchCreate(context.Background(), nil, []models.CreateOrderRequest{req}, nil, nil, nil)
 				case "modify":
-					_, err = service.ModifyWith(context.Background(), nil, ModifyParams{Symbol: symbol, Key: models.OrderKeyByID("j"), NewQty: &input})
+					_, err = service.ModifyWith(context.Background(), nil, ModifyParams{Symbol: symbol, Key: models.OrderKeyByID("ord_j"), NewQty: &input})
 				case "batch_replace":
-					_, err = service.BatchReplace(context.Background(), nil, []models.BatchReplaceItem{{Key: models.OrderKeyByID("j"), NewQty: &input}}, symbol, nil, nil)
+					_, err = service.BatchReplace(context.Background(), nil, []models.BatchReplaceItem{{Key: models.OrderKeyByID("ord_j"), NewQty: &input}}, symbol, nil, nil)
 				}
 				if tag == "matching" {
 					if err != nil {

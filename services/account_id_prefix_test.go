@@ -17,8 +17,8 @@ import (
 )
 
 // The API names an account "acc_" and its base58 public ID (GET /v1/auth/me
-// returns accountId so). Every account or sub-account input takes that form
-// as well as the bare base58 public ID, and resolves to the bare ID.
+// returns accountId so). Every account or sub-account input takes that form,
+// and only that form: a bare base58 ID is refused.
 
 func TestResolveAccountIDTakesTheRESTPrefix(t *testing.T) {
 	bare := codecs.FormatID(42)
@@ -29,11 +29,20 @@ func TestResolveAccountIDTakesTheRESTPrefix(t *testing.T) {
 		"explicit named string":   {accountIDNamedString(prefixed), nil},
 		"default pointer":         {nil, &prefixed},
 		"default string":          {nil, prefixed},
-		"explicit over a default": {prefixed, stringPtr(codecs.FormatID(7))},
+		"explicit over a default": {prefixed, stringPtr("acc_" + codecs.FormatID(7))},
 	} {
 		got, err := ResolveAccountID(tc.value, tc.def)
-		if err != nil || got != bare {
-			t.Errorf("%s: ResolveAccountID = %q, %v; want the bare %q", name, got, err, bare)
+		if err != nil || got != prefixed {
+			t.Errorf("%s: ResolveAccountID = %q, %v; want %q", name, got, err, prefixed)
+		}
+	}
+	for name, tc := range map[string]struct{ value, def any }{
+		"bare explicit": {bare, nil},
+		"bare default":  {nil, bare},
+	} {
+		var validation *sdkerrors.ValidationError
+		if got, err := ResolveAccountID(tc.value, tc.def); !stderrors.As(err, &validation) || !strings.Contains(err.Error(), "acc_") {
+			t.Errorf("%s: ResolveAccountID = %q, %v; want a ValidationError naming acc_", name, got, err)
 		}
 	}
 }
@@ -78,7 +87,7 @@ func TestAccountSubscribesTakeAPrefixedAccountID(t *testing.T) {
 	}
 	// A configured default in any other spelling is refused before
 	// connecting.
-	for _, bad := range []string{"ACC_" + codecs.FormatID(7), "acc_", "acc_acc_" + codecs.FormatID(7), "acc_" + codecs.FormatID(7) + " "} {
+	for _, bad := range []string{codecs.FormatID(7), "ACC_" + codecs.FormatID(7), "acc_", "acc_acc_" + codecs.FormatID(7), "acc_" + codecs.FormatID(7) + " "} {
 		balances := NewBalancesService(nil, nil, nil, rt, &bad)
 		closeSub, err := opened(balances.Subscribe(context.Background(), nil))
 		if closeSub != nil {
@@ -199,12 +208,12 @@ func TestConnectCallsTakeAPrefixedSubAccountID(t *testing.T) {
 	}
 }
 
-// ListAccountActivity reads each listed sub-account in either form.
+// ListAccountActivity reads each listed sub-account as its "acc_" ID.
 func TestListAccountActivityTakesPrefixedSubAccountIDs(t *testing.T) {
 	factory, captures := scopeCaptureFactory(t)
 	service := NewSubAccountsService(factory, nil, nil, nil)
 	_, _ = service.ListAccountActivity(context.Background(), models.ListAccountActivityOptions{
-		SubAccountIDs: []string{"acc_" + codecs.FormatID(44), codecs.FormatID(45)},
+		SubAccountIDs: []string{"acc_" + codecs.FormatID(44), "acc_" + codecs.FormatID(45)},
 	})
 	msg := onePrefixCapture(t, captures)
 	list := msg.Get(msg.Descriptor().Fields().ByName("subaccount_ids")).List()
@@ -213,9 +222,10 @@ func TestListAccountActivityTakesPrefixedSubAccountIDs(t *testing.T) {
 	}
 }
 
-// A configured sub-account in another spelling is refused before sending.
+// A configured sub-account in another spelling, bare included, is refused
+// before sending.
 func TestConnectCallsRefuseOtherPrefixes(t *testing.T) {
-	for _, bad := range []string{"ACC_" + codecs.FormatID(42), "acc_", "acc_acc_" + codecs.FormatID(42), " acc_" + codecs.FormatID(42)} {
+	for _, bad := range []string{codecs.FormatID(42), "ACC_" + codecs.FormatID(42), "acc_", "acc_acc_" + codecs.FormatID(42), " acc_" + codecs.FormatID(42)} {
 		factory, captures := scopeCaptureFactory(t)
 		_, err := NewBalancesService(factory, nil, &bad, nil, nil).List(context.Background(), nil, nil)
 		var validation *sdkerrors.ValidationError

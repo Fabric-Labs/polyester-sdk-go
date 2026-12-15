@@ -24,6 +24,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1/transferv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/services"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -196,10 +197,10 @@ func acceptAll(req *transferv1.BatchCreateInternalTransfersRequest) *transferv1.
 // source and destination, and decodes the per-leg outcome.
 func TestInternalTransfersCreateBatchSendsExactLegs(t *testing.T) {
 	api := &contractAPI{batch: acceptAll}
-	defaultSub := codecs.FormatID(9000000001)
+	defaultSub := publicid.Format(publicid.Account, 9000000001)
 	client := newContractClient(t, api, &defaultSub)
 	scale := 6
-	dest, otherSub, destAccount := "0x2222222222222222222222222222222222222222", codecs.FormatID(9000000002), codecs.FormatID(42)
+	dest, otherSub, destAccount := "0x2222222222222222222222222222222222222222", publicid.Format(publicid.Account, 9000000002), publicid.Format(publicid.Account, 42)
 	result, err := client.InternalTransfers.CreateBatch(context.Background(), []models.InternalTransferBatchLeg{
 		{AssetID: 1, Quantity: models.AssetAmountFromDecimal("1844674407370.955161"), QuantityScale: &scale, DestinationSmartAccountAddress: &dest},
 		{AssetID: 3, Quantity: models.AssetAmountFromDecimal("0.000001"), QuantityScale: &scale, SubAccountID: &otherSub, DestinationAccountID: &destAccount},
@@ -248,7 +249,7 @@ func TestInternalTransfersCreateBatchRefusesOutOfContractRequestsBeforeSending(t
 	leg := models.InternalTransferBatchLeg{AssetID: 1, Quantity: models.AssetAmountFromDecimal("1"), QuantityScale: &scale, DestinationSmartAccountAddress: &dest}
 	noDest, twoDest, noAsset, float := leg, leg, leg, leg
 	noDest.DestinationSmartAccountAddress = nil
-	other := codecs.FormatID(5)
+	other := publicid.Format(publicid.Account, 5)
 	twoDest.DestinationAccountID = &other
 	noAsset.AssetID = 0
 	float.Quantity = models.AssetAmountFromDecimal("1e-3")
@@ -438,7 +439,7 @@ func TestStatementExportsCreateGetAndList(t *testing.T) {
 		Movements: 1 << 40, Bytes: 1<<63 + 5, ReadyAt: timestamppb.New(time.Unix(100, 5)), ExpiresAt: timestamppb.New(time.Unix(200, 0)),
 		CompleteThrough: timestamppb.New(time.Unix(50, 123456789)), Type: ledgerrdv1.StatementExportType_LEDGER,
 	}}
-	defaultSub := codecs.FormatID(sub)
+	defaultSub := publicid.Format(publicid.Account, sub)
 	client := newContractClient(t, api, &defaultSub)
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	end := start.Add(codecs.StatementExportMaxPeriod)
@@ -446,7 +447,7 @@ func TestStatementExportsCreateGetAndList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if export.ExportID != codecs.FormatID(77) || export.SubaccountID != defaultSub || export.Status != "ready" || export.Bytes != 1<<63+5 ||
+	if export.ExportID != publicid.Format(publicid.StatementExport, 77) || export.SubaccountID != defaultSub || export.Status != "ready" || export.Bytes != 1<<63+5 ||
 		export.CompleteThrough == nil || !export.CompleteThrough.Equal(time.Unix(50, 123456789)) || export.FailureReason != "" ||
 		export.Type != models.StatementExportTypeLedger {
 		t.Fatalf("export = %+v", export)
@@ -526,7 +527,7 @@ func TestStatementExportsRefuseRepliesWithoutTheExport(t *testing.T) {
 		"zero sub-account": {ExportId: 1, SubaccountId: proto.Uint64(0)},
 	} {
 		client := newContractClient(t, &contractAPI{export: export}, nil)
-		_, err := client.Statements.GetExport(context.Background(), codecs.FormatID(5))
+		_, err := client.Statements.GetExport(context.Background(), publicid.Format(publicid.StatementExport, 5))
 		var contractErr *sdkerrors.ResponseContractError
 		if !stderrors.As(err, &contractErr) {
 			t.Fatalf("%s: err = %T %v", name, err, err)
@@ -539,13 +540,13 @@ func TestDustConversionsSendSignedScopedRequests(t *testing.T) {
 		ConversionId: "12345", QuoteId: "dq_1", State: transferv1.DustConversionState_DUST_CONVERSION_STATE_COMPLETED, TargetAssetId: 3,
 		PayoutE18: &typev1.U128{Lo: 5390000000000000000}, FeeE18: &typev1.U128{Lo: 110000000000000000}, FeeBps: 200,
 	}}
-	defaultSub := codecs.FormatID(9000000001)
+	defaultSub := publicid.Format(publicid.Account, 9000000001)
 	client := newContractClient(t, api, &defaultSub)
 	conv, err := client.DustConversions.Convert(context.Background(), "dq_1", "dust-2026-11-14-1", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if conv.State != "completed" || conv.ConversionID != "12345" {
+	if conv.State != "completed" || conv.ConversionID != "cnv_4fr" {
 		t.Fatalf("conversion = %+v", conv)
 	}
 	if text, _ := conv.Payout.Format(); text != "5.39" {
@@ -606,7 +607,7 @@ func TestLifecycleAccountFlowsAreSignedScopedAndPaged(t *testing.T) {
 		FlowId: "flow_W", FlowKind: lifecyclev1.FlowKind_KIND_DEPOSIT, IsTerminal: true,
 		LifecycleReason: lifecyclev1.LifecycleReason_ZIPPER_DEPOSIT_DELIVERED_TO_WALLET, Participation: lifecyclev1.FlowParticipation_PARTICIPATION_OWNER,
 	}}}
-	defaultSub := codecs.FormatID(9000000001)
+	defaultSub := publicid.Format(publicid.Account, 9000000001)
 	client := newContractClient(t, api, &defaultSub)
 	scope, participation := "terminal_only", "recipient"
 	var ids []string
@@ -664,7 +665,8 @@ func isValidation(err error) bool {
 }
 
 // A batch leg reads the destination the server resolved for it, all three of
-// its fields, and nil when the reply carries none.
+// its fields, its accounts as "acc_" public IDs, and nil when the reply
+// carries none.
 func TestInternalTransfersCreateBatchReadsEachLegsResolvedDestination(t *testing.T) {
 	api := &contractAPI{batch: func(req *transferv1.BatchCreateInternalTransfersRequest) *transferv1.BatchCreateInternalTransfersResponse {
 		resp := acceptAll(req)
@@ -683,7 +685,7 @@ func TestInternalTransfersCreateBatchReadsEachLegsResolvedDestination(t *testing
 		t.Fatal(err)
 	}
 	got := result.Legs[0].Destination
-	if got == nil || got.RootAccountPublicID != "AAo8yKqygTg" || got.SubaccountPublicID != "AAo8yKqygTh" || got.SmartAccountAddress != dest {
+	if got == nil || got.RootAccountPublicID != "acc_AAo8yKqygTg" || got.SubaccountPublicID != "acc_AAo8yKqygTh" || got.SmartAccountAddress != dest {
 		t.Fatalf("leg 0 destination = %+v", got)
 	}
 	if result.Legs[1].Destination != nil {

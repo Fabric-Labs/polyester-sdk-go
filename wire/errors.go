@@ -476,7 +476,7 @@ func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error
 			}
 			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, LadderLevelCause: cause, Retryable: retryLater(ordersPackage, code, connectErr.Code())}
 			if orderDetail.ExistingOrderId != nil {
-				apiErr.ExistingOrderID = codecs.FormatUint64ID(orderDetail.GetExistingOrderId())
+				apiErr.ExistingOrderID = codecs.PublicID(orderDetail, "existing_order_id")
 			}
 			if horizon := orderDetail.GetDeadlineHorizon(); horizon != nil {
 				apiErr.DeadlineHorizon = &sdkerrors.DeadlineHorizon{
@@ -813,7 +813,7 @@ func unknownOutcomeError(connectErr *connect.Error, msg string) error {
 func orderOutcomeError(order *orderv1.ErrorDetail, msg string) error {
 	mapped := &sdkerrors.APIError{Msg: msg, Code: ordercode.Name(order.GetCode()), LadderLevelCause: ladderLevelCause(order)}
 	if order.ExistingOrderId != nil {
-		mapped.ExistingOrderID = codecs.FormatUint64ID(order.GetExistingOrderId())
+		mapped.ExistingOrderID = codecs.PublicID(order, "existing_order_id")
 	}
 	return mapped
 }

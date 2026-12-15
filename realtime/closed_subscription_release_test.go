@@ -110,7 +110,7 @@ func TestClosedOrderSubscriptionsLeaveTheClient(t *testing.T) {
 	f := newFakePrivateServer(t)
 	c := newTestOrderClient(t, f, testTiming())
 	for i := range 3 {
-		sub, err := c.SubscribeOrders(context.Background(), "42")
+		sub, err := c.SubscribeOrders(context.Background(), "acc_42")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -189,7 +189,7 @@ func TestAnOrderSubscriptionFinishedDuringRegistrationLeavesTheClient(t *testing
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	for i := range 3 {
-		sub, err := c.SubscribeOrders(ctx, "42")
+		sub, err := c.SubscribeOrders(ctx, "acc_42")
 		if err != nil {
 			t.Fatal(err)
 		}

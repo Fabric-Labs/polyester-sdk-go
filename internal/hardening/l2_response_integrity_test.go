@@ -69,7 +69,7 @@ func TestL2BatchCancelRejectsInconsistentCountsThroughPublicService(t *testing.T
 	}
 	t.Cleanup(func() { _ = client.Close() })
 
-	orderID := "9"
+	orderID := "ord_9"
 	_, err = client.Orders.BatchCancel(
 		context.Background(),
 		nil,
@@ -185,7 +185,7 @@ func TestL2BatchReplaceRejectsInconsistentCountsThroughPublicService(t *testing.
 		t.Fatal(err)
 	}
 
-	orderID := "9"
+	orderID := "ord_9"
 	price := models.PriceFromDecimal("1")
 	_, err = client.Orders.BatchReplace(
 		context.Background(),

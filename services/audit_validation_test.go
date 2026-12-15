@@ -223,7 +223,7 @@ func TestOrdersGetRejectsPaginationWithoutExecutionHistory(t *testing.T) {
 	service := NewOrdersService(nil, auditCatalog(t), nil, nil, nil, nil, nil)
 	include := false
 	limit := uint32(10)
-	_, err := service.Get(context.Background(), nil, models.OrderKeyByID("11"), nil, false, false, models.GetOrderOptions{
+	_, err := service.Get(context.Background(), nil, models.OrderKeyByID("ord_11"), nil, false, false, models.GetOrderOptions{
 		IncludeExecutionHistory: &include,
 		Limit:                   &limit,
 	})

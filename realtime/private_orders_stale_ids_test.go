@@ -19,7 +19,10 @@ func TestDecodeUnavailableKeepsOrderIDsOnlyForOrderUnavailable(t *testing.T) {
 	slices.Sort(reasons)
 	for _, reason := range reasons {
 		t.Run(reason.String(), func(t *testing.T) {
-			gotReason, gotIDs := decodeUnavailable(&privatewsv1.Unavailable{Reason: reason, OrderIds: []uint64{1, 2}})
+			gotReason, gotIDs, err := decodeUnavailable(&privatewsv1.Unavailable{Reason: reason, OrderIds: []uint64{1, 2}})
+			if err != nil {
+				t.Fatal(err)
+			}
 			if gotReason != unavailableReason(reason) {
 				t.Fatalf("reason %q, want %q", gotReason, unavailableReason(reason))
 			}

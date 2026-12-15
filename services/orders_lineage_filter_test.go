@@ -5,9 +5,9 @@ import (
 	stderrors "errors"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -30,7 +30,7 @@ func TestOrdersListsSendTheLineageFilter(t *testing.T) {
 	factory, captures := scopeCaptureFactory(t)
 	orders := NewOrdersService(factory, auditCatalog(t), nil, nil, nil, nil, nil)
 	ctx := context.Background()
-	lineage := codecs.FormatID(1234567890123456789)
+	lineage := publicid.Format(publicid.Order, 1234567890123456789)
 
 	_, _ = orders.ListOpen(ctx, nil, nil, nil, nil, false, false, nil, models.ListOpenOrdersOptions{LineageID: &lineage})
 	if id, ok := sentLineage(t, <-captures); !ok || id != 1234567890123456789 {

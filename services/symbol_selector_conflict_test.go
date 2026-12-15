@@ -13,6 +13,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -53,7 +54,7 @@ func newTriggerServiceWithCatalogs(t *testing.T, handler *triggerControlHandler,
 func TestTriggerControlRefusesANameAndIDOfDifferentMarkets(t *testing.T) {
 	handler := &triggerControlHandler{}
 	service := newTwoPairTriggerService(t, handler)
-	triggerID := codecs.FormatID(9)
+	triggerID := publicid.Format(publicid.Trigger, 9)
 	bps := int32(50)
 	ltc, btcID := "LTC-USDT", uint32(5)
 
@@ -89,10 +90,10 @@ func TestTriggerControlSendsConsistentSelectors(t *testing.T) {
 			handler := &triggerControlHandler{}
 			service := newTwoPairTriggerService(t, handler)
 			bps := int32(50)
-			if _, err := service.Modify(context.Background(), nil, codecs.FormatID(9), nil, tc.symbol, tc.symbolID, codecs.ModifyTriggerOptions{MaxSlippageBps: &bps}); err != nil {
+			if _, err := service.Modify(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil, tc.symbol, tc.symbolID, codecs.ModifyTriggerOptions{MaxSlippageBps: &bps}); err != nil {
 				t.Fatalf("modify: %v", err)
 			}
-			if _, err := service.Resume(context.Background(), nil, codecs.FormatID(9), nil, tc.symbol, tc.symbolID); err != nil {
+			if _, err := service.Resume(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil, tc.symbol, tc.symbolID); err != nil {
 				t.Fatalf("resume: %v", err)
 			}
 			if got := handler.modify[0].GetSymbolId(); got != tc.want {
@@ -178,7 +179,7 @@ func TestResolvingANameAndIDWithoutLoadedCatalogsIsRefused(t *testing.T) {
 func TestTriggerControlWithoutLoadedCatalogsRefusesANameAndID(t *testing.T) {
 	handler := &triggerControlHandler{}
 	service := newTriggerServiceWithCatalogs(t, handler, catalogs.NewManager())
-	triggerID := codecs.FormatID(9)
+	triggerID := publicid.Format(publicid.Trigger, 9)
 	bps := int32(50)
 	ltc, btcID := "LTC-USDT", uint32(5)
 

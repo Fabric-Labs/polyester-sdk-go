@@ -15,6 +15,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
+	"google.golang.org/protobuf/proto"
 )
 
 type TriggersService struct {
@@ -134,11 +135,12 @@ func (s *TriggersService) List(ctx context.Context, account AccountScope, subAcc
 // stays readable with no expiry; NOT_FOUND means the account has no trigger
 // of that ID.
 func (s *TriggersService) Get(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (*models.Trigger, error) {
-	id, err := codecs.IDToInt(triggerID, "trigger_id")
+	req := &triggersv1.GetTriggerRequest{}
+	id, err := codecs.ParseFieldID(req, "trigger_id", triggerID, "trigger_id")
 	if err != nil {
 		return nil, err
 	}
-	req := &triggersv1.GetTriggerRequest{TriggerId: id}
+	req.TriggerId = id
 	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
 	if err != nil {
 		return nil, err
@@ -152,8 +154,8 @@ func (s *TriggersService) Get(ctx context.Context, account AccountScope, trigger
 	if err != nil {
 		return nil, err
 	}
-	decodeFn := echoed("GetTrigger", "trigger_id", codecs.FormatID(id), func(msg *triggersv1.GetTriggerResponse) (string, bool) {
-		return codecs.FormatID(msg.GetTrigger().GetTriggerId()), msg.GetTrigger() != nil
+	decodeFn := echoed("GetTrigger", "trigger_id", codecs.PublicID(req, "trigger_id"), func(msg *triggersv1.GetTriggerResponse) (string, bool) {
+		return codecs.PublicID(msg.GetTrigger(), "trigger_id"), msg.GetTrigger() != nil
 	}, scaledRead(decode.GetTriggerFromProto, s.readTrigger, scales))
 	return UnaryAuthDecoded(ctx, s.transport, retryUnavailable(triggerReadRetry, s.client().GetTrigger), req, decodeFn)
 }
@@ -208,7 +210,7 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 // same way. Trigger IDs are opaque, account-scoped public IDs: use one only as
 // the API gave it, for the account that owns it.
 func (s *TriggersService) Cancel(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (models.TriggerMutationResult, error) {
-	id, err := triggerWriteID(triggerID)
+	id, err := triggerWriteID((*triggersv1.CancelTriggerRequest)(nil), triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
@@ -289,7 +291,7 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 // the leg's current OrderListID; an old ID answers TRIGGER_NOT_FOUND and leaves
 // the legs live.
 func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, orderListID string, subAccountID *string) (models.CancelOcoResult, error) {
-	id, err := codecs.IDToInt(orderListID, "order_list_id")
+	id, err := codecs.ParseFieldID((*triggersv1.CancelOcoRequest)(nil), "order_list_id", orderListID, "order_list_id")
 	if err != nil {
 		return models.CancelOcoResult{}, err
 	}
@@ -432,11 +434,11 @@ func (s *TriggersService) CancelAll(ctx context.Context, account AccountScope, p
 }
 
 // triggerWriteID decodes the trigger ID of a trigger write (cancel, pause,
-// resume) as codecs.IDToInt does. One that decodes to 0 is refused as the API
+// resume) as codecs.ParseFieldID does. One that decodes to 0 is refused as the API
 // refuses it, with ERROR_CODE_VALIDATION_ERROR naming trigger_id and the rule
 // ID fixed64.gt.
-func triggerWriteID(triggerID string) (uint64, error) {
-	id, err := codecs.IDToInt(triggerID, "trigger_id")
+func triggerWriteID(req proto.Message, triggerID string) (uint64, error) {
+	id, err := codecs.ParseFieldID(req, "trigger_id", triggerID, "trigger_id")
 	if err != nil {
 		return 0, localrefusal.ZeroID(err, "trigger_id", "fixed64.gt")
 	}
@@ -447,7 +449,7 @@ func triggerWriteID(triggerID string) (uint64, error) {
 // ERROR_CODE_TRIGGER_STATUS_INVALID (errors.IsTriggerAlreadyEnded), as for
 // Cancel.
 func (s *TriggersService) Pause(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (models.TriggerMutationResult, error) {
-	id, err := triggerWriteID(triggerID)
+	id, err := triggerWriteID((*triggersv1.PauseTriggerRequest)(nil), triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
@@ -474,7 +476,7 @@ func (s *TriggersService) Pause(ctx context.Context, account AccountScope, trigg
 // the request targets the trigger's own market; when set, it must be that
 // market. An API key limited to specific markets must pass one.
 func (s *TriggersService) Resume(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32) (models.TriggerMutationResult, error) {
-	id, err := triggerWriteID(triggerID)
+	id, err := triggerWriteID((*triggersv1.ResumeTriggerRequest)(nil), triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
@@ -554,7 +556,7 @@ func (s *TriggersService) Modify(ctx context.Context, account AccountScope, trig
 // size, 1 to 1000; 0 uses the server's default of 100, and a larger one is
 // refused before sending.
 func (s *TriggersService) ListEvents(ctx context.Context, account AccountScope, triggerID string, subAccountID *string, limit int, eventType *string, pageToken *string) (models.TriggerEventsList, error) {
-	id, err := codecs.IDToInt(triggerID, "trigger_id")
+	id, err := codecs.ParseFieldID((*triggersv1.ListTriggerEventsRequest)(nil), "trigger_id", triggerID, "trigger_id")
 	if err != nil {
 		return models.TriggerEventsList{}, err
 	}
@@ -610,7 +612,7 @@ func applyListTriggersOptions(req *triggersv1.ListTriggersRequest, opts models.L
 		req.TriggerType = triggerType
 	}
 	if opts.ParentOrderID != nil {
-		id, err := codecs.IDToInt(*opts.ParentOrderID, "parent_order_id")
+		id, err := codecs.ParseFieldID(req, "parent_order_id", *opts.ParentOrderID, "parent_order_id")
 		if err != nil {
 			return err
 		}
@@ -620,7 +622,7 @@ func applyListTriggersOptions(req *triggersv1.ListTriggersRequest, opts models.L
 		req.ParentOrderId = &id
 	}
 	if opts.OrderListID != nil {
-		id, err := codecs.IDToInt(*opts.OrderListID, "order_list_id")
+		id, err := codecs.ParseFieldID(req, "order_list_id", *opts.OrderListID, "order_list_id")
 		if err != nil {
 			return err
 		}

@@ -143,7 +143,7 @@ func equityHistorySeriesFromProto(s *ledgerrdv1.EquitySeries) models.EquityHisto
 	case *ledgerrdv1.EquitySeries_PortfolioAccount:
 		if a := grouping.PortfolioAccount; a != nil {
 			if a.AccountId != nil {
-				row.PortfolioAccountID = codecs.FormatUint64ID(*a.AccountId)
+				row.PortfolioAccountID = codecs.PublicID(a, "account_id")
 			}
 			row.PortfolioRemaining = a.GetRemaining()
 		}

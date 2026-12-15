@@ -17,7 +17,7 @@ func TestTriggerFiltersRefuseCancelledBeforeSending(t *testing.T) {
 	t.Run("ListEvents", func(t *testing.T) {
 		factory, captures := scopeCaptureFactory(t)
 		triggers := NewTriggersService(factory, auditCatalog(t), nil, nil, nil, nil, nil)
-		_, err := triggers.ListEvents(context.Background(), nil, "9", nil, 10, new("cancelled"), nil)
+		_, err := triggers.ListEvents(context.Background(), nil, "trg_9", nil, 10, new("cancelled"), nil)
 		requireRefusedBeforeTransport(t, err, captures)
 	})
 }

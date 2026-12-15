@@ -15,6 +15,7 @@ import (
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -45,7 +46,7 @@ func (h *cancelAllTriggersHandler) CancelAllTriggers(_ context.Context, req *con
 func TestTriggersCancelAllSendsCriteriaAndReadsTheCount(t *testing.T) {
 	handler := &cancelAllTriggersHandler{}
 	service := newTriggerControlServiceWith(t, handler)
-	sub := codecs.FormatID(42)
+	sub := publicid.Format(publicid.Account, 42)
 	side := "Sell"
 	requestID := "ui-tpsl-cancel-all-7f3a"
 

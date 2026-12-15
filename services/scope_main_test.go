@@ -10,7 +10,7 @@ import (
 // the client has. Only an unset account (nil) and "active" take the default.
 // An empty account is no selector and no ID: it is refused.
 func TestScopedSubAccountIDMainIgnoresDefault(t *testing.T) {
-	defaultSub := "Bht3tfQZv8E"
+	defaultSub := "acc_Bht3tfQZv8E"
 	for _, tc := range []struct {
 		name    string
 		account services.AccountScope
@@ -41,7 +41,7 @@ func TestScopedSubAccountIDWithoutDefault(t *testing.T) {
 			t.Fatalf("ScopedSubAccountID(%#v) = %v, %v; want main account", account, deref(got), err)
 		}
 	}
-	defaultSub := "Bht3tfQZv8E"
+	defaultSub := "acc_Bht3tfQZv8E"
 	for _, def := range []*string{nil, &defaultSub} {
 		if got, err := services.ScopedSubAccountID("", nil, def); err == nil {
 			t.Fatalf("ScopedSubAccountID(\"\") = %v, want a ValidationError", deref(got))

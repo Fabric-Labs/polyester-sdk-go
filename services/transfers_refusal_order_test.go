@@ -28,13 +28,13 @@ func TestTransfersListWithRefusesInTheOrderTheAPIChecks(t *testing.T) {
 	}
 	const (
 		tokenMsg = "page_token must be at most 512 characters"
-		subMsg   = "sub_account_id must be a non-zero public ID"
+		subMsg   = "sub_account_id must be a non-zero \"acc_\" public ID"
 		rangeMsg = "until must not be before since"
 	)
 	tokenRule := []sdkerrors.FieldViolation{{FieldPath: "page_token", RuleID: "string.max_len", Message: "must be at most 512 characters"}}
 	rangeRule := []sdkerrors.FieldViolation{{FieldPath: "", RuleID: "list_transfers.timestamp_range_valid", Message: "ts_max_us must be >= ts_min_us when both are set"}}
 	long := strings.Repeat("t", 513)
-	sub0 := str("1")
+	sub0 := str("acc_1")
 	for _, tc := range []struct {
 		name       string
 		params     ListTransfersParams
@@ -59,14 +59,14 @@ func TestTransfersListWithRefusesInTheOrderTheAPIChecks(t *testing.T) {
 		{name: "a page token of 513 two-byte characters", params: ListTransfersParams{PageToken: strings.Repeat("é", 513)}, msg: tokenMsg, violations: tokenRule},
 		{name: "a page token of 5000 characters", params: ListTransfersParams{PageToken: strings.Repeat("t", 5000)}, msg: tokenMsg, violations: tokenRule},
 		{name: "a long page token and a sub-account of 0", params: ListTransfersParams{PageToken: long, SubAccountID: sub0}, msg: tokenMsg, violations: tokenRule},
-		{name: "a long page token and an account of sub-account 0", params: ListTransfersParams{PageToken: long, Account: "1"}, msg: tokenMsg, violations: tokenRule},
-		{name: "a long page token and an account dict of sub-account 0", params: ListTransfersParams{PageToken: long, Account: map[string]string{"subaccountId": "1"}}, msg: tokenMsg, violations: tokenRule},
-		{name: "since above the maximum and an account of sub-account 0", params: ListTransfersParams{Since: ptr(maxUs + 1), Account: "1"}, msg: bound("ts_min_us", "9223372036854776")},
+		{name: "a long page token and an account of sub-account 0", params: ListTransfersParams{PageToken: long, Account: "acc_1"}, msg: tokenMsg, violations: tokenRule},
+		{name: "a long page token and an account dict of sub-account 0", params: ListTransfersParams{PageToken: long, Account: map[string]string{"subaccountId": "acc_1"}}, msg: tokenMsg, violations: tokenRule},
+		{name: "since above the maximum and an account of sub-account 0", params: ListTransfersParams{Since: ptr(maxUs + 1), Account: "acc_1"}, msg: bound("ts_min_us", "9223372036854776")},
 		// What comes before page_token: what the request can't carry, the
 		// message rule, and the limit (field 2).
 		{name: "a long page token and a limit over the maximum", params: ListTransfersParams{PageToken: long, Limit: 1001}, msg: "limit 1001 exceeds 1000"},
 		{name: "a long page token and a transfer code outside int32", params: ListTransfersParams{PageToken: long, TransferCode: -1}, msg: "transfer_code must be a ledger.v1.TransferCode value, or 0 for every reason"},
-		{name: "a long page token and a sub-account that is no public ID", params: ListTransfersParams{PageToken: long, SubAccountID: str("not-an-id")}, msg: "sub_account_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"},
+		{name: "a long page token and a sub-account that is no public ID", params: ListTransfersParams{PageToken: long, SubAccountID: str("acc_not-an-id")}, msg: "sub_account_id must be a \"acc_\" public ID in canonical base58, as the API writes it (no spaces, no leading 1)"},
 		{name: "a long page token and a negative since", params: ListTransfersParams{PageToken: long, Since: ptr(-1)}, msg: "since must be non-negative (UTC epoch microseconds)"},
 		{name: "a long page token and until before since", params: ListTransfersParams{PageToken: long, Since: ptr(2), Until: ptr(1)}, msg: rangeMsg, violations: rangeRule},
 	} {

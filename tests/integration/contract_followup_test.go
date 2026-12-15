@@ -12,6 +12,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/testutil"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // TestContractReservedBalance requires a resting order and observes both edges
@@ -118,7 +119,7 @@ func TestContractFeesAndUnknownTrigger(t *testing.T) {
 		}
 	}
 	t.Logf("fee reserve fields and breakdown present for %d markets", len(fees.FeeRates))
-	id := codecs.FormatID(^uint64(0) - 101)
+	id := publicid.Format(publicid.Trigger, ^uint64(0)-101)
 	_, getErr := client.Triggers.Get(ctx, nil, id, nil)
 	_, eventsErr := client.Triggers.ListEvents(ctx, nil, id, nil, 5, nil, nil)
 	if !testutil.IsNotFound(getErr) || !testutil.IsNotFound(eventsErr) {

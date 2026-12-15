@@ -18,25 +18,25 @@ func activityItem(msg *authv1.ActivityItem) *models.ActivityItem {
 	item := &models.ActivityItem{Name: msg.GetName()}
 	switch id := msg.GetId().(type) {
 	case *authv1.ActivityItem_AccountId:
-		item.Kind, item.ID = models.ActivityItemAccount, codecs.FormatID(id.AccountId)
+		item.Kind, item.ID = models.ActivityItemAccount, codecs.PublicID(msg, "account_id")
 	case *authv1.ActivityItem_SubaccountId:
-		item.Kind, item.ID = models.ActivityItemSubaccount, codecs.FormatID(id.SubaccountId)
+		item.Kind, item.ID = models.ActivityItemSubaccount, codecs.PublicID(msg, "subaccount_id")
 	case *authv1.ActivityItem_InviteId:
-		item.Kind, item.ID = models.ActivityItemInvite, codecs.FormatID(id.InviteId)
+		item.Kind, item.ID = models.ActivityItemInvite, codecs.PublicID(msg, "invite_id")
 	case *authv1.ActivityItem_SubaccountPolicyId:
-		item.Kind, item.ID = models.ActivityItemSubaccountPolicy, codecs.FormatID(id.SubaccountPolicyId)
+		item.Kind, item.ID = models.ActivityItemSubaccountPolicy, codecs.PublicID(msg, "subaccount_policy_id")
 	case *authv1.ActivityItem_ApiPolicyId:
-		item.Kind, item.ID = models.ActivityItemAPIPolicy, codecs.FormatID(id.ApiPolicyId)
+		item.Kind, item.ID = models.ActivityItemAPIPolicy, codecs.PublicID(msg, "api_policy_id")
 	case *authv1.ActivityItem_ApiKeyId:
 		item.Kind, item.ID = models.ActivityItemAPIKey, id.ApiKeyId
 	case *authv1.ActivityItem_MfaFactorId:
 		item.Kind, item.ID = models.ActivityItemMFAFactor, id.MfaFactorId
 	case *authv1.ActivityItem_AddressBookEntryId:
-		item.Kind, item.ID = models.ActivityItemAddressBookEntry, codecs.FormatID(id.AddressBookEntryId)
+		item.Kind, item.ID = models.ActivityItemAddressBookEntry, codecs.PublicID(msg, "address_book_entry_id")
 	case *authv1.ActivityItem_BrokerAllowlistChangeId:
-		item.Kind, item.ID = models.ActivityItemBrokerAllowlistChange, codecs.FormatID(id.BrokerAllowlistChangeId)
+		item.Kind, item.ID = models.ActivityItemBrokerAllowlistChange, codecs.PublicID(msg, "broker_allowlist_change_id")
 	case *authv1.ActivityItem_ConnectedAppId:
-		item.Kind, item.ID = models.ActivityItemConnectedApp, codecs.FormatID(id.ConnectedAppId)
+		item.Kind, item.ID = models.ActivityItemConnectedApp, codecs.PublicID(msg, "connected_app_id")
 	}
 	return item
 }
@@ -68,7 +68,7 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 			Color:         textChange(d.GetColor()),
 			ExpiresAt:     timeChange(d.GetExpiresAt()),
 			APIPolicyID:   idChange(d.GetApiPolicyId()),
-			StrategyBotID: optionalPublicID(d.GetStrategyBotId()),
+			StrategyBotID: codecs.PublicID(d, "strategy_bot_id"),
 		}
 		if c := d.GetStatus(); c != nil {
 			details.Status = &models.ActivityChange[authv1.ApiKeyStatus]{From: c.GetFrom(), To: c.GetTo()}
@@ -93,10 +93,10 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 			ReviewAt:               timeChange(d.GetReviewAt()),
 			ExpiresAt:              timeChange(d.GetExpiresAt()),
 			AssistantPreset:        d.GetAssistantPreset(),
-			SourceTemplateID:       optionalPublicID(d.GetSourceTemplateId()),
+			SourceTemplateID:       codecs.PublicID(d, "source_template_id"),
 			SourceTemplateRevision: d.GetSourceTemplateRevision(),
 			SubaccountPolicyID:     idChange(d.GetSubaccountPolicyId()),
-			StrategyBotID:          optionalPublicID(d.GetStrategyBotId()),
+			StrategyBotID:          codecs.PublicID(d, "strategy_bot_id"),
 			APIKeyID:               d.GetApiKeyId(),
 		}
 		if c := d.GetActions(); c != nil {
@@ -134,7 +134,7 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 	case *authv1.ActivityDetails_Invite:
 		d := kind.Invite
 		details := &models.ActivityInviteDetails{
-			GranteeAccountID: optionalPublicID(d.GetGranteeAccountId()),
+			GranteeAccountID: codecs.PublicID(d, "grantee_account_id"),
 			Role:             d.GetRole(),
 			BrokerRole:       d.GetBrokerRole(),
 		}
@@ -148,12 +148,12 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 			Label:       textChange(d.GetLabel()),
 			NoteChanged: d.GetNoteChanged(),
 
-			SourceAccountID:          optionalPublicID(d.GetSourceAccountId()),
-			SourceAddressBookEntryID: optionalPublicID(d.GetSourceAddressBookEntryId()),
-			TargetAccountID:          optionalPublicID(d.GetTargetAccountId()),
+			SourceAccountID:          codecs.PublicID(d, "source_account_id"),
+			SourceAddressBookEntryID: codecs.PublicID(d, "source_address_book_entry_id"),
+			TargetAccountID:          codecs.PublicID(d, "target_account_id"),
 		}
 		if c := d.GetTagIds(); c != nil {
-			details.TagIDs = &models.ActivityListChange[string]{Added: publicIDs(c.GetAddedIds()), Removed: publicIDs(c.GetRemovedIds())}
+			details.TagIDs = &models.ActivityListChange[string]{Added: codecs.PublicIDs(c, "added_ids"), Removed: codecs.PublicIDs(c, "removed_ids")}
 		}
 		return &models.ActivityDetails{Destination: details}
 	case *authv1.ActivityDetails_BrokerAllowlist:
@@ -198,7 +198,7 @@ func activityDetails(msg *authv1.ActivityDetails) *models.ActivityDetails {
 			LimitsChanged:       d.GetLimitsChanged(),
 			PauseAssetID:        d.GetPauseAssetId(),
 			PauseReason:         d.GetPauseReason(),
-			RuleID:              optionalPublicID(d.GetRuleId()),
+			RuleID:              codecs.PublicID(d, "rule_id"),
 			Name:                d.GetName(),
 		}}
 	case *authv1.ActivityDetails_DepositDestination:
@@ -283,14 +283,7 @@ func idChange(c *authv1.ActivityIdChange) *models.ActivityChange[string] {
 	if c == nil {
 		return nil
 	}
-	return &models.ActivityChange[string]{From: optionalPublicID(c.GetFromId()), To: optionalPublicID(c.GetToId())}
-}
-
-func optionalPublicID(id uint64) string {
-	if id == 0 {
-		return ""
-	}
-	return codecs.FormatID(id)
+	return &models.ActivityChange[string]{From: codecs.PublicID(c, "from_id"), To: codecs.PublicID(c, "to_id")}
 }
 
 func spotMarketSymbolIDs(rules []*authv1.SpotMarketRule) []uint32 {
@@ -300,17 +293,6 @@ func spotMarketSymbolIDs(rules []*authv1.SpotMarketRule) []uint32 {
 	out := make([]uint32, len(rules))
 	for i, r := range rules {
 		out[i] = r.GetSymbolId()
-	}
-	return out
-}
-
-func publicIDs(ids []uint64) []string {
-	if len(ids) == 0 {
-		return nil
-	}
-	out := make([]string, len(ids))
-	for i, id := range ids {
-		out[i] = codecs.FormatID(id)
 	}
 	return out
 }

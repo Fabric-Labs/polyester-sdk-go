@@ -10,12 +10,12 @@ import (
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -64,7 +64,7 @@ func TestTriggerReadsRetryARESTAuthUnavailableAnswer(t *testing.T) {
 	symbol := "BTC-USDT"
 	for name, read := range map[string]func(*TriggersService) error{
 		"Get": func(s *TriggersService) error {
-			_, err := s.Get(context.Background(), nil, codecs.FormatID(9), nil)
+			_, err := s.Get(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil)
 			return err
 		},
 		"List": func(s *TriggersService) error {
@@ -72,7 +72,7 @@ func TestTriggerReadsRetryARESTAuthUnavailableAnswer(t *testing.T) {
 			return err
 		},
 		"ListEvents": func(s *TriggersService) error {
-			_, err := s.ListEvents(context.Background(), nil, codecs.FormatID(9), nil, 17, nil, nil)
+			_, err := s.ListEvents(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil, 17, nil, nil)
 			return err
 		},
 	} {
@@ -98,7 +98,7 @@ func TestTriggerReadsRetryAConnectAuthUnavailableAnswer(t *testing.T) {
 	useFakeClock(t)
 	handler := &authUnavailableReadHandler{failures: 1}
 	service := newTriggerServiceBehind(t, func(next http.Handler) http.Handler { return next }, handler)
-	if _, err := service.Get(context.Background(), nil, codecs.FormatID(9), nil); err != nil {
+	if _, err := service.Get(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil); err != nil {
 		t.Fatalf("read did not recover: %T %v", err, err)
 	}
 	if got := handler.calls.Load(); got != 2 {
@@ -139,7 +139,7 @@ func TestTriggerWritesSendARESTAuthUnavailableAnswerOnce(t *testing.T) {
 		calls = counter
 		return wrapped
 	}, &triggerReadHandler{})
-	_, err := service.Cancel(context.Background(), nil, codecs.FormatID(9), nil)
+	_, err := service.Cancel(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil)
 	var api *sdkerrors.APIError
 	if !errors.As(err, &api) || api.Code != sdkerrors.AuthCodeTemporarilyUnavailable {
 		t.Fatalf("err = %T %v", err, err)

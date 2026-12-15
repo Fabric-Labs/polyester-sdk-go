@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func requireRefusal(t *testing.T, name string, err error, code orderv1.ErrorCode, msg string) {
@@ -31,14 +31,14 @@ func requireRefusal(t *testing.T, name string, err error, code orderv1.ErrorCode
 func TestBatchCancelTriggersRefusesSubAccountZeroWithInvalidArgument(t *testing.T) {
 	handler := &ocoHandler{}
 	service := newTriggerControlServiceWith(t, handler)
-	zero := codecs.FormatID(0)
-	_, err := service.BatchCancel(context.Background(), nil, []string{codecs.FormatID(12)}, &zero, nil)
-	requireRefusal(t, "batch cancel", err, orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT, "sub_account_id must be a non-zero public ID")
+	zero := publicid.Format(publicid.Account, 0)
+	_, err := service.BatchCancel(context.Background(), nil, []string{publicid.Format(publicid.Trigger, 12)}, &zero, nil)
+	requireRefusal(t, "batch cancel", err, orderv1.ErrorCode_ERROR_CODE_INVALID_ARGUMENT, "sub_account_id must be a non-zero \"acc_\" public ID")
 	if len(handler.batches) != 0 {
 		t.Fatalf("sent %d batches, want none", len(handler.batches))
 	}
 	_, err = service.CancelAll(context.Background(), nil, CancelAllTriggersParams{SubAccountID: &zero})
-	requireRefusal(t, "cancel all", err, orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED, "sub_account_id must be a non-zero public ID")
+	requireRefusal(t, "cancel all", err, orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED, "sub_account_id must be a non-zero \"acc_\" public ID")
 }
 
 func TestCancelAllSymbolScopeAndUnknownSymbolsCarryTheContractCodes(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // A price bound to another market is refused before sending when the
@@ -15,7 +16,7 @@ func TestTriggerModifyRefusesAPriceForAnotherMarket(t *testing.T) {
 	sol := models.PriceFromTicks(models.MustPriceTicks(46_000_000_000_000).WithSymbol("SOL-USDT"))
 	symbol := "BTC-USDT"
 	symbolID := uint32(5)
-	triggerID := codecs.FormatID(9)
+	triggerID := publicid.Format(publicid.Trigger, 9)
 	for name, opts := range map[string]codecs.ModifyTriggerOptions{
 		"trigger_price":    {TriggerPrice: &sol},
 		"activation_price": {ActivationPrice: &sol},
@@ -44,7 +45,7 @@ func TestTriggerModifyRefusesAPriceForAnotherMarket(t *testing.T) {
 func TestTriggerModifySendsAPriceForItsMarketOrAnUnknownOne(t *testing.T) {
 	handler := &triggerControlHandler{}
 	service := newTriggerControlService(t, handler)
-	triggerID := codecs.FormatID(9)
+	triggerID := publicid.Format(publicid.Trigger, 9)
 	symbol := "BTC-USDT"
 	btc := models.PriceFromTicks(models.MustPriceTicks(47_000_000_000_000).WithSymbol("BTC-USDT"))
 	sol := models.PriceFromTicks(models.MustPriceTicks(46_000_000_000_000).WithSymbol("SOL-USDT"))
@@ -68,7 +69,7 @@ func TestTriggerModifySendsAPriceForItsMarketOrAnUnknownOne(t *testing.T) {
 // bound price, so the price is refused rather than sent unchecked. An
 // unbound price is still sent.
 func TestTriggerModifyRefusesABoundPriceItCannotCheck(t *testing.T) {
-	triggerID := codecs.FormatID(9)
+	triggerID := publicid.Format(publicid.Trigger, 9)
 	unknown := uint32(6)
 	for priceName, price := range map[string]models.PriceInput{
 		"btc_bound": models.PriceFromTicks(models.MustPriceTicks(47_000_000_000_000).WithSymbol("BTC-USDT")),

@@ -76,7 +76,7 @@ func TestAMaximumOnASellingTrailingStopIsTrailingLimitPriceBuyOnly(t *testing.T)
 func TestAMissingBuyBackMaximumIsTriggerBuyRequiresLimit(t *testing.T) {
 	const attached = "order.attached_risk.trailing_stop.limit_price_ticks"
 	zero := &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), LimitPrice: refPrice("0")}}
-	key := models.OrderKeyByID(FormatID(100))
+	key := models.OrderKeyByID(ordID(100))
 	for _, tc := range []trailingSideCall{
 		{"create", attached, func() error {
 			_, err := CreateOrderToProto(attachedTrailing("sell", nil), 8, 2)

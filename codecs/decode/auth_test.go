@@ -4,10 +4,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -20,7 +20,7 @@ func TestMeFromProto(t *testing.T) {
 		RootSmartAccountAddress: "0xabc",
 	}
 	me := mustReply(decode.MeFromProto(msg))
-	if me.AccountID != codecs.FormatUint64ID(42) {
+	if me.AccountID != publicid.Format(publicid.Account, 42) {
 		t.Fatalf("account_id=%q", me.AccountID)
 	}
 	if me.APIKeyID != apiKeyID {
@@ -69,11 +69,11 @@ func TestSubaccountActivityFromProtoNormalizesTypedEnums(t *testing.T) {
 // contract.
 func TestMeNamesTheAPIKeyScope(t *testing.T) {
 	sub, err := decode.MeFromProto(&authv1.MeResponse{AccountId: 7, ApiKeyId: proto.String("ak_1"), ApiKeyScope: authv1.AccountScopeType_SCOPE_SUBACCOUNT, SubaccountId: proto.Uint64(9000000001)})
-	if err != nil || sub.APIKeyScope != "subaccount" || sub.SubaccountID != codecs.FormatID(9000000001) || sub.ChannelAccountID() != codecs.FormatID(9000000001) {
+	if err != nil || sub.APIKeyScope != "subaccount" || sub.SubaccountID != publicid.Format(publicid.Account, 9000000001) || sub.ChannelAccountID() != publicid.Format(publicid.Account, 9000000001) {
 		t.Fatalf("sub-account key: %+v, %v", sub, err)
 	}
 	root, err := decode.MeFromProto(&authv1.MeResponse{AccountId: 7, ApiKeyId: proto.String("ak_2"), ApiKeyScope: authv1.AccountScopeType_SCOPE_ROOT})
-	if err != nil || root.APIKeyScope != "root" || root.SubaccountID != "" || root.ChannelAccountID() != codecs.FormatID(7) {
+	if err != nil || root.APIKeyScope != "root" || root.SubaccountID != "" || root.ChannelAccountID() != publicid.Format(publicid.Account, 7) {
 		t.Fatalf("root key: %+v, %v", root, err)
 	}
 	session, err := decode.MeFromProto(&authv1.MeResponse{AccountId: 7})

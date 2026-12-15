@@ -5,6 +5,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	lifecyclev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
 	zipperv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/zipper/v1"
@@ -439,7 +440,7 @@ func flowStepActivity(msg *lifecyclev1.FlowStepActivityView) models.LifecycleFlo
 		RequiredApprovals:     msg.GetRequiredApprovals(),
 		RequiredRejections:    msg.GetRequiredRejections(),
 		Amount:                optionalLedgerAmount(msg.GetAmountE18()),
-		LedgerTransferID:      msg.GetLedgerTransferId(),
+		LedgerTransferID:      codecs.PublicID(msg, "ledger_transfer_id"),
 	}
 }
 

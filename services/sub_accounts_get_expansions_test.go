@@ -10,12 +10,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1/authv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -104,7 +104,7 @@ func TestSubAccountsGetReturnsMembersInvitesAndPolicyWhenAsked(t *testing.T) {
 			handler := &expansionHandler{withPolicy: true}
 			svc := newExpansionService(t, wire, handler)
 			ctx := context.Background()
-			subID := codecs.FormatID(expansionSubaccount)
+			subID := publicid.Format(publicid.Account, expansionSubaccount)
 
 			plain, err := svc.Get(ctx, nil, &subID, false, false, false, false, false, "")
 			if err != nil {
@@ -123,8 +123,8 @@ func TestSubAccountsGetReturnsMembersInvitesAndPolicyWhenAsked(t *testing.T) {
 			}
 
 			wantMembers := []models.SubAccountMember{
-				{GranteeAccountID: codecs.FormatID(7), Role: "owner", Username: "alice"},
-				{GranteeAccountID: codecs.FormatID(9), Role: "trader", Username: "bob"},
+				{GranteeAccountID: publicid.Format(publicid.Account, 7), Role: "owner", Username: "alice"},
+				{GranteeAccountID: publicid.Format(publicid.Account, 9), Role: "trader", Username: "bob"},
 			}
 			if !reflect.DeepEqual(got.Members, wantMembers) {
 				t.Fatalf("Members = %+v, want %+v", got.Members, wantMembers)
@@ -135,8 +135,8 @@ func TestSubAccountsGetReturnsMembersInvitesAndPolicyWhenAsked(t *testing.T) {
 				t.Fatalf("Get members %+v != ListMembers %+v", got.Members, listedMembers.Members)
 			}
 			wantInvites := []models.SubAccountInvite{{
-				InviteID: codecs.FormatID(11), SubaccountID: subID, GranteeAccountID: codecs.FormatID(12),
-				InviterAccountID: codecs.FormatID(7), Role: "viewer", Status: "SUBACCOUNT_INVITE_STATUS_PENDING",
+				InviteID: publicid.Format(publicid.Invite, 11), SubaccountID: subID, GranteeAccountID: publicid.Format(publicid.Account, 12),
+				InviterAccountID: publicid.Format(publicid.Account, 7), Role: "viewer", Status: "SUBACCOUNT_INVITE_STATUS_PENDING",
 			}}
 			if !reflect.DeepEqual(got.Invites, wantInvites) {
 				t.Fatalf("Invites = %+v, want %+v", got.Invites, wantInvites)
@@ -154,7 +154,7 @@ func TestSubAccountsGetReturnsMembersInvitesAndPolicyWhenAsked(t *testing.T) {
 				t.Fatalf("Policy = %+v, want %+v", got.Policy, want)
 			}
 			p := got.Policy
-			if p.PolicyID != codecs.FormatID(5) || p.Name != "desk" || p.SpotMarketScope != "ALLOWLIST" ||
+			if p.PolicyID != publicid.Format(publicid.Policy, 5) || p.Name != "desk" || p.SpotMarketScope != "ALLOWLIST" ||
 				!reflect.DeepEqual(p.Actions, []string{"TRADE_SPOT", "READ_BALANCES"}) ||
 				p.MaxOrderNotional != 1_000_000 || p.MaxOpenOrders != 20 || !p.TradingHalted || !p.Locked ||
 				p.Revision != 4 || len(p.SpotMarkets) != 1 || p.SpotMarkets[0].SymbolID != 1 {
@@ -192,7 +192,7 @@ func TestSubAccountsGetWithoutAttachedPolicyReadsNil(t *testing.T) {
 	for _, wire := range retentionWires {
 		t.Run(wire, func(t *testing.T) {
 			svc := newExpansionService(t, wire, &expansionHandler{withPolicy: false})
-			subID := codecs.FormatID(expansionSubaccount)
+			subID := publicid.Format(publicid.Account, expansionSubaccount)
 			got, err := svc.Get(context.Background(), nil, &subID, false, false, false, true, false, "")
 			if err != nil {
 				t.Fatal(err)

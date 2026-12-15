@@ -4,13 +4,15 @@ import (
 	"context"
 	stderrors "errors"
 	"fmt"
-	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
@@ -82,7 +84,7 @@ func scopeCaptureFactory(t *testing.T) (*transport.Factory, chan proto.Message) 
 func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 	ptr := func(s string) *string { return &s }
 	for _, defaultID := range []uint64{42, 43} {
-		defaultSub := codecs.FormatID(defaultID)
+		defaultSub := publicid.Format(publicid.Account, defaultID)
 		for _, control := range []struct {
 			name    string
 			account AccountScope
@@ -99,17 +101,17 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 			{name: "empty", sub: ptr(""), invalid: true}, {name: "blank", sub: ptr(" "), invalid: true},
 			{name: "omitted", want: defaultID},
 			{name: "main", account: "main"}, {name: "active", account: "active", want: defaultID},
-			{name: "explicit", sub: ptr(codecs.FormatID(44)), want: 44},
-			{name: "selector_id", account: codecs.FormatID(44), want: 44},
-			{name: "selector_dict", account: map[string]string{"subaccountId": codecs.FormatID(44)}, want: 44},
-			{name: "selector_dict_snake", account: map[string]string{"sub_account_id": codecs.FormatID(44)}, want: 44},
-			{name: "selector_dict_equal_aliases", account: map[string]string{"subaccountId": codecs.FormatID(44), "sub_account_id": codecs.FormatID(44)}, want: 44},
-			{name: "selector_dict_unequal_aliases", account: map[string]string{"subaccountId": codecs.FormatID(44), "sub_account_id": codecs.FormatID(45)}, aliases: true},
+			{name: "explicit", sub: ptr(publicid.Format(publicid.Account, 44)), want: 44},
+			{name: "selector_id", account: publicid.Format(publicid.Account, 44), want: 44},
+			{name: "selector_dict", account: map[string]string{"subaccountId": publicid.Format(publicid.Account, 44)}, want: 44},
+			{name: "selector_dict_snake", account: map[string]string{"sub_account_id": publicid.Format(publicid.Account, 44)}, want: 44},
+			{name: "selector_dict_equal_aliases", account: map[string]string{"subaccountId": publicid.Format(publicid.Account, 44), "sub_account_id": publicid.Format(publicid.Account, 44)}, want: 44},
+			{name: "selector_dict_unequal_aliases", account: map[string]string{"subaccountId": publicid.Format(publicid.Account, 44), "sub_account_id": publicid.Format(publicid.Account, 45)}, aliases: true},
 			{name: "selector_empty", account: "", invalid: true},
 			{name: "selector_blank", account: "\u00a0", invalid: true},
 			{name: "conflict_main_empty", account: "main", sub: ptr(""), refused: true},
-			{name: "conflict_active_explicit", account: "active", sub: ptr(codecs.FormatID(44)), refused: true},
-			{name: "conflict_dict_default", account: map[string]string{"subaccountId": codecs.FormatID(44)}, sub: ptr(defaultSub), refused: true},
+			{name: "conflict_active_explicit", account: "active", sub: ptr(publicid.Format(publicid.Account, 44)), refused: true},
+			{name: "conflict_dict_default", account: map[string]string{"subaccountId": publicid.Format(publicid.Account, 44)}, sub: ptr(defaultSub), refused: true},
 		} {
 			t.Run(defaultSub+"/"+control.name, func(t *testing.T) {
 				factory, captures := scopeCaptureFactory(t)
@@ -126,7 +128,7 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 				intent := scopeOrder(s)
 				qty := models.QtyFromDecimal("0.01")
 				price := models.PriceFromDecimal("100")
-				key := models.OrderKeyByID(codecs.FormatID(9))
+				key := models.OrderKeyByID(publicid.Format(publicid.Order, 9))
 				var callErr error
 				oneAction := []map[string]any{{"action": "funding_set_internal_whitelist_required"}}
 				calls := map[string]func(){
@@ -160,20 +162,24 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 						_, callErr = triggers.Create(ctx, a, "BTC-USDT", "trailing_stop", nil, "sell", qty, "market", nil, "", "", s, nil, false, codecs.CreateTriggerOptions{TrailingDistanceBps: new(int32(100))})
 					},
 					"triggers.Modify": func() {
-						_, callErr = triggers.Modify(ctx, a, codecs.FormatID(9), s, nil, nil, codecs.ModifyTriggerOptions{TrailingDistanceBps: new(int32(100))})
+						_, callErr = triggers.Modify(ctx, a, publicid.Format(publicid.Trigger, 9), s, nil, nil, codecs.ModifyTriggerOptions{TrailingDistanceBps: new(int32(100))})
 					},
 					"orders.ListOpen":    func() { _, callErr = orders.ListOpen(ctx, a, s, nil, nil, false, false, nil) },
 					"orders.ListHistory": func() { _, callErr = orders.ListHistory(ctx, a, s, nil, nil, nil, 50, false, false, nil) },
-					"orders.Cancel":      func() { _, callErr = orders.Cancel(ctx, a, models.OrderKeyByID(codecs.FormatID(9)), nil, nil, s) },
-					"orders.CancelAll":   func() { _, callErr = orders.CancelAll(ctx, a, s, nil, nil, false, nil) },
+					"orders.Cancel": func() {
+						_, callErr = orders.Cancel(ctx, a, models.OrderKeyByID(publicid.Format(publicid.Order, 9)), nil, nil, s)
+					},
+					"orders.CancelAll": func() { _, callErr = orders.CancelAll(ctx, a, s, nil, nil, false, nil) },
 					"withdraw.CreateWalletTradingWithdraw": func() {
 						deadline := uint64(1000)
 						_, callErr = NewWithdrawService(factory, &defaultSub).CreateWalletTradingWithdraw(ctx, "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0x0000000000000000000000000000000000000001", a, s, 0, &deadline, "42", "", 0)
 					},
-					"triggers.Cancel":     func() { _, callErr = triggers.Cancel(ctx, a, codecs.FormatID(9), s) },
-					"triggers.Pause":      func() { _, callErr = triggers.Pause(ctx, a, codecs.FormatID(9), s) },
-					"triggers.Resume":     func() { _, callErr = triggers.Resume(ctx, a, codecs.FormatID(9), s, nil, nil) },
-					"triggers.ListEvents": func() { _, callErr = triggers.ListEvents(ctx, a, codecs.FormatID(9), s, 50, nil, nil) },
+					"triggers.Cancel": func() { _, callErr = triggers.Cancel(ctx, a, publicid.Format(publicid.Trigger, 9), s) },
+					"triggers.Pause":  func() { _, callErr = triggers.Pause(ctx, a, publicid.Format(publicid.Trigger, 9), s) },
+					"triggers.Resume": func() { _, callErr = triggers.Resume(ctx, a, publicid.Format(publicid.Trigger, 9), s, nil, nil) },
+					"triggers.ListEvents": func() {
+						_, callErr = triggers.ListEvents(ctx, a, publicid.Format(publicid.Trigger, 9), s, 50, nil, nil)
+					},
 					"orders.CancelAllWith": func() {
 						_, callErr = orders.CancelAllWith(ctx, a, CancelAllParams{SubAccountID: s})
 					},
@@ -183,32 +189,34 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 					"guard.SignAction": func() {
 						_, callErr = guard.SignProtectedAction(ctx, "funding_set_internal_whitelist_required", a, s, nil, nil, nil, nil)
 					},
-					"orders.CancelAllAfter":        func() { _, callErr = orders.CancelAllAfter(ctx, a, 60, s, nil, nil, nil) },
-					"orders.GetBatchReplaceStatus": func() { _, callErr = orders.GetBatchReplaceStatus(ctx, a, codecs.FormatID(9), s) },
-					"deposit.CreateAddress":        func() { _, callErr = deposit.CreateAddress(ctx, 1, a, s) },
-					"deposit.GetAddress":           func() { _, callErr = deposit.ListAddresses(ctx, 1, a, s) },
-					"guard.CreateWallet":           func() { _, callErr = guard.CreateWallet(ctx, a, s) },
-					"guard.GetStatus":              func() { _, callErr = guard.GetStatus(ctx, a, s) },
-					"guard.RotateWallet":           func() { _, callErr = guard.RotateWallet(ctx, a, s) },
-					"guard.ExportWallet":           func() { _, callErr = guard.ExportWallet(ctx, a, s) },
-					"guard.BatchSign":              func() { _, callErr = guard.BatchSignProtectedActions(ctx, oneAction, a, s) },
-					"book.ListEntries":             func() { _, callErr = book.ListEntries(ctx, a, s, nil, 50, nil) },
-					"book.ListCounterparties":      func() { _, callErr = book.ListTransferCounterparties(ctx, a, s, nil, nil, 50) },
-					"book.ListDestinations":        func() { _, callErr = book.ListTransferDestinations(ctx, a, s, "", 50, nil) },
-					"book.ListWhitelist":           func() { _, callErr = book.ListInternalTransferWhitelistEntries(ctx, a, s, 50, nil) },
-					"book.GetWhitelist":            func() { _, callErr = book.GetWithdrawWhitelistView(ctx, a, s) },
-					"book.GetView":                 func() { _, callErr = book.GetView(ctx, a, s, 50, 0) },
-					"book.CreateTag":               func() { _, callErr = book.CreateTag(ctx, a, s, "local", "blue") },
-					"apiKeys.List":                 func() { _, callErr = NewApiKeysService(factory, &defaultSub, nil, nil).List(ctx, a, s) },
-					"fees.Get":                     func() { _, callErr = NewFeeService(factory, cats, &defaultSub).GetSpotFeeRates(ctx, a, s, nil) },
-					"limits.Get":                   func() { _, callErr = NewRateLimitService(factory, &defaultSub).GetTradingRateLimits(ctx, a, s) },
+					"orders.CancelAllAfter": func() { _, callErr = orders.CancelAllAfter(ctx, a, 60, s, nil, nil, nil) },
+					"orders.GetBatchReplaceStatus": func() {
+						_, callErr = orders.GetBatchReplaceStatus(ctx, a, publicid.Format(publicid.BatchRequest, 9), s)
+					},
+					"deposit.CreateAddress":   func() { _, callErr = deposit.CreateAddress(ctx, 1, a, s) },
+					"deposit.GetAddress":      func() { _, callErr = deposit.ListAddresses(ctx, 1, a, s) },
+					"guard.CreateWallet":      func() { _, callErr = guard.CreateWallet(ctx, a, s) },
+					"guard.GetStatus":         func() { _, callErr = guard.GetStatus(ctx, a, s) },
+					"guard.RotateWallet":      func() { _, callErr = guard.RotateWallet(ctx, a, s) },
+					"guard.ExportWallet":      func() { _, callErr = guard.ExportWallet(ctx, a, s) },
+					"guard.BatchSign":         func() { _, callErr = guard.BatchSignProtectedActions(ctx, oneAction, a, s) },
+					"book.ListEntries":        func() { _, callErr = book.ListEntries(ctx, a, s, nil, 50, nil) },
+					"book.ListCounterparties": func() { _, callErr = book.ListTransferCounterparties(ctx, a, s, nil, nil, 50) },
+					"book.ListDestinations":   func() { _, callErr = book.ListTransferDestinations(ctx, a, s, "", 50, nil) },
+					"book.ListWhitelist":      func() { _, callErr = book.ListInternalTransferWhitelistEntries(ctx, a, s, 50, nil) },
+					"book.GetWhitelist":       func() { _, callErr = book.GetWithdrawWhitelistView(ctx, a, s) },
+					"book.GetView":            func() { _, callErr = book.GetView(ctx, a, s, 50, 0) },
+					"book.CreateTag":          func() { _, callErr = book.CreateTag(ctx, a, s, "local", "blue") },
+					"apiKeys.List":            func() { _, callErr = NewApiKeysService(factory, &defaultSub, nil, nil).List(ctx, a, s) },
+					"fees.Get":                func() { _, callErr = NewFeeService(factory, cats, &defaultSub).GetSpotFeeRates(ctx, a, s, nil) },
+					"limits.Get":              func() { _, callErr = NewRateLimitService(factory, &defaultSub).GetTradingRateLimits(ctx, a, s) },
 					"transfers.List": func() {
 						_, callErr = NewTransfersService(factory, &defaultSub, nil, nil).List(ctx, a, s, 50, false, nil)
 					},
 					"triggers.List": func() { _, callErr = triggers.List(ctx, a, s, nil, nil, 50, nil) },
-					"triggers.Get":  func() { _, callErr = triggers.Get(ctx, a, codecs.FormatID(9), s) },
+					"triggers.Get":  func() { _, callErr = triggers.Get(ctx, a, publicid.Format(publicid.Trigger, 9), s) },
 					"internalTransfers.Create": func() {
-						_, callErr = NewInternalTransfersService(factory, cats, &defaultSub).Create(ctx, 7, requestBuilderAmount(), "local", a, s, ptr(codecs.FormatID(8)), nil, nil, nil)
+						_, callErr = NewInternalTransfersService(factory, cats, &defaultSub).Create(ctx, 7, requestBuilderAmount(), "local", a, s, ptr(publicid.Format(publicid.Account, 8)), nil, nil, nil)
 					},
 				}
 
@@ -270,7 +278,7 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 }
 
 func TestExplicitEmptyRequiredSubaccount(t *testing.T) {
-	defaultSub, empty := codecs.FormatID(42), ""
+	defaultSub, empty := publicid.Format(publicid.Account, 42), ""
 	factory, captures := scopeCaptureFactory(t)
 	service := NewSubAccountsService(factory, &defaultSub, nil, nil)
 	ctx := context.Background()
@@ -327,11 +335,11 @@ func scopeOrder(sub *string) models.CreateOrderRequest {
 
 func TestOrderScopeConflicts(t *testing.T) {
 	for _, account := range []string{"main", "active"} {
-		for _, override := range []string{"", codecs.FormatID(44)} {
+		for _, override := range []string{"", publicid.Format(publicid.Account, 44)} {
 			for _, preview := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%s/%q/preview=%t", account, override, preview), func(t *testing.T) {
 					factory, captures := scopeCaptureFactory(t)
-					defaultSub := codecs.FormatID(42)
+					defaultSub := publicid.Format(publicid.Account, 42)
 					orders := NewOrdersService(factory, auditCatalog(t), &defaultSub, nil, nil, nil, nil)
 					req := scopeOrder(&override)
 					var err error
@@ -354,11 +362,11 @@ func TestOrderScopeConflicts(t *testing.T) {
 }
 
 func TestBatchCreateRefusesItemScope(t *testing.T) {
-	for _, override := range []string{"", codecs.FormatID(42), codecs.FormatID(44)} {
-		for _, top := range []*string{nil, new(""), new(codecs.FormatID(44))} {
+	for _, override := range []string{"", publicid.Format(publicid.Account, 42), publicid.Format(publicid.Account, 44)} {
+		for _, top := range []*string{nil, new(""), new(publicid.Format(publicid.Account, 44))} {
 			t.Run(fmt.Sprintf("%q/top=%v", override, top), func(t *testing.T) {
 				factory, captures := scopeCaptureFactory(t)
-				defaultSub := codecs.FormatID(42)
+				defaultSub := publicid.Format(publicid.Account, 42)
 				orders := NewOrdersService(factory, auditCatalog(t), &defaultSub, nil, nil, nil, nil)
 				_, err := orders.BatchCreate(context.Background(), nil, []models.CreateOrderRequest{scopeOrder(nil), scopeOrder(&override)}, top, nil, nil)
 				var validation *sdkerrors.ValidationError
@@ -375,7 +383,7 @@ func TestBatchCreateRefusesItemScope(t *testing.T) {
 
 func TestStopAllTradingScopeOnEveryRequest(t *testing.T) {
 	ptr := func(s string) *string { return &s }
-	defaultSub := codecs.FormatID(42)
+	defaultSub := publicid.Format(publicid.Account, 42)
 	for _, control := range []struct {
 		name    string
 		account AccountScope
@@ -388,8 +396,8 @@ func TestStopAllTradingScopeOnEveryRequest(t *testing.T) {
 		{name: "omitted", want: 42},
 		{name: "main", account: "main"},
 		{name: "active", account: "active", want: 42},
-		{name: "explicit", sub: ptr(codecs.FormatID(44)), want: 44},
-		{name: "selector_id", account: codecs.FormatID(44), want: 44},
+		{name: "explicit", sub: ptr(publicid.Format(publicid.Account, 44)), want: 44},
+		{name: "selector_id", account: publicid.Format(publicid.Account, 44), want: 44},
 	} {
 		t.Run(control.name, func(t *testing.T) {
 			type captured struct {
@@ -478,12 +486,12 @@ func writeScopeResponse(t *testing.T, w http.ResponseWriter, msg proto.Message) 
 
 func TestBatchSignRefusesActionScope(t *testing.T) {
 	for _, key := range []string{"sub_account_id", "subaccount_id", "subaccountId", "account"} {
-		for _, top := range []*string{nil, new(""), new(codecs.FormatID(44))} {
+		for _, top := range []*string{nil, new(""), new(publicid.Format(publicid.Account, 44))} {
 			t.Run(fmt.Sprintf("%s/top=%v", key, top), func(t *testing.T) {
 				factory, captures := scopeCaptureFactory(t)
-				defaultSub := codecs.FormatID(42)
+				defaultSub := publicid.Format(publicid.Account, 42)
 				guard := NewGuardSignerService(factory, &defaultSub)
-				actions := []map[string]any{{"action": "withdraw", key: codecs.FormatID(44)}}
+				actions := []map[string]any{{"action": "withdraw", key: publicid.Format(publicid.Account, 44)}}
 				_, err := guard.BatchSignProtectedActions(context.Background(), actions, nil, top)
 				var validation *sdkerrors.ValidationError
 				if !stderrors.As(err, &validation) {

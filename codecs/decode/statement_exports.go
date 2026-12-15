@@ -15,7 +15,7 @@ func statementExport(op string, msg *ledgerrdv1.StatementExport) (models.Stateme
 		return models.StatementExport{}, err
 	}
 	out := models.StatementExport{
-		ExportID:        codecs.FormatID(msg.GetExportId()),
+		ExportID:        codecs.PublicID(msg, "export_id"),
 		StartTime:       timestampTime(msg.GetStartTime()),
 		EndTime:         timestampTime(msg.GetEndTime()),
 		AssetID:         msg.GetAssetId(),
@@ -38,7 +38,7 @@ func statementExport(op string, msg *ledgerrdv1.StatementExport) (models.Stateme
 		if err := requireID(op, "subaccount_id", msg.GetSubaccountId()); err != nil {
 			return models.StatementExport{}, err
 		}
-		out.SubaccountID = codecs.FormatID(msg.GetSubaccountId())
+		out.SubaccountID = codecs.PublicID(msg, "subaccount_id")
 	}
 	return out, nil
 }

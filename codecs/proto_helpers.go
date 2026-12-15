@@ -19,14 +19,6 @@ var enumPrefixes = []string{
 	"PROFIT_AND_LOSS_NOTICE_", "PROFIT_AND_LOSS_PRODUCT_",
 }
 
-// FormatUint64ID formats a uint64 id as base58 (or "0").
-func FormatUint64ID(value uint64) string {
-	if value == 0 {
-		return "0"
-	}
-	return FormatID(value)
-}
-
 // U128ToBig converts hi/lo u128 parts to a big.Int.
 func U128ToBig(hi, lo uint64) *big.Int {
 	value := new(big.Int).SetUint64(hi)

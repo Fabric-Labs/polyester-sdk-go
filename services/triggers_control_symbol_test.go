@@ -13,6 +13,7 @@ import (
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -67,7 +68,7 @@ func newTriggerControlServiceWith(t *testing.T, handler triggersv1connect.Trigge
 func TestTriggerModifyAndResumeOmitSymbolWhenNotGiven(t *testing.T) {
 	handler := &triggerControlHandler{}
 	service := newTriggerControlService(t, handler)
-	triggerID := codecs.FormatID(9)
+	triggerID := publicid.Format(publicid.Trigger, 9)
 	bps := int32(50)
 
 	if _, err := service.Modify(context.Background(), nil, triggerID, nil, nil, nil, codecs.ModifyTriggerOptions{MaxSlippageBps: &bps}); err != nil {
@@ -99,7 +100,7 @@ func TestTriggerModifyRejectsUnknownSymbol(t *testing.T) {
 	service := newTriggerControlService(t, &triggerControlHandler{})
 	unknown := "NOPE-USDT"
 	bps := int32(50)
-	if _, err := service.Modify(context.Background(), nil, codecs.FormatID(9), nil, &unknown, nil, codecs.ModifyTriggerOptions{MaxSlippageBps: &bps}); err == nil {
+	if _, err := service.Modify(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil, &unknown, nil, codecs.ModifyTriggerOptions{MaxSlippageBps: &bps}); err == nil {
 		t.Fatal("an unknown symbol must fail closed")
 	}
 }

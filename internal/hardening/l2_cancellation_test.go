@@ -125,7 +125,7 @@ func TestL2CancelledRetriedReadIsContextCanceled(t *testing.T) {
 	api := newHangingAPI(2)
 	client := cancellationClient(t, api)
 	err := cancelOnceArrived(t, api, func(ctx context.Context) error {
-		_, err := client.Triggers.Get(ctx, nil, "2", nil)
+		_, err := client.Triggers.Get(ctx, nil, "trg_2", nil)
 		return err
 	})
 	requireCallerError(t, err, context.Canceled)
@@ -142,7 +142,7 @@ func TestL2RetriedReadPastTheCallerDeadlineIsDeadlineExceeded(t *testing.T) {
 	client := cancellationClient(t, api)
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
 	defer cancel()
-	_, err := client.Triggers.Get(ctx, nil, "2", nil)
+	_, err := client.Triggers.Get(ctx, nil, "trg_2", nil)
 	requireCallerError(t, err, context.DeadlineExceeded)
 }
 
@@ -194,7 +194,7 @@ func TestL2CancelRacingAnAnswerIsAnAnswerOrContextCanceled(t *testing.T) {
 		var err error
 		retried := i%2 == 1
 		if retried {
-			_, err = client.Triggers.Get(ctx, nil, "2", nil)
+			_, err = client.Triggers.Get(ctx, nil, "trg_2", nil)
 		} else {
 			_, err = client.MarketData.GetSpotConfig(ctx)
 		}

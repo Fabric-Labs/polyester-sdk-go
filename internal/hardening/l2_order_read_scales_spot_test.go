@@ -18,11 +18,11 @@ import (
 
 	polyester "github.com/Fabric-Labs/polyester-sdk-go"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func TestL2OrderReadsScaleFromTheSpotConfigWithoutTheFundingConfig(t *testing.T) {
@@ -97,7 +97,7 @@ func TestL2OrderReadsScaleFromTheSpotConfigWithoutTheFundingConfig(t *testing.T)
 			// Started right after the client: each read waits for the spot config only.
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
-			got, err := client.Orders.Get(ctx, nil, models.OrderKeyByID(codecs.FormatID(7)), nil, false, false)
+			got, err := client.Orders.Get(ctx, nil, models.OrderKeyByID(publicid.Format(publicid.Order, 7)), nil, false, false)
 			if err != nil {
 				t.Fatalf("Get: %v", err)
 			}
@@ -117,7 +117,7 @@ func TestL2OrderReadsScaleFromTheSpotConfigWithoutTheFundingConfig(t *testing.T)
 				t.Fatalf("Trades.List: %v", err)
 			}
 			requireSpotScale(t, "Trades.List Qty", trades.Trades[0].Qty)
-			read, err := client.Triggers.Get(ctx, nil, codecs.FormatID(11), nil)
+			read, err := client.Triggers.Get(ctx, nil, publicid.Format(publicid.Trigger, 11), nil)
 			if err != nil {
 				t.Fatalf("Triggers.Get: %v", err)
 			}

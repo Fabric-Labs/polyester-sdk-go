@@ -7,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/testutil"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func TestUserTradesListAcceptsTransfersAndScopeFields(t *testing.T) {
 	client, ctx, cleanup := testutil.RequireLiveClient(t)
 	defer cleanup()
 
-	dummyID := codecs.FormatUint64ID(1)
+	dummyID := publicid.Format(publicid.Order, 1)
 	result, err := client.Trades.List(ctx, nil, nil, nil, nil, 5, nil, nil, models.ListUserTradesOptions{
 		OrderID:          &dummyID,
 		IncludeTransfers: true,

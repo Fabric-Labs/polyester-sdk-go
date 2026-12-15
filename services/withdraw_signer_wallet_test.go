@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // A wallet withdraw's signer_wallet must be a 0x-prefixed 20-byte hex address,
@@ -71,7 +71,7 @@ func TestWalletSignerWalletIsCheckedAtSchemaRank(t *testing.T) {
 		// The API decodes the sub-account in its handler.
 		{name: "bad wallet and a malformed sub-account", call: with(func(c *call) { c.wallet, c.sub = "0xlocal", str("0OIl") }),
 			code: invalidRequest, msg: walletMsg, path: walletPath, rule: walletRule},
-		{name: "bad wallet and sub-account 0", call: with(func(c *call) { c.wallet, c.sub = "0xlocal", str(codecs.FormatID(0)) }),
+		{name: "bad wallet and sub-account 0", call: with(func(c *call) { c.wallet, c.sub = "0xlocal", str(publicid.Format(publicid.Account, 0)) }),
 			code: invalidRequest, msg: walletMsg, path: walletPath, rule: walletRule},
 		{name: "bad wallet and a nonce that is not decimal digits", call: with(func(c *call) { c.wallet, c.nonce = "0xlocal", "x1" }),
 			msg: "nonce must be a positive integer written in decimal digits only"},
@@ -87,7 +87,7 @@ func TestWalletSignerWalletMatchingThePatternIsSentAsGiven(t *testing.T) {
 		"0xAbCdEf0123456789aBcDeF0123456789AbCdEf01",
 	} {
 		factory, requests := requestCaptureFactory(t)
-		sub := codecs.FormatID(43)
+		sub := publicid.Format(publicid.Account, 43)
 		if _, err := NewWithdrawService(factory, nil).CreateWalletTradingWithdraw(context.Background(), "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), wallet, nil, &sub, 0, &deadline, "42", "", 0); err != nil {
 			t.Fatalf("%s: %v", wallet, err)
 		}

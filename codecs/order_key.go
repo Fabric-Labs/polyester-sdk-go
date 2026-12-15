@@ -100,16 +100,16 @@ func requireOrderKey(key models.OrderKey, op string, rules orderKeyRules) error 
 	return nil
 }
 
-// orderKeyID decodes an order key's order ID as IDToInt does. One that is no
-// valid order identifier (it decodes to 0, is not base58, is out of range or
-// is not canonical) is refused with the contract's
+// orderKeyID decodes an order key's order ID as ParseFieldID does. One that
+// is no valid order identifier (it decodes to 0, is not an "ord_" public ID,
+// is out of range or is not canonical) is refused with the contract's
 // ERROR_CODE_INVALID_ORDER_ID. One that decodes to 0 also names the
 // violation the API's request validation reports for it where rules name its
 // path: the contract's fixed64.gt at order_id. Where the contract ignores an
 // order ID of 0 (rules.zeroIDAsMissing) it is no key: the key rule's
 // ERROR_CODE_VALIDATION_ERROR, with the SDK's message.
 func orderKeyID(value string, rules orderKeyRules) (uint64, error) {
-	id, err := IDToInt(value, "order_id")
+	id, err := ParseFieldID((*orderv1.CancelOrderRequest)(nil), "order_id", value, "order_id")
 	if err == nil {
 		return id, nil
 	}

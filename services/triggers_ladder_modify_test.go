@@ -9,6 +9,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func createLadder(s *TriggersService, orderType string) error {
@@ -61,7 +62,7 @@ func TestModifySendsBpsFromZero(t *testing.T) {
 		h := &triggerControlHandler{}
 		svc := newTriggerControlService(t, h)
 		value := bps
-		if _, err := svc.Modify(context.Background(), nil, codecs.FormatID(9), nil, nil, nil, codecs.ModifyTriggerOptions{MaxSlippageBps: &value}); err != nil {
+		if _, err := svc.Modify(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil, nil, nil, codecs.ModifyTriggerOptions{MaxSlippageBps: &value}); err != nil {
 			t.Errorf("modify max_slippage_bps=%d: %v", bps, err)
 			continue
 		}
@@ -75,7 +76,7 @@ func TestModifySendsBpsFromZero(t *testing.T) {
 		h := &triggerControlHandler{}
 		svc := newTriggerControlService(t, h)
 		value := bps
-		_, err := svc.Modify(context.Background(), nil, codecs.FormatID(9), nil, nil, nil, codecs.ModifyTriggerOptions{MaxSlippageBps: &value})
+		_, err := svc.Modify(context.Background(), nil, publicid.Format(publicid.Trigger, 9), nil, nil, nil, codecs.ModifyTriggerOptions{MaxSlippageBps: &value})
 		var validation *sdkerrors.ValidationError
 		if !errors.As(err, &validation) || !strings.Contains(validation.Msg, "must not be negative") ||
 			validation.Code != "ERROR_CODE_SLIPPAGE_BPS_INVALID" {

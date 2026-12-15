@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func TestEntryFromProtoMapsTags(t *testing.T) {
@@ -19,10 +19,10 @@ func TestEntryFromProtoMapsTags(t *testing.T) {
 			{TagId: 11, Name: "hot", Color: "#f00"},
 		},
 	})
-	if got.AddressBookEntryID != codecs.FormatUint64ID(7) || got.Label != "saved" || got.Revision != 2 {
+	if got.AddressBookEntryID != publicid.Format(publicid.AddressBookEntry, 7) || got.Label != "saved" || got.Revision != 2 {
 		t.Fatalf("entry=%+v", got)
 	}
-	if len(got.Tags) != 1 || got.Tags[0].Name != "hot" || got.Tags[0].Color != "#f00" || got.Tags[0].TagID != codecs.FormatUint64ID(11) {
+	if len(got.Tags) != 1 || got.Tags[0].Name != "hot" || got.Tags[0].Color != "#f00" || got.Tags[0].TagID != publicid.Format(publicid.AddressBookTag, 11) {
 		t.Fatalf("tags=%+v", got.Tags)
 	}
 }
@@ -53,7 +53,7 @@ func TestTagFromCreateProtoMapsFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.TagID != codecs.FormatUint64ID(3) || got.Name != "cold" || got.Color != "blue" {
+	if got.TagID != publicid.Format(publicid.AddressBookTag, 3) || got.Name != "cold" || got.Color != "blue" {
 		t.Fatalf("tag=%+v", got)
 	}
 }

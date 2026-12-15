@@ -11,6 +11,7 @@ import (
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -195,10 +196,10 @@ func TestInternalTransfersCreateBatchUnderAnAbandonedKeyIsFinal(t *testing.T) {
 // its stored batch came from that request.
 func TestInternalTransfersAbandonBatchMatchingSendsTheCreatesFingerprint(t *testing.T) {
 	api := &contractAPI{batch: acceptAll, abandon: abandonAnswer(&transferv1.AbandonInternalTransferBatchResponse{Status: transferv1.InternalTransferBatchStatus_BATCH_ABANDONED})}
-	defaultSub := codecs.FormatID(9000000001)
+	defaultSub := publicid.Format(publicid.Account, 9000000001)
 	client := newContractClient(t, api, &defaultSub)
 	scale := 6
-	dest, otherSub, destAccount := " 0x2222222222222222222222222222222222222222 ", codecs.FormatID(9000000002), codecs.FormatID(42)
+	dest, otherSub, destAccount := " 0x2222222222222222222222222222222222222222 ", publicid.Format(publicid.Account, 9000000002), publicid.Format(publicid.Account, 42)
 	legs := []models.InternalTransferBatchLeg{
 		{AssetID: 1, Quantity: models.AssetAmountFromDecimal("1844674407370.955161"), QuantityScale: &scale, DestinationSmartAccountAddress: &dest},
 		{AssetID: 3, Quantity: models.AssetAmountFromDecimal("0.000001"), QuantityScale: &scale, SubAccountID: &otherSub, DestinationAccountID: &destAccount},

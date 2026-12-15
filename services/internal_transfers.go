@@ -17,6 +17,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
 )
@@ -503,7 +504,7 @@ func destinationIDRefusal(item, field string, err error) error {
 	case err == nil:
 		return nil
 	case stderrors.Is(err, refusalfault.ErrZeroID):
-		return transferSchemaRefusal(itemMsg(item, field+" must be a non-zero public ID"), itemPath(item, field), "fixed64.gt")
+		return transferSchemaRefusal(itemMsg(item, field+` must be a non-zero "`+publicid.Prefix(publicid.Account)+`_" public ID`), itemPath(item, field), "fixed64.gt")
 	case stderrors.Is(err, refusalfault.ErrMalformedID):
 		return atItem(item, transferRefusal(err, transferv1.ErrorCode_ERROR_CODE_INVALID_DESTINATION))
 	default:

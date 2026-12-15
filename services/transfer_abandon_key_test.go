@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // An abandon's blank idempotency key is refused before sending, as the API
@@ -15,7 +15,7 @@ func TestAbandonBatchBlankKeyIsRefusedAsTheAPIRefusesIt(t *testing.T) {
 	factory, sent := newUnreachableFactory(t)
 	transfers := NewInternalTransfersService(factory, nil, nil)
 	ctx := context.Background()
-	account := codecs.FormatID(8)
+	account := publicid.Format(publicid.Account, 8)
 	leg := models.InternalTransferBatchLeg{AssetID: 7, Quantity: models.AssetAmountFromDecimal("1"), DestinationAccountID: &account}
 	zeroLeg := leg
 	zeroLeg.Quantity = models.AssetAmountFromDecimal("0")

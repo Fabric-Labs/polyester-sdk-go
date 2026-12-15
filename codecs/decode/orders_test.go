@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -35,7 +35,7 @@ func TestOrderFromProtoMapsEnumsAndIDs(t *testing.T) {
 		PostOnly:        true,
 	}
 	order := mustDecoded(decode.OrderFromProto(msg))
-	if order.OrderID != codecs.FormatUint64ID(42) {
+	if order.OrderID != publicid.Format(publicid.Order, 42) {
 		t.Fatalf("order_id=%q", order.OrderID)
 	}
 	if order.Side != "buy" || order.Status != "working" || order.OrderType != "limit" || order.TIF != "gtc" {
@@ -156,13 +156,13 @@ func TestOrderFromProtoMapsAttachedRisk(t *testing.T) {
 	if risk.TakeProfit.State == nil || risk.TakeProfit.State.Status != "completed" ||
 		risk.TakeProfit.State.ArmedTsNs != "1700000000000000001" ||
 		risk.TakeProfit.State.TerminalTsNs != "1700000000000000002" ||
-		risk.TakeProfit.State.TriggerID != codecs.FormatUint64ID(101) ||
-		risk.TakeProfit.State.ChildOrderID != codecs.FormatUint64ID(201) {
+		risk.TakeProfit.State.TriggerID != publicid.Format(publicid.Trigger, 101) ||
+		risk.TakeProfit.State.ChildOrderID != publicid.Format(publicid.Order, 201) {
 		t.Fatalf("take_profit state=%+v", risk.TakeProfit.State)
 	}
 	if risk.StopLoss.State == nil || risk.StopLoss.State.Status != "failed" ||
-		risk.StopLoss.State.TriggerID != codecs.FormatUint64ID(102) ||
-		risk.StopLoss.State.ChildOrderID != codecs.FormatUint64ID(202) {
+		risk.StopLoss.State.TriggerID != publicid.Format(publicid.Trigger, 102) ||
+		risk.StopLoss.State.ChildOrderID != publicid.Format(publicid.Order, 202) {
 		t.Fatalf("stop_loss state=%+v", risk.StopLoss.State)
 	}
 	if risk.TrailingStop.DistanceBps != 25 || risk.TrailingStop.MaxSlippageTicks != 10 {
@@ -173,7 +173,7 @@ func TestOrderFromProtoMapsAttachedRisk(t *testing.T) {
 	}
 	if risk.TrailingStop.State == nil || risk.TrailingStop.State.Status != "armed" ||
 		risk.TrailingStop.State.ArmedTsNs != "1700000000000000005" ||
-		risk.TrailingStop.State.TriggerID != codecs.FormatUint64ID(103) {
+		risk.TrailingStop.State.TriggerID != publicid.Format(publicid.Trigger, 103) {
 		t.Fatalf("trailing state=%+v", risk.TrailingStop.State)
 	}
 
@@ -210,9 +210,9 @@ func TestOrderFromProtoMapsAttachedRisk(t *testing.T) {
 			}
 		}
 	}
-	assertState("take_profit", "completed", "1700000000000000001", "1700000000000000002", codecs.FormatUint64ID(101), codecs.FormatUint64ID(201))
-	assertState("stop_loss", "failed", "1700000000000000003", "1700000000000000004", codecs.FormatUint64ID(102), codecs.FormatUint64ID(202))
-	assertState("trailing_stop", "armed", "1700000000000000005", "", codecs.FormatUint64ID(103), "")
+	assertState("take_profit", "completed", "1700000000000000001", "1700000000000000002", publicid.Format(publicid.Trigger, 101), publicid.Format(publicid.Order, 201))
+	assertState("stop_loss", "failed", "1700000000000000003", "1700000000000000004", publicid.Format(publicid.Trigger, 102), publicid.Format(publicid.Order, 202))
+	assertState("trailing_stop", "armed", "1700000000000000005", "", publicid.Format(publicid.Trigger, 103), "")
 }
 
 func TestOrderFromProtoMapsStateOnlyAttachedRiskLegs(t *testing.T) {
@@ -266,8 +266,8 @@ func TestOrderFromProtoMapsStateOnlyAttachedRiskLegs(t *testing.T) {
 			state.Status != status ||
 			state.ArmedTsNs != armed ||
 			state.TerminalTsNs != terminal ||
-			state.TriggerID != codecs.FormatUint64ID(triggerID) ||
-			state.ChildOrderID != codecs.FormatUint64ID(childOrderID) {
+			state.TriggerID != publicid.Format(publicid.Trigger, triggerID) ||
+			state.ChildOrderID != publicid.Format(publicid.Order, childOrderID) {
 			t.Fatalf("%s state=%+v", name, state)
 		}
 	}
@@ -397,7 +397,7 @@ func TestGetOrderFromProtoIncludesTrades(t *testing.T) {
 		}},
 	}
 	result := mustReply(decode.GetOrderFromProto(msg))
-	if result.Order == nil || result.Order.OrderID != codecs.FormatUint64ID(7) {
+	if result.Order == nil || result.Order.OrderID != publicid.Format(publicid.Order, 7) {
 		t.Fatalf("order=%+v", result.Order)
 	}
 	if len(result.Trades) != 1 || result.Trades[0].MatchID != "99" {
@@ -432,7 +432,7 @@ func TestGetOrderFromProtoIncludesLineageTransfersAndPageToken(t *testing.T) {
 	if result.Order == nil || result.Order.Lineage == nil {
 		t.Fatalf("order lineage missing: %+v", result.Order)
 	}
-	if result.Order.Lineage.ID != codecs.FormatUint64ID(7) || result.Order.Lineage.Generation != 2 {
+	if result.Order.Lineage.ID != publicid.Format(publicid.Order, 7) || result.Order.Lineage.Generation != 2 {
 		t.Fatalf("order lineage=%+v", result.Order.Lineage)
 	}
 	if len(result.Trades) != 1 || result.Trades[0].Lineage == nil || result.Trades[0].Lineage.Generation != 1 {
@@ -460,7 +460,7 @@ func TestModifyOrderFromProtoActionTakenEnum(t *testing.T) {
 	if result.ActionTaken != "amended" {
 		t.Fatalf("action_taken=%q", result.ActionTaken)
 	}
-	if result.OldOrderID != codecs.FormatUint64ID(10) || result.FinalOrderID != codecs.FormatUint64ID(11) {
+	if result.OldOrderID != publicid.Format(publicid.Order, 10) || result.FinalOrderID != publicid.Format(publicid.Order, 11) {
 		t.Fatalf("result=%+v", result)
 	}
 }
@@ -477,7 +477,7 @@ func TestOrderMutationFromProtoCreateIncludesClientOrderID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Status != "accepted" || result.OrderID != codecs.FormatUint64ID(42) || result.ClientOrderID != "coid-1" ||
+	if result.Status != "accepted" || result.OrderID != publicid.Format(publicid.Order, 42) || result.ClientOrderID != "coid-1" ||
 		result.ResolvedBaseQtyScaled != "100" || result.ResolvedBaseQty == nil ||
 		result.ResolvedBaseQty.Scaled() != 100 || result.SubmittedMaxQuoteDebitScaled != "500" {
 		t.Fatalf("result=%+v", result)
@@ -612,7 +612,7 @@ func TestOrderMutationFromProtoCancelOmitsClientOrderID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Status != "accepted" || result.OrderID != codecs.FormatUint64ID(42) || result.ClientOrderID != "" {
+	if result.Status != "accepted" || result.OrderID != publicid.Format(publicid.Order, 42) || result.ClientOrderID != "" {
 		t.Fatalf("result=%+v", result)
 	}
 }
@@ -845,8 +845,8 @@ func TestCancelAllExposesCancelledOrders(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []models.CancelledOrder{
-		{OrderID: codecs.FormatUint64ID(11), ClientOrderID: "grid-1"},
-		{OrderID: codecs.FormatUint64ID(12)},
+		{OrderID: publicid.Format(publicid.Order, 11), ClientOrderID: "grid-1"},
+		{OrderID: publicid.Format(publicid.Order, 12)},
 	}
 	if !reflect.DeepEqual(result.CancelledOrders, want) || result.TotalCancelled != 250 || !result.Truncated {
 		t.Fatalf("result=%+v", result)
@@ -980,7 +980,7 @@ func TestCancelAllAfterDecodesEffectiveScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &models.DeadManSwitchScope{AccountID: codecs.FormatUint64ID(42), SymbolID: 7, Side: "sell"}
+	want := &models.DeadManSwitchScope{AccountID: publicid.Format(publicid.Account, 42), SymbolID: 7, Side: "sell"}
 	if !reflect.DeepEqual(armed.EffectiveScope, want) {
 		t.Fatalf("scope=%+v want %+v", armed.EffectiveScope, want)
 	}
@@ -992,7 +992,7 @@ func TestCancelAllAfterDecodesEffectiveScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want = &models.DeadManSwitchScope{AccountID: codecs.FormatUint64ID(42)}
+	want = &models.DeadManSwitchScope{AccountID: publicid.Format(publicid.Account, 42)}
 	if !reflect.DeepEqual(allSymbols.EffectiveScope, want) {
 		t.Fatalf("scope=%+v want %+v", allSymbols.EffectiveScope, want)
 	}

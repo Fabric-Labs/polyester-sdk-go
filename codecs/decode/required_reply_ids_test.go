@@ -168,14 +168,14 @@ func TestTriggerMutationKeepsRealID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.TriggerID != "8" || got.Status != "canceled" {
+	if got.TriggerID != "trg_8" || got.Status != "canceled" {
 		t.Fatalf("got %+v", got)
 	}
 	created, err := decode.TriggerMutationFromProto(&triggersv1.CreateTriggerResponse{TriggerId: 7})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.TriggerID != "8" || created.Status != "accepted" {
+	if created.TriggerID != "trg_8" || created.Status != "accepted" {
 		t.Fatalf("got %+v", created)
 	}
 }

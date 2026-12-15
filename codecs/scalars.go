@@ -8,6 +8,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/mr-tron/base58"
 )
 
@@ -113,15 +114,14 @@ func formatScaledInt64(n int64, scale int) string {
 	return digits
 }
 
-// IDToInt parses a base58 public ID, as the API reads one, and refuses one
-// that decodes to 0. On the wire 0 is unset and names nothing, so "1"
-// (FormatID(0)) would send a request for an ID the caller did not mean.
+// IDToInt parses the base58 part of a public ID, the text after its kind
+// prefix ("XpsZERAyJ1Z" of "ord_XpsZERAyJ1Z"), and refuses one that decodes
+// to 0. On the wire 0 is unset and names nothing.
 //
-// A string ID is base58 only: a string of digits is read as base58 too, never
-// as a decimal number. Only the canonical spelling, the one FormatID writes,
-// is accepted: a leading "1" is a base58 zero digit, so "123" would name the
-// same ID as "23", and it is refused. One ID has one spelling. Pass an ID the
-// API returned as it is, and an integer through FormatID.
+// Only the canonical spelling, the one FormatID writes, is accepted: a
+// leading "1" is a base58 zero digit, so "123" would name the same ID as
+// "23", and it is refused. SDK parameters take the whole prefixed public ID;
+// see the publicid package.
 func IDToInt(value string, label string) (uint64, error) {
 	id, err := parseID(value, label)
 	if err != nil {
@@ -171,46 +171,19 @@ func parseID(value string, label string) (uint64, error) {
 	return id, nil
 }
 
-// ParseAccountID decodes an account or sub-account ID as IDToInt does,
-// refusing one that decodes to 0. On the wire 0 is unset: a sub-account ID of
-// 0 is the main account, and an account ID of 0 names no account. So "1"
-// (FormatID(0)), "0" or "00" would address another account than the caller
-// named. Omit a sub-account ID to address the main account.
-//
-// The ID is taken bare or as the API writes it (GET /v1/auth/me returns
-// accountId so): AccountIDPrefix and the base58 public ID. Only that exact
-// lower-case prefix is taken, once; any other spelling is refused.
+// ParseAccountID reads an account or sub-account ID parameter as the API
+// writes it, "acc_" and the base58 public ID (GET /v1/auth/me returns
+// accountId so), as ParseFieldID reads a public ID. A bare base58 ID, another
+// kind's prefix or a malformed ID is refused as malformed, and "acc_1", which
+// decodes to 0, as a zero ID: on the wire a sub-account ID of 0 is the main
+// account and an account ID of 0 names no account. Omit a sub-account ID to
+// address the main account.
 func ParseAccountID(value string, label string) (uint64, error) {
-	if value == AccountIDPrefix {
-		return 0, refusalfault.New(label+" must be a base58 public ID: "+AccountIDPrefix+" names no account without one", refusalfault.ErrMalformedID)
-	}
-	return IDToInt(strings.TrimPrefix(value, AccountIDPrefix), label)
+	return ParseKindID(publicid.Account, value, label)
 }
 
-// AccountIDPrefix starts an account or sub-account ID as REST writes it and
-// as private realtime channel names carry it: "acc_" and the base58 public
-// ID. The SDK takes an account ID bare or with it, and returns the bare
-// base58 public ID.
-const AccountIDPrefix = "acc_"
-
-// RESTAccountID writes a canonical base58 account or sub-account public ID
-// as REST and private realtime channel names write it, with AccountIDPrefix.
-func RESTAccountID(publicID string) string {
-	return AccountIDPrefix + publicID
-}
-
-// ParseRESTAccountID reads an account or sub-account ID as REST writes it:
-// AccountIDPrefix and a non-zero canonical base58 public ID. A bare ID, an ID
-// of another kind or a malformed one is refused with *errors.ValidationError.
-func ParseRESTAccountID(value string, label string) (uint64, error) {
-	rest, ok := strings.CutPrefix(value, AccountIDPrefix)
-	if !ok {
-		return 0, &errors.ValidationError{Msg: label + " must be an " + AccountIDPrefix + " account ID"}
-	}
-	return IDToInt(rest, label)
-}
-
-// FormatID encodes a uint64 id as base58.
+// FormatID encodes a uint64 id as base58, the part of a public ID after its
+// kind prefix. publicid.Format writes the whole public ID.
 func FormatID(value uint64) string {
 	if value == 0 {
 		return base58.Encode([]byte{0})

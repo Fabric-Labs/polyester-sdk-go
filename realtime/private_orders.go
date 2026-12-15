@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
@@ -22,6 +21,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/retrywait"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/wsconn"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -29,7 +29,7 @@ import (
 const privateWSSubprotocol = "polyester.v1.proto"
 
 // privateOrdersChannelPrefix names the channel the subscribe token is minted
-// for, followed by the account's REST ID ("acc_" and its base58 public ID).
+// for, followed by the account's public ID ("acc_" and base58).
 const privateOrdersChannelPrefix = "private:spot:orders:"
 
 // closeHeartbeatTimeout is the close code sent when the server went silent,
@@ -228,7 +228,7 @@ func newPrivateOrderStream(cfg privateStreamConfig) *privateOrderStream {
 }
 
 func (p *privateOrderStream) subscribe(ctx context.Context, account uint64) *Subscription[OrderStreamEvent] {
-	channel := privateOrdersChannelPrefix + codecs.RESTAccountID(codecs.FormatID(account))
+	channel := privateOrdersChannelPrefix + publicid.Format(publicid.Account, account)
 	sub := newSubscription[OrderStreamEvent](p.cfg.maxQueue, nil)
 	c := &orderConsumer{sub: sub}
 
@@ -884,7 +884,7 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 			p.resubscribe(conn, s)
 			return
 		}
-		orders, err := decode.OrdersFromProto(staged)
+		orders, err := decode.OrderStreamOrdersFromProto("SnapshotPage", staged)
 		if err != nil {
 			s.cursor = ""
 			p.refuseUnit(conn, s, err)
@@ -900,7 +900,12 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 		p.deliver(s, OrderSnapshot{Orders: orders})
 	case *privatewsv1.ServerMessage_Unit:
 		unit := frame.Unit
-		orders, err := decode.OrdersFromProto(unit.GetOrders())
+		orders, err := decode.OrderStreamOrdersFromProto("Unit", unit.GetOrders())
+		if err != nil {
+			p.refuseUnit(conn, s, err)
+			return
+		}
+		removed, err := decode.OrderUnitRemovedIDsFromProto(unit)
 		if err != nil {
 			p.refuseUnit(conn, s, err)
 			return
@@ -914,17 +919,13 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 		s.retries = 0
 		decode.ScaleOrders(orders, p.cfg.quantityScales)
 		decode.ScaleOrderUnitEvents(events, p.cfg.quantityScales)
-		removed := make([]string, 0, len(unit.GetRemovedOrderIds()))
 		if s.orders != nil {
 			for _, order := range unit.GetOrders() {
 				s.orders[order.GetOrderId()] = order
 			}
-		}
-		for _, id := range unit.GetRemovedOrderIds() {
-			if s.orders != nil {
+			for _, id := range unit.GetRemovedOrderIds() {
 				delete(s.orders, id)
 			}
-			removed = append(removed, codecs.FormatUint64ID(id))
 		}
 		p.deliver(s, OrderUnit{
 			Orders:          orders,
@@ -952,8 +953,12 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 	case *privatewsv1.ServerMessage_Unavailable:
 		// An Unavailable carries the full list: it replaces the earlier reason
 		// and order IDs, and one that repeats them changes nothing.
+		reason, orderIDs, err := decodeUnavailable(frame.Unavailable)
+		if err != nil {
+			p.refuseUnit(conn, s, err)
+			return
+		}
 		s.unavailable = true
-		reason, orderIDs := decodeUnavailable(frame.Unavailable)
 		if s.stale && s.staleReason == reason && slices.Equal(s.staleOrderIDs, orderIDs) {
 			return
 		}
@@ -987,17 +992,15 @@ func (p *privateOrderStream) markCurrent(s *orderStreamSub) {
 // decodeUnavailable returns an Unavailable's reason and the public IDs of
 // the orders it names. Only ORDER_UNAVAILABLE names orders: every other
 // reason, one this client does not know included, covers the whole view, so
-// order IDs sent with it are dropped.
-func decodeUnavailable(u *privatewsv1.Unavailable) (string, []string) {
+// order IDs sent with it are dropped. An ORDER_UNAVAILABLE that names order 0
+// breaks the contract and returns a *errors.ResponseContractError.
+func decodeUnavailable(u *privatewsv1.Unavailable) (string, []string, error) {
 	reason := unavailableReason(u.GetReason())
 	if u.GetReason() != privatewsv1.UnavailableReason_ORDER_UNAVAILABLE {
-		return reason, nil
+		return reason, nil, nil
 	}
-	var orderIDs []string
-	for _, id := range u.GetOrderIds() {
-		orderIDs = append(orderIDs, codecs.FormatUint64ID(id))
-	}
-	return reason, orderIDs
+	orderIDs, err := decode.UnavailableOrderIDsFromProto(u)
+	return reason, orderIDs, err
 }
 
 func unavailableReason(reason privatewsv1.UnavailableReason) string {

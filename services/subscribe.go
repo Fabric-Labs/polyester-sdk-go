@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 )
 
@@ -26,10 +25,9 @@ func SubscribePublicProtoBatch[T any](ctx context.Context, rt RealtimeClient, ch
 }
 
 // SubscribeAccountProto subscribes to a private account-scoped channel.
-// accountID resolves as in ResolveAccountID, a base58 public ID (bare or
-// with its "acc_" prefix) or an integer; every "{account_id}" in channelTemplate becomes that account's
-// REST account ID ("acc_" and the base58 ID), which private channel names
-// require.
+// accountID resolves as in ResolveAccountID, an "acc_" public ID or an
+// integer; every "{account_id}" in channelTemplate becomes that account's
+// public ID ("acc_" and the base58 ID), which private channel names require.
 func SubscribeAccountProto[T any](ctx context.Context, rt RealtimeClient, channelTemplate string, accountID any, defaultAccountID *string, decode func([]byte) (T, error)) (*realtime.Subscription[realtime.Event[T]], error) {
 	channel, err := accountChannel(rt, channelTemplate, accountID, defaultAccountID)
 	if err != nil {
@@ -57,5 +55,5 @@ func accountChannel(rt RealtimeClient, channelTemplate string, accountID any, de
 	if err != nil {
 		return "", err
 	}
-	return strings.ReplaceAll(channelTemplate, "{account_id}", codecs.RESTAccountID(resolved)), nil
+	return strings.ReplaceAll(channelTemplate, "{account_id}", resolved), nil
 }

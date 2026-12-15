@@ -19,7 +19,7 @@ func TestBatchCreateOrdersToProto(t *testing.T) {
 		{Symbol: strPtr("ETH-USD"), SymbolID: &ethID, Side: "sell", OrderType: "market", Qty: models.QtyFromDecimal("1"), ClientOrderID: strPtr("cid-2")},
 	}
 	reqID := "req-create-1"
-	proto, err := BatchCreateOrdersToProto(items, strPtr(FormatID(123)), &reqID, 8, 6)
+	proto, err := BatchCreateOrdersToProto(items, strPtr(accID(123)), &reqID, 8, 6)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestBatchSizeGuardFollowsEachOperationLimit(t *testing.T) {
 	}
 	cancelItems := make([]models.BatchCancelItem, 51)
 	for i := range cancelItems {
-		cancelItems[i] = models.BatchCancelItem{Key: models.OrderKeyByID("2")}
+		cancelItems[i] = models.BatchCancelItem{Key: models.OrderKeyByID("ord_2")}
 	}
 	if _, err := BatchCancelOrdersToProto(cancelItems, nil, nil); err == nil {
 		t.Fatal("expected batch_cancel max-50 rejection")
@@ -134,7 +134,7 @@ func TestBatchSizeGuardFollowsEachOperationLimit(t *testing.T) {
 	replaceItems := make([]models.BatchReplaceItem, 51)
 	for i := range replaceItems {
 		p := models.PriceFromDecimal("1")
-		replaceItems[i] = models.BatchReplaceItem{Key: models.OrderKeyByID("2"), NewPrice: &p}
+		replaceItems[i] = models.BatchReplaceItem{Key: models.OrderKeyByID("ord_2"), NewPrice: &p}
 	}
 	if _, err := BatchReplaceOrdersToProto(replaceItems, 1, nil, nil, 8); err == nil {
 		t.Fatal("expected batch_replace max-50 rejection")
@@ -145,11 +145,11 @@ func TestBatchCancelOrdersToProto(t *testing.T) {
 	sid := uint32(3)
 	sid2 := uint32(5)
 	items := []models.BatchCancelItem{
-		{Key: models.OrderKeyByID(FormatID(100)), SymbolID: &sid},
+		{Key: models.OrderKeyByID(ordID(100)), SymbolID: &sid},
 		{Key: models.OrderKeyByClientID("cid-9"), SymbolID: &sid2},
 	}
 	reqID := "req-cancel-1"
-	proto, err := BatchCancelOrdersToProto(items, strPtr(FormatID(100)), &reqID)
+	proto, err := BatchCancelOrdersToProto(items, strPtr(accID(100)), &reqID)
 	if err != nil {
 		t.Fatal(err)
 	}

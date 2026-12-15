@@ -51,13 +51,6 @@ func marketScopeLabel(scope authv1.MarketScope_Value) string {
 	}
 }
 
-func sourceTemplateID(id uint64) string {
-	if id == 0 {
-		return ""
-	}
-	return codecs.FormatUint64ID(id)
-}
-
 // requireTemplateLineage refuses a policy whose template lineage is
 // incomplete: the contract sets source_template_id and
 // source_template_revision together on a copy of a template, and neither on
@@ -78,7 +71,7 @@ func SubaccountPolicyFromView(msg *authv1.SubaccountPolicyView, cats *catalogs.M
 		return nil
 	}
 	return &models.SubaccountPolicy{
-		PolicyID:               codecs.FormatUint64ID(msg.GetId()),
+		PolicyID:               codecs.PublicID(msg, "id"),
 		Name:                   msg.GetName(),
 		Description:            msg.GetDescription(),
 		Revision:               msg.GetRevision(),
@@ -86,7 +79,7 @@ func SubaccountPolicyFromView(msg *authv1.SubaccountPolicyView, cats *catalogs.M
 		SpotMarketScope:        marketScopeLabel(msg.GetSpotMarketScope()),
 		Actions:                policyActions(msg.GetActions()),
 		IsTemplate:             msg.GetIsTemplate(),
-		SourceTemplateID:       sourceTemplateID(msg.GetSourceTemplateId()),
+		SourceTemplateID:       codecs.PublicID(msg, "source_template_id"),
 		SourceTemplateRevision: msg.GetSourceTemplateRevision(),
 		MaxOrderNotional:       msg.GetMaxOrderNotional(),
 		MaxOpenOrders:          msg.GetMaxOpenOrders(),
@@ -110,7 +103,7 @@ func ApiPolicyFromView(msg *authv1.ApiPolicyView, cats *catalogs.Manager) *model
 		return nil
 	}
 	return &models.ApiPolicy{
-		PolicyID:               codecs.FormatUint64ID(msg.GetId()),
+		PolicyID:               codecs.PublicID(msg, "id"),
 		Name:                   msg.GetName(),
 		Description:            msg.GetDescription(),
 		Revision:               msg.GetRevision(),
@@ -118,7 +111,7 @@ func ApiPolicyFromView(msg *authv1.ApiPolicyView, cats *catalogs.Manager) *model
 		SpotMarketScope:        marketScopeLabel(msg.GetSpotMarketScope()),
 		Actions:                policyActions(msg.GetActions()),
 		IsTemplate:             msg.GetIsTemplate(),
-		SourceTemplateID:       sourceTemplateID(msg.GetSourceTemplateId()),
+		SourceTemplateID:       codecs.PublicID(msg, "source_template_id"),
 		SourceTemplateRevision: msg.GetSourceTemplateRevision(),
 		CreatedAt:              timestampTime(msg.GetCreatedAt()),
 		UpdatedAt:              timestampTime(msg.GetUpdatedAt()),

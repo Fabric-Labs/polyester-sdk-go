@@ -15,13 +15,13 @@ import (
 // as the contract's FieldViolation.field_path says and as the Rust SDK names
 // it. A modify has no items and names the field alone.
 func TestBatchReplaceRefusalNamesTheItemIndex(t *testing.T) {
-	valid := models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(100)), NewPrice: ptr(models.PriceFromDecimal("185"))}
+	valid := models.BatchReplaceItem{Key: models.OrderKeyByID(ordID(100)), NewPrice: ptr(models.PriceFromDecimal("185"))}
 	belowActivation := &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{
 		DistanceBps:     ptr(int32(150)),
 		ActivationPrice: ptr(models.PriceFromDecimal("190")),
 		LimitPrice:      ptr(models.PriceFromDecimal("185.5")),
 	}}
-	bad := models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(101)), NewAttachedRisk: belowActivation}
+	bad := models.BatchReplaceItem{Key: models.OrderKeyByID(ordID(101)), NewAttachedRisk: belowActivation}
 	_, err := BatchReplaceOrdersToProto([]models.BatchReplaceItem{valid, bad}, 3, nil, ptr("batch-1"), 6)
 	violations := errors.Violations(err)
 	if len(violations) != 1 || violations[0].FieldPath != "items[1].new_attached_risk.trailing_stop.limit_price_ticks" ||
@@ -32,7 +32,7 @@ func TestBatchReplaceRefusalNamesTheItemIndex(t *testing.T) {
 		t.Fatalf("batch replace err=%v", err)
 	}
 
-	both := models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(101)), NewAttachedRisk: belowActivation, ClearAttachedRisk: true}
+	both := models.BatchReplaceItem{Key: models.OrderKeyByID(ordID(101)), NewAttachedRisk: belowActivation, ClearAttachedRisk: true}
 	_, err = BatchReplaceOrdersToProto([]models.BatchReplaceItem{valid, both}, 3, nil, ptr("batch-1"), 6)
 	var validation *errors.ValidationError
 	if !stderrors.As(err, &validation) || validation.Msg != "items[1]: set new_attached_risk or clear_attached_risk, not both" {
@@ -40,7 +40,7 @@ func TestBatchReplaceRefusalNamesTheItemIndex(t *testing.T) {
 	}
 
 	// A modify names the field alone.
-	_, err = ModifyOrderToProto("SOL-USDT", 3, models.OrderKeyByID(FormatID(100)), nil, nil, nil, nil, belowActivation, false, nil, nil, 6)
+	_, err = ModifyOrderToProto("SOL-USDT", 3, models.OrderKeyByID(ordID(100)), nil, nil, nil, nil, belowActivation, false, nil, nil, 6)
 	if v := errors.Violations(err); len(v) != 1 || v[0].FieldPath != "new_attached_risk.trailing_stop.limit_price_ticks" {
 		t.Fatalf("modify violations=%#v", v)
 	}
@@ -49,8 +49,8 @@ func TestBatchReplaceRefusalNamesTheItemIndex(t *testing.T) {
 // An empty new attached risk on a batch item is refused with its index and
 // the same hint a modify gives: clearing risk is ClearAttachedRisk.
 func TestBatchReplaceEmptyRiskKeepsTheClearHint(t *testing.T) {
-	valid := models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(100)), NewPrice: ptr(models.PriceFromDecimal("185"))}
-	empty := models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(101)), NewAttachedRisk: &models.AttachedRiskInput{}}
+	valid := models.BatchReplaceItem{Key: models.OrderKeyByID(ordID(100)), NewPrice: ptr(models.PriceFromDecimal("185"))}
+	empty := models.BatchReplaceItem{Key: models.OrderKeyByID(ordID(101)), NewAttachedRisk: &models.AttachedRiskInput{}}
 	_, err := BatchReplaceOrdersToProto([]models.BatchReplaceItem{valid, empty}, 3, nil, ptr("batch-1"), 6)
 	var validation *errors.ValidationError
 	const want = "items[1]: new_attached_risk requires take_profit and/or a stop leg; to remove the order's attached risk, set ClearAttachedRisk instead"
@@ -66,8 +66,8 @@ func TestBatchReplaceEmptyRiskKeepsTheClearHint(t *testing.T) {
 func TestBatchReplaceItemRefusalsNameTheItemIndex(t *testing.T) {
 	price := func(v string) *models.PriceInput { p := models.PriceFromDecimal(v); return &p }
 	qty := func(v string) *models.QtyInput { q := models.QtyFromDecimal(v); return &q }
-	byID := models.OrderKeyByID(FormatID(8))
-	valid := models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(7)), NewPrice: price("1")}
+	byID := models.OrderKeyByID(ordID(8))
+	valid := models.BatchReplaceItem{Key: models.OrderKeyByID(ordID(7)), NewPrice: price("1")}
 	for _, tc := range []struct {
 		name       string
 		item       models.BatchReplaceItem
@@ -82,10 +82,10 @@ func TestBatchReplaceItemRefusalsNameTheItemIndex(t *testing.T) {
 			msg: "items[1]: new_qty must be a valid decimal string"},
 		{name: "new qty finer than the scale", item: models.BatchReplaceItem{Key: byID, NewQty: qty("0.000000001")},
 			code: "ERROR_CODE_QTY_STEP_SIZE", msg: "new_qty supports at most 8 decimal places: 0.000000001", path: "items[1].new_qty_scaled", rule: "step_size"},
-		{name: "order ID 0", item: models.BatchReplaceItem{Key: models.OrderKeyByID(FormatID(0)), NewPrice: price("1")},
-			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "order_id must be a non-zero public ID", path: "items[1].order_id", rule: "fixed64.gt"},
-		{name: "order ID not base58", item: models.BatchReplaceItem{Key: models.OrderKeyByID("0OIl"), NewPrice: price("1")},
-			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"},
+		{name: "order ID 0", item: models.BatchReplaceItem{Key: models.OrderKeyByID(ordID(0)), NewPrice: price("1")},
+			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "order_id must be a non-zero \"ord_\" public ID", path: "items[1].order_id", rule: "fixed64.gt"},
+		{name: "order ID not base58", item: models.BatchReplaceItem{Key: models.OrderKeyByID("ord_0OIl"), NewPrice: price("1")},
+			code: "ERROR_CODE_INVALID_ORDER_ID", msg: "items[1]: order_id must be a \"ord_\" public ID in canonical base58, as the API writes it (no spaces, no leading 1)"},
 		// Refusals that name a field keep their message: the path names the item.
 		{name: "new price 0", item: models.BatchReplaceItem{Key: byID, NewPrice: price("0")},
 			code: "ERROR_CODE_BAD_PRICE", msg: "new_price must be positive", path: "items[1].new_price_ticks", rule: "int64.gt"},

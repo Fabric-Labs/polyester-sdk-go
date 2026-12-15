@@ -103,7 +103,7 @@ func TestSymbolAndIDWithoutCatalogsAreRefusedBeforeSending(t *testing.T) {
 			return err
 		},
 		"Orders.Cancel": func(symbol *string, id *uint32) error {
-			_, err := client.Orders.Cancel(ctx, nil, models.OrderKeyByID("2"), symbol, id, nil)
+			_, err := client.Orders.Cancel(ctx, nil, models.OrderKeyByID("ord_2"), symbol, id, nil)
 			return err
 		},
 		"Orders.ListHistory": func(symbol *string, id *uint32) error {

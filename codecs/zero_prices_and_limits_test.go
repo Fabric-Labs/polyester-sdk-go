@@ -107,28 +107,28 @@ func TestCreatePathsRefuseAZeroPrice(t *testing.T) {
 func TestModifyTriggerRefusesNonPositiveTrailingDistanceAndTriggerPrice(t *testing.T) {
 	for _, d := range []int64{0, -5} {
 		d := d
-		_, err := ModifyTriggerToProto("2", 0, "", nil, ModifyTriggerOptions{TrailingDistanceTicks: &d})
+		_, err := ModifyTriggerToProto("trg_2", 0, "", nil, ModifyTriggerOptions{TrailingDistanceTicks: &d})
 		refusedNaming(t, "trailing_distance_ticks", err)
 	}
 	one := int64(1)
-	req, err := ModifyTriggerToProto("2", 0, "", nil, ModifyTriggerOptions{TrailingDistanceTicks: &one})
+	req, err := ModifyTriggerToProto("trg_2", 0, "", nil, ModifyTriggerOptions{TrailingDistanceTicks: &one})
 	if err != nil || req.GetTrailingDistanceTicks() != 1 {
 		t.Fatalf("trailing distance 1: req=%v err=%v", req, err)
 	}
 	for name, zero := range zeroPrices() {
 		zero := zero
-		_, err := ModifyTriggerToProto("2", 0, "", nil, ModifyTriggerOptions{TriggerPrice: &zero})
+		_, err := ModifyTriggerToProto("trg_2", 0, "", nil, ModifyTriggerOptions{TriggerPrice: &zero})
 		if err == nil {
 			t.Fatalf("trigger_price %s: encoded", name)
 		}
 		refusedNaming(t, "trigger_price", err)
-		req, err := ModifyTriggerToProto("2", 0, "", nil, ModifyTriggerOptions{ActivationPrice: &zero})
+		req, err := ModifyTriggerToProto("trg_2", 0, "", nil, ModifyTriggerOptions{ActivationPrice: &zero})
 		if err != nil || req.ActivationPriceTicks == nil || *req.ActivationPriceTicks != 0 {
 			t.Fatalf("activation_price %s clears: req=%v err=%v", name, req, err)
 		}
 	}
 	negative := models.PriceFromDecimal("-1")
-	_, err = ModifyTriggerToProto("2", 0, "", nil, ModifyTriggerOptions{ActivationPrice: &negative})
+	_, err = ModifyTriggerToProto("trg_2", 0, "", nil, ModifyTriggerOptions{ActivationPrice: &negative})
 	refusedNaming(t, "activation_price", err)
 	if ModifyTrailingDistanceTicksMin != 1 {
 		t.Fatalf("ModifyTrailingDistanceTicksMin = %d, want the contract's gt 0", ModifyTrailingDistanceTicksMin)

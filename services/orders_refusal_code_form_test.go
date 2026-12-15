@@ -13,7 +13,6 @@ import (
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
@@ -21,6 +20,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1/triggersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -202,7 +202,7 @@ func refusalCodes(t *testing.T, service *OrdersService, triggers *TriggersServic
 	}
 	newQty := models.QtyFromDecimal("0.000009")
 	replaced, err := service.BatchReplace(ctx, nil, []models.BatchReplaceItem{
-		{Key: models.OrderKeyByID(codecs.FormatID(44)), NewQty: &newQty},
+		{Key: models.OrderKeyByID(publicid.Format(publicid.Order, 44)), NewQty: &newQty},
 	}, "BTC-USDT", nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -210,7 +210,7 @@ func refusalCodes(t *testing.T, service *OrdersService, triggers *TriggersServic
 	if len(replaced.Results) != 1 || !reflect.DeepEqual(replaced.Results[0].Violations, wantViolations) {
 		t.Fatalf("batch replace %+v", replaced)
 	}
-	status, err := service.GetBatchReplaceStatus(ctx, nil, codecs.FormatID(9), nil)
+	status, err := service.GetBatchReplaceStatus(ctx, nil, publicid.Format(publicid.BatchRequest, 9), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func refusalCodes(t *testing.T, service *OrdersService, triggers *TriggersServic
 		t.Fatalf("batch replace status %+v", status)
 	}
 	canceled, err := service.BatchCancel(ctx, nil, []models.BatchCancelItem{
-		{Key: models.OrderKeyByID(codecs.FormatID(44))}, {Key: models.OrderKeyByID(codecs.FormatID(45))},
+		{Key: models.OrderKeyByID(publicid.Format(publicid.Order, 44))}, {Key: models.OrderKeyByID(publicid.Format(publicid.Order, 45))},
 	}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -230,14 +230,14 @@ func refusalCodes(t *testing.T, service *OrdersService, triggers *TriggersServic
 	if got := canceled.Results[1].Code; got != "ERROR_CODE_ORDER_UNKNOWN" {
 		t.Fatalf("name-only batch cancel item code %q", got)
 	}
-	triggerBatch, err := triggers.BatchCancel(ctx, nil, []string{codecs.FormatID(46)}, nil, nil)
+	triggerBatch, err := triggers.BatchCancel(ctx, nil, []string{publicid.Format(publicid.Trigger, 46)}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(triggerBatch.Results) != 1 || !reflect.DeepEqual(triggerBatch.Results[0].Violations, wantViolations) {
 		t.Fatalf("trigger batch cancel %+v", triggerBatch)
 	}
-	_, err = triggers.Cancel(ctx, nil, codecs.FormatID(46), nil)
+	_, err = triggers.Cancel(ctx, nil, publicid.Format(publicid.Trigger, 46), nil)
 	cancelTrigger := refusalCode(t, err)
 	return map[string]string{
 		"cancel_trigger":        cancelTrigger,

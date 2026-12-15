@@ -12,6 +12,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/unpublished"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -134,12 +135,12 @@ func TriggerTypeLabel(triggerType triggersv1.TriggerType) string {
 
 // triggerMutationResult decodes a cancel, pause, resume or modify: its time
 // is ts_ns, else its paired ts (pairedTsNs).
-func triggerMutationResult(operation string, triggerID uint64, status triggersv1.TriggerStatus, tsNs uint64, ts *timestamppb.Timestamp) (models.TriggerMutationResult, error) {
+func triggerMutationResult(operation string, msg proto.Message, triggerID uint64, status triggersv1.TriggerStatus, tsNs uint64, ts *timestamppb.Timestamp) (models.TriggerMutationResult, error) {
 	if err := requireID(operation, "trigger_id", triggerID); err != nil {
 		return models.TriggerMutationResult{}, err
 	}
 	return models.TriggerMutationResult{
-		TriggerID: codecs.FormatUint64ID(triggerID),
+		TriggerID: codecs.PublicID(msg, "trigger_id"),
 		Status:    TriggerStatusLabel(status),
 		TsNs:      pairedTsNs(tsNs, ts),
 	}, nil
@@ -489,17 +490,17 @@ func TriggerFromProto(msg *triggersv1.Trigger) (models.Trigger, error) {
 	}
 	var parentOrderID string
 	if msg.ParentOrderId != nil {
-		parentOrderID = codecs.FormatUint64ID(msg.GetParentOrderId())
+		parentOrderID = codecs.PublicID(msg, "parent_order_id")
 	}
 	var orderListID string
 	if msg.OrderListId != nil {
-		orderListID = codecs.FormatUint64ID(msg.GetOrderListId())
+		orderListID = codecs.PublicID(msg, "order_list_id")
 	}
 	cancelReason, failureReason := triggerReasonsFromTrigger(msg)
 	maxSlippage, maxSlippageBps := triggerSlippageCap(msg)
 	return models.Trigger{
-		TriggerID:               codecs.FormatUint64ID(msg.GetTriggerId()),
-		SubaccountID:            codecs.FormatUint64ID(msg.GetSubaccountId()),
+		TriggerID:               codecs.PublicID(msg, "trigger_id"),
+		SubaccountID:            codecs.PublicID(msg, "subaccount_id"),
 		SymbolID:                sid,
 		Symbol:                  "",
 		TriggerType:             triggerType,
@@ -579,7 +580,7 @@ func TriggerMutationFromProto(msg *triggersv1.CreateTriggerResponse) (models.Tri
 		return models.TriggerMutationResult{}, err
 	}
 	return models.TriggerMutationResult{
-		TriggerID:    codecs.FormatUint64ID(msg.GetTriggerId()),
+		TriggerID:    codecs.PublicID(msg, "trigger_id"),
 		Status:       "accepted",
 		AcceptedTsNs: pairedTsNs(msg.GetAcceptedAtTsNs(), msg.GetAcceptedAt()),
 	}, nil
@@ -588,25 +589,25 @@ func TriggerMutationFromProto(msg *triggersv1.CreateTriggerResponse) (models.Tri
 // TriggerMutationFromCancel decodes cancel trigger response. A reply without
 // a trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromCancel(msg *triggersv1.CancelTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("CancelTrigger", msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
+	return triggerMutationResult("CancelTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
 }
 
 // TriggerMutationFromPause decodes pause trigger response. A reply without a
 // trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromPause(msg *triggersv1.PauseTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("PauseTrigger", msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
+	return triggerMutationResult("PauseTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
 }
 
 // TriggerMutationFromResume decodes resume trigger response. A reply without
 // a trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromResume(msg *triggersv1.ResumeTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("ResumeTrigger", msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
+	return triggerMutationResult("ResumeTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
 }
 
 // TriggerMutationFromModify decodes modify trigger response. A reply without
 // a trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromModify(msg *triggersv1.ModifyTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("ModifyTrigger", msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
+	return triggerMutationResult("ModifyTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
 }
 
 // CreateOcoFromProto decodes an OCO create response. A reply without the OCO
@@ -625,10 +626,10 @@ func CreateOcoFromProto(msg *triggersv1.CreateOcoResponse) (models.CreateOcoResu
 		}
 	}
 	return models.CreateOcoResult{
-		OrderListID:         codecs.FormatUint64ID(msg.GetOrderListId()),
+		OrderListID:         codecs.PublicID(msg, "order_list_id"),
 		ClientListID:        msg.GetClientListId(),
-		TakeProfitTriggerID: codecs.FormatUint64ID(msg.GetTakeProfitTriggerId()),
-		StopLossTriggerID:   codecs.FormatUint64ID(msg.GetStopLossTriggerId()),
+		TakeProfitTriggerID: codecs.PublicID(msg, "take_profit_trigger_id"),
+		StopLossTriggerID:   codecs.PublicID(msg, "stop_loss_trigger_id"),
 		AcceptedTsNs:        pairedTsNs(msg.GetAcceptedAtTsNs(), msg.GetAcceptedAt()),
 	}, nil
 }
@@ -676,7 +677,7 @@ func CancelOcoFromProto(msg *triggersv1.CancelOcoResponse) (models.CancelOcoResu
 		return models.CancelOcoResult{}, err
 	}
 	return models.CancelOcoResult{
-		OrderListID: codecs.FormatUint64ID(msg.GetOrderListId()),
+		OrderListID: codecs.PublicID(msg, "order_list_id"),
 		Status:      TriggerStatusLabel(msg.GetStatus()),
 		TsNs:        pairedTsNs(msg.GetTsNs(), msg.GetTs()),
 	}, nil
@@ -707,7 +708,7 @@ func BatchCancelTriggersFromProto(msg *triggersv1.BatchCancelTriggersResponse) (
 		}
 		results = append(results, models.BatchCancelTriggersResultItem{
 			Status:     status,
-			TriggerID:  codecs.FormatUint64ID(item.GetTriggerId()),
+			TriggerID:  codecs.PublicID(item, "trigger_id"),
 			Code:       ordercode.Refusal(item.GetError(), item.GetCode()),
 			RateLimit:  RateLimitDetailFromProto(item.GetError().GetRateLimit()),
 			Violations: fieldViolationsFromProto(item.GetError()),
@@ -754,11 +755,11 @@ func TriggerEventMessageFromProto(e *triggersv1.TriggerEvent) models.TriggerEven
 	}
 	childOrderID := ""
 	if e.GetChildOrderId() != 0 {
-		childOrderID = codecs.FormatUint64ID(e.GetChildOrderId())
+		childOrderID = codecs.PublicID(e, "child_order_id")
 	}
 	subaccountID := ""
 	if e.GetSubaccountId() != 0 {
-		subaccountID = codecs.FormatUint64ID(e.GetSubaccountId())
+		subaccountID = codecs.PublicID(e, "subaccount_id")
 	}
 	cancelReason, failureReason := triggerReasonsFromEvent(e)
 	var firePrice *models.PriceTicks
@@ -771,7 +772,7 @@ func TriggerEventMessageFromProto(e *triggersv1.TriggerEvent) models.TriggerEven
 		fireRefusalReason = TriggerFailureReasonLabel(e.GetFireRefusalReason())
 	}
 	return models.TriggerEvent{
-		TriggerID:     codecs.FormatUint64ID(e.GetTriggerId()),
+		TriggerID:     codecs.PublicID(e, "trigger_id"),
 		SubaccountID:  subaccountID,
 		SymbolID:      e.GetSymbolId(),
 		TriggerType:   TriggerTypeLabel(e.GetTriggerType()),

@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // Orders.BatchCreate and Orders.BatchCancel name the item a refusal made
@@ -31,9 +31,9 @@ func TestBatchItemRefusalsNameTheItemIndex(t *testing.T) {
 			return err
 		}, msg: "items[1]: price must be a valid decimal string"},
 		{name: "orders.batch_cancel item order ID 0", call: func() error {
-			_, err := orders.BatchCancel(ctx, nil, []models.BatchCancelItem{{Key: models.OrderKeyByID(codecs.FormatID(7))}, {Key: models.OrderKeyByID(codecs.FormatID(0))}}, nil, nil)
+			_, err := orders.BatchCancel(ctx, nil, []models.BatchCancelItem{{Key: models.OrderKeyByID(publicid.Format(publicid.Order, 7))}, {Key: models.OrderKeyByID(publicid.Format(publicid.Order, 0))}}, nil, nil)
 			return err
 			// An order ID of 0 is no key: the item's key rule names the item.
-		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "order_id must be a non-zero public ID", path: "items[1]", rule: "batch_cancel_item.key_required"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "order_id must be a non-zero \"ord_\" public ID", path: "items[1]", rule: "batch_cancel_item.key_required"},
 	})
 }

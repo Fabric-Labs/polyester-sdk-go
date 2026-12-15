@@ -11,11 +11,11 @@ import (
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	pnlv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/pnl/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/pnl/v1/pnlv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -114,7 +114,7 @@ func newPnLService(t *testing.T, handler pnlv1connect.ProfitAndLossServiceHandle
 func TestProfitAndLossGetSendsSelectionAndKeepsOmittedFigures(t *testing.T) {
 	handler := &pnlHandler{}
 	service := newPnLService(t, handler)
-	sub := codecs.FormatID(42)
+	sub := publicid.Format(publicid.Account, 42)
 	symbol := "BTC-USDT"
 
 	got, err := service.Get(context.Background(), ProfitAndLossParams{SubAccountID: &sub, Window: "DAYS_7", Product: "spot", Symbol: &symbol})

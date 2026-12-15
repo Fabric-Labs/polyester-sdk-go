@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"time"
 
+	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
@@ -38,10 +39,10 @@ func apiKey(msg *authv1.ApiKey) *models.ApiKeySummary {
 		CreatedByActor:   msg.GetCreatedByActor(),
 		Status:           msg.GetStatus().String(),
 		Purpose:          msg.GetPurpose().String(),
-		StrategyBotID:    optionalID(msg.GetStrategyBotId()),
+		StrategyBotID:    codecs.PublicID(msg, "strategy_bot_id"),
 		PublicKeyEd25519: hex.EncodeToString(msg.GetPublicKeyEd25519()),
-		SubaccountID:     optionalID(msg.GetSubaccountId()),
-		PolicyID:         optionalID(msg.GetPolicyId()),
+		SubaccountID:     codecs.PublicID(msg, "subaccount_id"),
+		PolicyID:         codecs.PublicID(msg, "policy_id"),
 		IPWhitelist:      ipWhitelist(msg.GetIpWhitelist()),
 		Revision:         msg.GetRevision(),
 		CreatedAt:        timestampTime(msg.GetCreatedAt()),

@@ -12,7 +12,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1/authv1connect"
@@ -20,6 +19,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -122,8 +122,8 @@ type keyCase struct {
 }
 
 var keyCases = []keyCase{
-	{7, "8", time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)},
-	{19, "L", time.Date(2100, 12, 31, 23, 59, 59, 123_456_789, time.UTC)},
+	{7, "pol_8", time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)},
+	{19, "pol_L", time.Date(2100, 12, 31, 23, 59, 59, 123_456_789, time.UTC)},
 }
 
 func requirePopulatedKey(t *testing.T, label string, got *models.ApiKeySummary, c keyCase) {
@@ -137,8 +137,8 @@ func requirePopulatedKey(t *testing.T, label string, got *models.ApiKeySummary, 
 	if got.PolicyID != c.policy {
 		t.Errorf("%s: PolicyID = %q, want %q", label, got.PolicyID, c.policy)
 	}
-	if got.SubaccountID != "j" {
-		t.Errorf("%s: SubaccountID = %q, want %q", label, got.SubaccountID, "j")
+	if got.SubaccountID != "acc_j" {
+		t.Errorf("%s: SubaccountID = %q, want %q", label, got.SubaccountID, "acc_j")
 	}
 	if !reflect.DeepEqual(got.IPWhitelist, []string{"192.0.2.1", "198.51.100.0/24"}) {
 		t.Errorf("%s: IPWhitelist = %#v", label, got.IPWhitelist)
@@ -219,7 +219,7 @@ type batchCase struct {
 	want string
 }
 
-var batchCases = []batchCase{{7, "8"}, {18_446_744_073_709_551_614, "jpXCZedGfVP"}, {0, ""}}
+var batchCases = []batchCase{{7, "bat_8"}, {18_446_744_073_709_551_614, "bat_jpXCZedGfVP"}, {0, ""}}
 
 func batchOrder(batchRequestID uint64) *orders.Order {
 	return &orders.Order{
@@ -249,7 +249,7 @@ func TestOrderReadsKeepBatchRequestID(t *testing.T) {
 				svc := NewOrdersService(factory, nil, nil, nil, nil, nil, nil)
 				ctx := context.Background()
 
-				got, err := svc.Get(ctx, nil, models.OrderKeyByID(codecs.FormatID(901)), nil, false, false)
+				got, err := svc.Get(ctx, nil, models.OrderKeyByID(publicid.Format(publicid.Order, 901)), nil, false, false)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -294,12 +294,12 @@ func TestEndedOrdersKeepBatchRequestID(t *testing.T) {
 			if len(history.Orders) != 1 {
 				t.Fatalf("ListHistory orders = %d", len(history.Orders))
 			}
-			requireBatch(t, "ListHistory", &history.Orders[0], "8")
-			got, err := svc.Get(ctx, nil, models.OrderKeyByID(codecs.FormatID(901)), nil, false, false)
+			requireBatch(t, "ListHistory", &history.Orders[0], "bat_8")
+			got, err := svc.Get(ctx, nil, models.OrderKeyByID(publicid.Format(publicid.Order, 901)), nil, false, false)
 			if err != nil {
 				t.Fatal(err)
 			}
-			requireBatch(t, "Get", got.Order, "8")
+			requireBatch(t, "Get", got.Order, "bat_8")
 		})
 	}
 }
@@ -358,8 +358,8 @@ func TestAddressBookViewEntriesKeepTheirOwnRevision(t *testing.T) {
 			if external[0] != 7 || external[1] != 0 || internal[0] != 19 || internal[1] != 2 {
 				t.Errorf("revisions external=%v internal=%v, want [7 0] [19 2]", external, internal)
 			}
-			if id := view.Entries.Internal[0].AddressBookEntryID; id != codecs.FormatID(21) {
-				t.Errorf("internal[0] ID = %q, want the public ID %q", id, codecs.FormatID(21))
+			if id := view.Entries.Internal[0].AddressBookEntryID; id != publicid.Format(publicid.AddressBookEntry, 21) {
+				t.Errorf("internal[0] ID = %q, want the public ID %q", id, publicid.Format(publicid.AddressBookEntry, 21))
 			}
 		})
 	}

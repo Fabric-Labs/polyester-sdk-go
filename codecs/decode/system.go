@@ -50,7 +50,7 @@ func StatusEventFromProto(msg *systemv1.StatusEvent) models.StatusEvent {
 		})
 	}
 	return models.StatusEvent{
-		ID:          codecs.FormatUint64ID(msg.GetId()),
+		ID:          codecs.PublicID(msg, "id"),
 		Kind:        codecs.ProtoEnumName(kind, kind.Number()),
 		State:       codecs.ProtoEnumName(state, state.Number()),
 		Title:       msg.GetTitle(),

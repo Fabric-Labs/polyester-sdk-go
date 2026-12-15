@@ -14,6 +14,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -64,7 +65,7 @@ func newPendingCatalogServices(t *testing.T) pendingCatalogServices {
 // on every pair when it fires.
 func TestOptionalMarketFilterRefusesBlankSymbolBeforeSending(t *testing.T) {
 	symbolID := uint32(5)
-	triggerID := codecs.FormatID(9)
+	triggerID := publicid.Format(publicid.Trigger, 9)
 	bps := int32(50)
 	calls := map[string]func(ctx context.Context, s pendingCatalogServices, symbol *string) error{
 		"orders.CancelAllAfter": func(ctx context.Context, s pendingCatalogServices, symbol *string) error {

@@ -25,7 +25,7 @@ func MeFromProto(msg *authv1.MeResponse) (models.MeResult, error) {
 	}
 	session, _ := wire.ProtoToMap(msg.GetSession())
 	out := models.MeResult{
-		AccountID: codecs.FormatUint64ID(msg.GetAccountId()),
+		AccountID: codecs.PublicID(msg, "account_id"),
 		Session:   session,
 	}
 	if id := strings.TrimSpace(msg.GetApiKeyId()); id != "" {
@@ -43,7 +43,7 @@ func MeFromProto(msg *authv1.MeResponse) (models.MeResult, error) {
 		if err := requireID("Me", "subaccount_id", msg.GetSubaccountId()); err != nil {
 			return models.MeResult{}, err
 		}
-		out.SubaccountID = codecs.FormatID(msg.GetSubaccountId())
+		out.SubaccountID = codecs.PublicID(msg, "subaccount_id")
 	} else if msg.SubaccountId != nil {
 		return models.MeResult{}, &sdkerrors.ResponseContractError{Operation: "Me", Msg: "a subaccount_id without a sub-account key scope"}
 	}
@@ -66,7 +66,7 @@ func AccountIdentityFromProto(msg *authv1.AccountIdentity) models.AccountIdentit
 		return models.AccountIdentity{}
 	}
 	return models.AccountIdentity{
-		AccountID:               codecs.FormatID(msg.GetAccountId()),
+		AccountID:               codecs.PublicID(msg, "account_id"),
 		Username:                msg.GetUsername(),
 		AvatarURL:               msg.GetAvatarUrl(),
 		RootSmartAccountAddress: msg.GetRootSmartAccountAddress(),

@@ -13,12 +13,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1/ledgerrdv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/services"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -119,10 +119,10 @@ func newStatementExportsClient(t *testing.T, fake *fakeStatementExports, default
 
 func TestStatementsCreateExportScopes(t *testing.T) {
 	fake := &fakeStatementExports{}
-	defaultSub := codecs.FormatID(9000000001)
+	defaultSub := publicid.Format(publicid.Account, 9000000001)
 	client := newStatementExportsClient(t, fake, &defaultSub)
 	start, end := time.Unix(1_790_000_000, 0), time.Unix(1_790_086_400, 123456789)
-	explicit := codecs.FormatID(9000000002)
+	explicit := publicid.Format(publicid.Account, 9000000002)
 	empty := ""
 
 	cases := []struct {
@@ -179,7 +179,7 @@ func TestStatementsCancelExportReturnsTheCanceledExport(t *testing.T) {
 		Status:   ledgerrdv1.StatementExportStatus_STATEMENT_EXPORT_STATUS_CANCELED,
 	}}}
 	client := newStatementExportsClient(t, fake, nil)
-	exportID := codecs.FormatID(7000000001)
+	exportID := publicid.Format(publicid.StatementExport, 7000000001)
 	export, err := client.Statements.CancelExport(context.Background(), exportID)
 	if err != nil {
 		t.Fatal(err)
@@ -219,7 +219,7 @@ func TestStatementsGetExportDownloadURLNeverPrintsTheURL(t *testing.T) {
 		Filename:  "account-statement-7000000001.csv",
 	}}
 	client := newStatementExportsClient(t, fake, nil)
-	got, err := client.Statements.GetExportDownloadURL(context.Background(), codecs.FormatID(7000000001))
+	got, err := client.Statements.GetExportDownloadURL(context.Background(), publicid.Format(publicid.StatementExport, 7000000001))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestStatementsGetExportDownloadURLNeverPrintsTheURL(t *testing.T) {
 		{Url: signed, ExpiresAt: timestamppb.New(expires)},
 	} {
 		fake.url = reply
-		_, err := client.Statements.GetExportDownloadURL(context.Background(), codecs.FormatID(7000000001))
+		_, err := client.Statements.GetExportDownloadURL(context.Background(), publicid.Format(publicid.StatementExport, 7000000001))
 		var contract *sdkerrors.ResponseContractError
 		if !stderrors.As(err, &contract) || strings.Contains(err.Error(), "very-secret") {
 			t.Fatalf("reply %v: err = %v, want a *errors.ResponseContractError without the URL", reply, err)
@@ -266,7 +266,7 @@ func TestStatementsListExportsCarriesTheInProgressCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := models.StatementExportsList{
-		Exports:              []models.StatementExport{{ExportID: codecs.FormatID(7000000001), Status: "processing"}},
+		Exports:              []models.StatementExport{{ExportID: publicid.Format(publicid.StatementExport, 7000000001), Status: "processing"}},
 		InProgressExports:    5,
 		MaxInProgressExports: 5,
 	}

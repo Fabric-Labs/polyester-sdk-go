@@ -199,6 +199,7 @@ var readmeImports = map[string]string{
 	"errors":    "github.com/Fabric-Labs/polyester-sdk-go/errors",
 	"models":    "github.com/Fabric-Labs/polyester-sdk-go/models",
 	"orderbook": "github.com/Fabric-Labs/polyester-sdk-go/orderbook",
+	"publicid":  "github.com/Fabric-Labs/polyester-sdk-go/publicid",
 	"realtime":  "github.com/Fabric-Labs/polyester-sdk-go/realtime",
 	"services":  "github.com/Fabric-Labs/polyester-sdk-go/services",
 }

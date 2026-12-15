@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/testutil"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func TestOrdersGetAcceptsExecutionHistoryFlags(t *testing.T) {
@@ -16,7 +16,7 @@ func TestOrdersGetAcceptsExecutionHistoryFlags(t *testing.T) {
 	defer cleanup()
 
 	include := false
-	dummyID := codecs.FormatUint64ID(1)
+	dummyID := publicid.Format(publicid.Order, 1)
 	_, err := client.Orders.Get(ctx, nil, models.OrderKeyByID(dummyID), nil, false, false, models.GetOrderOptions{
 		IncludeExecutionHistory: &include,
 	})

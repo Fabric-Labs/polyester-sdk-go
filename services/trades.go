@@ -59,14 +59,14 @@ func (s *TradesService) List(ctx context.Context, account AccountScope, subAccou
 		return models.UserTradesList{}, err
 	}
 	if options.OrderID != nil {
-		id, err := codecs.IDToInt(*options.OrderID, "order_id")
+		id, err := codecs.ParseFieldID(req, "order_id", *options.OrderID, "order_id")
 		if err != nil {
 			return models.UserTradesList{}, err
 		}
 		req.ExecutionScope = &orderv1.GetUserTradesRequest_OrderId{OrderId: id}
 	}
 	if options.LineageID != nil {
-		id, err := codecs.IDToInt(*options.LineageID, "lineage_id")
+		id, err := codecs.ParseFieldID(req, "lineage_id", *options.LineageID, "lineage_id")
 		if err != nil {
 			return models.UserTradesList{}, err
 		}

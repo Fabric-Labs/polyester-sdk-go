@@ -112,7 +112,7 @@ func TestGridRefusalsAnswerAfterTheOrderCheck(t *testing.T) {
 	limitBuy := models.CreateOrderRequest{Symbol: refStr("BTC-USDT"), SymbolID: &one, Side: "buy", OrderType: "limit", Price: refPrice("60000"), Qty: models.QtyFromDecimal("0.001")}
 	marketSell := with(limitBuy, func(r *models.CreateOrderRequest) { r.Side, r.OrderType, r.Price = "sell", "market", nil })
 	badID := "bad id!"
-	zeroSub := FormatID(0)
+	zeroSub := accID(0)
 	const (
 		badChars = "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
 		priceMsg = "price supports at most 9 decimal places: 1.0000000001"
@@ -134,14 +134,14 @@ func TestGridRefusalsAnswerAfterTheOrderCheck(t *testing.T) {
 		{name: "qty past the scale and a sell's slippage cap of 10000", got: encode(OrderIntentToProto(with(marketSell, func(r *models.CreateOrderRequest) { r.Qty, r.MaxSlippageBps = fineQty, refI32(10_000) }), 8, 2)),
 			code: orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, msg: "qty supports at most 8 decimal places: 0.000000001", path: "order.base_qty_scaled", rule: "step_size"},
 		{name: "preview sub-account 0 and qty past the scale", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty, r.SubAccountID = fineQty, &zeroSub }), 8, 2)),
-			msg: "sub_account_id must be a non-zero public ID"},
+			msg: "sub_account_id must be a non-zero \"acc_\" public ID"},
 		{name: "modify new_price past the tick and new client order ID", got: encode(ModifyOrderToProto("BTC-USDT", 1, models.OrderKeyByClientID("a"), nil, nil, refPrice("1.0000000001"), nil, nil, false, nil, refStr("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), 8)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: "new_client_order_id must be 1 to 36 characters", path: "new_client_order_id", rule: "string.max_len"},
 		{name: "modify trailing maximum below activation and new client order ID", got: encode(ModifyOrderToProto("BTC-USDT", 1, models.OrderKeyByClientID("a"), nil, nil, nil, nil,
 			&models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), ActivationPrice: refPrice("3"), LimitPrice: refPrice("2")}}, false, nil, refStr("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), 8)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: "new_client_order_id must be 1 to 36 characters", path: "new_client_order_id", rule: "string.max_len"},
 		{name: "modify sub-account 0 and new_price past the tick", got: encode(ModifyOrderToProto("BTC-USDT", 1, models.OrderKeyByClientID("a"), &zeroSub, nil, refPrice("1.0000000001"), nil, nil, false, nil, nil, 8)),
-			msg: "sub_account_id must be a non-zero public ID"},
+			msg: "sub_account_id must be a non-zero \"acc_\" public ID"},
 		{name: "batch replace item new_price past the tick and a later item's new price 0", got: encode(BatchReplaceOrdersToProto([]models.BatchReplaceItem{
 			{Key: models.OrderKeyByClientID("a"), NewPrice: refPrice("1.0000000001")},
 			{Key: models.OrderKeyByClientID("b"), NewPrice: refPrice("0")},

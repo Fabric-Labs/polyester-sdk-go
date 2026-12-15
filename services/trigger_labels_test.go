@@ -7,6 +7,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // triggerCreate is a sell stop-loss of 0.001 BTC-USDT at 60000 with a market
@@ -46,7 +47,7 @@ func TestTriggerLabelsAreRefusedAtTheirFieldBeforeTheSubAccountAndTheMarket(t *t
 	// list is unknown.
 	triggers.catalogs.BeginHydration()(nil)
 	ctx := context.Background()
-	zeroSub := codecs.FormatID(0)
+	zeroSub := publicid.Format(publicid.Account, 0)
 	str := func(v string) *string { return &v }
 	price := func(v string) *models.PriceInput {
 		p := models.PriceFromDecimal(v)
@@ -54,7 +55,7 @@ func TestTriggerLabelsAreRefusedAtTheirFieldBeforeTheSubAccountAndTheMarket(t *t
 	}
 	const (
 		unknownMsg  = "Unknown symbol 'DOGE-USDT'; leave Config.SkipCatalogHydration unset and call Client.WaitForCatalogs(ctx), or pass a symbol_id where the call takes one"
-		zeroSubMsg  = "sub_account_id must be a non-zero public ID"
+		zeroSubMsg  = "sub_account_id must be a non-zero \"acc_\" public ID"
 		typeMsg     = "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov"
 		feeMsg      = "fee_asset must be quote or base"
 		stpMsg      = "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement"

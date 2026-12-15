@@ -27,7 +27,7 @@ func ChangelogChangeFromProto(msg *changelogv1.Change) models.ChangelogChange {
 	}
 	category := msg.GetCategory()
 	return models.ChangelogChange{
-		ID:                    codecs.FormatUint64ID(msg.GetId()),
+		ID:                    codecs.PublicID(msg, "id"),
 		Title:                 msg.GetTitle(),
 		Summary:               msg.GetSummary(),
 		Details:               cloneOptionalString(msg.Details),

@@ -5,13 +5,13 @@ import (
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	changelogv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/changelog/v1"
 	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -93,8 +93,8 @@ func TestCreateResultsEchoQuoteProceeds(t *testing.T) {
 	first, second := batch.Results[0], batch.Results[1]
 	if first.SubmittedQuoteProceedsScaled != "100000000" || first.ResolvedBaseQtyScaled != "163000" ||
 		second.SubmittedMaxQuoteDebitScaled != "50000000" || second.SubmittedQuoteProceedsScaled != "" || second.ResolvedBaseQtyScaled != "" ||
-		first.TakeProfitTriggerID != "" || second.TakeProfitTriggerID != codecs.FormatUint64ID(21) ||
-		second.StopLossTriggerID != codecs.FormatUint64ID(22) || second.TrailingStopTriggerID != "" {
+		first.TakeProfitTriggerID != "" || second.TakeProfitTriggerID != publicid.Format(publicid.Trigger, 21) ||
+		second.StopLossTriggerID != publicid.Format(publicid.Trigger, 22) || second.TrailingStopTriggerID != "" {
 		t.Fatalf("results=%+v", batch.Results)
 	}
 }

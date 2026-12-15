@@ -36,7 +36,7 @@ func TransferSideFromProto(msg *ledgerrdv1.TransferSide) *models.TransferSide {
 		Address: msg.GetAddress(),
 	}
 	if msg.AccountId != nil {
-		side.AccountID = codecs.FormatID(*msg.AccountId)
+		side.AccountID = codecs.PublicID(msg, "account_id")
 	}
 	if msg.ChainId != nil {
 		id := *msg.ChainId
@@ -53,7 +53,7 @@ func TransferSideFromProto(msg *ledgerrdv1.TransferSide) *models.TransferSide {
 func TransfersListFromProto(msg *ledgerrdv1.ListTransfersResponse) (models.TransfersList, error) {
 	out := make([]models.LedgerTransfer, 0, len(msg.GetTransfers()))
 	for _, t := range msg.GetTransfers() {
-		if err := requireStringID("ListTransfers", "transfer_id", t.GetTransferId()); err != nil {
+		if _, err := requirePublicID("ListTransfers", "transfer_id", t, "transfer_id"); err != nil {
 			return models.TransfersList{}, err
 		}
 		out = append(out, TransferRowFromProto(t))
@@ -76,7 +76,7 @@ func TransferRowFromProto(t *ledgerrdv1.TransferRow) models.LedgerTransfer {
 		linkID = strconv.FormatUint(t.GetLinkId(), 10)
 	}
 	return models.LedgerTransfer{
-		TransferID:   t.GetTransferId(),
+		TransferID:   codecs.PublicID(t, "transfer_id"),
 		AssetID:      t.GetAssetId(),
 		Amount:       u128(t.GetAmountE18()),
 		TransferType: int(t.GetTransferCode()),

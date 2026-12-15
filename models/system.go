@@ -118,7 +118,7 @@ type StatusEventsPage struct {
 
 // StatusEvent is one scheduled maintenance or incident.
 type StatusEvent struct {
-	// ID is the event's stable public ID in base58. Match events by ID: an
+	// ID is the event's stable public ID, "sev_" and base58. Match events by ID: an
 	// event that changes state between two pages can be missing from both or
 	// appear on both.
 	ID string `json:"id"`

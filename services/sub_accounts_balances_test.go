@@ -8,12 +8,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1/authv1connect"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -52,7 +52,7 @@ func TestSubAccountsGetRequestsBalancesOnlyWhenAsked(t *testing.T) {
 	cfg := transport.DefaultConfig()
 	cfg.APIURL = srv.URL
 	service := NewSubAccountsService(transport.NewFactory(cfg, creds, nil), nil, nil, nil)
-	subID := codecs.FormatID(42)
+	subID := publicid.Format(publicid.Account, 42)
 
 	plain, err := service.Get(context.Background(), nil, &subID, false, false, false, false, false, "")
 	if err != nil {

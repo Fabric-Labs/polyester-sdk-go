@@ -914,13 +914,14 @@ type TransferSide struct {
 
 // LedgerTransfer is a ledger transfer row.
 type LedgerTransfer struct {
-	// TransferID is the unsigned 128-bit decimal transfer identity shared by
-	// both legs of one transfer; with AccountCode and IsDebit it identifies a
-	// leg. An order's settlement legs carry it as OrderTransfer.TxID.
-	// Statement and ledger files from devnet 0.94.2 on spell it "xfr_" and
-	// base58 (StatementRow.EntryID, LedgerRow.TransferID): convert with
-	// codecs.ParseTransferRef or codecs.FormatTransferRef to join them. Empty
-	// when the server did not send one.
+	// TransferID is the transfer's public ID, "xfr_" and the base58 of its
+	// unsigned 128-bit value, shared by both legs of one transfer; with
+	// AccountCode and IsDebit it identifies a leg. An order's settlement legs
+	// carry it as OrderTransfer.TxID. Statement and ledger files from devnet
+	// 0.94.2 on spell it the same way (StatementRow.EntryID,
+	// LedgerRow.TransferID); an older file writes the decimal, which
+	// codecs.FormatTransferRef converts. Empty when the server did not send
+	// one.
 	TransferID string `json:"transfer_id,omitempty"`
 	AssetID    uint32 `json:"asset_id,omitempty"`
 	Amount     string `json:"amount,omitempty"`
@@ -1350,10 +1351,8 @@ type LifecycleFlowStepActivity struct {
 	// as on the activities of a step without an Amount.
 	Amount *AssetAmountScaled `json:"amount,omitempty"`
 	// LedgerTransferID is the ledger transfer of a ledger settlement
-	// activity: the unsigned 128-bit decimal transfer ID, as
-	// LedgerTransfer.TransferID carries it (convert with
-	// codecs.FormatTransferRef for the "xfr_" spelling of statement and
-	// ledger files). Empty for other activities.
+	// activity: its "xfr_" public ID, as LedgerTransfer.TransferID carries
+	// it. Empty for other activities.
 	LedgerTransferID string `json:"ledger_transfer_id,omitempty"`
 }
 

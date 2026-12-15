@@ -5,10 +5,10 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // An order's self-trade prevention reduction keeps its presence: absent is
@@ -51,7 +51,7 @@ func TestUserTradeReadsTheIntegratorAndItsFee(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.IntegratorID != codecs.FormatUint64ID(77) || got.IntegratorFeeAmountE18 != "18446744073709551621" ||
+	if got.IntegratorID != publicid.Format(publicid.Account, 77) || got.IntegratorFeeAmountE18 != "18446744073709551621" ||
 		got.FeeAmountE18 != "2500000000000000" {
 		t.Fatalf("got %+v", got)
 	}

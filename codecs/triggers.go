@@ -903,7 +903,7 @@ func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subA
 func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts ModifyTriggerOptions) (*triggersv1.ModifyTriggerRequest, error) {
 	// The API validates trigger_id, field 1, before its handler finds the
 	// patch empty.
-	id, err := IDToInt(triggerID, "trigger_id")
+	id, err := ParseFieldID((*triggersv1.ModifyTriggerRequest)(nil), "trigger_id", triggerID, "trigger_id")
 	if err != nil {
 		return nil, localrefusal.ZeroID(err, "trigger_id", "fixed64.gt")
 	}
@@ -1183,12 +1183,12 @@ func BatchCancelTriggersToProto(triggerIDs []string, subAccountID *string, reque
 	req := &triggersv1.BatchCancelTriggersRequest{RequestId: resolvedRequestID, SubaccountId: subaccountID, TriggerIds: make([]uint64, 0, len(triggerIDs))}
 	seen := make(map[uint64]struct{}, len(triggerIDs))
 	for i, raw := range triggerIDs {
-		id, err := IDToInt(raw, "trigger_id")
+		id, err := ParseFieldID(req, "trigger_ids", raw, "trigger_id")
 		if err != nil {
 			return nil, localrefusal.ZeroID(err, fmt.Sprintf("trigger_ids[%d]", i), "fixed64.gt")
 		}
 		if _, dup := seen[id]; dup {
-			return nil, &errors.ValidationError{Msg: "triggers.batch_cancel trigger IDs must be distinct: " + FormatUint64ID(id) + " is repeated"}
+			return nil, &errors.ValidationError{Msg: "triggers.batch_cancel trigger IDs must be distinct: " + raw + " is repeated"}
 		}
 		seen[id] = struct{}{}
 		req.TriggerIds = append(req.TriggerIds, id)

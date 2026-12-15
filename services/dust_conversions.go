@@ -161,15 +161,17 @@ func (s *DustConversionsService) Convert(ctx context.Context, quoteID, idempoten
 
 // Get reads one of the account's conversions.
 func (s *DustConversionsService) Get(ctx context.Context, conversionID string, account AccountScope, subAccountID *string) (models.DustConversion, error) {
-	req := &transferv1.GetDustConversionRequest{ConversionId: conversionID}
-	if err := codecs.CheckContractString(req, "conversion_id", conversionID, "conversion_id"); err != nil {
+	req := &transferv1.GetDustConversionRequest{}
+	id, err := codecs.ParseFieldDecimalID(req, "conversion_id", conversionID, "conversion_id")
+	if err != nil {
 		return models.DustConversion{}, err
 	}
+	req.ConversionId = id
 	if err := s.scoped.ApplyOptionalSubaccountID(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.DustConversion{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.client().GetDustConversion, req, echoed("GetDustConversion", "conversion_id", conversionID, func(msg *transferv1.GetDustConversionResponse) (string, bool) {
-		return msg.GetConversion().GetConversionId(), msg.GetConversion() != nil
+	return UnaryAuthDecoded(ctx, s.transport, s.client().GetDustConversion, req, echoed("GetDustConversion", "conversion_id", codecs.PublicID(req, "conversion_id"), func(msg *transferv1.GetDustConversionResponse) (string, bool) {
+		return codecs.PublicID(msg.GetConversion(), "conversion_id"), msg.GetConversion() != nil
 	}, decode.DustConversionFromGet))
 }
 

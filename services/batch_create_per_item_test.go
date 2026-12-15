@@ -12,12 +12,12 @@ import (
 	"connectrpc.com/connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
@@ -295,7 +295,7 @@ func TestBatchCreateSendsADuplicateClientOrderIDForTheAPIToAnswer(t *testing.T) 
 			t.Fatalf("item %d went out as %v", i, item)
 		}
 	}
-	if result.Results[0].Status != "accepted" || result.Results[0].OrderID != codecs.FormatID(41) {
+	if result.Results[0].Status != "accepted" || result.Results[0].OrderID != publicid.Format(publicid.Order, 41) {
 		t.Fatalf("item 0 = %+v, want accepted", result.Results[0])
 	}
 	if got := result.Results[1]; got.Status != "rejected" || got.Code != "ERROR_CODE_CONFLICT_DUPLICATE_CLIENT_ORDER_ID" || len(got.Violations) != 0 {
@@ -381,8 +381,8 @@ func TestBatchReplaceSendsATrailingStopTheAPIAnswersPerItem(t *testing.T) {
 			price := models.PriceFromDecimal("101")
 			trailing := tc.trailing
 			result, err := service.BatchReplace(context.Background(), nil, []models.BatchReplaceItem{
-				{Key: models.OrderKeyByID(codecs.FormatID(42)), NewPrice: &price},
-				{Key: models.OrderKeyByID(codecs.FormatID(44)), NewAttachedRisk: &models.AttachedRiskInput{TrailingStop: &trailing}},
+				{Key: models.OrderKeyByID(publicid.Format(publicid.Order, 42)), NewPrice: &price},
+				{Key: models.OrderKeyByID(publicid.Format(publicid.Order, 44)), NewAttachedRisk: &models.AttachedRiskInput{TrailingStop: &trailing}},
 			}, "BTC-USDT", nil, nil)
 			if err != nil {
 				t.Fatalf("the batch was refused before sending: %v", err)

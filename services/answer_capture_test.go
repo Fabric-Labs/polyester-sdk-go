@@ -59,7 +59,7 @@ func getTrigger(t *testing.T, apiURL string) ([]time.Duration, error) {
 	service := capturedTriggers(t, apiURL)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	_, err := service.Get(ctx, nil, "7", nil)
+	_, err := service.Get(ctx, nil, "trg_7", nil)
 	return clock.Waits(), err
 }
 

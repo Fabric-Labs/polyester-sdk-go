@@ -88,7 +88,7 @@ func newSelectorClient(t *testing.T, wire string) (*polyester.Client, *selectorS
 		APIURL:           srv.URL,
 		APIKeyID:         "ak_selector_test",
 		APIPrivateKey:    auth.NewSecret(auth.GenerateEd25519Keypair().SecretKeyHex.Reveal()),
-		DefaultAccountID: new("7"),
+		DefaultAccountID: new("acc_7"),
 		WireFormat:       wire,
 		Timeout:          5 * time.Second,
 	})
@@ -169,7 +169,7 @@ func TestL2OrderCancelResolvesSelectorsLikeOtherCalls(t *testing.T) {
 			t.Run(wire+"/"+tc.name, func(t *testing.T) {
 				client, server := newSelectorClient(t, wire)
 
-				_, err := client.Orders.Cancel(context.Background(), nil, models.OrderKeyByID("77"), tc.symbol, tc.symbolID, nil)
+				_, err := client.Orders.Cancel(context.Background(), nil, models.OrderKeyByID("ord_77"), tc.symbol, tc.symbolID, nil)
 
 				_, cancels := server.sent()
 				if tc.want == 0 {

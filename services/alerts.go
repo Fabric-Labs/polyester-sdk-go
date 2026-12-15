@@ -15,6 +15,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1/alertsv1connect"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
@@ -216,7 +217,7 @@ func (s *AlertsService) All(ctx context.Context, params ListAlertsParams) iter.S
 // without the alert returns an *errors.ResponseContractError whatever its
 // outcome: the update may have applied, so read the alert back.
 func (s *AlertsService) Update(ctx context.Context, params UpdateAlertParams) (models.UpdatePriceAlertResult, error) {
-	alertID, err := parseAlertID(params.AlertID)
+	alertID, err := parseAlertID((*alertsv1.UpdateAlertRequest)(nil), params.AlertID)
 	if err != nil {
 		return models.UpdatePriceAlertResult{}, err
 	}
@@ -271,7 +272,7 @@ func (s *AlertsService) Update(ctx context.Context, params UpdateAlertParams) (m
 // so a retry is safe. An answer without the alert returns an
 // *errors.ResponseContractError: cancel again or read the alert back.
 func (s *AlertsService) Cancel(ctx context.Context, alertID string) (models.PriceAlert, error) {
-	id, err := parseAlertID(alertID)
+	id, err := parseAlertID((*alertsv1.CancelAlertRequest)(nil), alertID)
 	if err != nil {
 		return models.PriceAlert{}, err
 	}
@@ -361,11 +362,11 @@ func (s *AlertsService) resolveMarket(ctx context.Context, symbol *string, symbo
 	return id, name, nil
 }
 
-func parseAlertID(value string) (uint64, error) {
+func parseAlertID(req proto.Message, value string) (uint64, error) {
 	if strings.TrimSpace(value) == "" {
 		return 0, &errors.ValidationError{Msg: "alert_id is required"}
 	}
-	id, err := codecs.IDToInt(value, "alert_id")
+	id, err := codecs.ParseFieldID(req, "alert_id", value, "alert_id")
 	if err != nil {
 		return 0, err
 	}

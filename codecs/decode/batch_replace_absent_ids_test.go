@@ -3,9 +3,9 @@ package decode_test
 import (
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // An admission item the server sent without a successor or predecessor ID
@@ -29,9 +29,9 @@ func TestBatchReplaceAdmissionKeepsAbsentIDsAbsent(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []struct{ old, replacement string }{
-		{codecs.FormatID(11), ""},
-		{codecs.FormatID(12), codecs.FormatID(99)},
-		{codecs.FormatID(13), ""},
+		{publicid.Format(publicid.Order, 11), ""},
+		{publicid.Format(publicid.Order, 12), publicid.Format(publicid.Order, 99)},
+		{publicid.Format(publicid.Order, 13), ""},
 		{"", ""},
 	}
 	for i, item := range result.Results {

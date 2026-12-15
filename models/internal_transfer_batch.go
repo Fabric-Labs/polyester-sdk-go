@@ -100,6 +100,8 @@ type InternalTransferBatchLegResult struct {
 // one, and its smart account address. Each is empty when the server does not
 // name it.
 type ResolvedDestination struct {
+	// RootAccountPublicID and SubaccountPublicID are the destination's
+	// "acc_" account IDs; empty when the server names none.
 	RootAccountPublicID string `json:"root_account_public_id,omitempty"`
 	SubaccountPublicID  string `json:"subaccount_public_id,omitempty"`
 	SmartAccountAddress string `json:"smart_account_address,omitempty"`

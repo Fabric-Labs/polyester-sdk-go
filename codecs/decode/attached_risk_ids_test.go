@@ -3,19 +3,19 @@ package decode_test
 import (
 	"testing"
 
-	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 func idPtr(v uint64) *uint64 { return &v }
 
 func TestCreateAndModifyResultsCarryAttachedRiskTriggerIDs(t *testing.T) {
 	all := models.AttachedRiskTriggerIDs{
-		TakeProfitTriggerID:   codecs.FormatUint64ID(41),
-		StopLossTriggerID:     codecs.FormatUint64ID(42),
-		TrailingStopTriggerID: codecs.FormatUint64ID(43),
+		TakeProfitTriggerID:   publicid.Format(publicid.Trigger, 41),
+		StopLossTriggerID:     publicid.Format(publicid.Trigger, 42),
+		TrailingStopTriggerID: publicid.Format(publicid.Trigger, 43),
 	}
 	created, err := decode.OrderMutationFromProto(&orderv1.CreateOrderResponse{
 		OrderId:               7,

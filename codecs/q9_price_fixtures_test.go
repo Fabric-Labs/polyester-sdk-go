@@ -10,6 +10,7 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	typev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // Independent fixtures for the published price contract: one price tick is
@@ -84,7 +85,7 @@ func TestQ9OrderAndTriggerEncodePaths(t *testing.T) {
 	}
 
 	newPrice := models.PriceFromDecimal("83589")
-	modify, err := codecs.ModifyOrderToProto("BTC-USDT", 1, models.OrderKeyByID(codecs.FormatID(100)), nil, nil, &newPrice, nil, nil, false, nil, nil, 8)
+	modify, err := codecs.ModifyOrderToProto("BTC-USDT", 1, models.OrderKeyByID(publicid.Format(publicid.Order, 100)), nil, nil, &newPrice, nil, nil, false, nil, nil, 8)
 	if err != nil {
 		t.Fatal(err)
 	}

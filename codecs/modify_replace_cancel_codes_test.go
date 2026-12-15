@@ -15,7 +15,7 @@ import (
 // names its field under its index.
 func TestModifyReplaceAndCancelFieldsCarryTheirCodes(t *testing.T) {
 	byClientID := models.OrderKeyByClientID("a")
-	zeroID := models.OrderKeyByID(FormatID(0))
+	zeroID := models.OrderKeyByID(ordID(0))
 	qty0 := models.QtyFromDecimal("0")
 	modify := func(key models.OrderKey, newPrice *models.PriceInput, newQty *models.QtyInput, risk *models.AttachedRiskInput) encodedRefusal {
 		return encode(ModifyOrderToProto("BTC-USDT", 1, key, nil, nil, newPrice, newQty, risk, false, nil, nil, 8))
@@ -43,7 +43,7 @@ func TestModifyReplaceAndCancelFieldsCarryTheirCodes(t *testing.T) {
 		badPrice  = orderv1.ErrorCode_ERROR_CODE_BAD_PRICE
 		badQty    = orderv1.ErrorCode_ERROR_CODE_BAD_QTY
 		badID     = orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID
-		zeroIDMsg = "order_id must be a non-zero public ID"
+		zeroIDMsg = "order_id must be a non-zero \"ord_\" public ID"
 	)
 	legs := []struct {
 		name  string
@@ -98,7 +98,7 @@ func TestModifyReplaceAndCancelFieldsCarryTheirCodes(t *testing.T) {
 // put on the wire answers where it is met.
 func TestModifyAndBatchReplaceAnswerTheFirstPreciseMistake(t *testing.T) {
 	byClientID := models.OrderKeyByClientID("a")
-	zeroID := models.OrderKeyByID(FormatID(0))
+	zeroID := models.OrderKeyByID(ordID(0))
 	badRequestID := refStr("a b")
 	ocoShape := &models.AttachedRiskInput{OCO: true, TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("2")}}
 	modify := func(key models.OrderKey, requestID *string, newPrice *models.PriceInput, risk *models.AttachedRiskInput, behavior *string) encodedRefusal {
@@ -118,7 +118,7 @@ func TestModifyAndBatchReplaceAnswerTheFirstPreciseMistake(t *testing.T) {
 		{name: "modify malformed request ID and new_price 0", got: modify(byClientID, badRequestID, refPrice("0"), nil, nil),
 			code: badPrice, msg: "new_price must be positive", path: "new_price_ticks", rule: "int64.gt"},
 		{name: "modify no change and order ID 0", got: modify(zeroID, nil, nil, nil, nil),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID", path: "order_id", rule: "fixed64.gt"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero \"ord_\" public ID", path: "order_id", rule: "fixed64.gt"},
 		{name: "modify no change and malformed client order ID key", got: modify(models.OrderKeyByClientID("a b"), nil, nil, nil, nil),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "client_order_id", rule: "string.pattern"},
 		{name: "modify OCO shape and take profit trigger price 0", got: modify(byClientID, nil, nil, &models.AttachedRiskInput{OCO: true, TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("0")}}, nil),
@@ -155,10 +155,10 @@ func TestModifyAndBatchReplaceAnswerTheFirstPreciseMistake(t *testing.T) {
 // batch_cancel_item.key_required (no field for the item alone). The message
 // is the SDK's.
 func TestBatchCancelItemOrderID0IsNoKey(t *testing.T) {
-	zeroID := models.BatchCancelItem{Key: models.OrderKeyByID(FormatID(0))}
+	zeroID := models.BatchCancelItem{Key: models.OrderKeyByID(ordID(0))}
 	const (
 		validationError = orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR
-		msg             = "order_id must be a non-zero public ID"
+		msg             = "order_id must be a non-zero \"ord_\" public ID"
 		rule            = "batch_cancel_item.key_required"
 	)
 	requireRefusedCases(t, []refusedCase{

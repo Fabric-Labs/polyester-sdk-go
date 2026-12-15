@@ -14,6 +14,7 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 )
 
 // serviceRefusal is one call the SDK refuses before sending, with the code,
@@ -99,8 +100,8 @@ func requireServiceRefusals(t *testing.T, sent *atomic.Int64, cases []serviceRef
 func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 	orders, triggers, sent := newUnreachableServices(t)
 	ctx := context.Background()
-	byID := models.OrderKeyByID(codecs.FormatID(7))
-	zeroID := codecs.FormatID(0)
+	byID := models.OrderKeyByID(publicid.Format(publicid.Order, 7))
+	zeroID := publicid.Format(publicid.Order, 0)
 	price := func(v string) *models.PriceInput {
 		p := models.PriceFromDecimal(v)
 		return &p
@@ -113,7 +114,7 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 	allTypes := []string{"stop_loss", "take_profit", "trailing_stop", "twap", "ladder", "pov"}
 	const (
 		validation  = orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR
-		zeroTrigger = "trigger_id must be a non-zero public ID"
+		zeroTrigger = "trigger_id must be a non-zero \"trg_\" public ID"
 		badReqID    = "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
 	)
 	requireServiceRefusals(t, sent, []serviceRefusal{
@@ -128,11 +129,11 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "orders.modify order_id 0", call: func() error {
 			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID(zeroID), NewPrice: price("1")})
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID", path: "order_id", rule: "fixed64.gt"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero \"ord_\" public ID", path: "order_id", rule: "fixed64.gt"},
 		{name: "orders.modify order_id not base58", call: func() error {
-			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID("0"), NewPrice: price("1")})
+			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID("ord_0"), NewPrice: price("1")})
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a base58 public ID, without spaces; pass an integer ID through FormatID"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a \"ord_\" public ID in canonical base58, as the API writes it (no spaces, no leading 1)"},
 		{name: "orders.cancel without a key", call: func() error {
 			_, err := orders.Cancel(ctx, nil, models.OrderKey{}, nil, nil, nil)
 			return err
@@ -184,7 +185,7 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "orders.batch_replace same order twice", call: func() error {
 			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: byID, NewPrice: price("1")}, {Key: byID, NewPrice: price("2")}}, "BTC-USDT", nil, nil)
 			return err
-		}, code: validation, msg: `each batch_replace item must target a different order: items[0] and items[1] both target order_id "` + codecs.FormatID(7) + `"`, rule: uniqueTargets},
+		}, code: validation, msg: `each batch_replace item must target a different order: items[0] and items[1] both target order_id "` + publicid.Format(publicid.Order, 7) + `"`, rule: uniqueTargets},
 		{name: "orders.batch_create request_id", call: func() error {
 			one := uint32(1)
 			_, err := orders.BatchCreate(ctx, nil, []models.CreateOrderRequest{{SymbolID: &one, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("0.001")}}, nil, nil, str("a b"))
@@ -207,23 +208,23 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 			return err
 		}, code: validation, msg: badReqID, path: "request_id", rule: "string.pattern"},
 		{name: "triggers.cancel trigger_id 0", call: func() error {
-			_, err := triggers.Cancel(ctx, nil, zeroID, nil)
+			_, err := triggers.Cancel(ctx, nil, publicid.Format(publicid.Trigger, 0), nil)
 			return err
 		}, code: validation, msg: zeroTrigger, path: "trigger_id", rule: "fixed64.gt"},
 		{name: "triggers.pause trigger_id 0", call: func() error {
-			_, err := triggers.Pause(ctx, nil, zeroID, nil)
+			_, err := triggers.Pause(ctx, nil, publicid.Format(publicid.Trigger, 0), nil)
 			return err
 		}, code: validation, msg: zeroTrigger, path: "trigger_id", rule: "fixed64.gt"},
 		{name: "triggers.resume trigger_id 0", call: func() error {
-			_, err := triggers.Resume(ctx, nil, zeroID, nil, nil, nil)
+			_, err := triggers.Resume(ctx, nil, publicid.Format(publicid.Trigger, 0), nil, nil, nil)
 			return err
 		}, code: validation, msg: zeroTrigger, path: "trigger_id", rule: "fixed64.gt"},
 		{name: "triggers.modify trigger_id 0", call: func() error {
-			_, err := triggers.Modify(ctx, nil, zeroID, nil, nil, nil, codecs.ModifyTriggerOptions{TriggerPrice: price("1")})
+			_, err := triggers.Modify(ctx, nil, publicid.Format(publicid.Trigger, 0), nil, nil, nil, codecs.ModifyTriggerOptions{TriggerPrice: price("1")})
 			return err
 		}, code: validation, msg: zeroTrigger, path: "trigger_id", rule: "fixed64.gt"},
 		{name: "triggers.batch_cancel trigger_id 0", call: func() error {
-			_, err := triggers.BatchCancel(ctx, nil, []string{zeroID}, nil, nil)
+			_, err := triggers.BatchCancel(ctx, nil, []string{publicid.Format(publicid.Trigger, 0)}, nil, nil)
 			return err
 		}, code: validation, msg: zeroTrigger, path: "trigger_ids[0]", rule: "fixed64.gt"},
 		{name: "triggers.batch_cancel of no IDs", call: func() error {
@@ -249,7 +250,7 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "orders.get order_id 0", call: func() error {
 			_, err := orders.Get(ctx, nil, models.OrderKeyByID(zeroID), nil, false, false)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero \"ord_\" public ID"},
 		{name: "orders.cancel key blank client order id", call: func() error {
 			_, err := orders.Cancel(ctx, nil, models.OrderKeyByClientID("   "), nil, nil, nil)
 			return err
@@ -257,7 +258,7 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "orders.cancel order_id 0", call: func() error {
 			_, err := orders.Cancel(ctx, nil, models.OrderKeyByID(zeroID), nil, nil, nil)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID", path: "order_id", rule: "fixed64.gt"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero \"ord_\" public ID", path: "order_id", rule: "fixed64.gt"},
 		{name: "orders.get client order id", call: func() error {
 			_, err := orders.Get(ctx, nil, models.OrderKeyByClientID(strings.Repeat("a", 37)), nil, false, false)
 			return err
@@ -265,11 +266,11 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		// The trigger reads answer a schema refusal with no orders
 		// ErrorDetail: their refusals keep no code.
 		{name: "triggers.get trigger_id 0", call: func() error {
-			_, err := triggers.Get(ctx, nil, zeroID, nil)
+			_, err := triggers.Get(ctx, nil, publicid.Format(publicid.Trigger, 0), nil)
 			return err
 		}, msg: zeroTrigger},
 		{name: "triggers.list_events trigger_id 0", call: func() error {
-			_, err := triggers.ListEvents(ctx, nil, zeroID, nil, 0, nil, nil)
+			_, err := triggers.ListEvents(ctx, nil, publicid.Format(publicid.Trigger, 0), nil, 0, nil, nil)
 			return err
 		}, msg: zeroTrigger},
 		{name: "triggers.list limit above 1000", call: func() error {
@@ -285,16 +286,16 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 	orders, triggers, sent := newUnreachableServices(t)
 	ctx := context.Background()
-	zeroID := codecs.FormatID(0)
+	zeroID := publicid.Format(publicid.Order, 0)
 	unknown := "DOGE-USDT"
 	str := func(v string) *string { return &v }
 	ids := make([]uint32, 101)
 	for i := range ids {
 		ids[i] = uint32(i + 1)
 	}
-	byID := models.OrderKeyByID(codecs.FormatID(7))
+	byID := models.OrderKeyByID(publicid.Format(publicid.Order, 7))
 	one := models.PriceFromDecimal("1")
-	sameOrder := `each batch_replace item must target a different order: items[0] and items[1] both target order_id "` + codecs.FormatID(7) + `"`
+	sameOrder := `each batch_replace item must target a different order: items[0] and items[1] both target order_id "` + publicid.Format(publicid.Order, 7) + `"`
 	const unknownMsg = "Unknown symbol 'DOGE-USDT'; leave Config.SkipCatalogHydration unset and call Client.WaitForCatalogs(ctx), or pass a symbol_id where the call takes one"
 	unknownSymbol := orderv1.ErrorCode_ERROR_CODE_UNKNOWN_SYMBOL
 	requireServiceRefusals(t, sent, []serviceRefusal{
@@ -306,7 +307,7 @@ func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T
 			p := models.PriceFromDecimal("1")
 			_, err := orders.ModifyWith(ctx, nil, ModifyParams{Symbol: "BTC-USDT", Key: models.OrderKeyByID(zeroID), RequestID: str("a b"), NewPrice: &p})
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero public ID", path: "order_id", rule: "fixed64.gt"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_ID, msg: "order_id must be a non-zero \"ord_\" public ID", path: "order_id", rule: "fixed64.gt"},
 		{name: "orders.cancel_all request_id and over 100 symbols", call: func() error {
 			_, err := orders.CancelAllWith(ctx, nil, CancelAllParams{RequestID: str(" r1"), SymbolIDs: ids})
 			return err
@@ -340,8 +341,8 @@ func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T
 			return err
 		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be buy or sell"},
 		{name: "triggers.batch_cancel request_id and sub-account 0", call: func() error {
-			zero := codecs.FormatID(0)
-			_, err := triggers.BatchCancel(ctx, nil, []string{codecs.FormatID(2)}, &zero, str("a b"))
+			zero := publicid.Format(publicid.Account, 0)
+			_, err := triggers.BatchCancel(ctx, nil, []string{publicid.Format(publicid.Trigger, 2)}, &zero, str("a b"))
 			return err
 		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "request_id", rule: "string.pattern"},
 		// CreateOrder checks the sizing before the execution; a batch
@@ -371,7 +372,7 @@ func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T
 			return err
 		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: sameOrder, rule: uniqueTargets},
 		{name: "orders.batch_replace same order twice and sub-account 0", call: func() error {
-			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: byID, NewPrice: &one}, {Key: byID, NewPrice: &one}}, "BTC-USDT", &zeroID, nil)
+			_, err := orders.BatchReplace(ctx, nil, []models.BatchReplaceItem{{Key: byID, NewPrice: &one}, {Key: byID, NewPrice: &one}}, "BTC-USDT", str(publicid.Format(publicid.Account, 0)), nil)
 			return err
 		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: sameOrder, rule: uniqueTargets},
 		{name: "orders.batch_replace too many items naming one order", call: func() error {
@@ -384,8 +385,8 @@ func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T
 		}, code: orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, msg: "batch_replace accepts at most 50 items"},
 		// The trigger ID (field 1) comes before the symbol it names.
 		{name: "triggers.resume trigger_id 0 and unknown symbol", call: func() error {
-			_, err := triggers.Resume(ctx, nil, zeroID, nil, &unknown, nil)
+			_, err := triggers.Resume(ctx, nil, publicid.Format(publicid.Trigger, 0), nil, &unknown, nil)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "trigger_id must be a non-zero public ID", path: "trigger_id", rule: "fixed64.gt"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, msg: "trigger_id must be a non-zero \"trg_\" public ID", path: "trigger_id", rule: "fixed64.gt"},
 	})
 }

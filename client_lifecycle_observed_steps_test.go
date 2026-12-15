@@ -50,7 +50,7 @@ func TestLifecycleFlowReadsReturnObservedSteps(t *testing.T) {
 			t.Fatalf("%s = %+v", name, flow)
 		}
 		settlement, activity := flow.ObservedSteps[1], flow.ObservedSteps[1].Activities[0]
-		if settlement.Step != "settlement" || settlement.LifecycleSource != "ledger" || activity.Kind != "trading" || activity.LedgerTransferID != "7" ||
+		if settlement.Step != "settlement" || settlement.LifecycleSource != "ledger" || activity.Kind != "trading" || activity.LedgerTransferID != "xfr_8" ||
 			activity.Amount == nil || activity.Amount.Scaled().String() != "1000000000000000000" {
 			t.Errorf("%s settlement = %+v", name, settlement)
 		}

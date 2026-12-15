@@ -13,7 +13,7 @@ func TestResolveAccountIDRequiresValue(t *testing.T) {
 }
 
 func TestResolveAccountIDDereferencesDefault(t *testing.T) {
-	account := "8X"
+	account := "acc_8X"
 	got, err := ResolveAccountID(nil, &account)
 	if err != nil || got != account {
 		t.Fatalf("ResolveAccountID(nil, &%q) = %q, %v", account, got, err)
