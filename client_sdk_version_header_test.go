@@ -92,10 +92,30 @@ func TestEveryConnectRequestNamesTheSDK(t *testing.T) {
 		if !strings.HasPrefix(sdk, "go/") || sdk != "go/"+useragent.Version() {
 			t.Fatalf("request %d: Polyester-SDK %q", i, sdk)
 		}
-		// The User-Agent stays as it was.
-		if server.agents[i] == "" {
-			t.Fatalf("request %d: no User-Agent", i)
+		// The SDK's own identity, never connect-go's default: the edge
+		// refuses default library User-Agents.
+		if agent := server.agents[i]; !strings.HasPrefix(agent, "polyester-sdk-go") || agent != useragent.String() {
+			t.Fatalf("request %d: User-Agent %q, want %q", i, agent, useragent.String())
 		}
+	}
+}
+
+// The SDK has no User-Agent setting of its own; a Transport in
+// Config.HTTPClient sees each request after the SDK has named itself, so one
+// that sets a User-Agent of its own still sends it.
+func TestAUserAgentTheCallersTransportSetsIsSent(t *testing.T) {
+	hardening.CaptureUpdateWarnings(t)
+	server := newSDKHeaderServer(t, "")
+	transport := roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+		r = r.Clone(r.Context())
+		r.Header.Set("User-Agent", "example-app/1.0")
+		return http.DefaultTransport.RoundTrip(r)
+	})
+	getVersions(t, server.client(t, Config{HTTPClient: &http.Client{Transport: transport}}), 1)
+	server.mu.Lock()
+	defer server.mu.Unlock()
+	if len(server.agents) != 1 || server.agents[0] != "example-app/1.0" {
+		t.Fatalf("User-Agents %q, want the transport's", server.agents)
 	}
 }
 
