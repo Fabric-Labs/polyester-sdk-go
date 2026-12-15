@@ -2,6 +2,7 @@ package polyester
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -109,6 +110,74 @@ func TestRealtimeHandshakesUseTheConfigHTTPClientProxy(t *testing.T) {
 		}
 	})
 }
+
+// An application may have replaced http.DefaultTransport with a
+// RoundTripper of its own, such as a tracing wrapper. A Config.HTTPClient
+// without a Transport then does the WebSocket handshakes through that
+// wrapper as it is. The wrapper here answers every request itself: the
+// token requests, and each upgrade with 502. Not parallel: it replaces
+// http.DefaultTransport.
+func TestRealtimeHandshakesUseAWrappedDefaultTransport(t *testing.T) {
+	base := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = base })
+	upgrades := make(chan string, 16)
+	http.DefaultTransport = roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+		answer := func(status int, body string) *http.Response {
+			return &http.Response{
+				StatusCode: status,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(body)),
+				Request:    r,
+			}
+		}
+		if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+			select {
+			case upgrades <- r.URL.Path:
+			default:
+			}
+			return answer(http.StatusBadGateway, ""), nil
+		}
+		if r.URL.Path == "/v1/rt/token" || r.URL.Path == "/v1/rt/subscribe" {
+			return answer(http.StatusOK, `{"token":"wrapped"}`), nil
+		}
+		return answer(http.StatusNotFound, ""), nil
+	})
+	client := newProxyTestClient(t, Config{
+		APIURL:     "http://127.0.0.1:1",
+		WSURL:      "ws://127.0.0.1:1",
+		HTTPClient: &http.Client{Timeout: 5 * time.Second},
+	})
+	wait := func(path string) bool {
+		deadline := time.After(5 * time.Second)
+		for {
+			select {
+			case got := <-upgrades:
+				if got == path {
+					return true
+				}
+			case <-deadline:
+				return false
+			}
+		}
+	}
+
+	t.Run("market trades", func(t *testing.T) {
+		subscribeTradesOnce(t, client)
+		if !wait("/connection/websocket") {
+			t.Fatal("the market trades handshake did not go through the wrapped default transport")
+		}
+	})
+	t.Run("orders", func(t *testing.T) {
+		subscribeOrdersUntilError(t, client)
+		if !wait("/v1/ws/private") {
+			t.Fatal("the private order stream handshake did not go through the wrapped default transport")
+		}
+	})
+}
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // envProxyChild runs TestRealtimeHandshakesUseTheEnvironmentProxy's
 // subscriptions in a process of its own, whose environment names the proxy:

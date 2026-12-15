@@ -479,6 +479,25 @@ func TestDialUsesAnyOtherRoundTripperAsItIs(t *testing.T) {
 	}
 }
 
+// A caller's client without a Transport uses http.DefaultTransport. An
+// application may have replaced that with a RoundTripper of its own, such as
+// a tracing wrapper: it is used as it is, as any other RoundTripper is. Not
+// parallel: it replaces http.DefaultTransport.
+func TestDialUsesAWrappedDefaultTransportAsItIs(t *testing.T) {
+	url := serve(t, Upgrader{}, func(conn *Conn) { _, _, _ = conn.ReadMessage() })
+	base := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = base })
+	var used atomic.Int64
+	http.DefaultTransport = roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+		used.Add(1)
+		return base.RoundTrip(r)
+	})
+	conn := dial(t, url, DialOptions{HTTPClient: &http.Client{Timeout: time.Second}})
+	if used.Load() != 1 || conn.raw != nil {
+		t.Fatalf("round trips %d, owned %v: want the wrapped default transport, unowned", used.Load(), conn.raw != nil)
+	}
+}
+
 type roundTripperFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
