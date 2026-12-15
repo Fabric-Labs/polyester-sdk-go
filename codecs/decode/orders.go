@@ -888,9 +888,16 @@ func BatchReplaceFromProto(msg *orderv1.BatchReplaceOrdersResponse) (models.Batc
 				Msg:       fmt.Sprintf("batch replace response has unknown item status: %d", item.GetStatus()),
 			}
 		}
-		if itemStatus == "admitted" && item.GetActionTaken() == orderv1.ModifyActionTaken_REPLACED {
-			if err := requireID("BatchReplaceOrders", "REPLACED item replacement_order_id", item.GetReplacementOrderId()); err != nil {
+		// An admitted item names the order it targets, and a REPLACED one
+		// its successor; a rejected item may name neither.
+		if itemStatus == "admitted" {
+			if err := requireID("BatchReplaceOrders", "admitted item old_order_id", item.GetOldOrderId()); err != nil {
 				return models.BatchReplaceOrdersResult{}, err
+			}
+			if item.GetActionTaken() == orderv1.ModifyActionTaken_REPLACED {
+				if err := requireID("BatchReplaceOrders", "REPLACED item replacement_order_id", item.GetReplacementOrderId()); err != nil {
+					return models.BatchReplaceOrdersResult{}, err
+				}
 			}
 		}
 		results = append(results, models.BatchReplaceAdmissionItem{
@@ -954,10 +961,18 @@ func BatchReplaceStatusFromProto(msg *orderv1.GetBatchReplaceStatusResponse) (mo
 		if phase == "rejected" {
 			rejectedPhases++
 		}
-		// An admitted or working REPLACED item has its successor assigned.
-		if (phase == "admitted" || phase == "working") && item.GetActionTaken() == orderv1.ModifyActionTaken_REPLACED {
-			if err := requireID("GetBatchReplaceStatus", "REPLACED item replacement_order_id", item.GetReplacementOrderId()); err != nil {
+		// Past admission (admitted, working or terminal, where the successor
+		// or the amended order reached a terminal state) an item names the
+		// order it targets, and a REPLACED one its successor. A rejected item
+		// may name neither.
+		if phase != "rejected" {
+			if err := requireID("GetBatchReplaceStatus", "item old_order_id", item.GetOldOrderId()); err != nil {
 				return models.BatchReplaceStatusResult{}, err
+			}
+			if item.GetActionTaken() == orderv1.ModifyActionTaken_REPLACED {
+				if err := requireID("GetBatchReplaceStatus", "REPLACED item replacement_order_id", item.GetReplacementOrderId()); err != nil {
+					return models.BatchReplaceStatusResult{}, err
+				}
 			}
 		}
 		replacementOrderID := ""
