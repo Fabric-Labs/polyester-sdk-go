@@ -458,6 +458,9 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 	// side.
 	switch {
 	case hasQty:
+		if err := negativeAmount(req.Qty, "qty"); err != nil {
+			return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.base_qty_scaled")
+		}
 		qty, err := orderQtyScaled(req.Qty, quantityScale, "qty", symbol, req.SymbolID)
 		if grid := gridField(err, orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE, "order.base_qty_scaled", "step_size"); grid != nil {
 			// Finer than the scale: off the pair's step, which the API checks
@@ -472,6 +475,9 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 		}
 		intent.Sizing = &orderv1.OrderIntent_BaseQtyScaled{BaseQtyScaled: qty}
 	case hasQuoteBudget:
+		if err := negativeAmount(req.MaxQuoteDebitScaled, "max_quote_debit_scaled"); err != nil {
+			return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.max_quote_debit_scaled")
+		}
 		budget, err := ResolveQuoteQtyScaled(req.MaxQuoteDebitScaled, quoteQuantityScale, "max_quote_debit_scaled", symbol, req.SymbolID)
 		if err != nil {
 			if budget, err = sentNotPositive(err, req.MaxQuoteDebitScaled, refuse); err != nil {
@@ -483,6 +489,9 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 		}
 		intent.Sizing = &orderv1.OrderIntent_MaxQuoteDebitScaled{MaxQuoteDebitScaled: budget}
 	case hasQuoteProceeds:
+		if err := negativeAmount(req.QuoteProceedsScaled, "quote_proceeds_scaled"); err != nil {
+			return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.quote_proceeds_scaled")
+		}
 		target, err := ResolveQuoteQtyScaled(req.QuoteProceedsScaled, quoteQuantityScale, "quote_proceeds_scaled", symbol, req.SymbolID)
 		if err != nil {
 			if target, err = sentNotPositive(err, req.QuoteProceedsScaled, refuse); err != nil {
@@ -620,7 +629,16 @@ func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, 
 	// execution and ioc_only checks, where CreateOrder checks it.
 	var priceTicks int64
 	var priceRefusal error
+	var negativePrice error
 	if hasPrice {
+		negativePrice = negativeAmount(*req.Price, "price")
+	}
+	if negativePrice != nil {
+		// A negative price can't be sent as written, so even a batch create
+		// item refuses it here, where a price of 0 is sent for the API to
+		// answer on the item.
+		priceRefusal = limitPriceRefusal(negativePrice, req.TIF)
+	} else if hasPrice {
 		ticks, err := orderPriceTicks(*req.Price, "price", symbol)
 		if grid := gridField(err, orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, limitPricePath(req.TIF), "tick_size"); grid != nil {
 			// Finer than a tick: off the pair's tick, which the API checks
@@ -833,6 +851,23 @@ func orderPegToProto(peg models.OrderPeg, orderType string, baseSized, hasAttach
 		return nil, combination("peg is not valid with attached_risk")
 	}
 	return &orderv1.StaticPeg{Reference: reference, OffsetIncrements: peg.OffsetIncrements}, nil
+}
+
+// negativeAmount is the refusal of in, the order amount field, when it is a
+// decimal for a negative number ("-1", "-0.5"): not positive
+// (refusalfault.ErrNotPositive), as 0 is, rather than malformed. The strict
+// decimal grammar has no sign, and only a minus sign directly followed by a
+// well-formed decimal is a number; "- 1" or "-.5" stays malformed. nil for
+// any other input.
+func negativeAmount(in interface{ Decimal() (string, bool) }, field string) error {
+	dec, ok := in.Decimal()
+	if !ok {
+		return nil
+	}
+	if magnitude, negative := strings.CutPrefix(strings.TrimSpace(dec), "-"); negative && strictDecimal.MatchString(magnitude) {
+		return refusalfault.New(field+" must be positive", refusalfault.ErrNotPositive)
+	}
+	return nil
 }
 
 // marketClientRefPriceTicks resolves an explicit market client reference
