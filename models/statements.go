@@ -38,13 +38,19 @@ const (
 	// StatementExportFormatCSV is a CSV file, the format of every type and
 	// the default when Format is empty.
 	StatementExportFormatCSV = "csv"
+	// StatementExportFormatXLSX is an Excel (XLSX) workbook, for every type:
+	// one worksheet with the CSV file's fields in the same order, each stored
+	// as text, of at most 1,048,575 data rows. An export with more fails with
+	// "too_large".
+	StatementExportFormatXLSX = "xlsx"
 	// StatementExportFormatPDF is a PDF file, for an account statement
 	// (StatementExportTypeAccountStatement) only.
 	StatementExportFormatPDF = "pdf"
 )
 
 // StatementExport is a whole-period account statement, ledger or balances
-// file produced in the background as one CSV file, as Statements.CreateExport,
+// file produced in the background as one CSV or XLSX file, or an account
+// statement as one PDF file, as Statements.CreateExport,
 // GetExport, CancelExport and ListExports return it. The file is the header
 // row, then its rows: oldest first for an account statement or a ledger, by
 // account bucket and asset for balances. Type says which parser reads it:
@@ -52,8 +58,10 @@ const (
 // ParseBalancesCSV for "balances".
 //
 // Download a "ready" file within 7 days with an authenticated REST
-// GET /v1/statements/exports/{ExportID}/file (text/csv; it supports Range
-// requests with If-Range), which has no ConnectRPC method, or from the
+// GET /v1/statements/exports/{ExportID}/file (text/csv,
+// application/vnd.openxmlformats-officedocument.spreadsheetml.sheet for XLSX
+// or application/pdf; it supports Range requests with If-Range), which has
+// no ConnectRPC method, or from the
 // credential-free URL Statements.GetExportDownloadURL returns. An "expired"
 // file is gone: create a new export.
 type StatementExport struct {
@@ -95,7 +103,8 @@ type StatementExport struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 	// FailureReason is why a failed export failed: "too_large" (the period
 	// holds more than 4,000,000 ledger movements of the account, counting
-	// every asset's even when the export keeps one: split the period) or
+	// every asset's even when the export keeps one: split the period; or an
+	// XLSX file would hold more than 1,048,575 data rows) or
 	// "unavailable" (create a new export) or "history_unavailable" (a
 	// balances export whose period starts before the account history, which
 	// moved later after the export was created: create a new export starting
@@ -109,8 +118,9 @@ type StatementExport struct {
 	// requested: "USD", or empty for an unvalued file.
 	ReportingCurrency string `json:"reporting_currency,omitempty"`
 	// Format is the file's format, as requested: StatementExportFormatCSV,
-	// StatementExportFormatPDF, empty when the request left it unset (a CSV
-	// file), or "unknown(n)" for a format newer than this SDK.
+	// StatementExportFormatXLSX, StatementExportFormatPDF, empty when the
+	// request left it unset (a CSV file), or "unknown(n)" for a format newer
+	// than this SDK.
 	Format string `json:"format,omitempty"`
 }
 
@@ -139,7 +149,7 @@ type StatementHistory struct {
 	// HistoryAvailableFrom is the earliest instant a balances or PDF export
 	// may start at, at the time of the read; nil while no balance history is
 	// available yet (such an export is accepted and waits for it). Account
-	// statement and ledger CSV exports may start earlier. CreateExport
+	// statement and ledger CSV or XLSX exports may start earlier. CreateExport
 	// checks the period again: if the start has moved later since, the
 	// export is refused, or fails with "history_unavailable" and its own
 	// HistoryAvailableFrom.
@@ -158,9 +168,9 @@ type StatementExportDownloadURL struct {
 	// the file's own expiry if sooner.
 	ExpiresAt time.Time `json:"expires_at"`
 	// Filename is the name the download saves the file as, by the export's
-	// type and format: account-statement-<ExportID>.csv or .pdf,
-	// ledger-<ExportID>.csv or balances-<ExportID>.csv. Save the download
-	// under it.
+	// type and format: account-statement-<ExportID>.csv, .xlsx or .pdf,
+	// ledger-<ExportID>.csv or .xlsx, or balances-<ExportID>.csv or .xlsx.
+	// Save the download under it.
 	Filename string `json:"filename"`
 }
 

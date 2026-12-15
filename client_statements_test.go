@@ -33,6 +33,7 @@ type fakeStatementExports struct {
 	urls     []*ledgerrdv1.GetStatementExportDownloadUrlRequest
 	unsigned int
 	cancel   *ledgerrdv1.CancelStatementExportResponse
+	get      *ledgerrdv1.GetStatementExportResponse
 	url      *ledgerrdv1.GetStatementExportDownloadUrlResponse
 	list     *ledgerrdv1.ListStatementExportsResponse
 	history  *ledgerrdv1.GetStatementHistoryResponse
@@ -66,6 +67,13 @@ func (f *fakeStatementExports) CancelStatementExport(_ context.Context, req *con
 	f.signed(req.Header())
 	f.cancels = append(f.cancels, proto.Clone(req.Msg).(*ledgerrdv1.CancelStatementExportRequest))
 	return connect.NewResponse(f.cancel), nil
+}
+
+func (f *fakeStatementExports) GetStatementExport(_ context.Context, req *connect.Request[ledgerrdv1.GetStatementExportRequest]) (*connect.Response[ledgerrdv1.GetStatementExportResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.signed(req.Header())
+	return connect.NewResponse(f.get), nil
 }
 
 func (f *fakeStatementExports) GetStatementExportDownloadUrl(_ context.Context, req *connect.Request[ledgerrdv1.GetStatementExportDownloadUrlRequest]) (*connect.Response[ledgerrdv1.GetStatementExportDownloadUrlResponse], error) {

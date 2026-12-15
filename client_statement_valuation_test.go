@@ -58,7 +58,8 @@ func TestStatementsCreateExportRefusesBadValuationBeforeSending(t *testing.T) {
 	for name, opts := range map[string]services.CreateStatementExportOptions{
 		"ledger pdf":      {Type: models.StatementExportTypeLedger, Format: models.StatementExportFormatPDF},
 		"balances pdf":    {Type: models.StatementExportTypeBalances, Format: models.StatementExportFormatPDF},
-		"unknown format":  {Type: models.StatementExportTypeAccountStatement, Format: "xlsx"},
+		"unknown format":  {Type: models.StatementExportTypeAccountStatement, Format: "xls"},
+		"upper xlsx":      {Type: models.StatementExportTypeAccountStatement, Format: "XLSX"},
 		"upper format":    {Type: models.StatementExportTypeAccountStatement, Format: "PDF"},
 		"other currency":  {Type: models.StatementExportTypeBalances, ReportingCurrency: "EUR"},
 		"lower currency":  {Type: models.StatementExportTypeBalances, ReportingCurrency: "usd"},
