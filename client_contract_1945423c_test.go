@@ -665,7 +665,8 @@ func isValidation(err error) bool {
 }
 
 // A batch leg reads the destination the server resolved for it, all three of
-// its fields, and nil when the reply carries none.
+// its fields, its accounts as "acc_" public IDs, and nil when the reply
+// carries none.
 func TestInternalTransfersCreateBatchReadsEachLegsResolvedDestination(t *testing.T) {
 	api := &contractAPI{batch: func(req *transferv1.BatchCreateInternalTransfersRequest) *transferv1.BatchCreateInternalTransfersResponse {
 		resp := acceptAll(req)
@@ -684,7 +685,7 @@ func TestInternalTransfersCreateBatchReadsEachLegsResolvedDestination(t *testing
 		t.Fatal(err)
 	}
 	got := result.Legs[0].Destination
-	if got == nil || got.RootAccountPublicID != "AAo8yKqygTg" || got.SubaccountPublicID != "AAo8yKqygTh" || got.SmartAccountAddress != dest {
+	if got == nil || got.RootAccountPublicID != "acc_AAo8yKqygTg" || got.SubaccountPublicID != "acc_AAo8yKqygTh" || got.SmartAccountAddress != dest {
 		t.Fatalf("leg 0 destination = %+v", got)
 	}
 	if result.Legs[1].Destination != nil {
