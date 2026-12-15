@@ -6,7 +6,9 @@ import "net/http"
 // does not already have them, and notes LatestHeader on every answer (see
 // NoteResponse) unless NoUpdateWarning is set. Wrap the default transport so
 // Connect, realtime token, and any other callers sharing the SDK http.Client
-// inherit the identity.
+// inherit the identity. A Connect call arrives with connect-go's own
+// User-Agent already set, which this keeps: the SDK's Connect clients replace
+// it with an interceptor (see transport.Factory.ConnectOptions).
 type RoundTripper struct {
 	Base http.RoundTripper
 	// NoUpdateWarning leaves LatestHeader unread on the answers.

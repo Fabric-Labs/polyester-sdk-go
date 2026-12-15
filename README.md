@@ -3542,9 +3542,12 @@ then closes. The `Events`
 channel is bounded by `Config.QueueSize`: a consumer that falls behind fails
 the client with `*errors.QueueOverflowError` instead of losing messages.
 
-`Config.HTTPClient` performs the WebSocket handshake: its `Transport`
-supplies the proxy, the TLS settings and the dialer. Left nil, the stream
-uses the environment's proxy (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). The
+`marketstream.Config.HTTPClient` performs the WebSocket handshake: its
+`Transport` supplies the proxy, the TLS settings and the dialer. Left nil,
+`Client.MarketStream` uses the client's `Config.HTTPClient`, as the Centrifugo
+channels and the private order stream do (see [Realtime](#realtime)); without
+either, as with `marketstream.Dial` and no `HTTPClient`, the stream uses the
+environment's proxy (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). The
 handshake times out after 10 seconds, or sooner with a shorter
 `HTTPClient.Timeout` (a longer one does not extend it), and redirects are
 never followed. An `*http.Transport`, or no `Transport` (which means
@@ -3632,10 +3635,12 @@ optional JSON wire mode does not apply to realtime. Incoming WebSocket messages
 and protobuf record/field lengths are capped at 8 MiB.
 
 `Config.HTTPClient` performs the WebSocket handshakes of the Centrifugo
-channels and of the private order stream (see [Live orders](#live-orders)), as
-it does the market stream's: its `Transport` supplies the proxy, the TLS
-settings and the dialer. Left nil, they use the environment's proxy
-(`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). Redirects are never followed. An
+channels, of the private order stream (see [Live orders](#live-orders)) and of
+the market stream (see [Binary market-data stream](#binary-market-data-stream))
+unless its `marketstream.Config.HTTPClient` sets another: its `Transport`
+supplies the proxy, the TLS settings and the dialer. Left nil, they use the
+environment's proxy (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). Redirects are
+never followed. An
 `*http.Transport`, or no `Transport` (which means `http.DefaultTransport`) while
 that is an `*http.Transport`, is cloned for each connection; any other
 `RoundTripper`, a wrapper you put in `http.DefaultTransport` included, is used

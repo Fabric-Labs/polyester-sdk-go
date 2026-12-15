@@ -142,7 +142,7 @@ func (f *Factory) ConnectOptions(authenticated bool) []connect.ClientOption {
 	// The closed guard is outermost, so a call on a closed client is neither
 	// signed nor sent. The answer interceptor is next: every attempt inside it
 	// records its answer, and the call's error carries the last one.
-	opts := []connect.ClientOption{connect.WithReadMaxBytes(MaxConnectResponseBytes), connect.WithInterceptors(closedGuard{f}, answerInterceptor{})}
+	opts := []connect.ClientOption{connect.WithReadMaxBytes(MaxConnectResponseBytes), connect.WithInterceptors(closedGuard{f}, answerInterceptor{}, userAgentInterceptor{})}
 	if f.Config.WireFormat == connectx.WireJSON {
 		opts = append(opts, connect.WithCodec(protoJSONCodec{}))
 	}
@@ -189,6 +189,32 @@ func (closedGuard) WrapStreamingClient(next connect.StreamingClientFunc) connect
 }
 
 func (closedGuard) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
+	return next
+}
+
+// userAgentInterceptor names the SDK in every call's User-Agent. connect-go
+// writes its own default (connect-go/<version>) into the request header
+// before any interceptor runs, so the useragent.RoundTripper, which fills
+// only an empty User-Agent, would never replace it.
+type userAgentInterceptor struct{}
+
+func (userAgentInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		req.Header().Set(useragent.Header, useragent.String())
+		return next(ctx, req)
+	}
+}
+
+func (userAgentInterceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
+	return func(ctx context.Context, spec connect.Spec) connect.StreamingClientConn {
+		conn := next(ctx, spec)
+		// The header is sent with the first message, after this returns.
+		conn.RequestHeader().Set(useragent.Header, useragent.String())
+		return conn
+	}
+}
+
+func (userAgentInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return next
 }
 
