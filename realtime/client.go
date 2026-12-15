@@ -132,11 +132,13 @@ func (c *Client) SetHandshakeHTTPClient(httpClient *http.Client) {
 
 // handshakeOptions are the settings every WebSocket handshake of the client
 // shares: its handshake HTTP client, or, without one, the environment's
-// proxy, and whether the answer's update header is read.
+// proxy, the SDK's User-Agent, as the market stream sends, and whether the
+// answer's update header is read.
 func (c *Client) handshakeOptions() wsconn.DialOptions {
 	return wsconn.DialOptions{
 		HTTPClient:      c.handshakeHTTP.Load(),
 		Proxy:           http.ProxyFromEnvironment,
+		Header:          http.Header{useragent.Header: {useragent.String()}},
 		NoUpdateWarning: c.noUpdateWarning.Load(),
 	}
 }

@@ -247,7 +247,10 @@ type Client struct {
 	marketStreamsMu sync.Mutex
 	// noUpdateWarning is Config.DisableUpdateWarning, for the streams
 	// MarketStream opens.
-	noUpdateWarning      bool
+	noUpdateWarning bool
+	// httpClient is Config.HTTPClient as given, for the handshake of the
+	// streams MarketStream opens without one of their own.
+	httpClient           *http.Client
 	closed               bool
 	catalogHydrationDone chan struct{}
 	fundingHydrationDone chan struct{}
@@ -325,6 +328,7 @@ func New(cfg Config) (*Client, error) {
 	catalogHydrationDone := make(chan struct{})
 	client := &Client{
 		noUpdateWarning:      cfg.DisableUpdateWarning,
+		httpClient:           cfg.HTTPClient,
 		Environment:          env,
 		APIURL:               cfg.APIURL,
 		WSURL:                cfg.WSURL,
@@ -610,7 +614,9 @@ func (c *Client) StopAllTrading(ctx context.Context, account services.AccountSco
 // whose pair scales every price level and trade is decoded with. Fields of
 // cfg left empty are filled: URL from the client's WebSocket URL, Pairs from
 // its catalogs, and History from its market data API, so trade gaps are
-// backfilled. The stream needs no credentials. Close closes it.
+// backfilled; HTTPClient, which performs the handshake, is Config.HTTPClient,
+// as for the realtime streams. The stream needs no credentials. Close closes
+// it.
 func (c *Client) MarketStream(ctx context.Context, cfg marketstream.Config) (*marketstream.Client, error) {
 	if err := c.WaitForCatalogs(ctx); err != nil {
 		return nil, err
@@ -627,6 +633,9 @@ func (c *Client) MarketStream(ctx context.Context, cfg marketstream.Config) (*ma
 	}
 	if cfg.History == nil {
 		cfg.History = marketstream.HistoryFromMarketData(c.MarketData)
+	}
+	if cfg.HTTPClient == nil {
+		cfg.HTTPClient = c.httpClient
 	}
 	cfg.DisableUpdateWarning = cfg.DisableUpdateWarning || c.noUpdateWarning
 	c.marketStreamsMu.Lock()
