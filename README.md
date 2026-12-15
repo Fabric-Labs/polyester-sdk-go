@@ -2914,7 +2914,8 @@ for _, bal := range view.Balances.Balances {
 ## Account statements
 
 `client.Statements` exports an account's balance movements for a period as one
-CSV file, for reconciliation and tax reporting: an account statement
+file, CSV unless `Format` asks for XLSX or PDF, for reconciliation and tax
+reporting: an account statement
 (`models.StatementExportTypeAccountStatement`, one row per entry with its fees),
 a ledger (`models.StatementExportTypeLedger`, one row per transfer leg) or the
 account's balances (`models.StatementExportTypeBalances`, one row per account
@@ -3056,9 +3057,15 @@ price times USDT's USD price) carries the older one's minute end. A value is
 the amount times its price, rounded once to 18 fractional digits. With no price
 in that window, the price and its time read `nil`, never zero, and so do its
 value and any sum including it; a zero amount values at `"0"`. Set `Format:
-models.StatementExportFormatPDF` for an account statement as one PDF file
-(`account-statement-<exportId>.pdf`); CSV is the default and the only format
-of the other types, and a PDF of another type is refused before sending.
+models.StatementExportFormatXLSX` for an Excel (XLSX) file of any type: one
+worksheet with the CSV file's fields in the same order, each stored as text so
+identifiers, decimals and times stay exact, saved under the CSV file's name
+ending in `.xlsx`. It holds at most 1,048,575 data rows, and an export with
+more fails with `too_large`; the `models.Parse*CSV` functions read CSV files
+only. Set `Format: models.StatementExportFormatPDF` for an account statement
+as one PDF file (`account-statement-<exportId>.pdf`). CSV
+(`models.StatementExportFormatCSV`) is the default; a PDF of another type, or
+any other format, is refused before sending.
 `export.ReportingCurrency` and `export.Format` echo them; both are part of the
 request, so repeating an idempotency key with another value is refused like
 any other changed field. Save a download under the download URL's `Filename`.

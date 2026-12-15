@@ -27,7 +27,7 @@ func TestStatementsCreateExportSendsXLSXForEveryType(t *testing.T) {
 	for label, wantType := range types {
 		for _, currency := range []string{"", "USD"} {
 			export, err := client.Statements.CreateExport(context.Background(), services.CreateStatementExportOptions{
-				Type: label, Format: "xlsx", ReportingCurrency: currency,
+				Type: label, Format: models.StatementExportFormatXLSX, ReportingCurrency: currency,
 				StartTime: start, EndTime: end, IdempotencyKey: "xlsx-" + label + "-" + currency,
 			})
 			if err != nil {
