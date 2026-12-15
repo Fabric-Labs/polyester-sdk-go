@@ -170,10 +170,10 @@ func (c *Client) SubscribeOrders(ctx context.Context, accountID string) (*Subscr
 			fetchSubscribeToken: func(ctx context.Context, channel string) (string, error) {
 				return fetchSubscriptionToken(ctx, c.http, c.credentials, c.apiURL, channel)
 			},
-			maxQueue:        c.maxQueue,
-			timing:          c.privateTiming,
-			quantityScales:  c.baseQuantityScale,
-			noUpdateWarning: c.noUpdateWarning.Load,
+			maxQueue:       c.maxQueue,
+			timing:         c.privateTiming,
+			quantityScales: c.baseQuantityScale,
+			handshake:      c.handshakeOptions,
 		})
 	}
 	if testHookSubscribeOrdersRegistering != nil {

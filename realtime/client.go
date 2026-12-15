@@ -52,6 +52,10 @@ type Client struct {
 	credentials *auth.Credentials
 	http        *http.Client
 	maxQueue    int
+	// handshakeHTTP performs the WebSocket handshakes; nil gives each one a
+	// client of its own that uses the environment's proxy. See
+	// SetHandshakeHTTPClient.
+	handshakeHTTP atomic.Pointer[http.Client]
 	// privateTiming is the private order stream's protocol timing.
 	privateTiming privateStreamTiming
 	// renewalUnit is the unit of a Centrifugo token TTL: a second; tests
@@ -112,8 +116,37 @@ func (c *Client) baseQuantityScale(symbolID uint32) (int, bool) {
 	return (*scales)(symbolID)
 }
 
-// NewClient creates a realtime client.
+// SetHandshakeHTTPClient sets the HTTP client that performs the client's
+// WebSocket handshakes, in place of the one NewClient was given, which keeps
+// making the token requests. Its Transport supplies the proxy, the TLS
+// settings and the dialer; nil gives each handshake a client of its own that
+// uses the environment's proxy (http.ProxyFromEnvironment). Redirects are
+// never followed, and an *http.Transport is cloned for each connection.
+// polyester.New sets its Config.HTTPClient here. A connection already open
+// keeps the client it was dialed with.
+func (c *Client) SetHandshakeHTTPClient(httpClient *http.Client) {
+	if c != nil {
+		c.handshakeHTTP.Store(httpClient)
+	}
+}
+
+// handshakeOptions are the settings every WebSocket handshake of the client
+// shares: its handshake HTTP client, or, without one, the environment's
+// proxy, and whether the answer's update header is read.
+func (c *Client) handshakeOptions() wsconn.DialOptions {
+	return wsconn.DialOptions{
+		HTTPClient:      c.handshakeHTTP.Load(),
+		Proxy:           http.ProxyFromEnvironment,
+		NoUpdateWarning: c.noUpdateWarning.Load(),
+	}
+}
+
+// NewClient creates a realtime client. httpClient makes the token requests
+// and performs the WebSocket handshakes (see SetHandshakeHTTPClient); nil
+// makes the token requests with a client that times out after 10 seconds,
+// and the handshakes with the environment's proxy.
 func NewClient(wsURL string, apiURL string, credentials *auth.Credentials, httpClient *http.Client, maxQueue int) *Client {
+	handshakeHTTP := httpClient
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 10 * time.Second}
 	}
@@ -130,6 +163,7 @@ func NewClient(wsURL string, apiURL string, credentials *auth.Credentials, httpC
 		privateTiming: defaultPrivateStreamTiming,
 		renewalUnit:   time.Second,
 	}
+	c.handshakeHTTP.Store(handshakeHTTP)
 	c.access = newSubaccountAccess(c, defaultResubscribeTiming)
 	return c
 }
@@ -412,11 +446,10 @@ func runSubscriptionOnce[T any](
 	stream *streamState,
 	onReady func(),
 ) error {
-	conn, resp, err := wsconn.Dial(ctx, c.wsURL, wsconn.DialOptions{
-		HandshakeTimeout: 10 * time.Second,
-		Subprotocols:     []string{centrifugoProtobufSubprotocol},
-		NoUpdateWarning:  c.noUpdateWarning.Load(),
-	})
+	opts := c.handshakeOptions()
+	opts.HandshakeTimeout = 10 * time.Second
+	opts.Subprotocols = []string{centrifugoProtobufSubprotocol}
+	conn, resp, err := wsconn.Dial(ctx, c.wsURL, opts)
 	if err != nil {
 		return upgradeAnswerError(&sdkerrors.RealtimeError{Msg: redact.URLError(err).Error()}, resp)
 	}

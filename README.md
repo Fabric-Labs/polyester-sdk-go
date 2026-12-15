@@ -3586,6 +3586,16 @@ decode protobuf publication payloads from `:proto` channels. ConnectRPC's
 optional JSON wire mode does not apply to realtime. Incoming WebSocket messages
 and protobuf record/field lengths are capped at 8 MiB.
 
+`Config.HTTPClient` performs the WebSocket handshakes of the Centrifugo
+channels and of the private order stream (see [Live orders](#live-orders)), as
+it does the market stream's: its `Transport` supplies the proxy, the TLS
+settings and the dialer. Left nil, they use the environment's proxy
+(`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`). Redirects are never followed, and an
+`*http.Transport`, or no `Transport` (which means `http.DefaultTransport`), is
+cloned for each connection. The realtime token requests go through the same
+client. A `realtime.Client` built with `realtime.NewClient` does its handshakes
+with the HTTP client it was given, or one set with `SetHandshakeHTTPClient`.
+
 A private channel names its account by the account's REST ID: `acc_` and the
 base58 public ID, as in `private:ledger:balances:acc_6MSXSqCnTag:proto`. The
 API refuses a channel with a bare ID. Pass the account to `Subscribe` methods
@@ -3668,7 +3678,9 @@ to retry, it ends with `*errors.QueueOverflowError` wrapping that failure, so
 
 `Orders.Subscribe` streams an account's orders over the private WebSocket
 (`/v1/ws/private` on the API host, `wss://` for `https://`, subprotocol
-`polyester.v1.proto`). Orders decode to the same `models.Order` as the order
+`polyester.v1.proto`). Its handshake goes through `Config.HTTPClient`, or
+without one the environment's proxy, as the Centrifugo channels' does (see
+[Realtime](#realtime)). Orders decode to the same `models.Order` as the order
 reads. Events arrive on `Messages()`; switch on their type:
 
 ```go
