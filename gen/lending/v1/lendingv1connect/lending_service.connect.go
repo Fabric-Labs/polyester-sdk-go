@@ -78,7 +78,10 @@ type LendingServiceClient interface {
 	// Errors: as Supply, and POSITION_CHANGED when expected_position_revision
 	// is not the position's revision (ErrorDetail carries the current one);
 	// INSUFFICIENT_FUNDS when the position's free part does not cover the
-	// amount, or a withdrawal of everything finds nothing free.
+	// amount, or a withdrawal of everything finds nothing free;
+	// POOL_STATE_BEHIND when a withdrawal by amount cannot be priced yet
+	// because the pool's state is older than the position: send the same
+	// request again.
 	Withdraw(context.Context, *connect.Request[v1.WithdrawRequest]) (*connect.Response[v1.WithdrawResponse], error)
 	// Cancel the queued part of one withdrawal, named by its public ID. A
 	// cancel that finds nothing queued changes nothing, so sending it again is
@@ -184,7 +187,10 @@ type LendingServiceHandler interface {
 	// Errors: as Supply, and POSITION_CHANGED when expected_position_revision
 	// is not the position's revision (ErrorDetail carries the current one);
 	// INSUFFICIENT_FUNDS when the position's free part does not cover the
-	// amount, or a withdrawal of everything finds nothing free.
+	// amount, or a withdrawal of everything finds nothing free;
+	// POOL_STATE_BEHIND when a withdrawal by amount cannot be priced yet
+	// because the pool's state is older than the position: send the same
+	// request again.
 	Withdraw(context.Context, *connect.Request[v1.WithdrawRequest]) (*connect.Response[v1.WithdrawResponse], error)
 	// Cancel the queued part of one withdrawal, named by its public ID. A
 	// cancel that finds nothing queued changes nothing, so sending it again is

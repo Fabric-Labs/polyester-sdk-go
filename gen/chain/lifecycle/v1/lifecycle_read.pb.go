@@ -313,8 +313,8 @@ const (
 	// Error code was not provided.
 	ErrorCode_ERROR_CODE_UNSPECIFIED ErrorCode = 0
 	// The time range of a list request is longer than 31 days. Nothing was
-	// read. Ask for at most 31 days per call, and step the range back to read
-	// older history.
+	// read. Ask for at most 31 days per call, or omit the start in
+	// last-activity order to page through the whole history.
 	ErrorCode_ERROR_CODE_TIME_RANGE_TOO_LONG ErrorCode = 1
 	// The page_token cannot continue this request: it is malformed, was issued
 	// for another request, or carries another time range than the request's.
@@ -781,10 +781,12 @@ type ListFlowsRequest struct {
 	// selector, participation, every filter including scope, sort direction,
 	// and ordering timestamp. The order and repetition of kinds or states do
 	// not affect the cursor. The page limit may change between requests.
-	// The cursor keeps the time range of the first page, so its pages stay in
-	// that range even when the range was omitted. Cursors page within the
-	// range; to read further back, call again with an older range. Omit it, or
-	// send it empty, for the first page. A token that cannot continue this
+	// Send each next_page_token back until it comes back empty. In last-activity
+	// order with start_ms omitted the pages lead through the whole flow
+	// history; otherwise they stay inside the time range of the first page,
+	// and to read further back you call again with an older range. The end is
+	// the first page's, so an omitted end_ms stays the time of the first page.
+	// Omit it, or send it empty, for the first page. A token that cannot continue this
 	// request, a blank one or one longer than 512 characters included, or one
 	// sent with another time range, fails with invalid_argument
 	// (ERROR_CODE_PAGE_TOKEN_INVALID).
@@ -798,9 +800,12 @@ type ListFlowsRequest struct {
 	// account. Requires `smart_account_address`.
 	Participation FlowParticipation `protobuf:"varint,14,opt,name=participation,proto3,enum=chain.lifecycle.v1.FlowParticipation" json:"participation,omitempty"`
 	// Inclusive lower bound on the ordering timestamp (`order_by`), in
-	// milliseconds since epoch (UTC). Omit or 0 for 7 days before the end. The
-	// range from start to end is at most 31 days; a longer one is refused with
-	// ERROR_CODE_TIME_RANGE_TOO_LONG. Every filter reads within this range.
+	// milliseconds since epoch (UTC). Omit or 0 for no lower bound in
+	// last-activity order: the list then covers the whole flow history up to
+	// the end, and page_token leads through all of it. In started-at order,
+	// omit or 0 for 7 days before the end. When set, the range from start to
+	// end is at most 31 days; a longer one is refused with
+	// ERROR_CODE_TIME_RANGE_TOO_LONG. Every filter reads within the range.
 	StartMs *uint64 `protobuf:"varint,15,opt,name=start_ms,json=startMs,proto3,oneof" json:"start_ms,omitempty"`
 	// Inclusive upper bound on the ordering timestamp (`order_by`), in
 	// milliseconds since epoch (UTC). Omit or 0 for now, or for start_ms when
@@ -972,7 +977,8 @@ type ListFlowsResponse struct {
 	// Flow summaries ordered by the selected timestamp, then public flow id. Sort
 	// direction is controlled by the request `sort` field.
 	Flows []*FlowSummaryView `protobuf:"bytes,1,rep,name=flows,proto3" json:"flows,omitempty"`
-	// Opaque cursor for the next page. Empty when no more results exist.
+	// Opaque cursor for the next page. Empty when no more results exist: only
+	// an empty token ends the list.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1056,10 +1062,12 @@ type ListAccountFlowsRequest struct {
 	// scope, sort direction, and ordering timestamp. The order and repetition
 	// of kinds or states do not affect the cursor. The page limit may change
 	// between requests. Another account cannot use the cursor.
-	// The cursor keeps the time range of the first page, so its pages stay in
-	// that range even when the range was omitted. Cursors page within the
-	// range; to read further back, call again with an older range. Omit it, or
-	// send it empty, for the first page. A token that cannot continue this
+	// Send each next_page_token back until it comes back empty. In last-activity
+	// order with start_ms omitted the pages lead through the whole flow
+	// history; otherwise they stay inside the time range of the first page,
+	// and to read further back you call again with an older range. The end is
+	// the first page's, so an omitted end_ms stays the time of the first page.
+	// Omit it, or send it empty, for the first page. A token that cannot continue this
 	// request, a blank one or one longer than 512 characters included, or one
 	// sent with another time range, fails with invalid_argument
 	// (ERROR_CODE_PAGE_TOKEN_INVALID).
@@ -1072,9 +1080,12 @@ type ListAccountFlowsRequest struct {
 	// receives from another account.
 	Participation FlowParticipation `protobuf:"varint,13,opt,name=participation,proto3,enum=chain.lifecycle.v1.FlowParticipation" json:"participation,omitempty"`
 	// Inclusive lower bound on the ordering timestamp (`order_by`), in
-	// milliseconds since epoch (UTC). Omit or 0 for 7 days before the end. The
-	// range from start to end is at most 31 days; a longer one is refused with
-	// ERROR_CODE_TIME_RANGE_TOO_LONG. Every filter reads within this range.
+	// milliseconds since epoch (UTC). Omit or 0 for no lower bound in
+	// last-activity order: the list then covers the whole flow history up to
+	// the end, and page_token leads through all of it. In started-at order,
+	// omit or 0 for 7 days before the end. When set, the range from start to
+	// end is at most 31 days; a longer one is refused with
+	// ERROR_CODE_TIME_RANGE_TOO_LONG. Every filter reads within the range.
 	StartMs *uint64 `protobuf:"varint,14,opt,name=start_ms,json=startMs,proto3,oneof" json:"start_ms,omitempty"`
 	// Inclusive upper bound on the ordering timestamp (`order_by`), in
 	// milliseconds since epoch (UTC). Omit or 0 for now, or for start_ms when
@@ -1226,7 +1237,8 @@ type ListAccountFlowsResponse struct {
 	// Flow summaries ordered by the selected timestamp, then public flow id. Sort
 	// direction is controlled by the request `sort` field.
 	Flows []*FlowSummaryView `protobuf:"bytes,1,rep,name=flows,proto3" json:"flows,omitempty"`
-	// Opaque cursor for the next page. Empty when no more results exist.
+	// Opaque cursor for the next page. Empty when no more results exist: only
+	// an empty token ends the list.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -2262,10 +2262,12 @@ type GetOrderHistoryRequest struct {
 	// Optional status filter.
 	Status OrderStatus `protobuf:"varint,4,opt,name=status,proto3,enum=orders.v1.OrderStatus" json:"status,omitempty"`
 	// Inclusive lower bound on the order's terminal time (terminal_ts_ns, when
-	// it ended), in nanoseconds since epoch (UTC). Omit or 0 for 7 days before
-	// the end. The range from start to end is at most 31 days; a longer one is
-	// refused with ERROR_CODE_TIME_RANGE_TOO_LONG. Every filter, including
-	// trigger_id and lineage_id, reads within this range.
+	// it ended), in nanoseconds since epoch (UTC). Omit or 0 for no lower
+	// bound: the list then covers the whole order history up to the end, and
+	// page_token leads through all of it. When set, the range from start to
+	// end is at most 31 days; a longer one is refused with
+	// ERROR_CODE_TIME_RANGE_TOO_LONG. Every filter, including trigger_id and
+	// lineage_id, reads within the range.
 	StartTsNs *uint64 `protobuf:"varint,10,opt,name=start_ts_ns,json=startTsNs,proto3,oneof" json:"start_ts_ns,omitempty"`
 	// Inclusive upper bound on terminal_ts_ns, in nanoseconds since epoch (UTC).
 	// Omit for now, or for start_ts_ns when it is later than the server's
@@ -2276,9 +2278,10 @@ type GetOrderHistoryRequest struct {
 	Limit *uint32 `protobuf:"varint,12,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to the authenticated account, sub-account scope, filters, time range,
-	// and sort order. It keeps the time range of the first page, so its pages
-	// stay in that range even when the range was omitted. Cursors page within
-	// the range; to read further back, call again with an older range.
+	// and sort order. Send each next_page_token back until it comes back empty:
+	// with start_ts_ns omitted the pages lead through the whole history, and
+	// with start_ts_ns set they stay inside the range. The end is the first
+	// page's, so an omitted end_ts_ns stays the time of the first page.
 	// At most 512 characters. A token that cannot continue this request fails
 	// with invalid_argument (PAGE_TOKEN_INVALID).
 	PageToken string `protobuf:"bytes,13,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
@@ -2423,7 +2426,7 @@ type GetOrderHistoryResponse struct {
 	Orders []*Order `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
 	// Opaque cursor for the next page. A page may hold fewer orders than
 	// requested, or none; continue while this token is non-empty. Empty when no
-	// more results exist.
+	// more results exist: only an empty token ends the list.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2485,10 +2488,11 @@ type GetUserTradesRequest struct {
 	// Optional side filter.
 	Side Side `protobuf:"varint,3,opt,name=side,proto3,enum=orders.v1.Side" json:"side,omitempty"`
 	// Inclusive start of the time range, in nanoseconds since epoch (UTC).
-	// Omit or 0 for 7 days before the end. The range from start to end is at
-	// most 31 days; a longer one is refused with ERROR_CODE_TIME_RANGE_TOO_LONG.
-	// Every filter, including order_id, lineage_id and after_match_id, reads
-	// within this range: a catch-up after more than 7 days must pass a start.
+	// Omit or 0 for no lower bound: the list then covers the whole trade
+	// history up to the end, and page_token leads through all of it. When set,
+	// the range from start to end is at most 31 days; a longer one is refused
+	// with ERROR_CODE_TIME_RANGE_TOO_LONG. Every filter, including order_id,
+	// lineage_id and after_match_id, reads within the range.
 	StartTsNs *uint64 `protobuf:"varint,10,opt,name=start_ts_ns,json=startTsNs,proto3,oneof" json:"start_ts_ns,omitempty"`
 	// Inclusive end of the time range, in nanoseconds since epoch (UTC).
 	// Omit for now, or for start_ts_ns when it is later than the server's
@@ -2499,9 +2503,10 @@ type GetUserTradesRequest struct {
 	Limit *uint32 `protobuf:"varint,12,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to the authenticated account, sub-account scope, filters, time range,
-	// and sort order. It keeps the time range of the first page, so its pages
-	// stay in that range even when the range was omitted. Cursors page within
-	// the range; to read further back, call again with an older range.
+	// and sort order. Send each next_page_token back until it comes back empty:
+	// with start_ts_ns omitted the pages lead through the whole history, and
+	// with start_ts_ns set they stay inside the range. The end is the first
+	// page's, so an omitted end_ts_ns stays the time of the first page.
 	// At most 512 characters. A token that cannot continue this request fails
 	// with invalid_argument (PAGE_TOKEN_INVALID).
 	PageToken string `protobuf:"bytes,13,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
@@ -2678,7 +2683,9 @@ type GetUserTradesResponse struct {
 	// Trades ordered by timestamp, symbol, match and physical order, descending.
 	// Projection is eventual: an empty page is not proof of order-state reconciliation.
 	Trades []*UserTrade `protobuf:"bytes,1,rep,name=trades,proto3" json:"trades,omitempty"`
-	// Opaque cursor for the next page. Empty when no more results exist.
+	// Opaque cursor for the next page. Empty when no more results exist: only
+	// an empty token ends the list. A page can hold fewer trades than limit,
+	// or none, and still be followed by another.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	// Settlement legs for matches represented on this page, when requested.
 	Transfers     []*OrderTransfer `protobuf:"bytes,3,rep,name=transfers,proto3" json:"transfers,omitempty"`

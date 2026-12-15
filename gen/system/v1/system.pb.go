@@ -334,7 +334,11 @@ type GetVersionResponse struct {
 	Commit string `protobuf:"bytes,2,opt,name=commit,proto3" json:"commit,omitempty"`
 	// Environment that answered: "devnet", "testnet" or "mainnet", or "local"
 	// for a development stack.
-	Environment   string `protobuf:"bytes,3,opt,name=environment,proto3" json:"environment,omitempty"`
+	Environment string `protobuf:"bytes,3,opt,name=environment,proto3" json:"environment,omitempty"`
+	// Official SDKs this environment checks, one entry per language, in
+	// ascending order of `language`. Empty when the environment checks none,
+	// or when it cannot read them at the moment.
+	Sdks          []*SDKVersion `protobuf:"bytes,4,rep,name=sdks,proto3" json:"sdks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -390,6 +394,84 @@ func (x *GetVersionResponse) GetEnvironment() string {
 	return ""
 }
 
+func (x *GetVersionResponse) GetSdks() []*SDKVersion {
+	if x != nil {
+		return x.Sdks
+	}
+	return nil
+}
+
+// SDKVersion is how this environment treats the versions of one official
+// SDK. An SDK sends its language and version in the Polyester-SDK request
+// header. A request from a version below `minimum` is refused with
+// SDK_VERSION_UNSUPPORTED. An answer to a version below `latest` carries
+// `latest` in the Polyester-SDK-Latest response header.
+type SDKVersion struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SDK language, as the SDK names it in the Polyester-SDK header, such as
+	// "go", "python" or "rust".
+	Language string `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"`
+	// Oldest version this environment accepts, in the version scheme of the
+	// language. Empty when every version is accepted.
+	Minimum string `protobuf:"bytes,2,opt,name=minimum,proto3" json:"minimum,omitempty"`
+	// Version SDK users should be on, in the version scheme of the language.
+	// Empty when not known.
+	Latest        string `protobuf:"bytes,3,opt,name=latest,proto3" json:"latest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SDKVersion) Reset() {
+	*x = SDKVersion{}
+	mi := &file_system_v1_system_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SDKVersion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SDKVersion) ProtoMessage() {}
+
+func (x *SDKVersion) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SDKVersion.ProtoReflect.Descriptor instead.
+func (*SDKVersion) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SDKVersion) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *SDKVersion) GetMinimum() string {
+	if x != nil {
+		return x.Minimum
+	}
+	return ""
+}
+
+func (x *SDKVersion) GetLatest() string {
+	if x != nil {
+		return x.Latest
+	}
+	return ""
+}
+
 // GetTimeRequest takes no parameters.
 type GetTimeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -399,7 +481,7 @@ type GetTimeRequest struct {
 
 func (x *GetTimeRequest) Reset() {
 	*x = GetTimeRequest{}
-	mi := &file_system_v1_system_proto_msgTypes[2]
+	mi := &file_system_v1_system_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -411,7 +493,7 @@ func (x *GetTimeRequest) String() string {
 func (*GetTimeRequest) ProtoMessage() {}
 
 func (x *GetTimeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_v1_system_proto_msgTypes[2]
+	mi := &file_system_v1_system_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -424,7 +506,7 @@ func (x *GetTimeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTimeRequest.ProtoReflect.Descriptor instead.
 func (*GetTimeRequest) Descriptor() ([]byte, []int) {
-	return file_system_v1_system_proto_rawDescGZIP(), []int{2}
+	return file_system_v1_system_proto_rawDescGZIP(), []int{3}
 }
 
 // GetTimeResponse carries the server clock.
@@ -440,7 +522,7 @@ type GetTimeResponse struct {
 
 func (x *GetTimeResponse) Reset() {
 	*x = GetTimeResponse{}
-	mi := &file_system_v1_system_proto_msgTypes[3]
+	mi := &file_system_v1_system_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -452,7 +534,7 @@ func (x *GetTimeResponse) String() string {
 func (*GetTimeResponse) ProtoMessage() {}
 
 func (x *GetTimeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_v1_system_proto_msgTypes[3]
+	mi := &file_system_v1_system_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -465,7 +547,7 @@ func (x *GetTimeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTimeResponse.ProtoReflect.Descriptor instead.
 func (*GetTimeResponse) Descriptor() ([]byte, []int) {
-	return file_system_v1_system_proto_rawDescGZIP(), []int{3}
+	return file_system_v1_system_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetTimeResponse) GetServerTimeMs() int64 {
@@ -492,7 +574,7 @@ type StatusEventUpdate struct {
 
 func (x *StatusEventUpdate) Reset() {
 	*x = StatusEventUpdate{}
-	mi := &file_system_v1_system_proto_msgTypes[4]
+	mi := &file_system_v1_system_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -504,7 +586,7 @@ func (x *StatusEventUpdate) String() string {
 func (*StatusEventUpdate) ProtoMessage() {}
 
 func (x *StatusEventUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_system_v1_system_proto_msgTypes[4]
+	mi := &file_system_v1_system_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -517,7 +599,7 @@ func (x *StatusEventUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusEventUpdate.ProtoReflect.Descriptor instead.
 func (*StatusEventUpdate) Descriptor() ([]byte, []int) {
-	return file_system_v1_system_proto_rawDescGZIP(), []int{4}
+	return file_system_v1_system_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *StatusEventUpdate) GetId() uint32 {
@@ -590,7 +672,7 @@ type StatusEvent struct {
 
 func (x *StatusEvent) Reset() {
 	*x = StatusEvent{}
-	mi := &file_system_v1_system_proto_msgTypes[5]
+	mi := &file_system_v1_system_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -602,7 +684,7 @@ func (x *StatusEvent) String() string {
 func (*StatusEvent) ProtoMessage() {}
 
 func (x *StatusEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_system_v1_system_proto_msgTypes[5]
+	mi := &file_system_v1_system_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -615,7 +697,7 @@ func (x *StatusEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusEvent.ProtoReflect.Descriptor instead.
 func (*StatusEvent) Descriptor() ([]byte, []int) {
-	return file_system_v1_system_proto_rawDescGZIP(), []int{5}
+	return file_system_v1_system_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *StatusEvent) GetId() uint64 {
@@ -746,7 +828,7 @@ type ListStatusEventsRequest struct {
 
 func (x *ListStatusEventsRequest) Reset() {
 	*x = ListStatusEventsRequest{}
-	mi := &file_system_v1_system_proto_msgTypes[6]
+	mi := &file_system_v1_system_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -758,7 +840,7 @@ func (x *ListStatusEventsRequest) String() string {
 func (*ListStatusEventsRequest) ProtoMessage() {}
 
 func (x *ListStatusEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_system_v1_system_proto_msgTypes[6]
+	mi := &file_system_v1_system_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -771,7 +853,7 @@ func (x *ListStatusEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStatusEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListStatusEventsRequest) Descriptor() ([]byte, []int) {
-	return file_system_v1_system_proto_rawDescGZIP(), []int{6}
+	return file_system_v1_system_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListStatusEventsRequest) GetStates() []StatusEventState {
@@ -816,7 +898,7 @@ type ListStatusEventsResponse struct {
 
 func (x *ListStatusEventsResponse) Reset() {
 	*x = ListStatusEventsResponse{}
-	mi := &file_system_v1_system_proto_msgTypes[7]
+	mi := &file_system_v1_system_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -828,7 +910,7 @@ func (x *ListStatusEventsResponse) String() string {
 func (*ListStatusEventsResponse) ProtoMessage() {}
 
 func (x *ListStatusEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_system_v1_system_proto_msgTypes[7]
+	mi := &file_system_v1_system_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -841,7 +923,7 @@ func (x *ListStatusEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStatusEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListStatusEventsResponse) Descriptor() ([]byte, []int) {
-	return file_system_v1_system_proto_rawDescGZIP(), []int{7}
+	return file_system_v1_system_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListStatusEventsResponse) GetEvents() []*StatusEvent {
@@ -863,11 +945,17 @@ var File_system_v1_system_proto protoreflect.FileDescriptor
 const file_system_v1_system_proto_rawDesc = "" +
 	"\n" +
 	"\x16system/v1/system.proto\x12\tsystem.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\x13\n" +
-	"\x11GetVersionRequest\"\x91\x02\n" +
+	"\x11GetVersionRequest\"\xbc\x02\n" +
 	"\x12GetVersionResponse\x12\x81\x01\n" +
 	"\aversion\x18\x01 \x01(\tBg\xbaHdrb2`^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})(-[1-9][0-9]{0,8}-g[0-9a-f]{12})?$R\aversion\x12-\n" +
 	"\x06commit\x18\x02 \x01(\tB\x15\xbaH\x12r\x102\x0e^[0-9a-f]{40}$R\x06commit\x12H\n" +
-	"\venvironment\x18\x03 \x01(\tB&\xbaH#r!R\x06devnetR\atestnetR\amainnetR\x05localR\venvironment\"\x10\n" +
+	"\venvironment\x18\x03 \x01(\tB&\xbaH#r!R\x06devnetR\atestnetR\amainnetR\x05localR\venvironment\x12)\n" +
+	"\x04sdks\x18\x04 \x03(\v2\x15.system.v1.SDKVersionR\x04sdks\"Z\n" +
+	"\n" +
+	"SDKVersion\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\x12\x18\n" +
+	"\aminimum\x18\x02 \x01(\tR\aminimum\x12\x16\n" +
+	"\x06latest\x18\x03 \x01(\tR\x06latest\"\x10\n" +
 	"\x0eGetTimeRequest\"7\n" +
 	"\x0fGetTimeResponse\x12$\n" +
 	"\x0eserver_time_ms\x18\x01 \x01(\x03R\fserverTimeMs\"x\n" +
@@ -956,7 +1044,7 @@ func file_system_v1_system_proto_rawDescGZIP() []byte {
 }
 
 var file_system_v1_system_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_system_v1_system_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_system_v1_system_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_system_v1_system_proto_goTypes = []any{
 	(StatusEventKind)(0),             // 0: system.v1.StatusEventKind
 	(StatusEventState)(0),            // 1: system.v1.StatusEventState
@@ -964,39 +1052,41 @@ var file_system_v1_system_proto_goTypes = []any{
 	(AffectedService)(0),             // 3: system.v1.AffectedService
 	(*GetVersionRequest)(nil),        // 4: system.v1.GetVersionRequest
 	(*GetVersionResponse)(nil),       // 5: system.v1.GetVersionResponse
-	(*GetTimeRequest)(nil),           // 6: system.v1.GetTimeRequest
-	(*GetTimeResponse)(nil),          // 7: system.v1.GetTimeResponse
-	(*StatusEventUpdate)(nil),        // 8: system.v1.StatusEventUpdate
-	(*StatusEvent)(nil),              // 9: system.v1.StatusEvent
-	(*ListStatusEventsRequest)(nil),  // 10: system.v1.ListStatusEventsRequest
-	(*ListStatusEventsResponse)(nil), // 11: system.v1.ListStatusEventsResponse
-	(*timestamppb.Timestamp)(nil),    // 12: google.protobuf.Timestamp
+	(*SDKVersion)(nil),               // 6: system.v1.SDKVersion
+	(*GetTimeRequest)(nil),           // 7: system.v1.GetTimeRequest
+	(*GetTimeResponse)(nil),          // 8: system.v1.GetTimeResponse
+	(*StatusEventUpdate)(nil),        // 9: system.v1.StatusEventUpdate
+	(*StatusEvent)(nil),              // 10: system.v1.StatusEvent
+	(*ListStatusEventsRequest)(nil),  // 11: system.v1.ListStatusEventsRequest
+	(*ListStatusEventsResponse)(nil), // 12: system.v1.ListStatusEventsResponse
+	(*timestamppb.Timestamp)(nil),    // 13: google.protobuf.Timestamp
 }
 var file_system_v1_system_proto_depIdxs = []int32{
-	12, // 0: system.v1.StatusEventUpdate.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 1: system.v1.StatusEvent.kind:type_name -> system.v1.StatusEventKind
-	1,  // 2: system.v1.StatusEvent.state:type_name -> system.v1.StatusEventState
-	12, // 3: system.v1.StatusEvent.start_time:type_name -> google.protobuf.Timestamp
-	12, // 4: system.v1.StatusEvent.end_time:type_name -> google.protobuf.Timestamp
-	3,  // 5: system.v1.StatusEvent.services:type_name -> system.v1.AffectedService
-	12, // 6: system.v1.StatusEvent.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 7: system.v1.StatusEvent.impact:type_name -> system.v1.StatusEventImpact
-	12, // 8: system.v1.StatusEvent.cancelled_at:type_name -> google.protobuf.Timestamp
-	8,  // 9: system.v1.StatusEvent.updates:type_name -> system.v1.StatusEventUpdate
-	1,  // 10: system.v1.ListStatusEventsRequest.states:type_name -> system.v1.StatusEventState
-	0,  // 11: system.v1.ListStatusEventsRequest.kinds:type_name -> system.v1.StatusEventKind
-	9,  // 12: system.v1.ListStatusEventsResponse.events:type_name -> system.v1.StatusEvent
-	4,  // 13: system.v1.SystemService.GetVersion:input_type -> system.v1.GetVersionRequest
-	6,  // 14: system.v1.SystemService.GetTime:input_type -> system.v1.GetTimeRequest
-	10, // 15: system.v1.SystemService.ListStatusEvents:input_type -> system.v1.ListStatusEventsRequest
-	5,  // 16: system.v1.SystemService.GetVersion:output_type -> system.v1.GetVersionResponse
-	7,  // 17: system.v1.SystemService.GetTime:output_type -> system.v1.GetTimeResponse
-	11, // 18: system.v1.SystemService.ListStatusEvents:output_type -> system.v1.ListStatusEventsResponse
-	16, // [16:19] is the sub-list for method output_type
-	13, // [13:16] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	6,  // 0: system.v1.GetVersionResponse.sdks:type_name -> system.v1.SDKVersion
+	13, // 1: system.v1.StatusEventUpdate.created_at:type_name -> google.protobuf.Timestamp
+	0,  // 2: system.v1.StatusEvent.kind:type_name -> system.v1.StatusEventKind
+	1,  // 3: system.v1.StatusEvent.state:type_name -> system.v1.StatusEventState
+	13, // 4: system.v1.StatusEvent.start_time:type_name -> google.protobuf.Timestamp
+	13, // 5: system.v1.StatusEvent.end_time:type_name -> google.protobuf.Timestamp
+	3,  // 6: system.v1.StatusEvent.services:type_name -> system.v1.AffectedService
+	13, // 7: system.v1.StatusEvent.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 8: system.v1.StatusEvent.impact:type_name -> system.v1.StatusEventImpact
+	13, // 9: system.v1.StatusEvent.cancelled_at:type_name -> google.protobuf.Timestamp
+	9,  // 10: system.v1.StatusEvent.updates:type_name -> system.v1.StatusEventUpdate
+	1,  // 11: system.v1.ListStatusEventsRequest.states:type_name -> system.v1.StatusEventState
+	0,  // 12: system.v1.ListStatusEventsRequest.kinds:type_name -> system.v1.StatusEventKind
+	10, // 13: system.v1.ListStatusEventsResponse.events:type_name -> system.v1.StatusEvent
+	4,  // 14: system.v1.SystemService.GetVersion:input_type -> system.v1.GetVersionRequest
+	7,  // 15: system.v1.SystemService.GetTime:input_type -> system.v1.GetTimeRequest
+	11, // 16: system.v1.SystemService.ListStatusEvents:input_type -> system.v1.ListStatusEventsRequest
+	5,  // 17: system.v1.SystemService.GetVersion:output_type -> system.v1.GetVersionResponse
+	8,  // 18: system.v1.SystemService.GetTime:output_type -> system.v1.GetTimeResponse
+	12, // 19: system.v1.SystemService.ListStatusEvents:output_type -> system.v1.ListStatusEventsResponse
+	17, // [17:20] is the sub-list for method output_type
+	14, // [14:17] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_system_v1_system_proto_init() }
@@ -1004,14 +1094,14 @@ func file_system_v1_system_proto_init() {
 	if File_system_v1_system_proto != nil {
 		return
 	}
-	file_system_v1_system_proto_msgTypes[5].OneofWrappers = []any{}
+	file_system_v1_system_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_system_v1_system_proto_rawDesc), len(file_system_v1_system_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

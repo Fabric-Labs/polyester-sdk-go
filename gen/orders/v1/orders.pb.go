@@ -1104,7 +1104,10 @@ const (
 	// changed.
 	ErrorCode_ERROR_CODE_INTEGRATOR_FEE_INVALID ErrorCode = 327
 	// An order that names an integrator can't carry take-profit or stop legs.
-	// Nothing changed.
+	// The request tried to place such an order with attached risk, or to add
+	// legs to one with a modify. Nothing changed. A refused modify leaves the
+	// order as it was. Send the order without attached risk, or the modify
+	// without legs.
 	ErrorCode_ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED ErrorCode = 328
 	// The request's deadline lies too far ahead of the exchange clock. The
 	// rule: the exchange records a request for processing only while its
@@ -2797,8 +2800,9 @@ type OrderIntent struct {
 	// its own fee on each of the order's fills, on top of the trading fee.
 	// Requires the account's approval of the integrator
 	// (integrators.v1.IntegratorApprovalService) with a maximum at or above the
-	// rate. Not allowed with attached_risk. Kept by a replacement and never
-	// changed by a modify.
+	// rate. Not allowed with attached_risk, and a modify can't add attached
+	// risk to the order later. Kept by a replacement and never changed by a
+	// modify.
 	IntegratorFee *IntegratorFee `protobuf:"bytes,32,opt,name=integrator_fee,json=integratorFee,proto3" json:"integrator_fee,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5749,7 +5753,8 @@ type ModifyOrderRequest struct {
 	// Replacement attached-risk policy for the order. The order's change and its
 	// take-profit, stop-loss and trailing legs apply together: either all of
 	// them change, or the whole modify is refused and the order and its legs
-	// stay as they were.
+	// stay as they were. On an order that names an integrator, a policy with a
+	// leg is refused with ERROR_CODE_INTEGRATOR_ATTACHED_RISK_NOT_ALLOWED.
 	NewAttachedRisk *RiskPolicy `protobuf:"bytes,7,opt,name=new_attached_risk,json=newAttachedRisk,proto3" json:"new_attached_risk,omitempty"`
 	// Modify behavior policy.
 	// MODIFY_BEHAVIOR_UNSPECIFIED is treated as AMEND_OR_REPLACE.
