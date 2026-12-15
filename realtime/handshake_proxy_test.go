@@ -16,7 +16,7 @@ import (
 // proxy its Transport names. The hosts do not resolve, so a handshake that
 // skipped the proxy reaches nothing.
 func TestHandshakesUseTheClientsHTTPClientProxy(t *testing.T) {
-	proxy := hardening.SpawnRecordingProxy(t)
+	proxy := hardening.SpawnRecordingServer(t)
 	proxyURL, err := url.Parse(proxy.URL)
 	if err != nil {
 		t.Fatal(err)

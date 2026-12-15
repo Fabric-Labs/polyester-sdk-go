@@ -3,6 +3,7 @@ package polyester
 import (
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -64,7 +65,8 @@ func subscribeOrdersUntilError(t *testing.T, client *Client) {
 		t.Fatal(err)
 	}
 	defer sub.Close()
-	timeout := time.After(10 * time.Second)
+	// Longer than a token request may take (Config.Timeout, 10s by default).
+	timeout := time.After(30 * time.Second)
 	for {
 		select {
 		case event, ok := <-sub.Messages():
@@ -86,7 +88,7 @@ func subscribeOrdersUntilError(t *testing.T, client *Client) {
 // Transport names. Nothing listens on the client's own URLs, so a
 // handshake that skipped the proxy reaches nothing.
 func TestRealtimeHandshakesUseTheConfigHTTPClientProxy(t *testing.T) {
-	proxy := hardening.SpawnRecordingProxy(t)
+	proxy := hardening.SpawnRecordingServer(t)
 	proxyURL, err := url.Parse(proxy.URL)
 	if err != nil {
 		t.Fatal(err)
@@ -182,26 +184,38 @@ func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { r
 // envProxyChild runs TestRealtimeHandshakesUseTheEnvironmentProxy's
 // subscriptions in a process of its own, whose environment names the proxy:
 // http.ProxyFromEnvironment reads the environment once per process.
-const envProxyChild = "POLYESTER_SDK_TEST_ENV_PROXY_CHILD"
+// envProxyDirectPort is the port of the server a direct connection reaches.
+const (
+	envProxyChild      = "POLYESTER_SDK_TEST_ENV_PROXY_CHILD"
+	envProxyDirectPort = "POLYESTER_SDK_TEST_ENV_PROXY_DIRECT_PORT"
+)
 
 // Without Config.HTTPClient the WebSocket handshakes use the environment's
-// proxy (HTTP_PROXY here), except to a host NO_PROXY names. The hosts are
-// not loopback ones, which the environment's proxy never serves, and do not
-// resolve, so a handshake that skipped the proxy reaches nothing.
+// proxy (HTTP_PROXY here), and connect directly to a host NO_PROXY names.
+// The hosts are not loopback ones, which the environment's proxy never
+// serves. In the child they resolve, without DNS, to a local server that a
+// direct connection reaches, so each case tells which way every handshake
+// went: through the proxy, or directly, and never the other way.
 func TestRealtimeHandshakesUseTheEnvironmentProxy(t *testing.T) {
 	if os.Getenv(envProxyChild) == "1" {
 		runEnvProxyChild(t)
 		return
 	}
-	proxy := hardening.SpawnRecordingProxy(t)
-	wantProxied := []string{"ws.invalid/connection/websocket", "api.invalid/v1/ws/private"}
+	proxy := hardening.SpawnRecordingServer(t)
+	direct := hardening.SpawnRecordingServer(t)
+	_, port, err := net.SplitHostPort(direct.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	handshakes := []string{"ws.invalid:" + port + "/connection/websocket", "api.invalid:" + port + "/v1/ws/private"}
 	for _, tc := range []struct {
-		name    string
-		noProxy string
-		want    []string
+		name     string
+		noProxy  string
+		via, not *hardening.RecordingServer
+		way      string
 	}{
-		{name: "proxied", want: wantProxied},
-		{name: "NO_PROXY", noProxy: "api.invalid,ws.invalid"},
+		{name: "proxied", via: proxy, not: direct, way: "through the environment's proxy"},
+		{name: "NO_PROXY", noProxy: "api.invalid,ws.invalid", via: direct, not: proxy, way: "directly"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd := exec.Command(os.Args[0], "-test.run=^TestRealtimeHandshakesUseTheEnvironmentProxy$", "-test.count=1", "-test.v")
@@ -213,27 +227,29 @@ func TestRealtimeHandshakesUseTheEnvironmentProxy(t *testing.T) {
 				}
 				cmd.Env = append(cmd.Env, kv)
 			}
-			cmd.Env = append(cmd.Env, envProxyChild+"=1", "HTTP_PROXY="+proxy.URL, "NO_PROXY="+tc.noProxy)
+			cmd.Env = append(cmd.Env, envProxyChild+"=1", envProxyDirectPort+"="+port, "HTTP_PROXY="+proxy.URL, "NO_PROXY="+tc.noProxy)
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("child: %v\n%s", err, out)
 			}
-			got := proxy.Upgrades()
-			for _, want := range tc.want {
+			got := tc.via.Upgrades()
+			for _, want := range handshakes {
 				if !slices.Contains(got, want) {
-					t.Errorf("no handshake to %s went through the environment's proxy; the proxy saw %q", want, got)
+					t.Errorf("no handshake to %s went %s; saw %q", want, tc.way, got)
 				}
 			}
-			if len(tc.want) == 0 && len(got) != 0 {
-				t.Errorf("handshakes to NO_PROXY hosts went through the proxy: %q", got)
+			if other := tc.not.Upgrades(); len(other) != 0 {
+				t.Errorf("handshakes that should have gone %s went the other way: %q", tc.way, other)
 			}
 		})
 	}
 }
 
 func runEnvProxyChild(t *testing.T) {
+	port := os.Getenv(envProxyDirectPort)
+	hardening.MapHostsToLoopback(t, "api.invalid", "ws.invalid")
 	params := plaintextVPCParams(true)
-	params.APIURL = "http://api.invalid"
-	params.WebsocketURL = "ws://ws.invalid"
+	params.APIURL = "http://api.invalid:" + port
+	params.WebsocketURL = "ws://ws.invalid:" + port
 	env, err := CreateEnvironment(params)
 	if err != nil {
 		t.Fatal(err)
