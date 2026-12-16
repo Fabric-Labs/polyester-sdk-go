@@ -1685,15 +1685,24 @@ pass a start, and older history is read by stepping 31-day windows back. Bounds
 further apart than 31 days are refused before sending with
 `ERROR_CODE_TIME_RANGE_TOO_LONG`, an explicit `EndTsNs` of 0 returns an empty
 page, and a start after any other end is an `*errors.ValidationError` before
-sending. `Transfers.ListWith` reads its `Since` / `Until` the same way.
+sending.
 
-The same options filter by side and market: `Side` (`buy` or `sell`) on all
-three, `Symbols` or `SymbolIDs` (several markets, at most 100) on
+`Transfers.ListWith` takes `Since` / `Until` (inclusive, UTC epoch microseconds)
+under another rule: without `Since` (or with 0) its pages lead through the whole
+transfer history up to `Until` (the server's clock without one), so follow
+`NextPageToken` until it is empty. A set `Since` limits one call to at most 31
+days: bounds further apart are refused before sending with
+`ERROR_CODE_TIME_RANGE_TOO_LONG`, and the server refuses a `Since` alone more
+than 31 days back with the same code. Send the same bounds with every page
+token. An `Until` of 0 returns an empty page.
+
+The order and trade options filter by side and market: `Side` (`buy` or `sell`)
+on all three, `Symbols` or `SymbolIDs` (several markets, at most 100) on
 `models.ListOpenOrdersOptions` and `models.ListOrderHistoryOptions`, and
 `Status` (`filled`, `canceled` or `rejected`) on the history. A page token is
 bound to its filters, so pass the same options with each `NextPageToken`.
-Another side or status, a market of 0, or both a history's single `symbol`
-and a market list is refused before sending.
+Another side or status, a market of 0, or both a history's single `symbol` and a
+market list is refused before sending.
 
 ```go
 sell, filled := "sell", "filled"
