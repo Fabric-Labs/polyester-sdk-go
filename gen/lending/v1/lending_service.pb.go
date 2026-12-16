@@ -559,7 +559,7 @@ const file_lending_v1_lending_service_proto_rawDesc = "" +
 	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x12\xf1\x02\n" +
 	"\x10CancelWithdrawal\x12#.lending.v1.CancelWithdrawalRequest\x1a$.lending.v1.CancelWithdrawalResponse\"\x91\x02\xbaG\xa8\x01\n" +
 	"\aLending\x12\x1aCancel a queued withdrawal\x1a\x80\x01Cancel the queued part of one withdrawal, named by its public ID. The outcome is the withdrawal's, read with the request lookup.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\n" +
-	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\x1a\v\x8a\xb5\x18\atradingB\xce\x01\xbaG\x88\x01:\x85\x01\n" +
+	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\x1a\v\x8a\xb5\x18\alendingB\xce\x01\xbaG\x88\x01:\x85\x01\n" +
 	"\aLending\x12zSupply to a lending pool from the free balance, withdraw from it back to the free balance, and cancel a queued withdrawal.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (

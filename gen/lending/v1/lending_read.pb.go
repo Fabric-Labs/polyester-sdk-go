@@ -2499,7 +2499,7 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\x13ListLendingRequests\x12&.lending.v1.ListLendingRequestsRequest\x1a'.lending.v1.ListLendingRequestsResponse\"\x9c\x01\xbaG}\n" +
 	"\aLending\x12\x15List lending requests\x1a[List the account's lending requests, newest first, each with its terms and where it stands.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\xaa\x02\n" +
 	"\x14ListLendingPositions\x12'.lending.v1.ListLendingPositionsRequest\x1a(.lending.v1.ListLendingPositionsResponse\"\xbe\x01\xbaG\xb0\x01\n" +
-	"\aLending\x12\x16List lending positions\x1a\x8c\x01List what the account has supplied to each pool: its shares, their value, the principal and the interest, as of each pool's last checkpoint.\xa2\xb5\x18\x02\x01\x02\xb0\xb5\x18\x01\x1a\v\x8a\xb5\x18\atradingB\xb6\x01\xbaGq:o\n" +
+	"\aLending\x12\x16List lending positions\x1a\x8c\x01List what the account has supplied to each pool: its shares, their value, the principal and the interest, as of each pool's last checkpoint.\xa2\xb5\x18\x02\x01\x02\xb0\xb5\x18\x01\x1a\v\x8a\xb5\x18\alendingB\xb6\x01\xbaGq:o\n" +
 	"\rLending Pools\x12^Public, read-only view of the lending pools: supply, borrowing, rates, caps and their history.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (

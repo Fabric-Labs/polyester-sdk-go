@@ -232,8 +232,8 @@ const (
 	// orders.
 	SubaccountPermission_SUBACCOUNT_PERMISSION_STOP_STRATEGIES SubaccountPermission = 33
 	// View the sub-account's margin and lending settings and its auto-lend
-	// setting per pool.
-	SubaccountPermission_SUBACCOUNT_PERMISSION_READ_LENDING SubaccountPermission = 34
+	// setting per pool. It shows no lending positions or requests.
+	SubaccountPermission_SUBACCOUNT_PERMISSION_READ_LENDING_SETTINGS SubaccountPermission = 34
 	// Change the sub-account's lending settings: auto-lend and its floor per
 	// pool, the default maximum borrow APR, the open-order priority, the asset
 	// ranking, and switching margin off.
@@ -246,6 +246,12 @@ const (
 	// Withdraw from a lending pool to the sub-account's free balance, and
 	// cancel a queued withdrawal.
 	SubaccountPermission_SUBACCOUNT_PERMISSION_LENDING_WITHDRAW SubaccountPermission = 38
+	// Export the sub-account's terminal spot orders.
+	SubaccountPermission_SUBACCOUNT_PERMISSION_EXPORT_ORDER_HISTORY SubaccountPermission = 39
+	// Export the sub-account's spot fills.
+	SubaccountPermission_SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY SubaccountPermission = 40
+	// View the sub-account's lending positions and its lending requests.
+	SubaccountPermission_SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS SubaccountPermission = 41
 )
 
 // Enum value maps for SubaccountPermission.
@@ -285,11 +291,14 @@ var (
 		31: "SUBACCOUNT_PERMISSION_READ_FUNDING_FLOWS",
 		32: "SUBACCOUNT_PERMISSION_READ_PNL",
 		33: "SUBACCOUNT_PERMISSION_STOP_STRATEGIES",
-		34: "SUBACCOUNT_PERMISSION_READ_LENDING",
+		34: "SUBACCOUNT_PERMISSION_READ_LENDING_SETTINGS",
 		35: "SUBACCOUNT_PERMISSION_MANAGE_LENDING_SETTINGS",
 		36: "SUBACCOUNT_PERMISSION_ENABLE_MARGIN",
 		37: "SUBACCOUNT_PERMISSION_LENDING_SUPPLY",
 		38: "SUBACCOUNT_PERMISSION_LENDING_WITHDRAW",
+		39: "SUBACCOUNT_PERMISSION_EXPORT_ORDER_HISTORY",
+		40: "SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY",
+		41: "SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS",
 	}
 	SubaccountPermission_value = map[string]int32{
 		"SUBACCOUNT_PERMISSION_UNSPECIFIED":                    0,
@@ -326,11 +335,14 @@ var (
 		"SUBACCOUNT_PERMISSION_READ_FUNDING_FLOWS":             31,
 		"SUBACCOUNT_PERMISSION_READ_PNL":                       32,
 		"SUBACCOUNT_PERMISSION_STOP_STRATEGIES":                33,
-		"SUBACCOUNT_PERMISSION_READ_LENDING":                   34,
+		"SUBACCOUNT_PERMISSION_READ_LENDING_SETTINGS":          34,
 		"SUBACCOUNT_PERMISSION_MANAGE_LENDING_SETTINGS":        35,
 		"SUBACCOUNT_PERMISSION_ENABLE_MARGIN":                  36,
 		"SUBACCOUNT_PERMISSION_LENDING_SUPPLY":                 37,
 		"SUBACCOUNT_PERMISSION_LENDING_WITHDRAW":               38,
+		"SUBACCOUNT_PERMISSION_EXPORT_ORDER_HISTORY":           39,
+		"SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY":           40,
+		"SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS":         41,
 	}
 )
 
@@ -7395,7 +7407,7 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x10LEVERAGED_TRADER\x10\x03\x12\f\n" +
 	"\bTREASURY\x10\x04\x12\t\n" +
 	"\x05ADMIN\x10\x05\x12\t\n" +
-	"\x05OWNER\x10\x06*\xdb\r\n" +
+	"\x05OWNER\x10\x06*\xf6\x0e\n" +
 	"\x14SubaccountPermission\x12%\n" +
 	"!SUBACCOUNT_PERMISSION_UNSPECIFIED\x10\x00\x12)\n" +
 	"%SUBACCOUNT_PERMISSION_READ_SUBACCOUNT\x10\x01\x12+\n" +
@@ -7431,12 +7443,15 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\"SUBACCOUNT_PERMISSION_CONVERT_DUST\x10\x1e\x12,\n" +
 	"(SUBACCOUNT_PERMISSION_READ_FUNDING_FLOWS\x10\x1f\x12\"\n" +
 	"\x1eSUBACCOUNT_PERMISSION_READ_PNL\x10 \x12)\n" +
-	"%SUBACCOUNT_PERMISSION_STOP_STRATEGIES\x10!\x12&\n" +
-	"\"SUBACCOUNT_PERMISSION_READ_LENDING\x10\"\x121\n" +
+	"%SUBACCOUNT_PERMISSION_STOP_STRATEGIES\x10!\x12/\n" +
+	"+SUBACCOUNT_PERMISSION_READ_LENDING_SETTINGS\x10\"\x121\n" +
 	"-SUBACCOUNT_PERMISSION_MANAGE_LENDING_SETTINGS\x10#\x12'\n" +
 	"#SUBACCOUNT_PERMISSION_ENABLE_MARGIN\x10$\x12(\n" +
 	"$SUBACCOUNT_PERMISSION_LENDING_SUPPLY\x10%\x12*\n" +
-	"&SUBACCOUNT_PERMISSION_LENDING_WITHDRAW\x10&*\xde\x01\n" +
+	"&SUBACCOUNT_PERMISSION_LENDING_WITHDRAW\x10&\x12.\n" +
+	"*SUBACCOUNT_PERMISSION_EXPORT_ORDER_HISTORY\x10'\x12.\n" +
+	"*SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY\x10(\x120\n" +
+	",SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS\x10)*\xde\x01\n" +
 	"\x16SubaccountInviteStatus\x12(\n" +
 	"$SUBACCOUNT_INVITE_STATUS_UNSPECIFIED\x10\x00\x12$\n" +
 	" SUBACCOUNT_INVITE_STATUS_PENDING\x10\x01\x12%\n" +

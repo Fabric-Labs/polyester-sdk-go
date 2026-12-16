@@ -42,6 +42,9 @@ const (
 	// QuickSwapExplorerServiceGetQuickSwapStatsProcedure is the fully-qualified name of the
 	// QuickSwapExplorerService's GetQuickSwapStats RPC.
 	QuickSwapExplorerServiceGetQuickSwapStatsProcedure = "/swap.quickswap.v1.QuickSwapExplorerService/GetQuickSwapStats"
+	// QuickSwapExplorerServiceGetReferralCodeStatusProcedure is the fully-qualified name of the
+	// QuickSwapExplorerService's GetReferralCodeStatus RPC.
+	QuickSwapExplorerServiceGetReferralCodeStatusProcedure = "/swap.quickswap.v1.QuickSwapExplorerService/GetReferralCodeStatus"
 )
 
 // QuickSwapExplorerServiceClient is a client for the swap.quickswap.v1.QuickSwapExplorerService
@@ -70,7 +73,8 @@ type QuickSwapExplorerServiceClient interface {
 	// GetQuickSwapStats returns the activity of completed QuickSwaps of every
 	// broker over a window: its totals and the previous window's, a time
 	// series and every route's totals.
-	// Both windows count only QuickSwaps created after the most recent environment reset.
+	// Both windows count only QuickSwaps created after the most recent reset.
+	// Resets apply to Devnet only. Mainnet is never reset.
 	//
 	// Each window's outcome is shared for about a minute: an error too is
 	// returned for up to a minute before the statistics are read again.
@@ -82,6 +86,14 @@ type QuickSwapExplorerServiceClient interface {
 	//     in decimals other than the window's other QuickSwaps in that asset; the
 	//     error names its swap_id.
 	GetQuickSwapStats(context.Context, *connect.Request[v1.GetQuickSwapStatsRequest]) (*connect.Response[v1.GetQuickSwapStatsResponse], error)
+	// GetReferralCodeStatus checks whether a code can refer a visitor before
+	// the app saves it. This check needs no quote and reserves nothing.
+	// A QuickSwap checks the code again when it is created.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: code longer than 64 bytes, or REFERRAL_NOT_SUPPORTED
+	//     when no referral program is active.
+	GetReferralCodeStatus(context.Context, *connect.Request[v1.GetReferralCodeStatusRequest]) (*connect.Response[v1.GetReferralCodeStatusResponse], error)
 }
 
 // NewQuickSwapExplorerServiceClient constructs a client for the
@@ -113,6 +125,12 @@ func NewQuickSwapExplorerServiceClient(httpClient connect.HTTPClient, baseURL st
 			connect.WithSchema(quickSwapExplorerServiceMethods.ByName("GetQuickSwapStats")),
 			connect.WithClientOptions(opts...),
 		),
+		getReferralCodeStatus: connect.NewClient[v1.GetReferralCodeStatusRequest, v1.GetReferralCodeStatusResponse](
+			httpClient,
+			baseURL+QuickSwapExplorerServiceGetReferralCodeStatusProcedure,
+			connect.WithSchema(quickSwapExplorerServiceMethods.ByName("GetReferralCodeStatus")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -121,6 +139,7 @@ type quickSwapExplorerServiceClient struct {
 	listCompletedQuickSwaps *connect.Client[v1.ListCompletedQuickSwapsRequest, v1.ListCompletedQuickSwapsResponse]
 	getCompletedQuickSwap   *connect.Client[v1.GetCompletedQuickSwapRequest, v1.GetCompletedQuickSwapResponse]
 	getQuickSwapStats       *connect.Client[v1.GetQuickSwapStatsRequest, v1.GetQuickSwapStatsResponse]
+	getReferralCodeStatus   *connect.Client[v1.GetReferralCodeStatusRequest, v1.GetReferralCodeStatusResponse]
 }
 
 // ListCompletedQuickSwaps calls swap.quickswap.v1.QuickSwapExplorerService.ListCompletedQuickSwaps.
@@ -136,6 +155,11 @@ func (c *quickSwapExplorerServiceClient) GetCompletedQuickSwap(ctx context.Conte
 // GetQuickSwapStats calls swap.quickswap.v1.QuickSwapExplorerService.GetQuickSwapStats.
 func (c *quickSwapExplorerServiceClient) GetQuickSwapStats(ctx context.Context, req *connect.Request[v1.GetQuickSwapStatsRequest]) (*connect.Response[v1.GetQuickSwapStatsResponse], error) {
 	return c.getQuickSwapStats.CallUnary(ctx, req)
+}
+
+// GetReferralCodeStatus calls swap.quickswap.v1.QuickSwapExplorerService.GetReferralCodeStatus.
+func (c *quickSwapExplorerServiceClient) GetReferralCodeStatus(ctx context.Context, req *connect.Request[v1.GetReferralCodeStatusRequest]) (*connect.Response[v1.GetReferralCodeStatusResponse], error) {
+	return c.getReferralCodeStatus.CallUnary(ctx, req)
 }
 
 // QuickSwapExplorerServiceHandler is an implementation of the
@@ -164,7 +188,8 @@ type QuickSwapExplorerServiceHandler interface {
 	// GetQuickSwapStats returns the activity of completed QuickSwaps of every
 	// broker over a window: its totals and the previous window's, a time
 	// series and every route's totals.
-	// Both windows count only QuickSwaps created after the most recent environment reset.
+	// Both windows count only QuickSwaps created after the most recent reset.
+	// Resets apply to Devnet only. Mainnet is never reset.
 	//
 	// Each window's outcome is shared for about a minute: an error too is
 	// returned for up to a minute before the statistics are read again.
@@ -176,6 +201,14 @@ type QuickSwapExplorerServiceHandler interface {
 	//     in decimals other than the window's other QuickSwaps in that asset; the
 	//     error names its swap_id.
 	GetQuickSwapStats(context.Context, *connect.Request[v1.GetQuickSwapStatsRequest]) (*connect.Response[v1.GetQuickSwapStatsResponse], error)
+	// GetReferralCodeStatus checks whether a code can refer a visitor before
+	// the app saves it. This check needs no quote and reserves nothing.
+	// A QuickSwap checks the code again when it is created.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: code longer than 64 bytes, or REFERRAL_NOT_SUPPORTED
+	//     when no referral program is active.
+	GetReferralCodeStatus(context.Context, *connect.Request[v1.GetReferralCodeStatusRequest]) (*connect.Response[v1.GetReferralCodeStatusResponse], error)
 }
 
 // NewQuickSwapExplorerServiceHandler builds an HTTP handler from the service implementation. It
@@ -203,6 +236,12 @@ func NewQuickSwapExplorerServiceHandler(svc QuickSwapExplorerServiceHandler, opt
 		connect.WithSchema(quickSwapExplorerServiceMethods.ByName("GetQuickSwapStats")),
 		connect.WithHandlerOptions(opts...),
 	)
+	quickSwapExplorerServiceGetReferralCodeStatusHandler := connect.NewUnaryHandler(
+		QuickSwapExplorerServiceGetReferralCodeStatusProcedure,
+		svc.GetReferralCodeStatus,
+		connect.WithSchema(quickSwapExplorerServiceMethods.ByName("GetReferralCodeStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/swap.quickswap.v1.QuickSwapExplorerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case QuickSwapExplorerServiceListCompletedQuickSwapsProcedure:
@@ -211,6 +250,8 @@ func NewQuickSwapExplorerServiceHandler(svc QuickSwapExplorerServiceHandler, opt
 			quickSwapExplorerServiceGetCompletedQuickSwapHandler.ServeHTTP(w, r)
 		case QuickSwapExplorerServiceGetQuickSwapStatsProcedure:
 			quickSwapExplorerServiceGetQuickSwapStatsHandler.ServeHTTP(w, r)
+		case QuickSwapExplorerServiceGetReferralCodeStatusProcedure:
+			quickSwapExplorerServiceGetReferralCodeStatusHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -230,4 +271,8 @@ func (UnimplementedQuickSwapExplorerServiceHandler) GetCompletedQuickSwap(contex
 
 func (UnimplementedQuickSwapExplorerServiceHandler) GetQuickSwapStats(context.Context, *connect.Request[v1.GetQuickSwapStatsRequest]) (*connect.Response[v1.GetQuickSwapStatsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("swap.quickswap.v1.QuickSwapExplorerService.GetQuickSwapStats is not implemented"))
+}
+
+func (UnimplementedQuickSwapExplorerServiceHandler) GetReferralCodeStatus(context.Context, *connect.Request[v1.GetReferralCodeStatusRequest]) (*connect.Response[v1.GetReferralCodeStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("swap.quickswap.v1.QuickSwapExplorerService.GetReferralCodeStatus is not implemented"))
 }

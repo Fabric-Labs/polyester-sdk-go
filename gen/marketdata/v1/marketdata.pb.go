@@ -561,6 +561,8 @@ type MarketTrade struct {
 	// Stable numeric pair id from GetSpotConfig.
 	SymbolId uint32 `protobuf:"varint,1,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
 	// Stable trade id within the symbol, suitable for pagination and de-duplication.
+	// Trades in epoch e have contiguous ids starting at (e-1) * 2^47 + 1.
+	// The epoch is (match_id >> 47) + 1.
 	MatchId uint64 `protobuf:"varint,2,opt,name=match_id,json=matchId,proto3" json:"match_id,omitempty"`
 	// True when the taker/aggressor bought the base asset; false when the
 	// taker/aggressor sold the base asset.
@@ -702,14 +704,14 @@ func (x *MarketTradeBatch) GetEvents() []*MarketTrade {
 }
 
 // TradeEpochEnd reports where one epoch of a symbol's trade identifiers
-// ended. Trade identifiers of epoch e are greater than (e-1) * 2^40 and less
-// than e * 2^40; a later epoch's identifiers are greater than every earlier
+// ended. Trade identifiers of epoch e are greater than (e-1) * 2^47 and less
+// than e * 2^47; a later epoch's identifiers are greater than every earlier
 // epoch's.
 type TradeEpochEnd struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The epoch.
 	Epoch uint64 `protobuf:"varint,1,opt,name=epoch,proto3" json:"epoch,omitempty"`
-	// match_id of the epoch's last trade; (epoch-1) * 2^40 when the epoch
+	// match_id of the epoch's last trade; (epoch-1) * 2^47 when the epoch
 	// ended without trades.
 	LastTradeId   uint64 `protobuf:"varint,2,opt,name=last_trade_id,json=lastTradeId,proto3" json:"last_trade_id,omitempty"`
 	unknownFields protoimpl.UnknownFields

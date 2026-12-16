@@ -239,9 +239,11 @@ const (
 	// revokes an integrator. Main-account permission.
 	PolicyAction_READ_INTEGRATOR_FEE_APPROVALS PolicyAction = 54
 	// Allow reading the account's margin and lending settings and its
-	// auto-lend setting per pool. It grants no balance read. Like READ_PNL, it
-	// is part of every sub-account's read floor.
-	PolicyAction_READ_LENDING PolicyAction = 55
+	// auto-lend setting per pool, and nothing else: it grants no balance read
+	// and no read of lending positions or requests, which need
+	// READ_LENDING_POSITIONS. Like READ_PNL, it is part of every sub-account's
+	// read floor.
+	PolicyAction_READ_LENDING_SETTINGS PolicyAction = 55
 	// Allow changing the account's lending settings: auto-lend and its floor
 	// per pool, the default maximum borrow APR, the open-order priority, the
 	// asset ranking, and switching margin off. It never switches margin on,
@@ -260,6 +262,16 @@ const (
 	// CancelWithdrawal). It moves funds within the account, never off the
 	// platform, and needs no step-up.
 	PolicyAction_LENDING_WITHDRAW PolicyAction = 59
+	// Create, list, download and cancel terminal spot order history exports with READ_SPOT.
+	PolicyAction_EXPORT_ORDER_HISTORY PolicyAction = 60
+	// Create, list, download and cancel spot fill history exports with READ_SPOT.
+	PolicyAction_EXPORT_TRADE_HISTORY PolicyAction = 61
+	// Allow reading the account's lending positions and its lending requests,
+	// and subscribing to the account's private lending channel. It grants no
+	// balance read and no read of the lending settings, which need
+	// READ_LENDING_SETTINGS; no other action grants it. Like READ_PNL, it is
+	// part of every sub-account's read floor.
+	PolicyAction_READ_LENDING_POSITIONS PolicyAction = 62
 )
 
 // Enum value maps for PolicyAction.
@@ -316,11 +328,14 @@ var (
 		52: "RETURN_STRATEGY_BOT_FUNDS",
 		53: "RESUME_STRATEGY_BOTS",
 		54: "READ_INTEGRATOR_FEE_APPROVALS",
-		55: "READ_LENDING",
+		55: "READ_LENDING_SETTINGS",
 		56: "MANAGE_LENDING_SETTINGS",
 		57: "ENABLE_MARGIN",
 		58: "LENDING_SUPPLY",
 		59: "LENDING_WITHDRAW",
+		60: "EXPORT_ORDER_HISTORY",
+		61: "EXPORT_TRADE_HISTORY",
+		62: "READ_LENDING_POSITIONS",
 	}
 	PolicyAction_value = map[string]int32{
 		"UNSPECIFIED":                   0,
@@ -374,11 +389,14 @@ var (
 		"RETURN_STRATEGY_BOT_FUNDS":     52,
 		"RESUME_STRATEGY_BOTS":          53,
 		"READ_INTEGRATOR_FEE_APPROVALS": 54,
-		"READ_LENDING":                  55,
+		"READ_LENDING_SETTINGS":         55,
 		"MANAGE_LENDING_SETTINGS":       56,
 		"ENABLE_MARGIN":                 57,
 		"LENDING_SUPPLY":                58,
 		"LENDING_WITHDRAW":              59,
+		"EXPORT_ORDER_HISTORY":          60,
+		"EXPORT_TRADE_HISTORY":          61,
+		"READ_LENDING_POSITIONS":        62,
 	}
 )
 
@@ -2601,8 +2619,7 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"\x06key_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\x05keyId\x12!\n" +
 	"\tpolicy_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId\"<\n" +
 	"\x17SetApiKeyPolicyResponse\x12!\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId*\xc7\n" +
-	"\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId*\xa0\v\n" +
 	"\fPolicyAction\x12\x0f\n" +
 	"\vUNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -2656,12 +2673,15 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"\x0fFORK_STRATEGIES\x103\x12\x1d\n" +
 	"\x19RETURN_STRATEGY_BOT_FUNDS\x104\x12\x18\n" +
 	"\x14RESUME_STRATEGY_BOTS\x105\x12!\n" +
-	"\x1dREAD_INTEGRATOR_FEE_APPROVALS\x106\x12\x10\n" +
-	"\fREAD_LENDING\x107\x12\x1b\n" +
+	"\x1dREAD_INTEGRATOR_FEE_APPROVALS\x106\x12\x19\n" +
+	"\x15READ_LENDING_SETTINGS\x107\x12\x1b\n" +
 	"\x17MANAGE_LENDING_SETTINGS\x108\x12\x11\n" +
 	"\rENABLE_MARGIN\x109\x12\x12\n" +
 	"\x0eLENDING_SUPPLY\x10:\x12\x14\n" +
-	"\x10LENDING_WITHDRAW\x10;2\x9b\x1e\n" +
+	"\x10LENDING_WITHDRAW\x10;\x12\x18\n" +
+	"\x14EXPORT_ORDER_HISTORY\x10<\x12\x18\n" +
+	"\x14EXPORT_TRADE_HISTORY\x10=\x12\x1a\n" +
+	"\x16READ_LENDING_POSITIONS\x10>2\x9b\x1e\n" +
 	"\rPolicyService\x12\xfc\x02\n" +
 	"\x16ListSubaccountPolicies\x12&.auth.v1.ListSubaccountPoliciesRequest\x1a'.auth.v1.ListSubaccountPoliciesResponse\"\x90\x02\xbaG\xe1\x01\n" +
 	"\fAuth Service\x12\x18List Subaccount Policies\x1a\xb6\x01List sub-account policy templates available to the caller. An API key needs READ_SUBACCOUNT_POLICIES; a key scoped to a sub-account sees only the policy attached to that sub-account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/auth/policies/subaccounts\x12\xfe\x02\n" +
