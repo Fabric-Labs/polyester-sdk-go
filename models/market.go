@@ -206,7 +206,12 @@ type LivePriceBand struct {
 	// ReanchorEligibleTsNs is from when the next order operation may move the
 	// reference price; nil when State is not "active" or "empty".
 	ReanchorEligibleTsNs *uint64 `json:"reanchor_eligible_ts_ns,omitempty"`
-	ReanchorPending      bool    `json:"reanchor_pending,omitempty"`
+	// ReanchorPending is true when a trade newer than the reference price is
+	// waiting. Once ReanchorEligibleTsNs has passed, the next order operation
+	// moves the reference to it, unless the index price moves it instead.
+	// False does not promise that the band stays, since a move to the index
+	// price needs no trade.
+	ReanchorPending bool `json:"reanchor_pending,omitempty"`
 	// Parameters are the band's settings, as SpotPair.PriceBand; nil when
 	// State is "off" or they cannot be expressed exactly.
 	Parameters *PriceBand `json:"parameters,omitempty"`
