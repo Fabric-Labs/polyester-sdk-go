@@ -37,9 +37,17 @@ func TestContract1945423cLimitsAreTheContracts(t *testing.T) {
 	if ledgerrdv1.StatementExportFormat_PDF != 2 || ledgerrdv1.StatementExportType_ACCOUNT_STATEMENT != 1 {
 		t.Fatal("PDF or ACCOUNT_STATEMENT changed number")
 	}
+	// The history filters rule is the backend's alone: an ORDER_HISTORY (4) or
+	// TRADE_HISTORY (5) export takes no asset or reporting currency, and any
+	// other type no symbol. The SDK sends no symbol, so only the first half
+	// can refuse its requests.
+	history := "this.type in [4, 5] ? this.asset_id == 0u && this.reporting_currency == '' : this.symbol_id == 0u"
+	if ledgerrdv1.StatementExportType_ORDER_HISTORY != 4 || ledgerrdv1.StatementExportType_TRADE_HISTORY != 5 {
+		t.Fatal("ORDER_HISTORY or TRADE_HISTORY changed number")
+	}
 	rules := messageCEL(&ledgerrdv1.CreateStatementExportRequest{})
-	if len(rules) != 3 || rules[0] != [2]string{"create_statement_export.period_order", order} || rules[1] != [2]string{"create_statement_export.period_window", window} || rules[2] != [2]string{"create_statement_export.pdf_account_statement_only", pdf} {
-		t.Fatalf("CreateStatementExportRequest CEL = %v, want %q, %q and %q", rules, order, window, pdf)
+	if len(rules) != 4 || rules[0] != [2]string{"create_statement_export.period_order", order} || rules[1] != [2]string{"create_statement_export.period_window", window} || rules[2] != [2]string{"create_statement_export.pdf_account_statement_only", pdf} || rules[3] != [2]string{"create_statement_export.history_filters", history} {
+		t.Fatalf("CreateStatementExportRequest CEL = %v, want %q, %q, %q and %q", rules, order, window, pdf, history)
 	}
 	if StatementExportMaxPeriod != 366*24*time.Hour {
 		t.Fatalf("statement export period = %v; want 366 days", StatementExportMaxPeriod)
