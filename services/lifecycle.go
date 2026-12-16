@@ -44,7 +44,8 @@ type ListFlowsParams struct {
 	Limit int
 	// PageToken continues from a previous page's NextPageToken. A token is
 	// bound to the request it was returned for: send it with the same
-	// account, participation, scope and order; only Limit may change.
+	// account, participation, filters, scope and order; only Limit may
+	// change.
 	PageToken *string
 	// Scope is "all", "open_only" or "terminal_only"; nil lists all.
 	Scope *string
@@ -61,7 +62,16 @@ type ListFlowsParams struct {
 	// of these states, as for ListAccountFlowsParams.
 	FlowKinds  []string
 	FlowStates []string
-	// StartTime and EndTime bound the list on the flows' last activity,
+	// TxRef, PolyesterChainIDs, ZippedAssetIDs and UnifiedAssetIDs keep the
+	// flows of this transaction and of these IDs, and OrderBy names the
+	// timestamp that orders and pages the list, as for
+	// ListAccountFlowsParams, and are refused before sending as there.
+	TxRef             *string
+	PolyesterChainIDs []uint32
+	ZippedAssetIDs    []uint32
+	UnifiedAssetIDs   []uint32
+	OrderBy           *string
+	// StartTime and EndTime bound the list on the timestamp OrderBy names,
 	// both inclusive, to the millisecond; every filter reads within them. A
 	// zero EndTime is now on the server's clock, and a zero StartTime the 7
 	// days before the end. The window is at most 31 days
@@ -117,6 +127,12 @@ func (s *LifecycleService) ListFlowsWith(ctx context.Context, params ListFlowsPa
 	if req.StartMs, req.EndMs, err = flowWindow(params.StartTime, params.EndTime); err != nil {
 		return models.LifecycleFlowsList{}, err
 	}
+	filters, err := readFlowFilters(params.OrderBy, params.TxRef, params.PolyesterChainIDs, params.ZippedAssetIDs, params.UnifiedAssetIDs)
+	if err != nil {
+		return models.LifecycleFlowsList{}, err
+	}
+	req.OrderBy, req.TxRef = filters.orderBy, filters.txRef
+	req.PolyesterChainIds, req.ZippedAssetIds, req.UnifiedAssetIds = filters.polyesterChainIDs, filters.zippedAssetIDs, filters.unifiedAssetIDs
 	if params.SmartAccountAddress != nil {
 		req.AccountSelector = &lifecyclev1.ListFlowsRequest_SmartAccountAddress{SmartAccountAddress: *params.SmartAccountAddress}
 	}
@@ -238,30 +254,53 @@ func (s *LifecycleService) accountFlowsRequest(params ListAccountFlowsParams) (*
 	if req.StartMs, req.EndMs, err = flowWindow(params.StartTime, params.EndTime); err != nil {
 		return nil, err
 	}
-	if req.OrderBy, err = enumParam[lifecyclev1.ListOrderBy](params.OrderBy, "ORDER_BY_", lifecyclev1.ListOrderBy_value, "order_by", "'last_activity' or 'started_at'"); err != nil {
+	filters, err := readFlowFilters(params.OrderBy, params.TxRef, params.PolyesterChainIDs, params.ZippedAssetIDs, params.UnifiedAssetIDs)
+	if err != nil {
 		return nil, err
 	}
-	if params.TxRef != nil {
-		req.TxRef = *params.TxRef
+	req.OrderBy, req.TxRef = filters.orderBy, filters.txRef
+	req.PolyesterChainIds, req.ZippedAssetIds, req.UnifiedAssetIds = filters.polyesterChainIDs, filters.zippedAssetIDs, filters.unifiedAssetIDs
+	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, params.Account, params.SubAccountID); err != nil {
+		return nil, err
+	}
+	return req, nil
+}
+
+// flowFilters are the order and the transaction and ID filters both flow
+// lists take, as the request carries them.
+type flowFilters struct {
+	orderBy                                            lifecyclev1.ListOrderBy
+	txRef                                              string
+	polyesterChainIDs, zippedAssetIDs, unifiedAssetIDs []uint32
+}
+
+// readFlowFilters reads a flow list's order and its transaction and ID
+// filters, refusing an unknown order and an ID filter the contract refuses.
+// The ID lists are copied, so the request does not share the caller's.
+func readFlowFilters(orderBy, txRef *string, polyesterChainIDs, zippedAssetIDs, unifiedAssetIDs []uint32) (flowFilters, error) {
+	var out flowFilters
+	var err error
+	if out.orderBy, err = enumParam[lifecyclev1.ListOrderBy](orderBy, "ORDER_BY_", lifecyclev1.ListOrderBy_value, "order_by", "'last_activity' or 'started_at'"); err != nil {
+		return flowFilters{}, err
+	}
+	if txRef != nil {
+		out.txRef = *txRef
 	}
 	for _, ids := range []struct {
 		name string
 		in   []uint32
 		out  *[]uint32
 	}{
-		{"polyester_chain_ids", params.PolyesterChainIDs, &req.PolyesterChainIds},
-		{"zipped_asset_ids", params.ZippedAssetIDs, &req.ZippedAssetIds},
-		{"unified_asset_ids", params.UnifiedAssetIDs, &req.UnifiedAssetIds},
+		{"polyester_chain_ids", polyesterChainIDs, &out.polyesterChainIDs},
+		{"zipped_asset_ids", zippedAssetIDs, &out.zippedAssetIDs},
+		{"unified_asset_ids", unifiedAssetIDs, &out.unifiedAssetIDs},
 	} {
 		if err := checkFilterIDs(ids.name, ids.in); err != nil {
-			return nil, err
+			return flowFilters{}, err
 		}
 		*ids.out = append([]uint32(nil), ids.in...)
 	}
-	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, params.Account, params.SubAccountID); err != nil {
-		return nil, err
-	}
-	return req, nil
+	return out, nil
 }
 
 // flowWindow converts a flow list's window to start_ms and end_ms, leaving
