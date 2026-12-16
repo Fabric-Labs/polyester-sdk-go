@@ -6,11 +6,11 @@ import (
 )
 
 // Trade IDs encode their book epoch: epoch e numbers its trades from
-// epochBase(e)+1, where epochBase(e) = (e-1) * 2^40, so IDs ascend across
+// epochBase(e)+1, where epochBase(e) = (e-1) * 2^47, so IDs ascend across
 // epochs and epochBase(e) itself means "epoch e, before its first trade".
-const epochBits = 40
+const epochBits = 47
 
-// epochBase is (e-1) << 40; false for epoch 0 or one whose base overflows.
+// epochBase is (e-1) << 47; false for epoch 0 or one whose base overflows.
 func epochBase(epoch uint64) (uint64, bool) {
 	if epoch == 0 || bits.Len64(epoch-1) > 64-epochBits {
 		return 0, false

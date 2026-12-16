@@ -15,7 +15,7 @@ func TestDecodeEveryServerTemplate(t *testing.T) {
 		want  any
 	}{
 		{"trades", tradesFrame(7, 1, 42, fill(1), fill(2)), &tradesMsg{symbolID: 7, epoch: 1, updateID: 42, transactNs: 1_700_000_000_000_000_000, sendNs: 1_700_000_000_000_001_000, fills: []fillMsg{fill(1), fill(2)}}},
-		{"trades through", tradesThroughFrame(7, 2, 1<<40), &tradesThroughMsg{symbolID: 7, epoch: 2, last: 1 << 40, sendNs: 1}},
+		{"trades through", tradesThroughFrame(7, 2, 1<<47), &tradesThroughMsg{symbolID: 7, epoch: 2, last: 1 << 47, sendNs: 1}},
 		{"trades skipped", tradesSkippedFrame(7, 1, 5, 0), &tradesSkippedMsg{symbolID: 7, epoch: 1, first: 5, sendNs: 1}},
 		{"bbo", bboFrame(7, 1, 9, 100, 2, noPrice, 0), &bboMsg{symbolID: 7, epoch: 1, updateID: 9, transactNs: 1, sendNs: 2, bidPrice: 100, bidQty: 2, askPrice: noPrice}},
 		{"depth20 snapshot", depthSnapshotFrame(7, StreamDepth20, 1, 9, []levelMsg{lv(100, 1)}, []levelMsg{lv(101, 2), lv(102, 3)}),
@@ -73,7 +73,7 @@ func TestNewerVersionIsReadByItsBlockLengths(t *testing.T) {
 		{"depth snapshot", depthSnapshotFrame(7, StreamDepth, 1, 9, []levelMsg{lv(100, 1), lv(99, 4)}, []levelMsg{lv(101, 2)}), 2},
 		{"depth update", depthUpdateFrame(7, 1, 10, 12, []levelMsg{lv(100, 0)}, []levelMsg{lv(101, 5)}), 2},
 		{"subscribe response", subscribeResponseFrame(5, resultMsg{7, 1, 1}, resultMsg{8, 3, 2}), 1},
-		{"trades through", tradesThroughFrame(7, 2, 1<<40), 0},
+		{"trades through", tradesThroughFrame(7, 2, 1<<47), 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -172,20 +172,20 @@ func TestOrderbookFromProto(t *testing.T) {
 // ends must decode even when it carries no trades.
 func TestMarketTradesBackfillEmptyPageKeepsCursors(t *testing.T) {
 	result := mustDecoded(decode.MarketTradesBackfillFromProto(&marketdatav1.GetTradesResponse{
-		CompleteThroughTradeId: 2_199_023_255_552,
-		NextAfterTradeId:       2_199_023_255_552,
+		CompleteThroughTradeId: 281_474_976_710_656,
+		NextAfterTradeId:       281_474_976_710_656,
 		EpochEnds: []*marketdatav1.TradeEpochEnd{
-			{Epoch: 1, LastTradeId: 1_099_511_627_800},
-			{Epoch: 2, LastTradeId: 1_099_511_627_776},
+			{Epoch: 1, LastTradeId: 140_737_488_355_352},
+			{Epoch: 2, LastTradeId: 140_737_488_355_328},
 		},
 	}, 8))
 	if len(result.Trades) != 0 {
 		t.Fatalf("trades %+v", result.Trades)
 	}
-	if result.CompleteThroughTradeID != "2199023255552" || result.NextAfterTradeID != "2199023255552" {
+	if result.CompleteThroughTradeID != "281474976710656" || result.NextAfterTradeID != "281474976710656" {
 		t.Fatalf("cursors %q %q", result.CompleteThroughTradeID, result.NextAfterTradeID)
 	}
-	want := []models.TradeEpochEnd{{Epoch: 1, LastTradeID: "1099511627800"}, {Epoch: 2, LastTradeID: "1099511627776"}}
+	want := []models.TradeEpochEnd{{Epoch: 1, LastTradeID: "140737488355352"}, {Epoch: 2, LastTradeID: "140737488355328"}}
 	if !reflect.DeepEqual(result.EpochEnds, want) {
 		t.Fatalf("epoch ends %+v", result.EpochEnds)
 	}

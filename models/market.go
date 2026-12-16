@@ -94,7 +94,7 @@ type MarketTradesResult struct {
 type TradeEpochEnd struct {
 	Epoch uint64 `json:"epoch"`
 	// LastTradeID is the match ID of the epoch's last trade, or
-	// (epoch-1) * 2^40 when the epoch ended without trades.
+	// (epoch-1) * 2^47 when the epoch ended without trades.
 	LastTradeID string `json:"last_trade_id"`
 }
 

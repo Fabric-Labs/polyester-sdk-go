@@ -37,11 +37,11 @@ func (h *tradesAfterHandler) GetTrades(_ context.Context, req *connect.Request[m
 	h.mu.Unlock()
 	return connect.NewResponse(&marketdatav1.GetTradesResponse{
 		Trades: []*marketdatav1.MarketTrade{
-			{SymbolId: 2, MatchId: 1_099_511_627_777, IsBuy: true, PriceTicks: 2_000_000_000_000, QtyScaled: 50_000_000, TsNs: 10},
+			{SymbolId: 2, MatchId: 140_737_488_355_329, IsBuy: true, PriceTicks: 2_000_000_000_000, QtyScaled: 50_000_000, TsNs: 10},
 		},
-		CompleteThroughTradeId: 1_099_511_627_790,
-		NextAfterTradeId:       1_099_511_627_790,
-		EpochEnds:              []*marketdatav1.TradeEpochEnd{{Epoch: 1, LastTradeId: 1_099_511_627_775}},
+		CompleteThroughTradeId: 140_737_488_355_342,
+		NextAfterTradeId:       140_737_488_355_342,
+		EpochEnds:              []*marketdatav1.TradeEpochEnd{{Epoch: 1, LastTradeId: 140_737_488_355_327}},
 	}), nil
 }
 
@@ -100,13 +100,13 @@ func TestL2GetTradesAfterSendsCursorAndDecodesBackfill(t *testing.T) {
 	if req.GetPageToken() != "" || req.StartTime != nil || req.EndTime != nil || req.GetSide() != marketdatav1.SideFilter_SIDE_UNSPECIFIED {
 		t.Fatalf("after_trade_id combined with other filters: %+v", req)
 	}
-	if len(result.Trades) != 1 || result.Trades[0].MatchID != "1099511627777" || result.Trades[0].Side != "buy" {
+	if len(result.Trades) != 1 || result.Trades[0].MatchID != "140737488355329" || result.Trades[0].Side != "buy" {
 		t.Fatalf("trades %+v", result.Trades)
 	}
-	if result.CompleteThroughTradeID != "1099511627790" || result.NextAfterTradeID != "1099511627790" {
+	if result.CompleteThroughTradeID != "140737488355342" || result.NextAfterTradeID != "140737488355342" {
 		t.Fatalf("cursors %q %q", result.CompleteThroughTradeID, result.NextAfterTradeID)
 	}
-	if !reflect.DeepEqual(result.EpochEnds, []models.TradeEpochEnd{{Epoch: 1, LastTradeID: "1099511627775"}}) {
+	if !reflect.DeepEqual(result.EpochEnds, []models.TradeEpochEnd{{Epoch: 1, LastTradeID: "140737488355327"}}) {
 		t.Fatalf("epoch ends %+v", result.EpochEnds)
 	}
 }

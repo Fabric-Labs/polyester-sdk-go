@@ -49,7 +49,7 @@ const (
 	tradeOffset = 500
 	priceBase   = 100_000_000_000 // 100 quote units at the fixed 1e9 price scale
 	timeBase    = 1_700_000_000_000_000_000
-	epochBits   = 40
+	epochBits   = 47
 	nullPrice   = math.MinInt64
 )
 
