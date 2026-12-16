@@ -60,8 +60,9 @@ func windowField(msg proto.Message, name string) (ms uint64, ok bool) {
 }
 
 // Each flow list sends its window as start_ms and end_ms, and leaves out a
-// bound it was not given, for the server's default: the 7 days before the
-// end, and now.
+// bound it was not given, for the server's default. Without a start the
+// list has no lower bound in last-activity order and covers the 7 days
+// before the end in started-at order. Without an end it ends now.
 func TestFlowListsSendTheirWindow(t *testing.T) {
 	start := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	end := start.Add(31 * 24 * time.Hour)

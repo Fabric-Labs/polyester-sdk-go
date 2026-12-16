@@ -4179,9 +4179,12 @@ account reads, and filter by `FlowKinds`, `FlowStates`, `TxRef`,
 `OrderBy` (`last_activity` or `started_at`); an API key needs
 `READ_FUNDING_FLOWS` on its policy. `ListFlowsWith` takes the same `TxRef`,
 ID filters and `OrderBy`. `StartTime` and `EndTime` bound every
-flow list, `ListFlowsWith` included, on that timestamp: without `StartTime`
-the API reads only the 7 days before the end (now, without `EndTime`), and a
-window over 31 days is refused.
+flow list, `ListFlowsWith` included, on that timestamp, both inclusive, and
+`EndTime` defaults to now. Without `StartTime` a list in `last_activity` order,
+the default, covers the whole flow history up to the end, so follow
+`NextPageToken` until it is empty. In `started_at` order the API then reads only
+the 7 days before the end. A set `StartTime` limits one call to at most 31 days
+in either order, and a longer window is refused.
 
 ```go
 for flow, err := range client.Lifecycle.AccountFlows(ctx, services.ListAccountFlowsParams{
