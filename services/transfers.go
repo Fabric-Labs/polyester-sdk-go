@@ -74,11 +74,16 @@ type ListTransfersParams struct {
 	// limit and before the page token, so such a code with a later mistake
 	// may be refused before sending for the later one. 0 lists every reason.
 	TransferCode int
+	// Ledger lists only transfers of this asset: its ledger ID (LedgerID in
+	// the spot configuration), the number a row carries in
+	// models.LedgerTransfer.AssetID. 0 lists every asset.
+	Ledger uint32
 	// PageToken continues from an earlier page's NextPageToken. A token is
 	// bound to the filters it was returned for: send it with the same
-	// account, TransferCode, Since, Until and Reversed. "" reads the first
-	// page. A token over 512 characters, which the API's request validation
-	// refuses, is refused before sending with an *errors.ValidationError.
+	// account, TransferCode, Ledger, Since, Until and Reversed. "" reads the
+	// first page. A token over 512 characters, which the API's request
+	// validation refuses, is refused before sending with an
+	// *errors.ValidationError.
 	PageToken string
 }
 
@@ -103,7 +108,7 @@ func (s *TransfersService) ListWith(ctx context.Context, params ListTransfersPar
 	if err != nil {
 		return models.TransfersList{}, err
 	}
-	req := &ledgerrdv1.ListTransfersRequest{Limit: parsedLimit, Reversed: params.Reversed, PageToken: params.PageToken}
+	req := &ledgerrdv1.ListTransfersRequest{Limit: parsedLimit, Reversed: params.Reversed, Ledger: params.Ledger, PageToken: params.PageToken}
 	// A mistake that can't be put on the wire is refused first: a transfer
 	// code outside int32, a sub-account ID that is no public ID, a negative
 	// bound. Then the request's schema, as the API checks it: its message

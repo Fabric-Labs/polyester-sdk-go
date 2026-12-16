@@ -66,3 +66,39 @@ func TestTransfersListWithRefusesAnInvalidTransferCode(t *testing.T) {
 		t.Fatalf("calls = %d, want none", len(h.calls))
 	}
 }
+
+// ListWith sends the ledger filter only when it is set, and continues a
+// filtered listing with the same ledger.
+func TestTransfersListWithSendsTheLedger(t *testing.T) {
+	for _, wire := range []string{"binary", "json"} {
+		t.Run(wire, func(t *testing.T) {
+			h := &readPreservationHandler{}
+			factory, _ := newReadPreservationServices(t, h, wire)
+			service := NewTransfersService(factory, nil, nil, nil)
+			params := ListTransfersParams{Limit: 10, Ledger: 12}
+			first, err := service.ListWith(context.Background(), params)
+			if err != nil {
+				t.Fatal(err)
+			}
+			params.PageToken = first.NextPageToken
+			if _, err := service.ListWith(context.Background(), params); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := service.ListWith(context.Background(), ListTransfersParams{Limit: 10}); err != nil {
+				t.Fatal(err)
+			}
+			if len(h.calls) != 3 {
+				t.Fatalf("calls = %d, want 3", len(h.calls))
+			}
+			for i, want := range []string{"", first.NextPageToken} {
+				req := h.calls[i].(*ledger.ListTransfersRequest)
+				if req.GetLedger() != 12 || req.GetPageToken() != want || req.GetTransferCode() != ledgerv1.TransferCode_TRANSFER_CODE_UNSPECIFIED {
+					t.Fatalf("call %d = %v", i, req)
+				}
+			}
+			if got := h.calls[2].(*ledger.ListTransfersRequest).GetLedger(); got != 0 {
+				t.Fatalf("unset Ledger sent ledger %d", got)
+			}
+		})
+	}
+}
