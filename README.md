@@ -3030,6 +3030,33 @@ iterator list an account's exports, newest first; each page carries
 `Statements.CancelExport` stops a queued or processing export: it becomes
 `canceled` at once and frees its place.
 
+The same calls export the account's spot order history
+(`models.StatementExportTypeOrderHistory`, one row per terminal order, selected
+by terminal time) or trade history (`models.StatementExportTypeTradeHistory`,
+one row per settled fill, selected by execution time). Both come oldest first.
+`Symbol` or `SymbolID` keeps one market, sent as `symbol_id`. Neither, or a
+`SymbolID` of 0, keeps every market. A `Symbol` is resolved through the loaded
+catalogs, and a `SymbolID` is sent as given. `export.SymbolID` reads the market
+back, 0 for every market and for the other types. The contract keeps the market
+filter to these two types, and the asset filter and reporting currency to the
+others. The SDK refuses another mix before sending, with an
+`*errors.ValidationError`. This SDK has no parser for these two files.
+
+```go
+symbol := "BTC-USDT"
+trades, err := client.Statements.CreateExport(ctx, services.CreateStatementExportOptions{
+	Type:           models.StatementExportTypeTradeHistory, // or ...OrderHistory
+	StartTime:      time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
+	EndTime:        time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+	Symbol:         &symbol, // or SymbolID. Neither keeps every market.
+	IdempotencyKey: "trades-btc-2026-11",
+})
+if err != nil {
+	return err
+}
+fmt.Println(trades.ExportID, trades.SymbolID)
+```
+
 `Status` is `queued`, `processing`, `ready`, `failed` (`FailureReason`
 `too_large`: split the period; `unavailable`: create a new export), `expired`
 or `canceled`; `IsFinal` is true for every status but `queued` and

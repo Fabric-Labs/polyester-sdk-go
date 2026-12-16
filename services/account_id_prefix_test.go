@@ -245,7 +245,7 @@ func TestNonAccountIDsRefuseTheAccountPrefix(t *testing.T) {
 	factory, captures := scopeCaptureFactory(t)
 	ctx := context.Background()
 	id := "acc_" + codecs.FormatID(42)
-	statements := NewStatementsService(factory, nil)
+	statements := NewStatementsService(factory, nil, nil)
 	policies := NewPoliciesService(factory, nil, nil, nil, nil)
 	for name, call := range map[string]func() error{
 		"Statements.GetExport":            func() error { _, err := statements.GetExport(ctx, id); return err },

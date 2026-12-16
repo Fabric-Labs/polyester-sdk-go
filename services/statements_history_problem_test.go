@@ -30,7 +30,7 @@ func statementsAnswering(t *testing.T, status int, body string) *StatementsServi
 	}
 	cfg := transport.DefaultConfig()
 	cfg.APIURL = srv.URL
-	return NewStatementsService(transport.NewFactory(cfg, creds, nil), nil)
+	return NewStatementsService(transport.NewFactory(cfg, creds, nil), nil, nil)
 }
 
 func createBalancesExport(svc *StatementsService) error {

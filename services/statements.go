@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs/decode"
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
@@ -21,24 +22,36 @@ import (
 // one CSV, XLSX or PDF file produced in the background: an account
 // statement, with fees and the balance after each entry, a ledger, one row
 // per transfer leg, or the account's balances at both ends of the period.
+// It also exports the account's spot order history or trade history for a
+// period, of every market or of one.
 // An API key needs READ_STATEMENTS on its policy (READ_BALANCES and
 // READ_INTERNAL_TRANSFERS do not grant it).
 type StatementsService struct {
 	transport *transport.Factory
+	catalogs  *catalogs.Manager
 	scoped    ScopedSubAccount
 }
 
-func NewStatementsService(factory *transport.Factory, defaultSubAccountID *string) *StatementsService {
-	return &StatementsService{transport: factory, scoped: ScopedSubAccount{DefaultSubAccountID: defaultSubAccountID}}
+// NewStatementsService takes the catalogs that resolve
+// CreateStatementExportOptions.Symbol. Nil gives an empty catalog.
+func NewStatementsService(factory *transport.Factory, cats *catalogs.Manager, defaultSubAccountID *string) *StatementsService {
+	if cats == nil {
+		cats = catalogs.NewManager()
+	}
+	return &StatementsService{transport: factory, catalogs: cats, scoped: ScopedSubAccount{DefaultSubAccountID: defaultSubAccountID}}
 }
 
 // CreateStatementExportOptions asks for a whole-period account statement,
-// ledger or balances file of one account.
+// ledger, balances, order history or trade history file of one account.
 type CreateStatementExportOptions struct {
 	// Type is the kind of file to produce, and is required:
 	// models.StatementExportTypeAccountStatement (the account statement),
-	// models.StatementExportTypeLedger or models.StatementExportTypeBalances.
-	// Every type has the same period, asset filter, limits and lifecycle; a
+	// models.StatementExportTypeLedger, models.StatementExportTypeBalances,
+	// models.StatementExportTypeOrderHistory or
+	// models.StatementExportTypeTradeHistory.
+	// Every type has the same period, limits and lifecycle. Order and trade
+	// history take a market filter (Symbol or SymbolID) and the other types
+	// take an asset filter (AssetID). A
 	// balances period must also start inside the account history, or the
 	// create is refused with errors.CodeStatementHistoryUnavailable and
 	// errors.APIError.HistoryAvailableFrom says where it starts. An empty or
@@ -57,15 +70,30 @@ type CreateStatementExportOptions struct {
 	// created ends then; see models.StatementExport.CompleteThrough.
 	StartTime time.Time
 	EndTime   time.Time
-	// AssetID keeps one asset; 0 covers every asset.
+	// AssetID keeps one asset. 0 covers every asset. An order or trade
+	// history export takes no asset, so a set AssetID with either type is
+	// refused before sending.
 	AssetID uint32
+	// Symbol or SymbolID keeps one market of an order or trade history
+	// export, sent as symbol_id. Neither, or a SymbolID of 0, keeps every
+	// market. Given both, they must name the same market, which needs the
+	// loaded catalogs to check. A Symbol is resolved through the loaded
+	// catalogs, and a name they don't list is refused before sending. A
+	// SymbolID is sent as given, and the API refuses an unknown one. The
+	// contract keeps the market filter to these two types, so a market with
+	// any other type is refused before sending. It is part of the request,
+	// as ReportingCurrency is.
+	Symbol   *string
+	SymbolID *uint32
 	// IdempotencyKey is required: 1 to 64 characters of letters, digits and
 	// ".", "_", ":" or "-", unique per root account. Repeating a create with
 	// the same key returns the same export; the same key with other fields is
 	// refused with ERROR_CODE_IDEMPOTENCY_KEY_REUSED.
 	IdempotencyKey string
 	// ReportingCurrency values every row in that currency: "USD", or empty
-	// for none (the file is then unchanged). A valued file appends its
+	// for none (the file is then unchanged). An order or trade history export
+	// takes no reporting currency, so a set one with either type is refused
+	// before sending. A valued file appends its
 	// valuation columns, which the models.Parse*CSV functions read, and stays
 	// "queued" until the prices of its whole period are final. A currency the
 	// contract does not accept is refused before sending. It is part of the
@@ -96,8 +124,9 @@ func (s *StatementsService) exportsClient() ledgerrdv1connect.StatementExportSer
 	return ledgerrdv1connect.NewStatementExportServiceClient(s.transport.HTTP, s.transport.Config.APIURL, s.transport.ConnectOptions(true)...)
 }
 
-// CreateExport asks for a whole-period account statement, ledger or
-// balances file, as opts.Type says, produced in the background as one CSV file, or returns the
+// CreateExport asks for a whole-period account statement, ledger,
+// balances, order history or trade history file, as opts.Type says,
+// produced in the background as one file, or returns the
 // export already created under the same idempotency key. Poll it with
 // GetExport until its Status is "ready" or "failed", then download the file
 // over REST (see models.StatementExport).
@@ -119,6 +148,10 @@ func (s *StatementsService) CreateExport(ctx context.Context, opts CreateStateme
 	if err != nil {
 		return models.StatementExport{}, err
 	}
+	symbolID, err := s.statementExportSymbolID(ctx, opts, exportType)
+	if err != nil {
+		return models.StatementExport{}, err
+	}
 	req := &ledgerrdv1.CreateStatementExportRequest{
 		Type:              exportType,
 		StartTime:         timestamppb.New(opts.StartTime),
@@ -127,6 +160,7 @@ func (s *StatementsService) CreateExport(ctx context.Context, opts CreateStateme
 		IdempotencyKey:    opts.IdempotencyKey,
 		ReportingCurrency: opts.ReportingCurrency,
 		Format:            format,
+		SymbolId:          symbolID,
 	}
 	if err := codecs.CheckContractString(req, "idempotency_key", opts.IdempotencyKey, "idempotency_key"); err != nil {
 		return models.StatementExport{}, err
@@ -146,9 +180,37 @@ func (s *StatementsService) CreateExport(ctx context.Context, opts CreateStateme
 func statementExportType(label string) (ledgerrdv1.StatementExportType, error) {
 	value, ok := ledgerrdv1.StatementExportType_value[strings.ToUpper(strings.TrimSpace(label))]
 	if !ok || value == 0 {
-		return 0, &errors.ValidationError{Msg: fmt.Sprintf("statement export requires Type %q, %q or %q; got %q", models.StatementExportTypeAccountStatement, models.StatementExportTypeLedger, models.StatementExportTypeBalances, label)}
+		return 0, &errors.ValidationError{Msg: fmt.Sprintf("statement export requires Type %q, %q, %q, %q or %q; got %q", models.StatementExportTypeAccountStatement, models.StatementExportTypeLedger, models.StatementExportTypeBalances, models.StatementExportTypeOrderHistory, models.StatementExportTypeTradeHistory, label)}
 	}
 	return ledgerrdv1.StatementExportType(value), nil
+}
+
+// statementExportSymbolID resolves the market an order or trade history
+// export keeps: 0 for every market. The contract's
+// create_statement_export.history_filters rule keeps symbol_id to these two
+// types and asset_id and reporting_currency to the others, so a mix it
+// refuses is refused here, before any catalog wait.
+func (s *StatementsService) statementExportSymbolID(ctx context.Context, opts CreateStatementExportOptions, exportType ledgerrdv1.StatementExportType) (uint32, error) {
+	const label = "statement export"
+	history := exportType == ledgerrdv1.StatementExportType_ORDER_HISTORY || exportType == ledgerrdv1.StatementExportType_TRADE_HISTORY
+	if !history {
+		if opts.Symbol != nil || (opts.SymbolID != nil && *opts.SymbolID != 0) {
+			return 0, &errors.ValidationError{Msg: fmt.Sprintf("statement export Symbol and SymbolID are for Type %q or %q only", models.StatementExportTypeOrderHistory, models.StatementExportTypeTradeHistory)}
+		}
+		return 0, nil
+	}
+	if opts.AssetID != 0 || opts.ReportingCurrency != "" {
+		return 0, &errors.ValidationError{Msg: fmt.Sprintf("statement export Type %q takes no AssetID or ReportingCurrency", strings.ToLower(exportType.String()))}
+	}
+	if err := checkOptionalSymbol(opts.Symbol, label); err != nil {
+		return 0, err
+	}
+	if namesSymbol(opts.Symbol) {
+		if err := awaitCatalogs(ctx, s.catalogs, true); err != nil {
+			return 0, err
+		}
+	}
+	return ResolveOptionalSymbolID(s.catalogs, opts.Symbol, opts.SymbolID, label)
 }
 
 // statementExportFormat maps a models.StatementExportFormat* label to the

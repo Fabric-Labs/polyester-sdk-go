@@ -14,6 +14,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
+	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
@@ -23,11 +24,12 @@ import (
 // load that never finishes: a call that waited for the catalogs would time
 // out instead of returning a ValidationError.
 type pendingCatalogServices struct {
-	orders   *OrdersService
-	triggers *TriggersService
-	pnl      *ProfitAndLossService
-	alerts   *AlertsService
-	sent     *atomic.Int64
+	orders     *OrdersService
+	triggers   *TriggersService
+	pnl        *ProfitAndLossService
+	alerts     *AlertsService
+	statements *StatementsService
+	sent       *atomic.Int64
 }
 
 func newPendingCatalogServices(t *testing.T) pendingCatalogServices {
@@ -50,11 +52,12 @@ func newPendingCatalogServices(t *testing.T) pendingCatalogServices {
 	lastError := func() error { return nil }
 	factory := transport.NewFactory(cfg, creds, nil)
 	return pendingCatalogServices{
-		orders:   NewOrdersService(factory, cats, nil, nil, nil, done, lastError),
-		triggers: NewTriggersService(factory, cats, nil, nil, nil, done, lastError),
-		pnl:      NewProfitAndLossService(factory, cats, nil),
-		alerts:   NewAlertsService(factory, cats),
-		sent:     &sent,
+		orders:     NewOrdersService(factory, cats, nil, nil, nil, done, lastError),
+		triggers:   NewTriggersService(factory, cats, nil, nil, nil, done, lastError),
+		pnl:        NewProfitAndLossService(factory, cats, nil),
+		alerts:     NewAlertsService(factory, cats),
+		statements: NewStatementsService(factory, cats, nil),
+		sent:       &sent,
 	}
 }
 
@@ -90,6 +93,12 @@ func TestOptionalMarketFilterRefusesBlankSymbolBeforeSending(t *testing.T) {
 		},
 		"alerts.List": func(ctx context.Context, s pendingCatalogServices, symbol *string) error {
 			_, err := s.alerts.List(ctx, ListAlertsParams{Symbol: symbol})
+			return err
+		},
+		"statements.CreateExport": func(ctx context.Context, s pendingCatalogServices, symbol *string) error {
+			opts := historyExportOptions(models.StatementExportTypeTradeHistory)
+			opts.Symbol = symbol
+			_, err := s.statements.CreateExport(ctx, opts)
 			return err
 		},
 		"triggers.List": func(ctx context.Context, s pendingCatalogServices, symbol *string) error {

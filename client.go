@@ -348,7 +348,7 @@ func New(cfg Config) (*Client, error) {
 		Orderbook:            services.NewOrderbookService(factory, cats, rt),
 		Trades:               services.NewTradesService(factory, cats, cfg.DefaultSubAccountID, rt, defaultAccountID),
 		Transfers:            services.NewTransfersService(factory, cfg.DefaultSubAccountID, rt, defaultAccountID),
-		Statements:           services.NewStatementsService(factory, cfg.DefaultSubAccountID),
+		Statements:           services.NewStatementsService(factory, cats, cfg.DefaultSubAccountID),
 		InternalTransfers:    services.NewInternalTransfersService(factory, cats, cfg.DefaultSubAccountID),
 		DustConversions:      services.NewDustConversionsService(factory, cfg.DefaultSubAccountID),
 		Deposit:              services.NewDepositService(factory, cfg.DefaultSubAccountID),
