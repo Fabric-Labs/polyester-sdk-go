@@ -158,6 +158,55 @@ func (VaultStatus) EnumDescriptor() ([]byte, []int) {
 	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{1}
 }
 
+// QuickSwapOrder selects how the broker's QuickSwaps are paged.
+type QuickSwapOrder int32
+
+const (
+	// Newest creation first.
+	QuickSwapOrder_ORDER_UNSPECIFIED QuickSwapOrder = 0
+	// Oldest update first, subject to the same delay as `updated_after`.
+	QuickSwapOrder_OLDEST_UPDATED_FIRST QuickSwapOrder = 1
+)
+
+// Enum value maps for QuickSwapOrder.
+var (
+	QuickSwapOrder_name = map[int32]string{
+		0: "ORDER_UNSPECIFIED",
+		1: "OLDEST_UPDATED_FIRST",
+	}
+	QuickSwapOrder_value = map[string]int32{
+		"ORDER_UNSPECIFIED":    0,
+		"OLDEST_UPDATED_FIRST": 1,
+	}
+)
+
+func (x QuickSwapOrder) Enum() *QuickSwapOrder {
+	p := new(QuickSwapOrder)
+	*p = x
+	return p
+}
+
+func (x QuickSwapOrder) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (QuickSwapOrder) Descriptor() protoreflect.EnumDescriptor {
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[2].Descriptor()
+}
+
+func (QuickSwapOrder) Type() protoreflect.EnumType {
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[2]
+}
+
+func (x QuickSwapOrder) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use QuickSwapOrder.Descriptor instead.
+func (QuickSwapOrder) EnumDescriptor() ([]byte, []int) {
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{2}
+}
+
 // FeeTotalsGrouping is how GetFeeTotals groups the fees.
 type FeeTotalsGrouping int32
 
@@ -199,11 +248,11 @@ func (x FeeTotalsGrouping) String() string {
 }
 
 func (FeeTotalsGrouping) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[2].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[3].Descriptor()
 }
 
 func (FeeTotalsGrouping) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[2]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[3]
 }
 
 func (x FeeTotalsGrouping) Number() protoreflect.EnumNumber {
@@ -212,7 +261,7 @@ func (x FeeTotalsGrouping) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FeeTotalsGrouping.Descriptor instead.
 func (FeeTotalsGrouping) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{2}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{3}
 }
 
 // StatsPeriod is the length of one GetBrokerStats bucket. Buckets are UTC
@@ -258,11 +307,11 @@ func (x StatsPeriod) String() string {
 }
 
 func (StatsPeriod) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[3].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[4].Descriptor()
 }
 
 func (StatsPeriod) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[3]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[4]
 }
 
 func (x StatsPeriod) Number() protoreflect.EnumNumber {
@@ -271,7 +320,7 @@ func (x StatsPeriod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StatsPeriod.Descriptor instead.
 func (StatsPeriod) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{3}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{4}
 }
 
 // StatsBreakdown is what GetBrokerStats groups a broker's QuickSwaps by,
@@ -322,11 +371,11 @@ func (x StatsBreakdown) String() string {
 }
 
 func (StatsBreakdown) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[4].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[5].Descriptor()
 }
 
 func (StatsBreakdown) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[4]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[5]
 }
 
 func (x StatsBreakdown) Number() protoreflect.EnumNumber {
@@ -335,7 +384,7 @@ func (x StatsBreakdown) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StatsBreakdown.Descriptor instead.
 func (StatsBreakdown) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{4}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{5}
 }
 
 // PayoutStatus is what one payout run of a broker vault came to, from the
@@ -354,16 +403,17 @@ const (
 	// The run is under way; stage says where.
 	PayoutStatus_PAYOUT_IN_PROGRESS PayoutStatus = 3
 	// Nothing was paid, and the balance stays in the vault for the next run.
-	// reason is nothing_to_pay (no asset reached its minimum), below_minimum
+	// Reasons include nothing_to_pay (no asset was payable), below_minimum
 	// (an amount was below the least a withdrawal on its network pays),
 	// price_unavailable (the rule has a USD minimum and no current price
 	// valued an asset), destination_cooling_down (the destination was added
 	// to the vault's external withdraw whitelist less than 24 hours ago),
 	// route_suspended (withdrawals to the destination's network were
-	// suspended) or supply_unavailable (the destination route's zToken supply
-	// was not known or not current). Each
-	// step carries the balance evaluated, its value and the minimum it was
-	// held to.
+	// suspended), supply_unavailable (the destination route's zToken supply
+	// was unknown or out of date), insufficient_balance, account_liquidating,
+	// below_reserve, fee_unavailable, converted_below_minimum,
+	// balance_no_longer_available and conversion_credit_pending. Each step
+	// shows its own reason, the balance evaluated, its value and its minimum.
 	PayoutStatus_PAYOUT_ROLLED_OVER PayoutStatus = 4
 	// Nothing was paid because the rule stopped paying, and the balance stays
 	// in the vault. reason is rule_superseded (the rule was paused, changed or
@@ -372,9 +422,12 @@ const (
 	// itself (see VaultPayoutRule.pause); an Owner or Finance member resumes
 	// it.
 	PayoutStatus_PAYOUT_HELD PayoutStatus = 5
-	// Nothing was paid, and at least one asset's payout failed; reason is the
-	// first failure's: withdrawal_refused (refused before any funds left the
-	// vault), gateway_capacity_insufficient (the funds stay for a later run),
+	// Nothing was paid. The reason is conversion_failed if a failed conversion
+	// Swap prevented withdrawal. Otherwise the run reports the first failed
+	// step whose reason is outside those listed under PAYOUT_HELD. Examples include
+	// withdrawals_disabled, mandate_format_outdated, fee_changed,
+	// withdrawal_refused (refused before any funds left the vault),
+	// gateway_capacity_insufficient (the funds stay for a later run),
 	// withdrawal_released (released before it was sent; nothing left the
 	// vault) or withdrawal_failed (the withdrawal ended without paying, before
 	// or after it reached the destination network). Each step's close
@@ -418,11 +471,11 @@ func (x PayoutStatus) String() string {
 }
 
 func (PayoutStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[5].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[6].Descriptor()
 }
 
 func (PayoutStatus) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[5]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[6]
 }
 
 func (x PayoutStatus) Number() protoreflect.EnumNumber {
@@ -431,7 +484,7 @@ func (x PayoutStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PayoutStatus.Descriptor instead.
 func (PayoutStatus) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{5}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{6}
 }
 
 // PayoutStage is where an in-progress payout run stands. A run moves through
@@ -491,11 +544,11 @@ func (x PayoutStage) String() string {
 }
 
 func (PayoutStage) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[6].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[7].Descriptor()
 }
 
 func (PayoutStage) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[6]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[7]
 }
 
 func (x PayoutStage) Number() protoreflect.EnumNumber {
@@ -504,7 +557,7 @@ func (x PayoutStage) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PayoutStage.Descriptor instead.
 func (PayoutStage) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{6}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{7}
 }
 
 // PayoutStepState is where one asset's payout in a run stands.
@@ -562,11 +615,11 @@ func (x PayoutStepState) String() string {
 }
 
 func (PayoutStepState) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[7].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[8].Descriptor()
 }
 
 func (PayoutStepState) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[7]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[8]
 }
 
 func (x PayoutStepState) Number() protoreflect.EnumNumber {
@@ -575,7 +628,7 @@ func (x PayoutStepState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PayoutStepState.Descriptor instead.
 func (PayoutStepState) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{7}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{8}
 }
 
 // VaultLedgerEntryKind is what moved in a vault ledger entry.
@@ -625,11 +678,11 @@ func (x VaultLedgerEntryKind) String() string {
 }
 
 func (VaultLedgerEntryKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[8].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[9].Descriptor()
 }
 
 func (VaultLedgerEntryKind) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[8]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[9]
 }
 
 func (x VaultLedgerEntryKind) Number() protoreflect.EnumNumber {
@@ -638,7 +691,7 @@ func (x VaultLedgerEntryKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use VaultLedgerEntryKind.Descriptor instead.
 func (VaultLedgerEntryKind) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{8}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{9}
 }
 
 // PayoutClose is how a debited payout's withdrawal ended.
@@ -696,11 +749,11 @@ func (x PayoutClose) String() string {
 }
 
 func (PayoutClose) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[9].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[10].Descriptor()
 }
 
 func (PayoutClose) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[9]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[10]
 }
 
 func (x PayoutClose) Number() protoreflect.EnumNumber {
@@ -709,7 +762,7 @@ func (x PayoutClose) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PayoutClose.Descriptor instead.
 func (PayoutClose) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{9}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{10}
 }
 
 // AllowlistAction is what a payout address allowlist change does.
@@ -749,11 +802,11 @@ func (x AllowlistAction) String() string {
 }
 
 func (AllowlistAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[10].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[11].Descriptor()
 }
 
 func (AllowlistAction) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[10]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[11]
 }
 
 func (x AllowlistAction) Number() protoreflect.EnumNumber {
@@ -762,7 +815,7 @@ func (x AllowlistAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AllowlistAction.Descriptor instead.
 func (AllowlistAction) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{10}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{11}
 }
 
 // AllowlistChangeStatus is where a payout address allowlist change stands.
@@ -810,11 +863,11 @@ func (x AllowlistChangeStatus) String() string {
 }
 
 func (AllowlistChangeStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[11].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[12].Descriptor()
 }
 
 func (AllowlistChangeStatus) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[11]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[12]
 }
 
 func (x AllowlistChangeStatus) Number() protoreflect.EnumNumber {
@@ -823,7 +876,7 @@ func (x AllowlistChangeStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AllowlistChangeStatus.Descriptor instead.
 func (AllowlistChangeStatus) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{11}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{12}
 }
 
 // AllowlistChangeFailure is why a change ended NOT_APPLIED.
@@ -878,11 +931,11 @@ func (x AllowlistChangeFailure) String() string {
 }
 
 func (AllowlistChangeFailure) Descriptor() protoreflect.EnumDescriptor {
-	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[12].Descriptor()
+	return file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[13].Descriptor()
 }
 
 func (AllowlistChangeFailure) Type() protoreflect.EnumType {
-	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[12]
+	return &file_swap_quickswap_v1_quickswap_broker_proto_enumTypes[13]
 }
 
 func (x AllowlistChangeFailure) Number() protoreflect.EnumNumber {
@@ -891,7 +944,7 @@ func (x AllowlistChangeFailure) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AllowlistChangeFailure.Descriptor instead.
 func (AllowlistChangeFailure) EnumDescriptor() ([]byte, []int) {
-	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{12}
+	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP(), []int{13}
 }
 
 // Broker is a broker org.
@@ -3259,8 +3312,9 @@ func (x *SetVaultStatusResponse) GetVault() *AffiliateVault {
 	return nil
 }
 
-// QuickSwapSummary is one QuickSwap in a list: its state and fees. Get it
-// with QuickSwapService.GetQuickSwap for its quote, deposit and withdrawals.
+// QuickSwapSummary shows the state and fees of one listed QuickSwap.
+// Members can use QuickSwapBrokerService.GetQuickSwap with a session token
+// to read its quote, deposit and withdrawals.
 type QuickSwapSummary struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public QuickSwap identifier.
@@ -3295,10 +3349,11 @@ type QuickSwapSummary struct {
 	// unknown. As QuickSwap.deposited_value_usd.
 	DepositedValueUsd *TokenAmount `protobuf:"bytes,11,opt,name=deposited_value_usd,json=depositedValueUsd,proto3" json:"deposited_value_usd,omitempty"`
 	// USD value of the destination payout before its withdrawal network fee,
-	// after service, broker and affiliate fees, at the payout amount when the
-	// value was recorded: usually the DESTINATION withdrawal's amount plus its
-	// network fee, but a payout sent again for another amount after the value
-	// was recorded keeps the value of the earlier amount. At the
+	// after service, broker and affiliate fees. The broker fee includes any
+	// referral commission (REFERRAL). The amount valued is the payout amount
+	// when the value was recorded, usually the DESTINATION withdrawal's
+	// amount plus its network fee. A payout sent again for another amount
+	// after valuation keeps the value of the earlier amount. At the
 	// live destination asset's USD price once the withdrawal is requested,
 	// in base units of 18 decimals, rounded down.
 	// Shown once that withdrawal is FINALIZED; unset for good when no
@@ -3330,8 +3385,11 @@ type QuickSwapSummary struct {
 	// until the deposit has been taken in, and on a deposit returned without
 	// being credited.
 	DepositNetworkFee *TokenAmount `protobuf:"bytes,16,opt,name=deposit_network_fee,json=depositNetworkFee,proto3" json:"deposit_network_fee,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Same state version as on QuickSwap. Zero while `ALLOCATING`. A higher
+	// version means a newer state, even when the status stayed the same.
+	Version       uint64 `protobuf:"varint,17,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *QuickSwapSummary) Reset() {
@@ -3476,6 +3534,13 @@ func (x *QuickSwapSummary) GetDepositNetworkFee() *TokenAmount {
 	return nil
 }
 
+func (x *QuickSwapSummary) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
 // QuickSwapBrokerServiceGetQuickSwapRequest reads one QuickSwap belonging to this broker.
 type QuickSwapBrokerServiceGetQuickSwapRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3578,8 +3643,8 @@ func (x *QuickSwapBrokerServiceGetQuickSwapResponse) GetQuickSwap() *QuickSwap {
 	return nil
 }
 
-// ListQuickSwapsRequest lists the broker's QuickSwaps, newest first, with
-// optional filters. Every filter narrows the list.
+// ListQuickSwapsRequest lists the broker's QuickSwaps. Every filter narrows
+// the list. Reuse the same filters and order for all pages of a poll.
 type ListQuickSwapsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Broker name. A broker API key may name only its own broker.
@@ -3603,7 +3668,14 @@ type ListQuickSwapsRequest struct {
 	// Opaque keyset cursor from a previous next_page_token, exclusive, bound
 	// to the broker, the filters and the list order. Reuse it with the same
 	// filters. Empty for the first page.
-	PageToken     string `protobuf:"bytes,7,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	PageToken string `protobuf:"bytes,7,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Only QuickSwaps changed strictly after this time. Omit for no lower
+	// bound. A future time returns no matches. Setting this filter or choosing
+	// `OLDEST_UPDATED_FIRST` returns only updates older than 30 seconds.
+	// Updates can take longer to appear while changes are still being saved.
+	UpdatedAfter *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_after,json=updatedAfter,proto3" json:"updated_after,omitempty"`
+	// Newest creation first by default. Use `OLDEST_UPDATED_FIRST` to sync.
+	Order         QuickSwapOrder `protobuf:"varint,9,opt,name=order,proto3,enum=swap.quickswap.v1.QuickSwapOrder" json:"order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3687,11 +3759,24 @@ func (x *ListQuickSwapsRequest) GetPageToken() string {
 	return ""
 }
 
-// ListQuickSwapsResponse lists QuickSwaps newest first by creation time.
-// QuickSwaps created at the same time follow a stable server-defined order,
-// the same on every page; it does not follow swap_id. A QuickSwap created
-// after the first page was read is not listed by later pages; every earlier
-// one is listed exactly once.
+func (x *ListQuickSwapsRequest) GetUpdatedAfter() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAfter
+	}
+	return nil
+}
+
+func (x *ListQuickSwapsRequest) GetOrder() QuickSwapOrder {
+	if x != nil {
+		return x.Order
+	}
+	return QuickSwapOrder_ORDER_UNSPECIFIED
+}
+
+// ListQuickSwapsResponse returns current states in the requested order.
+// Ties follow a stable order across pages, independent of `swap_id`.
+// Several updates can appear as one state. A QuickSwap changed during a
+// poll can appear again on a later page or in a later poll.
 type ListQuickSwapsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The QuickSwaps.
@@ -4058,7 +4143,7 @@ type GetBrokerStatsRequest struct {
 	// 1970-01-01T00:00:00Z.
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// End of the window, exclusive, after start_time. At most
-	// 2262-04-11T23:47:16Z.
+	// 2106-02-07T06:28:15Z.
 	EndTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	// The breakdown; unset for the totals series only.
 	Breakdown StatsBreakdown `protobuf:"varint,5,opt,name=breakdown,proto3,enum=swap.quickswap.v1.StatsBreakdown" json:"breakdown,omitempty"`
@@ -4470,7 +4555,8 @@ func (x *FeeSplit) GetUnvaluedCount() uint64 {
 // what was paid to the destination of the QuickSwaps whose DESTINATION
 // withdrawal is FINALIZED: after service, broker and affiliate fees, before
 // the destination network fee, each valued in USD when it was requested, as
-// QuickSwap.delivered_value_usd. A fee is valued in USD when the charge is
+// QuickSwap.delivered_value_usd. The broker fee includes any referral
+// commission (REFERRAL). A fee is valued in USD when the charge is
 // recorded. Each value is fixed once, within minutes, and never repriced.
 //
 // Amounts are exact, in base units of 18 decimals, each list parallel to
@@ -4569,8 +4655,27 @@ type BrokerStatsSeries struct {
 	DeliveredUsdCoverage *StatsValuationCoverage `protobuf:"bytes,37,opt,name=delivered_usd_coverage,json=deliveredUsdCoverage,proto3" json:"delivered_usd_coverage,omitempty"`
 	// USD valuation coverage of fee accruals.
 	FeesUsdCoverage *StatsValuationCoverage `protobuf:"bytes,38,opt,name=fees_usd_coverage,json=feesUsdCoverage,proto3" json:"fees_usd_coverage,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// On each GetBrokerStats route, the share of fees credited to the broker's
+	// default vault, in base units of 18 decimals, parallel to asset_ids.
+	// Route earnings count fees on swaps created in the window. Totals count
+	// fees charged in the window, so the sum across routes can differ. Use
+	// GetFeeTotals or the totals series for earnings during a period.
+	// The others series omits all four earnings fields. Sum individual routes.
+	BrokerFees []*v1.U128 `protobuf:"bytes,39,rep,name=broker_fees,json=brokerFees,proto3" json:"broker_fees,omitempty"`
+	// On each GetBrokerStats route, the share of fees credited to affiliate
+	// vaults, excluding referral commissions, in base units of 18 decimals,
+	// parallel to asset_ids. The same window and grouping rules as broker_fees apply.
+	AffiliateFees []*v1.U128 `protobuf:"bytes,40,rep,name=affiliate_fees,json=affiliateFees,proto3" json:"affiliate_fees,omitempty"`
+	// USD value of broker_fees for the route over the window, scaled by 1e4.
+	// Unvalued fees count in broker_fees but add zero USD. Zero USD does
+	// not mean no fee.
+	BrokerFeesUsdQ4 uint64 `protobuf:"varint,41,opt,name=broker_fees_usd_q4,json=brokerFeesUsdQ4,proto3" json:"broker_fees_usd_q4,omitempty"`
+	// USD value of affiliate_fees for the route over the window, scaled by 1e4.
+	// Unvalued fees count in affiliate_fees but add zero USD. Zero USD does
+	// not mean no fee.
+	AffiliateFeesUsdQ4 uint64 `protobuf:"varint,42,opt,name=affiliate_fees_usd_q4,json=affiliateFeesUsdQ4,proto3" json:"affiliate_fees_usd_q4,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *BrokerStatsSeries) Reset() {
@@ -4888,6 +4993,34 @@ func (x *BrokerStatsSeries) GetFeesUsdCoverage() *StatsValuationCoverage {
 	return nil
 }
 
+func (x *BrokerStatsSeries) GetBrokerFees() []*v1.U128 {
+	if x != nil {
+		return x.BrokerFees
+	}
+	return nil
+}
+
+func (x *BrokerStatsSeries) GetAffiliateFees() []*v1.U128 {
+	if x != nil {
+		return x.AffiliateFees
+	}
+	return nil
+}
+
+func (x *BrokerStatsSeries) GetBrokerFeesUsdQ4() uint64 {
+	if x != nil {
+		return x.BrokerFeesUsdQ4
+	}
+	return 0
+}
+
+func (x *BrokerStatsSeries) GetAffiliateFeesUsdQ4() uint64 {
+	if x != nil {
+		return x.AffiliateFeesUsdQ4
+	}
+	return 0
+}
+
 type isBrokerStatsSeries_Grouping interface {
 	isBrokerStatsSeries_Grouping()
 }
@@ -5033,8 +5166,8 @@ type GetBrokerStatsResponse struct {
 	StartTsSec uint32 `protobuf:"fixed32,2,opt,name=start_ts_sec,json=startTsSec,proto3" json:"start_ts_sec,omitempty"`
 	// Number of buckets: every bucket the window touches.
 	Points uint32 `protobuf:"varint,3,opt,name=points,proto3" json:"points,omitempty"`
-	// In GetBrokerStats and HQ's broker stats: when the newest change this
-	// answer counts was published, in seconds since the epoch. In
+	// In GetBrokerStats and Polyester's broker statistics, the publication
+	// time of the newest change counted, in seconds since the epoch. In
 	// GetReferralStatsResponse it is rounded up to the minute instead (see
 	// there). Zero when the answer counts none. Changes reach the statistics
 	// within seconds.
@@ -5403,19 +5536,26 @@ type PayoutStep struct {
 	DestinationAddress string `protobuf:"bytes,3,opt,name=destination_address,json=destinationAddress,proto3" json:"destination_address,omitempty"`
 	// Where the payout stands.
 	State PayoutStepState `protobuf:"varint,4,opt,name=state,proto3,enum=swap.quickswap.v1.PayoutStepState" json:"state,omitempty"`
-	// Machine-readable reason of a skipped or failed step: below_minimum,
-	// price_unavailable, rule_superseded, destination_not_whitelisted,
+	// Machine-readable reason for a skipped or failed step. Examples include
+	// below_minimum, below_reserve (the balance did not exceed keep_at_least),
+	// insufficient_balance (the balance could not cover the payout),
+	// account_liquidating (the account was being liquidated), fee_unavailable,
+	// price_unavailable, converted_below_minimum, balance_no_longer_available,
+	// conversion_credit_pending, rule_superseded, destination_not_whitelisted,
 	// destination_cooling_down (the destination was added to the vault's
 	// external withdraw whitelist less than 24 hours ago; the balance stays
 	// for a later run), route_suspended (withdrawals to the destination's
 	// network were suspended; the balance stays for a later run),
 	// supply_unavailable (the destination route's zToken supply was not known
-	// or not current; the balance stays for a later run), destination_invalid, authority_revoked,
-	// withdrawal_refused,
+	// or not current; the balance stays for a later run), destination_invalid,
+	// authority_revoked, withdrawals_disabled, mandate_format_outdated (the
+	// rule was authorized in an earlier format), fee_changed, withdrawal_refused,
 	// gateway_capacity_insufficient, withdrawal_released (the withdrawal was
 	// released before it was sent; nothing left the vault) or
 	// withdrawal_failed (the withdrawal ended without paying; close says
 	// where its funds went, see PAYOUT_FAILED); empty otherwise.
+	// New values may be added.
+	// Clients must treat any unknown value as a generic reason.
 	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	// The vault's available balance of the asset when the run started.
 	Available *TokenAmount `protobuf:"bytes,6,opt,name=available,proto3" json:"available,omitempty"`
@@ -5588,8 +5728,11 @@ type Payout struct {
 	VaultAccountId uint64 `protobuf:"fixed64,2,opt,name=vault_account_id,json=vaultAccountId,proto3" json:"vault_account_id,omitempty"`
 	// What the run came to.
 	Status PayoutStatus `protobuf:"varint,3,opt,name=status,proto3,enum=swap.quickswap.v1.PayoutStatus" json:"status,omitempty"`
-	// Machine-readable reason of the status (see PayoutStatus); empty for
-	// PAYOUT_PAID and PAYOUT_IN_PROGRESS.
+	// Machine-readable reason for the status (see PayoutStatus). Empty for
+	// PAYOUT_PAID and PAYOUT_IN_PROGRESS. For PAYOUT_FAILED, conversion_failed
+	// means the conversion Swap failed, no withdrawal was attempted and the
+	// balance stays in the vault. The run does not pause the rule.
+	// New values may be added. Treat any unknown value as a generic reason.
 	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Where an in-progress run stands; PAYOUT_STAGE_UNSPECIFIED otherwise.
 	Stage PayoutStage `protobuf:"varint,5,opt,name=stage,proto3,enum=swap.quickswap.v1.PayoutStage" json:"stage,omitempty"`
@@ -5773,11 +5916,15 @@ type PayoutConversion struct {
 	ReceivedAmount *TokenAmount `protobuf:"bytes,11,opt,name=received_amount,json=receivedAmount,proto3" json:"received_amount,omitempty"`
 	// Why the asset was not converted: route_unsupported (no route converts
 	// it into the payout asset), below_minimum, above_maximum,
+	// source_below_reserve (nothing above the source reserve), source_cap_zero
+	// (the per-run limit is zero), dust (rounding left nothing to sell),
 	// conversion_unavailable (the route's depth cannot meet the conversion's
 	// slippage protection now), price_unavailable (no current price valued
-	// it), conversion_refused, rule_superseded or policy_denied (the rule's
-	// author may no longer convert or withdraw from the vault); empty
+	// it), conversion_refused, conversion_not_planned, source_cap_exceeded,
+	// reserve_input_mismatch, rule_superseded or policy_denied (the rule's
+	// author may no longer convert or withdraw from the vault). Empty
 	// otherwise. Its balance stays in the vault.
+	// New values may be added. Treat any unknown value as a generic reason.
 	SkipReason    string `protobuf:"bytes,12,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6404,7 +6551,10 @@ type UpcomingPayoutAsset struct {
 	// What of the asset would stay in the vault, in the asset's own units:
 	// available less the sized sale for a conversion source, or less payable for a payout.
 	HeldBack *TokenAmount `protobuf:"bytes,6,opt,name=held_back,json=heldBack,proto3" json:"held_back,omitempty"`
-	// Why held_back stays, or why nothing pays: below_minimum,
+	// Why held_back stays, or why nothing pays. Examples include below_minimum,
+	// below_reserve (the balance does not exceed keep_at_least), keep_at_least
+	// (the rule pays out and retains the reserve), insufficient_balance,
+	// fee_unavailable, supply_missing, supply_stale, amount_exceeds_supply,
 	// price_unavailable, no_destination (the rule pays no destination for the
 	// asset), destination_cooling_down (the destination was added to the
 	// vault's external withdraw whitelist less than 24 hours ago; see
@@ -6413,6 +6563,8 @@ type UpcomingPayoutAsset struct {
 	// on a rule with a payout asset, converts (the asset is converted into the
 	// payout asset instead; see conversion) or why it would not be converted
 	// (conversion.skip_reason); empty when the whole balance pays.
+	// New values may be added.
+	// Clients must treat any unknown value as a generic reason.
 	HoldReason string `protobuf:"bytes,7,opt,name=hold_reason,json=holdReason,proto3" json:"hold_reason,omitempty"`
 	// The least one payout of the asset pays: the destination's minimum, or
 	// the least a withdrawal on its network pays now when that is higher.
@@ -6604,6 +6756,8 @@ type UpcomingPayoutConversion struct {
 	// conversion_unavailable (the route's depth cannot meet the conversion's
 	// slippage protection now), price_unavailable (no current price values
 	// it), source_below_reserve, source_cap_zero or dust; empty when it would. Its balance stays in the vault.
+	// New values may be added.
+	// Clients must treat any unknown value as a generic reason.
 	SkipReason string `protobuf:"bytes,6,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
 	// Source amount the run would sell, in base units of 18 decimals. Zero when skipped.
 	SellAmount    *TokenAmount `protobuf:"bytes,7,opt,name=sell_amount,json=sellAmount,proto3" json:"sell_amount,omitempty"`
@@ -8039,6 +8193,8 @@ type VaultLedgerPayoutDebit struct {
 	State PayoutStepState `protobuf:"varint,6,opt,name=state,proto3,enum=swap.quickswap.v1.PayoutStepState" json:"state,omitempty"`
 	// Machine-readable reason of a failed step (see PayoutStep.reason); empty
 	// otherwise.
+	// New values may be added.
+	// Clients must treat any unknown value as a generic reason.
 	Reason string `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
 	// How the withdrawal ended.
 	Close PayoutClose `protobuf:"varint,8,opt,name=close,proto3,enum=swap.quickswap.v1.PayoutClose" json:"close,omitempty"`
@@ -9298,7 +9454,8 @@ func (x *ListBrokerActivityRequest) GetEndTime() *timestamppb.Timestamp {
 // A page of activity recorded for the broker.
 type ListBrokerActivityResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Recorded events, newest first, including unmasked actor IP and user agent when available.
+	// Recorded events, newest first, including the user agent when available.
+	// Only Owners and Admins see full actor IP addresses. Other roles see masked addresses.
 	Events []*v13.ActivityEvent `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
 	// Exclusive opaque cursor for the next page. Empty when no more results exist.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
@@ -9515,7 +9672,7 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\taccountId\x12C\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x1e.swap.quickswap.v1.VaultStatusB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x06status\"Q\n" +
 	"\x16SetVaultStatusResponse\x127\n" +
-	"\x05vault\x18\x01 \x01(\v2!.swap.quickswap.v1.AffiliateVaultR\x05vault\"\xcd\a\n" +
+	"\x05vault\x18\x01 \x01(\v2!.swap.quickswap.v1.AffiliateVaultR\x05vault\"\xe7\a\n" +
 	"\x10QuickSwapSummary\x12\x1d\n" +
 	"\aswap_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12:\n" +
@@ -9537,13 +9694,14 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"terminalAt\x129\n" +
 	"\x19deposited_zipped_asset_id\x18\x0e \x01(\rR\x16depositedZippedAssetId\x12I\n" +
 	"\x10deposited_amount\x18\x0f \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0fdepositedAmount\x12N\n" +
-	"\x13deposit_network_fee\x18\x10 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x11depositNetworkFee\"\x93\x01\n" +
+	"\x13deposit_network_fee\x18\x10 \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x11depositNetworkFee\x12\x18\n" +
+	"\aversion\x18\x11 \x01(\x04R\aversion\"\x93\x01\n" +
 	")QuickSwapBrokerServiceGetQuickSwapRequest\x129\n" +
 	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12+\n" +
 	"\aswap_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x0eR\x06swapId\"i\n" +
 	"*QuickSwapBrokerServiceGetQuickSwapResponse\x12;\n" +
 	"\n" +
-	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xae\x04\n" +
+	"quick_swap\x18\x01 \x01(\v2\x1c.swap.quickswap.v1.QuickSwapR\tquickSwap\"\xb2\x05\n" +
 	"\x15ListQuickSwapsRequest\x129\n" +
 	"\x06broker\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^[a-z0-9][a-z0-9_-]{0,62}$R\x06broker\x12.\n" +
 	"\x10vault_account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\x0evaultAccountId\x12Q\n" +
@@ -9553,7 +9711,9 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\bend_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12\x1e\n" +
 	"\x05limit\x18\x06 \x01(\rB\b\xbaH\x05*\x03\x18\xc8\x01R\x05limit\x12'\n" +
 	"\n" +
-	"page_token\x18\a \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken:\x9b\x01\xbaH\x97\x01\x1a\x94\x01\n" +
+	"page_token\x18\a \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\x12?\n" +
+	"\rupdated_after\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\fupdatedAfter\x12A\n" +
+	"\x05order\x18\t \x01(\x0e2!.swap.quickswap.v1.QuickSwapOrderB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05order:\x9b\x01\xbaH\x97\x01\x1a\x94\x01\n" +
 	"\x1elist_quickswaps_request.window\x12!end_time must be after start_time\x1aO!has(this.start_time) || !has(this.end_time) || this.end_time > this.start_time\"\x86\x01\n" +
 	"\x16ListQuickSwapsResponse\x12D\n" +
 	"\vquick_swaps\x18\x01 \x03(\v2#.swap.quickswap.v1.QuickSwapSummaryR\n" +
@@ -9588,7 +9748,7 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\bgroup_by\x18\x02 \x01(\x0e2\x1e.swap.quickswap.v1.StatsPeriodB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\agroupBy\x12F\n" +
 	"\n" +
 	"start_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\v\xbaH\b\xc8\x01\x01\xb2\x01\x02*\x00R\tstartTime\x12H\n" +
-	"\bend_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x11\xbaH\x0e\xc8\x01\x01\xb2\x01\b\"\x06\b\x84\xfa\x85\xae\"R\aendTime\x12I\n" +
+	"\bend_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x11\xbaH\x0e\xc8\x01\x01\xb2\x01\b\"\x06\b\xff\xff\xff\xff\x0fR\aendTime\x12I\n" +
 	"\tbreakdown\x18\x05 \x01(\x0e2!.swap.quickswap.v1.StatsBreakdownB\b\xbaH\x05\x82\x01\x02\x10\x01R\tbreakdown\x125\n" +
 	"\x05route\x18\x06 \x01(\v2\x1d.swap.quickswap.v1.StatsRouteH\x00R\x05route\x120\n" +
 	"\x10vault_account_id\x18\a \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\x0evaultAccountId\x125\n" +
@@ -9597,7 +9757,7 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\rinclude_cells\x18\n" +
 	" \x01(\bR\fincludeCells:\xd4\x06\xbaH\xd0\x06\x1ak\n" +
 	"%get_broker_stats_request.window_order\x12!end_time must be after start_time\x1a\x1fthis.end_time > this.start_time\x1a\xa2\x03\n" +
-	"\x1fget_broker_stats_request.window\x12cend_time must be at most 7 days after start_time for HOUR, 366 days for DAY and 3660 days for MONTH\x1a\x99\x02this.start_time <= timestamp('1970-01-01T00:00:00Z') || this.end_time > timestamp('2262-04-11T23:47:16Z') || this.end_time <= this.start_time || this.end_time - this.start_time <= (this.group_by == 3 ? duration('168h') : this.group_by == 1 ? duration('8784h') : duration('87840h'))\x1a\xbb\x02\n" +
+	"\x1fget_broker_stats_request.window\x12cend_time must be at most 7 days after start_time for HOUR, 366 days for DAY and 3660 days for MONTH\x1a\x99\x02this.start_time <= timestamp('1970-01-01T00:00:00Z') || this.end_time > timestamp('2106-02-07T06:28:15Z') || this.end_time <= this.start_time || this.end_time - this.start_time <= (this.group_by == 3 ? duration('168h') : this.group_by == 1 ? duration('8784h') : duration('87840h'))\x1a\xbb\x02\n" +
 	"#get_broker_stats_request.drill_down\x12/a drill-down must name a group of the breakdown\x1a\xe2\x01(!has(this.route) || this.breakdown == 1) && (!has(this.vault_account_id) || this.breakdown == 2) && (!has(this.source_zipped_asset_id) || this.breakdown == 3) && (!has(this.destination_zipped_asset_id) || this.breakdown == 4)B\f\n" +
 	"\n" +
 	"drill_down\"\xc4\x01\n" +
@@ -9619,7 +9779,7 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x11affiliate_fee_usd\x18\b \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0faffiliateFeeUsd\x12H\n" +
 	"\x10referral_fee_usd\x18\t \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\x0ereferralFeeUsd\x12%\n" +
 	"\x0eunvalued_count\x18\n" +
-	" \x01(\x04R\runvaluedCount\"\xb5\x0e\n" +
+	" \x01(\x04R\runvaluedCount\"\x8f\x10\n" +
 	"\x11BrokerStatsSeries\x12\x18\n" +
 	"\x06totals\x18\x01 \x01(\bH\x00R\x06totals\x125\n" +
 	"\x05route\x18\x02 \x01(\v2\x1d.swap.quickswap.v1.StatsRouteH\x00R\x05route\x120\n" +
@@ -9661,7 +9821,12 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x06funded\x18# \x03(\rR\x06funded\x12_\n" +
 	"\x16deposited_usd_coverage\x18$ \x01(\v2).swap.quickswap.v1.StatsValuationCoverageR\x14depositedUsdCoverage\x12_\n" +
 	"\x16delivered_usd_coverage\x18% \x01(\v2).swap.quickswap.v1.StatsValuationCoverageR\x14deliveredUsdCoverage\x12U\n" +
-	"\x11fees_usd_coverage\x18& \x01(\v2).swap.quickswap.v1.StatsValuationCoverageR\x0ffeesUsdCoverageB\n" +
+	"\x11fees_usd_coverage\x18& \x01(\v2).swap.quickswap.v1.StatsValuationCoverageR\x0ffeesUsdCoverage\x128\n" +
+	"\vbroker_fees\x18' \x03(\v2\x17.polyester.type.v1.U128R\n" +
+	"brokerFees\x12>\n" +
+	"\x0eaffiliate_fees\x18( \x03(\v2\x17.polyester.type.v1.U128R\raffiliateFees\x12+\n" +
+	"\x12broker_fees_usd_q4\x18) \x01(\x04R\x0fbrokerFeesUsdQ4\x121\n" +
+	"\x15affiliate_fees_usd_q4\x18* \x01(\x04R\x12affiliateFeesUsdQ4B\n" +
 	"\n" +
 	"\bgrouping\"\x96\x01\n" +
 	"\x16StatsValuationCoverage\x12!\n" +
@@ -10027,7 +10192,10 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\vVaultStatus\x12\x1c\n" +
 	"\x18VAULT_STATUS_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fVAULT_ACTIVE\x10\x01\x12\x12\n" +
-	"\x0eVAULT_DISABLED\x10\x02*U\n" +
+	"\x0eVAULT_DISABLED\x10\x02*A\n" +
+	"\x0eQuickSwapOrder\x12\x15\n" +
+	"\x11ORDER_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14OLDEST_UPDATED_FIRST\x10\x01*U\n" +
 	"\x11FeeTotalsGrouping\x12\x18\n" +
 	"\x14GROUPING_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bBY_VAULT\x10\x01\x12\n" +
@@ -10096,7 +10264,7 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\x13NOT_LISTED_ON_CHAIN\x10\x02\x12\x11\n" +
 	"\rLIMIT_REACHED\x10\x03\x12\x1f\n" +
 	"\x1bREQUESTER_NO_LONGER_ALLOWED\x10\x04\x12\v\n" +
-	"\aREFUSED\x10\x052\x8cP\n" +
+	"\aREFUSED\x10\x052\x89P\n" +
 	"\x16QuickSwapBrokerService\x12\xf6\x03\n" +
 	"\x12ListBrokerActivity\x12,.swap.quickswap.v1.ListBrokerActivityRequest\x1a-.swap.quickswap.v1.ListBrokerActivityResponse\"\x82\x03\xbaG\x82\x02\n" +
 	"\x10QuickSwap Broker\x12\x14List broker activity\x1a\xd7\x01Read broker provisioning, membership, invitation and ownership events and changes to vault allowlists, auto-withdraw rules and default deposit destinations, newest first. Requires an Owner, Admin or Finance session.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x10BROKER_NOT_FOUND\xaa\xb5\x18\x0fVAULT_NOT_FOUND\x82\xd3\xe4\x93\x02)\x12'/v1/quickswap/brokers/{broker}/activity\x12\xea\x01\n" +
@@ -10135,9 +10303,9 @@ const file_swap_quickswap_v1_quickswap_broker_proto_rawDesc = "" +
 	"\bGetVault\x12\".swap.quickswap.v1.GetVaultRequest\x1a#.swap.quickswap.v1.GetVaultResponse\"\x92\x01\xbaGR\n" +
 	"\x10QuickSwap Broker\x12\x13Get affiliate vault\x1a)Get one of the broker's affiliate vaults.\xa2\xb5\x18\x02\x03\x01\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x10BROKER_NOT_FOUND\xaa\xb5\x18\x0fVAULT_NOT_FOUND\x12\xa1\x02\n" +
 	"\x0eSetVaultStatus\x12(.swap.quickswap.v1.SetVaultStatusRequest\x1a).swap.quickswap.v1.SetVaultStatusResponse\"\xb9\x01\xbaGh\n" +
-	"\x10QuickSwap Broker\x12\x1aSet affiliate vault status\x1a8Enable or disable an affiliate vault for new QuickSwaps.\xa2\xb5\x18\x02\x03\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x10BROKER_NOT_FOUND\xaa\xb5\x18\x0fVAULT_NOT_FOUND\x12\x89\x02\n" +
-	"\x0eListQuickSwaps\x12(.swap.quickswap.v1.ListQuickSwapsRequest\x1a).swap.quickswap.v1.ListQuickSwapsResponse\"\xa1\x01\xbaGt\n" +
-	"\x10QuickSwap Broker\x12\x0fList QuickSwaps\x1aOList the broker's QuickSwaps, newest first, by vault, status and creation time.\xa2\xb5\x18\x02\x03\x01\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x10BROKER_NOT_FOUND\x12\xb4\x02\n" +
+	"\x10QuickSwap Broker\x12\x1aSet affiliate vault status\x1a8Enable or disable an affiliate vault for new QuickSwaps.\xa2\xb5\x18\x02\x03\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x10BROKER_NOT_FOUND\xaa\xb5\x18\x0fVAULT_NOT_FOUND\x12\x86\x02\n" +
+	"\x0eListQuickSwaps\x12(.swap.quickswap.v1.ListQuickSwapsRequest\x1a).swap.quickswap.v1.ListQuickSwapsResponse\"\x9e\x01\xbaGq\n" +
+	"\x10QuickSwap Broker\x12\x0fList QuickSwaps\x1aLList the broker's QuickSwaps by vault, status, creation time or last update.\xa2\xb5\x18\x02\x03\x01\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x10BROKER_NOT_FOUND\x12\xb4\x02\n" +
 	"\fGetQuickSwap\x12<.swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapRequest\x1a=.swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapResponse\"\xa6\x01\xbaGg\n" +
 	"\x10QuickSwap Broker\x12\x14Get broker QuickSwap\x1a=Read the full detail of a QuickSwap belonging to this broker.\xa2\xb5\x18\x02\x03\x01\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x10BROKER_NOT_FOUND\xaa\xb5\x18\x0eSWAP_NOT_FOUND\x12\x8e\x02\n" +
 	"\fGetFeeTotals\x12&.swap.quickswap.v1.GetFeeTotalsRequest\x1a'.swap.quickswap.v1.GetFeeTotalsResponse\"\xac\x01\xbaG\x7f\n" +
@@ -10177,420 +10345,425 @@ func file_swap_quickswap_v1_quickswap_broker_proto_rawDescGZIP() []byte {
 	return file_swap_quickswap_v1_quickswap_broker_proto_rawDescData
 }
 
-var file_swap_quickswap_v1_quickswap_broker_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
+var file_swap_quickswap_v1_quickswap_broker_proto_enumTypes = make([]protoimpl.EnumInfo, 14)
 var file_swap_quickswap_v1_quickswap_broker_proto_msgTypes = make([]protoimpl.MessageInfo, 100)
 var file_swap_quickswap_v1_quickswap_broker_proto_goTypes = []any{
 	(BrokerRole)(0),                                    // 0: swap.quickswap.v1.BrokerRole
 	(VaultStatus)(0),                                   // 1: swap.quickswap.v1.VaultStatus
-	(FeeTotalsGrouping)(0),                             // 2: swap.quickswap.v1.FeeTotalsGrouping
-	(StatsPeriod)(0),                                   // 3: swap.quickswap.v1.StatsPeriod
-	(StatsBreakdown)(0),                                // 4: swap.quickswap.v1.StatsBreakdown
-	(PayoutStatus)(0),                                  // 5: swap.quickswap.v1.PayoutStatus
-	(PayoutStage)(0),                                   // 6: swap.quickswap.v1.PayoutStage
-	(PayoutStepState)(0),                               // 7: swap.quickswap.v1.PayoutStepState
-	(VaultLedgerEntryKind)(0),                          // 8: swap.quickswap.v1.VaultLedgerEntryKind
-	(PayoutClose)(0),                                   // 9: swap.quickswap.v1.PayoutClose
-	(AllowlistAction)(0),                               // 10: swap.quickswap.v1.AllowlistAction
-	(AllowlistChangeStatus)(0),                         // 11: swap.quickswap.v1.AllowlistChangeStatus
-	(AllowlistChangeFailure)(0),                        // 12: swap.quickswap.v1.AllowlistChangeFailure
-	(*Broker)(nil),                                     // 13: swap.quickswap.v1.Broker
-	(*BrokerUsage)(nil),                                // 14: swap.quickswap.v1.BrokerUsage
-	(*AffiliateVault)(nil),                             // 15: swap.quickswap.v1.AffiliateVault
-	(*BrokerKey)(nil),                                  // 16: swap.quickswap.v1.BrokerKey
-	(*Member)(nil),                                     // 17: swap.quickswap.v1.Member
-	(*Invite)(nil),                                     // 18: swap.quickswap.v1.Invite
-	(*Membership)(nil),                                 // 19: swap.quickswap.v1.Membership
-	(*GetBrokerRequest)(nil),                           // 20: swap.quickswap.v1.GetBrokerRequest
-	(*GetBrokerResponse)(nil),                          // 21: swap.quickswap.v1.GetBrokerResponse
-	(*ListMyBrokersRequest)(nil),                       // 22: swap.quickswap.v1.ListMyBrokersRequest
-	(*ListMyBrokersResponse)(nil),                      // 23: swap.quickswap.v1.ListMyBrokersResponse
-	(*RespondToInviteRequest)(nil),                     // 24: swap.quickswap.v1.RespondToInviteRequest
-	(*RespondToInviteResponse)(nil),                    // 25: swap.quickswap.v1.RespondToInviteResponse
-	(*ListMembersRequest)(nil),                         // 26: swap.quickswap.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),                        // 27: swap.quickswap.v1.ListMembersResponse
-	(*InviteMemberRequest)(nil),                        // 28: swap.quickswap.v1.InviteMemberRequest
-	(*InviteMemberResponse)(nil),                       // 29: swap.quickswap.v1.InviteMemberResponse
-	(*SetMemberRoleRequest)(nil),                       // 30: swap.quickswap.v1.SetMemberRoleRequest
-	(*SetMemberRoleResponse)(nil),                      // 31: swap.quickswap.v1.SetMemberRoleResponse
-	(*RemoveMemberRequest)(nil),                        // 32: swap.quickswap.v1.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),                       // 33: swap.quickswap.v1.RemoveMemberResponse
-	(*TransferOwnershipRequest)(nil),                   // 34: swap.quickswap.v1.TransferOwnershipRequest
-	(*TransferOwnershipResponse)(nil),                  // 35: swap.quickswap.v1.TransferOwnershipResponse
-	(*ListKeysRequest)(nil),                            // 36: swap.quickswap.v1.ListKeysRequest
-	(*ListKeysResponse)(nil),                           // 37: swap.quickswap.v1.ListKeysResponse
-	(*CreateKeyRequest)(nil),                           // 38: swap.quickswap.v1.CreateKeyRequest
-	(*CreateKeyResponse)(nil),                          // 39: swap.quickswap.v1.CreateKeyResponse
-	(*RotateKeyRequest)(nil),                           // 40: swap.quickswap.v1.RotateKeyRequest
-	(*RotateKeyResponse)(nil),                          // 41: swap.quickswap.v1.RotateKeyResponse
-	(*RevokeKeyRequest)(nil),                           // 42: swap.quickswap.v1.RevokeKeyRequest
-	(*RevokeKeyResponse)(nil),                          // 43: swap.quickswap.v1.RevokeKeyResponse
-	(*CreateAffiliateVaultRequest)(nil),                // 44: swap.quickswap.v1.CreateAffiliateVaultRequest
-	(*CreateAffiliateVaultResponse)(nil),               // 45: swap.quickswap.v1.CreateAffiliateVaultResponse
-	(*ListVaultsRequest)(nil),                          // 46: swap.quickswap.v1.ListVaultsRequest
-	(*ListVaultsResponse)(nil),                         // 47: swap.quickswap.v1.ListVaultsResponse
-	(*GetVaultRequest)(nil),                            // 48: swap.quickswap.v1.GetVaultRequest
-	(*GetVaultResponse)(nil),                           // 49: swap.quickswap.v1.GetVaultResponse
-	(*SetVaultStatusRequest)(nil),                      // 50: swap.quickswap.v1.SetVaultStatusRequest
-	(*SetVaultStatusResponse)(nil),                     // 51: swap.quickswap.v1.SetVaultStatusResponse
-	(*QuickSwapSummary)(nil),                           // 52: swap.quickswap.v1.QuickSwapSummary
-	(*QuickSwapBrokerServiceGetQuickSwapRequest)(nil),  // 53: swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapRequest
-	(*QuickSwapBrokerServiceGetQuickSwapResponse)(nil), // 54: swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapResponse
-	(*ListQuickSwapsRequest)(nil),                      // 55: swap.quickswap.v1.ListQuickSwapsRequest
-	(*ListQuickSwapsResponse)(nil),                     // 56: swap.quickswap.v1.ListQuickSwapsResponse
-	(*GetFeeTotalsRequest)(nil),                        // 57: swap.quickswap.v1.GetFeeTotalsRequest
-	(*FeeTotal)(nil),                                   // 58: swap.quickswap.v1.FeeTotal
-	(*GetFeeTotalsResponse)(nil),                       // 59: swap.quickswap.v1.GetFeeTotalsResponse
-	(*StatsRoute)(nil),                                 // 60: swap.quickswap.v1.StatsRoute
-	(*GetBrokerStatsRequest)(nil),                      // 61: swap.quickswap.v1.GetBrokerStatsRequest
-	(*AssetVolume)(nil),                                // 62: swap.quickswap.v1.AssetVolume
-	(*FeeSplit)(nil),                                   // 63: swap.quickswap.v1.FeeSplit
-	(*BrokerStatsSeries)(nil),                          // 64: swap.quickswap.v1.BrokerStatsSeries
-	(*StatsValuationCoverage)(nil),                     // 65: swap.quickswap.v1.StatsValuationCoverage
-	(*GetBrokerStatsResponse)(nil),                     // 66: swap.quickswap.v1.GetBrokerStatsResponse
-	(*ListVaultBalancesRequest)(nil),                   // 67: swap.quickswap.v1.ListVaultBalancesRequest
-	(*VaultAssetBalance)(nil),                          // 68: swap.quickswap.v1.VaultAssetBalance
-	(*VaultBalance)(nil),                               // 69: swap.quickswap.v1.VaultBalance
-	(*ListVaultBalancesResponse)(nil),                  // 70: swap.quickswap.v1.ListVaultBalancesResponse
-	(*PayoutStep)(nil),                                 // 71: swap.quickswap.v1.PayoutStep
-	(*Payout)(nil),                                     // 72: swap.quickswap.v1.Payout
-	(*PayoutConversion)(nil),                           // 73: swap.quickswap.v1.PayoutConversion
-	(*ListPayoutChecksRequest)(nil),                    // 74: swap.quickswap.v1.ListPayoutChecksRequest
-	(*ListPayoutChecksResponse)(nil),                   // 75: swap.quickswap.v1.ListPayoutChecksResponse
-	(*ListPayoutsRequest)(nil),                         // 76: swap.quickswap.v1.ListPayoutsRequest
-	(*ListPayoutsResponse)(nil),                        // 77: swap.quickswap.v1.ListPayoutsResponse
-	(*GetPayoutRequest)(nil),                           // 78: swap.quickswap.v1.GetPayoutRequest
-	(*GetPayoutResponse)(nil),                          // 79: swap.quickswap.v1.GetPayoutResponse
-	(*UpcomingPayoutAsset)(nil),                        // 80: swap.quickswap.v1.UpcomingPayoutAsset
-	(*UpcomingPayoutConversion)(nil),                   // 81: swap.quickswap.v1.UpcomingPayoutConversion
-	(*UpcomingPayout)(nil),                             // 82: swap.quickswap.v1.UpcomingPayout
-	(*VaultUpcomingPayouts)(nil),                       // 83: swap.quickswap.v1.VaultUpcomingPayouts
-	(*ListUpcomingPayoutsRequest)(nil),                 // 84: swap.quickswap.v1.ListUpcomingPayoutsRequest
-	(*ListUpcomingPayoutsResponse)(nil),                // 85: swap.quickswap.v1.ListUpcomingPayoutsResponse
-	(*PayoutRuleDestination)(nil),                      // 86: swap.quickswap.v1.PayoutRuleDestination
-	(*AssetWithoutDestination)(nil),                    // 87: swap.quickswap.v1.AssetWithoutDestination
-	(*PayoutRuleSweep)(nil),                            // 88: swap.quickswap.v1.PayoutRuleSweep
-	(*PayoutRuleConversionSource)(nil),                 // 89: swap.quickswap.v1.PayoutRuleConversionSource
-	(*PayoutRuleConversion)(nil),                       // 90: swap.quickswap.v1.PayoutRuleConversion
-	(*PayoutRuleFixedDestination)(nil),                 // 91: swap.quickswap.v1.PayoutRuleFixedDestination
-	(*PayoutRuleFixed)(nil),                            // 92: swap.quickswap.v1.PayoutRuleFixed
-	(*VaultPayoutRule)(nil),                            // 93: swap.quickswap.v1.VaultPayoutRule
-	(*VaultPayoutRules)(nil),                           // 94: swap.quickswap.v1.VaultPayoutRules
-	(*ListVaultPayoutRulesRequest)(nil),                // 95: swap.quickswap.v1.ListVaultPayoutRulesRequest
-	(*ListVaultPayoutRulesResponse)(nil),               // 96: swap.quickswap.v1.ListVaultPayoutRulesResponse
-	(*VaultLedgerFeeCredit)(nil),                       // 97: swap.quickswap.v1.VaultLedgerFeeCredit
-	(*VaultLedgerPayoutDebit)(nil),                     // 98: swap.quickswap.v1.VaultLedgerPayoutDebit
-	(*VaultLedgerPayoutRefund)(nil),                    // 99: swap.quickswap.v1.VaultLedgerPayoutRefund
-	(*VaultLedgerEntry)(nil),                           // 100: swap.quickswap.v1.VaultLedgerEntry
-	(*ListVaultLedgerRequest)(nil),                     // 101: swap.quickswap.v1.ListVaultLedgerRequest
-	(*ListVaultLedgerResponse)(nil),                    // 102: swap.quickswap.v1.ListVaultLedgerResponse
-	(*VaultAllowlistEntry)(nil),                        // 103: swap.quickswap.v1.VaultAllowlistEntry
-	(*VaultAllowlistChange)(nil),                       // 104: swap.quickswap.v1.VaultAllowlistChange
-	(*ListVaultAllowlistRequest)(nil),                  // 105: swap.quickswap.v1.ListVaultAllowlistRequest
-	(*ListVaultAllowlistResponse)(nil),                 // 106: swap.quickswap.v1.ListVaultAllowlistResponse
-	(*ListVaultAllowlistChangesRequest)(nil),           // 107: swap.quickswap.v1.ListVaultAllowlistChangesRequest
-	(*ListVaultAllowlistChangesResponse)(nil),          // 108: swap.quickswap.v1.ListVaultAllowlistChangesResponse
-	(*RequestVaultAllowlistChangeRequest)(nil),         // 109: swap.quickswap.v1.RequestVaultAllowlistChangeRequest
-	(*RequestVaultAllowlistChangeResponse)(nil),        // 110: swap.quickswap.v1.RequestVaultAllowlistChangeResponse
-	(*ListBrokerActivityRequest)(nil),                  // 111: swap.quickswap.v1.ListBrokerActivityRequest
-	(*ListBrokerActivityResponse)(nil),                 // 112: swap.quickswap.v1.ListBrokerActivityResponse
-	(*timestamppb.Timestamp)(nil),                      // 113: google.protobuf.Timestamp
-	(QuickSwapStatus)(0),                               // 114: swap.quickswap.v1.QuickSwapStatus
-	(QuickSwapReason)(0),                               // 115: swap.quickswap.v1.QuickSwapReason
-	(*QuickSwapTerms)(nil),                             // 116: swap.quickswap.v1.QuickSwapTerms
-	(*RequestedFees)(nil),                              // 117: swap.quickswap.v1.RequestedFees
-	(*ChargedFee)(nil),                                 // 118: swap.quickswap.v1.ChargedFee
-	(*TokenAmount)(nil),                                // 119: swap.quickswap.v1.TokenAmount
-	(*QuickSwap)(nil),                                  // 120: swap.quickswap.v1.QuickSwap
-	(*v1.U128)(nil),                                    // 121: polyester.type.v1.U128
-	(*v11.Execution)(nil),                              // 122: swap.v1.Execution
-	(v11.SwapStatus)(0),                                // 123: swap.v1.SwapStatus
-	(v11.SwapReason)(0),                                // 124: swap.v1.SwapReason
-	(v12.AutoWithdrawCheckOutcome)(0),                  // 125: chain.withdraw.v1.AutoWithdrawCheckOutcome
-	(*v12.AutoWithdrawCheck)(nil),                      // 126: chain.withdraw.v1.AutoWithdrawCheck
-	(v12.AutoWithdrawPreviewStatus)(0),                 // 127: chain.withdraw.v1.AutoWithdrawPreviewStatus
-	(*v12.AutoWithdrawPause)(nil),                      // 128: chain.withdraw.v1.AutoWithdrawPause
-	(*v12.AutoWithdrawSchedule)(nil),                   // 129: chain.withdraw.v1.AutoWithdrawSchedule
-	(FeeKind)(0),                                       // 130: swap.quickswap.v1.FeeKind
-	(v13.ActivityEntityKind)(0),                        // 131: auth.v1.ActivityEntityKind
-	(v13.ActivityEventAction)(0),                       // 132: auth.v1.ActivityEventAction
-	(*v13.ActivityEvent)(nil),                          // 133: auth.v1.ActivityEvent
+	(QuickSwapOrder)(0),                                // 2: swap.quickswap.v1.QuickSwapOrder
+	(FeeTotalsGrouping)(0),                             // 3: swap.quickswap.v1.FeeTotalsGrouping
+	(StatsPeriod)(0),                                   // 4: swap.quickswap.v1.StatsPeriod
+	(StatsBreakdown)(0),                                // 5: swap.quickswap.v1.StatsBreakdown
+	(PayoutStatus)(0),                                  // 6: swap.quickswap.v1.PayoutStatus
+	(PayoutStage)(0),                                   // 7: swap.quickswap.v1.PayoutStage
+	(PayoutStepState)(0),                               // 8: swap.quickswap.v1.PayoutStepState
+	(VaultLedgerEntryKind)(0),                          // 9: swap.quickswap.v1.VaultLedgerEntryKind
+	(PayoutClose)(0),                                   // 10: swap.quickswap.v1.PayoutClose
+	(AllowlistAction)(0),                               // 11: swap.quickswap.v1.AllowlistAction
+	(AllowlistChangeStatus)(0),                         // 12: swap.quickswap.v1.AllowlistChangeStatus
+	(AllowlistChangeFailure)(0),                        // 13: swap.quickswap.v1.AllowlistChangeFailure
+	(*Broker)(nil),                                     // 14: swap.quickswap.v1.Broker
+	(*BrokerUsage)(nil),                                // 15: swap.quickswap.v1.BrokerUsage
+	(*AffiliateVault)(nil),                             // 16: swap.quickswap.v1.AffiliateVault
+	(*BrokerKey)(nil),                                  // 17: swap.quickswap.v1.BrokerKey
+	(*Member)(nil),                                     // 18: swap.quickswap.v1.Member
+	(*Invite)(nil),                                     // 19: swap.quickswap.v1.Invite
+	(*Membership)(nil),                                 // 20: swap.quickswap.v1.Membership
+	(*GetBrokerRequest)(nil),                           // 21: swap.quickswap.v1.GetBrokerRequest
+	(*GetBrokerResponse)(nil),                          // 22: swap.quickswap.v1.GetBrokerResponse
+	(*ListMyBrokersRequest)(nil),                       // 23: swap.quickswap.v1.ListMyBrokersRequest
+	(*ListMyBrokersResponse)(nil),                      // 24: swap.quickswap.v1.ListMyBrokersResponse
+	(*RespondToInviteRequest)(nil),                     // 25: swap.quickswap.v1.RespondToInviteRequest
+	(*RespondToInviteResponse)(nil),                    // 26: swap.quickswap.v1.RespondToInviteResponse
+	(*ListMembersRequest)(nil),                         // 27: swap.quickswap.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),                        // 28: swap.quickswap.v1.ListMembersResponse
+	(*InviteMemberRequest)(nil),                        // 29: swap.quickswap.v1.InviteMemberRequest
+	(*InviteMemberResponse)(nil),                       // 30: swap.quickswap.v1.InviteMemberResponse
+	(*SetMemberRoleRequest)(nil),                       // 31: swap.quickswap.v1.SetMemberRoleRequest
+	(*SetMemberRoleResponse)(nil),                      // 32: swap.quickswap.v1.SetMemberRoleResponse
+	(*RemoveMemberRequest)(nil),                        // 33: swap.quickswap.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),                       // 34: swap.quickswap.v1.RemoveMemberResponse
+	(*TransferOwnershipRequest)(nil),                   // 35: swap.quickswap.v1.TransferOwnershipRequest
+	(*TransferOwnershipResponse)(nil),                  // 36: swap.quickswap.v1.TransferOwnershipResponse
+	(*ListKeysRequest)(nil),                            // 37: swap.quickswap.v1.ListKeysRequest
+	(*ListKeysResponse)(nil),                           // 38: swap.quickswap.v1.ListKeysResponse
+	(*CreateKeyRequest)(nil),                           // 39: swap.quickswap.v1.CreateKeyRequest
+	(*CreateKeyResponse)(nil),                          // 40: swap.quickswap.v1.CreateKeyResponse
+	(*RotateKeyRequest)(nil),                           // 41: swap.quickswap.v1.RotateKeyRequest
+	(*RotateKeyResponse)(nil),                          // 42: swap.quickswap.v1.RotateKeyResponse
+	(*RevokeKeyRequest)(nil),                           // 43: swap.quickswap.v1.RevokeKeyRequest
+	(*RevokeKeyResponse)(nil),                          // 44: swap.quickswap.v1.RevokeKeyResponse
+	(*CreateAffiliateVaultRequest)(nil),                // 45: swap.quickswap.v1.CreateAffiliateVaultRequest
+	(*CreateAffiliateVaultResponse)(nil),               // 46: swap.quickswap.v1.CreateAffiliateVaultResponse
+	(*ListVaultsRequest)(nil),                          // 47: swap.quickswap.v1.ListVaultsRequest
+	(*ListVaultsResponse)(nil),                         // 48: swap.quickswap.v1.ListVaultsResponse
+	(*GetVaultRequest)(nil),                            // 49: swap.quickswap.v1.GetVaultRequest
+	(*GetVaultResponse)(nil),                           // 50: swap.quickswap.v1.GetVaultResponse
+	(*SetVaultStatusRequest)(nil),                      // 51: swap.quickswap.v1.SetVaultStatusRequest
+	(*SetVaultStatusResponse)(nil),                     // 52: swap.quickswap.v1.SetVaultStatusResponse
+	(*QuickSwapSummary)(nil),                           // 53: swap.quickswap.v1.QuickSwapSummary
+	(*QuickSwapBrokerServiceGetQuickSwapRequest)(nil),  // 54: swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapRequest
+	(*QuickSwapBrokerServiceGetQuickSwapResponse)(nil), // 55: swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapResponse
+	(*ListQuickSwapsRequest)(nil),                      // 56: swap.quickswap.v1.ListQuickSwapsRequest
+	(*ListQuickSwapsResponse)(nil),                     // 57: swap.quickswap.v1.ListQuickSwapsResponse
+	(*GetFeeTotalsRequest)(nil),                        // 58: swap.quickswap.v1.GetFeeTotalsRequest
+	(*FeeTotal)(nil),                                   // 59: swap.quickswap.v1.FeeTotal
+	(*GetFeeTotalsResponse)(nil),                       // 60: swap.quickswap.v1.GetFeeTotalsResponse
+	(*StatsRoute)(nil),                                 // 61: swap.quickswap.v1.StatsRoute
+	(*GetBrokerStatsRequest)(nil),                      // 62: swap.quickswap.v1.GetBrokerStatsRequest
+	(*AssetVolume)(nil),                                // 63: swap.quickswap.v1.AssetVolume
+	(*FeeSplit)(nil),                                   // 64: swap.quickswap.v1.FeeSplit
+	(*BrokerStatsSeries)(nil),                          // 65: swap.quickswap.v1.BrokerStatsSeries
+	(*StatsValuationCoverage)(nil),                     // 66: swap.quickswap.v1.StatsValuationCoverage
+	(*GetBrokerStatsResponse)(nil),                     // 67: swap.quickswap.v1.GetBrokerStatsResponse
+	(*ListVaultBalancesRequest)(nil),                   // 68: swap.quickswap.v1.ListVaultBalancesRequest
+	(*VaultAssetBalance)(nil),                          // 69: swap.quickswap.v1.VaultAssetBalance
+	(*VaultBalance)(nil),                               // 70: swap.quickswap.v1.VaultBalance
+	(*ListVaultBalancesResponse)(nil),                  // 71: swap.quickswap.v1.ListVaultBalancesResponse
+	(*PayoutStep)(nil),                                 // 72: swap.quickswap.v1.PayoutStep
+	(*Payout)(nil),                                     // 73: swap.quickswap.v1.Payout
+	(*PayoutConversion)(nil),                           // 74: swap.quickswap.v1.PayoutConversion
+	(*ListPayoutChecksRequest)(nil),                    // 75: swap.quickswap.v1.ListPayoutChecksRequest
+	(*ListPayoutChecksResponse)(nil),                   // 76: swap.quickswap.v1.ListPayoutChecksResponse
+	(*ListPayoutsRequest)(nil),                         // 77: swap.quickswap.v1.ListPayoutsRequest
+	(*ListPayoutsResponse)(nil),                        // 78: swap.quickswap.v1.ListPayoutsResponse
+	(*GetPayoutRequest)(nil),                           // 79: swap.quickswap.v1.GetPayoutRequest
+	(*GetPayoutResponse)(nil),                          // 80: swap.quickswap.v1.GetPayoutResponse
+	(*UpcomingPayoutAsset)(nil),                        // 81: swap.quickswap.v1.UpcomingPayoutAsset
+	(*UpcomingPayoutConversion)(nil),                   // 82: swap.quickswap.v1.UpcomingPayoutConversion
+	(*UpcomingPayout)(nil),                             // 83: swap.quickswap.v1.UpcomingPayout
+	(*VaultUpcomingPayouts)(nil),                       // 84: swap.quickswap.v1.VaultUpcomingPayouts
+	(*ListUpcomingPayoutsRequest)(nil),                 // 85: swap.quickswap.v1.ListUpcomingPayoutsRequest
+	(*ListUpcomingPayoutsResponse)(nil),                // 86: swap.quickswap.v1.ListUpcomingPayoutsResponse
+	(*PayoutRuleDestination)(nil),                      // 87: swap.quickswap.v1.PayoutRuleDestination
+	(*AssetWithoutDestination)(nil),                    // 88: swap.quickswap.v1.AssetWithoutDestination
+	(*PayoutRuleSweep)(nil),                            // 89: swap.quickswap.v1.PayoutRuleSweep
+	(*PayoutRuleConversionSource)(nil),                 // 90: swap.quickswap.v1.PayoutRuleConversionSource
+	(*PayoutRuleConversion)(nil),                       // 91: swap.quickswap.v1.PayoutRuleConversion
+	(*PayoutRuleFixedDestination)(nil),                 // 92: swap.quickswap.v1.PayoutRuleFixedDestination
+	(*PayoutRuleFixed)(nil),                            // 93: swap.quickswap.v1.PayoutRuleFixed
+	(*VaultPayoutRule)(nil),                            // 94: swap.quickswap.v1.VaultPayoutRule
+	(*VaultPayoutRules)(nil),                           // 95: swap.quickswap.v1.VaultPayoutRules
+	(*ListVaultPayoutRulesRequest)(nil),                // 96: swap.quickswap.v1.ListVaultPayoutRulesRequest
+	(*ListVaultPayoutRulesResponse)(nil),               // 97: swap.quickswap.v1.ListVaultPayoutRulesResponse
+	(*VaultLedgerFeeCredit)(nil),                       // 98: swap.quickswap.v1.VaultLedgerFeeCredit
+	(*VaultLedgerPayoutDebit)(nil),                     // 99: swap.quickswap.v1.VaultLedgerPayoutDebit
+	(*VaultLedgerPayoutRefund)(nil),                    // 100: swap.quickswap.v1.VaultLedgerPayoutRefund
+	(*VaultLedgerEntry)(nil),                           // 101: swap.quickswap.v1.VaultLedgerEntry
+	(*ListVaultLedgerRequest)(nil),                     // 102: swap.quickswap.v1.ListVaultLedgerRequest
+	(*ListVaultLedgerResponse)(nil),                    // 103: swap.quickswap.v1.ListVaultLedgerResponse
+	(*VaultAllowlistEntry)(nil),                        // 104: swap.quickswap.v1.VaultAllowlistEntry
+	(*VaultAllowlistChange)(nil),                       // 105: swap.quickswap.v1.VaultAllowlistChange
+	(*ListVaultAllowlistRequest)(nil),                  // 106: swap.quickswap.v1.ListVaultAllowlistRequest
+	(*ListVaultAllowlistResponse)(nil),                 // 107: swap.quickswap.v1.ListVaultAllowlistResponse
+	(*ListVaultAllowlistChangesRequest)(nil),           // 108: swap.quickswap.v1.ListVaultAllowlistChangesRequest
+	(*ListVaultAllowlistChangesResponse)(nil),          // 109: swap.quickswap.v1.ListVaultAllowlistChangesResponse
+	(*RequestVaultAllowlistChangeRequest)(nil),         // 110: swap.quickswap.v1.RequestVaultAllowlistChangeRequest
+	(*RequestVaultAllowlistChangeResponse)(nil),        // 111: swap.quickswap.v1.RequestVaultAllowlistChangeResponse
+	(*ListBrokerActivityRequest)(nil),                  // 112: swap.quickswap.v1.ListBrokerActivityRequest
+	(*ListBrokerActivityResponse)(nil),                 // 113: swap.quickswap.v1.ListBrokerActivityResponse
+	(*timestamppb.Timestamp)(nil),                      // 114: google.protobuf.Timestamp
+	(QuickSwapStatus)(0),                               // 115: swap.quickswap.v1.QuickSwapStatus
+	(QuickSwapReason)(0),                               // 116: swap.quickswap.v1.QuickSwapReason
+	(*QuickSwapTerms)(nil),                             // 117: swap.quickswap.v1.QuickSwapTerms
+	(*RequestedFees)(nil),                              // 118: swap.quickswap.v1.RequestedFees
+	(*ChargedFee)(nil),                                 // 119: swap.quickswap.v1.ChargedFee
+	(*TokenAmount)(nil),                                // 120: swap.quickswap.v1.TokenAmount
+	(*QuickSwap)(nil),                                  // 121: swap.quickswap.v1.QuickSwap
+	(*v1.U128)(nil),                                    // 122: polyester.type.v1.U128
+	(*v11.Execution)(nil),                              // 123: swap.v1.Execution
+	(v11.SwapStatus)(0),                                // 124: swap.v1.SwapStatus
+	(v11.SwapReason)(0),                                // 125: swap.v1.SwapReason
+	(v12.AutoWithdrawCheckOutcome)(0),                  // 126: chain.withdraw.v1.AutoWithdrawCheckOutcome
+	(*v12.AutoWithdrawCheck)(nil),                      // 127: chain.withdraw.v1.AutoWithdrawCheck
+	(v12.AutoWithdrawPreviewStatus)(0),                 // 128: chain.withdraw.v1.AutoWithdrawPreviewStatus
+	(*v12.AutoWithdrawPause)(nil),                      // 129: chain.withdraw.v1.AutoWithdrawPause
+	(*v12.AutoWithdrawSchedule)(nil),                   // 130: chain.withdraw.v1.AutoWithdrawSchedule
+	(FeeKind)(0),                                       // 131: swap.quickswap.v1.FeeKind
+	(v13.ActivityEntityKind)(0),                        // 132: auth.v1.ActivityEntityKind
+	(v13.ActivityEventAction)(0),                       // 133: auth.v1.ActivityEventAction
+	(*v13.ActivityEvent)(nil),                          // 134: auth.v1.ActivityEvent
 }
 var file_swap_quickswap_v1_quickswap_broker_proto_depIdxs = []int32{
 	0,   // 0: swap.quickswap.v1.Broker.role:type_name -> swap.quickswap.v1.BrokerRole
 	1,   // 1: swap.quickswap.v1.AffiliateVault.status:type_name -> swap.quickswap.v1.VaultStatus
-	113, // 2: swap.quickswap.v1.AffiliateVault.created_at:type_name -> google.protobuf.Timestamp
-	113, // 3: swap.quickswap.v1.AffiliateVault.updated_at:type_name -> google.protobuf.Timestamp
-	113, // 4: swap.quickswap.v1.BrokerKey.created_at:type_name -> google.protobuf.Timestamp
-	113, // 5: swap.quickswap.v1.BrokerKey.expires_at:type_name -> google.protobuf.Timestamp
-	113, // 6: swap.quickswap.v1.BrokerKey.revoked_at:type_name -> google.protobuf.Timestamp
+	114, // 2: swap.quickswap.v1.AffiliateVault.created_at:type_name -> google.protobuf.Timestamp
+	114, // 3: swap.quickswap.v1.AffiliateVault.updated_at:type_name -> google.protobuf.Timestamp
+	114, // 4: swap.quickswap.v1.BrokerKey.created_at:type_name -> google.protobuf.Timestamp
+	114, // 5: swap.quickswap.v1.BrokerKey.expires_at:type_name -> google.protobuf.Timestamp
+	114, // 6: swap.quickswap.v1.BrokerKey.revoked_at:type_name -> google.protobuf.Timestamp
 	0,   // 7: swap.quickswap.v1.Member.role:type_name -> swap.quickswap.v1.BrokerRole
-	113, // 8: swap.quickswap.v1.Member.since:type_name -> google.protobuf.Timestamp
+	114, // 8: swap.quickswap.v1.Member.since:type_name -> google.protobuf.Timestamp
 	0,   // 9: swap.quickswap.v1.Invite.role:type_name -> swap.quickswap.v1.BrokerRole
-	113, // 10: swap.quickswap.v1.Invite.created_at:type_name -> google.protobuf.Timestamp
+	114, // 10: swap.quickswap.v1.Invite.created_at:type_name -> google.protobuf.Timestamp
 	0,   // 11: swap.quickswap.v1.Membership.role:type_name -> swap.quickswap.v1.BrokerRole
-	13,  // 12: swap.quickswap.v1.GetBrokerResponse.broker:type_name -> swap.quickswap.v1.Broker
-	14,  // 13: swap.quickswap.v1.GetBrokerResponse.usage:type_name -> swap.quickswap.v1.BrokerUsage
-	19,  // 14: swap.quickswap.v1.ListMyBrokersResponse.memberships:type_name -> swap.quickswap.v1.Membership
-	18,  // 15: swap.quickswap.v1.ListMyBrokersResponse.invites:type_name -> swap.quickswap.v1.Invite
-	19,  // 16: swap.quickswap.v1.RespondToInviteResponse.membership:type_name -> swap.quickswap.v1.Membership
-	17,  // 17: swap.quickswap.v1.ListMembersResponse.members:type_name -> swap.quickswap.v1.Member
-	18,  // 18: swap.quickswap.v1.ListMembersResponse.invites:type_name -> swap.quickswap.v1.Invite
+	14,  // 12: swap.quickswap.v1.GetBrokerResponse.broker:type_name -> swap.quickswap.v1.Broker
+	15,  // 13: swap.quickswap.v1.GetBrokerResponse.usage:type_name -> swap.quickswap.v1.BrokerUsage
+	20,  // 14: swap.quickswap.v1.ListMyBrokersResponse.memberships:type_name -> swap.quickswap.v1.Membership
+	19,  // 15: swap.quickswap.v1.ListMyBrokersResponse.invites:type_name -> swap.quickswap.v1.Invite
+	20,  // 16: swap.quickswap.v1.RespondToInviteResponse.membership:type_name -> swap.quickswap.v1.Membership
+	18,  // 17: swap.quickswap.v1.ListMembersResponse.members:type_name -> swap.quickswap.v1.Member
+	19,  // 18: swap.quickswap.v1.ListMembersResponse.invites:type_name -> swap.quickswap.v1.Invite
 	0,   // 19: swap.quickswap.v1.InviteMemberRequest.role:type_name -> swap.quickswap.v1.BrokerRole
-	18,  // 20: swap.quickswap.v1.InviteMemberResponse.invite:type_name -> swap.quickswap.v1.Invite
+	19,  // 20: swap.quickswap.v1.InviteMemberResponse.invite:type_name -> swap.quickswap.v1.Invite
 	0,   // 21: swap.quickswap.v1.SetMemberRoleRequest.role:type_name -> swap.quickswap.v1.BrokerRole
-	16,  // 22: swap.quickswap.v1.ListKeysResponse.keys:type_name -> swap.quickswap.v1.BrokerKey
-	16,  // 23: swap.quickswap.v1.CreateKeyResponse.key:type_name -> swap.quickswap.v1.BrokerKey
-	16,  // 24: swap.quickswap.v1.RotateKeyResponse.key:type_name -> swap.quickswap.v1.BrokerKey
-	16,  // 25: swap.quickswap.v1.RotateKeyResponse.previous_key:type_name -> swap.quickswap.v1.BrokerKey
-	16,  // 26: swap.quickswap.v1.RevokeKeyResponse.key:type_name -> swap.quickswap.v1.BrokerKey
-	15,  // 27: swap.quickswap.v1.CreateAffiliateVaultResponse.vault:type_name -> swap.quickswap.v1.AffiliateVault
-	15,  // 28: swap.quickswap.v1.ListVaultsResponse.vaults:type_name -> swap.quickswap.v1.AffiliateVault
-	15,  // 29: swap.quickswap.v1.GetVaultResponse.vault:type_name -> swap.quickswap.v1.AffiliateVault
+	17,  // 22: swap.quickswap.v1.ListKeysResponse.keys:type_name -> swap.quickswap.v1.BrokerKey
+	17,  // 23: swap.quickswap.v1.CreateKeyResponse.key:type_name -> swap.quickswap.v1.BrokerKey
+	17,  // 24: swap.quickswap.v1.RotateKeyResponse.key:type_name -> swap.quickswap.v1.BrokerKey
+	17,  // 25: swap.quickswap.v1.RotateKeyResponse.previous_key:type_name -> swap.quickswap.v1.BrokerKey
+	17,  // 26: swap.quickswap.v1.RevokeKeyResponse.key:type_name -> swap.quickswap.v1.BrokerKey
+	16,  // 27: swap.quickswap.v1.CreateAffiliateVaultResponse.vault:type_name -> swap.quickswap.v1.AffiliateVault
+	16,  // 28: swap.quickswap.v1.ListVaultsResponse.vaults:type_name -> swap.quickswap.v1.AffiliateVault
+	16,  // 29: swap.quickswap.v1.GetVaultResponse.vault:type_name -> swap.quickswap.v1.AffiliateVault
 	1,   // 30: swap.quickswap.v1.SetVaultStatusRequest.status:type_name -> swap.quickswap.v1.VaultStatus
-	15,  // 31: swap.quickswap.v1.SetVaultStatusResponse.vault:type_name -> swap.quickswap.v1.AffiliateVault
-	114, // 32: swap.quickswap.v1.QuickSwapSummary.status:type_name -> swap.quickswap.v1.QuickSwapStatus
-	115, // 33: swap.quickswap.v1.QuickSwapSummary.reason:type_name -> swap.quickswap.v1.QuickSwapReason
-	116, // 34: swap.quickswap.v1.QuickSwapSummary.terms:type_name -> swap.quickswap.v1.QuickSwapTerms
-	117, // 35: swap.quickswap.v1.QuickSwapSummary.fees:type_name -> swap.quickswap.v1.RequestedFees
-	118, // 36: swap.quickswap.v1.QuickSwapSummary.charged_fees:type_name -> swap.quickswap.v1.ChargedFee
-	113, // 37: swap.quickswap.v1.QuickSwapSummary.created_at:type_name -> google.protobuf.Timestamp
-	113, // 38: swap.quickswap.v1.QuickSwapSummary.updated_at:type_name -> google.protobuf.Timestamp
-	119, // 39: swap.quickswap.v1.QuickSwapSummary.deposited_value_usd:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 40: swap.quickswap.v1.QuickSwapSummary.delivered_value_usd:type_name -> swap.quickswap.v1.TokenAmount
-	113, // 41: swap.quickswap.v1.QuickSwapSummary.terminal_at:type_name -> google.protobuf.Timestamp
-	119, // 42: swap.quickswap.v1.QuickSwapSummary.deposited_amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 43: swap.quickswap.v1.QuickSwapSummary.deposit_network_fee:type_name -> swap.quickswap.v1.TokenAmount
-	120, // 44: swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapResponse.quick_swap:type_name -> swap.quickswap.v1.QuickSwap
-	114, // 45: swap.quickswap.v1.ListQuickSwapsRequest.statuses:type_name -> swap.quickswap.v1.QuickSwapStatus
-	113, // 46: swap.quickswap.v1.ListQuickSwapsRequest.start_time:type_name -> google.protobuf.Timestamp
-	113, // 47: swap.quickswap.v1.ListQuickSwapsRequest.end_time:type_name -> google.protobuf.Timestamp
-	52,  // 48: swap.quickswap.v1.ListQuickSwapsResponse.quick_swaps:type_name -> swap.quickswap.v1.QuickSwapSummary
-	2,   // 49: swap.quickswap.v1.GetFeeTotalsRequest.group_by:type_name -> swap.quickswap.v1.FeeTotalsGrouping
-	113, // 50: swap.quickswap.v1.GetFeeTotalsRequest.start_time:type_name -> google.protobuf.Timestamp
-	113, // 51: swap.quickswap.v1.GetFeeTotalsRequest.end_time:type_name -> google.protobuf.Timestamp
-	113, // 52: swap.quickswap.v1.FeeTotal.period_start:type_name -> google.protobuf.Timestamp
-	119, // 53: swap.quickswap.v1.FeeTotal.amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 54: swap.quickswap.v1.FeeTotal.value_usd:type_name -> swap.quickswap.v1.TokenAmount
-	58,  // 55: swap.quickswap.v1.GetFeeTotalsResponse.totals:type_name -> swap.quickswap.v1.FeeTotal
-	3,   // 56: swap.quickswap.v1.GetBrokerStatsRequest.group_by:type_name -> swap.quickswap.v1.StatsPeriod
-	113, // 57: swap.quickswap.v1.GetBrokerStatsRequest.start_time:type_name -> google.protobuf.Timestamp
-	113, // 58: swap.quickswap.v1.GetBrokerStatsRequest.end_time:type_name -> google.protobuf.Timestamp
-	4,   // 59: swap.quickswap.v1.GetBrokerStatsRequest.breakdown:type_name -> swap.quickswap.v1.StatsBreakdown
-	60,  // 60: swap.quickswap.v1.GetBrokerStatsRequest.route:type_name -> swap.quickswap.v1.StatsRoute
-	119, // 61: swap.quickswap.v1.AssetVolume.amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 62: swap.quickswap.v1.AssetVolume.value_usd:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 63: swap.quickswap.v1.FeeSplit.service_fee:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 64: swap.quickswap.v1.FeeSplit.broker_fee:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 65: swap.quickswap.v1.FeeSplit.affiliate_fee:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 66: swap.quickswap.v1.FeeSplit.referral_fee:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 67: swap.quickswap.v1.FeeSplit.service_fee_usd:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 68: swap.quickswap.v1.FeeSplit.broker_fee_usd:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 69: swap.quickswap.v1.FeeSplit.affiliate_fee_usd:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 70: swap.quickswap.v1.FeeSplit.referral_fee_usd:type_name -> swap.quickswap.v1.TokenAmount
-	60,  // 71: swap.quickswap.v1.BrokerStatsSeries.route:type_name -> swap.quickswap.v1.StatsRoute
-	121, // 72: swap.quickswap.v1.BrokerStatsSeries.deposited:type_name -> polyester.type.v1.U128
-	121, // 73: swap.quickswap.v1.BrokerStatsSeries.delivered:type_name -> polyester.type.v1.U128
-	121, // 74: swap.quickswap.v1.BrokerStatsSeries.fees:type_name -> polyester.type.v1.U128
-	121, // 75: swap.quickswap.v1.BrokerStatsSeries.cell_deposited:type_name -> polyester.type.v1.U128
-	121, // 76: swap.quickswap.v1.BrokerStatsSeries.cell_delivered:type_name -> polyester.type.v1.U128
-	121, // 77: swap.quickswap.v1.BrokerStatsSeries.cell_service_fee:type_name -> polyester.type.v1.U128
-	121, // 78: swap.quickswap.v1.BrokerStatsSeries.cell_broker_fee:type_name -> polyester.type.v1.U128
-	121, // 79: swap.quickswap.v1.BrokerStatsSeries.cell_affiliate_fee:type_name -> polyester.type.v1.U128
-	121, // 80: swap.quickswap.v1.BrokerStatsSeries.cell_referral_fee:type_name -> polyester.type.v1.U128
-	65,  // 81: swap.quickswap.v1.BrokerStatsSeries.deposited_usd_coverage:type_name -> swap.quickswap.v1.StatsValuationCoverage
-	65,  // 82: swap.quickswap.v1.BrokerStatsSeries.delivered_usd_coverage:type_name -> swap.quickswap.v1.StatsValuationCoverage
-	65,  // 83: swap.quickswap.v1.BrokerStatsSeries.fees_usd_coverage:type_name -> swap.quickswap.v1.StatsValuationCoverage
-	3,   // 84: swap.quickswap.v1.GetBrokerStatsResponse.period:type_name -> swap.quickswap.v1.StatsPeriod
-	64,  // 85: swap.quickswap.v1.GetBrokerStatsResponse.series:type_name -> swap.quickswap.v1.BrokerStatsSeries
-	119, // 86: swap.quickswap.v1.VaultAssetBalance.amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 87: swap.quickswap.v1.VaultAssetBalance.pending_outgoing:type_name -> swap.quickswap.v1.TokenAmount
-	68,  // 88: swap.quickswap.v1.VaultBalance.assets:type_name -> swap.quickswap.v1.VaultAssetBalance
-	113, // 89: swap.quickswap.v1.VaultBalance.as_of:type_name -> google.protobuf.Timestamp
-	69,  // 90: swap.quickswap.v1.ListVaultBalancesResponse.vaults:type_name -> swap.quickswap.v1.VaultBalance
-	7,   // 91: swap.quickswap.v1.PayoutStep.state:type_name -> swap.quickswap.v1.PayoutStepState
-	119, // 92: swap.quickswap.v1.PayoutStep.available:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 93: swap.quickswap.v1.PayoutStep.amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 94: swap.quickswap.v1.PayoutStep.minimum:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 95: swap.quickswap.v1.PayoutStep.value_usd:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 96: swap.quickswap.v1.PayoutStep.charged_network_fee:type_name -> swap.quickswap.v1.TokenAmount
-	9,   // 97: swap.quickswap.v1.PayoutStep.close:type_name -> swap.quickswap.v1.PayoutClose
-	119, // 98: swap.quickswap.v1.PayoutStep.refunded_amount:type_name -> swap.quickswap.v1.TokenAmount
-	5,   // 99: swap.quickswap.v1.Payout.status:type_name -> swap.quickswap.v1.PayoutStatus
-	6,   // 100: swap.quickswap.v1.Payout.stage:type_name -> swap.quickswap.v1.PayoutStage
-	113, // 101: swap.quickswap.v1.Payout.scheduled_for:type_name -> google.protobuf.Timestamp
-	113, // 102: swap.quickswap.v1.Payout.started_at:type_name -> google.protobuf.Timestamp
-	113, // 103: swap.quickswap.v1.Payout.finished_at:type_name -> google.protobuf.Timestamp
-	119, // 104: swap.quickswap.v1.Payout.min_usd_value:type_name -> swap.quickswap.v1.TokenAmount
-	71,  // 105: swap.quickswap.v1.Payout.steps:type_name -> swap.quickswap.v1.PayoutStep
-	73,  // 106: swap.quickswap.v1.Payout.conversions:type_name -> swap.quickswap.v1.PayoutConversion
-	119, // 107: swap.quickswap.v1.PayoutConversion.amount:type_name -> swap.quickswap.v1.TokenAmount
-	122, // 108: swap.quickswap.v1.PayoutConversion.execution:type_name -> swap.v1.Execution
-	123, // 109: swap.quickswap.v1.PayoutConversion.status:type_name -> swap.v1.SwapStatus
-	124, // 110: swap.quickswap.v1.PayoutConversion.reason:type_name -> swap.v1.SwapReason
-	119, // 111: swap.quickswap.v1.PayoutConversion.executed_amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 112: swap.quickswap.v1.PayoutConversion.unspent_amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 113: swap.quickswap.v1.PayoutConversion.received_amount:type_name -> swap.quickswap.v1.TokenAmount
-	125, // 114: swap.quickswap.v1.ListPayoutChecksRequest.outcomes:type_name -> chain.withdraw.v1.AutoWithdrawCheckOutcome
-	113, // 115: swap.quickswap.v1.ListPayoutChecksRequest.start_time:type_name -> google.protobuf.Timestamp
-	113, // 116: swap.quickswap.v1.ListPayoutChecksRequest.end_time:type_name -> google.protobuf.Timestamp
-	126, // 117: swap.quickswap.v1.ListPayoutChecksResponse.checks:type_name -> chain.withdraw.v1.AutoWithdrawCheck
-	113, // 118: swap.quickswap.v1.ListPayoutChecksResponse.coverage_start:type_name -> google.protobuf.Timestamp
-	113, // 119: swap.quickswap.v1.ListPayoutChecksResponse.window_start:type_name -> google.protobuf.Timestamp
-	113, // 120: swap.quickswap.v1.ListPayoutChecksResponse.window_end:type_name -> google.protobuf.Timestamp
-	5,   // 121: swap.quickswap.v1.ListPayoutsRequest.statuses:type_name -> swap.quickswap.v1.PayoutStatus
-	113, // 122: swap.quickswap.v1.ListPayoutsRequest.start_time:type_name -> google.protobuf.Timestamp
-	113, // 123: swap.quickswap.v1.ListPayoutsRequest.end_time:type_name -> google.protobuf.Timestamp
-	72,  // 124: swap.quickswap.v1.ListPayoutsResponse.payouts:type_name -> swap.quickswap.v1.Payout
-	72,  // 125: swap.quickswap.v1.GetPayoutResponse.payout:type_name -> swap.quickswap.v1.Payout
-	119, // 126: swap.quickswap.v1.UpcomingPayoutAsset.available:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 127: swap.quickswap.v1.UpcomingPayoutAsset.payable:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 128: swap.quickswap.v1.UpcomingPayoutAsset.held_back:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 129: swap.quickswap.v1.UpcomingPayoutAsset.minimum:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 130: swap.quickswap.v1.UpcomingPayoutAsset.value_usd:type_name -> swap.quickswap.v1.TokenAmount
-	113, // 131: swap.quickswap.v1.UpcomingPayoutAsset.priced_at:type_name -> google.protobuf.Timestamp
-	119, // 132: swap.quickswap.v1.UpcomingPayoutAsset.estimated_network_fee:type_name -> swap.quickswap.v1.TokenAmount
-	113, // 133: swap.quickswap.v1.UpcomingPayoutAsset.estimated_network_fee_sampled_at:type_name -> google.protobuf.Timestamp
-	113, // 134: swap.quickswap.v1.UpcomingPayoutAsset.payable_from:type_name -> google.protobuf.Timestamp
-	81,  // 135: swap.quickswap.v1.UpcomingPayoutAsset.conversion:type_name -> swap.quickswap.v1.UpcomingPayoutConversion
-	119, // 136: swap.quickswap.v1.UpcomingPayoutConversion.expected_amount_out:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 137: swap.quickswap.v1.UpcomingPayoutConversion.min_amount_out:type_name -> swap.quickswap.v1.TokenAmount
-	122, // 138: swap.quickswap.v1.UpcomingPayoutConversion.execution:type_name -> swap.v1.Execution
-	119, // 139: swap.quickswap.v1.UpcomingPayoutConversion.sell_amount:type_name -> swap.quickswap.v1.TokenAmount
-	127, // 140: swap.quickswap.v1.UpcomingPayout.status:type_name -> chain.withdraw.v1.AutoWithdrawPreviewStatus
-	113, // 141: swap.quickswap.v1.UpcomingPayout.next_run_at:type_name -> google.protobuf.Timestamp
-	128, // 142: swap.quickswap.v1.UpcomingPayout.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
-	119, // 143: swap.quickswap.v1.UpcomingPayout.min_usd_value:type_name -> swap.quickswap.v1.TokenAmount
-	80,  // 144: swap.quickswap.v1.UpcomingPayout.assets:type_name -> swap.quickswap.v1.UpcomingPayoutAsset
-	113, // 145: swap.quickswap.v1.UpcomingPayout.computed_at:type_name -> google.protobuf.Timestamp
-	82,  // 146: swap.quickswap.v1.VaultUpcomingPayouts.upcoming_payouts:type_name -> swap.quickswap.v1.UpcomingPayout
-	83,  // 147: swap.quickswap.v1.ListUpcomingPayoutsResponse.vaults:type_name -> swap.quickswap.v1.VaultUpcomingPayouts
-	119, // 148: swap.quickswap.v1.PayoutRuleDestination.min_amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 149: swap.quickswap.v1.PayoutRuleDestination.max_amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 150: swap.quickswap.v1.PayoutRuleDestination.min_floor:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 151: swap.quickswap.v1.PayoutRuleDestination.estimated_network_fee:type_name -> swap.quickswap.v1.TokenAmount
-	113, // 152: swap.quickswap.v1.PayoutRuleDestination.estimated_network_fee_sampled_at:type_name -> google.protobuf.Timestamp
-	119, // 153: swap.quickswap.v1.PayoutRuleDestination.keep_at_least:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 154: swap.quickswap.v1.AssetWithoutDestination.balance:type_name -> swap.quickswap.v1.TokenAmount
-	86,  // 155: swap.quickswap.v1.PayoutRuleSweep.destinations:type_name -> swap.quickswap.v1.PayoutRuleDestination
-	119, // 156: swap.quickswap.v1.PayoutRuleSweep.min_usd_value:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 157: swap.quickswap.v1.PayoutRuleConversionSource.keep_at_least:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 158: swap.quickswap.v1.PayoutRuleConversionSource.max_per_run:type_name -> swap.quickswap.v1.TokenAmount
-	89,  // 159: swap.quickswap.v1.PayoutRuleConversion.sources:type_name -> swap.quickswap.v1.PayoutRuleConversionSource
-	119, // 160: swap.quickswap.v1.PayoutRuleFixedDestination.amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 161: swap.quickswap.v1.PayoutRuleFixedDestination.estimated_network_fee:type_name -> swap.quickswap.v1.TokenAmount
-	113, // 162: swap.quickswap.v1.PayoutRuleFixedDestination.estimated_network_fee_sampled_at:type_name -> google.protobuf.Timestamp
-	91,  // 163: swap.quickswap.v1.PayoutRuleFixed.destinations:type_name -> swap.quickswap.v1.PayoutRuleFixedDestination
-	129, // 164: swap.quickswap.v1.VaultPayoutRule.schedule:type_name -> chain.withdraw.v1.AutoWithdrawSchedule
-	88,  // 165: swap.quickswap.v1.VaultPayoutRule.sweep:type_name -> swap.quickswap.v1.PayoutRuleSweep
-	92,  // 166: swap.quickswap.v1.VaultPayoutRule.fixed:type_name -> swap.quickswap.v1.PayoutRuleFixed
-	90,  // 167: swap.quickswap.v1.VaultPayoutRule.conversion:type_name -> swap.quickswap.v1.PayoutRuleConversion
-	128, // 168: swap.quickswap.v1.VaultPayoutRule.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
-	113, // 169: swap.quickswap.v1.VaultPayoutRule.updated_at:type_name -> google.protobuf.Timestamp
-	93,  // 170: swap.quickswap.v1.VaultPayoutRules.rules:type_name -> swap.quickswap.v1.VaultPayoutRule
-	87,  // 171: swap.quickswap.v1.VaultPayoutRules.assets_without_destination:type_name -> swap.quickswap.v1.AssetWithoutDestination
-	94,  // 172: swap.quickswap.v1.ListVaultPayoutRulesResponse.vaults:type_name -> swap.quickswap.v1.VaultPayoutRules
-	130, // 173: swap.quickswap.v1.VaultLedgerFeeCredit.fee_kind:type_name -> swap.quickswap.v1.FeeKind
-	119, // 174: swap.quickswap.v1.VaultLedgerFeeCredit.quoted_source_amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 175: swap.quickswap.v1.VaultLedgerFeeCredit.quoted_destination_amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 176: swap.quickswap.v1.VaultLedgerFeeCredit.source_amount:type_name -> swap.quickswap.v1.TokenAmount
-	119, // 177: swap.quickswap.v1.VaultLedgerFeeCredit.destination_amount:type_name -> swap.quickswap.v1.TokenAmount
-	5,   // 178: swap.quickswap.v1.VaultLedgerPayoutDebit.payout_status:type_name -> swap.quickswap.v1.PayoutStatus
-	7,   // 179: swap.quickswap.v1.VaultLedgerPayoutDebit.state:type_name -> swap.quickswap.v1.PayoutStepState
-	9,   // 180: swap.quickswap.v1.VaultLedgerPayoutDebit.close:type_name -> swap.quickswap.v1.PayoutClose
-	119, // 181: swap.quickswap.v1.VaultLedgerPayoutDebit.charged_network_fee:type_name -> swap.quickswap.v1.TokenAmount
-	8,   // 182: swap.quickswap.v1.VaultLedgerEntry.kind:type_name -> swap.quickswap.v1.VaultLedgerEntryKind
-	113, // 183: swap.quickswap.v1.VaultLedgerEntry.occurred_at:type_name -> google.protobuf.Timestamp
-	119, // 184: swap.quickswap.v1.VaultLedgerEntry.amount:type_name -> swap.quickswap.v1.TokenAmount
-	97,  // 185: swap.quickswap.v1.VaultLedgerEntry.fee_credit:type_name -> swap.quickswap.v1.VaultLedgerFeeCredit
-	98,  // 186: swap.quickswap.v1.VaultLedgerEntry.payout_debit:type_name -> swap.quickswap.v1.VaultLedgerPayoutDebit
-	99,  // 187: swap.quickswap.v1.VaultLedgerEntry.payout_refund:type_name -> swap.quickswap.v1.VaultLedgerPayoutRefund
-	113, // 188: swap.quickswap.v1.ListVaultLedgerRequest.start_time:type_name -> google.protobuf.Timestamp
-	113, // 189: swap.quickswap.v1.ListVaultLedgerRequest.end_time:type_name -> google.protobuf.Timestamp
-	100, // 190: swap.quickswap.v1.ListVaultLedgerResponse.entries:type_name -> swap.quickswap.v1.VaultLedgerEntry
-	113, // 191: swap.quickswap.v1.VaultAllowlistEntry.listed_at:type_name -> google.protobuf.Timestamp
-	113, // 192: swap.quickswap.v1.VaultAllowlistEntry.payable_from:type_name -> google.protobuf.Timestamp
-	10,  // 193: swap.quickswap.v1.VaultAllowlistChange.action:type_name -> swap.quickswap.v1.AllowlistAction
-	113, // 194: swap.quickswap.v1.VaultAllowlistChange.requested_at:type_name -> google.protobuf.Timestamp
-	113, // 195: swap.quickswap.v1.VaultAllowlistChange.expires_at:type_name -> google.protobuf.Timestamp
-	11,  // 196: swap.quickswap.v1.VaultAllowlistChange.status:type_name -> swap.quickswap.v1.AllowlistChangeStatus
-	12,  // 197: swap.quickswap.v1.VaultAllowlistChange.failure:type_name -> swap.quickswap.v1.AllowlistChangeFailure
-	113, // 198: swap.quickswap.v1.VaultAllowlistChange.closed_at:type_name -> google.protobuf.Timestamp
-	103, // 199: swap.quickswap.v1.ListVaultAllowlistResponse.entries:type_name -> swap.quickswap.v1.VaultAllowlistEntry
-	104, // 200: swap.quickswap.v1.ListVaultAllowlistChangesResponse.changes:type_name -> swap.quickswap.v1.VaultAllowlistChange
-	10,  // 201: swap.quickswap.v1.RequestVaultAllowlistChangeRequest.action:type_name -> swap.quickswap.v1.AllowlistAction
-	104, // 202: swap.quickswap.v1.RequestVaultAllowlistChangeResponse.change:type_name -> swap.quickswap.v1.VaultAllowlistChange
-	131, // 203: swap.quickswap.v1.ListBrokerActivityRequest.entity_kinds:type_name -> auth.v1.ActivityEntityKind
-	132, // 204: swap.quickswap.v1.ListBrokerActivityRequest.event_actions:type_name -> auth.v1.ActivityEventAction
-	113, // 205: swap.quickswap.v1.ListBrokerActivityRequest.start_time:type_name -> google.protobuf.Timestamp
-	113, // 206: swap.quickswap.v1.ListBrokerActivityRequest.end_time:type_name -> google.protobuf.Timestamp
-	133, // 207: swap.quickswap.v1.ListBrokerActivityResponse.events:type_name -> auth.v1.ActivityEvent
-	111, // 208: swap.quickswap.v1.QuickSwapBrokerService.ListBrokerActivity:input_type -> swap.quickswap.v1.ListBrokerActivityRequest
-	20,  // 209: swap.quickswap.v1.QuickSwapBrokerService.GetBroker:input_type -> swap.quickswap.v1.GetBrokerRequest
-	67,  // 210: swap.quickswap.v1.QuickSwapBrokerService.ListVaultBalances:input_type -> swap.quickswap.v1.ListVaultBalancesRequest
-	22,  // 211: swap.quickswap.v1.QuickSwapBrokerService.ListMyBrokers:input_type -> swap.quickswap.v1.ListMyBrokersRequest
-	24,  // 212: swap.quickswap.v1.QuickSwapBrokerService.RespondToInvite:input_type -> swap.quickswap.v1.RespondToInviteRequest
-	26,  // 213: swap.quickswap.v1.QuickSwapBrokerService.ListMembers:input_type -> swap.quickswap.v1.ListMembersRequest
-	28,  // 214: swap.quickswap.v1.QuickSwapBrokerService.InviteMember:input_type -> swap.quickswap.v1.InviteMemberRequest
-	30,  // 215: swap.quickswap.v1.QuickSwapBrokerService.SetMemberRole:input_type -> swap.quickswap.v1.SetMemberRoleRequest
-	32,  // 216: swap.quickswap.v1.QuickSwapBrokerService.RemoveMember:input_type -> swap.quickswap.v1.RemoveMemberRequest
-	34,  // 217: swap.quickswap.v1.QuickSwapBrokerService.TransferOwnership:input_type -> swap.quickswap.v1.TransferOwnershipRequest
-	36,  // 218: swap.quickswap.v1.QuickSwapBrokerService.ListKeys:input_type -> swap.quickswap.v1.ListKeysRequest
-	38,  // 219: swap.quickswap.v1.QuickSwapBrokerService.CreateKey:input_type -> swap.quickswap.v1.CreateKeyRequest
-	40,  // 220: swap.quickswap.v1.QuickSwapBrokerService.RotateKey:input_type -> swap.quickswap.v1.RotateKeyRequest
-	42,  // 221: swap.quickswap.v1.QuickSwapBrokerService.RevokeKey:input_type -> swap.quickswap.v1.RevokeKeyRequest
-	44,  // 222: swap.quickswap.v1.QuickSwapBrokerService.CreateAffiliateVault:input_type -> swap.quickswap.v1.CreateAffiliateVaultRequest
-	46,  // 223: swap.quickswap.v1.QuickSwapBrokerService.ListVaults:input_type -> swap.quickswap.v1.ListVaultsRequest
-	48,  // 224: swap.quickswap.v1.QuickSwapBrokerService.GetVault:input_type -> swap.quickswap.v1.GetVaultRequest
-	50,  // 225: swap.quickswap.v1.QuickSwapBrokerService.SetVaultStatus:input_type -> swap.quickswap.v1.SetVaultStatusRequest
-	55,  // 226: swap.quickswap.v1.QuickSwapBrokerService.ListQuickSwaps:input_type -> swap.quickswap.v1.ListQuickSwapsRequest
-	53,  // 227: swap.quickswap.v1.QuickSwapBrokerService.GetQuickSwap:input_type -> swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapRequest
-	57,  // 228: swap.quickswap.v1.QuickSwapBrokerService.GetFeeTotals:input_type -> swap.quickswap.v1.GetFeeTotalsRequest
-	61,  // 229: swap.quickswap.v1.QuickSwapBrokerService.GetBrokerStats:input_type -> swap.quickswap.v1.GetBrokerStatsRequest
-	74,  // 230: swap.quickswap.v1.QuickSwapBrokerService.ListPayoutChecks:input_type -> swap.quickswap.v1.ListPayoutChecksRequest
-	76,  // 231: swap.quickswap.v1.QuickSwapBrokerService.ListPayouts:input_type -> swap.quickswap.v1.ListPayoutsRequest
-	78,  // 232: swap.quickswap.v1.QuickSwapBrokerService.GetPayout:input_type -> swap.quickswap.v1.GetPayoutRequest
-	84,  // 233: swap.quickswap.v1.QuickSwapBrokerService.ListUpcomingPayouts:input_type -> swap.quickswap.v1.ListUpcomingPayoutsRequest
-	95,  // 234: swap.quickswap.v1.QuickSwapBrokerService.ListVaultPayoutRules:input_type -> swap.quickswap.v1.ListVaultPayoutRulesRequest
-	101, // 235: swap.quickswap.v1.QuickSwapBrokerService.ListVaultLedger:input_type -> swap.quickswap.v1.ListVaultLedgerRequest
-	105, // 236: swap.quickswap.v1.QuickSwapBrokerService.ListVaultAllowlist:input_type -> swap.quickswap.v1.ListVaultAllowlistRequest
-	107, // 237: swap.quickswap.v1.QuickSwapBrokerService.ListVaultAllowlistChanges:input_type -> swap.quickswap.v1.ListVaultAllowlistChangesRequest
-	109, // 238: swap.quickswap.v1.QuickSwapBrokerService.RequestVaultAllowlistChange:input_type -> swap.quickswap.v1.RequestVaultAllowlistChangeRequest
-	112, // 239: swap.quickswap.v1.QuickSwapBrokerService.ListBrokerActivity:output_type -> swap.quickswap.v1.ListBrokerActivityResponse
-	21,  // 240: swap.quickswap.v1.QuickSwapBrokerService.GetBroker:output_type -> swap.quickswap.v1.GetBrokerResponse
-	70,  // 241: swap.quickswap.v1.QuickSwapBrokerService.ListVaultBalances:output_type -> swap.quickswap.v1.ListVaultBalancesResponse
-	23,  // 242: swap.quickswap.v1.QuickSwapBrokerService.ListMyBrokers:output_type -> swap.quickswap.v1.ListMyBrokersResponse
-	25,  // 243: swap.quickswap.v1.QuickSwapBrokerService.RespondToInvite:output_type -> swap.quickswap.v1.RespondToInviteResponse
-	27,  // 244: swap.quickswap.v1.QuickSwapBrokerService.ListMembers:output_type -> swap.quickswap.v1.ListMembersResponse
-	29,  // 245: swap.quickswap.v1.QuickSwapBrokerService.InviteMember:output_type -> swap.quickswap.v1.InviteMemberResponse
-	31,  // 246: swap.quickswap.v1.QuickSwapBrokerService.SetMemberRole:output_type -> swap.quickswap.v1.SetMemberRoleResponse
-	33,  // 247: swap.quickswap.v1.QuickSwapBrokerService.RemoveMember:output_type -> swap.quickswap.v1.RemoveMemberResponse
-	35,  // 248: swap.quickswap.v1.QuickSwapBrokerService.TransferOwnership:output_type -> swap.quickswap.v1.TransferOwnershipResponse
-	37,  // 249: swap.quickswap.v1.QuickSwapBrokerService.ListKeys:output_type -> swap.quickswap.v1.ListKeysResponse
-	39,  // 250: swap.quickswap.v1.QuickSwapBrokerService.CreateKey:output_type -> swap.quickswap.v1.CreateKeyResponse
-	41,  // 251: swap.quickswap.v1.QuickSwapBrokerService.RotateKey:output_type -> swap.quickswap.v1.RotateKeyResponse
-	43,  // 252: swap.quickswap.v1.QuickSwapBrokerService.RevokeKey:output_type -> swap.quickswap.v1.RevokeKeyResponse
-	45,  // 253: swap.quickswap.v1.QuickSwapBrokerService.CreateAffiliateVault:output_type -> swap.quickswap.v1.CreateAffiliateVaultResponse
-	47,  // 254: swap.quickswap.v1.QuickSwapBrokerService.ListVaults:output_type -> swap.quickswap.v1.ListVaultsResponse
-	49,  // 255: swap.quickswap.v1.QuickSwapBrokerService.GetVault:output_type -> swap.quickswap.v1.GetVaultResponse
-	51,  // 256: swap.quickswap.v1.QuickSwapBrokerService.SetVaultStatus:output_type -> swap.quickswap.v1.SetVaultStatusResponse
-	56,  // 257: swap.quickswap.v1.QuickSwapBrokerService.ListQuickSwaps:output_type -> swap.quickswap.v1.ListQuickSwapsResponse
-	54,  // 258: swap.quickswap.v1.QuickSwapBrokerService.GetQuickSwap:output_type -> swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapResponse
-	59,  // 259: swap.quickswap.v1.QuickSwapBrokerService.GetFeeTotals:output_type -> swap.quickswap.v1.GetFeeTotalsResponse
-	66,  // 260: swap.quickswap.v1.QuickSwapBrokerService.GetBrokerStats:output_type -> swap.quickswap.v1.GetBrokerStatsResponse
-	75,  // 261: swap.quickswap.v1.QuickSwapBrokerService.ListPayoutChecks:output_type -> swap.quickswap.v1.ListPayoutChecksResponse
-	77,  // 262: swap.quickswap.v1.QuickSwapBrokerService.ListPayouts:output_type -> swap.quickswap.v1.ListPayoutsResponse
-	79,  // 263: swap.quickswap.v1.QuickSwapBrokerService.GetPayout:output_type -> swap.quickswap.v1.GetPayoutResponse
-	85,  // 264: swap.quickswap.v1.QuickSwapBrokerService.ListUpcomingPayouts:output_type -> swap.quickswap.v1.ListUpcomingPayoutsResponse
-	96,  // 265: swap.quickswap.v1.QuickSwapBrokerService.ListVaultPayoutRules:output_type -> swap.quickswap.v1.ListVaultPayoutRulesResponse
-	102, // 266: swap.quickswap.v1.QuickSwapBrokerService.ListVaultLedger:output_type -> swap.quickswap.v1.ListVaultLedgerResponse
-	106, // 267: swap.quickswap.v1.QuickSwapBrokerService.ListVaultAllowlist:output_type -> swap.quickswap.v1.ListVaultAllowlistResponse
-	108, // 268: swap.quickswap.v1.QuickSwapBrokerService.ListVaultAllowlistChanges:output_type -> swap.quickswap.v1.ListVaultAllowlistChangesResponse
-	110, // 269: swap.quickswap.v1.QuickSwapBrokerService.RequestVaultAllowlistChange:output_type -> swap.quickswap.v1.RequestVaultAllowlistChangeResponse
-	239, // [239:270] is the sub-list for method output_type
-	208, // [208:239] is the sub-list for method input_type
-	208, // [208:208] is the sub-list for extension type_name
-	208, // [208:208] is the sub-list for extension extendee
-	0,   // [0:208] is the sub-list for field type_name
+	16,  // 31: swap.quickswap.v1.SetVaultStatusResponse.vault:type_name -> swap.quickswap.v1.AffiliateVault
+	115, // 32: swap.quickswap.v1.QuickSwapSummary.status:type_name -> swap.quickswap.v1.QuickSwapStatus
+	116, // 33: swap.quickswap.v1.QuickSwapSummary.reason:type_name -> swap.quickswap.v1.QuickSwapReason
+	117, // 34: swap.quickswap.v1.QuickSwapSummary.terms:type_name -> swap.quickswap.v1.QuickSwapTerms
+	118, // 35: swap.quickswap.v1.QuickSwapSummary.fees:type_name -> swap.quickswap.v1.RequestedFees
+	119, // 36: swap.quickswap.v1.QuickSwapSummary.charged_fees:type_name -> swap.quickswap.v1.ChargedFee
+	114, // 37: swap.quickswap.v1.QuickSwapSummary.created_at:type_name -> google.protobuf.Timestamp
+	114, // 38: swap.quickswap.v1.QuickSwapSummary.updated_at:type_name -> google.protobuf.Timestamp
+	120, // 39: swap.quickswap.v1.QuickSwapSummary.deposited_value_usd:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 40: swap.quickswap.v1.QuickSwapSummary.delivered_value_usd:type_name -> swap.quickswap.v1.TokenAmount
+	114, // 41: swap.quickswap.v1.QuickSwapSummary.terminal_at:type_name -> google.protobuf.Timestamp
+	120, // 42: swap.quickswap.v1.QuickSwapSummary.deposited_amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 43: swap.quickswap.v1.QuickSwapSummary.deposit_network_fee:type_name -> swap.quickswap.v1.TokenAmount
+	121, // 44: swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapResponse.quick_swap:type_name -> swap.quickswap.v1.QuickSwap
+	115, // 45: swap.quickswap.v1.ListQuickSwapsRequest.statuses:type_name -> swap.quickswap.v1.QuickSwapStatus
+	114, // 46: swap.quickswap.v1.ListQuickSwapsRequest.start_time:type_name -> google.protobuf.Timestamp
+	114, // 47: swap.quickswap.v1.ListQuickSwapsRequest.end_time:type_name -> google.protobuf.Timestamp
+	114, // 48: swap.quickswap.v1.ListQuickSwapsRequest.updated_after:type_name -> google.protobuf.Timestamp
+	2,   // 49: swap.quickswap.v1.ListQuickSwapsRequest.order:type_name -> swap.quickswap.v1.QuickSwapOrder
+	53,  // 50: swap.quickswap.v1.ListQuickSwapsResponse.quick_swaps:type_name -> swap.quickswap.v1.QuickSwapSummary
+	3,   // 51: swap.quickswap.v1.GetFeeTotalsRequest.group_by:type_name -> swap.quickswap.v1.FeeTotalsGrouping
+	114, // 52: swap.quickswap.v1.GetFeeTotalsRequest.start_time:type_name -> google.protobuf.Timestamp
+	114, // 53: swap.quickswap.v1.GetFeeTotalsRequest.end_time:type_name -> google.protobuf.Timestamp
+	114, // 54: swap.quickswap.v1.FeeTotal.period_start:type_name -> google.protobuf.Timestamp
+	120, // 55: swap.quickswap.v1.FeeTotal.amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 56: swap.quickswap.v1.FeeTotal.value_usd:type_name -> swap.quickswap.v1.TokenAmount
+	59,  // 57: swap.quickswap.v1.GetFeeTotalsResponse.totals:type_name -> swap.quickswap.v1.FeeTotal
+	4,   // 58: swap.quickswap.v1.GetBrokerStatsRequest.group_by:type_name -> swap.quickswap.v1.StatsPeriod
+	114, // 59: swap.quickswap.v1.GetBrokerStatsRequest.start_time:type_name -> google.protobuf.Timestamp
+	114, // 60: swap.quickswap.v1.GetBrokerStatsRequest.end_time:type_name -> google.protobuf.Timestamp
+	5,   // 61: swap.quickswap.v1.GetBrokerStatsRequest.breakdown:type_name -> swap.quickswap.v1.StatsBreakdown
+	61,  // 62: swap.quickswap.v1.GetBrokerStatsRequest.route:type_name -> swap.quickswap.v1.StatsRoute
+	120, // 63: swap.quickswap.v1.AssetVolume.amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 64: swap.quickswap.v1.AssetVolume.value_usd:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 65: swap.quickswap.v1.FeeSplit.service_fee:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 66: swap.quickswap.v1.FeeSplit.broker_fee:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 67: swap.quickswap.v1.FeeSplit.affiliate_fee:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 68: swap.quickswap.v1.FeeSplit.referral_fee:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 69: swap.quickswap.v1.FeeSplit.service_fee_usd:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 70: swap.quickswap.v1.FeeSplit.broker_fee_usd:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 71: swap.quickswap.v1.FeeSplit.affiliate_fee_usd:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 72: swap.quickswap.v1.FeeSplit.referral_fee_usd:type_name -> swap.quickswap.v1.TokenAmount
+	61,  // 73: swap.quickswap.v1.BrokerStatsSeries.route:type_name -> swap.quickswap.v1.StatsRoute
+	122, // 74: swap.quickswap.v1.BrokerStatsSeries.deposited:type_name -> polyester.type.v1.U128
+	122, // 75: swap.quickswap.v1.BrokerStatsSeries.delivered:type_name -> polyester.type.v1.U128
+	122, // 76: swap.quickswap.v1.BrokerStatsSeries.fees:type_name -> polyester.type.v1.U128
+	122, // 77: swap.quickswap.v1.BrokerStatsSeries.cell_deposited:type_name -> polyester.type.v1.U128
+	122, // 78: swap.quickswap.v1.BrokerStatsSeries.cell_delivered:type_name -> polyester.type.v1.U128
+	122, // 79: swap.quickswap.v1.BrokerStatsSeries.cell_service_fee:type_name -> polyester.type.v1.U128
+	122, // 80: swap.quickswap.v1.BrokerStatsSeries.cell_broker_fee:type_name -> polyester.type.v1.U128
+	122, // 81: swap.quickswap.v1.BrokerStatsSeries.cell_affiliate_fee:type_name -> polyester.type.v1.U128
+	122, // 82: swap.quickswap.v1.BrokerStatsSeries.cell_referral_fee:type_name -> polyester.type.v1.U128
+	66,  // 83: swap.quickswap.v1.BrokerStatsSeries.deposited_usd_coverage:type_name -> swap.quickswap.v1.StatsValuationCoverage
+	66,  // 84: swap.quickswap.v1.BrokerStatsSeries.delivered_usd_coverage:type_name -> swap.quickswap.v1.StatsValuationCoverage
+	66,  // 85: swap.quickswap.v1.BrokerStatsSeries.fees_usd_coverage:type_name -> swap.quickswap.v1.StatsValuationCoverage
+	122, // 86: swap.quickswap.v1.BrokerStatsSeries.broker_fees:type_name -> polyester.type.v1.U128
+	122, // 87: swap.quickswap.v1.BrokerStatsSeries.affiliate_fees:type_name -> polyester.type.v1.U128
+	4,   // 88: swap.quickswap.v1.GetBrokerStatsResponse.period:type_name -> swap.quickswap.v1.StatsPeriod
+	65,  // 89: swap.quickswap.v1.GetBrokerStatsResponse.series:type_name -> swap.quickswap.v1.BrokerStatsSeries
+	120, // 90: swap.quickswap.v1.VaultAssetBalance.amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 91: swap.quickswap.v1.VaultAssetBalance.pending_outgoing:type_name -> swap.quickswap.v1.TokenAmount
+	69,  // 92: swap.quickswap.v1.VaultBalance.assets:type_name -> swap.quickswap.v1.VaultAssetBalance
+	114, // 93: swap.quickswap.v1.VaultBalance.as_of:type_name -> google.protobuf.Timestamp
+	70,  // 94: swap.quickswap.v1.ListVaultBalancesResponse.vaults:type_name -> swap.quickswap.v1.VaultBalance
+	8,   // 95: swap.quickswap.v1.PayoutStep.state:type_name -> swap.quickswap.v1.PayoutStepState
+	120, // 96: swap.quickswap.v1.PayoutStep.available:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 97: swap.quickswap.v1.PayoutStep.amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 98: swap.quickswap.v1.PayoutStep.minimum:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 99: swap.quickswap.v1.PayoutStep.value_usd:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 100: swap.quickswap.v1.PayoutStep.charged_network_fee:type_name -> swap.quickswap.v1.TokenAmount
+	10,  // 101: swap.quickswap.v1.PayoutStep.close:type_name -> swap.quickswap.v1.PayoutClose
+	120, // 102: swap.quickswap.v1.PayoutStep.refunded_amount:type_name -> swap.quickswap.v1.TokenAmount
+	6,   // 103: swap.quickswap.v1.Payout.status:type_name -> swap.quickswap.v1.PayoutStatus
+	7,   // 104: swap.quickswap.v1.Payout.stage:type_name -> swap.quickswap.v1.PayoutStage
+	114, // 105: swap.quickswap.v1.Payout.scheduled_for:type_name -> google.protobuf.Timestamp
+	114, // 106: swap.quickswap.v1.Payout.started_at:type_name -> google.protobuf.Timestamp
+	114, // 107: swap.quickswap.v1.Payout.finished_at:type_name -> google.protobuf.Timestamp
+	120, // 108: swap.quickswap.v1.Payout.min_usd_value:type_name -> swap.quickswap.v1.TokenAmount
+	72,  // 109: swap.quickswap.v1.Payout.steps:type_name -> swap.quickswap.v1.PayoutStep
+	74,  // 110: swap.quickswap.v1.Payout.conversions:type_name -> swap.quickswap.v1.PayoutConversion
+	120, // 111: swap.quickswap.v1.PayoutConversion.amount:type_name -> swap.quickswap.v1.TokenAmount
+	123, // 112: swap.quickswap.v1.PayoutConversion.execution:type_name -> swap.v1.Execution
+	124, // 113: swap.quickswap.v1.PayoutConversion.status:type_name -> swap.v1.SwapStatus
+	125, // 114: swap.quickswap.v1.PayoutConversion.reason:type_name -> swap.v1.SwapReason
+	120, // 115: swap.quickswap.v1.PayoutConversion.executed_amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 116: swap.quickswap.v1.PayoutConversion.unspent_amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 117: swap.quickswap.v1.PayoutConversion.received_amount:type_name -> swap.quickswap.v1.TokenAmount
+	126, // 118: swap.quickswap.v1.ListPayoutChecksRequest.outcomes:type_name -> chain.withdraw.v1.AutoWithdrawCheckOutcome
+	114, // 119: swap.quickswap.v1.ListPayoutChecksRequest.start_time:type_name -> google.protobuf.Timestamp
+	114, // 120: swap.quickswap.v1.ListPayoutChecksRequest.end_time:type_name -> google.protobuf.Timestamp
+	127, // 121: swap.quickswap.v1.ListPayoutChecksResponse.checks:type_name -> chain.withdraw.v1.AutoWithdrawCheck
+	114, // 122: swap.quickswap.v1.ListPayoutChecksResponse.coverage_start:type_name -> google.protobuf.Timestamp
+	114, // 123: swap.quickswap.v1.ListPayoutChecksResponse.window_start:type_name -> google.protobuf.Timestamp
+	114, // 124: swap.quickswap.v1.ListPayoutChecksResponse.window_end:type_name -> google.protobuf.Timestamp
+	6,   // 125: swap.quickswap.v1.ListPayoutsRequest.statuses:type_name -> swap.quickswap.v1.PayoutStatus
+	114, // 126: swap.quickswap.v1.ListPayoutsRequest.start_time:type_name -> google.protobuf.Timestamp
+	114, // 127: swap.quickswap.v1.ListPayoutsRequest.end_time:type_name -> google.protobuf.Timestamp
+	73,  // 128: swap.quickswap.v1.ListPayoutsResponse.payouts:type_name -> swap.quickswap.v1.Payout
+	73,  // 129: swap.quickswap.v1.GetPayoutResponse.payout:type_name -> swap.quickswap.v1.Payout
+	120, // 130: swap.quickswap.v1.UpcomingPayoutAsset.available:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 131: swap.quickswap.v1.UpcomingPayoutAsset.payable:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 132: swap.quickswap.v1.UpcomingPayoutAsset.held_back:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 133: swap.quickswap.v1.UpcomingPayoutAsset.minimum:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 134: swap.quickswap.v1.UpcomingPayoutAsset.value_usd:type_name -> swap.quickswap.v1.TokenAmount
+	114, // 135: swap.quickswap.v1.UpcomingPayoutAsset.priced_at:type_name -> google.protobuf.Timestamp
+	120, // 136: swap.quickswap.v1.UpcomingPayoutAsset.estimated_network_fee:type_name -> swap.quickswap.v1.TokenAmount
+	114, // 137: swap.quickswap.v1.UpcomingPayoutAsset.estimated_network_fee_sampled_at:type_name -> google.protobuf.Timestamp
+	114, // 138: swap.quickswap.v1.UpcomingPayoutAsset.payable_from:type_name -> google.protobuf.Timestamp
+	82,  // 139: swap.quickswap.v1.UpcomingPayoutAsset.conversion:type_name -> swap.quickswap.v1.UpcomingPayoutConversion
+	120, // 140: swap.quickswap.v1.UpcomingPayoutConversion.expected_amount_out:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 141: swap.quickswap.v1.UpcomingPayoutConversion.min_amount_out:type_name -> swap.quickswap.v1.TokenAmount
+	123, // 142: swap.quickswap.v1.UpcomingPayoutConversion.execution:type_name -> swap.v1.Execution
+	120, // 143: swap.quickswap.v1.UpcomingPayoutConversion.sell_amount:type_name -> swap.quickswap.v1.TokenAmount
+	128, // 144: swap.quickswap.v1.UpcomingPayout.status:type_name -> chain.withdraw.v1.AutoWithdrawPreviewStatus
+	114, // 145: swap.quickswap.v1.UpcomingPayout.next_run_at:type_name -> google.protobuf.Timestamp
+	129, // 146: swap.quickswap.v1.UpcomingPayout.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
+	120, // 147: swap.quickswap.v1.UpcomingPayout.min_usd_value:type_name -> swap.quickswap.v1.TokenAmount
+	81,  // 148: swap.quickswap.v1.UpcomingPayout.assets:type_name -> swap.quickswap.v1.UpcomingPayoutAsset
+	114, // 149: swap.quickswap.v1.UpcomingPayout.computed_at:type_name -> google.protobuf.Timestamp
+	83,  // 150: swap.quickswap.v1.VaultUpcomingPayouts.upcoming_payouts:type_name -> swap.quickswap.v1.UpcomingPayout
+	84,  // 151: swap.quickswap.v1.ListUpcomingPayoutsResponse.vaults:type_name -> swap.quickswap.v1.VaultUpcomingPayouts
+	120, // 152: swap.quickswap.v1.PayoutRuleDestination.min_amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 153: swap.quickswap.v1.PayoutRuleDestination.max_amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 154: swap.quickswap.v1.PayoutRuleDestination.min_floor:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 155: swap.quickswap.v1.PayoutRuleDestination.estimated_network_fee:type_name -> swap.quickswap.v1.TokenAmount
+	114, // 156: swap.quickswap.v1.PayoutRuleDestination.estimated_network_fee_sampled_at:type_name -> google.protobuf.Timestamp
+	120, // 157: swap.quickswap.v1.PayoutRuleDestination.keep_at_least:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 158: swap.quickswap.v1.AssetWithoutDestination.balance:type_name -> swap.quickswap.v1.TokenAmount
+	87,  // 159: swap.quickswap.v1.PayoutRuleSweep.destinations:type_name -> swap.quickswap.v1.PayoutRuleDestination
+	120, // 160: swap.quickswap.v1.PayoutRuleSweep.min_usd_value:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 161: swap.quickswap.v1.PayoutRuleConversionSource.keep_at_least:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 162: swap.quickswap.v1.PayoutRuleConversionSource.max_per_run:type_name -> swap.quickswap.v1.TokenAmount
+	90,  // 163: swap.quickswap.v1.PayoutRuleConversion.sources:type_name -> swap.quickswap.v1.PayoutRuleConversionSource
+	120, // 164: swap.quickswap.v1.PayoutRuleFixedDestination.amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 165: swap.quickswap.v1.PayoutRuleFixedDestination.estimated_network_fee:type_name -> swap.quickswap.v1.TokenAmount
+	114, // 166: swap.quickswap.v1.PayoutRuleFixedDestination.estimated_network_fee_sampled_at:type_name -> google.protobuf.Timestamp
+	92,  // 167: swap.quickswap.v1.PayoutRuleFixed.destinations:type_name -> swap.quickswap.v1.PayoutRuleFixedDestination
+	130, // 168: swap.quickswap.v1.VaultPayoutRule.schedule:type_name -> chain.withdraw.v1.AutoWithdrawSchedule
+	89,  // 169: swap.quickswap.v1.VaultPayoutRule.sweep:type_name -> swap.quickswap.v1.PayoutRuleSweep
+	93,  // 170: swap.quickswap.v1.VaultPayoutRule.fixed:type_name -> swap.quickswap.v1.PayoutRuleFixed
+	91,  // 171: swap.quickswap.v1.VaultPayoutRule.conversion:type_name -> swap.quickswap.v1.PayoutRuleConversion
+	129, // 172: swap.quickswap.v1.VaultPayoutRule.pause:type_name -> chain.withdraw.v1.AutoWithdrawPause
+	114, // 173: swap.quickswap.v1.VaultPayoutRule.updated_at:type_name -> google.protobuf.Timestamp
+	94,  // 174: swap.quickswap.v1.VaultPayoutRules.rules:type_name -> swap.quickswap.v1.VaultPayoutRule
+	88,  // 175: swap.quickswap.v1.VaultPayoutRules.assets_without_destination:type_name -> swap.quickswap.v1.AssetWithoutDestination
+	95,  // 176: swap.quickswap.v1.ListVaultPayoutRulesResponse.vaults:type_name -> swap.quickswap.v1.VaultPayoutRules
+	131, // 177: swap.quickswap.v1.VaultLedgerFeeCredit.fee_kind:type_name -> swap.quickswap.v1.FeeKind
+	120, // 178: swap.quickswap.v1.VaultLedgerFeeCredit.quoted_source_amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 179: swap.quickswap.v1.VaultLedgerFeeCredit.quoted_destination_amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 180: swap.quickswap.v1.VaultLedgerFeeCredit.source_amount:type_name -> swap.quickswap.v1.TokenAmount
+	120, // 181: swap.quickswap.v1.VaultLedgerFeeCredit.destination_amount:type_name -> swap.quickswap.v1.TokenAmount
+	6,   // 182: swap.quickswap.v1.VaultLedgerPayoutDebit.payout_status:type_name -> swap.quickswap.v1.PayoutStatus
+	8,   // 183: swap.quickswap.v1.VaultLedgerPayoutDebit.state:type_name -> swap.quickswap.v1.PayoutStepState
+	10,  // 184: swap.quickswap.v1.VaultLedgerPayoutDebit.close:type_name -> swap.quickswap.v1.PayoutClose
+	120, // 185: swap.quickswap.v1.VaultLedgerPayoutDebit.charged_network_fee:type_name -> swap.quickswap.v1.TokenAmount
+	9,   // 186: swap.quickswap.v1.VaultLedgerEntry.kind:type_name -> swap.quickswap.v1.VaultLedgerEntryKind
+	114, // 187: swap.quickswap.v1.VaultLedgerEntry.occurred_at:type_name -> google.protobuf.Timestamp
+	120, // 188: swap.quickswap.v1.VaultLedgerEntry.amount:type_name -> swap.quickswap.v1.TokenAmount
+	98,  // 189: swap.quickswap.v1.VaultLedgerEntry.fee_credit:type_name -> swap.quickswap.v1.VaultLedgerFeeCredit
+	99,  // 190: swap.quickswap.v1.VaultLedgerEntry.payout_debit:type_name -> swap.quickswap.v1.VaultLedgerPayoutDebit
+	100, // 191: swap.quickswap.v1.VaultLedgerEntry.payout_refund:type_name -> swap.quickswap.v1.VaultLedgerPayoutRefund
+	114, // 192: swap.quickswap.v1.ListVaultLedgerRequest.start_time:type_name -> google.protobuf.Timestamp
+	114, // 193: swap.quickswap.v1.ListVaultLedgerRequest.end_time:type_name -> google.protobuf.Timestamp
+	101, // 194: swap.quickswap.v1.ListVaultLedgerResponse.entries:type_name -> swap.quickswap.v1.VaultLedgerEntry
+	114, // 195: swap.quickswap.v1.VaultAllowlistEntry.listed_at:type_name -> google.protobuf.Timestamp
+	114, // 196: swap.quickswap.v1.VaultAllowlistEntry.payable_from:type_name -> google.protobuf.Timestamp
+	11,  // 197: swap.quickswap.v1.VaultAllowlistChange.action:type_name -> swap.quickswap.v1.AllowlistAction
+	114, // 198: swap.quickswap.v1.VaultAllowlistChange.requested_at:type_name -> google.protobuf.Timestamp
+	114, // 199: swap.quickswap.v1.VaultAllowlistChange.expires_at:type_name -> google.protobuf.Timestamp
+	12,  // 200: swap.quickswap.v1.VaultAllowlistChange.status:type_name -> swap.quickswap.v1.AllowlistChangeStatus
+	13,  // 201: swap.quickswap.v1.VaultAllowlistChange.failure:type_name -> swap.quickswap.v1.AllowlistChangeFailure
+	114, // 202: swap.quickswap.v1.VaultAllowlistChange.closed_at:type_name -> google.protobuf.Timestamp
+	104, // 203: swap.quickswap.v1.ListVaultAllowlistResponse.entries:type_name -> swap.quickswap.v1.VaultAllowlistEntry
+	105, // 204: swap.quickswap.v1.ListVaultAllowlistChangesResponse.changes:type_name -> swap.quickswap.v1.VaultAllowlistChange
+	11,  // 205: swap.quickswap.v1.RequestVaultAllowlistChangeRequest.action:type_name -> swap.quickswap.v1.AllowlistAction
+	105, // 206: swap.quickswap.v1.RequestVaultAllowlistChangeResponse.change:type_name -> swap.quickswap.v1.VaultAllowlistChange
+	132, // 207: swap.quickswap.v1.ListBrokerActivityRequest.entity_kinds:type_name -> auth.v1.ActivityEntityKind
+	133, // 208: swap.quickswap.v1.ListBrokerActivityRequest.event_actions:type_name -> auth.v1.ActivityEventAction
+	114, // 209: swap.quickswap.v1.ListBrokerActivityRequest.start_time:type_name -> google.protobuf.Timestamp
+	114, // 210: swap.quickswap.v1.ListBrokerActivityRequest.end_time:type_name -> google.protobuf.Timestamp
+	134, // 211: swap.quickswap.v1.ListBrokerActivityResponse.events:type_name -> auth.v1.ActivityEvent
+	112, // 212: swap.quickswap.v1.QuickSwapBrokerService.ListBrokerActivity:input_type -> swap.quickswap.v1.ListBrokerActivityRequest
+	21,  // 213: swap.quickswap.v1.QuickSwapBrokerService.GetBroker:input_type -> swap.quickswap.v1.GetBrokerRequest
+	68,  // 214: swap.quickswap.v1.QuickSwapBrokerService.ListVaultBalances:input_type -> swap.quickswap.v1.ListVaultBalancesRequest
+	23,  // 215: swap.quickswap.v1.QuickSwapBrokerService.ListMyBrokers:input_type -> swap.quickswap.v1.ListMyBrokersRequest
+	25,  // 216: swap.quickswap.v1.QuickSwapBrokerService.RespondToInvite:input_type -> swap.quickswap.v1.RespondToInviteRequest
+	27,  // 217: swap.quickswap.v1.QuickSwapBrokerService.ListMembers:input_type -> swap.quickswap.v1.ListMembersRequest
+	29,  // 218: swap.quickswap.v1.QuickSwapBrokerService.InviteMember:input_type -> swap.quickswap.v1.InviteMemberRequest
+	31,  // 219: swap.quickswap.v1.QuickSwapBrokerService.SetMemberRole:input_type -> swap.quickswap.v1.SetMemberRoleRequest
+	33,  // 220: swap.quickswap.v1.QuickSwapBrokerService.RemoveMember:input_type -> swap.quickswap.v1.RemoveMemberRequest
+	35,  // 221: swap.quickswap.v1.QuickSwapBrokerService.TransferOwnership:input_type -> swap.quickswap.v1.TransferOwnershipRequest
+	37,  // 222: swap.quickswap.v1.QuickSwapBrokerService.ListKeys:input_type -> swap.quickswap.v1.ListKeysRequest
+	39,  // 223: swap.quickswap.v1.QuickSwapBrokerService.CreateKey:input_type -> swap.quickswap.v1.CreateKeyRequest
+	41,  // 224: swap.quickswap.v1.QuickSwapBrokerService.RotateKey:input_type -> swap.quickswap.v1.RotateKeyRequest
+	43,  // 225: swap.quickswap.v1.QuickSwapBrokerService.RevokeKey:input_type -> swap.quickswap.v1.RevokeKeyRequest
+	45,  // 226: swap.quickswap.v1.QuickSwapBrokerService.CreateAffiliateVault:input_type -> swap.quickswap.v1.CreateAffiliateVaultRequest
+	47,  // 227: swap.quickswap.v1.QuickSwapBrokerService.ListVaults:input_type -> swap.quickswap.v1.ListVaultsRequest
+	49,  // 228: swap.quickswap.v1.QuickSwapBrokerService.GetVault:input_type -> swap.quickswap.v1.GetVaultRequest
+	51,  // 229: swap.quickswap.v1.QuickSwapBrokerService.SetVaultStatus:input_type -> swap.quickswap.v1.SetVaultStatusRequest
+	56,  // 230: swap.quickswap.v1.QuickSwapBrokerService.ListQuickSwaps:input_type -> swap.quickswap.v1.ListQuickSwapsRequest
+	54,  // 231: swap.quickswap.v1.QuickSwapBrokerService.GetQuickSwap:input_type -> swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapRequest
+	58,  // 232: swap.quickswap.v1.QuickSwapBrokerService.GetFeeTotals:input_type -> swap.quickswap.v1.GetFeeTotalsRequest
+	62,  // 233: swap.quickswap.v1.QuickSwapBrokerService.GetBrokerStats:input_type -> swap.quickswap.v1.GetBrokerStatsRequest
+	75,  // 234: swap.quickswap.v1.QuickSwapBrokerService.ListPayoutChecks:input_type -> swap.quickswap.v1.ListPayoutChecksRequest
+	77,  // 235: swap.quickswap.v1.QuickSwapBrokerService.ListPayouts:input_type -> swap.quickswap.v1.ListPayoutsRequest
+	79,  // 236: swap.quickswap.v1.QuickSwapBrokerService.GetPayout:input_type -> swap.quickswap.v1.GetPayoutRequest
+	85,  // 237: swap.quickswap.v1.QuickSwapBrokerService.ListUpcomingPayouts:input_type -> swap.quickswap.v1.ListUpcomingPayoutsRequest
+	96,  // 238: swap.quickswap.v1.QuickSwapBrokerService.ListVaultPayoutRules:input_type -> swap.quickswap.v1.ListVaultPayoutRulesRequest
+	102, // 239: swap.quickswap.v1.QuickSwapBrokerService.ListVaultLedger:input_type -> swap.quickswap.v1.ListVaultLedgerRequest
+	106, // 240: swap.quickswap.v1.QuickSwapBrokerService.ListVaultAllowlist:input_type -> swap.quickswap.v1.ListVaultAllowlistRequest
+	108, // 241: swap.quickswap.v1.QuickSwapBrokerService.ListVaultAllowlistChanges:input_type -> swap.quickswap.v1.ListVaultAllowlistChangesRequest
+	110, // 242: swap.quickswap.v1.QuickSwapBrokerService.RequestVaultAllowlistChange:input_type -> swap.quickswap.v1.RequestVaultAllowlistChangeRequest
+	113, // 243: swap.quickswap.v1.QuickSwapBrokerService.ListBrokerActivity:output_type -> swap.quickswap.v1.ListBrokerActivityResponse
+	22,  // 244: swap.quickswap.v1.QuickSwapBrokerService.GetBroker:output_type -> swap.quickswap.v1.GetBrokerResponse
+	71,  // 245: swap.quickswap.v1.QuickSwapBrokerService.ListVaultBalances:output_type -> swap.quickswap.v1.ListVaultBalancesResponse
+	24,  // 246: swap.quickswap.v1.QuickSwapBrokerService.ListMyBrokers:output_type -> swap.quickswap.v1.ListMyBrokersResponse
+	26,  // 247: swap.quickswap.v1.QuickSwapBrokerService.RespondToInvite:output_type -> swap.quickswap.v1.RespondToInviteResponse
+	28,  // 248: swap.quickswap.v1.QuickSwapBrokerService.ListMembers:output_type -> swap.quickswap.v1.ListMembersResponse
+	30,  // 249: swap.quickswap.v1.QuickSwapBrokerService.InviteMember:output_type -> swap.quickswap.v1.InviteMemberResponse
+	32,  // 250: swap.quickswap.v1.QuickSwapBrokerService.SetMemberRole:output_type -> swap.quickswap.v1.SetMemberRoleResponse
+	34,  // 251: swap.quickswap.v1.QuickSwapBrokerService.RemoveMember:output_type -> swap.quickswap.v1.RemoveMemberResponse
+	36,  // 252: swap.quickswap.v1.QuickSwapBrokerService.TransferOwnership:output_type -> swap.quickswap.v1.TransferOwnershipResponse
+	38,  // 253: swap.quickswap.v1.QuickSwapBrokerService.ListKeys:output_type -> swap.quickswap.v1.ListKeysResponse
+	40,  // 254: swap.quickswap.v1.QuickSwapBrokerService.CreateKey:output_type -> swap.quickswap.v1.CreateKeyResponse
+	42,  // 255: swap.quickswap.v1.QuickSwapBrokerService.RotateKey:output_type -> swap.quickswap.v1.RotateKeyResponse
+	44,  // 256: swap.quickswap.v1.QuickSwapBrokerService.RevokeKey:output_type -> swap.quickswap.v1.RevokeKeyResponse
+	46,  // 257: swap.quickswap.v1.QuickSwapBrokerService.CreateAffiliateVault:output_type -> swap.quickswap.v1.CreateAffiliateVaultResponse
+	48,  // 258: swap.quickswap.v1.QuickSwapBrokerService.ListVaults:output_type -> swap.quickswap.v1.ListVaultsResponse
+	50,  // 259: swap.quickswap.v1.QuickSwapBrokerService.GetVault:output_type -> swap.quickswap.v1.GetVaultResponse
+	52,  // 260: swap.quickswap.v1.QuickSwapBrokerService.SetVaultStatus:output_type -> swap.quickswap.v1.SetVaultStatusResponse
+	57,  // 261: swap.quickswap.v1.QuickSwapBrokerService.ListQuickSwaps:output_type -> swap.quickswap.v1.ListQuickSwapsResponse
+	55,  // 262: swap.quickswap.v1.QuickSwapBrokerService.GetQuickSwap:output_type -> swap.quickswap.v1.QuickSwapBrokerServiceGetQuickSwapResponse
+	60,  // 263: swap.quickswap.v1.QuickSwapBrokerService.GetFeeTotals:output_type -> swap.quickswap.v1.GetFeeTotalsResponse
+	67,  // 264: swap.quickswap.v1.QuickSwapBrokerService.GetBrokerStats:output_type -> swap.quickswap.v1.GetBrokerStatsResponse
+	76,  // 265: swap.quickswap.v1.QuickSwapBrokerService.ListPayoutChecks:output_type -> swap.quickswap.v1.ListPayoutChecksResponse
+	78,  // 266: swap.quickswap.v1.QuickSwapBrokerService.ListPayouts:output_type -> swap.quickswap.v1.ListPayoutsResponse
+	80,  // 267: swap.quickswap.v1.QuickSwapBrokerService.GetPayout:output_type -> swap.quickswap.v1.GetPayoutResponse
+	86,  // 268: swap.quickswap.v1.QuickSwapBrokerService.ListUpcomingPayouts:output_type -> swap.quickswap.v1.ListUpcomingPayoutsResponse
+	97,  // 269: swap.quickswap.v1.QuickSwapBrokerService.ListVaultPayoutRules:output_type -> swap.quickswap.v1.ListVaultPayoutRulesResponse
+	103, // 270: swap.quickswap.v1.QuickSwapBrokerService.ListVaultLedger:output_type -> swap.quickswap.v1.ListVaultLedgerResponse
+	107, // 271: swap.quickswap.v1.QuickSwapBrokerService.ListVaultAllowlist:output_type -> swap.quickswap.v1.ListVaultAllowlistResponse
+	109, // 272: swap.quickswap.v1.QuickSwapBrokerService.ListVaultAllowlistChanges:output_type -> swap.quickswap.v1.ListVaultAllowlistChangesResponse
+	111, // 273: swap.quickswap.v1.QuickSwapBrokerService.RequestVaultAllowlistChange:output_type -> swap.quickswap.v1.RequestVaultAllowlistChangeResponse
+	243, // [243:274] is the sub-list for method output_type
+	212, // [212:243] is the sub-list for method input_type
+	212, // [212:212] is the sub-list for extension type_name
+	212, // [212:212] is the sub-list for extension extendee
+	0,   // [0:212] is the sub-list for field type_name
 }
 
 func init() { file_swap_quickswap_v1_quickswap_broker_proto_init() }
@@ -10630,7 +10803,7 @@ func file_swap_quickswap_v1_quickswap_broker_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_swap_quickswap_v1_quickswap_broker_proto_rawDesc), len(file_swap_quickswap_v1_quickswap_broker_proto_rawDesc)),
-			NumEnums:      13,
+			NumEnums:      14,
 			NumMessages:   100,
 			NumExtensions: 0,
 			NumServices:   1,

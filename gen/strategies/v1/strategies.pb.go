@@ -1458,7 +1458,8 @@ const (
 	// created couldn't be confirmed, because an order of its was changed
 	// outside it and the replacement couldn't be followed, because the
 	// exchange reported an update of one of its orders that it couldn't read
-	// reliably, or because it couldn't start: status_reason says why. Its orders stay. ResumeBot runs it
+	// reliably, because an exit order couldn't be found, or because it
+	// couldn't start. status_reason says why. Its orders stay. ResumeBot runs it
 	// again, StopBot stops it.
 	// Read only once the bot's pause has been reported to the service;
 	// until then a paused bot reads RUNNING. A paused bot that is being
@@ -1557,6 +1558,13 @@ const (
 	// otherwise change the strategy if it needs it, then stop the bot,
 	// return its funds and deploy a new bot.
 	Bot_START_FAILED Bot_PauseReason = 7
+	// The exchange marked a take-profit, stop-loss or trailing stop as
+	// completed, but the bot couldn't find its exit order. This includes
+	// either leg of a bracket. Any remaining position is unprotected.
+	// Check the bot subaccount's balances, recent fills and open orders now.
+	// Protect or close any remaining position before resuming. ResumeBot
+	// keeps the bot's state and does not recreate protection.
+	Bot_MISSING_EXIT_ORDER Bot_PauseReason = 8
 )
 
 // Enum value maps for Bot_PauseReason.
@@ -1570,6 +1578,7 @@ var (
 		5: "REPLACED_ORDER_UNTRACKED",
 		6: "ORDER_UPDATE_UNREADABLE",
 		7: "START_FAILED",
+		8: "MISSING_EXIT_ORDER",
 	}
 	Bot_PauseReason_value = map[string]int32{
 		"PAUSE_REASON_UNSPECIFIED": 0,
@@ -1580,6 +1589,7 @@ var (
 		"REPLACED_ORDER_UNTRACKED": 5,
 		"ORDER_UPDATE_UNREADABLE":  6,
 		"START_FAILED":             7,
+		"MISSING_EXIT_ORDER":       8,
 	}
 )
 
@@ -1753,7 +1763,7 @@ const (
 	// The bot received a balance update covering the credit. It can act on
 	// it from its next event. Final: a later reset leaves it. It confirms
 	// the balance update only, not a total budget raise the change asked
-	// for: GetBot's settings show the budget the bot runs.
+	// for. See total_budget_applied for the budget decision.
 	BotFundingChange_DELIVERED BotFundingChange_Delivery = 2
 	// No balance update confirmed to cover the credit will come for this
 	// change: for example, the bot stopped or its environment had a core
@@ -10001,8 +10011,22 @@ type BotFundingChange struct {
 	// refused, leaves the budget as it was. GetBot's settings show the
 	// budget the bot runs.
 	TotalBudgetRequested *Money `protobuf:"bytes,10,opt,name=total_budget_requested,json=totalBudgetRequested,proto3" json:"total_budget_requested,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Effective quote budget immediately after a delivered raise with a
+	// recorded decision. Equals total_budget_requested on acceptance or
+	// total_budget_before on decline. Absent for balance-only changes,
+	// pending or refused changes, NOT_DELIVERED and historical changes
+	// without a recorded decision. Absence on delivery means unknown.
+	TotalBudgetApplied *Money `protobuf:"bytes,11,opt,name=total_budget_applied,json=totalBudgetApplied,proto3" json:"total_budget_applied,omitempty"`
+	// Revision of the settings at that decision, when known. Absent without
+	// total_budget_applied or when earlier changes left the count unknown.
+	// Compare only within the same bot.
+	SettingsRevision *uint64 `protobuf:"varint,12,opt,name=settings_revision,json=settingsRevision,proto3,oneof" json:"settings_revision,omitempty"`
+	// Reason the bot kept its previous budget on a delivered raise. Currently
+	// SETTINGS_INVALID. Any nonzero reason indicates a decline. The credit
+	// was delivered, so do not add funds again. Absent otherwise.
+	BudgetDeclineReason *ErrorCode `protobuf:"varint,13,opt,name=budget_decline_reason,json=budgetDeclineReason,proto3,enum=strategies.v1.ErrorCode,oneof" json:"budget_decline_reason,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *BotFundingChange) Reset() {
@@ -10105,6 +10129,27 @@ func (x *BotFundingChange) GetTotalBudgetRequested() *Money {
 	return nil
 }
 
+func (x *BotFundingChange) GetTotalBudgetApplied() *Money {
+	if x != nil {
+		return x.TotalBudgetApplied
+	}
+	return nil
+}
+
+func (x *BotFundingChange) GetSettingsRevision() uint64 {
+	if x != nil && x.SettingsRevision != nil {
+		return *x.SettingsRevision
+	}
+	return 0
+}
+
+func (x *BotFundingChange) GetBudgetDeclineReason() ErrorCode {
+	if x != nil && x.BudgetDeclineReason != nil {
+		return *x.BudgetDeclineReason
+	}
+	return ErrorCode_ERROR_UNSPECIFIED
+}
+
 // AddBotFundsRequest moves funds from the caller's main account into one of
 // their bots while it runs.
 type AddBotFundsRequest struct {
@@ -10125,9 +10170,8 @@ type AddBotFundsRequest struct {
 	// must be above the current value, within the setting's minimum and
 	// maximum, and a plain decimal of at most 28 digits in all, and the
 	// quote asset added must cover the raise, fees included. The bot takes
-	// it with the balance update covering the credit; GetBot's settings show
-	// the budget it runs. The change's DELIVERED confirms that balance
-	// update, not the budget.
+	// it or keeps its previous budget with the balance update covering the
+	// credit. See the change's total_budget_applied and budget_decline_reason.
 	// Validation: the setting's minimum and maximum and the current budget are
 	// the bot's, checked by the server.
 	TotalBudget *Money `protobuf:"bytes,4,opt,name=total_budget,json=totalBudget,proto3" json:"total_budget,omitempty"`
@@ -10514,9 +10558,14 @@ type GetBotResponse struct {
 	// change of the bot, decisions and errors included, and never repeats:
 	// a BotUpdate on the bot's private channel at a higher version is newer
 	// than this response, one at the same or a lower version is not.
-	Version       uint64 `protobuf:"varint,8,opt,name=version,proto3" json:"version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Version uint64 `protobuf:"varint,8,opt,name=version,proto3" json:"version,omitempty"`
+	// Revision of these settings for this bot, starting at 1 and advancing
+	// only when the effective settings change. Absent when unknown, including
+	// older budget overrides without a revision. Compare with a funding
+	// change's settings_revision on the same bot.
+	SettingsRevision *uint64 `protobuf:"varint,9,opt,name=settings_revision,json=settingsRevision,proto3,oneof" json:"settings_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetBotResponse) Reset() {
@@ -10587,6 +10636,13 @@ func (x *GetBotResponse) GetErrors() []*BotError {
 func (x *GetBotResponse) GetVersion() uint64 {
 	if x != nil {
 		return x.Version
+	}
+	return 0
+}
+
+func (x *GetBotResponse) GetSettingsRevision() uint64 {
+	if x != nil && x.SettingsRevision != nil {
+		return *x.SettingsRevision
 	}
 	return 0
 }
@@ -19897,7 +19953,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x06status\x18\x03 \x01(\v2\x1b.strategies.v1.DeployStatusR\x06status\x129\n" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x128\n" +
-	"\x18funding_subaccount_label\x18\x05 \x01(\tR\x16fundingSubaccountLabel\"\xc1\t\n" +
+	"\x18funding_subaccount_label\x18\x05 \x01(\tR\x16fundingSubaccountLabel\"\xd9\t\n" +
 	"\x03Bot\x12\x1b\n" +
 	"\x06bot_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1dR\x05botId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -19931,7 +19987,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bSTOPPING\x10\x03\x12\v\n" +
 	"\aSTOPPED\x10\x04\x12\n" +
 	"\n" +
-	"\x06PAUSED\x10\x05\"\xcf\x01\n" +
+	"\x06PAUSED\x10\x05\"\xe7\x01\n" +
 	"\vPauseReason\x12\x1c\n" +
 	"\x18PAUSE_REASON_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vBOT_DECIDED\x10\x01\x12\x15\n" +
@@ -19940,7 +19996,8 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x13UNCONFIRMED_TRIGGER\x10\x04\x12\x1c\n" +
 	"\x18REPLACED_ORDER_UNTRACKED\x10\x05\x12\x1b\n" +
 	"\x17ORDER_UPDATE_UNREADABLE\x10\x06\x12\x10\n" +
-	"\fSTART_FAILED\x10\a\"\xf1\x01\n" +
+	"\fSTART_FAILED\x10\a\x12\x16\n" +
+	"\x12MISSING_EXIT_ORDER\x10\b\"\xf1\x01\n" +
 	"\x0fBotCallFailures\x12!\n" +
 	"\ffailed_calls\x18\x01 \x01(\rR\vfailedCalls\x120\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12-\n" +
@@ -20028,7 +20085,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\treturn_id\n" +
 	"\x06bot_id\x10\x01\"]\n" +
 	"\x19GetBotFundsReturnResponse\x12@\n" +
-	"\ffunds_return\x18\x01 \x01(\v2\x1d.strategies.v1.BotFundsReturnR\vfundsReturn\"\xd4\a\n" +
+	"\ffunds_return\x18\x01 \x01(\v2\x1d.strategies.v1.BotFundsReturnR\vfundsReturn\"\xd1\t\n" +
 	"\x10BotFundingChange\x12!\n" +
 	"\tchange_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18,R\bchangeId\x12\x1b\n" +
 	"\x06bot_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x1dR\x05botId\x12>\n" +
@@ -20040,7 +20097,10 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bdelivery\x18\b \x01(\x0e2(.strategies.v1.BotFundingChange.DeliveryR\bdelivery\x12D\n" +
 	"\x13total_budget_before\x18\t \x01(\v2\x14.strategies.v1.MoneyR\x11totalBudgetBefore\x12J\n" +
 	"\x16total_budget_requested\x18\n" +
-	" \x01(\v2\x14.strategies.v1.MoneyR\x14totalBudgetRequested\"y\n" +
+	" \x01(\v2\x14.strategies.v1.MoneyR\x14totalBudgetRequested\x12F\n" +
+	"\x14total_budget_applied\x18\v \x01(\v2\x14.strategies.v1.MoneyR\x12totalBudgetApplied\x120\n" +
+	"\x11settings_revision\x18\f \x01(\x04H\x00R\x10settingsRevision\x88\x01\x01\x12Q\n" +
+	"\x15budget_decline_reason\x18\r \x01(\x0e2\x18.strategies.v1.ErrorCodeH\x01R\x13budgetDeclineReason\x88\x01\x01\"y\n" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19FUNDING_CHANGE_PROCESSING\x10\x01\x12\x1c\n" +
@@ -20057,7 +20117,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x14DELIVERY_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10DELIVERY_PENDING\x10\x01\x12\r\n" +
 	"\tDELIVERED\x10\x02\x12\x11\n" +
-	"\rNOT_DELIVERED\x10\x03\"\xec\x1b\n" +
+	"\rNOT_DELIVERED\x10\x03B\x14\n" +
+	"\x12_settings_revisionB\x18\n" +
+	"\x16_budget_decline_reason\"\xec\x1b\n" +
 	"\x12AddBotFundsRequest\x12)\n" +
 	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12\xf7\f\n" +
 	"\afunding\x18\x02 \x03(\v2\x14.strategies.v1.MoneyB\xc6\f\xbaH\xc2\f\xba\x01R\n" +
@@ -20087,7 +20149,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\x82\x01\n" +
 	"\x1dListBotFundingChangesResponse\x129\n" +
 	"\achanges\x18\x01 \x03(\v2\x1f.strategies.v1.BotFundingChangeR\achanges\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xad\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf5\x02\n" +
 	"\x0eGetBotResponse\x12$\n" +
 	"\x03bot\x18\x01 \x01(\v2\x12.strategies.v1.BotR\x03bot\x127\n" +
 	"\n" +
@@ -20095,7 +20157,9 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bsettings\x18\x03 \x03(\v2\x1b.strategies.v1.SettingValueR\bsettings\x128\n" +
 	"\tdecisions\x18\x06 \x03(\v2\x1a.strategies.v1.BotDecisionR\tdecisions\x12/\n" +
 	"\x06errors\x18\a \x03(\v2\x17.strategies.v1.BotErrorR\x06errors\x12\x18\n" +
-	"\aversion\x18\b \x01(\x04R\aversion\"\xb6\x01\n" +
+	"\aversion\x18\b \x01(\x04R\aversion\x120\n" +
+	"\x11settings_revision\x18\t \x01(\x04H\x00R\x10settingsRevision\x88\x01\x01B\x14\n" +
+	"\x12_settings_revision\"\xb6\x01\n" +
 	"\tBotUpdate\x12$\n" +
 	"\x03bot\x18\x01 \x01(\v2\x12.strategies.v1.BotR\x03bot\x128\n" +
 	"\tdecisions\x18\x02 \x03(\v2\x1a.strategies.v1.BotDecisionR\tdecisions\x12/\n" +
@@ -21635,271 +21699,273 @@ var file_strategies_v1_strategies_proto_depIdxs = []int32{
 	19,  // 156: strategies.v1.BotFundingChange.delivery:type_name -> strategies.v1.BotFundingChange.Delivery
 	49,  // 157: strategies.v1.BotFundingChange.total_budget_before:type_name -> strategies.v1.Money
 	49,  // 158: strategies.v1.BotFundingChange.total_budget_requested:type_name -> strategies.v1.Money
-	49,  // 159: strategies.v1.AddBotFundsRequest.funding:type_name -> strategies.v1.Money
-	49,  // 160: strategies.v1.AddBotFundsRequest.total_budget:type_name -> strategies.v1.Money
-	123, // 161: strategies.v1.AddBotFundsResponse.change:type_name -> strategies.v1.BotFundingChange
-	49,  // 162: strategies.v1.AddBotFundsResponse.required_funding:type_name -> strategies.v1.Money
-	123, // 163: strategies.v1.GetBotFundingChangeResponse.change:type_name -> strategies.v1.BotFundingChange
-	123, // 164: strategies.v1.ListBotFundingChangesResponse.changes:type_name -> strategies.v1.BotFundingChange
-	102, // 165: strategies.v1.GetBotResponse.bot:type_name -> strategies.v1.Bot
-	64,  // 166: strategies.v1.GetBotResponse.money_card:type_name -> strategies.v1.MoneyCard
-	88,  // 167: strategies.v1.GetBotResponse.settings:type_name -> strategies.v1.SettingValue
-	111, // 168: strategies.v1.GetBotResponse.decisions:type_name -> strategies.v1.BotDecision
-	112, // 169: strategies.v1.GetBotResponse.errors:type_name -> strategies.v1.BotError
-	102, // 170: strategies.v1.BotUpdate.bot:type_name -> strategies.v1.Bot
-	111, // 171: strategies.v1.BotUpdate.decisions:type_name -> strategies.v1.BotDecision
-	112, // 172: strategies.v1.BotUpdate.errors:type_name -> strategies.v1.BotError
-	241, // 173: strategies.v1.BotVersion.started_at:type_name -> google.protobuf.Timestamp
-	241, // 174: strategies.v1.BotVersion.stopped_at:type_name -> google.protobuf.Timestamp
-	133, // 175: strategies.v1.ListBotVersionsResponse.versions:type_name -> strategies.v1.BotVersion
-	242, // 176: strategies.v1.GetStrategyVersionResponse.manifest:type_name -> google.protobuf.Struct
-	65,  // 177: strategies.v1.GetStrategyVersionResponse.settings_form:type_name -> strategies.v1.SettingField
-	241, // 178: strategies.v1.GetStrategyVersionResponse.created_at:type_name -> google.protobuf.Timestamp
-	137, // 179: strategies.v1.GetStrategyVersionResponse.flow:type_name -> strategies.v1.StrategyFlow
-	66,  // 180: strategies.v1.GetStrategyVersionResponse.validation:type_name -> strategies.v1.VersionValidation
-	138, // 181: strategies.v1.StrategyFlow.nodes:type_name -> strategies.v1.FlowNode
-	139, // 182: strategies.v1.StrategyFlow.edges:type_name -> strategies.v1.FlowEdge
-	20,  // 183: strategies.v1.FlowNode.kind:type_name -> strategies.v1.FlowNode.Kind
-	140, // 184: strategies.v1.FlowNode.span:type_name -> strategies.v1.SourceSpan
-	145, // 185: strategies.v1.Strategy.origin:type_name -> strategies.v1.StrategyOrigin
-	241, // 186: strategies.v1.Strategy.created_at:type_name -> google.protobuf.Timestamp
-	241, // 187: strategies.v1.Strategy.updated_at:type_name -> google.protobuf.Timestamp
-	144, // 188: strategies.v1.Strategy.bot:type_name -> strategies.v1.StrategyBot
-	143, // 189: strategies.v1.Strategy.listing:type_name -> strategies.v1.StrategyListing
-	142, // 190: strategies.v1.Strategy.scenarios:type_name -> strategies.v1.ScenarioTally
-	21,  // 191: strategies.v1.ScenarioTally.state:type_name -> strategies.v1.ScenarioTally.State
-	22,  // 192: strategies.v1.StrategyListing.state:type_name -> strategies.v1.StrategyListing.State
-	241, // 193: strategies.v1.StrategyListing.published_at:type_name -> google.protobuf.Timestamp
-	15,  // 194: strategies.v1.StrategyBot.status:type_name -> strategies.v1.Bot.Status
-	147, // 195: strategies.v1.StrategyOrigin.duplicate:type_name -> strategies.v1.StrategyDuplicateOrigin
-	146, // 196: strategies.v1.StrategyOrigin.fork:type_name -> strategies.v1.StrategyForkOrigin
-	241, // 197: strategies.v1.StrategyRevision.saved_at:type_name -> google.protobuf.Timestamp
-	23,  // 198: strategies.v1.StrategyRevision.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
-	142, // 199: strategies.v1.StrategyRevision.scenarios:type_name -> strategies.v1.ScenarioTally
-	141, // 200: strategies.v1.CreateStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	66,  // 201: strategies.v1.CreateStrategyResponse.version:type_name -> strategies.v1.VersionValidation
-	242, // 202: strategies.v1.SaveDraftVersionRequest.manifest:type_name -> google.protobuf.Struct
-	66,  // 203: strategies.v1.SaveDraftVersionResponse.version:type_name -> strategies.v1.VersionValidation
-	141, // 204: strategies.v1.GetStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	136, // 205: strategies.v1.GetStrategyResponse.head:type_name -> strategies.v1.GetStrategyVersionResponse
-	163, // 206: strategies.v1.GetStrategyResponse.notes:type_name -> strategies.v1.StrategyNotes
-	141, // 207: strategies.v1.ListStrategiesResponse.strategies:type_name -> strategies.v1.Strategy
-	148, // 208: strategies.v1.ListStrategyRevisionsResponse.revisions:type_name -> strategies.v1.StrategyRevision
-	141, // 209: strategies.v1.RenameStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	241, // 210: strategies.v1.StrategyNotes.saved_at:type_name -> google.protobuf.Timestamp
-	23,  // 211: strategies.v1.StrategyNotes.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
-	163, // 212: strategies.v1.GetStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
-	163, // 213: strategies.v1.SaveStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
-	163, // 214: strategies.v1.ListStrategyNotesRevisionsResponse.revisions:type_name -> strategies.v1.StrategyNotes
-	85,  // 215: strategies.v1.StrategyBacktest.summary:type_name -> strategies.v1.BacktestSummary
-	50,  // 216: strategies.v1.StrategyBacktest.window:type_name -> strategies.v1.TimeWindow
-	241, // 217: strategies.v1.StrategyBacktest.created_at:type_name -> google.protobuf.Timestamp
-	241, // 218: strategies.v1.StrategyBacktest.finished_at:type_name -> google.protobuf.Timestamp
-	88,  // 219: strategies.v1.StrategyBacktest.settings:type_name -> strategies.v1.SettingValue
-	49,  // 220: strategies.v1.StrategyBacktest.initial_balances:type_name -> strategies.v1.Money
-	171, // 221: strategies.v1.ListBacktestsResponse.backtests:type_name -> strategies.v1.StrategyBacktest
-	241, // 222: strategies.v1.BotLogEntry.time:type_name -> google.protobuf.Timestamp
-	24,  // 223: strategies.v1.BotLogEntry.kind:type_name -> strategies.v1.BotLogEntry.Kind
-	241, // 224: strategies.v1.ListBotLogsRequest.start_time:type_name -> google.protobuf.Timestamp
-	173, // 225: strategies.v1.ListBotLogsResponse.entries:type_name -> strategies.v1.BotLogEntry
-	11,  // 226: strategies.v1.CommunityBacktest.status:type_name -> strategies.v1.Backtest.Status
-	1,   // 227: strategies.v1.CommunityBacktest.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
-	50,  // 228: strategies.v1.CommunityBacktest.window:type_name -> strategies.v1.TimeWindow
-	70,  // 229: strategies.v1.CommunityBacktest.metrics:type_name -> strategies.v1.BacktestMetrics
-	76,  // 230: strategies.v1.CommunityBacktest.report:type_name -> strategies.v1.BacktestReport
-	72,  // 231: strategies.v1.CommunityBacktest.sparkline:type_name -> strategies.v1.EquityPoint
-	7,   // 232: strategies.v1.CommunityStrategySummary.tags:type_name -> strategies.v1.StrategyTag
-	176, // 233: strategies.v1.CommunityStrategySummary.backtest:type_name -> strategies.v1.CommunityBacktest
-	241, // 234: strategies.v1.CommunityStrategySummary.published_at:type_name -> google.protobuf.Timestamp
-	7,   // 235: strategies.v1.CommunityStrategy.tags:type_name -> strategies.v1.StrategyTag
-	241, // 236: strategies.v1.CommunityStrategy.published_at:type_name -> google.protobuf.Timestamp
-	242, // 237: strategies.v1.CommunityStrategy.manifest:type_name -> google.protobuf.Struct
-	65,  // 238: strategies.v1.CommunityStrategy.settings_form:type_name -> strategies.v1.SettingField
-	64,  // 239: strategies.v1.CommunityStrategy.money_card:type_name -> strategies.v1.MoneyCard
-	137, // 240: strategies.v1.CommunityStrategy.flow:type_name -> strategies.v1.StrategyFlow
-	176, // 241: strategies.v1.CommunityStrategy.backtest:type_name -> strategies.v1.CommunityBacktest
-	178, // 242: strategies.v1.CommunityStrategy.forked_from:type_name -> strategies.v1.CommunityForkSource
-	7,   // 243: strategies.v1.PublishStrategyVersionRequest.tags:type_name -> strategies.v1.StrategyTag
-	143, // 244: strategies.v1.PublishStrategyVersionResponse.listing:type_name -> strategies.v1.StrategyListing
-	143, // 245: strategies.v1.UnpublishStrategyResponse.listing:type_name -> strategies.v1.StrategyListing
-	7,   // 246: strategies.v1.ListCommunityStrategiesRequest.tags:type_name -> strategies.v1.StrategyTag
-	177, // 247: strategies.v1.ListCommunityStrategiesResponse.strategies:type_name -> strategies.v1.CommunityStrategySummary
-	141, // 248: strategies.v1.ForkStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	66,  // 249: strategies.v1.ForkStrategyResponse.version:type_name -> strategies.v1.VersionValidation
-	8,   // 250: strategies.v1.ReportCommunityStrategyRequest.reason:type_name -> strategies.v1.ReportReason
-	241, // 251: strategies.v1.ReportCommunityStrategyResponse.reported_at:type_name -> google.protobuf.Timestamp
-	179, // 252: strategies.v1.GetCommunityStrategyResponse.strategy:type_name -> strategies.v1.CommunityStrategy
-	89,  // 253: strategies.v1.GetStrategyFilmRequest.settings:type_name -> strategies.v1.SettingInput
-	198, // 254: strategies.v1.GetStrategyFilmResponse.film:type_name -> strategies.v1.StrategyFilm
-	198, // 255: strategies.v1.GetStrategyTemplateFilmResponse.film:type_name -> strategies.v1.StrategyFilm
-	198, // 256: strategies.v1.GetCommunityStrategyFilmResponse.film:type_name -> strategies.v1.StrategyFilm
-	25,  // 257: strategies.v1.StrategyFilm.status:type_name -> strategies.v1.StrategyFilm.Status
-	26,  // 258: strategies.v1.StrategyFilm.absent_reason:type_name -> strategies.v1.StrategyFilm.AbsentReason
-	88,  // 259: strategies.v1.StrategyFilm.effective_settings:type_name -> strategies.v1.SettingValue
-	213, // 260: strategies.v1.StrategyFilm.data:type_name -> strategies.v1.FilmData
-	199, // 261: strategies.v1.StrategyFilm.scenes:type_name -> strategies.v1.FilmScene
-	27,  // 262: strategies.v1.FilmScene.icon:type_name -> strategies.v1.FilmScene.Icon
-	212, // 263: strategies.v1.FilmScene.voice:type_name -> strategies.v1.FilmVoice
-	200, // 264: strategies.v1.FilmScene.hook:type_name -> strategies.v1.FilmHookScene
-	202, // 265: strategies.v1.FilmScene.watch:type_name -> strategies.v1.FilmWatchScene
-	203, // 266: strategies.v1.FilmScene.rule:type_name -> strategies.v1.FilmRuleScene
-	204, // 267: strategies.v1.FilmScene.trade_moment:type_name -> strategies.v1.FilmTradeMomentScene
-	205, // 268: strategies.v1.FilmScene.fast_forward:type_name -> strategies.v1.FilmFastForwardScene
-	206, // 269: strategies.v1.FilmScene.stretch:type_name -> strategies.v1.FilmStretchScene
-	207, // 270: strategies.v1.FilmScene.primer:type_name -> strategies.v1.FilmPrimerScene
-	208, // 271: strategies.v1.FilmScene.close_up:type_name -> strategies.v1.FilmCloseUpScene
-	209, // 272: strategies.v1.FilmScene.decision:type_name -> strategies.v1.FilmDecisionScene
-	211, // 273: strategies.v1.FilmScene.recap:type_name -> strategies.v1.FilmRecapScene
-	201, // 274: strategies.v1.FilmHookScene.pictures:type_name -> strategies.v1.FilmHookPicture
-	27,  // 275: strategies.v1.FilmHookPicture.icon:type_name -> strategies.v1.FilmScene.Icon
-	9,   // 276: strategies.v1.FilmWatchScene.pane:type_name -> strategies.v1.FilmPane
-	9,   // 277: strategies.v1.FilmRuleScene.pane:type_name -> strategies.v1.FilmPane
-	28,  // 278: strategies.v1.FilmRuleScene.side:type_name -> strategies.v1.FilmRuleScene.Side
-	29,  // 279: strategies.v1.FilmRuleScene.tone:type_name -> strategies.v1.FilmRuleScene.Tone
-	9,   // 280: strategies.v1.FilmTradeMomentScene.pane:type_name -> strategies.v1.FilmPane
-	30,  // 281: strategies.v1.FilmTradeMomentScene.does:type_name -> strategies.v1.FilmTradeMomentScene.Does
-	9,   // 282: strategies.v1.FilmFastForwardScene.pane:type_name -> strategies.v1.FilmPane
-	9,   // 283: strategies.v1.FilmStretchScene.pane:type_name -> strategies.v1.FilmPane
-	31,  // 284: strategies.v1.FilmStretchScene.figure:type_name -> strategies.v1.FilmStretchScene.Figure
-	32,  // 285: strategies.v1.FilmStretchScene.limit:type_name -> strategies.v1.FilmStretchScene.Limit
-	33,  // 286: strategies.v1.FilmPrimerScene.primer:type_name -> strategies.v1.FilmPrimerScene.Primer
-	210, // 287: strategies.v1.FilmDecisionScene.readings:type_name -> strategies.v1.FilmReading
-	34,  // 288: strategies.v1.FilmReading.bound:type_name -> strategies.v1.FilmReading.Bound
-	35,  // 289: strategies.v1.FilmReading.unit:type_name -> strategies.v1.FilmReading.Unit
-	241, // 290: strategies.v1.FilmVoice.url_expires_at:type_name -> google.protobuf.Timestamp
-	215, // 291: strategies.v1.FilmData.charts:type_name -> strategies.v1.FilmChart
-	216, // 292: strategies.v1.FilmData.lines:type_name -> strategies.v1.FilmLine
-	218, // 293: strategies.v1.FilmData.levels:type_name -> strategies.v1.FilmLevel
-	220, // 294: strategies.v1.FilmData.marks:type_name -> strategies.v1.FilmMark
-	221, // 295: strategies.v1.FilmData.mark_counts:type_name -> strategies.v1.FilmMarkCount
-	222, // 296: strategies.v1.FilmData.steps:type_name -> strategies.v1.FilmStep
-	226, // 297: strategies.v1.FilmData.biggest_fall:type_name -> strategies.v1.FilmStretch
-	226, // 298: strategies.v1.FilmData.longest_wait:type_name -> strategies.v1.FilmStretch
-	226, // 299: strategies.v1.FilmData.best_run:type_name -> strategies.v1.FilmStretch
-	227, // 300: strategies.v1.FilmData.biggest_held_fall:type_name -> strategies.v1.FilmHeldFall
-	228, // 301: strategies.v1.FilmData.recap:type_name -> strategies.v1.FilmRecap
-	36,  // 302: strategies.v1.FilmData.stop_state:type_name -> strategies.v1.FilmData.StopState
-	229, // 303: strategies.v1.FilmData.risks:type_name -> strategies.v1.FilmRisk
-	230, // 304: strategies.v1.FilmData.coins:type_name -> strategies.v1.FilmCoin
-	231, // 305: strategies.v1.FilmData.not_shown:type_name -> strategies.v1.FilmNotShown
-	232, // 306: strategies.v1.FilmData.tape:type_name -> strategies.v1.FilmTape
-	214, // 307: strategies.v1.FilmData.bars:type_name -> strategies.v1.FilmBars
-	38,  // 308: strategies.v1.FilmLine.kind:type_name -> strategies.v1.FilmLine.Kind
-	217, // 309: strategies.v1.FilmLine.drawn:type_name -> strategies.v1.FilmDrawn
-	39,  // 310: strategies.v1.FilmLevel.kind:type_name -> strategies.v1.FilmLevel.Kind
-	2,   // 311: strategies.v1.FilmLevel.side:type_name -> strategies.v1.OrderSide
-	219, // 312: strategies.v1.FilmLevel.spans:type_name -> strategies.v1.FilmSpan
-	217, // 313: strategies.v1.FilmLevel.moving:type_name -> strategies.v1.FilmDrawn
-	40,  // 314: strategies.v1.FilmLevel.end:type_name -> strategies.v1.FilmLevel.End
-	2,   // 315: strategies.v1.FilmMark.side:type_name -> strategies.v1.OrderSide
-	2,   // 316: strategies.v1.FilmMarkCount.side:type_name -> strategies.v1.OrderSide
-	41,  // 317: strategies.v1.FilmStep.kind:type_name -> strategies.v1.FilmStep.Kind
-	224, // 318: strategies.v1.FilmStep.actions:type_name -> strategies.v1.FilmStepAction
-	225, // 319: strategies.v1.FilmStep.causes:type_name -> strategies.v1.FilmCause
-	223, // 320: strategies.v1.FilmStep.sizing:type_name -> strategies.v1.FilmSizing
-	2,   // 321: strategies.v1.FilmStepAction.side:type_name -> strategies.v1.OrderSide
-	226, // 322: strategies.v1.FilmHeldFall.fall:type_name -> strategies.v1.FilmStretch
-	37,  // 323: strategies.v1.FilmRisk.risk:type_name -> strategies.v1.FilmData.Risk
-	233, // 324: strategies.v1.FilmTape.counts:type_name -> strategies.v1.FilmTapeCounts
-	234, // 325: strategies.v1.FilmTape.close_ups:type_name -> strategies.v1.FilmCloseUp
-	237, // 326: strategies.v1.FilmTape.moments:type_name -> strategies.v1.FilmTapeMoment
-	238, // 327: strategies.v1.FilmTape.levels:type_name -> strategies.v1.FilmTapeLevel
-	239, // 328: strategies.v1.FilmTape.settings:type_name -> strategies.v1.FilmTapeSetting
-	240, // 329: strategies.v1.FilmTape.snapshots:type_name -> strategies.v1.FilmTapeSnapshot
-	233, // 330: strategies.v1.FilmCloseUp.counts:type_name -> strategies.v1.FilmTapeCounts
-	235, // 331: strategies.v1.FilmCloseUp.readings:type_name -> strategies.v1.FilmCallReadings
-	236, // 332: strategies.v1.FilmCallReadings.values:type_name -> strategies.v1.FilmTapeReading
-	55,  // 333: strategies.v1.StrategiesService.GetStrategyReference:input_type -> strategies.v1.GetStrategyReferenceRequest
-	61,  // 334: strategies.v1.StrategiesService.ListStrategyTemplates:input_type -> strategies.v1.ListStrategyTemplatesRequest
-	149, // 335: strategies.v1.StrategiesService.CreateStrategy:input_type -> strategies.v1.CreateStrategyRequest
-	151, // 336: strategies.v1.StrategiesService.SaveDraftVersion:input_type -> strategies.v1.SaveDraftVersionRequest
-	153, // 337: strategies.v1.StrategiesService.GetStrategy:input_type -> strategies.v1.GetStrategyRequest
-	155, // 338: strategies.v1.StrategiesService.ListStrategies:input_type -> strategies.v1.ListStrategiesRequest
-	157, // 339: strategies.v1.StrategiesService.ListStrategyRevisions:input_type -> strategies.v1.ListStrategyRevisionsRequest
-	159, // 340: strategies.v1.StrategiesService.RenameStrategy:input_type -> strategies.v1.RenameStrategyRequest
-	161, // 341: strategies.v1.StrategiesService.DeleteStrategy:input_type -> strategies.v1.DeleteStrategyRequest
-	164, // 342: strategies.v1.StrategiesService.GetStrategyNotes:input_type -> strategies.v1.GetStrategyNotesRequest
-	166, // 343: strategies.v1.StrategiesService.SaveStrategyNotes:input_type -> strategies.v1.SaveStrategyNotesRequest
-	168, // 344: strategies.v1.StrategiesService.ListStrategyNotesRevisions:input_type -> strategies.v1.ListStrategyNotesRevisionsRequest
-	170, // 345: strategies.v1.StrategiesService.ListBacktests:input_type -> strategies.v1.ListBacktestsRequest
-	67,  // 346: strategies.v1.StrategiesService.RunScenarios:input_type -> strategies.v1.RunScenariosRequest
-	78,  // 347: strategies.v1.StrategiesService.StartBacktest:input_type -> strategies.v1.StartBacktestRequest
-	80,  // 348: strategies.v1.StrategiesService.GetBacktest:input_type -> strategies.v1.GetBacktestRequest
-	82,  // 349: strategies.v1.StrategiesService.ListBacktestTrades:input_type -> strategies.v1.ListBacktestTradesRequest
-	86,  // 350: strategies.v1.StrategiesService.ExplainStrategy:input_type -> strategies.v1.ExplainStrategyRequest
-	91,  // 351: strategies.v1.StrategiesService.ProposeDeploy:input_type -> strategies.v1.ProposeDeployRequest
-	98,  // 352: strategies.v1.StrategiesService.DeployBot:input_type -> strategies.v1.DeployBotRequest
-	95,  // 353: strategies.v1.StrategiesService.GetDeployStatus:input_type -> strategies.v1.GetDeployStatusRequest
-	100, // 354: strategies.v1.StrategiesService.GetDeployProposal:input_type -> strategies.v1.GetDeployProposalRequest
-	109, // 355: strategies.v1.StrategiesService.ListBots:input_type -> strategies.v1.ListBotsRequest
-	113, // 356: strategies.v1.StrategiesService.GetBot:input_type -> strategies.v1.GetBotRequest
-	132, // 357: strategies.v1.StrategiesService.ListBotVersions:input_type -> strategies.v1.ListBotVersionsRequest
-	135, // 358: strategies.v1.StrategiesService.GetStrategyVersion:input_type -> strategies.v1.GetStrategyVersionRequest
-	174, // 359: strategies.v1.StrategiesService.ListBotLogs:input_type -> strategies.v1.ListBotLogsRequest
-	119, // 360: strategies.v1.StrategiesService.ReturnBotFunds:input_type -> strategies.v1.ReturnBotFundsRequest
-	121, // 361: strategies.v1.StrategiesService.GetBotFundsReturn:input_type -> strategies.v1.GetBotFundsReturnRequest
-	124, // 362: strategies.v1.StrategiesService.AddBotFunds:input_type -> strategies.v1.AddBotFundsRequest
-	126, // 363: strategies.v1.StrategiesService.GetBotFundingChange:input_type -> strategies.v1.GetBotFundingChangeRequest
-	128, // 364: strategies.v1.StrategiesService.ListBotFundingChanges:input_type -> strategies.v1.ListBotFundingChangesRequest
-	114, // 365: strategies.v1.StrategiesService.StopBot:input_type -> strategies.v1.StopBotRequest
-	116, // 366: strategies.v1.StrategiesService.ResumeBot:input_type -> strategies.v1.ResumeBotRequest
-	180, // 367: strategies.v1.StrategiesService.PublishStrategyVersion:input_type -> strategies.v1.PublishStrategyVersionRequest
-	182, // 368: strategies.v1.StrategiesService.UnpublishStrategy:input_type -> strategies.v1.UnpublishStrategyRequest
-	184, // 369: strategies.v1.StrategiesService.ListCommunityStrategies:input_type -> strategies.v1.ListCommunityStrategiesRequest
-	188, // 370: strategies.v1.StrategiesService.ReportCommunityStrategy:input_type -> strategies.v1.ReportCommunityStrategyRequest
-	186, // 371: strategies.v1.StrategiesService.ForkStrategy:input_type -> strategies.v1.ForkStrategyRequest
-	190, // 372: strategies.v1.StrategiesService.GetCommunityStrategy:input_type -> strategies.v1.GetCommunityStrategyRequest
-	192, // 373: strategies.v1.StrategiesService.GetStrategyFilm:input_type -> strategies.v1.GetStrategyFilmRequest
-	194, // 374: strategies.v1.StrategiesService.GetStrategyTemplateFilm:input_type -> strategies.v1.GetStrategyTemplateFilmRequest
-	196, // 375: strategies.v1.StrategiesService.GetCommunityStrategyFilm:input_type -> strategies.v1.GetCommunityStrategyFilmRequest
-	56,  // 376: strategies.v1.StrategiesService.GetStrategyReference:output_type -> strategies.v1.GetStrategyReferenceResponse
-	62,  // 377: strategies.v1.StrategiesService.ListStrategyTemplates:output_type -> strategies.v1.ListStrategyTemplatesResponse
-	150, // 378: strategies.v1.StrategiesService.CreateStrategy:output_type -> strategies.v1.CreateStrategyResponse
-	152, // 379: strategies.v1.StrategiesService.SaveDraftVersion:output_type -> strategies.v1.SaveDraftVersionResponse
-	154, // 380: strategies.v1.StrategiesService.GetStrategy:output_type -> strategies.v1.GetStrategyResponse
-	156, // 381: strategies.v1.StrategiesService.ListStrategies:output_type -> strategies.v1.ListStrategiesResponse
-	158, // 382: strategies.v1.StrategiesService.ListStrategyRevisions:output_type -> strategies.v1.ListStrategyRevisionsResponse
-	160, // 383: strategies.v1.StrategiesService.RenameStrategy:output_type -> strategies.v1.RenameStrategyResponse
-	162, // 384: strategies.v1.StrategiesService.DeleteStrategy:output_type -> strategies.v1.DeleteStrategyResponse
-	165, // 385: strategies.v1.StrategiesService.GetStrategyNotes:output_type -> strategies.v1.GetStrategyNotesResponse
-	167, // 386: strategies.v1.StrategiesService.SaveStrategyNotes:output_type -> strategies.v1.SaveStrategyNotesResponse
-	169, // 387: strategies.v1.StrategiesService.ListStrategyNotesRevisions:output_type -> strategies.v1.ListStrategyNotesRevisionsResponse
-	172, // 388: strategies.v1.StrategiesService.ListBacktests:output_type -> strategies.v1.ListBacktestsResponse
-	69,  // 389: strategies.v1.StrategiesService.RunScenarios:output_type -> strategies.v1.RunScenariosResponse
-	79,  // 390: strategies.v1.StrategiesService.StartBacktest:output_type -> strategies.v1.StartBacktestResponse
-	81,  // 391: strategies.v1.StrategiesService.GetBacktest:output_type -> strategies.v1.GetBacktestResponse
-	83,  // 392: strategies.v1.StrategiesService.ListBacktestTrades:output_type -> strategies.v1.ListBacktestTradesResponse
-	87,  // 393: strategies.v1.StrategiesService.ExplainStrategy:output_type -> strategies.v1.ExplainStrategyResponse
-	92,  // 394: strategies.v1.StrategiesService.ProposeDeploy:output_type -> strategies.v1.ProposeDeployResponse
-	99,  // 395: strategies.v1.StrategiesService.DeployBot:output_type -> strategies.v1.DeployBotResponse
-	96,  // 396: strategies.v1.StrategiesService.GetDeployStatus:output_type -> strategies.v1.GetDeployStatusResponse
-	101, // 397: strategies.v1.StrategiesService.GetDeployProposal:output_type -> strategies.v1.GetDeployProposalResponse
-	110, // 398: strategies.v1.StrategiesService.ListBots:output_type -> strategies.v1.ListBotsResponse
-	130, // 399: strategies.v1.StrategiesService.GetBot:output_type -> strategies.v1.GetBotResponse
-	134, // 400: strategies.v1.StrategiesService.ListBotVersions:output_type -> strategies.v1.ListBotVersionsResponse
-	136, // 401: strategies.v1.StrategiesService.GetStrategyVersion:output_type -> strategies.v1.GetStrategyVersionResponse
-	175, // 402: strategies.v1.StrategiesService.ListBotLogs:output_type -> strategies.v1.ListBotLogsResponse
-	120, // 403: strategies.v1.StrategiesService.ReturnBotFunds:output_type -> strategies.v1.ReturnBotFundsResponse
-	122, // 404: strategies.v1.StrategiesService.GetBotFundsReturn:output_type -> strategies.v1.GetBotFundsReturnResponse
-	125, // 405: strategies.v1.StrategiesService.AddBotFunds:output_type -> strategies.v1.AddBotFundsResponse
-	127, // 406: strategies.v1.StrategiesService.GetBotFundingChange:output_type -> strategies.v1.GetBotFundingChangeResponse
-	129, // 407: strategies.v1.StrategiesService.ListBotFundingChanges:output_type -> strategies.v1.ListBotFundingChangesResponse
-	115, // 408: strategies.v1.StrategiesService.StopBot:output_type -> strategies.v1.StopBotResponse
-	117, // 409: strategies.v1.StrategiesService.ResumeBot:output_type -> strategies.v1.ResumeBotResponse
-	181, // 410: strategies.v1.StrategiesService.PublishStrategyVersion:output_type -> strategies.v1.PublishStrategyVersionResponse
-	183, // 411: strategies.v1.StrategiesService.UnpublishStrategy:output_type -> strategies.v1.UnpublishStrategyResponse
-	185, // 412: strategies.v1.StrategiesService.ListCommunityStrategies:output_type -> strategies.v1.ListCommunityStrategiesResponse
-	189, // 413: strategies.v1.StrategiesService.ReportCommunityStrategy:output_type -> strategies.v1.ReportCommunityStrategyResponse
-	187, // 414: strategies.v1.StrategiesService.ForkStrategy:output_type -> strategies.v1.ForkStrategyResponse
-	191, // 415: strategies.v1.StrategiesService.GetCommunityStrategy:output_type -> strategies.v1.GetCommunityStrategyResponse
-	193, // 416: strategies.v1.StrategiesService.GetStrategyFilm:output_type -> strategies.v1.GetStrategyFilmResponse
-	195, // 417: strategies.v1.StrategiesService.GetStrategyTemplateFilm:output_type -> strategies.v1.GetStrategyTemplateFilmResponse
-	197, // 418: strategies.v1.StrategiesService.GetCommunityStrategyFilm:output_type -> strategies.v1.GetCommunityStrategyFilmResponse
-	376, // [376:419] is the sub-list for method output_type
-	333, // [333:376] is the sub-list for method input_type
-	333, // [333:333] is the sub-list for extension type_name
-	333, // [333:333] is the sub-list for extension extendee
-	0,   // [0:333] is the sub-list for field type_name
+	49,  // 159: strategies.v1.BotFundingChange.total_budget_applied:type_name -> strategies.v1.Money
+	0,   // 160: strategies.v1.BotFundingChange.budget_decline_reason:type_name -> strategies.v1.ErrorCode
+	49,  // 161: strategies.v1.AddBotFundsRequest.funding:type_name -> strategies.v1.Money
+	49,  // 162: strategies.v1.AddBotFundsRequest.total_budget:type_name -> strategies.v1.Money
+	123, // 163: strategies.v1.AddBotFundsResponse.change:type_name -> strategies.v1.BotFundingChange
+	49,  // 164: strategies.v1.AddBotFundsResponse.required_funding:type_name -> strategies.v1.Money
+	123, // 165: strategies.v1.GetBotFundingChangeResponse.change:type_name -> strategies.v1.BotFundingChange
+	123, // 166: strategies.v1.ListBotFundingChangesResponse.changes:type_name -> strategies.v1.BotFundingChange
+	102, // 167: strategies.v1.GetBotResponse.bot:type_name -> strategies.v1.Bot
+	64,  // 168: strategies.v1.GetBotResponse.money_card:type_name -> strategies.v1.MoneyCard
+	88,  // 169: strategies.v1.GetBotResponse.settings:type_name -> strategies.v1.SettingValue
+	111, // 170: strategies.v1.GetBotResponse.decisions:type_name -> strategies.v1.BotDecision
+	112, // 171: strategies.v1.GetBotResponse.errors:type_name -> strategies.v1.BotError
+	102, // 172: strategies.v1.BotUpdate.bot:type_name -> strategies.v1.Bot
+	111, // 173: strategies.v1.BotUpdate.decisions:type_name -> strategies.v1.BotDecision
+	112, // 174: strategies.v1.BotUpdate.errors:type_name -> strategies.v1.BotError
+	241, // 175: strategies.v1.BotVersion.started_at:type_name -> google.protobuf.Timestamp
+	241, // 176: strategies.v1.BotVersion.stopped_at:type_name -> google.protobuf.Timestamp
+	133, // 177: strategies.v1.ListBotVersionsResponse.versions:type_name -> strategies.v1.BotVersion
+	242, // 178: strategies.v1.GetStrategyVersionResponse.manifest:type_name -> google.protobuf.Struct
+	65,  // 179: strategies.v1.GetStrategyVersionResponse.settings_form:type_name -> strategies.v1.SettingField
+	241, // 180: strategies.v1.GetStrategyVersionResponse.created_at:type_name -> google.protobuf.Timestamp
+	137, // 181: strategies.v1.GetStrategyVersionResponse.flow:type_name -> strategies.v1.StrategyFlow
+	66,  // 182: strategies.v1.GetStrategyVersionResponse.validation:type_name -> strategies.v1.VersionValidation
+	138, // 183: strategies.v1.StrategyFlow.nodes:type_name -> strategies.v1.FlowNode
+	139, // 184: strategies.v1.StrategyFlow.edges:type_name -> strategies.v1.FlowEdge
+	20,  // 185: strategies.v1.FlowNode.kind:type_name -> strategies.v1.FlowNode.Kind
+	140, // 186: strategies.v1.FlowNode.span:type_name -> strategies.v1.SourceSpan
+	145, // 187: strategies.v1.Strategy.origin:type_name -> strategies.v1.StrategyOrigin
+	241, // 188: strategies.v1.Strategy.created_at:type_name -> google.protobuf.Timestamp
+	241, // 189: strategies.v1.Strategy.updated_at:type_name -> google.protobuf.Timestamp
+	144, // 190: strategies.v1.Strategy.bot:type_name -> strategies.v1.StrategyBot
+	143, // 191: strategies.v1.Strategy.listing:type_name -> strategies.v1.StrategyListing
+	142, // 192: strategies.v1.Strategy.scenarios:type_name -> strategies.v1.ScenarioTally
+	21,  // 193: strategies.v1.ScenarioTally.state:type_name -> strategies.v1.ScenarioTally.State
+	22,  // 194: strategies.v1.StrategyListing.state:type_name -> strategies.v1.StrategyListing.State
+	241, // 195: strategies.v1.StrategyListing.published_at:type_name -> google.protobuf.Timestamp
+	15,  // 196: strategies.v1.StrategyBot.status:type_name -> strategies.v1.Bot.Status
+	147, // 197: strategies.v1.StrategyOrigin.duplicate:type_name -> strategies.v1.StrategyDuplicateOrigin
+	146, // 198: strategies.v1.StrategyOrigin.fork:type_name -> strategies.v1.StrategyForkOrigin
+	241, // 199: strategies.v1.StrategyRevision.saved_at:type_name -> google.protobuf.Timestamp
+	23,  // 200: strategies.v1.StrategyRevision.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
+	142, // 201: strategies.v1.StrategyRevision.scenarios:type_name -> strategies.v1.ScenarioTally
+	141, // 202: strategies.v1.CreateStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	66,  // 203: strategies.v1.CreateStrategyResponse.version:type_name -> strategies.v1.VersionValidation
+	242, // 204: strategies.v1.SaveDraftVersionRequest.manifest:type_name -> google.protobuf.Struct
+	66,  // 205: strategies.v1.SaveDraftVersionResponse.version:type_name -> strategies.v1.VersionValidation
+	141, // 206: strategies.v1.GetStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	136, // 207: strategies.v1.GetStrategyResponse.head:type_name -> strategies.v1.GetStrategyVersionResponse
+	163, // 208: strategies.v1.GetStrategyResponse.notes:type_name -> strategies.v1.StrategyNotes
+	141, // 209: strategies.v1.ListStrategiesResponse.strategies:type_name -> strategies.v1.Strategy
+	148, // 210: strategies.v1.ListStrategyRevisionsResponse.revisions:type_name -> strategies.v1.StrategyRevision
+	141, // 211: strategies.v1.RenameStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	241, // 212: strategies.v1.StrategyNotes.saved_at:type_name -> google.protobuf.Timestamp
+	23,  // 213: strategies.v1.StrategyNotes.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
+	163, // 214: strategies.v1.GetStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
+	163, // 215: strategies.v1.SaveStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
+	163, // 216: strategies.v1.ListStrategyNotesRevisionsResponse.revisions:type_name -> strategies.v1.StrategyNotes
+	85,  // 217: strategies.v1.StrategyBacktest.summary:type_name -> strategies.v1.BacktestSummary
+	50,  // 218: strategies.v1.StrategyBacktest.window:type_name -> strategies.v1.TimeWindow
+	241, // 219: strategies.v1.StrategyBacktest.created_at:type_name -> google.protobuf.Timestamp
+	241, // 220: strategies.v1.StrategyBacktest.finished_at:type_name -> google.protobuf.Timestamp
+	88,  // 221: strategies.v1.StrategyBacktest.settings:type_name -> strategies.v1.SettingValue
+	49,  // 222: strategies.v1.StrategyBacktest.initial_balances:type_name -> strategies.v1.Money
+	171, // 223: strategies.v1.ListBacktestsResponse.backtests:type_name -> strategies.v1.StrategyBacktest
+	241, // 224: strategies.v1.BotLogEntry.time:type_name -> google.protobuf.Timestamp
+	24,  // 225: strategies.v1.BotLogEntry.kind:type_name -> strategies.v1.BotLogEntry.Kind
+	241, // 226: strategies.v1.ListBotLogsRequest.start_time:type_name -> google.protobuf.Timestamp
+	173, // 227: strategies.v1.ListBotLogsResponse.entries:type_name -> strategies.v1.BotLogEntry
+	11,  // 228: strategies.v1.CommunityBacktest.status:type_name -> strategies.v1.Backtest.Status
+	1,   // 229: strategies.v1.CommunityBacktest.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
+	50,  // 230: strategies.v1.CommunityBacktest.window:type_name -> strategies.v1.TimeWindow
+	70,  // 231: strategies.v1.CommunityBacktest.metrics:type_name -> strategies.v1.BacktestMetrics
+	76,  // 232: strategies.v1.CommunityBacktest.report:type_name -> strategies.v1.BacktestReport
+	72,  // 233: strategies.v1.CommunityBacktest.sparkline:type_name -> strategies.v1.EquityPoint
+	7,   // 234: strategies.v1.CommunityStrategySummary.tags:type_name -> strategies.v1.StrategyTag
+	176, // 235: strategies.v1.CommunityStrategySummary.backtest:type_name -> strategies.v1.CommunityBacktest
+	241, // 236: strategies.v1.CommunityStrategySummary.published_at:type_name -> google.protobuf.Timestamp
+	7,   // 237: strategies.v1.CommunityStrategy.tags:type_name -> strategies.v1.StrategyTag
+	241, // 238: strategies.v1.CommunityStrategy.published_at:type_name -> google.protobuf.Timestamp
+	242, // 239: strategies.v1.CommunityStrategy.manifest:type_name -> google.protobuf.Struct
+	65,  // 240: strategies.v1.CommunityStrategy.settings_form:type_name -> strategies.v1.SettingField
+	64,  // 241: strategies.v1.CommunityStrategy.money_card:type_name -> strategies.v1.MoneyCard
+	137, // 242: strategies.v1.CommunityStrategy.flow:type_name -> strategies.v1.StrategyFlow
+	176, // 243: strategies.v1.CommunityStrategy.backtest:type_name -> strategies.v1.CommunityBacktest
+	178, // 244: strategies.v1.CommunityStrategy.forked_from:type_name -> strategies.v1.CommunityForkSource
+	7,   // 245: strategies.v1.PublishStrategyVersionRequest.tags:type_name -> strategies.v1.StrategyTag
+	143, // 246: strategies.v1.PublishStrategyVersionResponse.listing:type_name -> strategies.v1.StrategyListing
+	143, // 247: strategies.v1.UnpublishStrategyResponse.listing:type_name -> strategies.v1.StrategyListing
+	7,   // 248: strategies.v1.ListCommunityStrategiesRequest.tags:type_name -> strategies.v1.StrategyTag
+	177, // 249: strategies.v1.ListCommunityStrategiesResponse.strategies:type_name -> strategies.v1.CommunityStrategySummary
+	141, // 250: strategies.v1.ForkStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	66,  // 251: strategies.v1.ForkStrategyResponse.version:type_name -> strategies.v1.VersionValidation
+	8,   // 252: strategies.v1.ReportCommunityStrategyRequest.reason:type_name -> strategies.v1.ReportReason
+	241, // 253: strategies.v1.ReportCommunityStrategyResponse.reported_at:type_name -> google.protobuf.Timestamp
+	179, // 254: strategies.v1.GetCommunityStrategyResponse.strategy:type_name -> strategies.v1.CommunityStrategy
+	89,  // 255: strategies.v1.GetStrategyFilmRequest.settings:type_name -> strategies.v1.SettingInput
+	198, // 256: strategies.v1.GetStrategyFilmResponse.film:type_name -> strategies.v1.StrategyFilm
+	198, // 257: strategies.v1.GetStrategyTemplateFilmResponse.film:type_name -> strategies.v1.StrategyFilm
+	198, // 258: strategies.v1.GetCommunityStrategyFilmResponse.film:type_name -> strategies.v1.StrategyFilm
+	25,  // 259: strategies.v1.StrategyFilm.status:type_name -> strategies.v1.StrategyFilm.Status
+	26,  // 260: strategies.v1.StrategyFilm.absent_reason:type_name -> strategies.v1.StrategyFilm.AbsentReason
+	88,  // 261: strategies.v1.StrategyFilm.effective_settings:type_name -> strategies.v1.SettingValue
+	213, // 262: strategies.v1.StrategyFilm.data:type_name -> strategies.v1.FilmData
+	199, // 263: strategies.v1.StrategyFilm.scenes:type_name -> strategies.v1.FilmScene
+	27,  // 264: strategies.v1.FilmScene.icon:type_name -> strategies.v1.FilmScene.Icon
+	212, // 265: strategies.v1.FilmScene.voice:type_name -> strategies.v1.FilmVoice
+	200, // 266: strategies.v1.FilmScene.hook:type_name -> strategies.v1.FilmHookScene
+	202, // 267: strategies.v1.FilmScene.watch:type_name -> strategies.v1.FilmWatchScene
+	203, // 268: strategies.v1.FilmScene.rule:type_name -> strategies.v1.FilmRuleScene
+	204, // 269: strategies.v1.FilmScene.trade_moment:type_name -> strategies.v1.FilmTradeMomentScene
+	205, // 270: strategies.v1.FilmScene.fast_forward:type_name -> strategies.v1.FilmFastForwardScene
+	206, // 271: strategies.v1.FilmScene.stretch:type_name -> strategies.v1.FilmStretchScene
+	207, // 272: strategies.v1.FilmScene.primer:type_name -> strategies.v1.FilmPrimerScene
+	208, // 273: strategies.v1.FilmScene.close_up:type_name -> strategies.v1.FilmCloseUpScene
+	209, // 274: strategies.v1.FilmScene.decision:type_name -> strategies.v1.FilmDecisionScene
+	211, // 275: strategies.v1.FilmScene.recap:type_name -> strategies.v1.FilmRecapScene
+	201, // 276: strategies.v1.FilmHookScene.pictures:type_name -> strategies.v1.FilmHookPicture
+	27,  // 277: strategies.v1.FilmHookPicture.icon:type_name -> strategies.v1.FilmScene.Icon
+	9,   // 278: strategies.v1.FilmWatchScene.pane:type_name -> strategies.v1.FilmPane
+	9,   // 279: strategies.v1.FilmRuleScene.pane:type_name -> strategies.v1.FilmPane
+	28,  // 280: strategies.v1.FilmRuleScene.side:type_name -> strategies.v1.FilmRuleScene.Side
+	29,  // 281: strategies.v1.FilmRuleScene.tone:type_name -> strategies.v1.FilmRuleScene.Tone
+	9,   // 282: strategies.v1.FilmTradeMomentScene.pane:type_name -> strategies.v1.FilmPane
+	30,  // 283: strategies.v1.FilmTradeMomentScene.does:type_name -> strategies.v1.FilmTradeMomentScene.Does
+	9,   // 284: strategies.v1.FilmFastForwardScene.pane:type_name -> strategies.v1.FilmPane
+	9,   // 285: strategies.v1.FilmStretchScene.pane:type_name -> strategies.v1.FilmPane
+	31,  // 286: strategies.v1.FilmStretchScene.figure:type_name -> strategies.v1.FilmStretchScene.Figure
+	32,  // 287: strategies.v1.FilmStretchScene.limit:type_name -> strategies.v1.FilmStretchScene.Limit
+	33,  // 288: strategies.v1.FilmPrimerScene.primer:type_name -> strategies.v1.FilmPrimerScene.Primer
+	210, // 289: strategies.v1.FilmDecisionScene.readings:type_name -> strategies.v1.FilmReading
+	34,  // 290: strategies.v1.FilmReading.bound:type_name -> strategies.v1.FilmReading.Bound
+	35,  // 291: strategies.v1.FilmReading.unit:type_name -> strategies.v1.FilmReading.Unit
+	241, // 292: strategies.v1.FilmVoice.url_expires_at:type_name -> google.protobuf.Timestamp
+	215, // 293: strategies.v1.FilmData.charts:type_name -> strategies.v1.FilmChart
+	216, // 294: strategies.v1.FilmData.lines:type_name -> strategies.v1.FilmLine
+	218, // 295: strategies.v1.FilmData.levels:type_name -> strategies.v1.FilmLevel
+	220, // 296: strategies.v1.FilmData.marks:type_name -> strategies.v1.FilmMark
+	221, // 297: strategies.v1.FilmData.mark_counts:type_name -> strategies.v1.FilmMarkCount
+	222, // 298: strategies.v1.FilmData.steps:type_name -> strategies.v1.FilmStep
+	226, // 299: strategies.v1.FilmData.biggest_fall:type_name -> strategies.v1.FilmStretch
+	226, // 300: strategies.v1.FilmData.longest_wait:type_name -> strategies.v1.FilmStretch
+	226, // 301: strategies.v1.FilmData.best_run:type_name -> strategies.v1.FilmStretch
+	227, // 302: strategies.v1.FilmData.biggest_held_fall:type_name -> strategies.v1.FilmHeldFall
+	228, // 303: strategies.v1.FilmData.recap:type_name -> strategies.v1.FilmRecap
+	36,  // 304: strategies.v1.FilmData.stop_state:type_name -> strategies.v1.FilmData.StopState
+	229, // 305: strategies.v1.FilmData.risks:type_name -> strategies.v1.FilmRisk
+	230, // 306: strategies.v1.FilmData.coins:type_name -> strategies.v1.FilmCoin
+	231, // 307: strategies.v1.FilmData.not_shown:type_name -> strategies.v1.FilmNotShown
+	232, // 308: strategies.v1.FilmData.tape:type_name -> strategies.v1.FilmTape
+	214, // 309: strategies.v1.FilmData.bars:type_name -> strategies.v1.FilmBars
+	38,  // 310: strategies.v1.FilmLine.kind:type_name -> strategies.v1.FilmLine.Kind
+	217, // 311: strategies.v1.FilmLine.drawn:type_name -> strategies.v1.FilmDrawn
+	39,  // 312: strategies.v1.FilmLevel.kind:type_name -> strategies.v1.FilmLevel.Kind
+	2,   // 313: strategies.v1.FilmLevel.side:type_name -> strategies.v1.OrderSide
+	219, // 314: strategies.v1.FilmLevel.spans:type_name -> strategies.v1.FilmSpan
+	217, // 315: strategies.v1.FilmLevel.moving:type_name -> strategies.v1.FilmDrawn
+	40,  // 316: strategies.v1.FilmLevel.end:type_name -> strategies.v1.FilmLevel.End
+	2,   // 317: strategies.v1.FilmMark.side:type_name -> strategies.v1.OrderSide
+	2,   // 318: strategies.v1.FilmMarkCount.side:type_name -> strategies.v1.OrderSide
+	41,  // 319: strategies.v1.FilmStep.kind:type_name -> strategies.v1.FilmStep.Kind
+	224, // 320: strategies.v1.FilmStep.actions:type_name -> strategies.v1.FilmStepAction
+	225, // 321: strategies.v1.FilmStep.causes:type_name -> strategies.v1.FilmCause
+	223, // 322: strategies.v1.FilmStep.sizing:type_name -> strategies.v1.FilmSizing
+	2,   // 323: strategies.v1.FilmStepAction.side:type_name -> strategies.v1.OrderSide
+	226, // 324: strategies.v1.FilmHeldFall.fall:type_name -> strategies.v1.FilmStretch
+	37,  // 325: strategies.v1.FilmRisk.risk:type_name -> strategies.v1.FilmData.Risk
+	233, // 326: strategies.v1.FilmTape.counts:type_name -> strategies.v1.FilmTapeCounts
+	234, // 327: strategies.v1.FilmTape.close_ups:type_name -> strategies.v1.FilmCloseUp
+	237, // 328: strategies.v1.FilmTape.moments:type_name -> strategies.v1.FilmTapeMoment
+	238, // 329: strategies.v1.FilmTape.levels:type_name -> strategies.v1.FilmTapeLevel
+	239, // 330: strategies.v1.FilmTape.settings:type_name -> strategies.v1.FilmTapeSetting
+	240, // 331: strategies.v1.FilmTape.snapshots:type_name -> strategies.v1.FilmTapeSnapshot
+	233, // 332: strategies.v1.FilmCloseUp.counts:type_name -> strategies.v1.FilmTapeCounts
+	235, // 333: strategies.v1.FilmCloseUp.readings:type_name -> strategies.v1.FilmCallReadings
+	236, // 334: strategies.v1.FilmCallReadings.values:type_name -> strategies.v1.FilmTapeReading
+	55,  // 335: strategies.v1.StrategiesService.GetStrategyReference:input_type -> strategies.v1.GetStrategyReferenceRequest
+	61,  // 336: strategies.v1.StrategiesService.ListStrategyTemplates:input_type -> strategies.v1.ListStrategyTemplatesRequest
+	149, // 337: strategies.v1.StrategiesService.CreateStrategy:input_type -> strategies.v1.CreateStrategyRequest
+	151, // 338: strategies.v1.StrategiesService.SaveDraftVersion:input_type -> strategies.v1.SaveDraftVersionRequest
+	153, // 339: strategies.v1.StrategiesService.GetStrategy:input_type -> strategies.v1.GetStrategyRequest
+	155, // 340: strategies.v1.StrategiesService.ListStrategies:input_type -> strategies.v1.ListStrategiesRequest
+	157, // 341: strategies.v1.StrategiesService.ListStrategyRevisions:input_type -> strategies.v1.ListStrategyRevisionsRequest
+	159, // 342: strategies.v1.StrategiesService.RenameStrategy:input_type -> strategies.v1.RenameStrategyRequest
+	161, // 343: strategies.v1.StrategiesService.DeleteStrategy:input_type -> strategies.v1.DeleteStrategyRequest
+	164, // 344: strategies.v1.StrategiesService.GetStrategyNotes:input_type -> strategies.v1.GetStrategyNotesRequest
+	166, // 345: strategies.v1.StrategiesService.SaveStrategyNotes:input_type -> strategies.v1.SaveStrategyNotesRequest
+	168, // 346: strategies.v1.StrategiesService.ListStrategyNotesRevisions:input_type -> strategies.v1.ListStrategyNotesRevisionsRequest
+	170, // 347: strategies.v1.StrategiesService.ListBacktests:input_type -> strategies.v1.ListBacktestsRequest
+	67,  // 348: strategies.v1.StrategiesService.RunScenarios:input_type -> strategies.v1.RunScenariosRequest
+	78,  // 349: strategies.v1.StrategiesService.StartBacktest:input_type -> strategies.v1.StartBacktestRequest
+	80,  // 350: strategies.v1.StrategiesService.GetBacktest:input_type -> strategies.v1.GetBacktestRequest
+	82,  // 351: strategies.v1.StrategiesService.ListBacktestTrades:input_type -> strategies.v1.ListBacktestTradesRequest
+	86,  // 352: strategies.v1.StrategiesService.ExplainStrategy:input_type -> strategies.v1.ExplainStrategyRequest
+	91,  // 353: strategies.v1.StrategiesService.ProposeDeploy:input_type -> strategies.v1.ProposeDeployRequest
+	98,  // 354: strategies.v1.StrategiesService.DeployBot:input_type -> strategies.v1.DeployBotRequest
+	95,  // 355: strategies.v1.StrategiesService.GetDeployStatus:input_type -> strategies.v1.GetDeployStatusRequest
+	100, // 356: strategies.v1.StrategiesService.GetDeployProposal:input_type -> strategies.v1.GetDeployProposalRequest
+	109, // 357: strategies.v1.StrategiesService.ListBots:input_type -> strategies.v1.ListBotsRequest
+	113, // 358: strategies.v1.StrategiesService.GetBot:input_type -> strategies.v1.GetBotRequest
+	132, // 359: strategies.v1.StrategiesService.ListBotVersions:input_type -> strategies.v1.ListBotVersionsRequest
+	135, // 360: strategies.v1.StrategiesService.GetStrategyVersion:input_type -> strategies.v1.GetStrategyVersionRequest
+	174, // 361: strategies.v1.StrategiesService.ListBotLogs:input_type -> strategies.v1.ListBotLogsRequest
+	119, // 362: strategies.v1.StrategiesService.ReturnBotFunds:input_type -> strategies.v1.ReturnBotFundsRequest
+	121, // 363: strategies.v1.StrategiesService.GetBotFundsReturn:input_type -> strategies.v1.GetBotFundsReturnRequest
+	124, // 364: strategies.v1.StrategiesService.AddBotFunds:input_type -> strategies.v1.AddBotFundsRequest
+	126, // 365: strategies.v1.StrategiesService.GetBotFundingChange:input_type -> strategies.v1.GetBotFundingChangeRequest
+	128, // 366: strategies.v1.StrategiesService.ListBotFundingChanges:input_type -> strategies.v1.ListBotFundingChangesRequest
+	114, // 367: strategies.v1.StrategiesService.StopBot:input_type -> strategies.v1.StopBotRequest
+	116, // 368: strategies.v1.StrategiesService.ResumeBot:input_type -> strategies.v1.ResumeBotRequest
+	180, // 369: strategies.v1.StrategiesService.PublishStrategyVersion:input_type -> strategies.v1.PublishStrategyVersionRequest
+	182, // 370: strategies.v1.StrategiesService.UnpublishStrategy:input_type -> strategies.v1.UnpublishStrategyRequest
+	184, // 371: strategies.v1.StrategiesService.ListCommunityStrategies:input_type -> strategies.v1.ListCommunityStrategiesRequest
+	188, // 372: strategies.v1.StrategiesService.ReportCommunityStrategy:input_type -> strategies.v1.ReportCommunityStrategyRequest
+	186, // 373: strategies.v1.StrategiesService.ForkStrategy:input_type -> strategies.v1.ForkStrategyRequest
+	190, // 374: strategies.v1.StrategiesService.GetCommunityStrategy:input_type -> strategies.v1.GetCommunityStrategyRequest
+	192, // 375: strategies.v1.StrategiesService.GetStrategyFilm:input_type -> strategies.v1.GetStrategyFilmRequest
+	194, // 376: strategies.v1.StrategiesService.GetStrategyTemplateFilm:input_type -> strategies.v1.GetStrategyTemplateFilmRequest
+	196, // 377: strategies.v1.StrategiesService.GetCommunityStrategyFilm:input_type -> strategies.v1.GetCommunityStrategyFilmRequest
+	56,  // 378: strategies.v1.StrategiesService.GetStrategyReference:output_type -> strategies.v1.GetStrategyReferenceResponse
+	62,  // 379: strategies.v1.StrategiesService.ListStrategyTemplates:output_type -> strategies.v1.ListStrategyTemplatesResponse
+	150, // 380: strategies.v1.StrategiesService.CreateStrategy:output_type -> strategies.v1.CreateStrategyResponse
+	152, // 381: strategies.v1.StrategiesService.SaveDraftVersion:output_type -> strategies.v1.SaveDraftVersionResponse
+	154, // 382: strategies.v1.StrategiesService.GetStrategy:output_type -> strategies.v1.GetStrategyResponse
+	156, // 383: strategies.v1.StrategiesService.ListStrategies:output_type -> strategies.v1.ListStrategiesResponse
+	158, // 384: strategies.v1.StrategiesService.ListStrategyRevisions:output_type -> strategies.v1.ListStrategyRevisionsResponse
+	160, // 385: strategies.v1.StrategiesService.RenameStrategy:output_type -> strategies.v1.RenameStrategyResponse
+	162, // 386: strategies.v1.StrategiesService.DeleteStrategy:output_type -> strategies.v1.DeleteStrategyResponse
+	165, // 387: strategies.v1.StrategiesService.GetStrategyNotes:output_type -> strategies.v1.GetStrategyNotesResponse
+	167, // 388: strategies.v1.StrategiesService.SaveStrategyNotes:output_type -> strategies.v1.SaveStrategyNotesResponse
+	169, // 389: strategies.v1.StrategiesService.ListStrategyNotesRevisions:output_type -> strategies.v1.ListStrategyNotesRevisionsResponse
+	172, // 390: strategies.v1.StrategiesService.ListBacktests:output_type -> strategies.v1.ListBacktestsResponse
+	69,  // 391: strategies.v1.StrategiesService.RunScenarios:output_type -> strategies.v1.RunScenariosResponse
+	79,  // 392: strategies.v1.StrategiesService.StartBacktest:output_type -> strategies.v1.StartBacktestResponse
+	81,  // 393: strategies.v1.StrategiesService.GetBacktest:output_type -> strategies.v1.GetBacktestResponse
+	83,  // 394: strategies.v1.StrategiesService.ListBacktestTrades:output_type -> strategies.v1.ListBacktestTradesResponse
+	87,  // 395: strategies.v1.StrategiesService.ExplainStrategy:output_type -> strategies.v1.ExplainStrategyResponse
+	92,  // 396: strategies.v1.StrategiesService.ProposeDeploy:output_type -> strategies.v1.ProposeDeployResponse
+	99,  // 397: strategies.v1.StrategiesService.DeployBot:output_type -> strategies.v1.DeployBotResponse
+	96,  // 398: strategies.v1.StrategiesService.GetDeployStatus:output_type -> strategies.v1.GetDeployStatusResponse
+	101, // 399: strategies.v1.StrategiesService.GetDeployProposal:output_type -> strategies.v1.GetDeployProposalResponse
+	110, // 400: strategies.v1.StrategiesService.ListBots:output_type -> strategies.v1.ListBotsResponse
+	130, // 401: strategies.v1.StrategiesService.GetBot:output_type -> strategies.v1.GetBotResponse
+	134, // 402: strategies.v1.StrategiesService.ListBotVersions:output_type -> strategies.v1.ListBotVersionsResponse
+	136, // 403: strategies.v1.StrategiesService.GetStrategyVersion:output_type -> strategies.v1.GetStrategyVersionResponse
+	175, // 404: strategies.v1.StrategiesService.ListBotLogs:output_type -> strategies.v1.ListBotLogsResponse
+	120, // 405: strategies.v1.StrategiesService.ReturnBotFunds:output_type -> strategies.v1.ReturnBotFundsResponse
+	122, // 406: strategies.v1.StrategiesService.GetBotFundsReturn:output_type -> strategies.v1.GetBotFundsReturnResponse
+	125, // 407: strategies.v1.StrategiesService.AddBotFunds:output_type -> strategies.v1.AddBotFundsResponse
+	127, // 408: strategies.v1.StrategiesService.GetBotFundingChange:output_type -> strategies.v1.GetBotFundingChangeResponse
+	129, // 409: strategies.v1.StrategiesService.ListBotFundingChanges:output_type -> strategies.v1.ListBotFundingChangesResponse
+	115, // 410: strategies.v1.StrategiesService.StopBot:output_type -> strategies.v1.StopBotResponse
+	117, // 411: strategies.v1.StrategiesService.ResumeBot:output_type -> strategies.v1.ResumeBotResponse
+	181, // 412: strategies.v1.StrategiesService.PublishStrategyVersion:output_type -> strategies.v1.PublishStrategyVersionResponse
+	183, // 413: strategies.v1.StrategiesService.UnpublishStrategy:output_type -> strategies.v1.UnpublishStrategyResponse
+	185, // 414: strategies.v1.StrategiesService.ListCommunityStrategies:output_type -> strategies.v1.ListCommunityStrategiesResponse
+	189, // 415: strategies.v1.StrategiesService.ReportCommunityStrategy:output_type -> strategies.v1.ReportCommunityStrategyResponse
+	187, // 416: strategies.v1.StrategiesService.ForkStrategy:output_type -> strategies.v1.ForkStrategyResponse
+	191, // 417: strategies.v1.StrategiesService.GetCommunityStrategy:output_type -> strategies.v1.GetCommunityStrategyResponse
+	193, // 418: strategies.v1.StrategiesService.GetStrategyFilm:output_type -> strategies.v1.GetStrategyFilmResponse
+	195, // 419: strategies.v1.StrategiesService.GetStrategyTemplateFilm:output_type -> strategies.v1.GetStrategyTemplateFilmResponse
+	197, // 420: strategies.v1.StrategiesService.GetCommunityStrategyFilm:output_type -> strategies.v1.GetCommunityStrategyFilmResponse
+	378, // [378:421] is the sub-list for method output_type
+	335, // [335:378] is the sub-list for method input_type
+	335, // [335:335] is the sub-list for extension type_name
+	335, // [335:335] is the sub-list for extension extendee
+	0,   // [0:335] is the sub-list for field type_name
 }
 
 func init() { file_strategies_v1_strategies_proto_init() }
@@ -21908,6 +21974,8 @@ func file_strategies_v1_strategies_proto_init() {
 		return
 	}
 	file_strategies_v1_strategies_proto_msgTypes[28].OneofWrappers = []any{}
+	file_strategies_v1_strategies_proto_msgTypes[81].OneofWrappers = []any{}
+	file_strategies_v1_strategies_proto_msgTypes[88].OneofWrappers = []any{}
 	file_strategies_v1_strategies_proto_msgTypes[103].OneofWrappers = []any{
 		(*StrategyOrigin_TemplateId)(nil),
 		(*StrategyOrigin_Duplicate)(nil),

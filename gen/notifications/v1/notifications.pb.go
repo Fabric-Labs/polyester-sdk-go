@@ -2417,6 +2417,9 @@ type BotNotice struct {
 	// BOT_ORDERS_RESUMED only: when the exchange accepted the bot's order.
 	ResumedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=resumed_at,json=resumedAt,proto3" json:"resumed_at,omitempty"`
 	// BOT_PAUSED only: why the bot paused, as Bot.pause_reason read then.
+	// The number is preserved even if the notification service does not yet
+	// recognize it. In that case, Notification.text reads "Bot paused. Open
+	// the bot for details."
 	PauseReason v15.Bot_PauseReason `protobuf:"varint,7,opt,name=pause_reason,json=pauseReason,proto3,enum=strategies.v1.Bot_PauseReason" json:"pause_reason,omitempty"`
 	// BOT_PAUSED only: when the bot paused.
 	PausedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=paused_at,json=pausedAt,proto3" json:"paused_at,omitempty"`
@@ -3874,7 +3877,7 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0epolicy_changes\x18\x0e \x01(\v2\x1e.auth.v1.ActivityPolicyDetailsH\x00R\rpolicyChanges\x12>\n" +
 	"\x1cip_allowlist_added_not_shown\x18\x0f \x01(\rR\x18ipAllowlistAddedNotShown\x12B\n" +
 	"\x1eip_allowlist_removed_not_shown\x18\x10 \x01(\rR\x1aipAllowlistRemovedNotShownB\t\n" +
-	"\achanges\"\x85\x04\n" +
+	"\achanges\"\xfb\x03\n" +
 	"\tBotNotice\x12)\n" +
 	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12$\n" +
 	"\bbot_name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\abotName\x127\n" +
@@ -3884,8 +3887,8 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"continuing\x18\x05 \x01(\bR\n" +
 	"continuing\x129\n" +
 	"\n" +
-	"resumed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tresumedAt\x12K\n" +
-	"\fpause_reason\x18\a \x01(\x0e2\x1e.strategies.v1.Bot.PauseReasonB\b\xbaH\x05\x82\x01\x02\x10\x01R\vpauseReason\x127\n" +
+	"resumed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tresumedAt\x12A\n" +
+	"\fpause_reason\x18\a \x01(\x0e2\x1e.strategies.v1.Bot.PauseReasonR\vpauseReason\x127\n" +
 	"\tpaused_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bpausedAt\x12L\n" +
 	"\rcall_failures\x18\t \x01(\v2'.notifications.v1.BotNoticeCallFailuresR\fcallFailures\"\xa8\x02\n" +
 	"\x15BotNoticeCallFailures\x12*\n" +

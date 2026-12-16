@@ -1953,8 +1953,10 @@ type OrderTransfer struct {
 	// True when the transfer debits the account; false when it credits the account.
 	IsDebit bool `protobuf:"varint,5,opt,name=is_debit,json=isDebit,proto3" json:"is_debit,omitempty"`
 	// Product reason for this transfer leg.
+	// Example value: `TRADE_BASE`.
 	TransferCode v11.TransferCode `protobuf:"varint,6,opt,name=transfer_code,json=transferCode,proto3,enum=ledger.v1.TransferCode" json:"transfer_code,omitempty"`
 	// Account bucket affected by this transfer leg.
+	// Example value: `TRADING`.
 	AccountCode v11.AccountCode `protobuf:"varint,7,opt,name=account_code,json=accountCode,proto3,enum=ledger.v1.AccountCode" json:"account_code,omitempty"`
 	// Transfer timestamp in nanoseconds since epoch (UTC).
 	TsNs uint64 `protobuf:"varint,8,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`

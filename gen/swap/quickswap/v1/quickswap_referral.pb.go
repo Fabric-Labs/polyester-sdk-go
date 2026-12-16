@@ -999,7 +999,10 @@ func (x *GetReferralPartnerResponse) GetPartner() *ReferralPartner {
 // CheckReferralCodeRequest asks whether the caller may take a code.
 type CheckReferralCodeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The code; letters are compared case-insensitively.
+	// Input is case-insensitive and limited to 64 characters. After trimming
+	// surrounding whitespace and lowercasing, a valid code has 4 to 16
+	// ASCII characters (a-z, 0-9 and single hyphens) and starts and ends
+	// with a letter or digit.
 	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1101,9 +1104,10 @@ func (x *CheckReferralCodeResponse) GetAvailability() ReferralCodeAvailability {
 // SetReferralCodeRequest replaces the caller's referral code.
 type SetReferralCodeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// New code: 4 to 16 letters, digits and hyphens, starting and ending with
-	// a letter or digit, without two hyphens in a row. Letters are stored in
-	// lower case.
+	// Input is case-insensitive and limited to 64 characters. After trimming
+	// surrounding whitespace and lowercasing, a valid code has 4 to 16
+	// ASCII characters (a-z, 0-9 and single hyphens) and starts and ends
+	// with a letter or digit. Letters are stored in lower case.
 	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1315,9 +1319,11 @@ func (x *ReferralCredit) GetAccruedAt() *timestamppb.Timestamp {
 }
 
 // ReferredQuickSwap is a QuickSwap the caller referred, as its referral
-// partner sees it. It carries no identity of the person who swapped and no
-// account, address, memo, transaction hash or flow ID. Amounts are exact;
-// every time is rounded down to the minute.
+// partner sees it. This message omits the user's identity, account, addresses,
+// memos, transaction hashes and flow IDs. Amounts are exact and times are
+// rounded down to the minute. A completed QuickSwap is public on the Explorer.
+// Anyone can use this swap_id with GetCompletedQuickSwap to see the deposit
+// and payout addresses and transaction hashes.
 type ReferredQuickSwap struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public QuickSwap identifier.
@@ -1325,7 +1331,8 @@ type ReferredQuickSwap struct {
 	// Current status. Accept status values added later; is_terminal is
 	// authoritative.
 	Status QuickSwapStatus `protobuf:"varint,2,opt,name=status,proto3,enum=swap.quickswap.v1.QuickSwapStatus" json:"status,omitempty"`
-	// True when status is terminal; a terminal status never changes.
+	// True when status is terminal. EXPIRED can become HELD if a dropped or
+	// replaced deposit confirms after all.
 	IsTerminal bool `protobuf:"varint,3,opt,name=is_terminal,json=isTerminal,proto3" json:"is_terminal,omitempty"`
 	// When the QuickSwap was created, rounded down to the minute.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`

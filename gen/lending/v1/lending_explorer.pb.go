@@ -4204,7 +4204,7 @@ const file_lending_v1_lending_explorer_proto_rawDesc = "" +
 	"\x17ListLiquidationReceipts\x12*.lending.v1.ListLiquidationReceiptsRequest\x1a+.lending.v1.ListLiquidationReceiptsResponse\"\x94\x01\xbaGs\n" +
 	"\x10Lending Explorer\x12\x19List liquidation receipts\x1aDList liquidation receipts, newest first, without naming any account.\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\xea\x01\n" +
 	"\x15GetLiquidationReceipt\x12(.lending.v1.GetLiquidationReceiptRequest\x1a).lending.v1.GetLiquidationReceiptResponse\"|\xbaG\\\n" +
-	"\x10Lending Explorer\x12\x19Get a liquidation receipt\x1a-Get one liquidation receipt by its public ID.\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x11RECEIPT_NOT_FOUND\x1a\v\x8a\xb5\x18\atradingB\xc6\x01\xbaG\x80\x01:~\n" +
+	"\x10Lending Explorer\x12\x19Get a liquidation receipt\x1a-Get one liquidation receipt by its public ID.\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x11RECEIPT_NOT_FOUND\x1a\v\x8a\xb5\x18\alendingB\xc6\x01\xbaG\x80\x01:~\n" +
 	"\x10Lending Explorer\x12jPublic, read-only view of the lending pools' emergency funds and their losses, without naming any account.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (

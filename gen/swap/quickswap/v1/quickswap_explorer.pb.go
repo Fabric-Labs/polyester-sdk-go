@@ -154,6 +154,67 @@ func (QuickSwapStatsBucketSize) EnumDescriptor() ([]byte, []int) {
 	return file_swap_quickswap_v1_quickswap_explorer_proto_rawDescGZIP(), []int{1}
 }
 
+// ReferralCodeStatus says whether a referral link can refer a visitor now.
+type ReferralCodeStatus int32
+
+const (
+	// No answer. Never returned.
+	ReferralCodeStatus_CODE_STATUS_UNSPECIFIED ReferralCodeStatus = 0
+	// The code can refer a visitor, even if the partner has replaced it.
+	ReferralCodeStatus_CODE_STATUS_VALID ReferralCodeStatus = 1
+	// No referral partner has held this code.
+	ReferralCodeStatus_CODE_STATUS_UNKNOWN ReferralCodeStatus = 2
+	// The code is empty or does not follow the referral code format.
+	ReferralCodeStatus_CODE_STATUS_INVALID_FORMAT ReferralCodeStatus = 3
+	// The partner cannot currently receive credit for a new referral.
+	ReferralCodeStatus_CODE_STATUS_PARTNER_NOT_ACTIVE ReferralCodeStatus = 4
+)
+
+// Enum value maps for ReferralCodeStatus.
+var (
+	ReferralCodeStatus_name = map[int32]string{
+		0: "CODE_STATUS_UNSPECIFIED",
+		1: "CODE_STATUS_VALID",
+		2: "CODE_STATUS_UNKNOWN",
+		3: "CODE_STATUS_INVALID_FORMAT",
+		4: "CODE_STATUS_PARTNER_NOT_ACTIVE",
+	}
+	ReferralCodeStatus_value = map[string]int32{
+		"CODE_STATUS_UNSPECIFIED":        0,
+		"CODE_STATUS_VALID":              1,
+		"CODE_STATUS_UNKNOWN":            2,
+		"CODE_STATUS_INVALID_FORMAT":     3,
+		"CODE_STATUS_PARTNER_NOT_ACTIVE": 4,
+	}
+)
+
+func (x ReferralCodeStatus) Enum() *ReferralCodeStatus {
+	p := new(ReferralCodeStatus)
+	*p = x
+	return p
+}
+
+func (x ReferralCodeStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReferralCodeStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_swap_quickswap_v1_quickswap_explorer_proto_enumTypes[2].Descriptor()
+}
+
+func (ReferralCodeStatus) Type() protoreflect.EnumType {
+	return &file_swap_quickswap_v1_quickswap_explorer_proto_enumTypes[2]
+}
+
+func (x ReferralCodeStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReferralCodeStatus.Descriptor instead.
+func (ReferralCodeStatus) EnumDescriptor() ([]byte, []int) {
+	return file_swap_quickswap_v1_quickswap_explorer_proto_rawDescGZIP(), []int{2}
+}
+
 // ExplorerRouteLeg is one market a completed QuickSwap traded on, in route
 // order.
 type ExplorerRouteLeg struct {
@@ -1393,6 +1454,101 @@ func (x *GetQuickSwapStatsResponse) GetAsOf() *timestamppb.Timestamp {
 	return nil
 }
 
+// GetReferralCodeStatusRequest checks one code from a referral link.
+type GetReferralCodeStatusRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Input is case-insensitive and limited to 64 bytes. After trimming
+	// surrounding whitespace and lowercasing, a valid code has 4 to 16
+	// ASCII characters (a-z, 0-9 and single hyphens) and starts and ends
+	// with a letter or digit.
+	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReferralCodeStatusRequest) Reset() {
+	*x = GetReferralCodeStatusRequest{}
+	mi := &file_swap_quickswap_v1_quickswap_explorer_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReferralCodeStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReferralCodeStatusRequest) ProtoMessage() {}
+
+func (x *GetReferralCodeStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_swap_quickswap_v1_quickswap_explorer_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReferralCodeStatusRequest.ProtoReflect.Descriptor instead.
+func (*GetReferralCodeStatusRequest) Descriptor() ([]byte, []int) {
+	return file_swap_quickswap_v1_quickswap_explorer_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetReferralCodeStatusRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+// GetReferralCodeStatusResponse reports only the code's current usability.
+type GetReferralCodeStatusResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Only CODE_STATUS_VALID means a visitor can be referred with this code.
+	Status        ReferralCodeStatus `protobuf:"varint,1,opt,name=status,proto3,enum=swap.quickswap.v1.ReferralCodeStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReferralCodeStatusResponse) Reset() {
+	*x = GetReferralCodeStatusResponse{}
+	mi := &file_swap_quickswap_v1_quickswap_explorer_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReferralCodeStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReferralCodeStatusResponse) ProtoMessage() {}
+
+func (x *GetReferralCodeStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_swap_quickswap_v1_quickswap_explorer_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReferralCodeStatusResponse.ProtoReflect.Descriptor instead.
+func (*GetReferralCodeStatusResponse) Descriptor() ([]byte, []int) {
+	return file_swap_quickswap_v1_quickswap_explorer_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetReferralCodeStatusResponse) GetStatus() ReferralCodeStatus {
+	if x != nil {
+		return x.Status
+	}
+	return ReferralCodeStatus_CODE_STATUS_UNSPECIFIED
+}
+
 var File_swap_quickswap_v1_quickswap_explorer_proto protoreflect.FileDescriptor
 
 const file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc = "" +
@@ -1495,7 +1651,11 @@ const file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc = "" +
 	"\abuckets\x18\n" +
 	" \x01(\v2(.swap.quickswap.v1.QuickSwapStatsBucketsR\abuckets\x12?\n" +
 	"\x06routes\x18\v \x01(\v2'.swap.quickswap.v1.QuickSwapStatsRoutesR\x06routes\x12/\n" +
-	"\x05as_of\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf*\x8f\x01\n" +
+	"\x05as_of\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\";\n" +
+	"\x1cGetReferralCodeStatusRequest\x12\x1b\n" +
+	"\x04code\x18\x01 \x01(\tB\a\xbaH\x04r\x02(@R\x04code\"^\n" +
+	"\x1dGetReferralCodeStatusResponse\x12=\n" +
+	"\x06status\x18\x01 \x01(\x0e2%.swap.quickswap.v1.ReferralCodeStatusR\x06status*\x8f\x01\n" +
 	"\x14QuickSwapStatsWindow\x12\x1c\n" +
 	"\x18STATS_WINDOW_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rLAST_24_HOURS\x10\x01\x12\x0f\n" +
@@ -1509,15 +1669,23 @@ const file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc = "" +
 	"\x06HOURLY\x10\x01\x12\t\n" +
 	"\x05DAILY\x10\x02\x12\n" +
 	"\n" +
-	"\x06WEEKLY\x10\x032\xa5\a\n" +
+	"\x06WEEKLY\x10\x03*\xa5\x01\n" +
+	"\x12ReferralCodeStatus\x12\x1b\n" +
+	"\x17CODE_STATUS_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11CODE_STATUS_VALID\x10\x01\x12\x17\n" +
+	"\x13CODE_STATUS_UNKNOWN\x10\x02\x12\x1e\n" +
+	"\x1aCODE_STATUS_INVALID_FORMAT\x10\x03\x12\"\n" +
+	"\x1eCODE_STATUS_PARTNER_NOT_ACTIVE\x10\x042\xc5\t\n" +
 	"\x18QuickSwapExplorerService\x12\xd1\x02\n" +
 	"\x17ListCompletedQuickSwaps\x121.swap.quickswap.v1.ListCompletedQuickSwapsRequest\x1a2.swap.quickswap.v1.ListCompletedQuickSwapsResponse\"\xce\x01\xbaG\xb0\x01\n" +
 	"\x12QuickSwap Explorer\x12\x19List completed QuickSwaps\x1a\x7fList completed QuickSwaps of every broker, newest first, by source and destination assets and networks and by source USD value.\x88\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x80\x02\n" +
 	"\x15GetCompletedQuickSwap\x12/.swap.quickswap.v1.GetCompletedQuickSwapRequest\x1a0.swap.quickswap.v1.GetCompletedQuickSwapResponse\"\x83\x01\xbaGj\n" +
 	"\x12QuickSwap Explorer\x12\x19Get a completed QuickSwap\x1a9Get one completed QuickSwap of any broker by its swap ID.\x88\xb5\x18\x01\xaa\xb5\x18\x0eSWAP_NOT_FOUND\x12\xa2\x02\n" +
 	"\x11GetQuickSwapStats\x12+.swap.quickswap.v1.GetQuickSwapStatsRequest\x1a,.swap.quickswap.v1.GetQuickSwapStatsResponse\"\xb1\x01\xbaG\x95\x01\n" +
-	"\x12QuickSwap Explorer\x12\x18Get QuickSwap statistics\x1aeGet totals, a time series and per-route totals of completed QuickSwaps of every broker over a window.\x88\xb5\x18\x01\xaa\xb5\x18\x10STATS_INCOMPLETE\x1a\r\x8a\xb5\x18\tquickswapB\xc9\x01\xbaG{:y\n" +
-	"\x12QuickSwap Explorer\x12cPublic, read-only view of completed QuickSwaps across every broker, and their aggregate statistics.ZIgithub.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1;quickswapv1b\x06proto3"
+	"\x12QuickSwap Explorer\x12\x18Get QuickSwap statistics\x1aeGet totals, a time series and per-route totals of completed QuickSwaps of every broker over a window.\x88\xb5\x18\x01\xaa\xb5\x18\x10STATS_INCOMPLETE\x12\x9d\x02\n" +
+	"\x15GetReferralCodeStatus\x12/.swap.quickswap.v1.GetReferralCodeStatusRequest\x1a0.swap.quickswap.v1.GetReferralCodeStatusResponse\"\xa0\x01\xbaG\x7f\n" +
+	"\x12QuickSwap Explorer\x12\x15Check a referral link\x1aRCheck whether a referral code can refer a visitor now, without requesting a quote.\x88\xb5\x18\x01\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\x1a\r\x8a\xb5\x18\tquickswapB\xcc\x01\xbaG~:|\n" +
+	"\x12QuickSwap Explorer\x12fPublic, read-only access to completed QuickSwaps, their aggregate statistics and referral code status.ZIgithub.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1;quickswapv1b\x06proto3"
 
 var (
 	file_swap_quickswap_v1_quickswap_explorer_proto_rawDescOnce sync.Once
@@ -1531,62 +1699,68 @@ func file_swap_quickswap_v1_quickswap_explorer_proto_rawDescGZIP() []byte {
 	return file_swap_quickswap_v1_quickswap_explorer_proto_rawDescData
 }
 
-var file_swap_quickswap_v1_quickswap_explorer_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_swap_quickswap_v1_quickswap_explorer_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_swap_quickswap_v1_quickswap_explorer_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_swap_quickswap_v1_quickswap_explorer_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_swap_quickswap_v1_quickswap_explorer_proto_goTypes = []any{
 	(QuickSwapStatsWindow)(0),               // 0: swap.quickswap.v1.QuickSwapStatsWindow
 	(QuickSwapStatsBucketSize)(0),           // 1: swap.quickswap.v1.QuickSwapStatsBucketSize
-	(*ExplorerRouteLeg)(nil),                // 2: swap.quickswap.v1.ExplorerRouteLeg
-	(*ExplorerDeposit)(nil),                 // 3: swap.quickswap.v1.ExplorerDeposit
-	(*ExplorerWithdrawal)(nil),              // 4: swap.quickswap.v1.ExplorerWithdrawal
-	(*ExplorerQuickSwap)(nil),               // 5: swap.quickswap.v1.ExplorerQuickSwap
-	(*ListCompletedQuickSwapsRequest)(nil),  // 6: swap.quickswap.v1.ListCompletedQuickSwapsRequest
-	(*ListCompletedQuickSwapsResponse)(nil), // 7: swap.quickswap.v1.ListCompletedQuickSwapsResponse
-	(*GetCompletedQuickSwapRequest)(nil),    // 8: swap.quickswap.v1.GetCompletedQuickSwapRequest
-	(*GetCompletedQuickSwapResponse)(nil),   // 9: swap.quickswap.v1.GetCompletedQuickSwapResponse
-	(*QuickSwapStatsTotals)(nil),            // 10: swap.quickswap.v1.QuickSwapStatsTotals
-	(*QuickSwapStatsBuckets)(nil),           // 11: swap.quickswap.v1.QuickSwapStatsBuckets
-	(*QuickSwapStatsRoutes)(nil),            // 12: swap.quickswap.v1.QuickSwapStatsRoutes
-	(*GetQuickSwapStatsRequest)(nil),        // 13: swap.quickswap.v1.GetQuickSwapStatsRequest
-	(*GetQuickSwapStatsResponse)(nil),       // 14: swap.quickswap.v1.GetQuickSwapStatsResponse
-	(*timestamppb.Timestamp)(nil),           // 15: google.protobuf.Timestamp
-	(*TokenAmount)(nil),                     // 16: swap.quickswap.v1.TokenAmount
+	(ReferralCodeStatus)(0),                 // 2: swap.quickswap.v1.ReferralCodeStatus
+	(*ExplorerRouteLeg)(nil),                // 3: swap.quickswap.v1.ExplorerRouteLeg
+	(*ExplorerDeposit)(nil),                 // 4: swap.quickswap.v1.ExplorerDeposit
+	(*ExplorerWithdrawal)(nil),              // 5: swap.quickswap.v1.ExplorerWithdrawal
+	(*ExplorerQuickSwap)(nil),               // 6: swap.quickswap.v1.ExplorerQuickSwap
+	(*ListCompletedQuickSwapsRequest)(nil),  // 7: swap.quickswap.v1.ListCompletedQuickSwapsRequest
+	(*ListCompletedQuickSwapsResponse)(nil), // 8: swap.quickswap.v1.ListCompletedQuickSwapsResponse
+	(*GetCompletedQuickSwapRequest)(nil),    // 9: swap.quickswap.v1.GetCompletedQuickSwapRequest
+	(*GetCompletedQuickSwapResponse)(nil),   // 10: swap.quickswap.v1.GetCompletedQuickSwapResponse
+	(*QuickSwapStatsTotals)(nil),            // 11: swap.quickswap.v1.QuickSwapStatsTotals
+	(*QuickSwapStatsBuckets)(nil),           // 12: swap.quickswap.v1.QuickSwapStatsBuckets
+	(*QuickSwapStatsRoutes)(nil),            // 13: swap.quickswap.v1.QuickSwapStatsRoutes
+	(*GetQuickSwapStatsRequest)(nil),        // 14: swap.quickswap.v1.GetQuickSwapStatsRequest
+	(*GetQuickSwapStatsResponse)(nil),       // 15: swap.quickswap.v1.GetQuickSwapStatsResponse
+	(*GetReferralCodeStatusRequest)(nil),    // 16: swap.quickswap.v1.GetReferralCodeStatusRequest
+	(*GetReferralCodeStatusResponse)(nil),   // 17: swap.quickswap.v1.GetReferralCodeStatusResponse
+	(*timestamppb.Timestamp)(nil),           // 18: google.protobuf.Timestamp
+	(*TokenAmount)(nil),                     // 19: swap.quickswap.v1.TokenAmount
 }
 var file_swap_quickswap_v1_quickswap_explorer_proto_depIdxs = []int32{
-	15, // 0: swap.quickswap.v1.ExplorerQuickSwap.completed_at:type_name -> google.protobuf.Timestamp
-	16, // 1: swap.quickswap.v1.ExplorerQuickSwap.source_amount:type_name -> swap.quickswap.v1.TokenAmount
-	16, // 2: swap.quickswap.v1.ExplorerQuickSwap.destination_amount:type_name -> swap.quickswap.v1.TokenAmount
-	2,  // 3: swap.quickswap.v1.ExplorerQuickSwap.legs:type_name -> swap.quickswap.v1.ExplorerRouteLeg
-	3,  // 4: swap.quickswap.v1.ExplorerQuickSwap.deposits:type_name -> swap.quickswap.v1.ExplorerDeposit
-	4,  // 5: swap.quickswap.v1.ExplorerQuickSwap.withdrawals:type_name -> swap.quickswap.v1.ExplorerWithdrawal
-	16, // 6: swap.quickswap.v1.ExplorerQuickSwap.source_value_usd:type_name -> swap.quickswap.v1.TokenAmount
-	16, // 7: swap.quickswap.v1.ExplorerQuickSwap.destination_value_usd:type_name -> swap.quickswap.v1.TokenAmount
-	16, // 8: swap.quickswap.v1.ExplorerQuickSwap.deposit_network_fee:type_name -> swap.quickswap.v1.TokenAmount
-	16, // 9: swap.quickswap.v1.ExplorerQuickSwap.withdrawal_network_fee:type_name -> swap.quickswap.v1.TokenAmount
-	16, // 10: swap.quickswap.v1.ExplorerQuickSwap.destination_valued_amount:type_name -> swap.quickswap.v1.TokenAmount
-	5,  // 11: swap.quickswap.v1.ListCompletedQuickSwapsResponse.quick_swaps:type_name -> swap.quickswap.v1.ExplorerQuickSwap
-	5,  // 12: swap.quickswap.v1.GetCompletedQuickSwapResponse.quick_swap:type_name -> swap.quickswap.v1.ExplorerQuickSwap
+	18, // 0: swap.quickswap.v1.ExplorerQuickSwap.completed_at:type_name -> google.protobuf.Timestamp
+	19, // 1: swap.quickswap.v1.ExplorerQuickSwap.source_amount:type_name -> swap.quickswap.v1.TokenAmount
+	19, // 2: swap.quickswap.v1.ExplorerQuickSwap.destination_amount:type_name -> swap.quickswap.v1.TokenAmount
+	3,  // 3: swap.quickswap.v1.ExplorerQuickSwap.legs:type_name -> swap.quickswap.v1.ExplorerRouteLeg
+	4,  // 4: swap.quickswap.v1.ExplorerQuickSwap.deposits:type_name -> swap.quickswap.v1.ExplorerDeposit
+	5,  // 5: swap.quickswap.v1.ExplorerQuickSwap.withdrawals:type_name -> swap.quickswap.v1.ExplorerWithdrawal
+	19, // 6: swap.quickswap.v1.ExplorerQuickSwap.source_value_usd:type_name -> swap.quickswap.v1.TokenAmount
+	19, // 7: swap.quickswap.v1.ExplorerQuickSwap.destination_value_usd:type_name -> swap.quickswap.v1.TokenAmount
+	19, // 8: swap.quickswap.v1.ExplorerQuickSwap.deposit_network_fee:type_name -> swap.quickswap.v1.TokenAmount
+	19, // 9: swap.quickswap.v1.ExplorerQuickSwap.withdrawal_network_fee:type_name -> swap.quickswap.v1.TokenAmount
+	19, // 10: swap.quickswap.v1.ExplorerQuickSwap.destination_valued_amount:type_name -> swap.quickswap.v1.TokenAmount
+	6,  // 11: swap.quickswap.v1.ListCompletedQuickSwapsResponse.quick_swaps:type_name -> swap.quickswap.v1.ExplorerQuickSwap
+	6,  // 12: swap.quickswap.v1.GetCompletedQuickSwapResponse.quick_swap:type_name -> swap.quickswap.v1.ExplorerQuickSwap
 	0,  // 13: swap.quickswap.v1.GetQuickSwapStatsRequest.window:type_name -> swap.quickswap.v1.QuickSwapStatsWindow
 	0,  // 14: swap.quickswap.v1.GetQuickSwapStatsResponse.window:type_name -> swap.quickswap.v1.QuickSwapStatsWindow
-	15, // 15: swap.quickswap.v1.GetQuickSwapStatsResponse.start_time:type_name -> google.protobuf.Timestamp
-	15, // 16: swap.quickswap.v1.GetQuickSwapStatsResponse.end_time:type_name -> google.protobuf.Timestamp
+	18, // 15: swap.quickswap.v1.GetQuickSwapStatsResponse.start_time:type_name -> google.protobuf.Timestamp
+	18, // 16: swap.quickswap.v1.GetQuickSwapStatsResponse.end_time:type_name -> google.protobuf.Timestamp
 	1,  // 17: swap.quickswap.v1.GetQuickSwapStatsResponse.bucket_size:type_name -> swap.quickswap.v1.QuickSwapStatsBucketSize
-	10, // 18: swap.quickswap.v1.GetQuickSwapStatsResponse.totals:type_name -> swap.quickswap.v1.QuickSwapStatsTotals
-	10, // 19: swap.quickswap.v1.GetQuickSwapStatsResponse.previous_totals:type_name -> swap.quickswap.v1.QuickSwapStatsTotals
-	11, // 20: swap.quickswap.v1.GetQuickSwapStatsResponse.buckets:type_name -> swap.quickswap.v1.QuickSwapStatsBuckets
-	12, // 21: swap.quickswap.v1.GetQuickSwapStatsResponse.routes:type_name -> swap.quickswap.v1.QuickSwapStatsRoutes
-	15, // 22: swap.quickswap.v1.GetQuickSwapStatsResponse.as_of:type_name -> google.protobuf.Timestamp
-	6,  // 23: swap.quickswap.v1.QuickSwapExplorerService.ListCompletedQuickSwaps:input_type -> swap.quickswap.v1.ListCompletedQuickSwapsRequest
-	8,  // 24: swap.quickswap.v1.QuickSwapExplorerService.GetCompletedQuickSwap:input_type -> swap.quickswap.v1.GetCompletedQuickSwapRequest
-	13, // 25: swap.quickswap.v1.QuickSwapExplorerService.GetQuickSwapStats:input_type -> swap.quickswap.v1.GetQuickSwapStatsRequest
-	7,  // 26: swap.quickswap.v1.QuickSwapExplorerService.ListCompletedQuickSwaps:output_type -> swap.quickswap.v1.ListCompletedQuickSwapsResponse
-	9,  // 27: swap.quickswap.v1.QuickSwapExplorerService.GetCompletedQuickSwap:output_type -> swap.quickswap.v1.GetCompletedQuickSwapResponse
-	14, // 28: swap.quickswap.v1.QuickSwapExplorerService.GetQuickSwapStats:output_type -> swap.quickswap.v1.GetQuickSwapStatsResponse
-	26, // [26:29] is the sub-list for method output_type
-	23, // [23:26] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	11, // 18: swap.quickswap.v1.GetQuickSwapStatsResponse.totals:type_name -> swap.quickswap.v1.QuickSwapStatsTotals
+	11, // 19: swap.quickswap.v1.GetQuickSwapStatsResponse.previous_totals:type_name -> swap.quickswap.v1.QuickSwapStatsTotals
+	12, // 20: swap.quickswap.v1.GetQuickSwapStatsResponse.buckets:type_name -> swap.quickswap.v1.QuickSwapStatsBuckets
+	13, // 21: swap.quickswap.v1.GetQuickSwapStatsResponse.routes:type_name -> swap.quickswap.v1.QuickSwapStatsRoutes
+	18, // 22: swap.quickswap.v1.GetQuickSwapStatsResponse.as_of:type_name -> google.protobuf.Timestamp
+	2,  // 23: swap.quickswap.v1.GetReferralCodeStatusResponse.status:type_name -> swap.quickswap.v1.ReferralCodeStatus
+	7,  // 24: swap.quickswap.v1.QuickSwapExplorerService.ListCompletedQuickSwaps:input_type -> swap.quickswap.v1.ListCompletedQuickSwapsRequest
+	9,  // 25: swap.quickswap.v1.QuickSwapExplorerService.GetCompletedQuickSwap:input_type -> swap.quickswap.v1.GetCompletedQuickSwapRequest
+	14, // 26: swap.quickswap.v1.QuickSwapExplorerService.GetQuickSwapStats:input_type -> swap.quickswap.v1.GetQuickSwapStatsRequest
+	16, // 27: swap.quickswap.v1.QuickSwapExplorerService.GetReferralCodeStatus:input_type -> swap.quickswap.v1.GetReferralCodeStatusRequest
+	8,  // 28: swap.quickswap.v1.QuickSwapExplorerService.ListCompletedQuickSwaps:output_type -> swap.quickswap.v1.ListCompletedQuickSwapsResponse
+	10, // 29: swap.quickswap.v1.QuickSwapExplorerService.GetCompletedQuickSwap:output_type -> swap.quickswap.v1.GetCompletedQuickSwapResponse
+	15, // 30: swap.quickswap.v1.QuickSwapExplorerService.GetQuickSwapStats:output_type -> swap.quickswap.v1.GetQuickSwapStatsResponse
+	17, // 31: swap.quickswap.v1.QuickSwapExplorerService.GetReferralCodeStatus:output_type -> swap.quickswap.v1.GetReferralCodeStatusResponse
+	28, // [28:32] is the sub-list for method output_type
+	24, // [24:28] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_swap_quickswap_v1_quickswap_explorer_proto_init() }
@@ -1600,8 +1774,8 @@ func file_swap_quickswap_v1_quickswap_explorer_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc), len(file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   13,
+			NumEnums:      3,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

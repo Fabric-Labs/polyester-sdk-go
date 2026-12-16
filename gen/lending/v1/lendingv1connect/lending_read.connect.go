@@ -91,14 +91,16 @@ type LendingReadServiceClient interface {
 	// EVIDENCE_PENDING: a request appears once its admission has reached the
 	// read side, usually within seconds of its answer.
 	//
-	// Needs the READ_LENDING action, which every role has, viewers included.
+	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
+	// included.
 	// Errors: PERMISSION_DENIED when the caller may not read the account;
 	// INVALID_ARGUMENT for a missing target or a malformed field.
 	GetLendingRequest(context.Context, *connect.Request[v1.GetLendingRequestRequest]) (*connect.Response[v1.GetLendingRequestResponse], error)
 	// List the account's lending requests, newest first, each with its terms
 	// and where it stands.
 	//
-	// Needs the READ_LENDING action, which every role has, viewers included.
+	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
+	// included.
 	// Errors: PAGE_TOKEN_INVALID for a well-formed page_token that is not a
 	// token of this request; PERMISSION_DENIED when the caller may not read
 	// the account; INVALID_ARGUMENT for a malformed field.
@@ -108,7 +110,8 @@ type LendingReadServiceClient interface {
 	// checkpoint. A request in progress is not netted out: see
 	// ListLendingRequests.
 	//
-	// Needs the READ_LENDING action, which every role has, viewers included.
+	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
+	// included.
 	// Errors: PERMISSION_DENIED when the caller may not read the account;
 	// INVALID_ARGUMENT for a malformed field.
 	ListLendingPositions(context.Context, *connect.Request[v1.ListLendingPositionsRequest]) (*connect.Response[v1.ListLendingPositionsResponse], error)
@@ -242,14 +245,16 @@ type LendingReadServiceHandler interface {
 	// EVIDENCE_PENDING: a request appears once its admission has reached the
 	// read side, usually within seconds of its answer.
 	//
-	// Needs the READ_LENDING action, which every role has, viewers included.
+	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
+	// included.
 	// Errors: PERMISSION_DENIED when the caller may not read the account;
 	// INVALID_ARGUMENT for a missing target or a malformed field.
 	GetLendingRequest(context.Context, *connect.Request[v1.GetLendingRequestRequest]) (*connect.Response[v1.GetLendingRequestResponse], error)
 	// List the account's lending requests, newest first, each with its terms
 	// and where it stands.
 	//
-	// Needs the READ_LENDING action, which every role has, viewers included.
+	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
+	// included.
 	// Errors: PAGE_TOKEN_INVALID for a well-formed page_token that is not a
 	// token of this request; PERMISSION_DENIED when the caller may not read
 	// the account; INVALID_ARGUMENT for a malformed field.
@@ -259,7 +264,8 @@ type LendingReadServiceHandler interface {
 	// checkpoint. A request in progress is not netted out: see
 	// ListLendingRequests.
 	//
-	// Needs the READ_LENDING action, which every role has, viewers included.
+	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
+	// included.
 	// Errors: PERMISSION_DENIED when the caller may not read the account;
 	// INVALID_ARGUMENT for a malformed field.
 	ListLendingPositions(context.Context, *connect.Request[v1.ListLendingPositionsRequest]) (*connect.Response[v1.ListLendingPositionsResponse], error)

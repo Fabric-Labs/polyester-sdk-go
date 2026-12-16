@@ -43,6 +43,10 @@ const (
 	// Its period must start inside the account history; see
 	// StatementExport.history_available_from.
 	StatementExportType_BALANCES StatementExportType = 3
+	// One row per terminal spot order, selected by terminal time.
+	StatementExportType_ORDER_HISTORY StatementExportType = 4
+	// One row per settled spot fill, selected by execution time.
+	StatementExportType_TRADE_HISTORY StatementExportType = 5
 )
 
 // Enum value maps for StatementExportType.
@@ -52,12 +56,16 @@ var (
 		1: "ACCOUNT_STATEMENT",
 		2: "LEDGER",
 		3: "BALANCES",
+		4: "ORDER_HISTORY",
+		5: "TRADE_HISTORY",
 	}
 	StatementExportType_value = map[string]int32{
 		"STATEMENT_EXPORT_TYPE_UNSPECIFIED": 0,
 		"ACCOUNT_STATEMENT":                 1,
 		"LEDGER":                            2,
 		"BALANCES":                          3,
+		"ORDER_HISTORY":                     4,
+		"TRADE_HISTORY":                     5,
 	}
 )
 
@@ -99,7 +107,9 @@ const (
 	// PDF, a printable account statement of at most 20,000 rows, for
 	// ACCOUNT_STATEMENT only; see StatementExport.
 	StatementExportFormat_PDF StatementExportFormat = 2
-	// One worksheet for any type, with every CSV field stored as text.
+	// One worksheet for any type. Amounts are numbers with up to 15 significant
+	// digits. Times are UTC date-times truncated to milliseconds. IDs are text.
+	// Use CSV for exact amounts and timestamps.
 	StatementExportFormat_XLSX StatementExportFormat = 3
 )
 
@@ -227,7 +237,8 @@ const (
 	// the most one export reads. Every asset's movements count, even for an
 	// export limited to one asset: an entry is built from all of its ledger
 	// operation's movements before the asset's rows are selected. Split the
-	// period into shorter exports. A PDF export also fails so when its file
+	// period into shorter exports. For order and trade history the limit is
+	// 4,000,000 matching orders or fills. A PDF export also fails so when its file
 	// would hold more than 20,000 rows, or more than a PDF can print: create
 	// a CSV export, or split the period. XLSX permits 1,048,575 data rows
 	// plus the header.
@@ -284,26 +295,52 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 	return file_ledger_read_v1_statement_export_proto_rawDescGZIP(), []int{3}
 }
 
-// StatementExport is a whole-period account statement, ledger or balances
+// StatementExport is an account statement, ledger, balances or spot history
 // file produced in the background as CSV or XLSX, or as PDF for an account
 // statement.
 //
 // CSV uses RFC 4180 in UTF-8 with CRLF line endings. XLSX has one worksheet
-// with the same fields in the same order, all stored as text to preserve
-// identifiers, decimal precision and timestamps. Its bold header is frozen
+// with the same fields in the same order. Amounts, prices and values are
+// numbers with up to 15 significant digits. Time columns have " (UTC)" appended
+// to their headers and contain UTC date-times truncated to milliseconds.
+// All other fields, including IDs, are text. The worksheet's bold header is frozen
 // and filterable. The worksheet holds at most 1,048,575 data rows.
 // Both formats contain the header row,
 // then the rows of the period up to complete_through. ACCOUNT_STATEMENT and
 // LEDGER rows come oldest first, and a period without movements yields the
-// header row alone. Every type reads the same ledger movements of the
-// account; type sets the file's rows and columns.
+// header row alone. The following two history files also start with a
+// header even when there are no rows. Both come oldest first, using
+// nanosecond time bounds. CSV times are RFC 3339 UTC with microseconds.
+// Prices and quantities are exact decimals in quote and base units,
+// respectively. Fees are magnitudes in fee_asset, with fee_is_rebate
+// true for a credit. The order and lineage IDs are public order IDs.
+// Spot exports wait for complete history, including settlement and order
+// fees. If history remains incomplete for 24 hours, the export fails with
+// UNAVAILABLE. Create a new export after the history has caught up.
+//
+// ORDER_HISTORY columns in order:
+// terminal_time, created_time, symbol_id, symbol, order_id, lineage_id,
+// generation, status, side, type, time_in_force, price, quantity,
+// filled_quantity, average_price, fee, fee_asset, fee_is_rebate,
+// fee_covered_quantity. Each row is a terminal order as in GetOrderHistory,
+// selected by terminal_time. Filled quantity, average price and net fee
+// include earlier generations through this order. The fee covers the
+// indicated quantity. A missing limit or average price is empty.
+//
+// TRADE_HISTORY columns in order:
+// time, symbol_id, symbol, trade_id, order_id, lineage_id, generation,
+// side, price, quantity, fee, fee_asset, fee_is_rebate, integrator_fee,
+// liquidity. Each row is a settled fill as in GetUserTrades, selected
+// by execution time. trade_id is match_id within the symbol. Identify a
+// fill across files by (symbol_id, trade_id, order_id). Liquidity is
+// maker or taker. The integrator fee is separate from the trading fee.
 //
 // An ACCOUNT_STATEMENT row is the effect of one entry on one account bucket
 // in one asset. An entry is one ledger operation, such as a trade with its
 // fees, a deposit, a withdrawal step or an internal transfer.
 //
 // ACCOUNT_STATEMENT columns, in order:
-//   - `time`: entry time, RFC 3339 in UTC with microseconds, for example
+//   - `time`: entry time. CSV uses RFC 3339 in UTC with microseconds, for example
 //     `2026-11-12T19:52:07.734123Z`.
 //   - `entry_id`: entry identifier in the xfr_ format. It is the `transfer_id` of the entry's first transfer leg on the
 //     account within the export's period and is the same whichever asset the export is limited to. A
@@ -336,7 +373,7 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 // several rows, such as its base and quote legs and each fee.
 //
 // LEDGER columns, in order:
-//   - `time`: transfer time, RFC 3339 in UTC with microseconds.
+//   - `time`: transfer time. CSV uses RFC 3339 in UTC with microseconds.
 //   - `transfer_id`: transfer identifier in the xfr_ format. With
 //     `account` and `side` it identifies the row.
 //   - `account`: account bucket, `funding` or `trading`.
@@ -385,7 +422,7 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 //   - `movements`: number of the period's ledger movements on the bucket in
 //     the asset.
 //
-// Amounts are exact decimal strings with up to 18 fractional digits and no
+// CSV amounts are exact decimal strings with up to 18 fractional digits and no
 // trailing zeros.
 //
 // An export created with reporting_currency also values every row in that
@@ -410,9 +447,10 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 // `reporting_currency` is the currency, `USD`, on every row. A price is the
 // latest available close of the asset's index price in that currency for a
 // minute ending at or before the instant and at most 24 hours before the start
-// of the UTC minute containing the instant, as an exact decimal. Its time, in
+// of the UTC minute containing the instant. CSV gives the exact decimal price.
+// Its time, in
 // `price_time`, `opening_price_time` or `closing_price_time`, is the end of the
-// priced minute, RFC 3339 in UTC with microseconds; for a price made of two
+// priced minute. CSV uses RFC 3339 in UTC with microseconds. For a price made of two
 // index prices, such as an asset's USDT price times the USDT price in USD, it
 // is the older one's minute end. A value is the amount times the price rounded
 // once to 18 fractional digits: down, or away from zero for a negative amount.
@@ -430,7 +468,7 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 //     `Range` requests.
 //
 // Both save the file as `account-statement-<exportId>.csv`,
-// `ledger-<exportId>.csv` or `balances-<exportId>.csv`, by type. XLSX uses
+// `ledger-<exportId>.csv`, `balances-<exportId>.csv`, `order-history-<exportId>.csv` or `trade-history-<exportId>.csv`, by type. XLSX uses
 // the same names ending in `.xlsx`. PDF uses `account-statement-<exportId>.pdf`.
 // Before the file is READY
 // both answer FAILED_PRECONDITION with STATEMENT_EXPORT_NOT_READY, REST
@@ -441,7 +479,7 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 // answers STATEMENT_EXPORT_CANCELED, REST `409`. REST errors are
 // `application/problem+json` whose `code` is the ErrorCode name, such as
 // `STATEMENT_EXPORT_NOT_READY`: `401` without valid credentials, `403
-// PERMISSION_DENIED` for an API key without READ_STATEMENTS, `404 NOT_FOUND`
+// PERMISSION_DENIED` for an API key without the required action, `404 NOT_FOUND`
 // for an export the caller cannot read, and `503 UPSTREAM_ERROR`, with
 // `Retry-After`, when the request can be retried.
 //
@@ -495,7 +533,7 @@ type StatementExport struct {
 	// the instant the export was created. Every movement recorded before the
 	// export was created and before complete_through is in the file.
 	CompleteThrough *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=complete_through,json=completeThrough,proto3" json:"complete_through,omitempty"`
-	// Ledger movements written to the file so far; the file's total when
+	// Ledger movements, orders or fills written so far; the file's total when
 	// READY.
 	Movements uint64 `protobuf:"varint,9,opt,name=movements,proto3" json:"movements,omitempty"`
 	// Bytes written to the file so far; the file's size when READY.
@@ -523,8 +561,10 @@ type StatementExport struct {
 	// Reporting currency the file's rows are valued in, as requested: `USD`,
 	// or empty for none.
 	ReportingCurrency string `protobuf:"bytes,17,opt,name=reporting_currency,json=reportingCurrency,proto3" json:"reporting_currency,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Trading symbol ID for a filtered history file, otherwise zero.
+	SymbolId      uint32 `protobuf:"varint,19,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StatementExport) Reset() {
@@ -683,8 +723,15 @@ func (x *StatementExport) GetReportingCurrency() string {
 	return ""
 }
 
+func (x *StatementExport) GetSymbolId() uint32 {
+	if x != nil {
+		return x.SymbolId
+	}
+	return 0
+}
+
 // CreateStatementExportRequest asks for a whole-period account statement,
-// ledger or balances file of one account. The period is at most 366 days long; a longer or empty
+// ledger, balances or spot history file of one account. The period is at most 366 days long; a longer or empty
 // period is INVALID_ARGUMENT.
 type CreateStatementExportRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -715,9 +762,13 @@ type CreateStatementExportRequest struct {
 	// the account history, as a BALANCES period must. See StatementExport.
 	Format StatementExportFormat `protobuf:"varint,8,opt,name=format,proto3,enum=ledger.read.v1.StatementExportFormat" json:"format,omitempty"`
 	// Kind of file to produce; required. Every type has the same period,
-	// asset filter, limits and lifecycle; a BALANCES period must also start
+	// limits and lifecycle; a BALANCES period must also start
 	// inside the account history.
 	Type StatementExportType `protobuf:"varint,6,opt,name=type,proto3,enum=ledger.read.v1.StatementExportType" json:"type,omitempty"`
+	// Trading symbol ID for ORDER_HISTORY or TRADE_HISTORY. Zero or omitted
+	// selects all symbols. An unknown ID is refused. Leave asset_id and
+	// reporting_currency unset for these two types.
+	SymbolId uint32 `protobuf:"varint,9,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
 	// Optional reporting currency to value every row in: `USD`, or empty for
 	// none. With it, the file also shows each row's prices and values in that
 	// currency; see StatementExport. Any other currency is INVALID_ARGUMENT.
@@ -803,6 +854,13 @@ func (x *CreateStatementExportRequest) GetType() StatementExportType {
 		return x.Type
 	}
 	return StatementExportType_STATEMENT_EXPORT_TYPE_UNSPECIFIED
+}
+
+func (x *CreateStatementExportRequest) GetSymbolId() uint32 {
+	if x != nil {
+		return x.SymbolId
+	}
+	return 0
 }
 
 func (x *CreateStatementExportRequest) GetReportingCurrency() string {
@@ -1011,7 +1069,7 @@ type GetStatementExportDownloadUrlResponse struct {
 	// is sooner. Request a new URL after it.
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Name the download saves the file as, `account-statement-<exportId>.csv`,
-	// `ledger-<exportId>.csv` or `balances-<exportId>.csv`, by the export's
+	// `ledger-<exportId>.csv`, `balances-<exportId>.csv`, `order-history-<exportId>.csv` or `trade-history-<exportId>.csv`, by the export's
 	// type. XLSX uses the same names ending in `.xlsx`. PDF uses
 	// `account-statement-<exportId>.pdf`.
 	Filename      string `protobuf:"bytes,3,opt,name=filename,proto3" json:"filename,omitempty"`
@@ -1404,7 +1462,7 @@ var File_ledger_read_v1_statement_export_proto protoreflect.FileDescriptor
 
 const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\n" +
-	"%ledger/read/v1/statement_export.proto\x12\x0eledger.read.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xe1\a\n" +
+	"%ledger/read/v1/statement_export.proto\x12\x0eledger.read.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xfe\a\n" +
 	"\x0fStatementExport\x12!\n" +
 	"\texport_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x18R\bexportId\x12.\n" +
 	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x129\n" +
@@ -1427,8 +1485,10 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\x06format\x18\x12 \x01(\x0e2%.ledger.read.v1.StatementExportFormatR\x06format\x127\n" +
 	"\x04type\x18\x0f \x01(\x0e2#.ledger.read.v1.StatementExportTypeR\x04type\x12P\n" +
 	"\x16history_available_from\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x14historyAvailableFrom\x12-\n" +
-	"\x12reporting_currency\x18\x11 \x01(\tR\x11reportingCurrencyB\x10\n" +
-	"\x0e_subaccount_id\"\xd5\b\n" +
+	"\x12reporting_currency\x18\x11 \x01(\tR\x11reportingCurrency\x12\x1b\n" +
+	"\tsymbol_id\x18\x13 \x01(\rR\bsymbolIdB\x10\n" +
+	"\x0e_subaccount_id\"\xd7\n" +
+	"\n" +
 	"\x1cCreateStatementExportRequest\x12<\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12F\n" +
 	"\n" +
@@ -1437,11 +1497,13 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\basset_id\x18\x04 \x01(\rR\aassetId\x12I\n" +
 	"\x0fidempotency_key\x18\x05 \x01(\tB \xbaH\x1d\xc8\x01\x01r\x18\x10\x01\x18@2\x12^[A-Za-z0-9._:-]+$R\x0eidempotencyKey\x12G\n" +
 	"\x06format\x18\b \x01(\x0e2%.ledger.read.v1.StatementExportFormatB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06format\x12D\n" +
-	"\x04type\x18\x06 \x01(\x0e2#.ledger.read.v1.StatementExportTypeB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04type\x12;\n" +
-	"\x12reporting_currency\x18\a \x01(\tB\f\xbaH\tr\aR\x00R\x03USDR\x11reportingCurrency:\xa0\x04\xbaH\x9c\x04\x1aj\n" +
+	"\x04type\x18\x06 \x01(\x0e2#.ledger.read.v1.StatementExportTypeB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04type\x12\x1b\n" +
+	"\tsymbol_id\x18\t \x01(\rR\bsymbolId\x12;\n" +
+	"\x12reporting_currency\x18\a \x01(\tB\f\xbaH\tr\aR\x00R\x03USDR\x11reportingCurrency:\x85\x06\xbaH\x81\x06\x1aj\n" +
 	"$create_statement_export.period_order\x12!end_time must be after start_time\x1a\x1fthis.end_time > this.start_time\x1a\xa3\x02\n" +
 	"%create_statement_export.period_window\x122end_time must be at most 366 days after start_time\x1a\xc5\x01this.start_time <= timestamp('1970-01-01T00:00:00Z') || this.end_time > timestamp('2262-04-11T23:47:16Z') || this.end_time <= this.start_time || this.end_time - this.start_time <= duration('8784h')\x1a\x87\x01\n" +
-	"2create_statement_export.pdf_account_statement_only\x12-format PDF is for type ACCOUNT_STATEMENT only\x1a\"this.format != 2 || this.type == 1B\x10\n" +
+	"2create_statement_export.pdf_account_statement_only\x12-format PDF is for type ACCOUNT_STATEMENT only\x1a\"this.format != 2 || this.type == 1\x1a\xe2\x01\n" +
+	"'create_statement_export.history_filters\x12Tonly spot history supports symbol_id and it excludes asset_id and reporting_currency\x1aathis.type in [4, 5] ? this.asset_id == 0u && this.reporting_currency == '' : this.symbol_id == 0uB\x10\n" +
 	"\x0e_subaccount_id\"X\n" +
 	"\x1dCreateStatementExportResponse\x127\n" +
 	"\x06export\x18\x01 \x01(\v2\x1f.ledger.read.v1.StatementExportR\x06export\"L\n" +
@@ -1473,13 +1535,15 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\x17max_in_progress_exports\x18\x04 \x01(\rR\x14maxInProgressExports\"\x1c\n" +
 	"\x1aGetStatementHistoryRequest\"o\n" +
 	"\x1bGetStatementHistoryResponse\x12P\n" +
-	"\x16history_available_from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x14historyAvailableFrom*m\n" +
+	"\x16history_available_from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x14historyAvailableFrom*\x93\x01\n" +
 	"\x13StatementExportType\x12%\n" +
 	"!STATEMENT_EXPORT_TYPE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ACCOUNT_STATEMENT\x10\x01\x12\n" +
 	"\n" +
 	"\x06LEDGER\x10\x02\x12\f\n" +
-	"\bBALANCES\x10\x03*\\\n" +
+	"\bBALANCES\x10\x03\x12\x11\n" +
+	"\rORDER_HISTORY\x10\x04\x12\x11\n" +
+	"\rTRADE_HISTORY\x10\x05*\\\n" +
 	"\x15StatementExportFormat\x12'\n" +
 	"#STATEMENT_EXPORT_FORMAT_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03CSV\x10\x01\x12\a\n" +
@@ -1497,10 +1561,10 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"+STATEMENT_EXPORT_FAILURE_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE\x10\x01\x12/\n" +
 	"+STATEMENT_EXPORT_FAILURE_REASON_UNAVAILABLE\x10\x02\x127\n" +
-	"3STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE\x10\x032\xe3\x0e\n" +
-	"\x16StatementExportService\x12\xe1\x02\n" +
-	"\x15CreateStatementExport\x12,.ledger.read.v1.CreateStatementExportRequest\x1a-.ledger.read.v1.CreateStatementExportResponse\"\xea\x01\xbaG\xbf\x01\n" +
-	"\x11Statement Exports\x12\x17Create Statement Export\x1a\x90\x01Create a whole-period account statement, ledger or balances file in CSV or XLSX, or an account statement in PDF. Idempotent per idempotency key.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/statements/exports\x12\x84\x02\n" +
+	"3STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE\x10\x032\xe5\x0e\n" +
+	"\x16StatementExportService\x12\xe3\x02\n" +
+	"\x15CreateStatementExport\x12,.ledger.read.v1.CreateStatementExportRequest\x1a-.ledger.read.v1.CreateStatementExportResponse\"\xec\x01\xbaG\xc1\x01\n" +
+	"\x11Statement Exports\x12\x17Create Statement Export\x1a\x92\x01Create an account statement, ledger, balances or spot history file in CSV or XLSX, or an account statement in PDF. Idempotent per idempotency key.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/statements/exports\x12\x84\x02\n" +
 	"\x12GetStatementExport\x12).ledger.read.v1.GetStatementExportRequest\x1a*.ledger.read.v1.GetStatementExportResponse\"\x96\x01\xbaG`\n" +
 	"\x11Statement Exports\x12\x14Get Statement Export\x1a5Get a statement export's status, progress and expiry.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02$\x12\"/v1/statements/exports/{export_id}\x90\x02\x01\x12\xf3\x02\n" +
 	"\x1dGetStatementExportDownloadUrl\x124.ledger.read.v1.GetStatementExportDownloadUrlRequest\x1a5.ledger.read.v1.GetStatementExportDownloadUrlResponse\"\xe4\x01\xbaG\xa0\x01\n" +

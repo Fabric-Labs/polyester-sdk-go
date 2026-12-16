@@ -481,8 +481,18 @@ type GetVIPStatusResponse struct {
 	PolicyVersion uint64 `protobuf:"varint,6,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
 	// UTC time at which the selected assignment policy became effective.
 	PolicyEffectiveFrom *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=policy_effective_from,json=policyEffectiveFrom,proto3" json:"policy_effective_from,omitempty"`
-	// UTC time from which the explicit VIP assignment is effective. Omitted
-	// while a new account is using the default VIP0 tier.
+	// UTC effective time recorded with the explicit VIP assignment. An hourly
+	// VIP evaluation that writes the assignment records the later of its
+	// top-of-hour cutoff and the previously recorded effective time, so it
+	// never moves backward. Applying an operator override change records the
+	// time it was applied. This is not the time fee rates change: a fill is
+	// priced with the assignment that is current when it is priced, and a new
+	// assignment reaches pricing only after it is written. That is normally
+	// shortly after the hourly evaluation completes, and typically within
+	// about two minutes of an operator override change taking effect. Fills
+	// priced before the update use the previous tier's rates, also after
+	// effective_from. Omitted while a new account is using the default VIP0
+	// tier.
 	EffectiveFrom *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=effective_from,json=effectiveFrom,proto3,oneof" json:"effective_from,omitempty"`
 	// UTC time of the most recent hourly VIP evaluation or change of the
 	// explicit assignment, whichever is later. It advances at each hourly

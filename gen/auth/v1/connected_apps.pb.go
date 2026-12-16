@@ -125,8 +125,14 @@ type AppConnectionRequest struct {
 	// Whether the app receives the answer on the user's own computer, at a
 	// loopback address, as a desktop or command-line app does.
 	RedirectLoopback bool `protobuf:"varint,6,opt,name=redirect_loopback,json=redirectLoopback,proto3" json:"redirect_loopback,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Optional lending disclosure offered with "account:read". Empty means no
+	// offer. For "lending-positions-v1", explain that the app can read supplied
+	// and borrowed amounts, debt, interest, collateral, margin health, lending
+	// requests and history, liquidations, margin previews and private lending
+	// updates. Offer only versions the consent page understands.
+	LendingPositionsConsentVersion string `protobuf:"bytes,7,opt,name=lending_positions_consent_version,json=lendingPositionsConsentVersion,proto3" json:"lending_positions_consent_version,omitempty"`
+	unknownFields                  protoimpl.UnknownFields
+	sizeCache                      protoimpl.SizeCache
 }
 
 func (x *AppConnectionRequest) Reset() {
@@ -201,6 +207,13 @@ func (x *AppConnectionRequest) GetRedirectLoopback() bool {
 	return false
 }
 
+func (x *AppConnectionRequest) GetLendingPositionsConsentVersion() string {
+	if x != nil {
+		return x.LendingPositionsConsentVersion
+	}
+	return ""
+}
+
 // An app connected to the account.
 type ConnectedApp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -230,8 +243,11 @@ type ConnectedApp struct {
 	// Whether `redirect_host` is a loopback address on the user's own
 	// computer, as for a desktop or command-line app.
 	RedirectLoopback bool `protobuf:"varint,9,opt,name=redirect_loopback,json=redirectLoopback,proto3" json:"redirect_loopback,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Whether this connection can currently read private lending positions
+	// and history. The "account:read" scope alone grants only lending settings.
+	LendingPositionsGranted bool `protobuf:"varint,10,opt,name=lending_positions_granted,json=lendingPositionsGranted,proto3" json:"lending_positions_granted,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *ConnectedApp) Reset() {
@@ -323,6 +339,13 @@ func (x *ConnectedApp) GetRedirectHost() string {
 func (x *ConnectedApp) GetRedirectLoopback() bool {
 	if x != nil {
 		return x.RedirectLoopback
+	}
+	return false
+}
+
+func (x *ConnectedApp) GetLendingPositionsGranted() bool {
+	if x != nil {
+		return x.LendingPositionsGranted
 	}
 	return false
 }
@@ -424,9 +447,14 @@ func (x *GetAppConnectionRequestResponse) GetConnectionRequest() *AppConnectionR
 type ApproveAppConnectionRequestRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Request ID the authorization endpoint gave the consent page.
-	RequestId     string `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RequestId string `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Send the offered version only if the owner explicitly opted in to the
+	// matching lending disclosure for this request. Never copy it automatically.
+	// Omit or leave empty for lending settings only. A version that was not
+	// offered or is no longer supported is rejected as an invalid request.
+	LendingPositionsConsentVersion string `protobuf:"bytes,2,opt,name=lending_positions_consent_version,json=lendingPositionsConsentVersion,proto3" json:"lending_positions_consent_version,omitempty"`
+	unknownFields                  protoimpl.UnknownFields
+	sizeCache                      protoimpl.SizeCache
 }
 
 func (x *ApproveAppConnectionRequestRequest) Reset() {
@@ -462,6 +490,13 @@ func (*ApproveAppConnectionRequestRequest) Descriptor() ([]byte, []int) {
 func (x *ApproveAppConnectionRequestRequest) GetRequestId() string {
 	if x != nil {
 		return x.RequestId
+	}
+	return ""
+}
+
+func (x *ApproveAppConnectionRequestRequest) GetLendingPositionsConsentVersion() string {
+	if x != nil {
+		return x.LendingPositionsConsentVersion
 	}
 	return ""
 }
@@ -781,7 +816,7 @@ const file_auth_v1_connected_apps_proto_rawDesc = "" +
 	"\x12ConnectedAppClient\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12$\n" +
-	"\x0eclient_id_host\x18\x03 \x01(\tR\fclientIdHost\"\x8c\x02\n" +
+	"\x0eclient_id_host\x18\x03 \x01(\tR\fclientIdHost\"\xd7\x02\n" +
 	"\x14AppConnectionRequest\x123\n" +
 	"\x06client\x18\x01 \x01(\v2\x1b.auth.v1.ConnectedAppClientR\x06client\x12\x16\n" +
 	"\x06scopes\x18\x02 \x03(\tR\x06scopes\x12\x1a\n" +
@@ -789,7 +824,8 @@ const file_auth_v1_connected_apps_proto_rawDesc = "" +
 	"\rredirect_host\x18\x04 \x01(\tR\fredirectHost\x129\n" +
 	"\n" +
 	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12+\n" +
-	"\x11redirect_loopback\x18\x06 \x01(\bR\x10redirectLoopback\"\xb1\x03\n" +
+	"\x11redirect_loopback\x18\x06 \x01(\bR\x10redirectLoopback\x12I\n" +
+	"!lending_positions_consent_version\x18\a \x01(\tR\x1elendingPositionsConsentVersion\"\xed\x03\n" +
 	"\fConnectedApp\x12.\n" +
 	"\x10connected_app_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x19R\x0econnectedAppId\x123\n" +
 	"\x06client\x18\x02 \x01(\v2\x1b.auth.v1.ConnectedAppClientR\x06client\x12\x16\n" +
@@ -801,15 +837,18 @@ const file_auth_v1_connected_apps_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12#\n" +
 	"\rredirect_host\x18\b \x01(\tR\fredirectHost\x12+\n" +
-	"\x11redirect_loopback\x18\t \x01(\bR\x10redirectLoopback\"M\n" +
+	"\x11redirect_loopback\x18\t \x01(\bR\x10redirectLoopback\x12:\n" +
+	"\x19lending_positions_granted\x18\n" +
+	" \x01(\bR\x17lendingPositionsGranted\"M\n" +
 	"\x1eGetAppConnectionRequestRequest\x12+\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tB\f\xe0A\x02\xbaH\x06r\x04\x10\x01\x18@R\trequestId\"o\n" +
 	"\x1fGetAppConnectionRequestResponse\x12L\n" +
-	"\x12connection_request\x18\x01 \x01(\v2\x1d.auth.v1.AppConnectionRequestR\x11connectionRequest\"Q\n" +
+	"\x12connection_request\x18\x01 \x01(\v2\x1d.auth.v1.AppConnectionRequestR\x11connectionRequest\"\x9c\x01\n" +
 	"\"ApproveAppConnectionRequestRequest\x12+\n" +
 	"\n" +
-	"request_id\x18\x01 \x01(\tB\f\xe0A\x02\xbaH\x06r\x04\x10\x01\x18@R\trequestId\"H\n" +
+	"request_id\x18\x01 \x01(\tB\f\xe0A\x02\xbaH\x06r\x04\x10\x01\x18@R\trequestId\x12I\n" +
+	"!lending_positions_consent_version\x18\x02 \x01(\tR\x1elendingPositionsConsentVersion\"H\n" +
 	"#ApproveAppConnectionRequestResponse\x12!\n" +
 	"\fredirect_url\x18\x01 \x01(\tR\vredirectUrl\"N\n" +
 	"\x1fDenyAppConnectionRequestRequest\x12+\n" +

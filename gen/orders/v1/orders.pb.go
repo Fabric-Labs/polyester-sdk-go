@@ -1011,8 +1011,10 @@ const (
 	// page_token. Only paged reads answer it.
 	ErrorCode_ERROR_CODE_PAGE_TOKEN_INVALID ErrorCode = 97
 	// The time range of a list request is longer than 31 days. Nothing was
-	// read. Ask for at most 31 days per call, and step the range back to read
-	// older history.
+	// read. Ask for at most 31 days per call. A request with no start, its
+	// start_ts_ns omitted or 0, is never refused with it: GetOrderHistory and
+	// GetUserTrades, the lists that answer it, then cover the whole history,
+	// and page_token leads through all of it.
 	ErrorCode_ERROR_CODE_TIME_RANGE_TOO_LONG ErrorCode = 98
 	// The request's deadline passed before it was recorded for processing: the
 	// request was not processed and changed nothing. The deadline is the
@@ -2685,7 +2687,9 @@ func (x *LimitFok) GetPriceTicks() int64 {
 // Derives a limit price once at entry. Available only with base quantity and
 // limit execution, without attached risk. The limit execution's price_ticks is
 // required: a BUY maximum price or SELL minimum price. A derived price beyond
-// that bound is rejected. The order never follows later book changes.
+// that bound is rejected. A pegged order's minimum notional is checked at this
+// bound, not at the price its peg sets. The order never follows later book
+// changes.
 type StaticPeg struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Required public book side. An empty selected side rejects the order.
@@ -2794,7 +2798,9 @@ type OrderIntent struct {
 	// Optional attached risk controls that arm after the parent order fills.
 	AttachedRisk *RiskPolicy `protobuf:"bytes,30,opt,name=attached_risk,json=attachedRisk,proto3" json:"attached_risk,omitempty"`
 	// Optional static peg. The selected limit execution still requires its price
-	// bound. Quote sizing, market execution and attached risk are invalid.
+	// bound. A pegged order's minimum notional is checked at this bound, not at
+	// the price its peg sets. Quote sizing, market execution and attached risk
+	// are invalid.
 	Peg *StaticPeg `protobuf:"bytes,31,opt,name=peg,proto3" json:"peg,omitempty"`
 	// Optional integrator that places this order for the account and charges
 	// its own fee on each of the order's fills, on top of the trading fee.
@@ -5039,7 +5045,11 @@ type CancelAllAfterRequest struct {
 	// - 10..120 arms or refreshes the switch.
 	TimeoutSec uint32 `protobuf:"varint,2,opt,name=timeout_sec,json=timeoutSec,proto3" json:"timeout_sec,omitempty"`
 	// Optional symbol ID filter. When set, only orders on this symbol are
-	// canceled on expiry. When zero, all symbols are canceled.
+	// canceled on expiry. When zero, the switch covers every symbol the arming
+	// API key or session may trade: all symbols, or only the allowed symbols
+	// of an API key whose policy limits its markets. Such a key is refused
+	// API_KEY_MARKET_DENY when it arms a symbol outside its allowed markets,
+	// and when it refreshes, replaces or disables a switch that covers one.
 	SymbolId uint32 `protobuf:"varint,3,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
 	// Optional side filter for cancel-on-expiry.
 	Side Side `protobuf:"varint,4,opt,name=side,proto3,enum=orders.v1.Side" json:"side,omitempty"`
@@ -5143,7 +5153,10 @@ type DeadManSwitchScope struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public ID of the account or sub-account whose orders are canceled.
 	AccountId uint64 `protobuf:"fixed64,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	// Symbol ID whose orders are canceled. Zero or omitted means all symbols.
+	// Symbol ID whose orders are canceled. When the switch covers exactly one
+	// symbol, this names that symbol, also when the request named none and the
+	// arming API key may trade only that one. Zero or omitted means every
+	// symbol the arming API key or session may trade.
 	SymbolId uint32 `protobuf:"varint,2,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
 	// Order side that is canceled. Not set means both sides; JSON and REST
 	// responses then omit it.

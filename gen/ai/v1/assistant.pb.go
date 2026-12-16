@@ -18,6 +18,7 @@ import (
 	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	structpb "google.golang.org/protobuf/types/known/structpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
@@ -119,6 +120,9 @@ const (
 	// caller: malformed, changed, or from another caller, conversation or
 	// subject. Start again from the first page, without page_token.
 	ErrorCode_PAGE_TOKEN_INVALID ErrorCode = 27
+	// The caller's Telegram approval limits changed since the last read.
+	// Read them again and review the change before submitting it.
+	ErrorCode_TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT ErrorCode = 28
 )
 
 // Enum value maps for ErrorCode.
@@ -152,36 +156,38 @@ var (
 		25: "UI_TOOL_SESSION_MISMATCH",
 		26: "UI_TOOL_RESULT_TOO_LARGE",
 		27: "PAGE_TOKEN_INVALID",
+		28: "TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT",
 	}
 	ErrorCode_value = map[string]int32{
-		"ERROR_UNSPECIFIED":             0,
-		"CONVERSATION_NOT_FOUND":        1,
-		"RUN_NOT_FOUND":                 2,
-		"APPROVAL_NOT_FOUND":            3,
-		"MEMORY_NOT_FOUND":              4,
-		"RUN_ACTIVE":                    5,
-		"IDEMPOTENCY_CONFLICT":          6,
-		"APPROVAL_ALREADY_DECIDED":      7,
-		"APPROVAL_EXPIRED":              8,
-		"USAGE_LIMIT_REACHED":           9,
-		"SERVICE_UNAVAILABLE":           10,
-		"KEY_SETUP_NOT_FOUND":           11,
-		"KEY_SETUP_NOT_REGISTERED":      12,
-		"CONVERSATION_ADVANCED":         13,
-		"MODEL_KEY_REJECTED":            14,
-		"MODEL_KEY_NO_QUOTA":            15,
-		"MODEL_KEY_MODEL_UNAVAILABLE":   16,
-		"IMAGE_TOO_LARGE":               17,
-		"IMAGE_TYPE_UNSUPPORTED":        18,
-		"TOO_MANY_IMAGES":               19,
-		"IMAGE_NOT_FOUND":               20,
-		"CONVERSATION_SUBJECT_MISMATCH": 21,
-		"APPROVAL_RUN_ENDED":            22,
-		"UI_TOOL_CALL_NOT_FOUND":        23,
-		"UI_TOOL_ALREADY_RESOLVED":      24,
-		"UI_TOOL_SESSION_MISMATCH":      25,
-		"UI_TOOL_RESULT_TOO_LARGE":      26,
-		"PAGE_TOKEN_INVALID":            27,
+		"ERROR_UNSPECIFIED":                          0,
+		"CONVERSATION_NOT_FOUND":                     1,
+		"RUN_NOT_FOUND":                              2,
+		"APPROVAL_NOT_FOUND":                         3,
+		"MEMORY_NOT_FOUND":                           4,
+		"RUN_ACTIVE":                                 5,
+		"IDEMPOTENCY_CONFLICT":                       6,
+		"APPROVAL_ALREADY_DECIDED":                   7,
+		"APPROVAL_EXPIRED":                           8,
+		"USAGE_LIMIT_REACHED":                        9,
+		"SERVICE_UNAVAILABLE":                        10,
+		"KEY_SETUP_NOT_FOUND":                        11,
+		"KEY_SETUP_NOT_REGISTERED":                   12,
+		"CONVERSATION_ADVANCED":                      13,
+		"MODEL_KEY_REJECTED":                         14,
+		"MODEL_KEY_NO_QUOTA":                         15,
+		"MODEL_KEY_MODEL_UNAVAILABLE":                16,
+		"IMAGE_TOO_LARGE":                            17,
+		"IMAGE_TYPE_UNSUPPORTED":                     18,
+		"TOO_MANY_IMAGES":                            19,
+		"IMAGE_NOT_FOUND":                            20,
+		"CONVERSATION_SUBJECT_MISMATCH":              21,
+		"APPROVAL_RUN_ENDED":                         22,
+		"UI_TOOL_CALL_NOT_FOUND":                     23,
+		"UI_TOOL_ALREADY_RESOLVED":                   24,
+		"UI_TOOL_SESSION_MISMATCH":                   25,
+		"UI_TOOL_RESULT_TOO_LARGE":                   26,
+		"PAGE_TOKEN_INVALID":                         27,
+		"TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT": 28,
 	}
 )
 
@@ -10995,8 +11001,11 @@ type GetTelegramApprovalLimitsResponse struct {
 	// Notional value approved from Telegram in the last 24 hours while a limit
 	// was set, in US dollars: a decimal string with 2 decimal places.
 	ApprovedLast_24HUsd string `protobuf:"bytes,2,opt,name=approved_last_24h_usd,json=approvedLast24hUsd,proto3" json:"approved_last_24h_usd,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Settings revision. Zero until the first change. Approval activity does
+	// not change it. Send it as expected_revision when editing these limits.
+	Revision      uint64 `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetTelegramApprovalLimitsResponse) Reset() {
@@ -11043,14 +11052,28 @@ func (x *GetTelegramApprovalLimitsResponse) GetApprovedLast_24HUsd() string {
 	return ""
 }
 
-// SetTelegramApprovalLimitsRequest replaces the caller's Telegram approval
-// limits.
+func (x *GetTelegramApprovalLimitsResponse) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+// SetTelegramApprovalLimitsRequest changes only the selected limits.
 type SetTelegramApprovalLimitsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The limits as they are from now on: an unset limit is turned off.
-	Limits        *TelegramApprovalLimits `protobuf:"bytes,1,opt,name=limits,proto3" json:"limits,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// New values for the selected limits. Use an empty object to turn off
+	// all selected limits. The amount "0" allows no positive value.
+	Limits *TelegramApprovalLimits `protobuf:"bytes,1,opt,name=limits,proto3" json:"limits,omitempty"`
+	// Required paths relative to limits: per_approval_usd, daily_usd or both.
+	// Select a path and omit its value to turn that limit off. Unselected
+	// limits stay unchanged. At most two paths, counting duplicates.
+	UpdateMask *fieldmaskpb.FieldMask `protobuf:"bytes,2,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
+	// Required revision from the last read or save, including an explicit
+	// zero for settings that have never changed. A mismatch changes nothing.
+	ExpectedRevision *uint64 `protobuf:"varint,3,opt,name=expected_revision,json=expectedRevision,proto3,oneof" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SetTelegramApprovalLimitsRequest) Reset() {
@@ -11090,11 +11113,28 @@ func (x *SetTelegramApprovalLimitsRequest) GetLimits() *TelegramApprovalLimits {
 	return nil
 }
 
+func (x *SetTelegramApprovalLimitsRequest) GetUpdateMask() *fieldmaskpb.FieldMask {
+	if x != nil {
+		return x.UpdateMask
+	}
+	return nil
+}
+
+func (x *SetTelegramApprovalLimitsRequest) GetExpectedRevision() uint64 {
+	if x != nil && x.ExpectedRevision != nil {
+		return *x.ExpectedRevision
+	}
+	return 0
+}
+
 // SetTelegramApprovalLimitsResponse returns the limits as recorded.
 type SetTelegramApprovalLimitsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The limits now.
-	Limits        *TelegramApprovalLimits `protobuf:"bytes,1,opt,name=limits,proto3" json:"limits,omitempty"`
+	Limits *TelegramApprovalLimits `protobuf:"bytes,1,opt,name=limits,proto3" json:"limits,omitempty"`
+	// Revision after this save. It increases once when either limit changes
+	// and stays the same when both keep their values.
+	Revision      uint64 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11134,6 +11174,13 @@ func (x *SetTelegramApprovalLimitsResponse) GetLimits() *TelegramApprovalLimits 
 		return x.Limits
 	}
 	return nil
+}
+
+func (x *SetTelegramApprovalLimitsResponse) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
 }
 
 // SetModelKeyRequest saves the caller's own OpenAI API key.
@@ -11592,7 +11639,7 @@ var File_ai_v1_assistant_proto protoreflect.FileDescriptor
 
 const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\n" +
-	"\x15ai/v1/assistant.proto\x12\x05ai.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/deposit/v1/deposit.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a ledger/read/v1/ledger_read.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x16orders/v1/orders.proto\x1a\x1borders/v1/orders_read.proto\x1a\x1bpolyester/api/options.proto\x1a\x1atriggers/v1/triggers.proto\"\xa4\x01\n" +
+	"\x15ai/v1/assistant.proto\x12\x05ai.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/deposit/v1/deposit.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a ledger/read/v1/ledger_read.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x16orders/v1/orders.proto\x1a\x1borders/v1/orders_read.proto\x1a\x1bpolyester/api/options.proto\x1a\x1atriggers/v1/triggers.proto\"\xa4\x01\n" +
 	"\vErrorDetail\x12$\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x10.ai.v1.ErrorCodeR\x04code\x124\n" +
 	"\x13pending_approval_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18#R\x11pendingApprovalId\x129\n" +
@@ -12347,14 +12394,21 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x11_per_approval_usdB\f\n" +
 	"\n" +
 	"_daily_usd\"\"\n" +
-	" GetTelegramApprovalLimitsRequest\"\x8d\x01\n" +
+	" GetTelegramApprovalLimitsRequest\"\xa9\x01\n" +
 	"!GetTelegramApprovalLimitsResponse\x125\n" +
 	"\x06limits\x18\x01 \x01(\v2\x1d.ai.v1.TelegramApprovalLimitsR\x06limits\x121\n" +
-	"\x15approved_last_24h_usd\x18\x02 \x01(\tR\x12approvedLast24hUsd\"a\n" +
+	"\x15approved_last_24h_usd\x18\x02 \x01(\tR\x12approvedLast24hUsd\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\x04R\brevision\"\xf0\x03\n" +
 	" SetTelegramApprovalLimitsRequest\x12=\n" +
-	"\x06limits\x18\x01 \x01(\v2\x1d.ai.v1.TelegramApprovalLimitsB\x06\xbaH\x03\xc8\x01\x01R\x06limits\"Z\n" +
+	"\x06limits\x18\x01 \x01(\v2\x1d.ai.v1.TelegramApprovalLimitsB\x06\xbaH\x03\xc8\x01\x01R\x06limits\x12C\n" +
+	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskB\x06\xbaH\x03\xc8\x01\x01R\n" +
+	"updateMask\x128\n" +
+	"\x11expected_revision\x18\x03 \x01(\x04B\x06\xbaH\x03\xc8\x01\x01H\x00R\x10expectedRevision\x88\x01\x01:\xf7\x01\xbaH\xf3\x01\x1a\xf0\x01\n" +
+	"$telegram_approval_limits.update_mask\x129update_mask must name per_approval_usd, daily_usd or both\x1a\x8c\x01!has(this.update_mask) || (this.update_mask.paths.size() in [1, 2] && this.update_mask.paths.all(p, p in ['per_approval_usd', 'daily_usd']))B\x14\n" +
+	"\x12_expected_revision\"v\n" +
 	"!SetTelegramApprovalLimitsResponse\x125\n" +
-	"\x06limits\x18\x01 \x01(\v2\x1d.ai.v1.TelegramApprovalLimitsR\x06limits\"P\n" +
+	"\x06limits\x18\x01 \x01(\v2\x1d.ai.v1.TelegramApprovalLimitsR\x06limits\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x04R\brevision\"P\n" +
 	"\x12SetModelKeyRequest\x12:\n" +
 	"\aapi_key\x18\x01 \x01(\tB!\xbaH\x1er\x1c2\x1a^sk-[A-Za-z0-9_-]{20,300}$R\x06apiKey\"8\n" +
 	"\x13SetModelKeyResponse\x12!\n" +
@@ -12376,7 +12430,7 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x11free_credits_left\x18\x05 \x01(\x04R\x0ffreeCreditsLeft\x127\n" +
 	"\tresets_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bresetsAt\x12/\n" +
 	"\tnext_tier\x18\a \x01(\v2\x12.ai.v1.TierCreditsR\bnextTierB\v\n" +
-	"\t_vip_tier*\xd6\x05\n" +
+	"\t_vip_tier*\x86\x06\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CONVERSATION_NOT_FOUND\x10\x01\x12\x11\n" +
@@ -12407,7 +12461,8 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x18UI_TOOL_ALREADY_RESOLVED\x10\x18\x12\x1c\n" +
 	"\x18UI_TOOL_SESSION_MISMATCH\x10\x19\x12\x1c\n" +
 	"\x18UI_TOOL_RESULT_TOO_LARGE\x10\x1a\x12\x16\n" +
-	"\x12PAGE_TOKEN_INVALID\x10\x1b*<\n" +
+	"\x12PAGE_TOKEN_INVALID\x10\x1b\x12.\n" +
+	"*TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT\x10\x1c*<\n" +
 	"\vMessageRole\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\b\n" +
 	"\x04USER\x10\x01\x12\r\n" +
@@ -12532,7 +12587,7 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\rTOOL_DECLINED\x10\x03\x12\x14\n" +
 	"\x10TOOL_INTERRUPTED\x10\x04\x12\x12\n" +
 	"\x0eTOOL_TIMED_OUT\x10\x05\x12\x12\n" +
-	"\x0eTOOL_CANCELLED\x10\x062\xc7\x1e\n" +
+	"\x0eTOOL_CANCELLED\x10\x062\xd1\x1e\n" +
 	"\x10AssistantService\x12\xb3\x01\n" +
 	"\vSendMessage\x12\x19.ai.v1.SendMessageRequest\x1a\x1a.ai.v1.SendMessageResponse\"m\xbaGe\n" +
 	"\x11Assistant Service\x12\fSend Message\x1aBSend a message to the assistant and start the run that answers it.\xa2\xb5\x18\x01\x01\x12\xb1\x01\n" +
@@ -12562,9 +12617,9 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x11ListAssistantKeys\x12\x1f.ai.v1.ListAssistantKeysRequest\x1a .ai.v1.ListAssistantKeysResponse\"q\xbaGf\n" +
 	"\x11Assistant Service\x12\x13List Assistant Keys\x1a<List the keys the assistant holds for the caller's accounts.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\xee\x01\n" +
 	"\x19GetTelegramApprovalLimits\x12'.ai.v1.GetTelegramApprovalLimitsRequest\x1a(.ai.v1.GetTelegramApprovalLimitsResponse\"~\xbaGs\n" +
-	"\x11Assistant Service\x12\x1cGet Telegram Approval Limits\x1a@Read the caller's limits on what they may approve from Telegram.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\xf2\x01\n" +
-	"\x19SetTelegramApprovalLimits\x12'.ai.v1.SetTelegramApprovalLimitsRequest\x1a(.ai.v1.SetTelegramApprovalLimitsResponse\"\x81\x01\xbaGv\n" +
-	"\x11Assistant Service\x12\x1cSet Telegram Approval Limits\x1aCReplace the caller's limits on what they may approve from Telegram.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xeb\x01\n" +
+	"\x11Assistant Service\x12\x1cGet Telegram Approval Limits\x1a@Read the caller's limits on what they may approve from Telegram.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\xfc\x01\n" +
+	"\x19SetTelegramApprovalLimits\x12'.ai.v1.SetTelegramApprovalLimitsRequest\x1a(.ai.v1.SetTelegramApprovalLimitsResponse\"\x8b\x01\xbaG|\n" +
+	"\x11Assistant Service\x12\x1cSet Telegram Approval Limits\x1aIChange selected Telegram approval limits at the revision the caller read.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xeb\x01\n" +
 	"\vSetModelKey\x12\x19.ai.v1.SetModelKeyRequest\x1a\x1a.ai.v1.SetModelKeyResponse\"\xa4\x01\xbaG\x9b\x01\n" +
 	"\x11Assistant Service\x12\rSet Model Key\x1awSave the caller's own OpenAI API key, checked with OpenAI first, for the assistant to use instead of its own allowance.\xa2\xb5\x18\x01\x01\x12\xbe\x01\n" +
 	"\vGetModelKey\x12\x19.ai.v1.GetModelKeyRequest\x1a\x1a.ai.v1.GetModelKeyResponse\"x\xbaGm\n" +
@@ -12755,6 +12810,7 @@ var file_ai_v1_assistant_proto_goTypes = []any{
 	(v1.ModifyBehavior)(0),                     // 162: orders.v1.ModifyBehavior
 	(v11.TriggerStatus)(0),                     // 163: triggers.v1.TriggerStatus
 	(*structpb.ListValue)(nil),                 // 164: google.protobuf.ListValue
+	(*fieldmaskpb.FieldMask)(nil),              // 165: google.protobuf.FieldMask
 }
 var file_ai_v1_assistant_proto_depIdxs = []int32{
 	0,   // 0: ai.v1.ErrorDetail.code:type_name -> ai.v1.ErrorCode
@@ -12941,55 +12997,56 @@ var file_ai_v1_assistant_proto_depIdxs = []int32{
 	97,  // 181: ai.v1.ListAssistantKeysResponse.keys:type_name -> ai.v1.AssistantKey
 	131, // 182: ai.v1.GetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
 	131, // 183: ai.v1.SetTelegramApprovalLimitsRequest.limits:type_name -> ai.v1.TelegramApprovalLimits
-	131, // 184: ai.v1.SetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
-	98,  // 185: ai.v1.SetModelKeyResponse.key:type_name -> ai.v1.ModelKey
-	98,  // 186: ai.v1.GetModelKeyResponse.key:type_name -> ai.v1.ModelKey
-	10,  // 187: ai.v1.GetUsageResponse.funding_mode:type_name -> ai.v1.FundingMode
-	145, // 188: ai.v1.GetUsageResponse.resets_at:type_name -> google.protobuf.Timestamp
-	143, // 189: ai.v1.GetUsageResponse.next_tier:type_name -> ai.v1.TierCredits
-	105, // 190: ai.v1.AssistantService.SendMessage:input_type -> ai.v1.SendMessageRequest
-	107, // 191: ai.v1.AssistantService.WatchRun:input_type -> ai.v1.WatchRunRequest
-	109, // 192: ai.v1.AssistantService.CancelRun:input_type -> ai.v1.CancelRunRequest
-	111, // 193: ai.v1.AssistantService.DecideApproval:input_type -> ai.v1.DecideApprovalRequest
-	113, // 194: ai.v1.AssistantService.SubmitUiToolResult:input_type -> ai.v1.SubmitUiToolResultRequest
-	115, // 195: ai.v1.AssistantService.ListConversations:input_type -> ai.v1.ListConversationsRequest
-	117, // 196: ai.v1.AssistantService.ListMessages:input_type -> ai.v1.ListMessagesRequest
-	119, // 197: ai.v1.AssistantService.GetMessageImage:input_type -> ai.v1.GetMessageImageRequest
-	121, // 198: ai.v1.AssistantService.ListMemories:input_type -> ai.v1.ListMemoriesRequest
-	123, // 199: ai.v1.AssistantService.DeleteMemory:input_type -> ai.v1.DeleteMemoryRequest
-	125, // 200: ai.v1.AssistantService.PrepareAssistantKeys:input_type -> ai.v1.PrepareAssistantKeysRequest
-	127, // 201: ai.v1.AssistantService.CompleteAssistantKeys:input_type -> ai.v1.CompleteAssistantKeysRequest
-	129, // 202: ai.v1.AssistantService.ListAssistantKeys:input_type -> ai.v1.ListAssistantKeysRequest
-	132, // 203: ai.v1.AssistantService.GetTelegramApprovalLimits:input_type -> ai.v1.GetTelegramApprovalLimitsRequest
-	134, // 204: ai.v1.AssistantService.SetTelegramApprovalLimits:input_type -> ai.v1.SetTelegramApprovalLimitsRequest
-	136, // 205: ai.v1.AssistantService.SetModelKey:input_type -> ai.v1.SetModelKeyRequest
-	138, // 206: ai.v1.AssistantService.GetModelKey:input_type -> ai.v1.GetModelKeyRequest
-	140, // 207: ai.v1.AssistantService.DeleteModelKey:input_type -> ai.v1.DeleteModelKeyRequest
-	142, // 208: ai.v1.AssistantService.GetUsage:input_type -> ai.v1.GetUsageRequest
-	106, // 209: ai.v1.AssistantService.SendMessage:output_type -> ai.v1.SendMessageResponse
-	108, // 210: ai.v1.AssistantService.WatchRun:output_type -> ai.v1.WatchRunResponse
-	110, // 211: ai.v1.AssistantService.CancelRun:output_type -> ai.v1.CancelRunResponse
-	112, // 212: ai.v1.AssistantService.DecideApproval:output_type -> ai.v1.DecideApprovalResponse
-	114, // 213: ai.v1.AssistantService.SubmitUiToolResult:output_type -> ai.v1.SubmitUiToolResultResponse
-	116, // 214: ai.v1.AssistantService.ListConversations:output_type -> ai.v1.ListConversationsResponse
-	118, // 215: ai.v1.AssistantService.ListMessages:output_type -> ai.v1.ListMessagesResponse
-	120, // 216: ai.v1.AssistantService.GetMessageImage:output_type -> ai.v1.GetMessageImageResponse
-	122, // 217: ai.v1.AssistantService.ListMemories:output_type -> ai.v1.ListMemoriesResponse
-	124, // 218: ai.v1.AssistantService.DeleteMemory:output_type -> ai.v1.DeleteMemoryResponse
-	126, // 219: ai.v1.AssistantService.PrepareAssistantKeys:output_type -> ai.v1.PrepareAssistantKeysResponse
-	128, // 220: ai.v1.AssistantService.CompleteAssistantKeys:output_type -> ai.v1.CompleteAssistantKeysResponse
-	130, // 221: ai.v1.AssistantService.ListAssistantKeys:output_type -> ai.v1.ListAssistantKeysResponse
-	133, // 222: ai.v1.AssistantService.GetTelegramApprovalLimits:output_type -> ai.v1.GetTelegramApprovalLimitsResponse
-	135, // 223: ai.v1.AssistantService.SetTelegramApprovalLimits:output_type -> ai.v1.SetTelegramApprovalLimitsResponse
-	137, // 224: ai.v1.AssistantService.SetModelKey:output_type -> ai.v1.SetModelKeyResponse
-	139, // 225: ai.v1.AssistantService.GetModelKey:output_type -> ai.v1.GetModelKeyResponse
-	141, // 226: ai.v1.AssistantService.DeleteModelKey:output_type -> ai.v1.DeleteModelKeyResponse
-	144, // 227: ai.v1.AssistantService.GetUsage:output_type -> ai.v1.GetUsageResponse
-	209, // [209:228] is the sub-list for method output_type
-	190, // [190:209] is the sub-list for method input_type
-	190, // [190:190] is the sub-list for extension type_name
-	190, // [190:190] is the sub-list for extension extendee
-	0,   // [0:190] is the sub-list for field type_name
+	165, // 184: ai.v1.SetTelegramApprovalLimitsRequest.update_mask:type_name -> google.protobuf.FieldMask
+	131, // 185: ai.v1.SetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
+	98,  // 186: ai.v1.SetModelKeyResponse.key:type_name -> ai.v1.ModelKey
+	98,  // 187: ai.v1.GetModelKeyResponse.key:type_name -> ai.v1.ModelKey
+	10,  // 188: ai.v1.GetUsageResponse.funding_mode:type_name -> ai.v1.FundingMode
+	145, // 189: ai.v1.GetUsageResponse.resets_at:type_name -> google.protobuf.Timestamp
+	143, // 190: ai.v1.GetUsageResponse.next_tier:type_name -> ai.v1.TierCredits
+	105, // 191: ai.v1.AssistantService.SendMessage:input_type -> ai.v1.SendMessageRequest
+	107, // 192: ai.v1.AssistantService.WatchRun:input_type -> ai.v1.WatchRunRequest
+	109, // 193: ai.v1.AssistantService.CancelRun:input_type -> ai.v1.CancelRunRequest
+	111, // 194: ai.v1.AssistantService.DecideApproval:input_type -> ai.v1.DecideApprovalRequest
+	113, // 195: ai.v1.AssistantService.SubmitUiToolResult:input_type -> ai.v1.SubmitUiToolResultRequest
+	115, // 196: ai.v1.AssistantService.ListConversations:input_type -> ai.v1.ListConversationsRequest
+	117, // 197: ai.v1.AssistantService.ListMessages:input_type -> ai.v1.ListMessagesRequest
+	119, // 198: ai.v1.AssistantService.GetMessageImage:input_type -> ai.v1.GetMessageImageRequest
+	121, // 199: ai.v1.AssistantService.ListMemories:input_type -> ai.v1.ListMemoriesRequest
+	123, // 200: ai.v1.AssistantService.DeleteMemory:input_type -> ai.v1.DeleteMemoryRequest
+	125, // 201: ai.v1.AssistantService.PrepareAssistantKeys:input_type -> ai.v1.PrepareAssistantKeysRequest
+	127, // 202: ai.v1.AssistantService.CompleteAssistantKeys:input_type -> ai.v1.CompleteAssistantKeysRequest
+	129, // 203: ai.v1.AssistantService.ListAssistantKeys:input_type -> ai.v1.ListAssistantKeysRequest
+	132, // 204: ai.v1.AssistantService.GetTelegramApprovalLimits:input_type -> ai.v1.GetTelegramApprovalLimitsRequest
+	134, // 205: ai.v1.AssistantService.SetTelegramApprovalLimits:input_type -> ai.v1.SetTelegramApprovalLimitsRequest
+	136, // 206: ai.v1.AssistantService.SetModelKey:input_type -> ai.v1.SetModelKeyRequest
+	138, // 207: ai.v1.AssistantService.GetModelKey:input_type -> ai.v1.GetModelKeyRequest
+	140, // 208: ai.v1.AssistantService.DeleteModelKey:input_type -> ai.v1.DeleteModelKeyRequest
+	142, // 209: ai.v1.AssistantService.GetUsage:input_type -> ai.v1.GetUsageRequest
+	106, // 210: ai.v1.AssistantService.SendMessage:output_type -> ai.v1.SendMessageResponse
+	108, // 211: ai.v1.AssistantService.WatchRun:output_type -> ai.v1.WatchRunResponse
+	110, // 212: ai.v1.AssistantService.CancelRun:output_type -> ai.v1.CancelRunResponse
+	112, // 213: ai.v1.AssistantService.DecideApproval:output_type -> ai.v1.DecideApprovalResponse
+	114, // 214: ai.v1.AssistantService.SubmitUiToolResult:output_type -> ai.v1.SubmitUiToolResultResponse
+	116, // 215: ai.v1.AssistantService.ListConversations:output_type -> ai.v1.ListConversationsResponse
+	118, // 216: ai.v1.AssistantService.ListMessages:output_type -> ai.v1.ListMessagesResponse
+	120, // 217: ai.v1.AssistantService.GetMessageImage:output_type -> ai.v1.GetMessageImageResponse
+	122, // 218: ai.v1.AssistantService.ListMemories:output_type -> ai.v1.ListMemoriesResponse
+	124, // 219: ai.v1.AssistantService.DeleteMemory:output_type -> ai.v1.DeleteMemoryResponse
+	126, // 220: ai.v1.AssistantService.PrepareAssistantKeys:output_type -> ai.v1.PrepareAssistantKeysResponse
+	128, // 221: ai.v1.AssistantService.CompleteAssistantKeys:output_type -> ai.v1.CompleteAssistantKeysResponse
+	130, // 222: ai.v1.AssistantService.ListAssistantKeys:output_type -> ai.v1.ListAssistantKeysResponse
+	133, // 223: ai.v1.AssistantService.GetTelegramApprovalLimits:output_type -> ai.v1.GetTelegramApprovalLimitsResponse
+	135, // 224: ai.v1.AssistantService.SetTelegramApprovalLimits:output_type -> ai.v1.SetTelegramApprovalLimitsResponse
+	137, // 225: ai.v1.AssistantService.SetModelKey:output_type -> ai.v1.SetModelKeyResponse
+	139, // 226: ai.v1.AssistantService.GetModelKey:output_type -> ai.v1.GetModelKeyResponse
+	141, // 227: ai.v1.AssistantService.DeleteModelKey:output_type -> ai.v1.DeleteModelKeyResponse
+	144, // 228: ai.v1.AssistantService.GetUsage:output_type -> ai.v1.GetUsageResponse
+	210, // [210:229] is the sub-list for method output_type
+	191, // [191:210] is the sub-list for method input_type
+	191, // [191:191] is the sub-list for extension type_name
+	191, // [191:191] is the sub-list for extension extendee
+	0,   // [0:191] is the sub-list for field type_name
 }
 
 func init() { file_ai_v1_assistant_proto_init() }
@@ -13106,6 +13163,7 @@ func file_ai_v1_assistant_proto_init() {
 	file_ai_v1_assistant_proto_msgTypes[84].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[92].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[110].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[113].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[123].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

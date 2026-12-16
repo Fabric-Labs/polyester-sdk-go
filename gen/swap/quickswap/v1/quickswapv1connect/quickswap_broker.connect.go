@@ -194,9 +194,11 @@ type QuickSwapBrokerServiceClient interface {
 	// change. Session token and step-up proof only.
 	//
 	// Errors:
-	// - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
-	// - FAILED_PRECONDITION: OWNER_IMMUTABLE.
+	//   - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
+	//   - PERMISSION_DENIED: ACTION_DENIED, including when another member tries
+	//     to change the Owner's role, or a step-up refusal.
+	//   - FAILED_PRECONDITION: OWNER_IMMUTABLE only when the Owner tries to
+	//     change their own role.
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
 	// RemoveMember removes a member, ending their access immediately, or
 	// cancels the person's pending invite. The Owner cannot be removed. A
@@ -204,9 +206,11 @@ type QuickSwapBrokerServiceClient interface {
 	// Session token and step-up proof only.
 	//
 	// Errors:
-	// - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
-	// - FAILED_PRECONDITION: OWNER_IMMUTABLE.
+	//   - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
+	//   - PERMISSION_DENIED: ACTION_DENIED, including when another member tries
+	//     to remove the Owner, or a step-up refusal.
+	//   - FAILED_PRECONDITION: OWNER_IMMUTABLE only when the Owner tries to
+	//     leave by removing themselves.
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
 	// TransferOwnership makes another member the Owner of the broker.
 	//
@@ -238,7 +242,8 @@ type QuickSwapBrokerServiceClient interface {
 	// step-up proof.
 	//
 	// Errors:
-	//   - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND.
+	//   - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND if the broker's key is
+	//     missing, revoked or expired.
 	//   - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	//   - FAILED_PRECONDITION: KEY_LIMIT, when the broker would have more than
 	//     two working keys during the overlap.
@@ -248,9 +253,10 @@ type QuickSwapBrokerServiceClient interface {
 	// only.
 	//
 	// Errors:
-	// - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
-	// - FAILED_PRECONDITION: LAST_KEY.
+	//   - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND if the broker's key is
+	//     missing or already revoked. An expired key can still be revoked.
+	//   - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
+	//   - FAILED_PRECONDITION: LAST_KEY.
 	RevokeKey(context.Context, *connect.Request[v1.RevokeKeyRequest]) (*connect.Response[v1.RevokeKeyResponse], error)
 	// CreateAffiliateVault creates, or returns, the affiliate vault with label.
 	// Create a vault before the first QuickSwap that credits it: a QuickSwap
@@ -283,12 +289,26 @@ type QuickSwapBrokerServiceClient interface {
 	SetVaultStatus(context.Context, *connect.Request[v1.SetVaultStatusRequest]) (*connect.Response[v1.SetVaultStatusResponse], error)
 	// ListQuickSwaps lists the broker's QuickSwaps.
 	//
-	// Newest first, filtered by vault, status and creation time.
+	// Newest creation first by default. Filter by vault, status, creation
+	// time or last update. For a complete sync, use `OLDEST_UPDATED_FIRST`
+	// on every poll and `updated_after` on all polls after the first. The
+	// default order can skip changes if used to advance a sync checkpoint.
+	// Omit status, creation time and vault filters. A status filter can hide
+	// a change from `EXPIRED` to `HELD`. Changing the broker's default vault
+	// can bring a QuickSwap into a vault filter without changing `updated_at`.
+	//
+	// Start without `updated_after`, then follow `next_page_token`
+	// until empty. Compare `version` per `swap_id`, keeping the newest state.
+	// Only after processing all pages, save the last `updated_at` as the
+	// next poll's `updated_after`, preserving its full precision. Keep the
+	// previous time if the poll was empty. Start each poll without a token.
 	//
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND.
-	//   - INVALID_ARGUMENT: vault_account_id is not a public sub-account ID, or
-	//     a page_token from another broker, other filters or malformed.
+	//   - INVALID_ARGUMENT: invalid vault account, timestamp, order or page
+	//     token, including a token for another broker, filter or order.
+	//   - UNAVAILABLE: updates temporarily unavailable. Retry the same page
+	//     with the same filters and order. Keep the previous checkpoint.
 	ListQuickSwaps(context.Context, *connect.Request[v1.ListQuickSwapsRequest]) (*connect.Response[v1.ListQuickSwapsResponse], error)
 	// GetQuickSwap returns the full detail of one of the broker's QuickSwaps.
 	//
@@ -900,9 +920,11 @@ type QuickSwapBrokerServiceHandler interface {
 	// change. Session token and step-up proof only.
 	//
 	// Errors:
-	// - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
-	// - FAILED_PRECONDITION: OWNER_IMMUTABLE.
+	//   - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
+	//   - PERMISSION_DENIED: ACTION_DENIED, including when another member tries
+	//     to change the Owner's role, or a step-up refusal.
+	//   - FAILED_PRECONDITION: OWNER_IMMUTABLE only when the Owner tries to
+	//     change their own role.
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
 	// RemoveMember removes a member, ending their access immediately, or
 	// cancels the person's pending invite. The Owner cannot be removed. A
@@ -910,9 +932,11 @@ type QuickSwapBrokerServiceHandler interface {
 	// Session token and step-up proof only.
 	//
 	// Errors:
-	// - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
-	// - FAILED_PRECONDITION: OWNER_IMMUTABLE.
+	//   - NOT_FOUND: BROKER_NOT_FOUND or MEMBER_NOT_FOUND.
+	//   - PERMISSION_DENIED: ACTION_DENIED, including when another member tries
+	//     to remove the Owner, or a step-up refusal.
+	//   - FAILED_PRECONDITION: OWNER_IMMUTABLE only when the Owner tries to
+	//     leave by removing themselves.
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
 	// TransferOwnership makes another member the Owner of the broker.
 	//
@@ -944,7 +968,8 @@ type QuickSwapBrokerServiceHandler interface {
 	// step-up proof.
 	//
 	// Errors:
-	//   - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND.
+	//   - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND if the broker's key is
+	//     missing, revoked or expired.
 	//   - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
 	//   - FAILED_PRECONDITION: KEY_LIMIT, when the broker would have more than
 	//     two working keys during the overlap.
@@ -954,9 +979,10 @@ type QuickSwapBrokerServiceHandler interface {
 	// only.
 	//
 	// Errors:
-	// - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND.
-	// - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
-	// - FAILED_PRECONDITION: LAST_KEY.
+	//   - NOT_FOUND: BROKER_NOT_FOUND or KEY_NOT_FOUND if the broker's key is
+	//     missing or already revoked. An expired key can still be revoked.
+	//   - PERMISSION_DENIED: ACTION_DENIED or a step-up refusal.
+	//   - FAILED_PRECONDITION: LAST_KEY.
 	RevokeKey(context.Context, *connect.Request[v1.RevokeKeyRequest]) (*connect.Response[v1.RevokeKeyResponse], error)
 	// CreateAffiliateVault creates, or returns, the affiliate vault with label.
 	// Create a vault before the first QuickSwap that credits it: a QuickSwap
@@ -989,12 +1015,26 @@ type QuickSwapBrokerServiceHandler interface {
 	SetVaultStatus(context.Context, *connect.Request[v1.SetVaultStatusRequest]) (*connect.Response[v1.SetVaultStatusResponse], error)
 	// ListQuickSwaps lists the broker's QuickSwaps.
 	//
-	// Newest first, filtered by vault, status and creation time.
+	// Newest creation first by default. Filter by vault, status, creation
+	// time or last update. For a complete sync, use `OLDEST_UPDATED_FIRST`
+	// on every poll and `updated_after` on all polls after the first. The
+	// default order can skip changes if used to advance a sync checkpoint.
+	// Omit status, creation time and vault filters. A status filter can hide
+	// a change from `EXPIRED` to `HELD`. Changing the broker's default vault
+	// can bring a QuickSwap into a vault filter without changing `updated_at`.
+	//
+	// Start without `updated_after`, then follow `next_page_token`
+	// until empty. Compare `version` per `swap_id`, keeping the newest state.
+	// Only after processing all pages, save the last `updated_at` as the
+	// next poll's `updated_after`, preserving its full precision. Keep the
+	// previous time if the poll was empty. Start each poll without a token.
 	//
 	// Errors:
 	//   - NOT_FOUND: BROKER_NOT_FOUND.
-	//   - INVALID_ARGUMENT: vault_account_id is not a public sub-account ID, or
-	//     a page_token from another broker, other filters or malformed.
+	//   - INVALID_ARGUMENT: invalid vault account, timestamp, order or page
+	//     token, including a token for another broker, filter or order.
+	//   - UNAVAILABLE: updates temporarily unavailable. Retry the same page
+	//     with the same filters and order. Keep the previous checkpoint.
 	ListQuickSwaps(context.Context, *connect.Request[v1.ListQuickSwapsRequest]) (*connect.Response[v1.ListQuickSwapsResponse], error)
 	// GetQuickSwap returns the full detail of one of the broker's QuickSwaps.
 	//
