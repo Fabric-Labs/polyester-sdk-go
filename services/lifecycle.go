@@ -72,13 +72,16 @@ type ListFlowsParams struct {
 	UnifiedAssetIDs   []uint32
 	OrderBy           *string
 	// StartTime and EndTime bound the list on the timestamp OrderBy names,
-	// both inclusive, to the millisecond; every filter reads within them. A
-	// zero EndTime is now on the server's clock, and a zero StartTime the 7
-	// days before the end. The window is at most 31 days
-	// (codecs.FlowListMaxRange): a longer one, or an EndTime before the
-	// StartTime, is refused before sending when both are set; the server
-	// refuses a StartTime alone more than 31 days before its clock with
-	// ERROR_CODE_TIME_RANGE_TOO_LONG.
+	// both inclusive, to the millisecond. Every filter reads within them. A
+	// zero EndTime is now on the server's clock. A zero StartTime sets no
+	// lower bound in last-activity order, the default: the list covers the
+	// whole flow history up to the end, and NextPageToken leads through all
+	// of it. In started-at order a zero StartTime is the 7 days before the
+	// end. A set StartTime limits the window to at most 31 days
+	// (codecs.FlowListMaxRange) in either order. A longer window, or an
+	// EndTime before the StartTime, is refused before sending when both are
+	// set. The server refuses a StartTime alone more than 31 days before its
+	// clock with ERROR_CODE_TIME_RANGE_TOO_LONG.
 	StartTime time.Time
 	EndTime   time.Time
 	// Reversed lists oldest first.
@@ -187,13 +190,16 @@ type ListAccountFlowsParams struct {
 	// "last_activity" (the default) or "started_at".
 	OrderBy *string
 	// StartTime and EndTime bound the list on the timestamp OrderBy names,
-	// both inclusive, to the millisecond; every filter reads within them. A
-	// zero EndTime is now on the server's clock, and a zero StartTime the 7
-	// days before the end. The window is at most 31 days
-	// (codecs.FlowListMaxRange): a longer one, or an EndTime before the
-	// StartTime, is refused before sending when both are set; the server
-	// refuses a StartTime alone more than 31 days before its clock with
-	// ERROR_CODE_TIME_RANGE_TOO_LONG.
+	// both inclusive, to the millisecond. Every filter reads within them. A
+	// zero EndTime is now on the server's clock. A zero StartTime sets no
+	// lower bound in last-activity order, the default: the list covers the
+	// whole flow history up to the end, and NextPageToken leads through all
+	// of it. In started-at order a zero StartTime is the 7 days before the
+	// end. A set StartTime limits the window to at most 31 days
+	// (codecs.FlowListMaxRange) in either order. A longer window, or an
+	// EndTime before the StartTime, is refused before sending when both are
+	// set. The server refuses a StartTime alone more than 31 days before its
+	// clock with ERROR_CODE_TIME_RANGE_TOO_LONG.
 	StartTime time.Time
 	EndTime   time.Time
 	// Reversed lists oldest first.
