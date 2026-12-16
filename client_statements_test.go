@@ -295,6 +295,8 @@ func TestStatementsCreateExportSendsEachType(t *testing.T) {
 		models.StatementExportTypeAccountStatement: ledgerrdv1.StatementExportType_ACCOUNT_STATEMENT,
 		models.StatementExportTypeLedger:           ledgerrdv1.StatementExportType_LEDGER,
 		models.StatementExportTypeBalances:         ledgerrdv1.StatementExportType_BALANCES,
+		models.StatementExportTypeOrderHistory:     ledgerrdv1.StatementExportType_ORDER_HISTORY,
+		models.StatementExportTypeTradeHistory:     ledgerrdv1.StatementExportType_TRADE_HISTORY,
 	} {
 		opts := services.CreateStatementExportOptions{Type: label, StartTime: start, EndTime: end, IdempotencyKey: "statement-" + label}
 		if _, err := client.Statements.CreateExport(context.Background(), opts); err != nil {

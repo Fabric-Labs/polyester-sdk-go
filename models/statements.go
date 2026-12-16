@@ -29,6 +29,14 @@ const (
 	// account history, or the create is refused with
 	// errors.CodeStatementHistoryUnavailable.
 	StatementExportTypeBalances = "balances"
+	// StatementExportTypeOrderHistory is the account's order history: one
+	// row per terminal spot order, selected by terminal time. It keeps one
+	// market with CreateStatementExportOptions.Symbol or SymbolID.
+	StatementExportTypeOrderHistory = "order_history"
+	// StatementExportTypeTradeHistory is the account's trade history: one
+	// row per settled spot fill, selected by execution time. It keeps one
+	// market with CreateStatementExportOptions.Symbol or SymbolID.
+	StatementExportTypeTradeHistory = "trade_history"
 )
 
 // Statement export file formats: Statements.CreateExport takes one of them in
@@ -55,7 +63,8 @@ const (
 // row, then its rows: oldest first for an account statement or a ledger, by
 // account bucket and asset for balances. Type says which parser reads it:
 // ParseStatementCSV for "account_statement", ParseLedgerCSV for "ledger",
-// ParseBalancesCSV for "balances".
+// ParseBalancesCSV for "balances". An "order_history" or "trade_history"
+// file also comes oldest first, and this SDK has no parser for it.
 //
 // Download a "ready" file within 7 days with an authenticated REST
 // GET /v1/statements/exports/{ExportID}/file (text/csv,
@@ -77,8 +86,9 @@ type StatementExport struct {
 	AssetID        uint32 `json:"asset_id,omitempty"`
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
 	// Type is the kind of file the export produces, as requested:
-	// StatementExportTypeAccountStatement, StatementExportTypeLedger or
-	// StatementExportTypeBalances, or
+	// StatementExportTypeAccountStatement, StatementExportTypeLedger,
+	// StatementExportTypeBalances, StatementExportTypeOrderHistory or
+	// StatementExportTypeTradeHistory, or
 	// "unknown(n)" for a type newer than this SDK, which reads without
 	// failing. Exports created before types existed are account statements.
 	Type string `json:"type"`
@@ -122,6 +132,9 @@ type StatementExport struct {
 	// request left it unset (a CSV file), or "unknown(n)" for a format newer
 	// than this SDK.
 	Format string `json:"format,omitempty"`
+	// SymbolID is the one market an order or trade history file keeps, as
+	// requested. It is 0 for every market, and for every other type.
+	SymbolID uint32 `json:"symbol_id,omitempty"`
 }
 
 // IsFinal reports whether the export's Status can no longer change: every
