@@ -139,9 +139,10 @@ type ChangelogSection struct {
 // read the post again when it differs. Artwork can be set, replaced or
 // removed without a new Revision: compare Artwork itself to follow it.
 type ChangelogPostSummary struct {
-	// Slug is the post's coverage cutoff date, YYYY-MM-DD, with a -2 or -3
-	// suffix for a later post on the same day. It never changes when the post
-	// is republished.
+	// Slug is a release post's v<version>, such as "v0.94.9", when
+	// ReleaseVersion is set. Another post's slug is its coverage cutoff date,
+	// YYYY-MM-DD, with a -2 or -3 suffix for a later post on the same day. It
+	// never changes when the post is republished.
 	Slug         string `json:"slug"`
 	Title        string `json:"title"`
 	Introduction string `json:"introduction"`

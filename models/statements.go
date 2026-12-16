@@ -47,12 +47,15 @@ const (
 	// the default when Format is empty.
 	StatementExportFormatCSV = "csv"
 	// StatementExportFormatXLSX is an Excel (XLSX) workbook, for every type:
-	// one worksheet with the CSV file's fields in the same order, each stored
-	// as text, of at most 1,048,575 data rows. An export with more fails with
-	// "too_large".
+	// one worksheet with the CSV file's fields in the same order, of at most
+	// 1,048,575 data rows. An export with more fails with "too_large". Amounts
+	// are numbers with up to 15 significant digits, times are UTC date-times
+	// truncated to milliseconds, and IDs are text. Use CSV for exact amounts
+	// and times.
 	StatementExportFormatXLSX = "xlsx"
 	// StatementExportFormatPDF is a PDF file, for an account statement
-	// (StatementExportTypeAccountStatement) only.
+	// (StatementExportTypeAccountStatement) only. It holds at most 20,000
+	// rows, and an export with more fails with "too_large".
 	StatementExportFormatPDF = "pdf"
 )
 
@@ -113,13 +116,15 @@ type StatementExport struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 	// FailureReason is why a failed export failed: "too_large" (the period
 	// holds more than 4,000,000 ledger movements of the account, counting
-	// every asset's even when the export keeps one: split the period; or an
-	// XLSX file would hold more than 1,048,575 data rows) or
-	// "unavailable" (create a new export) or "history_unavailable" (a
-	// balances export whose period starts before the account history, which
-	// moved later after the export was created: create a new export starting
-	// at or after HistoryAvailableFrom); empty otherwise, and "unknown(n)"
-	// for a reason newer than this SDK.
+	// every asset's even when the export keeps one. For an order or trade
+	// history the limit is 4,000,000 matching orders or fills. A PDF also
+	// fails so above 20,000 rows, or more than a PDF can print, and an XLSX
+	// file above 1,048,575 data rows. Split the period, or create a CSV export
+	// instead of a PDF) or "unavailable" (create a new export) or
+	// "history_unavailable" (a balances export whose period starts before
+	// the account history, which moved later after the export was created:
+	// create a new export starting at or after HistoryAvailableFrom); empty
+	// otherwise, and "unknown(n)" for a reason newer than this SDK.
 	FailureReason string `json:"failure_reason,omitempty"`
 	// HistoryAvailableFrom is the earliest instant whose balances the account
 	// history holds, set only when FailureReason is "history_unavailable".
@@ -182,8 +187,9 @@ type StatementExportDownloadURL struct {
 	ExpiresAt time.Time `json:"expires_at"`
 	// Filename is the name the download saves the file as, by the export's
 	// type and format: account-statement-<ExportID>.csv, .xlsx or .pdf,
-	// ledger-<ExportID>.csv or .xlsx, or balances-<ExportID>.csv or .xlsx.
-	// Save the download under it.
+	// ledger-<ExportID>.csv or .xlsx, balances-<ExportID>.csv or .xlsx,
+	// order-history-<ExportID>.csv or .xlsx, or trade-history-<ExportID>.csv
+	// or .xlsx. Save the download under it.
 	Filename string `json:"filename"`
 }
 

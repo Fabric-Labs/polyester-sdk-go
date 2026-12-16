@@ -2151,9 +2151,10 @@ key, and the server rate-limits it per client address.
   `Revision`; every other post keeps its first publication time. For a release post,
   `UpdatedAt` is independent of `PublishedAt`. To follow edits, read a post again when its `Revision` differs
   from the one you hold, and drop a post that is no longer listed.
-- `GetPost(ctx, slug)` returns one full post with its sections and changes. A slug is
-  the post's coverage cutoff date, `YYYY-MM-DD`; a second or third post on the same day
-  gets `-2` or `-3`. An unknown slug fails with `*errors.APIError` whose `Code` is
+- `GetPost(ctx, slug)` returns one full post with its sections and changes. A release
+  post's slug (`ReleaseVersion` set) is `v<version>`, such as `v0.94.9`. Another post's
+  slug is its coverage cutoff date, `YYYY-MM-DD`, and a second or third post on the same
+  day gets `-2` or `-3`. An unknown slug fails with `*errors.APIError` whose `Code` is
   `not_found`.
 - `ListChanges` returns one page of changes across posts, each with its post slug,
   `PublishedAt` and section heading. `Changes` iterates over every page and
@@ -3071,7 +3072,8 @@ can download the file, so never log, store or share it.
 
 The file is RFC 4180 CSV with CRLF line endings, header row first; keep it as
 text. The download saves it as `account-statement-<exportId>.csv`,
-`ledger-<exportId>.csv` or `balances-<exportId>.csv`, by type.
+`ledger-<exportId>.csv`, `balances-<exportId>.csv`,
+`order-history-<exportId>.csv` or `trade-history-<exportId>.csv`, by type.
 `models.ParseStatementCSV` reads an account statement, `models.ParseLedgerCSV` a
 ledger and `models.ParseBalancesCSV` balances. All three read the columns by
 header name, so columns a later release appends do not break them, and keep
@@ -3137,12 +3139,14 @@ the amount times its price, rounded once to 18 fractional digits. With no price
 in that window, the price and its time read `nil`, never zero, and so do its
 value and any sum including it; a zero amount values at `"0"`. Set `Format:
 models.StatementExportFormatXLSX` for an Excel (XLSX) file of any type: one
-worksheet with the CSV file's fields in the same order, each stored as text so
-identifiers, decimals and times stay exact, saved under the CSV file's name
-ending in `.xlsx`. It holds at most 1,048,575 data rows, and an export with
-more fails with `too_large`; the `models.Parse*CSV` functions read CSV files
-only. Set `Format: models.StatementExportFormatPDF` for an account statement
-as one PDF file (`account-statement-<exportId>.pdf`). CSV
+worksheet with the CSV file's fields in the same order, saved under the CSV
+file's name ending in `.xlsx`. Amounts are numbers with up to 15 significant
+digits, times are UTC date-times truncated to milliseconds, and IDs are text,
+so use CSV for exact amounts and times. It holds at most 1,048,575 data rows,
+and an export with more fails with `too_large`. The `models.Parse*CSV`
+functions read CSV files only. Set `Format: models.StatementExportFormatPDF`
+for an account statement as one PDF file (`account-statement-<exportId>.pdf`)
+of at most 20,000 rows. An export with more fails with `too_large`. CSV
 (`models.StatementExportFormatCSV`) is the default; a PDF of another type, or
 any other format, is refused before sending.
 `export.ReportingCurrency` and `export.Format` echo them; both are part of the
