@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-const e2 = uint64(1) << 40 // base of epoch 2
-const e3 = uint64(2) << 40 // base of epoch 3
+const e2 = uint64(1) << 47 // base of epoch 2
+const e3 = uint64(2) << 47 // base of epoch 3
 
 func thr(epoch, last uint64) *tradesThroughMsg {
 	return &tradesThroughMsg{symbolID: 7, epoch: epoch, last: last}
@@ -137,7 +137,7 @@ func TestTradesEpochChangeWithoutReportedTail(t *testing.T) {
 	step(t, tr, trd(2, e2+1), []uint64{e2 + 1}, g(100, e2, 0, GapDetected))
 	// Epoch 2's tail reported, then epoch 4 skipping epoch 3 entirely.
 	step(t, tr, skip(2, e2+2, 0), nil, g(e2+1, 0, 2, GapSkipped))
-	e4 := uint64(3) << 40
+	e4 := uint64(3) << 47
 	step(t, tr, thr(4, e4+5), nil, g(e3, e4, 0, GapDetected), g(e4, e4+5, 0, GapDetected))
 }
 
@@ -191,7 +191,10 @@ func TestEpochArithmetic(t *testing.T) {
 	if _, ok := epochBase(0); ok {
 		t.Fatal("base(0) accepted")
 	}
-	if _, ok := epochBase(1<<24 + 1); ok {
+	if b, ok := epochBase(1 << 17); !ok || b != (1<<17-1)<<47 {
+		t.Fatalf("base(2^17) = %d, %v", b, ok)
+	}
+	if _, ok := epochBase(1<<17 + 1); ok {
 		t.Fatal("overflowing base accepted")
 	}
 	if epochOf(e2) != 2 || epochOf(e2-1) != 1 || epochOf(e2+1) != 2 || epochOf(0) != 1 {
@@ -199,5 +202,24 @@ func TestEpochArithmetic(t *testing.T) {
 	}
 	if inEpoch(e2, 2) || !inEpoch(e2+1, 2) || inEpoch(e3, 2) || !inEpoch(e3-1, 2) {
 		t.Fatal("inEpoch")
+	}
+}
+
+// Each epoch spans 2^47 trade IDs: the ID at base(2) = 1<<47 belongs to epoch
+// 2 (as its base, not a trade), and 1<<40, epoch 2's base in the earlier
+// layout, is an epoch 1 trade.
+func TestIDAtEpoch2BaseBelongsToEpoch2(t *testing.T) {
+	const base2 = uint64(1) << 47
+	if b, ok := epochBase(2); !ok || b != base2 {
+		t.Fatalf("base(2) = %d, %v", b, ok)
+	}
+	if epochOf(base2) != 2 || epochOf(base2-1) != 1 {
+		t.Fatalf("epochOf(2^47) = %d, epochOf(2^47-1) = %d", epochOf(base2), epochOf(base2-1))
+	}
+	if inEpoch(base2, 2) || !inEpoch(base2+1, 2) || !inEpoch(base2-1, 1) {
+		t.Fatal("inEpoch around 2^47")
+	}
+	if epochOf(1<<40) != 1 || !inEpoch(1<<40, 1) || inEpoch(1<<40, 2) {
+		t.Fatal("1<<40 is not an epoch 1 trade")
 	}
 }
