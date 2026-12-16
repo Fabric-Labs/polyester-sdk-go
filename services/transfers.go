@@ -43,14 +43,14 @@ type ListTransfersParams struct {
 	// Reversed lists newest first; false lists oldest first.
 	Reversed bool
 	// Since lists transfers at or after this time, in UTC epoch
-	// microseconds. One call reads at most 31 days: nil (or 0) reads the 7
-	// days before Until, and without Until the window ends at the server's
-	// clock, which refuses a Since alone more than 31 days back with
-	// ERROR_CODE_TIME_RANGE_TOO_LONG. Step the range back to read older
-	// transfers; a page token keeps its first page's range. The API refuses
-	// a bound above
-	// 9223372036854775 (the largest nanosecond time in int64, in whole
-	// microseconds). Such a bound is sent as given, except with a
+	// microseconds. Nil (or 0) leads the pages through the whole transfer
+	// history up to Until, so follow NextPageToken until it is empty. A set
+	// Since limits the range to at most 31 days: without Until the window
+	// ends at the server's clock, which refuses a Since alone more than 31
+	// days back with ERROR_CODE_TIME_RANGE_TOO_LONG. A page token keeps its
+	// first page's range: send the same bounds with it. The API refuses a
+	// bound above 9223372036854775 (the largest nanosecond time in int64, in
+	// whole microseconds). Such a bound is sent as given, except with a
 	// sub-account of 0: the API checks the bound first, so it is refused
 	// before sending with the API's refusal of the bound.
 	Since *int64
