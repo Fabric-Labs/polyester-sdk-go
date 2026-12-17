@@ -2157,7 +2157,8 @@ key, and the server rate-limits it per client address.
   day gets `-2` or `-3`. An unknown slug fails with `*errors.APIError` whose `Code` is
   `not_found`.
 - `ListChanges` returns one page of changes across posts, each with its post slug,
-  `PublishedAt` and section heading. `Changes` iterates over every page and
+  `PublishedAt` and section heading. A change can repeat on a later page when its
+  post is republished between page reads, so match changes by ID. `Changes` iterates over every page and
   yields each change ID once: when a post is republished during the walk, paging
   restarts at that post's first change. Filters
   on different fields combine with AND; values within one field combine with OR.
@@ -3910,7 +3911,9 @@ if err := sub.Err(); err != nil {
   IDs, and the events that caused it (accepted, filled with the fill, canceled,
   rejected, replaced, attached risk) plus answers to commands that changed no
   order (amend, cancel or replace rejected, rejected, cancel-all done). Keep
-  the copy of an order with the higher `Version`; equal versions are identical.
+  the copy of an order with the higher `Version`. The version does not cover
+  `FeeTotal`: a fill's fee is recorded after the fill, so a read with the same
+  `Version` can carry a `FeeTotal` that the stream copy lacks.
 - **End reasons.** Orders carry `RejectReason` and `CancelReason` as the
   order reads do. A rejected event's `RejectReason` and a canceled event's
   `CancelReason` use the same labels; the replaced event of the order a

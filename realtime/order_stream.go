@@ -59,8 +59,10 @@ type OrderReady struct{}
 
 // OrderUnit is one change, applied whole.
 type OrderUnit struct {
-	// Orders are the changed orders, complete. Replace each by OrderID; a
-	// higher Version is always newer and equal versions are identical.
+	// Orders are the changed orders, complete. Replace each by OrderID. A
+	// higher Version is always newer. Version does not cover FeeTotal, which
+	// stream orders leave unset, so a read with the same Version can carry a
+	// FeeTotal this copy lacks.
 	Orders []models.Order
 	// RemovedOrderIDs left the live view. A removal is not a cancellation:
 	// ended orders stay readable from order history.

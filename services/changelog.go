@@ -57,7 +57,10 @@ func (s *ChangelogService) GetPost(ctx context.Context, slug string) (models.Cha
 	}, decode.ChangelogPostFromProto))
 }
 
-// ListChanges returns one page of changes across posts.
+// ListChanges returns one page of changes across posts. When the post a
+// PageToken points into was republished since, the next page restarts at the
+// first change of that post's current revision, so its changes can repeat
+// across pages. Match them by change ID.
 func (s *ChangelogService) ListChanges(ctx context.Context, opts models.ListChangelogChangesOptions) (models.ChangelogChangesPage, error) {
 	req, err := listChangesRequest(opts)
 	if err != nil {

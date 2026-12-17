@@ -119,7 +119,10 @@ type HoldingProfitAndLoss struct {
 	UnrealizedPnLUSD *string `json:"unrealized_pnl_usd,omitempty"`
 }
 
-// DailyProfitAndLoss is one UTC day of an account.
+// DailyProfitAndLoss is one UTC day of an account. A day's return is
+// (end - start - flow) / (start + flow / 2) of its StartEquityUSD,
+// EndEquityUSD and NetFlowUSD. A day that starts with no equity starts at its
+// first deposit, with return (end - flow) / flow.
 type DailyProfitAndLoss struct {
 	// Day is the day at 00:00 UTC.
 	Day *time.Time `json:"day,omitempty"`
