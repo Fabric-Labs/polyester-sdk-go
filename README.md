@@ -1039,7 +1039,7 @@ and an OCO's are refused the same way, on `Triggers.Create`,
 API names (`trigger.stop_loss.trigger_price_ticks`,
 `trigger.take_profit.child.limit_gtc.price_ticks`,
 `trigger.trailing_stop.activation_price_ticks`,
-`trigger.ladder.price_min_ticks`, `oco.take_profit.trigger_price_ticks`, a
+`trigger.ladder.range.price_min_ticks`, `oco.take_profit.trigger_price_ticks`, a
 modify's `trigger_price_ticks`). The API checks
 the grid after its one order check (on `Orders.Modify` and
 `Orders.BatchReplace`, after the request's fields and the sub-account), the
@@ -2477,11 +2477,76 @@ Trigger reads decode the distance back to quote units in `Details.TrailingDistan
 symbol: pass nil for both `symbol` and `symbolID` to target the trigger's own
 market, or set one, which must be that market. An API key limited to specific
 markets must still pass it. A trailing stop's `Details.TriggerPrice` is its
-current threshold once armed; it moves with the peak or trough. Ladder creation requires both a minimum and a maximum
-price, the resolved minimum price ticks strictly less than the maximum. A ladder places limit GTC orders only:
-leave `orderType` empty or pass `limit`. Any other order type, `market`
-included, returns a validation error before sending; it is never sent as a
-limit ladder.
+current threshold once armed, and it moves with the peak or trough.
+
+### Ladder triggers
+
+A `ladder` trigger places 2 to 100 limit GTC orders on one side at once, from
+the lowest price to the highest whatever the side. All of them must pass
+admission together, then each order executes on its own. Leave `orderType`
+empty or pass `limit`. Any other order type, `market` included, returns a
+validation error before sending and is never sent as a limit ladder.
+
+Choose the prices with exactly one of a range or individual prices. A range
+is `LadderPriceMin`, `LadderPriceMax` (both on tick, the minimum strictly
+below the maximum) and `LadderLevels`, the number of orders with both
+endpoints included. Level i is `floor(i * span / (levels - 1))` ticks above
+the minimum, so the span must hold at least `levels - 1` ticks. Individual
+prices are `LadderPrices`, strictly increasing and on tick.
+
+`LadderDistribution` is required and names how the quantity is split, lowest
+price first: `even`, `linear_increasing` (weights 1 to N),
+`linear_decreasing` (N to 1), `exponential` (each weight the previous one
+times `LadderRatioBps / 10000`, with `LadderRatioBps` from 1000 to 100000 but
+not 10000) or `custom` (`LadderWeightsBps`, one positive weight per price
+totaling 10000). Only `exponential` takes a ratio and only `custom` takes
+weights. Any other combination is refused before sending.
+
+The total is split in whole lots of the pair's step size. Each order gets the
+floor of its share, then the lots left go one each to the largest remainders,
+the higher price first on ties. The total must be on step, and an order below
+the pair's minimum quantity or minimum notional refuses the whole ladder with
+`ERROR_CODE_LADDER_LEVEL_REJECTED`, its zero-based level and the cause
+(`errors.LadderCause`). `Triggers.PreviewLadder` shows the split with exact
+integers before you send anything:
+
+```go
+low, high := models.PriceFromDecimal("59000"), models.PriceFromDecimal("61000")
+levels, ratioBps := int32(3), uint32(20000) // each order twice the one below
+distribution := "exponential"
+ladderOpts := codecs.CreateTriggerOptions{
+	LadderPriceMin: &low, LadderPriceMax: &high, LadderLevels: &levels,
+	LadderDistribution: &distribution, LadderRatioBps: &ratioBps,
+}
+qty := models.QtyFromDecimal("0.011")
+preview, err := client.Triggers.PreviewLadder(ctx, "BTC-USDT", "buy", qty, false, ladderOpts)
+if err != nil {
+	log.Fatal(err) // errors.LadderCause(err) names a level below the minimums
+}
+for _, level := range preview {
+	fmt.Println(level.PriceTicks, level.QtyScaled)
+}
+ladder, err := client.Triggers.Create(ctx, nil, "BTC-USDT", "ladder",
+	nil, "buy", qty, "", nil, "", "", nil, nil, false, ladderOpts)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(ladder.TriggerID)
+```
+
+The preview mirrors the contract's rule and the pair's catalog constraints.
+The API remains authoritative and also checks balances and limits the preview
+cannot see.
+
+Reads project a ladder as `TriggerType` `ladder`, `OrderType` `limit`,
+`TimeInForce` `gtc`, and its `Side` and `PostOnly`, all from the trigger's
+ladder summary. `Details` (case `ladder`) carries `LadderPriceMin`,
+`LadderPriceMax`, `LadderLevels`, `LadderDistribution`, `LadderCustomPrices`,
+`LadderPostOnly`, `LadderSide` and its progress. The ratio and weights are not
+read back, so keep your request if you need them. List the child orders by
+trigger ID for each level's price and quantity. Modify or cancel a child order
+as usual: a replacement cannot exceed its level's original allocation,
+earlier fills included. Cancel the ladder to cancel all its open orders.
 
 ### Percent-of-volume (POV) triggers
 

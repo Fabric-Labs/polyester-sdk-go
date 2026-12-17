@@ -69,14 +69,38 @@ type CreateTriggerOptions struct {
 	// longer than the duration) are required for a TWAP.
 	TwapDurationMs      *int64
 	TwapSliceIntervalMs *int64
-	// LadderPriceMin and LadderPriceMax are required for a ladder: both
-	// positive, the minimum strictly below the maximum.
+	// A ladder places 2 to 100 limit GTC orders on its side, from the lowest
+	// price to the highest whatever the side. Choose its prices with exactly
+	// one of a range (LadderPriceMin, LadderPriceMax and LadderLevels) or
+	// LadderPrices.
+	//
+	// LadderPriceMin and LadderPriceMax bound a range: both positive and on
+	// tick, the minimum strictly below the maximum. LadderLevels is its
+	// number of orders, both endpoints included: LadderLevelsMin to
+	// LadderLevelsMax (2 to 100). Level i is floor(i * span / (levels - 1))
+	// ticks above the minimum, so the span must hold at least levels - 1
+	// ticks.
 	LadderPriceMin *models.PriceInput
 	LadderPriceMax *models.PriceInput
-	// LadderLevels is required for a ladder: LadderLevelsMin to
-	// LadderLevelsMax (2 to 100).
-	LadderLevels       *int32
+	LadderLevels   *int32
+	// LadderPrices are individually chosen prices, strictly increasing and
+	// on tick: LadderPricesMin to LadderPricesMax (2 to 100) of them.
+	LadderPrices []models.PriceInput
+	// LadderDistribution is required for a ladder. It names how the
+	// quantity is split across the prices, lowest price first: "even",
+	// "linear_increasing" (weights 1 to N), "linear_decreasing" (N to 1),
+	// "exponential" (each weight the previous one times LadderRatioBps /
+	// 10000) or "custom" (LadderWeightsBps). PreviewLadder shows the
+	// quantity each order gets.
 	LadderDistribution *string
+	// LadderRatioBps is required for an exponential ladder and taken by no
+	// other: LadderRatioBpsMin to LadderRatioBpsMax (1000 to 100000), but
+	// not 10000, for which "even" is the distribution.
+	LadderRatioBps *uint32
+	// LadderWeightsBps is required for a custom ladder and taken by no
+	// other: one positive weight per price, lowest price first, totaling
+	// LadderWeightsBpsTotal (10000 basis points, 100 percent).
+	LadderWeightsBps []uint32
 	// PovParticipationRateBps (PovParticipationRateBpsMin to
 	// PovParticipationRateBpsMax, 100 to 5000) and PovDurationMs
 	// (PovDurationMsMin to PovDurationMsMax, one minute to 24 hours) are
@@ -545,51 +569,20 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		intent.Strategy = &triggersv1.TriggerIntent_Twap{Twap: twap}
 	case "ladder":
 		ladder := &triggersv1.LadderTrigger{PostOnly: postOnly}
-		var minErr, maxErr error
-		hasMin := opts.LadderPriceMin != nil && opts.LadderPriceMin.IsSet()
-		hasMax := opts.LadderPriceMax != nil && opts.LadderPriceMax.IsSet()
-		if hasMin {
-			ladder.PriceMinTicks, minErr = positivePriceTicks(*opts.LadderPriceMin, "ladder_price_min", symbol)
-			minErr = tooPreciseAt(minErr, "trigger.ladder.price_min_ticks")
-		}
-		if hasMax {
-			ladder.PriceMaxTicks, maxErr = positivePriceTicks(*opts.LadderPriceMax, "ladder_price_max", symbol)
-			maxErr = tooPreciseAt(maxErr, "trigger.ladder.price_max_ticks")
-		}
-		// The contract's ladder_trigger.range rule, the strategy's own,
-		// comes before its fields.
-		if hasMin && hasMax && minErr == nil && maxErr == nil && ladder.PriceMinTicks >= ladder.PriceMaxTicks {
-			return nil, &errors.ValidationError{Msg: "ladder_price_min must be strictly less than ladder_price_max", Code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID.String()}
-		}
 		// Field 1, side.
 		if labels.sideErr != nil {
 			return nil, labels.sideErr
 		}
 		ladder.Side = labels.side
-		if opts.LadderDistribution != nil {
-			if dist := strings.ToLower(*opts.LadderDistribution); dist != "" && dist != "linear" {
-				return nil, &errors.ValidationError{Msg: "ladder only supports linear distribution"}
-			}
-		}
-		// Fields 2 and 3, the bounds. Both are required: the contract's gt 0
-		// rules refuse a bound left at 0.
-		if minErr != nil {
-			return nil, coded(minErr, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
-		}
-		if maxErr != nil {
-			return nil, coded(maxErr, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
-		}
-		if !hasMin {
-			return nil, &errors.ValidationError{Msg: "ladder_price_min is required for a ladder", Code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID.String()}
-		}
-		if !hasMax {
-			return nil, &errors.ValidationError{Msg: "ladder_price_max is required for a ladder", Code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID.String()}
-		}
-		levels, err := requiredInRange(opts.LadderLevels, "ladder_levels", "ladder", LadderLevelsMin, LadderLevelsMax)
+		// Fields 6 and 7, the prices: a range or individual prices.
+		levels, err := ladderPricesToProto(ladder, opts, symbol)
 		if err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_LADDER_LEVELS_INVALID)
+			return nil, err
 		}
-		ladder.Levels = levels
+		// Fields 8 to 10, the size distribution and its parameter.
+		if err := ladderSizesToProto(ladder, opts, levels); err != nil {
+			return nil, err
+		}
 		intent.Strategy = &triggersv1.TriggerIntent_Ladder{Ladder: ladder}
 	case "pov":
 		// Its side was checked with its shape.
@@ -650,7 +643,10 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 		{opts.LadderPriceMin != nil && opts.LadderPriceMin.IsSet(), "ladder_price_min", "ladder"},
 		{opts.LadderPriceMax != nil && opts.LadderPriceMax.IsSet(), "ladder_price_max", "ladder"},
 		{opts.LadderLevels != nil, "ladder_levels", "ladder"},
+		{opts.LadderPrices != nil, "ladder_prices", "ladder"},
 		{opts.LadderDistribution != nil, "ladder_distribution", "ladder"},
+		{opts.LadderRatioBps != nil, "ladder_ratio_bps", "ladder"},
+		{opts.LadderWeightsBps != nil, "ladder_weights_bps", "ladder"},
 		{opts.PovParticipationRateBps != nil, "pov_participation_rate_bps", "pov"},
 		{opts.PovDurationMs != nil, "pov_duration_ms", "pov"},
 	} {

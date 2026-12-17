@@ -332,7 +332,7 @@ func TestTriggerCreateRefusalsCarryTheContractCodes(t *testing.T) {
 	}
 	trailing := CreateTriggerOptions{TrailingDistanceBps: refI32(100)}
 	twap := CreateTriggerOptions{TwapDurationMs: refI64(60_000), TwapSliceIntervalMs: refI64(1_000)}
-	ladder := CreateTriggerOptions{LadderPriceMin: refPrice("30000"), LadderPriceMax: refPrice("31000"), LadderLevels: refI32(5)}
+	ladder := CreateTriggerOptions{LadderPriceMin: refPrice("30000"), LadderPriceMax: refPrice("31000"), LadderLevels: refI32(5), LadderDistribution: new("even")}
 	pov := CreateTriggerOptions{PovParticipationRateBps: refI32(1_000), PovDurationMs: refI64(60_000)}
 	with := func(base CreateTriggerOptions, edit func(*CreateTriggerOptions)) CreateTriggerOptions {
 		edit(&base)

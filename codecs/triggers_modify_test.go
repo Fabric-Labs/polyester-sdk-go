@@ -133,7 +133,7 @@ func TestLadderRequiresPriceMinStrictlyBelowMax(t *testing.T) {
 			_, err := CreateTriggerToProto(
 				1, "BTC-USDT", "ladder", nil, "buy", models.QtyFromDecimal("0.1"),
 				"limit", nil, "", "", nil, nil, false, 8,
-				CreateTriggerOptions{LadderPriceMin: &minPrice, LadderPriceMax: &maxPrice},
+				CreateTriggerOptions{LadderPriceMin: &minPrice, LadderPriceMax: &maxPrice, LadderDistribution: new("even")},
 			)
 			var validationErr *sdkerrors.ValidationError
 			if !errors.As(err, &validationErr) {

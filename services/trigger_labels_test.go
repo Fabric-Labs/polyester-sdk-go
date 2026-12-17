@@ -185,7 +185,7 @@ func TestTriggerLabelsAreRefusedAtTheirFieldBeforeTheSubAccountAndTheMarket(t *t
 		}, orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID, "twap_duration_ms 999 is outside 1000..9223372036854775807"),
 		create("ladder side label on an unknown market", func(c *triggerCreate) {
 			c.triggerType, c.triggerPrice, c.side, c.orderType, c.symbol = "ladder", nil, "hold", "", "DOGE-USDT"
-			c.opts.LadderPriceMin, c.opts.LadderPriceMax, c.opts.LadderLevels = price("50000"), price("60000"), new(int32(5))
+			c.opts.LadderPriceMin, c.opts.LadderPriceMax, c.opts.LadderLevels, c.opts.LadderDistribution = price("50000"), price("60000"), new(int32(5)), new("even")
 		}, sideCode, sideMsg),
 	}
 

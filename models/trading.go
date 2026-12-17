@@ -1443,12 +1443,23 @@ type TriggerDetails struct {
 	SliceCount          int32     `json:"slice_count,omitempty"`
 	ExecutedQty         QtyScaled `json:"executed_qty,omitempty"`
 
-	// ladder
+	// ladder: its summary, read from the trigger's ladder_state, with its
+	// bounds, number of levels, side and post-only flag. LadderCustomPrices
+	// is true for a ladder of individually chosen prices. Read the child orders
+	// (Orders.ListWith by trigger ID) for each level's price and quantity.
+	// LadderDistribution is "even", "linear_increasing",
+	// "linear_decreasing", "exponential" or "custom" ("unknown(n)" for one
+	// this SDK does not know). The ratio and weights of a request are not
+	// read back: keep the request if you need them.
 	LadderPriceMin     PriceTicks `json:"ladder_price_min,omitempty"`
 	LadderPriceMax     PriceTicks `json:"ladder_price_max,omitempty"`
 	LadderLevels       int32      `json:"ladder_levels,omitempty"`
 	LadderDistribution string     `json:"ladder_distribution,omitempty"`
-	ExecutedLevels     int32      `json:"executed_levels,omitempty"`
+	LadderCustomPrices bool       `json:"ladder_custom_prices,omitempty"`
+	LadderPostOnly     bool       `json:"ladder_post_only,omitempty"`
+	// LadderSide is the side all the ladder's orders share, "buy" or "sell".
+	LadderSide     string `json:"ladder_side,omitempty"`
+	ExecutedLevels int32  `json:"executed_levels,omitempty"`
 	// RequestedLevels, PlacedLevels, RejectedLevels and CanceledLevels count
 	// the ladder's child orders: requested (one per level), placed on the
 	// book (open ones included), rejected before they were placed, and

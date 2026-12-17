@@ -183,19 +183,6 @@ func stpModeLabel(v orderv1.SelfTradePreventionMode) string {
 	}
 }
 
-func ladderDistributionLabel(v triggersv1.LadderDistribution) string {
-	switch v {
-	case triggersv1.LadderDistribution_LINEAR:
-		return "linear"
-	case triggersv1.LadderDistribution_GEOMETRIC:
-		return "geometric"
-	case triggersv1.LadderDistribution_WEIGHTED_FAVORABLE:
-		return "weighted_favorable"
-	default:
-		return ""
-	}
-}
-
 // triggerDetailsFromProto decodes a trigger's runtime details. A negative
 // executed quantity returns a *errors.ResponseContractError.
 func triggerDetailsFromProto(msg *triggersv1.Trigger) (*models.TriggerDetails, error) {
@@ -277,7 +264,10 @@ func triggerDetailsFromProto(msg *triggersv1.Trigger) (*models.TriggerDetails, e
 		out := &models.TriggerDetails{
 			Case:               "ladder",
 			LadderLevels:       ladder.GetLadderLevels(),
-			LadderDistribution: ladderDistributionLabel(ladder.GetLadderDistribution()),
+			LadderDistribution: enumLabel(ladder.GetLadderDistribution(), ""),
+			LadderCustomPrices: ladder.GetCustomPrices(),
+			LadderPostOnly:     ladder.GetPostOnly(),
+			LadderSide:         codecs.OrderSideName(ladder.GetSide()),
 			ExecutedLevels:     ladder.GetExecutedLevels(),
 			RequestedLevels:    ladder.GetRequestedLevels(),
 			PlacedLevels:       ladder.GetPlacedLevels(),
@@ -336,7 +326,8 @@ func povDetails(msg *triggersv1.Trigger, state *triggersv1.PovDetails, symbol st
 
 // triggerConfigProjection derives the flat public trigger fields
 // (type/side/order_type/tif/post_only/limit_price/trigger_price) from the
-// immutable Configuration oneof.
+// immutable Configuration oneof. A ladder has no configuration: its side and
+// post-only flag come from its ladder_state summary.
 func triggerConfigProjection(msg *triggersv1.Trigger) (triggerType, side, orderType, tif string, postOnly bool, limitPrice, triggerPrice models.PriceTicks) {
 	symbol := ""
 	switch cfg := msg.GetConfiguration().(type) {
@@ -382,14 +373,6 @@ func triggerConfigProjection(msg *triggersv1.Trigger) (triggerType, side, orderT
 				tif = "ioc"
 			}
 		}
-	case *triggersv1.Trigger_Ladder:
-		triggerType = "ladder"
-		if l := cfg.Ladder; l != nil {
-			side = codecs.OrderSideName(l.GetSide())
-			orderType = "limit"
-			tif = "gtc"
-			postOnly = l.GetPostOnly()
-		}
 	case *triggersv1.Trigger_Pov:
 		// A POV's slices are IOC limit orders at its limit price.
 		triggerType = "pov"
@@ -401,6 +384,13 @@ func triggerConfigProjection(msg *triggersv1.Trigger) (triggerType, side, orderT
 				limitPrice = codecs.DecodePriceTicks(p.GetLimitPriceTicks(), symbol)
 			}
 		}
+	}
+	if ladder := msg.GetLadderState(); ladder != nil && triggerType == "" {
+		triggerType = "ladder"
+		side = codecs.OrderSideName(ladder.GetSide())
+		orderType = "limit"
+		tif = "gtc"
+		postOnly = ladder.GetPostOnly()
 	}
 	return
 }

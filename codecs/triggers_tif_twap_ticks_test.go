@@ -30,7 +30,7 @@ func createTrigger(kind, orderType, tif string, opts CreateTriggerOptions) (*tri
 	case "ladder":
 		low, high := models.PriceFromDecimal("58000"), models.PriceFromDecimal("59000")
 		levels := int32(4)
-		opts.LadderPriceMin, opts.LadderPriceMax, opts.LadderLevels = &low, &high, &levels
+		opts.LadderPriceMin, opts.LadderPriceMax, opts.LadderLevels, opts.LadderDistribution = &low, &high, &levels, new("even")
 	}
 	return CreateTriggerToProto(
 		1, "BTC-USDT", kind, trigger, "sell", models.QtyFromDecimal("0.01"),

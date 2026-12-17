@@ -210,7 +210,7 @@ func TestCreateLadderDecodesExecutedFields(t *testing.T) {
 	minPrice := models.PriceFromTicksInt(minTicks)
 	maxPrice := models.PriceFromTicksInt(int64(maxTicks))
 	levels := int32(2)
-	dist := "linear"
+	dist := "even"
 	clientID := testutil.UniqueClientOrderID("trg-ladder-exec")
 	created, createErr := client.Triggers.Create(
 		ctx, nil, symbol, "ladder", nil, "buy", models.QtyFromDecimal(totalQty), "limit",

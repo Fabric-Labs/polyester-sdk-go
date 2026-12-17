@@ -62,10 +62,10 @@ func TestCreatePathsRefuseAZeroPrice(t *testing.T) {
 			"twap limit price":                {"limit_price", triggerCreate{kind: "twap", side: "buy", orderType: "limit", limitPrice: &zero, opts: CreateTriggerOptions{TwapDurationMs: ptr(int64(60_000)), TwapSliceIntervalMs: ptr(int64(1_000))}}},
 			"trailing_stop activation_price":  {"activation_price", triggerCreate{kind: "trailing_stop", side: "sell", orderType: "market", opts: CreateTriggerOptions{TrailingDistanceTicks: &distance, ActivationPrice: &zero}}},
 			"trailing_stop buy limit_price":   {"limit_price", triggerCreate{kind: "trailing_stop", side: "buy", orderType: "market", limitPrice: &zero, opts: CreateTriggerOptions{TrailingDistanceTicks: &distance}}},
-			"ladder price_min":                {"ladder_price_min", triggerCreate{kind: "ladder", side: "buy", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMin: &zero, LadderPriceMax: &high, LadderLevels: &levels}}},
-			"ladder price_max":                {"ladder_price_max", triggerCreate{kind: "ladder", side: "buy", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMin: &positive, LadderPriceMax: &zero, LadderLevels: &levels}}},
-			"ladder price_min without a max":  {"ladder_price_min", triggerCreate{kind: "ladder", side: "buy", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMin: &zero, LadderLevels: &levels}}},
-			"ladder price_max without a min":  {"ladder_price_max", triggerCreate{kind: "ladder", side: "buy", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMax: &zero, LadderLevels: &levels}}},
+			"ladder price_min":                {"ladder_price_min", triggerCreate{kind: "ladder", side: "buy", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMin: &zero, LadderPriceMax: &high, LadderLevels: &levels, LadderDistribution: new("even")}}},
+			"ladder price_max":                {"ladder_price_max", triggerCreate{kind: "ladder", side: "buy", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMin: &positive, LadderPriceMax: &zero, LadderLevels: &levels, LadderDistribution: new("even")}}},
+			"ladder price_min without a max":  {"ladder_price_min", triggerCreate{kind: "ladder", side: "buy", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMin: &zero, LadderLevels: &levels, LadderDistribution: new("even")}}},
+			"ladder price_max without a min":  {"ladder_price_max", triggerCreate{kind: "ladder", side: "buy", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMax: &zero, LadderLevels: &levels, LadderDistribution: new("even")}}},
 			"stop_loss market child baseline": {"", triggerCreate{kind: "stop_loss", side: "sell", orderType: "market", triggerPrice: &positive}},
 		} {
 			err := tc.in.encode()
@@ -95,8 +95,8 @@ func TestCreatePathsRefuseAZeroPrice(t *testing.T) {
 	}
 	// Positive prices still encode.
 	pm, pmax := models.PriceFromDecimal("0.000000001"), models.PriceFromDecimal("100")
-	req, err := CreateTriggerToProto(1, "BTC-USDT", "ladder", nil, "buy", models.QtyFromDecimal("1"), "limit", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{LadderPriceMin: &pm, LadderPriceMax: &pmax, LadderLevels: &levels})
-	if err != nil || req.GetTrigger().GetLadder().GetPriceMinTicks() != 1 {
+	req, err := CreateTriggerToProto(1, "BTC-USDT", "ladder", nil, "buy", models.QtyFromDecimal("1"), "limit", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{LadderPriceMin: &pm, LadderPriceMax: &pmax, LadderLevels: &levels, LadderDistribution: new("even")})
+	if err != nil || req.GetTrigger().GetLadder().GetRange().GetPriceMinTicks() != 1 {
 		t.Fatalf("smallest positive ladder minimum: req=%v err=%v", req, err)
 	}
 }
