@@ -132,7 +132,7 @@ func TestPreviewLadderExponentialIsExact(t *testing.T) {
 	ladder.RatioBps = &ratio
 	levels, err := PreviewLadder(pair, 1_000_000*pair.StepSizeScaled, ladder)
 	validation := wantCode(t, err, orderv1.ErrorCode_ERROR_CODE_LADDER_LEVEL_REJECTED)
-	if index := validation.LadderLevelCause.LevelIndex; index == nil || *index != 0 {
+	if index := validation.LevelIndex; index == nil || *index != 0 {
 		t.Fatalf("cause %+v", validation.LadderLevelCause)
 	}
 	lots := make([]int64, len(levels))
@@ -162,15 +162,15 @@ func TestPreviewLadderRefusals(t *testing.T) {
 	even := rangeLadder(usdt(100), usdt(102), 3, triggersv1.LadderDistribution_EVEN)
 	t.Run("off step total", func(t *testing.T) {
 		_, err := PreviewLadder(pair, 3*pair.StepSizeScaled+1, even)
-		wantCode(t, err, orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE)
+		_ = wantCode(t, err, orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE)
 	})
 	t.Run("bound off tick", func(t *testing.T) {
 		_, err := PreviewLadder(pair, 3*pair.StepSizeScaled, rangeLadder(usdt(100)+1, usdt(102), 3, triggersv1.LadderDistribution_EVEN))
-		wantCode(t, err, orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE)
+		_ = wantCode(t, err, orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE)
 	})
 	t.Run("range too narrow", func(t *testing.T) {
 		_, err := PreviewLadder(pair, 5*pair.StepSizeScaled, rangeLadder(100*pair.TickSizeTicks, 103*pair.TickSizeTicks, 5, triggersv1.LadderDistribution_EVEN))
-		wantCode(t, err, orderv1.ErrorCode_ERROR_CODE_LADDER_RANGE_TOO_NARROW)
+		_ = wantCode(t, err, orderv1.ErrorCode_ERROR_CODE_LADDER_RANGE_TOO_NARROW)
 	})
 	levelCause := func(t *testing.T, err error, cause orderv1.ErrorCode, index uint32) {
 		t.Helper()
