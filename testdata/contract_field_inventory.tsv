@@ -5,7 +5,8 @@
 # price candle messages, and of the internal transfer batch abandon request
 # and reply, and of the POV trigger, POV progress and changelog post artwork
 # messages, and of the sub-account, member and invite list requests and
-# replies and the messages they carry, and of the messages public contract
+# replies and the messages they carry, of the version reply and its SDK
+# entries, and of the messages public contract
 # 0.94.10 added or changed: the ladder trigger and its details, order lists,
 # session controls, the lending account snapshot, pool and emergency fund, and
 # the bot notice. A guard test walks these messages, and the single fields
@@ -860,3 +861,10 @@ triggers.v1.LadderDetails.outcome	covered	models.TriggerDetails.LadderOutcome
 triggers.v1.LadderDetails.custom_prices	covered	models.TriggerDetails.LadderCustomPrices
 triggers.v1.LadderDetails.post_only	covered	models.TriggerDetails.LadderPostOnly
 triggers.v1.LadderDetails.side	covered	models.TriggerDetails.LadderSide
+system.v1.GetVersionResponse.version	covered	models.ServerVersion.Version
+system.v1.GetVersionResponse.commit	covered	models.ServerVersion.Commit
+system.v1.GetVersionResponse.environment	covered	models.ServerVersion.Environment
+system.v1.GetVersionResponse.sdks	covered	models.ServerVersion.SDKs (ThisSDK picks the go entry)
+system.v1.SDKVersion.language	covered	models.SDKVersion.Language
+system.v1.SDKVersion.minimum	covered	models.SDKVersion.Minimum
+system.v1.SDKVersion.latest	covered	models.SDKVersion.Latest

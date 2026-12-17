@@ -21,6 +21,30 @@ type ServerVersion struct {
 	// for a development stack. It stays a plain string, so a value this SDK
 	// does not know yet still reads.
 	Environment string `json:"environment"`
+	// SDKs lists the official SDKs the environment checks, one entry per
+	// language in ascending order of Language. It is empty when the
+	// environment checks none, or when it cannot read them at the moment.
+	// ThisSDK picks this SDK's entry. A slice field makes ServerVersion
+	// unusable with ==, so compare two with reflect.DeepEqual.
+	SDKs []SDKVersion `json:"sdks"`
+}
+
+// SDKVersion is how an environment treats the versions of one official SDK,
+// an entry of ServerVersion.SDKs. A request from a version below Minimum is
+// refused with SDK_VERSION_UNSUPPORTED, and an answer to a version below
+// Latest carries Latest in the Polyester-SDK-Latest response header. The
+// contract does not define how versions order, so this SDK does not compare
+// them.
+type SDKVersion struct {
+	// Language of the SDK, as the SDK names it in its Polyester-SDK header,
+	// such as "go", "python" or "rust".
+	Language string `json:"language"`
+	// Minimum is the oldest version the environment accepts, in the version
+	// scheme of Language. It is empty when every version is accepted.
+	Minimum string `json:"minimum"`
+	// Latest is the version SDK users should be on, in the version scheme of
+	// Language. It is empty when the environment does not know it.
+	Latest string `json:"latest"`
 }
 
 // ServerTime is the server's clock, as Client.GetServerTime reads it.
@@ -42,6 +66,17 @@ type ServerTime struct {
 func (v ServerVersion) Release() string {
 	release, _, _ := strings.Cut(v.Version, "-")
 	return release
+}
+
+// ThisSDK returns the entry of SDKs for this SDK, the "go" language its
+// Polyester-SDK header names, and false when the list has none.
+func (v ServerVersion) ThisSDK() (SDKVersion, bool) {
+	for _, sdk := range v.SDKs {
+		if sdk.Language == "go" {
+			return sdk, true
+		}
+	}
+	return SDKVersion{}, false
 }
 
 // Status event kinds, as StatusEvent.Kind reads them and

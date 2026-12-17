@@ -38,10 +38,10 @@ import (
 // the ledger read error detail, the POV trigger, POV progress and
 // changelog post artwork messages, and the requests and replies of
 // SubaccountService's sub-account, member and invite lists with the
-// sub-account, member and invite messages they carry, and the messages public
-// contract 0.94.10 added or changed: the ladder trigger and its details, order
-// lists, session controls, the lending account snapshot, pool and emergency
-// fund, and the bot notice.
+// sub-account, member and invite messages they carry, the version reply and
+// its SDK entries, and the messages public contract 0.94.10 added or changed:
+// the ladder trigger and its details, order lists, session controls, the
+// lending account snapshot, pool and emergency fund, and the bot notice.
 var contractFieldMessages = []protoreflect.FullName{
 	"auth.v1.AuthErrorDetail",
 	"chain.lifecycle.v1.FlowSummaryView", "chain.lifecycle.v1.FlowTxMatchView", "chain.lifecycle.v1.AssetIds",
@@ -104,6 +104,7 @@ var contractFieldMessages = []protoreflect.FullName{
 	"lending.v1.GetLendingAccountRequest", "lending.v1.GetLendingAccountResponse", "lending.v1.LendingPosition",
 	"lending.v1.Pool", "lending.v1.EmergencyFund",
 	"notifications.v1.BotNotice",
+	"system.v1.GetVersionResponse", "system.v1.SDKVersion",
 }
 
 // contractFieldSingles are the fields public contract 0.94.10 added to
@@ -205,6 +206,8 @@ var contractFieldTypes = map[string]reflect.Type{
 	"models.SubAccountMember":                reflect.TypeFor[models.SubAccountMember](),
 	"models.SubAccountInvitesList":           reflect.TypeFor[models.SubAccountInvitesList](),
 	"models.SubAccountInvite":                reflect.TypeFor[models.SubAccountInvite](),
+	"models.ServerVersion":                   reflect.TypeFor[models.ServerVersion](),
+	"models.SDKVersion":                      reflect.TypeFor[models.SDKVersion](),
 }
 
 // Every field of the contract's new request and reply messages is listed in

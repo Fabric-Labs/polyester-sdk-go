@@ -570,9 +570,10 @@ func (c *Client) WaitForFundingCatalog(ctx context.Context) error {
 }
 
 // GetVersion returns the exact build the environment serves: its version,
-// source revision and environment name. It needs no credentials and is never
-// signed; calls count against the public per-IP read budget, and the answer
-// changes only when the environment deploys a new build.
+// source revision and environment name, and the SDK versions it checks. It
+// needs no credentials and is never signed; calls count against the public
+// per-IP read budget, and the answer changes only when the environment
+// deploys a new build.
 func (c *Client) GetVersion(ctx context.Context) (models.ServerVersion, error) {
 	return services.NewSystemService(c.transport).GetVersion(ctx)
 }

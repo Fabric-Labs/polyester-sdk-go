@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -63,6 +64,7 @@ var servedVersion = models.ServerVersion{
 	Version:     "0.10.0-12-g4e21a2f09670",
 	Commit:      "4e21a2f0967068fc944f5229eead01985df301b9",
 	Environment: "staging-eu",
+	SDKs:        []models.SDKVersion{},
 }
 
 func getVersions(t *testing.T, client *Client, n int) {
@@ -73,7 +75,7 @@ func getVersions(t *testing.T, client *Client, n int) {
 			t.Fatal(err)
 		}
 		// The header never changes the answer.
-		if got != servedVersion {
+		if !reflect.DeepEqual(got, servedVersion) {
 			t.Fatalf("GetVersion = %+v, want %+v", got, servedVersion)
 		}
 	}

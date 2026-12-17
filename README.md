@@ -2078,6 +2078,17 @@ strings; `Release()` returns the release a build follows (`0.10.0`). Don't
 compare `Version` as a semantic version. The call needs no API key and is never
 signed.
 
+`SDKs` lists the official SDKs the environment checks, one `models.SDKVersion`
+per language in ascending order of `Language`: the oldest version it accepts
+(`Minimum`) and the version users should be on (`Latest`), each in that
+language's version scheme and empty when the environment names none.
+`ThisSDK()` returns the `go` entry and whether the list has one. A version
+below `Minimum` is refused with `SDK_VERSION_UNSUPPORTED`. The contract does not
+define how versions order, so the SDK exposes them as sent and compares
+nothing. The list is empty when the environment checks no SDK or cannot read
+them at the moment. `ServerVersion` holds a slice, so compare two with
+`reflect.DeepEqual`, not `==`.
+
 ## Update warnings
 
 Every request to Polyester, ConnectRPC calls, token requests and WebSocket

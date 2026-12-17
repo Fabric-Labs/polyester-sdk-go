@@ -36,8 +36,17 @@ func (s *SystemService) GetVersion(ctx context.Context) (models.ServerVersion, e
 			Version:     msg.GetVersion(),
 			Commit:      msg.GetCommit(),
 			Environment: msg.GetEnvironment(),
+			SDKs:        sdkVersions(msg.GetSdks()),
 		}
 	})
+}
+
+func sdkVersions(msgs []*systemv1.SDKVersion) []models.SDKVersion {
+	sdks := make([]models.SDKVersion, 0, len(msgs))
+	for _, msg := range msgs {
+		sdks = append(sdks, models.SDKVersion{Language: msg.GetLanguage(), Minimum: msg.GetMinimum(), Latest: msg.GetLatest()})
+	}
+	return sdks
 }
 
 // GetServerTime reads the server's clock, the one that checks the timestamp
