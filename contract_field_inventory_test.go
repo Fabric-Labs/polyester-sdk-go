@@ -16,10 +16,13 @@ import (
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/pnl/v1"
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/tradews/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
@@ -35,7 +38,10 @@ import (
 // the ledger read error detail, the POV trigger, POV progress and
 // changelog post artwork messages, and the requests and replies of
 // SubaccountService's sub-account, member and invite lists with the
-// sub-account, member and invite messages they carry.
+// sub-account, member and invite messages they carry, and the messages public
+// contract 0.94.10 added or changed: the ladder trigger and its details, order
+// lists, session controls, the lending account snapshot, pool and emergency
+// fund, and the bot notice.
 var contractFieldMessages = []protoreflect.FullName{
 	"auth.v1.AuthErrorDetail",
 	"chain.lifecycle.v1.FlowSummaryView", "chain.lifecycle.v1.FlowTxMatchView", "chain.lifecycle.v1.AssetIds",
@@ -85,6 +91,29 @@ var contractFieldMessages = []protoreflect.FullName{
 	"auth.v1.ListSubaccountsRequest", "auth.v1.ListSubaccountsResponse", "auth.v1.Subaccount",
 	"auth.v1.ListSubaccountMembersRequest", "auth.v1.ListSubaccountMembersResponse", "auth.v1.SubaccountMemberView",
 	"auth.v1.ListSubaccountInvitesRequest", "auth.v1.ListSubaccountInvitesResponse", "auth.v1.SubaccountInvite",
+	"triggers.v1.LadderTrigger", "triggers.v1.LadderRange", "triggers.v1.LadderPrices", "triggers.v1.LadderDetails",
+	"orders.v1.CreateOrderListRequest", "orders.v1.CreateOrderListResponse",
+	"orders.v1.CancelOrderListRequest", "orders.v1.CancelOrderListResponse",
+	"orders.v1.GetOrderListRequest", "orders.v1.GetOrderListResponse",
+	"orders.v1.ListOrderListsRequest", "orders.v1.ListOrderListsResponse",
+	"orders.v1.OrderList", "orders.v1.OrderListLimit", "orders.v1.OrderListMembership",
+	"auth.v1.ListSessionsRequest", "auth.v1.ListSessionsResponse", "auth.v1.SessionDevice", "auth.v1.Session",
+	"auth.v1.ApproximateLocation", "auth.v1.EndSessionsRequest", "auth.v1.EndSessionsResponse",
+	"auth.v1.SignOutRequest", "auth.v1.SignOutResponse", "auth.v1.SessionEndAcknowledgement",
+	"auth.v1.ActivitySessionsEnded",
+	"lending.v1.GetLendingAccountRequest", "lending.v1.GetLendingAccountResponse", "lending.v1.LendingPosition",
+	"lending.v1.Pool", "lending.v1.EmergencyFund",
+	"notifications.v1.BotNotice",
+}
+
+// contractFieldSingles are the fields public contract 0.94.10 added to
+// messages too large to walk whole here. Each is listed like a field of
+// contractFieldMessages.
+var contractFieldSingles = []protoreflect.FullName{
+	"auth.v1.LoginWithWalletRequest.installation_id",
+	"orders.v1.Order.order_list",
+	"tradews.v1.AckResponse.create_order_list", "tradews.v1.AckResponse.cancel_order_list",
+	"tradews.v1.ClientFrame.create_order_list", "tradews.v1.ClientFrame.cancel_order_list",
 }
 
 // contractFieldTypes resolves the SDK types an inventory line names, so a
@@ -221,6 +250,15 @@ func TestContractFieldInventoryCoversEveryNewField(t *testing.T) {
 			if !listed[key] {
 				unlisted = append(unlisted, key)
 			}
+		}
+	}
+	for _, name := range contractFieldSingles {
+		if _, err := protoregistry.GlobalFiles.FindDescriptorByName(name); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		present[string(name)] = true
+		if !listed[string(name)] {
+			unlisted = append(unlisted, string(name))
 		}
 	}
 	for key := range listed {
