@@ -41,6 +41,13 @@ const (
 	AuthServiceLoginWithWalletProcedure = "/auth.v1.AuthService/LoginWithWallet"
 	// AuthServiceAcceptTermsProcedure is the fully-qualified name of the AuthService's AcceptTerms RPC.
 	AuthServiceAcceptTermsProcedure = "/auth.v1.AuthService/AcceptTerms"
+	// AuthServiceListSessionsProcedure is the fully-qualified name of the AuthService's ListSessions
+	// RPC.
+	AuthServiceListSessionsProcedure = "/auth.v1.AuthService/ListSessions"
+	// AuthServiceSignOutProcedure is the fully-qualified name of the AuthService's SignOut RPC.
+	AuthServiceSignOutProcedure = "/auth.v1.AuthService/SignOut"
+	// AuthServiceEndSessionsProcedure is the fully-qualified name of the AuthService's EndSessions RPC.
+	AuthServiceEndSessionsProcedure = "/auth.v1.AuthService/EndSessions"
 	// AuthServiceMeProcedure is the fully-qualified name of the AuthService's Me RPC.
 	AuthServiceMeProcedure = "/auth.v1.AuthService/Me"
 )
@@ -57,6 +64,37 @@ type AuthServiceClient interface {
 	// reads, and use of existing resources remain available without acceptance.
 	// Acceptance is required before creating a subaccount, API key, or deposit address.
 	AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error)
+	// List the caller's active signed-in sessions, grouped by device, for
+	// reviewing where the account is signed in. Requires an interactive session;
+	// API keys and connected apps are refused. Not available in every
+	// environment: where session management is off, the call answers
+	// `unimplemented` and the session stays signed in, so hide session
+	// controls. Errors: AUTH_INVALID_REQUEST for a page_token of another
+	// account or session, AUTH_SESSION_KIND_NOT_ALLOWED, AUTH_SESSION_ENDED,
+	// AUTH_SESSION_CONTROLS_UNAVAILABLE, AUTH_TEMPORARILY_UNAVAILABLE.
+	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// Sign out the calling session. Its credentials stop working; API keys,
+	// connected apps and the account's other sessions are not affected.
+	// Signing out a session that already ended answers `AUTH_SESSION_ENDED`.
+	// Needs no MFA. Not available in every environment: where session
+	// management is off, the call answers `unimplemented`, nothing is ended
+	// and the session stays signed in, so hide session controls. Errors: AUTH_SESSION_KIND_NOT_ALLOWED,
+	// AUTH_SESSION_ENDED, AUTH_SESSION_CONTROLS_UNAVAILABLE,
+	// AUTH_TEMPORARILY_UNAVAILABLE.
+	SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error)
+	// End one session, every session of one device, every other session, or
+	// every session of the account. API keys and connected apps are not
+	// affected. When the account has an MFA factor, MFA must have been
+	// completed in the last 30 minutes. A session or device of another account
+	// is not found. Ending a session that already ended succeeds and ends
+	// nothing new. Not available in every environment: where session
+	// management is off, the call answers `unimplemented`, nothing is ended
+	// and the session stays signed in, so hide session controls. Errors:
+	// AUTH_INVALID_REQUEST, AUTH_SESSION_KIND_NOT_ALLOWED,
+	// AUTH_MFA_ELEVATION_REQUIRED, AUTH_RESOURCE_NOT_FOUND, AUTH_SESSION_ENDED,
+	// AUTH_SESSION_IDEMPOTENCY_CONFLICT, AUTH_SESSION_CONTROLS_UNAVAILABLE,
+	// AUTH_TEMPORARILY_UNAVAILABLE.
+	EndSessions(context.Context, *connect.Request[v1.EndSessionsRequest]) (*connect.Response[v1.EndSessionsResponse], error)
 	// Return the caller's current auth context.
 	Me(context.Context, *connect.Request[v1.MeRequest]) (*connect.Response[v1.MeResponse], error)
 }
@@ -91,6 +129,26 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithIdempotency(connect.IdempotencyIdempotent),
 			connect.WithClientOptions(opts...),
 		),
+		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
+			httpClient,
+			baseURL+AuthServiceListSessionsProcedure,
+			connect.WithSchema(authServiceMethods.ByName("ListSessions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		signOut: connect.NewClient[v1.SignOutRequest, v1.SignOutResponse](
+			httpClient,
+			baseURL+AuthServiceSignOutProcedure,
+			connect.WithSchema(authServiceMethods.ByName("SignOut")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		endSessions: connect.NewClient[v1.EndSessionsRequest, v1.EndSessionsResponse](
+			httpClient,
+			baseURL+AuthServiceEndSessionsProcedure,
+			connect.WithSchema(authServiceMethods.ByName("EndSessions")),
+			connect.WithClientOptions(opts...),
+		),
 		me: connect.NewClient[v1.MeRequest, v1.MeResponse](
 			httpClient,
 			baseURL+AuthServiceMeProcedure,
@@ -105,6 +163,9 @@ type authServiceClient struct {
 	createWalletChallenge *connect.Client[v1.CreateWalletChallengeRequest, v1.CreateWalletChallengeResponse]
 	loginWithWallet       *connect.Client[v1.LoginWithWalletRequest, v1.LoginWithWalletResponse]
 	acceptTerms           *connect.Client[v1.AcceptTermsRequest, v1.AcceptTermsResponse]
+	listSessions          *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	signOut               *connect.Client[v1.SignOutRequest, v1.SignOutResponse]
+	endSessions           *connect.Client[v1.EndSessionsRequest, v1.EndSessionsResponse]
 	me                    *connect.Client[v1.MeRequest, v1.MeResponse]
 }
 
@@ -121,6 +182,21 @@ func (c *authServiceClient) LoginWithWallet(ctx context.Context, req *connect.Re
 // AcceptTerms calls auth.v1.AuthService.AcceptTerms.
 func (c *authServiceClient) AcceptTerms(ctx context.Context, req *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error) {
 	return c.acceptTerms.CallUnary(ctx, req)
+}
+
+// ListSessions calls auth.v1.AuthService.ListSessions.
+func (c *authServiceClient) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
+	return c.listSessions.CallUnary(ctx, req)
+}
+
+// SignOut calls auth.v1.AuthService.SignOut.
+func (c *authServiceClient) SignOut(ctx context.Context, req *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error) {
+	return c.signOut.CallUnary(ctx, req)
+}
+
+// EndSessions calls auth.v1.AuthService.EndSessions.
+func (c *authServiceClient) EndSessions(ctx context.Context, req *connect.Request[v1.EndSessionsRequest]) (*connect.Response[v1.EndSessionsResponse], error) {
+	return c.endSessions.CallUnary(ctx, req)
 }
 
 // Me calls auth.v1.AuthService.Me.
@@ -140,6 +216,37 @@ type AuthServiceHandler interface {
 	// reads, and use of existing resources remain available without acceptance.
 	// Acceptance is required before creating a subaccount, API key, or deposit address.
 	AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error)
+	// List the caller's active signed-in sessions, grouped by device, for
+	// reviewing where the account is signed in. Requires an interactive session;
+	// API keys and connected apps are refused. Not available in every
+	// environment: where session management is off, the call answers
+	// `unimplemented` and the session stays signed in, so hide session
+	// controls. Errors: AUTH_INVALID_REQUEST for a page_token of another
+	// account or session, AUTH_SESSION_KIND_NOT_ALLOWED, AUTH_SESSION_ENDED,
+	// AUTH_SESSION_CONTROLS_UNAVAILABLE, AUTH_TEMPORARILY_UNAVAILABLE.
+	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// Sign out the calling session. Its credentials stop working; API keys,
+	// connected apps and the account's other sessions are not affected.
+	// Signing out a session that already ended answers `AUTH_SESSION_ENDED`.
+	// Needs no MFA. Not available in every environment: where session
+	// management is off, the call answers `unimplemented`, nothing is ended
+	// and the session stays signed in, so hide session controls. Errors: AUTH_SESSION_KIND_NOT_ALLOWED,
+	// AUTH_SESSION_ENDED, AUTH_SESSION_CONTROLS_UNAVAILABLE,
+	// AUTH_TEMPORARILY_UNAVAILABLE.
+	SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error)
+	// End one session, every session of one device, every other session, or
+	// every session of the account. API keys and connected apps are not
+	// affected. When the account has an MFA factor, MFA must have been
+	// completed in the last 30 minutes. A session or device of another account
+	// is not found. Ending a session that already ended succeeds and ends
+	// nothing new. Not available in every environment: where session
+	// management is off, the call answers `unimplemented`, nothing is ended
+	// and the session stays signed in, so hide session controls. Errors:
+	// AUTH_INVALID_REQUEST, AUTH_SESSION_KIND_NOT_ALLOWED,
+	// AUTH_MFA_ELEVATION_REQUIRED, AUTH_RESOURCE_NOT_FOUND, AUTH_SESSION_ENDED,
+	// AUTH_SESSION_IDEMPOTENCY_CONFLICT, AUTH_SESSION_CONTROLS_UNAVAILABLE,
+	// AUTH_TEMPORARILY_UNAVAILABLE.
+	EndSessions(context.Context, *connect.Request[v1.EndSessionsRequest]) (*connect.Response[v1.EndSessionsResponse], error)
 	// Return the caller's current auth context.
 	Me(context.Context, *connect.Request[v1.MeRequest]) (*connect.Response[v1.MeResponse], error)
 }
@@ -170,6 +277,26 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithIdempotency(connect.IdempotencyIdempotent),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceListSessionsHandler := connect.NewUnaryHandler(
+		AuthServiceListSessionsProcedure,
+		svc.ListSessions,
+		connect.WithSchema(authServiceMethods.ByName("ListSessions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceSignOutHandler := connect.NewUnaryHandler(
+		AuthServiceSignOutProcedure,
+		svc.SignOut,
+		connect.WithSchema(authServiceMethods.ByName("SignOut")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceEndSessionsHandler := connect.NewUnaryHandler(
+		AuthServiceEndSessionsProcedure,
+		svc.EndSessions,
+		connect.WithSchema(authServiceMethods.ByName("EndSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
 	authServiceMeHandler := connect.NewUnaryHandler(
 		AuthServiceMeProcedure,
 		svc.Me,
@@ -184,6 +311,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceLoginWithWalletHandler.ServeHTTP(w, r)
 		case AuthServiceAcceptTermsProcedure:
 			authServiceAcceptTermsHandler.ServeHTTP(w, r)
+		case AuthServiceListSessionsProcedure:
+			authServiceListSessionsHandler.ServeHTTP(w, r)
+		case AuthServiceSignOutProcedure:
+			authServiceSignOutHandler.ServeHTTP(w, r)
+		case AuthServiceEndSessionsProcedure:
+			authServiceEndSessionsHandler.ServeHTTP(w, r)
 		case AuthServiceMeProcedure:
 			authServiceMeHandler.ServeHTTP(w, r)
 		default:
@@ -205,6 +338,18 @@ func (UnimplementedAuthServiceHandler) LoginWithWallet(context.Context, *connect
 
 func (UnimplementedAuthServiceHandler) AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("auth.v1.AuthService.AcceptTerms is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("auth.v1.AuthService.ListSessions is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("auth.v1.AuthService.SignOut is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) EndSessions(context.Context, *connect.Request[v1.EndSessionsRequest]) (*connect.Response[v1.EndSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("auth.v1.AuthService.EndSessions is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) Me(context.Context, *connect.Request[v1.MeRequest]) (*connect.Response[v1.MeResponse], error) {

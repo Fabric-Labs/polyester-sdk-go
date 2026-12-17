@@ -343,7 +343,9 @@ const (
 	OrderEvent_CANCELED OrderEvent_Kind = 3
 	// The order was refused.
 	OrderEvent_REJECTED OrderEvent_Kind = 4
-	// A replace ended the order, or created it as the successor.
+	// A replace ended the order: replacement_order_id names its successor.
+	// The successor's own ACCEPTED event follows it, in the same unit or a
+	// later one.
 	OrderEvent_REPLACED OrderEvent_Kind = 5
 	// One of the order's attached take-profit, stop-loss or trailing-stop
 	// legs changed.
@@ -2613,9 +2615,8 @@ type OrderEvent struct {
 	// the Orders API's error for the same refusal. Not set otherwise; the JSON
 	// encoding then omits it.
 	RejectReason v1.ErrorCode `protobuf:"varint,7,opt,name=reject_reason,json=rejectReason,proto3,enum=orders.v1.ErrorCode" json:"reject_reason,omitempty"`
-	// For CANCELED, and for the REPLACED of the order a replace ended: why the
-	// order ended, as the order's cancel_reason. Not set otherwise, including
-	// the REPLACED that installs the successor; the JSON encoding then omits it.
+	// For CANCELED and REPLACED: why the order ended, as the order's
+	// cancel_reason. Not set otherwise; the JSON encoding then omits it.
 	CancelReason v1.CancelReason `protobuf:"varint,8,opt,name=cancel_reason,json=cancelReason,proto3,enum=orders.v1.CancelReason" json:"cancel_reason,omitempty"`
 	// For REPLACED: the successor's public ID; 0 otherwise.
 	ReplacementOrderId uint64 `protobuf:"fixed64,5,opt,name=replacement_order_id,json=replacementOrderId,proto3" json:"replacement_order_id,omitempty"`

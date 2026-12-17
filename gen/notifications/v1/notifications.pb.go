@@ -158,6 +158,11 @@ const (
 	// A bot that was told its code kept failing runs without error again.
 	// Category BOTS; detail bot.
 	NotificationType_BOT_CALLS_RECOVERED NotificationType = 18
+	// A message a bot's own code sent its owner with bot.notify. Category BOTS;
+	// detail bot, whose message holds the bot's words. A bot sends at most one
+	// a call and ten in any hour; the others stay in its log, and the next one
+	// sent counts them in held_back_messages.
+	NotificationType_BOT_MESSAGE NotificationType = 19
 )
 
 // Enum value maps for NotificationType.
@@ -182,6 +187,7 @@ var (
 		16: "LENDING_POOL_COVERING",
 		17: "BOT_CALLS_FAILING",
 		18: "BOT_CALLS_RECOVERED",
+		19: "BOT_MESSAGE",
 	}
 	NotificationType_value = map[string]int32{
 		"TYPE_UNSPECIFIED":                                  0,
@@ -203,6 +209,7 @@ var (
 		"LENDING_POOL_COVERING":                             16,
 		"BOT_CALLS_FAILING":                                 17,
 		"BOT_CALLS_RECOVERED":                               18,
+		"BOT_MESSAGE":                                       19,
 	}
 )
 
@@ -2393,9 +2400,13 @@ func (*AdminKeyActionNotice_ApiKeyChanges) isAdminKeyActionNotice_Changes() {}
 func (*AdminKeyActionNotice_PolicyChanges) isAdminKeyActionNotice_Changes() {}
 
 // BotNotice is what happened to one of the caller's trading bots, as it was
-// when the notification was created. It carries typed values only: codes,
-// reasons, times, counts and markets, never words a bot or service wrote. Read the bot with strategies.v1.StrategiesService.GetBot for
-// where it stands now, the latest refusal's message included.
+// when the notification was created. It carries typed values: codes,
+// reasons, times, counts and markets. The only words a bot wrote are
+// call_failures.latest_error, which the notification's text also shows as
+// plain text, and message, which only its own field holds, never the
+// notification's title or text. Read the bot with
+// strategies.v1.StrategiesService.GetBot for where it stands now, the latest
+// refusal's message included.
 type BotNotice struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public bot ID.
@@ -2425,9 +2436,23 @@ type BotNotice struct {
 	PausedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=paused_at,json=pausedAt,proto3" json:"paused_at,omitempty"`
 	// BOT_CALLS_FAILING and BOT_CALLS_RECOVERED: the bot's failed calls. Not
 	// set for the other types.
-	CallFailures  *BotNoticeCallFailures `protobuf:"bytes,9,opt,name=call_failures,json=callFailures,proto3" json:"call_failures,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CallFailures *BotNoticeCallFailures `protobuf:"bytes,9,opt,name=call_failures,json=callFailures,proto3" json:"call_failures,omitempty"`
+	// BOT_MESSAGE only: the message the bot's own code sent with bot.notify,
+	// which only the bot's owner reads. It is untrusted text: show it as plain
+	// text, apart from the notification's own title and text, and never as
+	// markup or a link. It is one line of at most 200 bytes of UTF-8, never
+	// empty, ending with "…" when shortened. Control and format characters
+	// are removed, line breaks read as spaces, and brackets, angle brackets,
+	// backticks, asterisks, underscores, tildes and links' "://" and "www."
+	// read as look-alikes. A request may set at most 512 bytes of UTF-8.
+	Message string `protobuf:"bytes,10,opt,name=message,proto3" json:"message,omitempty"`
+	// BOT_MESSAGE only: how many earlier messages of the bot stayed in its log
+	// unsent since the last one that was sent: each was a second or later
+	// message of its call, or came when the bot had already sent ten in the
+	// hour before it. 0 when none did.
+	HeldBackMessages uint32 `protobuf:"varint,11,opt,name=held_back_messages,json=heldBackMessages,proto3" json:"held_back_messages,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *BotNotice) Reset() {
@@ -2521,6 +2546,20 @@ func (x *BotNotice) GetCallFailures() *BotNoticeCallFailures {
 		return x.CallFailures
 	}
 	return nil
+}
+
+func (x *BotNotice) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *BotNotice) GetHeldBackMessages() uint32 {
+	if x != nil {
+		return x.HeldBackMessages
+	}
+	return 0
 }
 
 // BotNoticeCallFailures is a run of a bot's failed calls, as
@@ -3877,7 +3916,7 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0epolicy_changes\x18\x0e \x01(\v2\x1e.auth.v1.ActivityPolicyDetailsH\x00R\rpolicyChanges\x12>\n" +
 	"\x1cip_allowlist_added_not_shown\x18\x0f \x01(\rR\x18ipAllowlistAddedNotShown\x12B\n" +
 	"\x1eip_allowlist_removed_not_shown\x18\x10 \x01(\rR\x1aipAllowlistRemovedNotShownB\t\n" +
-	"\achanges\"\xfb\x03\n" +
+	"\achanges\"\xcd\x04\n" +
 	"\tBotNotice\x12)\n" +
 	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12$\n" +
 	"\bbot_name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\abotName\x127\n" +
@@ -3890,7 +3929,10 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"resumed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tresumedAt\x12A\n" +
 	"\fpause_reason\x18\a \x01(\x0e2\x1e.strategies.v1.Bot.PauseReasonR\vpauseReason\x127\n" +
 	"\tpaused_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bpausedAt\x12L\n" +
-	"\rcall_failures\x18\t \x01(\v2'.notifications.v1.BotNoticeCallFailuresR\fcallFailures\"\xa8\x02\n" +
+	"\rcall_failures\x18\t \x01(\v2'.notifications.v1.BotNoticeCallFailuresR\fcallFailures\x12\"\n" +
+	"\amessage\x18\n" +
+	" \x01(\tB\b\xbaH\x05r\x03(\x80\x04R\amessage\x12,\n" +
+	"\x12held_back_messages\x18\v \x01(\rR\x10heldBackMessages\"\xa8\x02\n" +
 	"\x15BotNoticeCallFailures\x12*\n" +
 	"\ffailed_calls\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\vfailedCalls\x128\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\x05since\x12=\n" +
@@ -3981,7 +4023,7 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16NOTIFICATION_NOT_FOUND\x10\x01\x12\x17\n" +
-	"\x13SERVICE_UNAVAILABLE\x10\x02*\x80\x04\n" +
+	"\x13SERVICE_UNAVAILABLE\x10\x02*\x91\x04\n" +
 	"\x10NotificationType\x12\x14\n" +
 	"\x10TYPE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vPRICE_ALERT\x10\x01\x12\x15\n" +
@@ -4003,7 +4045,8 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x11LIQUIDATION_ENDED\x10\x0f\x12\x19\n" +
 	"\x15LENDING_POOL_COVERING\x10\x10\x12\x15\n" +
 	"\x11BOT_CALLS_FAILING\x10\x11\x12\x17\n" +
-	"\x13BOT_CALLS_RECOVERED\x10\x12*t\n" +
+	"\x13BOT_CALLS_RECOVERED\x10\x12\x12\x0f\n" +
+	"\vBOT_MESSAGE\x10\x13*t\n" +
 	"\x14NotificationCategory\x12\x18\n" +
 	"\x14CATEGORY_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +

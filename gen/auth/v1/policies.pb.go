@@ -263,8 +263,12 @@ const (
 	// platform, and needs no step-up.
 	PolicyAction_LENDING_WITHDRAW PolicyAction = 59
 	// Create, list, download and cancel terminal spot order history exports with READ_SPOT.
+	// Like READ_PNL, it is part of every sub-account's read floor, so a
+	// sub-account policy never refuses it.
 	PolicyAction_EXPORT_ORDER_HISTORY PolicyAction = 60
 	// Create, list, download and cancel spot fill history exports with READ_SPOT.
+	// Like READ_PNL, it is part of every sub-account's read floor, so a
+	// sub-account policy never refuses it.
 	PolicyAction_EXPORT_TRADE_HISTORY PolicyAction = 61
 	// Allow reading the account's lending positions and its lending requests,
 	// and subscribing to the account's private lending channel. It grants no

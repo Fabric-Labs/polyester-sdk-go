@@ -161,8 +161,12 @@ const (
 	ErrorCode_POOL_UNAVAILABLE ErrorCode = 19
 	// The free balance does not cover the supply, or the free part of the
 	// position does not cover the withdrawal, or a withdrawal of everything
-	// found nothing free. The request stays alive until its not_after.
-	// FailedPrecondition.
+	// found nothing free. A withdrawal is answered POOL_STATE_BEHIND instead
+	// while a supply of the account into the same pool has not reached its
+	// position yet. Nothing was taken, and the refusal is not final: the
+	// request stays alive until its not_after, and a later delivery of it can
+	// still take effect. Send the same request_id and terms again, and do not
+	// send the intent under a new request_id before then. FailedPrecondition.
 	ErrorCode_INSUFFICIENT_FUNDS ErrorCode = 20
 	// The account has too many requests in flight to take another now. Keep
 	// the same request_id and terms, and send it again later; it stays alive
@@ -204,12 +208,23 @@ const (
 	// retry it: contact support. Never answered to a change that only
 	// switches margin off, which is still taken. FailedPrecondition.
 	ErrorCode_SETTINGS_FROZEN ErrorCode = 32
-	// The pool's state the account is priced on is older than the account's
-	// own position, so a withdrawal by amount cannot be priced yet. Nothing
-	// was taken; the request stays alive until its not_after, and the same
-	// request may be sent again. It clears once the pool publishes its next
-	// state, usually within one accrual interval. Unavailable.
+	// The withdrawal cannot be judged yet, for one of two reasons. The
+	// pool's state the account is priced on is older than the account's own
+	// position, so a withdrawal by amount cannot be priced yet. Or a supply
+	// of the account into the same pool has not reached its position yet,
+	// which can last a moment after that supply reads DONE, so a withdrawal
+	// by amount or of everything cannot be covered yet. Nothing was taken;
+	// the request stays alive until its not_after. Send the same request_id
+	// and terms again, and do not send the intent under a new request_id
+	// before then: both could take effect. The condition clears once the
+	// pool publishes its next state, usually within one accrual interval, or
+	// once the supply has reached the position. The request is then judged
+	// again, and is taken or refused on what the position holds.
+	// Unavailable.
 	ErrorCode_POOL_STATE_BEHIND ErrorCode = 33
+	// The account's lending figures cannot be read at one point in time right
+	// now. Nothing is wrong with the account. Ask again shortly. Unavailable.
+	ErrorCode_ACCOUNT_STATE_UNAVAILABLE ErrorCode = 34
 )
 
 // Enum value maps for ErrorCode.
@@ -246,6 +261,7 @@ var (
 		31: "RATE_LIMIT_POLICY_UNAVAILABLE",
 		32: "SETTINGS_FROZEN",
 		33: "POOL_STATE_BEHIND",
+		34: "ACCOUNT_STATE_UNAVAILABLE",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":             0,
@@ -279,6 +295,7 @@ var (
 		"RATE_LIMIT_POLICY_UNAVAILABLE": 31,
 		"SETTINGS_FROZEN":               32,
 		"POOL_STATE_BEHIND":             33,
+		"ACCOUNT_STATE_UNAVAILABLE":     34,
 	}
 )
 
@@ -384,7 +401,7 @@ const file_lending_v1_lending_proto_rawDesc = "" +
 	"\x19current_position_revision\x18\x02 \x01(\x06R\x17currentPositionRevision*2\n" +
 	"\bPoolKind\x12\x19\n" +
 	"\x15POOL_KIND_UNSPECIFIED\x10\x00\x12\v\n" +
-	"\aREGULAR\x10\x01*\xf8\x05\n" +
+	"\aREGULAR\x10\x01*\x97\x06\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0ePOOL_NOT_FOUND\x10\x01\x12\x16\n" +
@@ -418,7 +435,8 @@ const file_lending_v1_lending_proto_rawDesc = "" +
 	"\x13SYSTEM_RATE_LIMITED\x10\x1e\x12!\n" +
 	"\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x10\x1f\x12\x13\n" +
 	"\x0fSETTINGS_FROZEN\x10 \x12\x15\n" +
-	"\x11POOL_STATE_BEHIND\x10!BBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
+	"\x11POOL_STATE_BEHIND\x10!\x12\x1d\n" +
+	"\x19ACCOUNT_STATE_UNAVAILABLE\x10\"BBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
 	file_lending_v1_lending_proto_rawDescOnce sync.Once

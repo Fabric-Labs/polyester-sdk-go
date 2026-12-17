@@ -694,9 +694,10 @@ type EmergencyFund struct {
 	// USD value of cash_e18 at valued_at, in USD × 10^18, for display only.
 	// Unset when the asset had no current price.
 	ValueUsdE18 *v1.U128 `protobuf:"bytes,11,opt,name=value_usd_e18,json=valueUsdE18,proto3" json:"value_usd_e18,omitempty"`
-	// Position of the pool's record up to which the fund's figures are
-	// reconciled.
-	Position      *PoolRecordPosition `protobuf:"bytes,12,opt,name=position,proto3" json:"position,omitempty"`
+	// Version of the pool's figures the fund's figures are reconciled up to,
+	// as Pool.version: equal to it when both were read from the same state of
+	// the pool. Compare for equality only.
+	PoolVersion   string `protobuf:"bytes,12,opt,name=pool_version,json=poolVersion,proto3" json:"pool_version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -808,11 +809,11 @@ func (x *EmergencyFund) GetValueUsdE18() *v1.U128 {
 	return nil
 }
 
-func (x *EmergencyFund) GetPosition() *PoolRecordPosition {
+func (x *EmergencyFund) GetPoolVersion() string {
 	if x != nil {
-		return x.Position
+		return x.PoolVersion
 	}
-	return nil
+	return ""
 }
 
 // GetEmergencyFundRequest reads every regular pool's emergency fund. It has
@@ -3852,7 +3853,7 @@ var File_lending_v1_lending_explorer_proto protoreflect.FileDescriptor
 const file_lending_v1_lending_explorer_proto_rawDesc = "" +
 	"\n" +
 	"!lending/v1/lending_explorer.proto\x12\n" +
-	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a\x1dlending/v1/lending_read.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xb6\x05\n" +
+	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\x9d\x05\n" +
 	"\rEmergencyFund\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x121\n" +
 	"\tpool_kind\x18\x02 \x01(\x0e2\x14.lending.v1.PoolKindR\bpoolKind\x122\n" +
@@ -3866,8 +3867,8 @@ const file_lending_v1_lending_explorer_proto_rawDesc = "" +
 	"\x14spread_share_percent\x18\t \x01(\tR\x12spreadSharePercent\x123\n" +
 	"\x10covering_loss_id\x18\n" +
 	" \x01(\x06B\x04\x88\xb5\x18/H\x00R\x0ecoveringLossId\x88\x01\x01\x12;\n" +
-	"\rvalue_usd_e18\x18\v \x01(\v2\x17.polyester.type.v1.U128R\vvalueUsdE18\x12:\n" +
-	"\bposition\x18\f \x01(\v2\x1e.lending.v1.PoolRecordPositionR\bpositionB\x13\n" +
+	"\rvalue_usd_e18\x18\v \x01(\v2\x17.polyester.type.v1.U128R\vvalueUsdE18\x12!\n" +
+	"\fpool_version\x18\f \x01(\tR\vpoolVersionB\x13\n" +
 	"\x11_covering_loss_id\"\x19\n" +
 	"\x17GetEmergencyFundRequest\"\xf3\x01\n" +
 	"\x18GetEmergencyFundResponse\x12/\n" +
@@ -4274,8 +4275,7 @@ var file_lending_v1_lending_explorer_proto_goTypes = []any{
 	(*GetLiquidationReceiptResponse)(nil),    // 49: lending.v1.GetLiquidationReceiptResponse
 	(PoolKind)(0),                            // 50: lending.v1.PoolKind
 	(*v1.U128)(nil),                          // 51: polyester.type.v1.U128
-	(*PoolRecordPosition)(nil),               // 52: lending.v1.PoolRecordPosition
-	(*timestamppb.Timestamp)(nil),            // 53: google.protobuf.Timestamp
+	(*timestamppb.Timestamp)(nil),            // 52: google.protobuf.Timestamp
 }
 var file_lending_v1_lending_explorer_proto_depIdxs = []int32{
 	50,  // 0: lending.v1.EmergencyFund.pool_kind:type_name -> lending.v1.PoolKind
@@ -4284,133 +4284,132 @@ var file_lending_v1_lending_explorer_proto_depIdxs = []int32{
 	51,  // 3: lending.v1.EmergencyFund.borrowed_e18:type_name -> polyester.type.v1.U128
 	51,  // 4: lending.v1.EmergencyFund.target_e18:type_name -> polyester.type.v1.U128
 	51,  // 5: lending.v1.EmergencyFund.value_usd_e18:type_name -> polyester.type.v1.U128
-	52,  // 6: lending.v1.EmergencyFund.position:type_name -> lending.v1.PoolRecordPosition
-	10,  // 7: lending.v1.GetEmergencyFundResponse.funds:type_name -> lending.v1.EmergencyFund
-	51,  // 8: lending.v1.GetEmergencyFundResponse.total_value_usd_e18:type_name -> polyester.type.v1.U128
-	53,  // 9: lending.v1.GetEmergencyFundResponse.valued_at:type_name -> google.protobuf.Timestamp
-	50,  // 10: lending.v1.FundEntry.pool_kind:type_name -> lending.v1.PoolKind
-	1,   // 11: lending.v1.FundEntry.kind:type_name -> lending.v1.FundEntryKind
-	0,   // 12: lending.v1.FundEntry.owner:type_name -> lending.v1.FundOwner
-	51,  // 13: lending.v1.FundEntry.amount_e18:type_name -> polyester.type.v1.U128
-	51,  // 14: lending.v1.FundEntry.balance_after_e18:type_name -> polyester.type.v1.U128
-	53,  // 15: lending.v1.FundEntry.committed_at:type_name -> google.protobuf.Timestamp
-	50,  // 16: lending.v1.ListEmergencyFundEntriesRequest.pool_kind:type_name -> lending.v1.PoolKind
-	1,   // 17: lending.v1.ListEmergencyFundEntriesRequest.kind:type_name -> lending.v1.FundEntryKind
-	0,   // 18: lending.v1.ListEmergencyFundEntriesRequest.owner:type_name -> lending.v1.FundOwner
-	53,  // 19: lending.v1.ListEmergencyFundEntriesRequest.start_time:type_name -> google.protobuf.Timestamp
-	53,  // 20: lending.v1.ListEmergencyFundEntriesRequest.end_time:type_name -> google.protobuf.Timestamp
-	13,  // 21: lending.v1.ListEmergencyFundEntriesResponse.entries:type_name -> lending.v1.FundEntry
-	51,  // 22: lending.v1.LossDeclaration.amount_e18:type_name -> polyester.type.v1.U128
-	53,  // 23: lending.v1.LossDeclaration.declared_at:type_name -> google.protobuf.Timestamp
-	2,   // 24: lending.v1.LossPayment.bearer:type_name -> lending.v1.LossBearer
-	51,  // 25: lending.v1.LossPayment.amount_e18:type_name -> polyester.type.v1.U128
-	53,  // 26: lending.v1.LossPayment.paid_at:type_name -> google.protobuf.Timestamp
-	4,   // 27: lending.v1.LossCut.kind:type_name -> lending.v1.CutKind
-	51,  // 28: lending.v1.LossCut.amount_e18:type_name -> polyester.type.v1.U128
-	53,  // 29: lending.v1.LossCut.cut_at:type_name -> google.protobuf.Timestamp
-	50,  // 30: lending.v1.PoolLoss.pool_kind:type_name -> lending.v1.PoolKind
-	3,   // 31: lending.v1.PoolLoss.status:type_name -> lending.v1.LossStatus
-	53,  // 32: lending.v1.PoolLoss.started_at:type_name -> google.protobuf.Timestamp
-	53,  // 33: lending.v1.PoolLoss.ended_at:type_name -> google.protobuf.Timestamp
-	51,  // 34: lending.v1.PoolLoss.pending_e18:type_name -> polyester.type.v1.U128
-	53,  // 35: lending.v1.PoolLoss.next_cut_decision_time:type_name -> google.protobuf.Timestamp
-	16,  // 36: lending.v1.PoolLoss.declarations:type_name -> lending.v1.LossDeclaration
-	17,  // 37: lending.v1.PoolLoss.payments:type_name -> lending.v1.LossPayment
-	18,  // 38: lending.v1.PoolLoss.cut:type_name -> lending.v1.LossCut
-	50,  // 39: lending.v1.ListPoolLossesRequest.pool_kind:type_name -> lending.v1.PoolKind
-	19,  // 40: lending.v1.ListPoolLossesResponse.losses:type_name -> lending.v1.PoolLoss
-	19,  // 41: lending.v1.GetPoolLossResponse.loss:type_name -> lending.v1.PoolLoss
-	50,  // 42: lending.v1.LotContent.claim_pool_kind:type_name -> lending.v1.PoolKind
-	51,  // 43: lending.v1.LotContent.amount_e18:type_name -> polyester.type.v1.U128
-	0,   // 44: lending.v1.FundLot.owner:type_name -> lending.v1.FundOwner
-	53,  // 45: lending.v1.FundLot.opened_at:type_name -> google.protobuf.Timestamp
-	24,  // 46: lending.v1.FundLot.content:type_name -> lending.v1.LotContent
-	51,  // 47: lending.v1.FundLot.consideration_e18:type_name -> polyester.type.v1.U128
-	51,  // 48: lending.v1.FundLot.recovered_e18:type_name -> polyester.type.v1.U128
-	5,   // 49: lending.v1.FundLot.state:type_name -> lending.v1.LotState
-	0,   // 50: lending.v1.ListFundHoldingsRequest.owner:type_name -> lending.v1.FundOwner
-	5,   // 51: lending.v1.ListFundHoldingsRequest.state:type_name -> lending.v1.LotState
-	25,  // 52: lending.v1.ListFundHoldingsResponse.lots:type_name -> lending.v1.FundLot
-	25,  // 53: lending.v1.GetFundLotResponse.lot:type_name -> lending.v1.FundLot
-	51,  // 54: lending.v1.TriggerPrice.index_price_usd_e18:type_name -> polyester.type.v1.U128
-	53,  // 55: lending.v1.TriggerPrice.price_time:type_name -> google.protobuf.Timestamp
-	51,  // 56: lending.v1.LiquidationTrigger.collateral_value_usd_e18:type_name -> polyester.type.v1.U128
-	51,  // 57: lending.v1.LiquidationTrigger.debt_value_usd_e18:type_name -> polyester.type.v1.U128
-	30,  // 58: lending.v1.LiquidationTrigger.prices:type_name -> lending.v1.TriggerPrice
-	51,  // 59: lending.v1.LiquidationFill.quantity_e18:type_name -> polyester.type.v1.U128
-	53,  // 60: lending.v1.LiquidationFill.filled_at:type_name -> google.protobuf.Timestamp
-	9,   // 61: lending.v1.SaleLeg.side:type_name -> lending.v1.FillSide
-	8,   // 62: lending.v1.SaleLeg.outcome:type_name -> lending.v1.LiquidationStepOutcome
-	32,  // 63: lending.v1.SaleLeg.fills:type_name -> lending.v1.LiquidationFill
-	51,  // 64: lending.v1.LiquidationSale.quantity_e18:type_name -> polyester.type.v1.U128
-	51,  // 65: lending.v1.LiquidationSale.sold_e18:type_name -> polyester.type.v1.U128
-	51,  // 66: lending.v1.LiquidationSale.proceeds_floor_e18:type_name -> polyester.type.v1.U128
-	51,  // 67: lending.v1.LiquidationSale.proceeds_e18:type_name -> polyester.type.v1.U128
-	51,  // 68: lending.v1.LiquidationSale.retained_e18:type_name -> polyester.type.v1.U128
-	33,  // 69: lending.v1.LiquidationSale.legs:type_name -> lending.v1.SaleLeg
-	50,  // 70: lending.v1.CollateralPull.pool_kind:type_name -> lending.v1.PoolKind
-	51,  // 71: lending.v1.CollateralPull.requested_e18:type_name -> polyester.type.v1.U128
-	51,  // 72: lending.v1.CollateralPull.received_e18:type_name -> polyester.type.v1.U128
-	50,  // 73: lending.v1.WithdrawalCancel.pool_kind:type_name -> lending.v1.PoolKind
-	50,  // 74: lending.v1.ClaimSale.claim_pool_kind:type_name -> lending.v1.PoolKind
-	51,  // 75: lending.v1.ClaimSale.claim_amount_e18:type_name -> polyester.type.v1.U128
-	51,  // 76: lending.v1.ClaimSale.price_e18:type_name -> polyester.type.v1.U128
-	0,   // 77: lending.v1.ClaimSale.buyer:type_name -> lending.v1.FundOwner
-	24,  // 78: lending.v1.TakeoverItem.content:type_name -> lending.v1.LotContent
-	0,   // 79: lending.v1.Takeover.buyer:type_name -> lending.v1.FundOwner
-	51,  // 80: lending.v1.Takeover.paid_e18:type_name -> polyester.type.v1.U128
-	38,  // 81: lending.v1.Takeover.items:type_name -> lending.v1.TakeoverItem
-	50,  // 82: lending.v1.Repay.pool_kind:type_name -> lending.v1.PoolKind
-	51,  // 83: lending.v1.Repay.amount_e18:type_name -> polyester.type.v1.U128
-	7,   // 84: lending.v1.LiquidationStep.kind:type_name -> lending.v1.LiquidationStepKind
-	8,   // 85: lending.v1.LiquidationStep.outcome:type_name -> lending.v1.LiquidationStepOutcome
-	53,  // 86: lending.v1.LiquidationStep.ended_at:type_name -> google.protobuf.Timestamp
-	34,  // 87: lending.v1.LiquidationStep.sale:type_name -> lending.v1.LiquidationSale
-	35,  // 88: lending.v1.LiquidationStep.pull:type_name -> lending.v1.CollateralPull
-	36,  // 89: lending.v1.LiquidationStep.withdrawal_cancel:type_name -> lending.v1.WithdrawalCancel
-	37,  // 90: lending.v1.LiquidationStep.claim_sale:type_name -> lending.v1.ClaimSale
-	39,  // 91: lending.v1.LiquidationStep.takeover:type_name -> lending.v1.Takeover
-	40,  // 92: lending.v1.LiquidationStep.repay:type_name -> lending.v1.Repay
-	51,  // 93: lending.v1.LiquidationPenalty.total_e18:type_name -> polyester.type.v1.U128
-	51,  // 94: lending.v1.LiquidationPenalty.liquidator_part_e18:type_name -> polyester.type.v1.U128
-	51,  // 95: lending.v1.LiquidationPenalty.fund_part_e18:type_name -> polyester.type.v1.U128
-	2,   // 96: lending.v1.BadDebtShare.bearer:type_name -> lending.v1.LossBearer
-	51,  // 97: lending.v1.BadDebtShare.amount_e18:type_name -> polyester.type.v1.U128
-	51,  // 98: lending.v1.BadDebt.amount_e18:type_name -> polyester.type.v1.U128
-	43,  // 99: lending.v1.BadDebt.absorbed:type_name -> lending.v1.BadDebtShare
-	53,  // 100: lending.v1.LiquidationReceipt.started_at:type_name -> google.protobuf.Timestamp
-	53,  // 101: lending.v1.LiquidationReceipt.ended_at:type_name -> google.protobuf.Timestamp
-	6,   // 102: lending.v1.LiquidationReceipt.end_reason:type_name -> lending.v1.LiquidationEndReason
-	31,  // 103: lending.v1.LiquidationReceipt.trigger:type_name -> lending.v1.LiquidationTrigger
-	41,  // 104: lending.v1.LiquidationReceipt.steps:type_name -> lending.v1.LiquidationStep
-	42,  // 105: lending.v1.LiquidationReceipt.penalty:type_name -> lending.v1.LiquidationPenalty
-	51,  // 106: lending.v1.LiquidationReceipt.remaining_equity_usd_e18:type_name -> polyester.type.v1.U128
-	44,  // 107: lending.v1.LiquidationReceipt.bad_debt:type_name -> lending.v1.BadDebt
-	53,  // 108: lending.v1.ListLiquidationReceiptsRequest.start_time:type_name -> google.protobuf.Timestamp
-	53,  // 109: lending.v1.ListLiquidationReceiptsRequest.end_time:type_name -> google.protobuf.Timestamp
-	45,  // 110: lending.v1.ListLiquidationReceiptsResponse.receipts:type_name -> lending.v1.LiquidationReceipt
-	45,  // 111: lending.v1.GetLiquidationReceiptResponse.receipt:type_name -> lending.v1.LiquidationReceipt
-	11,  // 112: lending.v1.LendingExplorerService.GetEmergencyFund:input_type -> lending.v1.GetEmergencyFundRequest
-	14,  // 113: lending.v1.LendingExplorerService.ListEmergencyFundEntries:input_type -> lending.v1.ListEmergencyFundEntriesRequest
-	20,  // 114: lending.v1.LendingExplorerService.ListPoolLosses:input_type -> lending.v1.ListPoolLossesRequest
-	22,  // 115: lending.v1.LendingExplorerService.GetPoolLoss:input_type -> lending.v1.GetPoolLossRequest
-	26,  // 116: lending.v1.LendingExplorerService.ListFundHoldings:input_type -> lending.v1.ListFundHoldingsRequest
-	28,  // 117: lending.v1.LendingExplorerService.GetFundLot:input_type -> lending.v1.GetFundLotRequest
-	46,  // 118: lending.v1.LendingExplorerService.ListLiquidationReceipts:input_type -> lending.v1.ListLiquidationReceiptsRequest
-	48,  // 119: lending.v1.LendingExplorerService.GetLiquidationReceipt:input_type -> lending.v1.GetLiquidationReceiptRequest
-	12,  // 120: lending.v1.LendingExplorerService.GetEmergencyFund:output_type -> lending.v1.GetEmergencyFundResponse
-	15,  // 121: lending.v1.LendingExplorerService.ListEmergencyFundEntries:output_type -> lending.v1.ListEmergencyFundEntriesResponse
-	21,  // 122: lending.v1.LendingExplorerService.ListPoolLosses:output_type -> lending.v1.ListPoolLossesResponse
-	23,  // 123: lending.v1.LendingExplorerService.GetPoolLoss:output_type -> lending.v1.GetPoolLossResponse
-	27,  // 124: lending.v1.LendingExplorerService.ListFundHoldings:output_type -> lending.v1.ListFundHoldingsResponse
-	29,  // 125: lending.v1.LendingExplorerService.GetFundLot:output_type -> lending.v1.GetFundLotResponse
-	47,  // 126: lending.v1.LendingExplorerService.ListLiquidationReceipts:output_type -> lending.v1.ListLiquidationReceiptsResponse
-	49,  // 127: lending.v1.LendingExplorerService.GetLiquidationReceipt:output_type -> lending.v1.GetLiquidationReceiptResponse
-	120, // [120:128] is the sub-list for method output_type
-	112, // [112:120] is the sub-list for method input_type
-	112, // [112:112] is the sub-list for extension type_name
-	112, // [112:112] is the sub-list for extension extendee
-	0,   // [0:112] is the sub-list for field type_name
+	10,  // 6: lending.v1.GetEmergencyFundResponse.funds:type_name -> lending.v1.EmergencyFund
+	51,  // 7: lending.v1.GetEmergencyFundResponse.total_value_usd_e18:type_name -> polyester.type.v1.U128
+	52,  // 8: lending.v1.GetEmergencyFundResponse.valued_at:type_name -> google.protobuf.Timestamp
+	50,  // 9: lending.v1.FundEntry.pool_kind:type_name -> lending.v1.PoolKind
+	1,   // 10: lending.v1.FundEntry.kind:type_name -> lending.v1.FundEntryKind
+	0,   // 11: lending.v1.FundEntry.owner:type_name -> lending.v1.FundOwner
+	51,  // 12: lending.v1.FundEntry.amount_e18:type_name -> polyester.type.v1.U128
+	51,  // 13: lending.v1.FundEntry.balance_after_e18:type_name -> polyester.type.v1.U128
+	52,  // 14: lending.v1.FundEntry.committed_at:type_name -> google.protobuf.Timestamp
+	50,  // 15: lending.v1.ListEmergencyFundEntriesRequest.pool_kind:type_name -> lending.v1.PoolKind
+	1,   // 16: lending.v1.ListEmergencyFundEntriesRequest.kind:type_name -> lending.v1.FundEntryKind
+	0,   // 17: lending.v1.ListEmergencyFundEntriesRequest.owner:type_name -> lending.v1.FundOwner
+	52,  // 18: lending.v1.ListEmergencyFundEntriesRequest.start_time:type_name -> google.protobuf.Timestamp
+	52,  // 19: lending.v1.ListEmergencyFundEntriesRequest.end_time:type_name -> google.protobuf.Timestamp
+	13,  // 20: lending.v1.ListEmergencyFundEntriesResponse.entries:type_name -> lending.v1.FundEntry
+	51,  // 21: lending.v1.LossDeclaration.amount_e18:type_name -> polyester.type.v1.U128
+	52,  // 22: lending.v1.LossDeclaration.declared_at:type_name -> google.protobuf.Timestamp
+	2,   // 23: lending.v1.LossPayment.bearer:type_name -> lending.v1.LossBearer
+	51,  // 24: lending.v1.LossPayment.amount_e18:type_name -> polyester.type.v1.U128
+	52,  // 25: lending.v1.LossPayment.paid_at:type_name -> google.protobuf.Timestamp
+	4,   // 26: lending.v1.LossCut.kind:type_name -> lending.v1.CutKind
+	51,  // 27: lending.v1.LossCut.amount_e18:type_name -> polyester.type.v1.U128
+	52,  // 28: lending.v1.LossCut.cut_at:type_name -> google.protobuf.Timestamp
+	50,  // 29: lending.v1.PoolLoss.pool_kind:type_name -> lending.v1.PoolKind
+	3,   // 30: lending.v1.PoolLoss.status:type_name -> lending.v1.LossStatus
+	52,  // 31: lending.v1.PoolLoss.started_at:type_name -> google.protobuf.Timestamp
+	52,  // 32: lending.v1.PoolLoss.ended_at:type_name -> google.protobuf.Timestamp
+	51,  // 33: lending.v1.PoolLoss.pending_e18:type_name -> polyester.type.v1.U128
+	52,  // 34: lending.v1.PoolLoss.next_cut_decision_time:type_name -> google.protobuf.Timestamp
+	16,  // 35: lending.v1.PoolLoss.declarations:type_name -> lending.v1.LossDeclaration
+	17,  // 36: lending.v1.PoolLoss.payments:type_name -> lending.v1.LossPayment
+	18,  // 37: lending.v1.PoolLoss.cut:type_name -> lending.v1.LossCut
+	50,  // 38: lending.v1.ListPoolLossesRequest.pool_kind:type_name -> lending.v1.PoolKind
+	19,  // 39: lending.v1.ListPoolLossesResponse.losses:type_name -> lending.v1.PoolLoss
+	19,  // 40: lending.v1.GetPoolLossResponse.loss:type_name -> lending.v1.PoolLoss
+	50,  // 41: lending.v1.LotContent.claim_pool_kind:type_name -> lending.v1.PoolKind
+	51,  // 42: lending.v1.LotContent.amount_e18:type_name -> polyester.type.v1.U128
+	0,   // 43: lending.v1.FundLot.owner:type_name -> lending.v1.FundOwner
+	52,  // 44: lending.v1.FundLot.opened_at:type_name -> google.protobuf.Timestamp
+	24,  // 45: lending.v1.FundLot.content:type_name -> lending.v1.LotContent
+	51,  // 46: lending.v1.FundLot.consideration_e18:type_name -> polyester.type.v1.U128
+	51,  // 47: lending.v1.FundLot.recovered_e18:type_name -> polyester.type.v1.U128
+	5,   // 48: lending.v1.FundLot.state:type_name -> lending.v1.LotState
+	0,   // 49: lending.v1.ListFundHoldingsRequest.owner:type_name -> lending.v1.FundOwner
+	5,   // 50: lending.v1.ListFundHoldingsRequest.state:type_name -> lending.v1.LotState
+	25,  // 51: lending.v1.ListFundHoldingsResponse.lots:type_name -> lending.v1.FundLot
+	25,  // 52: lending.v1.GetFundLotResponse.lot:type_name -> lending.v1.FundLot
+	51,  // 53: lending.v1.TriggerPrice.index_price_usd_e18:type_name -> polyester.type.v1.U128
+	52,  // 54: lending.v1.TriggerPrice.price_time:type_name -> google.protobuf.Timestamp
+	51,  // 55: lending.v1.LiquidationTrigger.collateral_value_usd_e18:type_name -> polyester.type.v1.U128
+	51,  // 56: lending.v1.LiquidationTrigger.debt_value_usd_e18:type_name -> polyester.type.v1.U128
+	30,  // 57: lending.v1.LiquidationTrigger.prices:type_name -> lending.v1.TriggerPrice
+	51,  // 58: lending.v1.LiquidationFill.quantity_e18:type_name -> polyester.type.v1.U128
+	52,  // 59: lending.v1.LiquidationFill.filled_at:type_name -> google.protobuf.Timestamp
+	9,   // 60: lending.v1.SaleLeg.side:type_name -> lending.v1.FillSide
+	8,   // 61: lending.v1.SaleLeg.outcome:type_name -> lending.v1.LiquidationStepOutcome
+	32,  // 62: lending.v1.SaleLeg.fills:type_name -> lending.v1.LiquidationFill
+	51,  // 63: lending.v1.LiquidationSale.quantity_e18:type_name -> polyester.type.v1.U128
+	51,  // 64: lending.v1.LiquidationSale.sold_e18:type_name -> polyester.type.v1.U128
+	51,  // 65: lending.v1.LiquidationSale.proceeds_floor_e18:type_name -> polyester.type.v1.U128
+	51,  // 66: lending.v1.LiquidationSale.proceeds_e18:type_name -> polyester.type.v1.U128
+	51,  // 67: lending.v1.LiquidationSale.retained_e18:type_name -> polyester.type.v1.U128
+	33,  // 68: lending.v1.LiquidationSale.legs:type_name -> lending.v1.SaleLeg
+	50,  // 69: lending.v1.CollateralPull.pool_kind:type_name -> lending.v1.PoolKind
+	51,  // 70: lending.v1.CollateralPull.requested_e18:type_name -> polyester.type.v1.U128
+	51,  // 71: lending.v1.CollateralPull.received_e18:type_name -> polyester.type.v1.U128
+	50,  // 72: lending.v1.WithdrawalCancel.pool_kind:type_name -> lending.v1.PoolKind
+	50,  // 73: lending.v1.ClaimSale.claim_pool_kind:type_name -> lending.v1.PoolKind
+	51,  // 74: lending.v1.ClaimSale.claim_amount_e18:type_name -> polyester.type.v1.U128
+	51,  // 75: lending.v1.ClaimSale.price_e18:type_name -> polyester.type.v1.U128
+	0,   // 76: lending.v1.ClaimSale.buyer:type_name -> lending.v1.FundOwner
+	24,  // 77: lending.v1.TakeoverItem.content:type_name -> lending.v1.LotContent
+	0,   // 78: lending.v1.Takeover.buyer:type_name -> lending.v1.FundOwner
+	51,  // 79: lending.v1.Takeover.paid_e18:type_name -> polyester.type.v1.U128
+	38,  // 80: lending.v1.Takeover.items:type_name -> lending.v1.TakeoverItem
+	50,  // 81: lending.v1.Repay.pool_kind:type_name -> lending.v1.PoolKind
+	51,  // 82: lending.v1.Repay.amount_e18:type_name -> polyester.type.v1.U128
+	7,   // 83: lending.v1.LiquidationStep.kind:type_name -> lending.v1.LiquidationStepKind
+	8,   // 84: lending.v1.LiquidationStep.outcome:type_name -> lending.v1.LiquidationStepOutcome
+	52,  // 85: lending.v1.LiquidationStep.ended_at:type_name -> google.protobuf.Timestamp
+	34,  // 86: lending.v1.LiquidationStep.sale:type_name -> lending.v1.LiquidationSale
+	35,  // 87: lending.v1.LiquidationStep.pull:type_name -> lending.v1.CollateralPull
+	36,  // 88: lending.v1.LiquidationStep.withdrawal_cancel:type_name -> lending.v1.WithdrawalCancel
+	37,  // 89: lending.v1.LiquidationStep.claim_sale:type_name -> lending.v1.ClaimSale
+	39,  // 90: lending.v1.LiquidationStep.takeover:type_name -> lending.v1.Takeover
+	40,  // 91: lending.v1.LiquidationStep.repay:type_name -> lending.v1.Repay
+	51,  // 92: lending.v1.LiquidationPenalty.total_e18:type_name -> polyester.type.v1.U128
+	51,  // 93: lending.v1.LiquidationPenalty.liquidator_part_e18:type_name -> polyester.type.v1.U128
+	51,  // 94: lending.v1.LiquidationPenalty.fund_part_e18:type_name -> polyester.type.v1.U128
+	2,   // 95: lending.v1.BadDebtShare.bearer:type_name -> lending.v1.LossBearer
+	51,  // 96: lending.v1.BadDebtShare.amount_e18:type_name -> polyester.type.v1.U128
+	51,  // 97: lending.v1.BadDebt.amount_e18:type_name -> polyester.type.v1.U128
+	43,  // 98: lending.v1.BadDebt.absorbed:type_name -> lending.v1.BadDebtShare
+	52,  // 99: lending.v1.LiquidationReceipt.started_at:type_name -> google.protobuf.Timestamp
+	52,  // 100: lending.v1.LiquidationReceipt.ended_at:type_name -> google.protobuf.Timestamp
+	6,   // 101: lending.v1.LiquidationReceipt.end_reason:type_name -> lending.v1.LiquidationEndReason
+	31,  // 102: lending.v1.LiquidationReceipt.trigger:type_name -> lending.v1.LiquidationTrigger
+	41,  // 103: lending.v1.LiquidationReceipt.steps:type_name -> lending.v1.LiquidationStep
+	42,  // 104: lending.v1.LiquidationReceipt.penalty:type_name -> lending.v1.LiquidationPenalty
+	51,  // 105: lending.v1.LiquidationReceipt.remaining_equity_usd_e18:type_name -> polyester.type.v1.U128
+	44,  // 106: lending.v1.LiquidationReceipt.bad_debt:type_name -> lending.v1.BadDebt
+	52,  // 107: lending.v1.ListLiquidationReceiptsRequest.start_time:type_name -> google.protobuf.Timestamp
+	52,  // 108: lending.v1.ListLiquidationReceiptsRequest.end_time:type_name -> google.protobuf.Timestamp
+	45,  // 109: lending.v1.ListLiquidationReceiptsResponse.receipts:type_name -> lending.v1.LiquidationReceipt
+	45,  // 110: lending.v1.GetLiquidationReceiptResponse.receipt:type_name -> lending.v1.LiquidationReceipt
+	11,  // 111: lending.v1.LendingExplorerService.GetEmergencyFund:input_type -> lending.v1.GetEmergencyFundRequest
+	14,  // 112: lending.v1.LendingExplorerService.ListEmergencyFundEntries:input_type -> lending.v1.ListEmergencyFundEntriesRequest
+	20,  // 113: lending.v1.LendingExplorerService.ListPoolLosses:input_type -> lending.v1.ListPoolLossesRequest
+	22,  // 114: lending.v1.LendingExplorerService.GetPoolLoss:input_type -> lending.v1.GetPoolLossRequest
+	26,  // 115: lending.v1.LendingExplorerService.ListFundHoldings:input_type -> lending.v1.ListFundHoldingsRequest
+	28,  // 116: lending.v1.LendingExplorerService.GetFundLot:input_type -> lending.v1.GetFundLotRequest
+	46,  // 117: lending.v1.LendingExplorerService.ListLiquidationReceipts:input_type -> lending.v1.ListLiquidationReceiptsRequest
+	48,  // 118: lending.v1.LendingExplorerService.GetLiquidationReceipt:input_type -> lending.v1.GetLiquidationReceiptRequest
+	12,  // 119: lending.v1.LendingExplorerService.GetEmergencyFund:output_type -> lending.v1.GetEmergencyFundResponse
+	15,  // 120: lending.v1.LendingExplorerService.ListEmergencyFundEntries:output_type -> lending.v1.ListEmergencyFundEntriesResponse
+	21,  // 121: lending.v1.LendingExplorerService.ListPoolLosses:output_type -> lending.v1.ListPoolLossesResponse
+	23,  // 122: lending.v1.LendingExplorerService.GetPoolLoss:output_type -> lending.v1.GetPoolLossResponse
+	27,  // 123: lending.v1.LendingExplorerService.ListFundHoldings:output_type -> lending.v1.ListFundHoldingsResponse
+	29,  // 124: lending.v1.LendingExplorerService.GetFundLot:output_type -> lending.v1.GetFundLotResponse
+	47,  // 125: lending.v1.LendingExplorerService.ListLiquidationReceipts:output_type -> lending.v1.ListLiquidationReceiptsResponse
+	49,  // 126: lending.v1.LendingExplorerService.GetLiquidationReceipt:output_type -> lending.v1.GetLiquidationReceiptResponse
+	119, // [119:127] is the sub-list for method output_type
+	111, // [111:119] is the sub-list for method input_type
+	111, // [111:111] is the sub-list for extension type_name
+	111, // [111:111] is the sub-list for extension extendee
+	0,   // [0:111] is the sub-list for field type_name
 }
 
 func init() { file_lending_v1_lending_explorer_proto_init() }
@@ -4419,7 +4418,6 @@ func file_lending_v1_lending_explorer_proto_init() {
 		return
 	}
 	file_lending_v1_lending_proto_init()
-	file_lending_v1_lending_read_proto_init()
 	file_lending_v1_lending_explorer_proto_msgTypes[0].OneofWrappers = []any{}
 	file_lending_v1_lending_explorer_proto_msgTypes[3].OneofWrappers = []any{}
 	file_lending_v1_lending_explorer_proto_msgTypes[6].OneofWrappers = []any{}

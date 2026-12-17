@@ -48,15 +48,15 @@ const (
 	// LendingReadServiceListLendingRequestsProcedure is the fully-qualified name of the
 	// LendingReadService's ListLendingRequests RPC.
 	LendingReadServiceListLendingRequestsProcedure = "/lending.v1.LendingReadService/ListLendingRequests"
-	// LendingReadServiceListLendingPositionsProcedure is the fully-qualified name of the
-	// LendingReadService's ListLendingPositions RPC.
-	LendingReadServiceListLendingPositionsProcedure = "/lending.v1.LendingReadService/ListLendingPositions"
+	// LendingReadServiceGetLendingAccountProcedure is the fully-qualified name of the
+	// LendingReadService's GetLendingAccount RPC.
+	LendingReadServiceGetLendingAccountProcedure = "/lending.v1.LendingReadService/GetLendingAccount"
 )
 
 // LendingReadServiceClient is a client for the lending.v1.LendingReadService service.
 type LendingReadServiceClient interface {
 	// List the lending pools with their supply, borrowing, rates, caps and
-	// state, each read at one position of its own record.
+	// state, each read at its own version.
 	//
 	// Errors: INVALID_ARGUMENT for an unknown pool kind.
 	ListPools(context.Context, *connect.Request[v1.ListPoolsRequest]) (*connect.Response[v1.ListPoolsResponse], error)
@@ -88,8 +88,8 @@ type LendingReadServiceClient interface {
 	// UNRESOLVED, do not replace the request with a new request_id. NO_EFFECT,
 	// and ADMITTED with POOL_REFUSED, allow the replacement. A public ID that
 	// names no request of the account read yet answers UNRESOLVED with
-	// EVIDENCE_PENDING: a request appears once its admission has reached the
-	// read side, usually within seconds of its answer.
+	// CONFIRMATION_PENDING: a request appears once its admission has reached
+	// the read side, usually within seconds of its answer.
 	//
 	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
 	// included.
@@ -105,16 +105,18 @@ type LendingReadServiceClient interface {
 	// token of this request; PERMISSION_DENIED when the caller may not read
 	// the account; INVALID_ARGUMENT for a malformed field.
 	ListLendingRequests(context.Context, *connect.Request[v1.ListLendingRequestsRequest]) (*connect.Response[v1.ListLendingRequestsResponse], error)
-	// List what the account has supplied to each pool: its shares, their
-	// value, the principal and the interest, as of each pool's last
-	// checkpoint. A request in progress is not netted out: see
-	// ListLendingRequests.
+	// Get the account's lending side at one point in time: what it has
+	// supplied to and borrowed from each pool. A request in progress is not
+	// netted out: see ListLendingRequests. Just after a supply or a withdrawal
+	// the answer can take up to a second, while the new figures settle.
 	//
 	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
 	// included.
-	// Errors: PERMISSION_DENIED when the caller may not read the account;
+	// Errors: ACCOUNT_STATE_UNAVAILABLE when the account's figures cannot be
+	// read at one point in time right now: ask again shortly;
+	// PERMISSION_DENIED when the caller may not read the account;
 	// INVALID_ARGUMENT for a malformed field.
-	ListLendingPositions(context.Context, *connect.Request[v1.ListLendingPositionsRequest]) (*connect.Response[v1.ListLendingPositionsResponse], error)
+	GetLendingAccount(context.Context, *connect.Request[v1.GetLendingAccountRequest]) (*connect.Response[v1.GetLendingAccountResponse], error)
 }
 
 // NewLendingReadServiceClient constructs a client for the lending.v1.LendingReadService service. By
@@ -158,10 +160,10 @@ func NewLendingReadServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(lendingReadServiceMethods.ByName("ListLendingRequests")),
 			connect.WithClientOptions(opts...),
 		),
-		listLendingPositions: connect.NewClient[v1.ListLendingPositionsRequest, v1.ListLendingPositionsResponse](
+		getLendingAccount: connect.NewClient[v1.GetLendingAccountRequest, v1.GetLendingAccountResponse](
 			httpClient,
-			baseURL+LendingReadServiceListLendingPositionsProcedure,
-			connect.WithSchema(lendingReadServiceMethods.ByName("ListLendingPositions")),
+			baseURL+LendingReadServiceGetLendingAccountProcedure,
+			connect.WithSchema(lendingReadServiceMethods.ByName("GetLendingAccount")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -169,12 +171,12 @@ func NewLendingReadServiceClient(httpClient connect.HTTPClient, baseURL string, 
 
 // lendingReadServiceClient implements LendingReadServiceClient.
 type lendingReadServiceClient struct {
-	listPools            *connect.Client[v1.ListPoolsRequest, v1.ListPoolsResponse]
-	getPool              *connect.Client[v1.GetPoolRequest, v1.GetPoolResponse]
-	getPoolRateHistory   *connect.Client[v1.GetPoolRateHistoryRequest, v1.GetPoolRateHistoryResponse]
-	getLendingRequest    *connect.Client[v1.GetLendingRequestRequest, v1.GetLendingRequestResponse]
-	listLendingRequests  *connect.Client[v1.ListLendingRequestsRequest, v1.ListLendingRequestsResponse]
-	listLendingPositions *connect.Client[v1.ListLendingPositionsRequest, v1.ListLendingPositionsResponse]
+	listPools           *connect.Client[v1.ListPoolsRequest, v1.ListPoolsResponse]
+	getPool             *connect.Client[v1.GetPoolRequest, v1.GetPoolResponse]
+	getPoolRateHistory  *connect.Client[v1.GetPoolRateHistoryRequest, v1.GetPoolRateHistoryResponse]
+	getLendingRequest   *connect.Client[v1.GetLendingRequestRequest, v1.GetLendingRequestResponse]
+	listLendingRequests *connect.Client[v1.ListLendingRequestsRequest, v1.ListLendingRequestsResponse]
+	getLendingAccount   *connect.Client[v1.GetLendingAccountRequest, v1.GetLendingAccountResponse]
 }
 
 // ListPools calls lending.v1.LendingReadService.ListPools.
@@ -202,15 +204,15 @@ func (c *lendingReadServiceClient) ListLendingRequests(ctx context.Context, req 
 	return c.listLendingRequests.CallUnary(ctx, req)
 }
 
-// ListLendingPositions calls lending.v1.LendingReadService.ListLendingPositions.
-func (c *lendingReadServiceClient) ListLendingPositions(ctx context.Context, req *connect.Request[v1.ListLendingPositionsRequest]) (*connect.Response[v1.ListLendingPositionsResponse], error) {
-	return c.listLendingPositions.CallUnary(ctx, req)
+// GetLendingAccount calls lending.v1.LendingReadService.GetLendingAccount.
+func (c *lendingReadServiceClient) GetLendingAccount(ctx context.Context, req *connect.Request[v1.GetLendingAccountRequest]) (*connect.Response[v1.GetLendingAccountResponse], error) {
+	return c.getLendingAccount.CallUnary(ctx, req)
 }
 
 // LendingReadServiceHandler is an implementation of the lending.v1.LendingReadService service.
 type LendingReadServiceHandler interface {
 	// List the lending pools with their supply, borrowing, rates, caps and
-	// state, each read at one position of its own record.
+	// state, each read at its own version.
 	//
 	// Errors: INVALID_ARGUMENT for an unknown pool kind.
 	ListPools(context.Context, *connect.Request[v1.ListPoolsRequest]) (*connect.Response[v1.ListPoolsResponse], error)
@@ -242,8 +244,8 @@ type LendingReadServiceHandler interface {
 	// UNRESOLVED, do not replace the request with a new request_id. NO_EFFECT,
 	// and ADMITTED with POOL_REFUSED, allow the replacement. A public ID that
 	// names no request of the account read yet answers UNRESOLVED with
-	// EVIDENCE_PENDING: a request appears once its admission has reached the
-	// read side, usually within seconds of its answer.
+	// CONFIRMATION_PENDING: a request appears once its admission has reached
+	// the read side, usually within seconds of its answer.
 	//
 	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
 	// included.
@@ -259,16 +261,18 @@ type LendingReadServiceHandler interface {
 	// token of this request; PERMISSION_DENIED when the caller may not read
 	// the account; INVALID_ARGUMENT for a malformed field.
 	ListLendingRequests(context.Context, *connect.Request[v1.ListLendingRequestsRequest]) (*connect.Response[v1.ListLendingRequestsResponse], error)
-	// List what the account has supplied to each pool: its shares, their
-	// value, the principal and the interest, as of each pool's last
-	// checkpoint. A request in progress is not netted out: see
-	// ListLendingRequests.
+	// Get the account's lending side at one point in time: what it has
+	// supplied to and borrowed from each pool. A request in progress is not
+	// netted out: see ListLendingRequests. Just after a supply or a withdrawal
+	// the answer can take up to a second, while the new figures settle.
 	//
 	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
 	// included.
-	// Errors: PERMISSION_DENIED when the caller may not read the account;
+	// Errors: ACCOUNT_STATE_UNAVAILABLE when the account's figures cannot be
+	// read at one point in time right now: ask again shortly;
+	// PERMISSION_DENIED when the caller may not read the account;
 	// INVALID_ARGUMENT for a malformed field.
-	ListLendingPositions(context.Context, *connect.Request[v1.ListLendingPositionsRequest]) (*connect.Response[v1.ListLendingPositionsResponse], error)
+	GetLendingAccount(context.Context, *connect.Request[v1.GetLendingAccountRequest]) (*connect.Response[v1.GetLendingAccountResponse], error)
 }
 
 // NewLendingReadServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -308,10 +312,10 @@ func NewLendingReadServiceHandler(svc LendingReadServiceHandler, opts ...connect
 		connect.WithSchema(lendingReadServiceMethods.ByName("ListLendingRequests")),
 		connect.WithHandlerOptions(opts...),
 	)
-	lendingReadServiceListLendingPositionsHandler := connect.NewUnaryHandler(
-		LendingReadServiceListLendingPositionsProcedure,
-		svc.ListLendingPositions,
-		connect.WithSchema(lendingReadServiceMethods.ByName("ListLendingPositions")),
+	lendingReadServiceGetLendingAccountHandler := connect.NewUnaryHandler(
+		LendingReadServiceGetLendingAccountProcedure,
+		svc.GetLendingAccount,
+		connect.WithSchema(lendingReadServiceMethods.ByName("GetLendingAccount")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/lending.v1.LendingReadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -326,8 +330,8 @@ func NewLendingReadServiceHandler(svc LendingReadServiceHandler, opts ...connect
 			lendingReadServiceGetLendingRequestHandler.ServeHTTP(w, r)
 		case LendingReadServiceListLendingRequestsProcedure:
 			lendingReadServiceListLendingRequestsHandler.ServeHTTP(w, r)
-		case LendingReadServiceListLendingPositionsProcedure:
-			lendingReadServiceListLendingPositionsHandler.ServeHTTP(w, r)
+		case LendingReadServiceGetLendingAccountProcedure:
+			lendingReadServiceGetLendingAccountHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -357,6 +361,6 @@ func (UnimplementedLendingReadServiceHandler) ListLendingRequests(context.Contex
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lending.v1.LendingReadService.ListLendingRequests is not implemented"))
 }
 
-func (UnimplementedLendingReadServiceHandler) ListLendingPositions(context.Context, *connect.Request[v1.ListLendingPositionsRequest]) (*connect.Response[v1.ListLendingPositionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lending.v1.LendingReadService.ListLendingPositions is not implemented"))
+func (UnimplementedLendingReadServiceHandler) GetLendingAccount(context.Context, *connect.Request[v1.GetLendingAccountRequest]) (*connect.Response[v1.GetLendingAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lending.v1.LendingReadService.GetLendingAccount is not implemented"))
 }

@@ -260,15 +260,13 @@ const (
 	// under it: send the terms to tell this request from another one sent
 	// under the same request_id. NO_EFFECT is answered only with the terms.
 	UnresolvedReason_TERMS_REQUIRED UnresolvedReason = 2
-	// The records that settle the request are not all in yet. Ask again: once
-	// not_after has passed they are usually in within a minute.
-	UnresolvedReason_EVIDENCE_PENDING UnresolvedReason = 3
-	// The records needed to settle the request have a gap. The answer cannot
-	// be NO_EFFECT while the gap remains.
-	UnresolvedReason_HISTORY_GAP UnresolvedReason = 4
-	// The records cannot verify that the 15-minute limit on request deadlines
-	// was in effect from 15 minutes before not_after.
-	UnresolvedReason_WINDOW_NOT_PROVED UnresolvedReason = 5
+	// We are still confirming whether the request was taken. Ask again: once
+	// not_after has passed, the answer usually comes within a minute.
+	UnresolvedReason_CONFIRMATION_PENDING UnresolvedReason = 3
+	// The request cannot be confirmed automatically and stays unresolved until
+	// the venue resolves it. Do not send the intent under a new request_id.
+	// Contact support if it lasts.
+	UnresolvedReason_CONFIRMATION_BLOCKED UnresolvedReason = 4
 	// The request_id names another request than the terms sent, or more than
 	// one request: admissions lists the public ID of each, to read it
 	// exactly.
@@ -281,18 +279,16 @@ var (
 		0: "UNRESOLVED_REASON_UNSPECIFIED",
 		1: "DEADLINE_NOT_PASSED",
 		2: "TERMS_REQUIRED",
-		3: "EVIDENCE_PENDING",
-		4: "HISTORY_GAP",
-		5: "WINDOW_NOT_PROVED",
+		3: "CONFIRMATION_PENDING",
+		4: "CONFIRMATION_BLOCKED",
 		6: "REQUEST_ID_REUSED",
 	}
 	UnresolvedReason_value = map[string]int32{
 		"UNRESOLVED_REASON_UNSPECIFIED": 0,
 		"DEADLINE_NOT_PASSED":           1,
 		"TERMS_REQUIRED":                2,
-		"EVIDENCE_PENDING":              3,
-		"HISTORY_GAP":                   4,
-		"WINDOW_NOT_PROVED":             5,
+		"CONFIRMATION_PENDING":          3,
+		"CONFIRMATION_BLOCKED":          4,
 		"REQUEST_ID_REUSED":             6,
 	}
 )
@@ -426,16 +422,15 @@ const (
 	// The withdrawal would pay nothing: what its shares are worth rounds to
 	// zero, or the pool has no cash to pay with now.
 	PoolRefusal_WITHDRAWAL_PAYS_NOTHING PoolRefusal = 11
-	// The pool changed between the withdrawal being sent and the pool
-	// deciding it, so it was priced on another state of the pool: nothing was
-	// queued or paid.
+	// The pool's figures changed while the withdrawal was being decided.
+	// Nothing was queued or paid. Send it again.
 	PoolRefusal_POOL_CHANGED PoolRefusal = 12
-	// The pool's supply shares were reissued after the request was sent, so
-	// it no longer names shares the pool holds: nothing moved.
-	PoolRefusal_SHARES_REISSUED PoolRefusal = 13
-	// A restart came between the request and the pool, and the pool proved it
-	// never took the request: nothing moved.
-	PoolRefusal_NOT_TAKEN_AFTER_RESTART PoolRefusal = 14
+	// The request named a position that has since been replaced. Nothing
+	// moved. Read the account and send a new request.
+	PoolRefusal_POSITION_OUTDATED PoolRefusal = 13
+	// The pool did not process the request and never will. Nothing moved. Send
+	// the intent again as a new request.
+	PoolRefusal_NOT_PROCESSED PoolRefusal = 14
 	// The pool's queue was full: it already holds as many waiting withdrawals,
 	// or as many supplies waiting to be priced, as it takes. Nothing moved;
 	// send the intent again later, as a new request.
@@ -458,8 +453,8 @@ var (
 		10: "SUPPLY_NOT_SETTLED",
 		11: "WITHDRAWAL_PAYS_NOTHING",
 		12: "POOL_CHANGED",
-		13: "SHARES_REISSUED",
-		14: "NOT_TAKEN_AFTER_RESTART",
+		13: "POSITION_OUTDATED",
+		14: "NOT_PROCESSED",
 		15: "POOL_QUEUE_FULL",
 	}
 	PoolRefusal_value = map[string]int32{
@@ -476,8 +471,8 @@ var (
 		"SUPPLY_NOT_SETTLED":         10,
 		"WITHDRAWAL_PAYS_NOTHING":    11,
 		"POOL_CHANGED":               12,
-		"SHARES_REISSUED":            13,
-		"NOT_TAKEN_AFTER_RESTART":    14,
+		"POSITION_OUTDATED":          13,
+		"NOT_PROCESSED":              14,
 		"POOL_QUEUE_FULL":            15,
 	}
 )
@@ -509,64 +504,6 @@ func (PoolRefusal) EnumDescriptor() ([]byte, []int) {
 	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{6}
 }
 
-// PoolRecordPosition is a position in the pool's own ordered record of
-// operations: the point at which a pool's figures were read. Compare two
-// positions by epoch first, then by sequence: the larger is the later. A
-// sequence restarts when the epoch rises.
-type PoolRecordPosition struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Epoch of the pool's record.
-	Epoch uint64 `protobuf:"varint,1,opt,name=epoch,proto3" json:"epoch,omitempty"`
-	// Sequence of the record within its epoch.
-	Sequence      uint64 `protobuf:"varint,2,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PoolRecordPosition) Reset() {
-	*x = PoolRecordPosition{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PoolRecordPosition) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PoolRecordPosition) ProtoMessage() {}
-
-func (x *PoolRecordPosition) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PoolRecordPosition.ProtoReflect.Descriptor instead.
-func (*PoolRecordPosition) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *PoolRecordPosition) GetEpoch() uint64 {
-	if x != nil {
-		return x.Epoch
-	}
-	return 0
-}
-
-func (x *PoolRecordPosition) GetSequence() uint64 {
-	if x != nil {
-		return x.Sequence
-	}
-	return 0
-}
-
 // PoolCurve is the pool's borrow rate curve: the borrow APR the pool targets
 // at each utilization. It rises linearly from base_borrow_apr_percent at 0%
 // utilization to kink_borrow_apr_percent at kink_utilization_percent, then
@@ -596,7 +533,7 @@ type PoolCurve struct {
 
 func (x *PoolCurve) Reset() {
 	*x = PoolCurve{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[1]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -608,7 +545,7 @@ func (x *PoolCurve) String() string {
 func (*PoolCurve) ProtoMessage() {}
 
 func (x *PoolCurve) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[1]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -621,7 +558,7 @@ func (x *PoolCurve) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PoolCurve.ProtoReflect.Descriptor instead.
 func (*PoolCurve) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{1}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *PoolCurve) GetBaseBorrowAprPercent() string {
@@ -686,7 +623,7 @@ type PoolCovering struct {
 
 func (x *PoolCovering) Reset() {
 	*x = PoolCovering{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[2]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -698,7 +635,7 @@ func (x *PoolCovering) String() string {
 func (*PoolCovering) ProtoMessage() {}
 
 func (x *PoolCovering) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[2]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -711,7 +648,7 @@ func (x *PoolCovering) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PoolCovering.ProtoReflect.Descriptor instead.
 func (*PoolCovering) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{2}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *PoolCovering) GetPendingLossE18() *v1.U128 {
@@ -728,8 +665,8 @@ func (x *PoolCovering) GetNextCutDecisionTime() *timestamppb.Timestamp {
 	return nil
 }
 
-// Pool is one lending pool, its figures read together at one position of
-// the pool's record. Amounts are in units of the pool's asset × 10^18.
+// Pool is one lending pool, its figures read together from one state of the
+// pool, which version names. Amounts are in units of the pool's asset × 10^18.
 // Rates and ratios are decimal strings in percent, for example "4.5" for
 // 4.5%. Fields may be added; clients ignore the ones they do not know.
 type Pool struct {
@@ -758,9 +695,9 @@ type Pool struct {
 	// The borrow APR in force, in percent.
 	BorrowAprPercent string `protobuf:"bytes,9,opt,name=borrow_apr_percent,json=borrowAprPercent,proto3" json:"borrow_apr_percent,omitempty"`
 	// The APY lenders earn at the borrow APR, utilization and protocol spread
-	// in force at position, in percent, compounded at the pool's accrual
-	// interval. It is derived at that position only: a figure read at another
-	// position may differ.
+	// in force at version, in percent, compounded at the pool's accrual
+	// interval. It is derived at that version only: a figure read at another
+	// version may differ.
 	LenderApyPercent string `protobuf:"bytes,10,opt,name=lender_apy_percent,json=lenderApyPercent,proto3" json:"lender_apy_percent,omitempty"`
 	// The most the pool takes in supply.
 	SupplyCapE18 *v1.U128 `protobuf:"bytes,11,opt,name=supply_cap_e18,json=supplyCapE18,proto3" json:"supply_cap_e18,omitempty"`
@@ -789,9 +726,11 @@ type Pool struct {
 	// The loss the pool is covering. Present only while the pool covers a
 	// loss; absent otherwise.
 	Covering *PoolCovering `protobuf:"bytes,20,opt,name=covering,proto3" json:"covering,omitempty"`
-	// Position of the pool's record at which every figure of this pool was
-	// read, the caps and the curve included.
-	Position *PoolRecordPosition `protobuf:"bytes,21,opt,name=position,proto3" json:"position,omitempty"`
+	// Opaque version of the pool's figures, at most 64 characters: every
+	// figure of this pool was read at it, the caps and the curve included. Two
+	// reads of the pool with the same version carry the same figures. Compare
+	// for equality only: a version says nothing about which read is the later.
+	Version string `protobuf:"bytes,21,opt,name=version,proto3" json:"version,omitempty"`
 	// Approximate value of one supply share, in asset atoms per share. An
 	// asset atom is 10^-18 of the asset. This decimal string has up to 27
 	// fractional digits, rounded down. Use it to estimate live position
@@ -803,7 +742,7 @@ type Pool struct {
 
 func (x *Pool) Reset() {
 	*x = Pool{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[3]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -815,7 +754,7 @@ func (x *Pool) String() string {
 func (*Pool) ProtoMessage() {}
 
 func (x *Pool) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[3]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -828,7 +767,7 @@ func (x *Pool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pool.ProtoReflect.Descriptor instead.
 func (*Pool) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{3}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Pool) GetAssetId() uint32 {
@@ -971,11 +910,11 @@ func (x *Pool) GetCovering() *PoolCovering {
 	return nil
 }
 
-func (x *Pool) GetPosition() *PoolRecordPosition {
+func (x *Pool) GetVersion() string {
 	if x != nil {
-		return x.Position
+		return x.Version
 	}
-	return nil
+	return ""
 }
 
 func (x *Pool) GetLenderRatio() string {
@@ -997,7 +936,7 @@ type ListPoolsRequest struct {
 
 func (x *ListPoolsRequest) Reset() {
 	*x = ListPoolsRequest{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[4]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1009,7 +948,7 @@ func (x *ListPoolsRequest) String() string {
 func (*ListPoolsRequest) ProtoMessage() {}
 
 func (x *ListPoolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[4]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1022,7 +961,7 @@ func (x *ListPoolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPoolsRequest.ProtoReflect.Descriptor instead.
 func (*ListPoolsRequest) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{4}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListPoolsRequest) GetPoolKind() PoolKind {
@@ -1044,7 +983,7 @@ type ListPoolsResponse struct {
 
 func (x *ListPoolsResponse) Reset() {
 	*x = ListPoolsResponse{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[5]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1056,7 +995,7 @@ func (x *ListPoolsResponse) String() string {
 func (*ListPoolsResponse) ProtoMessage() {}
 
 func (x *ListPoolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[5]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1069,7 +1008,7 @@ func (x *ListPoolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPoolsResponse.ProtoReflect.Descriptor instead.
 func (*ListPoolsResponse) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{5}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListPoolsResponse) GetPools() []*Pool {
@@ -1092,7 +1031,7 @@ type GetPoolRequest struct {
 
 func (x *GetPoolRequest) Reset() {
 	*x = GetPoolRequest{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[6]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1104,7 +1043,7 @@ func (x *GetPoolRequest) String() string {
 func (*GetPoolRequest) ProtoMessage() {}
 
 func (x *GetPoolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[6]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1117,7 +1056,7 @@ func (x *GetPoolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPoolRequest.ProtoReflect.Descriptor instead.
 func (*GetPoolRequest) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{6}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetPoolRequest) GetAssetId() uint32 {
@@ -1145,7 +1084,7 @@ type GetPoolResponse struct {
 
 func (x *GetPoolResponse) Reset() {
 	*x = GetPoolResponse{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[7]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1157,7 +1096,7 @@ func (x *GetPoolResponse) String() string {
 func (*GetPoolResponse) ProtoMessage() {}
 
 func (x *GetPoolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[7]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1170,7 +1109,7 @@ func (x *GetPoolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPoolResponse.ProtoReflect.Descriptor instead.
 func (*GetPoolResponse) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{7}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetPoolResponse) GetPool() *Pool {
@@ -1209,7 +1148,7 @@ type RatePoint struct {
 
 func (x *RatePoint) Reset() {
 	*x = RatePoint{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[8]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1221,7 +1160,7 @@ func (x *RatePoint) String() string {
 func (*RatePoint) ProtoMessage() {}
 
 func (x *RatePoint) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[8]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1234,7 +1173,7 @@ func (x *RatePoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RatePoint.ProtoReflect.Descriptor instead.
 func (*RatePoint) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{8}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RatePoint) GetStartTime() *timestamppb.Timestamp {
@@ -1293,7 +1232,7 @@ type RateGap struct {
 
 func (x *RateGap) Reset() {
 	*x = RateGap{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[9]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1305,7 +1244,7 @@ func (x *RateGap) String() string {
 func (*RateGap) ProtoMessage() {}
 
 func (x *RateGap) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[9]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1318,7 +1257,7 @@ func (x *RateGap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RateGap.ProtoReflect.Descriptor instead.
 func (*RateGap) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{9}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RateGap) GetStartTime() *timestamppb.Timestamp {
@@ -1371,7 +1310,7 @@ type GetPoolRateHistoryRequest struct {
 
 func (x *GetPoolRateHistoryRequest) Reset() {
 	*x = GetPoolRateHistoryRequest{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[10]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1383,7 +1322,7 @@ func (x *GetPoolRateHistoryRequest) String() string {
 func (*GetPoolRateHistoryRequest) ProtoMessage() {}
 
 func (x *GetPoolRateHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[10]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1396,7 +1335,7 @@ func (x *GetPoolRateHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPoolRateHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetPoolRateHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{10}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetPoolRateHistoryRequest) GetAssetId() uint32 {
@@ -1465,7 +1404,7 @@ type GetPoolRateHistoryResponse struct {
 
 func (x *GetPoolRateHistoryResponse) Reset() {
 	*x = GetPoolRateHistoryResponse{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[11]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1477,7 +1416,7 @@ func (x *GetPoolRateHistoryResponse) String() string {
 func (*GetPoolRateHistoryResponse) ProtoMessage() {}
 
 func (x *GetPoolRateHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[11]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1490,7 +1429,7 @@ func (x *GetPoolRateHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPoolRateHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetPoolRateHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{11}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetPoolRateHistoryResponse) GetPoints() []*RatePoint {
@@ -1538,7 +1477,7 @@ type LendingRequestTerms struct {
 
 func (x *LendingRequestTerms) Reset() {
 	*x = LendingRequestTerms{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[12]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1550,7 +1489,7 @@ func (x *LendingRequestTerms) String() string {
 func (*LendingRequestTerms) ProtoMessage() {}
 
 func (x *LendingRequestTerms) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[12]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1563,7 +1502,7 @@ func (x *LendingRequestTerms) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LendingRequestTerms.ProtoReflect.Descriptor instead.
 func (*LendingRequestTerms) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{12}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *LendingRequestTerms) GetAssetId() uint32 {
@@ -1618,7 +1557,8 @@ func (x *LendingRequestTerms) GetExpectedPositionRevision() uint64 {
 // LendingRequest is one request that was taken, and where it stands.
 type LendingRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Public ID of the request, unique within its account.
+	// Public ID of the request, unique within its account only: read the
+	// request with it, naming the same account.
 	LendingRequestId uint64 `protobuf:"fixed64,1,opt,name=lending_request_id,json=lendingRequestId,proto3" json:"lending_request_id,omitempty"`
 	// The terms as taken.
 	Terms *LendingRequestTerms `protobuf:"bytes,2,opt,name=terms,proto3" json:"terms,omitempty"`
@@ -1645,7 +1585,7 @@ type LendingRequest struct {
 
 func (x *LendingRequest) Reset() {
 	*x = LendingRequest{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[13]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +1597,7 @@ func (x *LendingRequest) String() string {
 func (*LendingRequest) ProtoMessage() {}
 
 func (x *LendingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[13]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +1610,7 @@ func (x *LendingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LendingRequest.ProtoReflect.Descriptor instead.
 func (*LendingRequest) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{13}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LendingRequest) GetLendingRequestId() uint64 {
@@ -1741,7 +1681,7 @@ type WithdrawalQueue struct {
 
 func (x *WithdrawalQueue) Reset() {
 	*x = WithdrawalQueue{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[14]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1753,7 +1693,7 @@ func (x *WithdrawalQueue) String() string {
 func (*WithdrawalQueue) ProtoMessage() {}
 
 func (x *WithdrawalQueue) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[14]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1766,7 +1706,7 @@ func (x *WithdrawalQueue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawalQueue.ProtoReflect.Descriptor instead.
 func (*WithdrawalQueue) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{14}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *WithdrawalQueue) GetWithdrawalsAhead() uint64 {
@@ -1800,7 +1740,7 @@ type GetLendingRequestRequest struct {
 
 func (x *GetLendingRequestRequest) Reset() {
 	*x = GetLendingRequestRequest{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[15]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1812,7 +1752,7 @@ func (x *GetLendingRequestRequest) String() string {
 func (*GetLendingRequestRequest) ProtoMessage() {}
 
 func (x *GetLendingRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[15]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1825,7 +1765,7 @@ func (x *GetLendingRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLendingRequestRequest.ProtoReflect.Descriptor instead.
 func (*GetLendingRequestRequest) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{15}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetLendingRequestRequest) GetSubaccountId() uint64 {
@@ -1873,7 +1813,9 @@ type isGetLendingRequestRequest_Target interface {
 
 type GetLendingRequestRequest_LendingRequestId struct {
 	// Public ID of the request, from the command's answer: exact within the
-	// account named above, the account the request was taken for.
+	// account named above, the account the request was taken for. An ID of
+	// another account, the caller's own included, names no request here and
+	// answers UNRESOLVED.
 	LendingRequestId uint64 `protobuf:"fixed64,2,opt,name=lending_request_id,json=lendingRequestId,proto3,oneof"`
 }
 
@@ -1904,7 +1846,7 @@ type GetLendingRequestResponse struct {
 
 func (x *GetLendingRequestResponse) Reset() {
 	*x = GetLendingRequestResponse{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[16]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1916,7 +1858,7 @@ func (x *GetLendingRequestResponse) String() string {
 func (*GetLendingRequestResponse) ProtoMessage() {}
 
 func (x *GetLendingRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[16]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +1871,7 @@ func (x *GetLendingRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLendingRequestResponse.ProtoReflect.Descriptor instead.
 func (*GetLendingRequestResponse) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{16}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetLendingRequestResponse) GetAnswer() LendingRequestAnswer {
@@ -1982,7 +1924,7 @@ type ListLendingRequestsRequest struct {
 
 func (x *ListLendingRequestsRequest) Reset() {
 	*x = ListLendingRequestsRequest{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[17]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1994,7 +1936,7 @@ func (x *ListLendingRequestsRequest) String() string {
 func (*ListLendingRequestsRequest) ProtoMessage() {}
 
 func (x *ListLendingRequestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[17]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2007,7 +1949,7 @@ func (x *ListLendingRequestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLendingRequestsRequest.ProtoReflect.Descriptor instead.
 func (*ListLendingRequestsRequest) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{17}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListLendingRequestsRequest) GetSubaccountId() uint64 {
@@ -2046,7 +1988,7 @@ type ListLendingRequestsResponse struct {
 
 func (x *ListLendingRequestsResponse) Reset() {
 	*x = ListLendingRequestsResponse{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[18]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2058,7 +2000,7 @@ func (x *ListLendingRequestsResponse) String() string {
 func (*ListLendingRequestsResponse) ProtoMessage() {}
 
 func (x *ListLendingRequestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[18]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2071,7 +2013,7 @@ func (x *ListLendingRequestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLendingRequestsResponse.ProtoReflect.Descriptor instead.
 func (*ListLendingRequestsResponse) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{18}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListLendingRequestsResponse) GetRequests() []*LendingRequest {
@@ -2088,36 +2030,43 @@ func (x *ListLendingRequestsResponse) GetNextPageToken() string {
 	return ""
 }
 
-// LendingPosition is what the account has supplied to one pool, valued at
-// the pool's last checkpoint (position). Amounts are in whole units of the
-// pool's asset scaled by 10^18. A supply in progress is not in it until the
-// pool books it; a withdrawal in progress, or waiting in the pool's queue,
-// is in it until it is paid.
+// LendingPosition is what the account has supplied to and borrowed from one
+// pool, valued on the pool's figures at pool_version. Amounts are in whole
+// units of the pool's asset scaled by 10^18. A supply in progress is not in
+// it until the pool books it; a withdrawal in progress, or waiting in the
+// pool's queue, is in it until it is paid.
 type LendingPosition struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Asset of the pool.
 	AssetId uint32 `protobuf:"varint,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
 	// Kind of the pool.
 	PoolKind PoolKind `protobuf:"varint,2,opt,name=pool_kind,json=poolKind,proto3,enum=lending.v1.PoolKind" json:"pool_kind,omitempty"`
-	// The account's supply shares in the pool.
-	Shares *v1.U128 `protobuf:"bytes,3,opt,name=shares,proto3" json:"shares,omitempty"`
-	// What the shares can claim from the pool, less the account's share of
-	// any loss: principal_e18 plus interest_e18.
-	ValueE18 *v1.U128 `protobuf:"bytes,4,opt,name=value_e18,json=valueE18,proto3" json:"value_e18,omitempty"`
+	// What the account can claim from the pool now, less its share of any
+	// loss: supplied_principal_e18 plus supplied_interest_e18.
+	SuppliedE18 *v1.U128 `protobuf:"bytes,3,opt,name=supplied_e18,json=suppliedE18,proto3" json:"supplied_e18,omitempty"`
 	// What the account supplied and has not withdrawn.
-	PrincipalE18 *v1.U128 `protobuf:"bytes,5,opt,name=principal_e18,json=principalE18,proto3" json:"principal_e18,omitempty"`
-	// The interest value_e18 holds above principal_e18.
-	InterestE18 *v1.U128 `protobuf:"bytes,6,opt,name=interest_e18,json=interestE18,proto3" json:"interest_e18,omitempty"`
-	// Position of the pool's record at which every figure of this row was
-	// read.
-	Position      *PoolRecordPosition `protobuf:"bytes,7,opt,name=position,proto3" json:"position,omitempty"`
+	SuppliedPrincipalE18 *v1.U128 `protobuf:"bytes,4,opt,name=supplied_principal_e18,json=suppliedPrincipalE18,proto3" json:"supplied_principal_e18,omitempty"`
+	// The interest supplied_e18 holds above supplied_principal_e18.
+	SuppliedInterestE18 *v1.U128 `protobuf:"bytes,5,opt,name=supplied_interest_e18,json=suppliedInterestE18,proto3" json:"supplied_interest_e18,omitempty"`
+	// The account's supply shares in the pool. With Pool.lender_ratio they
+	// estimate the live value between reads.
+	SupplyShares *v1.U128 `protobuf:"bytes,6,opt,name=supply_shares,json=supplyShares,proto3" json:"supply_shares,omitempty"`
+	// What the account owes the pool now, interest charged to date included.
+	BorrowedE18 *v1.U128 `protobuf:"bytes,7,opt,name=borrowed_e18,json=borrowedE18,proto3" json:"borrowed_e18,omitempty"`
+	// The part of borrowed_e18 that fills have drawn and the pool has not
+	// booked yet.
+	BorrowedUnbookedE18 *v1.U128 `protobuf:"bytes,8,opt,name=borrowed_unbooked_e18,json=borrowedUnbookedE18,proto3" json:"borrowed_unbooked_e18,omitempty"`
+	// Version of the pool's figures this row was valued on, as Pool.version:
+	// equal to it when both were read from the same state of the pool.
+	// Compare for equality only.
+	PoolVersion   string `protobuf:"bytes,9,opt,name=pool_version,json=poolVersion,proto3" json:"pool_version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LendingPosition) Reset() {
 	*x = LendingPosition{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[19]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2129,7 +2078,7 @@ func (x *LendingPosition) String() string {
 func (*LendingPosition) ProtoMessage() {}
 
 func (x *LendingPosition) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[19]
+	mi := &file_lending_v1_lending_read_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2142,7 +2091,7 @@ func (x *LendingPosition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LendingPosition.ProtoReflect.Descriptor instead.
 func (*LendingPosition) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{19}
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *LendingPosition) GetAssetId() uint32 {
@@ -2159,66 +2108,80 @@ func (x *LendingPosition) GetPoolKind() PoolKind {
 	return PoolKind_POOL_KIND_UNSPECIFIED
 }
 
-func (x *LendingPosition) GetShares() *v1.U128 {
+func (x *LendingPosition) GetSuppliedE18() *v1.U128 {
 	if x != nil {
-		return x.Shares
+		return x.SuppliedE18
 	}
 	return nil
 }
 
-func (x *LendingPosition) GetValueE18() *v1.U128 {
+func (x *LendingPosition) GetSuppliedPrincipalE18() *v1.U128 {
 	if x != nil {
-		return x.ValueE18
+		return x.SuppliedPrincipalE18
 	}
 	return nil
 }
 
-func (x *LendingPosition) GetPrincipalE18() *v1.U128 {
+func (x *LendingPosition) GetSuppliedInterestE18() *v1.U128 {
 	if x != nil {
-		return x.PrincipalE18
+		return x.SuppliedInterestE18
 	}
 	return nil
 }
 
-func (x *LendingPosition) GetInterestE18() *v1.U128 {
+func (x *LendingPosition) GetSupplyShares() *v1.U128 {
 	if x != nil {
-		return x.InterestE18
+		return x.SupplyShares
 	}
 	return nil
 }
 
-func (x *LendingPosition) GetPosition() *PoolRecordPosition {
+func (x *LendingPosition) GetBorrowedE18() *v1.U128 {
 	if x != nil {
-		return x.Position
+		return x.BorrowedE18
 	}
 	return nil
 }
 
-// ListLendingPositionsRequest lists one account's lending positions.
-type ListLendingPositionsRequest struct {
+func (x *LendingPosition) GetBorrowedUnbookedE18() *v1.U128 {
+	if x != nil {
+		return x.BorrowedUnbookedE18
+	}
+	return nil
+}
+
+func (x *LendingPosition) GetPoolVersion() string {
+	if x != nil {
+		return x.PoolVersion
+	}
+	return ""
+}
+
+// GetLendingAccountRequest names the account whose lending side to read.
+type GetLendingAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Subaccount whose positions to list; omit for the caller's root account.
-	// Above 0 when set.
+	// Subaccount to read; omit for the caller's root account. Above 0 when
+	// set.
 	SubaccountId  *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListLendingPositionsRequest) Reset() {
-	*x = ListLendingPositionsRequest{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[20]
+func (x *GetLendingAccountRequest) Reset() {
+	*x = GetLendingAccountRequest{}
+	mi := &file_lending_v1_lending_read_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListLendingPositionsRequest) String() string {
+func (x *GetLendingAccountRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListLendingPositionsRequest) ProtoMessage() {}
+func (*GetLendingAccountRequest) ProtoMessage() {}
 
-func (x *ListLendingPositionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[20]
+func (x *GetLendingAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lending_v1_lending_read_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2229,44 +2192,51 @@ func (x *ListLendingPositionsRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListLendingPositionsRequest.ProtoReflect.Descriptor instead.
-func (*ListLendingPositionsRequest) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{20}
+// Deprecated: Use GetLendingAccountRequest.ProtoReflect.Descriptor instead.
+func (*GetLendingAccountRequest) Descriptor() ([]byte, []int) {
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{19}
 }
 
-func (x *ListLendingPositionsRequest) GetSubaccountId() uint64 {
+func (x *GetLendingAccountRequest) GetSubaccountId() uint64 {
 	if x != nil && x.SubaccountId != nil {
 		return *x.SubaccountId
 	}
 	return 0
 }
 
-// ListLendingPositionsResponse is every pool the account holds supply
-// shares of: a finite list, not paginated, ordered by asset_id ascending,
-// then by pool kind. Each row is read at its own pool's position.
-type ListLendingPositionsResponse struct {
+// GetLendingAccountResponse is the account's lending side read at one point
+// in time: no position in it comes from another moment of the account than
+// the others. It carries no balance: read balances with the balance API.
+type GetLendingAccountResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The positions.
-	Positions     []*LendingPosition `protobuf:"bytes,1,rep,name=positions,proto3" json:"positions,omitempty"`
+	// Opaque version of the figures below, at most 64 characters. Two answers
+	// for the same account with the same version carry the same figures.
+	// Compare for equality only: a version says nothing about which answer is
+	// the later.
+	Version string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	// Every pool the account has something supplied to or borrowed from: a
+	// finite list, not paginated, ordered by asset_id ascending, then by pool
+	// kind. A pool that is not listed has nothing supplied or borrowed.
+	Positions     []*LendingPosition `protobuf:"bytes,2,rep,name=positions,proto3" json:"positions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListLendingPositionsResponse) Reset() {
-	*x = ListLendingPositionsResponse{}
-	mi := &file_lending_v1_lending_read_proto_msgTypes[21]
+func (x *GetLendingAccountResponse) Reset() {
+	*x = GetLendingAccountResponse{}
+	mi := &file_lending_v1_lending_read_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListLendingPositionsResponse) String() string {
+func (x *GetLendingAccountResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListLendingPositionsResponse) ProtoMessage() {}
+func (*GetLendingAccountResponse) ProtoMessage() {}
 
-func (x *ListLendingPositionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lending_v1_lending_read_proto_msgTypes[21]
+func (x *GetLendingAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lending_v1_lending_read_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2277,12 +2247,19 @@ func (x *ListLendingPositionsResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListLendingPositionsResponse.ProtoReflect.Descriptor instead.
-func (*ListLendingPositionsResponse) Descriptor() ([]byte, []int) {
-	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{21}
+// Deprecated: Use GetLendingAccountResponse.ProtoReflect.Descriptor instead.
+func (*GetLendingAccountResponse) Descriptor() ([]byte, []int) {
+	return file_lending_v1_lending_read_proto_rawDescGZIP(), []int{20}
 }
 
-func (x *ListLendingPositionsResponse) GetPositions() []*LendingPosition {
+func (x *GetLendingAccountResponse) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *GetLendingAccountResponse) GetPositions() []*LendingPosition {
 	if x != nil {
 		return x.Positions
 	}
@@ -2294,10 +2271,7 @@ var File_lending_v1_lending_read_proto protoreflect.FileDescriptor
 const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\n" +
 	"\x1dlending/v1/lending_read.proto\x12\n" +
-	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"F\n" +
-	"\x12PoolRecordPosition\x12\x14\n" +
-	"\x05epoch\x18\x01 \x01(\x04R\x05epoch\x12\x1a\n" +
-	"\bsequence\x18\x02 \x01(\x04R\bsequence\"\xdf\x02\n" +
+	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xdf\x02\n" +
 	"\tPoolCurve\x125\n" +
 	"\x17base_borrow_apr_percent\x18\x01 \x01(\tR\x14baseBorrowAprPercent\x128\n" +
 	"\x18kink_utilization_percent\x18\x02 \x01(\tR\x16kinkUtilizationPercent\x125\n" +
@@ -2307,7 +2281,7 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\x1aborrow_apr_ceiling_percent\x18\x06 \x01(\tR\x17borrowAprCeilingPercent\"\xa2\x01\n" +
 	"\fPoolCovering\x12A\n" +
 	"\x10pending_loss_e18\x18\x01 \x01(\v2\x17.polyester.type.v1.U128R\x0ependingLossE18\x12O\n" +
-	"\x16next_cut_decision_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x13nextCutDecisionTime\"\xf4\t\n" +
+	"\x16next_cut_decision_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x13nextCutDecisionTime\"\xd2\t\n" +
 	"\x04Pool\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x121\n" +
 	"\tpool_kind\x18\x02 \x01(\x0e2\x14.lending.v1.PoolKindR\bpoolKind\x12.\n" +
@@ -2329,8 +2303,8 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\x1bwithdrawal_queue_amount_e18\x18\x11 \x01(\v2\x17.polyester.type.v1.U128R\x18withdrawalQueueAmountE18\x12+\n" +
 	"\x05curve\x18\x12 \x01(\v2\x15.lending.v1.PoolCurveR\x05curve\x12d\n" +
 	"\"interest_charged_undistributed_e18\x18\x13 \x01(\v2\x17.polyester.type.v1.U128R\x1finterestChargedUndistributedE18\x124\n" +
-	"\bcovering\x18\x14 \x01(\v2\x18.lending.v1.PoolCoveringR\bcovering\x12:\n" +
-	"\bposition\x18\x15 \x01(\v2\x1e.lending.v1.PoolRecordPositionR\bposition\x12!\n" +
+	"\bcovering\x18\x14 \x01(\v2\x18.lending.v1.PoolCoveringR\bcovering\x12\x18\n" +
+	"\aversion\x18\x15 \x01(\tR\aversion\x12!\n" +
 	"\flender_ratio\x18\x16 \x01(\tR\vlenderRatio\"O\n" +
 	"\x10ListPoolsRequest\x12;\n" +
 	"\tpool_kind\x18\x01 \x01(\x0e2\x14.lending.v1.PoolKindB\b\xbaH\x05\x82\x01\x02\x10\x01R\bpoolKind\";\n" +
@@ -2418,20 +2392,23 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\x0e_subaccount_id\"}\n" +
 	"\x1bListLendingRequestsResponse\x126\n" +
 	"\brequests\x18\x01 \x03(\v2\x1a.lending.v1.LendingRequestR\brequests\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xfc\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xa1\x04\n" +
 	"\x0fLendingPosition\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x121\n" +
-	"\tpool_kind\x18\x02 \x01(\x0e2\x14.lending.v1.PoolKindR\bpoolKind\x12/\n" +
-	"\x06shares\x18\x03 \x01(\v2\x17.polyester.type.v1.U128R\x06shares\x124\n" +
-	"\tvalue_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128R\bvalueE18\x12<\n" +
-	"\rprincipal_e18\x18\x05 \x01(\v2\x17.polyester.type.v1.U128R\fprincipalE18\x12:\n" +
-	"\finterest_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\vinterestE18\x12:\n" +
-	"\bposition\x18\a \x01(\v2\x1e.lending.v1.PoolRecordPositionR\bposition\"m\n" +
-	"\x1bListLendingPositionsRequest\x12<\n" +
+	"\tpool_kind\x18\x02 \x01(\x0e2\x14.lending.v1.PoolKindR\bpoolKind\x12:\n" +
+	"\fsupplied_e18\x18\x03 \x01(\v2\x17.polyester.type.v1.U128R\vsuppliedE18\x12M\n" +
+	"\x16supplied_principal_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128R\x14suppliedPrincipalE18\x12K\n" +
+	"\x15supplied_interest_e18\x18\x05 \x01(\v2\x17.polyester.type.v1.U128R\x13suppliedInterestE18\x12<\n" +
+	"\rsupply_shares\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\fsupplyShares\x12:\n" +
+	"\fborrowed_e18\x18\a \x01(\v2\x17.polyester.type.v1.U128R\vborrowedE18\x12K\n" +
+	"\x15borrowed_unbooked_e18\x18\b \x01(\v2\x17.polyester.type.v1.U128R\x13borrowedUnbookedE18\x12!\n" +
+	"\fpool_version\x18\t \x01(\tR\vpoolVersion\"j\n" +
+	"\x18GetLendingAccountRequest\x12<\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
-	"\x0e_subaccount_id\"Y\n" +
-	"\x1cListLendingPositionsResponse\x129\n" +
-	"\tpositions\x18\x01 \x03(\v2\x1b.lending.v1.LendingPositionR\tpositions*D\n" +
+	"\x0e_subaccount_id\"p\n" +
+	"\x19GetLendingAccountResponse\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x129\n" +
+	"\tpositions\x18\x02 \x03(\v2\x1b.lending.v1.LendingPositionR\tpositions*D\n" +
 	"\n" +
 	"PoolStatus\x12\x1b\n" +
 	"\x17POOL_STATUS_UNSPECIFIED\x10\x00\x12\v\n" +
@@ -2452,14 +2429,13 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\bADMITTED\x10\x01\x12\r\n" +
 	"\tNO_EFFECT\x10\x02\x12\x0e\n" +
 	"\n" +
-	"UNRESOLVED\x10\x03*\xb7\x01\n" +
+	"UNRESOLVED\x10\x03*\xad\x01\n" +
 	"\x10UnresolvedReason\x12!\n" +
 	"\x1dUNRESOLVED_REASON_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DEADLINE_NOT_PASSED\x10\x01\x12\x12\n" +
-	"\x0eTERMS_REQUIRED\x10\x02\x12\x14\n" +
-	"\x10EVIDENCE_PENDING\x10\x03\x12\x0f\n" +
-	"\vHISTORY_GAP\x10\x04\x12\x15\n" +
-	"\x11WINDOW_NOT_PROVED\x10\x05\x12\x15\n" +
+	"\x0eTERMS_REQUIRED\x10\x02\x12\x18\n" +
+	"\x14CONFIRMATION_PENDING\x10\x03\x12\x18\n" +
+	"\x14CONFIRMATION_BLOCKED\x10\x04\x12\x15\n" +
 	"\x11REQUEST_ID_REUSED\x10\x06*r\n" +
 	"\x14LendingRequestResult\x12\x16\n" +
 	"\x12RESULT_UNSPECIFIED\x10\x00\x12\v\n" +
@@ -2468,7 +2444,7 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\x06QUEUED\x10\x02\x12\b\n" +
 	"\x04DONE\x10\x03\x12\r\n" +
 	"\tCANCELLED\x10\x04\x12\x10\n" +
-	"\fPOOL_REFUSED\x10\x05*\x95\x03\n" +
+	"\fPOOL_REFUSED\x10\x05*\x8d\x03\n" +
 	"\vPoolRefusal\x12\x1c\n" +
 	"\x18POOL_REFUSAL_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12SUPPLY_CAP_REACHED\x10\x01\x12\x11\n" +
@@ -2483,10 +2459,10 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\x12SUPPLY_NOT_SETTLED\x10\n" +
 	"\x12\x1b\n" +
 	"\x17WITHDRAWAL_PAYS_NOTHING\x10\v\x12\x10\n" +
-	"\fPOOL_CHANGED\x10\f\x12\x13\n" +
-	"\x0fSHARES_REISSUED\x10\r\x12\x1b\n" +
-	"\x17NOT_TAKEN_AFTER_RESTART\x10\x0e\x12\x13\n" +
-	"\x0fPOOL_QUEUE_FULL\x10\x0f2\xe2\f\n" +
+	"\fPOOL_CHANGED\x10\f\x12\x15\n" +
+	"\x11POSITION_OUTDATED\x10\r\x12\x11\n" +
+	"\rNOT_PROCESSED\x10\x0e\x12\x13\n" +
+	"\x0fPOOL_QUEUE_FULL\x10\x0f2\xca\f\n" +
 	"\x12LendingReadService\x12\xc5\x01\n" +
 	"\tListPools\x12\x1c.lending.v1.ListPoolsRequest\x1a\x1d.lending.v1.ListPoolsResponse\"{\xbaGp\n" +
 	"\rLending Pools\x12\x12List lending pools\x1aKList the lending pools with their supply, borrowing, rates, caps and state.\x88\xb5\x18\x01\xb0\xb5\x18\x01\x12\xb2\x01\n" +
@@ -2497,9 +2473,9 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\x11GetLendingRequest\x12$.lending.v1.GetLendingRequestRequest\x1a%.lending.v1.GetLendingRequestResponse\"\xc9\x01\xbaG\xbb\x01\n" +
 	"\aLending\x12\x15Get a lending request\x1a\x98\x01Look up one lending request of the account by its public ID, or by its request ID with its terms, and say whether it was taken or cannot be settled yet.\xa2\xb5\x18\x02\x01\x02\xb0\xb5\x18\x01\x12\x85\x02\n" +
 	"\x13ListLendingRequests\x12&.lending.v1.ListLendingRequestsRequest\x1a'.lending.v1.ListLendingRequestsResponse\"\x9c\x01\xbaG}\n" +
-	"\aLending\x12\x15List lending requests\x1a[List the account's lending requests, newest first, each with its terms and where it stands.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\xaa\x02\n" +
-	"\x14ListLendingPositions\x12'.lending.v1.ListLendingPositionsRequest\x1a(.lending.v1.ListLendingPositionsResponse\"\xbe\x01\xbaG\xb0\x01\n" +
-	"\aLending\x12\x16List lending positions\x1a\x8c\x01List what the account has supplied to each pool: its shares, their value, the principal and the interest, as of each pool's last checkpoint.\xa2\xb5\x18\x02\x01\x02\xb0\xb5\x18\x01\x1a\v\x8a\xb5\x18\alendingB\xb6\x01\xbaGq:o\n" +
+	"\aLending\x12\x15List lending requests\x1a[List the account's lending requests, newest first, each with its terms and where it stands.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x92\x02\n" +
+	"\x11GetLendingAccount\x12$.lending.v1.GetLendingAccountRequest\x1a%.lending.v1.GetLendingAccountResponse\"\xaf\x01\xbaG\x88\x01\n" +
+	"\aLending\x12\x17Get the lending account\x1adGet what the account has supplied to and borrowed from each lending pool, read at one point in time.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x19ACCOUNT_STATE_UNAVAILABLE\x1a\v\x8a\xb5\x18\alendingB\xb6\x01\xbaGq:o\n" +
 	"\rLending Pools\x12^Public, read-only view of the lending pools: supply, borrowing, rates, caps and their history.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
@@ -2515,108 +2491,107 @@ func file_lending_v1_lending_read_proto_rawDescGZIP() []byte {
 }
 
 var file_lending_v1_lending_read_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_lending_v1_lending_read_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_lending_v1_lending_read_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_lending_v1_lending_read_proto_goTypes = []any{
-	(PoolStatus)(0),                      // 0: lending.v1.PoolStatus
-	(RateInterval)(0),                    // 1: lending.v1.RateInterval
-	(LendingCommand)(0),                  // 2: lending.v1.LendingCommand
-	(LendingRequestAnswer)(0),            // 3: lending.v1.LendingRequestAnswer
-	(UnresolvedReason)(0),                // 4: lending.v1.UnresolvedReason
-	(LendingRequestResult)(0),            // 5: lending.v1.LendingRequestResult
-	(PoolRefusal)(0),                     // 6: lending.v1.PoolRefusal
-	(*PoolRecordPosition)(nil),           // 7: lending.v1.PoolRecordPosition
-	(*PoolCurve)(nil),                    // 8: lending.v1.PoolCurve
-	(*PoolCovering)(nil),                 // 9: lending.v1.PoolCovering
-	(*Pool)(nil),                         // 10: lending.v1.Pool
-	(*ListPoolsRequest)(nil),             // 11: lending.v1.ListPoolsRequest
-	(*ListPoolsResponse)(nil),            // 12: lending.v1.ListPoolsResponse
-	(*GetPoolRequest)(nil),               // 13: lending.v1.GetPoolRequest
-	(*GetPoolResponse)(nil),              // 14: lending.v1.GetPoolResponse
-	(*RatePoint)(nil),                    // 15: lending.v1.RatePoint
-	(*RateGap)(nil),                      // 16: lending.v1.RateGap
-	(*GetPoolRateHistoryRequest)(nil),    // 17: lending.v1.GetPoolRateHistoryRequest
-	(*GetPoolRateHistoryResponse)(nil),   // 18: lending.v1.GetPoolRateHistoryResponse
-	(*LendingRequestTerms)(nil),          // 19: lending.v1.LendingRequestTerms
-	(*LendingRequest)(nil),               // 20: lending.v1.LendingRequest
-	(*WithdrawalQueue)(nil),              // 21: lending.v1.WithdrawalQueue
-	(*GetLendingRequestRequest)(nil),     // 22: lending.v1.GetLendingRequestRequest
-	(*GetLendingRequestResponse)(nil),    // 23: lending.v1.GetLendingRequestResponse
-	(*ListLendingRequestsRequest)(nil),   // 24: lending.v1.ListLendingRequestsRequest
-	(*ListLendingRequestsResponse)(nil),  // 25: lending.v1.ListLendingRequestsResponse
-	(*LendingPosition)(nil),              // 26: lending.v1.LendingPosition
-	(*ListLendingPositionsRequest)(nil),  // 27: lending.v1.ListLendingPositionsRequest
-	(*ListLendingPositionsResponse)(nil), // 28: lending.v1.ListLendingPositionsResponse
-	(*v1.U128)(nil),                      // 29: polyester.type.v1.U128
-	(*timestamppb.Timestamp)(nil),        // 30: google.protobuf.Timestamp
-	(PoolKind)(0),                        // 31: lending.v1.PoolKind
+	(PoolStatus)(0),                     // 0: lending.v1.PoolStatus
+	(RateInterval)(0),                   // 1: lending.v1.RateInterval
+	(LendingCommand)(0),                 // 2: lending.v1.LendingCommand
+	(LendingRequestAnswer)(0),           // 3: lending.v1.LendingRequestAnswer
+	(UnresolvedReason)(0),               // 4: lending.v1.UnresolvedReason
+	(LendingRequestResult)(0),           // 5: lending.v1.LendingRequestResult
+	(PoolRefusal)(0),                    // 6: lending.v1.PoolRefusal
+	(*PoolCurve)(nil),                   // 7: lending.v1.PoolCurve
+	(*PoolCovering)(nil),                // 8: lending.v1.PoolCovering
+	(*Pool)(nil),                        // 9: lending.v1.Pool
+	(*ListPoolsRequest)(nil),            // 10: lending.v1.ListPoolsRequest
+	(*ListPoolsResponse)(nil),           // 11: lending.v1.ListPoolsResponse
+	(*GetPoolRequest)(nil),              // 12: lending.v1.GetPoolRequest
+	(*GetPoolResponse)(nil),             // 13: lending.v1.GetPoolResponse
+	(*RatePoint)(nil),                   // 14: lending.v1.RatePoint
+	(*RateGap)(nil),                     // 15: lending.v1.RateGap
+	(*GetPoolRateHistoryRequest)(nil),   // 16: lending.v1.GetPoolRateHistoryRequest
+	(*GetPoolRateHistoryResponse)(nil),  // 17: lending.v1.GetPoolRateHistoryResponse
+	(*LendingRequestTerms)(nil),         // 18: lending.v1.LendingRequestTerms
+	(*LendingRequest)(nil),              // 19: lending.v1.LendingRequest
+	(*WithdrawalQueue)(nil),             // 20: lending.v1.WithdrawalQueue
+	(*GetLendingRequestRequest)(nil),    // 21: lending.v1.GetLendingRequestRequest
+	(*GetLendingRequestResponse)(nil),   // 22: lending.v1.GetLendingRequestResponse
+	(*ListLendingRequestsRequest)(nil),  // 23: lending.v1.ListLendingRequestsRequest
+	(*ListLendingRequestsResponse)(nil), // 24: lending.v1.ListLendingRequestsResponse
+	(*LendingPosition)(nil),             // 25: lending.v1.LendingPosition
+	(*GetLendingAccountRequest)(nil),    // 26: lending.v1.GetLendingAccountRequest
+	(*GetLendingAccountResponse)(nil),   // 27: lending.v1.GetLendingAccountResponse
+	(*v1.U128)(nil),                     // 28: polyester.type.v1.U128
+	(*timestamppb.Timestamp)(nil),       // 29: google.protobuf.Timestamp
+	(PoolKind)(0),                       // 30: lending.v1.PoolKind
 }
 var file_lending_v1_lending_read_proto_depIdxs = []int32{
-	29, // 0: lending.v1.PoolCovering.pending_loss_e18:type_name -> polyester.type.v1.U128
-	30, // 1: lending.v1.PoolCovering.next_cut_decision_time:type_name -> google.protobuf.Timestamp
-	31, // 2: lending.v1.Pool.pool_kind:type_name -> lending.v1.PoolKind
+	28, // 0: lending.v1.PoolCovering.pending_loss_e18:type_name -> polyester.type.v1.U128
+	29, // 1: lending.v1.PoolCovering.next_cut_decision_time:type_name -> google.protobuf.Timestamp
+	30, // 2: lending.v1.Pool.pool_kind:type_name -> lending.v1.PoolKind
 	0,  // 3: lending.v1.Pool.status:type_name -> lending.v1.PoolStatus
-	29, // 4: lending.v1.Pool.supplied_e18:type_name -> polyester.type.v1.U128
-	29, // 5: lending.v1.Pool.borrowed_e18:type_name -> polyester.type.v1.U128
-	29, // 6: lending.v1.Pool.supply_cap_e18:type_name -> polyester.type.v1.U128
-	29, // 7: lending.v1.Pool.borrow_cap_e18:type_name -> polyester.type.v1.U128
-	29, // 8: lending.v1.Pool.supply_headroom_e18:type_name -> polyester.type.v1.U128
-	29, // 9: lending.v1.Pool.borrow_headroom_e18:type_name -> polyester.type.v1.U128
-	29, // 10: lending.v1.Pool.withdrawable_now_e18:type_name -> polyester.type.v1.U128
-	29, // 11: lending.v1.Pool.withdrawal_queue_amount_e18:type_name -> polyester.type.v1.U128
-	8,  // 12: lending.v1.Pool.curve:type_name -> lending.v1.PoolCurve
-	29, // 13: lending.v1.Pool.interest_charged_undistributed_e18:type_name -> polyester.type.v1.U128
-	9,  // 14: lending.v1.Pool.covering:type_name -> lending.v1.PoolCovering
-	7,  // 15: lending.v1.Pool.position:type_name -> lending.v1.PoolRecordPosition
-	31, // 16: lending.v1.ListPoolsRequest.pool_kind:type_name -> lending.v1.PoolKind
-	10, // 17: lending.v1.ListPoolsResponse.pools:type_name -> lending.v1.Pool
-	31, // 18: lending.v1.GetPoolRequest.pool_kind:type_name -> lending.v1.PoolKind
-	10, // 19: lending.v1.GetPoolResponse.pool:type_name -> lending.v1.Pool
-	30, // 20: lending.v1.RatePoint.start_time:type_name -> google.protobuf.Timestamp
-	29, // 21: lending.v1.RatePoint.supplied_e18:type_name -> polyester.type.v1.U128
-	29, // 22: lending.v1.RatePoint.borrowed_e18:type_name -> polyester.type.v1.U128
-	30, // 23: lending.v1.RateGap.start_time:type_name -> google.protobuf.Timestamp
-	30, // 24: lending.v1.RateGap.end_time:type_name -> google.protobuf.Timestamp
-	31, // 25: lending.v1.GetPoolRateHistoryRequest.pool_kind:type_name -> lending.v1.PoolKind
-	1,  // 26: lending.v1.GetPoolRateHistoryRequest.interval:type_name -> lending.v1.RateInterval
-	30, // 27: lending.v1.GetPoolRateHistoryRequest.start_time:type_name -> google.protobuf.Timestamp
-	30, // 28: lending.v1.GetPoolRateHistoryRequest.end_time:type_name -> google.protobuf.Timestamp
-	15, // 29: lending.v1.GetPoolRateHistoryResponse.points:type_name -> lending.v1.RatePoint
-	16, // 30: lending.v1.GetPoolRateHistoryResponse.gaps:type_name -> lending.v1.RateGap
-	31, // 31: lending.v1.LendingRequestTerms.pool_kind:type_name -> lending.v1.PoolKind
-	2,  // 32: lending.v1.LendingRequestTerms.command:type_name -> lending.v1.LendingCommand
-	29, // 33: lending.v1.LendingRequestTerms.amount_e18:type_name -> polyester.type.v1.U128
-	30, // 34: lending.v1.LendingRequestTerms.not_after:type_name -> google.protobuf.Timestamp
-	19, // 35: lending.v1.LendingRequest.terms:type_name -> lending.v1.LendingRequestTerms
-	30, // 36: lending.v1.LendingRequest.admitted_at:type_name -> google.protobuf.Timestamp
-	5,  // 37: lending.v1.LendingRequest.result:type_name -> lending.v1.LendingRequestResult
-	29, // 38: lending.v1.LendingRequest.settled_e18:type_name -> polyester.type.v1.U128
-	6,  // 39: lending.v1.LendingRequest.pool_refusal:type_name -> lending.v1.PoolRefusal
-	30, // 40: lending.v1.LendingRequest.covered_until:type_name -> google.protobuf.Timestamp
-	21, // 41: lending.v1.LendingRequest.withdrawal_queue:type_name -> lending.v1.WithdrawalQueue
-	19, // 42: lending.v1.GetLendingRequestRequest.terms:type_name -> lending.v1.LendingRequestTerms
-	3,  // 43: lending.v1.GetLendingRequestResponse.answer:type_name -> lending.v1.LendingRequestAnswer
-	20, // 44: lending.v1.GetLendingRequestResponse.request:type_name -> lending.v1.LendingRequest
-	4,  // 45: lending.v1.GetLendingRequestResponse.unresolved_reason:type_name -> lending.v1.UnresolvedReason
-	20, // 46: lending.v1.ListLendingRequestsResponse.requests:type_name -> lending.v1.LendingRequest
-	31, // 47: lending.v1.LendingPosition.pool_kind:type_name -> lending.v1.PoolKind
-	29, // 48: lending.v1.LendingPosition.shares:type_name -> polyester.type.v1.U128
-	29, // 49: lending.v1.LendingPosition.value_e18:type_name -> polyester.type.v1.U128
-	29, // 50: lending.v1.LendingPosition.principal_e18:type_name -> polyester.type.v1.U128
-	29, // 51: lending.v1.LendingPosition.interest_e18:type_name -> polyester.type.v1.U128
-	7,  // 52: lending.v1.LendingPosition.position:type_name -> lending.v1.PoolRecordPosition
-	26, // 53: lending.v1.ListLendingPositionsResponse.positions:type_name -> lending.v1.LendingPosition
-	11, // 54: lending.v1.LendingReadService.ListPools:input_type -> lending.v1.ListPoolsRequest
-	13, // 55: lending.v1.LendingReadService.GetPool:input_type -> lending.v1.GetPoolRequest
-	17, // 56: lending.v1.LendingReadService.GetPoolRateHistory:input_type -> lending.v1.GetPoolRateHistoryRequest
-	22, // 57: lending.v1.LendingReadService.GetLendingRequest:input_type -> lending.v1.GetLendingRequestRequest
-	24, // 58: lending.v1.LendingReadService.ListLendingRequests:input_type -> lending.v1.ListLendingRequestsRequest
-	27, // 59: lending.v1.LendingReadService.ListLendingPositions:input_type -> lending.v1.ListLendingPositionsRequest
-	12, // 60: lending.v1.LendingReadService.ListPools:output_type -> lending.v1.ListPoolsResponse
-	14, // 61: lending.v1.LendingReadService.GetPool:output_type -> lending.v1.GetPoolResponse
-	18, // 62: lending.v1.LendingReadService.GetPoolRateHistory:output_type -> lending.v1.GetPoolRateHistoryResponse
-	23, // 63: lending.v1.LendingReadService.GetLendingRequest:output_type -> lending.v1.GetLendingRequestResponse
-	25, // 64: lending.v1.LendingReadService.ListLendingRequests:output_type -> lending.v1.ListLendingRequestsResponse
-	28, // 65: lending.v1.LendingReadService.ListLendingPositions:output_type -> lending.v1.ListLendingPositionsResponse
+	28, // 4: lending.v1.Pool.supplied_e18:type_name -> polyester.type.v1.U128
+	28, // 5: lending.v1.Pool.borrowed_e18:type_name -> polyester.type.v1.U128
+	28, // 6: lending.v1.Pool.supply_cap_e18:type_name -> polyester.type.v1.U128
+	28, // 7: lending.v1.Pool.borrow_cap_e18:type_name -> polyester.type.v1.U128
+	28, // 8: lending.v1.Pool.supply_headroom_e18:type_name -> polyester.type.v1.U128
+	28, // 9: lending.v1.Pool.borrow_headroom_e18:type_name -> polyester.type.v1.U128
+	28, // 10: lending.v1.Pool.withdrawable_now_e18:type_name -> polyester.type.v1.U128
+	28, // 11: lending.v1.Pool.withdrawal_queue_amount_e18:type_name -> polyester.type.v1.U128
+	7,  // 12: lending.v1.Pool.curve:type_name -> lending.v1.PoolCurve
+	28, // 13: lending.v1.Pool.interest_charged_undistributed_e18:type_name -> polyester.type.v1.U128
+	8,  // 14: lending.v1.Pool.covering:type_name -> lending.v1.PoolCovering
+	30, // 15: lending.v1.ListPoolsRequest.pool_kind:type_name -> lending.v1.PoolKind
+	9,  // 16: lending.v1.ListPoolsResponse.pools:type_name -> lending.v1.Pool
+	30, // 17: lending.v1.GetPoolRequest.pool_kind:type_name -> lending.v1.PoolKind
+	9,  // 18: lending.v1.GetPoolResponse.pool:type_name -> lending.v1.Pool
+	29, // 19: lending.v1.RatePoint.start_time:type_name -> google.protobuf.Timestamp
+	28, // 20: lending.v1.RatePoint.supplied_e18:type_name -> polyester.type.v1.U128
+	28, // 21: lending.v1.RatePoint.borrowed_e18:type_name -> polyester.type.v1.U128
+	29, // 22: lending.v1.RateGap.start_time:type_name -> google.protobuf.Timestamp
+	29, // 23: lending.v1.RateGap.end_time:type_name -> google.protobuf.Timestamp
+	30, // 24: lending.v1.GetPoolRateHistoryRequest.pool_kind:type_name -> lending.v1.PoolKind
+	1,  // 25: lending.v1.GetPoolRateHistoryRequest.interval:type_name -> lending.v1.RateInterval
+	29, // 26: lending.v1.GetPoolRateHistoryRequest.start_time:type_name -> google.protobuf.Timestamp
+	29, // 27: lending.v1.GetPoolRateHistoryRequest.end_time:type_name -> google.protobuf.Timestamp
+	14, // 28: lending.v1.GetPoolRateHistoryResponse.points:type_name -> lending.v1.RatePoint
+	15, // 29: lending.v1.GetPoolRateHistoryResponse.gaps:type_name -> lending.v1.RateGap
+	30, // 30: lending.v1.LendingRequestTerms.pool_kind:type_name -> lending.v1.PoolKind
+	2,  // 31: lending.v1.LendingRequestTerms.command:type_name -> lending.v1.LendingCommand
+	28, // 32: lending.v1.LendingRequestTerms.amount_e18:type_name -> polyester.type.v1.U128
+	29, // 33: lending.v1.LendingRequestTerms.not_after:type_name -> google.protobuf.Timestamp
+	18, // 34: lending.v1.LendingRequest.terms:type_name -> lending.v1.LendingRequestTerms
+	29, // 35: lending.v1.LendingRequest.admitted_at:type_name -> google.protobuf.Timestamp
+	5,  // 36: lending.v1.LendingRequest.result:type_name -> lending.v1.LendingRequestResult
+	28, // 37: lending.v1.LendingRequest.settled_e18:type_name -> polyester.type.v1.U128
+	6,  // 38: lending.v1.LendingRequest.pool_refusal:type_name -> lending.v1.PoolRefusal
+	29, // 39: lending.v1.LendingRequest.covered_until:type_name -> google.protobuf.Timestamp
+	20, // 40: lending.v1.LendingRequest.withdrawal_queue:type_name -> lending.v1.WithdrawalQueue
+	18, // 41: lending.v1.GetLendingRequestRequest.terms:type_name -> lending.v1.LendingRequestTerms
+	3,  // 42: lending.v1.GetLendingRequestResponse.answer:type_name -> lending.v1.LendingRequestAnswer
+	19, // 43: lending.v1.GetLendingRequestResponse.request:type_name -> lending.v1.LendingRequest
+	4,  // 44: lending.v1.GetLendingRequestResponse.unresolved_reason:type_name -> lending.v1.UnresolvedReason
+	19, // 45: lending.v1.ListLendingRequestsResponse.requests:type_name -> lending.v1.LendingRequest
+	30, // 46: lending.v1.LendingPosition.pool_kind:type_name -> lending.v1.PoolKind
+	28, // 47: lending.v1.LendingPosition.supplied_e18:type_name -> polyester.type.v1.U128
+	28, // 48: lending.v1.LendingPosition.supplied_principal_e18:type_name -> polyester.type.v1.U128
+	28, // 49: lending.v1.LendingPosition.supplied_interest_e18:type_name -> polyester.type.v1.U128
+	28, // 50: lending.v1.LendingPosition.supply_shares:type_name -> polyester.type.v1.U128
+	28, // 51: lending.v1.LendingPosition.borrowed_e18:type_name -> polyester.type.v1.U128
+	28, // 52: lending.v1.LendingPosition.borrowed_unbooked_e18:type_name -> polyester.type.v1.U128
+	25, // 53: lending.v1.GetLendingAccountResponse.positions:type_name -> lending.v1.LendingPosition
+	10, // 54: lending.v1.LendingReadService.ListPools:input_type -> lending.v1.ListPoolsRequest
+	12, // 55: lending.v1.LendingReadService.GetPool:input_type -> lending.v1.GetPoolRequest
+	16, // 56: lending.v1.LendingReadService.GetPoolRateHistory:input_type -> lending.v1.GetPoolRateHistoryRequest
+	21, // 57: lending.v1.LendingReadService.GetLendingRequest:input_type -> lending.v1.GetLendingRequestRequest
+	23, // 58: lending.v1.LendingReadService.ListLendingRequests:input_type -> lending.v1.ListLendingRequestsRequest
+	26, // 59: lending.v1.LendingReadService.GetLendingAccount:input_type -> lending.v1.GetLendingAccountRequest
+	11, // 60: lending.v1.LendingReadService.ListPools:output_type -> lending.v1.ListPoolsResponse
+	13, // 61: lending.v1.LendingReadService.GetPool:output_type -> lending.v1.GetPoolResponse
+	17, // 62: lending.v1.LendingReadService.GetPoolRateHistory:output_type -> lending.v1.GetPoolRateHistoryResponse
+	22, // 63: lending.v1.LendingReadService.GetLendingRequest:output_type -> lending.v1.GetLendingRequestResponse
+	24, // 64: lending.v1.LendingReadService.ListLendingRequests:output_type -> lending.v1.ListLendingRequestsResponse
+	27, // 65: lending.v1.LendingReadService.GetLendingAccount:output_type -> lending.v1.GetLendingAccountResponse
 	60, // [60:66] is the sub-list for method output_type
 	54, // [54:60] is the sub-list for method input_type
 	54, // [54:54] is the sub-list for extension type_name
@@ -2630,21 +2605,21 @@ func file_lending_v1_lending_read_proto_init() {
 		return
 	}
 	file_lending_v1_lending_proto_init()
-	file_lending_v1_lending_read_proto_msgTypes[12].OneofWrappers = []any{}
-	file_lending_v1_lending_read_proto_msgTypes[14].OneofWrappers = []any{}
-	file_lending_v1_lending_read_proto_msgTypes[15].OneofWrappers = []any{
+	file_lending_v1_lending_read_proto_msgTypes[11].OneofWrappers = []any{}
+	file_lending_v1_lending_read_proto_msgTypes[13].OneofWrappers = []any{}
+	file_lending_v1_lending_read_proto_msgTypes[14].OneofWrappers = []any{
 		(*GetLendingRequestRequest_LendingRequestId)(nil),
 		(*GetLendingRequestRequest_RequestId)(nil),
 	}
-	file_lending_v1_lending_read_proto_msgTypes[17].OneofWrappers = []any{}
-	file_lending_v1_lending_read_proto_msgTypes[20].OneofWrappers = []any{}
+	file_lending_v1_lending_read_proto_msgTypes[16].OneofWrappers = []any{}
+	file_lending_v1_lending_read_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lending_v1_lending_read_proto_rawDesc), len(file_lending_v1_lending_read_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   22,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

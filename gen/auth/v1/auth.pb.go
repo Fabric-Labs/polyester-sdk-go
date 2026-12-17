@@ -319,6 +319,21 @@ const (
 	// authorize another. Discard it and complete a fresh step-up, then retry
 	// with the new proof. HTTP 403, AUTH_STEP_UP_PROOF_CONSUMED.
 	AuthErrorCode_AUTH_STEP_UP_PROOF_CONSUMED AuthErrorCode = 79
+	// The interactive session has ended: it was signed out or ended from
+	// another session. Terminal: discard its credentials and sign in again;
+	// never retry the request with them. Nothing was done. HTTP 401,
+	// AUTH_SESSION_ENDED.
+	AuthErrorCode_AUTH_SESSION_ENDED AuthErrorCode = 80
+	// The EndSessions idempotency_key was already used for a different request
+	// (another scope or target_id) by this session. Use a new key. HTTP 409,
+	// AUTH_SESSION_IDEMPOTENCY_CONFLICT.
+	AuthErrorCode_AUTH_SESSION_IDEMPOTENCY_CONFLICT AuthErrorCode = 81
+	// Session management is not available to the calling session, because it
+	// signed in before sessions were recorded. Nothing was done, and the
+	// session stays signed in. Sign in again to manage sessions; retrying with
+	// the same session fails the same way. Answered with the ConnectRPC code
+	// `failed_precondition` (HTTP 400), AUTH_SESSION_CONTROLS_UNAVAILABLE.
+	AuthErrorCode_AUTH_SESSION_CONTROLS_UNAVAILABLE AuthErrorCode = 82
 )
 
 // Enum value maps for AuthErrorCode.
@@ -402,6 +417,9 @@ var (
 		77: "AUTH_SUBACCOUNT_IDEMPOTENCY_CONFLICT",
 		78: "AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED",
 		79: "AUTH_STEP_UP_PROOF_CONSUMED",
+		80: "AUTH_SESSION_ENDED",
+		81: "AUTH_SESSION_IDEMPOTENCY_CONFLICT",
+		82: "AUTH_SESSION_CONTROLS_UNAVAILABLE",
 	}
 	AuthErrorCode_value = map[string]int32{
 		"AUTH_UNSPECIFIED":                         0,
@@ -482,6 +500,9 @@ var (
 		"AUTH_SUBACCOUNT_IDEMPOTENCY_CONFLICT":     77,
 		"AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED": 78,
 		"AUTH_STEP_UP_PROOF_CONSUMED":              79,
+		"AUTH_SESSION_ENDED":                       80,
+		"AUTH_SESSION_IDEMPOTENCY_CONFLICT":        81,
+		"AUTH_SESSION_CONTROLS_UNAVAILABLE":        82,
 	}
 )
 
@@ -665,9 +686,17 @@ type LoginWithWalletRequest struct {
 	WalletProvider string `protobuf:"bytes,7,opt,name=wallet_provider,json=walletProvider,proto3" json:"wallet_provider,omitempty"`
 	// Exact EIP-4361 message returned by CreateWalletChallenge. Maximum length is
 	// 4096 UTF-8 bytes.
-	Message       string `protobuf:"bytes,8,opt,name=message,proto3" json:"message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Message string `protobuf:"bytes,8,opt,name=message,proto3" json:"message,omitempty"`
+	// Optional identifier of this browser profile or app install: 32 lowercase
+	// hexadecimal characters (128 bits) from a cryptographically secure random
+	// source, generated once and kept in the device's local storage. Sessions
+	// signed in with the same value are listed as one device by ListSessions.
+	// It is a display grouping reported by the device: it never authenticates
+	// and is never shown back. Generate a new value when local storage is
+	// cleared. Empty or all zeros means the session is not grouped.
+	InstallationId string `protobuf:"bytes,9,opt,name=installation_id,json=installationId,proto3" json:"installation_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *LoginWithWalletRequest) Reset() {
@@ -738,6 +767,13 @@ func (x *LoginWithWalletRequest) GetWalletProvider() string {
 func (x *LoginWithWalletRequest) GetMessage() string {
 	if x != nil {
 		return x.Message
+	}
+	return ""
+}
+
+func (x *LoginWithWalletRequest) GetInstallationId() string {
+	if x != nil {
+		return x.InstallationId
 	}
 	return ""
 }
@@ -1202,7 +1238,7 @@ var File_auth_v1_auth_proto protoreflect.FileDescriptor
 
 const file_auth_v1_auth_proto_rawDesc = "" +
 	"\n" +
-	"\x12auth/v1/auth.proto\x12\aauth.v1\x1a\x1bauth/v1/account_scope.proto\x1a\x11auth/v1/mfa.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xa3\x02\n" +
+	"\x12auth/v1/auth.proto\x12\aauth.v1\x1a\x1bauth/v1/account_scope.proto\x1a\x11auth/v1/mfa.proto\x1a\x16auth/v1/sessions.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xa3\x02\n" +
 	"\x1cCreateWalletChallengeRequest\x12Q\n" +
 	"\x15smart_account_address\x18\x01 \x01(\tB\x1d\xe0A\x02\xbaH\x17r\x152\x13^0x[0-9a-fA-F]{40}$R\x13smartAccountAddress\x12D\n" +
 	"\x0esigner_address\x18\x02 \x01(\tB\x1d\xe0A\x02\xbaH\x17r\x152\x13^0x[0-9a-fA-F]{40}$R\rsignerAddress\x12\x1f\n" +
@@ -1211,7 +1247,7 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x1dCreateWalletChallengeResponse\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xbb\x02\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xfe\x02\n" +
 	"\x16LoginWithWalletRequest\x12Q\n" +
 	"\x15smart_account_address\x18\x01 \x01(\tB\x1d\xe0A\x02\xbaH\x17r\x152\x13^0x[0-9a-fA-F]{40}$R\x13smartAccountAddress\x12+\n" +
 	"\tsignature\x18\x03 \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01\x18\x80@R\tsignature\x12'\n" +
@@ -1221,7 +1257,8 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\xbaH\a\xd8\x01\x01r\x02\x18@R\x02ip\x123\n" +
 	"\x0fwallet_provider\x18\a \x01(\tB\n" +
 	"\xbaH\a\xd8\x01\x01r\x02\x18 R\x0ewalletProvider\x12'\n" +
-	"\amessage\x18\b \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01(\x80 R\amessage\"\xe8\x01\n" +
+	"\amessage\x18\b \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01(\x80 R\amessage\x12A\n" +
+	"\x0finstallation_id\x18\t \x01(\tB\x18\xbaH\x15r\x132\x11^([a-f0-9]{32})?$R\x0einstallationId\"\xe8\x01\n" +
 	"\x17LoginWithWalletResponse\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x129\n" +
 	"\n" +
@@ -1260,7 +1297,7 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x13AcceptTermsResponse*A\n" +
 	"\x16WalletChallengePurpose\x12\x1c\n" +
 	"\x18WALLET_PROOF_UNSPECIFIED\x10\x00\x12\t\n" +
-	"\x05LOGIN\x10\x01*\x9b\x14\n" +
+	"\x05LOGIN\x10\x01*\x81\x15\n" +
 	"\rAuthErrorCode\x12\x14\n" +
 	"\x10AUTH_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15AUTH_USERNAME_INVALID\x10\x01\x12\x17\n" +
@@ -1340,14 +1377,21 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"$AUTH_STRATEGY_BOT_OPERATION_CONFLICT\x10L\x12(\n" +
 	"$AUTH_SUBACCOUNT_IDEMPOTENCY_CONFLICT\x10M\x12,\n" +
 	"(AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED\x10N\x12\x1f\n" +
-	"\x1bAUTH_STEP_UP_PROOF_CONSUMED\x10O2\xa6\b\n" +
+	"\x1bAUTH_STEP_UP_PROOF_CONSUMED\x10O\x12\x16\n" +
+	"\x12AUTH_SESSION_ENDED\x10P\x12%\n" +
+	"!AUTH_SESSION_IDEMPOTENCY_CONFLICT\x10Q\x12%\n" +
+	"!AUTH_SESSION_CONTROLS_UNAVAILABLE\x10R2\x9a\n" +
+	"\n" +
 	"\vAuthService\x12\xf4\x01\n" +
 	"\x15CreateWalletChallenge\x12%.auth.v1.CreateWalletChallengeRequest\x1a&.auth.v1.CreateWalletChallengeResponse\"\x8b\x01\xbaG`\n" +
 	"\fAuth Service\x12\x17Create Wallet Challenge\x1a7Create a short-lived EIP-4361 message for wallet login.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/v1/auth/wallet-challenge\x12\x9e\x02\n" +
 	"\x0fLoginWithWallet\x12\x1f.auth.v1.LoginWithWalletRequest\x1a .auth.v1.LoginWithWalletResponse\"\xc7\x01\xbaG\x9f\x01\n" +
 	"\fAuth Service\x12\x11Login With Wallet\x1a|Verify a server-issued EIP-4361 wallet message and issue an access token for the caller account. This does not accept terms.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/v1/auth/login/wallet\x12\x91\x02\n" +
 	"\vAcceptTerms\x12\x1b.auth.v1.AcceptTermsRequest\x1a\x1c.auth.v1.AcceptTermsResponse\"\xc6\x01\xbaG\x9a\x01\n" +
-	"\fAuth Service\x12\fAccept Terms\x1a|Explicitly accept the terms that apply to the caller's root account. Requires an interactive JWT. Repeated requests succeed.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/v1/auth/terms/accept\x90\x02\x02\x12\xdd\x01\n" +
+	"\fAuth Service\x12\fAccept Terms\x1a|Explicitly accept the terms that apply to the caller's root account. Requires an interactive JWT. Repeated requests succeed.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/v1/auth/terms/accept\x90\x02\x02\x12U\n" +
+	"\fListSessions\x12\x1c.auth.v1.ListSessionsRequest\x1a\x1d.auth.v1.ListSessionsResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12F\n" +
+	"\aSignOut\x12\x17.auth.v1.SignOutRequest\x1a\x18.auth.v1.SignOutResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12S\n" +
+	"\vEndSessions\x12\x1b.auth.v1.EndSessionsRequest\x1a\x1c.auth.v1.EndSessionsResponse\"\t\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x12\xdd\x01\n" +
 	"\x02Me\x12\x12.auth.v1.MeRequest\x1a\x13.auth.v1.MeResponse\"\xad\x01\xbaG\x90\x01\n" +
 	"\fAuth Service\x12\x10Get Auth Context\x1anRetrieve the caller auth context, including account identity, API key identity, and session assurance details.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\r\x12\v/v1/auth/me\x1a\v\x8a\xb5\x18\aaccountB\x90\x01\xbaGQ:O\n" +
 	"\fAuth Service\x12?Authentication, accounts, sub-accounts, and API key management.Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
@@ -1382,6 +1426,12 @@ var file_auth_v1_auth_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),         // 12: google.protobuf.Timestamp
 	(*SessionInfo)(nil),                   // 13: auth.v1.SessionInfo
 	(AccountScopeType)(0),                 // 14: auth.v1.AccountScopeType
+	(*ListSessionsRequest)(nil),           // 15: auth.v1.ListSessionsRequest
+	(*SignOutRequest)(nil),                // 16: auth.v1.SignOutRequest
+	(*EndSessionsRequest)(nil),            // 17: auth.v1.EndSessionsRequest
+	(*ListSessionsResponse)(nil),          // 18: auth.v1.ListSessionsResponse
+	(*SignOutResponse)(nil),               // 19: auth.v1.SignOutResponse
+	(*EndSessionsResponse)(nil),           // 20: auth.v1.EndSessionsResponse
 }
 var file_auth_v1_auth_proto_depIdxs = []int32{
 	0,  // 0: auth.v1.CreateWalletChallengeRequest.purpose:type_name -> auth.v1.WalletChallengePurpose
@@ -1396,13 +1446,19 @@ var file_auth_v1_auth_proto_depIdxs = []int32{
 	2,  // 9: auth.v1.AuthService.CreateWalletChallenge:input_type -> auth.v1.CreateWalletChallengeRequest
 	4,  // 10: auth.v1.AuthService.LoginWithWallet:input_type -> auth.v1.LoginWithWalletRequest
 	10, // 11: auth.v1.AuthService.AcceptTerms:input_type -> auth.v1.AcceptTermsRequest
-	6,  // 12: auth.v1.AuthService.Me:input_type -> auth.v1.MeRequest
-	3,  // 13: auth.v1.AuthService.CreateWalletChallenge:output_type -> auth.v1.CreateWalletChallengeResponse
-	5,  // 14: auth.v1.AuthService.LoginWithWallet:output_type -> auth.v1.LoginWithWalletResponse
-	11, // 15: auth.v1.AuthService.AcceptTerms:output_type -> auth.v1.AcceptTermsResponse
-	7,  // 16: auth.v1.AuthService.Me:output_type -> auth.v1.MeResponse
-	13, // [13:17] is the sub-list for method output_type
-	9,  // [9:13] is the sub-list for method input_type
+	15, // 12: auth.v1.AuthService.ListSessions:input_type -> auth.v1.ListSessionsRequest
+	16, // 13: auth.v1.AuthService.SignOut:input_type -> auth.v1.SignOutRequest
+	17, // 14: auth.v1.AuthService.EndSessions:input_type -> auth.v1.EndSessionsRequest
+	6,  // 15: auth.v1.AuthService.Me:input_type -> auth.v1.MeRequest
+	3,  // 16: auth.v1.AuthService.CreateWalletChallenge:output_type -> auth.v1.CreateWalletChallengeResponse
+	5,  // 17: auth.v1.AuthService.LoginWithWallet:output_type -> auth.v1.LoginWithWalletResponse
+	11, // 18: auth.v1.AuthService.AcceptTerms:output_type -> auth.v1.AcceptTermsResponse
+	18, // 19: auth.v1.AuthService.ListSessions:output_type -> auth.v1.ListSessionsResponse
+	19, // 20: auth.v1.AuthService.SignOut:output_type -> auth.v1.SignOutResponse
+	20, // 21: auth.v1.AuthService.EndSessions:output_type -> auth.v1.EndSessionsResponse
+	7,  // 22: auth.v1.AuthService.Me:output_type -> auth.v1.MeResponse
+	16, // [16:23] is the sub-list for method output_type
+	9,  // [9:16] is the sub-list for method input_type
 	9,  // [9:9] is the sub-list for extension type_name
 	9,  // [9:9] is the sub-list for extension extendee
 	0,  // [0:9] is the sub-list for field type_name
@@ -1415,6 +1471,7 @@ func file_auth_v1_auth_proto_init() {
 	}
 	file_auth_v1_account_scope_proto_init()
 	file_auth_v1_mfa_proto_init()
+	file_auth_v1_sessions_proto_init()
 	file_auth_v1_auth_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

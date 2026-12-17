@@ -2087,7 +2087,8 @@ type TransferRow struct {
 	IsDebit bool `protobuf:"varint,10,opt,name=is_debit,json=isDebit,proto3" json:"is_debit,omitempty"`
 	// Correlation ID used to group related transfer legs. Zero when unavailable.
 	LinkId uint64 `protobuf:"varint,11,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
-	// Public lifecycle flow ID when this transfer belongs to a chain lifecycle flow.
+	// Public lifecycle flow ID. REST omits this field when the transfer has no
+	// lifecycle flow, for example on trade settlements and system adjustments.
 	FlowId string `protobuf:"bytes,12,opt,name=flow_id,json=flowId,proto3" json:"flow_id,omitempty"`
 	// Debit side of the transfer. This relationship is debit-to-credit rather
 	// than row-relative; use is_debit to determine whether this row is the debit leg.

@@ -79,9 +79,14 @@ type LendingServiceClient interface {
 	// is not the position's revision (ErrorDetail carries the current one);
 	// INSUFFICIENT_FUNDS when the position's free part does not cover the
 	// amount, or a withdrawal of everything finds nothing free;
-	// POOL_STATE_BEHIND when a withdrawal by amount cannot be priced yet
-	// because the pool's state is older than the position: send the same
-	// request again.
+	// POOL_STATE_BEHIND when the withdrawal cannot be judged yet: a
+	// withdrawal by amount cannot be priced because the pool's state is
+	// older than the position, or a withdrawal by amount or of everything
+	// cannot be covered because a supply of the account into the same pool
+	// has not reached the position yet, which can last a moment after that
+	// supply reads DONE. After either refusal the request stays alive until
+	// its not_after: send the same request_id and terms again, and do not
+	// send the intent under a new request_id before then.
 	Withdraw(context.Context, *connect.Request[v1.WithdrawRequest]) (*connect.Response[v1.WithdrawResponse], error)
 	// Cancel the queued part of one withdrawal, named by its public ID. A
 	// cancel that finds nothing queued changes nothing, so sending it again is
@@ -188,9 +193,14 @@ type LendingServiceHandler interface {
 	// is not the position's revision (ErrorDetail carries the current one);
 	// INSUFFICIENT_FUNDS when the position's free part does not cover the
 	// amount, or a withdrawal of everything finds nothing free;
-	// POOL_STATE_BEHIND when a withdrawal by amount cannot be priced yet
-	// because the pool's state is older than the position: send the same
-	// request again.
+	// POOL_STATE_BEHIND when the withdrawal cannot be judged yet: a
+	// withdrawal by amount cannot be priced because the pool's state is
+	// older than the position, or a withdrawal by amount or of everything
+	// cannot be covered because a supply of the account into the same pool
+	// has not reached the position yet, which can last a moment after that
+	// supply reads DONE. After either refusal the request stays alive until
+	// its not_after: send the same request_id and terms again, and do not
+	// send the intent under a new request_id before then.
 	Withdraw(context.Context, *connect.Request[v1.WithdrawRequest]) (*connect.Response[v1.WithdrawResponse], error)
 	// Cancel the queued part of one withdrawal, named by its public ID. A
 	// cancel that finds nothing queued changes nothing, so sending it again is

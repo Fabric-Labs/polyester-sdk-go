@@ -676,8 +676,8 @@ const (
 	// The replacement order identifier equals the identifier of the order it
 	// replaces.
 	ErrorCode_ERROR_CODE_REPLACE_ONTO_OWN_ID ErrorCode = 216
-	// The client order ID is longer than 36 bytes, starts with the prefix
-	// trg: reserved for orders that triggers place, or is otherwise not valid.
+	// The client order ID is longer than 36 bytes, starts with the reserved
+	// prefix trg: or is otherwise invalid.
 	ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID ErrorCode = 217
 	// The account used every order identifier available to it in this market.
 	// Retrying does not help; contact support.
@@ -1164,6 +1164,10 @@ const (
 	// so this order cannot rest. Nothing changed. Retry once orders have left
 	// the book.
 	ErrorCode_ERROR_CODE_CELL_BOOK_FULL ErrorCode = 338
+	// Independent order lists are unavailable for this request.
+	ErrorCode_ERROR_CODE_ORDER_LIST_NOT_SUPPORTED ErrorCode = 341
+	// List members cannot be amended. Cancel the list and place a new one.
+	ErrorCode_ERROR_CODE_ORDER_LIST_MEMBER_NOT_MODIFIABLE ErrorCode = 340
 	// The market is listed but not open for trading right now. The order or
 	// trigger was not placed and nothing changed.
 	// Answered for a new order, an order preview, a batch create item and a new
@@ -1409,6 +1413,8 @@ var (
 		332: "ERROR_CODE_CELL_BACKLOGGED",
 		333: "ERROR_CODE_SHARD_BACKLOGGED",
 		338: "ERROR_CODE_CELL_BOOK_FULL",
+		341: "ERROR_CODE_ORDER_LIST_NOT_SUPPORTED",
+		340: "ERROR_CODE_ORDER_LIST_MEMBER_NOT_MODIFIABLE",
 		335: "ERROR_CODE_PAIR_NOT_IN_SERVICE",
 	}
 	ErrorCode_value = map[string]int32{
@@ -1642,6 +1648,8 @@ var (
 		"ERROR_CODE_CELL_BACKLOGGED":                         332,
 		"ERROR_CODE_SHARD_BACKLOGGED":                        333,
 		"ERROR_CODE_CELL_BOOK_FULL":                          338,
+		"ERROR_CODE_ORDER_LIST_NOT_SUPPORTED":                341,
+		"ERROR_CODE_ORDER_LIST_MEMBER_NOT_MODIFIABLE":        340,
 		"ERROR_CODE_PAIR_NOT_IN_SERVICE":                     335,
 	}
 )
@@ -2032,6 +2040,75 @@ func (BatchReplaceItemAdmissionStatus) EnumDescriptor() ([]byte, []int) {
 	return file_orders_v1_orders_proto_rawDescGZIP(), []int{12}
 }
 
+// OrderListPhase is independent of each order's execution status.
+type OrderListPhase int32
+
+const (
+	// No phase selected.
+	OrderListPhase_LIST_PHASE_UNSPECIFIED OrderListPhase = 0
+	// Waiting for full execution of the working order.
+	OrderListPhase_WAITING_WORKING OrderListPhase = 1
+	// Waiting for all working fills to settle.
+	OrderListPhase_WAITING_SETTLEMENT OrderListPhase = 2
+	// The pending order was submitted. Check its order status separately.
+	OrderListPhase_PENDING_SUBMITTED OrderListPhase = 3
+	// A member or its activation was refused. Completed trades stand.
+	OrderListPhase_LIST_FAILED OrderListPhase = 4
+	// Cancellation has fenced activation. Member holds can still be open.
+	OrderListPhase_LIST_CANCELED OrderListPhase = 5
+	// No further list action is due.
+	OrderListPhase_LIST_ENDED OrderListPhase = 6
+)
+
+// Enum value maps for OrderListPhase.
+var (
+	OrderListPhase_name = map[int32]string{
+		0: "LIST_PHASE_UNSPECIFIED",
+		1: "WAITING_WORKING",
+		2: "WAITING_SETTLEMENT",
+		3: "PENDING_SUBMITTED",
+		4: "LIST_FAILED",
+		5: "LIST_CANCELED",
+		6: "LIST_ENDED",
+	}
+	OrderListPhase_value = map[string]int32{
+		"LIST_PHASE_UNSPECIFIED": 0,
+		"WAITING_WORKING":        1,
+		"WAITING_SETTLEMENT":     2,
+		"PENDING_SUBMITTED":      3,
+		"LIST_FAILED":            4,
+		"LIST_CANCELED":          5,
+		"LIST_ENDED":             6,
+	}
+)
+
+func (x OrderListPhase) Enum() *OrderListPhase {
+	p := new(OrderListPhase)
+	*p = x
+	return p
+}
+
+func (x OrderListPhase) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderListPhase) Descriptor() protoreflect.EnumDescriptor {
+	return file_orders_v1_orders_proto_enumTypes[13].Descriptor()
+}
+
+func (OrderListPhase) Type() protoreflect.EnumType {
+	return &file_orders_v1_orders_proto_enumTypes[13]
+}
+
+func (x OrderListPhase) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderListPhase.Descriptor instead.
+func (OrderListPhase) EnumDescriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{13}
+}
+
 // Cancellation submission outcome.
 type CancelOrderResponse_Status int32
 
@@ -2065,11 +2142,11 @@ func (x CancelOrderResponse_Status) String() string {
 }
 
 func (CancelOrderResponse_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_orders_v1_orders_proto_enumTypes[13].Descriptor()
+	return file_orders_v1_orders_proto_enumTypes[14].Descriptor()
 }
 
 func (CancelOrderResponse_Status) Type() protoreflect.EnumType {
-	return &file_orders_v1_orders_proto_enumTypes[13]
+	return &file_orders_v1_orders_proto_enumTypes[14]
 }
 
 func (x CancelOrderResponse_Status) Number() protoreflect.EnumNumber {
@@ -2118,11 +2195,11 @@ func (x CancelAllOrdersResponse_Status) String() string {
 }
 
 func (CancelAllOrdersResponse_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_orders_v1_orders_proto_enumTypes[14].Descriptor()
+	return file_orders_v1_orders_proto_enumTypes[15].Descriptor()
 }
 
 func (CancelAllOrdersResponse_Status) Type() protoreflect.EnumType {
-	return &file_orders_v1_orders_proto_enumTypes[14]
+	return &file_orders_v1_orders_proto_enumTypes[15]
 }
 
 func (x CancelAllOrdersResponse_Status) Number() protoreflect.EnumNumber {
@@ -2176,11 +2253,11 @@ func (x CancelAllOrdersResponse_ListingStatus) String() string {
 }
 
 func (CancelAllOrdersResponse_ListingStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_orders_v1_orders_proto_enumTypes[15].Descriptor()
+	return file_orders_v1_orders_proto_enumTypes[16].Descriptor()
 }
 
 func (CancelAllOrdersResponse_ListingStatus) Type() protoreflect.EnumType {
-	return &file_orders_v1_orders_proto_enumTypes[15]
+	return &file_orders_v1_orders_proto_enumTypes[16]
 }
 
 func (x CancelAllOrdersResponse_ListingStatus) Number() protoreflect.EnumNumber {
@@ -2229,11 +2306,11 @@ func (x CancelAllAfterResponse_Status) String() string {
 }
 
 func (CancelAllAfterResponse_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_orders_v1_orders_proto_enumTypes[16].Descriptor()
+	return file_orders_v1_orders_proto_enumTypes[17].Descriptor()
 }
 
 func (CancelAllAfterResponse_Status) Type() protoreflect.EnumType {
-	return &file_orders_v1_orders_proto_enumTypes[16]
+	return &file_orders_v1_orders_proto_enumTypes[17]
 }
 
 func (x CancelAllAfterResponse_Status) Number() protoreflect.EnumNumber {
@@ -2282,11 +2359,11 @@ func (x BatchCancelResultItem_Status) String() string {
 }
 
 func (BatchCancelResultItem_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_orders_v1_orders_proto_enumTypes[17].Descriptor()
+	return file_orders_v1_orders_proto_enumTypes[18].Descriptor()
 }
 
 func (BatchCancelResultItem_Status) Type() protoreflect.EnumType {
-	return &file_orders_v1_orders_proto_enumTypes[17]
+	return &file_orders_v1_orders_proto_enumTypes[18]
 }
 
 func (x BatchCancelResultItem_Status) Number() protoreflect.EnumNumber {
@@ -2783,8 +2860,8 @@ type OrderIntent struct {
 	// same payload. This identifier enables GetOrder reconciliation after a
 	// timeout; it does not provide exact replay. At most 36 ASCII characters
 	// using letters, digits, period, underscore, colon, slash, or hyphen. The
-	// prefix trg: is reserved for orders that triggers place: an identifier
-	// starting with it is refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID.
+	// prefix trg: is reserved for trigger children and order list members.
+	// Names starting with it are refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID.
 	ClientOrderId string `protobuf:"bytes,20,opt,name=client_order_id,json=clientOrderId,proto3" json:"client_order_id,omitempty"`
 	// Asset charged for fees. Defaults to QUOTE. BASE is available only for BUY
 	// orders on a pair whose allow_buy_fee_from_base is true in GetSpotConfig;
@@ -6842,6 +6919,426 @@ func (x *BatchCancelOrdersResponse) GetTsNs() uint64 {
 	return 0
 }
 
+// OrderListLimit is one independent good-till-canceled limit order.
+type OrderListLimit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Buy or sell, independently of the other member.
+	Side Side `protobuf:"varint,1,opt,name=side,proto3,enum=orders.v1.Side" json:"side,omitempty"`
+	// Base quantity at the symbol's base quantity scale.
+	BaseQtyScaled int64 `protobuf:"varint,2,opt,name=base_qty_scaled,json=baseQtyScaled,proto3" json:"base_qty_scaled,omitempty"`
+	// Limit price in billionths of one quote unit per base unit.
+	PriceTicks int64 `protobuf:"varint,3,opt,name=price_ticks,json=priceTicks,proto3" json:"price_ticks,omitempty"`
+	// Refuse the order if it would immediately take liquidity.
+	PostOnly bool `protobuf:"varint,4,opt,name=post_only,json=postOnly,proto3" json:"post_only,omitempty"`
+	// Defaults to QUOTE. BASE is available only for eligible buys.
+	FeeAsset      FeeAsset `protobuf:"varint,5,opt,name=fee_asset,json=feeAsset,proto3,enum=orders.v1.FeeAsset" json:"fee_asset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OrderListLimit) Reset() {
+	*x = OrderListLimit{}
+	mi := &file_orders_v1_orders_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderListLimit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderListLimit) ProtoMessage() {}
+
+func (x *OrderListLimit) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderListLimit.ProtoReflect.Descriptor instead.
+func (*OrderListLimit) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *OrderListLimit) GetSide() Side {
+	if x != nil {
+		return x.Side
+	}
+	return Side_SIDE_UNSPECIFIED
+}
+
+func (x *OrderListLimit) GetBaseQtyScaled() int64 {
+	if x != nil {
+		return x.BaseQtyScaled
+	}
+	return 0
+}
+
+func (x *OrderListLimit) GetPriceTicks() int64 {
+	if x != nil {
+		return x.PriceTicks
+	}
+	return 0
+}
+
+func (x *OrderListLimit) GetPostOnly() bool {
+	if x != nil {
+		return x.PostOnly
+	}
+	return false
+}
+
+func (x *OrderListLimit) GetFeeAsset() FeeAsset {
+	if x != nil {
+		return x.FeeAsset
+	}
+	return FeeAsset_FEE_ASSET_UNSPECIFIED
+}
+
+// CreateOrderListRequest places two limits on the same pair.
+type CreateOrderListRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Defaults to the caller's trading account.
+	SubaccountId *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	// Stable numeric pair ID from GetSpotConfig.
+	SymbolId uint32 `protobuf:"varint,2,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
+	// Unique for this account until 90 seconds after all obligations close.
+	// Reuse with identical terms to recover the original receipt during that window.
+	ClientListId string `protobuf:"bytes,3,opt,name=client_list_id,json=clientListId,proto3" json:"client_list_id,omitempty"`
+	// Funded immediately.
+	Working *OrderListLimit `protobuf:"bytes,4,opt,name=working,proto3" json:"working,omitempty"`
+	// Funded only at activation. A partial fill alone never activates it.
+	PendingOrder *OrderListLimit `protobuf:"bytes,5,opt,name=pending_order,json=pendingOrder,proto3" json:"pending_order,omitempty"`
+	// Shared by both members. Defaults to EXPIRE_MAKER. DECREMENT is unavailable.
+	StpMode       SelfTradePreventionMode `protobuf:"varint,6,opt,name=stp_mode,json=stpMode,proto3,enum=orders.v1.SelfTradePreventionMode" json:"stp_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateOrderListRequest) Reset() {
+	*x = CreateOrderListRequest{}
+	mi := &file_orders_v1_orders_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateOrderListRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateOrderListRequest) ProtoMessage() {}
+
+func (x *CreateOrderListRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateOrderListRequest.ProtoReflect.Descriptor instead.
+func (*CreateOrderListRequest) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *CreateOrderListRequest) GetSubaccountId() uint64 {
+	if x != nil && x.SubaccountId != nil {
+		return *x.SubaccountId
+	}
+	return 0
+}
+
+func (x *CreateOrderListRequest) GetSymbolId() uint32 {
+	if x != nil {
+		return x.SymbolId
+	}
+	return 0
+}
+
+func (x *CreateOrderListRequest) GetClientListId() string {
+	if x != nil {
+		return x.ClientListId
+	}
+	return ""
+}
+
+func (x *CreateOrderListRequest) GetWorking() *OrderListLimit {
+	if x != nil {
+		return x.Working
+	}
+	return nil
+}
+
+func (x *CreateOrderListRequest) GetPendingOrder() *OrderListLimit {
+	if x != nil {
+		return x.PendingOrder
+	}
+	return nil
+}
+
+func (x *CreateOrderListRequest) GetStpMode() SelfTradePreventionMode {
+	if x != nil {
+		return x.StpMode
+	}
+	return SelfTradePreventionMode_SELF_TRADE_PREVENTION_MODE_UNSPECIFIED
+}
+
+// CreateOrderListResponse confirms admission of the list.
+type CreateOrderListResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable list identifier.
+	OrderListId uint64 `protobuf:"fixed64,1,opt,name=order_list_id,json=orderListId,proto3" json:"order_list_id,omitempty"`
+	// Original caller-supplied key.
+	ClientListId string `protobuf:"bytes,2,opt,name=client_list_id,json=clientListId,proto3" json:"client_list_id,omitempty"`
+	// Stable pair identifier.
+	SymbolId uint32 `protobuf:"varint,3,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
+	// Use with GetOrder for execution status.
+	WorkingOrderId uint64 `protobuf:"fixed64,4,opt,name=working_order_id,json=workingOrderId,proto3" json:"working_order_id,omitempty"`
+	// Original admission time in Unix nanoseconds.
+	AcceptedAtTsNs uint64 `protobuf:"varint,5,opt,name=accepted_at_ts_ns,json=acceptedAtTsNs,proto3" json:"accepted_at_ts_ns,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreateOrderListResponse) Reset() {
+	*x = CreateOrderListResponse{}
+	mi := &file_orders_v1_orders_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateOrderListResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateOrderListResponse) ProtoMessage() {}
+
+func (x *CreateOrderListResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateOrderListResponse.ProtoReflect.Descriptor instead.
+func (*CreateOrderListResponse) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *CreateOrderListResponse) GetOrderListId() uint64 {
+	if x != nil {
+		return x.OrderListId
+	}
+	return 0
+}
+
+func (x *CreateOrderListResponse) GetClientListId() string {
+	if x != nil {
+		return x.ClientListId
+	}
+	return ""
+}
+
+func (x *CreateOrderListResponse) GetSymbolId() uint32 {
+	if x != nil {
+		return x.SymbolId
+	}
+	return 0
+}
+
+func (x *CreateOrderListResponse) GetWorkingOrderId() uint64 {
+	if x != nil {
+		return x.WorkingOrderId
+	}
+	return 0
+}
+
+func (x *CreateOrderListResponse) GetAcceptedAtTsNs() uint64 {
+	if x != nil {
+		return x.AcceptedAtTsNs
+	}
+	return 0
+}
+
+// CancelOrderListRequest targets a single immutable list.
+type CancelOrderListRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Defaults to the caller's trading account.
+	SubaccountId *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	// ID from the creation receipt.
+	OrderListId   uint64 `protobuf:"fixed64,2,opt,name=order_list_id,json=orderListId,proto3" json:"order_list_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelOrderListRequest) Reset() {
+	*x = CancelOrderListRequest{}
+	mi := &file_orders_v1_orders_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelOrderListRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelOrderListRequest) ProtoMessage() {}
+
+func (x *CancelOrderListRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelOrderListRequest.ProtoReflect.Descriptor instead.
+func (*CancelOrderListRequest) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *CancelOrderListRequest) GetSubaccountId() uint64 {
+	if x != nil && x.SubaccountId != nil {
+		return *x.SubaccountId
+	}
+	return 0
+}
+
+func (x *CancelOrderListRequest) GetOrderListId() uint64 {
+	if x != nil {
+		return x.OrderListId
+	}
+	return 0
+}
+
+// CancelOrderListResponse reports the current state, including on repeat.
+type CancelOrderListResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable list identifier.
+	OrderListId uint64 `protobuf:"fixed64,1,opt,name=order_list_id,json=orderListId,proto3" json:"order_list_id,omitempty"`
+	// Latest committed list revision.
+	Revision uint32 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	// Phase after processing the cancellation.
+	Phase OrderListPhase `protobuf:"varint,3,opt,name=phase,proto3,enum=orders.v1.OrderListPhase" json:"phase,omitempty"`
+	// True once all obligations have closed.
+	Drained bool `protobuf:"varint,4,opt,name=drained,proto3" json:"drained,omitempty"`
+	// Working member.
+	WorkingOrderId uint64 `protobuf:"fixed64,5,opt,name=working_order_id,json=workingOrderId,proto3" json:"working_order_id,omitempty"`
+	// Stable pair identifier.
+	SymbolId uint32 `protobuf:"varint,6,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
+	// Last update time in Unix nanoseconds.
+	UpdatedAtTsNs uint64 `protobuf:"varint,7,opt,name=updated_at_ts_ns,json=updatedAtTsNs,proto3" json:"updated_at_ts_ns,omitempty"`
+	// Original caller-supplied key.
+	ClientListId  string `protobuf:"bytes,8,opt,name=client_list_id,json=clientListId,proto3" json:"client_list_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelOrderListResponse) Reset() {
+	*x = CancelOrderListResponse{}
+	mi := &file_orders_v1_orders_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelOrderListResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelOrderListResponse) ProtoMessage() {}
+
+func (x *CancelOrderListResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelOrderListResponse.ProtoReflect.Descriptor instead.
+func (*CancelOrderListResponse) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *CancelOrderListResponse) GetOrderListId() uint64 {
+	if x != nil {
+		return x.OrderListId
+	}
+	return 0
+}
+
+func (x *CancelOrderListResponse) GetRevision() uint32 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *CancelOrderListResponse) GetPhase() OrderListPhase {
+	if x != nil {
+		return x.Phase
+	}
+	return OrderListPhase_LIST_PHASE_UNSPECIFIED
+}
+
+func (x *CancelOrderListResponse) GetDrained() bool {
+	if x != nil {
+		return x.Drained
+	}
+	return false
+}
+
+func (x *CancelOrderListResponse) GetWorkingOrderId() uint64 {
+	if x != nil {
+		return x.WorkingOrderId
+	}
+	return 0
+}
+
+func (x *CancelOrderListResponse) GetSymbolId() uint32 {
+	if x != nil {
+		return x.SymbolId
+	}
+	return 0
+}
+
+func (x *CancelOrderListResponse) GetUpdatedAtTsNs() uint64 {
+	if x != nil {
+		return x.UpdatedAtTsNs
+	}
+	return 0
+}
+
+func (x *CancelOrderListResponse) GetClientListId() string {
+	if x != nil {
+		return x.ClientListId
+	}
+	return ""
+}
+
 var File_orders_v1_orders_proto protoreflect.FileDescriptor
 
 const file_orders_v1_orders_proto_rawDesc = "" +
@@ -7219,7 +7716,42 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x0eaccepted_count\x18\x02 \x01(\rR\racceptedCount\x12%\n" +
 	"\x0erejected_count\x18\x03 \x01(\rR\rrejectedCount\x12*\n" +
 	"\x02ts\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x05 \x01(\x04R\x04tsNs*/\n" +
+	"\x05ts_ns\x18\x05 \x01(\x04R\x04tsNs\"\xf6\x01\n" +
+	"\x0eOrderListLimit\x120\n" +
+	"\x04side\x18\x01 \x01(\x0e2\x0f.orders.v1.SideB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04side\x12/\n" +
+	"\x0fbase_qty_scaled\x18\x02 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\rbaseQtyScaled\x12(\n" +
+	"\vprice_ticks\x18\x03 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\n" +
+	"priceTicks\x12\x1b\n" +
+	"\tpost_only\x18\x04 \x01(\bR\bpostOnly\x12:\n" +
+	"\tfee_asset\x18\x05 \x01(\x0e2\x13.orders.v1.FeeAssetB\b\xbaH\x05\x82\x01\x02\x10\x01R\bfeeAsset\"\x97\x03\n" +
+	"\x16CreateOrderListRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12$\n" +
+	"\tsymbol_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\x12E\n" +
+	"\x0eclient_list_id\x18\x03 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:/-]{1,36}$R\fclientListId\x12;\n" +
+	"\aworking\x18\x04 \x01(\v2\x19.orders.v1.OrderListLimitB\x06\xbaH\x03\xc8\x01\x01R\aworking\x12F\n" +
+	"\rpending_order\x18\x05 \x01(\v2\x19.orders.v1.OrderListLimitB\x06\xbaH\x03\xc8\x01\x01R\fpendingOrder\x12I\n" +
+	"\bstp_mode\x18\x06 \x01(\x0e2\".orders.v1.SelfTradePreventionModeB\n" +
+	"\xbaH\a\x82\x01\x04\x10\x01 \x04R\astpModeB\x10\n" +
+	"\x0e_subaccount_id\"\xe1\x01\n" +
+	"\x17CreateOrderListResponse\x12(\n" +
+	"\rorder_list_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x04R\vorderListId\x12$\n" +
+	"\x0eclient_list_id\x18\x02 \x01(\tR\fclientListId\x12\x1b\n" +
+	"\tsymbol_id\x18\x03 \x01(\rR\bsymbolId\x12.\n" +
+	"\x10working_order_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x02R\x0eworkingOrderId\x12)\n" +
+	"\x11accepted_at_ts_ns\x18\x05 \x01(\x04R\x0eacceptedAtTsNs\"\x92\x01\n" +
+	"\x16CancelOrderListRequest\x12.\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x126\n" +
+	"\rorder_list_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x04R\vorderListIdB\x10\n" +
+	"\x0e_subaccount_id\"\xc6\x02\n" +
+	"\x17CancelOrderListResponse\x12(\n" +
+	"\rorder_list_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x04R\vorderListId\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\rR\brevision\x12/\n" +
+	"\x05phase\x18\x03 \x01(\x0e2\x19.orders.v1.OrderListPhaseR\x05phase\x12\x18\n" +
+	"\adrained\x18\x04 \x01(\bR\adrained\x12.\n" +
+	"\x10working_order_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x02R\x0eworkingOrderId\x12\x1b\n" +
+	"\tsymbol_id\x18\x06 \x01(\rR\bsymbolId\x12'\n" +
+	"\x10updated_at_ts_ns\x18\a \x01(\x04R\rupdatedAtTsNs\x12$\n" +
+	"\x0eclient_list_id\x18\b \x01(\tR\fclientListId*/\n" +
 	"\x04Side\x12\x14\n" +
 	"\x10SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03BUY\x10\x01\x12\b\n" +
@@ -7248,7 +7780,7 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\fPegReference\x12\x1d\n" +
 	"\x19PEG_REFERENCE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bBEST_BID\x10\x01\x12\f\n" +
-	"\bBEST_ASK\x10\x02*\xddG\n" +
+	"\bBEST_ASK\x10\x02*\xb9H\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12\x1f\n" +
@@ -7480,7 +8012,9 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"(ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY\x10\xc9\x02\x12\x1f\n" +
 	"\x1aERROR_CODE_CELL_BACKLOGGED\x10\xcc\x02\x12 \n" +
 	"\x1bERROR_CODE_SHARD_BACKLOGGED\x10\xcd\x02\x12\x1e\n" +
-	"\x19ERROR_CODE_CELL_BOOK_FULL\x10\xd2\x02\x12#\n" +
+	"\x19ERROR_CODE_CELL_BOOK_FULL\x10\xd2\x02\x12(\n" +
+	"#ERROR_CODE_ORDER_LIST_NOT_SUPPORTED\x10\xd5\x02\x120\n" +
+	"+ERROR_CODE_ORDER_LIST_MEMBER_NOT_MODIFIABLE\x10\xd4\x02\x12#\n" +
 	"\x1eERROR_CODE_PAIR_NOT_IN_SERVICE\x10\xcf\x02*k\n" +
 	"\x12TriggerPriceSource\x12$\n" +
 	" TRIGGER_PRICE_SOURCE_UNSPECIFIED\x10\x00\x12\x0e\n" +
@@ -7511,8 +8045,19 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x1fBatchReplaceItemAdmissionStatus\x123\n" +
 	"/BATCH_REPLACE_ITEM_ADMISSION_STATUS_UNSPECIFIED\x10\x00\x120\n" +
 	",BATCH_REPLACE_ITEM_ADMISSION_STATUS_ADMITTED\x10\x01\x120\n" +
-	",BATCH_REPLACE_ITEM_ADMISSION_STATUS_REJECTED\x10\x022\xb5<\n" +
-	"\rOrdersService\x12\xbb\x04\n" +
+	",BATCH_REPLACE_ITEM_ADMISSION_STATUS_REJECTED\x10\x02*\xa4\x01\n" +
+	"\x0eOrderListPhase\x12\x1a\n" +
+	"\x16LIST_PHASE_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fWAITING_WORKING\x10\x01\x12\x16\n" +
+	"\x12WAITING_SETTLEMENT\x10\x02\x12\x15\n" +
+	"\x11PENDING_SUBMITTED\x10\x03\x12\x0f\n" +
+	"\vLIST_FAILED\x10\x04\x12\x11\n" +
+	"\rLIST_CANCELED\x10\x05\x12\x0e\n" +
+	"\n" +
+	"LIST_ENDED\x10\x062\xf9=\n" +
+	"\rOrdersService\x12`\n" +
+	"\x0fCreateOrderList\x12!.orders.v1.CreateOrderListRequest\x1a\".orders.v1.CreateOrderListResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12`\n" +
+	"\x0fCancelOrderList\x12!.orders.v1.CancelOrderListRequest\x1a\".orders.v1.CancelOrderListResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\xbb\x04\n" +
 	"\fPreviewOrder\x12\x1e.orders.v1.PreviewOrderRequest\x1a\x1f.orders.v1.PreviewOrderResponse\"\xe9\x03\xbaG\xdf\x03\n" +
 	"\x0eOrders Service\x12\rPreview Order\x1a\xbd\x03Check current order eligibility and available balance without creating an order or reservation. Returns resolved sizing and price protection when available. A post-only limit is checked against a recent best opposite price, at the price a peg sets for a pegged order; the check is skipped when no recent price is available or a pegged order's price cannot be set from it, and the market can move, so CreateOrder may still return POST_ONLY_CROSS.\xa2\xb5\x18\x02\x01\x02\x12\xb0\x02\n" +
 	"\vCreateOrder\x12\x1d.orders.v1.CreateOrderRequest\x1a\x1e.orders.v1.CreateOrderResponse\"\xe1\x01\xbaG\xd7\x01\n" +
@@ -7547,8 +8092,8 @@ func file_orders_v1_orders_proto_rawDescGZIP() []byte {
 	return file_orders_v1_orders_proto_rawDescData
 }
 
-var file_orders_v1_orders_proto_enumTypes = make([]protoimpl.EnumInfo, 18)
-var file_orders_v1_orders_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
+var file_orders_v1_orders_proto_enumTypes = make([]protoimpl.EnumInfo, 19)
+var file_orders_v1_orders_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_orders_v1_orders_proto_goTypes = []any{
 	(Side)(0),                                  // 0: orders.v1.Side
 	(OrderType)(0),                             // 1: orders.v1.OrderType
@@ -7563,151 +8108,167 @@ var file_orders_v1_orders_proto_goTypes = []any{
 	(ModifyActionTaken)(0),                     // 10: orders.v1.ModifyActionTaken
 	(BatchReplaceAdmissionStatus)(0),           // 11: orders.v1.BatchReplaceAdmissionStatus
 	(BatchReplaceItemAdmissionStatus)(0),       // 12: orders.v1.BatchReplaceItemAdmissionStatus
-	(CancelOrderResponse_Status)(0),            // 13: orders.v1.CancelOrderResponse.Status
-	(CancelAllOrdersResponse_Status)(0),        // 14: orders.v1.CancelAllOrdersResponse.Status
-	(CancelAllOrdersResponse_ListingStatus)(0), // 15: orders.v1.CancelAllOrdersResponse.ListingStatus
-	(CancelAllAfterResponse_Status)(0),         // 16: orders.v1.CancelAllAfterResponse.Status
-	(BatchCancelResultItem_Status)(0),          // 17: orders.v1.BatchCancelResultItem.Status
-	(*MarketIoc)(nil),                          // 18: orders.v1.MarketIoc
-	(*LimitGtc)(nil),                           // 19: orders.v1.LimitGtc
-	(*LimitGtd)(nil),                           // 20: orders.v1.LimitGtd
-	(*LimitIoc)(nil),                           // 21: orders.v1.LimitIoc
-	(*LimitFok)(nil),                           // 22: orders.v1.LimitFok
-	(*StaticPeg)(nil),                          // 23: orders.v1.StaticPeg
-	(*OrderIntent)(nil),                        // 24: orders.v1.OrderIntent
-	(*IntegratorFee)(nil),                      // 25: orders.v1.IntegratorFee
-	(*CreateOrderRequest)(nil),                 // 26: orders.v1.CreateOrderRequest
-	(*CreateOrderResponse)(nil),                // 27: orders.v1.CreateOrderResponse
-	(*PreviewOrderRequest)(nil),                // 28: orders.v1.PreviewOrderRequest
-	(*PreviewOrderResponse)(nil),               // 29: orders.v1.PreviewOrderResponse
-	(*CancelOrderRequest)(nil),                 // 30: orders.v1.CancelOrderRequest
-	(*CancelOrderResponse)(nil),                // 31: orders.v1.CancelOrderResponse
-	(*FieldViolation)(nil),                     // 32: orders.v1.FieldViolation
-	(*ErrorDetail)(nil),                        // 33: orders.v1.ErrorDetail
-	(*DeadlineHorizon)(nil),                    // 34: orders.v1.DeadlineHorizon
-	(*RiskMarketIoc)(nil),                      // 35: orders.v1.RiskMarketIoc
-	(*RiskLimitGtc)(nil),                       // 36: orders.v1.RiskLimitGtc
-	(*RiskExecution)(nil),                      // 37: orders.v1.RiskExecution
-	(*TakeProfitPolicy)(nil),                   // 38: orders.v1.TakeProfitPolicy
-	(*StopLossPolicy)(nil),                     // 39: orders.v1.StopLossPolicy
-	(*TrailingStopPolicy)(nil),                 // 40: orders.v1.TrailingStopPolicy
-	(*RiskPolicy)(nil),                         // 41: orders.v1.RiskPolicy
-	(*CancelAllOrdersRequest)(nil),             // 42: orders.v1.CancelAllOrdersRequest
-	(*CancelledOrder)(nil),                     // 43: orders.v1.CancelledOrder
-	(*CancelAllOrdersResponse)(nil),            // 44: orders.v1.CancelAllOrdersResponse
-	(*CancelAllAfterRequest)(nil),              // 45: orders.v1.CancelAllAfterRequest
-	(*DeadManSwitchScope)(nil),                 // 46: orders.v1.DeadManSwitchScope
-	(*CancelAllAfterResponse)(nil),             // 47: orders.v1.CancelAllAfterResponse
-	(*BatchCreateAccepted)(nil),                // 48: orders.v1.BatchCreateAccepted
-	(*BatchCreateRejected)(nil),                // 49: orders.v1.BatchCreateRejected
-	(*BatchCreateResultItem)(nil),              // 50: orders.v1.BatchCreateResultItem
-	(*BatchCreateOrdersRequest)(nil),           // 51: orders.v1.BatchCreateOrdersRequest
-	(*BatchCreateOrdersResponse)(nil),          // 52: orders.v1.BatchCreateOrdersResponse
-	(*ModifyOrderRequest)(nil),                 // 53: orders.v1.ModifyOrderRequest
-	(*ModifyOrderResponse)(nil),                // 54: orders.v1.ModifyOrderResponse
-	(*BatchReplaceOrderItem)(nil),              // 55: orders.v1.BatchReplaceOrderItem
-	(*BatchReplaceAdmissionItem)(nil),          // 56: orders.v1.BatchReplaceAdmissionItem
-	(*BatchReplaceOrdersRequest)(nil),          // 57: orders.v1.BatchReplaceOrdersRequest
-	(*BatchReplaceOrdersResponse)(nil),         // 58: orders.v1.BatchReplaceOrdersResponse
-	(*BatchCancelItem)(nil),                    // 59: orders.v1.BatchCancelItem
-	(*BatchCancelResultItem)(nil),              // 60: orders.v1.BatchCancelResultItem
-	(*BatchCancelOrdersRequest)(nil),           // 61: orders.v1.BatchCancelOrdersRequest
-	(*BatchCancelOrdersResponse)(nil),          // 62: orders.v1.BatchCancelOrdersResponse
-	(*timestamppb.Timestamp)(nil),              // 63: google.protobuf.Timestamp
-	(*v1.RateLimitDetail)(nil),                 // 64: polyester.ratelimit.v1.RateLimitDetail
+	(OrderListPhase)(0),                        // 13: orders.v1.OrderListPhase
+	(CancelOrderResponse_Status)(0),            // 14: orders.v1.CancelOrderResponse.Status
+	(CancelAllOrdersResponse_Status)(0),        // 15: orders.v1.CancelAllOrdersResponse.Status
+	(CancelAllOrdersResponse_ListingStatus)(0), // 16: orders.v1.CancelAllOrdersResponse.ListingStatus
+	(CancelAllAfterResponse_Status)(0),         // 17: orders.v1.CancelAllAfterResponse.Status
+	(BatchCancelResultItem_Status)(0),          // 18: orders.v1.BatchCancelResultItem.Status
+	(*MarketIoc)(nil),                          // 19: orders.v1.MarketIoc
+	(*LimitGtc)(nil),                           // 20: orders.v1.LimitGtc
+	(*LimitGtd)(nil),                           // 21: orders.v1.LimitGtd
+	(*LimitIoc)(nil),                           // 22: orders.v1.LimitIoc
+	(*LimitFok)(nil),                           // 23: orders.v1.LimitFok
+	(*StaticPeg)(nil),                          // 24: orders.v1.StaticPeg
+	(*OrderIntent)(nil),                        // 25: orders.v1.OrderIntent
+	(*IntegratorFee)(nil),                      // 26: orders.v1.IntegratorFee
+	(*CreateOrderRequest)(nil),                 // 27: orders.v1.CreateOrderRequest
+	(*CreateOrderResponse)(nil),                // 28: orders.v1.CreateOrderResponse
+	(*PreviewOrderRequest)(nil),                // 29: orders.v1.PreviewOrderRequest
+	(*PreviewOrderResponse)(nil),               // 30: orders.v1.PreviewOrderResponse
+	(*CancelOrderRequest)(nil),                 // 31: orders.v1.CancelOrderRequest
+	(*CancelOrderResponse)(nil),                // 32: orders.v1.CancelOrderResponse
+	(*FieldViolation)(nil),                     // 33: orders.v1.FieldViolation
+	(*ErrorDetail)(nil),                        // 34: orders.v1.ErrorDetail
+	(*DeadlineHorizon)(nil),                    // 35: orders.v1.DeadlineHorizon
+	(*RiskMarketIoc)(nil),                      // 36: orders.v1.RiskMarketIoc
+	(*RiskLimitGtc)(nil),                       // 37: orders.v1.RiskLimitGtc
+	(*RiskExecution)(nil),                      // 38: orders.v1.RiskExecution
+	(*TakeProfitPolicy)(nil),                   // 39: orders.v1.TakeProfitPolicy
+	(*StopLossPolicy)(nil),                     // 40: orders.v1.StopLossPolicy
+	(*TrailingStopPolicy)(nil),                 // 41: orders.v1.TrailingStopPolicy
+	(*RiskPolicy)(nil),                         // 42: orders.v1.RiskPolicy
+	(*CancelAllOrdersRequest)(nil),             // 43: orders.v1.CancelAllOrdersRequest
+	(*CancelledOrder)(nil),                     // 44: orders.v1.CancelledOrder
+	(*CancelAllOrdersResponse)(nil),            // 45: orders.v1.CancelAllOrdersResponse
+	(*CancelAllAfterRequest)(nil),              // 46: orders.v1.CancelAllAfterRequest
+	(*DeadManSwitchScope)(nil),                 // 47: orders.v1.DeadManSwitchScope
+	(*CancelAllAfterResponse)(nil),             // 48: orders.v1.CancelAllAfterResponse
+	(*BatchCreateAccepted)(nil),                // 49: orders.v1.BatchCreateAccepted
+	(*BatchCreateRejected)(nil),                // 50: orders.v1.BatchCreateRejected
+	(*BatchCreateResultItem)(nil),              // 51: orders.v1.BatchCreateResultItem
+	(*BatchCreateOrdersRequest)(nil),           // 52: orders.v1.BatchCreateOrdersRequest
+	(*BatchCreateOrdersResponse)(nil),          // 53: orders.v1.BatchCreateOrdersResponse
+	(*ModifyOrderRequest)(nil),                 // 54: orders.v1.ModifyOrderRequest
+	(*ModifyOrderResponse)(nil),                // 55: orders.v1.ModifyOrderResponse
+	(*BatchReplaceOrderItem)(nil),              // 56: orders.v1.BatchReplaceOrderItem
+	(*BatchReplaceAdmissionItem)(nil),          // 57: orders.v1.BatchReplaceAdmissionItem
+	(*BatchReplaceOrdersRequest)(nil),          // 58: orders.v1.BatchReplaceOrdersRequest
+	(*BatchReplaceOrdersResponse)(nil),         // 59: orders.v1.BatchReplaceOrdersResponse
+	(*BatchCancelItem)(nil),                    // 60: orders.v1.BatchCancelItem
+	(*BatchCancelResultItem)(nil),              // 61: orders.v1.BatchCancelResultItem
+	(*BatchCancelOrdersRequest)(nil),           // 62: orders.v1.BatchCancelOrdersRequest
+	(*BatchCancelOrdersResponse)(nil),          // 63: orders.v1.BatchCancelOrdersResponse
+	(*OrderListLimit)(nil),                     // 64: orders.v1.OrderListLimit
+	(*CreateOrderListRequest)(nil),             // 65: orders.v1.CreateOrderListRequest
+	(*CreateOrderListResponse)(nil),            // 66: orders.v1.CreateOrderListResponse
+	(*CancelOrderListRequest)(nil),             // 67: orders.v1.CancelOrderListRequest
+	(*CancelOrderListResponse)(nil),            // 68: orders.v1.CancelOrderListResponse
+	(*timestamppb.Timestamp)(nil),              // 69: google.protobuf.Timestamp
+	(*v1.RateLimitDetail)(nil),                 // 70: polyester.ratelimit.v1.RateLimitDetail
 }
 var file_orders_v1_orders_proto_depIdxs = []int32{
-	63, // 0: orders.v1.LimitGtd.expire_at:type_name -> google.protobuf.Timestamp
+	69, // 0: orders.v1.LimitGtd.expire_at:type_name -> google.protobuf.Timestamp
 	5,  // 1: orders.v1.StaticPeg.reference:type_name -> orders.v1.PegReference
 	0,  // 2: orders.v1.OrderIntent.side:type_name -> orders.v1.Side
-	18, // 3: orders.v1.OrderIntent.market_ioc:type_name -> orders.v1.MarketIoc
-	19, // 4: orders.v1.OrderIntent.limit_gtc:type_name -> orders.v1.LimitGtc
-	21, // 5: orders.v1.OrderIntent.limit_ioc:type_name -> orders.v1.LimitIoc
-	22, // 6: orders.v1.OrderIntent.limit_fok:type_name -> orders.v1.LimitFok
-	20, // 7: orders.v1.OrderIntent.limit_gtd:type_name -> orders.v1.LimitGtd
+	19, // 3: orders.v1.OrderIntent.market_ioc:type_name -> orders.v1.MarketIoc
+	20, // 4: orders.v1.OrderIntent.limit_gtc:type_name -> orders.v1.LimitGtc
+	22, // 5: orders.v1.OrderIntent.limit_ioc:type_name -> orders.v1.LimitIoc
+	23, // 6: orders.v1.OrderIntent.limit_fok:type_name -> orders.v1.LimitFok
+	21, // 7: orders.v1.OrderIntent.limit_gtd:type_name -> orders.v1.LimitGtd
 	3,  // 8: orders.v1.OrderIntent.fee_asset:type_name -> orders.v1.FeeAsset
 	4,  // 9: orders.v1.OrderIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
-	41, // 10: orders.v1.OrderIntent.attached_risk:type_name -> orders.v1.RiskPolicy
-	23, // 11: orders.v1.OrderIntent.peg:type_name -> orders.v1.StaticPeg
-	25, // 12: orders.v1.OrderIntent.integrator_fee:type_name -> orders.v1.IntegratorFee
-	24, // 13: orders.v1.CreateOrderRequest.order:type_name -> orders.v1.OrderIntent
-	63, // 14: orders.v1.CreateOrderResponse.accepted_at:type_name -> google.protobuf.Timestamp
-	24, // 15: orders.v1.PreviewOrderRequest.order:type_name -> orders.v1.OrderIntent
-	33, // 16: orders.v1.PreviewOrderResponse.rejection:type_name -> orders.v1.ErrorDetail
-	63, // 17: orders.v1.PreviewOrderResponse.evaluated_at:type_name -> google.protobuf.Timestamp
-	13, // 18: orders.v1.CancelOrderResponse.status:type_name -> orders.v1.CancelOrderResponse.Status
-	63, // 19: orders.v1.CancelOrderResponse.ts:type_name -> google.protobuf.Timestamp
+	42, // 10: orders.v1.OrderIntent.attached_risk:type_name -> orders.v1.RiskPolicy
+	24, // 11: orders.v1.OrderIntent.peg:type_name -> orders.v1.StaticPeg
+	26, // 12: orders.v1.OrderIntent.integrator_fee:type_name -> orders.v1.IntegratorFee
+	25, // 13: orders.v1.CreateOrderRequest.order:type_name -> orders.v1.OrderIntent
+	69, // 14: orders.v1.CreateOrderResponse.accepted_at:type_name -> google.protobuf.Timestamp
+	25, // 15: orders.v1.PreviewOrderRequest.order:type_name -> orders.v1.OrderIntent
+	34, // 16: orders.v1.PreviewOrderResponse.rejection:type_name -> orders.v1.ErrorDetail
+	69, // 17: orders.v1.PreviewOrderResponse.evaluated_at:type_name -> google.protobuf.Timestamp
+	14, // 18: orders.v1.CancelOrderResponse.status:type_name -> orders.v1.CancelOrderResponse.Status
+	69, // 19: orders.v1.CancelOrderResponse.ts:type_name -> google.protobuf.Timestamp
 	6,  // 20: orders.v1.ErrorDetail.code:type_name -> orders.v1.ErrorCode
-	32, // 21: orders.v1.ErrorDetail.violations:type_name -> orders.v1.FieldViolation
-	64, // 22: orders.v1.ErrorDetail.rate_limit:type_name -> polyester.ratelimit.v1.RateLimitDetail
+	33, // 21: orders.v1.ErrorDetail.violations:type_name -> orders.v1.FieldViolation
+	70, // 22: orders.v1.ErrorDetail.rate_limit:type_name -> polyester.ratelimit.v1.RateLimitDetail
 	6,  // 23: orders.v1.ErrorDetail.cause_code:type_name -> orders.v1.ErrorCode
-	34, // 24: orders.v1.ErrorDetail.deadline_horizon:type_name -> orders.v1.DeadlineHorizon
-	35, // 25: orders.v1.RiskExecution.market_ioc:type_name -> orders.v1.RiskMarketIoc
-	36, // 26: orders.v1.RiskExecution.limit_gtc:type_name -> orders.v1.RiskLimitGtc
-	37, // 27: orders.v1.TakeProfitPolicy.child:type_name -> orders.v1.RiskExecution
+	35, // 24: orders.v1.ErrorDetail.deadline_horizon:type_name -> orders.v1.DeadlineHorizon
+	36, // 25: orders.v1.RiskExecution.market_ioc:type_name -> orders.v1.RiskMarketIoc
+	37, // 26: orders.v1.RiskExecution.limit_gtc:type_name -> orders.v1.RiskLimitGtc
+	38, // 27: orders.v1.TakeProfitPolicy.child:type_name -> orders.v1.RiskExecution
 	7,  // 28: orders.v1.TakeProfitPolicy.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	37, // 29: orders.v1.StopLossPolicy.child:type_name -> orders.v1.RiskExecution
+	38, // 29: orders.v1.StopLossPolicy.child:type_name -> orders.v1.RiskExecution
 	7,  // 30: orders.v1.StopLossPolicy.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
 	7,  // 31: orders.v1.TrailingStopPolicy.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	38, // 32: orders.v1.RiskPolicy.take_profit:type_name -> orders.v1.TakeProfitPolicy
-	39, // 33: orders.v1.RiskPolicy.stop_loss:type_name -> orders.v1.StopLossPolicy
-	40, // 34: orders.v1.RiskPolicy.trailing_stop:type_name -> orders.v1.TrailingStopPolicy
+	39, // 32: orders.v1.RiskPolicy.take_profit:type_name -> orders.v1.TakeProfitPolicy
+	40, // 33: orders.v1.RiskPolicy.stop_loss:type_name -> orders.v1.StopLossPolicy
+	41, // 34: orders.v1.RiskPolicy.trailing_stop:type_name -> orders.v1.TrailingStopPolicy
 	0,  // 35: orders.v1.CancelAllOrdersRequest.side:type_name -> orders.v1.Side
-	14, // 36: orders.v1.CancelAllOrdersResponse.status:type_name -> orders.v1.CancelAllOrdersResponse.Status
-	63, // 37: orders.v1.CancelAllOrdersResponse.ts:type_name -> google.protobuf.Timestamp
-	43, // 38: orders.v1.CancelAllOrdersResponse.cancelled_orders:type_name -> orders.v1.CancelledOrder
-	15, // 39: orders.v1.CancelAllOrdersResponse.listing_status:type_name -> orders.v1.CancelAllOrdersResponse.ListingStatus
+	15, // 36: orders.v1.CancelAllOrdersResponse.status:type_name -> orders.v1.CancelAllOrdersResponse.Status
+	69, // 37: orders.v1.CancelAllOrdersResponse.ts:type_name -> google.protobuf.Timestamp
+	44, // 38: orders.v1.CancelAllOrdersResponse.cancelled_orders:type_name -> orders.v1.CancelledOrder
+	16, // 39: orders.v1.CancelAllOrdersResponse.listing_status:type_name -> orders.v1.CancelAllOrdersResponse.ListingStatus
 	0,  // 40: orders.v1.CancelAllAfterRequest.side:type_name -> orders.v1.Side
 	0,  // 41: orders.v1.DeadManSwitchScope.side:type_name -> orders.v1.Side
-	16, // 42: orders.v1.CancelAllAfterResponse.status:type_name -> orders.v1.CancelAllAfterResponse.Status
-	63, // 43: orders.v1.CancelAllAfterResponse.ts:type_name -> google.protobuf.Timestamp
-	46, // 44: orders.v1.CancelAllAfterResponse.effective_scope:type_name -> orders.v1.DeadManSwitchScope
-	33, // 45: orders.v1.BatchCreateRejected.error:type_name -> orders.v1.ErrorDetail
-	48, // 46: orders.v1.BatchCreateResultItem.accepted:type_name -> orders.v1.BatchCreateAccepted
-	49, // 47: orders.v1.BatchCreateResultItem.rejected:type_name -> orders.v1.BatchCreateRejected
-	24, // 48: orders.v1.BatchCreateOrdersRequest.items:type_name -> orders.v1.OrderIntent
-	50, // 49: orders.v1.BatchCreateOrdersResponse.results:type_name -> orders.v1.BatchCreateResultItem
-	63, // 50: orders.v1.BatchCreateOrdersResponse.ts:type_name -> google.protobuf.Timestamp
-	41, // 51: orders.v1.ModifyOrderRequest.new_attached_risk:type_name -> orders.v1.RiskPolicy
+	17, // 42: orders.v1.CancelAllAfterResponse.status:type_name -> orders.v1.CancelAllAfterResponse.Status
+	69, // 43: orders.v1.CancelAllAfterResponse.ts:type_name -> google.protobuf.Timestamp
+	47, // 44: orders.v1.CancelAllAfterResponse.effective_scope:type_name -> orders.v1.DeadManSwitchScope
+	34, // 45: orders.v1.BatchCreateRejected.error:type_name -> orders.v1.ErrorDetail
+	49, // 46: orders.v1.BatchCreateResultItem.accepted:type_name -> orders.v1.BatchCreateAccepted
+	50, // 47: orders.v1.BatchCreateResultItem.rejected:type_name -> orders.v1.BatchCreateRejected
+	25, // 48: orders.v1.BatchCreateOrdersRequest.items:type_name -> orders.v1.OrderIntent
+	51, // 49: orders.v1.BatchCreateOrdersResponse.results:type_name -> orders.v1.BatchCreateResultItem
+	69, // 50: orders.v1.BatchCreateOrdersResponse.ts:type_name -> google.protobuf.Timestamp
+	42, // 51: orders.v1.ModifyOrderRequest.new_attached_risk:type_name -> orders.v1.RiskPolicy
 	9,  // 52: orders.v1.ModifyOrderRequest.behavior:type_name -> orders.v1.ModifyBehavior
 	10, // 53: orders.v1.ModifyOrderResponse.action_taken:type_name -> orders.v1.ModifyActionTaken
-	63, // 54: orders.v1.ModifyOrderResponse.ts:type_name -> google.protobuf.Timestamp
-	41, // 55: orders.v1.BatchReplaceOrderItem.new_attached_risk:type_name -> orders.v1.RiskPolicy
+	69, // 54: orders.v1.ModifyOrderResponse.ts:type_name -> google.protobuf.Timestamp
+	42, // 55: orders.v1.BatchReplaceOrderItem.new_attached_risk:type_name -> orders.v1.RiskPolicy
 	12, // 56: orders.v1.BatchReplaceAdmissionItem.status:type_name -> orders.v1.BatchReplaceItemAdmissionStatus
-	33, // 57: orders.v1.BatchReplaceAdmissionItem.error:type_name -> orders.v1.ErrorDetail
+	34, // 57: orders.v1.BatchReplaceAdmissionItem.error:type_name -> orders.v1.ErrorDetail
 	10, // 58: orders.v1.BatchReplaceAdmissionItem.action_taken:type_name -> orders.v1.ModifyActionTaken
-	55, // 59: orders.v1.BatchReplaceOrdersRequest.items:type_name -> orders.v1.BatchReplaceOrderItem
+	56, // 59: orders.v1.BatchReplaceOrdersRequest.items:type_name -> orders.v1.BatchReplaceOrderItem
 	11, // 60: orders.v1.BatchReplaceOrdersResponse.status:type_name -> orders.v1.BatchReplaceAdmissionStatus
-	56, // 61: orders.v1.BatchReplaceOrdersResponse.results:type_name -> orders.v1.BatchReplaceAdmissionItem
-	63, // 62: orders.v1.BatchReplaceOrdersResponse.accepted_ts:type_name -> google.protobuf.Timestamp
-	17, // 63: orders.v1.BatchCancelResultItem.status:type_name -> orders.v1.BatchCancelResultItem.Status
-	33, // 64: orders.v1.BatchCancelResultItem.error:type_name -> orders.v1.ErrorDetail
-	59, // 65: orders.v1.BatchCancelOrdersRequest.items:type_name -> orders.v1.BatchCancelItem
-	60, // 66: orders.v1.BatchCancelOrdersResponse.results:type_name -> orders.v1.BatchCancelResultItem
-	63, // 67: orders.v1.BatchCancelOrdersResponse.ts:type_name -> google.protobuf.Timestamp
-	28, // 68: orders.v1.OrdersService.PreviewOrder:input_type -> orders.v1.PreviewOrderRequest
-	26, // 69: orders.v1.OrdersService.CreateOrder:input_type -> orders.v1.CreateOrderRequest
-	30, // 70: orders.v1.OrdersService.CancelOrder:input_type -> orders.v1.CancelOrderRequest
-	42, // 71: orders.v1.OrdersService.CancelAllOrders:input_type -> orders.v1.CancelAllOrdersRequest
-	45, // 72: orders.v1.OrdersService.CancelAllAfter:input_type -> orders.v1.CancelAllAfterRequest
-	51, // 73: orders.v1.OrdersService.BatchCreateOrders:input_type -> orders.v1.BatchCreateOrdersRequest
-	53, // 74: orders.v1.OrdersService.ModifyOrder:input_type -> orders.v1.ModifyOrderRequest
-	57, // 75: orders.v1.OrdersService.BatchReplaceOrders:input_type -> orders.v1.BatchReplaceOrdersRequest
-	61, // 76: orders.v1.OrdersService.BatchCancelOrders:input_type -> orders.v1.BatchCancelOrdersRequest
-	29, // 77: orders.v1.OrdersService.PreviewOrder:output_type -> orders.v1.PreviewOrderResponse
-	27, // 78: orders.v1.OrdersService.CreateOrder:output_type -> orders.v1.CreateOrderResponse
-	31, // 79: orders.v1.OrdersService.CancelOrder:output_type -> orders.v1.CancelOrderResponse
-	44, // 80: orders.v1.OrdersService.CancelAllOrders:output_type -> orders.v1.CancelAllOrdersResponse
-	47, // 81: orders.v1.OrdersService.CancelAllAfter:output_type -> orders.v1.CancelAllAfterResponse
-	52, // 82: orders.v1.OrdersService.BatchCreateOrders:output_type -> orders.v1.BatchCreateOrdersResponse
-	54, // 83: orders.v1.OrdersService.ModifyOrder:output_type -> orders.v1.ModifyOrderResponse
-	58, // 84: orders.v1.OrdersService.BatchReplaceOrders:output_type -> orders.v1.BatchReplaceOrdersResponse
-	62, // 85: orders.v1.OrdersService.BatchCancelOrders:output_type -> orders.v1.BatchCancelOrdersResponse
-	77, // [77:86] is the sub-list for method output_type
-	68, // [68:77] is the sub-list for method input_type
-	68, // [68:68] is the sub-list for extension type_name
-	68, // [68:68] is the sub-list for extension extendee
-	0,  // [0:68] is the sub-list for field type_name
+	57, // 61: orders.v1.BatchReplaceOrdersResponse.results:type_name -> orders.v1.BatchReplaceAdmissionItem
+	69, // 62: orders.v1.BatchReplaceOrdersResponse.accepted_ts:type_name -> google.protobuf.Timestamp
+	18, // 63: orders.v1.BatchCancelResultItem.status:type_name -> orders.v1.BatchCancelResultItem.Status
+	34, // 64: orders.v1.BatchCancelResultItem.error:type_name -> orders.v1.ErrorDetail
+	60, // 65: orders.v1.BatchCancelOrdersRequest.items:type_name -> orders.v1.BatchCancelItem
+	61, // 66: orders.v1.BatchCancelOrdersResponse.results:type_name -> orders.v1.BatchCancelResultItem
+	69, // 67: orders.v1.BatchCancelOrdersResponse.ts:type_name -> google.protobuf.Timestamp
+	0,  // 68: orders.v1.OrderListLimit.side:type_name -> orders.v1.Side
+	3,  // 69: orders.v1.OrderListLimit.fee_asset:type_name -> orders.v1.FeeAsset
+	64, // 70: orders.v1.CreateOrderListRequest.working:type_name -> orders.v1.OrderListLimit
+	64, // 71: orders.v1.CreateOrderListRequest.pending_order:type_name -> orders.v1.OrderListLimit
+	4,  // 72: orders.v1.CreateOrderListRequest.stp_mode:type_name -> orders.v1.SelfTradePreventionMode
+	13, // 73: orders.v1.CancelOrderListResponse.phase:type_name -> orders.v1.OrderListPhase
+	65, // 74: orders.v1.OrdersService.CreateOrderList:input_type -> orders.v1.CreateOrderListRequest
+	67, // 75: orders.v1.OrdersService.CancelOrderList:input_type -> orders.v1.CancelOrderListRequest
+	29, // 76: orders.v1.OrdersService.PreviewOrder:input_type -> orders.v1.PreviewOrderRequest
+	27, // 77: orders.v1.OrdersService.CreateOrder:input_type -> orders.v1.CreateOrderRequest
+	31, // 78: orders.v1.OrdersService.CancelOrder:input_type -> orders.v1.CancelOrderRequest
+	43, // 79: orders.v1.OrdersService.CancelAllOrders:input_type -> orders.v1.CancelAllOrdersRequest
+	46, // 80: orders.v1.OrdersService.CancelAllAfter:input_type -> orders.v1.CancelAllAfterRequest
+	52, // 81: orders.v1.OrdersService.BatchCreateOrders:input_type -> orders.v1.BatchCreateOrdersRequest
+	54, // 82: orders.v1.OrdersService.ModifyOrder:input_type -> orders.v1.ModifyOrderRequest
+	58, // 83: orders.v1.OrdersService.BatchReplaceOrders:input_type -> orders.v1.BatchReplaceOrdersRequest
+	62, // 84: orders.v1.OrdersService.BatchCancelOrders:input_type -> orders.v1.BatchCancelOrdersRequest
+	66, // 85: orders.v1.OrdersService.CreateOrderList:output_type -> orders.v1.CreateOrderListResponse
+	68, // 86: orders.v1.OrdersService.CancelOrderList:output_type -> orders.v1.CancelOrderListResponse
+	30, // 87: orders.v1.OrdersService.PreviewOrder:output_type -> orders.v1.PreviewOrderResponse
+	28, // 88: orders.v1.OrdersService.CreateOrder:output_type -> orders.v1.CreateOrderResponse
+	32, // 89: orders.v1.OrdersService.CancelOrder:output_type -> orders.v1.CancelOrderResponse
+	45, // 90: orders.v1.OrdersService.CancelAllOrders:output_type -> orders.v1.CancelAllOrdersResponse
+	48, // 91: orders.v1.OrdersService.CancelAllAfter:output_type -> orders.v1.CancelAllAfterResponse
+	53, // 92: orders.v1.OrdersService.BatchCreateOrders:output_type -> orders.v1.BatchCreateOrdersResponse
+	55, // 93: orders.v1.OrdersService.ModifyOrder:output_type -> orders.v1.ModifyOrderResponse
+	59, // 94: orders.v1.OrdersService.BatchReplaceOrders:output_type -> orders.v1.BatchReplaceOrdersResponse
+	63, // 95: orders.v1.OrdersService.BatchCancelOrders:output_type -> orders.v1.BatchCancelOrdersResponse
+	85, // [85:96] is the sub-list for method output_type
+	74, // [74:85] is the sub-list for method input_type
+	74, // [74:74] is the sub-list for extension type_name
+	74, // [74:74] is the sub-list for extension extendee
+	0,  // [0:74] is the sub-list for field type_name
 }
 
 func init() { file_orders_v1_orders_proto_init() }
@@ -7771,13 +8332,15 @@ func file_orders_v1_orders_proto_init() {
 	}
 	file_orders_v1_orders_proto_msgTypes[39].OneofWrappers = []any{}
 	file_orders_v1_orders_proto_msgTypes[43].OneofWrappers = []any{}
+	file_orders_v1_orders_proto_msgTypes[46].OneofWrappers = []any{}
+	file_orders_v1_orders_proto_msgTypes[48].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orders_v1_orders_proto_rawDesc), len(file_orders_v1_orders_proto_rawDesc)),
-			NumEnums:      18,
-			NumMessages:   45,
+			NumEnums:      19,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
