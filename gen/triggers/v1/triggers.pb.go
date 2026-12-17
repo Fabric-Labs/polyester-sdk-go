@@ -961,27 +961,35 @@ type LadderDistribution int32
 const (
 	// Ladder distribution was not provided.
 	LadderDistribution_LADDER_DISTRIBUTION_UNSPECIFIED LadderDistribution = 0
-	// Equal quantity at each level.
-	LadderDistribution_LINEAR LadderDistribution = 1
-	// More quantity toward the edges (U-shape).
-	LadderDistribution_GEOMETRIC LadderDistribution = 2
-	// More quantity at favorable prices.
-	LadderDistribution_WEIGHTED_FAVORABLE LadderDistribution = 3
+	// Equal weights.
+	LadderDistribution_EVEN LadderDistribution = 4
+	// Weights from 1 to N in ascending price order.
+	LadderDistribution_LINEAR_INCREASING LadderDistribution = 5
+	// Weights from N to 1 in ascending price order.
+	LadderDistribution_LINEAR_DECREASING LadderDistribution = 6
+	// Each weight is the previous weight times ratio_bps / 10000.
+	LadderDistribution_EXPONENTIAL LadderDistribution = 7
+	// User-specified percentages in ascending price order.
+	LadderDistribution_CUSTOM LadderDistribution = 8
 )
 
 // Enum value maps for LadderDistribution.
 var (
 	LadderDistribution_name = map[int32]string{
 		0: "LADDER_DISTRIBUTION_UNSPECIFIED",
-		1: "LINEAR",
-		2: "GEOMETRIC",
-		3: "WEIGHTED_FAVORABLE",
+		4: "EVEN",
+		5: "LINEAR_INCREASING",
+		6: "LINEAR_DECREASING",
+		7: "EXPONENTIAL",
+		8: "CUSTOM",
 	}
 	LadderDistribution_value = map[string]int32{
 		"LADDER_DISTRIBUTION_UNSPECIFIED": 0,
-		"LINEAR":                          1,
-		"GEOMETRIC":                       2,
-		"WEIGHTED_FAVORABLE":              3,
+		"EVEN":                            4,
+		"LINEAR_INCREASING":               5,
+		"LINEAR_DECREASING":               6,
+		"EXPONENTIAL":                     7,
+		"CUSTOM":                          8,
 	}
 )
 
@@ -1125,7 +1133,7 @@ func (x BatchCancelTriggersResultItem_Status) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BatchCancelTriggersResultItem_Status.Descriptor instead.
 func (BatchCancelTriggersResultItem_Status) EnumDescriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{32, 0}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{34, 0}
 }
 
 // Cancel-all submission outcome.
@@ -1178,7 +1186,7 @@ func (x CancelAllTriggersResponse_Status) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CancelAllTriggersResponse_Status.Descriptor instead.
 func (CancelAllTriggersResponse_Status) EnumDescriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{35, 0}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{37, 0}
 }
 
 // TriggerMarketIoc configures an immediate market child. When the trigger
@@ -2126,49 +2134,154 @@ func (*TwapTrigger_MarketIoc) isTwapTrigger_Execution() {}
 
 func (*TwapTrigger_LimitGtc) isTwapTrigger_Execution() {}
 
-// LadderTrigger configures the supported LINEAR limit-GTC ladder. All levels
-// are admitted immediately as limit GTC orders and may rest concurrently.
-//
-// Quantity: with N levels and the total quantity Q (qty_scaled), every level
-// but the last gets Q / N rounded down to a multiple of the pair's step_size
-// from GetSpotConfig, and the last level gets the rest, Q minus N - 1 times
-// that share. All quantities are scaled by the pair's base_quantity_scale.
-// For example, Q = 1000 over 3 levels with a step of 10 places 330, 330 and
-// 340. Each level must be a valid order on its own: on the step size, at
-// least min_qty_base, and at least min_notional_quote at its price; so Q
-// must itself be a multiple of the step size. A share that rounds down to
-// zero, or a level that is not a valid order, rejects the create with
-// ERROR_CODE_LADDER_LEVEL_REJECTED, naming that level in level_index (0 for
-// a share of zero) and why in cause_code. Nothing is created.
-//
-// Prices: with S the number of tick_size steps from price_min_ticks to
-// price_max_ticks, level i, counted from 0, is priced floor(i * S / (N - 1))
-// steps above price_min_ticks. The first level is at price_min_ticks and the
-// last at price_max_ticks, for either side. A range of fewer than N - 1 steps
-// rejects the create with ERROR_CODE_LADDER_RANGE_TOO_NARROW.
-//
-// To size a ladder from a quote amount, convert it to Q at these level
-// prices and quantities before creating it.
+// LadderRange generates level i at floor(i * span_in_ticks / (levels - 1))
+// ticks above the minimum, starting at i = 0. Both endpoints must be on
+// tick and the span must contain at least levels - 1 ticks.
+type LadderRange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Lowest price in quote units scaled by 1e9.
+	PriceMinTicks int64 `protobuf:"varint,1,opt,name=price_min_ticks,json=priceMinTicks,proto3" json:"price_min_ticks,omitempty"`
+	// Highest price in quote units scaled by 1e9.
+	PriceMaxTicks int64 `protobuf:"varint,2,opt,name=price_max_ticks,json=priceMaxTicks,proto3" json:"price_max_ticks,omitempty"`
+	// Number of orders, including both endpoints.
+	Levels        int32 `protobuf:"varint,3,opt,name=levels,proto3" json:"levels,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LadderRange) Reset() {
+	*x = LadderRange{}
+	mi := &file_triggers_v1_triggers_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LadderRange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LadderRange) ProtoMessage() {}
+
+func (x *LadderRange) ProtoReflect() protoreflect.Message {
+	mi := &file_triggers_v1_triggers_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LadderRange.ProtoReflect.Descriptor instead.
+func (*LadderRange) Descriptor() ([]byte, []int) {
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *LadderRange) GetPriceMinTicks() int64 {
+	if x != nil {
+		return x.PriceMinTicks
+	}
+	return 0
+}
+
+func (x *LadderRange) GetPriceMaxTicks() int64 {
+	if x != nil {
+		return x.PriceMaxTicks
+	}
+	return 0
+}
+
+func (x *LadderRange) GetLevels() int32 {
+	if x != nil {
+		return x.Levels
+	}
+	return 0
+}
+
+// LadderPrices specifies each price independently.
+type LadderPrices struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Strictly increasing, tick-aligned prices in quote units scaled by 1e9.
+	PriceTicks    []int64 `protobuf:"varint,1,rep,packed,name=price_ticks,json=priceTicks,proto3" json:"price_ticks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LadderPrices) Reset() {
+	*x = LadderPrices{}
+	mi := &file_triggers_v1_triggers_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LadderPrices) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LadderPrices) ProtoMessage() {}
+
+func (x *LadderPrices) ProtoReflect() protoreflect.Message {
+	mi := &file_triggers_v1_triggers_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LadderPrices.ProtoReflect.Descriptor instead.
+func (*LadderPrices) Descriptor() ([]byte, []int) {
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *LadderPrices) GetPriceTicks() []int64 {
+	if x != nil {
+		return x.PriceTicks
+	}
+	return nil
+}
+
+// LadderTrigger creates 2 to 100 limit GTC orders together. Levels run
+// from low to high price on both sides. Split qty_scaled in whole step_size
+// lots by weight, floor each share, then assign the remaining lots by
+// largest fractional remainder, higher price first on ties. The total must
+// be on step. If a level misses min_qty_base or min_notional_quote or fails
+// admission, the entire create fails with ERROR_CODE_LADDER_LEVEL_REJECTED,
+// a zero-based level_index and cause_code. Read individual child orders
+// for actual prices and quantities.
 type LadderTrigger struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Child side. Required.
+	// Child side.
 	Side v1.Side `protobuf:"varint,1,opt,name=side,proto3,enum=orders.v1.Side" json:"side,omitempty"`
-	// Positive minimum generated level price in quote units scaled by 1e9.
-	PriceMinTicks int64 `protobuf:"varint,2,opt,name=price_min_ticks,json=priceMinTicks,proto3" json:"price_min_ticks,omitempty"`
-	// Maximum generated level price in quote units scaled by 1e9; must be
-	// greater than price_min_ticks.
-	PriceMaxTicks int64 `protobuf:"varint,3,opt,name=price_max_ticks,json=priceMaxTicks,proto3" json:"price_max_ticks,omitempty"`
-	// Number of linearly distributed levels, from 2 to 100.
-	Levels int32 `protobuf:"varint,4,opt,name=levels,proto3" json:"levels,omitempty"`
 	// Reject each level instead of taking liquidity.
-	PostOnly      bool `protobuf:"varint,5,opt,name=post_only,json=postOnly,proto3" json:"post_only,omitempty"`
+	PostOnly bool `protobuf:"varint,5,opt,name=post_only,json=postOnly,proto3" json:"post_only,omitempty"`
+	// Choose exactly one pricing method.
+	//
+	// Types that are valid to be assigned to Prices:
+	//
+	//	*LadderTrigger_Range
+	//	*LadderTrigger_CustomPrices
+	Prices isLadderTrigger_Prices `protobuf_oneof:"prices"`
+	// Required size distribution.
+	SizeDistribution LadderDistribution `protobuf:"varint,8,opt,name=size_distribution,json=sizeDistribution,proto3,enum=triggers.v1.LadderDistribution" json:"size_distribution,omitempty"`
+	// Required only for EXPONENTIAL. Adjacent weight ratio in basis points,
+	// from 1000 to 100000 excluding 10000. Use EVEN for equal weights.
+	RatioBps *uint32 `protobuf:"varint,9,opt,name=ratio_bps,json=ratioBps,proto3,oneof" json:"ratio_bps,omitempty"`
+	// Required only for CUSTOM. One positive weight per price, totaling
+	// 10000 basis points (100 percent).
+	WeightsBps    []uint32 `protobuf:"varint,10,rep,packed,name=weights_bps,json=weightsBps,proto3" json:"weights_bps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LadderTrigger) Reset() {
 	*x = LadderTrigger{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[10]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2180,7 +2293,7 @@ func (x *LadderTrigger) String() string {
 func (*LadderTrigger) ProtoMessage() {}
 
 func (x *LadderTrigger) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[10]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2193,7 +2306,7 @@ func (x *LadderTrigger) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LadderTrigger.ProtoReflect.Descriptor instead.
 func (*LadderTrigger) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{10}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LadderTrigger) GetSide() v1.Side {
@@ -2203,33 +2316,76 @@ func (x *LadderTrigger) GetSide() v1.Side {
 	return v1.Side(0)
 }
 
-func (x *LadderTrigger) GetPriceMinTicks() int64 {
-	if x != nil {
-		return x.PriceMinTicks
-	}
-	return 0
-}
-
-func (x *LadderTrigger) GetPriceMaxTicks() int64 {
-	if x != nil {
-		return x.PriceMaxTicks
-	}
-	return 0
-}
-
-func (x *LadderTrigger) GetLevels() int32 {
-	if x != nil {
-		return x.Levels
-	}
-	return 0
-}
-
 func (x *LadderTrigger) GetPostOnly() bool {
 	if x != nil {
 		return x.PostOnly
 	}
 	return false
 }
+
+func (x *LadderTrigger) GetPrices() isLadderTrigger_Prices {
+	if x != nil {
+		return x.Prices
+	}
+	return nil
+}
+
+func (x *LadderTrigger) GetRange() *LadderRange {
+	if x != nil {
+		if x, ok := x.Prices.(*LadderTrigger_Range); ok {
+			return x.Range
+		}
+	}
+	return nil
+}
+
+func (x *LadderTrigger) GetCustomPrices() *LadderPrices {
+	if x != nil {
+		if x, ok := x.Prices.(*LadderTrigger_CustomPrices); ok {
+			return x.CustomPrices
+		}
+	}
+	return nil
+}
+
+func (x *LadderTrigger) GetSizeDistribution() LadderDistribution {
+	if x != nil {
+		return x.SizeDistribution
+	}
+	return LadderDistribution_LADDER_DISTRIBUTION_UNSPECIFIED
+}
+
+func (x *LadderTrigger) GetRatioBps() uint32 {
+	if x != nil && x.RatioBps != nil {
+		return *x.RatioBps
+	}
+	return 0
+}
+
+func (x *LadderTrigger) GetWeightsBps() []uint32 {
+	if x != nil {
+		return x.WeightsBps
+	}
+	return nil
+}
+
+type isLadderTrigger_Prices interface {
+	isLadderTrigger_Prices()
+}
+
+type LadderTrigger_Range struct {
+	// Generate a range including both endpoints.
+	Range *LadderRange `protobuf:"bytes,6,opt,name=range,proto3,oneof"`
+}
+
+type LadderTrigger_CustomPrices struct {
+	// Set every level price.
+	CustomPrices *LadderPrices `protobuf:"bytes,7,opt,name=custom_prices,json=customPrices,proto3,oneof"`
+}
+
+func (*LadderTrigger_Range) isLadderTrigger_Prices() {}
+
+func (*LadderTrigger_CustomPrices) isLadderTrigger_Prices() {}
 
 // PovTrigger configures a percent-of-volume (POV) order. It buys or sells
 // up to the trigger's total quantity (qty_scaled) by trading a target share
@@ -2301,7 +2457,7 @@ type PovTrigger struct {
 
 func (x *PovTrigger) Reset() {
 	*x = PovTrigger{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[11]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2313,7 +2469,7 @@ func (x *PovTrigger) String() string {
 func (*PovTrigger) ProtoMessage() {}
 
 func (x *PovTrigger) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[11]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2326,7 +2482,7 @@ func (x *PovTrigger) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PovTrigger.ProtoReflect.Descriptor instead.
 func (*PovTrigger) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{11}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PovTrigger) GetSide() v1.Side {
@@ -2406,7 +2562,7 @@ type TriggerIntent struct {
 
 func (x *TriggerIntent) Reset() {
 	*x = TriggerIntent{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[12]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2418,7 +2574,7 @@ func (x *TriggerIntent) String() string {
 func (*TriggerIntent) ProtoMessage() {}
 
 func (x *TriggerIntent) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[12]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2431,7 +2587,7 @@ func (x *TriggerIntent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerIntent.ProtoReflect.Descriptor instead.
 func (*TriggerIntent) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{12}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *TriggerIntent) GetSymbolId() uint32 {
@@ -2565,7 +2721,7 @@ type TriggerIntent_Twap struct {
 }
 
 type TriggerIntent_Ladder struct {
-	// LINEAR limit-GTC ladder.
+	// Scaled limit GTC orders.
 	Ladder *LadderTrigger `protobuf:"bytes,14,opt,name=ladder,proto3,oneof"`
 }
 
@@ -2606,7 +2762,7 @@ type CreateTriggerRequest struct {
 
 func (x *CreateTriggerRequest) Reset() {
 	*x = CreateTriggerRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[13]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2618,7 +2774,7 @@ func (x *CreateTriggerRequest) String() string {
 func (*CreateTriggerRequest) ProtoMessage() {}
 
 func (x *CreateTriggerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[13]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2631,7 +2787,7 @@ func (x *CreateTriggerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTriggerRequest.ProtoReflect.Descriptor instead.
 func (*CreateTriggerRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{13}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CreateTriggerRequest) GetSubaccountId() uint64 {
@@ -2666,7 +2822,7 @@ type CreateTriggerResponse struct {
 
 func (x *CreateTriggerResponse) Reset() {
 	*x = CreateTriggerResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[14]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2678,7 +2834,7 @@ func (x *CreateTriggerResponse) String() string {
 func (*CreateTriggerResponse) ProtoMessage() {}
 
 func (x *CreateTriggerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[14]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2691,7 +2847,7 @@ func (x *CreateTriggerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTriggerResponse.ProtoReflect.Descriptor instead.
 func (*CreateTriggerResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{14}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CreateTriggerResponse) GetTriggerId() uint64 {
@@ -2746,7 +2902,7 @@ type OcoLeg struct {
 
 func (x *OcoLeg) Reset() {
 	*x = OcoLeg{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[15]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2758,7 +2914,7 @@ func (x *OcoLeg) String() string {
 func (*OcoLeg) ProtoMessage() {}
 
 func (x *OcoLeg) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[15]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2771,7 +2927,7 @@ func (x *OcoLeg) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OcoLeg.ProtoReflect.Descriptor instead.
 func (*OcoLeg) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{15}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *OcoLeg) GetTriggerPriceTicks() int64 {
@@ -2849,7 +3005,7 @@ type OcoIntent struct {
 
 func (x *OcoIntent) Reset() {
 	*x = OcoIntent{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[16]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2861,7 +3017,7 @@ func (x *OcoIntent) String() string {
 func (*OcoIntent) ProtoMessage() {}
 
 func (x *OcoIntent) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[16]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2874,7 +3030,7 @@ func (x *OcoIntent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OcoIntent.ProtoReflect.Descriptor instead.
 func (*OcoIntent) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{16}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *OcoIntent) GetSymbolId() uint32 {
@@ -2947,7 +3103,7 @@ type CreateOcoRequest struct {
 
 func (x *CreateOcoRequest) Reset() {
 	*x = CreateOcoRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[17]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2959,7 +3115,7 @@ func (x *CreateOcoRequest) String() string {
 func (*CreateOcoRequest) ProtoMessage() {}
 
 func (x *CreateOcoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[17]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2972,7 +3128,7 @@ func (x *CreateOcoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOcoRequest.ProtoReflect.Descriptor instead.
 func (*CreateOcoRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{17}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateOcoRequest) GetSubaccountId() uint64 {
@@ -3012,7 +3168,7 @@ type CreateOcoResponse struct {
 
 func (x *CreateOcoResponse) Reset() {
 	*x = CreateOcoResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[18]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3024,7 +3180,7 @@ func (x *CreateOcoResponse) String() string {
 func (*CreateOcoResponse) ProtoMessage() {}
 
 func (x *CreateOcoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[18]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3037,7 +3193,7 @@ func (x *CreateOcoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOcoResponse.ProtoReflect.Descriptor instead.
 func (*CreateOcoResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{18}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CreateOcoResponse) GetOrderListId() uint64 {
@@ -3105,7 +3261,7 @@ type CancelOcoRequest struct {
 
 func (x *CancelOcoRequest) Reset() {
 	*x = CancelOcoRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[19]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3117,7 +3273,7 @@ func (x *CancelOcoRequest) String() string {
 func (*CancelOcoRequest) ProtoMessage() {}
 
 func (x *CancelOcoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[19]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3130,7 +3286,7 @@ func (x *CancelOcoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOcoRequest.ProtoReflect.Descriptor instead.
 func (*CancelOcoRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{19}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CancelOcoRequest) GetOrderListId() uint64 {
@@ -3165,7 +3321,7 @@ type CancelOcoResponse struct {
 
 func (x *CancelOcoResponse) Reset() {
 	*x = CancelOcoResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[20]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3177,7 +3333,7 @@ func (x *CancelOcoResponse) String() string {
 func (*CancelOcoResponse) ProtoMessage() {}
 
 func (x *CancelOcoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[20]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3190,7 +3346,7 @@ func (x *CancelOcoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOcoResponse.ProtoReflect.Descriptor instead.
 func (*CancelOcoResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{20}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CancelOcoResponse) GetOrderListId() uint64 {
@@ -3236,7 +3392,7 @@ type GetTriggerRequest struct {
 
 func (x *GetTriggerRequest) Reset() {
 	*x = GetTriggerRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[21]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3248,7 +3404,7 @@ func (x *GetTriggerRequest) String() string {
 func (*GetTriggerRequest) ProtoMessage() {}
 
 func (x *GetTriggerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[21]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3261,7 +3417,7 @@ func (x *GetTriggerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTriggerRequest.ProtoReflect.Descriptor instead.
 func (*GetTriggerRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{21}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetTriggerRequest) GetTriggerId() uint64 {
@@ -3289,7 +3445,7 @@ type GetTriggerResponse struct {
 
 func (x *GetTriggerResponse) Reset() {
 	*x = GetTriggerResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[22]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3301,7 +3457,7 @@ func (x *GetTriggerResponse) String() string {
 func (*GetTriggerResponse) ProtoMessage() {}
 
 func (x *GetTriggerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[22]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3314,7 +3470,7 @@ func (x *GetTriggerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTriggerResponse.ProtoReflect.Descriptor instead.
 func (*GetTriggerResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{22}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetTriggerResponse) GetTrigger() *Trigger {
@@ -3385,7 +3541,7 @@ type ListTriggersRequest struct {
 
 func (x *ListTriggersRequest) Reset() {
 	*x = ListTriggersRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[23]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3397,7 +3553,7 @@ func (x *ListTriggersRequest) String() string {
 func (*ListTriggersRequest) ProtoMessage() {}
 
 func (x *ListTriggersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[23]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3410,7 +3566,7 @@ func (x *ListTriggersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTriggersRequest.ProtoReflect.Descriptor instead.
 func (*ListTriggersRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{23}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListTriggersRequest) GetSubaccountId() uint64 {
@@ -3496,7 +3652,7 @@ type ListTriggersResponse struct {
 
 func (x *ListTriggersResponse) Reset() {
 	*x = ListTriggersResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[24]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3508,7 +3664,7 @@ func (x *ListTriggersResponse) String() string {
 func (*ListTriggersResponse) ProtoMessage() {}
 
 func (x *ListTriggersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[24]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3521,7 +3677,7 @@ func (x *ListTriggersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTriggersResponse.ProtoReflect.Descriptor instead.
 func (*ListTriggersResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{24}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListTriggersResponse) GetTriggers() []*Trigger {
@@ -3565,7 +3721,7 @@ type ListTriggerEventsRequest struct {
 
 func (x *ListTriggerEventsRequest) Reset() {
 	*x = ListTriggerEventsRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[25]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3577,7 +3733,7 @@ func (x *ListTriggerEventsRequest) String() string {
 func (*ListTriggerEventsRequest) ProtoMessage() {}
 
 func (x *ListTriggerEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[25]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3590,7 +3746,7 @@ func (x *ListTriggerEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTriggerEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListTriggerEventsRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{25}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListTriggerEventsRequest) GetTriggerId() uint64 {
@@ -3670,7 +3826,7 @@ type TriggerEvent struct {
 
 func (x *TriggerEvent) Reset() {
 	*x = TriggerEvent{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[26]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3682,7 +3838,7 @@ func (x *TriggerEvent) String() string {
 func (*TriggerEvent) ProtoMessage() {}
 
 func (x *TriggerEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[26]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3695,7 +3851,7 @@ func (x *TriggerEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerEvent.ProtoReflect.Descriptor instead.
 func (*TriggerEvent) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{26}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *TriggerEvent) GetTriggerId() uint64 {
@@ -3832,7 +3988,7 @@ type TriggerEventBatch struct {
 
 func (x *TriggerEventBatch) Reset() {
 	*x = TriggerEventBatch{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[27]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3844,7 +4000,7 @@ func (x *TriggerEventBatch) String() string {
 func (*TriggerEventBatch) ProtoMessage() {}
 
 func (x *TriggerEventBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[27]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3857,7 +4013,7 @@ func (x *TriggerEventBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TriggerEventBatch.ProtoReflect.Descriptor instead.
 func (*TriggerEventBatch) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{27}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *TriggerEventBatch) GetEvents() []*TriggerEvent {
@@ -3881,7 +4037,7 @@ type ListTriggerEventsResponse struct {
 
 func (x *ListTriggerEventsResponse) Reset() {
 	*x = ListTriggerEventsResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[28]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3893,7 +4049,7 @@ func (x *ListTriggerEventsResponse) String() string {
 func (*ListTriggerEventsResponse) ProtoMessage() {}
 
 func (x *ListTriggerEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[28]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3906,7 +4062,7 @@ func (x *ListTriggerEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTriggerEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListTriggerEventsResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{28}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListTriggerEventsResponse) GetEvents() []*TriggerEvent {
@@ -3938,7 +4094,7 @@ type CancelTriggerRequest struct {
 
 func (x *CancelTriggerRequest) Reset() {
 	*x = CancelTriggerRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[29]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3950,7 +4106,7 @@ func (x *CancelTriggerRequest) String() string {
 func (*CancelTriggerRequest) ProtoMessage() {}
 
 func (x *CancelTriggerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[29]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3963,7 +4119,7 @@ func (x *CancelTriggerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTriggerRequest.ProtoReflect.Descriptor instead.
 func (*CancelTriggerRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{29}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CancelTriggerRequest) GetTriggerId() uint64 {
@@ -3997,7 +4153,7 @@ type CancelTriggerResponse struct {
 
 func (x *CancelTriggerResponse) Reset() {
 	*x = CancelTriggerResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[30]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4009,7 +4165,7 @@ func (x *CancelTriggerResponse) String() string {
 func (*CancelTriggerResponse) ProtoMessage() {}
 
 func (x *CancelTriggerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[30]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4022,7 +4178,7 @@ func (x *CancelTriggerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTriggerResponse.ProtoReflect.Descriptor instead.
 func (*CancelTriggerResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{30}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CancelTriggerResponse) GetTriggerId() uint64 {
@@ -4084,7 +4240,7 @@ type BatchCancelTriggersRequest struct {
 
 func (x *BatchCancelTriggersRequest) Reset() {
 	*x = BatchCancelTriggersRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[31]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4096,7 +4252,7 @@ func (x *BatchCancelTriggersRequest) String() string {
 func (*BatchCancelTriggersRequest) ProtoMessage() {}
 
 func (x *BatchCancelTriggersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[31]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4109,7 +4265,7 @@ func (x *BatchCancelTriggersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchCancelTriggersRequest.ProtoReflect.Descriptor instead.
 func (*BatchCancelTriggersRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{31}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *BatchCancelTriggersRequest) GetSubaccountId() uint64 {
@@ -4156,7 +4312,7 @@ type BatchCancelTriggersResultItem struct {
 
 func (x *BatchCancelTriggersResultItem) Reset() {
 	*x = BatchCancelTriggersResultItem{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[32]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4168,7 +4324,7 @@ func (x *BatchCancelTriggersResultItem) String() string {
 func (*BatchCancelTriggersResultItem) ProtoMessage() {}
 
 func (x *BatchCancelTriggersResultItem) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[32]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4181,7 +4337,7 @@ func (x *BatchCancelTriggersResultItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchCancelTriggersResultItem.ProtoReflect.Descriptor instead.
 func (*BatchCancelTriggersResultItem) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{32}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *BatchCancelTriggersResultItem) GetStatus() BatchCancelTriggersResultItem_Status {
@@ -4231,7 +4387,7 @@ type BatchCancelTriggersResponse struct {
 
 func (x *BatchCancelTriggersResponse) Reset() {
 	*x = BatchCancelTriggersResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[33]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4243,7 +4399,7 @@ func (x *BatchCancelTriggersResponse) String() string {
 func (*BatchCancelTriggersResponse) ProtoMessage() {}
 
 func (x *BatchCancelTriggersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[33]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4256,7 +4412,7 @@ func (x *BatchCancelTriggersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchCancelTriggersResponse.ProtoReflect.Descriptor instead.
 func (*BatchCancelTriggersResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{33}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *BatchCancelTriggersResponse) GetResults() []*BatchCancelTriggersResultItem {
@@ -4331,7 +4487,7 @@ type CancelAllTriggersRequest struct {
 
 func (x *CancelAllTriggersRequest) Reset() {
 	*x = CancelAllTriggersRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[34]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4343,7 +4499,7 @@ func (x *CancelAllTriggersRequest) String() string {
 func (*CancelAllTriggersRequest) ProtoMessage() {}
 
 func (x *CancelAllTriggersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[34]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4356,7 +4512,7 @@ func (x *CancelAllTriggersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelAllTriggersRequest.ProtoReflect.Descriptor instead.
 func (*CancelAllTriggersRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{34}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *CancelAllTriggersRequest) GetSubaccountId() uint64 {
@@ -4422,7 +4578,7 @@ type CancelAllTriggersResponse struct {
 
 func (x *CancelAllTriggersResponse) Reset() {
 	*x = CancelAllTriggersResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[35]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4434,7 +4590,7 @@ func (x *CancelAllTriggersResponse) String() string {
 func (*CancelAllTriggersResponse) ProtoMessage() {}
 
 func (x *CancelAllTriggersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[35]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4447,7 +4603,7 @@ func (x *CancelAllTriggersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelAllTriggersResponse.ProtoReflect.Descriptor instead.
 func (*CancelAllTriggersResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{35}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CancelAllTriggersResponse) GetStatus() CancelAllTriggersResponse_Status {
@@ -4554,7 +4710,7 @@ type ModifyTriggerRequest struct {
 
 func (x *ModifyTriggerRequest) Reset() {
 	*x = ModifyTriggerRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[36]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4566,7 +4722,7 @@ func (x *ModifyTriggerRequest) String() string {
 func (*ModifyTriggerRequest) ProtoMessage() {}
 
 func (x *ModifyTriggerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[36]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4579,7 +4735,7 @@ func (x *ModifyTriggerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModifyTriggerRequest.ProtoReflect.Descriptor instead.
 func (*ModifyTriggerRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{36}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ModifyTriggerRequest) GetTriggerId() uint64 {
@@ -4740,7 +4896,7 @@ type ModifyTriggerResponse struct {
 
 func (x *ModifyTriggerResponse) Reset() {
 	*x = ModifyTriggerResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[37]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4752,7 +4908,7 @@ func (x *ModifyTriggerResponse) String() string {
 func (*ModifyTriggerResponse) ProtoMessage() {}
 
 func (x *ModifyTriggerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[37]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4765,7 +4921,7 @@ func (x *ModifyTriggerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModifyTriggerResponse.ProtoReflect.Descriptor instead.
 func (*ModifyTriggerResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{37}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ModifyTriggerResponse) GetTriggerId() uint64 {
@@ -4815,7 +4971,7 @@ type PauseTriggerRequest struct {
 
 func (x *PauseTriggerRequest) Reset() {
 	*x = PauseTriggerRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[38]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4827,7 +4983,7 @@ func (x *PauseTriggerRequest) String() string {
 func (*PauseTriggerRequest) ProtoMessage() {}
 
 func (x *PauseTriggerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[38]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4840,7 +4996,7 @@ func (x *PauseTriggerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseTriggerRequest.ProtoReflect.Descriptor instead.
 func (*PauseTriggerRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{38}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *PauseTriggerRequest) GetTriggerId() uint64 {
@@ -4874,7 +5030,7 @@ type PauseTriggerResponse struct {
 
 func (x *PauseTriggerResponse) Reset() {
 	*x = PauseTriggerResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[39]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4886,7 +5042,7 @@ func (x *PauseTriggerResponse) String() string {
 func (*PauseTriggerResponse) ProtoMessage() {}
 
 func (x *PauseTriggerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[39]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4899,7 +5055,7 @@ func (x *PauseTriggerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseTriggerResponse.ProtoReflect.Descriptor instead.
 func (*PauseTriggerResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{39}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *PauseTriggerResponse) GetTriggerId() uint64 {
@@ -4958,7 +5114,7 @@ type ResumeTriggerRequest struct {
 
 func (x *ResumeTriggerRequest) Reset() {
 	*x = ResumeTriggerRequest{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[40]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4970,7 +5126,7 @@ func (x *ResumeTriggerRequest) String() string {
 func (*ResumeTriggerRequest) ProtoMessage() {}
 
 func (x *ResumeTriggerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[40]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4983,7 +5139,7 @@ func (x *ResumeTriggerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeTriggerRequest.ProtoReflect.Descriptor instead.
 func (*ResumeTriggerRequest) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{40}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ResumeTriggerRequest) GetTriggerId() uint64 {
@@ -5024,7 +5180,7 @@ type ResumeTriggerResponse struct {
 
 func (x *ResumeTriggerResponse) Reset() {
 	*x = ResumeTriggerResponse{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[41]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5036,7 +5192,7 @@ func (x *ResumeTriggerResponse) String() string {
 func (*ResumeTriggerResponse) ProtoMessage() {}
 
 func (x *ResumeTriggerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[41]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5049,7 +5205,7 @@ func (x *ResumeTriggerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeTriggerResponse.ProtoReflect.Descriptor instead.
 func (*ResumeTriggerResponse) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{41}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ResumeTriggerResponse) GetTriggerId() uint64 {
@@ -5098,7 +5254,7 @@ type StopDetails struct {
 
 func (x *StopDetails) Reset() {
 	*x = StopDetails{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[42]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5110,7 +5266,7 @@ func (x *StopDetails) String() string {
 func (*StopDetails) ProtoMessage() {}
 
 func (x *StopDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[42]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5123,7 +5279,7 @@ func (x *StopDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopDetails.ProtoReflect.Descriptor instead.
 func (*StopDetails) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{42}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *StopDetails) GetTriggerPriceTicks() int64 {
@@ -5184,7 +5340,7 @@ type TrailingDetails struct {
 
 func (x *TrailingDetails) Reset() {
 	*x = TrailingDetails{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[43]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5196,7 +5352,7 @@ func (x *TrailingDetails) String() string {
 func (*TrailingDetails) ProtoMessage() {}
 
 func (x *TrailingDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[43]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5209,7 +5365,7 @@ func (x *TrailingDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrailingDetails.ProtoReflect.Descriptor instead.
 func (*TrailingDetails) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{43}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *TrailingDetails) GetTrailingDistanceTicks() int64 {
@@ -5304,7 +5460,7 @@ type TwapDetails struct {
 
 func (x *TwapDetails) Reset() {
 	*x = TwapDetails{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[44]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5316,7 +5472,7 @@ func (x *TwapDetails) String() string {
 func (*TwapDetails) ProtoMessage() {}
 
 func (x *TwapDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[44]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5329,7 +5485,7 @@ func (x *TwapDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TwapDetails.ProtoReflect.Descriptor instead.
 func (*TwapDetails) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{44}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *TwapDetails) GetTwapDurationMs() int64 {
@@ -5404,14 +5560,20 @@ type LadderDetails struct {
 	// (its failure reason states why). A completed ladder with MIXED_REJECTIONS
 	// completed with some levels rejected: placed_levels of requested_levels
 	// were placed.
-	Outcome       LadderOutcome `protobuf:"varint,11,opt,name=outcome,proto3,enum=triggers.v1.LadderOutcome" json:"outcome,omitempty"`
+	Outcome LadderOutcome `protobuf:"varint,11,opt,name=outcome,proto3,enum=triggers.v1.LadderOutcome" json:"outcome,omitempty"`
+	// True for individually specified prices. Read child orders for each level.
+	CustomPrices bool `protobuf:"varint,12,opt,name=custom_prices,json=customPrices,proto3" json:"custom_prices,omitempty"`
+	// Whether the ladder requires maker-only orders.
+	PostOnly bool `protobuf:"varint,13,opt,name=post_only,json=postOnly,proto3" json:"post_only,omitempty"`
+	// Side shared by all levels.
+	Side          v1.Side `protobuf:"varint,14,opt,name=side,proto3,enum=orders.v1.Side" json:"side,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LadderDetails) Reset() {
 	*x = LadderDetails{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[45]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5423,7 +5585,7 @@ func (x *LadderDetails) String() string {
 func (*LadderDetails) ProtoMessage() {}
 
 func (x *LadderDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[45]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5436,7 +5598,7 @@ func (x *LadderDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LadderDetails.ProtoReflect.Descriptor instead.
 func (*LadderDetails) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{45}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *LadderDetails) GetLadderPriceMinTicks() int64 {
@@ -5516,6 +5678,27 @@ func (x *LadderDetails) GetOutcome() LadderOutcome {
 	return LadderOutcome_LADDER_OUTCOME_UNSPECIFIED
 }
 
+func (x *LadderDetails) GetCustomPrices() bool {
+	if x != nil {
+		return x.CustomPrices
+	}
+	return false
+}
+
+func (x *LadderDetails) GetPostOnly() bool {
+	if x != nil {
+		return x.PostOnly
+	}
+	return false
+}
+
+func (x *LadderDetails) GetSide() v1.Side {
+	if x != nil {
+		return x.Side
+	}
+	return v1.Side(0)
+}
+
 // PovDetails contains the execution progress of a POV trigger.
 //
 // The POV's participation so far is executed_qty_scaled /
@@ -5545,7 +5728,7 @@ type PovDetails struct {
 
 func (x *PovDetails) Reset() {
 	*x = PovDetails{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[46]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5557,7 +5740,7 @@ func (x *PovDetails) String() string {
 func (*PovDetails) ProtoMessage() {}
 
 func (x *PovDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[46]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5570,7 +5753,7 @@ func (x *PovDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PovDetails.ProtoReflect.Descriptor instead.
 func (*PovDetails) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{46}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *PovDetails) GetExecutedQtyScaled() int64 {
@@ -5660,7 +5843,8 @@ type Trigger struct {
 	SelfTradePreventionMode v1.SelfTradePreventionMode `protobuf:"varint,22,opt,name=self_trade_prevention_mode,json=selfTradePreventionMode,proto3,enum=orders.v1.SelfTradePreventionMode" json:"self_trade_prevention_mode,omitempty"`
 	// Current strategy configuration, including successfully applied
 	// modifications. The selected variant identifies the trigger category and
-	// uses the same shape accepted by CreateTrigger.
+	// uses the same shape accepted by CreateTrigger. Ladders report a summary
+	// in ladder_state instead. Read child orders for individual levels.
 	//
 	// Types that are valid to be assigned to Configuration:
 	//
@@ -5668,7 +5852,6 @@ type Trigger struct {
 	//	*Trigger_TakeProfit
 	//	*Trigger_TrailingStop
 	//	*Trigger_Twap
-	//	*Trigger_Ladder
 	//	*Trigger_Pov
 	Configuration isTrigger_Configuration `protobuf_oneof:"configuration"`
 	// Type-specific runtime state.
@@ -5714,7 +5897,7 @@ type Trigger struct {
 
 func (x *Trigger) Reset() {
 	*x = Trigger{}
-	mi := &file_triggers_v1_triggers_proto_msgTypes[47]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5726,7 +5909,7 @@ func (x *Trigger) String() string {
 func (*Trigger) ProtoMessage() {}
 
 func (x *Trigger) ProtoReflect() protoreflect.Message {
-	mi := &file_triggers_v1_triggers_proto_msgTypes[47]
+	mi := &file_triggers_v1_triggers_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5739,7 +5922,7 @@ func (x *Trigger) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Trigger.ProtoReflect.Descriptor instead.
 func (*Trigger) Descriptor() ([]byte, []int) {
-	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{47}
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *Trigger) GetTriggerId() uint64 {
@@ -5868,15 +6051,6 @@ func (x *Trigger) GetTwap() *TwapTrigger {
 	if x != nil {
 		if x, ok := x.Configuration.(*Trigger_Twap); ok {
 			return x.Twap
-		}
-	}
-	return nil
-}
-
-func (x *Trigger) GetLadder() *LadderTrigger {
-	if x != nil {
-		if x, ok := x.Configuration.(*Trigger_Ladder); ok {
-			return x.Ladder
 		}
 	}
 	return nil
@@ -6038,11 +6212,6 @@ type Trigger_Twap struct {
 	Twap *TwapTrigger `protobuf:"bytes,33,opt,name=twap,proto3,oneof"`
 }
 
-type Trigger_Ladder struct {
-	// Ladder configuration.
-	Ladder *LadderTrigger `protobuf:"bytes,34,opt,name=ladder,proto3,oneof"`
-}
-
 type Trigger_Pov struct {
 	// POV configuration.
 	Pov *PovTrigger `protobuf:"bytes,35,opt,name=pov,proto3,oneof"`
@@ -6055,8 +6224,6 @@ func (*Trigger_TakeProfit) isTrigger_Configuration() {}
 func (*Trigger_TrailingStop) isTrigger_Configuration() {}
 
 func (*Trigger_Twap) isTrigger_Configuration() {}
-
-func (*Trigger_Ladder) isTrigger_Configuration() {}
 
 func (*Trigger_Pov) isTrigger_Configuration() {}
 
@@ -6163,14 +6330,30 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"market_ioc\x18\x04 \x01(\v2\x1a.triggers.v1.TwapMarketIocH\x00R\tmarketIoc\x128\n" +
 	"\tlimit_gtc\x18\x05 \x01(\v2\x19.triggers.v1.TwapLimitGtcH\x00R\blimitGtc:u\xbaHr\x1ap\n" +
 	"\x13twap_trigger.window\x12-slice_interval_ms must not exceed duration_ms\x1a*this.slice_interval_ms <= this.duration_msB\x12\n" +
-	"\texecution\x12\x05\xbaH\x02\b\x01\"\xe3\x02\n" +
+	"\texecution\x12\x05\xbaH\x02\b\x01\"\x88\x02\n" +
+	"\vLadderRange\x12/\n" +
+	"\x0fprice_min_ticks\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\rpriceMinTicks\x12/\n" +
+	"\x0fprice_max_ticks\x18\x02 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\rpriceMaxTicks\x12!\n" +
+	"\x06levels\x18\x03 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x02R\x06levels:t\xbaHq\x1ao\n" +
+	"\x13ladder_range.bounds\x12+price_max_ticks must exceed price_min_ticks\x1a+this.price_max_ticks > this.price_min_ticks\"A\n" +
+	"\fLadderPrices\x121\n" +
+	"\vprice_ticks\x18\x01 \x03(\x03B\x10\xbaH\r\x92\x01\n" +
+	"\b\x02\x10d\"\x04\"\x02 \x00R\n" +
+	"priceTicks\"\xb3\x03\n" +
 	"\rLadderTrigger\x120\n" +
-	"\x04side\x18\x01 \x01(\x0e2\x0f.orders.v1.SideB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04side\x12/\n" +
-	"\x0fprice_min_ticks\x18\x02 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\rpriceMinTicks\x12/\n" +
-	"\x0fprice_max_ticks\x18\x03 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\rpriceMaxTicks\x12!\n" +
-	"\x06levels\x18\x04 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x02R\x06levels\x12\x1b\n" +
-	"\tpost_only\x18\x05 \x01(\bR\bpostOnly:~\xbaH{\x1ay\n" +
-	"\x14ladder_trigger.range\x124price_max_ticks must be greater than price_min_ticks\x1a+this.price_max_ticks > this.price_min_ticks\"\xe6\x01\n" +
+	"\x04side\x18\x01 \x01(\x0e2\x0f.orders.v1.SideB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04side\x12\x1b\n" +
+	"\tpost_only\x18\x05 \x01(\bR\bpostOnly\x120\n" +
+	"\x05range\x18\x06 \x01(\v2\x18.triggers.v1.LadderRangeH\x00R\x05range\x12@\n" +
+	"\rcustom_prices\x18\a \x01(\v2\x19.triggers.v1.LadderPricesH\x00R\fcustomPrices\x12Y\n" +
+	"\x11size_distribution\x18\b \x01(\x0e2\x1f.triggers.v1.LadderDistributionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x10sizeDistribution\x121\n" +
+	"\tratio_bps\x18\t \x01(\rB\x0f\xbaH\f*\n" +
+	"8\x90N\x18\xa0\x8d\x06(\xe8\aH\x01R\bratioBps\x88\x01\x01\x122\n" +
+	"\vweights_bps\x18\n" +
+	" \x03(\rB\x11\xbaH\x0e\x92\x01\v\x10d\"\a*\x05\x18\x90N \x00R\n" +
+	"weightsBpsB\x0f\n" +
+	"\x06prices\x12\x05\xbaH\x02\b\x01B\f\n" +
+	"\n" +
+	"_ratio_bps\"\xe6\x01\n" +
 	"\n" +
 	"PovTrigger\x120\n" +
 	"\x04side\x18\x01 \x01(\x0e2\x0f.orders.v1.SideB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04side\x123\n" +
@@ -6435,7 +6618,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\tslice_idx\x18\x04 \x01(\x05R\bsliceIdx\x12\x1f\n" +
 	"\vslice_count\x18\x05 \x01(\x05R\n" +
 	"sliceCount\x12.\n" +
-	"\x13executed_qty_scaled\x18\x06 \x01(\x03R\x11executedQtyScaled\"\xa1\x04\n" +
+	"\x13executed_qty_scaled\x18\x06 \x01(\x03R\x11executedQtyScaled\"\x88\x05\n" +
 	"\rLadderDetails\x123\n" +
 	"\x16ladder_price_min_ticks\x18\x01 \x01(\x03R\x13ladderPriceMinTicks\x123\n" +
 	"\x16ladder_price_max_ticks\x18\x02 \x01(\x03R\x13ladderPriceMaxTicks\x12#\n" +
@@ -6448,7 +6631,10 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x0frejected_levels\x18\t \x01(\x05R\x0erejectedLevels\x12'\n" +
 	"\x0fcanceled_levels\x18\n" +
 	" \x01(\x05R\x0ecanceledLevels\x124\n" +
-	"\aoutcome\x18\v \x01(\x0e2\x1a.triggers.v1.LadderOutcomeR\aoutcome\"\x8e\x02\n" +
+	"\aoutcome\x18\v \x01(\x0e2\x1a.triggers.v1.LadderOutcomeR\aoutcome\x12#\n" +
+	"\rcustom_prices\x18\f \x01(\bR\fcustomPrices\x12\x1b\n" +
+	"\tpost_only\x18\r \x01(\bR\bpostOnly\x12#\n" +
+	"\x04side\x18\x0e \x01(\x0e2\x0f.orders.v1.SideR\x04side\"\x8e\x02\n" +
 	"\n" +
 	"PovDetails\x12.\n" +
 	"\x13executed_qty_scaled\x18\x01 \x01(\x03R\x11executedQtyScaled\x12M\n" +
@@ -6456,7 +6642,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\rslices_placed\x18\x03 \x01(\x05R\fslicesPlaced\x12!\n" +
 	"\fbeyond_limit\x18\x04 \x01(\bR\vbeyondLimit\x129\n" +
 	"\n" +
-	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x88\r\n" +
+	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xd2\f\n" +
 	"\aTrigger\x12#\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x12)\n" +
@@ -6475,8 +6661,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\vtake_profit\x18\x1f \x01(\v2\x1f.triggers.v1.ConditionalTriggerH\x01R\n" +
 	"takeProfit\x12G\n" +
 	"\rtrailing_stop\x18  \x01(\v2 .triggers.v1.TrailingStopTriggerH\x01R\ftrailingStop\x12.\n" +
-	"\x04twap\x18! \x01(\v2\x18.triggers.v1.TwapTriggerH\x01R\x04twap\x124\n" +
-	"\x06ladder\x18\" \x01(\v2\x1a.triggers.v1.LadderTriggerH\x01R\x06ladder\x12+\n" +
+	"\x04twap\x18! \x01(\v2\x18.triggers.v1.TwapTriggerH\x01R\x04twap\x12+\n" +
 	"\x03pov\x18# \x01(\v2\x17.triggers.v1.PovTriggerH\x01R\x03pov\x12.\n" +
 	"\x04stop\x18d \x01(\v2\x18.triggers.v1.StopDetailsH\x02R\x04stop\x12:\n" +
 	"\btrailing\x18e \x01(\v2\x1c.triggers.v1.TrailingDetailsH\x02R\btrailing\x129\n" +
@@ -6649,13 +6834,15 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"&TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT\x10\xbe\x02\x12*\n" +
 	"%TRIGGER_FAILURE_REASON_CELL_BOOK_FULL\x10\xc2\x02\x12/\n" +
 	"*TRIGGER_FAILURE_REASON_MISSING_REASON_CODE\x10\xe6\a\x12*\n" +
-	"%TRIGGER_FAILURE_REASON_INTERNAL_ERROR\x10\xe7\a*l\n" +
+	"%TRIGGER_FAILURE_REASON_INTERNAL_ERROR\x10\xe7\a*\x8e\x01\n" +
 	"\x12LadderDistribution\x12#\n" +
-	"\x1fLADDER_DISTRIBUTION_UNSPECIFIED\x10\x00\x12\n" +
+	"\x1fLADDER_DISTRIBUTION_UNSPECIFIED\x10\x00\x12\b\n" +
+	"\x04EVEN\x10\x04\x12\x15\n" +
+	"\x11LINEAR_INCREASING\x10\x05\x12\x15\n" +
+	"\x11LINEAR_DECREASING\x10\x06\x12\x0f\n" +
+	"\vEXPONENTIAL\x10\a\x12\n" +
 	"\n" +
-	"\x06LINEAR\x10\x01\x12\r\n" +
-	"\tGEOMETRIC\x10\x02\x12\x16\n" +
-	"\x12WEIGHTED_FAVORABLE\x10\x03*r\n" +
+	"\x06CUSTOM\x10\b*r\n" +
 	"\rLadderOutcome\x12\x1e\n" +
 	"\x1aLADDER_OUTCOME_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fALL_ADMITTED\x10\x01\x12\x14\n" +
@@ -6704,7 +6891,7 @@ func file_triggers_v1_triggers_proto_rawDescGZIP() []byte {
 }
 
 var file_triggers_v1_triggers_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_triggers_v1_triggers_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
+var file_triggers_v1_triggers_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_triggers_v1_triggers_proto_goTypes = []any{
 	(TriggerType)(0),                          // 0: triggers.v1.TriggerType
 	(TriggerStatus)(0),                        // 1: triggers.v1.TriggerStatus
@@ -6725,174 +6912,179 @@ var file_triggers_v1_triggers_proto_goTypes = []any{
 	(*TwapMarketIoc)(nil),                     // 16: triggers.v1.TwapMarketIoc
 	(*TwapLimitGtc)(nil),                      // 17: triggers.v1.TwapLimitGtc
 	(*TwapTrigger)(nil),                       // 18: triggers.v1.TwapTrigger
-	(*LadderTrigger)(nil),                     // 19: triggers.v1.LadderTrigger
-	(*PovTrigger)(nil),                        // 20: triggers.v1.PovTrigger
-	(*TriggerIntent)(nil),                     // 21: triggers.v1.TriggerIntent
-	(*CreateTriggerRequest)(nil),              // 22: triggers.v1.CreateTriggerRequest
-	(*CreateTriggerResponse)(nil),             // 23: triggers.v1.CreateTriggerResponse
-	(*OcoLeg)(nil),                            // 24: triggers.v1.OcoLeg
-	(*OcoIntent)(nil),                         // 25: triggers.v1.OcoIntent
-	(*CreateOcoRequest)(nil),                  // 26: triggers.v1.CreateOcoRequest
-	(*CreateOcoResponse)(nil),                 // 27: triggers.v1.CreateOcoResponse
-	(*CancelOcoRequest)(nil),                  // 28: triggers.v1.CancelOcoRequest
-	(*CancelOcoResponse)(nil),                 // 29: triggers.v1.CancelOcoResponse
-	(*GetTriggerRequest)(nil),                 // 30: triggers.v1.GetTriggerRequest
-	(*GetTriggerResponse)(nil),                // 31: triggers.v1.GetTriggerResponse
-	(*ListTriggersRequest)(nil),               // 32: triggers.v1.ListTriggersRequest
-	(*ListTriggersResponse)(nil),              // 33: triggers.v1.ListTriggersResponse
-	(*ListTriggerEventsRequest)(nil),          // 34: triggers.v1.ListTriggerEventsRequest
-	(*TriggerEvent)(nil),                      // 35: triggers.v1.TriggerEvent
-	(*TriggerEventBatch)(nil),                 // 36: triggers.v1.TriggerEventBatch
-	(*ListTriggerEventsResponse)(nil),         // 37: triggers.v1.ListTriggerEventsResponse
-	(*CancelTriggerRequest)(nil),              // 38: triggers.v1.CancelTriggerRequest
-	(*CancelTriggerResponse)(nil),             // 39: triggers.v1.CancelTriggerResponse
-	(*BatchCancelTriggersRequest)(nil),        // 40: triggers.v1.BatchCancelTriggersRequest
-	(*BatchCancelTriggersResultItem)(nil),     // 41: triggers.v1.BatchCancelTriggersResultItem
-	(*BatchCancelTriggersResponse)(nil),       // 42: triggers.v1.BatchCancelTriggersResponse
-	(*CancelAllTriggersRequest)(nil),          // 43: triggers.v1.CancelAllTriggersRequest
-	(*CancelAllTriggersResponse)(nil),         // 44: triggers.v1.CancelAllTriggersResponse
-	(*ModifyTriggerRequest)(nil),              // 45: triggers.v1.ModifyTriggerRequest
-	(*ModifyTriggerResponse)(nil),             // 46: triggers.v1.ModifyTriggerResponse
-	(*PauseTriggerRequest)(nil),               // 47: triggers.v1.PauseTriggerRequest
-	(*PauseTriggerResponse)(nil),              // 48: triggers.v1.PauseTriggerResponse
-	(*ResumeTriggerRequest)(nil),              // 49: triggers.v1.ResumeTriggerRequest
-	(*ResumeTriggerResponse)(nil),             // 50: triggers.v1.ResumeTriggerResponse
-	(*StopDetails)(nil),                       // 51: triggers.v1.StopDetails
-	(*TrailingDetails)(nil),                   // 52: triggers.v1.TrailingDetails
-	(*TwapDetails)(nil),                       // 53: triggers.v1.TwapDetails
-	(*LadderDetails)(nil),                     // 54: triggers.v1.LadderDetails
-	(*PovDetails)(nil),                        // 55: triggers.v1.PovDetails
-	(*Trigger)(nil),                           // 56: triggers.v1.Trigger
-	(v1.Side)(0),                              // 57: orders.v1.Side
-	(v1.TriggerPriceSource)(0),                // 58: orders.v1.TriggerPriceSource
-	(v1.FeeAsset)(0),                          // 59: orders.v1.FeeAsset
-	(v1.SelfTradePreventionMode)(0),           // 60: orders.v1.SelfTradePreventionMode
-	(*timestamppb.Timestamp)(nil),             // 61: google.protobuf.Timestamp
-	(*v1.RiskExecution)(nil),                  // 62: orders.v1.RiskExecution
-	(*v1.ErrorDetail)(nil),                    // 63: orders.v1.ErrorDetail
-	(v1.TriggerDirection)(0),                  // 64: orders.v1.TriggerDirection
-	(*v11.U128)(nil),                          // 65: polyester.type.v1.U128
+	(*LadderRange)(nil),                       // 19: triggers.v1.LadderRange
+	(*LadderPrices)(nil),                      // 20: triggers.v1.LadderPrices
+	(*LadderTrigger)(nil),                     // 21: triggers.v1.LadderTrigger
+	(*PovTrigger)(nil),                        // 22: triggers.v1.PovTrigger
+	(*TriggerIntent)(nil),                     // 23: triggers.v1.TriggerIntent
+	(*CreateTriggerRequest)(nil),              // 24: triggers.v1.CreateTriggerRequest
+	(*CreateTriggerResponse)(nil),             // 25: triggers.v1.CreateTriggerResponse
+	(*OcoLeg)(nil),                            // 26: triggers.v1.OcoLeg
+	(*OcoIntent)(nil),                         // 27: triggers.v1.OcoIntent
+	(*CreateOcoRequest)(nil),                  // 28: triggers.v1.CreateOcoRequest
+	(*CreateOcoResponse)(nil),                 // 29: triggers.v1.CreateOcoResponse
+	(*CancelOcoRequest)(nil),                  // 30: triggers.v1.CancelOcoRequest
+	(*CancelOcoResponse)(nil),                 // 31: triggers.v1.CancelOcoResponse
+	(*GetTriggerRequest)(nil),                 // 32: triggers.v1.GetTriggerRequest
+	(*GetTriggerResponse)(nil),                // 33: triggers.v1.GetTriggerResponse
+	(*ListTriggersRequest)(nil),               // 34: triggers.v1.ListTriggersRequest
+	(*ListTriggersResponse)(nil),              // 35: triggers.v1.ListTriggersResponse
+	(*ListTriggerEventsRequest)(nil),          // 36: triggers.v1.ListTriggerEventsRequest
+	(*TriggerEvent)(nil),                      // 37: triggers.v1.TriggerEvent
+	(*TriggerEventBatch)(nil),                 // 38: triggers.v1.TriggerEventBatch
+	(*ListTriggerEventsResponse)(nil),         // 39: triggers.v1.ListTriggerEventsResponse
+	(*CancelTriggerRequest)(nil),              // 40: triggers.v1.CancelTriggerRequest
+	(*CancelTriggerResponse)(nil),             // 41: triggers.v1.CancelTriggerResponse
+	(*BatchCancelTriggersRequest)(nil),        // 42: triggers.v1.BatchCancelTriggersRequest
+	(*BatchCancelTriggersResultItem)(nil),     // 43: triggers.v1.BatchCancelTriggersResultItem
+	(*BatchCancelTriggersResponse)(nil),       // 44: triggers.v1.BatchCancelTriggersResponse
+	(*CancelAllTriggersRequest)(nil),          // 45: triggers.v1.CancelAllTriggersRequest
+	(*CancelAllTriggersResponse)(nil),         // 46: triggers.v1.CancelAllTriggersResponse
+	(*ModifyTriggerRequest)(nil),              // 47: triggers.v1.ModifyTriggerRequest
+	(*ModifyTriggerResponse)(nil),             // 48: triggers.v1.ModifyTriggerResponse
+	(*PauseTriggerRequest)(nil),               // 49: triggers.v1.PauseTriggerRequest
+	(*PauseTriggerResponse)(nil),              // 50: triggers.v1.PauseTriggerResponse
+	(*ResumeTriggerRequest)(nil),              // 51: triggers.v1.ResumeTriggerRequest
+	(*ResumeTriggerResponse)(nil),             // 52: triggers.v1.ResumeTriggerResponse
+	(*StopDetails)(nil),                       // 53: triggers.v1.StopDetails
+	(*TrailingDetails)(nil),                   // 54: triggers.v1.TrailingDetails
+	(*TwapDetails)(nil),                       // 55: triggers.v1.TwapDetails
+	(*LadderDetails)(nil),                     // 56: triggers.v1.LadderDetails
+	(*PovDetails)(nil),                        // 57: triggers.v1.PovDetails
+	(*Trigger)(nil),                           // 58: triggers.v1.Trigger
+	(v1.Side)(0),                              // 59: orders.v1.Side
+	(v1.TriggerPriceSource)(0),                // 60: orders.v1.TriggerPriceSource
+	(v1.FeeAsset)(0),                          // 61: orders.v1.FeeAsset
+	(v1.SelfTradePreventionMode)(0),           // 62: orders.v1.SelfTradePreventionMode
+	(*timestamppb.Timestamp)(nil),             // 63: google.protobuf.Timestamp
+	(*v1.RiskExecution)(nil),                  // 64: orders.v1.RiskExecution
+	(*v1.ErrorDetail)(nil),                    // 65: orders.v1.ErrorDetail
+	(v1.TriggerDirection)(0),                  // 66: orders.v1.TriggerDirection
+	(*v11.U128)(nil),                          // 67: polyester.type.v1.U128
 }
 var file_triggers_v1_triggers_proto_depIdxs = []int32{
 	9,   // 0: triggers.v1.ConditionalChildExecution.market_ioc:type_name -> triggers.v1.TriggerMarketIoc
 	10,  // 1: triggers.v1.ConditionalChildExecution.limit_gtc:type_name -> triggers.v1.TriggerLimitGtc
 	11,  // 2: triggers.v1.ConditionalChildExecution.limit_ioc:type_name -> triggers.v1.TriggerLimitIoc
 	12,  // 3: triggers.v1.ConditionalChildExecution.limit_fok:type_name -> triggers.v1.TriggerLimitFok
-	57,  // 4: triggers.v1.ConditionalTrigger.side:type_name -> orders.v1.Side
+	59,  // 4: triggers.v1.ConditionalTrigger.side:type_name -> orders.v1.Side
 	13,  // 5: triggers.v1.ConditionalTrigger.child:type_name -> triggers.v1.ConditionalChildExecution
-	58,  // 6: triggers.v1.ConditionalTrigger.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	57,  // 7: triggers.v1.TrailingStopTrigger.side:type_name -> orders.v1.Side
-	58,  // 8: triggers.v1.TrailingStopTrigger.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	57,  // 9: triggers.v1.TwapTrigger.side:type_name -> orders.v1.Side
+	60,  // 6: triggers.v1.ConditionalTrigger.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	59,  // 7: triggers.v1.TrailingStopTrigger.side:type_name -> orders.v1.Side
+	60,  // 8: triggers.v1.TrailingStopTrigger.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	59,  // 9: triggers.v1.TwapTrigger.side:type_name -> orders.v1.Side
 	16,  // 10: triggers.v1.TwapTrigger.market_ioc:type_name -> triggers.v1.TwapMarketIoc
 	17,  // 11: triggers.v1.TwapTrigger.limit_gtc:type_name -> triggers.v1.TwapLimitGtc
-	57,  // 12: triggers.v1.LadderTrigger.side:type_name -> orders.v1.Side
-	57,  // 13: triggers.v1.PovTrigger.side:type_name -> orders.v1.Side
-	59,  // 14: triggers.v1.TriggerIntent.fee_asset:type_name -> orders.v1.FeeAsset
-	60,  // 15: triggers.v1.TriggerIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
-	14,  // 16: triggers.v1.TriggerIntent.stop_loss:type_name -> triggers.v1.ConditionalTrigger
-	14,  // 17: triggers.v1.TriggerIntent.take_profit:type_name -> triggers.v1.ConditionalTrigger
-	15,  // 18: triggers.v1.TriggerIntent.trailing_stop:type_name -> triggers.v1.TrailingStopTrigger
-	18,  // 19: triggers.v1.TriggerIntent.twap:type_name -> triggers.v1.TwapTrigger
-	19,  // 20: triggers.v1.TriggerIntent.ladder:type_name -> triggers.v1.LadderTrigger
-	20,  // 21: triggers.v1.TriggerIntent.pov:type_name -> triggers.v1.PovTrigger
-	21,  // 22: triggers.v1.CreateTriggerRequest.trigger:type_name -> triggers.v1.TriggerIntent
-	61,  // 23: triggers.v1.CreateTriggerResponse.accepted_at:type_name -> google.protobuf.Timestamp
-	62,  // 24: triggers.v1.OcoLeg.child:type_name -> orders.v1.RiskExecution
-	58,  // 25: triggers.v1.OcoLeg.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	57,  // 26: triggers.v1.OcoIntent.side:type_name -> orders.v1.Side
-	60,  // 27: triggers.v1.OcoIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
-	24,  // 28: triggers.v1.OcoIntent.take_profit:type_name -> triggers.v1.OcoLeg
-	24,  // 29: triggers.v1.OcoIntent.stop_loss:type_name -> triggers.v1.OcoLeg
-	25,  // 30: triggers.v1.CreateOcoRequest.oco:type_name -> triggers.v1.OcoIntent
-	61,  // 31: triggers.v1.CreateOcoResponse.accepted_at:type_name -> google.protobuf.Timestamp
-	1,   // 32: triggers.v1.CancelOcoResponse.status:type_name -> triggers.v1.TriggerStatus
-	61,  // 33: triggers.v1.CancelOcoResponse.ts:type_name -> google.protobuf.Timestamp
-	56,  // 34: triggers.v1.GetTriggerResponse.trigger:type_name -> triggers.v1.Trigger
-	1,   // 35: triggers.v1.ListTriggersRequest.status:type_name -> triggers.v1.TriggerStatus
-	0,   // 36: triggers.v1.ListTriggersRequest.trigger_type:type_name -> triggers.v1.TriggerType
-	56,  // 37: triggers.v1.ListTriggersResponse.triggers:type_name -> triggers.v1.Trigger
-	2,   // 38: triggers.v1.ListTriggerEventsRequest.event_type:type_name -> triggers.v1.TriggerEventType
-	0,   // 39: triggers.v1.TriggerEvent.trigger_type:type_name -> triggers.v1.TriggerType
-	2,   // 40: triggers.v1.TriggerEvent.event_type:type_name -> triggers.v1.TriggerEventType
-	3,   // 41: triggers.v1.TriggerEvent.cancel_reason:type_name -> triggers.v1.TriggerCancelReason
-	4,   // 42: triggers.v1.TriggerEvent.failure_reason:type_name -> triggers.v1.TriggerFailureReason
-	4,   // 43: triggers.v1.TriggerEvent.fire_refusal_reason:type_name -> triggers.v1.TriggerFailureReason
-	35,  // 44: triggers.v1.TriggerEventBatch.events:type_name -> triggers.v1.TriggerEvent
-	35,  // 45: triggers.v1.ListTriggerEventsResponse.events:type_name -> triggers.v1.TriggerEvent
-	1,   // 46: triggers.v1.CancelTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	61,  // 47: triggers.v1.CancelTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	7,   // 48: triggers.v1.BatchCancelTriggersResultItem.status:type_name -> triggers.v1.BatchCancelTriggersResultItem.Status
-	63,  // 49: triggers.v1.BatchCancelTriggersResultItem.error:type_name -> orders.v1.ErrorDetail
-	41,  // 50: triggers.v1.BatchCancelTriggersResponse.results:type_name -> triggers.v1.BatchCancelTriggersResultItem
-	61,  // 51: triggers.v1.BatchCancelTriggersResponse.ts:type_name -> google.protobuf.Timestamp
-	57,  // 52: triggers.v1.CancelAllTriggersRequest.side:type_name -> orders.v1.Side
-	0,   // 53: triggers.v1.CancelAllTriggersRequest.trigger_types:type_name -> triggers.v1.TriggerType
-	8,   // 54: triggers.v1.CancelAllTriggersResponse.status:type_name -> triggers.v1.CancelAllTriggersResponse.Status
-	61,  // 55: triggers.v1.CancelAllTriggersResponse.ts:type_name -> google.protobuf.Timestamp
-	1,   // 56: triggers.v1.ModifyTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	61,  // 57: triggers.v1.ModifyTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	1,   // 58: triggers.v1.PauseTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	61,  // 59: triggers.v1.PauseTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	1,   // 60: triggers.v1.ResumeTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	61,  // 61: triggers.v1.ResumeTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	58,  // 62: triggers.v1.StopDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	64,  // 63: triggers.v1.StopDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
-	58,  // 64: triggers.v1.TrailingDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	64,  // 65: triggers.v1.TrailingDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
-	5,   // 66: triggers.v1.LadderDetails.ladder_distribution:type_name -> triggers.v1.LadderDistribution
-	6,   // 67: triggers.v1.LadderDetails.outcome:type_name -> triggers.v1.LadderOutcome
-	65,  // 68: triggers.v1.PovDetails.eligible_volume_scaled:type_name -> polyester.type.v1.U128
-	61,  // 69: triggers.v1.PovDetails.expires_at:type_name -> google.protobuf.Timestamp
-	1,   // 70: triggers.v1.Trigger.status:type_name -> triggers.v1.TriggerStatus
-	3,   // 71: triggers.v1.Trigger.cancel_reason:type_name -> triggers.v1.TriggerCancelReason
-	4,   // 72: triggers.v1.Trigger.failure_reason:type_name -> triggers.v1.TriggerFailureReason
-	59,  // 73: triggers.v1.Trigger.fee_asset:type_name -> orders.v1.FeeAsset
-	60,  // 74: triggers.v1.Trigger.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
-	14,  // 75: triggers.v1.Trigger.stop_loss:type_name -> triggers.v1.ConditionalTrigger
-	14,  // 76: triggers.v1.Trigger.take_profit:type_name -> triggers.v1.ConditionalTrigger
-	15,  // 77: triggers.v1.Trigger.trailing_stop:type_name -> triggers.v1.TrailingStopTrigger
-	18,  // 78: triggers.v1.Trigger.twap:type_name -> triggers.v1.TwapTrigger
-	19,  // 79: triggers.v1.Trigger.ladder:type_name -> triggers.v1.LadderTrigger
-	20,  // 80: triggers.v1.Trigger.pov:type_name -> triggers.v1.PovTrigger
-	51,  // 81: triggers.v1.Trigger.stop:type_name -> triggers.v1.StopDetails
-	52,  // 82: triggers.v1.Trigger.trailing:type_name -> triggers.v1.TrailingDetails
-	53,  // 83: triggers.v1.Trigger.twap_state:type_name -> triggers.v1.TwapDetails
-	54,  // 84: triggers.v1.Trigger.ladder_state:type_name -> triggers.v1.LadderDetails
-	55,  // 85: triggers.v1.Trigger.pov_state:type_name -> triggers.v1.PovDetails
-	61,  // 86: triggers.v1.Trigger.created_at:type_name -> google.protobuf.Timestamp
-	61,  // 87: triggers.v1.Trigger.updated_at:type_name -> google.protobuf.Timestamp
-	61,  // 88: triggers.v1.Trigger.armed_at:type_name -> google.protobuf.Timestamp
-	61,  // 89: triggers.v1.Trigger.completed_at:type_name -> google.protobuf.Timestamp
-	22,  // 90: triggers.v1.TriggersService.CreateTrigger:input_type -> triggers.v1.CreateTriggerRequest
-	26,  // 91: triggers.v1.TriggersService.CreateOco:input_type -> triggers.v1.CreateOcoRequest
-	28,  // 92: triggers.v1.TriggersService.CancelOco:input_type -> triggers.v1.CancelOcoRequest
-	30,  // 93: triggers.v1.TriggersService.GetTrigger:input_type -> triggers.v1.GetTriggerRequest
-	32,  // 94: triggers.v1.TriggersService.ListTriggers:input_type -> triggers.v1.ListTriggersRequest
-	34,  // 95: triggers.v1.TriggersService.ListTriggerEvents:input_type -> triggers.v1.ListTriggerEventsRequest
-	38,  // 96: triggers.v1.TriggersService.CancelTrigger:input_type -> triggers.v1.CancelTriggerRequest
-	40,  // 97: triggers.v1.TriggersService.BatchCancelTriggers:input_type -> triggers.v1.BatchCancelTriggersRequest
-	43,  // 98: triggers.v1.TriggersService.CancelAllTriggers:input_type -> triggers.v1.CancelAllTriggersRequest
-	45,  // 99: triggers.v1.TriggersService.ModifyTrigger:input_type -> triggers.v1.ModifyTriggerRequest
-	47,  // 100: triggers.v1.TriggersService.PauseTrigger:input_type -> triggers.v1.PauseTriggerRequest
-	49,  // 101: triggers.v1.TriggersService.ResumeTrigger:input_type -> triggers.v1.ResumeTriggerRequest
-	23,  // 102: triggers.v1.TriggersService.CreateTrigger:output_type -> triggers.v1.CreateTriggerResponse
-	27,  // 103: triggers.v1.TriggersService.CreateOco:output_type -> triggers.v1.CreateOcoResponse
-	29,  // 104: triggers.v1.TriggersService.CancelOco:output_type -> triggers.v1.CancelOcoResponse
-	31,  // 105: triggers.v1.TriggersService.GetTrigger:output_type -> triggers.v1.GetTriggerResponse
-	33,  // 106: triggers.v1.TriggersService.ListTriggers:output_type -> triggers.v1.ListTriggersResponse
-	37,  // 107: triggers.v1.TriggersService.ListTriggerEvents:output_type -> triggers.v1.ListTriggerEventsResponse
-	39,  // 108: triggers.v1.TriggersService.CancelTrigger:output_type -> triggers.v1.CancelTriggerResponse
-	42,  // 109: triggers.v1.TriggersService.BatchCancelTriggers:output_type -> triggers.v1.BatchCancelTriggersResponse
-	44,  // 110: triggers.v1.TriggersService.CancelAllTriggers:output_type -> triggers.v1.CancelAllTriggersResponse
-	46,  // 111: triggers.v1.TriggersService.ModifyTrigger:output_type -> triggers.v1.ModifyTriggerResponse
-	48,  // 112: triggers.v1.TriggersService.PauseTrigger:output_type -> triggers.v1.PauseTriggerResponse
-	50,  // 113: triggers.v1.TriggersService.ResumeTrigger:output_type -> triggers.v1.ResumeTriggerResponse
-	102, // [102:114] is the sub-list for method output_type
-	90,  // [90:102] is the sub-list for method input_type
-	90,  // [90:90] is the sub-list for extension type_name
-	90,  // [90:90] is the sub-list for extension extendee
-	0,   // [0:90] is the sub-list for field type_name
+	59,  // 12: triggers.v1.LadderTrigger.side:type_name -> orders.v1.Side
+	19,  // 13: triggers.v1.LadderTrigger.range:type_name -> triggers.v1.LadderRange
+	20,  // 14: triggers.v1.LadderTrigger.custom_prices:type_name -> triggers.v1.LadderPrices
+	5,   // 15: triggers.v1.LadderTrigger.size_distribution:type_name -> triggers.v1.LadderDistribution
+	59,  // 16: triggers.v1.PovTrigger.side:type_name -> orders.v1.Side
+	61,  // 17: triggers.v1.TriggerIntent.fee_asset:type_name -> orders.v1.FeeAsset
+	62,  // 18: triggers.v1.TriggerIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
+	14,  // 19: triggers.v1.TriggerIntent.stop_loss:type_name -> triggers.v1.ConditionalTrigger
+	14,  // 20: triggers.v1.TriggerIntent.take_profit:type_name -> triggers.v1.ConditionalTrigger
+	15,  // 21: triggers.v1.TriggerIntent.trailing_stop:type_name -> triggers.v1.TrailingStopTrigger
+	18,  // 22: triggers.v1.TriggerIntent.twap:type_name -> triggers.v1.TwapTrigger
+	21,  // 23: triggers.v1.TriggerIntent.ladder:type_name -> triggers.v1.LadderTrigger
+	22,  // 24: triggers.v1.TriggerIntent.pov:type_name -> triggers.v1.PovTrigger
+	23,  // 25: triggers.v1.CreateTriggerRequest.trigger:type_name -> triggers.v1.TriggerIntent
+	63,  // 26: triggers.v1.CreateTriggerResponse.accepted_at:type_name -> google.protobuf.Timestamp
+	64,  // 27: triggers.v1.OcoLeg.child:type_name -> orders.v1.RiskExecution
+	60,  // 28: triggers.v1.OcoLeg.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	59,  // 29: triggers.v1.OcoIntent.side:type_name -> orders.v1.Side
+	62,  // 30: triggers.v1.OcoIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
+	26,  // 31: triggers.v1.OcoIntent.take_profit:type_name -> triggers.v1.OcoLeg
+	26,  // 32: triggers.v1.OcoIntent.stop_loss:type_name -> triggers.v1.OcoLeg
+	27,  // 33: triggers.v1.CreateOcoRequest.oco:type_name -> triggers.v1.OcoIntent
+	63,  // 34: triggers.v1.CreateOcoResponse.accepted_at:type_name -> google.protobuf.Timestamp
+	1,   // 35: triggers.v1.CancelOcoResponse.status:type_name -> triggers.v1.TriggerStatus
+	63,  // 36: triggers.v1.CancelOcoResponse.ts:type_name -> google.protobuf.Timestamp
+	58,  // 37: triggers.v1.GetTriggerResponse.trigger:type_name -> triggers.v1.Trigger
+	1,   // 38: triggers.v1.ListTriggersRequest.status:type_name -> triggers.v1.TriggerStatus
+	0,   // 39: triggers.v1.ListTriggersRequest.trigger_type:type_name -> triggers.v1.TriggerType
+	58,  // 40: triggers.v1.ListTriggersResponse.triggers:type_name -> triggers.v1.Trigger
+	2,   // 41: triggers.v1.ListTriggerEventsRequest.event_type:type_name -> triggers.v1.TriggerEventType
+	0,   // 42: triggers.v1.TriggerEvent.trigger_type:type_name -> triggers.v1.TriggerType
+	2,   // 43: triggers.v1.TriggerEvent.event_type:type_name -> triggers.v1.TriggerEventType
+	3,   // 44: triggers.v1.TriggerEvent.cancel_reason:type_name -> triggers.v1.TriggerCancelReason
+	4,   // 45: triggers.v1.TriggerEvent.failure_reason:type_name -> triggers.v1.TriggerFailureReason
+	4,   // 46: triggers.v1.TriggerEvent.fire_refusal_reason:type_name -> triggers.v1.TriggerFailureReason
+	37,  // 47: triggers.v1.TriggerEventBatch.events:type_name -> triggers.v1.TriggerEvent
+	37,  // 48: triggers.v1.ListTriggerEventsResponse.events:type_name -> triggers.v1.TriggerEvent
+	1,   // 49: triggers.v1.CancelTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
+	63,  // 50: triggers.v1.CancelTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	7,   // 51: triggers.v1.BatchCancelTriggersResultItem.status:type_name -> triggers.v1.BatchCancelTriggersResultItem.Status
+	65,  // 52: triggers.v1.BatchCancelTriggersResultItem.error:type_name -> orders.v1.ErrorDetail
+	43,  // 53: triggers.v1.BatchCancelTriggersResponse.results:type_name -> triggers.v1.BatchCancelTriggersResultItem
+	63,  // 54: triggers.v1.BatchCancelTriggersResponse.ts:type_name -> google.protobuf.Timestamp
+	59,  // 55: triggers.v1.CancelAllTriggersRequest.side:type_name -> orders.v1.Side
+	0,   // 56: triggers.v1.CancelAllTriggersRequest.trigger_types:type_name -> triggers.v1.TriggerType
+	8,   // 57: triggers.v1.CancelAllTriggersResponse.status:type_name -> triggers.v1.CancelAllTriggersResponse.Status
+	63,  // 58: triggers.v1.CancelAllTriggersResponse.ts:type_name -> google.protobuf.Timestamp
+	1,   // 59: triggers.v1.ModifyTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
+	63,  // 60: triggers.v1.ModifyTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	1,   // 61: triggers.v1.PauseTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
+	63,  // 62: triggers.v1.PauseTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	1,   // 63: triggers.v1.ResumeTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
+	63,  // 64: triggers.v1.ResumeTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	60,  // 65: triggers.v1.StopDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	66,  // 66: triggers.v1.StopDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
+	60,  // 67: triggers.v1.TrailingDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	66,  // 68: triggers.v1.TrailingDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
+	5,   // 69: triggers.v1.LadderDetails.ladder_distribution:type_name -> triggers.v1.LadderDistribution
+	6,   // 70: triggers.v1.LadderDetails.outcome:type_name -> triggers.v1.LadderOutcome
+	59,  // 71: triggers.v1.LadderDetails.side:type_name -> orders.v1.Side
+	67,  // 72: triggers.v1.PovDetails.eligible_volume_scaled:type_name -> polyester.type.v1.U128
+	63,  // 73: triggers.v1.PovDetails.expires_at:type_name -> google.protobuf.Timestamp
+	1,   // 74: triggers.v1.Trigger.status:type_name -> triggers.v1.TriggerStatus
+	3,   // 75: triggers.v1.Trigger.cancel_reason:type_name -> triggers.v1.TriggerCancelReason
+	4,   // 76: triggers.v1.Trigger.failure_reason:type_name -> triggers.v1.TriggerFailureReason
+	61,  // 77: triggers.v1.Trigger.fee_asset:type_name -> orders.v1.FeeAsset
+	62,  // 78: triggers.v1.Trigger.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
+	14,  // 79: triggers.v1.Trigger.stop_loss:type_name -> triggers.v1.ConditionalTrigger
+	14,  // 80: triggers.v1.Trigger.take_profit:type_name -> triggers.v1.ConditionalTrigger
+	15,  // 81: triggers.v1.Trigger.trailing_stop:type_name -> triggers.v1.TrailingStopTrigger
+	18,  // 82: triggers.v1.Trigger.twap:type_name -> triggers.v1.TwapTrigger
+	22,  // 83: triggers.v1.Trigger.pov:type_name -> triggers.v1.PovTrigger
+	53,  // 84: triggers.v1.Trigger.stop:type_name -> triggers.v1.StopDetails
+	54,  // 85: triggers.v1.Trigger.trailing:type_name -> triggers.v1.TrailingDetails
+	55,  // 86: triggers.v1.Trigger.twap_state:type_name -> triggers.v1.TwapDetails
+	56,  // 87: triggers.v1.Trigger.ladder_state:type_name -> triggers.v1.LadderDetails
+	57,  // 88: triggers.v1.Trigger.pov_state:type_name -> triggers.v1.PovDetails
+	63,  // 89: triggers.v1.Trigger.created_at:type_name -> google.protobuf.Timestamp
+	63,  // 90: triggers.v1.Trigger.updated_at:type_name -> google.protobuf.Timestamp
+	63,  // 91: triggers.v1.Trigger.armed_at:type_name -> google.protobuf.Timestamp
+	63,  // 92: triggers.v1.Trigger.completed_at:type_name -> google.protobuf.Timestamp
+	24,  // 93: triggers.v1.TriggersService.CreateTrigger:input_type -> triggers.v1.CreateTriggerRequest
+	28,  // 94: triggers.v1.TriggersService.CreateOco:input_type -> triggers.v1.CreateOcoRequest
+	30,  // 95: triggers.v1.TriggersService.CancelOco:input_type -> triggers.v1.CancelOcoRequest
+	32,  // 96: triggers.v1.TriggersService.GetTrigger:input_type -> triggers.v1.GetTriggerRequest
+	34,  // 97: triggers.v1.TriggersService.ListTriggers:input_type -> triggers.v1.ListTriggersRequest
+	36,  // 98: triggers.v1.TriggersService.ListTriggerEvents:input_type -> triggers.v1.ListTriggerEventsRequest
+	40,  // 99: triggers.v1.TriggersService.CancelTrigger:input_type -> triggers.v1.CancelTriggerRequest
+	42,  // 100: triggers.v1.TriggersService.BatchCancelTriggers:input_type -> triggers.v1.BatchCancelTriggersRequest
+	45,  // 101: triggers.v1.TriggersService.CancelAllTriggers:input_type -> triggers.v1.CancelAllTriggersRequest
+	47,  // 102: triggers.v1.TriggersService.ModifyTrigger:input_type -> triggers.v1.ModifyTriggerRequest
+	49,  // 103: triggers.v1.TriggersService.PauseTrigger:input_type -> triggers.v1.PauseTriggerRequest
+	51,  // 104: triggers.v1.TriggersService.ResumeTrigger:input_type -> triggers.v1.ResumeTriggerRequest
+	25,  // 105: triggers.v1.TriggersService.CreateTrigger:output_type -> triggers.v1.CreateTriggerResponse
+	29,  // 106: triggers.v1.TriggersService.CreateOco:output_type -> triggers.v1.CreateOcoResponse
+	31,  // 107: triggers.v1.TriggersService.CancelOco:output_type -> triggers.v1.CancelOcoResponse
+	33,  // 108: triggers.v1.TriggersService.GetTrigger:output_type -> triggers.v1.GetTriggerResponse
+	35,  // 109: triggers.v1.TriggersService.ListTriggers:output_type -> triggers.v1.ListTriggersResponse
+	39,  // 110: triggers.v1.TriggersService.ListTriggerEvents:output_type -> triggers.v1.ListTriggerEventsResponse
+	41,  // 111: triggers.v1.TriggersService.CancelTrigger:output_type -> triggers.v1.CancelTriggerResponse
+	44,  // 112: triggers.v1.TriggersService.BatchCancelTriggers:output_type -> triggers.v1.BatchCancelTriggersResponse
+	46,  // 113: triggers.v1.TriggersService.CancelAllTriggers:output_type -> triggers.v1.CancelAllTriggersResponse
+	48,  // 114: triggers.v1.TriggersService.ModifyTrigger:output_type -> triggers.v1.ModifyTriggerResponse
+	50,  // 115: triggers.v1.TriggersService.PauseTrigger:output_type -> triggers.v1.PauseTriggerResponse
+	52,  // 116: triggers.v1.TriggersService.ResumeTrigger:output_type -> triggers.v1.ResumeTriggerResponse
+	105, // [105:117] is the sub-list for method output_type
+	93,  // [93:105] is the sub-list for method input_type
+	93,  // [93:93] is the sub-list for extension type_name
+	93,  // [93:93] is the sub-list for extension extendee
+	0,   // [0:93] is the sub-list for field type_name
 }
 
 func init() { file_triggers_v1_triggers_proto_init() }
@@ -6925,6 +7117,10 @@ func file_triggers_v1_triggers_proto_init() {
 		(*TwapTrigger_LimitGtc)(nil),
 	}
 	file_triggers_v1_triggers_proto_msgTypes[12].OneofWrappers = []any{
+		(*LadderTrigger_Range)(nil),
+		(*LadderTrigger_CustomPrices)(nil),
+	}
+	file_triggers_v1_triggers_proto_msgTypes[14].OneofWrappers = []any{
 		(*TriggerIntent_StopLoss)(nil),
 		(*TriggerIntent_TakeProfit)(nil),
 		(*TriggerIntent_TrailingStop)(nil),
@@ -6932,36 +7128,35 @@ func file_triggers_v1_triggers_proto_init() {
 		(*TriggerIntent_Ladder)(nil),
 		(*TriggerIntent_Pov)(nil),
 	}
-	file_triggers_v1_triggers_proto_msgTypes[13].OneofWrappers = []any{}
-	file_triggers_v1_triggers_proto_msgTypes[17].OneofWrappers = []any{}
+	file_triggers_v1_triggers_proto_msgTypes[15].OneofWrappers = []any{}
 	file_triggers_v1_triggers_proto_msgTypes[19].OneofWrappers = []any{}
 	file_triggers_v1_triggers_proto_msgTypes[21].OneofWrappers = []any{}
 	file_triggers_v1_triggers_proto_msgTypes[23].OneofWrappers = []any{}
 	file_triggers_v1_triggers_proto_msgTypes[25].OneofWrappers = []any{}
-	file_triggers_v1_triggers_proto_msgTypes[26].OneofWrappers = []any{
+	file_triggers_v1_triggers_proto_msgTypes[27].OneofWrappers = []any{}
+	file_triggers_v1_triggers_proto_msgTypes[28].OneofWrappers = []any{
 		(*TriggerEvent_CancelReason)(nil),
 		(*TriggerEvent_FailureReason)(nil),
 	}
-	file_triggers_v1_triggers_proto_msgTypes[29].OneofWrappers = []any{}
 	file_triggers_v1_triggers_proto_msgTypes[31].OneofWrappers = []any{}
-	file_triggers_v1_triggers_proto_msgTypes[34].OneofWrappers = []any{}
-	file_triggers_v1_triggers_proto_msgTypes[36].OneofWrappers = []any{
+	file_triggers_v1_triggers_proto_msgTypes[33].OneofWrappers = []any{}
+	file_triggers_v1_triggers_proto_msgTypes[36].OneofWrappers = []any{}
+	file_triggers_v1_triggers_proto_msgTypes[38].OneofWrappers = []any{
 		(*ModifyTriggerRequest_TrailingDistanceTicks)(nil),
 		(*ModifyTriggerRequest_TrailingDistanceBps)(nil),
 		(*ModifyTriggerRequest_MaxSlippageTicks)(nil),
 		(*ModifyTriggerRequest_MaxSlippageBps)(nil),
 	}
-	file_triggers_v1_triggers_proto_msgTypes[38].OneofWrappers = []any{}
 	file_triggers_v1_triggers_proto_msgTypes[40].OneofWrappers = []any{}
-	file_triggers_v1_triggers_proto_msgTypes[43].OneofWrappers = []any{}
-	file_triggers_v1_triggers_proto_msgTypes[47].OneofWrappers = []any{
+	file_triggers_v1_triggers_proto_msgTypes[42].OneofWrappers = []any{}
+	file_triggers_v1_triggers_proto_msgTypes[45].OneofWrappers = []any{}
+	file_triggers_v1_triggers_proto_msgTypes[49].OneofWrappers = []any{
 		(*Trigger_CancelReason)(nil),
 		(*Trigger_FailureReason)(nil),
 		(*Trigger_StopLoss)(nil),
 		(*Trigger_TakeProfit)(nil),
 		(*Trigger_TrailingStop)(nil),
 		(*Trigger_Twap)(nil),
-		(*Trigger_Ladder)(nil),
 		(*Trigger_Pov)(nil),
 		(*Trigger_Stop)(nil),
 		(*Trigger_Trailing)(nil),
@@ -6975,7 +7170,7 @@ func file_triggers_v1_triggers_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_triggers_v1_triggers_proto_rawDesc), len(file_triggers_v1_triggers_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   48,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

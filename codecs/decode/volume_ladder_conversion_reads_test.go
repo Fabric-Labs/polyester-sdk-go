@@ -19,19 +19,14 @@ func TestLadderDetailsDecodeExecutedFields(t *testing.T) {
 		SymbolId:  1,
 		Status:    triggersv1.TriggerStatus_STATUS_RUNNING,
 		QtyScaled: 100_000_000,
-		Configuration: &triggersv1.Trigger_Ladder{
-			Ladder: &triggersv1.LadderTrigger{
-				Side:          orderv1.Side_BUY,
-				PriceMinTicks: 1,
-				PriceMaxTicks: 2,
-				Levels:        4,
-			},
-		},
 		RuntimeDetails: &triggersv1.Trigger_LadderState{
 			LadderState: &triggersv1.LadderDetails{
 				LadderPriceMinTicks: 1,
 				LadderPriceMaxTicks: 2,
 				LadderLevels:        4,
+				LadderDistribution:  triggersv1.LadderDistribution_EXPONENTIAL,
+				Side:                orderv1.Side_BUY,
+				PostOnly:            true,
 				ExecutedQtyScaled:   25_000_000,
 				ExecutedLevels:      2,
 			},
@@ -40,6 +35,12 @@ func TestLadderDetailsDecodeExecutedFields(t *testing.T) {
 	trigger := mustDecoded(TriggerFromProto(msg))
 	if trigger.Details == nil || trigger.Details.Case != "ladder" {
 		t.Fatalf("details=%+v", trigger.Details)
+	}
+	if trigger.TriggerType != "ladder" || trigger.Side != "buy" || trigger.OrderType != "limit" || trigger.TimeInForce != "gtc" || !trigger.PostOnly {
+		t.Fatalf("ladder projection from ladder_state: %+v", trigger)
+	}
+	if d := trigger.Details; d.LadderDistribution != "exponential" || d.LadderSide != "buy" || !d.LadderPostOnly || d.LadderCustomPrices || d.LadderLevels != 4 {
+		t.Fatalf("ladder summary: %+v", d)
 	}
 	if trigger.Details.ExecutedLevels != 2 {
 		t.Fatalf("executed_levels=%d", trigger.Details.ExecutedLevels)

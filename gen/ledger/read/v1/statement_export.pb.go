@@ -1574,8 +1574,8 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\x14ListStatementExports\x12+.ledger.read.v1.ListStatementExportsRequest\x1a,.ledger.read.v1.ListStatementExportsResponse\"\x89\x01\xbaG_\n" +
 	"\x11Statement Exports\x12\x16List Statement Exports\x1a2List an account's statement exports, newest first.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/exports\x90\x02\x01\x12\x90\x02\n" +
 	"\x13GetStatementHistory\x12*.ledger.read.v1.GetStatementHistoryRequest\x1a+.ledger.read.v1.GetStatementHistoryResponse\"\x9f\x01\xbaGu\n" +
-	"\x11Statement Exports\x12\x15Get Statement History\x1aIGet the earliest instant a balances or PDF statement export may start at.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/history\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountB\xdc\x01\xbaG\x91\x01:\x8e\x01\n" +
-	"\x11Statement Exports\x12yWhole-period account statement, ledger and balances files in CSV or XLSX, with PDF also available for account statements.ZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
+	"\x11Statement Exports\x12\x15Get Statement History\x1aIGet the earliest instant a balances or PDF statement export may start at.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/history\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountB\x85\x02\xbaG\xba\x01:\xb7\x01\n" +
+	"\x11Statement Exports\x12\xa1\x01Whole-period account statement, ledger, balances, spot order history and spot trade history files in CSV or XLSX, with PDF also available for account statements.ZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
 
 var (
 	file_ledger_read_v1_statement_export_proto_rawDescOnce sync.Once

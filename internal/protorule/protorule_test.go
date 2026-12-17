@@ -35,7 +35,7 @@ func TestViolationIsTheAPIsOwn(t *testing.T) {
 		{&triggersv1.CreateTriggerRequest{}, "trigger.client_trigger_id", "string.max_bytes", "string.max_bytes", "must be at most 36 bytes"},
 		{&triggersv1.CreateTriggerRequest{}, "trigger.qty_scaled", "int64.gt", "int64.gt", "must be greater than 0"},
 		// A field with both bounds names the rule of both.
-		{&triggersv1.CreateTriggerRequest{}, "trigger.ladder.levels", "int32.gte", "int32.gte_lte", "must be greater than or equal to 2 and less than or equal to 100"},
+		{&triggersv1.CreateTriggerRequest{}, "trigger.ladder.range.levels", "int32.gte", "int32.gte_lte", "must be greater than or equal to 2 and less than or equal to 100"},
 		{&triggersv1.CreateTriggerRequest{}, "trigger.trailing_stop.max_slippage_bps", "int32.gt", "int32.gt_lte", "must be greater than 0 and less than or equal to 10000"},
 		{&triggersv1.CreateOcoRequest{}, "oco.client_list_id", "string.max_len", "string.max_len", "must be at most 36 characters"},
 		{&triggersv1.BatchCancelTriggersRequest{}, "trigger_ids[3]", "fixed64.gt", "fixed64.gt", "must be greater than 0"},
@@ -72,7 +72,7 @@ func TestViolationOfAnAbsentRuleIsNone(t *testing.T) {
 		// by a prefix of another.
 		{&orderv1.ModifyOrderRequest{}, "symbol_id", "uint32.gte"},
 		{&orderv1.ModifyOrderRequest{}, "symbol_id", "uint32.gt_lte"},
-		{&triggersv1.CreateTriggerRequest{}, "trigger.ladder.levels", "int32.lt"},
+		{&triggersv1.CreateTriggerRequest{}, "trigger.ladder.range.levels", "int32.lt"},
 		{&orderv1.ModifyOrderRequest{}, "", "no_such_rule"},
 	} {
 		if ruleID, text, ok := Violation(tc.msg, tc.path, tc.rule); ok {

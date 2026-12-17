@@ -48,10 +48,10 @@ func TestTriggerTypeOptionMatrix(t *testing.T) {
 		{"activation_price", "trailing_stop", "activation_price_ticks", func(o *codecs.CreateTriggerOptions) { o.ActivationPrice = &price }, 90_000_000_000},
 		{"twap_duration_ms", "twap", "duration_ms", func(o *codecs.CreateTriggerOptions) { o.TwapDurationMs = optionPtr(int64(60000)) }, 60000},
 		{"twap_slice_interval_ms", "twap", "slice_interval_ms", func(o *codecs.CreateTriggerOptions) { o.TwapSliceIntervalMs = optionPtr(int64(10000)) }, 10000},
-		{"ladder_price_min", "ladder", "price_min_ticks", func(o *codecs.CreateTriggerOptions) { o.LadderPriceMin = &price }, 90_000_000_000},
-		{"ladder_price_max", "ladder", "price_max_ticks", func(o *codecs.CreateTriggerOptions) { o.LadderPriceMax = optionPtr(models.PriceFromDecimal("110")) }, 110_000_000_000},
-		{"ladder_levels", "ladder", "levels", func(o *codecs.CreateTriggerOptions) { o.LadderLevels = optionPtr(int32(4)) }, 4},
-		{"ladder_distribution", "ladder", "levels", func(o *codecs.CreateTriggerOptions) { o.LadderDistribution = optionPtr("linear") }, 4},
+		{"ladder_price_min", "ladder", "range.price_min_ticks", func(o *codecs.CreateTriggerOptions) { o.LadderPriceMin = &price }, 90_000_000_000},
+		{"ladder_price_max", "ladder", "range.price_max_ticks", func(o *codecs.CreateTriggerOptions) { o.LadderPriceMax = optionPtr(models.PriceFromDecimal("110")) }, 110_000_000_000},
+		{"ladder_levels", "ladder", "range.levels", func(o *codecs.CreateTriggerOptions) { o.LadderLevels = optionPtr(int32(4)) }, 4},
+		{"ladder_distribution", "ladder", "size_distribution", func(o *codecs.CreateTriggerOptions) { o.LadderDistribution = optionPtr("linear_increasing") }, 5},
 	}
 	for _, kind := range []string{"stop_loss", "take_profit", "trailing_stop", "twap", "ladder"} {
 		for _, tc := range cases {
@@ -84,7 +84,19 @@ func TestTriggerTypeOptionMatrix(t *testing.T) {
 						t.Fatalf("want 1 request, got %d", len(handler.requests))
 					}
 					strategy := handler.requests[0].GetTrigger().ProtoReflect().Get(handler.requests[0].GetTrigger().ProtoReflect().Descriptor().Fields().ByName(protoreflect.Name(kind))).Message()
-					got := strategy.Get(strategy.Descriptor().Fields().ByName(protoreflect.Name(tc.wire))).Int()
+					// A dotted wire name reads a field of a nested message,
+					// such as a ladder range's bounds.
+					path := strings.Split(tc.wire, ".")
+					for _, name := range path[:len(path)-1] {
+						strategy = strategy.Get(strategy.Descriptor().Fields().ByName(protoreflect.Name(name))).Message()
+					}
+					field := strategy.Descriptor().Fields().ByName(protoreflect.Name(path[len(path)-1]))
+					var got int64
+					if field.Kind() == protoreflect.EnumKind {
+						got = int64(strategy.Get(field).Enum())
+					} else {
+						got = strategy.Get(field).Int()
+					}
 					if got != tc.value {
 						t.Fatalf("%s wire value=%d want %d", tc.name, got, tc.value)
 					}
@@ -101,7 +113,7 @@ func baseTriggerOptions(kind string) codecs.CreateTriggerOptions {
 	case "twap":
 		return codecs.CreateTriggerOptions{TwapDurationMs: optionPtr(int64(60000)), TwapSliceIntervalMs: optionPtr(int64(10000))}
 	case "ladder":
-		return codecs.CreateTriggerOptions{LadderPriceMin: optionPtr(models.PriceFromDecimal("90")), LadderPriceMax: optionPtr(models.PriceFromDecimal("110")), LadderLevels: optionPtr(int32(4))}
+		return codecs.CreateTriggerOptions{LadderPriceMin: optionPtr(models.PriceFromDecimal("90")), LadderPriceMax: optionPtr(models.PriceFromDecimal("110")), LadderLevels: optionPtr(int32(4)), LadderDistribution: optionPtr("even")}
 	default:
 		return codecs.CreateTriggerOptions{}
 	}

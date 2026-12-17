@@ -5,9 +5,12 @@
 # price candle messages, and of the internal transfer batch abandon request
 # and reply, and of the POV trigger, POV progress and changelog post artwork
 # messages, and of the sub-account, member and invite list requests and
-# replies and the messages they carry. A guard test walks these messages
-# and fails when a field is missing here or listed but gone, so no field of
-# them is dropped by accident.
+# replies and the messages they carry, and of the messages public contract
+# 0.94.10 added or changed: the ladder trigger and its details, order lists,
+# session controls, the lending account snapshot, pool and emergency fund, and
+# the bot notice. A guard test walks these messages, and the single fields
+# 0.94.10 added to larger messages, and fails when a field is missing here or
+# listed but gone, so no field of them is dropped by accident.
 #
 # covered: the SDK parameter (request) or model field (reply) that carries it.
 # omitted: not exposed, with the reason.
@@ -678,3 +681,182 @@ auth.v1.SubaccountInvite.subaccount_label	covered	models.SubAccountInvite.Subacc
 auth.v1.SubaccountInvite.inviter_root_smart_account_address	covered	models.SubAccountInvite.InviterRootSmartAccountAddress
 auth.v1.SubaccountInvite.grantee_root_smart_account_address	covered	models.SubAccountInvite.GranteeRootSmartAccountAddress
 auth.v1.SubaccountInvite.require_member_mfa	covered	models.SubAccountInvite.RequireMemberMFA
+auth.v1.ActivitySessionDetails.sessions_ended	omitted	the sessions an activity event ended are not decoded yet, as session controls are not wrapped yet
+auth.v1.LoginWithWalletRequest.installation_id	omitted	wallet sign-in takes an interactive session and is not wrapped
+orders.v1.Order.order_list	omitted	order lists are not wrapped yet, so an order does not carry its list membership
+tradews.v1.AckResponse.cancel_order_list	omitted	order lists are not wrapped yet
+tradews.v1.AckResponse.create_order_list	omitted	order lists are not wrapped yet
+tradews.v1.ClientFrame.cancel_order_list	omitted	order lists are not wrapped yet
+tradews.v1.ClientFrame.create_order_list	omitted	order lists are not wrapped yet
+auth.v1.ActivitySessionsEnded.scope	omitted	the sessions an activity event ended are not decoded yet, as session controls are not wrapped yet
+auth.v1.ActivitySessionsEnded.ended_session_count	omitted	the sessions an activity event ended are not decoded yet, as session controls are not wrapped yet
+auth.v1.ApproximateLocation.country_code	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.ApproximateLocation.city	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.EndSessionsRequest.idempotency_key	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.EndSessionsRequest.scope	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.EndSessionsRequest.target_id	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.EndSessionsResponse.acknowledgement	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.ListSessionsRequest.limit	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.ListSessionsRequest.page_token	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.ListSessionsResponse.devices	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.ListSessionsResponse.next_page_token	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.session_id	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.current	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.browser	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.os	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.masked_ip	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.location	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.authentication_methods	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.signed_in_at	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.last_active_at	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.expires_at	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.Session.mfa_at	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.SessionDevice.device_id	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.SessionDevice.current	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.SessionDevice.sessions	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.SessionEndAcknowledgement.ended_at	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.SessionEndAcknowledgement.ended_session_count	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.SessionEndAcknowledgement.current_session_ended	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.SessionEndAcknowledgement.replayed	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+auth.v1.SignOutResponse.acknowledgement	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
+lending.v1.GetLendingAccountRequest.subaccount_id	omitted	lending is not wrapped yet
+lending.v1.GetLendingAccountResponse.version	omitted	lending is not wrapped yet. It is an opaque string, compared only for equality
+lending.v1.GetLendingAccountResponse.positions	omitted	lending is not wrapped yet
+lending.v1.LendingPosition.asset_id	omitted	lending is not wrapped yet
+lending.v1.LendingPosition.pool_kind	omitted	lending is not wrapped yet
+lending.v1.LendingPosition.supplied_e18	omitted	lending is not wrapped yet
+lending.v1.LendingPosition.supplied_principal_e18	omitted	lending is not wrapped yet
+lending.v1.LendingPosition.supplied_interest_e18	omitted	lending is not wrapped yet
+lending.v1.LendingPosition.supply_shares	omitted	lending is not wrapped yet
+lending.v1.LendingPosition.borrowed_e18	omitted	lending is not wrapped yet
+lending.v1.LendingPosition.borrowed_unbooked_e18	omitted	lending is not wrapped yet
+lending.v1.LendingPosition.pool_version	omitted	lending is not wrapped yet. It is an opaque string, compared only for equality
+lending.v1.Pool.asset_id	omitted	lending is not wrapped yet
+lending.v1.Pool.pool_kind	omitted	lending is not wrapped yet
+lending.v1.Pool.status	omitted	lending is not wrapped yet
+lending.v1.Pool.supply_available	omitted	lending is not wrapped yet
+lending.v1.Pool.borrow_available	omitted	lending is not wrapped yet
+lending.v1.Pool.supplied_e18	omitted	lending is not wrapped yet
+lending.v1.Pool.borrowed_e18	omitted	lending is not wrapped yet
+lending.v1.Pool.utilization_percent	omitted	lending is not wrapped yet
+lending.v1.Pool.borrow_apr_percent	omitted	lending is not wrapped yet
+lending.v1.Pool.lender_apy_percent	omitted	lending is not wrapped yet
+lending.v1.Pool.supply_cap_e18	omitted	lending is not wrapped yet
+lending.v1.Pool.borrow_cap_e18	omitted	lending is not wrapped yet
+lending.v1.Pool.supply_headroom_e18	omitted	lending is not wrapped yet
+lending.v1.Pool.borrow_headroom_e18	omitted	lending is not wrapped yet
+lending.v1.Pool.withdrawable_now_e18	omitted	lending is not wrapped yet
+lending.v1.Pool.withdrawal_queue_entries	omitted	lending is not wrapped yet
+lending.v1.Pool.withdrawal_queue_amount_e18	omitted	lending is not wrapped yet
+lending.v1.Pool.curve	omitted	lending is not wrapped yet
+lending.v1.Pool.interest_charged_undistributed_e18	omitted	lending is not wrapped yet
+lending.v1.Pool.covering	omitted	lending is not wrapped yet
+lending.v1.Pool.version	omitted	lending is not wrapped yet. It is an opaque string, compared only for equality
+lending.v1.Pool.lender_ratio	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.asset_id	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.pool_kind	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.cash_e18	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.treasury_backstop_cash_e18	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.borrowed_e18	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.target_percent_of_borrows	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.target_e18	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.progress_percent	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.spread_share_percent	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.covering_loss_id	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.value_usd_e18	omitted	lending is not wrapped yet
+lending.v1.EmergencyFund.pool_version	omitted	lending is not wrapped yet. It is an opaque string, compared only for equality
+orders.v1.CancelOrderListRequest.subaccount_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CancelOrderListRequest.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CancelOrderListResponse.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CancelOrderListResponse.revision	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CancelOrderListResponse.phase	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CancelOrderListResponse.drained	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CancelOrderListResponse.working_order_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CancelOrderListResponse.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CancelOrderListResponse.updated_at_ts_ns	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CancelOrderListResponse.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListRequest.subaccount_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListRequest.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListRequest.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListRequest.working	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListRequest.pending_order	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListRequest.stp_mode	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListResponse.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListResponse.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListResponse.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListResponse.working_order_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListResponse.accepted_at_ts_ns	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.GetOrderListRequest.subaccount_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.GetOrderListRequest.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.GetOrderListRequest.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.GetOrderListResponse.order_list	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.ListOrderListsRequest.subaccount_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.ListOrderListsRequest.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.ListOrderListsRequest.phase	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.ListOrderListsRequest.start_time	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.ListOrderListsRequest.end_time	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.ListOrderListsRequest.limit	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.ListOrderListsRequest.page_token	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.ListOrderListsRequest.open_only	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.ListOrderListsResponse.order_lists	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.ListOrderListsResponse.next_page_token	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.created_at_ts_ns	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.updated_at_ts_ns	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.revision	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.phase	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.drained	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.working	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.pending_order	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.working_order_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.pending_order_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.stp_mode	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.failure	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.canceled_by_cancel_all	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.funding_policy	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.failure_stage	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListLimit.side	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListLimit.base_qty_scaled	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListLimit.price_ticks	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListLimit.post_only	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListLimit.fee_asset	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListMembership.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListMembership.role	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+notifications.v1.BotNotice.bot_id	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.bot_name	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.subaccount_id	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.refusals	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.continuing	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.resumed_at	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.pause_reason	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.paused_at	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.call_failures	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.message	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.held_back_messages	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+triggers.v1.LadderTrigger.side	covered	Triggers.Create side, models.TriggerDetails.LadderSide
+triggers.v1.LadderTrigger.post_only	covered	Triggers.Create postOnly, models.TriggerDetails.LadderPostOnly
+triggers.v1.LadderTrigger.size_distribution	covered	CreateTriggerOptions.LadderDistribution
+triggers.v1.LadderTrigger.ratio_bps	covered	CreateTriggerOptions.LadderRatioBps
+triggers.v1.LadderTrigger.weights_bps	covered	CreateTriggerOptions.LadderWeightsBps
+triggers.v1.LadderTrigger.range	covered	CreateTriggerOptions.LadderPriceMin, LadderPriceMax, LadderLevels
+triggers.v1.LadderTrigger.custom_prices	covered	CreateTriggerOptions.LadderPrices
+triggers.v1.LadderRange.price_min_ticks	covered	CreateTriggerOptions.LadderPriceMin
+triggers.v1.LadderRange.price_max_ticks	covered	CreateTriggerOptions.LadderPriceMax
+triggers.v1.LadderRange.levels	covered	CreateTriggerOptions.LadderLevels
+triggers.v1.LadderPrices.price_ticks	covered	CreateTriggerOptions.LadderPrices
+triggers.v1.LadderDetails.ladder_price_min_ticks	covered	models.TriggerDetails.LadderPriceMin
+triggers.v1.LadderDetails.ladder_price_max_ticks	covered	models.TriggerDetails.LadderPriceMax
+triggers.v1.LadderDetails.ladder_levels	covered	models.TriggerDetails.LadderLevels
+triggers.v1.LadderDetails.ladder_distribution	covered	models.TriggerDetails.LadderDistribution
+triggers.v1.LadderDetails.executed_qty_scaled	covered	models.TriggerDetails.ExecutedQty
+triggers.v1.LadderDetails.executed_levels	covered	models.TriggerDetails.ExecutedLevels
+triggers.v1.LadderDetails.requested_levels	covered	models.TriggerDetails.RequestedLevels
+triggers.v1.LadderDetails.placed_levels	covered	models.TriggerDetails.PlacedLevels
+triggers.v1.LadderDetails.rejected_levels	covered	models.TriggerDetails.RejectedLevels
+triggers.v1.LadderDetails.canceled_levels	covered	models.TriggerDetails.CanceledLevels
+triggers.v1.LadderDetails.outcome	covered	models.TriggerDetails.LadderOutcome
+triggers.v1.LadderDetails.custom_prices	covered	models.TriggerDetails.LadderCustomPrices
+triggers.v1.LadderDetails.post_only	covered	models.TriggerDetails.LadderPostOnly
+triggers.v1.LadderDetails.side	covered	models.TriggerDetails.LadderSide

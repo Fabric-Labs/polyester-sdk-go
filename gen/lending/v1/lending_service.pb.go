@@ -133,7 +133,8 @@ func (x *SupplyRequest) GetNotAfter() *timestamppb.Timestamp {
 type SupplyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public ID of this request, one per request taken. Unique within the
-	// account only: read the request with it, naming the same account.
+	// account only: read the request with it, naming the same account. Under
+	// another account, the caller's own included, it names no request.
 	LendingRequestId uint64 `protobuf:"fixed64,1,opt,name=lending_request_id,json=lendingRequestId,proto3" json:"lending_request_id,omitempty"`
 	// When the request was taken.
 	AdmittedAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=admitted_at,json=admittedAt,proto3" json:"admitted_at,omitempty"`
@@ -343,7 +344,8 @@ type WithdrawResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public ID of this request, one per request taken. Unique within the
 	// account only: read the request and cancel a queued withdrawal with it,
-	// naming the same account.
+	// naming the same account. Under another account, the caller's own
+	// included, it names no request.
 	LendingRequestId uint64 `protobuf:"fixed64,1,opt,name=lending_request_id,json=lendingRequestId,proto3" json:"lending_request_id,omitempty"`
 	// When the request was taken.
 	AdmittedAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=admitted_at,json=admittedAt,proto3" json:"admitted_at,omitempty"`
@@ -404,7 +406,8 @@ type CancelWithdrawalRequest struct {
 	SubaccountId *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
 	// Public ID of the withdrawal, from WithdrawResponse or the request
 	// lookup, of the account named above: an ID is unique within its account
-	// only. A request_id is never enough to cancel.
+	// only, and names no withdrawal of another account. A request_id is never
+	// enough to cancel.
 	LendingRequestId uint64 `protobuf:"fixed64,2,opt,name=lending_request_id,json=lendingRequestId,proto3" json:"lending_request_id,omitempty"`
 	// Deadline of this cancel, inclusive, unrelated to the withdrawal's own:
 	// the cancel is taken only at or before it, and must be at most 15

@@ -33,6 +33,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// OrdersServiceCreateOrderListProcedure is the fully-qualified name of the OrdersService's
+	// CreateOrderList RPC.
+	OrdersServiceCreateOrderListProcedure = "/orders.v1.OrdersService/CreateOrderList"
+	// OrdersServiceCancelOrderListProcedure is the fully-qualified name of the OrdersService's
+	// CancelOrderList RPC.
+	OrdersServiceCancelOrderListProcedure = "/orders.v1.OrdersService/CancelOrderList"
 	// OrdersServicePreviewOrderProcedure is the fully-qualified name of the OrdersService's
 	// PreviewOrder RPC.
 	OrdersServicePreviewOrderProcedure = "/orders.v1.OrdersService/PreviewOrder"
@@ -64,6 +70,12 @@ const (
 
 // OrdersServiceClient is a client for the orders.v1.OrdersService service.
 type OrdersServiceClient interface {
+	// Place two GTC limits. Full execution and settlement of the working order
+	// submit the second order, subject to available funds and current trading rules.
+	CreateOrderList(context.Context, *connect.Request[v1.CreateOrderListRequest]) (*connect.Response[v1.CreateOrderListResponse], error)
+	// Stop a pending activation and request cancellation of the live member.
+	// Already committed executions can still settle.
+	CancelOrderList(context.Context, *connect.Request[v1.CancelOrderListRequest]) (*connect.Response[v1.CancelOrderListResponse], error)
 	// Check whether an order is currently admissible without creating an order,
 	// claiming its client order ID, or reserving funds. A post-only limit is
 	// checked against a recent best opposite price, at its limit price or, for
@@ -226,6 +238,18 @@ func NewOrdersServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	ordersServiceMethods := v1.File_orders_v1_orders_proto.Services().ByName("OrdersService").Methods()
 	return &ordersServiceClient{
+		createOrderList: connect.NewClient[v1.CreateOrderListRequest, v1.CreateOrderListResponse](
+			httpClient,
+			baseURL+OrdersServiceCreateOrderListProcedure,
+			connect.WithSchema(ordersServiceMethods.ByName("CreateOrderList")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelOrderList: connect.NewClient[v1.CancelOrderListRequest, v1.CancelOrderListResponse](
+			httpClient,
+			baseURL+OrdersServiceCancelOrderListProcedure,
+			connect.WithSchema(ordersServiceMethods.ByName("CancelOrderList")),
+			connect.WithClientOptions(opts...),
+		),
 		previewOrder: connect.NewClient[v1.PreviewOrderRequest, v1.PreviewOrderResponse](
 			httpClient,
 			baseURL+OrdersServicePreviewOrderProcedure,
@@ -285,6 +309,8 @@ func NewOrdersServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // ordersServiceClient implements OrdersServiceClient.
 type ordersServiceClient struct {
+	createOrderList    *connect.Client[v1.CreateOrderListRequest, v1.CreateOrderListResponse]
+	cancelOrderList    *connect.Client[v1.CancelOrderListRequest, v1.CancelOrderListResponse]
 	previewOrder       *connect.Client[v1.PreviewOrderRequest, v1.PreviewOrderResponse]
 	createOrder        *connect.Client[v1.CreateOrderRequest, v1.CreateOrderResponse]
 	cancelOrder        *connect.Client[v1.CancelOrderRequest, v1.CancelOrderResponse]
@@ -294,6 +320,16 @@ type ordersServiceClient struct {
 	modifyOrder        *connect.Client[v1.ModifyOrderRequest, v1.ModifyOrderResponse]
 	batchReplaceOrders *connect.Client[v1.BatchReplaceOrdersRequest, v1.BatchReplaceOrdersResponse]
 	batchCancelOrders  *connect.Client[v1.BatchCancelOrdersRequest, v1.BatchCancelOrdersResponse]
+}
+
+// CreateOrderList calls orders.v1.OrdersService.CreateOrderList.
+func (c *ordersServiceClient) CreateOrderList(ctx context.Context, req *connect.Request[v1.CreateOrderListRequest]) (*connect.Response[v1.CreateOrderListResponse], error) {
+	return c.createOrderList.CallUnary(ctx, req)
+}
+
+// CancelOrderList calls orders.v1.OrdersService.CancelOrderList.
+func (c *ordersServiceClient) CancelOrderList(ctx context.Context, req *connect.Request[v1.CancelOrderListRequest]) (*connect.Response[v1.CancelOrderListResponse], error) {
+	return c.cancelOrderList.CallUnary(ctx, req)
 }
 
 // PreviewOrder calls orders.v1.OrdersService.PreviewOrder.
@@ -343,6 +379,12 @@ func (c *ordersServiceClient) BatchCancelOrders(ctx context.Context, req *connec
 
 // OrdersServiceHandler is an implementation of the orders.v1.OrdersService service.
 type OrdersServiceHandler interface {
+	// Place two GTC limits. Full execution and settlement of the working order
+	// submit the second order, subject to available funds and current trading rules.
+	CreateOrderList(context.Context, *connect.Request[v1.CreateOrderListRequest]) (*connect.Response[v1.CreateOrderListResponse], error)
+	// Stop a pending activation and request cancellation of the live member.
+	// Already committed executions can still settle.
+	CancelOrderList(context.Context, *connect.Request[v1.CancelOrderListRequest]) (*connect.Response[v1.CancelOrderListResponse], error)
 	// Check whether an order is currently admissible without creating an order,
 	// claiming its client order ID, or reserving funds. A post-only limit is
 	// checked against a recent best opposite price, at its limit price or, for
@@ -501,6 +543,18 @@ type OrdersServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewOrdersServiceHandler(svc OrdersServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	ordersServiceMethods := v1.File_orders_v1_orders_proto.Services().ByName("OrdersService").Methods()
+	ordersServiceCreateOrderListHandler := connect.NewUnaryHandler(
+		OrdersServiceCreateOrderListProcedure,
+		svc.CreateOrderList,
+		connect.WithSchema(ordersServiceMethods.ByName("CreateOrderList")),
+		connect.WithHandlerOptions(opts...),
+	)
+	ordersServiceCancelOrderListHandler := connect.NewUnaryHandler(
+		OrdersServiceCancelOrderListProcedure,
+		svc.CancelOrderList,
+		connect.WithSchema(ordersServiceMethods.ByName("CancelOrderList")),
+		connect.WithHandlerOptions(opts...),
+	)
 	ordersServicePreviewOrderHandler := connect.NewUnaryHandler(
 		OrdersServicePreviewOrderProcedure,
 		svc.PreviewOrder,
@@ -557,6 +611,10 @@ func NewOrdersServiceHandler(svc OrdersServiceHandler, opts ...connect.HandlerOp
 	)
 	return "/orders.v1.OrdersService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case OrdersServiceCreateOrderListProcedure:
+			ordersServiceCreateOrderListHandler.ServeHTTP(w, r)
+		case OrdersServiceCancelOrderListProcedure:
+			ordersServiceCancelOrderListHandler.ServeHTTP(w, r)
 		case OrdersServicePreviewOrderProcedure:
 			ordersServicePreviewOrderHandler.ServeHTTP(w, r)
 		case OrdersServiceCreateOrderProcedure:
@@ -583,6 +641,14 @@ func NewOrdersServiceHandler(svc OrdersServiceHandler, opts ...connect.HandlerOp
 
 // UnimplementedOrdersServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedOrdersServiceHandler struct{}
+
+func (UnimplementedOrdersServiceHandler) CreateOrderList(context.Context, *connect.Request[v1.CreateOrderListRequest]) (*connect.Response[v1.CreateOrderListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orders.v1.OrdersService.CreateOrderList is not implemented"))
+}
+
+func (UnimplementedOrdersServiceHandler) CancelOrderList(context.Context, *connect.Request[v1.CancelOrderListRequest]) (*connect.Response[v1.CancelOrderListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orders.v1.OrdersService.CancelOrderList is not implemented"))
+}
 
 func (UnimplementedOrdersServiceHandler) PreviewOrder(context.Context, *connect.Request[v1.PreviewOrderRequest]) (*connect.Response[v1.PreviewOrderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orders.v1.OrdersService.PreviewOrder is not implemented"))

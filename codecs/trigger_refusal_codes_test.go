@@ -69,7 +69,7 @@ func TestTriggerRefusalsCarryTheAPIsFieldCodes(t *testing.T) {
 		return c
 	}
 	ladder := func(edit func(*triggerCase)) triggerCase {
-		c := triggerCase{kind: "ladder", side: "buy", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMin: refPrice("30000"), LadderPriceMax: refPrice("31000"), LadderLevels: refI32(5)}}
+		c := triggerCase{kind: "ladder", side: "buy", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMin: refPrice("30000"), LadderPriceMax: refPrice("31000"), LadderLevels: refI32(5), LadderDistribution: new("even")}}
 		edit(&c)
 		return c
 	}
@@ -184,7 +184,7 @@ func TestTriggerFeeAssetBaseOnASellIsRefused(t *testing.T) {
 		"take_profit":   {kind: "take_profit", orderType: "market", triggerPrice: refPrice("70000")},
 		"trailing_stop": {kind: "trailing_stop", opts: CreateTriggerOptions{TrailingDistanceBps: refI32(100)}},
 		"twap":          {kind: "twap", orderType: "market", opts: CreateTriggerOptions{TwapDurationMs: refI64(60_000), TwapSliceIntervalMs: refI64(1_000)}},
-		"ladder":        {kind: "ladder", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMin: refPrice("30000"), LadderPriceMax: refPrice("31000"), LadderLevels: refI32(5)}},
+		"ladder":        {kind: "ladder", orderType: "limit", opts: CreateTriggerOptions{LadderPriceMin: refPrice("30000"), LadderPriceMax: refPrice("31000"), LadderLevels: refI32(5), LadderDistribution: new("even")}},
 	}
 	for kind, c := range cases {
 		for _, asset := range []string{"base", "BASE", "received"} {

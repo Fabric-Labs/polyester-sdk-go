@@ -25,13 +25,23 @@ import (
 )
 
 // TWAP, ladder and POV ranges, read from the public contract's validation
-// rules on TwapTrigger, LadderTrigger and PovTrigger. A bound the contract
-// leaves out is the wire type's own. A value outside them is refused before
-// sending.
+// rules on TwapTrigger, LadderTrigger, LadderRange, LadderPrices and
+// PovTrigger. A bound the contract leaves out is the wire type's own. A value
+// outside them is refused before sending.
 var (
 	TwapDurationMsMin, TwapDurationMsMax           = contractInt64Range(&triggersv1.TwapTrigger{}, "duration_ms")
 	TwapSliceIntervalMsMin, TwapSliceIntervalMsMax = contractInt64Range(&triggersv1.TwapTrigger{}, "slice_interval_ms")
-	LadderLevelsMin, LadderLevelsMax               = contractInt32Range(&triggersv1.LadderTrigger{}, "levels")
+	// LadderLevelsMin and LadderLevelsMax bound a ladder range's number of
+	// orders, both endpoints included (2 to 100).
+	LadderLevelsMin, LadderLevelsMax = contractInt32Range(&triggersv1.LadderRange{}, "levels")
+	// LadderPricesMin and LadderPricesMax bound the number of individually
+	// chosen ladder prices (2 to 100).
+	LadderPricesMin, LadderPricesMax = contractRepeatedItems(&triggersv1.LadderPrices{}, "price_ticks")
+	// LadderRatioBpsMin and LadderRatioBpsMax bound an EXPONENTIAL ladder's
+	// adjacent weight ratio in basis points (1000 to 100000). The contract
+	// also refuses LadderRatioBpsEven, 10000, for which EVEN is the
+	// distribution to use.
+	LadderRatioBpsMin, LadderRatioBpsMax = contractUint32Range(contractFieldRules(&triggersv1.LadderTrigger{}, "ratio_bps").GetUint32())
 	// PovParticipationRateBpsMin and PovParticipationRateBpsMax bound a POV's
 	// target share of the eligible volume, in basis points (100 to 5000).
 	PovParticipationRateBpsMin, PovParticipationRateBpsMax = contractInt32Range(&triggersv1.PovTrigger{}, "participation_rate_bps")
@@ -45,6 +55,14 @@ var (
 	// ticks a trigger modify takes (its gt 0 rule on trailing_distance_ticks).
 	ModifyTrailingDistanceTicksMin, _ = contractInt64Range(&triggersv1.ModifyTriggerRequest{}, "trailing_distance_ticks")
 )
+
+// LadderRatioBpsEven is the ratio the contract refuses on an EXPONENTIAL
+// ladder (its not_in rule on ratio_bps): equal weights are EVEN.
+const LadderRatioBpsEven = 10000
+
+// LadderWeightsBpsTotal is the total of a CUSTOM ladder's weights, 100
+// percent in basis points.
+const LadderWeightsBpsTotal = 10000
 
 // Page sizes and batch sizes, read from the public contract's validation
 // rules. A value outside them is refused before sending.

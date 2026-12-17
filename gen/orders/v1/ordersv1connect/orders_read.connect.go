@@ -33,6 +33,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// OrdersReadServiceGetOrderListProcedure is the fully-qualified name of the OrdersReadService's
+	// GetOrderList RPC.
+	OrdersReadServiceGetOrderListProcedure = "/orders.v1.OrdersReadService/GetOrderList"
+	// OrdersReadServiceListOrderListsProcedure is the fully-qualified name of the OrdersReadService's
+	// ListOrderLists RPC.
+	OrdersReadServiceListOrderListsProcedure = "/orders.v1.OrdersReadService/ListOrderLists"
 	// OrdersReadServiceGetOpenOrdersProcedure is the fully-qualified name of the OrdersReadService's
 	// GetOpenOrders RPC.
 	OrdersReadServiceGetOpenOrdersProcedure = "/orders.v1.OrdersReadService/GetOpenOrders"
@@ -55,6 +61,12 @@ const (
 
 // OrdersReadServiceClient is a client for the orders.v1.OrdersReadService service.
 type OrdersReadServiceClient interface {
+	// Look up a list by permanent ID or the latest binding of a client key.
+	// A permanent ID stays readable after the list ends. Retry UNAVAILABLE with
+	// the same request while history catches up.
+	GetOrderList(context.Context, *connect.Request[v1.GetOrderListRequest]) (*connect.Response[v1.GetOrderListResponse], error)
+	// List this account's independent order lists, newest creation first.
+	ListOrderLists(context.Context, *connect.Request[v1.ListOrderListsRequest]) (*connect.Response[v1.ListOrderListsResponse], error)
 	// Retrieve non-terminal orders for an account.
 	// Supports optional subaccount, trigger, logical-order, symbol, and side filters with cursor pagination.
 	// While the current state of an order in scope is temporarily unavailable, the call
@@ -129,6 +141,18 @@ func NewOrdersReadServiceClient(httpClient connect.HTTPClient, baseURL string, o
 	baseURL = strings.TrimRight(baseURL, "/")
 	ordersReadServiceMethods := v1.File_orders_v1_orders_read_proto.Services().ByName("OrdersReadService").Methods()
 	return &ordersReadServiceClient{
+		getOrderList: connect.NewClient[v1.GetOrderListRequest, v1.GetOrderListResponse](
+			httpClient,
+			baseURL+OrdersReadServiceGetOrderListProcedure,
+			connect.WithSchema(ordersReadServiceMethods.ByName("GetOrderList")),
+			connect.WithClientOptions(opts...),
+		),
+		listOrderLists: connect.NewClient[v1.ListOrderListsRequest, v1.ListOrderListsResponse](
+			httpClient,
+			baseURL+OrdersReadServiceListOrderListsProcedure,
+			connect.WithSchema(ordersReadServiceMethods.ByName("ListOrderLists")),
+			connect.WithClientOptions(opts...),
+		),
 		getOpenOrders: connect.NewClient[v1.GetOpenOrdersRequest, v1.GetOpenOrdersResponse](
 			httpClient,
 			baseURL+OrdersReadServiceGetOpenOrdersProcedure,
@@ -170,12 +194,24 @@ func NewOrdersReadServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // ordersReadServiceClient implements OrdersReadServiceClient.
 type ordersReadServiceClient struct {
+	getOrderList          *connect.Client[v1.GetOrderListRequest, v1.GetOrderListResponse]
+	listOrderLists        *connect.Client[v1.ListOrderListsRequest, v1.ListOrderListsResponse]
 	getOpenOrders         *connect.Client[v1.GetOpenOrdersRequest, v1.GetOpenOrdersResponse]
 	getOrderHistory       *connect.Client[v1.GetOrderHistoryRequest, v1.GetOrderHistoryResponse]
 	getUserTrades         *connect.Client[v1.GetUserTradesRequest, v1.GetUserTradesResponse]
 	getOrder              *connect.Client[v1.GetOrderRequest, v1.GetOrderResponse]
 	getBatchReplaceStatus *connect.Client[v1.GetBatchReplaceStatusRequest, v1.GetBatchReplaceStatusResponse]
 	getModifyOrderResult  *connect.Client[v1.GetModifyOrderResultRequest, v1.GetModifyOrderResultResponse]
+}
+
+// GetOrderList calls orders.v1.OrdersReadService.GetOrderList.
+func (c *ordersReadServiceClient) GetOrderList(ctx context.Context, req *connect.Request[v1.GetOrderListRequest]) (*connect.Response[v1.GetOrderListResponse], error) {
+	return c.getOrderList.CallUnary(ctx, req)
+}
+
+// ListOrderLists calls orders.v1.OrdersReadService.ListOrderLists.
+func (c *ordersReadServiceClient) ListOrderLists(ctx context.Context, req *connect.Request[v1.ListOrderListsRequest]) (*connect.Response[v1.ListOrderListsResponse], error) {
+	return c.listOrderLists.CallUnary(ctx, req)
 }
 
 // GetOpenOrders calls orders.v1.OrdersReadService.GetOpenOrders.
@@ -210,6 +246,12 @@ func (c *ordersReadServiceClient) GetModifyOrderResult(ctx context.Context, req 
 
 // OrdersReadServiceHandler is an implementation of the orders.v1.OrdersReadService service.
 type OrdersReadServiceHandler interface {
+	// Look up a list by permanent ID or the latest binding of a client key.
+	// A permanent ID stays readable after the list ends. Retry UNAVAILABLE with
+	// the same request while history catches up.
+	GetOrderList(context.Context, *connect.Request[v1.GetOrderListRequest]) (*connect.Response[v1.GetOrderListResponse], error)
+	// List this account's independent order lists, newest creation first.
+	ListOrderLists(context.Context, *connect.Request[v1.ListOrderListsRequest]) (*connect.Response[v1.ListOrderListsResponse], error)
 	// Retrieve non-terminal orders for an account.
 	// Supports optional subaccount, trigger, logical-order, symbol, and side filters with cursor pagination.
 	// While the current state of an order in scope is temporarily unavailable, the call
@@ -280,6 +322,18 @@ type OrdersReadServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewOrdersReadServiceHandler(svc OrdersReadServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	ordersReadServiceMethods := v1.File_orders_v1_orders_read_proto.Services().ByName("OrdersReadService").Methods()
+	ordersReadServiceGetOrderListHandler := connect.NewUnaryHandler(
+		OrdersReadServiceGetOrderListProcedure,
+		svc.GetOrderList,
+		connect.WithSchema(ordersReadServiceMethods.ByName("GetOrderList")),
+		connect.WithHandlerOptions(opts...),
+	)
+	ordersReadServiceListOrderListsHandler := connect.NewUnaryHandler(
+		OrdersReadServiceListOrderListsProcedure,
+		svc.ListOrderLists,
+		connect.WithSchema(ordersReadServiceMethods.ByName("ListOrderLists")),
+		connect.WithHandlerOptions(opts...),
+	)
 	ordersReadServiceGetOpenOrdersHandler := connect.NewUnaryHandler(
 		OrdersReadServiceGetOpenOrdersProcedure,
 		svc.GetOpenOrders,
@@ -318,6 +372,10 @@ func NewOrdersReadServiceHandler(svc OrdersReadServiceHandler, opts ...connect.H
 	)
 	return "/orders.v1.OrdersReadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case OrdersReadServiceGetOrderListProcedure:
+			ordersReadServiceGetOrderListHandler.ServeHTTP(w, r)
+		case OrdersReadServiceListOrderListsProcedure:
+			ordersReadServiceListOrderListsHandler.ServeHTTP(w, r)
 		case OrdersReadServiceGetOpenOrdersProcedure:
 			ordersReadServiceGetOpenOrdersHandler.ServeHTTP(w, r)
 		case OrdersReadServiceGetOrderHistoryProcedure:
@@ -338,6 +396,14 @@ func NewOrdersReadServiceHandler(svc OrdersReadServiceHandler, opts ...connect.H
 
 // UnimplementedOrdersReadServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedOrdersReadServiceHandler struct{}
+
+func (UnimplementedOrdersReadServiceHandler) GetOrderList(context.Context, *connect.Request[v1.GetOrderListRequest]) (*connect.Response[v1.GetOrderListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orders.v1.OrdersReadService.GetOrderList is not implemented"))
+}
+
+func (UnimplementedOrdersReadServiceHandler) ListOrderLists(context.Context, *connect.Request[v1.ListOrderListsRequest]) (*connect.Response[v1.ListOrderListsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orders.v1.OrdersReadService.ListOrderLists is not implemented"))
+}
 
 func (UnimplementedOrdersReadServiceHandler) GetOpenOrders(context.Context, *connect.Request[v1.GetOpenOrdersRequest]) (*connect.Response[v1.GetOpenOrdersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orders.v1.OrdersReadService.GetOpenOrders is not implemented"))

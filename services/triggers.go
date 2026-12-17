@@ -199,6 +199,35 @@ func (s *TriggersService) Create(ctx context.Context, account AccountScope, symb
 	return UnaryAuthDecoded(ctx, s.transport, s.client().CreateTrigger, req, decode.TriggerMutationFromProto)
 }
 
+// PreviewLadder shows, without sending anything, the orders a ladder created
+// by Create with the same symbol, side, qty, postOnly and opts would place,
+// lowest price first: each price and base quantity, split in whole lots as
+// codecs.PreviewLadder describes. A ladder Create would refuse before sending
+// is refused the same way here, and a level below the pair's minimums
+// returns its ERROR_CODE_LADDER_LEVEL_REJECTED refusal with the levels.
+func (s *TriggersService) PreviewLadder(ctx context.Context, symbol, side string, qty models.QtyInput, postOnly bool, opts codecs.CreateTriggerOptions) ([]codecs.LadderLevelPreview, error) {
+	if err := s.ensureCatalogs(ctx); err != nil {
+		return nil, err
+	}
+	symbolID, err := resolveTradedSymbolID(s.catalogs, &symbol, nil, "triggers.preview_ladder")
+	if err != nil {
+		return nil, err
+	}
+	scale, err := codecs.QuantityScaleForSymbol(s.catalogs, &symbol)
+	if err != nil {
+		return nil, err
+	}
+	pair, ok := s.catalogs.PairConstraintsForSymbolID(symbolID)
+	if !ok {
+		return nil, &sdkerrors.ValidationError{Msg: "no trading constraints are loaded for " + symbol}
+	}
+	req, err := codecs.CreateTriggerToProto(symbolID, symbol, "ladder", nil, side, qty, "", nil, "", "", nil, nil, postOnly, scale, opts)
+	if err != nil {
+		return nil, err
+	}
+	return codecs.PreviewLadder(pair, req.GetTrigger().GetQtyScaled(), req.GetTrigger().GetLadder())
+}
+
 // Cancel cancels a trigger. A trigger that has already ended (completed,
 // canceled or failed) is refused with ERROR_CODE_TRIGGER_STATUS_INVALID for at
 // least 60 seconds after it ended, a repeat of a cancel that succeeded

@@ -26,7 +26,7 @@ func ladderRequest(levels *int32) (*triggersv1.CreateTriggerRequest, error) {
 	return CreateTriggerToProto(
 		1, "BTC-USDT", "ladder", nil, "buy", models.QtyFromDecimal("0.001"),
 		"limit", nil, "", "", nil, nil, false, 8,
-		CreateTriggerOptions{LadderPriceMin: &low, LadderPriceMax: &high, LadderLevels: levels},
+		CreateTriggerOptions{LadderPriceMin: &low, LadderPriceMax: &high, LadderLevels: levels, LadderDistribution: new("even")},
 	)
 }
 
@@ -116,7 +116,7 @@ func TestLadderSendsLevelsInsideTheContract(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%d: %v", levels, err)
 		}
-		if got := req.GetTrigger().GetLadder().GetLevels(); got != levels {
+		if got := req.GetTrigger().GetLadder().GetRange().GetLevels(); got != levels {
 			t.Fatalf("levels sent %d, want %d", got, levels)
 		}
 	}
