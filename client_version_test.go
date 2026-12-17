@@ -3,6 +3,7 @@ package polyester
 import (
 	"context"
 	"net/http"
+	"reflect"
 	"sync"
 	"testing"
 
@@ -61,8 +62,9 @@ func TestGetVersionReturnsTheServedBuildWithoutSigning(t *testing.T) {
 		Version:     "0.10.0-12-g4e21a2f09670",
 		Commit:      "4e21a2f0967068fc944f5229eead01985df301b9",
 		Environment: "staging-eu",
+		SDKs:        []models.SDKVersion{},
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("GetVersion = %+v, want %+v", got, want)
 	}
 	if got.Release() != "0.10.0" {
