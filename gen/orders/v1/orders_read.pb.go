@@ -634,9 +634,10 @@ const (
 	OrderListFailureStage_LIST_FAILURE_UNSPECIFIED OrderListFailureStage = 0
 	// The working limit was refused after admission.
 	OrderListFailureStage_LIST_WORKING_REFUSED OrderListFailureStage = 1
-	// Admission of the second limit failed before submission.
+	// Admission of the pending limit or OCO failed before submission.
 	OrderListFailureStage_LIST_ACTIVATION_REFUSED OrderListFailureStage = 2
-	// The submitted second limit was refused.
+	// The submitted pending limit or OCO was refused, for example an OCO
+	// whose trigger price the market had already reached.
 	OrderListFailureStage_LIST_PENDING_REFUSED OrderListFailureStage = 3
 )
 
@@ -3676,12 +3677,22 @@ type OrderList struct {
 	Drained bool `protobuf:"varint,8,opt,name=drained,proto3" json:"drained,omitempty"`
 	// Working limit terms.
 	Working *OrderListLimit `protobuf:"bytes,9,opt,name=working,proto3" json:"working,omitempty"`
-	// Independent limit terms. Funds are reserved at activation only.
-	PendingOrder *OrderListLimit `protobuf:"bytes,10,opt,name=pending_order,json=pendingOrder,proto3" json:"pending_order,omitempty"`
+	// Pending terms, as created. Funds are reserved at activation only.
+	//
+	// Types that are valid to be assigned to Pending:
+	//
+	//	*OrderList_PendingOrder
+	//	*OrderList_PendingOco
+	Pending isOrderList_Pending `protobuf_oneof:"pending"`
 	// Working order assigned at admission.
 	WorkingOrderId uint64 `protobuf:"fixed64,11,opt,name=working_order_id,json=workingOrderId,proto3" json:"working_order_id,omitempty"`
-	// Assigned only when the pending member is submitted.
+	// Assigned only when the pending limit is submitted.
 	PendingOrderId *uint64 `protobuf:"fixed64,12,opt,name=pending_order_id,json=pendingOrderId,proto3,oneof" json:"pending_order_id,omitempty"`
+	// Assigned only when the pending OCO is submitted. Use GetTrigger for its
+	// status.
+	TakeProfitTriggerId *uint64 `protobuf:"fixed64,19,opt,name=take_profit_trigger_id,json=takeProfitTriggerId,proto3,oneof" json:"take_profit_trigger_id,omitempty"`
+	// Assigned with take_profit_trigger_id.
+	StopLossTriggerId *uint64 `protobuf:"fixed64,20,opt,name=stop_loss_trigger_id,json=stopLossTriggerId,proto3,oneof" json:"stop_loss_trigger_id,omitempty"`
 	// Shared self-trade prevention mode.
 	StpMode SelfTradePreventionMode `protobuf:"varint,13,opt,name=stp_mode,json=stpMode,proto3,enum=orders.v1.SelfTradePreventionMode" json:"stp_mode,omitempty"`
 	// Refusal of the working member, activation, or submitted child.
@@ -3789,9 +3800,27 @@ func (x *OrderList) GetWorking() *OrderListLimit {
 	return nil
 }
 
+func (x *OrderList) GetPending() isOrderList_Pending {
+	if x != nil {
+		return x.Pending
+	}
+	return nil
+}
+
 func (x *OrderList) GetPendingOrder() *OrderListLimit {
 	if x != nil {
-		return x.PendingOrder
+		if x, ok := x.Pending.(*OrderList_PendingOrder); ok {
+			return x.PendingOrder
+		}
+	}
+	return nil
+}
+
+func (x *OrderList) GetPendingOco() *OrderListOco {
+	if x != nil {
+		if x, ok := x.Pending.(*OrderList_PendingOco); ok {
+			return x.PendingOco
+		}
 	}
 	return nil
 }
@@ -3806,6 +3835,20 @@ func (x *OrderList) GetWorkingOrderId() uint64 {
 func (x *OrderList) GetPendingOrderId() uint64 {
 	if x != nil && x.PendingOrderId != nil {
 		return *x.PendingOrderId
+	}
+	return 0
+}
+
+func (x *OrderList) GetTakeProfitTriggerId() uint64 {
+	if x != nil && x.TakeProfitTriggerId != nil {
+		return *x.TakeProfitTriggerId
+	}
+	return 0
+}
+
+func (x *OrderList) GetStopLossTriggerId() uint64 {
+	if x != nil && x.StopLossTriggerId != nil {
+		return *x.StopLossTriggerId
 	}
 	return 0
 }
@@ -3844,6 +3887,24 @@ func (x *OrderList) GetFailureStage() OrderListFailureStage {
 	}
 	return OrderListFailureStage_LIST_FAILURE_UNSPECIFIED
 }
+
+type isOrderList_Pending interface {
+	isOrderList_Pending()
+}
+
+type OrderList_PendingOrder struct {
+	// Independent limit terms.
+	PendingOrder *OrderListLimit `protobuf:"bytes,10,opt,name=pending_order,json=pendingOrder,proto3,oneof"`
+}
+
+type OrderList_PendingOco struct {
+	// Take-profit and stop-loss terms.
+	PendingOco *OrderListOco `protobuf:"bytes,18,opt,name=pending_oco,json=pendingOco,proto3,oneof"`
+}
+
+func (*OrderList_PendingOrder) isOrderList_Pending() {}
+
+func (*OrderList_PendingOco) isOrderList_Pending() {}
 
 // GetOrderListRequest selects one list in the account.
 type GetOrderListRequest struct {
@@ -4004,7 +4065,7 @@ type ListOrderListsRequest struct {
 	// Optional exclusive creation upper bound. Omit for the server's current time;
 	// the first page fixes it for its page tokens.
 	EndTime *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	// Page size. Zero selects 100. Maximum 500.
+	// Page size from 0 to 500 inclusive. Zero selects the default of 100.
 	Limit uint32 `protobuf:"varint,6,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Opaque exclusive keyset cursor. Reuse with the same account, filters and time bounds.
 	// A token that cannot continue this request fails with PAGE_TOKEN_INVALID.
@@ -4450,7 +4511,7 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\x0eaccepted_count\x18\x04 \x01(\rR\racceptedCount\x12%\n" +
 	"\x0erejected_count\x18\x05 \x01(\rR\rrejectedCount\x12$\n" +
 	"\x0eaccepted_ts_ns\x18\x06 \x01(\x04R\facceptedTsNs\x12\"\n" +
-	"\rupdated_ts_ns\x18\a \x01(\x04R\vupdatedTsNs\"\xfd\x06\n" +
+	"\rupdated_ts_ns\x18\a \x01(\x04R\vupdatedTsNs\"\xf6\b\n" +
 	"\tOrderList\x12(\n" +
 	"\rorder_list_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x04R\vorderListId\x12$\n" +
 	"\x0eclient_list_id\x18\x02 \x01(\tR\fclientListId\x12\x1b\n" +
@@ -4460,17 +4521,24 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\brevision\x18\x06 \x01(\rR\brevision\x12/\n" +
 	"\x05phase\x18\a \x01(\x0e2\x19.orders.v1.OrderListPhaseR\x05phase\x12\x18\n" +
 	"\adrained\x18\b \x01(\bR\adrained\x123\n" +
-	"\aworking\x18\t \x01(\v2\x19.orders.v1.OrderListLimitR\aworking\x12>\n" +
+	"\aworking\x18\t \x01(\v2\x19.orders.v1.OrderListLimitR\aworking\x12@\n" +
 	"\rpending_order\x18\n" +
-	" \x01(\v2\x19.orders.v1.OrderListLimitR\fpendingOrder\x12.\n" +
+	" \x01(\v2\x19.orders.v1.OrderListLimitH\x00R\fpendingOrder\x12:\n" +
+	"\vpending_oco\x18\x12 \x01(\v2\x17.orders.v1.OrderListOcoH\x00R\n" +
+	"pendingOco\x12.\n" +
 	"\x10working_order_id\x18\v \x01(\x06B\x04\x88\xb5\x18\x02R\x0eworkingOrderId\x123\n" +
-	"\x10pending_order_id\x18\f \x01(\x06B\x04\x88\xb5\x18\x02H\x00R\x0ependingOrderId\x88\x01\x01\x12=\n" +
+	"\x10pending_order_id\x18\f \x01(\x06B\x04\x88\xb5\x18\x02H\x01R\x0ependingOrderId\x88\x01\x01\x12>\n" +
+	"\x16take_profit_trigger_id\x18\x13 \x01(\x06B\x04\x88\xb5\x18\x03H\x02R\x13takeProfitTriggerId\x88\x01\x01\x12:\n" +
+	"\x14stop_loss_trigger_id\x18\x14 \x01(\x06B\x04\x88\xb5\x18\x03H\x03R\x11stopLossTriggerId\x88\x01\x01\x12=\n" +
 	"\bstp_mode\x18\r \x01(\x0e2\".orders.v1.SelfTradePreventionModeR\astpMode\x123\n" +
-	"\afailure\x18\x0e \x01(\x0e2\x14.orders.v1.ErrorCodeH\x01R\afailure\x88\x01\x01\x123\n" +
+	"\afailure\x18\x0e \x01(\x0e2\x14.orders.v1.ErrorCodeH\x04R\afailure\x88\x01\x01\x123\n" +
 	"\x16canceled_by_cancel_all\x18\x0f \x01(\bR\x13canceledByCancelAll\x12H\n" +
 	"\x0efunding_policy\x18\x10 \x01(\x0e2!.orders.v1.OrderListFundingPolicyR\rfundingPolicy\x12J\n" +
-	"\rfailure_stage\x18\x11 \x01(\x0e2 .orders.v1.OrderListFailureStageH\x02R\ffailureStage\x88\x01\x01B\x13\n" +
-	"\x11_pending_order_idB\n" +
+	"\rfailure_stage\x18\x11 \x01(\x0e2 .orders.v1.OrderListFailureStageH\x05R\ffailureStage\x88\x01\x01B\t\n" +
+	"\apendingB\x13\n" +
+	"\x11_pending_order_idB\x19\n" +
+	"\x17_take_profit_trigger_idB\x17\n" +
+	"\x15_stop_loss_trigger_idB\n" +
 	"\n" +
 	"\b_failureB\x10\n" +
 	"\x0e_failure_stage\"\xed\x01\n" +
@@ -4656,6 +4724,7 @@ var file_orders_v1_orders_read_proto_goTypes = []any{
 	(BatchReplaceAdmissionStatus)(0),      // 56: orders.v1.BatchReplaceAdmissionStatus
 	(OrderListPhase)(0),                   // 57: orders.v1.OrderListPhase
 	(*OrderListLimit)(nil),                // 58: orders.v1.OrderListLimit
+	(*OrderListOco)(nil),                  // 59: orders.v1.OrderListOco
 }
 var file_orders_v1_orders_read_proto_depIdxs = []int32{
 	4,  // 0: orders.v1.OrderOrigin.scope:type_name -> orders.v1.OrderOriginScope
@@ -4719,36 +4788,37 @@ var file_orders_v1_orders_read_proto_depIdxs = []int32{
 	57, // 58: orders.v1.OrderList.phase:type_name -> orders.v1.OrderListPhase
 	58, // 59: orders.v1.OrderList.working:type_name -> orders.v1.OrderListLimit
 	58, // 60: orders.v1.OrderList.pending_order:type_name -> orders.v1.OrderListLimit
-	48, // 61: orders.v1.OrderList.stp_mode:type_name -> orders.v1.SelfTradePreventionMode
-	50, // 62: orders.v1.OrderList.failure:type_name -> orders.v1.ErrorCode
-	7,  // 63: orders.v1.OrderList.funding_policy:type_name -> orders.v1.OrderListFundingPolicy
-	8,  // 64: orders.v1.OrderList.failure_stage:type_name -> orders.v1.OrderListFailureStage
-	36, // 65: orders.v1.GetOrderListResponse.order_list:type_name -> orders.v1.OrderList
-	57, // 66: orders.v1.ListOrderListsRequest.phase:type_name -> orders.v1.OrderListPhase
-	51, // 67: orders.v1.ListOrderListsRequest.start_time:type_name -> google.protobuf.Timestamp
-	51, // 68: orders.v1.ListOrderListsRequest.end_time:type_name -> google.protobuf.Timestamp
-	36, // 69: orders.v1.ListOrderListsResponse.order_lists:type_name -> orders.v1.OrderList
-	37, // 70: orders.v1.OrdersReadService.GetOrderList:input_type -> orders.v1.GetOrderListRequest
-	39, // 71: orders.v1.OrdersReadService.ListOrderLists:input_type -> orders.v1.ListOrderListsRequest
-	23, // 72: orders.v1.OrdersReadService.GetOpenOrders:input_type -> orders.v1.GetOpenOrdersRequest
-	25, // 73: orders.v1.OrdersReadService.GetOrderHistory:input_type -> orders.v1.GetOrderHistoryRequest
-	27, // 74: orders.v1.OrdersReadService.GetUserTrades:input_type -> orders.v1.GetUserTradesRequest
-	29, // 75: orders.v1.OrdersReadService.GetOrder:input_type -> orders.v1.GetOrderRequest
-	31, // 76: orders.v1.OrdersReadService.GetBatchReplaceStatus:input_type -> orders.v1.GetBatchReplaceStatusRequest
-	32, // 77: orders.v1.OrdersReadService.GetModifyOrderResult:input_type -> orders.v1.GetModifyOrderResultRequest
-	38, // 78: orders.v1.OrdersReadService.GetOrderList:output_type -> orders.v1.GetOrderListResponse
-	40, // 79: orders.v1.OrdersReadService.ListOrderLists:output_type -> orders.v1.ListOrderListsResponse
-	24, // 80: orders.v1.OrdersReadService.GetOpenOrders:output_type -> orders.v1.GetOpenOrdersResponse
-	26, // 81: orders.v1.OrdersReadService.GetOrderHistory:output_type -> orders.v1.GetOrderHistoryResponse
-	28, // 82: orders.v1.OrdersReadService.GetUserTrades:output_type -> orders.v1.GetUserTradesResponse
-	30, // 83: orders.v1.OrdersReadService.GetOrder:output_type -> orders.v1.GetOrderResponse
-	35, // 84: orders.v1.OrdersReadService.GetBatchReplaceStatus:output_type -> orders.v1.GetBatchReplaceStatusResponse
-	33, // 85: orders.v1.OrdersReadService.GetModifyOrderResult:output_type -> orders.v1.GetModifyOrderResultResponse
-	78, // [78:86] is the sub-list for method output_type
-	70, // [70:78] is the sub-list for method input_type
-	70, // [70:70] is the sub-list for extension type_name
-	70, // [70:70] is the sub-list for extension extendee
-	0,  // [0:70] is the sub-list for field type_name
+	59, // 61: orders.v1.OrderList.pending_oco:type_name -> orders.v1.OrderListOco
+	48, // 62: orders.v1.OrderList.stp_mode:type_name -> orders.v1.SelfTradePreventionMode
+	50, // 63: orders.v1.OrderList.failure:type_name -> orders.v1.ErrorCode
+	7,  // 64: orders.v1.OrderList.funding_policy:type_name -> orders.v1.OrderListFundingPolicy
+	8,  // 65: orders.v1.OrderList.failure_stage:type_name -> orders.v1.OrderListFailureStage
+	36, // 66: orders.v1.GetOrderListResponse.order_list:type_name -> orders.v1.OrderList
+	57, // 67: orders.v1.ListOrderListsRequest.phase:type_name -> orders.v1.OrderListPhase
+	51, // 68: orders.v1.ListOrderListsRequest.start_time:type_name -> google.protobuf.Timestamp
+	51, // 69: orders.v1.ListOrderListsRequest.end_time:type_name -> google.protobuf.Timestamp
+	36, // 70: orders.v1.ListOrderListsResponse.order_lists:type_name -> orders.v1.OrderList
+	37, // 71: orders.v1.OrdersReadService.GetOrderList:input_type -> orders.v1.GetOrderListRequest
+	39, // 72: orders.v1.OrdersReadService.ListOrderLists:input_type -> orders.v1.ListOrderListsRequest
+	23, // 73: orders.v1.OrdersReadService.GetOpenOrders:input_type -> orders.v1.GetOpenOrdersRequest
+	25, // 74: orders.v1.OrdersReadService.GetOrderHistory:input_type -> orders.v1.GetOrderHistoryRequest
+	27, // 75: orders.v1.OrdersReadService.GetUserTrades:input_type -> orders.v1.GetUserTradesRequest
+	29, // 76: orders.v1.OrdersReadService.GetOrder:input_type -> orders.v1.GetOrderRequest
+	31, // 77: orders.v1.OrdersReadService.GetBatchReplaceStatus:input_type -> orders.v1.GetBatchReplaceStatusRequest
+	32, // 78: orders.v1.OrdersReadService.GetModifyOrderResult:input_type -> orders.v1.GetModifyOrderResultRequest
+	38, // 79: orders.v1.OrdersReadService.GetOrderList:output_type -> orders.v1.GetOrderListResponse
+	40, // 80: orders.v1.OrdersReadService.ListOrderLists:output_type -> orders.v1.ListOrderListsResponse
+	24, // 81: orders.v1.OrdersReadService.GetOpenOrders:output_type -> orders.v1.GetOpenOrdersResponse
+	26, // 82: orders.v1.OrdersReadService.GetOrderHistory:output_type -> orders.v1.GetOrderHistoryResponse
+	28, // 83: orders.v1.OrdersReadService.GetUserTrades:output_type -> orders.v1.GetUserTradesResponse
+	30, // 84: orders.v1.OrdersReadService.GetOrder:output_type -> orders.v1.GetOrderResponse
+	35, // 85: orders.v1.OrdersReadService.GetBatchReplaceStatus:output_type -> orders.v1.GetBatchReplaceStatusResponse
+	33, // 86: orders.v1.OrdersReadService.GetModifyOrderResult:output_type -> orders.v1.GetModifyOrderResultResponse
+	79, // [79:87] is the sub-list for method output_type
+	71, // [71:79] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_orders_v1_orders_read_proto_init() }
@@ -4773,7 +4843,10 @@ func file_orders_v1_orders_read_proto_init() {
 	}
 	file_orders_v1_orders_read_proto_msgTypes[21].OneofWrappers = []any{}
 	file_orders_v1_orders_read_proto_msgTypes[22].OneofWrappers = []any{}
-	file_orders_v1_orders_read_proto_msgTypes[26].OneofWrappers = []any{}
+	file_orders_v1_orders_read_proto_msgTypes[26].OneofWrappers = []any{
+		(*OrderList_PendingOrder)(nil),
+		(*OrderList_PendingOco)(nil),
+	}
 	file_orders_v1_orders_read_proto_msgTypes[27].OneofWrappers = []any{
 		(*GetOrderListRequest_OrderListId)(nil),
 		(*GetOrderListRequest_ClientListId)(nil),

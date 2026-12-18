@@ -210,6 +210,9 @@ const (
 	// does not include it. SWAP alone does not allow a Swap's orders: enable
 	// TRADE_SPOT on the sub-account's policy for every market of the route.
 	SwapReason_SPOT_TRADING_NOT_PERMITTED SwapReason = 12
+	// The market's price band prevented the order from trading. The band
+	// can change between the quote and order placement.
+	SwapReason_PRICE_BAND_VIOLATION SwapReason = 13
 )
 
 // Enum value maps for SwapReason.
@@ -228,6 +231,7 @@ var (
 		10: "INTERMEDIATE_BELOW_MINIMUM",
 		11: "USER_CANCELED",
 		12: "SPOT_TRADING_NOT_PERMITTED",
+		13: "PRICE_BAND_VIOLATION",
 	}
 	SwapReason_value = map[string]int32{
 		"REASON_UNSPECIFIED":         0,
@@ -243,6 +247,7 @@ var (
 		"INTERMEDIATE_BELOW_MINIMUM": 10,
 		"USER_CANCELED":              11,
 		"SPOT_TRADING_NOT_PERMITTED": 12,
+		"PRICE_BAND_VIOLATION":       13,
 	}
 )
 
@@ -864,7 +869,7 @@ type TwapExecution struct {
 	DurationMs uint64 `protobuf:"varint,1,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
 	// Interval between slices in milliseconds, from 10000 (10 seconds) up to
 	// duration_ms. The slice count is duration_ms / slice_interval_ms, rounded
-	// up.
+	// down. The last slice also covers any remaining time.
 	SliceIntervalMs uint64 `protobuf:"varint,2,opt,name=slice_interval_ms,json=sliceIntervalMs,proto3" json:"slice_interval_ms,omitempty"`
 	// Randomize each slice’s earliest start within its own interval. Defaults to false.
 	JitterEnabled bool `protobuf:"varint,3,opt,name=jitter_enabled,json=jitterEnabled,proto3" json:"jitter_enabled,omitempty"`
@@ -1151,7 +1156,7 @@ type SwapQuote struct {
 	// 1 - (1 - impact of leg 1) x (1 - impact of leg 2).
 	PriceImpactBps uint32 `protobuf:"varint,8,opt,name=price_impact_bps,json=priceImpactBps,proto3" json:"price_impact_bps,omitempty"`
 	// Slices the Swap executes in: 1 at market; for a TWAP, duration_ms over
-	// slice_interval_ms, rounded up. A TWAP is quoted as the whole amount at
+	// slice_interval_ms, rounded down. A TWAP is quoted as the whole amount at
 	// current depth, an estimate of every slice.
 	TotalSlices   uint32 `protobuf:"varint,9,opt,name=total_slices,json=totalSlices,proto3" json:"total_slices,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1266,8 +1271,9 @@ type SwapOrder struct {
 	Leg uint32 `protobuf:"varint,4,opt,name=leg,proto3" json:"leg,omitempty"`
 	// State of the order.
 	Status SwapOrderStatus `protobuf:"varint,5,opt,name=status,proto3,enum=swap.v1.SwapOrderStatus" json:"status,omitempty"`
-	// Limit price in quote-asset price ticks (1e-9 quote units per base unit):
-	// the worst price at which the order nets the Swap's minimum rate after fees.
+	// Limit price in quote-asset price ticks (1e-9 quote units per base unit).
+	// The limit protects the Swap's minimum rate after fees and may be
+	// tightened to fit the market's price band when the order is placed.
 	LimitPriceTicks int64 `protobuf:"varint,6,opt,name=limit_price_ticks,json=limitPriceTicks,proto3" json:"limit_price_ticks,omitempty"`
 	// Amount the order spent in settled fills, fees in the spent asset included,
 	// in 18-decimal units.
@@ -1660,7 +1666,7 @@ type SwapProgress struct {
 	// Slices that traded source amount and are over.
 	CompletedSlices uint32 `protobuf:"varint,1,opt,name=completed_slices,json=completedSlices,proto3" json:"completed_slices,omitempty"`
 	// Slices of the schedule: 1 at market, duration_ms over slice_interval_ms
-	// rounded up for a TWAP; zero until execution is planned.
+	// rounded down for a TWAP. Zero until execution is planned.
 	TotalSlices uint32 `protobuf:"varint,2,opt,name=total_slices,json=totalSlices,proto3" json:"total_slices,omitempty"`
 	// When a TWAP's schedule started, its first slot; unset at market and
 	// until the TWAP is planned.
@@ -3120,7 +3126,7 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\x06FAILED\x10\x04\x12\x0f\n" +
 	"\vRECONCILING\x10\x05\x12\r\n" +
 	"\tCANCELING\x10\x06\x12\f\n" +
-	"\bCANCELED\x10\a*\xbc\x02\n" +
+	"\bCANCELED\x10\a*\xd6\x02\n" +
 	"\n" +
 	"SwapReason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -3136,7 +3142,8 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\x1aINTERMEDIATE_BELOW_MINIMUM\x10\n" +
 	"\x12\x11\n" +
 	"\rUSER_CANCELED\x10\v\x12\x1e\n" +
-	"\x1aSPOT_TRADING_NOT_PERMITTED\x10\f*v\n" +
+	"\x1aSPOT_TRADING_NOT_PERMITTED\x10\f\x12\x18\n" +
+	"\x14PRICE_BAND_VIOLATION\x10\r*v\n" +
 	"\x0fSwapOrderStatus\x12\x1c\n" +
 	"\x18ORDER_STATUS_UNSPECIFIED\x10\x00\x12\v\n" +
 	"\aPLACING\x10\x01\x12\n" +

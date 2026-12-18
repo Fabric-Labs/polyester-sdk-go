@@ -3496,10 +3496,11 @@ type AutoWithdrawNotice struct {
 	Broker string `protobuf:"bytes,3,opt,name=broker,proto3" json:"broker,omitempty"`
 	// Public ID of the rule.
 	RuleId uint64 `protobuf:"fixed64,4,opt,name=rule_id,json=ruleId,proto3" json:"rule_id,omitempty"`
-	// The rule version: the version the run executed, or the version that
-	// paused.
+	// The rule version that ran or paused. For a skip without a run, this is
+	// the version checked at the scheduled time.
 	RuleVersion uint32 `protobuf:"varint,5,opt,name=rule_version,json=ruleVersion,proto3" json:"rule_version,omitempty"`
-	// Public ID of the run; 0 for a pause no payout caused.
+	// Public ID of the run. Zero for a rule pause or for a fixed payout
+	// skipped at its scheduled check before a run started.
 	RunId uint64 `protobuf:"fixed64,6,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// Ledger asset of the payout; for a pause, the asset whose payout paused
 	// the rule, zero when no payout did.

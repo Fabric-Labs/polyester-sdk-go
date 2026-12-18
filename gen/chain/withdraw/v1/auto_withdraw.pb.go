@@ -334,8 +334,10 @@ type AutoWithdrawConversionWaitReason int32
 const (
 	// No wait reason is reported.
 	AutoWithdrawConversionWaitReason_WAIT_REASON_UNSPECIFIED AutoWithdrawConversionWaitReason = 0
-	// The funding account has reached its open Swap limit. Conversion retries
-	// automatically as capacity becomes available.
+	// The funding account has reached its open Swap limit. The conversion
+	// retries until a slot opens or its placement window closes. The window
+	// starts when the run sizes the conversion and lasts for the rule's TWAP
+	// duration (five minutes by default), even for a market conversion.
 	AutoWithdrawConversionWaitReason_OPEN_SWAP_LIMIT AutoWithdrawConversionWaitReason = 1
 )
 
@@ -2158,15 +2160,18 @@ type AutoWithdrawRun struct {
 	// (the available balance fell below a payable amount) or
 	// conversion_credit_pending (the balance read had yet to include all credits); for a failed run that paid nothing because a
 	// conversion failed, conversion_failed; empty otherwise.
+	// Empty when `state` is `RUN_PLANNED`.
 	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	// One step per destination of the rule version, ordered by asset_id.
-	// Empty while the run is planned.
+	// Empty when `state` is `RUN_PLANNED`.
 	Steps []*AutoWithdrawStep `protobuf:"bytes,6,rep,name=steps,proto3" json:"steps,omitempty"`
 	// When the run started.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// When the run ended; unset while it is in progress.
+	// When the run ended.
+	// Omitted when `state` is `RUN_PLANNED` or `RUN_CONVERTING` or `RUN_PAYING`.
 	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
 	// Conversions into the rule's payout asset, ordered by source_asset_id; empty for an in-kind rule.
+	// Empty when `state` is `RUN_PLANNED`.
 	Conversions []*AutoWithdrawConversion `protobuf:"bytes,9,rep,name=conversions,proto3" json:"conversions,omitempty"`
 	// Public run ID.
 	RunId uint64 `protobuf:"fixed64,10,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -2326,7 +2331,11 @@ type AutoWithdrawConversion struct {
 	// above_maximum, source_below_reserve, source_cap_zero, dust, conversion_unavailable,
 	// price_unavailable, conversion_not_planned, source_cap_exceeded, reserve_input_mismatch,
 	// conversion_refused, rule_superseded or policy_denied); empty otherwise.
-	// Its balance stays on the account.
+	// conversion_unavailable means the conversion could not be quoted or
+	// placed within its window, for example because the market lacked enough
+	// depth to meet the slippage protection. The window starts when the run
+	// sizes the conversion and lasts for the rule's TWAP duration (five minutes
+	// by default), even for a market conversion. Its balance stays on the account.
 	SkipReason string `protobuf:"bytes,12,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
 	// Why the conversion is waiting to place its Swap. Cleared after progress.
 	WaitReason AutoWithdrawConversionWaitReason `protobuf:"varint,13,opt,name=wait_reason,json=waitReason,proto3,enum=chain.withdraw.v1.AutoWithdrawConversionWaitReason" json:"wait_reason,omitempty"`
@@ -3537,7 +3546,12 @@ type AutoWithdrawPreviewConversion struct {
 	// route's minimum runs in fewer, longer slices, never fewer than two;
 	// otherwise the asset is skipped with below_minimum.
 	Execution *v11.Execution `protobuf:"bytes,5,opt,name=execution,proto3" json:"execution,omitempty"`
-	// Why the asset would not be converted now (source_below_reserve, source_cap_zero, dust, route_unsupported, below_minimum, above_maximum, conversion_unavailable, price_unavailable); empty when it would. Its balance stays on the account.
+	// Why the asset would not be converted now (source_below_reserve,
+	// source_cap_zero, dust, route_unsupported, below_minimum, above_maximum,
+	// conversion_unavailable, price_unavailable). Empty when it would.
+	// conversion_unavailable means the conversion cannot be quoted now, for
+	// example because the market lacks enough depth to meet the slippage
+	// protection. Its balance stays on the account.
 	SkipReason string `protobuf:"bytes,6,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
 	// Source amount the run would sell, in 18-decimal source asset units. Zero when skipped.
 	SellAmountE18 *v1.U128 `protobuf:"bytes,7,opt,name=sell_amount_e18,json=sellAmountE18,proto3" json:"sell_amount_e18,omitempty"`

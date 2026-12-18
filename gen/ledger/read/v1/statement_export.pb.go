@@ -535,8 +535,10 @@ type StatementExport struct {
 	CompleteThrough *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=complete_through,json=completeThrough,proto3" json:"complete_through,omitempty"`
 	// Ledger movements, orders or fills written so far; the file's total when
 	// READY.
+	// Omitted when `status` is `STATEMENT_EXPORT_STATUS_QUEUED`.
 	Movements uint64 `protobuf:"varint,9,opt,name=movements,proto3" json:"movements,omitempty"`
 	// Bytes written to the file so far; the file's size when READY.
+	// Omitted when `status` is `STATEMENT_EXPORT_STATUS_QUEUED`.
 	Bytes uint64 `protobuf:"varint,10,opt,name=bytes,proto3" json:"bytes,omitempty"`
 	// When the export was created.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
@@ -555,13 +557,14 @@ type StatementExport struct {
 	// Kind of file the export produces, as requested.
 	Type StatementExportType `protobuf:"varint,15,opt,name=type,proto3,enum=ledger.read.v1.StatementExportType" json:"type,omitempty"`
 	// Earliest instant whose balances the account history holds, which a
-	// BALANCES or PDF export's period must start at or after. Set only when
-	// failure_reason is STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE.
+	// BALANCES or PDF export's period must start at or after.
+	// Set only when `failure_reason` is `STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE`.
 	HistoryAvailableFrom *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=history_available_from,json=historyAvailableFrom,proto3" json:"history_available_from,omitempty"`
 	// Reporting currency the file's rows are valued in, as requested: `USD`,
 	// or empty for none.
 	ReportingCurrency string `protobuf:"bytes,17,opt,name=reporting_currency,json=reportingCurrency,proto3" json:"reporting_currency,omitempty"`
 	// Trading symbol ID for a filtered history file, otherwise zero.
+	// Set only when `type` is `ORDER_HISTORY` or `TRADE_HISTORY`.
 	SymbolId      uint32 `protobuf:"varint,19,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

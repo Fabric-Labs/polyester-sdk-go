@@ -96,7 +96,7 @@ var contractFieldMessages = []protoreflect.FullName{
 	"orders.v1.CancelOrderListRequest", "orders.v1.CancelOrderListResponse",
 	"orders.v1.GetOrderListRequest", "orders.v1.GetOrderListResponse",
 	"orders.v1.ListOrderListsRequest", "orders.v1.ListOrderListsResponse",
-	"orders.v1.OrderList", "orders.v1.OrderListLimit", "orders.v1.OrderListMembership",
+	"orders.v1.OrderList", "orders.v1.OrderListLimit", "orders.v1.OrderListMembership", "orders.v1.OrderListOco",
 	"auth.v1.ListSessionsRequest", "auth.v1.ListSessionsResponse", "auth.v1.SessionDevice", "auth.v1.Session",
 	"auth.v1.ApproximateLocation", "auth.v1.EndSessionsRequest", "auth.v1.EndSessionsResponse",
 	"auth.v1.SignOutRequest", "auth.v1.SignOutResponse", "auth.v1.SessionEndAcknowledgement",

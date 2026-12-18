@@ -435,6 +435,9 @@ const (
 	// or as many supplies waiting to be priced, as it takes. Nothing moved;
 	// send the intent again later, as a new request.
 	PoolRefusal_POOL_QUEUE_FULL PoolRefusal = 15
+	// The full withdrawal could not be paid. The funds are supplied again
+	// and available to withdraw. To try again, send a new request.
+	PoolRefusal_WITHDRAWAL_RESUPPLIED PoolRefusal = 16
 )
 
 // Enum value maps for PoolRefusal.
@@ -456,6 +459,7 @@ var (
 		13: "POSITION_OUTDATED",
 		14: "NOT_PROCESSED",
 		15: "POOL_QUEUE_FULL",
+		16: "WITHDRAWAL_RESUPPLIED",
 	}
 	PoolRefusal_value = map[string]int32{
 		"POOL_REFUSAL_UNSPECIFIED":   0,
@@ -474,6 +478,7 @@ var (
 		"POSITION_OUTDATED":          13,
 		"NOT_PROCESSED":              14,
 		"POOL_QUEUE_FULL":            15,
+		"WITHDRAWAL_RESUPPLIED":      16,
 	}
 )
 
@@ -2444,7 +2449,7 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\x06QUEUED\x10\x02\x12\b\n" +
 	"\x04DONE\x10\x03\x12\r\n" +
 	"\tCANCELLED\x10\x04\x12\x10\n" +
-	"\fPOOL_REFUSED\x10\x05*\x8d\x03\n" +
+	"\fPOOL_REFUSED\x10\x05*\xa8\x03\n" +
 	"\vPoolRefusal\x12\x1c\n" +
 	"\x18POOL_REFUSAL_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12SUPPLY_CAP_REACHED\x10\x01\x12\x11\n" +
@@ -2462,7 +2467,8 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\fPOOL_CHANGED\x10\f\x12\x15\n" +
 	"\x11POSITION_OUTDATED\x10\r\x12\x11\n" +
 	"\rNOT_PROCESSED\x10\x0e\x12\x13\n" +
-	"\x0fPOOL_QUEUE_FULL\x10\x0f2\xca\f\n" +
+	"\x0fPOOL_QUEUE_FULL\x10\x0f\x12\x19\n" +
+	"\x15WITHDRAWAL_RESUPPLIED\x10\x102\xca\f\n" +
 	"\x12LendingReadService\x12\xc5\x01\n" +
 	"\tListPools\x12\x1c.lending.v1.ListPoolsRequest\x1a\x1d.lending.v1.ListPoolsResponse\"{\xbaGp\n" +
 	"\rLending Pools\x12\x12List lending pools\x1aKList the lending pools with their supply, borrowing, rates, caps and state.\x88\xb5\x18\x01\xb0\xb5\x18\x01\x12\xb2\x01\n" +
