@@ -24,8 +24,11 @@ import (
 // per transfer leg, or the account's balances at both ends of the period.
 // It also exports the account's spot order history or trade history for a
 // period, of every market or of one.
-// An API key needs READ_STATEMENTS on its policy (READ_BALANCES and
-// READ_INTERNAL_TRANSFERS do not grant it).
+// An API key's policy needs READ_STATEMENTS for an account statement,
+// ledger or balances export (READ_BALANCES and READ_INTERNAL_TRANSFERS do
+// not grant it), and READ_SPOT with EXPORT_ORDER_HISTORY for an order history
+// export or with EXPORT_TRADE_HISTORY for a trade history export, to create,
+// read, download or cancel it.
 type StatementsService struct {
 	transport *transport.Factory
 	catalogs  *catalogs.Manager
@@ -132,7 +135,11 @@ func (s *StatementsService) exportsClient() ledgerrdv1connect.StatementExportSer
 // over REST (see models.StatementExport).
 // A root account has at most 5 exports queued or processing; another create
 // is refused with ERROR_CODE_STATEMENT_EXPORT_LIMIT_REACHED, which is not
-// retryable until one of them finishes. An API key needs READ_STATEMENTS.
+// retryable until one of them finishes. An API key needs READ_STATEMENTS
+// for models.StatementExportTypeAccountStatement, StatementExportTypeLedger
+// and StatementExportTypeBalances, and READ_SPOT with EXPORT_ORDER_HISTORY
+// for StatementExportTypeOrderHistory or with EXPORT_TRADE_HISTORY for
+// StatementExportTypeTradeHistory.
 func (s *StatementsService) CreateExport(ctx context.Context, opts CreateStatementExportOptions) (models.StatementExport, error) {
 	if opts.StartTime.IsZero() || opts.EndTime.IsZero() {
 		return models.StatementExport{}, &errors.ValidationError{Msg: "statement export requires StartTime and EndTime"}
@@ -234,7 +241,8 @@ func statementExportFormat(label string, exportType ledgerrdv1.StatementExportTy
 	}
 }
 
-// GetExport reads one statement export by its public ID.
+// GetExport reads one statement export by its public ID. An API key needs
+// the permissions of the export's type, as for CreateExport.
 func (s *StatementsService) GetExport(ctx context.Context, exportID string) (models.StatementExport, error) {
 	id, err := codecs.ParseFieldID((*ledgerrdv1.GetStatementExportRequest)(nil), "export_id", exportID, "export_id")
 	if err != nil {
@@ -250,8 +258,8 @@ func (s *StatementsService) GetExport(ctx context.Context, exportID string) (mod
 // "canceled" at once, no longer counts toward the root account's exports in
 // progress, and its partial file is deleted. Canceling a "canceled" export
 // again returns it unchanged; a "ready", "failed" or "expired" one is refused
-// with ERROR_CODE_STATEMENT_EXPORT_NOT_CANCELABLE. An API key needs
-// READ_STATEMENTS.
+// with ERROR_CODE_STATEMENT_EXPORT_NOT_CANCELABLE. An API key needs the
+// permissions of the export's type, as for CreateExport.
 func (s *StatementsService) CancelExport(ctx context.Context, exportID string) (models.StatementExport, error) {
 	id, err := codecs.ParseFieldID((*ledgerrdv1.CancelStatementExportRequest)(nil), "export_id", exportID, "export_id")
 	if err != nil {
@@ -272,7 +280,7 @@ func (s *StatementsService) CancelExport(ctx context.Context, exportID string) (
 // failure with ERROR_CODE_STATEMENT_EXPORT_FAILED, for a canceled export with
 // ERROR_CODE_STATEMENT_EXPORT_CANCELED, and once the file has expired (or has
 // less than 5 seconds left) with ERROR_CODE_STATEMENT_EXPORT_EXPIRED. An API
-// key needs READ_STATEMENTS.
+// key needs the permissions of the export's type, as for CreateExport.
 func (s *StatementsService) GetExportDownloadURL(ctx context.Context, exportID string) (models.StatementExportDownloadURL, error) {
 	id, err := codecs.ParseFieldID((*ledgerrdv1.GetStatementExportDownloadUrlRequest)(nil), "export_id", exportID, "export_id")
 	if err != nil {
