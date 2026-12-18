@@ -2107,9 +2107,9 @@ client with the environment variable `POLYESTER_SDK_NO_UPDATE_WARNING=1` (or
 `true`), or for one client with `Config.DisableUpdateWarning: true`.
 
 An environment that no longer accepts this SDK's version refuses every call
-with `SDK_VERSION_UNSUPPORTED`: a REST problem (HTTP 400) is an
-`*errors.APIError` with that `Code`, and over ConnectRPC the refusal is
-`failed_precondition`. Either way the error's message is the server's, naming
+with `SDK_VERSION_UNSUPPORTED`: an `*errors.APIError` with that `Code`, from a
+REST problem (HTTP 400) or from ConnectRPC's `failed_precondition` with its
+request error detail. Either way the error's message is the server's, naming
 the version to upgrade to.
 
 ## Maintenance and incident status
