@@ -397,16 +397,25 @@ func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error
 			}
 			continue
 		}
-		if requestDetail, ok := value.(*polyesterapiv1.RequestErrorDetail); ok && requestDetail.GetCode() == polyesterapiv1.RequestErrorCode_REQUEST_TOO_LARGE {
-			// A request over the API's size limit, refused before it was
-			// read: the same body is refused again, so it is no rate refusal
-			// to wait out. Any other code reads as the plain refusal. The
-			// contract sets the limit on every such refusal: one without it
-			// is malformed, not a size refusal to act on.
-			if requestDetail.GetLimitBytes() == 0 {
-				return &sdkerrors.ResponseContractError{Msg: "a REQUEST_TOO_LARGE refusal without its limit_bytes"}
+		if requestDetail, ok := value.(*polyesterapiv1.RequestErrorDetail); ok {
+			code := requestDetail.GetCode()
+			if code == polyesterapiv1.RequestErrorCode_REQUEST_TOO_LARGE {
+				// A request over the API's size limit, refused before it was
+				// read: the same body is refused again, so it is no rate refusal
+				// to wait out. The contract sets the limit on every such
+				// refusal: one without it is malformed, not a size refusal to
+				// act on.
+				if requestDetail.GetLimitBytes() == 0 {
+					return &sdkerrors.ResponseContractError{Msg: "a REQUEST_TOO_LARGE refusal without its limit_bytes"}
+				}
+				return &sdkerrors.APIError{Msg: msg, Code: sdkerrors.CodeRequestTooLarge, LimitBytes: requestDetail.GetLimitBytes()}
 			}
-			return &sdkerrors.APIError{Msg: msg, Code: sdkerrors.CodeRequestTooLarge, LimitBytes: requestDetail.GetLimitBytes()}
+			// Any other code this SDK names, such as SDK_VERSION_UNSUPPORTED,
+			// is the refusal's code, as REST's problem code is. A code it
+			// does not name reads as the plain refusal.
+			if name, known := polyesterapiv1.RequestErrorCode_name[int32(code)]; known && code != polyesterapiv1.RequestErrorCode_CODE_UNSPECIFIED {
+				return &sdkerrors.APIError{Msg: msg, Code: name}
+			}
 		}
 		if authDetail, ok := value.(*authv1.AuthErrorDetail); ok {
 			codeName := authDetail.GetCode().String()

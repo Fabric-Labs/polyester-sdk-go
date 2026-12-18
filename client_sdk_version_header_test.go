@@ -223,6 +223,28 @@ func TestAnUnsupportedSDKRefusalOverRESTKeepsItsCodeAndMessage(t *testing.T) {
 	}
 }
 
+// The refusal as devnet answers it over ConnectRPC: failed_precondition with
+// a RequestErrorDetail whose code is SDK_VERSION_UNSUPPORTED.
+const devnetUnsupportedMessage = "this SDK version is no longer supported in this environment, upgrade to 0.34.0-devnet.20261216071307 or later"
+
+// Over ConnectRPC the refusal's RequestErrorDetail names it: the error is the
+// same *errors.APIError as over REST, with the code SDK_VERSION_UNSUPPORTED
+// and the server's message.
+func TestAnUnsupportedSDKRefusalOverConnectReadsAsItsCode(t *testing.T) {
+	err := refusedVersion(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"code":"failed_precondition","message":"` + devnetUnsupportedMessage + `","details":[{"type":"polyester.api.v1.RequestErrorDetail","value":"CAI","debug":{"code":"SDK_VERSION_UNSUPPORTED"}}]}`))
+	}))
+	var apiErr *sdkerrors.APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("want *errors.APIError, got %T %v", err, err)
+	}
+	if apiErr.Code != "SDK_VERSION_UNSUPPORTED" || apiErr.Msg != devnetUnsupportedMessage {
+		t.Fatalf("code %q, message %q", apiErr.Code, apiErr.Msg)
+	}
+}
+
 // Over ConnectRPC the refusal is failed_precondition: the error reads as the
 // server's message, unchanged.
 func TestAnUnsupportedSDKRefusalOverConnectKeepsItsMessage(t *testing.T) {
