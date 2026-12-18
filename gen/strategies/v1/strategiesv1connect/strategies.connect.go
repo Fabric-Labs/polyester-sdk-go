@@ -114,6 +114,15 @@ const (
 	// StrategiesServiceListBotLogsProcedure is the fully-qualified name of the StrategiesService's
 	// ListBotLogs RPC.
 	StrategiesServiceListBotLogsProcedure = "/strategies.v1.StrategiesService/ListBotLogs"
+	// StrategiesServiceListBotDecisionsProcedure is the fully-qualified name of the StrategiesService's
+	// ListBotDecisions RPC.
+	StrategiesServiceListBotDecisionsProcedure = "/strategies.v1.StrategiesService/ListBotDecisions"
+	// StrategiesServiceGetBotOrderDecisionProcedure is the fully-qualified name of the
+	// StrategiesService's GetBotOrderDecision RPC.
+	StrategiesServiceGetBotOrderDecisionProcedure = "/strategies.v1.StrategiesService/GetBotOrderDecision"
+	// StrategiesServiceListBotActivityHoursProcedure is the fully-qualified name of the
+	// StrategiesService's ListBotActivityHours RPC.
+	StrategiesServiceListBotActivityHoursProcedure = "/strategies.v1.StrategiesService/ListBotActivityHours"
 	// StrategiesServiceReturnBotFundsProcedure is the fully-qualified name of the StrategiesService's
 	// ReturnBotFunds RPC.
 	StrategiesServiceReturnBotFundsProcedure = "/strategies.v1.StrategiesService/ReturnBotFunds"
@@ -601,6 +610,62 @@ type StrategiesServiceClient interface {
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListBotLogs(context.Context, *connect.Request[v1.ListBotLogsRequest]) (*connect.Response[v1.ListBotLogsResponse], error)
+	// ListBotDecisions pages the decisions of one bot of the caller that did
+	// something, newest first: each call that placed, cancelled or refused
+	// orders or triggers, paused the bot, or failed. Calls that decided to do
+	// nothing are not listed: ListBotActivityHours counts them. A decision is
+	// listed a few seconds after GetBot first shows it; merge the two by
+	// call_seq. The bot's oldest decisions, past about 32 MiB of them or 365
+	// days, are archived and no longer listed: archived says from where. Only
+	// the caller's main account reads its bots.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request or page token, or start_time not
+	//     before end_time.
+	//   - NOT_FOUND: BOT_NOT_FOUND, for another account's bot as for an unknown
+	//     one.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry. Also while the bot's history
+	//     is not served yet.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	ListBotDecisions(context.Context, *connect.Request[v1.ListBotDecisionsRequest]) (*connect.Response[v1.ListBotDecisionsResponse], error)
+	// GetBotOrderDecision finds the decision behind one of a bot's orders, by
+	// the order's client order ID: the call that placed it and the bot's own
+	// calls that cancelled it. Read the order itself, its status and fills,
+	// from the exchange by the same client order ID. Only the caller's main
+	// account reads its bots.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request, or a client order ID that isn't
+	//     one this bot's code places (field_path client_order_id): another
+	//     bot's, a trigger's child order's, or one placed by hand.
+	//   - NOT_FOUND: BOT_NOT_FOUND, for another account's bot as for an unknown
+	//     one.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry. Also while the bot's history
+	//     is not served yet.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	GetBotOrderDecision(context.Context, *connect.Request[v1.GetBotOrderDecisionRequest]) (*connect.Response[v1.GetBotOrderDecisionResponse], error)
+	// ListBotActivityHours reads what one bot of the caller did in each UTC
+	// hour that starts in a window of at most 744 whole hours (31 days): its
+	// decisions, by whether they
+	// acted, failed or did nothing, its fills, and the events it skipped.
+	// Hours are kept for 400 days. Counts lag the bot by up to about a
+	// minute. Only the caller's main account reads its bots.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request, start_time not before end_time,
+	//     or WINDOW_TOO_LONG for a window of more than 744 whole hours.
+	//   - NOT_FOUND: BOT_NOT_FOUND, for another account's bot as for an unknown
+	//     one.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry. Also while the bot's history
+	//     is not served yet.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	ListBotActivityHours(context.Context, *connect.Request[v1.ListBotActivityHoursRequest]) (*connect.Response[v1.ListBotActivityHoursResponse], error)
 	// ReturnBotFunds returns every spendable balance of a stopped bot's
 	// subaccount to the caller's main account, its owner's: the only
 	// destination, so it needs no MFA. Only the bot's owner calls it, on its own
@@ -689,7 +754,9 @@ type StrategiesServiceClient interface {
 	//     AUTH_SESSION_KIND_NOT_ALLOWED for an API key or a session a connected
 	//     app holds on the user's behalf.
 	//   - NOT_FOUND: BOT_NOT_FOUND when the caller has no such bot.
-	//   - FAILED_PRECONDITION: BOT_NOT_RUNNING when the bot never started, or is
+	//   - FAILED_PRECONDITION: MARKET_NOT_ALLOWED, with markets, when a market
+	//     the bot trades is no longer open to bots, so funds added to it could
+	//     not be returned; BOT_NOT_RUNNING when the bot never started, or is
 	//     stopping or stopped; BOT_FUNDING_CLOSED when it can't take added funds;
 	//     FUNDING_CHANGE_IN_PROGRESS while another change of the bot is open, or
 	//     completed with its delivery pending;
@@ -1156,6 +1223,27 @@ func NewStrategiesServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listBotDecisions: connect.NewClient[v1.ListBotDecisionsRequest, v1.ListBotDecisionsResponse](
+			httpClient,
+			baseURL+StrategiesServiceListBotDecisionsProcedure,
+			connect.WithSchema(strategiesServiceMethods.ByName("ListBotDecisions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getBotOrderDecision: connect.NewClient[v1.GetBotOrderDecisionRequest, v1.GetBotOrderDecisionResponse](
+			httpClient,
+			baseURL+StrategiesServiceGetBotOrderDecisionProcedure,
+			connect.WithSchema(strategiesServiceMethods.ByName("GetBotOrderDecision")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listBotActivityHours: connect.NewClient[v1.ListBotActivityHoursRequest, v1.ListBotActivityHoursResponse](
+			httpClient,
+			baseURL+StrategiesServiceListBotActivityHoursProcedure,
+			connect.WithSchema(strategiesServiceMethods.ByName("ListBotActivityHours")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		returnBotFunds: connect.NewClient[v1.ReturnBotFundsRequest, v1.ReturnBotFundsResponse](
 			httpClient,
 			baseURL+StrategiesServiceReturnBotFundsProcedure,
@@ -1300,6 +1388,9 @@ type strategiesServiceClient struct {
 	listBotVersions            *connect.Client[v1.ListBotVersionsRequest, v1.ListBotVersionsResponse]
 	getStrategyVersion         *connect.Client[v1.GetStrategyVersionRequest, v1.GetStrategyVersionResponse]
 	listBotLogs                *connect.Client[v1.ListBotLogsRequest, v1.ListBotLogsResponse]
+	listBotDecisions           *connect.Client[v1.ListBotDecisionsRequest, v1.ListBotDecisionsResponse]
+	getBotOrderDecision        *connect.Client[v1.GetBotOrderDecisionRequest, v1.GetBotOrderDecisionResponse]
+	listBotActivityHours       *connect.Client[v1.ListBotActivityHoursRequest, v1.ListBotActivityHoursResponse]
 	returnBotFunds             *connect.Client[v1.ReturnBotFundsRequest, v1.ReturnBotFundsResponse]
 	getBotFundsReturn          *connect.Client[v1.GetBotFundsReturnRequest, v1.GetBotFundsReturnResponse]
 	addBotFunds                *connect.Client[v1.AddBotFundsRequest, v1.AddBotFundsResponse]
@@ -1451,6 +1542,21 @@ func (c *strategiesServiceClient) GetStrategyVersion(ctx context.Context, req *c
 // ListBotLogs calls strategies.v1.StrategiesService.ListBotLogs.
 func (c *strategiesServiceClient) ListBotLogs(ctx context.Context, req *connect.Request[v1.ListBotLogsRequest]) (*connect.Response[v1.ListBotLogsResponse], error) {
 	return c.listBotLogs.CallUnary(ctx, req)
+}
+
+// ListBotDecisions calls strategies.v1.StrategiesService.ListBotDecisions.
+func (c *strategiesServiceClient) ListBotDecisions(ctx context.Context, req *connect.Request[v1.ListBotDecisionsRequest]) (*connect.Response[v1.ListBotDecisionsResponse], error) {
+	return c.listBotDecisions.CallUnary(ctx, req)
+}
+
+// GetBotOrderDecision calls strategies.v1.StrategiesService.GetBotOrderDecision.
+func (c *strategiesServiceClient) GetBotOrderDecision(ctx context.Context, req *connect.Request[v1.GetBotOrderDecisionRequest]) (*connect.Response[v1.GetBotOrderDecisionResponse], error) {
+	return c.getBotOrderDecision.CallUnary(ctx, req)
+}
+
+// ListBotActivityHours calls strategies.v1.StrategiesService.ListBotActivityHours.
+func (c *strategiesServiceClient) ListBotActivityHours(ctx context.Context, req *connect.Request[v1.ListBotActivityHoursRequest]) (*connect.Response[v1.ListBotActivityHoursResponse], error) {
+	return c.listBotActivityHours.CallUnary(ctx, req)
 }
 
 // ReturnBotFunds calls strategies.v1.StrategiesService.ReturnBotFunds.
@@ -1970,6 +2076,62 @@ type StrategiesServiceHandler interface {
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListBotLogs(context.Context, *connect.Request[v1.ListBotLogsRequest]) (*connect.Response[v1.ListBotLogsResponse], error)
+	// ListBotDecisions pages the decisions of one bot of the caller that did
+	// something, newest first: each call that placed, cancelled or refused
+	// orders or triggers, paused the bot, or failed. Calls that decided to do
+	// nothing are not listed: ListBotActivityHours counts them. A decision is
+	// listed a few seconds after GetBot first shows it; merge the two by
+	// call_seq. The bot's oldest decisions, past about 32 MiB of them or 365
+	// days, are archived and no longer listed: archived says from where. Only
+	// the caller's main account reads its bots.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request or page token, or start_time not
+	//     before end_time.
+	//   - NOT_FOUND: BOT_NOT_FOUND, for another account's bot as for an unknown
+	//     one.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry. Also while the bot's history
+	//     is not served yet.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	ListBotDecisions(context.Context, *connect.Request[v1.ListBotDecisionsRequest]) (*connect.Response[v1.ListBotDecisionsResponse], error)
+	// GetBotOrderDecision finds the decision behind one of a bot's orders, by
+	// the order's client order ID: the call that placed it and the bot's own
+	// calls that cancelled it. Read the order itself, its status and fills,
+	// from the exchange by the same client order ID. Only the caller's main
+	// account reads its bots.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request, or a client order ID that isn't
+	//     one this bot's code places (field_path client_order_id): another
+	//     bot's, a trigger's child order's, or one placed by hand.
+	//   - NOT_FOUND: BOT_NOT_FOUND, for another account's bot as for an unknown
+	//     one.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry. Also while the bot's history
+	//     is not served yet.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	GetBotOrderDecision(context.Context, *connect.Request[v1.GetBotOrderDecisionRequest]) (*connect.Response[v1.GetBotOrderDecisionResponse], error)
+	// ListBotActivityHours reads what one bot of the caller did in each UTC
+	// hour that starts in a window of at most 744 whole hours (31 days): its
+	// decisions, by whether they
+	// acted, failed or did nothing, its fills, and the events it skipped.
+	// Hours are kept for 400 days. Counts lag the bot by up to about a
+	// minute. Only the caller's main account reads its bots.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request, start_time not before end_time,
+	//     or WINDOW_TOO_LONG for a window of more than 744 whole hours.
+	//   - NOT_FOUND: BOT_NOT_FOUND, for another account's bot as for an unknown
+	//     one.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry. Also while the bot's history
+	//     is not served yet.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	ListBotActivityHours(context.Context, *connect.Request[v1.ListBotActivityHoursRequest]) (*connect.Response[v1.ListBotActivityHoursResponse], error)
 	// ReturnBotFunds returns every spendable balance of a stopped bot's
 	// subaccount to the caller's main account, its owner's: the only
 	// destination, so it needs no MFA. Only the bot's owner calls it, on its own
@@ -2058,7 +2220,9 @@ type StrategiesServiceHandler interface {
 	//     AUTH_SESSION_KIND_NOT_ALLOWED for an API key or a session a connected
 	//     app holds on the user's behalf.
 	//   - NOT_FOUND: BOT_NOT_FOUND when the caller has no such bot.
-	//   - FAILED_PRECONDITION: BOT_NOT_RUNNING when the bot never started, or is
+	//   - FAILED_PRECONDITION: MARKET_NOT_ALLOWED, with markets, when a market
+	//     the bot trades is no longer open to bots, so funds added to it could
+	//     not be returned; BOT_NOT_RUNNING when the bot never started, or is
 	//     stopping or stopped; BOT_FUNDING_CLOSED when it can't take added funds;
 	//     FUNDING_CHANGE_IN_PROGRESS while another change of the bot is open, or
 	//     completed with its delivery pending;
@@ -2521,6 +2685,27 @@ func NewStrategiesServiceHandler(svc StrategiesServiceHandler, opts ...connect.H
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	strategiesServiceListBotDecisionsHandler := connect.NewUnaryHandler(
+		StrategiesServiceListBotDecisionsProcedure,
+		svc.ListBotDecisions,
+		connect.WithSchema(strategiesServiceMethods.ByName("ListBotDecisions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategiesServiceGetBotOrderDecisionHandler := connect.NewUnaryHandler(
+		StrategiesServiceGetBotOrderDecisionProcedure,
+		svc.GetBotOrderDecision,
+		connect.WithSchema(strategiesServiceMethods.ByName("GetBotOrderDecision")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	strategiesServiceListBotActivityHoursHandler := connect.NewUnaryHandler(
+		StrategiesServiceListBotActivityHoursProcedure,
+		svc.ListBotActivityHours,
+		connect.WithSchema(strategiesServiceMethods.ByName("ListBotActivityHours")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	strategiesServiceReturnBotFundsHandler := connect.NewUnaryHandler(
 		StrategiesServiceReturnBotFundsProcedure,
 		svc.ReturnBotFunds,
@@ -2689,6 +2874,12 @@ func NewStrategiesServiceHandler(svc StrategiesServiceHandler, opts ...connect.H
 			strategiesServiceGetStrategyVersionHandler.ServeHTTP(w, r)
 		case StrategiesServiceListBotLogsProcedure:
 			strategiesServiceListBotLogsHandler.ServeHTTP(w, r)
+		case StrategiesServiceListBotDecisionsProcedure:
+			strategiesServiceListBotDecisionsHandler.ServeHTTP(w, r)
+		case StrategiesServiceGetBotOrderDecisionProcedure:
+			strategiesServiceGetBotOrderDecisionHandler.ServeHTTP(w, r)
+		case StrategiesServiceListBotActivityHoursProcedure:
+			strategiesServiceListBotActivityHoursHandler.ServeHTTP(w, r)
 		case StrategiesServiceReturnBotFundsProcedure:
 			strategiesServiceReturnBotFundsHandler.ServeHTTP(w, r)
 		case StrategiesServiceGetBotFundsReturnProcedure:
@@ -2836,6 +3027,18 @@ func (UnimplementedStrategiesServiceHandler) GetStrategyVersion(context.Context,
 
 func (UnimplementedStrategiesServiceHandler) ListBotLogs(context.Context, *connect.Request[v1.ListBotLogsRequest]) (*connect.Response[v1.ListBotLogsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.ListBotLogs is not implemented"))
+}
+
+func (UnimplementedStrategiesServiceHandler) ListBotDecisions(context.Context, *connect.Request[v1.ListBotDecisionsRequest]) (*connect.Response[v1.ListBotDecisionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.ListBotDecisions is not implemented"))
+}
+
+func (UnimplementedStrategiesServiceHandler) GetBotOrderDecision(context.Context, *connect.Request[v1.GetBotOrderDecisionRequest]) (*connect.Response[v1.GetBotOrderDecisionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.GetBotOrderDecision is not implemented"))
+}
+
+func (UnimplementedStrategiesServiceHandler) ListBotActivityHours(context.Context, *connect.Request[v1.ListBotActivityHoursRequest]) (*connect.Response[v1.ListBotActivityHoursResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("strategies.v1.StrategiesService.ListBotActivityHours is not implemented"))
 }
 
 func (UnimplementedStrategiesServiceHandler) ReturnBotFunds(context.Context, *connect.Request[v1.ReturnBotFundsRequest]) (*connect.Response[v1.ReturnBotFundsResponse], error) {

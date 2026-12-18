@@ -70,8 +70,8 @@ const (
 
 // OrdersServiceClient is a client for the orders.v1.OrdersService service.
 type OrdersServiceClient interface {
-	// Place two GTC limits. Full execution and settlement of the working order
-	// submit the second order, subject to available funds and current trading rules.
+	// Place a GTC limit, then, once it fully executes and settles, a second GTC
+	// limit or an OCO, subject to available funds and current trading rules.
 	CreateOrderList(context.Context, *connect.Request[v1.CreateOrderListRequest]) (*connect.Response[v1.CreateOrderListResponse], error)
 	// Stop a pending activation and request cancellation of the live member.
 	// Already committed executions can still settle.
@@ -379,8 +379,8 @@ func (c *ordersServiceClient) BatchCancelOrders(ctx context.Context, req *connec
 
 // OrdersServiceHandler is an implementation of the orders.v1.OrdersService service.
 type OrdersServiceHandler interface {
-	// Place two GTC limits. Full execution and settlement of the working order
-	// submit the second order, subject to available funds and current trading rules.
+	// Place a GTC limit, then, once it fully executes and settles, a second GTC
+	// limit or an OCO, subject to available funds and current trading rules.
 	CreateOrderList(context.Context, *connect.Request[v1.CreateOrderListRequest]) (*connect.Response[v1.CreateOrderListResponse], error)
 	// Stop a pending activation and request cancellation of the live member.
 	// Already committed executions can still settle.

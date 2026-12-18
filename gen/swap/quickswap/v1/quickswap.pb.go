@@ -679,8 +679,8 @@ func (WithdrawalRole) EnumDescriptor() ([]byte, []int) {
 
 // WithdrawalState is the progress of one withdrawal. FINALIZED and NOT_SENT
 // are final: they never change. FAILED is not final. While a withdrawal of
-// the consuming deposit's funds (a DESTINATION or REFUND, or a RETURN whose
-// deposit_index is the consuming deposit's) is FAILED, the QuickSwap is HELD
+// the consuming deposit's funds (a DESTINATION, REFUND or RETURN for that
+// deposit) is FAILED, the QuickSwap is HELD
 // with reason WITHDRAWAL_FAILED and the funds stay attributed to it until
 // support resolves it; when support sends it again, it moves back to QUEUED
 // and progresses from there, or becomes NOT_SENT when what is left to pay is
@@ -1774,7 +1774,7 @@ type TwapExecution struct {
 	DurationMs uint64 `protobuf:"varint,1,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
 	// Interval between slices in milliseconds, from 10000 (10 seconds) up to
 	// duration_ms. The slice count is duration_ms / slice_interval_ms, rounded
-	// up.
+	// down. The last slice also covers any remaining time.
 	SliceIntervalMs uint64 `protobuf:"varint,2,opt,name=slice_interval_ms,json=sliceIntervalMs,proto3" json:"slice_interval_ms,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -2959,9 +2959,10 @@ func (x *DepositReturn) GetUpdatedAt() *timestamppb.Timestamp {
 // Source reconciliation. It applies to a terminal QuickSwap that has an
 // execution and a deposit whose disposition is ELIGIBLE, with deposits and
 // withdrawals not truncated. At most one deposit is ever ELIGIBLE: the
-// consuming deposit, which funded input_amount. Its RETURN withdrawals are
-// those whose deposit_index is that deposit's index in the same response;
-// there is at most one. Except for a return that had to be sent again (see
+// consuming deposit, which funded input_amount. Its RETURN withdrawal matches
+// deposit_tx_hash and deposit_tx_occurrence_index to that deposit's tx_hash
+// and tx_occurrence_index. There is at most one such withdrawal.
+// Except for a return that had to be sent again (see
 // below), every source base unit of input_amount is then accounted for as
 //
 //	input_amount = executed_input
@@ -2997,7 +2998,7 @@ func (x *DepositReturn) GetUpdatedAt() *timestamppb.Timestamp {
 // within it. So a difference within the bound is consistent with rounding,
 // and a larger one is not rounding.
 //
-// A RETURN withdrawal whose deposit_index names another deposit returns that
+// A RETURN withdrawal that identifies another deposit returns that
 // deposit on its own, for example a deposit that confirmed after another
 // deposit consumed the QuickSwap. Its funds were never part of input_amount,
 // so it is left out. It pays that deposit's own credit, rounded down to the
@@ -3033,7 +3034,7 @@ type ExecutionProgress struct {
 	// Zero for a bridge.
 	CompletedSlices uint32 `protobuf:"varint,5,opt,name=completed_slices,json=completedSlices,proto3" json:"completed_slices,omitempty"`
 	// Planned slices: a market execution has one once it is planned; a TWAP
-	// has its slice count, duration_ms over slice_interval_ms rounded up. Zero
+	// has its slice count, duration_ms over slice_interval_ms rounded down. Zero
 	// until then, and for a bridge, which trades nothing.
 	TotalSlices uint32 `protobuf:"varint,6,opt,name=total_slices,json=totalSlices,proto3" json:"total_slices,omitempty"`
 	// When the first slice was submitted for execution. Unset while all slices
@@ -3348,18 +3349,12 @@ func (x *ExecutionSlice) GetCarryReason() ExecutionSlice_Reason {
 
 // Withdrawal is one outgoing payment. A QuickSwap can end with several, for
 // example a partial refund plus the destination payout; the best case is a
-// single destination withdrawal.
+// single destination withdrawal. Use flow_id to identify a sent withdrawal.
+// Several withdrawals can share a source deposit.
 type Withdrawal struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Zero-based position in the withdrawals list. Not stable: a withdrawal's
-	// position can change between reads, so do not use it as an identifier.
-	Index uint32 `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
 	// Why this withdrawal pays its recipient.
 	Role WithdrawalRole `protobuf:"varint,2,opt,name=role,proto3,enum=swap.quickswap.v1.WithdrawalRole" json:"role,omitempty"`
-	// Index (Deposit.index) of the deposit whose funds this withdrawal moves.
-	// When deposits_truncated is true it can be 50 or more, a deposit not
-	// listed. Not stable across reads, like Deposit.index.
-	DepositIndex uint32 `protobuf:"varint,3,opt,name=deposit_index,json=depositIndex,proto3" json:"deposit_index,omitempty"`
 	// Asset and network paid, as a zipped_asset_id.
 	ZippedAssetId uint32 `protobuf:"varint,4,opt,name=zipped_asset_id,json=zippedAssetId,proto3" json:"zipped_asset_id,omitempty"`
 	// Recipient address in the network's native text form. Empty on a
@@ -3391,7 +3386,7 @@ type Withdrawal struct {
 	// corrected for 24 hours after the completion of the QuickSwap was
 	// recorded, never less than 24 hours after terminal_at, and is not updated
 	// after that. The RETURN of a deposit other than the one that
-	// funded the QuickSwap (deposit_index) can become final after the QuickSwap
+	// funded the QuickSwap can become final after the QuickSwap
 	// ended: its tx_hash, amount and network_fee are not tied to terminal_at
 	// and can be corrected only until that return is settled, shortly after it
 	// becomes final. For the authoritative, latest state of the transfer, read
@@ -3416,9 +3411,19 @@ type Withdrawal struct {
 	// made because it was below the withdrawal minimum of its asset and
 	// network. In zipped_asset_id's token units, rounded down to the token's
 	// smallest unit.
-	UnsentAmount  *TokenAmount `protobuf:"bytes,14,opt,name=unsent_amount,json=unsentAmount,proto3" json:"unsent_amount,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	UnsentAmount *TokenAmount `protobuf:"bytes,14,opt,name=unsent_amount,json=unsentAmount,proto3" json:"unsent_amount,omitempty"`
+	// Source deposit's tx_hash in the source network's native text form.
+	// Together with deposit_tx_occurrence_index this identifies the deposit
+	// even when it falls outside the first 50 deposits. A payout names the
+	// deposit that funded the QuickSwap. A separate return names the deposit
+	// it returns. Both fields are unset when the withdrawal cannot be
+	// attributed to a single deposit or its source transaction is unknown.
+	DepositTxHash string `protobuf:"bytes,15,opt,name=deposit_tx_hash,json=depositTxHash,proto3" json:"deposit_tx_hash,omitempty"`
+	// Source deposit's tx_occurrence_index, the output or log index within
+	// deposit_tx_hash. When the hash is present, an omitted index means zero.
+	DepositTxOccurrenceIndex uint64 `protobuf:"varint,16,opt,name=deposit_tx_occurrence_index,json=depositTxOccurrenceIndex,proto3" json:"deposit_tx_occurrence_index,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *Withdrawal) Reset() {
@@ -3451,25 +3456,11 @@ func (*Withdrawal) Descriptor() ([]byte, []int) {
 	return file_swap_quickswap_v1_quickswap_proto_rawDescGZIP(), []int{15}
 }
 
-func (x *Withdrawal) GetIndex() uint32 {
-	if x != nil {
-		return x.Index
-	}
-	return 0
-}
-
 func (x *Withdrawal) GetRole() WithdrawalRole {
 	if x != nil {
 		return x.Role
 	}
 	return WithdrawalRole_ROLE_UNSPECIFIED
-}
-
-func (x *Withdrawal) GetDepositIndex() uint32 {
-	if x != nil {
-		return x.DepositIndex
-	}
-	return 0
 }
 
 func (x *Withdrawal) GetZippedAssetId() uint32 {
@@ -3547,6 +3538,20 @@ func (x *Withdrawal) GetUnsentAmount() *TokenAmount {
 		return x.UnsentAmount
 	}
 	return nil
+}
+
+func (x *Withdrawal) GetDepositTxHash() string {
+	if x != nil {
+		return x.DepositTxHash
+	}
+	return ""
+}
+
+func (x *Withdrawal) GetDepositTxOccurrenceIndex() uint64 {
+	if x != nil {
+		return x.DepositTxOccurrenceIndex
+	}
+	return 0
 }
 
 // QuickSwap is one broker-owned swap of an external deposit into external
@@ -3633,7 +3638,7 @@ type QuickSwap struct {
 	Execution *ExecutionProgress `protobuf:"bytes,20,opt,name=execution,proto3" json:"execution,omitempty"`
 	// Withdrawals, at most 50, oldest first by when each was created.
 	// Withdrawals created at the same time are ordered by role (WithdrawalRole
-	// value), then by deposit_index.
+	// value), then by the order of their source deposits, oldest first.
 	// Example: Empty when `status` is `AWAITING_DEPOSIT`.
 	Withdrawals []*Withdrawal `protobuf:"bytes,21,rep,name=withdrawals,proto3" json:"withdrawals,omitempty"`
 	// True when more than 50 withdrawals exist; only the 50 oldest, in that
@@ -3655,7 +3660,7 @@ type QuickSwap struct {
 	// after the others were paid. So a QuickSwap that ends with nothing sent
 	// ends when its execution finished, or at that later decision. The RETURN
 	// of a deposit other than the one that funded the QuickSwap
-	// (deposit_index) does not end it and can become final after terminal_at.
+	// does not end it and can become final after terminal_at.
 	// With FUNDING_WINDOW_ENDED it is funding_expires_at (see EXPIRED).
 	// Set only when `is_terminal` is true.
 	TerminalAt *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=terminal_at,json=terminalAt,proto3" json:"terminal_at,omitempty"`
@@ -5079,12 +5084,10 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\x12PROTECTION_NOT_MET\x10\x06\x12\x12\n" +
 	"\x0eORDER_REJECTED\x10\a\x12\x1a\n" +
 	"\x16INSUFFICIENT_LIQUIDITY\x10\b\x12\x13\n" +
-	"\x0fEXECUTION_ENDED\x10\t\"\x82\x05\n" +
+	"\x0fEXECUTION_ENDED\x10\t\"\xae\x05\n" +
 	"\n" +
-	"Withdrawal\x12\x14\n" +
-	"\x05index\x18\x01 \x01(\rR\x05index\x125\n" +
-	"\x04role\x18\x02 \x01(\x0e2!.swap.quickswap.v1.WithdrawalRoleR\x04role\x12#\n" +
-	"\rdeposit_index\x18\x03 \x01(\rR\fdepositIndex\x12&\n" +
+	"Withdrawal\x125\n" +
+	"\x04role\x18\x02 \x01(\x0e2!.swap.quickswap.v1.WithdrawalRoleR\x04role\x12&\n" +
 	"\x0fzipped_asset_id\x18\x04 \x01(\rR\rzippedAssetId\x12\x18\n" +
 	"\aaddress\x18\x05 \x01(\tR\aaddress\x12\x12\n" +
 	"\x04memo\x18\x06 \x01(\tR\x04memo\x126\n" +
@@ -5097,7 +5100,9 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\fsubmitted_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\vsubmittedAt\x12=\n" +
 	"\ffinalized_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vfinalizedAt\x12\x1d\n" +
 	"\aflow_id\x18\r \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x12C\n" +
-	"\runsent_amount\x18\x0e \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\funsentAmount\"\xce\f\n" +
+	"\runsent_amount\x18\x0e \x01(\v2\x1e.swap.quickswap.v1.TokenAmountR\funsentAmount\x12&\n" +
+	"\x0fdeposit_tx_hash\x18\x0f \x01(\tR\rdepositTxHash\x12=\n" +
+	"\x1bdeposit_tx_occurrence_index\x18\x10 \x01(\x04R\x18depositTxOccurrenceIndex\"\xce\f\n" +
 	"\tQuickSwap\x12\x1d\n" +
 	"\aswap_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x0eR\x06swapId\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12:\n" +

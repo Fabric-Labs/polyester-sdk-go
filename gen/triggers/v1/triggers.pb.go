@@ -2541,8 +2541,8 @@ type TriggerIntent struct {
 	// older trigger that used the same ID. After a create fails
 	// with INTERNAL_ERROR, the ID may already be used: a retry then returns
 	// CONFLICT_DUPLICATE_CLIENT_TRIGGER_ID and needs a new client trigger ID.
-	// 1 to 36 bytes in UTF-8 (up to 36 ASCII characters); empty or longer IDs
-	// are rejected with INVALID_ARGUMENT and
+	// Use 1 to 36 bytes of UTF-8 without NUL (U+0000). Empty IDs, longer IDs
+	// and IDs containing NUL are rejected with INVALID_ARGUMENT and
 	// ERROR_CODE_CLIENT_TRIGGER_ID_INVALID.
 	ClientTriggerId string `protobuf:"bytes,5,opt,name=client_trigger_id,json=clientTriggerId,proto3" json:"client_trigger_id,omitempty"`
 	// Required trigger strategy.
@@ -3241,7 +3241,9 @@ func (x *CreateOcoResponse) GetAcceptedAtTsNs() uint64 {
 // CancelOcoRequest cancels both legs of an OCO.
 type CancelOcoRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// OCO ID from CreateOco. Once an OCO ID that CreateOco returned for the
+	// OCO ID from CreateOco, or the order_list_id of an order list whose OCO
+	// was placed, which cancels that OCO and leaves the list's phase to
+	// follow. Once an OCO ID that CreateOco returned for the
 	// same account has ended, a cancel of it answers
 	// ERROR_CODE_TRIGGER_STATUS_INVALID or ERROR_CODE_TRIGGER_NOT_FOUND, either
 	// at any time after it ends, including a repeat of a cancel that succeeded
@@ -3496,7 +3498,7 @@ type ListTriggersRequest struct {
 	// Optional filter by attached parent order ID.
 	ParentOrderId *uint64 `protobuf:"fixed64,5,opt,name=parent_order_id,json=parentOrderId,proto3,oneof" json:"parent_order_id,omitempty"`
 	// Optional filter by OCO: the take-profit and the stop-loss of the OCO with
-	// this order_list_id.
+	// this order_list_id, including the OCO an order list placed.
 	OrderListId *uint64 `protobuf:"fixed64,6,opt,name=order_list_id,json=orderListId,proto3,oneof" json:"order_list_id,omitempty"`
 	// Optional filter by OCO client ID: the take-profit and the stop-loss of
 	// the OCO created with this client_list_id, which follows the same rule as
@@ -3504,7 +3506,9 @@ type ListTriggersRequest struct {
 	// ERROR_CODE_CLIENT_LIST_ID_INVALID. Use it to find an OCO whose create
 	// failed with TRIGGER_CREATE_OUTCOME_UNKNOWN. An ended OCO's legs can
 	// usually still be listed by its client_list_id; an empty result does not
-	// prove the OCO was never created: retry the lookup.
+	// prove the OCO was never created: retry the lookup. An order list's
+	// client_list_id finds no trigger: look its OCO up by the list's
+	// order_list_id.
 	ClientListId *string `protobuf:"bytes,7,opt,name=client_list_id,json=clientListId,proto3,oneof" json:"client_list_id,omitempty"`
 	// Optional filter by client trigger ID: the triggers created with this
 	// client_trigger_id, running or ended. Use it to find a trigger whose
@@ -3522,8 +3526,9 @@ type ListTriggersRequest struct {
 	// retry the identical create with the same client trigger ID within its
 	// window, which returns the trigger it created, if any, instead of creating
 	// a second. An OCO's take-profit and stop-loss have no client trigger ID:
-	// find them by client_list_id. 1 to 36 bytes in UTF-8, as
-	// TriggerIntent.client_trigger_id: empty or longer IDs are rejected with
+	// find them by client_list_id. As for TriggerIntent.client_trigger_id,
+	// use 1 to 36 bytes of UTF-8 without NUL (U+0000). Empty IDs, longer IDs
+	// and IDs containing NUL are rejected with
 	// INVALID_ARGUMENT and ERROR_CODE_CLIENT_TRIGGER_ID_INVALID.
 	ClientTriggerId *string `protobuf:"bytes,8,opt,name=client_trigger_id,json=clientTriggerId,proto3,oneof" json:"client_trigger_id,omitempty"`
 	// Max number of triggers to return (1-1000, default 100). 0 or omitted means
@@ -5807,8 +5812,9 @@ type Trigger struct {
 	// Parent order ID for attached-risk triggers; empty for standalone triggers.
 	ParentOrderId *uint64 `protobuf:"fixed64,6,opt,name=parent_order_id,json=parentOrderId,proto3,oneof" json:"parent_order_id,omitempty"`
 	// The OCO this take-profit or stop-loss belongs to: both triggers of an OCO
-	// created with CreateOco carry its order_list_id, and neither has a parent
-	// order. Empty for any other trigger.
+	// created with CreateOco carry its order_list_id, as do both triggers of
+	// the OCO an order list placed, which carry that list's order_list_id.
+	// Neither has a parent order. Empty for any other trigger.
 	OrderListId *uint64 `protobuf:"fixed64,9,opt,name=order_list_id,json=orderListId,proto3,oneof" json:"order_list_id,omitempty"`
 	// Terminal reason for canceled or failed triggers. Other statuses leave it unset.
 	//
@@ -5869,7 +5875,8 @@ type Trigger struct {
 	ClientTriggerId string `protobuf:"bytes,60,opt,name=client_trigger_id,json=clientTriggerId,proto3" json:"client_trigger_id,omitempty"`
 	// The client_list_id of the OCO this take-profit or stop-loss belongs to,
 	// as given to CreateOco; both triggers of the OCO carry it. Empty for any
-	// other trigger.
+	// other trigger, including an order list's OCO: read that list with
+	// GetOrderList by its order_list_id.
 	ClientListId string `protobuf:"bytes,66,opt,name=client_list_id,json=clientListId,proto3" json:"client_list_id,omitempty"`
 	// Creation timestamp.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,61,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
@@ -6361,7 +6368,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x16participation_rate_bps\x18\x03 \x01(\x05B\n" +
 	"\xbaH\a\x1a\x05\x18\x88'(dR\x14participationRateBps\x12/\n" +
 	"\vduration_ms\x18\x04 \x01(\x03B\x0e\xbaH\v\"\t\x18\x80\xb8\x99)(\xe0\xd4\x03R\n" +
-	"durationMs\"\xb7\x05\n" +
+	"durationMs\"\xc3\x05\n" +
 	"\rTriggerIntent\x12'\n" +
 	"\tsymbol_id\x18\x01 \x01(\rB\n" +
 	"\xe0A\x02\xbaH\x04*\x02 \x00R\bsymbolId\x12)\n" +
@@ -6369,8 +6376,9 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"qty_scaled\x18\x02 \x01(\x03B\n" +
 	"\xe0A\x02\xbaH\x04\"\x02 \x00R\tqtyScaled\x12:\n" +
 	"\tfee_asset\x18\x03 \x01(\x0e2\x13.orders.v1.FeeAssetB\b\xbaH\x05\x82\x01\x02\x10\x01R\bfeeAsset\x12i\n" +
-	"\x1aself_trade_prevention_mode\x18\x04 \x01(\x0e2\".orders.v1.SelfTradePreventionModeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x17selfTradePreventionMode\x128\n" +
-	"\x11client_trigger_id\x18\x05 \x01(\tB\f\xe0A\x02\xbaH\x06r\x04\x10\x01($R\x0fclientTriggerId\x12>\n" +
+	"\x1aself_trade_prevention_mode\x18\x04 \x01(\x0e2\".orders.v1.SelfTradePreventionModeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x17selfTradePreventionMode\x12D\n" +
+	"\x11client_trigger_id\x18\x05 \x01(\tB\x18\xe0A\x02\xbaH\x12r\x10\x10\x01($2\n" +
+	"^[^\\x00]*$R\x0fclientTriggerId\x12>\n" +
 	"\tstop_loss\x18\n" +
 	" \x01(\v2\x1f.triggers.v1.ConditionalTriggerH\x00R\bstopLoss\x12B\n" +
 	"\vtake_profit\x18\v \x01(\v2\x1f.triggers.v1.ConditionalTriggerH\x00R\n" +
@@ -6435,7 +6443,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
 	"\x0e_subaccount_id\"D\n" +
 	"\x12GetTriggerResponse\x12.\n" +
-	"\atrigger\x18\x01 \x01(\v2\x14.triggers.v1.TriggerR\atrigger\"\x8b\x05\n" +
+	"\atrigger\x18\x01 \x01(\v2\x14.triggers.v1.TriggerR\atrigger\"\x97\x05\n" +
 	"\x13ListTriggersRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12'\n" +
 	"\tsymbol_id\x18\x02 \x01(\rB\n" +
@@ -6445,8 +6453,9 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\ftrigger_type\x18\x04 \x01(\x0e2\x18.triggers.v1.TriggerTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\vtriggerType\x121\n" +
 	"\x0fparent_order_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x02H\x01R\rparentOrderId\x88\x01\x01\x12-\n" +
 	"\rorder_list_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x04H\x02R\vorderListId\x88\x01\x01\x12I\n" +
-	"\x0eclient_list_id\x18\a \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18$2\x13^[A-Za-z0-9._:/-]+$H\x03R\fclientListId\x88\x01\x01\x12:\n" +
-	"\x11client_trigger_id\x18\b \x01(\tB\t\xbaH\x06r\x04\x10\x01($H\x04R\x0fclientTriggerId\x88\x01\x01\x12\x1e\n" +
+	"\x0eclient_list_id\x18\a \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18$2\x13^[A-Za-z0-9._:/-]+$H\x03R\fclientListId\x88\x01\x01\x12F\n" +
+	"\x11client_trigger_id\x18\b \x01(\tB\x15\xbaH\x12r\x10\x10\x01($2\n" +
+	"^[^\\x00]*$H\x04R\x0fclientTriggerId\x88\x01\x01\x12\x1e\n" +
 	"\x05limit\x18\n" +
 	" \x01(\rB\b\xbaH\x05*\x03\x18\xe8\aR\x05limit\x12'\n" +
 	"\n" +

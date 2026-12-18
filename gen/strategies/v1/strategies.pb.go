@@ -217,9 +217,11 @@ const (
 	// resumed. Read the bot again, check why
 	// it is paused now, and resume it with its current pause_id.
 	ErrorCode_BOT_PAUSE_ID_MISMATCH ErrorCode = 50
-	// The backtest window, once clipped to the market data the bot's markets
-	// and timeframes have, is longer than 3,660 days (ten years). field_path
-	// names start_time: give a later one.
+	// A requested window is longer than its method allows. field_path names
+	// start_time: give a later one. A backtest's window, once clipped to the
+	// market data the bot's markets and timeframes have, may be at most 3,660
+	// days (ten years); ListBotActivityHours' at most 744 whole hours, its
+	// start floored and its end rounded up to the hour.
 	ErrorCode_WINDOW_TOO_LONG ErrorCode = 51
 )
 
@@ -923,6 +925,73 @@ func (BotFundsReturnStatus) EnumDescriptor() ([]byte, []int) {
 	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{6}
 }
 
+// BotOrderDecisionState is whether the decision behind a bot's order can be
+// read.
+type BotOrderDecisionState int32
+
+const (
+	// Not set. Never returned.
+	BotOrderDecisionState_DECISION_STATE_UNSPECIFIED BotOrderDecisionState = 0
+	// The decision is read: created_by, and cancelled_by when the bot's code
+	// cancelled the order.
+	BotOrderDecisionState_DECISION_FOUND BotOrderDecisionState = 1
+	// The decision is not readable yet, as with an order placed moments ago:
+	// retry shortly.
+	BotOrderDecisionState_DECISION_PENDING BotOrderDecisionState = 2
+	// The bot's record of this decision was lost in a recovery: the order is
+	// the bot's, which took it over when it found it on the exchange. Read
+	// the order from the exchange.
+	BotOrderDecisionState_DECISION_UNAVAILABLE BotOrderDecisionState = 3
+	// The decision is among the bot's archived decisions (archive): kept, but
+	// no longer read.
+	BotOrderDecisionState_DECISION_ARCHIVED BotOrderDecisionState = 4
+)
+
+// Enum value maps for BotOrderDecisionState.
+var (
+	BotOrderDecisionState_name = map[int32]string{
+		0: "DECISION_STATE_UNSPECIFIED",
+		1: "DECISION_FOUND",
+		2: "DECISION_PENDING",
+		3: "DECISION_UNAVAILABLE",
+		4: "DECISION_ARCHIVED",
+	}
+	BotOrderDecisionState_value = map[string]int32{
+		"DECISION_STATE_UNSPECIFIED": 0,
+		"DECISION_FOUND":             1,
+		"DECISION_PENDING":           2,
+		"DECISION_UNAVAILABLE":       3,
+		"DECISION_ARCHIVED":          4,
+	}
+)
+
+func (x BotOrderDecisionState) Enum() *BotOrderDecisionState {
+	p := new(BotOrderDecisionState)
+	*p = x
+	return p
+}
+
+func (x BotOrderDecisionState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BotOrderDecisionState) Descriptor() protoreflect.EnumDescriptor {
+	return file_strategies_v1_strategies_proto_enumTypes[7].Descriptor()
+}
+
+func (BotOrderDecisionState) Type() protoreflect.EnumType {
+	return &file_strategies_v1_strategies_proto_enumTypes[7]
+}
+
+func (x BotOrderDecisionState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BotOrderDecisionState.Descriptor instead.
+func (BotOrderDecisionState) EnumDescriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{7}
+}
+
 // StrategyTag is a community strategy's type, from a fixed list. Markets are
 // never tags: a listing's markets come from its version.
 type StrategyTag int32
@@ -981,11 +1050,11 @@ func (x StrategyTag) String() string {
 }
 
 func (StrategyTag) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[7].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[8].Descriptor()
 }
 
 func (StrategyTag) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[7]
+	return &file_strategies_v1_strategies_proto_enumTypes[8]
 }
 
 func (x StrategyTag) Number() protoreflect.EnumNumber {
@@ -994,7 +1063,7 @@ func (x StrategyTag) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StrategyTag.Descriptor instead.
 func (StrategyTag) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{7}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{8}
 }
 
 // ReportReason is why a reader reports a community listing.
@@ -1046,11 +1115,11 @@ func (x ReportReason) String() string {
 }
 
 func (ReportReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[8].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[9].Descriptor()
 }
 
 func (ReportReason) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[8]
+	return &file_strategies_v1_strategies_proto_enumTypes[9]
 }
 
 func (x ReportReason) Number() protoreflect.EnumNumber {
@@ -1059,7 +1128,7 @@ func (x ReportReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReportReason.Descriptor instead.
 func (ReportReason) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{8}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{9}
 }
 
 // FilmPane is the part of the chart a scene shows.
@@ -1107,11 +1176,11 @@ func (x FilmPane) String() string {
 }
 
 func (FilmPane) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[9].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[10].Descriptor()
 }
 
 func (FilmPane) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[9]
+	return &file_strategies_v1_strategies_proto_enumTypes[10]
 }
 
 func (x FilmPane) Number() protoreflect.EnumNumber {
@@ -1120,7 +1189,7 @@ func (x FilmPane) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmPane.Descriptor instead.
 func (FilmPane) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{9}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{10}
 }
 
 // Spend is what a setting's amount is, when the bot spends it.
@@ -1162,11 +1231,11 @@ func (x SettingField_Spend) String() string {
 }
 
 func (SettingField_Spend) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[10].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[11].Descriptor()
 }
 
 func (SettingField_Spend) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[10]
+	return &file_strategies_v1_strategies_proto_enumTypes[11]
 }
 
 func (x SettingField_Spend) Number() protoreflect.EnumNumber {
@@ -1231,11 +1300,11 @@ func (x Backtest_Status) String() string {
 }
 
 func (Backtest_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[11].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[12].Descriptor()
 }
 
 func (Backtest_Status) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[11]
+	return &file_strategies_v1_strategies_proto_enumTypes[12]
 }
 
 func (x Backtest_Status) Number() protoreflect.EnumNumber {
@@ -1289,11 +1358,11 @@ func (x ScenarioSummary_Outcome) String() string {
 }
 
 func (ScenarioSummary_Outcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[12].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[13].Descriptor()
 }
 
 func (ScenarioSummary_Outcome) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[12]
+	return &file_strategies_v1_strategies_proto_enumTypes[13]
 }
 
 func (x ScenarioSummary_Outcome) Number() protoreflect.EnumNumber {
@@ -1371,11 +1440,11 @@ func (x DeployStatus_State) String() string {
 }
 
 func (DeployStatus_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[13].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[14].Descriptor()
 }
 
 func (DeployStatus_State) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[13]
+	return &file_strategies_v1_strategies_proto_enumTypes[14]
 }
 
 func (x DeployStatus_State) Number() protoreflect.EnumNumber {
@@ -1422,11 +1491,11 @@ func (x DeployWait_Reason) String() string {
 }
 
 func (DeployWait_Reason) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[14].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[15].Descriptor()
 }
 
 func (DeployWait_Reason) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[14]
+	return &file_strategies_v1_strategies_proto_enumTypes[15]
 }
 
 func (x DeployWait_Reason) Number() protoreflect.EnumNumber {
@@ -1503,11 +1572,11 @@ func (x Bot_Status) String() string {
 }
 
 func (Bot_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[15].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[16].Descriptor()
 }
 
 func (Bot_Status) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[15]
+	return &file_strategies_v1_strategies_proto_enumTypes[16]
 }
 
 func (x Bot_Status) Number() protoreflect.EnumNumber {
@@ -1609,11 +1678,11 @@ func (x Bot_PauseReason) String() string {
 }
 
 func (Bot_PauseReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[16].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[17].Descriptor()
 }
 
 func (Bot_PauseReason) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[16]
+	return &file_strategies_v1_strategies_proto_enumTypes[17]
 }
 
 func (x Bot_PauseReason) Number() protoreflect.EnumNumber {
@@ -1671,11 +1740,11 @@ func (x BotFundingChange_Status) String() string {
 }
 
 func (BotFundingChange_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[17].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[18].Descriptor()
 }
 
 func (BotFundingChange_Status) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[17]
+	return &file_strategies_v1_strategies_proto_enumTypes[18]
 }
 
 func (x BotFundingChange_Status) Number() protoreflect.EnumNumber {
@@ -1739,11 +1808,11 @@ func (x BotFundingChange_Refusal) String() string {
 }
 
 func (BotFundingChange_Refusal) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[18].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[19].Descriptor()
 }
 
 func (BotFundingChange_Refusal) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[18]
+	return &file_strategies_v1_strategies_proto_enumTypes[19]
 }
 
 func (x BotFundingChange_Refusal) Number() protoreflect.EnumNumber {
@@ -1805,11 +1874,11 @@ func (x BotFundingChange_Delivery) String() string {
 }
 
 func (BotFundingChange_Delivery) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[19].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[20].Descriptor()
 }
 
 func (BotFundingChange_Delivery) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[19]
+	return &file_strategies_v1_strategies_proto_enumTypes[20]
 }
 
 func (x BotFundingChange_Delivery) Number() protoreflect.EnumNumber {
@@ -1863,11 +1932,11 @@ func (x FlowNode_Kind) String() string {
 }
 
 func (FlowNode_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[20].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[21].Descriptor()
 }
 
 func (FlowNode_Kind) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[20]
+	return &file_strategies_v1_strategies_proto_enumTypes[21]
 }
 
 func (x FlowNode_Kind) Number() protoreflect.EnumNumber {
@@ -1927,11 +1996,11 @@ func (x ScenarioTally_State) String() string {
 }
 
 func (ScenarioTally_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[21].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[22].Descriptor()
 }
 
 func (ScenarioTally_State) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[21]
+	return &file_strategies_v1_strategies_proto_enumTypes[22]
 }
 
 func (x ScenarioTally_State) Number() protoreflect.EnumNumber {
@@ -1989,11 +2058,11 @@ func (x StrategyListing_State) String() string {
 }
 
 func (StrategyListing_State) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[22].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[23].Descriptor()
 }
 
 func (StrategyListing_State) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[22]
+	return &file_strategies_v1_strategies_proto_enumTypes[23]
 }
 
 func (x StrategyListing_State) Number() protoreflect.EnumNumber {
@@ -2046,11 +2115,11 @@ func (x StrategyRevision_SavedBy) String() string {
 }
 
 func (StrategyRevision_SavedBy) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[23].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[24].Descriptor()
 }
 
 func (StrategyRevision_SavedBy) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[23]
+	return &file_strategies_v1_strategies_proto_enumTypes[24]
 }
 
 func (x StrategyRevision_SavedBy) Number() protoreflect.EnumNumber {
@@ -2103,11 +2172,11 @@ func (x BotLogEntry_Kind) String() string {
 }
 
 func (BotLogEntry_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[24].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[25].Descriptor()
 }
 
 func (BotLogEntry_Kind) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[24]
+	return &file_strategies_v1_strategies_proto_enumTypes[25]
 }
 
 func (x BotLogEntry_Kind) Number() protoreflect.EnumNumber {
@@ -2160,11 +2229,11 @@ func (x StrategyFilm_Status) String() string {
 }
 
 func (StrategyFilm_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[25].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[26].Descriptor()
 }
 
 func (StrategyFilm_Status) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[25]
+	return &file_strategies_v1_strategies_proto_enumTypes[26]
 }
 
 func (x StrategyFilm_Status) Number() protoreflect.EnumNumber {
@@ -2173,7 +2242,7 @@ func (x StrategyFilm_Status) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StrategyFilm_Status.Descriptor instead.
 func (StrategyFilm_Status) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{156, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{163, 0}
 }
 
 // AbsentReason is why a version has no film.
@@ -2267,11 +2336,11 @@ func (x StrategyFilm_AbsentReason) String() string {
 }
 
 func (StrategyFilm_AbsentReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[26].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[27].Descriptor()
 }
 
 func (StrategyFilm_AbsentReason) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[26]
+	return &file_strategies_v1_strategies_proto_enumTypes[27]
 }
 
 func (x StrategyFilm_AbsentReason) Number() protoreflect.EnumNumber {
@@ -2280,7 +2349,7 @@ func (x StrategyFilm_AbsentReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StrategyFilm_AbsentReason.Descriptor instead.
 func (StrategyFilm_AbsentReason) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{156, 1}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{163, 1}
 }
 
 // Icon is a scene's icon, from a fixed list.
@@ -2366,11 +2435,11 @@ func (x FilmScene_Icon) String() string {
 }
 
 func (FilmScene_Icon) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[27].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[28].Descriptor()
 }
 
 func (FilmScene_Icon) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[27]
+	return &file_strategies_v1_strategies_proto_enumTypes[28]
 }
 
 func (x FilmScene_Icon) Number() protoreflect.EnumNumber {
@@ -2379,7 +2448,7 @@ func (x FilmScene_Icon) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmScene_Icon.Descriptor instead.
 func (FilmScene_Icon) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{157, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{164, 0}
 }
 
 // Side is a side of a level.
@@ -2417,11 +2486,11 @@ func (x FilmRuleScene_Side) String() string {
 }
 
 func (FilmRuleScene_Side) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[28].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[29].Descriptor()
 }
 
 func (FilmRuleScene_Side) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[28]
+	return &file_strategies_v1_strategies_proto_enumTypes[29]
 }
 
 func (x FilmRuleScene_Side) Number() protoreflect.EnumNumber {
@@ -2430,7 +2499,7 @@ func (x FilmRuleScene_Side) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmRuleScene_Side.Descriptor instead.
 func (FilmRuleScene_Side) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{161, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{168, 0}
 }
 
 // Tone is what the side means for the bot.
@@ -2471,11 +2540,11 @@ func (x FilmRuleScene_Tone) String() string {
 }
 
 func (FilmRuleScene_Tone) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[29].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[30].Descriptor()
 }
 
 func (FilmRuleScene_Tone) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[29]
+	return &file_strategies_v1_strategies_proto_enumTypes[30]
 }
 
 func (x FilmRuleScene_Tone) Number() protoreflect.EnumNumber {
@@ -2484,7 +2553,7 @@ func (x FilmRuleScene_Tone) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmRuleScene_Tone.Descriptor instead.
 func (FilmRuleScene_Tone) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{161, 1}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{168, 1}
 }
 
 // Does is what the step did, which the scene names.
@@ -2528,11 +2597,11 @@ func (x FilmTradeMomentScene_Does) String() string {
 }
 
 func (FilmTradeMomentScene_Does) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[30].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[31].Descriptor()
 }
 
 func (FilmTradeMomentScene_Does) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[30]
+	return &file_strategies_v1_strategies_proto_enumTypes[31]
 }
 
 func (x FilmTradeMomentScene_Does) Number() protoreflect.EnumNumber {
@@ -2541,7 +2610,7 @@ func (x FilmTradeMomentScene_Does) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmTradeMomentScene_Does.Descriptor instead.
 func (FilmTradeMomentScene_Does) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{162, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{169, 0}
 }
 
 // Figure is the figure the scene shows.
@@ -2582,11 +2651,11 @@ func (x FilmStretchScene_Figure) String() string {
 }
 
 func (FilmStretchScene_Figure) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[31].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[32].Descriptor()
 }
 
 func (FilmStretchScene_Figure) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[31]
+	return &file_strategies_v1_strategies_proto_enumTypes[32]
 }
 
 func (x FilmStretchScene_Figure) Number() protoreflect.EnumNumber {
@@ -2595,7 +2664,7 @@ func (x FilmStretchScene_Figure) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmStretchScene_Figure.Descriptor instead.
 func (FilmStretchScene_Figure) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{164, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{171, 0}
 }
 
 // Limit is the stop-loss state the scene states.
@@ -2635,11 +2704,11 @@ func (x FilmStretchScene_Limit) String() string {
 }
 
 func (FilmStretchScene_Limit) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[32].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[33].Descriptor()
 }
 
 func (FilmStretchScene_Limit) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[32]
+	return &file_strategies_v1_strategies_proto_enumTypes[33]
 }
 
 func (x FilmStretchScene_Limit) Number() protoreflect.EnumNumber {
@@ -2648,7 +2717,7 @@ func (x FilmStretchScene_Limit) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmStretchScene_Limit.Descriptor instead.
 func (FilmStretchScene_Limit) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{164, 1}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{171, 1}
 }
 
 // Primer is a term a film can explain.
@@ -2708,11 +2777,11 @@ func (x FilmPrimerScene_Primer) String() string {
 }
 
 func (FilmPrimerScene_Primer) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[33].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[34].Descriptor()
 }
 
 func (FilmPrimerScene_Primer) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[33]
+	return &file_strategies_v1_strategies_proto_enumTypes[34]
 }
 
 func (x FilmPrimerScene_Primer) Number() protoreflect.EnumNumber {
@@ -2721,7 +2790,7 @@ func (x FilmPrimerScene_Primer) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmPrimerScene_Primer.Descriptor instead.
 func (FilmPrimerScene_Primer) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{165, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{172, 0}
 }
 
 // Bound is how the value is compared with its limit.
@@ -2761,11 +2830,11 @@ func (x FilmReading_Bound) String() string {
 }
 
 func (FilmReading_Bound) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[34].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[35].Descriptor()
 }
 
 func (FilmReading_Bound) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[34]
+	return &file_strategies_v1_strategies_proto_enumTypes[35]
 }
 
 func (x FilmReading_Bound) Number() protoreflect.EnumNumber {
@@ -2774,7 +2843,7 @@ func (x FilmReading_Bound) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmReading_Bound.Descriptor instead.
 func (FilmReading_Bound) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{168, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{175, 0}
 }
 
 // Unit is how the value and limit are shown.
@@ -2814,11 +2883,11 @@ func (x FilmReading_Unit) String() string {
 }
 
 func (FilmReading_Unit) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[35].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[36].Descriptor()
 }
 
 func (FilmReading_Unit) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[35]
+	return &file_strategies_v1_strategies_proto_enumTypes[36]
 }
 
 func (x FilmReading_Unit) Number() protoreflect.EnumNumber {
@@ -2827,7 +2896,7 @@ func (x FilmReading_Unit) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmReading_Unit.Descriptor instead.
 func (FilmReading_Unit) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{168, 1}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{175, 1}
 }
 
 // StopState is whether the run shows a stop loss.
@@ -2876,11 +2945,11 @@ func (x FilmData_StopState) String() string {
 }
 
 func (FilmData_StopState) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[36].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[37].Descriptor()
 }
 
 func (FilmData_StopState) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[36]
+	return &file_strategies_v1_strategies_proto_enumTypes[37]
 }
 
 func (x FilmData_StopState) Number() protoreflect.EnumNumber {
@@ -2889,7 +2958,7 @@ func (x FilmData_StopState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmData_StopState.Descriptor instead.
 func (FilmData_StopState) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{171, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{178, 0}
 }
 
 // Risk is a risk the run showed, from a fixed list.
@@ -2941,11 +3010,11 @@ func (x FilmData_Risk) String() string {
 }
 
 func (FilmData_Risk) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[37].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[38].Descriptor()
 }
 
 func (FilmData_Risk) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[37]
+	return &file_strategies_v1_strategies_proto_enumTypes[38]
 }
 
 func (x FilmData_Risk) Number() protoreflect.EnumNumber {
@@ -2954,7 +3023,7 @@ func (x FilmData_Risk) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmData_Risk.Descriptor instead.
 func (FilmData_Risk) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{171, 1}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{178, 1}
 }
 
 // Kind is what a line draws.
@@ -2998,11 +3067,11 @@ func (x FilmLine_Kind) String() string {
 }
 
 func (FilmLine_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[38].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[39].Descriptor()
 }
 
 func (FilmLine_Kind) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[38]
+	return &file_strategies_v1_strategies_proto_enumTypes[39]
 }
 
 func (x FilmLine_Kind) Number() protoreflect.EnumNumber {
@@ -3011,7 +3080,7 @@ func (x FilmLine_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmLine_Kind.Descriptor instead.
 func (FilmLine_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{174, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{181, 0}
 }
 
 // Kind is what kind of level it is.
@@ -3081,11 +3150,11 @@ func (x FilmLevel_Kind) String() string {
 }
 
 func (FilmLevel_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[39].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[40].Descriptor()
 }
 
 func (FilmLevel_Kind) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[39]
+	return &file_strategies_v1_strategies_proto_enumTypes[40]
 }
 
 func (x FilmLevel_Kind) Number() protoreflect.EnumNumber {
@@ -3094,7 +3163,7 @@ func (x FilmLevel_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmLevel_Kind.Descriptor instead.
 func (FilmLevel_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{176, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{183, 0}
 }
 
 // End is how a level ended.
@@ -3162,11 +3231,11 @@ func (x FilmLevel_End) String() string {
 }
 
 func (FilmLevel_End) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[40].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[41].Descriptor()
 }
 
 func (FilmLevel_End) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[40]
+	return &file_strategies_v1_strategies_proto_enumTypes[41]
 }
 
 func (x FilmLevel_End) Number() protoreflect.EnumNumber {
@@ -3175,7 +3244,7 @@ func (x FilmLevel_End) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmLevel_End.Descriptor instead.
 func (FilmLevel_End) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{176, 1}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{183, 1}
 }
 
 // Kind is what a step did.
@@ -3247,11 +3316,11 @@ func (x FilmStep_Kind) String() string {
 }
 
 func (FilmStep_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_strategies_v1_strategies_proto_enumTypes[41].Descriptor()
+	return file_strategies_v1_strategies_proto_enumTypes[42].Descriptor()
 }
 
 func (FilmStep_Kind) Type() protoreflect.EnumType {
-	return &file_strategies_v1_strategies_proto_enumTypes[41]
+	return &file_strategies_v1_strategies_proto_enumTypes[42]
 }
 
 func (x FilmStep_Kind) Number() protoreflect.EnumNumber {
@@ -3260,7 +3329,7 @@ func (x FilmStep_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FilmStep_Kind.Descriptor instead.
 func (FilmStep_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{180, 0}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{187, 0}
 }
 
 // BotCapDetail explains BOT_CAP_REACHED.
@@ -4317,9 +4386,11 @@ type GetStrategyReferenceResponse struct {
 	// name, content or position does.
 	SkillPackVersion string `protobuf:"bytes,8,opt,name=skill_pack_version,json=skillPackVersion,proto3" json:"skill_pack_version,omitempty"`
 	// The markets open to bots on this deployment, as exchange symbols such as
-	// BTC-USDT, sorted, each once. It is the set ProposeDeploy checks: a bot
-	// that trades any other market is refused with MARKET_NOT_ALLOWED, which
-	// lists the markets it refused. Empty when no market is open to bots.
+	// BTC-USDT, sorted, each once. It is the set ProposeDeploy and
+	// AddBotFunds check: a bot that trades any other market is refused with
+	// MARKET_NOT_ALLOWED, which lists the markets it refused, and a running
+	// bot on a market that left the set takes no added funds. Empty when no
+	// market is open to bots.
 	BotMarkets    []string `protobuf:"bytes,9,rep,name=bot_markets,json=botMarkets,proto3" json:"bot_markets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4937,7 +5008,9 @@ func (x *ValidationIssue) GetHint() string {
 }
 
 // MoneyCard is what a bot may do with money, in the quote asset of its
-// markets.
+// markets. Markets and events use the defaults for a version or template,
+// the effective settings for an explanation, and the approved settings for
+// a proposal or deployed bot.
 type MoneyCard struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Most the bot may spend in total. Unset until a total spending limit is
@@ -5039,8 +5112,8 @@ type SettingField struct {
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// What the setting controls.
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	// Kind of value, as the manifest declares it, for example quote for an
-	// amount of the quote asset.
+	// Kind of value: quote (an amount of the quote asset), number, market
+	// (a market symbol) or timeframe (a candle interval).
 	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Asset of an amount setting. Empty for other kinds.
 	Asset string `protobuf:"bytes,4,opt,name=asset,proto3" json:"asset,omitempty"`
@@ -5053,7 +5126,12 @@ type SettingField struct {
 	// Whether the bot spends this amount, per order or in total. Set only on
 	// quote settings, which then have a minimum above 0, and a per-order one
 	// a maximum. SPEND_UNSPECIFIED for a setting the bot doesn't spend.
-	Spend         SettingField_Spend `protobuf:"varint,8,opt,name=spend,proto3,enum=strategies.v1.SettingField_Spend" json:"spend,omitempty"`
+	Spend SettingField_Spend `protobuf:"varint,8,opt,name=spend,proto3,enum=strategies.v1.SettingField_Spend" json:"spend,omitempty"`
+	// Choices for a market or timeframe, in declared order (finest first for
+	// timeframes). When a market setting lists no choices, the markets open to
+	// bots with the same quote asset, excluding fixed markets, sorted by symbol.
+	// Empty for number and quote.
+	Options       []string `protobuf:"bytes,9,rep,name=options,proto3" json:"options,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5142,6 +5220,13 @@ func (x *SettingField) GetSpend() SettingField_Spend {
 		return x.Spend
 	}
 	return SettingField_SPEND_UNSPECIFIED
+}
+
+func (x *SettingField) GetOptions() []string {
+	if x != nil {
+		return x.Options
+	}
+	return nil
 }
 
 // VersionValidation is a version's check result: whether the bot is valid,
@@ -7146,8 +7231,11 @@ type ExplainStrategyResponse struct {
 	// ProposeDeploy refuses less as FUNDING_BELOW_SPEND. Unset when no
 	// setting is a spend, or when a setting has neither a value nor a default.
 	RequiredFunding *Money `protobuf:"bytes,10,opt,name=required_funding,json=requiredFunding,proto3" json:"required_funding,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Price history available for the effective settings and when the bot
+	// can act. Omitted when the history could not be determined.
+	PriceHistory  *PriceHistory `protobuf:"bytes,11,opt,name=price_history,json=priceHistory,proto3" json:"price_history,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExplainStrategyResponse) Reset() {
@@ -7250,17 +7338,24 @@ func (x *ExplainStrategyResponse) GetRequiredFunding() *Money {
 	return nil
 }
 
+func (x *ExplainStrategyResponse) GetPriceHistory() *PriceHistory {
+	if x != nil {
+		return x.PriceHistory
+	}
+	return nil
+}
+
 // SettingValue is one setting and its value, as a response states it.
 type SettingValue struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Setting name, from the settings form.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// Its value, as a string: an amount or number as an exact decimal.
+	// An exact decimal for quote or number, a market symbol such as ETH-USDT
+	// for market, or a candle interval such as 4h for timeframe.
 	Value string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
 	// What the setting controls, from the settings form. Set by GetBot.
 	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	// Kind of value, from the settings form, for example quote for an amount
-	// of the quote asset. Set by GetBot.
+	// Kind from the settings form: quote, number, market or timeframe. Set by GetBot.
 	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Asset of an amount setting, from the settings form. Empty for other
 	// kinds. Set by GetBot.
@@ -7339,9 +7434,9 @@ type SettingInput struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Setting name, from the settings form.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// Its value, as a string: an amount or number as an exact, unsigned
-	// decimal, for example "50" or "0.25", at most 256 characters. No sign,
-	// exponent or thousands separator.
+	// An unsigned plain decimal such as "0.25" (up to 29 bytes), a market
+	// symbol such as "ETH-USDT" (up to 32 bytes) or a candle interval such
+	// as "4h" (up to 3 bytes). Use the setting's kind and options.
 	Value         string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -8861,7 +8956,16 @@ type BotActivityHour struct {
 	Fills uint32 `protobuf:"varint,3,opt,name=fills,proto3" json:"fills,omitempty"`
 	// Events it skipped because they were already too old when it could run,
 	// for example while it was behind: never decisions.
-	Expired       uint32 `protobuf:"varint,4,opt,name=expired,proto3" json:"expired,omitempty"`
+	Expired uint32 `protobuf:"varint,4,opt,name=expired,proto3" json:"expired,omitempty"`
+	// Its decisions that did something: a call that ended without error and
+	// placed, cancelled or refused orders or triggers, or paused the bot.
+	Acted uint32 `protobuf:"varint,5,opt,name=acted,proto3" json:"acted,omitempty"`
+	// Its decisions that failed: the bot's code raised, broke a rule, or ran
+	// out of its time or memory, or the call could not finish.
+	Failed uint32 `protobuf:"varint,6,opt,name=failed,proto3" json:"failed,omitempty"`
+	// Its decisions that did nothing. acted, failed and idle add up to
+	// decisions.
+	Idle          uint32 `protobuf:"varint,7,opt,name=idle,proto3" json:"idle,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8920,6 +9024,27 @@ func (x *BotActivityHour) GetFills() uint32 {
 func (x *BotActivityHour) GetExpired() uint32 {
 	if x != nil {
 		return x.Expired
+	}
+	return 0
+}
+
+func (x *BotActivityHour) GetActed() uint32 {
+	if x != nil {
+		return x.Acted
+	}
+	return 0
+}
+
+func (x *BotActivityHour) GetFailed() uint32 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *BotActivityHour) GetIdle() uint32 {
+	if x != nil {
+		return x.Idle
 	}
 	return 0
 }
@@ -9215,7 +9340,15 @@ type BotDecision struct {
 	// triggers crossed by one trade), so a client that reads the bot again and
 	// again keys each call on it. The BotError of a failed call has the same
 	// number.
-	CallSeq       uint64 `protobuf:"varint,6,opt,name=call_seq,json=callSeq,proto3" json:"call_seq,omitempty"`
+	CallSeq uint64 `protobuf:"varint,6,opt,name=call_seq,json=callSeq,proto3" json:"call_seq,omitempty"`
+	// What failed, as the BotError of the same call_seq says it: set when the
+	// call failed, empty otherwise.
+	Error string `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
+	// The message the bot's code paused itself with, when this call paused
+	// it; empty otherwise. Only ListBotDecisions and GetBotOrderDecision set
+	// it: GetBot's and BotUpdate's last decisions leave it empty, so merging
+	// them with the history by call_seq, keep the history's.
+	PauseMessage  string `protobuf:"bytes,8,opt,name=pause_message,json=pauseMessage,proto3" json:"pause_message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9283,6 +9416,20 @@ func (x *BotDecision) GetCallSeq() uint64 {
 		return x.CallSeq
 	}
 	return 0
+}
+
+func (x *BotDecision) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *BotDecision) GetPauseMessage() string {
+	if x != nil {
+		return x.PauseMessage
+	}
+	return ""
 }
 
 // BotError is one failed handler call of a bot.
@@ -9990,26 +10137,26 @@ type BotFundingChange struct {
 	Status BotFundingChange_Status `protobuf:"varint,3,opt,name=status,proto3,enum=strategies.v1.BotFundingChange_Status" json:"status,omitempty"`
 	// What the change adds, one entry per asset, as requested.
 	Funding []*Money `protobuf:"bytes,4,rep,name=funding,proto3" json:"funding,omitempty"`
-	// Why a FUNDING_CHANGE_REFUSED change left no funds; unset otherwise.
+	// Why the change left no funds.
+	// Set only when `status` is `FUNDING_CHANGE_REFUSED`.
 	Refusal BotFundingChange_Refusal `protobuf:"varint,5,opt,name=refusal,proto3,enum=strategies.v1.BotFundingChange_Refusal" json:"refusal,omitempty"`
 	// When the change was requested.
 	RequestedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=requested_at,json=requestedAt,proto3" json:"requested_at,omitempty"`
-	// When Strategies recorded the change's outcome, completed or refused;
-	// unset while processing. A credit confirmed before a core reset can be
-	// recorded after it.
+	// When Strategies recorded the change's outcome, completed or refused.
+	// A credit confirmed before a reset can be recorded after it.
+	// Omitted when `status` is `FUNDING_CHANGE_PROCESSING`.
 	CompletedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
-	// Whether the bot received a balance update covering a
-	// FUNDING_CHANGE_COMPLETED change's credit; DELIVERY_UNSPECIFIED
-	// otherwise. A bot's next AddBotFunds waits until this is DELIVERED or
-	// NOT_DELIVERED.
+	// Whether the bot received a balance update covering the credit.
+	// Set only when `status` is `FUNDING_CHANGE_COMPLETED`.
+	// A bot's next AddBotFunds waits until this is DELIVERED or NOT_DELIVERED.
 	Delivery BotFundingChange_Delivery `protobuf:"varint,8,opt,name=delivery,proto3,enum=strategies.v1.BotFundingChange_Delivery" json:"delivery,omitempty"`
-	// The bot's total budget when the change was recorded, which the raise
-	// was checked against. Set whenever the request asked for a raise,
-	// whatever the change's status and delivery: it records the request, not
-	// the budget the bot runs, and stays as it is after later changes.
-	// GetBot's settings show the budget the bot runs.
+	// The bot's total budget when the change was recorded. A request for a
+	// raise is checked against this amount. It stays set through processing
+	// and delivery, even after later budget changes. GetBot shows the current
+	// budget. Omitted when the request asked for no raise.
 	TotalBudgetBefore *Money `protobuf:"bytes,9,opt,name=total_budget_before,json=totalBudgetBefore,proto3" json:"total_budget_before,omitempty"`
-	// The total budget the request asked for. Set with total_budget_before.
+	// The total budget the request asked for. Set with total_budget_before
+	// even while processing. Omitted when the request asked for no raise.
 	// The bot takes it with the balance update covering the credit, unless it
 	// can no longer take it, in which case it keeps the budget it had and the
 	// change is still DELIVERED. A change that ends NOT_DELIVERED, or is
@@ -10021,14 +10168,17 @@ type BotFundingChange struct {
 	// total_budget_before on decline. Absent for balance-only changes,
 	// pending or refused changes, NOT_DELIVERED and historical changes
 	// without a recorded decision. Absence on delivery means unknown.
+	// Set only when `delivery` is `DELIVERED`.
 	TotalBudgetApplied *Money `protobuf:"bytes,11,opt,name=total_budget_applied,json=totalBudgetApplied,proto3" json:"total_budget_applied,omitempty"`
 	// Revision of the settings at that decision, when known. Absent without
 	// total_budget_applied or when earlier changes left the count unknown.
 	// Compare only within the same bot.
+	// Set only when `delivery` is `DELIVERED`.
 	SettingsRevision *uint64 `protobuf:"varint,12,opt,name=settings_revision,json=settingsRevision,proto3,oneof" json:"settings_revision,omitempty"`
 	// Reason the bot kept its previous budget on a delivered raise. Currently
 	// SETTINGS_INVALID. Any nonzero reason indicates a decline. The credit
 	// was delivered, so do not add funds again. Absent otherwise.
+	// Set only when `delivery` is `DELIVERED`.
 	BudgetDeclineReason *ErrorCode `protobuf:"varint,13,opt,name=budget_decline_reason,json=budgetDeclineReason,proto3,enum=strategies.v1.ErrorCode,oneof" json:"budget_decline_reason,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -13957,6 +14107,500 @@ func (x *ListBotLogsResponse) GetFollowToken() string {
 	return ""
 }
 
+// ListBotDecisionsRequest pages a bot's decisions that did something.
+type ListBotDecisionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public bot ID.
+	BotId uint64 `protobuf:"fixed64,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	// Earliest decision time, inclusive: when the event behind it reached the
+	// bot (BotDecision.decided_at). Unset reads back to the bot's first
+	// decision. When set, at most 2262-04-11T23:47:16.854775807Z.
+	StartTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	// Latest decision time, exclusive. Unset reads from the newest decision;
+	// one at or before 1970-01-01T00:00:00Z reads none. When both are set,
+	// start_time is before end_time. When set, at most
+	// 2262-04-11T23:47:16.854775807Z.
+	EndTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	// Only failed calls.
+	// Validation: none; either value is meaningful.
+	ErrorsOnly bool `protobuf:"varint,4,opt,name=errors_only,json=errorsOnly,proto3" json:"errors_only,omitempty"`
+	// Maximum number of decisions to return: default 50, max 100.
+	Limit uint32 `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Opaque, keyset-backed and exclusive cursor from a previous response's
+	// next_page_token, by call_seq. It is bound to the caller, bot_id,
+	// start_time, end_time and errors_only; reuse it only with the same
+	// values.
+	PageToken     string `protobuf:"bytes,6,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotDecisionsRequest) Reset() {
+	*x = ListBotDecisionsRequest{}
+	mi := &file_strategies_v1_strategies_proto_msgTypes[134]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotDecisionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotDecisionsRequest) ProtoMessage() {}
+
+func (x *ListBotDecisionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_strategies_v1_strategies_proto_msgTypes[134]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotDecisionsRequest.ProtoReflect.Descriptor instead.
+func (*ListBotDecisionsRequest) Descriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{134}
+}
+
+func (x *ListBotDecisionsRequest) GetBotId() uint64 {
+	if x != nil {
+		return x.BotId
+	}
+	return 0
+}
+
+func (x *ListBotDecisionsRequest) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *ListBotDecisionsRequest) GetEndTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndTime
+	}
+	return nil
+}
+
+func (x *ListBotDecisionsRequest) GetErrorsOnly() bool {
+	if x != nil {
+		return x.ErrorsOnly
+	}
+	return false
+}
+
+func (x *ListBotDecisionsRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListBotDecisionsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+// ListBotDecisionsResponse returns one page of a bot's decisions.
+type ListBotDecisionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Decisions, newest first: in decreasing call_seq. Each carries its
+	// orders, log lines, and error or pause message, as GetBot shows them.
+	// None at or below archived.through_call_seq is listed.
+	Decisions []*BotDecision `protobuf:"bytes,1,rep,name=decisions,proto3" json:"decisions,omitempty"`
+	// Cursor for the next page. Empty when no more results exist.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// The bot's archived decisions: its oldest, which are no longer listed.
+	// Unset when none was archived.
+	Archived      *BotHistoryArchive `protobuf:"bytes,3,opt,name=archived,proto3" json:"archived,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotDecisionsResponse) Reset() {
+	*x = ListBotDecisionsResponse{}
+	mi := &file_strategies_v1_strategies_proto_msgTypes[135]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotDecisionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotDecisionsResponse) ProtoMessage() {}
+
+func (x *ListBotDecisionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_strategies_v1_strategies_proto_msgTypes[135]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotDecisionsResponse.ProtoReflect.Descriptor instead.
+func (*ListBotDecisionsResponse) Descriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{135}
+}
+
+func (x *ListBotDecisionsResponse) GetDecisions() []*BotDecision {
+	if x != nil {
+		return x.Decisions
+	}
+	return nil
+}
+
+func (x *ListBotDecisionsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+func (x *ListBotDecisionsResponse) GetArchived() *BotHistoryArchive {
+	if x != nil {
+		return x.Archived
+	}
+	return nil
+}
+
+// BotHistoryArchive is a bot's decisions that were archived: kept, but no
+// longer listed. A bot's history keeps about its last 32 MiB of decisions,
+// and none older than 365 days. The bot's hourly counts and its orders and
+// trades are unaffected.
+type BotHistoryArchive struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Every decision at or below this call_seq is archived.
+	ThroughCallSeq uint64 `protobuf:"varint,1,opt,name=through_call_seq,json=throughCallSeq,proto3" json:"through_call_seq,omitempty"`
+	// When the event behind the newest decision archived reached the bot.
+	NewestTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=newest_time,json=newestTime,proto3" json:"newest_time,omitempty"`
+	// When those decisions were archived.
+	ArchivedAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotHistoryArchive) Reset() {
+	*x = BotHistoryArchive{}
+	mi := &file_strategies_v1_strategies_proto_msgTypes[136]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotHistoryArchive) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotHistoryArchive) ProtoMessage() {}
+
+func (x *BotHistoryArchive) ProtoReflect() protoreflect.Message {
+	mi := &file_strategies_v1_strategies_proto_msgTypes[136]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotHistoryArchive.ProtoReflect.Descriptor instead.
+func (*BotHistoryArchive) Descriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{136}
+}
+
+func (x *BotHistoryArchive) GetThroughCallSeq() uint64 {
+	if x != nil {
+		return x.ThroughCallSeq
+	}
+	return 0
+}
+
+func (x *BotHistoryArchive) GetNewestTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NewestTime
+	}
+	return nil
+}
+
+func (x *BotHistoryArchive) GetArchivedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ArchivedAt
+	}
+	return nil
+}
+
+// GetBotOrderDecisionRequest finds the decision behind one of a bot's
+// orders.
+type GetBotOrderDecisionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public bot ID.
+	BotId uint64 `protobuf:"fixed64,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	// The order's client order ID, as the bot's code placed it and the
+	// exchange's order shows it.
+	ClientOrderId string `protobuf:"bytes,2,opt,name=client_order_id,json=clientOrderId,proto3" json:"client_order_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBotOrderDecisionRequest) Reset() {
+	*x = GetBotOrderDecisionRequest{}
+	mi := &file_strategies_v1_strategies_proto_msgTypes[137]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBotOrderDecisionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBotOrderDecisionRequest) ProtoMessage() {}
+
+func (x *GetBotOrderDecisionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_strategies_v1_strategies_proto_msgTypes[137]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBotOrderDecisionRequest.ProtoReflect.Descriptor instead.
+func (*GetBotOrderDecisionRequest) Descriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{137}
+}
+
+func (x *GetBotOrderDecisionRequest) GetBotId() uint64 {
+	if x != nil {
+		return x.BotId
+	}
+	return 0
+}
+
+func (x *GetBotOrderDecisionRequest) GetClientOrderId() string {
+	if x != nil {
+		return x.ClientOrderId
+	}
+	return ""
+}
+
+// GetBotOrderDecisionResponse is the decision behind a bot's order.
+type GetBotOrderDecisionResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether the decision is read.
+	State BotOrderDecisionState `protobuf:"varint,1,opt,name=state,proto3,enum=strategies.v1.BotOrderDecisionState" json:"state,omitempty"`
+	// DECISION_FOUND: the call that placed the order.
+	CreatedBy *BotDecision `protobuf:"bytes,2,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	// DECISION_FOUND: the bot's calls that cancelled the order, oldest first,
+	// at most 20. Cancels made by a stop or by a recovery are not decisions
+	// and are not listed: the order's status shows them.
+	CancelledBy []*BotDecision `protobuf:"bytes,3,rep,name=cancelled_by,json=cancelledBy,proto3" json:"cancelled_by,omitempty"`
+	// DECISION_ARCHIVED: the archived decisions that hold the decision behind
+	// the order.
+	Archive       *BotHistoryArchive `protobuf:"bytes,4,opt,name=archive,proto3" json:"archive,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBotOrderDecisionResponse) Reset() {
+	*x = GetBotOrderDecisionResponse{}
+	mi := &file_strategies_v1_strategies_proto_msgTypes[138]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBotOrderDecisionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBotOrderDecisionResponse) ProtoMessage() {}
+
+func (x *GetBotOrderDecisionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_strategies_v1_strategies_proto_msgTypes[138]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBotOrderDecisionResponse.ProtoReflect.Descriptor instead.
+func (*GetBotOrderDecisionResponse) Descriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{138}
+}
+
+func (x *GetBotOrderDecisionResponse) GetState() BotOrderDecisionState {
+	if x != nil {
+		return x.State
+	}
+	return BotOrderDecisionState_DECISION_STATE_UNSPECIFIED
+}
+
+func (x *GetBotOrderDecisionResponse) GetCreatedBy() *BotDecision {
+	if x != nil {
+		return x.CreatedBy
+	}
+	return nil
+}
+
+func (x *GetBotOrderDecisionResponse) GetCancelledBy() []*BotDecision {
+	if x != nil {
+		return x.CancelledBy
+	}
+	return nil
+}
+
+func (x *GetBotOrderDecisionResponse) GetArchive() *BotHistoryArchive {
+	if x != nil {
+		return x.Archive
+	}
+	return nil
+}
+
+// ListBotActivityHoursRequest reads a bot's activity per hour.
+type ListBotActivityHoursRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public bot ID.
+	BotId uint64 `protobuf:"fixed64,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	// Start of the window, floored to the UTC hour. Required, and at most
+	// 2262-04-11T23:47:16.854775807Z.
+	StartTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	// End of the window, exclusive: the hours that start before it, so it is
+	// rounded up to the hour. Required and after start_time; from start_time
+	// floored to end_time rounded up, at most 744 hours (31 days), or
+	// WINDOW_TOO_LONG. At most 2262-04-11T23:47:16.854775807Z.
+	EndTime       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotActivityHoursRequest) Reset() {
+	*x = ListBotActivityHoursRequest{}
+	mi := &file_strategies_v1_strategies_proto_msgTypes[139]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotActivityHoursRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotActivityHoursRequest) ProtoMessage() {}
+
+func (x *ListBotActivityHoursRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_strategies_v1_strategies_proto_msgTypes[139]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotActivityHoursRequest.ProtoReflect.Descriptor instead.
+func (*ListBotActivityHoursRequest) Descriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{139}
+}
+
+func (x *ListBotActivityHoursRequest) GetBotId() uint64 {
+	if x != nil {
+		return x.BotId
+	}
+	return 0
+}
+
+func (x *ListBotActivityHoursRequest) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *ListBotActivityHoursRequest) GetEndTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndTime
+	}
+	return nil
+}
+
+// ListBotActivityHoursResponse is a bot's activity per hour over a window:
+// at most 744 hours, so never paged.
+type ListBotActivityHoursResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Each hour of the window the bot did something in, oldest first; an
+	// hour with no decision, fill or skipped event is left out. The current
+	// hour, still under way, is included.
+	Hours []*BotActivityHour `protobuf:"bytes,1,rep,name=hours,proto3" json:"hours,omitempty"`
+	// The oldest hour kept: hours before it are no longer kept, and the
+	// window's hours before it are left out.
+	KeptSince     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=kept_since,json=keptSince,proto3" json:"kept_since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotActivityHoursResponse) Reset() {
+	*x = ListBotActivityHoursResponse{}
+	mi := &file_strategies_v1_strategies_proto_msgTypes[140]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotActivityHoursResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotActivityHoursResponse) ProtoMessage() {}
+
+func (x *ListBotActivityHoursResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_strategies_v1_strategies_proto_msgTypes[140]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotActivityHoursResponse.ProtoReflect.Descriptor instead.
+func (*ListBotActivityHoursResponse) Descriptor() ([]byte, []int) {
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{140}
+}
+
+func (x *ListBotActivityHoursResponse) GetHours() []*BotActivityHour {
+	if x != nil {
+		return x.Hours
+	}
+	return nil
+}
+
+func (x *ListBotActivityHoursResponse) GetKeptSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.KeptSince
+	}
+	return nil
+}
+
 // CommunityBacktest is a community listing's platform backtest: the backtest
 // the platform starts of the published version when it is published, over
 // the default window (the most recent 365 days of data), with the default
@@ -13999,7 +14643,7 @@ type CommunityBacktest struct {
 
 func (x *CommunityBacktest) Reset() {
 	*x = CommunityBacktest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[134]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14011,7 +14655,7 @@ func (x *CommunityBacktest) String() string {
 func (*CommunityBacktest) ProtoMessage() {}
 
 func (x *CommunityBacktest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[134]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14024,7 +14668,7 @@ func (x *CommunityBacktest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityBacktest.ProtoReflect.Descriptor instead.
 func (*CommunityBacktest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{134}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *CommunityBacktest) GetStatus() Backtest_Status {
@@ -14103,7 +14747,7 @@ type CommunityStrategySummary struct {
 
 func (x *CommunityStrategySummary) Reset() {
 	*x = CommunityStrategySummary{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[135]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14115,7 +14759,7 @@ func (x *CommunityStrategySummary) String() string {
 func (*CommunityStrategySummary) ProtoMessage() {}
 
 func (x *CommunityStrategySummary) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[135]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14128,7 +14772,7 @@ func (x *CommunityStrategySummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityStrategySummary.ProtoReflect.Descriptor instead.
 func (*CommunityStrategySummary) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{135}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *CommunityStrategySummary) GetListingId() uint64 {
@@ -14206,7 +14850,7 @@ type CommunityForkSource struct {
 
 func (x *CommunityForkSource) Reset() {
 	*x = CommunityForkSource{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[136]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14218,7 +14862,7 @@ func (x *CommunityForkSource) String() string {
 func (*CommunityForkSource) ProtoMessage() {}
 
 func (x *CommunityForkSource) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[136]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14231,7 +14875,7 @@ func (x *CommunityForkSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityForkSource.ProtoReflect.Descriptor instead.
 func (*CommunityForkSource) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{136}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *CommunityForkSource) GetListingId() uint64 {
@@ -14305,7 +14949,7 @@ type CommunityStrategy struct {
 
 func (x *CommunityStrategy) Reset() {
 	*x = CommunityStrategy{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[137]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14317,7 +14961,7 @@ func (x *CommunityStrategy) String() string {
 func (*CommunityStrategy) ProtoMessage() {}
 
 func (x *CommunityStrategy) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[137]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14330,7 +14974,7 @@ func (x *CommunityStrategy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommunityStrategy.ProtoReflect.Descriptor instead.
 func (*CommunityStrategy) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{137}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *CommunityStrategy) GetListingId() uint64 {
@@ -14478,7 +15122,7 @@ type PublishStrategyVersionRequest struct {
 
 func (x *PublishStrategyVersionRequest) Reset() {
 	*x = PublishStrategyVersionRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[138]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14490,7 +15134,7 @@ func (x *PublishStrategyVersionRequest) String() string {
 func (*PublishStrategyVersionRequest) ProtoMessage() {}
 
 func (x *PublishStrategyVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[138]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14503,7 +15147,7 @@ func (x *PublishStrategyVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishStrategyVersionRequest.ProtoReflect.Descriptor instead.
 func (*PublishStrategyVersionRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{138}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *PublishStrategyVersionRequest) GetStrategyId() uint64 {
@@ -14559,7 +15203,7 @@ type PublishStrategyVersionResponse struct {
 
 func (x *PublishStrategyVersionResponse) Reset() {
 	*x = PublishStrategyVersionResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[139]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14571,7 +15215,7 @@ func (x *PublishStrategyVersionResponse) String() string {
 func (*PublishStrategyVersionResponse) ProtoMessage() {}
 
 func (x *PublishStrategyVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[139]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14584,7 +15228,7 @@ func (x *PublishStrategyVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishStrategyVersionResponse.ProtoReflect.Descriptor instead.
 func (*PublishStrategyVersionResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{139}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *PublishStrategyVersionResponse) GetListing() *StrategyListing {
@@ -14606,7 +15250,7 @@ type UnpublishStrategyRequest struct {
 
 func (x *UnpublishStrategyRequest) Reset() {
 	*x = UnpublishStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[140]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14618,7 +15262,7 @@ func (x *UnpublishStrategyRequest) String() string {
 func (*UnpublishStrategyRequest) ProtoMessage() {}
 
 func (x *UnpublishStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[140]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14631,7 +15275,7 @@ func (x *UnpublishStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpublishStrategyRequest.ProtoReflect.Descriptor instead.
 func (*UnpublishStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{140}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *UnpublishStrategyRequest) GetListingId() uint64 {
@@ -14652,7 +15296,7 @@ type UnpublishStrategyResponse struct {
 
 func (x *UnpublishStrategyResponse) Reset() {
 	*x = UnpublishStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[141]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14664,7 +15308,7 @@ func (x *UnpublishStrategyResponse) String() string {
 func (*UnpublishStrategyResponse) ProtoMessage() {}
 
 func (x *UnpublishStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[141]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14677,7 +15321,7 @@ func (x *UnpublishStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpublishStrategyResponse.ProtoReflect.Descriptor instead.
 func (*UnpublishStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{141}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{148}
 }
 
 func (x *UnpublishStrategyResponse) GetListing() *StrategyListing {
@@ -14708,7 +15352,7 @@ type ListCommunityStrategiesRequest struct {
 
 func (x *ListCommunityStrategiesRequest) Reset() {
 	*x = ListCommunityStrategiesRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[142]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14720,7 +15364,7 @@ func (x *ListCommunityStrategiesRequest) String() string {
 func (*ListCommunityStrategiesRequest) ProtoMessage() {}
 
 func (x *ListCommunityStrategiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[142]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14733,7 +15377,7 @@ func (x *ListCommunityStrategiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommunityStrategiesRequest.ProtoReflect.Descriptor instead.
 func (*ListCommunityStrategiesRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{142}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{149}
 }
 
 func (x *ListCommunityStrategiesRequest) GetTags() []StrategyTag {
@@ -14779,7 +15423,7 @@ type ListCommunityStrategiesResponse struct {
 
 func (x *ListCommunityStrategiesResponse) Reset() {
 	*x = ListCommunityStrategiesResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[143]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14791,7 +15435,7 @@ func (x *ListCommunityStrategiesResponse) String() string {
 func (*ListCommunityStrategiesResponse) ProtoMessage() {}
 
 func (x *ListCommunityStrategiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[143]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14804,7 +15448,7 @@ func (x *ListCommunityStrategiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommunityStrategiesResponse.ProtoReflect.Descriptor instead.
 func (*ListCommunityStrategiesResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{143}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{150}
 }
 
 func (x *ListCommunityStrategiesResponse) GetStrategies() []*CommunityStrategySummary {
@@ -14841,7 +15485,7 @@ type ForkStrategyRequest struct {
 
 func (x *ForkStrategyRequest) Reset() {
 	*x = ForkStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[144]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14853,7 +15497,7 @@ func (x *ForkStrategyRequest) String() string {
 func (*ForkStrategyRequest) ProtoMessage() {}
 
 func (x *ForkStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[144]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14866,7 +15510,7 @@ func (x *ForkStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkStrategyRequest.ProtoReflect.Descriptor instead.
 func (*ForkStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{144}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{151}
 }
 
 func (x *ForkStrategyRequest) GetListingId() uint64 {
@@ -14904,7 +15548,7 @@ type ForkStrategyResponse struct {
 
 func (x *ForkStrategyResponse) Reset() {
 	*x = ForkStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[145]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14916,7 +15560,7 @@ func (x *ForkStrategyResponse) String() string {
 func (*ForkStrategyResponse) ProtoMessage() {}
 
 func (x *ForkStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[145]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14929,7 +15573,7 @@ func (x *ForkStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkStrategyResponse.ProtoReflect.Descriptor instead.
 func (*ForkStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{145}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{152}
 }
 
 func (x *ForkStrategyResponse) GetStrategy() *Strategy {
@@ -14967,7 +15611,7 @@ type ReportCommunityStrategyRequest struct {
 
 func (x *ReportCommunityStrategyRequest) Reset() {
 	*x = ReportCommunityStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[146]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14979,7 +15623,7 @@ func (x *ReportCommunityStrategyRequest) String() string {
 func (*ReportCommunityStrategyRequest) ProtoMessage() {}
 
 func (x *ReportCommunityStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[146]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14992,7 +15636,7 @@ func (x *ReportCommunityStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCommunityStrategyRequest.ProtoReflect.Descriptor instead.
 func (*ReportCommunityStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{146}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{153}
 }
 
 func (x *ReportCommunityStrategyRequest) GetListingId() uint64 {
@@ -15035,7 +15679,7 @@ type ReportCommunityStrategyResponse struct {
 
 func (x *ReportCommunityStrategyResponse) Reset() {
 	*x = ReportCommunityStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[147]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15047,7 +15691,7 @@ func (x *ReportCommunityStrategyResponse) String() string {
 func (*ReportCommunityStrategyResponse) ProtoMessage() {}
 
 func (x *ReportCommunityStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[147]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15060,7 +15704,7 @@ func (x *ReportCommunityStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCommunityStrategyResponse.ProtoReflect.Descriptor instead.
 func (*ReportCommunityStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{147}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{154}
 }
 
 func (x *ReportCommunityStrategyResponse) GetReportedAt() *timestamppb.Timestamp {
@@ -15081,7 +15725,7 @@ type GetCommunityStrategyRequest struct {
 
 func (x *GetCommunityStrategyRequest) Reset() {
 	*x = GetCommunityStrategyRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[148]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15093,7 +15737,7 @@ func (x *GetCommunityStrategyRequest) String() string {
 func (*GetCommunityStrategyRequest) ProtoMessage() {}
 
 func (x *GetCommunityStrategyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[148]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15106,7 +15750,7 @@ func (x *GetCommunityStrategyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommunityStrategyRequest.ProtoReflect.Descriptor instead.
 func (*GetCommunityStrategyRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{148}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{155}
 }
 
 func (x *GetCommunityStrategyRequest) GetListingId() uint64 {
@@ -15127,7 +15771,7 @@ type GetCommunityStrategyResponse struct {
 
 func (x *GetCommunityStrategyResponse) Reset() {
 	*x = GetCommunityStrategyResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[149]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15139,7 +15783,7 @@ func (x *GetCommunityStrategyResponse) String() string {
 func (*GetCommunityStrategyResponse) ProtoMessage() {}
 
 func (x *GetCommunityStrategyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[149]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15152,7 +15796,7 @@ func (x *GetCommunityStrategyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommunityStrategyResponse.ProtoReflect.Descriptor instead.
 func (*GetCommunityStrategyResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{149}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{156}
 }
 
 func (x *GetCommunityStrategyResponse) GetStrategy() *CommunityStrategy {
@@ -15179,7 +15823,7 @@ type GetStrategyFilmRequest struct {
 
 func (x *GetStrategyFilmRequest) Reset() {
 	*x = GetStrategyFilmRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[150]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15191,7 +15835,7 @@ func (x *GetStrategyFilmRequest) String() string {
 func (*GetStrategyFilmRequest) ProtoMessage() {}
 
 func (x *GetStrategyFilmRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[150]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15204,7 +15848,7 @@ func (x *GetStrategyFilmRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStrategyFilmRequest.ProtoReflect.Descriptor instead.
 func (*GetStrategyFilmRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{150}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{157}
 }
 
 func (x *GetStrategyFilmRequest) GetVersionId() string {
@@ -15232,7 +15876,7 @@ type GetStrategyFilmResponse struct {
 
 func (x *GetStrategyFilmResponse) Reset() {
 	*x = GetStrategyFilmResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[151]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15244,7 +15888,7 @@ func (x *GetStrategyFilmResponse) String() string {
 func (*GetStrategyFilmResponse) ProtoMessage() {}
 
 func (x *GetStrategyFilmResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[151]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15257,7 +15901,7 @@ func (x *GetStrategyFilmResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStrategyFilmResponse.ProtoReflect.Descriptor instead.
 func (*GetStrategyFilmResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{151}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{158}
 }
 
 func (x *GetStrategyFilmResponse) GetFilm() *StrategyFilm {
@@ -15272,14 +15916,17 @@ func (x *GetStrategyFilmResponse) GetFilm() *StrategyFilm {
 type GetStrategyTemplateFilmRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The template, from ListStrategyTemplates.
-	TemplateId    string `protobuf:"bytes,1,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
+	TemplateId string `protobuf:"bytes,1,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
+	// Template settings, at most 64, each name once. Omitted settings use
+	// their defaults. The film illustrates the default market.
+	Settings      []*SettingInput `protobuf:"bytes,2,rep,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetStrategyTemplateFilmRequest) Reset() {
 	*x = GetStrategyTemplateFilmRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[152]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15291,7 +15938,7 @@ func (x *GetStrategyTemplateFilmRequest) String() string {
 func (*GetStrategyTemplateFilmRequest) ProtoMessage() {}
 
 func (x *GetStrategyTemplateFilmRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[152]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15304,7 +15951,7 @@ func (x *GetStrategyTemplateFilmRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStrategyTemplateFilmRequest.ProtoReflect.Descriptor instead.
 func (*GetStrategyTemplateFilmRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{152}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{159}
 }
 
 func (x *GetStrategyTemplateFilmRequest) GetTemplateId() string {
@@ -15312,6 +15959,13 @@ func (x *GetStrategyTemplateFilmRequest) GetTemplateId() string {
 		return x.TemplateId
 	}
 	return ""
+}
+
+func (x *GetStrategyTemplateFilmRequest) GetSettings() []*SettingInput {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
 }
 
 // GetStrategyTemplateFilmResponse is the film, or why there is none.
@@ -15325,7 +15979,7 @@ type GetStrategyTemplateFilmResponse struct {
 
 func (x *GetStrategyTemplateFilmResponse) Reset() {
 	*x = GetStrategyTemplateFilmResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[153]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15337,7 +15991,7 @@ func (x *GetStrategyTemplateFilmResponse) String() string {
 func (*GetStrategyTemplateFilmResponse) ProtoMessage() {}
 
 func (x *GetStrategyTemplateFilmResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[153]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15350,7 +16004,7 @@ func (x *GetStrategyTemplateFilmResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStrategyTemplateFilmResponse.ProtoReflect.Descriptor instead.
 func (*GetStrategyTemplateFilmResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{153}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{160}
 }
 
 func (x *GetStrategyTemplateFilmResponse) GetFilm() *StrategyFilm {
@@ -15372,7 +16026,7 @@ type GetCommunityStrategyFilmRequest struct {
 
 func (x *GetCommunityStrategyFilmRequest) Reset() {
 	*x = GetCommunityStrategyFilmRequest{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[154]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15384,7 +16038,7 @@ func (x *GetCommunityStrategyFilmRequest) String() string {
 func (*GetCommunityStrategyFilmRequest) ProtoMessage() {}
 
 func (x *GetCommunityStrategyFilmRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[154]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15397,7 +16051,7 @@ func (x *GetCommunityStrategyFilmRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommunityStrategyFilmRequest.ProtoReflect.Descriptor instead.
 func (*GetCommunityStrategyFilmRequest) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{154}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{161}
 }
 
 func (x *GetCommunityStrategyFilmRequest) GetListingId() uint64 {
@@ -15418,7 +16072,7 @@ type GetCommunityStrategyFilmResponse struct {
 
 func (x *GetCommunityStrategyFilmResponse) Reset() {
 	*x = GetCommunityStrategyFilmResponse{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[155]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15430,7 +16084,7 @@ func (x *GetCommunityStrategyFilmResponse) String() string {
 func (*GetCommunityStrategyFilmResponse) ProtoMessage() {}
 
 func (x *GetCommunityStrategyFilmResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[155]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15443,7 +16097,7 @@ func (x *GetCommunityStrategyFilmResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommunityStrategyFilmResponse.ProtoReflect.Descriptor instead.
 func (*GetCommunityStrategyFilmResponse) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{155}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{162}
 }
 
 func (x *GetCommunityStrategyFilmResponse) GetFilm() *StrategyFilm {
@@ -15496,7 +16150,7 @@ type StrategyFilm struct {
 
 func (x *StrategyFilm) Reset() {
 	*x = StrategyFilm{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[156]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15508,7 +16162,7 @@ func (x *StrategyFilm) String() string {
 func (*StrategyFilm) ProtoMessage() {}
 
 func (x *StrategyFilm) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[156]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15521,7 +16175,7 @@ func (x *StrategyFilm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StrategyFilm.ProtoReflect.Descriptor instead.
 func (*StrategyFilm) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{156}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *StrategyFilm) GetStatus() StrategyFilm_Status {
@@ -15631,7 +16285,7 @@ type FilmScene struct {
 
 func (x *FilmScene) Reset() {
 	*x = FilmScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[157]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15643,7 +16297,7 @@ func (x *FilmScene) String() string {
 func (*FilmScene) ProtoMessage() {}
 
 func (x *FilmScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[157]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15656,7 +16310,7 @@ func (x *FilmScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmScene.ProtoReflect.Descriptor instead.
 func (*FilmScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{157}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{164}
 }
 
 func (x *FilmScene) GetCaption() string {
@@ -15883,7 +16537,7 @@ type FilmHookScene struct {
 
 func (x *FilmHookScene) Reset() {
 	*x = FilmHookScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[158]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15895,7 +16549,7 @@ func (x *FilmHookScene) String() string {
 func (*FilmHookScene) ProtoMessage() {}
 
 func (x *FilmHookScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[158]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15908,7 +16562,7 @@ func (x *FilmHookScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmHookScene.ProtoReflect.Descriptor instead.
 func (*FilmHookScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{158}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{165}
 }
 
 func (x *FilmHookScene) GetPictures() []*FilmHookPicture {
@@ -15936,7 +16590,7 @@ type FilmHookPicture struct {
 
 func (x *FilmHookPicture) Reset() {
 	*x = FilmHookPicture{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[159]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15948,7 +16602,7 @@ func (x *FilmHookPicture) String() string {
 func (*FilmHookPicture) ProtoMessage() {}
 
 func (x *FilmHookPicture) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[159]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15961,7 +16615,7 @@ func (x *FilmHookPicture) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmHookPicture.ProtoReflect.Descriptor instead.
 func (*FilmHookPicture) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{159}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{166}
 }
 
 func (x *FilmHookPicture) GetPicture() isFilmHookPicture_Picture {
@@ -16039,7 +16693,7 @@ type FilmWatchScene struct {
 
 func (x *FilmWatchScene) Reset() {
 	*x = FilmWatchScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[160]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16051,7 +16705,7 @@ func (x *FilmWatchScene) String() string {
 func (*FilmWatchScene) ProtoMessage() {}
 
 func (x *FilmWatchScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[160]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16064,7 +16718,7 @@ func (x *FilmWatchScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmWatchScene.ProtoReflect.Descriptor instead.
 func (*FilmWatchScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{160}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{167}
 }
 
 func (x *FilmWatchScene) GetPane() FilmPane {
@@ -16135,7 +16789,7 @@ type FilmRuleScene struct {
 
 func (x *FilmRuleScene) Reset() {
 	*x = FilmRuleScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[161]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[168]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16147,7 +16801,7 @@ func (x *FilmRuleScene) String() string {
 func (*FilmRuleScene) ProtoMessage() {}
 
 func (x *FilmRuleScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[161]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[168]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16160,7 +16814,7 @@ func (x *FilmRuleScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmRuleScene.ProtoReflect.Descriptor instead.
 func (*FilmRuleScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{161}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{168}
 }
 
 func (x *FilmRuleScene) GetPane() FilmPane {
@@ -16217,7 +16871,7 @@ type FilmTradeMomentScene struct {
 
 func (x *FilmTradeMomentScene) Reset() {
 	*x = FilmTradeMomentScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[162]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16229,7 +16883,7 @@ func (x *FilmTradeMomentScene) String() string {
 func (*FilmTradeMomentScene) ProtoMessage() {}
 
 func (x *FilmTradeMomentScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[162]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16242,7 +16896,7 @@ func (x *FilmTradeMomentScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmTradeMomentScene.ProtoReflect.Descriptor instead.
 func (*FilmTradeMomentScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{162}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{169}
 }
 
 func (x *FilmTradeMomentScene) GetPane() FilmPane {
@@ -16291,7 +16945,7 @@ type FilmFastForwardScene struct {
 
 func (x *FilmFastForwardScene) Reset() {
 	*x = FilmFastForwardScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[163]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[170]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16303,7 +16957,7 @@ func (x *FilmFastForwardScene) String() string {
 func (*FilmFastForwardScene) ProtoMessage() {}
 
 func (x *FilmFastForwardScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[163]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[170]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16316,7 +16970,7 @@ func (x *FilmFastForwardScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmFastForwardScene.ProtoReflect.Descriptor instead.
 func (*FilmFastForwardScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{163}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{170}
 }
 
 func (x *FilmFastForwardScene) GetPane() FilmPane {
@@ -16344,7 +16998,7 @@ type FilmStretchScene struct {
 
 func (x *FilmStretchScene) Reset() {
 	*x = FilmStretchScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[164]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[171]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16356,7 +17010,7 @@ func (x *FilmStretchScene) String() string {
 func (*FilmStretchScene) ProtoMessage() {}
 
 func (x *FilmStretchScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[164]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[171]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16369,7 +17023,7 @@ func (x *FilmStretchScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmStretchScene.ProtoReflect.Descriptor instead.
 func (*FilmStretchScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{164}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{171}
 }
 
 func (x *FilmStretchScene) GetPane() FilmPane {
@@ -16412,7 +17066,7 @@ type FilmPrimerScene struct {
 
 func (x *FilmPrimerScene) Reset() {
 	*x = FilmPrimerScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[165]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[172]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16424,7 +17078,7 @@ func (x *FilmPrimerScene) String() string {
 func (*FilmPrimerScene) ProtoMessage() {}
 
 func (x *FilmPrimerScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[165]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[172]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16437,7 +17091,7 @@ func (x *FilmPrimerScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmPrimerScene.ProtoReflect.Descriptor instead.
 func (*FilmPrimerScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{165}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{172}
 }
 
 func (x *FilmPrimerScene) GetPrimer() FilmPrimerScene_Primer {
@@ -16458,7 +17112,7 @@ type FilmCloseUpScene struct {
 
 func (x *FilmCloseUpScene) Reset() {
 	*x = FilmCloseUpScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[166]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16470,7 +17124,7 @@ func (x *FilmCloseUpScene) String() string {
 func (*FilmCloseUpScene) ProtoMessage() {}
 
 func (x *FilmCloseUpScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[166]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16483,7 +17137,7 @@ func (x *FilmCloseUpScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmCloseUpScene.ProtoReflect.Descriptor instead.
 func (*FilmCloseUpScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{166}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{173}
 }
 
 func (x *FilmCloseUpScene) GetStepId() string {
@@ -16506,7 +17160,7 @@ type FilmDecisionScene struct {
 
 func (x *FilmDecisionScene) Reset() {
 	*x = FilmDecisionScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[167]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16518,7 +17172,7 @@ func (x *FilmDecisionScene) String() string {
 func (*FilmDecisionScene) ProtoMessage() {}
 
 func (x *FilmDecisionScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[167]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16531,7 +17185,7 @@ func (x *FilmDecisionScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmDecisionScene.ProtoReflect.Descriptor instead.
 func (*FilmDecisionScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{167}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{174}
 }
 
 func (x *FilmDecisionScene) GetStepId() string {
@@ -16570,7 +17224,7 @@ type FilmReading struct {
 
 func (x *FilmReading) Reset() {
 	*x = FilmReading{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[168]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[175]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16582,7 +17236,7 @@ func (x *FilmReading) String() string {
 func (*FilmReading) ProtoMessage() {}
 
 func (x *FilmReading) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[168]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[175]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16595,7 +17249,7 @@ func (x *FilmReading) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmReading.ProtoReflect.Descriptor instead.
 func (*FilmReading) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{168}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{175}
 }
 
 func (x *FilmReading) GetLabel() string {
@@ -16652,7 +17306,7 @@ type FilmRecapScene struct {
 
 func (x *FilmRecapScene) Reset() {
 	*x = FilmRecapScene{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[169]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16664,7 +17318,7 @@ func (x *FilmRecapScene) String() string {
 func (*FilmRecapScene) ProtoMessage() {}
 
 func (x *FilmRecapScene) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[169]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16677,7 +17331,7 @@ func (x *FilmRecapScene) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmRecapScene.ProtoReflect.Descriptor instead.
 func (*FilmRecapScene) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{169}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{176}
 }
 
 // FilmVoice is a scene's caption, spoken.
@@ -16708,7 +17362,7 @@ type FilmVoice struct {
 
 func (x *FilmVoice) Reset() {
 	*x = FilmVoice{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[170]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16720,7 +17374,7 @@ func (x *FilmVoice) String() string {
 func (*FilmVoice) ProtoMessage() {}
 
 func (x *FilmVoice) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[170]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16733,7 +17387,7 @@ func (x *FilmVoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmVoice.ProtoReflect.Descriptor instead.
 func (*FilmVoice) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{170}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{177}
 }
 
 func (x *FilmVoice) GetUrl() string {
@@ -16857,7 +17511,7 @@ type FilmData struct {
 
 func (x *FilmData) Reset() {
 	*x = FilmData{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[171]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16869,7 +17523,7 @@ func (x *FilmData) String() string {
 func (*FilmData) ProtoMessage() {}
 
 func (x *FilmData) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[171]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16882,7 +17536,7 @@ func (x *FilmData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmData.ProtoReflect.Descriptor instead.
 func (*FilmData) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{171}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *FilmData) GetStartTsSec() int64 {
@@ -17089,7 +17743,7 @@ type FilmBars struct {
 
 func (x *FilmBars) Reset() {
 	*x = FilmBars{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[172]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17101,7 +17755,7 @@ func (x *FilmBars) String() string {
 func (*FilmBars) ProtoMessage() {}
 
 func (x *FilmBars) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[172]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17114,7 +17768,7 @@ func (x *FilmBars) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmBars.ProtoReflect.Descriptor instead.
 func (*FilmBars) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{172}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{179}
 }
 
 func (x *FilmBars) GetMarket() uint32 {
@@ -17188,7 +17842,7 @@ type FilmChart struct {
 
 func (x *FilmChart) Reset() {
 	*x = FilmChart{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[173]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17200,7 +17854,7 @@ func (x *FilmChart) String() string {
 func (*FilmChart) ProtoMessage() {}
 
 func (x *FilmChart) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[173]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17213,7 +17867,7 @@ func (x *FilmChart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmChart.ProtoReflect.Descriptor instead.
 func (*FilmChart) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{173}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{180}
 }
 
 func (x *FilmChart) GetId() string {
@@ -17258,7 +17912,7 @@ type FilmLine struct {
 
 func (x *FilmLine) Reset() {
 	*x = FilmLine{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[174]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17270,7 +17924,7 @@ func (x *FilmLine) String() string {
 func (*FilmLine) ProtoMessage() {}
 
 func (x *FilmLine) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[174]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17283,7 +17937,7 @@ func (x *FilmLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmLine.ProtoReflect.Descriptor instead.
 func (*FilmLine) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{174}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{181}
 }
 
 func (x *FilmLine) GetId() string {
@@ -17373,7 +18027,7 @@ type FilmDrawn struct {
 
 func (x *FilmDrawn) Reset() {
 	*x = FilmDrawn{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[175]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17385,7 +18039,7 @@ func (x *FilmDrawn) String() string {
 func (*FilmDrawn) ProtoMessage() {}
 
 func (x *FilmDrawn) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[175]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17398,7 +18052,7 @@ func (x *FilmDrawn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmDrawn.ProtoReflect.Descriptor instead.
 func (*FilmDrawn) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{175}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{182}
 }
 
 func (x *FilmDrawn) GetMins() []string {
@@ -17477,7 +18131,7 @@ type FilmLevel struct {
 
 func (x *FilmLevel) Reset() {
 	*x = FilmLevel{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[176]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17489,7 +18143,7 @@ func (x *FilmLevel) String() string {
 func (*FilmLevel) ProtoMessage() {}
 
 func (x *FilmLevel) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[176]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17502,7 +18156,7 @@ func (x *FilmLevel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmLevel.ProtoReflect.Descriptor instead.
 func (*FilmLevel) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{176}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{183}
 }
 
 func (x *FilmLevel) GetId() string {
@@ -17625,7 +18279,7 @@ type FilmSpan struct {
 
 func (x *FilmSpan) Reset() {
 	*x = FilmSpan{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[177]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17637,7 +18291,7 @@ func (x *FilmSpan) String() string {
 func (*FilmSpan) ProtoMessage() {}
 
 func (x *FilmSpan) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[177]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17650,7 +18304,7 @@ func (x *FilmSpan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmSpan.ProtoReflect.Descriptor instead.
 func (*FilmSpan) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{177}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{184}
 }
 
 func (x *FilmSpan) GetFromTsSec() int64 {
@@ -17695,7 +18349,7 @@ type FilmMark struct {
 
 func (x *FilmMark) Reset() {
 	*x = FilmMark{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[178]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17707,7 +18361,7 @@ func (x *FilmMark) String() string {
 func (*FilmMark) ProtoMessage() {}
 
 func (x *FilmMark) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[178]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17720,7 +18374,7 @@ func (x *FilmMark) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmMark.ProtoReflect.Descriptor instead.
 func (*FilmMark) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{178}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{185}
 }
 
 func (x *FilmMark) GetTsSec() int64 {
@@ -17783,7 +18437,7 @@ type FilmMarkCount struct {
 
 func (x *FilmMarkCount) Reset() {
 	*x = FilmMarkCount{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[179]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[186]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17795,7 +18449,7 @@ func (x *FilmMarkCount) String() string {
 func (*FilmMarkCount) ProtoMessage() {}
 
 func (x *FilmMarkCount) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[179]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[186]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17808,7 +18462,7 @@ func (x *FilmMarkCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmMarkCount.ProtoReflect.Descriptor instead.
 func (*FilmMarkCount) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{179}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{186}
 }
 
 func (x *FilmMarkCount) GetSlot() uint32 {
@@ -17871,7 +18525,7 @@ type FilmStep struct {
 
 func (x *FilmStep) Reset() {
 	*x = FilmStep{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[180]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17883,7 +18537,7 @@ func (x *FilmStep) String() string {
 func (*FilmStep) ProtoMessage() {}
 
 func (x *FilmStep) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[180]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17896,7 +18550,7 @@ func (x *FilmStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmStep.ProtoReflect.Descriptor instead.
 func (*FilmStep) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{180}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{187}
 }
 
 func (x *FilmStep) GetId() string {
@@ -17999,7 +18653,7 @@ type FilmSizing struct {
 
 func (x *FilmSizing) Reset() {
 	*x = FilmSizing{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[181]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18011,7 +18665,7 @@ func (x *FilmSizing) String() string {
 func (*FilmSizing) ProtoMessage() {}
 
 func (x *FilmSizing) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[181]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18024,7 +18678,7 @@ func (x *FilmSizing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmSizing.ProtoReflect.Descriptor instead.
 func (*FilmSizing) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{181}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{188}
 }
 
 func (x *FilmSizing) GetPrice() string {
@@ -18095,7 +18749,7 @@ type FilmStepAction struct {
 
 func (x *FilmStepAction) Reset() {
 	*x = FilmStepAction{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[182]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18107,7 +18761,7 @@ func (x *FilmStepAction) String() string {
 func (*FilmStepAction) ProtoMessage() {}
 
 func (x *FilmStepAction) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[182]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18120,7 +18774,7 @@ func (x *FilmStepAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmStepAction.ProtoReflect.Descriptor instead.
 func (*FilmStepAction) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{182}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{189}
 }
 
 func (x *FilmStepAction) GetSide() OrderSide {
@@ -18175,7 +18829,7 @@ type FilmCause struct {
 
 func (x *FilmCause) Reset() {
 	*x = FilmCause{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[183]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18187,7 +18841,7 @@ func (x *FilmCause) String() string {
 func (*FilmCause) ProtoMessage() {}
 
 func (x *FilmCause) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[183]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18200,7 +18854,7 @@ func (x *FilmCause) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmCause.ProtoReflect.Descriptor instead.
 func (*FilmCause) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{183}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{190}
 }
 
 func (x *FilmCause) GetLineId() string {
@@ -18248,7 +18902,7 @@ type FilmStretch struct {
 
 func (x *FilmStretch) Reset() {
 	*x = FilmStretch{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[184]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18260,7 +18914,7 @@ func (x *FilmStretch) String() string {
 func (*FilmStretch) ProtoMessage() {}
 
 func (x *FilmStretch) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[184]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18273,7 +18927,7 @@ func (x *FilmStretch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmStretch.ProtoReflect.Descriptor instead.
 func (*FilmStretch) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{184}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{191}
 }
 
 func (x *FilmStretch) GetFromTsSec() int64 {
@@ -18318,7 +18972,7 @@ type FilmHeldFall struct {
 
 func (x *FilmHeldFall) Reset() {
 	*x = FilmHeldFall{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[185]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18330,7 +18984,7 @@ func (x *FilmHeldFall) String() string {
 func (*FilmHeldFall) ProtoMessage() {}
 
 func (x *FilmHeldFall) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[185]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18343,7 +18997,7 @@ func (x *FilmHeldFall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmHeldFall.ProtoReflect.Descriptor instead.
 func (*FilmHeldFall) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{185}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{192}
 }
 
 func (x *FilmHeldFall) GetMarket() uint32 {
@@ -18379,7 +19033,7 @@ type FilmRecap struct {
 
 func (x *FilmRecap) Reset() {
 	*x = FilmRecap{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[186]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18391,7 +19045,7 @@ func (x *FilmRecap) String() string {
 func (*FilmRecap) ProtoMessage() {}
 
 func (x *FilmRecap) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[186]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18404,7 +19058,7 @@ func (x *FilmRecap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmRecap.ProtoReflect.Descriptor instead.
 func (*FilmRecap) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{186}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{193}
 }
 
 func (x *FilmRecap) GetFilledOrders() uint32 {
@@ -18451,7 +19105,7 @@ type FilmRisk struct {
 
 func (x *FilmRisk) Reset() {
 	*x = FilmRisk{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[187]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18463,7 +19117,7 @@ func (x *FilmRisk) String() string {
 func (*FilmRisk) ProtoMessage() {}
 
 func (x *FilmRisk) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[187]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18476,7 +19130,7 @@ func (x *FilmRisk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmRisk.ProtoReflect.Descriptor instead.
 func (*FilmRisk) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{187}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{194}
 }
 
 func (x *FilmRisk) GetRisk() FilmData_Risk {
@@ -18513,7 +19167,7 @@ type FilmCoin struct {
 
 func (x *FilmCoin) Reset() {
 	*x = FilmCoin{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[188]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18525,7 +19179,7 @@ func (x *FilmCoin) String() string {
 func (*FilmCoin) ProtoMessage() {}
 
 func (x *FilmCoin) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[188]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18538,7 +19192,7 @@ func (x *FilmCoin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmCoin.ProtoReflect.Descriptor instead.
 func (*FilmCoin) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{188}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{195}
 }
 
 func (x *FilmCoin) GetAsset() string {
@@ -18568,7 +19222,7 @@ type FilmNotShown struct {
 
 func (x *FilmNotShown) Reset() {
 	*x = FilmNotShown{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[189]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[196]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18580,7 +19234,7 @@ func (x *FilmNotShown) String() string {
 func (*FilmNotShown) ProtoMessage() {}
 
 func (x *FilmNotShown) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[189]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[196]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18593,7 +19247,7 @@ func (x *FilmNotShown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmNotShown.ProtoReflect.Descriptor instead.
 func (*FilmNotShown) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{189}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{196}
 }
 
 func (x *FilmNotShown) GetLabel() string {
@@ -18658,7 +19312,7 @@ type FilmTape struct {
 
 func (x *FilmTape) Reset() {
 	*x = FilmTape{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[190]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[197]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18670,7 +19324,7 @@ func (x *FilmTape) String() string {
 func (*FilmTape) ProtoMessage() {}
 
 func (x *FilmTape) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[190]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[197]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18683,7 +19337,7 @@ func (x *FilmTape) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmTape.ProtoReflect.Descriptor instead.
 func (*FilmTape) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{190}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{197}
 }
 
 func (x *FilmTape) GetTickSize() string {
@@ -18845,7 +19499,7 @@ type FilmTapeCounts struct {
 
 func (x *FilmTapeCounts) Reset() {
 	*x = FilmTapeCounts{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[191]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[198]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18857,7 +19511,7 @@ func (x *FilmTapeCounts) String() string {
 func (*FilmTapeCounts) ProtoMessage() {}
 
 func (x *FilmTapeCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[191]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[198]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18870,7 +19524,7 @@ func (x *FilmTapeCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmTapeCounts.ProtoReflect.Descriptor instead.
 func (*FilmTapeCounts) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{191}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{198}
 }
 
 func (x *FilmTapeCounts) GetQuotes() uint32 {
@@ -18943,7 +19597,7 @@ type FilmCloseUp struct {
 
 func (x *FilmCloseUp) Reset() {
 	*x = FilmCloseUp{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[192]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[199]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18955,7 +19609,7 @@ func (x *FilmCloseUp) String() string {
 func (*FilmCloseUp) ProtoMessage() {}
 
 func (x *FilmCloseUp) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[192]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[199]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18968,7 +19622,7 @@ func (x *FilmCloseUp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmCloseUp.ProtoReflect.Descriptor instead.
 func (*FilmCloseUp) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{192}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{199}
 }
 
 func (x *FilmCloseUp) GetStepId() string {
@@ -19054,7 +19708,7 @@ type FilmCallReadings struct {
 
 func (x *FilmCallReadings) Reset() {
 	*x = FilmCallReadings{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[193]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[200]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19066,7 +19720,7 @@ func (x *FilmCallReadings) String() string {
 func (*FilmCallReadings) ProtoMessage() {}
 
 func (x *FilmCallReadings) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[193]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[200]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19079,7 +19733,7 @@ func (x *FilmCallReadings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmCallReadings.ProtoReflect.Descriptor instead.
 func (*FilmCallReadings) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{193}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{200}
 }
 
 func (x *FilmCallReadings) GetCallIndex() uint32 {
@@ -19110,7 +19764,7 @@ type FilmTapeReading struct {
 
 func (x *FilmTapeReading) Reset() {
 	*x = FilmTapeReading{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[194]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[201]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19122,7 +19776,7 @@ func (x *FilmTapeReading) String() string {
 func (*FilmTapeReading) ProtoMessage() {}
 
 func (x *FilmTapeReading) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[194]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[201]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19135,7 +19789,7 @@ func (x *FilmTapeReading) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmTapeReading.ProtoReflect.Descriptor instead.
 func (*FilmTapeReading) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{194}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{201}
 }
 
 func (x *FilmTapeReading) GetKeyIndex() uint32 {
@@ -19183,7 +19837,7 @@ type FilmTapeMoment struct {
 
 func (x *FilmTapeMoment) Reset() {
 	*x = FilmTapeMoment{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[195]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[202]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19195,7 +19849,7 @@ func (x *FilmTapeMoment) String() string {
 func (*FilmTapeMoment) ProtoMessage() {}
 
 func (x *FilmTapeMoment) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[195]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[202]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19208,7 +19862,7 @@ func (x *FilmTapeMoment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmTapeMoment.ProtoReflect.Descriptor instead.
 func (*FilmTapeMoment) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{195}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{202}
 }
 
 func (x *FilmTapeMoment) GetStepId() string {
@@ -19306,7 +19960,7 @@ type FilmTapeLevel struct {
 
 func (x *FilmTapeLevel) Reset() {
 	*x = FilmTapeLevel{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[196]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[203]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19318,7 +19972,7 @@ func (x *FilmTapeLevel) String() string {
 func (*FilmTapeLevel) ProtoMessage() {}
 
 func (x *FilmTapeLevel) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[196]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[203]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19331,7 +19985,7 @@ func (x *FilmTapeLevel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmTapeLevel.ProtoReflect.Descriptor instead.
 func (*FilmTapeLevel) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{196}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{203}
 }
 
 func (x *FilmTapeLevel) GetLevelId() string {
@@ -19367,9 +20021,10 @@ type FilmTapeSetting struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The setting, from the settings form.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// number or quote, as the manifest declares it.
+	// number, quote, market or timeframe, as the manifest declares it.
 	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
-	// Exact decimal.
+	// Exact decimal for number or quote, market symbol for market, or
+	// candle interval for timeframe.
 	Value         string `protobuf:"bytes,3,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -19377,7 +20032,7 @@ type FilmTapeSetting struct {
 
 func (x *FilmTapeSetting) Reset() {
 	*x = FilmTapeSetting{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[197]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[204]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19389,7 +20044,7 @@ func (x *FilmTapeSetting) String() string {
 func (*FilmTapeSetting) ProtoMessage() {}
 
 func (x *FilmTapeSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[197]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[204]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19402,7 +20057,7 @@ func (x *FilmTapeSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmTapeSetting.ProtoReflect.Descriptor instead.
 func (*FilmTapeSetting) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{197}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{204}
 }
 
 func (x *FilmTapeSetting) GetName() string {
@@ -19444,7 +20099,7 @@ type FilmTapeSnapshot struct {
 
 func (x *FilmTapeSnapshot) Reset() {
 	*x = FilmTapeSnapshot{}
-	mi := &file_strategies_v1_strategies_proto_msgTypes[198]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[205]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19456,7 +20111,7 @@ func (x *FilmTapeSnapshot) String() string {
 func (*FilmTapeSnapshot) ProtoMessage() {}
 
 func (x *FilmTapeSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_strategies_v1_strategies_proto_msgTypes[198]
+	mi := &file_strategies_v1_strategies_proto_msgTypes[205]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19469,7 +20124,7 @@ func (x *FilmTapeSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilmTapeSnapshot.ProtoReflect.Descriptor instead.
 func (*FilmTapeSnapshot) Descriptor() ([]byte, []int) {
-	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{198}
+	return file_strategies_v1_strategies_proto_rawDescGZIP(), []int{205}
 }
 
 func (x *FilmTapeSnapshot) GetStepId() string {
@@ -19638,7 +20293,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x13max_open_gtc_orders\x18\x03 \x01(\rR\x10maxOpenGtcOrders\x12F\n" +
 	"\x14daily_loss_threshold\x18\x04 \x01(\v2\x14.strategies.v1.MoneyR\x12dailyLossThreshold\x12\x18\n" +
 	"\amarkets\x18\x05 \x03(\tR\amarkets\x12\x16\n" +
-	"\x06events\x18\x06 \x03(\tR\x06events\"\xba\x02\n" +
+	"\x06events\x18\x06 \x03(\tR\x06events\"\xd4\x02\n" +
 	"\fSettingField\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +
@@ -19647,7 +20302,8 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\rdefault_value\x18\x05 \x01(\tR\fdefaultValue\x12\x18\n" +
 	"\aminimum\x18\x06 \x01(\tR\aminimum\x12\x18\n" +
 	"\amaximum\x18\a \x01(\tR\amaximum\x127\n" +
-	"\x05spend\x18\b \x01(\x0e2!.strategies.v1.SettingField.SpendR\x05spend\"8\n" +
+	"\x05spend\x18\b \x01(\x0e2!.strategies.v1.SettingField.SpendR\x05spend\x12\x18\n" +
+	"\aoptions\x18\t \x03(\tR\aoptions\"8\n" +
 	"\x05Spend\x12\x15\n" +
 	"\x11SPEND_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tPER_ORDER\x10\x01\x12\t\n" +
@@ -19831,7 +20487,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\n" +
 	"version_id\x18\x01 \x01(\tB\x1c\xbaH\x19r\x172\x15^sha256:[0-9a-f]{64}$R\tversionId\x12\x99\x01\n" +
 	"\bsettings\x18\x02 \x03(\v2\x1b.strategies.v1.SettingInputB`\xbaH]\xba\x01U\n" +
-	"\x15settings.unique_names\x12\x1eeach setting may be given once\x1a\x1cthis.map(s, s.name).unique()\x92\x01\x02\x10@R\bsettings\"\xa5\x04\n" +
+	"\x15settings.unique_names\x12\x1eeach setting may be given once\x1a\x1cthis.map(s, s.name).unique()\x92\x01\x02\x10@R\bsettings\"\xe7\x04\n" +
 	"\x17ExplainStrategyResponse\x12\x1d\n" +
 	"\n" +
 	"version_id\x18\x01 \x01(\tR\tversionId\x127\n" +
@@ -19845,16 +20501,17 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\vlimitations\x18\b \x03(\tR\vlimitations\x12J\n" +
 	"\x12effective_settings\x18\t \x03(\v2\x1b.strategies.v1.SettingValueR\x11effectiveSettings\x12?\n" +
 	"\x10required_funding\x18\n" +
-	" \x01(\v2\x14.strategies.v1.MoneyR\x0frequiredFunding\"\x84\x01\n" +
+	" \x01(\v2\x14.strategies.v1.MoneyR\x0frequiredFunding\x12@\n" +
+	"\rprice_history\x18\v \x01(\v2\x1b.strategies.v1.PriceHistoryR\fpriceHistory\"\x84\x01\n" +
 	"\fSettingValue\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x14\n" +
-	"\x05asset\x18\x05 \x01(\tR\x05asset\"b\n" +
+	"\x05asset\x18\x05 \x01(\tR\x05asset\"\x8a\x01\n" +
 	"\fSettingInput\x12\x1d\n" +
-	"\x04name\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04name\x123\n" +
-	"\x05value\x18\x02 \x01(\tB\x1d\xbaH\x1ar\x18\x18\x80\x022\x13^[0-9]+(\\.[0-9]+)?$R\x05value\"\xb8\x05\n" +
+	"\x04name\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\x04name\x12[\n" +
+	"\x05value\x18\x02 \x01(\tBE\xbaHBr@\x18\x80\x022;^([0-9]+(\\.[0-9]+)?|[A-Z0-9]+-[A-Z0-9]+|[0-9]{1,2}[mhdwM])$R\x05value\"\xb8\x05\n" +
 	"\x15DeployProposalSummary\x12\x1d\n" +
 	"\n" +
 	"version_id\x18\x01 \x01(\tR\tversionId\x12\x19\n" +
@@ -20020,12 +20677,15 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x12\x16\n" +
 	"\x06market\x18\x04 \x01(\tR\x06market\x12&\n" +
 	"\x0fclient_order_id\x18\x05 \x01(\tR\rclientOrderId\x12*\n" +
-	"\x02at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\x91\x01\n" +
+	"\x02at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xd3\x01\n" +
 	"\x0fBotActivityHour\x120\n" +
 	"\x05start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12\x1c\n" +
 	"\tdecisions\x18\x02 \x01(\rR\tdecisions\x12\x14\n" +
 	"\x05fills\x18\x03 \x01(\rR\x05fills\x12\x18\n" +
-	"\aexpired\x18\x04 \x01(\rR\aexpired\"\xcd\x01\n" +
+	"\aexpired\x18\x04 \x01(\rR\aexpired\x12\x14\n" +
+	"\x05acted\x18\x05 \x01(\rR\x05acted\x12\x16\n" +
+	"\x06failed\x18\x06 \x01(\rR\x06failed\x12\x12\n" +
+	"\x04idle\x18\a \x01(\rR\x04idle\"\xcd\x01\n" +
 	"\n" +
 	"BotFunding\x12)\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\fsubaccountId\x12)\n" +
@@ -20042,14 +20702,16 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x10ListBotsResponse\x12&\n" +
 	"\x04bots\x18\x01 \x03(\v2\x12.strategies.v1.BotR\x04bots\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12B\n" +
-	"\rstatus_counts\x18\x03 \x03(\v2\x1d.strategies.v1.BotStatusCountR\fstatusCounts\"\xbe\x01\n" +
+	"\rstatus_counts\x18\x03 \x03(\v2\x1d.strategies.v1.BotStatusCountR\fstatusCounts\"\xf9\x01\n" +
 	"\vBotDecision\x129\n" +
 	"\n" +
 	"decided_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x12\x14\n" +
 	"\x05event\x18\x02 \x01(\tR\x05event\x12/\n" +
 	"\x06orders\x18\x03 \x03(\v2\x17.google.protobuf.StructR\x06orders\x12\x12\n" +
 	"\x04logs\x18\x04 \x03(\tR\x04logs\x12\x19\n" +
-	"\bcall_seq\x18\x06 \x01(\x04R\acallSeq\"\x85\x01\n" +
+	"\bcall_seq\x18\x06 \x01(\x04R\acallSeq\x12\x14\n" +
+	"\x05error\x18\a \x01(\tR\x05error\x12#\n" +
+	"\rpause_message\x18\b \x01(\tR\fpauseMessage\"\x85\x01\n" +
 	"\bBotError\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x14\n" +
 	"\x05event\x18\x02 \x01(\tR\x05event\x12\x18\n" +
@@ -20452,7 +21114,45 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x13ListBotLogsResponse\x124\n" +
 	"\aentries\x18\x01 \x03(\v2\x1a.strategies.v1.BotLogEntryR\aentries\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12!\n" +
-	"\ffollow_token\x18\x03 \x01(\tR\vfollowToken\"\xa1\x03\n" +
+	"\ffollow_token\x18\x03 \x01(\tR\vfollowToken\"\xd3\x02\n" +
+	"\x17ListBotDecisionsRequest\x12)\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12O\n" +
+	"\n" +
+	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x14\xbaH\x11\xb2\x01\x0e\"\f\b\x84\xfa\x85\xae\"\x10\xff\xaf˗\x03R\tstartTime\x12K\n" +
+	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x14\xbaH\x11\xb2\x01\x0e\"\f\b\x84\xfa\x85\xae\"\x10\xff\xaf˗\x03R\aendTime\x12'\n" +
+	"\verrors_only\x18\x04 \x01(\bB\x06\xbaH\x03\xd8\x01\x03R\n" +
+	"errorsOnly\x12\x1d\n" +
+	"\x05limit\x18\x05 \x01(\rB\a\xbaH\x04*\x02\x18dR\x05limit\x12'\n" +
+	"\n" +
+	"page_token\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\"\xba\x01\n" +
+	"\x18ListBotDecisionsResponse\x128\n" +
+	"\tdecisions\x18\x01 \x03(\v2\x1a.strategies.v1.BotDecisionR\tdecisions\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12<\n" +
+	"\barchived\x18\x03 \x01(\v2 .strategies.v1.BotHistoryArchiveR\barchived\"\xb7\x01\n" +
+	"\x11BotHistoryArchive\x12(\n" +
+	"\x10through_call_seq\x18\x01 \x01(\x04R\x0ethroughCallSeq\x12;\n" +
+	"\vnewest_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"newestTime\x12;\n" +
+	"\varchived_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"archivedAt\"z\n" +
+	"\x1aGetBotOrderDecisionRequest\x12)\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x121\n" +
+	"\x0fclient_order_id\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18$R\rclientOrderId\"\x8f\x02\n" +
+	"\x1bGetBotOrderDecisionResponse\x12:\n" +
+	"\x05state\x18\x01 \x01(\x0e2$.strategies.v1.BotOrderDecisionStateR\x05state\x129\n" +
+	"\n" +
+	"created_by\x18\x02 \x01(\v2\x1a.strategies.v1.BotDecisionR\tcreatedBy\x12=\n" +
+	"\fcancelled_by\x18\x03 \x03(\v2\x1a.strategies.v1.BotDecisionR\vcancelledBy\x12:\n" +
+	"\aarchive\x18\x04 \x01(\v2 .strategies.v1.BotHistoryArchiveR\aarchive\"\xec\x01\n" +
+	"\x1bListBotActivityHoursRequest\x12)\n" +
+	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12R\n" +
+	"\n" +
+	"start_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x17\xbaH\x14\xc8\x01\x01\xb2\x01\x0e\"\f\b\x84\xfa\x85\xae\"\x10\xff\xaf˗\x03R\tstartTime\x12N\n" +
+	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x17\xbaH\x14\xc8\x01\x01\xb2\x01\x0e\"\f\b\x84\xfa\x85\xae\"\x10\xff\xaf˗\x03R\aendTime\"\x8f\x01\n" +
+	"\x1cListBotActivityHoursResponse\x124\n" +
+	"\x05hours\x18\x01 \x03(\v2\x1e.strategies.v1.BotActivityHourR\x05hours\x129\n" +
+	"\n" +
+	"kept_since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tkeptSince\"\xa1\x03\n" +
 	"\x11CommunityBacktest\x126\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x1e.strategies.v1.Backtest.StatusR\x06status\x12\\\n" +
 	"\x17not_backtestable_reason\x18\x02 \x01(\x0e2$.strategies.v1.NotBacktestableReasonR\x15notBacktestableReason\x121\n" +
@@ -20556,10 +21256,12 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bsettings\x18\x02 \x03(\v2\x1b.strategies.v1.SettingInputB`\xbaH]\xba\x01U\n" +
 	"\x15settings.unique_names\x12\x1eeach setting may be given once\x1a\x1cthis.map(s, s.name).unique()\x92\x01\x02\x10@R\bsettings\"J\n" +
 	"\x17GetStrategyFilmResponse\x12/\n" +
-	"\x04film\x18\x01 \x01(\v2\x1b.strategies.v1.StrategyFilmR\x04film\"L\n" +
+	"\x04film\x18\x01 \x01(\v2\x1b.strategies.v1.StrategyFilmR\x04film\"\xe8\x01\n" +
 	"\x1eGetStrategyTemplateFilmRequest\x12*\n" +
 	"\vtemplate_id\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\n" +
-	"templateId\"R\n" +
+	"templateId\x12\x99\x01\n" +
+	"\bsettings\x18\x02 \x03(\v2\x1b.strategies.v1.SettingInputB`\xbaH]\xba\x01U\n" +
+	"\x15settings.unique_names\x12\x1eeach setting may be given once\x1a\x1cthis.map(s, s.name).unique()\x92\x01\x02\x10@R\bsettings\"R\n" +
 	"\x1fGetStrategyTemplateFilmResponse\x12/\n" +
 	"\x04film\x18\x01 \x01(\v2\x1b.strategies.v1.StrategyFilmR\x04film\"T\n" +
 	"\x1fGetCommunityStrategyFilmRequest\x121\n" +
@@ -21171,7 +21873,13 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"#BOT_FUNDS_RETURN_STATUS_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11RETURN_PROCESSING\x10\x01\x12\x14\n" +
 	"\x10RETURN_COMPLETED\x10\x02\x12\x18\n" +
-	"\x14RETURN_NOTHING_MOVED\x10\x03*\x83\x01\n" +
+	"\x14RETURN_NOTHING_MOVED\x10\x03*\x92\x01\n" +
+	"\x15BotOrderDecisionState\x12\x1e\n" +
+	"\x1aDECISION_STATE_UNSPECIFIED\x10\x00\x12\x12\n" +
+	"\x0eDECISION_FOUND\x10\x01\x12\x14\n" +
+	"\x10DECISION_PENDING\x10\x02\x12\x18\n" +
+	"\x14DECISION_UNAVAILABLE\x10\x03\x12\x15\n" +
+	"\x11DECISION_ARCHIVED\x10\x04*\x83\x01\n" +
 	"\vStrategyTag\x12\x13\n" +
 	"\x0fTAG_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05TREND\x10\x01\x12\x12\n" +
@@ -21193,7 +21901,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x05CHART\x10\x01\x12\t\n" +
 	"\x05WATCH\x10\x02\x12\v\n" +
 	"\aMEASURE\x10\x03\x12\v\n" +
-	"\aBALANCE\x10\x042\xb1p\n" +
+	"\aBALANCE\x10\x042\xfey\n" +
 	"\x11StrategiesService\x12\xfc\x02\n" +
 	"\x14GetStrategyReference\x12*.strategies.v1.GetStrategyReferenceRequest\x1a+.strategies.v1.GetStrategyReferenceResponse\"\x8a\x02\xbaG\xff\x01\n" +
 	"\x12Strategies Service\x12\x16Get Strategy Reference\x1a\xce\x01Get the bot API reference and the skill pack for writing bots, the manifest's JSON Schema, the allowed indicators and the limits of one runtime version once they are available, and the markets open to bots.Z\x00\x88\xb5\x18\x01\x90\x02\x01\x12\xf0\x01\n" +
@@ -21249,7 +21957,13 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x12GetStrategyVersion\x12(.strategies.v1.GetStrategyVersionRequest\x1a).strategies.v1.GetStrategyVersionResponse\"\xbe\x01\xbaG\xb1\x01\n" +
 	"\x12Strategies Service\x12\x14Get Strategy Version\x1a\x84\x01Read a strategy version's manifest, code and settings form. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xed\x02\n" +
 	"\vListBotLogs\x12!.strategies.v1.ListBotLogsRequest\x1a\".strategies.v1.ListBotLogsResponse\"\x96\x02\xbaG\x89\x02\n" +
-	"\x12Strategies Service\x12\rList Bot Logs\x1a\xe3\x01Read a bot's recent activity, oldest first: its last 20 decisions, each with the lines its call wrote, and its last 20 errors. Older entries are not kept. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xe1\x02\n" +
+	"\x12Strategies Service\x12\rList Bot Logs\x1a\xe3\x01Read a bot's recent activity, oldest first: its last 20 decisions, each with the lines its call wrote, and its last 20 errors. Older entries are not kept. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xa1\x03\n" +
+	"\x10ListBotDecisions\x12&.strategies.v1.ListBotDecisionsRequest\x1a'.strategies.v1.ListBotDecisionsResponse\"\xbb\x02\xbaG\xae\x02\n" +
+	"\x12Strategies Service\x12\x12List Bot Decisions\x1a\x83\x02Page a bot's decisions that placed, cancelled or refused orders, paused the bot or failed, newest first, back to its first. Calls that did nothing are counted by List Bot Activity Hours. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x99\x03\n" +
+	"\x13GetBotOrderDecision\x12).strategies.v1.GetBotOrderDecisionRequest\x1a*.strategies.v1.GetBotOrderDecisionResponse\"\xaa\x02\xbaG\x9d\x02\n" +
+	"\x12Strategies Service\x12\x16Get Bot Order Decision\x1a\xee\x01Find the decision behind one of a bot's orders by its client order ID: the call that placed it, with its reason and log lines, and the bot's calls that cancelled it. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x8a\x03\n" +
+	"\x14ListBotActivityHours\x12*.strategies.v1.ListBotActivityHoursRequest\x1a+.strategies.v1.ListBotActivityHoursResponse\"\x98\x02\xbaG\x8b\x02\n" +
+	"\x12Strategies Service\x12\x17List Bot Activity Hours\x1a\xdb\x01Read a bot's decisions, fills and skipped events per UTC hour over a window of at most 744 whole hours, oldest first. Hours are kept for 400 days. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xe1\x02\n" +
 	"\x0eReturnBotFunds\x12$.strategies.v1.ReturnBotFundsRequest\x1a%.strategies.v1.ReturnBotFundsResponse\"\x81\x02\xbaG\xf4\x01\n" +
 	"\x12Strategies Service\x12\x10Return Bot Funds\x1a\xcb\x01Return every available balance of a stopped bot's subaccount to the owner's main account. Only the bot's owner calls it. An API key needs RETURN_STRATEGY_BOT_FUNDS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xed\x02\n" +
 	"\x11GetBotFundsReturn\x12'.strategies.v1.GetBotFundsReturnRequest\x1a(.strategies.v1.GetBotFundsReturnResponse\"\x84\x02\xbaG\xf7\x01\n" +
@@ -21297,8 +22011,8 @@ func file_strategies_v1_strategies_proto_rawDescGZIP() []byte {
 	return file_strategies_v1_strategies_proto_rawDescData
 }
 
-var file_strategies_v1_strategies_proto_enumTypes = make([]protoimpl.EnumInfo, 42)
-var file_strategies_v1_strategies_proto_msgTypes = make([]protoimpl.MessageInfo, 199)
+var file_strategies_v1_strategies_proto_enumTypes = make([]protoimpl.EnumInfo, 43)
+var file_strategies_v1_strategies_proto_msgTypes = make([]protoimpl.MessageInfo, 206)
 var file_strategies_v1_strategies_proto_goTypes = []any{
 	(ErrorCode)(0),                             // 0: strategies.v1.ErrorCode
 	(NotBacktestableReason)(0),                 // 1: strategies.v1.NotBacktestableReason
@@ -21307,671 +22021,701 @@ var file_strategies_v1_strategies_proto_goTypes = []any{
 	(BotRefusalCode)(0),                        // 4: strategies.v1.BotRefusalCode
 	(StopMode)(0),                              // 5: strategies.v1.StopMode
 	(BotFundsReturnStatus)(0),                  // 6: strategies.v1.BotFundsReturnStatus
-	(StrategyTag)(0),                           // 7: strategies.v1.StrategyTag
-	(ReportReason)(0),                          // 8: strategies.v1.ReportReason
-	(FilmPane)(0),                              // 9: strategies.v1.FilmPane
-	(SettingField_Spend)(0),                    // 10: strategies.v1.SettingField.Spend
-	(Backtest_Status)(0),                       // 11: strategies.v1.Backtest.Status
-	(ScenarioSummary_Outcome)(0),               // 12: strategies.v1.ScenarioSummary.Outcome
-	(DeployStatus_State)(0),                    // 13: strategies.v1.DeployStatus.State
-	(DeployWait_Reason)(0),                     // 14: strategies.v1.DeployWait.Reason
-	(Bot_Status)(0),                            // 15: strategies.v1.Bot.Status
-	(Bot_PauseReason)(0),                       // 16: strategies.v1.Bot.PauseReason
-	(BotFundingChange_Status)(0),               // 17: strategies.v1.BotFundingChange.Status
-	(BotFundingChange_Refusal)(0),              // 18: strategies.v1.BotFundingChange.Refusal
-	(BotFundingChange_Delivery)(0),             // 19: strategies.v1.BotFundingChange.Delivery
-	(FlowNode_Kind)(0),                         // 20: strategies.v1.FlowNode.Kind
-	(ScenarioTally_State)(0),                   // 21: strategies.v1.ScenarioTally.State
-	(StrategyListing_State)(0),                 // 22: strategies.v1.StrategyListing.State
-	(StrategyRevision_SavedBy)(0),              // 23: strategies.v1.StrategyRevision.SavedBy
-	(BotLogEntry_Kind)(0),                      // 24: strategies.v1.BotLogEntry.Kind
-	(StrategyFilm_Status)(0),                   // 25: strategies.v1.StrategyFilm.Status
-	(StrategyFilm_AbsentReason)(0),             // 26: strategies.v1.StrategyFilm.AbsentReason
-	(FilmScene_Icon)(0),                        // 27: strategies.v1.FilmScene.Icon
-	(FilmRuleScene_Side)(0),                    // 28: strategies.v1.FilmRuleScene.Side
-	(FilmRuleScene_Tone)(0),                    // 29: strategies.v1.FilmRuleScene.Tone
-	(FilmTradeMomentScene_Does)(0),             // 30: strategies.v1.FilmTradeMomentScene.Does
-	(FilmStretchScene_Figure)(0),               // 31: strategies.v1.FilmStretchScene.Figure
-	(FilmStretchScene_Limit)(0),                // 32: strategies.v1.FilmStretchScene.Limit
-	(FilmPrimerScene_Primer)(0),                // 33: strategies.v1.FilmPrimerScene.Primer
-	(FilmReading_Bound)(0),                     // 34: strategies.v1.FilmReading.Bound
-	(FilmReading_Unit)(0),                      // 35: strategies.v1.FilmReading.Unit
-	(FilmData_StopState)(0),                    // 36: strategies.v1.FilmData.StopState
-	(FilmData_Risk)(0),                         // 37: strategies.v1.FilmData.Risk
-	(FilmLine_Kind)(0),                         // 38: strategies.v1.FilmLine.Kind
-	(FilmLevel_Kind)(0),                        // 39: strategies.v1.FilmLevel.Kind
-	(FilmLevel_End)(0),                         // 40: strategies.v1.FilmLevel.End
-	(FilmStep_Kind)(0),                         // 41: strategies.v1.FilmStep.Kind
-	(*BotCapDetail)(nil),                       // 42: strategies.v1.BotCapDetail
-	(*StrategyCapDetail)(nil),                  // 43: strategies.v1.StrategyCapDetail
-	(*ListingCapDetail)(nil),                   // 44: strategies.v1.ListingCapDetail
-	(*RevisionConflictDetail)(nil),             // 45: strategies.v1.RevisionConflictDetail
-	(*ErrorDetail)(nil),                        // 46: strategies.v1.ErrorDetail
-	(*NotesConflictDetail)(nil),                // 47: strategies.v1.NotesConflictDetail
-	(*BacktestLimitDetail)(nil),                // 48: strategies.v1.BacktestLimitDetail
-	(*Money)(nil),                              // 49: strategies.v1.Money
-	(*TimeWindow)(nil),                         // 50: strategies.v1.TimeWindow
-	(*IndicatorLibrary)(nil),                   // 51: strategies.v1.IndicatorLibrary
-	(*IndicatorParameter)(nil),                 // 52: strategies.v1.IndicatorParameter
-	(*Indicator)(nil),                          // 53: strategies.v1.Indicator
-	(*StrategyLimits)(nil),                     // 54: strategies.v1.StrategyLimits
-	(*GetStrategyReferenceRequest)(nil),        // 55: strategies.v1.GetStrategyReferenceRequest
-	(*GetStrategyReferenceResponse)(nil),       // 56: strategies.v1.GetStrategyReferenceResponse
-	(*SkillDocument)(nil),                      // 57: strategies.v1.SkillDocument
-	(*StrategyTemplate)(nil),                   // 58: strategies.v1.StrategyTemplate
-	(*PriceHistory)(nil),                       // 59: strategies.v1.PriceHistory
-	(*SeriesHistory)(nil),                      // 60: strategies.v1.SeriesHistory
-	(*ListStrategyTemplatesRequest)(nil),       // 61: strategies.v1.ListStrategyTemplatesRequest
-	(*ListStrategyTemplatesResponse)(nil),      // 62: strategies.v1.ListStrategyTemplatesResponse
-	(*ValidationIssue)(nil),                    // 63: strategies.v1.ValidationIssue
-	(*MoneyCard)(nil),                          // 64: strategies.v1.MoneyCard
-	(*SettingField)(nil),                       // 65: strategies.v1.SettingField
-	(*VersionValidation)(nil),                  // 66: strategies.v1.VersionValidation
-	(*RunScenariosRequest)(nil),                // 67: strategies.v1.RunScenariosRequest
-	(*ScenarioResult)(nil),                     // 68: strategies.v1.ScenarioResult
-	(*RunScenariosResponse)(nil),               // 69: strategies.v1.RunScenariosResponse
-	(*BacktestMetrics)(nil),                    // 70: strategies.v1.BacktestMetrics
-	(*BacktestScenario)(nil),                   // 71: strategies.v1.BacktestScenario
-	(*EquityPoint)(nil),                        // 72: strategies.v1.EquityPoint
-	(*Baseline)(nil),                           // 73: strategies.v1.Baseline
-	(*BacktestTrade)(nil),                      // 74: strategies.v1.BacktestTrade
-	(*DataGap)(nil),                            // 75: strategies.v1.DataGap
-	(*BacktestReport)(nil),                     // 76: strategies.v1.BacktestReport
-	(*Backtest)(nil),                           // 77: strategies.v1.Backtest
-	(*StartBacktestRequest)(nil),               // 78: strategies.v1.StartBacktestRequest
-	(*StartBacktestResponse)(nil),              // 79: strategies.v1.StartBacktestResponse
-	(*GetBacktestRequest)(nil),                 // 80: strategies.v1.GetBacktestRequest
-	(*GetBacktestResponse)(nil),                // 81: strategies.v1.GetBacktestResponse
-	(*ListBacktestTradesRequest)(nil),          // 82: strategies.v1.ListBacktestTradesRequest
-	(*ListBacktestTradesResponse)(nil),         // 83: strategies.v1.ListBacktestTradesResponse
-	(*ScenarioSummary)(nil),                    // 84: strategies.v1.ScenarioSummary
-	(*BacktestSummary)(nil),                    // 85: strategies.v1.BacktestSummary
-	(*ExplainStrategyRequest)(nil),             // 86: strategies.v1.ExplainStrategyRequest
-	(*ExplainStrategyResponse)(nil),            // 87: strategies.v1.ExplainStrategyResponse
-	(*SettingValue)(nil),                       // 88: strategies.v1.SettingValue
-	(*SettingInput)(nil),                       // 89: strategies.v1.SettingInput
-	(*DeployProposalSummary)(nil),              // 90: strategies.v1.DeployProposalSummary
-	(*ProposeDeployRequest)(nil),               // 91: strategies.v1.ProposeDeployRequest
-	(*ProposeDeployResponse)(nil),              // 92: strategies.v1.ProposeDeployResponse
-	(*DeployStatus)(nil),                       // 93: strategies.v1.DeployStatus
-	(*DeployWait)(nil),                         // 94: strategies.v1.DeployWait
-	(*GetDeployStatusRequest)(nil),             // 95: strategies.v1.GetDeployStatusRequest
-	(*GetDeployStatusResponse)(nil),            // 96: strategies.v1.GetDeployStatusResponse
-	(*SubaccountAuthorization)(nil),            // 97: strategies.v1.SubaccountAuthorization
-	(*DeployBotRequest)(nil),                   // 98: strategies.v1.DeployBotRequest
-	(*DeployBotResponse)(nil),                  // 99: strategies.v1.DeployBotResponse
-	(*GetDeployProposalRequest)(nil),           // 100: strategies.v1.GetDeployProposalRequest
-	(*GetDeployProposalResponse)(nil),          // 101: strategies.v1.GetDeployProposalResponse
-	(*Bot)(nil),                                // 102: strategies.v1.Bot
-	(*BotCallFailures)(nil),                    // 103: strategies.v1.BotCallFailures
-	(*BotAttention)(nil),                       // 104: strategies.v1.BotAttention
-	(*BotRefusal)(nil),                         // 105: strategies.v1.BotRefusal
-	(*BotActivityHour)(nil),                    // 106: strategies.v1.BotActivityHour
-	(*BotFunding)(nil),                         // 107: strategies.v1.BotFunding
-	(*BotStatusCount)(nil),                     // 108: strategies.v1.BotStatusCount
-	(*ListBotsRequest)(nil),                    // 109: strategies.v1.ListBotsRequest
-	(*ListBotsResponse)(nil),                   // 110: strategies.v1.ListBotsResponse
-	(*BotDecision)(nil),                        // 111: strategies.v1.BotDecision
-	(*BotError)(nil),                           // 112: strategies.v1.BotError
-	(*GetBotRequest)(nil),                      // 113: strategies.v1.GetBotRequest
-	(*StopBotRequest)(nil),                     // 114: strategies.v1.StopBotRequest
-	(*StopBotResponse)(nil),                    // 115: strategies.v1.StopBotResponse
-	(*ResumeBotRequest)(nil),                   // 116: strategies.v1.ResumeBotRequest
-	(*ResumeBotResponse)(nil),                  // 117: strategies.v1.ResumeBotResponse
-	(*BotFundsReturn)(nil),                     // 118: strategies.v1.BotFundsReturn
-	(*ReturnBotFundsRequest)(nil),              // 119: strategies.v1.ReturnBotFundsRequest
-	(*ReturnBotFundsResponse)(nil),             // 120: strategies.v1.ReturnBotFundsResponse
-	(*GetBotFundsReturnRequest)(nil),           // 121: strategies.v1.GetBotFundsReturnRequest
-	(*GetBotFundsReturnResponse)(nil),          // 122: strategies.v1.GetBotFundsReturnResponse
-	(*BotFundingChange)(nil),                   // 123: strategies.v1.BotFundingChange
-	(*AddBotFundsRequest)(nil),                 // 124: strategies.v1.AddBotFundsRequest
-	(*AddBotFundsResponse)(nil),                // 125: strategies.v1.AddBotFundsResponse
-	(*GetBotFundingChangeRequest)(nil),         // 126: strategies.v1.GetBotFundingChangeRequest
-	(*GetBotFundingChangeResponse)(nil),        // 127: strategies.v1.GetBotFundingChangeResponse
-	(*ListBotFundingChangesRequest)(nil),       // 128: strategies.v1.ListBotFundingChangesRequest
-	(*ListBotFundingChangesResponse)(nil),      // 129: strategies.v1.ListBotFundingChangesResponse
-	(*GetBotResponse)(nil),                     // 130: strategies.v1.GetBotResponse
-	(*BotUpdate)(nil),                          // 131: strategies.v1.BotUpdate
-	(*ListBotVersionsRequest)(nil),             // 132: strategies.v1.ListBotVersionsRequest
-	(*BotVersion)(nil),                         // 133: strategies.v1.BotVersion
-	(*ListBotVersionsResponse)(nil),            // 134: strategies.v1.ListBotVersionsResponse
-	(*GetStrategyVersionRequest)(nil),          // 135: strategies.v1.GetStrategyVersionRequest
-	(*GetStrategyVersionResponse)(nil),         // 136: strategies.v1.GetStrategyVersionResponse
-	(*StrategyFlow)(nil),                       // 137: strategies.v1.StrategyFlow
-	(*FlowNode)(nil),                           // 138: strategies.v1.FlowNode
-	(*FlowEdge)(nil),                           // 139: strategies.v1.FlowEdge
-	(*SourceSpan)(nil),                         // 140: strategies.v1.SourceSpan
-	(*Strategy)(nil),                           // 141: strategies.v1.Strategy
-	(*ScenarioTally)(nil),                      // 142: strategies.v1.ScenarioTally
-	(*StrategyListing)(nil),                    // 143: strategies.v1.StrategyListing
-	(*StrategyBot)(nil),                        // 144: strategies.v1.StrategyBot
-	(*StrategyOrigin)(nil),                     // 145: strategies.v1.StrategyOrigin
-	(*StrategyForkOrigin)(nil),                 // 146: strategies.v1.StrategyForkOrigin
-	(*StrategyDuplicateOrigin)(nil),            // 147: strategies.v1.StrategyDuplicateOrigin
-	(*StrategyRevision)(nil),                   // 148: strategies.v1.StrategyRevision
-	(*CreateStrategyRequest)(nil),              // 149: strategies.v1.CreateStrategyRequest
-	(*CreateStrategyResponse)(nil),             // 150: strategies.v1.CreateStrategyResponse
-	(*SaveDraftVersionRequest)(nil),            // 151: strategies.v1.SaveDraftVersionRequest
-	(*SaveDraftVersionResponse)(nil),           // 152: strategies.v1.SaveDraftVersionResponse
-	(*GetStrategyRequest)(nil),                 // 153: strategies.v1.GetStrategyRequest
-	(*GetStrategyResponse)(nil),                // 154: strategies.v1.GetStrategyResponse
-	(*ListStrategiesRequest)(nil),              // 155: strategies.v1.ListStrategiesRequest
-	(*ListStrategiesResponse)(nil),             // 156: strategies.v1.ListStrategiesResponse
-	(*ListStrategyRevisionsRequest)(nil),       // 157: strategies.v1.ListStrategyRevisionsRequest
-	(*ListStrategyRevisionsResponse)(nil),      // 158: strategies.v1.ListStrategyRevisionsResponse
-	(*RenameStrategyRequest)(nil),              // 159: strategies.v1.RenameStrategyRequest
-	(*RenameStrategyResponse)(nil),             // 160: strategies.v1.RenameStrategyResponse
-	(*DeleteStrategyRequest)(nil),              // 161: strategies.v1.DeleteStrategyRequest
-	(*DeleteStrategyResponse)(nil),             // 162: strategies.v1.DeleteStrategyResponse
-	(*StrategyNotes)(nil),                      // 163: strategies.v1.StrategyNotes
-	(*GetStrategyNotesRequest)(nil),            // 164: strategies.v1.GetStrategyNotesRequest
-	(*GetStrategyNotesResponse)(nil),           // 165: strategies.v1.GetStrategyNotesResponse
-	(*SaveStrategyNotesRequest)(nil),           // 166: strategies.v1.SaveStrategyNotesRequest
-	(*SaveStrategyNotesResponse)(nil),          // 167: strategies.v1.SaveStrategyNotesResponse
-	(*ListStrategyNotesRevisionsRequest)(nil),  // 168: strategies.v1.ListStrategyNotesRevisionsRequest
-	(*ListStrategyNotesRevisionsResponse)(nil), // 169: strategies.v1.ListStrategyNotesRevisionsResponse
-	(*ListBacktestsRequest)(nil),               // 170: strategies.v1.ListBacktestsRequest
-	(*StrategyBacktest)(nil),                   // 171: strategies.v1.StrategyBacktest
-	(*ListBacktestsResponse)(nil),              // 172: strategies.v1.ListBacktestsResponse
-	(*BotLogEntry)(nil),                        // 173: strategies.v1.BotLogEntry
-	(*ListBotLogsRequest)(nil),                 // 174: strategies.v1.ListBotLogsRequest
-	(*ListBotLogsResponse)(nil),                // 175: strategies.v1.ListBotLogsResponse
-	(*CommunityBacktest)(nil),                  // 176: strategies.v1.CommunityBacktest
-	(*CommunityStrategySummary)(nil),           // 177: strategies.v1.CommunityStrategySummary
-	(*CommunityForkSource)(nil),                // 178: strategies.v1.CommunityForkSource
-	(*CommunityStrategy)(nil),                  // 179: strategies.v1.CommunityStrategy
-	(*PublishStrategyVersionRequest)(nil),      // 180: strategies.v1.PublishStrategyVersionRequest
-	(*PublishStrategyVersionResponse)(nil),     // 181: strategies.v1.PublishStrategyVersionResponse
-	(*UnpublishStrategyRequest)(nil),           // 182: strategies.v1.UnpublishStrategyRequest
-	(*UnpublishStrategyResponse)(nil),          // 183: strategies.v1.UnpublishStrategyResponse
-	(*ListCommunityStrategiesRequest)(nil),     // 184: strategies.v1.ListCommunityStrategiesRequest
-	(*ListCommunityStrategiesResponse)(nil),    // 185: strategies.v1.ListCommunityStrategiesResponse
-	(*ForkStrategyRequest)(nil),                // 186: strategies.v1.ForkStrategyRequest
-	(*ForkStrategyResponse)(nil),               // 187: strategies.v1.ForkStrategyResponse
-	(*ReportCommunityStrategyRequest)(nil),     // 188: strategies.v1.ReportCommunityStrategyRequest
-	(*ReportCommunityStrategyResponse)(nil),    // 189: strategies.v1.ReportCommunityStrategyResponse
-	(*GetCommunityStrategyRequest)(nil),        // 190: strategies.v1.GetCommunityStrategyRequest
-	(*GetCommunityStrategyResponse)(nil),       // 191: strategies.v1.GetCommunityStrategyResponse
-	(*GetStrategyFilmRequest)(nil),             // 192: strategies.v1.GetStrategyFilmRequest
-	(*GetStrategyFilmResponse)(nil),            // 193: strategies.v1.GetStrategyFilmResponse
-	(*GetStrategyTemplateFilmRequest)(nil),     // 194: strategies.v1.GetStrategyTemplateFilmRequest
-	(*GetStrategyTemplateFilmResponse)(nil),    // 195: strategies.v1.GetStrategyTemplateFilmResponse
-	(*GetCommunityStrategyFilmRequest)(nil),    // 196: strategies.v1.GetCommunityStrategyFilmRequest
-	(*GetCommunityStrategyFilmResponse)(nil),   // 197: strategies.v1.GetCommunityStrategyFilmResponse
-	(*StrategyFilm)(nil),                       // 198: strategies.v1.StrategyFilm
-	(*FilmScene)(nil),                          // 199: strategies.v1.FilmScene
-	(*FilmHookScene)(nil),                      // 200: strategies.v1.FilmHookScene
-	(*FilmHookPicture)(nil),                    // 201: strategies.v1.FilmHookPicture
-	(*FilmWatchScene)(nil),                     // 202: strategies.v1.FilmWatchScene
-	(*FilmRuleScene)(nil),                      // 203: strategies.v1.FilmRuleScene
-	(*FilmTradeMomentScene)(nil),               // 204: strategies.v1.FilmTradeMomentScene
-	(*FilmFastForwardScene)(nil),               // 205: strategies.v1.FilmFastForwardScene
-	(*FilmStretchScene)(nil),                   // 206: strategies.v1.FilmStretchScene
-	(*FilmPrimerScene)(nil),                    // 207: strategies.v1.FilmPrimerScene
-	(*FilmCloseUpScene)(nil),                   // 208: strategies.v1.FilmCloseUpScene
-	(*FilmDecisionScene)(nil),                  // 209: strategies.v1.FilmDecisionScene
-	(*FilmReading)(nil),                        // 210: strategies.v1.FilmReading
-	(*FilmRecapScene)(nil),                     // 211: strategies.v1.FilmRecapScene
-	(*FilmVoice)(nil),                          // 212: strategies.v1.FilmVoice
-	(*FilmData)(nil),                           // 213: strategies.v1.FilmData
-	(*FilmBars)(nil),                           // 214: strategies.v1.FilmBars
-	(*FilmChart)(nil),                          // 215: strategies.v1.FilmChart
-	(*FilmLine)(nil),                           // 216: strategies.v1.FilmLine
-	(*FilmDrawn)(nil),                          // 217: strategies.v1.FilmDrawn
-	(*FilmLevel)(nil),                          // 218: strategies.v1.FilmLevel
-	(*FilmSpan)(nil),                           // 219: strategies.v1.FilmSpan
-	(*FilmMark)(nil),                           // 220: strategies.v1.FilmMark
-	(*FilmMarkCount)(nil),                      // 221: strategies.v1.FilmMarkCount
-	(*FilmStep)(nil),                           // 222: strategies.v1.FilmStep
-	(*FilmSizing)(nil),                         // 223: strategies.v1.FilmSizing
-	(*FilmStepAction)(nil),                     // 224: strategies.v1.FilmStepAction
-	(*FilmCause)(nil),                          // 225: strategies.v1.FilmCause
-	(*FilmStretch)(nil),                        // 226: strategies.v1.FilmStretch
-	(*FilmHeldFall)(nil),                       // 227: strategies.v1.FilmHeldFall
-	(*FilmRecap)(nil),                          // 228: strategies.v1.FilmRecap
-	(*FilmRisk)(nil),                           // 229: strategies.v1.FilmRisk
-	(*FilmCoin)(nil),                           // 230: strategies.v1.FilmCoin
-	(*FilmNotShown)(nil),                       // 231: strategies.v1.FilmNotShown
-	(*FilmTape)(nil),                           // 232: strategies.v1.FilmTape
-	(*FilmTapeCounts)(nil),                     // 233: strategies.v1.FilmTapeCounts
-	(*FilmCloseUp)(nil),                        // 234: strategies.v1.FilmCloseUp
-	(*FilmCallReadings)(nil),                   // 235: strategies.v1.FilmCallReadings
-	(*FilmTapeReading)(nil),                    // 236: strategies.v1.FilmTapeReading
-	(*FilmTapeMoment)(nil),                     // 237: strategies.v1.FilmTapeMoment
-	(*FilmTapeLevel)(nil),                      // 238: strategies.v1.FilmTapeLevel
-	(*FilmTapeSetting)(nil),                    // 239: strategies.v1.FilmTapeSetting
-	(*FilmTapeSnapshot)(nil),                   // 240: strategies.v1.FilmTapeSnapshot
-	(*timestamppb.Timestamp)(nil),              // 241: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                    // 242: google.protobuf.Struct
-	(v1.ErrorCode)(0),                          // 243: orders.v1.ErrorCode
+	(BotOrderDecisionState)(0),                 // 7: strategies.v1.BotOrderDecisionState
+	(StrategyTag)(0),                           // 8: strategies.v1.StrategyTag
+	(ReportReason)(0),                          // 9: strategies.v1.ReportReason
+	(FilmPane)(0),                              // 10: strategies.v1.FilmPane
+	(SettingField_Spend)(0),                    // 11: strategies.v1.SettingField.Spend
+	(Backtest_Status)(0),                       // 12: strategies.v1.Backtest.Status
+	(ScenarioSummary_Outcome)(0),               // 13: strategies.v1.ScenarioSummary.Outcome
+	(DeployStatus_State)(0),                    // 14: strategies.v1.DeployStatus.State
+	(DeployWait_Reason)(0),                     // 15: strategies.v1.DeployWait.Reason
+	(Bot_Status)(0),                            // 16: strategies.v1.Bot.Status
+	(Bot_PauseReason)(0),                       // 17: strategies.v1.Bot.PauseReason
+	(BotFundingChange_Status)(0),               // 18: strategies.v1.BotFundingChange.Status
+	(BotFundingChange_Refusal)(0),              // 19: strategies.v1.BotFundingChange.Refusal
+	(BotFundingChange_Delivery)(0),             // 20: strategies.v1.BotFundingChange.Delivery
+	(FlowNode_Kind)(0),                         // 21: strategies.v1.FlowNode.Kind
+	(ScenarioTally_State)(0),                   // 22: strategies.v1.ScenarioTally.State
+	(StrategyListing_State)(0),                 // 23: strategies.v1.StrategyListing.State
+	(StrategyRevision_SavedBy)(0),              // 24: strategies.v1.StrategyRevision.SavedBy
+	(BotLogEntry_Kind)(0),                      // 25: strategies.v1.BotLogEntry.Kind
+	(StrategyFilm_Status)(0),                   // 26: strategies.v1.StrategyFilm.Status
+	(StrategyFilm_AbsentReason)(0),             // 27: strategies.v1.StrategyFilm.AbsentReason
+	(FilmScene_Icon)(0),                        // 28: strategies.v1.FilmScene.Icon
+	(FilmRuleScene_Side)(0),                    // 29: strategies.v1.FilmRuleScene.Side
+	(FilmRuleScene_Tone)(0),                    // 30: strategies.v1.FilmRuleScene.Tone
+	(FilmTradeMomentScene_Does)(0),             // 31: strategies.v1.FilmTradeMomentScene.Does
+	(FilmStretchScene_Figure)(0),               // 32: strategies.v1.FilmStretchScene.Figure
+	(FilmStretchScene_Limit)(0),                // 33: strategies.v1.FilmStretchScene.Limit
+	(FilmPrimerScene_Primer)(0),                // 34: strategies.v1.FilmPrimerScene.Primer
+	(FilmReading_Bound)(0),                     // 35: strategies.v1.FilmReading.Bound
+	(FilmReading_Unit)(0),                      // 36: strategies.v1.FilmReading.Unit
+	(FilmData_StopState)(0),                    // 37: strategies.v1.FilmData.StopState
+	(FilmData_Risk)(0),                         // 38: strategies.v1.FilmData.Risk
+	(FilmLine_Kind)(0),                         // 39: strategies.v1.FilmLine.Kind
+	(FilmLevel_Kind)(0),                        // 40: strategies.v1.FilmLevel.Kind
+	(FilmLevel_End)(0),                         // 41: strategies.v1.FilmLevel.End
+	(FilmStep_Kind)(0),                         // 42: strategies.v1.FilmStep.Kind
+	(*BotCapDetail)(nil),                       // 43: strategies.v1.BotCapDetail
+	(*StrategyCapDetail)(nil),                  // 44: strategies.v1.StrategyCapDetail
+	(*ListingCapDetail)(nil),                   // 45: strategies.v1.ListingCapDetail
+	(*RevisionConflictDetail)(nil),             // 46: strategies.v1.RevisionConflictDetail
+	(*ErrorDetail)(nil),                        // 47: strategies.v1.ErrorDetail
+	(*NotesConflictDetail)(nil),                // 48: strategies.v1.NotesConflictDetail
+	(*BacktestLimitDetail)(nil),                // 49: strategies.v1.BacktestLimitDetail
+	(*Money)(nil),                              // 50: strategies.v1.Money
+	(*TimeWindow)(nil),                         // 51: strategies.v1.TimeWindow
+	(*IndicatorLibrary)(nil),                   // 52: strategies.v1.IndicatorLibrary
+	(*IndicatorParameter)(nil),                 // 53: strategies.v1.IndicatorParameter
+	(*Indicator)(nil),                          // 54: strategies.v1.Indicator
+	(*StrategyLimits)(nil),                     // 55: strategies.v1.StrategyLimits
+	(*GetStrategyReferenceRequest)(nil),        // 56: strategies.v1.GetStrategyReferenceRequest
+	(*GetStrategyReferenceResponse)(nil),       // 57: strategies.v1.GetStrategyReferenceResponse
+	(*SkillDocument)(nil),                      // 58: strategies.v1.SkillDocument
+	(*StrategyTemplate)(nil),                   // 59: strategies.v1.StrategyTemplate
+	(*PriceHistory)(nil),                       // 60: strategies.v1.PriceHistory
+	(*SeriesHistory)(nil),                      // 61: strategies.v1.SeriesHistory
+	(*ListStrategyTemplatesRequest)(nil),       // 62: strategies.v1.ListStrategyTemplatesRequest
+	(*ListStrategyTemplatesResponse)(nil),      // 63: strategies.v1.ListStrategyTemplatesResponse
+	(*ValidationIssue)(nil),                    // 64: strategies.v1.ValidationIssue
+	(*MoneyCard)(nil),                          // 65: strategies.v1.MoneyCard
+	(*SettingField)(nil),                       // 66: strategies.v1.SettingField
+	(*VersionValidation)(nil),                  // 67: strategies.v1.VersionValidation
+	(*RunScenariosRequest)(nil),                // 68: strategies.v1.RunScenariosRequest
+	(*ScenarioResult)(nil),                     // 69: strategies.v1.ScenarioResult
+	(*RunScenariosResponse)(nil),               // 70: strategies.v1.RunScenariosResponse
+	(*BacktestMetrics)(nil),                    // 71: strategies.v1.BacktestMetrics
+	(*BacktestScenario)(nil),                   // 72: strategies.v1.BacktestScenario
+	(*EquityPoint)(nil),                        // 73: strategies.v1.EquityPoint
+	(*Baseline)(nil),                           // 74: strategies.v1.Baseline
+	(*BacktestTrade)(nil),                      // 75: strategies.v1.BacktestTrade
+	(*DataGap)(nil),                            // 76: strategies.v1.DataGap
+	(*BacktestReport)(nil),                     // 77: strategies.v1.BacktestReport
+	(*Backtest)(nil),                           // 78: strategies.v1.Backtest
+	(*StartBacktestRequest)(nil),               // 79: strategies.v1.StartBacktestRequest
+	(*StartBacktestResponse)(nil),              // 80: strategies.v1.StartBacktestResponse
+	(*GetBacktestRequest)(nil),                 // 81: strategies.v1.GetBacktestRequest
+	(*GetBacktestResponse)(nil),                // 82: strategies.v1.GetBacktestResponse
+	(*ListBacktestTradesRequest)(nil),          // 83: strategies.v1.ListBacktestTradesRequest
+	(*ListBacktestTradesResponse)(nil),         // 84: strategies.v1.ListBacktestTradesResponse
+	(*ScenarioSummary)(nil),                    // 85: strategies.v1.ScenarioSummary
+	(*BacktestSummary)(nil),                    // 86: strategies.v1.BacktestSummary
+	(*ExplainStrategyRequest)(nil),             // 87: strategies.v1.ExplainStrategyRequest
+	(*ExplainStrategyResponse)(nil),            // 88: strategies.v1.ExplainStrategyResponse
+	(*SettingValue)(nil),                       // 89: strategies.v1.SettingValue
+	(*SettingInput)(nil),                       // 90: strategies.v1.SettingInput
+	(*DeployProposalSummary)(nil),              // 91: strategies.v1.DeployProposalSummary
+	(*ProposeDeployRequest)(nil),               // 92: strategies.v1.ProposeDeployRequest
+	(*ProposeDeployResponse)(nil),              // 93: strategies.v1.ProposeDeployResponse
+	(*DeployStatus)(nil),                       // 94: strategies.v1.DeployStatus
+	(*DeployWait)(nil),                         // 95: strategies.v1.DeployWait
+	(*GetDeployStatusRequest)(nil),             // 96: strategies.v1.GetDeployStatusRequest
+	(*GetDeployStatusResponse)(nil),            // 97: strategies.v1.GetDeployStatusResponse
+	(*SubaccountAuthorization)(nil),            // 98: strategies.v1.SubaccountAuthorization
+	(*DeployBotRequest)(nil),                   // 99: strategies.v1.DeployBotRequest
+	(*DeployBotResponse)(nil),                  // 100: strategies.v1.DeployBotResponse
+	(*GetDeployProposalRequest)(nil),           // 101: strategies.v1.GetDeployProposalRequest
+	(*GetDeployProposalResponse)(nil),          // 102: strategies.v1.GetDeployProposalResponse
+	(*Bot)(nil),                                // 103: strategies.v1.Bot
+	(*BotCallFailures)(nil),                    // 104: strategies.v1.BotCallFailures
+	(*BotAttention)(nil),                       // 105: strategies.v1.BotAttention
+	(*BotRefusal)(nil),                         // 106: strategies.v1.BotRefusal
+	(*BotActivityHour)(nil),                    // 107: strategies.v1.BotActivityHour
+	(*BotFunding)(nil),                         // 108: strategies.v1.BotFunding
+	(*BotStatusCount)(nil),                     // 109: strategies.v1.BotStatusCount
+	(*ListBotsRequest)(nil),                    // 110: strategies.v1.ListBotsRequest
+	(*ListBotsResponse)(nil),                   // 111: strategies.v1.ListBotsResponse
+	(*BotDecision)(nil),                        // 112: strategies.v1.BotDecision
+	(*BotError)(nil),                           // 113: strategies.v1.BotError
+	(*GetBotRequest)(nil),                      // 114: strategies.v1.GetBotRequest
+	(*StopBotRequest)(nil),                     // 115: strategies.v1.StopBotRequest
+	(*StopBotResponse)(nil),                    // 116: strategies.v1.StopBotResponse
+	(*ResumeBotRequest)(nil),                   // 117: strategies.v1.ResumeBotRequest
+	(*ResumeBotResponse)(nil),                  // 118: strategies.v1.ResumeBotResponse
+	(*BotFundsReturn)(nil),                     // 119: strategies.v1.BotFundsReturn
+	(*ReturnBotFundsRequest)(nil),              // 120: strategies.v1.ReturnBotFundsRequest
+	(*ReturnBotFundsResponse)(nil),             // 121: strategies.v1.ReturnBotFundsResponse
+	(*GetBotFundsReturnRequest)(nil),           // 122: strategies.v1.GetBotFundsReturnRequest
+	(*GetBotFundsReturnResponse)(nil),          // 123: strategies.v1.GetBotFundsReturnResponse
+	(*BotFundingChange)(nil),                   // 124: strategies.v1.BotFundingChange
+	(*AddBotFundsRequest)(nil),                 // 125: strategies.v1.AddBotFundsRequest
+	(*AddBotFundsResponse)(nil),                // 126: strategies.v1.AddBotFundsResponse
+	(*GetBotFundingChangeRequest)(nil),         // 127: strategies.v1.GetBotFundingChangeRequest
+	(*GetBotFundingChangeResponse)(nil),        // 128: strategies.v1.GetBotFundingChangeResponse
+	(*ListBotFundingChangesRequest)(nil),       // 129: strategies.v1.ListBotFundingChangesRequest
+	(*ListBotFundingChangesResponse)(nil),      // 130: strategies.v1.ListBotFundingChangesResponse
+	(*GetBotResponse)(nil),                     // 131: strategies.v1.GetBotResponse
+	(*BotUpdate)(nil),                          // 132: strategies.v1.BotUpdate
+	(*ListBotVersionsRequest)(nil),             // 133: strategies.v1.ListBotVersionsRequest
+	(*BotVersion)(nil),                         // 134: strategies.v1.BotVersion
+	(*ListBotVersionsResponse)(nil),            // 135: strategies.v1.ListBotVersionsResponse
+	(*GetStrategyVersionRequest)(nil),          // 136: strategies.v1.GetStrategyVersionRequest
+	(*GetStrategyVersionResponse)(nil),         // 137: strategies.v1.GetStrategyVersionResponse
+	(*StrategyFlow)(nil),                       // 138: strategies.v1.StrategyFlow
+	(*FlowNode)(nil),                           // 139: strategies.v1.FlowNode
+	(*FlowEdge)(nil),                           // 140: strategies.v1.FlowEdge
+	(*SourceSpan)(nil),                         // 141: strategies.v1.SourceSpan
+	(*Strategy)(nil),                           // 142: strategies.v1.Strategy
+	(*ScenarioTally)(nil),                      // 143: strategies.v1.ScenarioTally
+	(*StrategyListing)(nil),                    // 144: strategies.v1.StrategyListing
+	(*StrategyBot)(nil),                        // 145: strategies.v1.StrategyBot
+	(*StrategyOrigin)(nil),                     // 146: strategies.v1.StrategyOrigin
+	(*StrategyForkOrigin)(nil),                 // 147: strategies.v1.StrategyForkOrigin
+	(*StrategyDuplicateOrigin)(nil),            // 148: strategies.v1.StrategyDuplicateOrigin
+	(*StrategyRevision)(nil),                   // 149: strategies.v1.StrategyRevision
+	(*CreateStrategyRequest)(nil),              // 150: strategies.v1.CreateStrategyRequest
+	(*CreateStrategyResponse)(nil),             // 151: strategies.v1.CreateStrategyResponse
+	(*SaveDraftVersionRequest)(nil),            // 152: strategies.v1.SaveDraftVersionRequest
+	(*SaveDraftVersionResponse)(nil),           // 153: strategies.v1.SaveDraftVersionResponse
+	(*GetStrategyRequest)(nil),                 // 154: strategies.v1.GetStrategyRequest
+	(*GetStrategyResponse)(nil),                // 155: strategies.v1.GetStrategyResponse
+	(*ListStrategiesRequest)(nil),              // 156: strategies.v1.ListStrategiesRequest
+	(*ListStrategiesResponse)(nil),             // 157: strategies.v1.ListStrategiesResponse
+	(*ListStrategyRevisionsRequest)(nil),       // 158: strategies.v1.ListStrategyRevisionsRequest
+	(*ListStrategyRevisionsResponse)(nil),      // 159: strategies.v1.ListStrategyRevisionsResponse
+	(*RenameStrategyRequest)(nil),              // 160: strategies.v1.RenameStrategyRequest
+	(*RenameStrategyResponse)(nil),             // 161: strategies.v1.RenameStrategyResponse
+	(*DeleteStrategyRequest)(nil),              // 162: strategies.v1.DeleteStrategyRequest
+	(*DeleteStrategyResponse)(nil),             // 163: strategies.v1.DeleteStrategyResponse
+	(*StrategyNotes)(nil),                      // 164: strategies.v1.StrategyNotes
+	(*GetStrategyNotesRequest)(nil),            // 165: strategies.v1.GetStrategyNotesRequest
+	(*GetStrategyNotesResponse)(nil),           // 166: strategies.v1.GetStrategyNotesResponse
+	(*SaveStrategyNotesRequest)(nil),           // 167: strategies.v1.SaveStrategyNotesRequest
+	(*SaveStrategyNotesResponse)(nil),          // 168: strategies.v1.SaveStrategyNotesResponse
+	(*ListStrategyNotesRevisionsRequest)(nil),  // 169: strategies.v1.ListStrategyNotesRevisionsRequest
+	(*ListStrategyNotesRevisionsResponse)(nil), // 170: strategies.v1.ListStrategyNotesRevisionsResponse
+	(*ListBacktestsRequest)(nil),               // 171: strategies.v1.ListBacktestsRequest
+	(*StrategyBacktest)(nil),                   // 172: strategies.v1.StrategyBacktest
+	(*ListBacktestsResponse)(nil),              // 173: strategies.v1.ListBacktestsResponse
+	(*BotLogEntry)(nil),                        // 174: strategies.v1.BotLogEntry
+	(*ListBotLogsRequest)(nil),                 // 175: strategies.v1.ListBotLogsRequest
+	(*ListBotLogsResponse)(nil),                // 176: strategies.v1.ListBotLogsResponse
+	(*ListBotDecisionsRequest)(nil),            // 177: strategies.v1.ListBotDecisionsRequest
+	(*ListBotDecisionsResponse)(nil),           // 178: strategies.v1.ListBotDecisionsResponse
+	(*BotHistoryArchive)(nil),                  // 179: strategies.v1.BotHistoryArchive
+	(*GetBotOrderDecisionRequest)(nil),         // 180: strategies.v1.GetBotOrderDecisionRequest
+	(*GetBotOrderDecisionResponse)(nil),        // 181: strategies.v1.GetBotOrderDecisionResponse
+	(*ListBotActivityHoursRequest)(nil),        // 182: strategies.v1.ListBotActivityHoursRequest
+	(*ListBotActivityHoursResponse)(nil),       // 183: strategies.v1.ListBotActivityHoursResponse
+	(*CommunityBacktest)(nil),                  // 184: strategies.v1.CommunityBacktest
+	(*CommunityStrategySummary)(nil),           // 185: strategies.v1.CommunityStrategySummary
+	(*CommunityForkSource)(nil),                // 186: strategies.v1.CommunityForkSource
+	(*CommunityStrategy)(nil),                  // 187: strategies.v1.CommunityStrategy
+	(*PublishStrategyVersionRequest)(nil),      // 188: strategies.v1.PublishStrategyVersionRequest
+	(*PublishStrategyVersionResponse)(nil),     // 189: strategies.v1.PublishStrategyVersionResponse
+	(*UnpublishStrategyRequest)(nil),           // 190: strategies.v1.UnpublishStrategyRequest
+	(*UnpublishStrategyResponse)(nil),          // 191: strategies.v1.UnpublishStrategyResponse
+	(*ListCommunityStrategiesRequest)(nil),     // 192: strategies.v1.ListCommunityStrategiesRequest
+	(*ListCommunityStrategiesResponse)(nil),    // 193: strategies.v1.ListCommunityStrategiesResponse
+	(*ForkStrategyRequest)(nil),                // 194: strategies.v1.ForkStrategyRequest
+	(*ForkStrategyResponse)(nil),               // 195: strategies.v1.ForkStrategyResponse
+	(*ReportCommunityStrategyRequest)(nil),     // 196: strategies.v1.ReportCommunityStrategyRequest
+	(*ReportCommunityStrategyResponse)(nil),    // 197: strategies.v1.ReportCommunityStrategyResponse
+	(*GetCommunityStrategyRequest)(nil),        // 198: strategies.v1.GetCommunityStrategyRequest
+	(*GetCommunityStrategyResponse)(nil),       // 199: strategies.v1.GetCommunityStrategyResponse
+	(*GetStrategyFilmRequest)(nil),             // 200: strategies.v1.GetStrategyFilmRequest
+	(*GetStrategyFilmResponse)(nil),            // 201: strategies.v1.GetStrategyFilmResponse
+	(*GetStrategyTemplateFilmRequest)(nil),     // 202: strategies.v1.GetStrategyTemplateFilmRequest
+	(*GetStrategyTemplateFilmResponse)(nil),    // 203: strategies.v1.GetStrategyTemplateFilmResponse
+	(*GetCommunityStrategyFilmRequest)(nil),    // 204: strategies.v1.GetCommunityStrategyFilmRequest
+	(*GetCommunityStrategyFilmResponse)(nil),   // 205: strategies.v1.GetCommunityStrategyFilmResponse
+	(*StrategyFilm)(nil),                       // 206: strategies.v1.StrategyFilm
+	(*FilmScene)(nil),                          // 207: strategies.v1.FilmScene
+	(*FilmHookScene)(nil),                      // 208: strategies.v1.FilmHookScene
+	(*FilmHookPicture)(nil),                    // 209: strategies.v1.FilmHookPicture
+	(*FilmWatchScene)(nil),                     // 210: strategies.v1.FilmWatchScene
+	(*FilmRuleScene)(nil),                      // 211: strategies.v1.FilmRuleScene
+	(*FilmTradeMomentScene)(nil),               // 212: strategies.v1.FilmTradeMomentScene
+	(*FilmFastForwardScene)(nil),               // 213: strategies.v1.FilmFastForwardScene
+	(*FilmStretchScene)(nil),                   // 214: strategies.v1.FilmStretchScene
+	(*FilmPrimerScene)(nil),                    // 215: strategies.v1.FilmPrimerScene
+	(*FilmCloseUpScene)(nil),                   // 216: strategies.v1.FilmCloseUpScene
+	(*FilmDecisionScene)(nil),                  // 217: strategies.v1.FilmDecisionScene
+	(*FilmReading)(nil),                        // 218: strategies.v1.FilmReading
+	(*FilmRecapScene)(nil),                     // 219: strategies.v1.FilmRecapScene
+	(*FilmVoice)(nil),                          // 220: strategies.v1.FilmVoice
+	(*FilmData)(nil),                           // 221: strategies.v1.FilmData
+	(*FilmBars)(nil),                           // 222: strategies.v1.FilmBars
+	(*FilmChart)(nil),                          // 223: strategies.v1.FilmChart
+	(*FilmLine)(nil),                           // 224: strategies.v1.FilmLine
+	(*FilmDrawn)(nil),                          // 225: strategies.v1.FilmDrawn
+	(*FilmLevel)(nil),                          // 226: strategies.v1.FilmLevel
+	(*FilmSpan)(nil),                           // 227: strategies.v1.FilmSpan
+	(*FilmMark)(nil),                           // 228: strategies.v1.FilmMark
+	(*FilmMarkCount)(nil),                      // 229: strategies.v1.FilmMarkCount
+	(*FilmStep)(nil),                           // 230: strategies.v1.FilmStep
+	(*FilmSizing)(nil),                         // 231: strategies.v1.FilmSizing
+	(*FilmStepAction)(nil),                     // 232: strategies.v1.FilmStepAction
+	(*FilmCause)(nil),                          // 233: strategies.v1.FilmCause
+	(*FilmStretch)(nil),                        // 234: strategies.v1.FilmStretch
+	(*FilmHeldFall)(nil),                       // 235: strategies.v1.FilmHeldFall
+	(*FilmRecap)(nil),                          // 236: strategies.v1.FilmRecap
+	(*FilmRisk)(nil),                           // 237: strategies.v1.FilmRisk
+	(*FilmCoin)(nil),                           // 238: strategies.v1.FilmCoin
+	(*FilmNotShown)(nil),                       // 239: strategies.v1.FilmNotShown
+	(*FilmTape)(nil),                           // 240: strategies.v1.FilmTape
+	(*FilmTapeCounts)(nil),                     // 241: strategies.v1.FilmTapeCounts
+	(*FilmCloseUp)(nil),                        // 242: strategies.v1.FilmCloseUp
+	(*FilmCallReadings)(nil),                   // 243: strategies.v1.FilmCallReadings
+	(*FilmTapeReading)(nil),                    // 244: strategies.v1.FilmTapeReading
+	(*FilmTapeMoment)(nil),                     // 245: strategies.v1.FilmTapeMoment
+	(*FilmTapeLevel)(nil),                      // 246: strategies.v1.FilmTapeLevel
+	(*FilmTapeSetting)(nil),                    // 247: strategies.v1.FilmTapeSetting
+	(*FilmTapeSnapshot)(nil),                   // 248: strategies.v1.FilmTapeSnapshot
+	(*timestamppb.Timestamp)(nil),              // 249: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                    // 250: google.protobuf.Struct
+	(v1.ErrorCode)(0),                          // 251: orders.v1.ErrorCode
 }
 var file_strategies_v1_strategies_proto_depIdxs = []int32{
 	0,   // 0: strategies.v1.ErrorDetail.code:type_name -> strategies.v1.ErrorCode
-	241, // 1: strategies.v1.ErrorDetail.retry_after:type_name -> google.protobuf.Timestamp
-	42,  // 2: strategies.v1.ErrorDetail.bot_cap:type_name -> strategies.v1.BotCapDetail
-	49,  // 3: strategies.v1.ErrorDetail.shortfall:type_name -> strategies.v1.Money
-	43,  // 4: strategies.v1.ErrorDetail.strategy_cap:type_name -> strategies.v1.StrategyCapDetail
-	45,  // 5: strategies.v1.ErrorDetail.revision_conflict:type_name -> strategies.v1.RevisionConflictDetail
+	249, // 1: strategies.v1.ErrorDetail.retry_after:type_name -> google.protobuf.Timestamp
+	43,  // 2: strategies.v1.ErrorDetail.bot_cap:type_name -> strategies.v1.BotCapDetail
+	50,  // 3: strategies.v1.ErrorDetail.shortfall:type_name -> strategies.v1.Money
+	44,  // 4: strategies.v1.ErrorDetail.strategy_cap:type_name -> strategies.v1.StrategyCapDetail
+	46,  // 5: strategies.v1.ErrorDetail.revision_conflict:type_name -> strategies.v1.RevisionConflictDetail
 	1,   // 6: strategies.v1.ErrorDetail.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
-	48,  // 7: strategies.v1.ErrorDetail.backtest_limit:type_name -> strategies.v1.BacktestLimitDetail
-	47,  // 8: strategies.v1.ErrorDetail.notes_conflict:type_name -> strategies.v1.NotesConflictDetail
-	44,  // 9: strategies.v1.ErrorDetail.listing_cap:type_name -> strategies.v1.ListingCapDetail
-	49,  // 10: strategies.v1.ErrorDetail.required_funding:type_name -> strategies.v1.Money
-	241, // 11: strategies.v1.TimeWindow.start_time:type_name -> google.protobuf.Timestamp
-	241, // 12: strategies.v1.TimeWindow.end_time:type_name -> google.protobuf.Timestamp
-	52,  // 13: strategies.v1.Indicator.parameters:type_name -> strategies.v1.IndicatorParameter
-	51,  // 14: strategies.v1.GetStrategyReferenceResponse.indicator_library:type_name -> strategies.v1.IndicatorLibrary
-	242, // 15: strategies.v1.GetStrategyReferenceResponse.manifest_schema:type_name -> google.protobuf.Struct
-	53,  // 16: strategies.v1.GetStrategyReferenceResponse.indicators:type_name -> strategies.v1.Indicator
-	54,  // 17: strategies.v1.GetStrategyReferenceResponse.limits:type_name -> strategies.v1.StrategyLimits
-	57,  // 18: strategies.v1.GetStrategyReferenceResponse.skill_pack:type_name -> strategies.v1.SkillDocument
-	242, // 19: strategies.v1.StrategyTemplate.manifest:type_name -> google.protobuf.Struct
-	64,  // 20: strategies.v1.StrategyTemplate.money_card:type_name -> strategies.v1.MoneyCard
-	59,  // 21: strategies.v1.StrategyTemplate.price_history:type_name -> strategies.v1.PriceHistory
-	60,  // 22: strategies.v1.PriceHistory.series:type_name -> strategies.v1.SeriesHistory
-	241, // 23: strategies.v1.PriceHistory.ready_at:type_name -> google.protobuf.Timestamp
-	241, // 24: strategies.v1.SeriesHistory.ready_at:type_name -> google.protobuf.Timestamp
-	58,  // 25: strategies.v1.ListStrategyTemplatesResponse.templates:type_name -> strategies.v1.StrategyTemplate
-	49,  // 26: strategies.v1.MoneyCard.budget:type_name -> strategies.v1.Money
-	49,  // 27: strategies.v1.MoneyCard.max_order:type_name -> strategies.v1.Money
-	49,  // 28: strategies.v1.MoneyCard.daily_loss_threshold:type_name -> strategies.v1.Money
-	10,  // 29: strategies.v1.SettingField.spend:type_name -> strategies.v1.SettingField.Spend
-	63,  // 30: strategies.v1.VersionValidation.errors:type_name -> strategies.v1.ValidationIssue
-	63,  // 31: strategies.v1.VersionValidation.warnings:type_name -> strategies.v1.ValidationIssue
-	64,  // 32: strategies.v1.VersionValidation.money_card:type_name -> strategies.v1.MoneyCard
-	65,  // 33: strategies.v1.VersionValidation.settings_form:type_name -> strategies.v1.SettingField
-	137, // 34: strategies.v1.VersionValidation.flow:type_name -> strategies.v1.StrategyFlow
-	242, // 35: strategies.v1.ScenarioResult.expected:type_name -> google.protobuf.Struct
-	242, // 36: strategies.v1.ScenarioResult.actual:type_name -> google.protobuf.Struct
-	68,  // 37: strategies.v1.RunScenariosResponse.results:type_name -> strategies.v1.ScenarioResult
-	49,  // 38: strategies.v1.BacktestMetrics.fees:type_name -> strategies.v1.Money
-	241, // 39: strategies.v1.BacktestMetrics.max_drawdown_start:type_name -> google.protobuf.Timestamp
-	241, // 40: strategies.v1.BacktestMetrics.max_drawdown_end:type_name -> google.protobuf.Timestamp
-	70,  // 41: strategies.v1.BacktestScenario.metrics:type_name -> strategies.v1.BacktestMetrics
-	70,  // 42: strategies.v1.BacktestScenario.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
-	241, // 43: strategies.v1.EquityPoint.time:type_name -> google.protobuf.Timestamp
-	70,  // 44: strategies.v1.Baseline.metrics:type_name -> strategies.v1.BacktestMetrics
-	241, // 45: strategies.v1.BacktestTrade.time:type_name -> google.protobuf.Timestamp
+	49,  // 7: strategies.v1.ErrorDetail.backtest_limit:type_name -> strategies.v1.BacktestLimitDetail
+	48,  // 8: strategies.v1.ErrorDetail.notes_conflict:type_name -> strategies.v1.NotesConflictDetail
+	45,  // 9: strategies.v1.ErrorDetail.listing_cap:type_name -> strategies.v1.ListingCapDetail
+	50,  // 10: strategies.v1.ErrorDetail.required_funding:type_name -> strategies.v1.Money
+	249, // 11: strategies.v1.TimeWindow.start_time:type_name -> google.protobuf.Timestamp
+	249, // 12: strategies.v1.TimeWindow.end_time:type_name -> google.protobuf.Timestamp
+	53,  // 13: strategies.v1.Indicator.parameters:type_name -> strategies.v1.IndicatorParameter
+	52,  // 14: strategies.v1.GetStrategyReferenceResponse.indicator_library:type_name -> strategies.v1.IndicatorLibrary
+	250, // 15: strategies.v1.GetStrategyReferenceResponse.manifest_schema:type_name -> google.protobuf.Struct
+	54,  // 16: strategies.v1.GetStrategyReferenceResponse.indicators:type_name -> strategies.v1.Indicator
+	55,  // 17: strategies.v1.GetStrategyReferenceResponse.limits:type_name -> strategies.v1.StrategyLimits
+	58,  // 18: strategies.v1.GetStrategyReferenceResponse.skill_pack:type_name -> strategies.v1.SkillDocument
+	250, // 19: strategies.v1.StrategyTemplate.manifest:type_name -> google.protobuf.Struct
+	65,  // 20: strategies.v1.StrategyTemplate.money_card:type_name -> strategies.v1.MoneyCard
+	60,  // 21: strategies.v1.StrategyTemplate.price_history:type_name -> strategies.v1.PriceHistory
+	61,  // 22: strategies.v1.PriceHistory.series:type_name -> strategies.v1.SeriesHistory
+	249, // 23: strategies.v1.PriceHistory.ready_at:type_name -> google.protobuf.Timestamp
+	249, // 24: strategies.v1.SeriesHistory.ready_at:type_name -> google.protobuf.Timestamp
+	59,  // 25: strategies.v1.ListStrategyTemplatesResponse.templates:type_name -> strategies.v1.StrategyTemplate
+	50,  // 26: strategies.v1.MoneyCard.budget:type_name -> strategies.v1.Money
+	50,  // 27: strategies.v1.MoneyCard.max_order:type_name -> strategies.v1.Money
+	50,  // 28: strategies.v1.MoneyCard.daily_loss_threshold:type_name -> strategies.v1.Money
+	11,  // 29: strategies.v1.SettingField.spend:type_name -> strategies.v1.SettingField.Spend
+	64,  // 30: strategies.v1.VersionValidation.errors:type_name -> strategies.v1.ValidationIssue
+	64,  // 31: strategies.v1.VersionValidation.warnings:type_name -> strategies.v1.ValidationIssue
+	65,  // 32: strategies.v1.VersionValidation.money_card:type_name -> strategies.v1.MoneyCard
+	66,  // 33: strategies.v1.VersionValidation.settings_form:type_name -> strategies.v1.SettingField
+	138, // 34: strategies.v1.VersionValidation.flow:type_name -> strategies.v1.StrategyFlow
+	250, // 35: strategies.v1.ScenarioResult.expected:type_name -> google.protobuf.Struct
+	250, // 36: strategies.v1.ScenarioResult.actual:type_name -> google.protobuf.Struct
+	69,  // 37: strategies.v1.RunScenariosResponse.results:type_name -> strategies.v1.ScenarioResult
+	50,  // 38: strategies.v1.BacktestMetrics.fees:type_name -> strategies.v1.Money
+	249, // 39: strategies.v1.BacktestMetrics.max_drawdown_start:type_name -> google.protobuf.Timestamp
+	249, // 40: strategies.v1.BacktestMetrics.max_drawdown_end:type_name -> google.protobuf.Timestamp
+	71,  // 41: strategies.v1.BacktestScenario.metrics:type_name -> strategies.v1.BacktestMetrics
+	71,  // 42: strategies.v1.BacktestScenario.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
+	249, // 43: strategies.v1.EquityPoint.time:type_name -> google.protobuf.Timestamp
+	71,  // 44: strategies.v1.Baseline.metrics:type_name -> strategies.v1.BacktestMetrics
+	249, // 45: strategies.v1.BacktestTrade.time:type_name -> google.protobuf.Timestamp
 	2,   // 46: strategies.v1.BacktestTrade.side:type_name -> strategies.v1.OrderSide
-	49,  // 47: strategies.v1.BacktestTrade.fee:type_name -> strategies.v1.Money
-	50,  // 48: strategies.v1.DataGap.window:type_name -> strategies.v1.TimeWindow
-	50,  // 49: strategies.v1.BacktestReport.period:type_name -> strategies.v1.TimeWindow
-	50,  // 50: strategies.v1.BacktestReport.held_back_period:type_name -> strategies.v1.TimeWindow
-	70,  // 51: strategies.v1.BacktestReport.metrics:type_name -> strategies.v1.BacktestMetrics
-	70,  // 52: strategies.v1.BacktestReport.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
-	73,  // 53: strategies.v1.BacktestReport.baselines:type_name -> strategies.v1.Baseline
-	74,  // 54: strategies.v1.BacktestReport.trades:type_name -> strategies.v1.BacktestTrade
-	75,  // 55: strategies.v1.BacktestReport.data_gaps:type_name -> strategies.v1.DataGap
+	50,  // 47: strategies.v1.BacktestTrade.fee:type_name -> strategies.v1.Money
+	51,  // 48: strategies.v1.DataGap.window:type_name -> strategies.v1.TimeWindow
+	51,  // 49: strategies.v1.BacktestReport.period:type_name -> strategies.v1.TimeWindow
+	51,  // 50: strategies.v1.BacktestReport.held_back_period:type_name -> strategies.v1.TimeWindow
+	71,  // 51: strategies.v1.BacktestReport.metrics:type_name -> strategies.v1.BacktestMetrics
+	71,  // 52: strategies.v1.BacktestReport.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
+	74,  // 53: strategies.v1.BacktestReport.baselines:type_name -> strategies.v1.Baseline
+	75,  // 54: strategies.v1.BacktestReport.trades:type_name -> strategies.v1.BacktestTrade
+	76,  // 55: strategies.v1.BacktestReport.data_gaps:type_name -> strategies.v1.DataGap
 	3,   // 56: strategies.v1.BacktestReport.evidence_grade:type_name -> strategies.v1.EvidenceGrade
-	73,  // 57: strategies.v1.BacktestReport.held_back_baselines:type_name -> strategies.v1.Baseline
-	71,  // 58: strategies.v1.BacktestReport.scenarios:type_name -> strategies.v1.BacktestScenario
-	72,  // 59: strategies.v1.BacktestReport.equity:type_name -> strategies.v1.EquityPoint
-	241, // 60: strategies.v1.BacktestReport.held_back_start:type_name -> google.protobuf.Timestamp
-	241, // 61: strategies.v1.BacktestReport.window_max_drawdown_start:type_name -> google.protobuf.Timestamp
-	241, // 62: strategies.v1.BacktestReport.window_max_drawdown_end:type_name -> google.protobuf.Timestamp
-	112, // 63: strategies.v1.BacktestReport.first_failed_call:type_name -> strategies.v1.BotError
-	11,  // 64: strategies.v1.Backtest.status:type_name -> strategies.v1.Backtest.Status
-	50,  // 65: strategies.v1.Backtest.window:type_name -> strategies.v1.TimeWindow
-	241, // 66: strategies.v1.Backtest.created_at:type_name -> google.protobuf.Timestamp
-	241, // 67: strategies.v1.Backtest.finished_at:type_name -> google.protobuf.Timestamp
-	76,  // 68: strategies.v1.Backtest.report:type_name -> strategies.v1.BacktestReport
+	74,  // 57: strategies.v1.BacktestReport.held_back_baselines:type_name -> strategies.v1.Baseline
+	72,  // 58: strategies.v1.BacktestReport.scenarios:type_name -> strategies.v1.BacktestScenario
+	73,  // 59: strategies.v1.BacktestReport.equity:type_name -> strategies.v1.EquityPoint
+	249, // 60: strategies.v1.BacktestReport.held_back_start:type_name -> google.protobuf.Timestamp
+	249, // 61: strategies.v1.BacktestReport.window_max_drawdown_start:type_name -> google.protobuf.Timestamp
+	249, // 62: strategies.v1.BacktestReport.window_max_drawdown_end:type_name -> google.protobuf.Timestamp
+	113, // 63: strategies.v1.BacktestReport.first_failed_call:type_name -> strategies.v1.BotError
+	12,  // 64: strategies.v1.Backtest.status:type_name -> strategies.v1.Backtest.Status
+	51,  // 65: strategies.v1.Backtest.window:type_name -> strategies.v1.TimeWindow
+	249, // 66: strategies.v1.Backtest.created_at:type_name -> google.protobuf.Timestamp
+	249, // 67: strategies.v1.Backtest.finished_at:type_name -> google.protobuf.Timestamp
+	77,  // 68: strategies.v1.Backtest.report:type_name -> strategies.v1.BacktestReport
 	1,   // 69: strategies.v1.Backtest.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
-	88,  // 70: strategies.v1.Backtest.settings:type_name -> strategies.v1.SettingValue
-	49,  // 71: strategies.v1.Backtest.initial_balances:type_name -> strategies.v1.Money
-	241, // 72: strategies.v1.StartBacktestRequest.start_time:type_name -> google.protobuf.Timestamp
-	241, // 73: strategies.v1.StartBacktestRequest.end_time:type_name -> google.protobuf.Timestamp
-	89,  // 74: strategies.v1.StartBacktestRequest.settings:type_name -> strategies.v1.SettingInput
-	49,  // 75: strategies.v1.StartBacktestRequest.initial_balances:type_name -> strategies.v1.Money
-	11,  // 76: strategies.v1.StartBacktestResponse.status:type_name -> strategies.v1.Backtest.Status
-	77,  // 77: strategies.v1.GetBacktestResponse.backtest:type_name -> strategies.v1.Backtest
-	74,  // 78: strategies.v1.ListBacktestTradesResponse.trades:type_name -> strategies.v1.BacktestTrade
-	12,  // 79: strategies.v1.ScenarioSummary.outcome:type_name -> strategies.v1.ScenarioSummary.Outcome
-	11,  // 80: strategies.v1.BacktestSummary.status:type_name -> strategies.v1.Backtest.Status
-	70,  // 81: strategies.v1.BacktestSummary.metrics:type_name -> strategies.v1.BacktestMetrics
-	70,  // 82: strategies.v1.BacktestSummary.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
-	112, // 83: strategies.v1.BacktestSummary.first_failed_call:type_name -> strategies.v1.BotError
-	89,  // 84: strategies.v1.ExplainStrategyRequest.settings:type_name -> strategies.v1.SettingInput
-	64,  // 85: strategies.v1.ExplainStrategyResponse.money_card:type_name -> strategies.v1.MoneyCard
-	65,  // 86: strategies.v1.ExplainStrategyResponse.settings:type_name -> strategies.v1.SettingField
-	84,  // 87: strategies.v1.ExplainStrategyResponse.scenarios:type_name -> strategies.v1.ScenarioSummary
-	85,  // 88: strategies.v1.ExplainStrategyResponse.backtest:type_name -> strategies.v1.BacktestSummary
-	88,  // 89: strategies.v1.ExplainStrategyResponse.effective_settings:type_name -> strategies.v1.SettingValue
-	49,  // 90: strategies.v1.ExplainStrategyResponse.required_funding:type_name -> strategies.v1.Money
-	64,  // 91: strategies.v1.DeployProposalSummary.money_card:type_name -> strategies.v1.MoneyCard
-	88,  // 92: strategies.v1.DeployProposalSummary.settings:type_name -> strategies.v1.SettingValue
-	49,  // 93: strategies.v1.DeployProposalSummary.funding:type_name -> strategies.v1.Money
-	85,  // 94: strategies.v1.DeployProposalSummary.backtest:type_name -> strategies.v1.BacktestSummary
-	1,   // 95: strategies.v1.DeployProposalSummary.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
-	49,  // 96: strategies.v1.DeployProposalSummary.required_funding:type_name -> strategies.v1.Money
-	59,  // 97: strategies.v1.DeployProposalSummary.price_history:type_name -> strategies.v1.PriceHistory
-	89,  // 98: strategies.v1.ProposeDeployRequest.settings:type_name -> strategies.v1.SettingInput
-	49,  // 99: strategies.v1.ProposeDeployRequest.funding:type_name -> strategies.v1.Money
-	90,  // 100: strategies.v1.ProposeDeployResponse.summary:type_name -> strategies.v1.DeployProposalSummary
-	241, // 101: strategies.v1.ProposeDeployResponse.expires_at:type_name -> google.protobuf.Timestamp
-	13,  // 102: strategies.v1.DeployStatus.state:type_name -> strategies.v1.DeployStatus.State
-	241, // 103: strategies.v1.DeployStatus.expires_at:type_name -> google.protobuf.Timestamp
-	241, // 104: strategies.v1.DeployStatus.updated_at:type_name -> google.protobuf.Timestamp
-	13,  // 105: strategies.v1.DeployStatus.failed_at:type_name -> strategies.v1.DeployStatus.State
-	94,  // 106: strategies.v1.DeployStatus.wait:type_name -> strategies.v1.DeployWait
-	14,  // 107: strategies.v1.DeployWait.reason:type_name -> strategies.v1.DeployWait.Reason
-	93,  // 108: strategies.v1.GetDeployStatusResponse.status:type_name -> strategies.v1.DeployStatus
-	97,  // 109: strategies.v1.DeployBotRequest.subaccount_authorization:type_name -> strategies.v1.SubaccountAuthorization
-	93,  // 110: strategies.v1.DeployBotResponse.status:type_name -> strategies.v1.DeployStatus
-	90,  // 111: strategies.v1.GetDeployProposalResponse.summary:type_name -> strategies.v1.DeployProposalSummary
-	93,  // 112: strategies.v1.GetDeployProposalResponse.status:type_name -> strategies.v1.DeployStatus
-	241, // 113: strategies.v1.GetDeployProposalResponse.created_at:type_name -> google.protobuf.Timestamp
-	15,  // 114: strategies.v1.Bot.status:type_name -> strategies.v1.Bot.Status
-	241, // 115: strategies.v1.Bot.last_decision_at:type_name -> google.protobuf.Timestamp
-	241, // 116: strategies.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
-	107, // 117: strategies.v1.Bot.funding:type_name -> strategies.v1.BotFunding
-	241, // 118: strategies.v1.Bot.running_since:type_name -> google.protobuf.Timestamp
-	16,  // 119: strategies.v1.Bot.pause_reason:type_name -> strategies.v1.Bot.PauseReason
-	106, // 120: strategies.v1.Bot.activity:type_name -> strategies.v1.BotActivityHour
-	104, // 121: strategies.v1.Bot.attention:type_name -> strategies.v1.BotAttention
-	103, // 122: strategies.v1.Bot.call_failures:type_name -> strategies.v1.BotCallFailures
-	241, // 123: strategies.v1.BotCallFailures.since:type_name -> google.protobuf.Timestamp
-	112, // 124: strategies.v1.BotCallFailures.first:type_name -> strategies.v1.BotError
-	112, // 125: strategies.v1.BotCallFailures.latest:type_name -> strategies.v1.BotError
-	105, // 126: strategies.v1.BotAttention.latest:type_name -> strategies.v1.BotRefusal
-	241, // 127: strategies.v1.BotAttention.since:type_name -> google.protobuf.Timestamp
-	4,   // 128: strategies.v1.BotRefusal.code:type_name -> strategies.v1.BotRefusalCode
-	243, // 129: strategies.v1.BotRefusal.exchange_code:type_name -> orders.v1.ErrorCode
-	241, // 130: strategies.v1.BotRefusal.at:type_name -> google.protobuf.Timestamp
-	241, // 131: strategies.v1.BotActivityHour.start:type_name -> google.protobuf.Timestamp
-	49,  // 132: strategies.v1.BotFunding.initial_funding:type_name -> strategies.v1.Money
-	49,  // 133: strategies.v1.BotFunding.added:type_name -> strategies.v1.Money
-	15,  // 134: strategies.v1.BotStatusCount.status:type_name -> strategies.v1.Bot.Status
-	102, // 135: strategies.v1.ListBotsResponse.bots:type_name -> strategies.v1.Bot
-	108, // 136: strategies.v1.ListBotsResponse.status_counts:type_name -> strategies.v1.BotStatusCount
-	241, // 137: strategies.v1.BotDecision.decided_at:type_name -> google.protobuf.Timestamp
-	242, // 138: strategies.v1.BotDecision.orders:type_name -> google.protobuf.Struct
-	241, // 139: strategies.v1.BotError.time:type_name -> google.protobuf.Timestamp
-	5,   // 140: strategies.v1.StopBotRequest.mode:type_name -> strategies.v1.StopMode
-	102, // 141: strategies.v1.StopBotResponse.bot:type_name -> strategies.v1.Bot
-	5,   // 142: strategies.v1.StopBotResponse.mode:type_name -> strategies.v1.StopMode
-	102, // 143: strategies.v1.ResumeBotResponse.bot:type_name -> strategies.v1.Bot
-	6,   // 144: strategies.v1.BotFundsReturn.status:type_name -> strategies.v1.BotFundsReturnStatus
-	49,  // 145: strategies.v1.BotFundsReturn.assets:type_name -> strategies.v1.Money
-	241, // 146: strategies.v1.BotFundsReturn.requested_at:type_name -> google.protobuf.Timestamp
-	241, // 147: strategies.v1.BotFundsReturn.finished_at:type_name -> google.protobuf.Timestamp
-	49,  // 148: strategies.v1.BotFundsReturn.held:type_name -> strategies.v1.Money
-	118, // 149: strategies.v1.ReturnBotFundsResponse.funds_return:type_name -> strategies.v1.BotFundsReturn
-	118, // 150: strategies.v1.GetBotFundsReturnResponse.funds_return:type_name -> strategies.v1.BotFundsReturn
-	17,  // 151: strategies.v1.BotFundingChange.status:type_name -> strategies.v1.BotFundingChange.Status
-	49,  // 152: strategies.v1.BotFundingChange.funding:type_name -> strategies.v1.Money
-	18,  // 153: strategies.v1.BotFundingChange.refusal:type_name -> strategies.v1.BotFundingChange.Refusal
-	241, // 154: strategies.v1.BotFundingChange.requested_at:type_name -> google.protobuf.Timestamp
-	241, // 155: strategies.v1.BotFundingChange.completed_at:type_name -> google.protobuf.Timestamp
-	19,  // 156: strategies.v1.BotFundingChange.delivery:type_name -> strategies.v1.BotFundingChange.Delivery
-	49,  // 157: strategies.v1.BotFundingChange.total_budget_before:type_name -> strategies.v1.Money
-	49,  // 158: strategies.v1.BotFundingChange.total_budget_requested:type_name -> strategies.v1.Money
-	49,  // 159: strategies.v1.BotFundingChange.total_budget_applied:type_name -> strategies.v1.Money
-	0,   // 160: strategies.v1.BotFundingChange.budget_decline_reason:type_name -> strategies.v1.ErrorCode
-	49,  // 161: strategies.v1.AddBotFundsRequest.funding:type_name -> strategies.v1.Money
-	49,  // 162: strategies.v1.AddBotFundsRequest.total_budget:type_name -> strategies.v1.Money
-	123, // 163: strategies.v1.AddBotFundsResponse.change:type_name -> strategies.v1.BotFundingChange
-	49,  // 164: strategies.v1.AddBotFundsResponse.required_funding:type_name -> strategies.v1.Money
-	123, // 165: strategies.v1.GetBotFundingChangeResponse.change:type_name -> strategies.v1.BotFundingChange
-	123, // 166: strategies.v1.ListBotFundingChangesResponse.changes:type_name -> strategies.v1.BotFundingChange
-	102, // 167: strategies.v1.GetBotResponse.bot:type_name -> strategies.v1.Bot
-	64,  // 168: strategies.v1.GetBotResponse.money_card:type_name -> strategies.v1.MoneyCard
-	88,  // 169: strategies.v1.GetBotResponse.settings:type_name -> strategies.v1.SettingValue
-	111, // 170: strategies.v1.GetBotResponse.decisions:type_name -> strategies.v1.BotDecision
-	112, // 171: strategies.v1.GetBotResponse.errors:type_name -> strategies.v1.BotError
-	102, // 172: strategies.v1.BotUpdate.bot:type_name -> strategies.v1.Bot
-	111, // 173: strategies.v1.BotUpdate.decisions:type_name -> strategies.v1.BotDecision
-	112, // 174: strategies.v1.BotUpdate.errors:type_name -> strategies.v1.BotError
-	241, // 175: strategies.v1.BotVersion.started_at:type_name -> google.protobuf.Timestamp
-	241, // 176: strategies.v1.BotVersion.stopped_at:type_name -> google.protobuf.Timestamp
-	133, // 177: strategies.v1.ListBotVersionsResponse.versions:type_name -> strategies.v1.BotVersion
-	242, // 178: strategies.v1.GetStrategyVersionResponse.manifest:type_name -> google.protobuf.Struct
-	65,  // 179: strategies.v1.GetStrategyVersionResponse.settings_form:type_name -> strategies.v1.SettingField
-	241, // 180: strategies.v1.GetStrategyVersionResponse.created_at:type_name -> google.protobuf.Timestamp
-	137, // 181: strategies.v1.GetStrategyVersionResponse.flow:type_name -> strategies.v1.StrategyFlow
-	66,  // 182: strategies.v1.GetStrategyVersionResponse.validation:type_name -> strategies.v1.VersionValidation
-	138, // 183: strategies.v1.StrategyFlow.nodes:type_name -> strategies.v1.FlowNode
-	139, // 184: strategies.v1.StrategyFlow.edges:type_name -> strategies.v1.FlowEdge
-	20,  // 185: strategies.v1.FlowNode.kind:type_name -> strategies.v1.FlowNode.Kind
-	140, // 186: strategies.v1.FlowNode.span:type_name -> strategies.v1.SourceSpan
-	145, // 187: strategies.v1.Strategy.origin:type_name -> strategies.v1.StrategyOrigin
-	241, // 188: strategies.v1.Strategy.created_at:type_name -> google.protobuf.Timestamp
-	241, // 189: strategies.v1.Strategy.updated_at:type_name -> google.protobuf.Timestamp
-	144, // 190: strategies.v1.Strategy.bot:type_name -> strategies.v1.StrategyBot
-	143, // 191: strategies.v1.Strategy.listing:type_name -> strategies.v1.StrategyListing
-	142, // 192: strategies.v1.Strategy.scenarios:type_name -> strategies.v1.ScenarioTally
-	21,  // 193: strategies.v1.ScenarioTally.state:type_name -> strategies.v1.ScenarioTally.State
-	22,  // 194: strategies.v1.StrategyListing.state:type_name -> strategies.v1.StrategyListing.State
-	241, // 195: strategies.v1.StrategyListing.published_at:type_name -> google.protobuf.Timestamp
-	15,  // 196: strategies.v1.StrategyBot.status:type_name -> strategies.v1.Bot.Status
-	147, // 197: strategies.v1.StrategyOrigin.duplicate:type_name -> strategies.v1.StrategyDuplicateOrigin
-	146, // 198: strategies.v1.StrategyOrigin.fork:type_name -> strategies.v1.StrategyForkOrigin
-	241, // 199: strategies.v1.StrategyRevision.saved_at:type_name -> google.protobuf.Timestamp
-	23,  // 200: strategies.v1.StrategyRevision.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
-	142, // 201: strategies.v1.StrategyRevision.scenarios:type_name -> strategies.v1.ScenarioTally
-	141, // 202: strategies.v1.CreateStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	66,  // 203: strategies.v1.CreateStrategyResponse.version:type_name -> strategies.v1.VersionValidation
-	242, // 204: strategies.v1.SaveDraftVersionRequest.manifest:type_name -> google.protobuf.Struct
-	66,  // 205: strategies.v1.SaveDraftVersionResponse.version:type_name -> strategies.v1.VersionValidation
-	141, // 206: strategies.v1.GetStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	136, // 207: strategies.v1.GetStrategyResponse.head:type_name -> strategies.v1.GetStrategyVersionResponse
-	163, // 208: strategies.v1.GetStrategyResponse.notes:type_name -> strategies.v1.StrategyNotes
-	141, // 209: strategies.v1.ListStrategiesResponse.strategies:type_name -> strategies.v1.Strategy
-	148, // 210: strategies.v1.ListStrategyRevisionsResponse.revisions:type_name -> strategies.v1.StrategyRevision
-	141, // 211: strategies.v1.RenameStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	241, // 212: strategies.v1.StrategyNotes.saved_at:type_name -> google.protobuf.Timestamp
-	23,  // 213: strategies.v1.StrategyNotes.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
-	163, // 214: strategies.v1.GetStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
-	163, // 215: strategies.v1.SaveStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
-	163, // 216: strategies.v1.ListStrategyNotesRevisionsResponse.revisions:type_name -> strategies.v1.StrategyNotes
-	85,  // 217: strategies.v1.StrategyBacktest.summary:type_name -> strategies.v1.BacktestSummary
-	50,  // 218: strategies.v1.StrategyBacktest.window:type_name -> strategies.v1.TimeWindow
-	241, // 219: strategies.v1.StrategyBacktest.created_at:type_name -> google.protobuf.Timestamp
-	241, // 220: strategies.v1.StrategyBacktest.finished_at:type_name -> google.protobuf.Timestamp
-	88,  // 221: strategies.v1.StrategyBacktest.settings:type_name -> strategies.v1.SettingValue
-	49,  // 222: strategies.v1.StrategyBacktest.initial_balances:type_name -> strategies.v1.Money
-	171, // 223: strategies.v1.ListBacktestsResponse.backtests:type_name -> strategies.v1.StrategyBacktest
-	241, // 224: strategies.v1.BotLogEntry.time:type_name -> google.protobuf.Timestamp
-	24,  // 225: strategies.v1.BotLogEntry.kind:type_name -> strategies.v1.BotLogEntry.Kind
-	241, // 226: strategies.v1.ListBotLogsRequest.start_time:type_name -> google.protobuf.Timestamp
-	173, // 227: strategies.v1.ListBotLogsResponse.entries:type_name -> strategies.v1.BotLogEntry
-	11,  // 228: strategies.v1.CommunityBacktest.status:type_name -> strategies.v1.Backtest.Status
-	1,   // 229: strategies.v1.CommunityBacktest.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
-	50,  // 230: strategies.v1.CommunityBacktest.window:type_name -> strategies.v1.TimeWindow
-	70,  // 231: strategies.v1.CommunityBacktest.metrics:type_name -> strategies.v1.BacktestMetrics
-	76,  // 232: strategies.v1.CommunityBacktest.report:type_name -> strategies.v1.BacktestReport
-	72,  // 233: strategies.v1.CommunityBacktest.sparkline:type_name -> strategies.v1.EquityPoint
-	7,   // 234: strategies.v1.CommunityStrategySummary.tags:type_name -> strategies.v1.StrategyTag
-	176, // 235: strategies.v1.CommunityStrategySummary.backtest:type_name -> strategies.v1.CommunityBacktest
-	241, // 236: strategies.v1.CommunityStrategySummary.published_at:type_name -> google.protobuf.Timestamp
-	7,   // 237: strategies.v1.CommunityStrategy.tags:type_name -> strategies.v1.StrategyTag
-	241, // 238: strategies.v1.CommunityStrategy.published_at:type_name -> google.protobuf.Timestamp
-	242, // 239: strategies.v1.CommunityStrategy.manifest:type_name -> google.protobuf.Struct
-	65,  // 240: strategies.v1.CommunityStrategy.settings_form:type_name -> strategies.v1.SettingField
-	64,  // 241: strategies.v1.CommunityStrategy.money_card:type_name -> strategies.v1.MoneyCard
-	137, // 242: strategies.v1.CommunityStrategy.flow:type_name -> strategies.v1.StrategyFlow
-	176, // 243: strategies.v1.CommunityStrategy.backtest:type_name -> strategies.v1.CommunityBacktest
-	178, // 244: strategies.v1.CommunityStrategy.forked_from:type_name -> strategies.v1.CommunityForkSource
-	7,   // 245: strategies.v1.PublishStrategyVersionRequest.tags:type_name -> strategies.v1.StrategyTag
-	143, // 246: strategies.v1.PublishStrategyVersionResponse.listing:type_name -> strategies.v1.StrategyListing
-	143, // 247: strategies.v1.UnpublishStrategyResponse.listing:type_name -> strategies.v1.StrategyListing
-	7,   // 248: strategies.v1.ListCommunityStrategiesRequest.tags:type_name -> strategies.v1.StrategyTag
-	177, // 249: strategies.v1.ListCommunityStrategiesResponse.strategies:type_name -> strategies.v1.CommunityStrategySummary
-	141, // 250: strategies.v1.ForkStrategyResponse.strategy:type_name -> strategies.v1.Strategy
-	66,  // 251: strategies.v1.ForkStrategyResponse.version:type_name -> strategies.v1.VersionValidation
-	8,   // 252: strategies.v1.ReportCommunityStrategyRequest.reason:type_name -> strategies.v1.ReportReason
-	241, // 253: strategies.v1.ReportCommunityStrategyResponse.reported_at:type_name -> google.protobuf.Timestamp
-	179, // 254: strategies.v1.GetCommunityStrategyResponse.strategy:type_name -> strategies.v1.CommunityStrategy
-	89,  // 255: strategies.v1.GetStrategyFilmRequest.settings:type_name -> strategies.v1.SettingInput
-	198, // 256: strategies.v1.GetStrategyFilmResponse.film:type_name -> strategies.v1.StrategyFilm
-	198, // 257: strategies.v1.GetStrategyTemplateFilmResponse.film:type_name -> strategies.v1.StrategyFilm
-	198, // 258: strategies.v1.GetCommunityStrategyFilmResponse.film:type_name -> strategies.v1.StrategyFilm
-	25,  // 259: strategies.v1.StrategyFilm.status:type_name -> strategies.v1.StrategyFilm.Status
-	26,  // 260: strategies.v1.StrategyFilm.absent_reason:type_name -> strategies.v1.StrategyFilm.AbsentReason
-	88,  // 261: strategies.v1.StrategyFilm.effective_settings:type_name -> strategies.v1.SettingValue
-	213, // 262: strategies.v1.StrategyFilm.data:type_name -> strategies.v1.FilmData
-	199, // 263: strategies.v1.StrategyFilm.scenes:type_name -> strategies.v1.FilmScene
-	27,  // 264: strategies.v1.FilmScene.icon:type_name -> strategies.v1.FilmScene.Icon
-	212, // 265: strategies.v1.FilmScene.voice:type_name -> strategies.v1.FilmVoice
-	200, // 266: strategies.v1.FilmScene.hook:type_name -> strategies.v1.FilmHookScene
-	202, // 267: strategies.v1.FilmScene.watch:type_name -> strategies.v1.FilmWatchScene
-	203, // 268: strategies.v1.FilmScene.rule:type_name -> strategies.v1.FilmRuleScene
-	204, // 269: strategies.v1.FilmScene.trade_moment:type_name -> strategies.v1.FilmTradeMomentScene
-	205, // 270: strategies.v1.FilmScene.fast_forward:type_name -> strategies.v1.FilmFastForwardScene
-	206, // 271: strategies.v1.FilmScene.stretch:type_name -> strategies.v1.FilmStretchScene
-	207, // 272: strategies.v1.FilmScene.primer:type_name -> strategies.v1.FilmPrimerScene
-	208, // 273: strategies.v1.FilmScene.close_up:type_name -> strategies.v1.FilmCloseUpScene
-	209, // 274: strategies.v1.FilmScene.decision:type_name -> strategies.v1.FilmDecisionScene
-	211, // 275: strategies.v1.FilmScene.recap:type_name -> strategies.v1.FilmRecapScene
-	201, // 276: strategies.v1.FilmHookScene.pictures:type_name -> strategies.v1.FilmHookPicture
-	27,  // 277: strategies.v1.FilmHookPicture.icon:type_name -> strategies.v1.FilmScene.Icon
-	9,   // 278: strategies.v1.FilmWatchScene.pane:type_name -> strategies.v1.FilmPane
-	9,   // 279: strategies.v1.FilmRuleScene.pane:type_name -> strategies.v1.FilmPane
-	28,  // 280: strategies.v1.FilmRuleScene.side:type_name -> strategies.v1.FilmRuleScene.Side
-	29,  // 281: strategies.v1.FilmRuleScene.tone:type_name -> strategies.v1.FilmRuleScene.Tone
-	9,   // 282: strategies.v1.FilmTradeMomentScene.pane:type_name -> strategies.v1.FilmPane
-	30,  // 283: strategies.v1.FilmTradeMomentScene.does:type_name -> strategies.v1.FilmTradeMomentScene.Does
-	9,   // 284: strategies.v1.FilmFastForwardScene.pane:type_name -> strategies.v1.FilmPane
-	9,   // 285: strategies.v1.FilmStretchScene.pane:type_name -> strategies.v1.FilmPane
-	31,  // 286: strategies.v1.FilmStretchScene.figure:type_name -> strategies.v1.FilmStretchScene.Figure
-	32,  // 287: strategies.v1.FilmStretchScene.limit:type_name -> strategies.v1.FilmStretchScene.Limit
-	33,  // 288: strategies.v1.FilmPrimerScene.primer:type_name -> strategies.v1.FilmPrimerScene.Primer
-	210, // 289: strategies.v1.FilmDecisionScene.readings:type_name -> strategies.v1.FilmReading
-	34,  // 290: strategies.v1.FilmReading.bound:type_name -> strategies.v1.FilmReading.Bound
-	35,  // 291: strategies.v1.FilmReading.unit:type_name -> strategies.v1.FilmReading.Unit
-	241, // 292: strategies.v1.FilmVoice.url_expires_at:type_name -> google.protobuf.Timestamp
-	215, // 293: strategies.v1.FilmData.charts:type_name -> strategies.v1.FilmChart
-	216, // 294: strategies.v1.FilmData.lines:type_name -> strategies.v1.FilmLine
-	218, // 295: strategies.v1.FilmData.levels:type_name -> strategies.v1.FilmLevel
-	220, // 296: strategies.v1.FilmData.marks:type_name -> strategies.v1.FilmMark
-	221, // 297: strategies.v1.FilmData.mark_counts:type_name -> strategies.v1.FilmMarkCount
-	222, // 298: strategies.v1.FilmData.steps:type_name -> strategies.v1.FilmStep
-	226, // 299: strategies.v1.FilmData.biggest_fall:type_name -> strategies.v1.FilmStretch
-	226, // 300: strategies.v1.FilmData.longest_wait:type_name -> strategies.v1.FilmStretch
-	226, // 301: strategies.v1.FilmData.best_run:type_name -> strategies.v1.FilmStretch
-	227, // 302: strategies.v1.FilmData.biggest_held_fall:type_name -> strategies.v1.FilmHeldFall
-	228, // 303: strategies.v1.FilmData.recap:type_name -> strategies.v1.FilmRecap
-	36,  // 304: strategies.v1.FilmData.stop_state:type_name -> strategies.v1.FilmData.StopState
-	229, // 305: strategies.v1.FilmData.risks:type_name -> strategies.v1.FilmRisk
-	230, // 306: strategies.v1.FilmData.coins:type_name -> strategies.v1.FilmCoin
-	231, // 307: strategies.v1.FilmData.not_shown:type_name -> strategies.v1.FilmNotShown
-	232, // 308: strategies.v1.FilmData.tape:type_name -> strategies.v1.FilmTape
-	214, // 309: strategies.v1.FilmData.bars:type_name -> strategies.v1.FilmBars
-	38,  // 310: strategies.v1.FilmLine.kind:type_name -> strategies.v1.FilmLine.Kind
-	217, // 311: strategies.v1.FilmLine.drawn:type_name -> strategies.v1.FilmDrawn
-	39,  // 312: strategies.v1.FilmLevel.kind:type_name -> strategies.v1.FilmLevel.Kind
-	2,   // 313: strategies.v1.FilmLevel.side:type_name -> strategies.v1.OrderSide
-	219, // 314: strategies.v1.FilmLevel.spans:type_name -> strategies.v1.FilmSpan
-	217, // 315: strategies.v1.FilmLevel.moving:type_name -> strategies.v1.FilmDrawn
-	40,  // 316: strategies.v1.FilmLevel.end:type_name -> strategies.v1.FilmLevel.End
-	2,   // 317: strategies.v1.FilmMark.side:type_name -> strategies.v1.OrderSide
-	2,   // 318: strategies.v1.FilmMarkCount.side:type_name -> strategies.v1.OrderSide
-	41,  // 319: strategies.v1.FilmStep.kind:type_name -> strategies.v1.FilmStep.Kind
-	224, // 320: strategies.v1.FilmStep.actions:type_name -> strategies.v1.FilmStepAction
-	225, // 321: strategies.v1.FilmStep.causes:type_name -> strategies.v1.FilmCause
-	223, // 322: strategies.v1.FilmStep.sizing:type_name -> strategies.v1.FilmSizing
-	2,   // 323: strategies.v1.FilmStepAction.side:type_name -> strategies.v1.OrderSide
-	226, // 324: strategies.v1.FilmHeldFall.fall:type_name -> strategies.v1.FilmStretch
-	37,  // 325: strategies.v1.FilmRisk.risk:type_name -> strategies.v1.FilmData.Risk
-	233, // 326: strategies.v1.FilmTape.counts:type_name -> strategies.v1.FilmTapeCounts
-	234, // 327: strategies.v1.FilmTape.close_ups:type_name -> strategies.v1.FilmCloseUp
-	237, // 328: strategies.v1.FilmTape.moments:type_name -> strategies.v1.FilmTapeMoment
-	238, // 329: strategies.v1.FilmTape.levels:type_name -> strategies.v1.FilmTapeLevel
-	239, // 330: strategies.v1.FilmTape.settings:type_name -> strategies.v1.FilmTapeSetting
-	240, // 331: strategies.v1.FilmTape.snapshots:type_name -> strategies.v1.FilmTapeSnapshot
-	233, // 332: strategies.v1.FilmCloseUp.counts:type_name -> strategies.v1.FilmTapeCounts
-	235, // 333: strategies.v1.FilmCloseUp.readings:type_name -> strategies.v1.FilmCallReadings
-	236, // 334: strategies.v1.FilmCallReadings.values:type_name -> strategies.v1.FilmTapeReading
-	55,  // 335: strategies.v1.StrategiesService.GetStrategyReference:input_type -> strategies.v1.GetStrategyReferenceRequest
-	61,  // 336: strategies.v1.StrategiesService.ListStrategyTemplates:input_type -> strategies.v1.ListStrategyTemplatesRequest
-	149, // 337: strategies.v1.StrategiesService.CreateStrategy:input_type -> strategies.v1.CreateStrategyRequest
-	151, // 338: strategies.v1.StrategiesService.SaveDraftVersion:input_type -> strategies.v1.SaveDraftVersionRequest
-	153, // 339: strategies.v1.StrategiesService.GetStrategy:input_type -> strategies.v1.GetStrategyRequest
-	155, // 340: strategies.v1.StrategiesService.ListStrategies:input_type -> strategies.v1.ListStrategiesRequest
-	157, // 341: strategies.v1.StrategiesService.ListStrategyRevisions:input_type -> strategies.v1.ListStrategyRevisionsRequest
-	159, // 342: strategies.v1.StrategiesService.RenameStrategy:input_type -> strategies.v1.RenameStrategyRequest
-	161, // 343: strategies.v1.StrategiesService.DeleteStrategy:input_type -> strategies.v1.DeleteStrategyRequest
-	164, // 344: strategies.v1.StrategiesService.GetStrategyNotes:input_type -> strategies.v1.GetStrategyNotesRequest
-	166, // 345: strategies.v1.StrategiesService.SaveStrategyNotes:input_type -> strategies.v1.SaveStrategyNotesRequest
-	168, // 346: strategies.v1.StrategiesService.ListStrategyNotesRevisions:input_type -> strategies.v1.ListStrategyNotesRevisionsRequest
-	170, // 347: strategies.v1.StrategiesService.ListBacktests:input_type -> strategies.v1.ListBacktestsRequest
-	67,  // 348: strategies.v1.StrategiesService.RunScenarios:input_type -> strategies.v1.RunScenariosRequest
-	78,  // 349: strategies.v1.StrategiesService.StartBacktest:input_type -> strategies.v1.StartBacktestRequest
-	80,  // 350: strategies.v1.StrategiesService.GetBacktest:input_type -> strategies.v1.GetBacktestRequest
-	82,  // 351: strategies.v1.StrategiesService.ListBacktestTrades:input_type -> strategies.v1.ListBacktestTradesRequest
-	86,  // 352: strategies.v1.StrategiesService.ExplainStrategy:input_type -> strategies.v1.ExplainStrategyRequest
-	91,  // 353: strategies.v1.StrategiesService.ProposeDeploy:input_type -> strategies.v1.ProposeDeployRequest
-	98,  // 354: strategies.v1.StrategiesService.DeployBot:input_type -> strategies.v1.DeployBotRequest
-	95,  // 355: strategies.v1.StrategiesService.GetDeployStatus:input_type -> strategies.v1.GetDeployStatusRequest
-	100, // 356: strategies.v1.StrategiesService.GetDeployProposal:input_type -> strategies.v1.GetDeployProposalRequest
-	109, // 357: strategies.v1.StrategiesService.ListBots:input_type -> strategies.v1.ListBotsRequest
-	113, // 358: strategies.v1.StrategiesService.GetBot:input_type -> strategies.v1.GetBotRequest
-	132, // 359: strategies.v1.StrategiesService.ListBotVersions:input_type -> strategies.v1.ListBotVersionsRequest
-	135, // 360: strategies.v1.StrategiesService.GetStrategyVersion:input_type -> strategies.v1.GetStrategyVersionRequest
-	174, // 361: strategies.v1.StrategiesService.ListBotLogs:input_type -> strategies.v1.ListBotLogsRequest
-	119, // 362: strategies.v1.StrategiesService.ReturnBotFunds:input_type -> strategies.v1.ReturnBotFundsRequest
-	121, // 363: strategies.v1.StrategiesService.GetBotFundsReturn:input_type -> strategies.v1.GetBotFundsReturnRequest
-	124, // 364: strategies.v1.StrategiesService.AddBotFunds:input_type -> strategies.v1.AddBotFundsRequest
-	126, // 365: strategies.v1.StrategiesService.GetBotFundingChange:input_type -> strategies.v1.GetBotFundingChangeRequest
-	128, // 366: strategies.v1.StrategiesService.ListBotFundingChanges:input_type -> strategies.v1.ListBotFundingChangesRequest
-	114, // 367: strategies.v1.StrategiesService.StopBot:input_type -> strategies.v1.StopBotRequest
-	116, // 368: strategies.v1.StrategiesService.ResumeBot:input_type -> strategies.v1.ResumeBotRequest
-	180, // 369: strategies.v1.StrategiesService.PublishStrategyVersion:input_type -> strategies.v1.PublishStrategyVersionRequest
-	182, // 370: strategies.v1.StrategiesService.UnpublishStrategy:input_type -> strategies.v1.UnpublishStrategyRequest
-	184, // 371: strategies.v1.StrategiesService.ListCommunityStrategies:input_type -> strategies.v1.ListCommunityStrategiesRequest
-	188, // 372: strategies.v1.StrategiesService.ReportCommunityStrategy:input_type -> strategies.v1.ReportCommunityStrategyRequest
-	186, // 373: strategies.v1.StrategiesService.ForkStrategy:input_type -> strategies.v1.ForkStrategyRequest
-	190, // 374: strategies.v1.StrategiesService.GetCommunityStrategy:input_type -> strategies.v1.GetCommunityStrategyRequest
-	192, // 375: strategies.v1.StrategiesService.GetStrategyFilm:input_type -> strategies.v1.GetStrategyFilmRequest
-	194, // 376: strategies.v1.StrategiesService.GetStrategyTemplateFilm:input_type -> strategies.v1.GetStrategyTemplateFilmRequest
-	196, // 377: strategies.v1.StrategiesService.GetCommunityStrategyFilm:input_type -> strategies.v1.GetCommunityStrategyFilmRequest
-	56,  // 378: strategies.v1.StrategiesService.GetStrategyReference:output_type -> strategies.v1.GetStrategyReferenceResponse
-	62,  // 379: strategies.v1.StrategiesService.ListStrategyTemplates:output_type -> strategies.v1.ListStrategyTemplatesResponse
-	150, // 380: strategies.v1.StrategiesService.CreateStrategy:output_type -> strategies.v1.CreateStrategyResponse
-	152, // 381: strategies.v1.StrategiesService.SaveDraftVersion:output_type -> strategies.v1.SaveDraftVersionResponse
-	154, // 382: strategies.v1.StrategiesService.GetStrategy:output_type -> strategies.v1.GetStrategyResponse
-	156, // 383: strategies.v1.StrategiesService.ListStrategies:output_type -> strategies.v1.ListStrategiesResponse
-	158, // 384: strategies.v1.StrategiesService.ListStrategyRevisions:output_type -> strategies.v1.ListStrategyRevisionsResponse
-	160, // 385: strategies.v1.StrategiesService.RenameStrategy:output_type -> strategies.v1.RenameStrategyResponse
-	162, // 386: strategies.v1.StrategiesService.DeleteStrategy:output_type -> strategies.v1.DeleteStrategyResponse
-	165, // 387: strategies.v1.StrategiesService.GetStrategyNotes:output_type -> strategies.v1.GetStrategyNotesResponse
-	167, // 388: strategies.v1.StrategiesService.SaveStrategyNotes:output_type -> strategies.v1.SaveStrategyNotesResponse
-	169, // 389: strategies.v1.StrategiesService.ListStrategyNotesRevisions:output_type -> strategies.v1.ListStrategyNotesRevisionsResponse
-	172, // 390: strategies.v1.StrategiesService.ListBacktests:output_type -> strategies.v1.ListBacktestsResponse
-	69,  // 391: strategies.v1.StrategiesService.RunScenarios:output_type -> strategies.v1.RunScenariosResponse
-	79,  // 392: strategies.v1.StrategiesService.StartBacktest:output_type -> strategies.v1.StartBacktestResponse
-	81,  // 393: strategies.v1.StrategiesService.GetBacktest:output_type -> strategies.v1.GetBacktestResponse
-	83,  // 394: strategies.v1.StrategiesService.ListBacktestTrades:output_type -> strategies.v1.ListBacktestTradesResponse
-	87,  // 395: strategies.v1.StrategiesService.ExplainStrategy:output_type -> strategies.v1.ExplainStrategyResponse
-	92,  // 396: strategies.v1.StrategiesService.ProposeDeploy:output_type -> strategies.v1.ProposeDeployResponse
-	99,  // 397: strategies.v1.StrategiesService.DeployBot:output_type -> strategies.v1.DeployBotResponse
-	96,  // 398: strategies.v1.StrategiesService.GetDeployStatus:output_type -> strategies.v1.GetDeployStatusResponse
-	101, // 399: strategies.v1.StrategiesService.GetDeployProposal:output_type -> strategies.v1.GetDeployProposalResponse
-	110, // 400: strategies.v1.StrategiesService.ListBots:output_type -> strategies.v1.ListBotsResponse
-	130, // 401: strategies.v1.StrategiesService.GetBot:output_type -> strategies.v1.GetBotResponse
-	134, // 402: strategies.v1.StrategiesService.ListBotVersions:output_type -> strategies.v1.ListBotVersionsResponse
-	136, // 403: strategies.v1.StrategiesService.GetStrategyVersion:output_type -> strategies.v1.GetStrategyVersionResponse
-	175, // 404: strategies.v1.StrategiesService.ListBotLogs:output_type -> strategies.v1.ListBotLogsResponse
-	120, // 405: strategies.v1.StrategiesService.ReturnBotFunds:output_type -> strategies.v1.ReturnBotFundsResponse
-	122, // 406: strategies.v1.StrategiesService.GetBotFundsReturn:output_type -> strategies.v1.GetBotFundsReturnResponse
-	125, // 407: strategies.v1.StrategiesService.AddBotFunds:output_type -> strategies.v1.AddBotFundsResponse
-	127, // 408: strategies.v1.StrategiesService.GetBotFundingChange:output_type -> strategies.v1.GetBotFundingChangeResponse
-	129, // 409: strategies.v1.StrategiesService.ListBotFundingChanges:output_type -> strategies.v1.ListBotFundingChangesResponse
-	115, // 410: strategies.v1.StrategiesService.StopBot:output_type -> strategies.v1.StopBotResponse
-	117, // 411: strategies.v1.StrategiesService.ResumeBot:output_type -> strategies.v1.ResumeBotResponse
-	181, // 412: strategies.v1.StrategiesService.PublishStrategyVersion:output_type -> strategies.v1.PublishStrategyVersionResponse
-	183, // 413: strategies.v1.StrategiesService.UnpublishStrategy:output_type -> strategies.v1.UnpublishStrategyResponse
-	185, // 414: strategies.v1.StrategiesService.ListCommunityStrategies:output_type -> strategies.v1.ListCommunityStrategiesResponse
-	189, // 415: strategies.v1.StrategiesService.ReportCommunityStrategy:output_type -> strategies.v1.ReportCommunityStrategyResponse
-	187, // 416: strategies.v1.StrategiesService.ForkStrategy:output_type -> strategies.v1.ForkStrategyResponse
-	191, // 417: strategies.v1.StrategiesService.GetCommunityStrategy:output_type -> strategies.v1.GetCommunityStrategyResponse
-	193, // 418: strategies.v1.StrategiesService.GetStrategyFilm:output_type -> strategies.v1.GetStrategyFilmResponse
-	195, // 419: strategies.v1.StrategiesService.GetStrategyTemplateFilm:output_type -> strategies.v1.GetStrategyTemplateFilmResponse
-	197, // 420: strategies.v1.StrategiesService.GetCommunityStrategyFilm:output_type -> strategies.v1.GetCommunityStrategyFilmResponse
-	378, // [378:421] is the sub-list for method output_type
-	335, // [335:378] is the sub-list for method input_type
-	335, // [335:335] is the sub-list for extension type_name
-	335, // [335:335] is the sub-list for extension extendee
-	0,   // [0:335] is the sub-list for field type_name
+	89,  // 70: strategies.v1.Backtest.settings:type_name -> strategies.v1.SettingValue
+	50,  // 71: strategies.v1.Backtest.initial_balances:type_name -> strategies.v1.Money
+	249, // 72: strategies.v1.StartBacktestRequest.start_time:type_name -> google.protobuf.Timestamp
+	249, // 73: strategies.v1.StartBacktestRequest.end_time:type_name -> google.protobuf.Timestamp
+	90,  // 74: strategies.v1.StartBacktestRequest.settings:type_name -> strategies.v1.SettingInput
+	50,  // 75: strategies.v1.StartBacktestRequest.initial_balances:type_name -> strategies.v1.Money
+	12,  // 76: strategies.v1.StartBacktestResponse.status:type_name -> strategies.v1.Backtest.Status
+	78,  // 77: strategies.v1.GetBacktestResponse.backtest:type_name -> strategies.v1.Backtest
+	75,  // 78: strategies.v1.ListBacktestTradesResponse.trades:type_name -> strategies.v1.BacktestTrade
+	13,  // 79: strategies.v1.ScenarioSummary.outcome:type_name -> strategies.v1.ScenarioSummary.Outcome
+	12,  // 80: strategies.v1.BacktestSummary.status:type_name -> strategies.v1.Backtest.Status
+	71,  // 81: strategies.v1.BacktestSummary.metrics:type_name -> strategies.v1.BacktestMetrics
+	71,  // 82: strategies.v1.BacktestSummary.held_back_metrics:type_name -> strategies.v1.BacktestMetrics
+	113, // 83: strategies.v1.BacktestSummary.first_failed_call:type_name -> strategies.v1.BotError
+	90,  // 84: strategies.v1.ExplainStrategyRequest.settings:type_name -> strategies.v1.SettingInput
+	65,  // 85: strategies.v1.ExplainStrategyResponse.money_card:type_name -> strategies.v1.MoneyCard
+	66,  // 86: strategies.v1.ExplainStrategyResponse.settings:type_name -> strategies.v1.SettingField
+	85,  // 87: strategies.v1.ExplainStrategyResponse.scenarios:type_name -> strategies.v1.ScenarioSummary
+	86,  // 88: strategies.v1.ExplainStrategyResponse.backtest:type_name -> strategies.v1.BacktestSummary
+	89,  // 89: strategies.v1.ExplainStrategyResponse.effective_settings:type_name -> strategies.v1.SettingValue
+	50,  // 90: strategies.v1.ExplainStrategyResponse.required_funding:type_name -> strategies.v1.Money
+	60,  // 91: strategies.v1.ExplainStrategyResponse.price_history:type_name -> strategies.v1.PriceHistory
+	65,  // 92: strategies.v1.DeployProposalSummary.money_card:type_name -> strategies.v1.MoneyCard
+	89,  // 93: strategies.v1.DeployProposalSummary.settings:type_name -> strategies.v1.SettingValue
+	50,  // 94: strategies.v1.DeployProposalSummary.funding:type_name -> strategies.v1.Money
+	86,  // 95: strategies.v1.DeployProposalSummary.backtest:type_name -> strategies.v1.BacktestSummary
+	1,   // 96: strategies.v1.DeployProposalSummary.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
+	50,  // 97: strategies.v1.DeployProposalSummary.required_funding:type_name -> strategies.v1.Money
+	60,  // 98: strategies.v1.DeployProposalSummary.price_history:type_name -> strategies.v1.PriceHistory
+	90,  // 99: strategies.v1.ProposeDeployRequest.settings:type_name -> strategies.v1.SettingInput
+	50,  // 100: strategies.v1.ProposeDeployRequest.funding:type_name -> strategies.v1.Money
+	91,  // 101: strategies.v1.ProposeDeployResponse.summary:type_name -> strategies.v1.DeployProposalSummary
+	249, // 102: strategies.v1.ProposeDeployResponse.expires_at:type_name -> google.protobuf.Timestamp
+	14,  // 103: strategies.v1.DeployStatus.state:type_name -> strategies.v1.DeployStatus.State
+	249, // 104: strategies.v1.DeployStatus.expires_at:type_name -> google.protobuf.Timestamp
+	249, // 105: strategies.v1.DeployStatus.updated_at:type_name -> google.protobuf.Timestamp
+	14,  // 106: strategies.v1.DeployStatus.failed_at:type_name -> strategies.v1.DeployStatus.State
+	95,  // 107: strategies.v1.DeployStatus.wait:type_name -> strategies.v1.DeployWait
+	15,  // 108: strategies.v1.DeployWait.reason:type_name -> strategies.v1.DeployWait.Reason
+	94,  // 109: strategies.v1.GetDeployStatusResponse.status:type_name -> strategies.v1.DeployStatus
+	98,  // 110: strategies.v1.DeployBotRequest.subaccount_authorization:type_name -> strategies.v1.SubaccountAuthorization
+	94,  // 111: strategies.v1.DeployBotResponse.status:type_name -> strategies.v1.DeployStatus
+	91,  // 112: strategies.v1.GetDeployProposalResponse.summary:type_name -> strategies.v1.DeployProposalSummary
+	94,  // 113: strategies.v1.GetDeployProposalResponse.status:type_name -> strategies.v1.DeployStatus
+	249, // 114: strategies.v1.GetDeployProposalResponse.created_at:type_name -> google.protobuf.Timestamp
+	16,  // 115: strategies.v1.Bot.status:type_name -> strategies.v1.Bot.Status
+	249, // 116: strategies.v1.Bot.last_decision_at:type_name -> google.protobuf.Timestamp
+	249, // 117: strategies.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
+	108, // 118: strategies.v1.Bot.funding:type_name -> strategies.v1.BotFunding
+	249, // 119: strategies.v1.Bot.running_since:type_name -> google.protobuf.Timestamp
+	17,  // 120: strategies.v1.Bot.pause_reason:type_name -> strategies.v1.Bot.PauseReason
+	107, // 121: strategies.v1.Bot.activity:type_name -> strategies.v1.BotActivityHour
+	105, // 122: strategies.v1.Bot.attention:type_name -> strategies.v1.BotAttention
+	104, // 123: strategies.v1.Bot.call_failures:type_name -> strategies.v1.BotCallFailures
+	249, // 124: strategies.v1.BotCallFailures.since:type_name -> google.protobuf.Timestamp
+	113, // 125: strategies.v1.BotCallFailures.first:type_name -> strategies.v1.BotError
+	113, // 126: strategies.v1.BotCallFailures.latest:type_name -> strategies.v1.BotError
+	106, // 127: strategies.v1.BotAttention.latest:type_name -> strategies.v1.BotRefusal
+	249, // 128: strategies.v1.BotAttention.since:type_name -> google.protobuf.Timestamp
+	4,   // 129: strategies.v1.BotRefusal.code:type_name -> strategies.v1.BotRefusalCode
+	251, // 130: strategies.v1.BotRefusal.exchange_code:type_name -> orders.v1.ErrorCode
+	249, // 131: strategies.v1.BotRefusal.at:type_name -> google.protobuf.Timestamp
+	249, // 132: strategies.v1.BotActivityHour.start:type_name -> google.protobuf.Timestamp
+	50,  // 133: strategies.v1.BotFunding.initial_funding:type_name -> strategies.v1.Money
+	50,  // 134: strategies.v1.BotFunding.added:type_name -> strategies.v1.Money
+	16,  // 135: strategies.v1.BotStatusCount.status:type_name -> strategies.v1.Bot.Status
+	103, // 136: strategies.v1.ListBotsResponse.bots:type_name -> strategies.v1.Bot
+	109, // 137: strategies.v1.ListBotsResponse.status_counts:type_name -> strategies.v1.BotStatusCount
+	249, // 138: strategies.v1.BotDecision.decided_at:type_name -> google.protobuf.Timestamp
+	250, // 139: strategies.v1.BotDecision.orders:type_name -> google.protobuf.Struct
+	249, // 140: strategies.v1.BotError.time:type_name -> google.protobuf.Timestamp
+	5,   // 141: strategies.v1.StopBotRequest.mode:type_name -> strategies.v1.StopMode
+	103, // 142: strategies.v1.StopBotResponse.bot:type_name -> strategies.v1.Bot
+	5,   // 143: strategies.v1.StopBotResponse.mode:type_name -> strategies.v1.StopMode
+	103, // 144: strategies.v1.ResumeBotResponse.bot:type_name -> strategies.v1.Bot
+	6,   // 145: strategies.v1.BotFundsReturn.status:type_name -> strategies.v1.BotFundsReturnStatus
+	50,  // 146: strategies.v1.BotFundsReturn.assets:type_name -> strategies.v1.Money
+	249, // 147: strategies.v1.BotFundsReturn.requested_at:type_name -> google.protobuf.Timestamp
+	249, // 148: strategies.v1.BotFundsReturn.finished_at:type_name -> google.protobuf.Timestamp
+	50,  // 149: strategies.v1.BotFundsReturn.held:type_name -> strategies.v1.Money
+	119, // 150: strategies.v1.ReturnBotFundsResponse.funds_return:type_name -> strategies.v1.BotFundsReturn
+	119, // 151: strategies.v1.GetBotFundsReturnResponse.funds_return:type_name -> strategies.v1.BotFundsReturn
+	18,  // 152: strategies.v1.BotFundingChange.status:type_name -> strategies.v1.BotFundingChange.Status
+	50,  // 153: strategies.v1.BotFundingChange.funding:type_name -> strategies.v1.Money
+	19,  // 154: strategies.v1.BotFundingChange.refusal:type_name -> strategies.v1.BotFundingChange.Refusal
+	249, // 155: strategies.v1.BotFundingChange.requested_at:type_name -> google.protobuf.Timestamp
+	249, // 156: strategies.v1.BotFundingChange.completed_at:type_name -> google.protobuf.Timestamp
+	20,  // 157: strategies.v1.BotFundingChange.delivery:type_name -> strategies.v1.BotFundingChange.Delivery
+	50,  // 158: strategies.v1.BotFundingChange.total_budget_before:type_name -> strategies.v1.Money
+	50,  // 159: strategies.v1.BotFundingChange.total_budget_requested:type_name -> strategies.v1.Money
+	50,  // 160: strategies.v1.BotFundingChange.total_budget_applied:type_name -> strategies.v1.Money
+	0,   // 161: strategies.v1.BotFundingChange.budget_decline_reason:type_name -> strategies.v1.ErrorCode
+	50,  // 162: strategies.v1.AddBotFundsRequest.funding:type_name -> strategies.v1.Money
+	50,  // 163: strategies.v1.AddBotFundsRequest.total_budget:type_name -> strategies.v1.Money
+	124, // 164: strategies.v1.AddBotFundsResponse.change:type_name -> strategies.v1.BotFundingChange
+	50,  // 165: strategies.v1.AddBotFundsResponse.required_funding:type_name -> strategies.v1.Money
+	124, // 166: strategies.v1.GetBotFundingChangeResponse.change:type_name -> strategies.v1.BotFundingChange
+	124, // 167: strategies.v1.ListBotFundingChangesResponse.changes:type_name -> strategies.v1.BotFundingChange
+	103, // 168: strategies.v1.GetBotResponse.bot:type_name -> strategies.v1.Bot
+	65,  // 169: strategies.v1.GetBotResponse.money_card:type_name -> strategies.v1.MoneyCard
+	89,  // 170: strategies.v1.GetBotResponse.settings:type_name -> strategies.v1.SettingValue
+	112, // 171: strategies.v1.GetBotResponse.decisions:type_name -> strategies.v1.BotDecision
+	113, // 172: strategies.v1.GetBotResponse.errors:type_name -> strategies.v1.BotError
+	103, // 173: strategies.v1.BotUpdate.bot:type_name -> strategies.v1.Bot
+	112, // 174: strategies.v1.BotUpdate.decisions:type_name -> strategies.v1.BotDecision
+	113, // 175: strategies.v1.BotUpdate.errors:type_name -> strategies.v1.BotError
+	249, // 176: strategies.v1.BotVersion.started_at:type_name -> google.protobuf.Timestamp
+	249, // 177: strategies.v1.BotVersion.stopped_at:type_name -> google.protobuf.Timestamp
+	134, // 178: strategies.v1.ListBotVersionsResponse.versions:type_name -> strategies.v1.BotVersion
+	250, // 179: strategies.v1.GetStrategyVersionResponse.manifest:type_name -> google.protobuf.Struct
+	66,  // 180: strategies.v1.GetStrategyVersionResponse.settings_form:type_name -> strategies.v1.SettingField
+	249, // 181: strategies.v1.GetStrategyVersionResponse.created_at:type_name -> google.protobuf.Timestamp
+	138, // 182: strategies.v1.GetStrategyVersionResponse.flow:type_name -> strategies.v1.StrategyFlow
+	67,  // 183: strategies.v1.GetStrategyVersionResponse.validation:type_name -> strategies.v1.VersionValidation
+	139, // 184: strategies.v1.StrategyFlow.nodes:type_name -> strategies.v1.FlowNode
+	140, // 185: strategies.v1.StrategyFlow.edges:type_name -> strategies.v1.FlowEdge
+	21,  // 186: strategies.v1.FlowNode.kind:type_name -> strategies.v1.FlowNode.Kind
+	141, // 187: strategies.v1.FlowNode.span:type_name -> strategies.v1.SourceSpan
+	146, // 188: strategies.v1.Strategy.origin:type_name -> strategies.v1.StrategyOrigin
+	249, // 189: strategies.v1.Strategy.created_at:type_name -> google.protobuf.Timestamp
+	249, // 190: strategies.v1.Strategy.updated_at:type_name -> google.protobuf.Timestamp
+	145, // 191: strategies.v1.Strategy.bot:type_name -> strategies.v1.StrategyBot
+	144, // 192: strategies.v1.Strategy.listing:type_name -> strategies.v1.StrategyListing
+	143, // 193: strategies.v1.Strategy.scenarios:type_name -> strategies.v1.ScenarioTally
+	22,  // 194: strategies.v1.ScenarioTally.state:type_name -> strategies.v1.ScenarioTally.State
+	23,  // 195: strategies.v1.StrategyListing.state:type_name -> strategies.v1.StrategyListing.State
+	249, // 196: strategies.v1.StrategyListing.published_at:type_name -> google.protobuf.Timestamp
+	16,  // 197: strategies.v1.StrategyBot.status:type_name -> strategies.v1.Bot.Status
+	148, // 198: strategies.v1.StrategyOrigin.duplicate:type_name -> strategies.v1.StrategyDuplicateOrigin
+	147, // 199: strategies.v1.StrategyOrigin.fork:type_name -> strategies.v1.StrategyForkOrigin
+	249, // 200: strategies.v1.StrategyRevision.saved_at:type_name -> google.protobuf.Timestamp
+	24,  // 201: strategies.v1.StrategyRevision.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
+	143, // 202: strategies.v1.StrategyRevision.scenarios:type_name -> strategies.v1.ScenarioTally
+	142, // 203: strategies.v1.CreateStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	67,  // 204: strategies.v1.CreateStrategyResponse.version:type_name -> strategies.v1.VersionValidation
+	250, // 205: strategies.v1.SaveDraftVersionRequest.manifest:type_name -> google.protobuf.Struct
+	67,  // 206: strategies.v1.SaveDraftVersionResponse.version:type_name -> strategies.v1.VersionValidation
+	142, // 207: strategies.v1.GetStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	137, // 208: strategies.v1.GetStrategyResponse.head:type_name -> strategies.v1.GetStrategyVersionResponse
+	164, // 209: strategies.v1.GetStrategyResponse.notes:type_name -> strategies.v1.StrategyNotes
+	142, // 210: strategies.v1.ListStrategiesResponse.strategies:type_name -> strategies.v1.Strategy
+	149, // 211: strategies.v1.ListStrategyRevisionsResponse.revisions:type_name -> strategies.v1.StrategyRevision
+	142, // 212: strategies.v1.RenameStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	249, // 213: strategies.v1.StrategyNotes.saved_at:type_name -> google.protobuf.Timestamp
+	24,  // 214: strategies.v1.StrategyNotes.saved_by:type_name -> strategies.v1.StrategyRevision.SavedBy
+	164, // 215: strategies.v1.GetStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
+	164, // 216: strategies.v1.SaveStrategyNotesResponse.notes:type_name -> strategies.v1.StrategyNotes
+	164, // 217: strategies.v1.ListStrategyNotesRevisionsResponse.revisions:type_name -> strategies.v1.StrategyNotes
+	86,  // 218: strategies.v1.StrategyBacktest.summary:type_name -> strategies.v1.BacktestSummary
+	51,  // 219: strategies.v1.StrategyBacktest.window:type_name -> strategies.v1.TimeWindow
+	249, // 220: strategies.v1.StrategyBacktest.created_at:type_name -> google.protobuf.Timestamp
+	249, // 221: strategies.v1.StrategyBacktest.finished_at:type_name -> google.protobuf.Timestamp
+	89,  // 222: strategies.v1.StrategyBacktest.settings:type_name -> strategies.v1.SettingValue
+	50,  // 223: strategies.v1.StrategyBacktest.initial_balances:type_name -> strategies.v1.Money
+	172, // 224: strategies.v1.ListBacktestsResponse.backtests:type_name -> strategies.v1.StrategyBacktest
+	249, // 225: strategies.v1.BotLogEntry.time:type_name -> google.protobuf.Timestamp
+	25,  // 226: strategies.v1.BotLogEntry.kind:type_name -> strategies.v1.BotLogEntry.Kind
+	249, // 227: strategies.v1.ListBotLogsRequest.start_time:type_name -> google.protobuf.Timestamp
+	174, // 228: strategies.v1.ListBotLogsResponse.entries:type_name -> strategies.v1.BotLogEntry
+	249, // 229: strategies.v1.ListBotDecisionsRequest.start_time:type_name -> google.protobuf.Timestamp
+	249, // 230: strategies.v1.ListBotDecisionsRequest.end_time:type_name -> google.protobuf.Timestamp
+	112, // 231: strategies.v1.ListBotDecisionsResponse.decisions:type_name -> strategies.v1.BotDecision
+	179, // 232: strategies.v1.ListBotDecisionsResponse.archived:type_name -> strategies.v1.BotHistoryArchive
+	249, // 233: strategies.v1.BotHistoryArchive.newest_time:type_name -> google.protobuf.Timestamp
+	249, // 234: strategies.v1.BotHistoryArchive.archived_at:type_name -> google.protobuf.Timestamp
+	7,   // 235: strategies.v1.GetBotOrderDecisionResponse.state:type_name -> strategies.v1.BotOrderDecisionState
+	112, // 236: strategies.v1.GetBotOrderDecisionResponse.created_by:type_name -> strategies.v1.BotDecision
+	112, // 237: strategies.v1.GetBotOrderDecisionResponse.cancelled_by:type_name -> strategies.v1.BotDecision
+	179, // 238: strategies.v1.GetBotOrderDecisionResponse.archive:type_name -> strategies.v1.BotHistoryArchive
+	249, // 239: strategies.v1.ListBotActivityHoursRequest.start_time:type_name -> google.protobuf.Timestamp
+	249, // 240: strategies.v1.ListBotActivityHoursRequest.end_time:type_name -> google.protobuf.Timestamp
+	107, // 241: strategies.v1.ListBotActivityHoursResponse.hours:type_name -> strategies.v1.BotActivityHour
+	249, // 242: strategies.v1.ListBotActivityHoursResponse.kept_since:type_name -> google.protobuf.Timestamp
+	12,  // 243: strategies.v1.CommunityBacktest.status:type_name -> strategies.v1.Backtest.Status
+	1,   // 244: strategies.v1.CommunityBacktest.not_backtestable_reason:type_name -> strategies.v1.NotBacktestableReason
+	51,  // 245: strategies.v1.CommunityBacktest.window:type_name -> strategies.v1.TimeWindow
+	71,  // 246: strategies.v1.CommunityBacktest.metrics:type_name -> strategies.v1.BacktestMetrics
+	77,  // 247: strategies.v1.CommunityBacktest.report:type_name -> strategies.v1.BacktestReport
+	73,  // 248: strategies.v1.CommunityBacktest.sparkline:type_name -> strategies.v1.EquityPoint
+	8,   // 249: strategies.v1.CommunityStrategySummary.tags:type_name -> strategies.v1.StrategyTag
+	184, // 250: strategies.v1.CommunityStrategySummary.backtest:type_name -> strategies.v1.CommunityBacktest
+	249, // 251: strategies.v1.CommunityStrategySummary.published_at:type_name -> google.protobuf.Timestamp
+	8,   // 252: strategies.v1.CommunityStrategy.tags:type_name -> strategies.v1.StrategyTag
+	249, // 253: strategies.v1.CommunityStrategy.published_at:type_name -> google.protobuf.Timestamp
+	250, // 254: strategies.v1.CommunityStrategy.manifest:type_name -> google.protobuf.Struct
+	66,  // 255: strategies.v1.CommunityStrategy.settings_form:type_name -> strategies.v1.SettingField
+	65,  // 256: strategies.v1.CommunityStrategy.money_card:type_name -> strategies.v1.MoneyCard
+	138, // 257: strategies.v1.CommunityStrategy.flow:type_name -> strategies.v1.StrategyFlow
+	184, // 258: strategies.v1.CommunityStrategy.backtest:type_name -> strategies.v1.CommunityBacktest
+	186, // 259: strategies.v1.CommunityStrategy.forked_from:type_name -> strategies.v1.CommunityForkSource
+	8,   // 260: strategies.v1.PublishStrategyVersionRequest.tags:type_name -> strategies.v1.StrategyTag
+	144, // 261: strategies.v1.PublishStrategyVersionResponse.listing:type_name -> strategies.v1.StrategyListing
+	144, // 262: strategies.v1.UnpublishStrategyResponse.listing:type_name -> strategies.v1.StrategyListing
+	8,   // 263: strategies.v1.ListCommunityStrategiesRequest.tags:type_name -> strategies.v1.StrategyTag
+	185, // 264: strategies.v1.ListCommunityStrategiesResponse.strategies:type_name -> strategies.v1.CommunityStrategySummary
+	142, // 265: strategies.v1.ForkStrategyResponse.strategy:type_name -> strategies.v1.Strategy
+	67,  // 266: strategies.v1.ForkStrategyResponse.version:type_name -> strategies.v1.VersionValidation
+	9,   // 267: strategies.v1.ReportCommunityStrategyRequest.reason:type_name -> strategies.v1.ReportReason
+	249, // 268: strategies.v1.ReportCommunityStrategyResponse.reported_at:type_name -> google.protobuf.Timestamp
+	187, // 269: strategies.v1.GetCommunityStrategyResponse.strategy:type_name -> strategies.v1.CommunityStrategy
+	90,  // 270: strategies.v1.GetStrategyFilmRequest.settings:type_name -> strategies.v1.SettingInput
+	206, // 271: strategies.v1.GetStrategyFilmResponse.film:type_name -> strategies.v1.StrategyFilm
+	90,  // 272: strategies.v1.GetStrategyTemplateFilmRequest.settings:type_name -> strategies.v1.SettingInput
+	206, // 273: strategies.v1.GetStrategyTemplateFilmResponse.film:type_name -> strategies.v1.StrategyFilm
+	206, // 274: strategies.v1.GetCommunityStrategyFilmResponse.film:type_name -> strategies.v1.StrategyFilm
+	26,  // 275: strategies.v1.StrategyFilm.status:type_name -> strategies.v1.StrategyFilm.Status
+	27,  // 276: strategies.v1.StrategyFilm.absent_reason:type_name -> strategies.v1.StrategyFilm.AbsentReason
+	89,  // 277: strategies.v1.StrategyFilm.effective_settings:type_name -> strategies.v1.SettingValue
+	221, // 278: strategies.v1.StrategyFilm.data:type_name -> strategies.v1.FilmData
+	207, // 279: strategies.v1.StrategyFilm.scenes:type_name -> strategies.v1.FilmScene
+	28,  // 280: strategies.v1.FilmScene.icon:type_name -> strategies.v1.FilmScene.Icon
+	220, // 281: strategies.v1.FilmScene.voice:type_name -> strategies.v1.FilmVoice
+	208, // 282: strategies.v1.FilmScene.hook:type_name -> strategies.v1.FilmHookScene
+	210, // 283: strategies.v1.FilmScene.watch:type_name -> strategies.v1.FilmWatchScene
+	211, // 284: strategies.v1.FilmScene.rule:type_name -> strategies.v1.FilmRuleScene
+	212, // 285: strategies.v1.FilmScene.trade_moment:type_name -> strategies.v1.FilmTradeMomentScene
+	213, // 286: strategies.v1.FilmScene.fast_forward:type_name -> strategies.v1.FilmFastForwardScene
+	214, // 287: strategies.v1.FilmScene.stretch:type_name -> strategies.v1.FilmStretchScene
+	215, // 288: strategies.v1.FilmScene.primer:type_name -> strategies.v1.FilmPrimerScene
+	216, // 289: strategies.v1.FilmScene.close_up:type_name -> strategies.v1.FilmCloseUpScene
+	217, // 290: strategies.v1.FilmScene.decision:type_name -> strategies.v1.FilmDecisionScene
+	219, // 291: strategies.v1.FilmScene.recap:type_name -> strategies.v1.FilmRecapScene
+	209, // 292: strategies.v1.FilmHookScene.pictures:type_name -> strategies.v1.FilmHookPicture
+	28,  // 293: strategies.v1.FilmHookPicture.icon:type_name -> strategies.v1.FilmScene.Icon
+	10,  // 294: strategies.v1.FilmWatchScene.pane:type_name -> strategies.v1.FilmPane
+	10,  // 295: strategies.v1.FilmRuleScene.pane:type_name -> strategies.v1.FilmPane
+	29,  // 296: strategies.v1.FilmRuleScene.side:type_name -> strategies.v1.FilmRuleScene.Side
+	30,  // 297: strategies.v1.FilmRuleScene.tone:type_name -> strategies.v1.FilmRuleScene.Tone
+	10,  // 298: strategies.v1.FilmTradeMomentScene.pane:type_name -> strategies.v1.FilmPane
+	31,  // 299: strategies.v1.FilmTradeMomentScene.does:type_name -> strategies.v1.FilmTradeMomentScene.Does
+	10,  // 300: strategies.v1.FilmFastForwardScene.pane:type_name -> strategies.v1.FilmPane
+	10,  // 301: strategies.v1.FilmStretchScene.pane:type_name -> strategies.v1.FilmPane
+	32,  // 302: strategies.v1.FilmStretchScene.figure:type_name -> strategies.v1.FilmStretchScene.Figure
+	33,  // 303: strategies.v1.FilmStretchScene.limit:type_name -> strategies.v1.FilmStretchScene.Limit
+	34,  // 304: strategies.v1.FilmPrimerScene.primer:type_name -> strategies.v1.FilmPrimerScene.Primer
+	218, // 305: strategies.v1.FilmDecisionScene.readings:type_name -> strategies.v1.FilmReading
+	35,  // 306: strategies.v1.FilmReading.bound:type_name -> strategies.v1.FilmReading.Bound
+	36,  // 307: strategies.v1.FilmReading.unit:type_name -> strategies.v1.FilmReading.Unit
+	249, // 308: strategies.v1.FilmVoice.url_expires_at:type_name -> google.protobuf.Timestamp
+	223, // 309: strategies.v1.FilmData.charts:type_name -> strategies.v1.FilmChart
+	224, // 310: strategies.v1.FilmData.lines:type_name -> strategies.v1.FilmLine
+	226, // 311: strategies.v1.FilmData.levels:type_name -> strategies.v1.FilmLevel
+	228, // 312: strategies.v1.FilmData.marks:type_name -> strategies.v1.FilmMark
+	229, // 313: strategies.v1.FilmData.mark_counts:type_name -> strategies.v1.FilmMarkCount
+	230, // 314: strategies.v1.FilmData.steps:type_name -> strategies.v1.FilmStep
+	234, // 315: strategies.v1.FilmData.biggest_fall:type_name -> strategies.v1.FilmStretch
+	234, // 316: strategies.v1.FilmData.longest_wait:type_name -> strategies.v1.FilmStretch
+	234, // 317: strategies.v1.FilmData.best_run:type_name -> strategies.v1.FilmStretch
+	235, // 318: strategies.v1.FilmData.biggest_held_fall:type_name -> strategies.v1.FilmHeldFall
+	236, // 319: strategies.v1.FilmData.recap:type_name -> strategies.v1.FilmRecap
+	37,  // 320: strategies.v1.FilmData.stop_state:type_name -> strategies.v1.FilmData.StopState
+	237, // 321: strategies.v1.FilmData.risks:type_name -> strategies.v1.FilmRisk
+	238, // 322: strategies.v1.FilmData.coins:type_name -> strategies.v1.FilmCoin
+	239, // 323: strategies.v1.FilmData.not_shown:type_name -> strategies.v1.FilmNotShown
+	240, // 324: strategies.v1.FilmData.tape:type_name -> strategies.v1.FilmTape
+	222, // 325: strategies.v1.FilmData.bars:type_name -> strategies.v1.FilmBars
+	39,  // 326: strategies.v1.FilmLine.kind:type_name -> strategies.v1.FilmLine.Kind
+	225, // 327: strategies.v1.FilmLine.drawn:type_name -> strategies.v1.FilmDrawn
+	40,  // 328: strategies.v1.FilmLevel.kind:type_name -> strategies.v1.FilmLevel.Kind
+	2,   // 329: strategies.v1.FilmLevel.side:type_name -> strategies.v1.OrderSide
+	227, // 330: strategies.v1.FilmLevel.spans:type_name -> strategies.v1.FilmSpan
+	225, // 331: strategies.v1.FilmLevel.moving:type_name -> strategies.v1.FilmDrawn
+	41,  // 332: strategies.v1.FilmLevel.end:type_name -> strategies.v1.FilmLevel.End
+	2,   // 333: strategies.v1.FilmMark.side:type_name -> strategies.v1.OrderSide
+	2,   // 334: strategies.v1.FilmMarkCount.side:type_name -> strategies.v1.OrderSide
+	42,  // 335: strategies.v1.FilmStep.kind:type_name -> strategies.v1.FilmStep.Kind
+	232, // 336: strategies.v1.FilmStep.actions:type_name -> strategies.v1.FilmStepAction
+	233, // 337: strategies.v1.FilmStep.causes:type_name -> strategies.v1.FilmCause
+	231, // 338: strategies.v1.FilmStep.sizing:type_name -> strategies.v1.FilmSizing
+	2,   // 339: strategies.v1.FilmStepAction.side:type_name -> strategies.v1.OrderSide
+	234, // 340: strategies.v1.FilmHeldFall.fall:type_name -> strategies.v1.FilmStretch
+	38,  // 341: strategies.v1.FilmRisk.risk:type_name -> strategies.v1.FilmData.Risk
+	241, // 342: strategies.v1.FilmTape.counts:type_name -> strategies.v1.FilmTapeCounts
+	242, // 343: strategies.v1.FilmTape.close_ups:type_name -> strategies.v1.FilmCloseUp
+	245, // 344: strategies.v1.FilmTape.moments:type_name -> strategies.v1.FilmTapeMoment
+	246, // 345: strategies.v1.FilmTape.levels:type_name -> strategies.v1.FilmTapeLevel
+	247, // 346: strategies.v1.FilmTape.settings:type_name -> strategies.v1.FilmTapeSetting
+	248, // 347: strategies.v1.FilmTape.snapshots:type_name -> strategies.v1.FilmTapeSnapshot
+	241, // 348: strategies.v1.FilmCloseUp.counts:type_name -> strategies.v1.FilmTapeCounts
+	243, // 349: strategies.v1.FilmCloseUp.readings:type_name -> strategies.v1.FilmCallReadings
+	244, // 350: strategies.v1.FilmCallReadings.values:type_name -> strategies.v1.FilmTapeReading
+	56,  // 351: strategies.v1.StrategiesService.GetStrategyReference:input_type -> strategies.v1.GetStrategyReferenceRequest
+	62,  // 352: strategies.v1.StrategiesService.ListStrategyTemplates:input_type -> strategies.v1.ListStrategyTemplatesRequest
+	150, // 353: strategies.v1.StrategiesService.CreateStrategy:input_type -> strategies.v1.CreateStrategyRequest
+	152, // 354: strategies.v1.StrategiesService.SaveDraftVersion:input_type -> strategies.v1.SaveDraftVersionRequest
+	154, // 355: strategies.v1.StrategiesService.GetStrategy:input_type -> strategies.v1.GetStrategyRequest
+	156, // 356: strategies.v1.StrategiesService.ListStrategies:input_type -> strategies.v1.ListStrategiesRequest
+	158, // 357: strategies.v1.StrategiesService.ListStrategyRevisions:input_type -> strategies.v1.ListStrategyRevisionsRequest
+	160, // 358: strategies.v1.StrategiesService.RenameStrategy:input_type -> strategies.v1.RenameStrategyRequest
+	162, // 359: strategies.v1.StrategiesService.DeleteStrategy:input_type -> strategies.v1.DeleteStrategyRequest
+	165, // 360: strategies.v1.StrategiesService.GetStrategyNotes:input_type -> strategies.v1.GetStrategyNotesRequest
+	167, // 361: strategies.v1.StrategiesService.SaveStrategyNotes:input_type -> strategies.v1.SaveStrategyNotesRequest
+	169, // 362: strategies.v1.StrategiesService.ListStrategyNotesRevisions:input_type -> strategies.v1.ListStrategyNotesRevisionsRequest
+	171, // 363: strategies.v1.StrategiesService.ListBacktests:input_type -> strategies.v1.ListBacktestsRequest
+	68,  // 364: strategies.v1.StrategiesService.RunScenarios:input_type -> strategies.v1.RunScenariosRequest
+	79,  // 365: strategies.v1.StrategiesService.StartBacktest:input_type -> strategies.v1.StartBacktestRequest
+	81,  // 366: strategies.v1.StrategiesService.GetBacktest:input_type -> strategies.v1.GetBacktestRequest
+	83,  // 367: strategies.v1.StrategiesService.ListBacktestTrades:input_type -> strategies.v1.ListBacktestTradesRequest
+	87,  // 368: strategies.v1.StrategiesService.ExplainStrategy:input_type -> strategies.v1.ExplainStrategyRequest
+	92,  // 369: strategies.v1.StrategiesService.ProposeDeploy:input_type -> strategies.v1.ProposeDeployRequest
+	99,  // 370: strategies.v1.StrategiesService.DeployBot:input_type -> strategies.v1.DeployBotRequest
+	96,  // 371: strategies.v1.StrategiesService.GetDeployStatus:input_type -> strategies.v1.GetDeployStatusRequest
+	101, // 372: strategies.v1.StrategiesService.GetDeployProposal:input_type -> strategies.v1.GetDeployProposalRequest
+	110, // 373: strategies.v1.StrategiesService.ListBots:input_type -> strategies.v1.ListBotsRequest
+	114, // 374: strategies.v1.StrategiesService.GetBot:input_type -> strategies.v1.GetBotRequest
+	133, // 375: strategies.v1.StrategiesService.ListBotVersions:input_type -> strategies.v1.ListBotVersionsRequest
+	136, // 376: strategies.v1.StrategiesService.GetStrategyVersion:input_type -> strategies.v1.GetStrategyVersionRequest
+	175, // 377: strategies.v1.StrategiesService.ListBotLogs:input_type -> strategies.v1.ListBotLogsRequest
+	177, // 378: strategies.v1.StrategiesService.ListBotDecisions:input_type -> strategies.v1.ListBotDecisionsRequest
+	180, // 379: strategies.v1.StrategiesService.GetBotOrderDecision:input_type -> strategies.v1.GetBotOrderDecisionRequest
+	182, // 380: strategies.v1.StrategiesService.ListBotActivityHours:input_type -> strategies.v1.ListBotActivityHoursRequest
+	120, // 381: strategies.v1.StrategiesService.ReturnBotFunds:input_type -> strategies.v1.ReturnBotFundsRequest
+	122, // 382: strategies.v1.StrategiesService.GetBotFundsReturn:input_type -> strategies.v1.GetBotFundsReturnRequest
+	125, // 383: strategies.v1.StrategiesService.AddBotFunds:input_type -> strategies.v1.AddBotFundsRequest
+	127, // 384: strategies.v1.StrategiesService.GetBotFundingChange:input_type -> strategies.v1.GetBotFundingChangeRequest
+	129, // 385: strategies.v1.StrategiesService.ListBotFundingChanges:input_type -> strategies.v1.ListBotFundingChangesRequest
+	115, // 386: strategies.v1.StrategiesService.StopBot:input_type -> strategies.v1.StopBotRequest
+	117, // 387: strategies.v1.StrategiesService.ResumeBot:input_type -> strategies.v1.ResumeBotRequest
+	188, // 388: strategies.v1.StrategiesService.PublishStrategyVersion:input_type -> strategies.v1.PublishStrategyVersionRequest
+	190, // 389: strategies.v1.StrategiesService.UnpublishStrategy:input_type -> strategies.v1.UnpublishStrategyRequest
+	192, // 390: strategies.v1.StrategiesService.ListCommunityStrategies:input_type -> strategies.v1.ListCommunityStrategiesRequest
+	196, // 391: strategies.v1.StrategiesService.ReportCommunityStrategy:input_type -> strategies.v1.ReportCommunityStrategyRequest
+	194, // 392: strategies.v1.StrategiesService.ForkStrategy:input_type -> strategies.v1.ForkStrategyRequest
+	198, // 393: strategies.v1.StrategiesService.GetCommunityStrategy:input_type -> strategies.v1.GetCommunityStrategyRequest
+	200, // 394: strategies.v1.StrategiesService.GetStrategyFilm:input_type -> strategies.v1.GetStrategyFilmRequest
+	202, // 395: strategies.v1.StrategiesService.GetStrategyTemplateFilm:input_type -> strategies.v1.GetStrategyTemplateFilmRequest
+	204, // 396: strategies.v1.StrategiesService.GetCommunityStrategyFilm:input_type -> strategies.v1.GetCommunityStrategyFilmRequest
+	57,  // 397: strategies.v1.StrategiesService.GetStrategyReference:output_type -> strategies.v1.GetStrategyReferenceResponse
+	63,  // 398: strategies.v1.StrategiesService.ListStrategyTemplates:output_type -> strategies.v1.ListStrategyTemplatesResponse
+	151, // 399: strategies.v1.StrategiesService.CreateStrategy:output_type -> strategies.v1.CreateStrategyResponse
+	153, // 400: strategies.v1.StrategiesService.SaveDraftVersion:output_type -> strategies.v1.SaveDraftVersionResponse
+	155, // 401: strategies.v1.StrategiesService.GetStrategy:output_type -> strategies.v1.GetStrategyResponse
+	157, // 402: strategies.v1.StrategiesService.ListStrategies:output_type -> strategies.v1.ListStrategiesResponse
+	159, // 403: strategies.v1.StrategiesService.ListStrategyRevisions:output_type -> strategies.v1.ListStrategyRevisionsResponse
+	161, // 404: strategies.v1.StrategiesService.RenameStrategy:output_type -> strategies.v1.RenameStrategyResponse
+	163, // 405: strategies.v1.StrategiesService.DeleteStrategy:output_type -> strategies.v1.DeleteStrategyResponse
+	166, // 406: strategies.v1.StrategiesService.GetStrategyNotes:output_type -> strategies.v1.GetStrategyNotesResponse
+	168, // 407: strategies.v1.StrategiesService.SaveStrategyNotes:output_type -> strategies.v1.SaveStrategyNotesResponse
+	170, // 408: strategies.v1.StrategiesService.ListStrategyNotesRevisions:output_type -> strategies.v1.ListStrategyNotesRevisionsResponse
+	173, // 409: strategies.v1.StrategiesService.ListBacktests:output_type -> strategies.v1.ListBacktestsResponse
+	70,  // 410: strategies.v1.StrategiesService.RunScenarios:output_type -> strategies.v1.RunScenariosResponse
+	80,  // 411: strategies.v1.StrategiesService.StartBacktest:output_type -> strategies.v1.StartBacktestResponse
+	82,  // 412: strategies.v1.StrategiesService.GetBacktest:output_type -> strategies.v1.GetBacktestResponse
+	84,  // 413: strategies.v1.StrategiesService.ListBacktestTrades:output_type -> strategies.v1.ListBacktestTradesResponse
+	88,  // 414: strategies.v1.StrategiesService.ExplainStrategy:output_type -> strategies.v1.ExplainStrategyResponse
+	93,  // 415: strategies.v1.StrategiesService.ProposeDeploy:output_type -> strategies.v1.ProposeDeployResponse
+	100, // 416: strategies.v1.StrategiesService.DeployBot:output_type -> strategies.v1.DeployBotResponse
+	97,  // 417: strategies.v1.StrategiesService.GetDeployStatus:output_type -> strategies.v1.GetDeployStatusResponse
+	102, // 418: strategies.v1.StrategiesService.GetDeployProposal:output_type -> strategies.v1.GetDeployProposalResponse
+	111, // 419: strategies.v1.StrategiesService.ListBots:output_type -> strategies.v1.ListBotsResponse
+	131, // 420: strategies.v1.StrategiesService.GetBot:output_type -> strategies.v1.GetBotResponse
+	135, // 421: strategies.v1.StrategiesService.ListBotVersions:output_type -> strategies.v1.ListBotVersionsResponse
+	137, // 422: strategies.v1.StrategiesService.GetStrategyVersion:output_type -> strategies.v1.GetStrategyVersionResponse
+	176, // 423: strategies.v1.StrategiesService.ListBotLogs:output_type -> strategies.v1.ListBotLogsResponse
+	178, // 424: strategies.v1.StrategiesService.ListBotDecisions:output_type -> strategies.v1.ListBotDecisionsResponse
+	181, // 425: strategies.v1.StrategiesService.GetBotOrderDecision:output_type -> strategies.v1.GetBotOrderDecisionResponse
+	183, // 426: strategies.v1.StrategiesService.ListBotActivityHours:output_type -> strategies.v1.ListBotActivityHoursResponse
+	121, // 427: strategies.v1.StrategiesService.ReturnBotFunds:output_type -> strategies.v1.ReturnBotFundsResponse
+	123, // 428: strategies.v1.StrategiesService.GetBotFundsReturn:output_type -> strategies.v1.GetBotFundsReturnResponse
+	126, // 429: strategies.v1.StrategiesService.AddBotFunds:output_type -> strategies.v1.AddBotFundsResponse
+	128, // 430: strategies.v1.StrategiesService.GetBotFundingChange:output_type -> strategies.v1.GetBotFundingChangeResponse
+	130, // 431: strategies.v1.StrategiesService.ListBotFundingChanges:output_type -> strategies.v1.ListBotFundingChangesResponse
+	116, // 432: strategies.v1.StrategiesService.StopBot:output_type -> strategies.v1.StopBotResponse
+	118, // 433: strategies.v1.StrategiesService.ResumeBot:output_type -> strategies.v1.ResumeBotResponse
+	189, // 434: strategies.v1.StrategiesService.PublishStrategyVersion:output_type -> strategies.v1.PublishStrategyVersionResponse
+	191, // 435: strategies.v1.StrategiesService.UnpublishStrategy:output_type -> strategies.v1.UnpublishStrategyResponse
+	193, // 436: strategies.v1.StrategiesService.ListCommunityStrategies:output_type -> strategies.v1.ListCommunityStrategiesResponse
+	197, // 437: strategies.v1.StrategiesService.ReportCommunityStrategy:output_type -> strategies.v1.ReportCommunityStrategyResponse
+	195, // 438: strategies.v1.StrategiesService.ForkStrategy:output_type -> strategies.v1.ForkStrategyResponse
+	199, // 439: strategies.v1.StrategiesService.GetCommunityStrategy:output_type -> strategies.v1.GetCommunityStrategyResponse
+	201, // 440: strategies.v1.StrategiesService.GetStrategyFilm:output_type -> strategies.v1.GetStrategyFilmResponse
+	203, // 441: strategies.v1.StrategiesService.GetStrategyTemplateFilm:output_type -> strategies.v1.GetStrategyTemplateFilmResponse
+	205, // 442: strategies.v1.StrategiesService.GetCommunityStrategyFilm:output_type -> strategies.v1.GetCommunityStrategyFilmResponse
+	397, // [397:443] is the sub-list for method output_type
+	351, // [351:397] is the sub-list for method input_type
+	351, // [351:351] is the sub-list for extension type_name
+	351, // [351:351] is the sub-list for extension extendee
+	0,   // [0:351] is the sub-list for field type_name
 }
 
 func init() { file_strategies_v1_strategies_proto_init() }
@@ -21993,7 +22737,7 @@ func file_strategies_v1_strategies_proto_init() {
 	}
 	file_strategies_v1_strategies_proto_msgTypes[109].OneofWrappers = []any{}
 	file_strategies_v1_strategies_proto_msgTypes[124].OneofWrappers = []any{}
-	file_strategies_v1_strategies_proto_msgTypes[157].OneofWrappers = []any{
+	file_strategies_v1_strategies_proto_msgTypes[164].OneofWrappers = []any{
 		(*FilmScene_Hook)(nil),
 		(*FilmScene_Watch)(nil),
 		(*FilmScene_Rule)(nil),
@@ -22005,7 +22749,7 @@ func file_strategies_v1_strategies_proto_init() {
 		(*FilmScene_Decision)(nil),
 		(*FilmScene_Recap)(nil),
 	}
-	file_strategies_v1_strategies_proto_msgTypes[159].OneofWrappers = []any{
+	file_strategies_v1_strategies_proto_msgTypes[166].OneofWrappers = []any{
 		(*FilmHookPicture_Icon)(nil),
 		(*FilmHookPicture_Coin)(nil),
 	}
@@ -22014,8 +22758,8 @@ func file_strategies_v1_strategies_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_strategies_v1_strategies_proto_rawDesc), len(file_strategies_v1_strategies_proto_rawDesc)),
-			NumEnums:      42,
-			NumMessages:   199,
+			NumEnums:      43,
+			NumMessages:   206,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

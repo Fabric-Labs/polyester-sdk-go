@@ -5201,16 +5201,17 @@ func (x *LadderLevel) GetQuantity() string {
 	return ""
 }
 
-// LadderPreview is a ladder: good-till-canceled limit orders spread evenly
-// across a price range, all placed at once.
+// LadderPreview shows the good-till-canceled limit orders the exchange
+// places together when it creates the ladder.
 type LadderPreview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The lowest level's price, an exact decimal string in the quote asset.
 	LowPrice string `protobuf:"bytes,1,opt,name=low_price,json=lowPrice,proto3" json:"low_price,omitempty"`
 	// The highest level's price, an exact decimal string in the quote asset.
 	HighPrice string `protobuf:"bytes,2,opt,name=high_price,json=highPrice,proto3" json:"high_price,omitempty"`
-	// Every level, lowest price first: 2 to 100. The quantity is split
-	// equally, rounded down to the step size; the highest level gets the rest.
+	// The price and quantity of each limit order, lowest price first (2 to 100
+	// levels). For an even split, the exchange distributes leftover quantity
+	// steps one per level, starting at the highest price and working down.
 	Levels []*LadderLevel `protobuf:"bytes,3,rep,name=levels,proto3" json:"levels,omitempty"`
 	// True when every level is refused instead of trading at once.
 	PostOnly bool `protobuf:"varint,4,opt,name=post_only,json=postOnly,proto3" json:"post_only,omitempty"`
@@ -6257,7 +6258,8 @@ type SwapTwapPreview struct {
 	// Milliseconds between two slices, from 10000 (10 seconds) up to
 	// duration_ms.
 	SliceIntervalMs uint64 `protobuf:"varint,2,opt,name=slice_interval_ms,json=sliceIntervalMs,proto3" json:"slice_interval_ms,omitempty"`
-	// Number of slices: duration_ms over slice_interval_ms, rounded up.
+	// Number of slices is duration_ms / slice_interval_ms, rounded down.
+	// The last slice also covers any remaining time.
 	SliceCount uint32 `protobuf:"varint,3,opt,name=slice_count,json=sliceCount,proto3" json:"slice_count,omitempty"`
 	// True when each slice's earliest start is randomized within its own
 	// interval.
