@@ -33,7 +33,8 @@ type LadderLevelPreview struct {
 //
 // It returns a *errors.ValidationError with Code ERROR_CODE_QTY_STEP_SIZE
 // for a total that is not a whole number of lots, ERROR_CODE_PRICE_TICK_SIZE
-// for a range bound off tick, ERROR_CODE_LADDER_RANGE_TOO_NARROW for a range
+// for a range bound or a custom price off tick, naming its field path as the
+// create's answer does, ERROR_CODE_LADDER_RANGE_TOO_NARROW for a range
 // holding fewer than levels - 1 ticks, and ERROR_CODE_LADDER_LEVEL_REJECTED
 // for a level below the pair's minimums. Its LadderLevelCause then names the
 // zero-based LevelIndex of the first such level and its CauseCode:
@@ -98,6 +99,15 @@ func ladderPreviewPrices(pair models.PairConstraints, ladder *triggersv1.LadderT
 				return nil, &errors.ValidationError{Msg: "ladder prices must increase strictly", Code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID.String()}
 			}
 		}
+		// A price off the pair's tick is refused as the create's answer
+		// refuses it, at the price's own field path.
+		if tick := pair.TickSizeTicks; tick > 0 {
+			for i, price := range prices {
+				if price%tick != 0 {
+					return nil, offTick(fmt.Sprintf("ladder price %d is not a multiple of the %s tick size %d", price, pair.Symbol, tick), fmt.Sprintf("trigger.ladder.custom_prices.price_ticks[%d]", i))
+				}
+			}
+		}
 		return slices.Clone(prices), nil
 	}
 	priceRange := ladder.GetRange()
@@ -116,8 +126,11 @@ func ladderPreviewPrices(pair models.PairConstraints, ladder *triggersv1.LadderT
 	if tick <= 0 {
 		return nil, &errors.ValidationError{Msg: fmt.Sprintf("%s has no tick size to place the ladder range on", pair.Symbol)}
 	}
-	if low%tick != 0 || high%tick != 0 {
-		return nil, &errors.ValidationError{Msg: fmt.Sprintf("ladder range bounds must be multiples of the %s tick size %d", pair.Symbol, tick), Code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE.String()}
+	if low%tick != 0 {
+		return nil, offTick(fmt.Sprintf("ladder range minimum %d is not a multiple of the %s tick size %d", low, pair.Symbol, tick), "trigger.ladder.range.price_min_ticks")
+	}
+	if high%tick != 0 {
+		return nil, offTick(fmt.Sprintf("ladder range maximum %d is not a multiple of the %s tick size %d", high, pair.Symbol, tick), "trigger.ladder.range.price_max_ticks")
 	}
 	span := (high - low) / tick
 	if span < int64(levels-1) {
@@ -133,6 +146,12 @@ func ladderPreviewPrices(pair models.PairConstraints, ladder *triggersv1.LadderT
 		prices[i] = offset.Add(offset, bigLow).Int64()
 	}
 	return prices, nil
+}
+
+// offTick refuses a ladder price off the pair's tick as the create's answer
+// does: ERROR_CODE_PRICE_TICK_SIZE naming the price's field path.
+func offTick(msg, path string) error {
+	return fieldRefusal(orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg, path, "tick_size")
 }
 
 // ladderPreviewWeights returns a ladder's integer weights, lowest price

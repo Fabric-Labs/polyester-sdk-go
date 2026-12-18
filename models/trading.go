@@ -438,6 +438,10 @@ type ListTriggersOptions struct {
 	// rule, 1 to 36 bytes of UTF-8 with any characters, and is sent
 	// unchanged; OCO legs have none.
 	ClientTriggerID *string
+	// SymbolID lists one market by its numeric ID, sent as given, as
+	// List's symbol does by name. Give one or neither: 0, or a SymbolID with
+	// a symbol, is refused before sending.
+	SymbolID *uint32
 }
 
 // ListOrderHistoryOptions are optional GetOrderHistory filters.

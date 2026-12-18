@@ -74,8 +74,9 @@ func (s *TriggersService) client() triggersv1connect.TriggersServiceClient {
 // limit is the page size, 1 to 1000; 0 uses the server's default of 100,
 // and a larger one is refused before sending.
 //
-// One optional models.ListTriggersOptions filters by trigger type and by
-// parent order; an invalid filter is refused before sending.
+// One optional models.ListTriggersOptions filters by trigger type, by
+// parent order and by market ID; an invalid filter is refused before
+// sending.
 func (s *TriggersService) List(ctx context.Context, account AccountScope, subAccountID, symbol *string, status []string, limit int, pageToken *string, opts ...models.ListTriggersOptions) (models.TriggersList, error) {
 	if len(opts) > 1 {
 		return models.TriggersList{}, &sdkerrors.ValidationError{Msg: "triggers.List accepts at most one ListTriggersOptions value"}
@@ -105,16 +106,35 @@ func (s *TriggersService) List(ctx context.Context, account AccountScope, subAcc
 	} else if parsed != nil {
 		req.SubaccountId = parsed
 	}
-	if namesSymbol(symbol) {
-		if err := s.ensureCatalogs(ctx); err != nil {
+	var symbolID *uint32
+	if len(opts) == 1 {
+		symbolID = opts[0].SymbolID
+	}
+	if symbolID != nil {
+		// As the Rust SDK: a blank symbol, then an ID of 0, then an ID with a
+		// symbol is refused; an ID alone is sent as given.
+		if err := checkOptionalSymbol(symbol, "triggers.list"); err != nil {
 			return models.TriggersList{}, err
 		}
+		if *symbolID == 0 {
+			return models.TriggersList{}, &sdkerrors.ValidationError{Msg: "triggers.list symbol_id must be non-zero when explicitly supplied"}
+		}
+		if symbol != nil {
+			return models.TriggersList{}, &sdkerrors.ValidationError{Msg: "triggers.list accepts symbol or symbol_id, not both"}
+		}
+		req.SymbolId = *symbolID
+	} else {
+		if namesSymbol(symbol) {
+			if err := s.ensureCatalogs(ctx); err != nil {
+				return models.TriggersList{}, err
+			}
+		}
+		resolvedSymbolID, err := ResolveOptionalSymbolID(s.catalogs, symbol, nil, "triggers.list")
+		if err != nil {
+			return models.TriggersList{}, err
+		}
+		req.SymbolId = resolvedSymbolID
 	}
-	resolvedSymbolID, err := ResolveOptionalSymbolID(s.catalogs, symbol, nil, "triggers.list")
-	if err != nil {
-		return models.TriggersList{}, err
-	}
-	req.SymbolId = resolvedSymbolID
 	for _, label := range status {
 		st, err := decode.TriggerStatusFromLabel(label)
 		if err != nil {
