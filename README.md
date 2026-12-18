@@ -878,10 +878,11 @@ policy, granted from an interactive session: `READ_API_KEYS`
 `READ_SUBACCOUNT_MEMBERS` (`SubAccounts.ListMembers` and the members of
 `SubAccounts.Get`), `READ_SUBACCOUNT_INVITES` (`SubAccounts.ListInvites` and
 the invites of `SubAccounts.Get`), `READ_GUARD_SIGNER_STATUS`
-(`GuardSigner.GetStatus`), `READ_STATEMENTS` (`Statements.CreateExport`,
-`GetExport`, `CancelExport`, `ListExports`, `Exports`,
-`GetExportDownloadURL`, `GetHistory` and the statement files; `READ_BALANCES` and
-`READ_INTERNAL_TRANSFERS` do not grant it), `READ_FUNDING_FLOWS`
+(`GuardSigner.GetStatus`), `READ_STATEMENTS` (`Statements` account statement,
+ledger and balances exports, `GetHistory` and their files; `READ_BALANCES`
+and `READ_INTERNAL_TRANSFERS` do not grant it), `READ_SPOT` with
+`EXPORT_ORDER_HISTORY` or `EXPORT_TRADE_HISTORY` (`Statements` order and trade
+history exports: to create, read, download or cancel each), `READ_FUNDING_FLOWS`
 (`Lifecycle.ListAccountFlows`, `AccountFlows`, `GetAccountFlow`) and
 `CONVERT_DUST` (`DustConversions.Quote`, `Convert`, `Get`, `List`, `All`). A key without a policy has none of these, and
 `SubAccounts.Get` leaves out the members and invites a key may not read
@@ -3057,8 +3058,10 @@ account's balances (`models.StatementExportTypeBalances`, one row per account
 bucket and asset with its opening and closing balance).
 The server produces the file in
 the background; create an export, wait until it is final, then download it.
-The calls are signed like the other ledger reads, and an API key needs
-`READ_STATEMENTS` on its policy.
+The calls are signed like the other ledger reads. An API key's policy needs
+`READ_STATEMENTS` for an account statement, ledger or balances export, and
+`READ_SPOT` with `EXPORT_ORDER_HISTORY` for an order history export or with
+`EXPORT_TRADE_HISTORY` for a trade history export.
 
 ```go
 export, err := client.Statements.CreateExport(ctx, services.CreateStatementExportOptions{
