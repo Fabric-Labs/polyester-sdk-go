@@ -782,6 +782,7 @@ orders.v1.CreateOrderListRequest.client_list_id	omitted	order lists (CreateOrder
 orders.v1.CreateOrderListRequest.working	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
 orders.v1.CreateOrderListRequest.pending_order	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
 orders.v1.CreateOrderListRequest.stp_mode	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CreateOrderListRequest.pending_oco	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
 orders.v1.CreateOrderListResponse.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
 orders.v1.CreateOrderListResponse.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
 orders.v1.CreateOrderListResponse.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
@@ -818,6 +819,13 @@ orders.v1.OrderList.failure	omitted	order lists (CreateOrderList, CancelOrderLis
 orders.v1.OrderList.canceled_by_cancel_all	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
 orders.v1.OrderList.funding_policy	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
 orders.v1.OrderList.failure_stage	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.pending_oco	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.take_profit_trigger_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderList.stop_loss_trigger_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListOco.side	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListOco.base_qty_scaled	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListOco.take_profit	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.OrderListOco.stop_loss	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
 orders.v1.OrderListLimit.side	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
 orders.v1.OrderListLimit.base_qty_scaled	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
 orders.v1.OrderListLimit.price_ticks	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
