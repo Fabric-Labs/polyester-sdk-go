@@ -186,8 +186,9 @@ type StatusEvent struct {
 	// maintenance and for an incident not yet assessed.
 	Impact string `json:"impact,omitempty"`
 	// UpdatedAt is the latest change to the event, a new progress note
-	// included. A state change caused only by time passing does not move it:
-	// compare UpdatedAt per ID to keep a banner current.
+	// included. State moving only with the clock, from scheduled to
+	// in_progress at StartTime and to completed at EndTime, does not move it:
+	// to keep a banner current, compare both UpdatedAt and State per ID.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 	// CancelledAt is when the event was cancelled; set only for the cancelled
 	// state.

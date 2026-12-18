@@ -2142,8 +2142,11 @@ affected `Services` (`trading`, `market_data`, `deposits`, `withdrawals`,
 an incident's `Impact` (`degraded`, `partial_outage`, `major_outage`, or ""
 when not given), progress notes in `Updates`, `UpdatedAt`, `CancelledAt` and
 an optional `DetailsURL`. To keep a banner current, poll at most every 10
-seconds and compare `UpdatedAt` per `ID`; a state change caused only by time
-passing does not move it.
+seconds and compare both `UpdatedAt` and `State` per `ID`. `UpdatedAt` moves
+with every change to the event, a new progress note included, but not when
+`State` moves only with the clock: from `scheduled` to `in_progress` at
+`StartTime`, and to `completed` at `EndTime`. A banner that compares
+`UpdatedAt` alone misses those transitions.
 
 ## Product changelog API
 
