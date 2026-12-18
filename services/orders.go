@@ -23,6 +23,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // OrdersService wraps order read/write RPCs.
@@ -1387,4 +1388,222 @@ func quoteQuantityScaleForOrderWrite(c *catalogs.Manager, symbol *string, symbol
 func scaleOrdersList(list models.OrdersList, scales decode.BaseQuantityScales) models.OrdersList {
 	decode.ScaleOrders(list.Orders, scales)
 	return list
+}
+
+// CreateOrderList places an order list on one pair: a good-till-canceled
+// limit order, the working order, placed and funded now, and a pending
+// member, a second good-till-canceled limit order (in.PendingOrder, OTO) or a
+// take-profit and stop-loss OCO (in.PendingOco, OTOCO), subject to available
+// funds and the trading rules in force. The pending member is submitted and
+// funded only after the working order fully executes and settles: a partial
+// fill alone never submits it. Members cannot be modified: cancel the list
+// and create a new one. Read each member's fills with Get, and an OTOCO's
+// legs with Triggers.Get by OrderList.TakeProfitTriggerID and
+// StopLossTriggerID.
+//
+// in.ClientListID is the idempotency key: a create with the same key and
+// identical terms returns the original receipt until 90 seconds after the
+// list's obligations close, so send a create whose outcome is unknown again
+// with the same key (see models.CreateOrderListInput).
+//
+// The account or sub-account is chosen as for Create. The market, given by
+// in.Symbol and/or in.SymbolID, is resolved through the catalogs, whose pair
+// scales the quantities. Neither or both of in.PendingOrder and
+// in.PendingOco, the STP mode decrement, and the other mistakes
+// codecs.CreateOrderListToProto lists are refused before sending with an
+// *errors.ValidationError.
+//
+// Until the feature opens, the API answers ERROR_CODE_ORDER_LIST_NOT_SUPPORTED
+// as an *errors.APIError carrying that code.
+func (s *OrdersService) CreateOrderList(ctx context.Context, account AccountScope, in models.CreateOrderListInput, subAccountID *string) (models.CreateOrderListResult, error) {
+	if err := s.ensureCatalogs(ctx); err != nil {
+		return models.CreateOrderListResult{}, err
+	}
+	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
+	if err != nil {
+		return models.CreateOrderListResult{}, err
+	}
+	const label = "orders.create_order_list"
+	symbolID, err := resolveTradedSymbolID(s.catalogs, in.Symbol, in.SymbolID, label)
+	if err != nil {
+		return models.CreateOrderListResult{}, err
+	}
+	if symbolID == 0 {
+		return models.CreateOrderListResult{}, localrefusal.Schema(&sdkerrors.ValidationError{Msg: label + " requires a resolved non-zero symbol_id"}, "symbol_id", "uint32.gt")
+	}
+	scale, err := quantityScaleForOrderWrite(s.catalogs, nil, &symbolID)
+	if err != nil {
+		return models.CreateOrderListResult{}, err
+	}
+	var symbol string
+	if name := s.catalogs.SymbolForSymbolID(symbolID); name != nil {
+		symbol = *name
+	}
+	req, err := codecs.CreateOrderListToProto(symbolID, symbol, in, sub, scale)
+	if err != nil {
+		return models.CreateOrderListResult{}, err
+	}
+	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().CreateOrderList, req, decode.CreateOrderListFromProto)
+}
+
+// CancelOrderList cancels an order list by the OrderListID CreateOrderList
+// returned: it stops a pending activation and requests the cancellation of
+// the live member. Executions already committed can still settle. A repeat
+// returns the list's current state. An ID that is not an order list public
+// ID ("ol_..."), or names 0, is refused before sending with an
+// *errors.ValidationError.
+//
+// Until the feature opens, the API answers ERROR_CODE_ORDER_LIST_NOT_SUPPORTED
+// as an *errors.APIError carrying that code.
+func (s *OrdersService) CancelOrderList(ctx context.Context, account AccountScope, orderListID string, subAccountID *string) (models.CancelOrderListResult, error) {
+	req := &orderv1.CancelOrderListRequest{}
+	id, err := codecs.ParseFieldID(req, "order_list_id", orderListID, "order_list_id")
+	if err != nil {
+		return models.CancelOrderListResult{}, localrefusal.ZeroID(err, "order_list_id", "fixed64.gt")
+	}
+	req.OrderListId = id
+	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
+	if err != nil {
+		return models.CancelOrderListResult{}, err
+	}
+	if req.SubaccountId, err = codecs.ParseOptionalSubaccountID(sub); err != nil {
+		return models.CancelOrderListResult{}, err
+	}
+	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().CancelOrderList, req, decode.CancelOrderListFromProto)
+}
+
+// GetOrderList reads one order list by exactly one of orderListID, its
+// permanent ID, readable after the list ends, or clientListID, which reads
+// the latest list created under that key. Neither or both, an ID that is not
+// an order list public ID, and a client list ID that breaks the contract's
+// pattern are refused before sending with an *errors.ValidationError.
+//
+// As Get does for an order, a list the account does not have is the API's
+// NOT_FOUND error, an *errors.APIError, never an empty result. Like
+// Triggers.Get, it retries UNAVAILABLE with the same request for about 2 s
+// while the list history catches up.
+func (s *OrdersService) GetOrderList(ctx context.Context, account AccountScope, orderListID, clientListID *string, subAccountID *string) (models.OrderList, error) {
+	req := &orderv1.GetOrderListRequest{}
+	switch {
+	case orderListID != nil && clientListID != nil:
+		return models.OrderList{}, &sdkerrors.ValidationError{Msg: "orders.get_order_list takes exactly one of order_list_id or client_list_id, not both"}
+	case orderListID != nil:
+		id, err := codecs.ParseFieldID(req, "order_list_id", *orderListID, "order_list_id")
+		if err != nil {
+			return models.OrderList{}, localrefusal.ZeroID(err, "order_list_id", "fixed64.gt")
+		}
+		req.Selector = &orderv1.GetOrderListRequest_OrderListId{OrderListId: id}
+	case clientListID != nil:
+		key, err := codecs.ValidateClientListID(*clientListID)
+		if err != nil {
+			return models.OrderList{}, err
+		}
+		req.Selector = &orderv1.GetOrderListRequest_ClientListId{ClientListId: key}
+	default:
+		return models.OrderList{}, localrefusal.Schema(&sdkerrors.ValidationError{Msg: "orders.get_order_list requires exactly one of order_list_id or client_list_id"}, "selector", "required")
+	}
+	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
+		return models.OrderList{}, err
+	}
+	scales, err := readQuantityScales(ctx, s.catalogs)
+	if err != nil {
+		return models.OrderList{}, err
+	}
+	decodeFn := scaledRead(decode.GetOrderListFromProto, decode.ScaleOrderList, scales)
+	if id, ok := req.Selector.(*orderv1.GetOrderListRequest_OrderListId); ok {
+		decodeFn = echoed("GetOrderList", "order_list_id", codecs.FormatFieldID(req, "order_list_id", id.OrderListId), func(msg *orderv1.GetOrderListResponse) (string, bool) {
+			return codecs.PublicID(msg.GetOrderList(), "order_list_id"), msg.GetOrderList() != nil
+		}, decodeFn)
+	} else {
+		decodeFn = echoed("GetOrderList", "client_list_id", req.GetClientListId(), func(msg *orderv1.GetOrderListResponse) (string, bool) {
+			return msg.GetOrderList().GetClientListId(), msg.GetOrderList() != nil
+		}, decodeFn)
+	}
+	return UnaryAuthDecoded(ctx, s.transport, retryUnavailable(orderListReadRetry, s.readClient().GetOrderList), req, decodeFn)
+}
+
+// ListOrderListsParams selects the order lists ListOrderLists reads.
+type ListOrderListsParams struct {
+	// Account and SubAccountID select the account as for ListHistory.
+	Account      AccountScope
+	SubAccountID *string
+	// Symbol or SymbolID keeps one pair's lists; neither, or a SymbolID of
+	// 0, keeps every pair. A name is resolved through the catalogs.
+	Symbol   *string
+	SymbolID *uint32
+	// Phase keeps the lists in one phase (an OrderList.Phase label); ""
+	// keeps every phase. An unknown label is refused before sending.
+	Phase string
+	// OpenOnly keeps the lists whose obligations have not closed.
+	OpenOnly bool
+	// StartTime is the inclusive creation lower bound and EndTime the
+	// exclusive upper bound; a zero time sends none. Without StartTime the
+	// pages cover every list up to the end, newest first, and their tokens
+	// lead through all of them. With it the range up to the end is at most 31
+	// days, and a longer one fails with ERROR_CODE_TIME_RANGE_TOO_LONG.
+	// Without EndTime the server's current time is the end, which the first
+	// page fixes for its page tokens.
+	StartTime time.Time
+	EndTime   time.Time
+	// Limit is the page size, 0 to 500; 0 uses the server's default of
+	// 100, and a larger one is refused before sending.
+	Limit int
+	// PageToken continues from an earlier page's NextPageToken, sent with the
+	// same account, filters and time bounds. A token that cannot continue the
+	// request fails with ERROR_CODE_PAGE_TOKEN_INVALID.
+	PageToken string
+}
+
+// ListOrderLists reads one page of the account's order lists, newest
+// creation first. OrderLists iterates every page.
+func (s *OrdersService) ListOrderLists(ctx context.Context, params ListOrderListsParams) (models.OrderListsPage, error) {
+	limit, err := PaginationLimit(params.Limit, "limit")
+	if err != nil {
+		return models.OrderListsPage{}, err
+	}
+	req := &orderv1.ListOrderListsRequest{Limit: limit, PageToken: params.PageToken, OpenOnly: params.OpenOnly}
+	if err := codecs.CheckPageLimit(req); err != nil {
+		return models.OrderListsPage{}, err
+	}
+	if req.Phase, err = codecs.OrderListPhaseFilter(params.Phase); err != nil {
+		return models.OrderListsPage{}, err
+	}
+	if !params.StartTime.IsZero() {
+		req.StartTime = timestamppb.New(params.StartTime)
+	}
+	if !params.EndTime.IsZero() {
+		req.EndTime = timestamppb.New(params.EndTime)
+	}
+	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, params.Account, params.SubAccountID); err != nil {
+		return models.OrderListsPage{}, err
+	}
+	const label = "orders.list_order_lists"
+	if err := checkOptionalSymbol(params.Symbol, label); err != nil {
+		return models.OrderListsPage{}, err
+	}
+	if namesSymbol(params.Symbol) {
+		if err := s.ensureCatalogs(ctx); err != nil {
+			return models.OrderListsPage{}, err
+		}
+	}
+	if req.SymbolId, err = ResolveOptionalSymbolID(s.catalogs, params.Symbol, params.SymbolID, label); err != nil {
+		return models.OrderListsPage{}, err
+	}
+	scales, err := readQuantityScales(ctx, s.catalogs)
+	if err != nil {
+		return models.OrderListsPage{}, err
+	}
+	return UnaryAuthDecoded(ctx, s.transport, s.readClient().ListOrderLists, req, scaledRead(decode.OrderListsPageFromProto, decode.ScaleOrderListsPage, scales))
+}
+
+// OrderLists iterates the account's order lists from params.PageToken (or
+// the newest), following each page's NextPageToken with the same filters
+// until it is empty. It stops at the first error.
+func (s *OrdersService) OrderLists(ctx context.Context, params ListOrderListsParams) iter.Seq2[models.OrderList, error] {
+	return paginate(params.PageToken, func(token string) ([]models.OrderList, string, error) {
+		page := params
+		page.PageToken = token
+		list, err := s.ListOrderLists(ctx, page)
+		return list.OrderLists, list.NextPageToken, err
+	})
 }

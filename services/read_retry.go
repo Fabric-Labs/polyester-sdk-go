@@ -29,6 +29,10 @@ var triggerReadRetry = unavailableRetry{
 	budget: 2 * time.Second,
 }
 
+// orderListReadRetry is the retry of GetOrderList, which answers
+// UNAVAILABLE while the list history catches up, as triggerReadRetry's.
+var orderListReadRetry = triggerReadRetry
+
 func retryUnavailable[Req any, Resp any](
 	policy unavailableRetry,
 	call func(context.Context, *connect.Request[Req]) (*connect.Response[Resp], error),

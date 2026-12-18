@@ -684,11 +684,11 @@ auth.v1.SubaccountInvite.grantee_root_smart_account_address	covered	models.SubAc
 auth.v1.SubaccountInvite.require_member_mfa	covered	models.SubAccountInvite.RequireMemberMFA
 auth.v1.ActivitySessionDetails.sessions_ended	omitted	the sessions an activity event ended are not decoded yet, as session controls are not wrapped yet
 auth.v1.LoginWithWalletRequest.installation_id	omitted	wallet sign-in takes an interactive session and is not wrapped
-orders.v1.Order.order_list	omitted	order lists are not wrapped yet, so an order does not carry its list membership
-tradews.v1.AckResponse.cancel_order_list	omitted	order lists are not wrapped yet
-tradews.v1.AckResponse.create_order_list	omitted	order lists are not wrapped yet
-tradews.v1.ClientFrame.cancel_order_list	omitted	order lists are not wrapped yet
-tradews.v1.ClientFrame.create_order_list	omitted	order lists are not wrapped yet
+orders.v1.Order.order_list	omitted	an order read does not decode its order list membership yet; read the list with Orders.GetOrderList
+tradews.v1.AckResponse.cancel_order_list	omitted	the trading WebSocket is not wrapped; Orders.CancelOrderList cancels a list over ConnectRPC
+tradews.v1.AckResponse.create_order_list	omitted	the trading WebSocket is not wrapped; Orders.CreateOrderList creates a list over ConnectRPC
+tradews.v1.ClientFrame.cancel_order_list	omitted	the trading WebSocket is not wrapped; Orders.CancelOrderList cancels a list over ConnectRPC
+tradews.v1.ClientFrame.create_order_list	omitted	the trading WebSocket is not wrapped; Orders.CreateOrderList creates a list over ConnectRPC
 auth.v1.ActivitySessionsEnded.scope	omitted	the sessions an activity event ended are not decoded yet, as session controls are not wrapped yet
 auth.v1.ActivitySessionsEnded.ended_session_count	omitted	the sessions an activity event ended are not decoded yet, as session controls are not wrapped yet
 auth.v1.ApproximateLocation.country_code	omitted	session controls (ListSessions, EndSessions and SignOut) are not wrapped yet
@@ -766,73 +766,73 @@ lending.v1.EmergencyFund.spread_share_percent	omitted	lending is not wrapped yet
 lending.v1.EmergencyFund.covering_loss_id	omitted	lending is not wrapped yet
 lending.v1.EmergencyFund.value_usd_e18	omitted	lending is not wrapped yet
 lending.v1.EmergencyFund.pool_version	omitted	lending is not wrapped yet. It is an opaque string, compared only for equality
-orders.v1.CancelOrderListRequest.subaccount_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CancelOrderListRequest.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CancelOrderListResponse.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CancelOrderListResponse.revision	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CancelOrderListResponse.phase	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CancelOrderListResponse.drained	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CancelOrderListResponse.working_order_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CancelOrderListResponse.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CancelOrderListResponse.updated_at_ts_ns	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CancelOrderListResponse.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListRequest.subaccount_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListRequest.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListRequest.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListRequest.working	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListRequest.pending_order	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListRequest.stp_mode	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListRequest.pending_oco	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListResponse.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListResponse.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListResponse.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListResponse.working_order_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.CreateOrderListResponse.accepted_at_ts_ns	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.GetOrderListRequest.subaccount_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.GetOrderListRequest.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.GetOrderListRequest.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.GetOrderListResponse.order_list	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.ListOrderListsRequest.subaccount_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.ListOrderListsRequest.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.ListOrderListsRequest.phase	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.ListOrderListsRequest.start_time	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.ListOrderListsRequest.end_time	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.ListOrderListsRequest.limit	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.ListOrderListsRequest.page_token	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.ListOrderListsRequest.open_only	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.ListOrderListsResponse.order_lists	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.ListOrderListsResponse.next_page_token	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.client_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.symbol_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.created_at_ts_ns	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.updated_at_ts_ns	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.revision	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.phase	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.drained	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.working	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.pending_order	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.working_order_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.pending_order_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.stp_mode	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.failure	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.canceled_by_cancel_all	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.funding_policy	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.failure_stage	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.pending_oco	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.take_profit_trigger_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderList.stop_loss_trigger_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListOco.side	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListOco.base_qty_scaled	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListOco.take_profit	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListOco.stop_loss	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListLimit.side	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListLimit.base_qty_scaled	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListLimit.price_ticks	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListLimit.post_only	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListLimit.fee_asset	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListMembership.order_list_id	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
-orders.v1.OrderListMembership.role	omitted	order lists (CreateOrderList, CancelOrderList, GetOrderList and ListOrderLists) are not wrapped yet
+orders.v1.CancelOrderListRequest.subaccount_id	covered	Orders.CancelOrderList account, subAccountID
+orders.v1.CancelOrderListRequest.order_list_id	covered	Orders.CancelOrderList orderListID
+orders.v1.CancelOrderListResponse.order_list_id	covered	models.CancelOrderListResult.OrderListID
+orders.v1.CancelOrderListResponse.revision	covered	models.CancelOrderListResult.Revision
+orders.v1.CancelOrderListResponse.phase	covered	models.CancelOrderListResult.Phase
+orders.v1.CancelOrderListResponse.drained	covered	models.CancelOrderListResult.Drained
+orders.v1.CancelOrderListResponse.working_order_id	covered	models.CancelOrderListResult.WorkingOrderID
+orders.v1.CancelOrderListResponse.symbol_id	covered	models.CancelOrderListResult.SymbolID
+orders.v1.CancelOrderListResponse.updated_at_ts_ns	covered	models.CancelOrderListResult.UpdatedTsNs
+orders.v1.CancelOrderListResponse.client_list_id	covered	models.CancelOrderListResult.ClientListID
+orders.v1.CreateOrderListRequest.subaccount_id	covered	Orders.CreateOrderList account, subAccountID
+orders.v1.CreateOrderListRequest.symbol_id	covered	models.CreateOrderListInput.Symbol, SymbolID
+orders.v1.CreateOrderListRequest.client_list_id	covered	models.CreateOrderListInput.ClientListID
+orders.v1.CreateOrderListRequest.working	covered	models.CreateOrderListInput.Working
+orders.v1.CreateOrderListRequest.pending_order	covered	models.CreateOrderListInput.PendingOrder
+orders.v1.CreateOrderListRequest.stp_mode	covered	models.CreateOrderListInput.SelfTradePreventionMode
+orders.v1.CreateOrderListRequest.pending_oco	covered	models.CreateOrderListInput.PendingOco
+orders.v1.CreateOrderListResponse.order_list_id	covered	models.CreateOrderListResult.OrderListID
+orders.v1.CreateOrderListResponse.client_list_id	covered	models.CreateOrderListResult.ClientListID
+orders.v1.CreateOrderListResponse.symbol_id	covered	models.CreateOrderListResult.SymbolID
+orders.v1.CreateOrderListResponse.working_order_id	covered	models.CreateOrderListResult.WorkingOrderID
+orders.v1.CreateOrderListResponse.accepted_at_ts_ns	covered	models.CreateOrderListResult.AcceptedTsNs
+orders.v1.GetOrderListRequest.subaccount_id	covered	Orders.GetOrderList account, subAccountID
+orders.v1.GetOrderListRequest.order_list_id	covered	Orders.GetOrderList orderListID
+orders.v1.GetOrderListRequest.client_list_id	covered	Orders.GetOrderList clientListID
+orders.v1.GetOrderListResponse.order_list	covered	models.OrderList
+orders.v1.ListOrderListsRequest.subaccount_id	covered	ListOrderListsParams.Account, SubAccountID
+orders.v1.ListOrderListsRequest.symbol_id	covered	ListOrderListsParams.Symbol, SymbolID
+orders.v1.ListOrderListsRequest.phase	covered	ListOrderListsParams.Phase
+orders.v1.ListOrderListsRequest.start_time	covered	ListOrderListsParams.StartTime
+orders.v1.ListOrderListsRequest.end_time	covered	ListOrderListsParams.EndTime
+orders.v1.ListOrderListsRequest.limit	covered	ListOrderListsParams.Limit
+orders.v1.ListOrderListsRequest.page_token	covered	ListOrderListsParams.PageToken
+orders.v1.ListOrderListsRequest.open_only	covered	ListOrderListsParams.OpenOnly
+orders.v1.ListOrderListsResponse.order_lists	covered	models.OrderListsPage.OrderLists
+orders.v1.ListOrderListsResponse.next_page_token	covered	models.OrderListsPage.NextPageToken
+orders.v1.OrderList.order_list_id	covered	models.OrderList.OrderListID
+orders.v1.OrderList.client_list_id	covered	models.OrderList.ClientListID
+orders.v1.OrderList.symbol_id	covered	models.OrderList.SymbolID
+orders.v1.OrderList.created_at_ts_ns	covered	models.OrderList.CreatedTsNs
+orders.v1.OrderList.updated_at_ts_ns	covered	models.OrderList.UpdatedTsNs
+orders.v1.OrderList.revision	covered	models.OrderList.Revision
+orders.v1.OrderList.phase	covered	models.OrderList.Phase
+orders.v1.OrderList.drained	covered	models.OrderList.Drained
+orders.v1.OrderList.working	covered	models.OrderList.Working
+orders.v1.OrderList.pending_order	covered	models.OrderList.PendingOrder
+orders.v1.OrderList.working_order_id	covered	models.OrderList.WorkingOrderID
+orders.v1.OrderList.pending_order_id	covered	models.OrderList.PendingOrderID
+orders.v1.OrderList.stp_mode	covered	models.OrderList.SelfTradePreventionMode
+orders.v1.OrderList.failure	covered	models.OrderList.Failure
+orders.v1.OrderList.canceled_by_cancel_all	covered	models.OrderList.CanceledByCancelAll
+orders.v1.OrderList.funding_policy	covered	models.OrderList.FundingPolicy
+orders.v1.OrderList.failure_stage	covered	models.OrderList.FailureStage
+orders.v1.OrderList.pending_oco	covered	models.OrderList.PendingOco
+orders.v1.OrderList.take_profit_trigger_id	covered	models.OrderList.TakeProfitTriggerID
+orders.v1.OrderList.stop_loss_trigger_id	covered	models.OrderList.StopLossTriggerID
+orders.v1.OrderListOco.side	covered	models.OrderListOcoInput.Side, models.OrderListOco.Side
+orders.v1.OrderListOco.base_qty_scaled	covered	models.OrderListOcoInput.Qty, models.OrderListOco.Qty
+orders.v1.OrderListOco.take_profit	covered	models.OrderListOcoInput.TakeProfit, models.OrderListOco.TakeProfit
+orders.v1.OrderListOco.stop_loss	covered	models.OrderListOcoInput.StopLoss, models.OrderListOco.StopLoss
+orders.v1.OrderListLimit.side	covered	models.OrderListLimitInput.Side, models.OrderListLimit.Side
+orders.v1.OrderListLimit.base_qty_scaled	covered	models.OrderListLimitInput.Qty, models.OrderListLimit.Qty
+orders.v1.OrderListLimit.price_ticks	covered	models.OrderListLimitInput.Price, models.OrderListLimit.Price
+orders.v1.OrderListLimit.post_only	covered	models.OrderListLimitInput.PostOnly, models.OrderListLimit.PostOnly
+orders.v1.OrderListLimit.fee_asset	covered	models.OrderListLimitInput.FeeAsset, models.OrderListLimit.FeeAsset
+orders.v1.OrderListMembership.order_list_id	omitted	an order read does not decode its order list membership yet; read the list with Orders.GetOrderList
+orders.v1.OrderListMembership.role	omitted	an order read does not decode its order list membership yet; read the list with Orders.GetOrderList
 notifications.v1.BotNotice.bot_id	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
 notifications.v1.BotNotice.bot_name	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
 notifications.v1.BotNotice.subaccount_id	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
