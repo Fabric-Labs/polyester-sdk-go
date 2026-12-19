@@ -257,3 +257,55 @@ func TestAsIntReadsHexStringsAsJSONRPCQuantities(t *testing.T) {
 		}
 	}
 }
+
+// The Safe contract refuses a repeated owner at setup, so a Safe predicted for
+// one could never be deployed. Two spellings of one address are one owner.
+const (
+	safeOwnerA = "0x52908400098527886E0F7030069857D2E4169EE7"
+	safeOwnerB = "0x8617E340B3D01FA5F11F306F4090FD50E238070D"
+)
+
+func TestPredictSafeAddressWithDataRefusesARepeatedOwner(t *testing.T) {
+	for _, tc := range []struct {
+		owners []string
+		field  string
+	}{
+		{[]string{strings.ToLower(safeOwnerA), safeOwnerA}, "PredictSafeAddressOptions.Owners[1] "},
+		{[]string{safeOwnerA, safeOwnerB, safeOwnerA}, "PredictSafeAddressOptions.Owners[2] "},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			predicted, err := PredictSafeAddressWithData(PredictSafeAddressOptions{Owners: tc.owners})
+			if predicted != nil {
+				t.Fatalf("owners %q: predicted %s, want a validation error", tc.owners, predicted.Address)
+			}
+			var validation *sdkerrors.ValidationError
+			if !errors.As(err, &validation) {
+				t.Fatalf("owners %q: got %T %v, want *errors.ValidationError", tc.owners, err, err)
+			}
+			if !strings.HasPrefix(validation.Msg, tc.field) {
+				t.Fatalf("owners %q: message %q does not name %s", tc.owners, validation.Msg, tc.field)
+			}
+		})
+	}
+}
+
+func TestPredictSafeAddressWithDataTwoDistinctOwners(t *testing.T) {
+	for _, tc := range []struct {
+		threshold int64
+		address   string
+	}{
+		{1, "0x5F0f873872997F4bA791C3015bE8deC6E77644F7"},
+		{2, "0xb9314459ff19E433fD3f08e62a370B99f1fc2f54"},
+	} {
+		predicted, err := PredictSafeAddressWithData(PredictSafeAddressOptions{
+			Owners:    []string{safeOwnerA, safeOwnerB},
+			Threshold: big.NewInt(tc.threshold),
+		})
+		if err != nil {
+			t.Fatalf("threshold %d: %v", tc.threshold, err)
+		}
+		if predicted.Address != tc.address {
+			t.Fatalf("threshold %d: predicted %s, want %s", tc.threshold, predicted.Address, tc.address)
+		}
+	}
+}

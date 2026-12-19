@@ -59,11 +59,12 @@ type PredictSafeAddressOptions struct {
 // PredictSafeAddressWithData returns the deterministic CREATE2 Safe address and
 // factory deploy data (zero RPC).
 //
-// Each owner must be a 20-byte hex address, with or without 0x, and not the
-// zero address, which the Safe contract refuses as an owner. Any other owner is
-// an *errors.ValidationError naming it, such as
-// PredictSafeAddressOptions.Owners[1]: a Safe is never predicted for an
-// address nobody controls.
+// Each owner must be a 20-byte hex address, with or without 0x, not the zero
+// address, which the Safe contract refuses as an owner, and not repeated, which
+// the Safe contract refuses at setup (two spellings of one address are one
+// owner). Any other owner is an *errors.ValidationError naming it, such as
+// PredictSafeAddressOptions.Owners[1]: a Safe is never predicted that could
+// not be deployed.
 func PredictSafeAddressWithData(opts PredictSafeAddressOptions) (*PredictedSafe, error) {
 	if len(opts.Owners) == 0 {
 		return nil, fmt.Errorf("owners must be non-empty")
@@ -73,6 +74,11 @@ func PredictSafeAddressWithData(opts PredictSafeAddressOptions) (*PredictedSafe,
 		owner, err := parseSafeOwner(o, fmt.Sprintf("PredictSafeAddressOptions.Owners[%d]", i))
 		if err != nil {
 			return nil, err
+		}
+		for _, earlier := range owners[:i] {
+			if owner == earlier {
+				return nil, &errors.ValidationError{Msg: fmt.Sprintf("PredictSafeAddressOptions.Owners[%d] must not repeat an earlier owner: the Safe contract refuses a repeated owner", i)}
+			}
 		}
 		owners[i] = owner
 	}
