@@ -98,3 +98,20 @@ func TestStrategyBotSubaccountKeyRefusedIsFinal(t *testing.T) {
 		}
 	}
 }
+
+// A TRADE_MARGIN grant only the owner may make is refused for good: the code
+// reads back from both spellings and is not retryable.
+func TestOwnerGrantRequiredIsFinal(t *testing.T) {
+	for _, err := range []error{
+		&sdkerrors.APIError{Code: "AUTH_OWNER_GRANT_REQUIRED", Status: 403},
+		&sdkerrors.AuthError{Code: "OWNER_GRANT_REQUIRED", Status: 403},
+		&sdkerrors.AuthError{Code: "AUTH_OWNER_GRANT_REQUIRED", Status: 403},
+	} {
+		if got := sdkerrors.AuthErrorCode(err); got != sdkerrors.AuthCodeOwnerGrantRequired {
+			t.Fatalf("AuthErrorCode(%#v) = %q", err, got)
+		}
+		if sdkerrors.IsRetryable(err) || sdkerrors.MutationOutcomeUnknown(err) {
+			t.Fatalf("%#v: retryable=%v unknown=%v", err, sdkerrors.IsRetryable(err), sdkerrors.MutationOutcomeUnknown(err))
+		}
+	}
+}

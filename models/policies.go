@@ -39,7 +39,11 @@ type SubaccountPoliciesList struct {
 	Policies []SubaccountPolicy `json:"policies"`
 }
 
-// ApiPolicy is an API key policy record.
+// ApiPolicy is an API key policy record. Its Actions hold TRADE_MARGIN only
+// for a standard key: the API refuses it for an assistant or admin key, and
+// copying the actions to another policy or key answers
+// errors.AuthCodeOwnerGrantRequired unless the caller is the main account's
+// owner and the target is a standard key.
 type ApiPolicy struct {
 	PolicyID         string           `json:"policy_id,omitempty"`
 	Name             string           `json:"name,omitempty"`
