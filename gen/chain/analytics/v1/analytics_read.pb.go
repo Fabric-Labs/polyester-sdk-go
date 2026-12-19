@@ -356,7 +356,8 @@ func (x *ZippedAssetSupplySeries) GetTotalSupplyQ() []uint64 {
 // GetZippedAssetSupplyGroupRequest selects all zipped asset routes in one asset group.
 type GetZippedAssetSupplyGroupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Zipped asset group identifier.
+	// Zipped asset group identifier: an AssetChainVariant.group_id from
+	// ZipperService.GetDepositWithdrawConfig.
 	GroupId string `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	// Standard history window. Defaults to 1 day when unspecified.
 	Range ChainAnalyticsRange `protobuf:"varint,2,opt,name=range,proto3,enum=chain.analytics.v1.ChainAnalyticsRange" json:"range,omitempty"`
@@ -440,7 +441,8 @@ func (x *GetZippedAssetSupplyGroupRequest) GetEndTsSec() uint32 {
 // GetZippedAssetSupplyGroupResponse returns grouped zipped asset supply chart columns.
 type GetZippedAssetSupplyGroupResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Zipped asset group identifier.
+	// Zipped asset group identifier: an AssetChainVariant.group_id from
+	// ZipperService.GetDepositWithdrawConfig.
 	GroupId string `protobuf:"bytes,1,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	// Resolved history window.
 	Range ChainAnalyticsRange `protobuf:"varint,2,opt,name=range,proto3,enum=chain.analytics.v1.ChainAnalyticsRange" json:"range,omitempty"`
@@ -773,9 +775,10 @@ const file_chain_analytics_v1_analytics_read_proto_rawDesc = "" +
 	"\x0etotal_supply_q\x18\a \x03(\x04R\ftotalSupplyQ\"g\n" +
 	"\x17ZippedAssetSupplySeries\x12&\n" +
 	"\x0fzipped_asset_id\x18\x01 \x01(\rR\rzippedAssetId\x12$\n" +
-	"\x0etotal_supply_q\x18\x02 \x03(\x04R\ftotalSupplyQ\"\xe4\f\n" +
-	" GetZippedAssetSupplyGroupRequest\x12$\n" +
-	"\bgroup_id\x18\x01 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\agroupId\x12G\n" +
+	"\x0etotal_supply_q\x18\x02 \x03(\x04R\ftotalSupplyQ\"\xe5\f\n" +
+	" GetZippedAssetSupplyGroupRequest\x12%\n" +
+	"\bgroup_id\x18\x01 \x01(\tB\n" +
+	"\xbaH\ar\x05\x10\x01\x18\x80\x01R\agroupId\x12G\n" +
 	"\x05range\x18\x02 \x01(\x0e2'.chain.analytics.v1.ChainAnalyticsRangeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05range\x12L\n" +
 	"\x06bucket\x18\x03 \x01(\tB4\xbaH1r/\x18\x032+^$|^(1m|5m|10m|15m|30m|1h|2h|4h|8h|12h|1d)$R\x06bucket\x12/\n" +
 	"\fstart_ts_sec\x18\x04 \x01(\aB\r\xbaH\n" +

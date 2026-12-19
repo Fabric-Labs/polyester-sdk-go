@@ -181,13 +181,16 @@ type OrdersServiceClient interface {
 	// `include_triggers` to also stop matching triggers directly.
 	CancelAllAfter(context.Context, *connect.Request[v1.CancelAllAfterRequest]) (*connect.Response[v1.CancelAllAfterResponse], error)
 	// Places multiple orders in a single request. A request can be refused as a
-	// whole before admission, admitting nothing: for example an invalid
-	// request_id or number of items, an item whose fields cannot be decoded over
-	// REST (a malformed decimal, or more than one execution or sizing field), or
-	// a failed authentication, permission or receive-window check. Once a request
-	// reaches admission, each item is admitted or rejected on its own, never
-	// all-or-nothing: a rejected item does not stop the other items from being
-	// admitted.
+	// whole before admission, admitting nothing: for example a body that is not
+	// valid JSON or that repeats a member, an invalid request_id or number of
+	// items, or a failed authentication, permission or receive-window check. An
+	// item whose fields cannot be decoded, such as one with more than one
+	// execution field, an unknown enum name or a malformed number, depends on the
+	// transport: over ConnectRPC the whole request is refused with
+	// invalid_argument, and over REST that item alone is rejected with its own
+	// code. Otherwise each item is admitted or rejected on its own, never
+	// all-or-nothing: a rejected item, such as one with an unknown enum number,
+	// does not stop the other items from being admitted.
 	BatchCreateOrders(context.Context, *connect.Request[v1.BatchCreateOrdersRequest]) (*connect.Response[v1.BatchCreateOrdersResponse], error)
 	// Modifies an existing order using explicit behavior policy.
 	// A modify of an order that has already ended is refused with
@@ -490,13 +493,16 @@ type OrdersServiceHandler interface {
 	// `include_triggers` to also stop matching triggers directly.
 	CancelAllAfter(context.Context, *connect.Request[v1.CancelAllAfterRequest]) (*connect.Response[v1.CancelAllAfterResponse], error)
 	// Places multiple orders in a single request. A request can be refused as a
-	// whole before admission, admitting nothing: for example an invalid
-	// request_id or number of items, an item whose fields cannot be decoded over
-	// REST (a malformed decimal, or more than one execution or sizing field), or
-	// a failed authentication, permission or receive-window check. Once a request
-	// reaches admission, each item is admitted or rejected on its own, never
-	// all-or-nothing: a rejected item does not stop the other items from being
-	// admitted.
+	// whole before admission, admitting nothing: for example a body that is not
+	// valid JSON or that repeats a member, an invalid request_id or number of
+	// items, or a failed authentication, permission or receive-window check. An
+	// item whose fields cannot be decoded, such as one with more than one
+	// execution field, an unknown enum name or a malformed number, depends on the
+	// transport: over ConnectRPC the whole request is refused with
+	// invalid_argument, and over REST that item alone is rejected with its own
+	// code. Otherwise each item is admitted or rejected on its own, never
+	// all-or-nothing: a rejected item, such as one with an unknown enum number,
+	// does not stop the other items from being admitted.
 	BatchCreateOrders(context.Context, *connect.Request[v1.BatchCreateOrdersRequest]) (*connect.Response[v1.BatchCreateOrdersResponse], error)
 	// Modifies an existing order using explicit behavior policy.
 	// A modify of an order that has already ended is refused with

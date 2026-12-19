@@ -747,7 +747,8 @@ type CreateStatementExportRequest struct {
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	// End of the statement period (UTC), exclusive, by
 	// 2262-04-11T23:47:16Z. A period still open when the export is created
-	// ends at that instant; see StatementExport.complete_through.
+	// ends at that instant; the export reports it as its complete-through
+	// time.
 	EndTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	// Optional public unified asset ID. When unset/0, the statement covers
 	// every asset; an ID that names no asset is refused.
@@ -769,8 +770,8 @@ type CreateStatementExportRequest struct {
 	// inside the account history.
 	Type StatementExportType `protobuf:"varint,6,opt,name=type,proto3,enum=ledger.read.v1.StatementExportType" json:"type,omitempty"`
 	// Trading symbol ID for ORDER_HISTORY or TRADE_HISTORY. Zero or omitted
-	// selects all symbols. An unknown ID is refused. Leave asset_id and
-	// reporting_currency unset for these two types.
+	// selects all symbols. An unknown ID is refused. Leave the asset and the
+	// reporting currency unset for these two types.
 	SymbolId uint32 `protobuf:"varint,9,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
 	// Optional reporting currency to value every row in: `USD`, or empty for
 	// none. With it, the file also shows each row's prices and values in that

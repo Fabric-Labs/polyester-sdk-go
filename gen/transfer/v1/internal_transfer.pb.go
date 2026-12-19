@@ -459,6 +459,8 @@ type CreateInternalTransferRequest struct {
 	// For example, 0.5 is encoded as 500000000000000000.
 	AmountE18 *v1.U128 `protobuf:"bytes,6,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
 	// Stable client-supplied idempotency key used to collapse safe retries.
+	// 1 to 128 characters of UTF-8 without NUL (U+0000); other keys are
+	// refused with INVALID_ARGUMENT.
 	IdempotencyKey string `protobuf:"bytes,7,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -974,7 +976,9 @@ type BatchCreateInternalTransfersRequest struct {
 	// Stable client-supplied idempotency key used to collapse safe retries of
 	// the whole batch. It is scoped to the authenticated caller: the session's
 	// account, or the API key. A retry must send the same legs in the same
-	// order; different legs under the same key are refused.
+	// order; different legs under the same key are refused. 1 to 128
+	// characters of UTF-8 without NUL (U+0000); other keys are refused with
+	// INVALID_ARGUMENT.
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1239,7 +1243,8 @@ type GetInternalTransferBatchRequest struct {
 	// Idempotency key the caller sent to BatchCreateInternalTransfers, scoped
 	// to the authenticated caller as that request scoped it: the session's
 	// account, or the API key. Reads the batch's stored outcome when its answer
-	// was lost.
+	// was lost. At most 128 characters of UTF-8 without NUL (U+0000); other
+	// keys are refused with INVALID_ARGUMENT.
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Optional SHA-256 fingerprint of the intended create request, used only
 	// with idempotency_key. A different stored request is refused with
@@ -1392,7 +1397,9 @@ type AbandonInternalTransferBatchRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Idempotency key the caller sends, or may have sent, to
 	// BatchCreateInternalTransfers, scoped to the authenticated caller as that
-	// request scopes it: the session's account, or the API key.
+	// request scopes it: the session's account, or the API key. 1 to 128
+	// characters of UTF-8 without NUL (U+0000); other keys are refused with
+	// INVALID_ARGUMENT.
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Optional 32-byte create fingerprint, computed as documented for
 	// GetInternalTransferBatchRequest.expected_request_hash. A different

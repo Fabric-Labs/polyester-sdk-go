@@ -3697,7 +3697,11 @@ type OrderList struct {
 	StpMode SelfTradePreventionMode `protobuf:"varint,13,opt,name=stp_mode,json=stpMode,proto3,enum=orders.v1.SelfTradePreventionMode" json:"stp_mode,omitempty"`
 	// Refusal of the working member, activation, or submitted child.
 	Failure *ErrorCode `protobuf:"varint,14,opt,name=failure,proto3,enum=orders.v1.ErrorCode,oneof" json:"failure,omitempty"`
-	// True when a bulk cancellation ended this list.
+	// True when a cancel-all, CancelAllTriggers or the dead-man switch ended
+	// this list, including by canceling one of its orders: its working order,
+	// its pending limit or an exit of its pending OCO. The list then ends
+	// LIST_CANCELED, unless its orders had filled its whole quantity first: a
+	// list its fills completed ends LIST_ENDED, and this stays false.
 	CanceledByCancelAll bool `protobuf:"varint,15,opt,name=canceled_by_cancel_all,json=canceledByCancelAll,proto3" json:"canceled_by_cancel_all,omitempty"`
 	// When funds are checked and locked for the second member.
 	FundingPolicy OrderListFundingPolicy `protobuf:"varint,16,opt,name=funding_policy,json=fundingPolicy,proto3,enum=orders.v1.OrderListFundingPolicy" json:"funding_policy,omitempty"`

@@ -334,6 +334,14 @@ const (
 	// the same session fails the same way. Answered with the ConnectRPC code
 	// `failed_precondition` (HTTP 400), AUTH_SESSION_CONTROLS_UNAVAILABLE.
 	AuthErrorCode_AUTH_SESSION_CONTROLS_UNAVAILABLE AuthErrorCode = 82
+	// The change would grant TRADE_MARGIN, which only the main account's owner
+	// grants, in a signed-in session: add it to a sub-account policy or an API
+	// key policy, change a policy that holds it, or attach one that holds it to
+	// a sub-account or an API key. A sub-account member, an admin API key or a
+	// connected app cannot. Only a standard API key's policy holds it: never an
+	// assistant, admin or strategy bot key's, whoever asks. Nothing was
+	// changed. HTTP 403, AUTH_OWNER_GRANT_REQUIRED.
+	AuthErrorCode_AUTH_OWNER_GRANT_REQUIRED AuthErrorCode = 83
 )
 
 // Enum value maps for AuthErrorCode.
@@ -420,6 +428,7 @@ var (
 		80: "AUTH_SESSION_ENDED",
 		81: "AUTH_SESSION_IDEMPOTENCY_CONFLICT",
 		82: "AUTH_SESSION_CONTROLS_UNAVAILABLE",
+		83: "AUTH_OWNER_GRANT_REQUIRED",
 	}
 	AuthErrorCode_value = map[string]int32{
 		"AUTH_UNSPECIFIED":                         0,
@@ -503,6 +512,7 @@ var (
 		"AUTH_SESSION_ENDED":                       80,
 		"AUTH_SESSION_IDEMPOTENCY_CONFLICT":        81,
 		"AUTH_SESSION_CONTROLS_UNAVAILABLE":        82,
+		"AUTH_OWNER_GRANT_REQUIRED":                83,
 	}
 )
 
@@ -1297,7 +1307,7 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x13AcceptTermsResponse*A\n" +
 	"\x16WalletChallengePurpose\x12\x1c\n" +
 	"\x18WALLET_PROOF_UNSPECIFIED\x10\x00\x12\t\n" +
-	"\x05LOGIN\x10\x01*\x81\x15\n" +
+	"\x05LOGIN\x10\x01*\xa0\x15\n" +
 	"\rAuthErrorCode\x12\x14\n" +
 	"\x10AUTH_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15AUTH_USERNAME_INVALID\x10\x01\x12\x17\n" +
@@ -1380,7 +1390,8 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x1bAUTH_STEP_UP_PROOF_CONSUMED\x10O\x12\x16\n" +
 	"\x12AUTH_SESSION_ENDED\x10P\x12%\n" +
 	"!AUTH_SESSION_IDEMPOTENCY_CONFLICT\x10Q\x12%\n" +
-	"!AUTH_SESSION_CONTROLS_UNAVAILABLE\x10R2\x9a\n" +
+	"!AUTH_SESSION_CONTROLS_UNAVAILABLE\x10R\x12\x1d\n" +
+	"\x19AUTH_OWNER_GRANT_REQUIRED\x10S2\x9a\n" +
 	"\n" +
 	"\vAuthService\x12\xf4\x01\n" +
 	"\x15CreateWalletChallenge\x12%.auth.v1.CreateWalletChallengeRequest\x1a&.auth.v1.CreateWalletChallengeResponse\"\x8b\x01\xbaG`\n" +

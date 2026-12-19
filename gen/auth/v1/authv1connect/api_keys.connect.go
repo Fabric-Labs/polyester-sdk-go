@@ -130,7 +130,8 @@ type ApiKeyServiceClient interface {
 	// The acting caller's root account must have accepted the current terms;
 	// otherwise FailedPrecondition with AUTH_TERMS_NOT_ACCEPTED is returned. A
 	// policy that allows a money-out action returns FailedPrecondition with
-	// AUTH_ASSISTANT_KEY_ACTION_NOT_ALLOWED. A new key is registered only with
+	// AUTH_ASSISTANT_KEY_ACTION_NOT_ALLOWED, and one that holds TRADE_MARGIN
+	// PermissionDenied with AUTH_OWNER_GRANT_REQUIRED. A new key is registered only with
 	// the registration proof and deadline the assistant issued with it
 	// (PrepareAssistantKeys), before that deadline: a missing or failing proof
 	// returns InvalidArgument with AUTH_ASSISTANT_KEY_PROOF_INVALID, a passed
@@ -413,7 +414,8 @@ type ApiKeyServiceHandler interface {
 	// The acting caller's root account must have accepted the current terms;
 	// otherwise FailedPrecondition with AUTH_TERMS_NOT_ACCEPTED is returned. A
 	// policy that allows a money-out action returns FailedPrecondition with
-	// AUTH_ASSISTANT_KEY_ACTION_NOT_ALLOWED. A new key is registered only with
+	// AUTH_ASSISTANT_KEY_ACTION_NOT_ALLOWED, and one that holds TRADE_MARGIN
+	// PermissionDenied with AUTH_OWNER_GRANT_REQUIRED. A new key is registered only with
 	// the registration proof and deadline the assistant issued with it
 	// (PrepareAssistantKeys), before that deadline: a missing or failing proof
 	// returns InvalidArgument with AUTH_ASSISTANT_KEY_PROOF_INVALID, a passed

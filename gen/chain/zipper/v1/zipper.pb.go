@@ -419,8 +419,14 @@ type AssetChainVariant struct {
 	// When supply_q was read from Polyester chain. Set only when supply_status
 	// is AVAILABLE or STALE.
 	SupplyObservedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=supply_observed_at,json=supplyObservedAt,proto3" json:"supply_observed_at,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Zipped asset group of this route: the group_id to pass to
+	// ChainAnalyticsService.GetZippedAssetSupplyGroup, which returns one supply
+	// series for each enabled route in the group that belongs to a Polyester
+	// asset. Several routes can share a group. A group ID can change when asset listings change, so read it from
+	// this response instead of hard-coding or storing it.
+	GroupId       string `protobuf:"bytes,17,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AssetChainVariant) Reset() {
@@ -556,6 +562,13 @@ func (x *AssetChainVariant) GetSupplyObservedAt() *timestamppb.Timestamp {
 		return x.SupplyObservedAt
 	}
 	return nil
+}
+
+func (x *AssetChainVariant) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
 }
 
 // ZippedAssetSupplyUpdate carries the latest route liquidity for one zipped
@@ -1010,7 +1023,7 @@ const file_chain_zipper_v1_zipper_proto_rawDesc = "" +
 	"\x10memo_requirement\x18\r \x01(\x0e2 .chain.zipper.v1.MemoRequirementR\x0fmemoRequirement\x12\x1d\n" +
 	"\n" +
 	"memo_label\x18\x0e \x01(\tR\tmemoLabel\x12(\n" +
-	"\x10memo_format_hint\x18\x0f \x01(\tR\x0ememoFormatHint\"\xd6\x05\n" +
+	"\x10memo_format_hint\x18\x0f \x01(\tR\x0ememoFormatHint\"\xf1\x05\n" +
 	"\x11AssetChainVariant\x12&\n" +
 	"\x0fzipped_asset_id\x18\x01 \x01(\rR\rzippedAssetId\x12\x19\n" +
 	"\bchain_id\x18\x02 \x01(\rR\achainId\x12&\n" +
@@ -1028,7 +1041,8 @@ const file_chain_zipper_v1_zipper_proto_rawDesc = "" +
 	"\x0edeposit_status\x18\r \x01(\x0e2\x1c.chain.zipper.v1.RouteStatusR\rdepositStatus\x12I\n" +
 	"\x11withdrawal_status\x18\x0e \x01(\x0e2\x1c.chain.zipper.v1.RouteStatusR\x10withdrawalStatus\x12B\n" +
 	"\rsupply_status\x18\x0f \x01(\x0e2\x1d.chain.zipper.v1.SupplyStatusR\fsupplyStatus\x12H\n" +
-	"\x12supply_observed_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x10supplyObservedAt\"\xd0\x01\n" +
+	"\x12supply_observed_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x10supplyObservedAt\x12\x19\n" +
+	"\bgroup_id\x18\x11 \x01(\tR\agroupId\"\xd0\x01\n" +
 	"\x17ZippedAssetSupplyUpdate\x12&\n" +
 	"\x0fzipped_asset_id\x18\x01 \x01(\rR\rzippedAssetId\x12\x19\n" +
 	"\bsupply_q\x18\x02 \x01(\x04R\asupplyQ\x125\n" +

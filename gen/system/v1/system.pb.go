@@ -1019,7 +1019,7 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\bACCOUNTS\x10\x06\x12\a\n" +
 	"\x03API\x10\a\x12\r\n" +
 	"\tQUICKSWAP\x10\b\x12\a\n" +
-	"\x03APP\x10\t2\xf3\b\n" +
+	"\x03APP\x10\t2\xf0\b\n" +
 	"\rSystemService\x12\xd9\x01\n" +
 	"\n" +
 	"GetVersion\x12\x1c.system.v1.GetVersionRequest\x1a\x1d.system.v1.GetVersionResponse\"\x8d\x01\xbaGi\n" +
@@ -1028,7 +1028,8 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\x0eSystem Service\x12\x0fGet Server Time\x1a\x84\x03Get the server time in milliseconds since the Unix epoch. A request's X-API-TIMESTAMP, which a request signed with an API key always sends and a request with a session token may send to set a deadline, is accepted only while it is at most 1000 ms ahead of the server time and at most its receive window behind it: the X-API-RECV-WINDOW header, from 1 to 60000 ms, or 5000 ms when omitted.Z\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\n" +
 	"\x12\b/v1/time\x90\x02\x01\x12\xeb\x02\n" +
 	"\x10ListStatusEvents\x12\".system.v1.ListStatusEventsRequest\x1a#.system.v1.ListStatusEventsResponse\"\x8d\x02\xbaG\xe2\x01\n" +
-	"\x0eSystem Service\x12\x12List Status Events\x1a\xb9\x01List scheduled maintenance and incidents, latest start first. Events with the same start time are listed in reverse creation order. With no states, it lists current and upcoming events.Z\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/system/status-events\x90\x02\x01\x1a\r\x8a\xb5\x18\tchangelogB\xaf\x01\xbaGl:j\n" +
+	"\x0eSystem Service\x12\x12List Status Events\x1a\xb9\x01List scheduled maintenance and incidents, latest start first. Events with the same start time are listed in reverse creation order. With no states, it lists current and upcoming events.Z\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/system/status-events\x90\x02\x01\x1a\n" +
+	"\x8a\xb5\x18\x06systemB\xaf\x01\xbaGl:j\n" +
 	"\x0eSystem Service\x12XThe build an environment serves, its clock, and its scheduled maintenance and incidents.Z>github.com/Fabric-Labs/polyester-sdk-go/gen/system/v1;systemv1b\x06proto3"
 
 var (

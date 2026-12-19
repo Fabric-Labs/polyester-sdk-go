@@ -889,7 +889,8 @@ type ApiKeyUpdateSpec struct {
 	// standard key. Only the main account's owner may select it, in a signed-in session
 	// with a fresh step-up proof. A promoted key must act for the main account,
 	// have an IP allowlist that admin keys accept, and have no policy that
-	// allows a money-out action. An assistant key's purpose never changes, and
+	// allows a money-out action or holds TRADE_MARGIN (PermissionDenied with
+	// AUTH_OWNER_GRANT_REQUIRED). An assistant key's purpose never changes, and
 	// no key becomes or stops being a STRATEGY_BOT key.
 	Purpose       ApiKeyPurpose `protobuf:"varint,7,opt,name=purpose,proto3,enum=auth.v1.ApiKeyPurpose" json:"purpose,omitempty"`
 	unknownFields protoimpl.UnknownFields
