@@ -1,5 +1,5 @@
 {
   "devnet":  { "minimum": "v0.36.0-devnet.20261216071317" },
-  "testnet": { "minimum": null },
+  "testnet": { "minimum": "v0.36.0" },
   "mainnet": { "minimum": null }
 }
