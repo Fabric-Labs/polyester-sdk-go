@@ -31,6 +31,9 @@ import (
 var (
 	TwapDurationMsMin, TwapDurationMsMax           = contractInt64Range(&triggersv1.TwapTrigger{}, "duration_ms")
 	TwapSliceIntervalMsMin, TwapSliceIntervalMsMax = contractInt64Range(&triggersv1.TwapTrigger{}, "slice_interval_ms")
+	// TwapSliceSizeVarianceBpsMin and TwapSliceSizeVarianceBpsMax bound a
+	// TWAP's slice size variance (0 to 2000 basis points of the even slice).
+	TwapSliceSizeVarianceBpsMin, TwapSliceSizeVarianceBpsMax = contractInt32Range(&triggersv1.TwapTrigger{}, "slice_size_variance_bps")
 	// LadderLevelsMin and LadderLevelsMax bound a ladder range's number of
 	// orders, both endpoints included (2 to 100).
 	LadderLevelsMin, LadderLevelsMax = contractInt32Range(&triggersv1.LadderRange{}, "levels")

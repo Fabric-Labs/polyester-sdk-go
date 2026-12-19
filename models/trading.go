@@ -1508,12 +1508,15 @@ type TriggerDetails struct {
 	MaxSlippage         PriceTicks `json:"max_slippage,omitempty"`
 	MaxSlippageBps      int32      `json:"max_slippage_bps,omitempty"`
 
-	// twap
-	TwapDurationMs      int64     `json:"twap_duration_ms,omitempty"`
-	TwapSliceIntervalMs int64     `json:"twap_slice_interval_ms,omitempty"`
-	SliceIdx            int32     `json:"slice_idx,omitempty"`
-	SliceCount          int32     `json:"slice_count,omitempty"`
-	ExecutedQty         QtyScaled `json:"executed_qty,omitempty"`
+	// twap; JitterEnabled and SliceSizeVarianceBps are read from the
+	// trigger's TWAP configuration, as it was created.
+	TwapDurationMs       int64     `json:"twap_duration_ms,omitempty"`
+	TwapSliceIntervalMs  int64     `json:"twap_slice_interval_ms,omitempty"`
+	SliceIdx             int32     `json:"slice_idx,omitempty"`
+	SliceCount           int32     `json:"slice_count,omitempty"`
+	ExecutedQty          QtyScaled `json:"executed_qty,omitempty"`
+	JitterEnabled        bool      `json:"jitter_enabled,omitempty"`
+	SliceSizeVarianceBps int32     `json:"slice_size_variance_bps,omitempty"`
 
 	// ladder: its summary, read from the trigger's ladder_state, with its
 	// bounds, number of levels, side and post-only flag. LadderCustomPrices
