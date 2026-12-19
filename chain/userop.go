@@ -10,6 +10,7 @@ import (
 	stdmath "math"
 	"math/big"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/environment"
@@ -149,6 +150,9 @@ func userOperationHash(p SignSafeUserOperationParams) (string, error) {
 	return hexutil.Encode(crypto.Keccak256(outer)), nil
 }
 
+// nowMillis is the clock nonce keys are taken from.
+var nowMillis = func() int64 { return time.Now().UnixMilli() }
+
 // SmartAccount is an owner-key smart account: derive Safe, build/sign/submit Funding UserOps.
 type SmartAccount struct {
 	Address      string
@@ -161,6 +165,20 @@ type SmartAccount struct {
 	rpc          *JSONRPCClient
 	bundler      *JSONRPCClient
 	paymaster    *JSONRPCClient
+
+	nonceKeyMu   sync.Mutex
+	lastNonceKey int64
+}
+
+// SendCallsOptions holds the optional settings of SendCalls.
+type SendCallsOptions struct {
+	// NonceKey is the ERC-4337 nonce key of the operation, a uint192 (0 to
+	// 2^192-1), used as given. Nil hands out the account's next key, as
+	// GetNonce(nil) does, so parallel SendCalls from one SmartAccount in this
+	// process never share a nonce. Several processes, or several SmartAccount
+	// values for one account, sending at the same moment should each pass
+	// their own NonceKey.
+	NonceKey *big.Int
 }
 
 // NewSmartAccount creates a SmartAccount from an owner private key hex.
@@ -222,21 +240,23 @@ func (a *SmartAccount) IsDeployed() (bool, error) {
 
 // GetNonce returns the next EntryPoint nonce.
 //
-// Matches viem/permissionless: when key is nil, use a fresh timestamp-based
-// nonce key (Date.now() ms) so ops are not stuck on key 0 (Polyester's bundler
-// rejects some key-0 mempool submissions). getNonce(sender, key) returns the
-// full packed nonce (key<<64)|seq. The eth_call result must be 0x and exactly
-// one 32-byte ABI word; any other result, such as "0x", is an
-// *errors.TransportError.
+// Matches viem/permissionless: when key is nil, the account hands out a fresh
+// nonce key, the clock in milliseconds or one more than the last key it handed
+// out, whichever is greater. So every call in this process gets its own key
+// and parallel operations never share a nonce (Polyester's bundler also
+// rejects some key-0 mempool submissions). A key outside 0 to 2^192-1 is an
+// *errors.ValidationError. getNonce(sender, key) returns the full packed
+// nonce (key<<64)|seq. The eth_call result must be 0x and exactly one 32-byte
+// ABI word; any other result, such as "0x", is an *errors.TransportError.
 func (a *SmartAccount) GetNonce(key *big.Int) (*big.Int, error) {
-	nonceKey := key
-	if nonceKey == nil {
-		nonceKey = big.NewInt(time.Now().UnixMilli())
+	var nonceKey *big.Int
+	if key == nil {
+		nonceKey = a.nextNonceKey()
 	} else {
-		nonceKey = new(big.Int).Set(nonceKey)
-	}
-	if nonceKey.Sign() < 0 || nonceKey.BitLen() > 192 {
-		return nil, fmt.Errorf("nonce key out of uint192 range")
+		if err := checkNonceKey(key); err != nil {
+			return nil, err
+		}
+		nonceKey = new(big.Int).Set(key)
 	}
 	ep := a.Environment.AccountAbstraction.EntryPoint.Address
 	data, err := abi.Arguments{
@@ -257,6 +277,27 @@ func (a *SmartAccount) GetNonce(key *big.Int) (*big.Int, error) {
 	return ethCallUint(result, "getNonce", 256)
 }
 
+// nextNonceKey hands out the account's next nonce key: the clock in
+// milliseconds, or one more than the last key when the clock has not moved
+// past it.
+func (a *SmartAccount) nextNonceKey() *big.Int {
+	a.nonceKeyMu.Lock()
+	defer a.nonceKeyMu.Unlock()
+	key := nowMillis()
+	if key <= a.lastNonceKey {
+		key = a.lastNonceKey + 1
+	}
+	a.lastNonceKey = key
+	return big.NewInt(key)
+}
+
+func checkNonceKey(key *big.Int) error {
+	if key.Sign() < 0 || key.BitLen() > 192 {
+		return &errors.ValidationError{Msg: "NonceKey must be a uint192"}
+	}
+	return nil
+}
+
 // SendCalls builds, sponsors, signs, and submits a UserOperation for calls.
 // Only a single call is supported for now. When wait is true, polls for a
 // receipt for up to receiptTimeout.
@@ -269,7 +310,24 @@ func (a *SmartAccount) GetNonce(key *big.Int) (*big.Int, error) {
 // *UserOperationOutcomeUnknownError naming the operation's hash: the bundler
 // may hold the operation, so wait on that hash with WaitForReceipt instead of
 // sending again.
-func (a *SmartAccount) SendCalls(calls []ChainCall, wait bool, receiptTimeout time.Duration) (*UserOperationReceipt, error) {
+//
+// Each operation takes its nonce from its own nonce key (see GetNonce), so
+// parallel SendCalls from this SmartAccount in one process are safe. Pass at
+// most one SendCallsOptions: its NonceKey overrides that key. Several
+// processes, or several SmartAccount values for one account, sending at the
+// same moment should each pass their own NonceKey. A NonceKey outside 0 to
+// 2^192-1 is an *errors.ValidationError, returned before anything is sent.
+func (a *SmartAccount) SendCalls(calls []ChainCall, wait bool, receiptTimeout time.Duration, opts ...SendCallsOptions) (*UserOperationReceipt, error) {
+	if len(opts) > 1 {
+		return nil, &errors.ValidationError{Msg: "pass at most one SendCallsOptions"}
+	}
+	var nonceKey *big.Int
+	if len(opts) == 1 && opts[0].NonceKey != nil {
+		if err := checkNonceKey(opts[0].NonceKey); err != nil {
+			return nil, err
+		}
+		nonceKey = new(big.Int).Set(opts[0].NonceKey)
+	}
 	if len(calls) == 0 {
 		return nil, fmt.Errorf("at least one call is required")
 	}
@@ -299,7 +357,7 @@ func (a *SmartAccount) SendCalls(calls []ChainCall, wait bool, receiptTimeout ti
 		initCode = append(common.HexToAddress(f).Bytes(), factoryData...)
 	}
 
-	nonce, err := a.GetNonce(nil)
+	nonce, err := a.GetNonce(nonceKey)
 	if err != nil {
 		return nil, err
 	}
