@@ -103,9 +103,9 @@ func TestConfigStringRedactsURLUserinfo(t *testing.T) {
 			strings.Contains(rendered, "socket-pass") {
 			t.Fatalf("%s exposed URL credentials: %s", name, rendered)
 		}
-		if !strings.Contains(rendered, "https://api.example.test/base") ||
-			!strings.Contains(rendered, "wss://api.example.test/realtime") {
-			t.Fatalf("%s did not preserve the URL after removing userinfo: %s", name, rendered)
+		if !strings.Contains(rendered, `"https://api.example.test"`) ||
+			!strings.Contains(rendered, `"wss://api.example.test"`) {
+			t.Fatalf("%s did not keep the URL's scheme, host and port: %s", name, rendered)
 		}
 	}
 }
@@ -183,10 +183,12 @@ func TestConfigStringRedactsOpaqueAndHostlessCredentialURLs(t *testing.T) {
 	}
 }
 
-func TestConfigStringPreservesNormalURLs(t *testing.T) {
+// A URL's path can carry a credential, a hosted endpoint's key: String keeps
+// only its scheme, host and port, an "@" in the path included.
+func TestConfigStringKeepsOnlyTheURLOrigin(t *testing.T) {
 	cfg := Config{
 		APIURL:               "https://api.example.test/path@segment",
-		WSURL:                "wss://api.example.test/realtime@stream",
+		WSURL:                "wss://api.example.test:8443/realtime@stream",
 		SkipCatalogHydration: true,
 	}
 	for name, rendered := range map[string]string{
@@ -194,8 +196,9 @@ func TestConfigStringPreservesNormalURLs(t *testing.T) {
 		"GoString": cfg.GoString(),
 		"format":   fmt.Sprintf("%#v", cfg),
 	} {
-		if !strings.Contains(rendered, cfg.APIURL) || !strings.Contains(rendered, cfg.WSURL) {
-			t.Fatalf("%s changed a normal URL: %s", name, rendered)
+		if !strings.Contains(rendered, `"https://api.example.test"`) || !strings.Contains(rendered, `"wss://api.example.test:8443"`) ||
+			strings.Contains(rendered, "segment") || strings.Contains(rendered, "stream") {
+			t.Fatalf("%s did not keep only the URL's scheme, host and port: %s", name, rendered)
 		}
 	}
 }

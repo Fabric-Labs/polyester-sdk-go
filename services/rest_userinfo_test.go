@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -62,4 +63,38 @@ func TestRESTErrorsDoNotLeakURLUserinfo(t *testing.T) {
 	// closed can be taken by another test's server, which would answer
 	// this read and receive its retries.
 	check("connection refused", "http://fake-user:"+fakeRESTURLPassword+"@127.0.0.1:1")
+}
+
+// An API URL whose path carries a key, as a hosted endpoint's does, prints
+// with its scheme, host and port only, whether the API answers an error or
+// cannot be reached.
+func TestAPIErrorsDoNotLeakAPIURLPath(t *testing.T) {
+	useFakeClock(t)
+	creds, err := auth.LoadCredentials("ak_test", auth.GenerateEd25519Keypair().SecretKeyHex.Reveal(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte("refused"))
+	}))
+	defer srv.Close()
+	closed := hardening.NewTestServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	closedURL := closed.URL
+	closed.Close()
+	for label, origin := range map[string]string{"HTTP 500": srv.URL, "unreachable": closedURL} {
+		cfg := transport.DefaultConfig()
+		cfg.APIURL = origin + "/v2/" + fakeRESTURLPassword
+		_, err := NewTriggersService(transport.NewFactory(cfg, creds, nil), nil, nil, nil, nil, nil, nil).Get(context.Background(), nil, "9", nil)
+		if err == nil {
+			t.Fatalf("%s: want an error", label)
+		}
+		for e := err; e != nil; e = errors.Unwrap(e) {
+			for _, rendered := range []string{e.Error(), fmt.Sprintf("%+v", e), fmt.Sprintf("%#v", e)} {
+				if strings.Contains(rendered, fakeRESTURLPassword) {
+					t.Errorf("%s: error leaked the API URL's path: %s", label, rendered)
+				}
+			}
+		}
+	}
 }

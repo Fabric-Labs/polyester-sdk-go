@@ -40,14 +40,14 @@ func TestTokenAuthErrorsRedactURLUserinfo(t *testing.T) {
 						_, err := fetchConnectionToken(context.Background(), &http.Client{Timeout: time.Second}, testCreds(t), apiURL)
 						return err
 					},
-					endpoint: srv.URL + "/v1/rt/token",
+					endpoint: srv.URL, // its scheme, host and port only
 				},
 				"subscription token": {
 					fetch: func() error {
 						_, err := fetchSubscriptionToken(context.Background(), &http.Client{Timeout: time.Second}, testCreds(t), apiURL, "orders:1")
 						return err
 					},
-					endpoint: srv.URL + "/v1/rt/subscribe",
+					endpoint: srv.URL,
 				},
 			}
 			for name, path := range paths {

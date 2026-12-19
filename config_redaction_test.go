@@ -24,13 +24,20 @@ const syntheticURLSecret = "url-userinfo-secret"
 
 func syntheticConfig() Config {
 	env := environment.PolyesterDevnetEnvironment
+	// Every endpoint URL carries the secret where a hosted endpoint puts its
+	// key: the path, the query, the fragment.
+	env.APIURL = "https://api.example.test/v2/" + syntheticURLSecret
+	env.WebsocketURL = "wss://ws.example.test/ws#" + syntheticURLSecret
+	env.RPCURL = "https://rpc.example.test/v2/" + syntheticURLSecret
+	env.AccountAbstraction.BundlerURL = "https://bundler.example.test/rpc?apikey=" + syntheticURLSecret
+	env.AccountAbstraction.PaymasterURL = "https://paymaster.example.test/v2/" + syntheticURLSecret
 	account := "acct_redaction"
 	return Config{
 		Environment:      &env,
 		APIKeyID:         "key_redaction",
 		APIPrivateKey:    auth.NewSecret(syntheticPrivateKeyHex),
-		APIURL:           "https://user:" + syntheticURLSecret + "@api.example.test",
-		WSURL:            "wss://ws.example.test",
+		APIURL:           "https://user:" + syntheticURLSecret + "@api.example.test/v2/" + syntheticURLSecret,
+		WSURL:            "wss://ws.example.test/ws?apikey=" + syntheticURLSecret,
 		DefaultAccountID: &account,
 		Timeout:          3 * time.Second,
 		WireFormat:       "json",
@@ -38,14 +45,14 @@ func syntheticConfig() Config {
 }
 
 // assertNoConfigSecrets fails when out contains the synthetic key, in plain or
-// hex-of-text form, or the URL userinfo secret.
+// hex-of-text form, or the secret any endpoint URL carries.
 func assertNoConfigSecrets(t *testing.T, path string, out []byte) {
 	t.Helper()
 	lower := strings.ToLower(string(out))
 	for name, marker := range map[string]string{
 		"key":             syntheticPrivateKeyHex[:16],
 		"key as hex text": hex.EncodeToString([]byte(syntheticPrivateKeyHex[:8])),
-		"url userinfo":    syntheticURLSecret,
+		"url credential":  syntheticURLSecret,
 	} {
 		if strings.Contains(lower, strings.ToLower(marker)) {
 			t.Errorf("%s leaked %s", path, name)

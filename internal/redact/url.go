@@ -24,25 +24,18 @@ var errMalformedLocation = errors.New("redirect Location is not a valid URL")
 // Location that does not parse.
 const locationParseFailure = "failed to parse Location header"
 
-// URL returns raw with only its scheme, host, port and path: without its
-// userinfo (user name and password), query or fragment. It returns InvalidURL
-// when raw does not parse as a URL, or parses as one whose parts cannot be
-// told apart.
+// URL returns raw as the SDK prints an endpoint URL (the API, WebSocket, chain
+// RPC, bundler or paymaster URL): its scheme, host and port only. Its userinfo
+// (user name and password), path, query and fragment are dropped, as any of
+// them can carry a credential: hosted RPC providers put their key in the path
+// (/v2/<key>). It returns InvalidURL when raw does not parse as a URL, or has
+// no host.
 func URL(raw string) string {
 	parsed, err := url.Parse(raw)
-	if err != nil {
+	if err != nil || parsed.Opaque != "" || parsed.Host == "" {
 		return InvalidURL
 	}
-	if parsed.Opaque != "" ||
-		(parsed.Host == "" && (parsed.Scheme != "" || strings.Contains(raw, "@"))) {
-		return InvalidURL
-	}
-	parsed.User = nil
-	parsed.RawQuery = ""
-	parsed.ForceQuery = false
-	parsed.Fragment = ""
-	parsed.RawFragment = ""
-	return parsed.String()
+	return (&url.URL{Scheme: parsed.Scheme, Host: parsed.Host}).String()
 }
 
 // URLError returns err with the URL of every *url.Error in it, which the
@@ -177,7 +170,8 @@ func isSchemeByte(b byte) bool {
 // ProxyPlaceholder replaces a proxy URL from the environment in text.
 const ProxyPlaceholder = "[proxy]"
 
-// Text returns text with every URL in it reduced as URL reduces one, and every proxy
+// Text returns text with every URL in it stripped of its userinfo, query and
+// fragment, and every proxy
 // URL the environment configures, with or without credentials, replaced by
 // ProxyPlaceholder. Use it for text that quotes an answer or a transport,
 // such as an error message.
@@ -208,7 +202,10 @@ func Text(text string) string {
 
 // stripURLSecrets drops, after each "://" and up to the next whitespace,
 // everything up to the last "@" (the userinfo, whatever it holds), and
-// everything from the next "?" or "#" on (the query and fragment). A URL that
+// everything from the next "?" or "#" on (the query and fragment). It keeps
+// the path, as text quoted from an answer names documents by it, such as a
+// problem's type: an endpoint URL the transport quotes is reduced to its
+// scheme, host and port before, where the error is mapped (see Message). A URL that
 // URL refuses is replaced by InvalidURL whole. It does not
 // parse the URL, so a userinfo or query holding parentheses or quotes is
 // dropped whole.
@@ -230,7 +227,9 @@ func stripURLSecrets(text string) string {
 		for scheme > position && isSchemeByte(text[scheme-1]) {
 			scheme--
 		}
-		if URL(text[scheme:end]) == InvalidURL {
+		// The quote or punctuation that ends a quoted URL is not part of it,
+		// as in `Post "https://host:8443": ...`.
+		if URL(strings.TrimRight(text[scheme:end], "\"'`)]>,;:")) == InvalidURL {
 			// What the URL parser refuses stays refused: dropped whole.
 			out.WriteString(text[position:scheme])
 			out.WriteString(InvalidURL)

@@ -114,7 +114,7 @@ func TestRealtimeURLErrorsHaveNoQueryOrFragment(t *testing.T) {
 	if !errors.As(err, &authErr) {
 		t.Fatalf("subscription token: want AuthError, got %T %v", err, err)
 	}
-	if authErr.Endpoint != srv.URL+"/v1/rt/subscribe" || strings.Contains(err.Error(), "?") {
+	if authErr.Endpoint != srv.URL || strings.Contains(err.Error(), "?") {
 		t.Errorf("endpoint = %q, error = %q; want the endpoint without its query", authErr.Endpoint, err)
 	}
 	if !strings.Contains(err.Error(), syntheticToken) {
