@@ -208,6 +208,16 @@ var contractFieldTypes = map[string]reflect.Type{
 	"models.SubAccountInvite":                reflect.TypeFor[models.SubAccountInvite](),
 	"models.ServerVersion":                   reflect.TypeFor[models.ServerVersion](),
 	"models.SDKVersion":                      reflect.TypeFor[models.SDKVersion](),
+	"models.CreateOrderListInput":            reflect.TypeFor[models.CreateOrderListInput](),
+	"models.OrderListLimitInput":             reflect.TypeFor[models.OrderListLimitInput](),
+	"models.OrderListOcoInput":               reflect.TypeFor[models.OrderListOcoInput](),
+	"models.CreateOrderListResult":           reflect.TypeFor[models.CreateOrderListResult](),
+	"models.CancelOrderListResult":           reflect.TypeFor[models.CancelOrderListResult](),
+	"models.OrderList":                       reflect.TypeFor[models.OrderList](),
+	"models.OrderListLimit":                  reflect.TypeFor[models.OrderListLimit](),
+	"models.OrderListOco":                    reflect.TypeFor[models.OrderListOco](),
+	"models.OrderListsPage":                  reflect.TypeFor[models.OrderListsPage](),
+	"ListOrderListsParams":                   reflect.TypeFor[services.ListOrderListsParams](),
 }
 
 // Every field of the contract's new request and reply messages is listed in

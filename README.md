@@ -1646,6 +1646,107 @@ duplicate within the same batch). Read it with `Orders.Get`.
 Your API key needs a policy that allows trading. Spot orders spend **trading**
 balance (see below).
 
+### Order lists (OTO and OTOCO)
+
+`Orders.CreateOrderList` places two orders on one pair as a list. The working
+order, a good-till-canceled limit, is placed and funded now. The pending
+member is a second good-till-canceled limit (`PendingOrder`, OTO) or a
+take-profit and stop-loss OCO (`PendingOco`, OTOCO). It is submitted and
+funded only after the working order fully executes and settles. A partial
+fill alone never submits it. Members cannot be modified: cancel the list and
+create a new one.
+
+`ClientListID` is the list's idempotency key: 1 to 36 letters, digits, `.`,
+`_`, `:`, `/` or `-`, sent unchanged, and generated when nil. A create with
+the same key and identical terms returns the original receipt until 90
+seconds after the list's obligations close, so send a create whose outcome is
+unknown again with the same key.
+
+```go
+listID := "dip-buy-1"
+created, err := client.Orders.CreateOrderList(ctx, nil, models.CreateOrderListInput{
+	Symbol:       &symbol,
+	ClientListID: &listID,
+	Working: models.OrderListLimitInput{
+		Side: "buy", Qty: models.QtyFromDecimal("0.001"), Price: models.PriceFromDecimal("58000"),
+	},
+	PendingOrder: &models.OrderListLimitInput{
+		Side: "sell", Qty: models.QtyFromDecimal("0.001"), Price: models.PriceFromDecimal("62000"),
+	},
+}, nil)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(created.OrderListID, created.WorkingOrderID)
+```
+
+An OTOCO's legs are the `RiskLegInput` an order's attached take-profit and
+stop-loss take: a market IOC child without `LimitPrice`, or a GTC limit at
+`LimitPrice`, watching the last traded or the index price. With an OCO
+pending, the working order pays its fee in the quote asset.
+`SelfTradePreventionMode` is shared by both members. Neither or both pending
+members, and the mode `decrement`, are refused before sending with an
+`*errors.ValidationError`.
+
+```go
+otoco, err := client.Orders.CreateOrderList(ctx, nil, models.CreateOrderListInput{
+	Symbol: &symbol,
+	Working: models.OrderListLimitInput{
+		Side: "buy", Qty: models.QtyFromDecimal("0.001"), Price: models.PriceFromDecimal("58000"),
+	},
+	PendingOco: &models.OrderListOcoInput{
+		Side:       "sell",
+		Qty:        models.QtyFromDecimal("0.001"),
+		TakeProfit: models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("63000")},
+		StopLoss:   models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("55000")},
+	},
+}, nil)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(otoco.OrderListID, otoco.ClientListID)
+```
+
+`GetOrderList` reads a list by its `ol_` ID, readable after the list ends, or
+by client list ID, the latest list created under that key. It retries
+UNAVAILABLE for about 2 s while the list history catches up, and a list the
+account does not have is the API's `NOT_FOUND` error. `Phase` is
+`waiting_working`, `waiting_settlement`, `pending_submitted`, `failed`,
+`canceled` or `ended`. Read each member's fills with `Orders.Get` by
+`WorkingOrderID` and `PendingOrderID`, and an OTOCO's legs with
+`Triggers.Get` by `TakeProfitTriggerID` and `StopLossTriggerID`, `trg_` IDs
+set once the OCO is submitted. `CancelOrderList` stops a pending activation
+and requests the cancellation of the live member. Fills already committed
+still settle, and a repeat returns the current state. `ListOrderLists` reads
+one page, newest first, filtered by market, phase, `OpenOnly` and a creation
+time range, with a `Limit` from 0 (the server's 100) to 500. `OrderLists`
+iterates every page.
+
+```go
+listID := "dip-buy-1"
+list, err := client.Orders.GetOrderList(ctx, nil, nil, &listID, nil)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(list.Phase, list.WorkingOrderID, list.PendingOrderID)
+
+canceled, err := client.Orders.CancelOrderList(ctx, nil, list.OrderListID, nil)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(canceled.Phase, canceled.Drained)
+
+for open, err := range client.Orders.OrderLists(ctx, services.ListOrderListsParams{Symbol: &symbol, OpenOnly: true}) {
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(open.OrderListID, open.Phase)
+}
+```
+
+Until the feature opens, create and cancel answer
+`ERROR_CODE_ORDER_LIST_NOT_SUPPORTED`, an `*errors.APIError` with that `Code`.
+
 ## User trade fees
 
 `UserTrade` fee fields are fixed **18-decimal** magnitudes of `FeeAsset`
