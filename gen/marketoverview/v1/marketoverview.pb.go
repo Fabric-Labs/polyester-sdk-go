@@ -539,7 +539,15 @@ type MarketOverview struct {
 	// band changes, appears or lapses, not on each confirmation, so a copy whose
 	// valid_until_ts_ns has passed is unknown. Check order prices against
 	// GetPriceBand or the price band stream.
-	PriceBand     *v1.LivePriceBand `protobuf:"bytes,18,opt,name=price_band,json=priceBand,proto3" json:"price_band,omitempty"`
+	PriceBand *v1.LivePriceBand `protobuf:"bytes,18,opt,name=price_band,json=priceBand,proto3" json:"price_band,omitempty"`
+	// Change version of this row. Every change to the row's values, sparklines
+	// excepted, gives the row a strictly greater version; a row sent again
+	// unchanged keeps its version. Versions are not contiguous. The list
+	// response and the market overview stream carry the same version for the
+	// same row values. Never 0. A row is versioned from the moment it is
+	// listed. When merging a list snapshot with the stream rows buffered while
+	// it loaded: Apply a buffered row only when its version is strictly greater.
+	Version       uint64 `protobuf:"varint,26,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -740,6 +748,13 @@ func (x *MarketOverview) GetPriceBand() *v1.LivePriceBand {
 		return x.PriceBand
 	}
 	return nil
+}
+
+func (x *MarketOverview) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
 }
 
 // PriceTicksRange bounds a price in quote units scaled by 1e9. Both bounds
@@ -1869,7 +1884,7 @@ const file_marketoverview_v1_marketoverview_proto_rawDesc = "" +
 	"high_ticks\x18\x02 \x01(\x03R\thighTicks\x12\x1b\n" +
 	"\tlow_ticks\x18\x03 \x01(\x03R\blowTicks\x12\x1d\n" +
 	"\n" +
-	"change_bps\x18\x04 \x01(\x05R\tchangeBps\"\xe1\t\n" +
+	"change_bps\x18\x04 \x01(\x05R\tchangeBps\"\xfb\t\n" +
 	"\x0eMarketOverview\x12\x1b\n" +
 	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\x12(\n" +
 	"\x10last_price_ticks\x18\x03 \x01(\x03R\x0elastPriceTicks\x12'\n" +
@@ -1899,7 +1914,8 @@ const file_marketoverview_v1_marketoverview_proto_rawDesc = "" +
 	"sparklines\x12*\n" +
 	"\x11index_price_ticks\x18\x10 \x01(\x03R\x0findexPriceTicks\x12;\n" +
 	"\n" +
-	"price_band\x18\x12 \x01(\v2\x1c.marketdata.v1.LivePriceBandR\tpriceBandB\x11\n" +
+	"price_band\x18\x12 \x01(\v2\x1c.marketdata.v1.LivePriceBandR\tpriceBand\x12\x18\n" +
+	"\aversion\x18\x1a \x01(\x04R\aversionB\x11\n" +
 	"\x0f_vwap_24h_ticksB\x19\n" +
 	"\x17_volume_24h_base_scaledB\x1a\n" +
 	"\x18_volume_24h_quote_scaledB\x18\n" +

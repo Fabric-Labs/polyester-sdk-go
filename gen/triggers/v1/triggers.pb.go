@@ -699,13 +699,17 @@ const (
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_POV_RATE_INVALID TriggerFailureReason = 254
 	// The POV order's duration was outside 60000 to 86400000 milliseconds.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_POV_DURATION_INVALID TriggerFailureReason = 255
-	// One leg of an OCO placed its fourth order and quantity was still left, so
-	// that leg ended instead of placing another. The other leg keeps protecting
-	// the rest.
+	// A standalone OCO leg's fourth admitted exit order ended with quantity still
+	// left to trade. That leg failed and places no more exits. The other leg can
+	// still protect the remainder while it is running. A paused leg protects
+	// nothing until it is resumed. When the last leg ends, the OCO releases its
+	// remaining reserve and ceases to protect any untraded quantity.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT TriggerFailureReason = 318
 	// The market's order book held its maximum number of resting orders, so
 	// the child order could not rest.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_CELL_BOOK_FULL TriggerFailureReason = 322
+	// The TWAP's slice size variance was above 2000 basis points.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID TriggerFailureReason = 329
 	// The terminal state did not contain a failure reason.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_MISSING_REASON_CODE TriggerFailureReason = 998
 	// An internal invariant or processing failure caused the trigger to fail.
@@ -817,6 +821,7 @@ var (
 		255: "TRIGGER_FAILURE_REASON_POV_DURATION_INVALID",
 		318: "TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT",
 		322: "TRIGGER_FAILURE_REASON_CELL_BOOK_FULL",
+		329: "TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID",
 		998: "TRIGGER_FAILURE_REASON_MISSING_REASON_CODE",
 		999: "TRIGGER_FAILURE_REASON_INTERNAL_ERROR",
 	}
@@ -923,6 +928,7 @@ var (
 		"TRIGGER_FAILURE_REASON_POV_DURATION_INVALID":              255,
 		"TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT":                   318,
 		"TRIGGER_FAILURE_REASON_CELL_BOOK_FULL":                    322,
+		"TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID":        329,
 		"TRIGGER_FAILURE_REASON_MISSING_REASON_CODE":               998,
 		"TRIGGER_FAILURE_REASON_INTERNAL_ERROR":                    999,
 	}
@@ -2035,9 +2041,19 @@ type TwapTrigger struct {
 	//
 	//	*TwapTrigger_MarketIoc
 	//	*TwapTrigger_LimitGtc
-	Execution     isTwapTrigger_Execution `protobuf_oneof:"execution"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Execution isTwapTrigger_Execution `protobuf_oneof:"execution"`
+	// Randomize each slice's start within its own interval. Slices still run in
+	// order, one per interval, and the last one still starts before duration_ms
+	// has passed. Defaults to false.
+	JitterEnabled bool `protobuf:"varint,6,opt,name=jitter_enabled,json=jitterEnabled,proto3" json:"jitter_enabled,omitempty"`
+	// Vary each slice's size around the even slice by up to this many basis
+	// points of it, in whole lots of the pair's step size. The total quantity is
+	// unchanged: the last slice takes what is left. A TWAP whose even slice is
+	// too small to move by a whole lot places even slices. 0, the default,
+	// places even slices. At most 2000 (20 %).
+	SliceSizeVarianceBps int32 `protobuf:"varint,7,opt,name=slice_size_variance_bps,json=sliceSizeVarianceBps,proto3" json:"slice_size_variance_bps,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *TwapTrigger) Reset() {
@@ -2114,6 +2130,20 @@ func (x *TwapTrigger) GetLimitGtc() *TwapLimitGtc {
 		}
 	}
 	return nil
+}
+
+func (x *TwapTrigger) GetJitterEnabled() bool {
+	if x != nil {
+		return x.JitterEnabled
+	}
+	return false
+}
+
+func (x *TwapTrigger) GetSliceSizeVarianceBps() int32 {
+	if x != nil {
+		return x.SliceSizeVarianceBps
+	}
+	return 0
 }
 
 type isTwapTrigger_Execution interface {
@@ -2960,17 +2990,20 @@ func (x *OcoLeg) GetTriggerPriceSource() v1.TriggerPriceSource {
 // and its stop-loss above it.
 //
 // The first leg to reach its trigger price places its order for the OCO's
-// remaining quantity. If that order fills only partly, the other leg keeps
-// protecting the rest: when its own trigger price is reached it cancels the
-// working order and places its own for what is left. When the whole quantity
-// has been traded, the leg whose order traded last ends COMPLETED and the
-// other ends CANCELED with reason OCO. Cancelling either leg, or the OCO with
-// CancelOco, cancels both.
+// remaining quantity. If that order fills only partly, the other leg, while it
+// is still running, keeps protecting the rest: when its own trigger price is
+// reached it cancels the working order and places its own for what is left.
+// When the whole quantity has been traded, the leg whose order traded last
+// ends COMPLETED and the other ends CANCELED with reason OCO. Cancelling
+// either leg, or the OCO with CancelOco, cancels both.
 //
 // Each leg places at most 4 orders. When a leg's fourth order ends and
 // quantity is still left, that leg ends FAILED with reason LEG_CHILD_LIMIT
-// instead of placing another; the other leg keeps protecting the rest. A fire
-// the exchange refused placed no order and doesn't count.
+// instead of placing another. The other leg keeps protecting the rest only
+// while it is still running: when it also reaches its limit, or has already
+// ended, no leg is left, the remaining reserve is released and the unsold
+// quantity has no exit. A fire the exchange refused placed no order and
+// doesn't count.
 type OcoIntent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable numeric pair ID from GetSpotConfig.
@@ -4484,7 +4517,11 @@ type CancelAllTriggersRequest struct {
 	// canceling STOP_LOSS leaves the take-profit or trailing leg attached to
 	// the same order active. An OCO's two legs end together: when either
 	// matches, both are canceled and counted, so canceling STOP_LOSS also
-	// cancels the take-profit of an OCO whose stop-loss matches.
+	// cancels the take-profit of an OCO whose stop-loss matches. Without a type
+	// filter, the request also ends the account's matching order lists whose
+	// pending member was not placed yet, matched by that member's side; their
+	// working orders keep working as plain orders. The type filter itself never
+	// selects an order list.
 	TriggerTypes  []TriggerType `protobuf:"varint,6,rep,packed,name=trigger_types,json=triggerTypes,proto3,enum=triggers.v1.TriggerType" json:"trigger_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6327,7 +6364,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\fmax_slippage\"8\n" +
 	"\fTwapLimitGtc\x12(\n" +
 	"\vprice_ticks\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\n" +
-	"priceTicks\"\xa1\x03\n" +
+	"priceTicks\"\x8b\x04\n" +
 	"\vTwapTrigger\x120\n" +
 	"\x04side\x18\x01 \x01(\x0e2\x0f.orders.v1.SideB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\x04side\x12)\n" +
 	"\vduration_ms\x18\x02 \x01(\x03B\b\xbaH\x05\"\x03(\xe8\aR\n" +
@@ -6335,7 +6372,10 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x11slice_interval_ms\x18\x03 \x01(\x03B\a\xbaH\x04\"\x02(dR\x0fsliceIntervalMs\x12;\n" +
 	"\n" +
 	"market_ioc\x18\x04 \x01(\v2\x1a.triggers.v1.TwapMarketIocH\x00R\tmarketIoc\x128\n" +
-	"\tlimit_gtc\x18\x05 \x01(\v2\x19.triggers.v1.TwapLimitGtcH\x00R\blimitGtc:u\xbaHr\x1ap\n" +
+	"\tlimit_gtc\x18\x05 \x01(\v2\x19.triggers.v1.TwapLimitGtcH\x00R\blimitGtc\x12%\n" +
+	"\x0ejitter_enabled\x18\x06 \x01(\bR\rjitterEnabled\x12A\n" +
+	"\x17slice_size_variance_bps\x18\a \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\xd0\x0f(\x00R\x14sliceSizeVarianceBps:u\xbaHr\x1ap\n" +
 	"\x13twap_trigger.window\x12-slice_interval_ms must not exceed duration_ms\x1a*this.slice_interval_ms <= this.duration_msB\x12\n" +
 	"\texecution\x12\x05\xbaH\x02\b\x01\"\x88\x02\n" +
 	"\vLadderRange\x12/\n" +
@@ -6737,7 +6777,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"#TRIGGER_CANCEL_REASON_MARKET_HALTED\x10\r\x12$\n" +
 	" TRIGGER_CANCEL_REASON_CANCEL_ALL\x10\x10\x12.\n" +
 	")TRIGGER_CANCEL_REASON_MISSING_REASON_CODE\x10\xe6\a\x12)\n" +
-	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\xe7'\n" +
+	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\x9f(\n" +
 	"\x14TriggerFailureReason\x12&\n" +
 	"\"TRIGGER_FAILURE_REASON_UNSPECIFIED\x10\x00\x12)\n" +
 	"%TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL\x10\x01\x12(\n" +
@@ -6841,7 +6881,8 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"'TRIGGER_FAILURE_REASON_POV_RATE_INVALID\x10\xfe\x01\x120\n" +
 	"+TRIGGER_FAILURE_REASON_POV_DURATION_INVALID\x10\xff\x01\x12+\n" +
 	"&TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT\x10\xbe\x02\x12*\n" +
-	"%TRIGGER_FAILURE_REASON_CELL_BOOK_FULL\x10\xc2\x02\x12/\n" +
+	"%TRIGGER_FAILURE_REASON_CELL_BOOK_FULL\x10\xc2\x02\x126\n" +
+	"1TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID\x10\xc9\x02\x12/\n" +
 	"*TRIGGER_FAILURE_REASON_MISSING_REASON_CODE\x10\xe6\a\x12*\n" +
 	"%TRIGGER_FAILURE_REASON_INTERNAL_ERROR\x10\xe7\a*\x8e\x01\n" +
 	"\x12LadderDistribution\x12#\n" +

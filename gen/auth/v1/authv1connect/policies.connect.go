@@ -85,6 +85,10 @@ type PolicyServiceClient interface {
 	//
 	// A sub-account a strategy bot holds or held keeps the bot's trading-only
 	// policy: FailedPrecondition with AUTH_STRATEGY_BOT_MANAGED.
+	//
+	// Only the main account's owner, in a signed-in session, creates a policy
+	// that holds TRADE_MARGIN, or attaches one to a sub-account: anyone else is
+	// PermissionDenied with AUTH_OWNER_GRANT_REQUIRED.
 	CreateSubaccountPolicy(context.Context, *connect.Request[v1.CreateSubaccountPolicyRequest]) (*connect.Response[v1.CreateSubaccountPolicyResponse], error)
 	// Change selected fields on an existing sub-account policy. Editing a
 	// template changes only the template: sub-accounts it was applied to keep
@@ -97,6 +101,10 @@ type PolicyServiceClient interface {
 	//
 	// A sub-account a strategy bot holds or held keeps the bot's trading-only
 	// policy: FailedPrecondition with AUTH_STRATEGY_BOT_MANAGED.
+	//
+	// Only the main account's owner, in a signed-in session, changes a policy
+	// whose result holds TRADE_MARGIN, including a policy that already holds
+	// it: anyone else is PermissionDenied with AUTH_OWNER_GRANT_REQUIRED.
 	UpdateSubaccountPolicy(context.Context, *connect.Request[v1.UpdateSubaccountPolicyRequest]) (*connect.Response[v1.UpdateSubaccountPolicyResponse], error)
 	// Delete a sub-account policy template.
 	DeleteSubaccountPolicy(context.Context, *connect.Request[v1.DeleteSubaccountPolicyRequest]) (*connect.Response[v1.DeleteSubaccountPolicyResponse], error)
@@ -113,6 +121,10 @@ type PolicyServiceClient interface {
 	// policy: attaching or applying another is FailedPrecondition with
 	// AUTH_STRATEGY_BOT_MANAGED. Once the bot's access has ended, its policy
 	// can be cleared.
+	//
+	// Only the main account's owner, in a signed-in session, attaches or
+	// applies a policy that holds TRADE_MARGIN: anyone else is
+	// PermissionDenied with AUTH_OWNER_GRANT_REQUIRED.
 	SetSubaccountPolicy(context.Context, *connect.Request[v1.SetSubaccountPolicyRequest]) (*connect.Response[v1.SetSubaccountPolicyResponse], error)
 	// List API key policy templates available to the caller. An API key needs
 	// READ_API_POLICIES; a key scoped to a sub-account sees only the policies
@@ -123,6 +135,11 @@ type PolicyServiceClient interface {
 	// attached to that sub-account's keys.
 	GetApiPolicy(context.Context, *connect.Request[v1.GetApiPolicyRequest]) (*connect.Response[v1.GetApiPolicyResponse], error)
 	// Create a new API key policy template.
+	//
+	// Only the main account's owner, in a signed-in session, creates a policy
+	// that holds TRADE_MARGIN, and assigns one only to a standard key: anyone
+	// else, or an assignment to an assistant or admin key, is PermissionDenied
+	// with AUTH_OWNER_GRANT_REQUIRED.
 	CreateApiPolicy(context.Context, *connect.Request[v1.CreateApiPolicyRequest]) (*connect.Response[v1.CreateApiPolicyResponse], error)
 	// Change selected fields on an existing API key policy. Editing a template
 	// changes only the template: keys it was applied to keep their copies.
@@ -130,6 +147,11 @@ type PolicyServiceClient interface {
 	// returns FailedPrecondition with AUTH_ASSISTANT_KEY_ACTION_NOT_ALLOWED, and
 	// to a policy attached to an admin API key FailedPrecondition with
 	// AUTH_ADMIN_KEY_ACTION_NOT_ALLOWED.
+	//
+	// Only the main account's owner, in a signed-in session, changes a policy
+	// whose result holds TRADE_MARGIN, including a policy that already holds
+	// it, and only while no assistant, admin or strategy bot key holds the
+	// policy: otherwise PermissionDenied with AUTH_OWNER_GRANT_REQUIRED.
 	UpdateApiPolicy(context.Context, *connect.Request[v1.UpdateApiPolicyRequest]) (*connect.Response[v1.UpdateApiPolicyResponse], error)
 	// Delete an API key policy template.
 	DeleteApiPolicy(context.Context, *connect.Request[v1.DeleteApiPolicyRequest]) (*connect.Response[v1.DeleteApiPolicyResponse], error)
@@ -148,6 +170,12 @@ type PolicyServiceClient interface {
 	// (AUTH_ADMIN_KEY_SCOPE_EXCEEDED), each PermissionDenied. Attaching a
 	// money-out policy to an admin key returns FailedPrecondition with
 	// AUTH_ADMIN_KEY_ACTION_NOT_ALLOWED.
+	//
+	// Only the main account's owner, in a signed-in session, attaches or
+	// applies a policy that holds TRADE_MARGIN, and only to a standard key: an
+	// admin API key, a sub-account member, or a target that is an assistant,
+	// admin or strategy bot key is PermissionDenied with
+	// AUTH_OWNER_GRANT_REQUIRED.
 	SetApiKeyPolicy(context.Context, *connect.Request[v1.SetApiKeyPolicyRequest]) (*connect.Response[v1.SetApiKeyPolicyResponse], error)
 }
 
@@ -327,6 +355,10 @@ type PolicyServiceHandler interface {
 	//
 	// A sub-account a strategy bot holds or held keeps the bot's trading-only
 	// policy: FailedPrecondition with AUTH_STRATEGY_BOT_MANAGED.
+	//
+	// Only the main account's owner, in a signed-in session, creates a policy
+	// that holds TRADE_MARGIN, or attaches one to a sub-account: anyone else is
+	// PermissionDenied with AUTH_OWNER_GRANT_REQUIRED.
 	CreateSubaccountPolicy(context.Context, *connect.Request[v1.CreateSubaccountPolicyRequest]) (*connect.Response[v1.CreateSubaccountPolicyResponse], error)
 	// Change selected fields on an existing sub-account policy. Editing a
 	// template changes only the template: sub-accounts it was applied to keep
@@ -339,6 +371,10 @@ type PolicyServiceHandler interface {
 	//
 	// A sub-account a strategy bot holds or held keeps the bot's trading-only
 	// policy: FailedPrecondition with AUTH_STRATEGY_BOT_MANAGED.
+	//
+	// Only the main account's owner, in a signed-in session, changes a policy
+	// whose result holds TRADE_MARGIN, including a policy that already holds
+	// it: anyone else is PermissionDenied with AUTH_OWNER_GRANT_REQUIRED.
 	UpdateSubaccountPolicy(context.Context, *connect.Request[v1.UpdateSubaccountPolicyRequest]) (*connect.Response[v1.UpdateSubaccountPolicyResponse], error)
 	// Delete a sub-account policy template.
 	DeleteSubaccountPolicy(context.Context, *connect.Request[v1.DeleteSubaccountPolicyRequest]) (*connect.Response[v1.DeleteSubaccountPolicyResponse], error)
@@ -355,6 +391,10 @@ type PolicyServiceHandler interface {
 	// policy: attaching or applying another is FailedPrecondition with
 	// AUTH_STRATEGY_BOT_MANAGED. Once the bot's access has ended, its policy
 	// can be cleared.
+	//
+	// Only the main account's owner, in a signed-in session, attaches or
+	// applies a policy that holds TRADE_MARGIN: anyone else is
+	// PermissionDenied with AUTH_OWNER_GRANT_REQUIRED.
 	SetSubaccountPolicy(context.Context, *connect.Request[v1.SetSubaccountPolicyRequest]) (*connect.Response[v1.SetSubaccountPolicyResponse], error)
 	// List API key policy templates available to the caller. An API key needs
 	// READ_API_POLICIES; a key scoped to a sub-account sees only the policies
@@ -365,6 +405,11 @@ type PolicyServiceHandler interface {
 	// attached to that sub-account's keys.
 	GetApiPolicy(context.Context, *connect.Request[v1.GetApiPolicyRequest]) (*connect.Response[v1.GetApiPolicyResponse], error)
 	// Create a new API key policy template.
+	//
+	// Only the main account's owner, in a signed-in session, creates a policy
+	// that holds TRADE_MARGIN, and assigns one only to a standard key: anyone
+	// else, or an assignment to an assistant or admin key, is PermissionDenied
+	// with AUTH_OWNER_GRANT_REQUIRED.
 	CreateApiPolicy(context.Context, *connect.Request[v1.CreateApiPolicyRequest]) (*connect.Response[v1.CreateApiPolicyResponse], error)
 	// Change selected fields on an existing API key policy. Editing a template
 	// changes only the template: keys it was applied to keep their copies.
@@ -372,6 +417,11 @@ type PolicyServiceHandler interface {
 	// returns FailedPrecondition with AUTH_ASSISTANT_KEY_ACTION_NOT_ALLOWED, and
 	// to a policy attached to an admin API key FailedPrecondition with
 	// AUTH_ADMIN_KEY_ACTION_NOT_ALLOWED.
+	//
+	// Only the main account's owner, in a signed-in session, changes a policy
+	// whose result holds TRADE_MARGIN, including a policy that already holds
+	// it, and only while no assistant, admin or strategy bot key holds the
+	// policy: otherwise PermissionDenied with AUTH_OWNER_GRANT_REQUIRED.
 	UpdateApiPolicy(context.Context, *connect.Request[v1.UpdateApiPolicyRequest]) (*connect.Response[v1.UpdateApiPolicyResponse], error)
 	// Delete an API key policy template.
 	DeleteApiPolicy(context.Context, *connect.Request[v1.DeleteApiPolicyRequest]) (*connect.Response[v1.DeleteApiPolicyResponse], error)
@@ -390,6 +440,12 @@ type PolicyServiceHandler interface {
 	// (AUTH_ADMIN_KEY_SCOPE_EXCEEDED), each PermissionDenied. Attaching a
 	// money-out policy to an admin key returns FailedPrecondition with
 	// AUTH_ADMIN_KEY_ACTION_NOT_ALLOWED.
+	//
+	// Only the main account's owner, in a signed-in session, attaches or
+	// applies a policy that holds TRADE_MARGIN, and only to a standard key: an
+	// admin API key, a sub-account member, or a target that is an assistant,
+	// admin or strategy bot key is PermissionDenied with
+	// AUTH_OWNER_GRANT_REQUIRED.
 	SetApiKeyPolicy(context.Context, *connect.Request[v1.SetApiKeyPolicyRequest]) (*connect.Response[v1.SetApiKeyPolicyResponse], error)
 }
 

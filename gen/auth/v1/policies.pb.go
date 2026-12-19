@@ -276,6 +276,16 @@ const (
 	// READ_LENDING_SETTINGS; no other action grants it. Like READ_PNL, it is
 	// part of every sub-account's read floor.
 	PolicyAction_READ_LENDING_POSITIONS PolicyAction = 62
+	// Allow orders that may borrow: an order with allow_borrow needs it on top
+	// of TRADE_SPOT and the market rules, and is refused without it, never
+	// placed as an order that does not borrow. It moves no value out of the
+	// account. Only the main account's owner, in a signed-in session, grants
+	// it: adds it to a sub-account policy or a standard API key's policy,
+	// changes a policy that holds it, or attaches one that holds it to a
+	// sub-account or a standard API key. No default, read floor or
+	// connected-app scope holds it, and no assistant, admin or strategy bot
+	// key's policy: each is refused with AUTH_OWNER_GRANT_REQUIRED.
+	PolicyAction_TRADE_MARGIN PolicyAction = 63
 )
 
 // Enum value maps for PolicyAction.
@@ -340,6 +350,7 @@ var (
 		60: "EXPORT_ORDER_HISTORY",
 		61: "EXPORT_TRADE_HISTORY",
 		62: "READ_LENDING_POSITIONS",
+		63: "TRADE_MARGIN",
 	}
 	PolicyAction_value = map[string]int32{
 		"UNSPECIFIED":                   0,
@@ -401,6 +412,7 @@ var (
 		"EXPORT_ORDER_HISTORY":          60,
 		"EXPORT_TRADE_HISTORY":          61,
 		"READ_LENDING_POSITIONS":        62,
+		"TRADE_MARGIN":                  63,
 	}
 )
 
@@ -2623,7 +2635,7 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"\x06key_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\x05keyId\x12!\n" +
 	"\tpolicy_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId\"<\n" +
 	"\x17SetApiKeyPolicyResponse\x12!\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId*\xa0\v\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId*\xb2\v\n" +
 	"\fPolicyAction\x12\x0f\n" +
 	"\vUNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -2685,7 +2697,8 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"\x10LENDING_WITHDRAW\x10;\x12\x18\n" +
 	"\x14EXPORT_ORDER_HISTORY\x10<\x12\x18\n" +
 	"\x14EXPORT_TRADE_HISTORY\x10=\x12\x1a\n" +
-	"\x16READ_LENDING_POSITIONS\x10>2\x9b\x1e\n" +
+	"\x16READ_LENDING_POSITIONS\x10>\x12\x10\n" +
+	"\fTRADE_MARGIN\x10?2\x9b\x1e\n" +
 	"\rPolicyService\x12\xfc\x02\n" +
 	"\x16ListSubaccountPolicies\x12&.auth.v1.ListSubaccountPoliciesRequest\x1a'.auth.v1.ListSubaccountPoliciesResponse\"\x90\x02\xbaG\xe1\x01\n" +
 	"\fAuth Service\x12\x18List Subaccount Policies\x1a\xb6\x01List sub-account policy templates available to the caller. An API key needs READ_SUBACCOUNT_POLICIES; a key scoped to a sub-account sees only the policy attached to that sub-account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/auth/policies/subaccounts\x12\xfe\x02\n" +

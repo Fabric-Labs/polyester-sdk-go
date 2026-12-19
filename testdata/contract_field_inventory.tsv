@@ -844,6 +844,7 @@ notifications.v1.BotNotice.paused_at	omitted	notifications are not wrapped: Noti
 notifications.v1.BotNotice.call_failures	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
 notifications.v1.BotNotice.message	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
 notifications.v1.BotNotice.held_back_messages	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
+notifications.v1.BotNotice.sent_at	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
 triggers.v1.LadderTrigger.side	covered	Triggers.Create side, models.TriggerDetails.LadderSide
 triggers.v1.LadderTrigger.post_only	covered	Triggers.Create postOnly, models.TriggerDetails.LadderPostOnly
 triggers.v1.LadderTrigger.size_distribution	covered	CreateTriggerOptions.LadderDistribution

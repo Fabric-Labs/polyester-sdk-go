@@ -871,7 +871,9 @@ type CreateDustConversionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional public subaccount ID; it must select the quote's account.
 	SubaccountId uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
-	// Stable client-supplied key collapsing retries for the account.
+	// Stable client-supplied key collapsing retries for the account. 1 to 128
+	// characters of UTF-8 without NUL (U+0000); other keys are refused with
+	// INVALID_ARGUMENT.
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Quote from QuoteDustConversion, at most 30 seconds old. A quote converts
 	// once.

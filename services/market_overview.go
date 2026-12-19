@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
@@ -410,17 +409,15 @@ func overviewStreamCallbacks(merged *overviewMerge, emit func()) overviewCallbac
 	}
 }
 
-// apply merges rows. With guard, a row whose last trade is older than the row
-// it would replace was published before that row and does not replace it. An
-// equal last-trade time still does, with the index, volume and book changes
-// made since.
+// apply merges rows. With guard, a row that predates the row it would replace
+// does not replace it (see overviewRowIsStale).
 func (m *overviewMerge) apply(rows []models.MarketOverviewEntry, guard bool) {
 	for _, row := range rows {
 		if !m.matches(row) {
 			continue
 		}
 		previous, ok := m.bySymbolID[row.SymbolID]
-		if guard && ok && overviewTradeTsNs(row) < overviewTradeTsNs(previous) {
+		if guard && ok && overviewRowIsStale(row, previous) {
 			continue
 		}
 		// Live publications carry no sparklines: keep the snapshot's.
@@ -439,14 +436,13 @@ func (m *overviewMerge) rows() []models.MarketOverviewEntry {
 	return rows
 }
 
-// overviewTradeTsNs is a row's last-trade time in epoch nanoseconds, 0 when
-// the market has no trade.
-func overviewTradeTsNs(row models.MarketOverviewEntry) uint64 {
-	ts, err := strconv.ParseUint(row.LastTradeTsNs, 10, 64)
-	if err != nil {
-		return 0
-	}
-	return ts
+// overviewRowIsStale reports whether a row buffered while the snapshot loaded
+// predates the held row it would replace. Every change to a row gives it a
+// strictly greater version, so it replaces the held row only with a greater
+// version: an equal one is the same row sent again. A held row without a
+// version (0) takes the buffered row.
+func overviewRowIsStale(row, held models.MarketOverviewEntry) bool {
+	return held.Version != 0 && row.Version <= held.Version
 }
 
 func (s *MarketOverviewService) Subscribe(ctx context.Context) (*realtime.Subscription[realtime.Event[models.MarketOverviewList]], error) {

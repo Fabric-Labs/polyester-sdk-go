@@ -92,6 +92,7 @@ func MarketOverviewEntryFromProto(m *marketoverviewv1.MarketOverview, cats *cata
 		entry.ListedTsNs = strconv.FormatUint(ts, 10)
 	}
 	entry.PriceBand = LivePriceBandFromProto(m.GetPriceBand(), symbol)
+	entry.Version = m.GetVersion()
 	return entry, nil
 }
 

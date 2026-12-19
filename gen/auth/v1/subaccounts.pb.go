@@ -252,6 +252,10 @@ const (
 	SubaccountPermission_SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY SubaccountPermission = 40
 	// View the sub-account's lending positions and its lending requests.
 	SubaccountPermission_SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS SubaccountPermission = 41
+	// Place orders that may borrow on the sub-account, subject to the
+	// sub-account policy, which holds TRADE_MARGIN only when the main account's
+	// owner grants it.
+	SubaccountPermission_SUBACCOUNT_PERMISSION_TRADE_MARGIN SubaccountPermission = 42
 )
 
 // Enum value maps for SubaccountPermission.
@@ -299,6 +303,7 @@ var (
 		39: "SUBACCOUNT_PERMISSION_EXPORT_ORDER_HISTORY",
 		40: "SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY",
 		41: "SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS",
+		42: "SUBACCOUNT_PERMISSION_TRADE_MARGIN",
 	}
 	SubaccountPermission_value = map[string]int32{
 		"SUBACCOUNT_PERMISSION_UNSPECIFIED":                    0,
@@ -343,6 +348,7 @@ var (
 		"SUBACCOUNT_PERMISSION_EXPORT_ORDER_HISTORY":           39,
 		"SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY":           40,
 		"SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS":         41,
+		"SUBACCOUNT_PERMISSION_TRADE_MARGIN":                   42,
 	}
 )
 
@@ -1838,9 +1844,9 @@ type Subaccount struct {
 	// Optional sub-account policy identifier (opaque ID). 0 means no
 	// explicit policy attached.
 	SubaccountPolicyId uint64 `protobuf:"fixed64,9,opt,name=subaccount_policy_id,json=subaccountPolicyId,proto3" json:"subaccount_policy_id,omitempty"`
-	// Owner-controlled security baseline for delegated interactive members on
-	// protected sub-account actions. This does not apply to read-only real-time
-	// subscriptions.
+	// When true, accepting an invitation to this sub-account requires an enrolled
+	// MFA factor and a recently MFA-elevated session. Existing members are not
+	// removed or re-checked. Each action keeps its own MFA rules.
 	RequireMemberMfa bool `protobuf:"varint,12,opt,name=require_member_mfa,json=requireMemberMfa,proto3" json:"require_member_mfa,omitempty"`
 	// Smart-account derivation salt nonce assigned when this sub-account was
 	// created. Present only when the caller owns the sub-account and can use it
@@ -2678,9 +2684,9 @@ type SetSubaccountMemberMFARequirementRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Sub-account whose delegated-member MFA requirement should be updated (opaque ID).
 	SubaccountId uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
-	// When true, delegated interactive members must satisfy MFA requirements for
-	// protected sub-account actions. This does not apply to read-only real-time
-	// subscriptions.
+	// When true, accepting an invitation to this sub-account requires an enrolled
+	// MFA factor and a recently MFA-elevated session. Existing members are not
+	// removed or re-checked. Each action keeps its own MFA rules.
 	RequireMemberMfa bool `protobuf:"varint,2,opt,name=require_member_mfa,json=requireMemberMfa,proto3" json:"require_member_mfa,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -7478,7 +7484,7 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x10LEVERAGED_TRADER\x10\x03\x12\f\n" +
 	"\bTREASURY\x10\x04\x12\t\n" +
 	"\x05ADMIN\x10\x05\x12\t\n" +
-	"\x05OWNER\x10\x06*\xf6\x0e\n" +
+	"\x05OWNER\x10\x06*\x9e\x0f\n" +
 	"\x14SubaccountPermission\x12%\n" +
 	"!SUBACCOUNT_PERMISSION_UNSPECIFIED\x10\x00\x12)\n" +
 	"%SUBACCOUNT_PERMISSION_READ_SUBACCOUNT\x10\x01\x12+\n" +
@@ -7522,7 +7528,8 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"&SUBACCOUNT_PERMISSION_LENDING_WITHDRAW\x10&\x12.\n" +
 	"*SUBACCOUNT_PERMISSION_EXPORT_ORDER_HISTORY\x10'\x12.\n" +
 	"*SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY\x10(\x120\n" +
-	",SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS\x10)*\xde\x01\n" +
+	",SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS\x10)\x12&\n" +
+	"\"SUBACCOUNT_PERMISSION_TRADE_MARGIN\x10**\xde\x01\n" +
 	"\x16SubaccountInviteStatus\x12(\n" +
 	"$SUBACCOUNT_INVITE_STATUS_UNSPECIFIED\x10\x00\x12$\n" +
 	" SUBACCOUNT_INVITE_STATUS_PENDING\x10\x01\x12%\n" +

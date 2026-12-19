@@ -159,9 +159,12 @@ const (
 	// Category BOTS; detail bot.
 	NotificationType_BOT_CALLS_RECOVERED NotificationType = 18
 	// A message a bot's own code sent its owner with bot.notify. Category BOTS;
-	// detail bot, whose message holds the bot's words. A bot sends at most one
-	// a call and ten in any hour; the others stay in its log, and the next one
-	// sent counts them in held_back_messages.
+	// detail bot, whose message holds the bot's words and sent_at when the bot
+	// sent them. A bot sends at most one a call and ten in any hour, counted by
+	// sent_at; the others stay in its log, and the next one sent counts them in
+	// held_back_messages. created_at is when the notification was delivered,
+	// which can follow sent_at by a varying delay, so eleven created_at values
+	// can fall within an hour while no hour of sent_at holds more than ten.
 	NotificationType_BOT_MESSAGE NotificationType = 19
 )
 
@@ -2448,11 +2451,16 @@ type BotNotice struct {
 	Message string `protobuf:"bytes,10,opt,name=message,proto3" json:"message,omitempty"`
 	// BOT_MESSAGE only: how many earlier messages of the bot stayed in its log
 	// unsent since the last one that was sent: each was a second or later
-	// message of its call, or came when the bot had already sent ten in the
-	// hour before it. 0 when none did.
+	// message of its call, or came when the bot had already sent ten in an
+	// hour of sent_at containing it. 0 when none did.
 	HeldBackMessages uint32 `protobuf:"varint,11,opt,name=held_back_messages,json=heldBackMessages,proto3" json:"held_back_messages,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// BOT_MESSAGE only: when the bot sent the message, the time of the event
+	// whose handler call sent it. The limit of ten messages in any hour counts
+	// by this time. Notification.created_at is when the notification was
+	// delivered, which can be later by a varying delay.
+	SentAt        *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=sent_at,json=sentAt,proto3" json:"sent_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BotNotice) Reset() {
@@ -2560,6 +2568,13 @@ func (x *BotNotice) GetHeldBackMessages() uint32 {
 		return x.HeldBackMessages
 	}
 	return 0
+}
+
+func (x *BotNotice) GetSentAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SentAt
+	}
+	return nil
 }
 
 // BotNoticeCallFailures is a run of a bot's failed calls, as
@@ -3917,7 +3932,7 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0epolicy_changes\x18\x0e \x01(\v2\x1e.auth.v1.ActivityPolicyDetailsH\x00R\rpolicyChanges\x12>\n" +
 	"\x1cip_allowlist_added_not_shown\x18\x0f \x01(\rR\x18ipAllowlistAddedNotShown\x12B\n" +
 	"\x1eip_allowlist_removed_not_shown\x18\x10 \x01(\rR\x1aipAllowlistRemovedNotShownB\t\n" +
-	"\achanges\"\xcd\x04\n" +
+	"\achanges\"\x82\x05\n" +
 	"\tBotNotice\x12)\n" +
 	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12$\n" +
 	"\bbot_name\x18\x02 \x01(\tB\t\xbaH\x06r\x04\x10\x01\x18@R\abotName\x127\n" +
@@ -3933,7 +3948,8 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\rcall_failures\x18\t \x01(\v2'.notifications.v1.BotNoticeCallFailuresR\fcallFailures\x12\"\n" +
 	"\amessage\x18\n" +
 	" \x01(\tB\b\xbaH\x05r\x03(\x80\x04R\amessage\x12,\n" +
-	"\x12held_back_messages\x18\v \x01(\rR\x10heldBackMessages\"\xa8\x02\n" +
+	"\x12held_back_messages\x18\v \x01(\rR\x10heldBackMessages\x123\n" +
+	"\asent_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x06sentAt\"\xa8\x02\n" +
 	"\x15BotNoticeCallFailures\x12*\n" +
 	"\ffailed_calls\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\vfailedCalls\x128\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\x05since\x12=\n" +
@@ -4248,43 +4264,44 @@ var file_notifications_v1_notifications_proto_depIdxs = []int32{
 	53, // 48: notifications.v1.BotNotice.pause_reason:type_name -> strategies.v1.Bot.PauseReason
 	43, // 49: notifications.v1.BotNotice.paused_at:type_name -> google.protobuf.Timestamp
 	26, // 50: notifications.v1.BotNotice.call_failures:type_name -> notifications.v1.BotNoticeCallFailures
-	43, // 51: notifications.v1.BotNoticeCallFailures.since:type_name -> google.protobuf.Timestamp
-	43, // 52: notifications.v1.BotNoticeCallFailures.recovered_at:type_name -> google.protobuf.Timestamp
-	43, // 53: notifications.v1.BotNoticeRefusals.since:type_name -> google.protobuf.Timestamp
-	54, // 54: notifications.v1.BotNoticeRefusals.latest_code:type_name -> strategies.v1.BotRefusalCode
-	55, // 55: notifications.v1.BotNoticeRefusals.latest_exchange_code:type_name -> orders.v1.ErrorCode
-	43, // 56: notifications.v1.BotNoticeRefusals.latest_at:type_name -> google.protobuf.Timestamp
-	2,  // 57: notifications.v1.ListNotificationsRequest.categories:type_name -> notifications.v1.NotificationCategory
-	3,  // 58: notifications.v1.ListNotificationsRequest.read_state:type_name -> notifications.v1.ReadState
-	43, // 59: notifications.v1.ListNotificationsRequest.start_time:type_name -> google.protobuf.Timestamp
-	43, // 60: notifications.v1.ListNotificationsRequest.end_time:type_name -> google.protobuf.Timestamp
-	11, // 61: notifications.v1.ListNotificationsResponse.notifications:type_name -> notifications.v1.Notification
-	11, // 62: notifications.v1.GetNotificationResponse.notification:type_name -> notifications.v1.Notification
-	1,  // 63: notifications.v1.TypeCount.type:type_name -> notifications.v1.NotificationType
-	2,  // 64: notifications.v1.TypeCount.category:type_name -> notifications.v1.NotificationCategory
-	33, // 65: notifications.v1.GetNotificationCountsResponse.types:type_name -> notifications.v1.TypeCount
-	2,  // 66: notifications.v1.MarkAllNotificationsReadRequest.categories:type_name -> notifications.v1.NotificationCategory
-	46, // 67: notifications.v1.AutoWithdrawNotice.amount_e18:type_name -> polyester.type.v1.U128
-	56, // 68: notifications.v1.AutoWithdrawNotice.funds_location:type_name -> polyester.type.v1.AutoWithdrawFundsLocation
-	43, // 69: notifications.v1.AutoWithdrawNotice.occurred_at:type_name -> google.protobuf.Timestamp
-	43, // 70: notifications.v1.TelegramLinkNotice.linked_at:type_name -> google.protobuf.Timestamp
-	28, // 71: notifications.v1.NotificationService.ListNotifications:input_type -> notifications.v1.ListNotificationsRequest
-	30, // 72: notifications.v1.NotificationService.GetNotification:input_type -> notifications.v1.GetNotificationRequest
-	32, // 73: notifications.v1.NotificationService.GetNotificationCounts:input_type -> notifications.v1.GetNotificationCountsRequest
-	35, // 74: notifications.v1.NotificationService.MarkNotificationsRead:input_type -> notifications.v1.MarkNotificationsReadRequest
-	37, // 75: notifications.v1.NotificationService.MarkNotificationsUnread:input_type -> notifications.v1.MarkNotificationsUnreadRequest
-	39, // 76: notifications.v1.NotificationService.MarkAllNotificationsRead:input_type -> notifications.v1.MarkAllNotificationsReadRequest
-	29, // 77: notifications.v1.NotificationService.ListNotifications:output_type -> notifications.v1.ListNotificationsResponse
-	31, // 78: notifications.v1.NotificationService.GetNotification:output_type -> notifications.v1.GetNotificationResponse
-	34, // 79: notifications.v1.NotificationService.GetNotificationCounts:output_type -> notifications.v1.GetNotificationCountsResponse
-	36, // 80: notifications.v1.NotificationService.MarkNotificationsRead:output_type -> notifications.v1.MarkNotificationsReadResponse
-	38, // 81: notifications.v1.NotificationService.MarkNotificationsUnread:output_type -> notifications.v1.MarkNotificationsUnreadResponse
-	40, // 82: notifications.v1.NotificationService.MarkAllNotificationsRead:output_type -> notifications.v1.MarkAllNotificationsReadResponse
-	77, // [77:83] is the sub-list for method output_type
-	71, // [71:77] is the sub-list for method input_type
-	71, // [71:71] is the sub-list for extension type_name
-	71, // [71:71] is the sub-list for extension extendee
-	0,  // [0:71] is the sub-list for field type_name
+	43, // 51: notifications.v1.BotNotice.sent_at:type_name -> google.protobuf.Timestamp
+	43, // 52: notifications.v1.BotNoticeCallFailures.since:type_name -> google.protobuf.Timestamp
+	43, // 53: notifications.v1.BotNoticeCallFailures.recovered_at:type_name -> google.protobuf.Timestamp
+	43, // 54: notifications.v1.BotNoticeRefusals.since:type_name -> google.protobuf.Timestamp
+	54, // 55: notifications.v1.BotNoticeRefusals.latest_code:type_name -> strategies.v1.BotRefusalCode
+	55, // 56: notifications.v1.BotNoticeRefusals.latest_exchange_code:type_name -> orders.v1.ErrorCode
+	43, // 57: notifications.v1.BotNoticeRefusals.latest_at:type_name -> google.protobuf.Timestamp
+	2,  // 58: notifications.v1.ListNotificationsRequest.categories:type_name -> notifications.v1.NotificationCategory
+	3,  // 59: notifications.v1.ListNotificationsRequest.read_state:type_name -> notifications.v1.ReadState
+	43, // 60: notifications.v1.ListNotificationsRequest.start_time:type_name -> google.protobuf.Timestamp
+	43, // 61: notifications.v1.ListNotificationsRequest.end_time:type_name -> google.protobuf.Timestamp
+	11, // 62: notifications.v1.ListNotificationsResponse.notifications:type_name -> notifications.v1.Notification
+	11, // 63: notifications.v1.GetNotificationResponse.notification:type_name -> notifications.v1.Notification
+	1,  // 64: notifications.v1.TypeCount.type:type_name -> notifications.v1.NotificationType
+	2,  // 65: notifications.v1.TypeCount.category:type_name -> notifications.v1.NotificationCategory
+	33, // 66: notifications.v1.GetNotificationCountsResponse.types:type_name -> notifications.v1.TypeCount
+	2,  // 67: notifications.v1.MarkAllNotificationsReadRequest.categories:type_name -> notifications.v1.NotificationCategory
+	46, // 68: notifications.v1.AutoWithdrawNotice.amount_e18:type_name -> polyester.type.v1.U128
+	56, // 69: notifications.v1.AutoWithdrawNotice.funds_location:type_name -> polyester.type.v1.AutoWithdrawFundsLocation
+	43, // 70: notifications.v1.AutoWithdrawNotice.occurred_at:type_name -> google.protobuf.Timestamp
+	43, // 71: notifications.v1.TelegramLinkNotice.linked_at:type_name -> google.protobuf.Timestamp
+	28, // 72: notifications.v1.NotificationService.ListNotifications:input_type -> notifications.v1.ListNotificationsRequest
+	30, // 73: notifications.v1.NotificationService.GetNotification:input_type -> notifications.v1.GetNotificationRequest
+	32, // 74: notifications.v1.NotificationService.GetNotificationCounts:input_type -> notifications.v1.GetNotificationCountsRequest
+	35, // 75: notifications.v1.NotificationService.MarkNotificationsRead:input_type -> notifications.v1.MarkNotificationsReadRequest
+	37, // 76: notifications.v1.NotificationService.MarkNotificationsUnread:input_type -> notifications.v1.MarkNotificationsUnreadRequest
+	39, // 77: notifications.v1.NotificationService.MarkAllNotificationsRead:input_type -> notifications.v1.MarkAllNotificationsReadRequest
+	29, // 78: notifications.v1.NotificationService.ListNotifications:output_type -> notifications.v1.ListNotificationsResponse
+	31, // 79: notifications.v1.NotificationService.GetNotification:output_type -> notifications.v1.GetNotificationResponse
+	34, // 80: notifications.v1.NotificationService.GetNotificationCounts:output_type -> notifications.v1.GetNotificationCountsResponse
+	36, // 81: notifications.v1.NotificationService.MarkNotificationsRead:output_type -> notifications.v1.MarkNotificationsReadResponse
+	38, // 82: notifications.v1.NotificationService.MarkNotificationsUnread:output_type -> notifications.v1.MarkNotificationsUnreadResponse
+	40, // 83: notifications.v1.NotificationService.MarkAllNotificationsRead:output_type -> notifications.v1.MarkAllNotificationsReadResponse
+	78, // [78:84] is the sub-list for method output_type
+	72, // [72:78] is the sub-list for method input_type
+	72, // [72:72] is the sub-list for extension type_name
+	72, // [72:72] is the sub-list for extension extendee
+	0,  // [0:72] is the sub-list for field type_name
 }
 
 func init() { file_notifications_v1_notifications_proto_init() }
