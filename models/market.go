@@ -161,6 +161,12 @@ type MarketOverviewEntry struct {
 	// band changes, appears or lapses, not on each confirmation. To check an
 	// order price, read GetPriceBand or the price band stream.
 	PriceBand *LivePriceBand `json:"price_band,omitempty"`
+	// Version is the row's version. Every change to the row's values,
+	// sparklines aside, gives it a strictly greater version, and a row sent
+	// again unchanged keeps its version. The list and the stream carry the
+	// same version for the same row. 0 means the server did not set it. A
+	// server that sets it never sends 0.
+	Version uint64 `json:"version,omitempty"`
 }
 
 // RollingWindowStats summarizes executed trade prices over one rolling

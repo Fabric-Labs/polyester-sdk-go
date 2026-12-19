@@ -6,10 +6,14 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
+// Row versions. Every change to a row gives it a strictly greater version. A
+// buffered or drained row replaces the held row for its market only when the
+// held row has no version (0) or the buffered row's version is greater.
 const (
-	snapshotTradeTs = "1795721087978971514"
-	olderTradeTs    = "1795721087185742363"
-	newerTradeTs    = "1795721088000000000"
+	overviewTradeTs = "1795721087978971514"
+	versionSnapshot = uint64(1_800_000_000_123_456_789)
+	versionOlder    = versionSnapshot - 1_000
+	versionNewer    = versionSnapshot + 1_000
 )
 
 // overviewTestCallbacks are the callbacks CreateSubscription gives the
@@ -27,8 +31,8 @@ func overviewTestCallbacks() (overviewCallbacks, func() map[uint32]models.Market
 	}
 }
 
-func overviewEntry(symbolID uint32, tradeTs string, change int32) models.MarketOverviewEntry {
-	return models.MarketOverviewEntry{SymbolID: symbolID, LastTradeTsNs: tradeTs, Change24hBps: change}
+func overviewEntry(symbolID uint32, version uint64, change int32) models.MarketOverviewEntry {
+	return models.MarketOverviewEntry{SymbolID: symbolID, LastTradeTsNs: overviewTradeTs, Change24hBps: change, Version: version}
 }
 
 func overviewBatch(rows ...models.MarketOverviewEntry) []models.MarketOverviewList {
@@ -39,31 +43,30 @@ func snapshotOf(rows ...models.MarketOverviewEntry) models.MarketOverviewList {
 	return models.MarketOverviewList{Markets: rows}
 }
 
-// Rows buffered while the snapshot loaded are merged by freshness: an older
-// one does not replace the snapshot's newer row; a newer one does, and so does
-// one with the same last-trade time, with its changes; a market the snapshot
-// did not have is added.
-func TestOverviewBufferedRowsAreMergedByFreshness(t *testing.T) {
+// Rows buffered while the snapshot loaded are merged by version: an older or
+// equal one does not replace the snapshot's row, a newer one does with its
+// changes, and a market the snapshot did not have is added.
+func TestOverviewBufferedRowsAreMergedByVersion(t *testing.T) {
 	volume := "250"
-	equal := overviewEntry(1, snapshotTradeTs, 7)
-	equal.Volume24HUsdScaled = &volume
+	newer := overviewEntry(1, versionNewer, 5)
+	newer.Volume24HUsdScaled = &volume
 	for name, tc := range map[string]struct {
 		buffered    models.MarketOverviewEntry
-		wantTradeTs string
+		wantVersion uint64
 		wantChange  int32
 	}{
-		"older":           {overviewEntry(1, olderTradeTs, 3), snapshotTradeTs, 0},
-		"newer":           {overviewEntry(1, newerTradeTs, 5), newerTradeTs, 5},
-		"equal timestamp": {equal, snapshotTradeTs, 7},
+		"older": {overviewEntry(1, versionOlder, 3), versionSnapshot, 0},
+		"equal": {overviewEntry(1, versionSnapshot, 7), versionSnapshot, 0},
+		"newer": {newer, versionNewer, 5},
 	} {
 		callbacks, view := overviewTestCallbacks()
-		callbacks.applySnapshot(snapshotOf(overviewEntry(1, snapshotTradeTs, 0)), overviewBatch(tc.buffered, overviewEntry(2, olderTradeTs, 1)))
+		callbacks.applySnapshot(snapshotOf(overviewEntry(1, versionSnapshot, 0)), overviewBatch(tc.buffered, overviewEntry(2, versionOlder, 1)))
 		got := view()
-		if got[1].LastTradeTsNs != tc.wantTradeTs || got[1].Change24hBps != tc.wantChange {
-			t.Fatalf("%s: row = %+v, want trade %s change %d", name, got[1], tc.wantTradeTs, tc.wantChange)
+		if got[1].Version != tc.wantVersion || got[1].Change24hBps != tc.wantChange {
+			t.Fatalf("%s: row = %+v, want version %d change %d", name, got[1], tc.wantVersion, tc.wantChange)
 		}
-		if name == "equal timestamp" && (got[1].Volume24HUsdScaled == nil || *got[1].Volume24HUsdScaled != "250") {
-			t.Fatalf("equal timestamp: volume = %v, want the buffered row's", got[1].Volume24HUsdScaled)
+		if name == "newer" && (got[1].Volume24HUsdScaled == nil || *got[1].Volume24HUsdScaled != "250") {
+			t.Fatalf("newer: volume = %v, want the buffered row's", got[1].Volume24HUsdScaled)
 		}
 		if _, ok := got[2]; !ok {
 			t.Fatalf("%s: a buffered market missing from the snapshot was not added", name)
@@ -72,28 +75,27 @@ func TestOverviewBufferedRowsAreMergedByFreshness(t *testing.T) {
 }
 
 // Publications drained while the snapshot is being applied are merged with the
-// same guard; publications the coordinator dispatched live apply as they come,
-// an older last-trade time included.
+// same rule; publications the coordinator dispatched live apply as they come,
+// an older version included.
 func TestOverviewDrainedPublicationsAreGuardedAndLiveOnesAreNot(t *testing.T) {
 	callbacks, view := overviewTestCallbacks()
-	callbacks.applySnapshot(snapshotOf(overviewEntry(1, snapshotTradeTs, 0)), nil)
-
-	callbacks.applyDrained(overviewBatch(overviewEntry(1, olderTradeTs, 3)))
-	if got := view()[1]; got.LastTradeTsNs != snapshotTradeTs {
+	callbacks.applySnapshot(snapshotOf(overviewEntry(1, versionSnapshot, 0)), nil)
+	callbacks.applyDrained(overviewBatch(overviewEntry(1, versionOlder, 3)))
+	if got := view()[1]; got.Version != versionSnapshot {
 		t.Fatalf("drained: an older row replaced the snapshot row: %+v", got)
 	}
-	callbacks.applyDrained(overviewBatch(overviewEntry(1, snapshotTradeTs, 7)))
+	callbacks.applyDrained(overviewBatch(overviewEntry(1, versionNewer, 7)))
 	if got := view()[1]; got.Change24hBps != 7 {
-		t.Fatalf("drained: an equal-trade-time row did not apply: %+v", got)
+		t.Fatalf("drained: a newer row did not apply: %+v", got)
 	}
-	callbacks.applyLive(overviewBatch(overviewEntry(1, olderTradeTs, 9)))
-	if got := view()[1]; got.LastTradeTsNs != olderTradeTs || got.Change24hBps != 9 {
+	callbacks.applyLive(overviewBatch(overviewEntry(1, versionOlder, 9)))
+	if got := view()[1]; got.Version != versionOlder || got.Change24hBps != 9 {
 		t.Fatalf("live: a live row did not apply as before: %+v", got)
 	}
 }
 
-func overviewRowWithStats(symbolID uint32, tradeTs string, open int64) models.MarketOverviewEntry {
-	row := overviewEntry(symbolID, tradeTs, 0)
+func overviewRowWithStats(symbolID uint32, version uint64, open int64) models.MarketOverviewEntry {
+	row := overviewEntry(symbolID, version, 0)
 	price := models.MustPriceTicks(open)
 	row.Open24h, row.OpenUTCDay, row.Vwap24h = &price, &price, &price
 	row.TradeCount24h = uint64(open)
@@ -119,19 +121,19 @@ func wantRowStats(t *testing.T, step string, got models.MarketOverviewEntry, ope
 func TestOverviewMergeKeepsEachRowsStats(t *testing.T) {
 	callbacks, view := overviewTestCallbacks()
 	callbacks.applySnapshot(
-		snapshotOf(overviewRowWithStats(1, snapshotTradeTs, 100)),
-		overviewBatch(overviewRowWithStats(2, olderTradeTs, 200), overviewRowWithStats(1, olderTradeTs, 101)),
+		snapshotOf(overviewRowWithStats(1, versionSnapshot, 100)),
+		overviewBatch(overviewRowWithStats(2, versionOlder, 200), overviewRowWithStats(1, versionOlder, 101)),
 	)
 	wantRowStats(t, "snapshot", view()[1], 100)
 	wantRowStats(t, "buffered", view()[2], 200)
 
-	callbacks.applyDrained(overviewBatch(overviewRowWithStats(1, newerTradeTs, 300)))
+	callbacks.applyDrained(overviewBatch(overviewRowWithStats(1, versionNewer, 300)))
 	wantRowStats(t, "drained", view()[1], 300)
 
-	callbacks.applyLive(overviewBatch(overviewRowWithStats(2, newerTradeTs, 400)))
+	callbacks.applyLive(overviewBatch(overviewRowWithStats(2, versionNewer, 400)))
 	wantRowStats(t, "live", view()[2], 400)
 
-	callbacks.applyLive(overviewBatch(overviewEntry(1, newerTradeTs, 0)))
+	callbacks.applyLive(overviewBatch(overviewEntry(1, versionNewer, 0)))
 	if got := view()[1]; got.Open24h != nil || got.Vwap24h != nil || got.OpenUTCDay != nil || got.TradeCount24h != 0 ||
 		got.Stats1h != nil || got.Stats4h != nil || got.Stats7d != nil {
 		t.Fatalf("live row without stats: %+v", got)

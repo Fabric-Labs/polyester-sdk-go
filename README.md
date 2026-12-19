@@ -3624,7 +3624,9 @@ for _, market := range newest.Markets {
 ```
 
 Merged market overview stream (snapshot + live updates). With `Symbols` set,
-only those markets are emitted, from the snapshot and from live updates:
+only those markets are emitted, from the snapshot and from live updates. An
+update buffered while the snapshot loads replaces the snapshot's row for its
+market only if its `Version` is greater, or the snapshot's row has none:
 
 ```go
 import "github.com/Fabric-Labs/polyester-sdk-go/services"
