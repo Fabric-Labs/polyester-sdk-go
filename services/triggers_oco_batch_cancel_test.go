@@ -512,13 +512,13 @@ func TestCreateOcoRefusesWhatTheContractDoesNotAllowBeforeSending(t *testing.T) 
 }
 
 // A client trigger ID filter follows the create's rule: 1 to 36 bytes of
-// UTF-8, any characters, sent unchanged; anything else is refused with the
+// UTF-8 without NUL, sent unchanged; anything else is refused with the
 // contract's code before sending.
 func TestTriggerListFiltersByClientTriggerID(t *testing.T) {
 	handler := &ocoHandler{}
 	service := newTriggerControlServiceWith(t, handler)
 
-	accepted := []string{"tp-btc-1", " padded ", strings.Repeat("x", 36), strings.Repeat("止", 12)}
+	accepted := []string{"tp-btc-1", " padded ", strings.Repeat("x", 36), strings.Repeat("止", 12), "ctl\x01\t", "\uFFFD"}
 	for i, id := range accepted {
 		if _, err := service.List(context.Background(), nil, nil, nil, nil, 0, nil, models.ListTriggersOptions{ClientTriggerID: &id}); err != nil {
 			t.Fatalf("client trigger ID %q: %v", id, err)
@@ -534,7 +534,7 @@ func TestTriggerListFiltersByClientTriggerID(t *testing.T) {
 		t.Fatalf("client_trigger_id filter = %q, want none", *sent)
 	}
 
-	for _, id := range []string{"", strings.Repeat("x", 37), strings.Repeat("止", 13), "\xff\xfe"} {
+	for _, id := range []string{"", strings.Repeat("x", 37), strings.Repeat("止", 13), "\xff\xfe", "\x00", "tp\x00btc"} {
 		_, err := service.List(context.Background(), nil, nil, nil, nil, 0, nil, models.ListTriggersOptions{ClientTriggerID: &id})
 		var validation *sdkerrors.ValidationError
 		if !errors.As(err, &validation) || validation.Code != orderv1.ErrorCode_ERROR_CODE_CLIENT_TRIGGER_ID_INVALID.String() {

@@ -2368,7 +2368,8 @@ triggers of one parent order. An unknown type or an invalid or zero order ID
 returns a validation error before sending; leaving a field empty sends no
 filter. `ClientTriggerID` lists the triggers created with that client trigger
 ID, running or ended, newest first, to find the trigger of a create whose
-outcome is unknown; it follows the create's rule (1 to 36 bytes of UTF-8) and
+outcome is unknown; it follows the create's rule (1 to 36 bytes of UTF-8
+without NUL) and
 is refused with `ERROR_CODE_CLIENT_TRIGGER_ID_INVALID` before sending
 otherwise.
 

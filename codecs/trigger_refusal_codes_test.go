@@ -246,13 +246,15 @@ func TestOrderFeeAssetBaseOnASellCarriesTheAPIsCode(t *testing.T) {
 	requireCode(t, "sell order fee_asset=base", err, orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED)
 }
 
-// A client trigger ID is what the contract says, 1 to 36 bytes of UTF-8 in
-// any characters, sent unchanged; only a longer or non-UTF-8 ID is refused.
+// A client trigger ID is what the contract says, 1 to 36 bytes of UTF-8
+// without NUL, sent unchanged: spaces, other control characters, non-ASCII
+// and a literal U+FFFD included. Only an empty, longer or non-UTF-8 ID, or
+// one with NUL, is refused.
 func TestClientTriggerIDFollowsTheContract(t *testing.T) {
 	if clientTriggerIDMaxBytes != 36 {
 		t.Fatalf("max bytes = %d, want the contract's 36", clientTriggerIDMaxBytes)
 	}
-	for _, id := range []string{"ladder-btc-1", "stop loss #1", " padded ", "ordre-été", strings.Repeat("é", 18), strings.Repeat("a", 36)} {
+	for _, id := range []string{"ladder-btc-1", "stop loss #1", " padded ", "ordre-été", strings.Repeat("é", 18), strings.Repeat("a", 36), "tab\tand\x01\x7f", "\uFFFD", "\x1f"} {
 		req, err := CreateTriggerToProto(1, "BTC-USDT", "stop_loss", refPrice("60000"), "sell", models.QtyFromDecimal("0.001"), "market", nil, "", "", nil, refStr(id), false, 8, CreateTriggerOptions{})
 		if err != nil {
 			t.Fatalf("%q: %v", id, err)
@@ -262,7 +264,7 @@ func TestClientTriggerIDFollowsTheContract(t *testing.T) {
 		}
 	}
 	// An explicit empty ID is refused, never replaced: nil asks for one.
-	for _, id := range []string{"", strings.Repeat("a", 37), strings.Repeat("é", 19), "bad\xff"} {
+	for _, id := range []string{"", strings.Repeat("a", 37), strings.Repeat("é", 19), "bad\xff", "\x00", "nul\x00inside", "trailing-nul\x00"} {
 		_, err := CreateTriggerToProto(1, "BTC-USDT", "stop_loss", refPrice("60000"), "sell", models.QtyFromDecimal("0.001"), "market", nil, "", "", nil, refStr(id), false, 8, CreateTriggerOptions{})
 		requireCode(t, id, err, orderv1.ErrorCode_ERROR_CODE_CLIENT_TRIGGER_ID_INVALID)
 	}
