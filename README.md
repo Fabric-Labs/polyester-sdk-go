@@ -543,6 +543,8 @@ before sending, as is any other `account` value: for the main account pass
 
 ## Create and cancel orders
 
+Margin borrowing is not available yet: every order is a cash order, and the SDK has no option to borrow.
+
 ```go
 import "github.com/Fabric-Labs/polyester-sdk-go/models"
 

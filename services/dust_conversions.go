@@ -10,6 +10,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1/transferv1connect"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
@@ -151,6 +152,13 @@ func (s *DustConversionsService) Convert(ctx context.Context, quoteID, idempoten
 		return models.DustConversion{}, err
 	}
 	if err := codecs.CheckContractString(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
+		return models.DustConversion{}, err
+	}
+	// After the fields' own rules: a string that holds NUL is refused.
+	if err := localrefusal.First(
+		localrefusal.NUL(transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, "quote_id", quoteID),
+		localrefusal.NUL(transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, "idempotency_key", idempotencyKey),
+	); err != nil {
 		return models.DustConversion{}, err
 	}
 	if err := s.scoped.ApplyOptionalSubaccountID(&req.SubaccountId, account, subAccountID); err != nil {
