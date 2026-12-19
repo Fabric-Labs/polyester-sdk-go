@@ -83,6 +83,35 @@ func restart(t *testing.T, market *tierMarket) {
 	}
 }
 
+// refreshSignal reports each snapshot refresh the book completes. A
+// reconnect's refresh can publish its snapshot, with the deltas buffered
+// behind it, before it completes, so a view does not say Err() is cleared
+// yet. The refresh clears Err() just before OnSnapshotRefresh runs.
+type refreshSignal chan struct{}
+
+func newRefreshSignal() refreshSignal { return make(refreshSignal, 16) }
+
+func (r refreshSignal) onRefresh() { r <- struct{}{} }
+
+func (r refreshSignal) wait(t *testing.T, what string) {
+	t.Helper()
+	select {
+	case <-r:
+	case <-time.After(tierWait):
+		t.Fatalf("%s did not complete within %s", what, tierWait)
+	}
+}
+
+// openRefreshedEpochBook is openEpochBook, once its first snapshot refresh has
+// completed; refreshed reports each later one.
+func openRefreshedEpochBook(t *testing.T) (sub *orderbook.Subscription, market *tierMarket, gaps func() int64, refreshed refreshSignal) {
+	t.Helper()
+	refreshed = newRefreshSignal()
+	sub, market, gaps = openEpochBookWith(t, services.CreateSubscriptionOptions{OnSnapshotRefresh: refreshed.onRefresh})
+	refreshed.wait(t, "the first snapshot refresh")
+	return sub, market, gaps, refreshed
+}
+
 func TestManagedBookLiveResetWhoseSequenceRestartsReplacesTheBook(t *testing.T) {
 	sub, market, gaps := openEpochBook(t)
 	market.send(t, 20, tierDelta{start: 0, end: 1, reset: true, bids: map[int64]int64{tierBestBid: 1}})
@@ -248,11 +277,13 @@ func TestManagedBookControlLiveResetToAHigherSequenceReplacesTheBook(t *testing.
 }
 
 func TestManagedBookReconnectSnapshotBehindTheBookInItsEpochIsNotPublished(t *testing.T) {
-	sub, market, gaps := openEpochBook(t)
+	sub, market, gaps, refreshed := openRefreshedEpochBook(t)
 	// The snapshot read after the reconnect still answers the book at 100.
 	restart(t, market)
 	market.send(t, 20, tierDelta{start: 101, end: 102, bids: map[int64]int64{tierBestBid: 102}})
 	expectView(t, sub, "view after the reconnect", bookSeen{"102", true, 102})
+	// The reconnect's 1012 stays in Err() until its refresh completes.
+	refreshed.wait(t, "the reconnect's snapshot refresh")
 	if gaps() != 0 {
 		t.Fatalf("gaps = %d", gaps())
 	}
@@ -263,12 +294,14 @@ func TestManagedBookReconnectSnapshotBehindTheBookInItsEpochIsNotPublished(t *te
 }
 
 func TestManagedBookReconnectSnapshotOfAnOlderEpochIsNotPublished(t *testing.T) {
-	sub, market, gaps := openEpochBook(t)
+	sub, market, gaps, refreshed := openRefreshedEpochBook(t)
 	// An older epoch is older whatever its sequence.
 	market.update(func(m *tierMarket) { m.epoch, m.seq, m.bids[tierBestBid] = 6, 5000, 5000 })
 	restart(t, market)
 	market.send(t, 20, tierDelta{start: 101, end: 102, bids: map[int64]int64{tierBestBid: 102}})
 	expectView(t, sub, "view after the reconnect", bookSeen{"102", true, 102})
+	// The reconnect's 1012 stays in Err() until its refresh completes.
+	refreshed.wait(t, "the reconnect's snapshot refresh")
 	if gaps() != 0 {
 		t.Fatalf("gaps = %d", gaps())
 	}
