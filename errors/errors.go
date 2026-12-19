@@ -298,7 +298,7 @@ type AuthError struct {
 	Body       string // truncated server body
 	Code       string // stable server code, when supplied
 	Context    string // channel/procedure context
-	Endpoint   string // exact HTTP endpoint used
+	Endpoint   string // the HTTP endpoint used: its scheme, host and port only
 }
 
 func (e *AuthError) Error() string {

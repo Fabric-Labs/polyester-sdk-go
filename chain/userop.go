@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"fmt"
+	"io"
 	stdmath "math"
 	"math/big"
 	"strings"
@@ -180,6 +181,23 @@ type SendCallsOptions struct {
 	// their own NonceKey.
 	NonceKey *big.Int
 }
+
+// String prints the account's addresses, environment and Safe salt, never its
+// owner key, and the environment's endpoint URLs with their scheme, host and
+// port only.
+func (a *SmartAccount) String() string {
+	if a == nil {
+		return "SmartAccount(nil)"
+	}
+	return fmt.Sprintf("SmartAccount{Address:%s OwnerAddress:%s Environment:%v SaltNonce:%v}",
+		a.Address, a.OwnerAddress, a.Environment, a.SaltNonce)
+}
+
+// GoString prints the account as String does, for %#v.
+func (a *SmartAccount) GoString() string { return a.String() }
+
+// Format prints the account as String does, for every verb.
+func (a *SmartAccount) Format(f fmt.State, verb rune) { _, _ = io.WriteString(f, a.String()) }
 
 // NewSmartAccount creates a SmartAccount from an owner private key hex.
 // env may be nil (defaults to environment.PolyesterDevnetEnvironment).

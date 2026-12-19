@@ -57,7 +57,7 @@ func TestFetchRTTokenMaps403ToAuthError(t *testing.T) {
 	if authErr.Context != "realtime connection token" {
 		t.Fatalf("context=%q", authErr.Context)
 	}
-	if authErr.Endpoint != srv.URL+"/v1/rt/token" {
+	if authErr.Endpoint != srv.URL {
 		t.Fatalf("endpoint=%q", authErr.Endpoint)
 	}
 	var rtErr *sdkerrors.RealtimeError

@@ -138,12 +138,24 @@ type redactedConfig struct {
 	CatalogTimeout       time.Duration
 }
 
-// redacted replaces the private key and URL userinfo, as String does. An
+// redacted replaces the private key and reduces every endpoint URL, the
+// environment's included, to its scheme, host and port, as String does. An
 // unset key stays empty.
 func (c Config) redacted() redactedConfig {
 	key := c.APIPrivateKey.String()
+	var env *environment.PolyesterEnvironment
+	if c.Environment != nil {
+		// Its endpoint URLs with their scheme, host and port only.
+		printable := *c.Environment
+		printable.APIURL = redact.URL(printable.APIURL)
+		printable.WebsocketURL = redact.URL(printable.WebsocketURL)
+		printable.RPCURL = redact.URL(printable.RPCURL)
+		printable.AccountAbstraction.BundlerURL = redact.URL(printable.AccountAbstraction.BundlerURL)
+		printable.AccountAbstraction.PaymasterURL = redact.URL(printable.AccountAbstraction.PaymasterURL)
+		env = &printable
+	}
 	return redactedConfig{
-		Environment:          c.Environment,
+		Environment:          env,
 		APIKeyID:             c.APIKeyID,
 		APIPrivateKey:        key,
 		APIURL:               redact.URL(c.APIURL),

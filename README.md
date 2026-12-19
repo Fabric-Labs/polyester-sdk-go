@@ -4591,9 +4591,12 @@ reads, and the edge's reference of the last failed response (`ResponseRef`, the
 URL.
 
 No SDK error prints a credential at any level of its chain: every error the
-SDK maps from a Connect call is redacted where it is mapped, so each URL an
-answer or a transport quotes keeps only its scheme, host, port and path, and a
-proxy URL from the environment reads `[proxy]`, in `Error()` at every
+SDK maps from a Connect call is redacted where it is mapped, so each endpoint
+URL the transport quotes keeps only its scheme, host and port (its userinfo,
+path, query and fragment are dropped, since a hosted RPC provider's key is
+often in the path), a URL an answer quotes, such as a problem's type, loses
+its userinfo, query and fragment, and a proxy URL from the environment reads
+`[proxy]`, in `Error()` at every
 `errors.Unwrap` level and in structured diagnostics such as `Problem` and a
 rate limit's `Detail`. A URL that does not parse is dropped whole. The
 client's own secrets read `[REDACTED]` however an answer quotes them: the
@@ -4638,7 +4641,12 @@ A redirect whose `Location` is not a valid URL, of a signed or an unsigned
 request, is refused with `*errors.RedirectRefusedError` with `Malformed` set
 and an empty `Origin`. The error never repeats the `Location`, which may carry
 credentials in its userinfo or query. Every URL the SDK puts in an error keeps
-only its scheme, host, port and path.
+only its scheme, host and port. The chain RPC, bundler and paymaster URLs
+print the same way in a JSON-RPC error at every `errors.Unwrap` level (the
+`*url.Error` in it is still reached with `errors.As`), and in a printed
+`environment.PolyesterEnvironment`, `chain.SmartAccount` or
+`chain.JSONRPCClient` for every `fmt` verb. A printed `chain.SmartAccount`
+never shows its owner key.
 
 Unsigned public calls carry no credentials and keep following redirects. A
 `Config.HTTPClient` you supply is copied, not modified: the copy refuses

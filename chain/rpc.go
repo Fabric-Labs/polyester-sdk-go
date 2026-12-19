@@ -15,6 +15,7 @@ import (
 	"time"
 
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
 	"github.com/Fabric-Labs/polyester-sdk-go/useragent"
 )
 
@@ -42,6 +43,21 @@ type JSONRPCClient struct {
 	nextID  atomic.Int64
 	maxBody int64
 }
+
+// String prints the client with its URL's scheme, host and port only: the
+// rest of an endpoint URL can carry a credential.
+func (c *JSONRPCClient) String() string {
+	if c == nil {
+		return "JSONRPCClient(nil)"
+	}
+	return "JSONRPCClient{url:" + redact.URL(c.url) + "}"
+}
+
+// GoString prints the client as String does, for %#v.
+func (c *JSONRPCClient) GoString() string { return c.String() }
+
+// Format prints the client as String does, for every verb.
+func (c *JSONRPCClient) Format(f fmt.State, verb rune) { _, _ = io.WriteString(f, c.String()) }
 
 // NewJSONRPCClient creates a client for url with the given timeout.
 // Client.Timeout covers the full request including body read (e2e deadline).
@@ -88,12 +104,15 @@ func (c *JSONRPCClient) request(ctx context.Context, method string, params any) 
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, bytes.NewReader(payload))
 	if err != nil {
-		return nil, fmt.Errorf("json-rpc post: %w", err)
+		// A URL that does not parse is quoted whole by the parser.
+		return nil, fmt.Errorf("json-rpc post: %w", redact.URLError(err))
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("json-rpc post: %w", err)
+		// net/http quotes the whole URL in its *url.Error: it keeps only the
+		// scheme, host and port, and errors.As still reaches it and its cause.
+		return nil, fmt.Errorf("json-rpc post: %w", redact.URLError(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	// A failed answer's status and delay are fixed from its headers before
