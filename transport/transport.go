@@ -144,7 +144,7 @@ func (f *Factory) ConnectOptions(authenticated bool) []connect.ClientOption {
 	// records its answer, and the call's error carries the last one.
 	opts := []connect.ClientOption{connect.WithReadMaxBytes(MaxConnectResponseBytes), connect.WithInterceptors(closedGuard{f}, answerInterceptor{}, userAgentInterceptor{})}
 	if f.Config.WireFormat == connectx.WireJSON {
-		opts = append(opts, connect.WithCodec(protoJSONCodec{}))
+		opts = append(opts, connect.WithProtoJSON())
 	}
 	if authenticated && f.authInterceptor != nil {
 		opts = append(opts, connect.WithInterceptors(f.authInterceptor))

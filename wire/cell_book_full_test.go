@@ -10,10 +10,9 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 )
 
-// ERROR_CODE_CELL_BOOK_FULL (338), which the generated orders/v1 does not
-// name yet, answered unavailable is a refusal that changed nothing, to retry
-// with backoff, as PAIR_BACKLOGGED is: never an unknown outcome or a future
-// code. Under another status it keeps its name.
+// ERROR_CODE_CELL_BOOK_FULL (338) answered unavailable is a refusal that
+// changed nothing, to retry with backoff, as PAIR_BACKLOGGED is: never an
+// unknown outcome or a future code. Under another status it keeps its name.
 func TestCellBookFullIsARetryableRefusal(t *testing.T) {
 	detail := &orderv1.ErrorDetail{Code: orderv1.ErrorCode(338)}
 	if label := futureCodeLabel(detail); label != "" {

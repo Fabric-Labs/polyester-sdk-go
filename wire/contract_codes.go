@@ -61,7 +61,7 @@ const (
 
 // serviceCodes holds every code each package's error enums name.
 var serviceCodes = map[string][]map[string]int32{
-	ordersPackage:         {orderv1.ErrorCode_value, ordercode.Unpublished},
+	ordersPackage:         {orderv1.ErrorCode_value},
 	withdrawPackage:       {withdrawv1.ErrorCode_value},
 	transferPackage:       {transferv1.ErrorCode_value},
 	ledgerPackage:         {ledgerrdv1.ErrorCode_value},
@@ -447,7 +447,7 @@ func futureCodeLabel(detail any) string {
 		_, known = authv1.AuthErrorCode_name[int32(d.GetCode())]
 		label = d.GetCode().String()
 	case *orderv1.ErrorDetail:
-		known = ordercode.Known(d.GetCode())
+		_, known = orderv1.ErrorCode_name[int32(d.GetCode())]
 		label = ordercode.Name(d.GetCode())
 	case *withdrawv1.ErrorDetail:
 		_, known = withdrawv1.ErrorCode_name[int32(d.GetCode())]

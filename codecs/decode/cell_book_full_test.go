@@ -9,11 +9,10 @@ import (
 )
 
 // ERROR_CODE_CELL_BOOK_FULL (338) and TRIGGER_FAILURE_REASON_CELL_BOOK_FULL
-// (322) are read before the generated protos name them: an order's reject
-// reason and a trigger's failure reason read "cell_book_full", and the code
-// keeps its full name. A number this SDK does not know still reads as
-// unknown.
-func TestCellBookFullIsNamedBeforeTheGeneratedProtosNameIt(t *testing.T) {
+// (322) read by number: an order's reject reason and a trigger's failure
+// reason read "cell_book_full", and the code keeps its full name. A number
+// this SDK does not know still reads as unknown.
+func TestCellBookFullIsNamedByNumber(t *testing.T) {
 	if got := orderRejectReasonLabel(orderv1.ErrorCode(338)); got != "cell_book_full" {
 		t.Fatalf("reject reason 338 = %q", got)
 	}

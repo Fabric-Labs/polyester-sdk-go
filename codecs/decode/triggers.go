@@ -10,7 +10,6 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
-	"github.com/Fabric-Labs/polyester-sdk-go/internal/unpublished"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -116,12 +115,6 @@ func TriggerCancelReasonLabel(reason triggersv1.TriggerCancelReason) string {
 // TriggerFailureReasonLabel maps proto failure reason to a friendly label.
 // Unspecified (0) and unset decode as "".
 func TriggerFailureReasonLabel(reason triggersv1.TriggerFailureReason) string {
-	if _, generated := triggersv1.TriggerFailureReason_name[int32(reason)]; !generated {
-		// A value the generated triggers/v1 does not name yet.
-		if name, ok := unpublished.TriggerFailureReasons[int32(reason)]; ok {
-			return strings.ToLower(strings.TrimPrefix(name, "TRIGGER_FAILURE_REASON_"))
-		}
-	}
 	return codecs.ProtoEnumName(reason, reason.Number())
 }
 
