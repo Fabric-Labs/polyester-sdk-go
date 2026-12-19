@@ -1325,7 +1325,7 @@ func feeAssetNotAllowed(msg string) error {
 }
 
 // clientTriggerIDMaxBytes is the contract's max_bytes on
-// TriggerIntent.client_trigger_id: 1 to 36 bytes of UTF-8, any characters.
+// TriggerIntent.client_trigger_id: 1 to 36 bytes of UTF-8 without NUL (U+0000).
 var clientTriggerIDMaxBytes = contractFieldRules(&triggersv1.TriggerIntent{}, "client_trigger_id").GetString().GetMaxBytes()
 
 // ValidateClientTriggerID returns a client trigger ID filter as sent, or
@@ -1339,10 +1339,10 @@ func ValidateClientTriggerID(id string) (string, error) {
 }
 
 // checkClientTriggerID refuses a client trigger ID the contract refuses:
-// empty, not UTF-8, or longer than clientTriggerIDMaxBytes bytes. It is sent
-// unchanged.
+// empty, not UTF-8, longer than clientTriggerIDMaxBytes bytes, or holding a
+// NUL (U+0000). It is sent unchanged.
 func checkClientTriggerID(id string) error {
-	if id == "" || !utf8.ValidString(id) || uint64(len(id)) > clientTriggerIDMaxBytes {
+	if id == "" || !utf8.ValidString(id) || uint64(len(id)) > clientTriggerIDMaxBytes || strings.ContainsRune(id, 0) {
 		return &errors.ValidationError{
 			Msg:  fmt.Sprintf("client_trigger_id must be 1 to %d bytes of UTF-8", clientTriggerIDMaxBytes),
 			Code: ordercode.Name(orderv1.ErrorCode_ERROR_CODE_CLIENT_TRIGGER_ID_INVALID),

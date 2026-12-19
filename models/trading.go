@@ -410,6 +410,74 @@ type UserTrade struct {
 	IntegratorFeeAmountE18 string `json:"integrator_fee_amount_e18,omitempty"`
 }
 
+// Fee returns the fill's trading fee in whole units of FeeAsset as an exact
+// decimal string, every bit and all 18 decimals of FeeAmountE18: positive for
+// a charge and negative for a rebate (FeeIsRebate), "0" when the fill paid no
+// fee and earned no rebate. The integrator fee is never part of it: see
+// IntegratorFee. ok is false when FeeAmountE18 is not a nonnegative integer,
+// as for a UserTrade not read from the API.
+func (t UserTrade) Fee() (fee string, ok bool) {
+	magnitude, ok := e18Magnitude(t.FeeAmountE18)
+	if !ok {
+		return "", false
+	}
+	if t.FeeIsRebate {
+		magnitude.Neg(magnitude)
+	}
+	return e18Decimal(magnitude), true
+}
+
+// IntegratorFee returns the fill's integrator fee in whole units of FeeAsset
+// as an exact decimal string, never negative: IntegratorFeeAmountE18,
+// charged on top of Fee. "0" when the order names no integrator. ok is false
+// when IntegratorFeeAmountE18 is not a nonnegative integer.
+func (t UserTrade) IntegratorFee() (fee string, ok bool) {
+	magnitude, ok := e18Magnitude(t.IntegratorFeeAmountE18)
+	if !ok {
+		return "", false
+	}
+	return e18Decimal(magnitude), true
+}
+
+// e18Magnitude parses an unsigned decimal integer, the form the SDK writes
+// an E18 magnitude in.
+func e18Magnitude(text string) (*big.Int, bool) {
+	if text == "" {
+		return nil, false
+	}
+	for _, c := range text {
+		if c < '0' || c > '9' {
+			return nil, false
+		}
+	}
+	return new(big.Int).SetString(text, 10)
+}
+
+// e18Decimal writes a signed integer count of 10^-18 units as an exact
+// decimal, with no trailing fractional zeros and never "-0".
+func e18Decimal(units *big.Int) string {
+	if units.Sign() == 0 {
+		return "0"
+	}
+	abs := new(big.Int).Abs(units)
+	whole, frac := new(big.Int).QuoRem(abs, big.NewInt(1_000_000_000_000_000_000), new(big.Int))
+	text := whole.String()
+	if frac.Sign() != 0 {
+		digits := frac.String()
+		for len(digits) < 18 {
+			digits = "0" + digits
+		}
+		for digits[len(digits)-1] == '0' {
+			digits = digits[:len(digits)-1]
+		}
+		text += "." + digits
+	}
+	if units.Sign() < 0 {
+		return "-" + text
+	}
+	return text
+}
+
 // UserTradesList holds paginated user trades.
 type UserTradesList struct {
 	Trades        []UserTrade     `json:"trades"`
@@ -435,7 +503,7 @@ type ListTriggersOptions struct {
 	// ID, running or ended, newest first: several can share it. Use it to
 	// find the trigger of a create whose outcome is unknown
 	// (ERROR_CODE_TRIGGER_CREATE_OUTCOME_UNKNOWN). It follows the create's
-	// rule, 1 to 36 bytes of UTF-8 with any characters, and is sent
+	// rule, 1 to 36 bytes of UTF-8 without NUL (U+0000), and is sent
 	// unchanged; OCO legs have none.
 	ClientTriggerID *string
 	// SymbolID lists one market by its numeric ID, sent as given, as

@@ -292,6 +292,8 @@ func TestCreateOrderListRefusesContractMistakesBeforeSending(t *testing.T) {
 	neither.PendingOrder = nil
 	decrement := otoList(nil)
 	decrement.SelfTradePreventionMode = strPtr("decrement")
+	unknownSTP := otoList(nil)
+	unknownSTP.SelfTradePreventionMode = strPtr("cancel_both")
 	zeroQty := otoList(nil)
 	zeroQty.Working.Qty = models.QtyFromDecimal("0")
 	negativePrice := otoList(nil)
@@ -311,7 +313,10 @@ func TestCreateOrderListRefusesContractMistakesBeforeSending(t *testing.T) {
 	}{
 		{name: "both pending members", in: both},
 		{name: "no pending member", in: neither, code: "ERROR_CODE_VALIDATION_ERROR", path: "pending", rule: "required"},
-		{name: "decrement", in: decrement, code: "ERROR_CODE_VALIDATION_ERROR", path: "stp_mode", rule: "enum.not_in"},
+		// As the API answers: a mode the contract names but an order list does
+		// not allow, apart from one it does not name.
+		{name: "decrement", in: decrement, code: "ERROR_CODE_STP_MODE_NOT_ALLOWED"},
+		{name: "unknown STP mode", in: unknownSTP, code: "ERROR_CODE_INVALID_STP_MODE"},
 		{name: "zero quantity", in: zeroQty, code: "ERROR_CODE_VALIDATION_ERROR", path: "working.base_qty_scaled", rule: "int64.gt"},
 		{name: "negative price", in: negativePrice, code: "ERROR_CODE_VALIDATION_ERROR", path: "pending_order.price_ticks", rule: "int64.gt"},
 		{name: "quantity finer than the pair", in: finerQty, code: "ERROR_CODE_QTY_STEP_SIZE", path: "working.base_qty_scaled", rule: "step_size"},

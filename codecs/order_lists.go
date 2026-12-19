@@ -25,8 +25,9 @@ const orderListSTPMessage = "self_trade_prevention_mode of an order list must be
 // neither or both of PendingOrder and PendingOco, an unknown side, fee asset
 // or STP mode, a quantity or price that is not positive or finer than the
 // pair takes, an OCO leg's mistake as an order's attached take-profit or
-// stop-loss refuses it, and the STP mode decrement, which the contract does
-// not allow (ERROR_CODE_VALIDATION_ERROR naming stp_mode). A sub-account that
+// stop-loss refuses it, and the STP mode decrement, which an order list does
+// not allow (ERROR_CODE_STP_MODE_NOT_ALLOWED, where a mode the contract does
+// not name is ERROR_CODE_INVALID_STP_MODE). A sub-account that
 // decodes to 0 is refused after them.
 func CreateOrderListToProto(symbolID uint32, symbol string, in models.CreateOrderListInput, subAccountID *string, quantityScale int) (*orderv1.CreateOrderListRequest, error) {
 	sub, zero, err := writeSubaccount(subAccountID)
@@ -93,8 +94,9 @@ func encodeCreateOrderList(symbolID uint32, symbol string, in models.CreateOrder
 			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, orderListSTPMessage)
 		}
 		if mode == orderv1.SelfTradePreventionMode_DECREMENT {
-			// The contract's stp_mode rule (enum not_in [DECREMENT]).
-			return nil, schemaError(orderListSTPMessage, "stp_mode", "enum.not_in")
+			// A mode the contract names but an order list does not allow, as
+			// the API answers it, apart from one it does not name above.
+			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_STP_MODE_NOT_ALLOWED, orderListSTPMessage)
 		}
 		req.StpMode = mode
 	}
