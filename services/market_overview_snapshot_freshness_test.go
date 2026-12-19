@@ -74,10 +74,9 @@ func TestOverviewBufferedRowsAreMergedByVersion(t *testing.T) {
 	}
 }
 
-// Publications drained while the snapshot is being applied are merged with the
-// same rule; publications the coordinator dispatched live apply as they come,
-// an older version included.
-func TestOverviewDrainedPublicationsAreGuardedAndLiveOnesAreNot(t *testing.T) {
+// Publications drained while the snapshot is being applied, and publications
+// the coordinator dispatched live, are merged with the same rule.
+func TestOverviewDrainedAndLivePublicationsAreMergedByVersion(t *testing.T) {
 	callbacks, view := overviewTestCallbacks()
 	callbacks.applySnapshot(snapshotOf(overviewEntry(1, versionSnapshot, 0)), nil)
 	callbacks.applyDrained(overviewBatch(overviewEntry(1, versionOlder, 3)))
@@ -89,8 +88,12 @@ func TestOverviewDrainedPublicationsAreGuardedAndLiveOnesAreNot(t *testing.T) {
 		t.Fatalf("drained: a newer row did not apply: %+v", got)
 	}
 	callbacks.applyLive(overviewBatch(overviewEntry(1, versionOlder, 9)))
-	if got := view()[1]; got.Version != versionOlder || got.Change24hBps != 9 {
-		t.Fatalf("live: a live row did not apply as before: %+v", got)
+	if got := view()[1]; got.Version != versionNewer || got.Change24hBps != 7 {
+		t.Fatalf("live: an older live row replaced a newer one: %+v", got)
+	}
+	callbacks.applyLive(overviewBatch(overviewEntry(1, versionNewer+1, 9)))
+	if got := view()[1]; got.Version != versionNewer+1 || got.Change24hBps != 9 {
+		t.Fatalf("live: a newer live row did not apply: %+v", got)
 	}
 }
 
@@ -133,7 +136,8 @@ func TestOverviewMergeKeepsEachRowsStats(t *testing.T) {
 	callbacks.applyLive(overviewBatch(overviewRowWithStats(2, versionNewer, 400)))
 	wantRowStats(t, "live", view()[2], 400)
 
-	callbacks.applyLive(overviewBatch(overviewEntry(1, versionNewer, 0)))
+	// A newer version of the row: an equal one is the same row sent again.
+	callbacks.applyLive(overviewBatch(overviewEntry(1, versionNewer+1, 0)))
 	if got := view()[1]; got.Open24h != nil || got.Vwap24h != nil || got.OpenUTCDay != nil || got.TradeCount24h != 0 ||
 		got.Stats1h != nil || got.Stats4h != nil || got.Stats7d != nil {
 		t.Fatalf("live row without stats: %+v", got)

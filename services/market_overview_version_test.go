@@ -104,11 +104,65 @@ func TestOverviewNewerVersionWithAnOlderTradeTimeStillReplacesTheSnapshotRow(t *
 	}
 }
 
-func TestOverviewLiveRowsApplyWhateverTheirVersion(t *testing.T) {
+// liveRow is the row the merge holds after a snapshot of held and the live rows.
+func liveRow(held models.MarketOverviewEntry, live ...models.MarketOverviewEntry) models.MarketOverviewEntry {
 	callbacks, view := overviewTestCallbacks()
-	callbacks.applySnapshot(snapshotOf(versionedEntry(overviewTradeTs, 7, 200, versionSnapshot)), nil)
-	callbacks.applyLive(overviewBatch(versionedEntry(overviewTradeTs, 3, 100, versionOlder)))
-	if got := view()[1]; got.Version != versionOlder {
-		t.Fatalf("row = %+v, want the live row", got)
+	callbacks.applySnapshot(snapshotOf(held), nil)
+	for _, row := range live {
+		callbacks.applyLive(overviewBatch(row))
+	}
+	return view()[1]
+}
+
+func TestOverviewAnOlderLiveRowAfterANewerOneIsSkipped(t *testing.T) {
+	got := liveRow(
+		versionedEntry(overviewTradeTs, 7, 100, versionSnapshot),
+		versionedEntry(overviewTradeTs, 5, 200, versionNewer),
+		versionedEntry(overviewTradeTs, 3, 150, versionNewer-1),
+	)
+	if got.Version != versionNewer || got.Change24hBps != 5 || bandUpdateID(got) != 200 {
+		t.Fatalf("row = %+v, want the newer live row", got)
+	}
+}
+
+func TestOverviewAnEqualVersionLiveResendIsSkipped(t *testing.T) {
+	got := liveRow(
+		versionedEntry(overviewTradeTs, 7, 200, versionSnapshot),
+		versionedEntry(overviewTradeTs, 3, 100, versionSnapshot),
+	)
+	if got.Change24hBps != 7 || bandUpdateID(got) != 200 {
+		t.Fatalf("row = %+v, want the held row", got)
+	}
+}
+
+func TestOverviewANewerLiveRowApplies(t *testing.T) {
+	got := liveRow(
+		versionedEntry(overviewTradeTs, 7, 100, versionSnapshot),
+		versionedEntry(overviewTradeTs, 3, 200, versionNewer),
+	)
+	if got.Version != versionNewer || got.Change24hBps != 3 || bandUpdateID(got) != 200 {
+		t.Fatalf("row = %+v, want the newer live row", got)
+	}
+}
+
+func TestOverviewAHeldRowWithoutAVersionTakesAnyLiveRow(t *testing.T) {
+	for name, incoming := range map[string]uint64{"versioned": versionOlder, "unversioned": 0} {
+		got := liveRow(
+			versionedEntry(overviewTradeTs, 7, 200, 0),
+			versionedEntry(overviewTradeTs, 3, 100, incoming),
+		)
+		if got.Version != incoming || got.Change24hBps != 3 {
+			t.Fatalf("%s: row = %+v, want the live row", name, got)
+		}
+	}
+}
+
+func TestOverviewALiveRowWithoutAVersionDoesNotReplaceAVersionedRow(t *testing.T) {
+	got := liveRow(
+		versionedEntry(overviewTradeTs, 7, 200, versionSnapshot),
+		versionedEntry(overviewTradeTs, 3, 100, 0),
+	)
+	if got.Version != versionSnapshot || got.Change24hBps != 7 {
+		t.Fatalf("row = %+v, want the held row", got)
 	}
 }

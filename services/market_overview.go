@@ -358,9 +358,9 @@ func newOverviewMerge(matches func(models.MarketOverviewEntry) bool) *overviewMe
 // buffered while it loaded.
 func (m *overviewMerge) applySnapshot(snapshot models.MarketOverviewList, buffered []models.MarketOverviewList) {
 	clear(m.bySymbolID)
-	m.apply(snapshot.Markets, false)
+	m.apply(snapshot.Markets)
 	for _, batch := range buffered {
-		m.apply(batch.Markets, true)
+		m.apply(batch.Markets)
 	}
 }
 
@@ -369,14 +369,14 @@ func (m *overviewMerge) applySnapshot(snapshot models.MarketOverviewList, buffer
 // snapshot, as buffered ones may.
 func (m *overviewMerge) applyDrained(batches []models.MarketOverviewList) {
 	for _, batch := range batches {
-		m.apply(batch.Markets, true)
+		m.apply(batch.Markets)
 	}
 }
 
 // applyLive merges live publications as they come.
 func (m *overviewMerge) applyLive(batches []models.MarketOverviewList) {
 	for _, batch := range batches {
-		m.apply(batch.Markets, false)
+		m.apply(batch.Markets)
 	}
 }
 
@@ -389,9 +389,9 @@ type overviewCallbacks struct {
 }
 
 // overviewStreamCallbacks merges into merged and emits the set after each
-// change. The coordinator picks the callback under its lock: buffered and
-// drained publications, which may predate the snapshot, are merged with the
-// freshness guard; live ones are merged as they come.
+// change. The coordinator picks the callback under its lock. Buffered,
+// drained and live publications are all merged by version (see
+// overviewRowIsStale).
 func overviewStreamCallbacks(merged *overviewMerge, emit func()) overviewCallbacks {
 	return overviewCallbacks{
 		applySnapshot: func(snapshot models.MarketOverviewList, buffered []models.MarketOverviewList) {
@@ -409,15 +409,15 @@ func overviewStreamCallbacks(merged *overviewMerge, emit func()) overviewCallbac
 	}
 }
 
-// apply merges rows. With guard, a row that predates the row it would replace
-// does not replace it (see overviewRowIsStale).
-func (m *overviewMerge) apply(rows []models.MarketOverviewEntry, guard bool) {
+// apply merges rows. A row that predates the row it would replace does not
+// replace it (see overviewRowIsStale).
+func (m *overviewMerge) apply(rows []models.MarketOverviewEntry) {
 	for _, row := range rows {
 		if !m.matches(row) {
 			continue
 		}
 		previous, ok := m.bySymbolID[row.SymbolID]
-		if guard && ok && overviewRowIsStale(row, previous) {
+		if ok && overviewRowIsStale(row, previous) {
 			continue
 		}
 		// Live publications carry no sparklines: keep the snapshot's.
@@ -436,11 +436,11 @@ func (m *overviewMerge) rows() []models.MarketOverviewEntry {
 	return rows
 }
 
-// overviewRowIsStale reports whether a row buffered while the snapshot loaded
-// predates the held row it would replace. Every change to a row gives it a
-// strictly greater version, so it replaces the held row only with a greater
-// version: an equal one is the same row sent again. A held row without a
-// version (0) takes the buffered row.
+// overviewRowIsStale reports whether a buffered, drained or live row predates
+// the held row it would replace. Every change to a row gives it a strictly
+// greater version, so it replaces the held row only with a greater version:
+// an equal one is the same row sent again, an older one arrived out of order.
+// A held row without a version (0) takes the incoming row.
 func overviewRowIsStale(row, held models.MarketOverviewEntry) bool {
 	return held.Version != 0 && row.Version <= held.Version
 }
