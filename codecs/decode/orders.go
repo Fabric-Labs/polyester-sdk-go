@@ -14,7 +14,7 @@ import (
 )
 
 // OrderFromProto decodes an order message. A refused batch replacement,
-// which Orders.Get answers for 60 seconds without order terms, decodes with
+// which Orders.Get answers for 90 seconds without order terms, decodes with
 // SymbolID 0, empty side, type, time in force, self-trade prevention mode and
 // fee asset, and zero quantities that name no pair.
 //
@@ -125,8 +125,8 @@ func orderRejectReasonLabel(code orderv1.ErrorCode) string {
 	if code == orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return ""
 	}
-	if ordercode.Known(code) {
-		return strings.ToLower(strings.TrimPrefix(ordercode.Name(code), "ERROR_CODE_"))
+	if name, ok := orderv1.ErrorCode_name[int32(code)]; ok {
+		return strings.ToLower(strings.TrimPrefix(name, "ERROR_CODE_"))
 	}
 	return ordercode.Name(code)
 }

@@ -21,7 +21,7 @@ import (
 )
 
 // refusedReplacementReply is GetOrder of a refused batch replacement's
-// successor within 60 seconds of the batch's acceptance, as the API sends it:
+// successor within 90 seconds of the batch's acceptance, as the API sends it:
 // REJECTED at version 1 with its batch and its own lineage, no terminal time
 // and no order terms (no symbol, side, type, time in force, self-trade
 // prevention mode or fee asset), its quantities and price 0 placeholders.
@@ -140,7 +140,7 @@ func TestGetOrderDecodesARefusedBatchReplacementWithoutTerms(t *testing.T) {
 }
 
 // Read by the client order ID a refused batch item named, GetOrder answers the
-// same REJECTED placeholder for 60 seconds, its client order ID set and its
+// same REJECTED placeholder for 90 seconds, its client order ID set and its
 // pair 0. Orders.Get sends the client order ID and decodes the placeholder
 // without a pair, as it does for the read by order ID.
 func TestGetOrderByClientOrderIDDecodesARefusedBatchReplacement(t *testing.T) {

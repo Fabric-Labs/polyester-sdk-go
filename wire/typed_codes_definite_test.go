@@ -5,7 +5,6 @@ import (
 	"errors"
 	"maps"
 	"os"
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -23,7 +22,6 @@ import (
 	quickswapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1"
 	swapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/v1"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
-	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -279,11 +277,8 @@ func TestUnavailableStatusCodesAreTheContracts(t *testing.T) {
 			want[entry.Code] = true
 		}
 	}
-	// The orders codes the generated orders/v1 does not name yet are newer
-	// than the table too.
-	for name := range ordercode.Unpublished {
-		want[strings.TrimPrefix(name, "ERROR_CODE_")] = true
-	}
+	// CELL_BOOK_FULL is newer than the table.
+	want["CELL_BOOK_FULL"] = true
 	if !maps.Equal(want, unavailableStatusCodes) {
 		t.Fatalf("unavailableStatusCodes = %v, want %v", unavailableStatusCodes, want)
 	}
