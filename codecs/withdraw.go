@@ -145,7 +145,12 @@ func TradingWithdrawPayloadToProto(action string, assetID uint32, amount models.
 	}
 	if err := localrefusal.First(
 		localrefusal.FirstUnsendable(actionErr, nonceErr, amountErr),
-		localrefusal.FirstSchema(assetErr, deadlineErr, keyErr),
+		localrefusal.FirstSchema(
+			assetErr, deadlineErr, keyErr,
+			// After the fields' own rules, in field order.
+			localrefusal.NUL(chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, "payload.destination_address", destinationAddress),
+			localrefusal.NUL(chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, "payload.idempotency_key", idempotencyKey),
+		),
 		localrefusal.FirstHandler(chainErr, amountErr, nonceErr),
 	); err != nil {
 		return nil, err

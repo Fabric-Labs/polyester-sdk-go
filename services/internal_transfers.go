@@ -264,6 +264,9 @@ func (s *InternalTransfersService) GetBatchByKey(ctx context.Context, idempotenc
 	if rule, err := codecs.ContractStringViolation(req, "idempotency_key", idempotencyKey, "idempotency_key"); err != nil {
 		return models.InternalTransferBatchResult{}, batchReadKeyRefusal(err, req, idempotencyKey, "idempotency_key", rule)
 	}
+	if err := localrefusal.NUL(transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, "idempotency_key", idempotencyKey); err != nil {
+		return models.InternalTransferBatchResult{}, err
+	}
 	if strings.TrimSpace(idempotencyKey) == "" {
 		return models.InternalTransferBatchResult{}, transferRefusal(&errors.ValidationError{Msg: "idempotency_key is required"}, transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST)
 	}
@@ -514,10 +517,14 @@ func destinationIDRefusal(item, field string, err error) error {
 
 // transferKeyRefusals are the refusals of the idempotency_key of msg, a
 // write request: keyErr when it breaks the contract's length rules (its
-// schema), blankErr when it is only spaces, which the handler refuses.
+// schema) or holds NUL (refused after them, see localrefusal.NUL), blankErr
+// when it is only spaces, which the handler refuses.
 func transferKeyRefusals(msg proto.Message, key string) (keyErr, blankErr error) {
 	if rule, err := codecs.ContractStringViolation(msg, "idempotency_key", key, "idempotency_key"); err != nil {
 		return localrefusal.Contract(transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, err.Error(), msg, "idempotency_key", rule), nil
+	}
+	if err := localrefusal.NUL(transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, "idempotency_key", key); err != nil {
+		return err, nil
 	}
 	if strings.TrimSpace(key) == "" {
 		return nil, transferRefusal(&errors.ValidationError{Msg: "idempotency_key is required"}, transferv1.ErrorCode_ERROR_CODE_INVALID_REQUEST)

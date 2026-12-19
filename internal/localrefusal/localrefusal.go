@@ -209,6 +209,24 @@ func RequestID(err error, value string) error {
 	return Schema(err, "request_id", RequestIDRule(value))
 }
 
+// NULText is the API's message, after the field path, for a request string
+// that holds NUL (U+0000).
+const NULText = "must not contain NUL (U+0000)"
+
+// NUL is the refusal of value, the request string at path, when it holds NUL
+// (U+0000); nil otherwise. The API refuses NUL in every string a request
+// carries, after the field's own rules and before its handler, with code and
+// the message "<path>: must not contain NUL (U+0000)". Such a string could
+// never be stored, so the request could never succeed. The refusal carries
+// code and no field violation, so it ranks with the request's schema: list it
+// after the field's own refusals.
+func NUL(code fmt.Stringer, path, value string) error {
+	if !strings.ContainsRune(value, 0) {
+		return nil
+	}
+	return &errors.ValidationError{Msg: path + ": " + NULText, Code: code.String()}
+}
+
 // Coded gives err, a refusal that carries no code yet, the code code with no
 // field violation, keeping its message and the mistake it names. Any other
 // error is returned as it is.

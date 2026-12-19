@@ -345,6 +345,9 @@ func (s *WithdrawService) ValidateDestination(ctx context.Context, destinationCh
 	if destinationAddress == "" {
 		return models.WithdrawDestinationValidation{}, withdrawSchemaRefusal("destination_address is required", "destination_address", "string.min_len")
 	}
+	if err := localrefusal.NUL(chainwithdrawv1.ErrorCode_ERROR_CODE_INVALID_REQUEST, "destination_address", destinationAddress); err != nil {
+		return models.WithdrawDestinationValidation{}, err
+	}
 	req := &chainwithdrawv1.ValidateWithdrawDestinationRequest{
 		DestinationChainId: destinationChainID,
 		DestinationAddress: destinationAddress,
