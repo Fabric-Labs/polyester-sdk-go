@@ -240,6 +240,9 @@ func triggerDetailsFromProto(msg *triggersv1.Trigger) (*models.TriggerDetails, e
 			TwapSliceIntervalMs: twap.GetTwapSliceIntervalMs(),
 			SliceIdx:            twap.GetSliceIdx(),
 			SliceCount:          twap.GetSliceCount(),
+			// twap_state carries neither: they are the configuration's.
+			JitterEnabled:        msg.GetTwap().GetJitterEnabled(),
+			SliceSizeVarianceBps: msg.GetTwap().GetSliceSizeVarianceBps(),
 		}
 		// Zero until the first execution; it names the pair as Qty does, so
 		// it takes the same scale and formats as zero.

@@ -69,6 +69,16 @@ type CreateTriggerOptions struct {
 	// longer than the duration) are required for a TWAP.
 	TwapDurationMs      *int64
 	TwapSliceIntervalMs *int64
+	// TwapJitterEnabled starts each TWAP slice at a random time within its
+	// own interval; slices still run in order, one per interval. Left out,
+	// slices start on the interval.
+	TwapJitterEnabled *bool
+	// TwapSliceSizeVarianceBps varies each TWAP slice's size around the even
+	// slice by up to this many basis points of it, in whole lots of the
+	// pair's step size, keeping the total quantity:
+	// TwapSliceSizeVarianceBpsMin to TwapSliceSizeVarianceBpsMax (0 to 2000).
+	// Left out or 0, slices are even.
+	TwapSliceSizeVarianceBps *int32
 	// A ladder places 2 to 100 limit GTC orders on its side, from the lowest
 	// price to the highest whatever the side. Choose its prices with exactly
 	// one of a range (LadderPriceMin, LadderPriceMax and LadderLevels) or
@@ -210,7 +220,8 @@ func firstError(errs ...error) error {
 
 // createTriggerShape is the refusal of the shape the API checks of a TWAP
 // and a POV before their schema, nil when it holds: a TWAP's duration, then
-// its slice interval; a POV's side, fee asset and STP mode.
+// its slice interval, then its slice size variance; a POV's side, fee asset
+// and STP mode.
 func createTriggerShape(kind, side string, opts CreateTriggerOptions) error {
 	switch kind {
 	case "twap":
@@ -225,6 +236,9 @@ func createTriggerShape(kind, side string, opts CreateTriggerOptions) error {
 		// The contract's twap_trigger.window rule.
 		if interval > duration {
 			return &errors.ValidationError{Msg: "twap_slice_interval_ms must not exceed twap_duration_ms", Code: orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID.String()}
+		}
+		if v := opts.TwapSliceSizeVarianceBps; v != nil && (*v < TwapSliceSizeVarianceBpsMin || *v > TwapSliceSizeVarianceBpsMax) {
+			return &errors.ValidationError{Msg: fmt.Sprintf("twap_slice_size_variance_bps %d is outside %d..%d", *v, TwapSliceSizeVarianceBpsMin, TwapSliceSizeVarianceBpsMax), Code: orderv1.ErrorCode_ERROR_CODE_TWAP_SIZE_VARIANCE_INVALID.String()}
 		}
 	case "pov":
 		labels := readTriggerLabels(side, "", "", "", opts)
@@ -534,6 +548,12 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 			return nil, err
 		}
 		twap := &triggersv1.TwapTrigger{Side: labels.side, DurationMs: *opts.TwapDurationMs, SliceIntervalMs: *opts.TwapSliceIntervalMs}
+		if opts.TwapJitterEnabled != nil {
+			twap.JitterEnabled = *opts.TwapJitterEnabled
+		}
+		if opts.TwapSliceSizeVarianceBps != nil {
+			twap.SliceSizeVarianceBps = *opts.TwapSliceSizeVarianceBps
+		}
 		switch strings.ToLower(orderType) {
 		case "market":
 			ioc := &triggersv1.TwapMarketIoc{}
@@ -640,6 +660,8 @@ func validateTriggerOptionApplicability(kind string, triggerPrice *models.PriceI
 		{opts.ActivationPrice != nil && opts.ActivationPrice.IsSet(), "activation_price", "trailing_stop"},
 		{opts.TwapDurationMs != nil, "twap_duration_ms", "twap"},
 		{opts.TwapSliceIntervalMs != nil, "twap_slice_interval_ms", "twap"},
+		{opts.TwapJitterEnabled != nil, "twap_jitter_enabled", "twap"},
+		{opts.TwapSliceSizeVarianceBps != nil, "twap_slice_size_variance_bps", "twap"},
 		{opts.LadderPriceMin != nil && opts.LadderPriceMin.IsSet(), "ladder_price_min", "ladder"},
 		{opts.LadderPriceMax != nil && opts.LadderPriceMax.IsSet(), "ladder_price_max", "ladder"},
 		{opts.LadderLevels != nil, "ladder_levels", "ladder"},

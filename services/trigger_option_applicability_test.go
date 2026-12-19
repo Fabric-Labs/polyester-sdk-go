@@ -48,6 +48,7 @@ func TestTriggerTypeOptionMatrix(t *testing.T) {
 		{"activation_price", "trailing_stop", "activation_price_ticks", func(o *codecs.CreateTriggerOptions) { o.ActivationPrice = &price }, 90_000_000_000},
 		{"twap_duration_ms", "twap", "duration_ms", func(o *codecs.CreateTriggerOptions) { o.TwapDurationMs = optionPtr(int64(60000)) }, 60000},
 		{"twap_slice_interval_ms", "twap", "slice_interval_ms", func(o *codecs.CreateTriggerOptions) { o.TwapSliceIntervalMs = optionPtr(int64(10000)) }, 10000},
+		{"twap_slice_size_variance_bps", "twap", "slice_size_variance_bps", func(o *codecs.CreateTriggerOptions) { o.TwapSliceSizeVarianceBps = optionPtr(int32(1500)) }, 1500},
 		{"ladder_price_min", "ladder", "range.price_min_ticks", func(o *codecs.CreateTriggerOptions) { o.LadderPriceMin = &price }, 90_000_000_000},
 		{"ladder_price_max", "ladder", "range.price_max_ticks", func(o *codecs.CreateTriggerOptions) { o.LadderPriceMax = optionPtr(models.PriceFromDecimal("110")) }, 110_000_000_000},
 		{"ladder_levels", "ladder", "range.levels", func(o *codecs.CreateTriggerOptions) { o.LadderLevels = optionPtr(int32(4)) }, 4},
