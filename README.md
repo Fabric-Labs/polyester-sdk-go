@@ -2874,6 +2874,8 @@ receipt, err := account.SendCalls([]chain.ChainCall{call}, true, 60*time.Second)
 // EncodeAddAllowedExternalDestinations, EncodeSetInternalAccountAllowlistRequired, …
 ```
 
+Parallel `SendCalls` from one `SmartAccount` are safe: each operation takes its own nonce key, the clock in milliseconds or one more than the last key the account handed out, so no two share a nonce. Several processes, or several `SmartAccount` values for one account, sending at the same moment should each pass their own `chain.SendCallsOptions{NonceKey: key}` (a `*big.Int` from 0 to 2^192-1).
+
 A UserOperation can execute even when `SendCalls` returns an error: the bundler
 may have accepted it before the error. The SDK computes the operation's hash
 before sending it. Once it has attempted the send, any failure (a timeout, an
