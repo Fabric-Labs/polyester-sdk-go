@@ -63,6 +63,15 @@ const (
 	// use a key of the main account instead, and don't retry. While the bot
 	// still holds the sub-account the refusal is AUTH_STRATEGY_BOT_MANAGED.
 	AuthCodeStrategyBotSubaccountKeyRefused = "AUTH_STRATEGY_BOT_SUBACCOUNT_KEY_REFUSED"
+	// AuthCodeOwnerGrantRequired: a grant of the TRADE_MARGIN policy action
+	// was refused (PermissionDenied, HTTP 403) because only the main
+	// account's owner, in a signed-in session, grants it, and only to a
+	// standard API key, never an assistant or admin key. A policy create,
+	// update or attach whose result holds TRADE_MARGIN answers it to anyone
+	// else, as does copying such a policy's actions to another policy or key.
+	// Nothing changed. It is final: retrying as the same caller is refused
+	// the same way, so ask the owner to make the grant.
+	AuthCodeOwnerGrantRequired = "AUTH_OWNER_GRANT_REQUIRED"
 )
 
 // CodeRequestTooLarge is the code of an *APIError for a request body over the

@@ -269,3 +269,17 @@ func TestWithdrawMinAmountBelowFloorCarriesTheFloor(t *testing.T) {
 		t.Fatalf("mapped=%T %#v", mapped, mapped)
 	}
 }
+
+// AUTH_OWNER_GRANT_REQUIRED, the API's refusal of a TRADE_MARGIN grant by
+// anyone but the owner, is a final refusal at its own status
+// (permission_denied) and keeps that reading under any other code: never
+// retried, never an unknown outcome.
+func TestConnectOwnerGrantRequiredIsFinal(t *testing.T) {
+	for _, status := range everyConnectCode() {
+		mapped := connectAuthError(t, status, authv1.AuthErrorCode_AUTH_OWNER_GRANT_REQUIRED, "owner grant required")
+		assertTypedOutcome(t, mapped, definite, sdkerrors.AuthCodeOwnerGrantRequired)
+		if got := sdkerrors.AuthErrorCode(mapped); got != sdkerrors.AuthCodeOwnerGrantRequired {
+			t.Fatalf("%s: AuthErrorCode=%q", status, got)
+		}
+	}
+}
