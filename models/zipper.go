@@ -17,6 +17,10 @@ type ZipperAssetChainVariant struct {
 	NetworkFeeTsSec   int64  `json:"network_fee_ts_sec,omitempty"`
 	DepositMinAmount  string `json:"deposit_min_amount,omitempty"`
 	WithdrawMinAmount string `json:"withdraw_min_amount,omitempty"`
+	// GroupID is the route's zipped-asset group, the ID
+	// ChainAnalyticsService.GetZippedAssetSupplyGroup reads; empty when the
+	// server sends none.
+	GroupID string `json:"group_id,omitempty"`
 	// Supply is the route's zToken supply, a decimal in the asset's units,
 	// set only while SupplyStatus is SupplyStatusAvailable or
 	// SupplyStatusStale ("0" is then a real supply of zero); empty when no
