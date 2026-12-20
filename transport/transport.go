@@ -112,7 +112,7 @@ func registerClientSecrets(cfg Config, creds *auth.Credentials, httpClient *http
 
 func wrapHTTPClient(client *http.Client, noUpdateWarning bool) *http.Client {
 	recording := *client
-	recording.Transport = responseRefRoundTripper{base: unsentResendRoundTripper{base: client.Transport}}
+	recording.Transport = signedGetRefusal{base: responseRefRoundTripper{base: unsentResendRoundTripper{base: client.Transport}}}
 	return wrapTimestampSkew(useragent.Wrap(auth.RefuseSignedRedirects(&recording), noUpdateWarning))
 }
 
@@ -138,6 +138,9 @@ func (f *Factory) FreshHTTP() (*http.Client, func()) {
 }
 
 // ConnectOptions returns client options for generated Connect clients.
+// Authenticated clients (authenticated true) are signed for POST and must not
+// use connect.WithHTTPGet(), so a signed GET sent through HTTP is refused
+// before it leaves.
 func (f *Factory) ConnectOptions(authenticated bool) []connect.ClientOption {
 	// The closed guard is outermost, so a call on a closed client is neither
 	// signed nor sent. The answer interceptor is next: every attempt inside it

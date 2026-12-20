@@ -41,7 +41,7 @@ func RefuseSignedRedirects(client *http.Client) *http.Client {
 	next := client.CheckRedirect
 	guarded.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		for _, sent := range via {
-			if isSigned(sent.Header) {
+			if IsSigned(sent.Header) {
 				return redirectRefused(req, via[len(via)-1])
 			}
 		}
@@ -97,7 +97,9 @@ func followsLocation(status int) bool {
 	return false
 }
 
-func isSigned(header http.Header) bool {
+// IsSigned reports whether header carries API-key credentials: a key ID,
+// timestamp or signature.
+func IsSigned(header http.Header) bool {
 	for _, name := range signedHeaders {
 		if header.Get(name) != "" {
 			return true

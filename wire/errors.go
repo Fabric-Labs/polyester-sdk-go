@@ -239,6 +239,11 @@ func mapConnectError(err error) error {
 	if errors.As(err, &authErr) {
 		return authErr
 	}
+	// The SDK refused the request before sending it, such as a signed GET.
+	var validationErr *sdkerrors.ValidationError
+	if errors.As(err, &validationErr) {
+		return validationErr
+	}
 	// The HTTP client refused to follow a redirect of the signed request.
 	var redirectErr *sdkerrors.RedirectRefusedError
 	if errors.As(err, &redirectErr) {
