@@ -120,6 +120,10 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 				orders := NewOrdersService(factory, cats, &defaultSub, nil, nil, nil, nil)
 				guard := NewGuardSignerService(factory, &defaultSub)
 				book := NewAddressBookService(factory, &defaultSub, nil, nil)
+				// The session-only wrappers' requests are captured without
+				// API-key signing, which refuses them before sending.
+				sessionGuard := NewGuardSignerService(unsignedFactory(factory), &defaultSub)
+				sessionBook := NewAddressBookService(unsignedFactory(factory), &defaultSub, nil, nil)
 				deposit := NewDepositService(factory, &defaultSub)
 				triggers := NewTriggersService(factory, cats, &defaultSub, nil, nil, nil, nil)
 				pnl := NewProfitAndLossService(factory, cats, &defaultSub)
@@ -172,7 +176,7 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 					"orders.CancelAll": func() { _, callErr = orders.CancelAll(ctx, a, s, nil, nil, false, nil) },
 					"withdraw.CreateWalletTradingWithdraw": func() {
 						deadline := uint64(1000)
-						_, callErr = NewWithdrawService(factory, &defaultSub).CreateWalletTradingWithdraw(ctx, "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0x0000000000000000000000000000000000000001", a, s, 0, &deadline, "42", "", 0)
+						_, callErr = NewWithdrawService(unsignedFactory(factory), &defaultSub).CreateWalletTradingWithdraw(ctx, "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0x0000000000000000000000000000000000000001", a, s, 0, &deadline, "42", "", 0)
 					},
 					"triggers.Cancel": func() { _, callErr = triggers.Cancel(ctx, a, publicid.Format(publicid.Trigger, 9), s) },
 					"triggers.Pause":  func() { _, callErr = triggers.Pause(ctx, a, publicid.Format(publicid.Trigger, 9), s) },
@@ -184,10 +188,10 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 						_, callErr = orders.CancelAllWith(ctx, a, CancelAllParams{SubAccountID: s})
 					},
 					"book.CreateEntry": func() {
-						_, callErr = book.CreateEntry(ctx, a, s, "local", "", ptr("0xlocal"), new(uint32(1)), nil, nil, nil)
+						_, callErr = sessionBook.CreateEntry(ctx, a, s, "local", "", ptr("0xlocal"), new(uint32(1)), nil, nil, nil)
 					},
 					"guard.SignAction": func() {
-						_, callErr = guard.SignProtectedAction(ctx, "funding_set_internal_whitelist_required", a, s, nil, nil, nil, nil)
+						_, callErr = sessionGuard.SignProtectedAction(ctx, "funding_set_internal_whitelist_required", a, s, nil, nil, nil, nil)
 					},
 					"orders.CancelAllAfter": func() { _, callErr = orders.CancelAllAfter(ctx, a, 60, s, nil, nil, nil) },
 					"orders.GetBatchReplaceStatus": func() {
@@ -195,18 +199,18 @@ func TestExplicitEmptyScopePublicRequests(t *testing.T) {
 					},
 					"deposit.CreateAddress":   func() { _, callErr = deposit.CreateAddress(ctx, 1, a, s) },
 					"deposit.GetAddress":      func() { _, callErr = deposit.ListAddresses(ctx, 1, a, s) },
-					"guard.CreateWallet":      func() { _, callErr = guard.CreateWallet(ctx, a, s) },
+					"guard.CreateWallet":      func() { _, callErr = sessionGuard.CreateWallet(ctx, a, s) },
 					"guard.GetStatus":         func() { _, callErr = guard.GetStatus(ctx, a, s) },
-					"guard.RotateWallet":      func() { _, callErr = guard.RotateWallet(ctx, a, s) },
-					"guard.ExportWallet":      func() { _, callErr = guard.ExportWallet(ctx, a, s) },
-					"guard.BatchSign":         func() { _, callErr = guard.BatchSignProtectedActions(ctx, oneAction, a, s) },
+					"guard.RotateWallet":      func() { _, callErr = sessionGuard.RotateWallet(ctx, a, s) },
+					"guard.ExportWallet":      func() { _, callErr = sessionGuard.ExportWallet(ctx, a, s) },
+					"guard.BatchSign":         func() { _, callErr = sessionGuard.BatchSignProtectedActions(ctx, oneAction, a, s) },
 					"book.ListEntries":        func() { _, callErr = book.ListEntries(ctx, a, s, nil, 50, nil) },
 					"book.ListCounterparties": func() { _, callErr = book.ListTransferCounterparties(ctx, a, s, nil, nil, 50) },
 					"book.ListDestinations":   func() { _, callErr = book.ListTransferDestinations(ctx, a, s, "", 50, nil) },
 					"book.ListWhitelist":      func() { _, callErr = book.ListInternalTransferWhitelistEntries(ctx, a, s, 50, nil) },
 					"book.GetWhitelist":       func() { _, callErr = book.GetWithdrawWhitelistView(ctx, a, s) },
 					"book.GetView":            func() { _, callErr = book.GetView(ctx, a, s, 50, 0) },
-					"book.CreateTag":          func() { _, callErr = book.CreateTag(ctx, a, s, "local", "blue") },
+					"book.CreateTag":          func() { _, callErr = sessionBook.CreateTag(ctx, a, s, "local", "blue") },
 					"apiKeys.List":            func() { _, callErr = NewApiKeysService(factory, &defaultSub, nil, nil).List(ctx, a, s) },
 					"fees.Get":                func() { _, callErr = NewFeeService(factory, cats, &defaultSub).GetSpotFeeRates(ctx, a, s, nil) },
 					"limits.Get":              func() { _, callErr = NewRateLimitService(factory, &defaultSub).GetTradingRateLimits(ctx, a, s) },

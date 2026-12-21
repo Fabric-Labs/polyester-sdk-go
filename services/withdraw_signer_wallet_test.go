@@ -88,7 +88,8 @@ func TestWalletSignerWalletMatchingThePatternIsSentAsGiven(t *testing.T) {
 	} {
 		factory, requests := requestCaptureFactory(t)
 		sub := publicid.Format(publicid.Account, 43)
-		if _, err := NewWithdrawService(factory, nil).CreateWalletTradingWithdraw(context.Background(), "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), wallet, nil, &sub, 0, &deadline, "42", "", 0); err != nil {
+		// Session-only: its request is captured without API-key signing.
+		if _, err := NewWithdrawService(unsignedFactory(factory), nil).CreateWalletTradingWithdraw(context.Background(), "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), wallet, nil, &sub, 0, &deadline, "42", "", 0); err != nil {
 			t.Fatalf("%s: %v", wallet, err)
 		}
 		req := capturedRequest(t, requests).(*withdrawv1.CreateWalletTradingWithdrawRequest)

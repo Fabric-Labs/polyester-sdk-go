@@ -13,7 +13,9 @@ import (
 )
 
 // APIKeyInterceptor signs unary Connect requests over the exact body bytes the
-// configured wire format will transmit (binary protobuf or ProtoJSON).
+// configured wire format will transmit (binary protobuf or ProtoJSON). It
+// refuses a session-only procedure (see sessionOnlyProcedures) with a
+// *errors.SessionRequiredError before signing or sending it.
 type APIKeyInterceptor struct {
 	Credentials *auth.Credentials
 	BaseURL     string
@@ -35,6 +37,12 @@ func NewAPIKeyInterceptor(creds *auth.Credentials, baseURL string, wire connectx
 // WrapUnary implements connect.Interceptor.
 func (i *APIKeyInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		// A session-only method can't be sent with an API key: the API
+		// refuses it and does nothing, so it is refused here, after the
+		// wrapper's own input checks and before signing or sending.
+		if err := refuseSessionOnly(req.Spec().Procedure); err != nil {
+			return nil, err
+		}
 		msg, ok := req.Any().(proto.Message)
 		if !ok {
 			return next(ctx, req)

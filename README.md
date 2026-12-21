@@ -862,7 +862,13 @@ case errors.AuthCodeIPNotAllowed:
 `permission_denied` or REST 403, "interactive session required") refuses an
 API key on a method that accepts only a session token, on every service:
 wallet trading withdraws, auto-withdraw rule writes, portfolio equity reads,
-internal transfer lookup and guard signer writes. `errors.IsSessionRequired`
+internal transfer lookup and guard signer writes. A call this SDK signs with
+its API key is refused before it is signed or sent, with no HTTP status: the
+address book writes, social verification start and ready, guard signer writes
+and wallet trading withdraws among the wrappers, and every method
+`testdata/rpc_auth.tsv` lists as `session` through a client built with
+`transport.Factory.ConnectOptions(true)`. A client that does not sign with the
+SDK's API key sends them unchanged. `errors.IsSessionRequired`
 tests for it; it changed nothing and is not retryable with an API key. It unwraps to
 `*errors.APIError`, so a direct type assertion to `*errors.APIError` no longer
 matches it. A withdraw-service refusal of an API key whose policy lacks an
