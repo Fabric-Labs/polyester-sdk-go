@@ -22,6 +22,9 @@ const (
 // optionally scoped to one request where requests differ: the message of
 // protovalidate v1.3.0's native rules, or the contract's CEL message,
 // exactly as the API sends it.
+// enumDefinedOnly is protovalidate's text for a value no enum value names.
+const enumDefinedOnly = "value must be one of the defined enum values"
+
 var apiViolationTexts = map[string]string{
 	// Orders and triggers.
 	" batch_cancel_item.key_required":            "exactly one of order_id or client_order_id must be set",
@@ -38,21 +41,30 @@ var apiViolationTexts = map[string]string{
 	"items[i].client_order_id string.max_len":    "must be at most 36 characters",
 	// A batch create or cancel item's client order ID may be empty; a batch
 	// replace item's may not.
-	"items[i].client_order_id string.pattern":                                     "does not match regex pattern `^[A-Za-z0-9._:/-]*$`",
-	"batch_cancel_item client_order_id string.pattern":                            "does not match regex pattern `^[A-Za-z0-9._:/-]*$`",
-	"batch_replace items[i].client_order_id string.pattern":                       idPattern,
-	"items[i].key required":                                                       oneofRequired,
-	"items[i].new_attached_risk risk_policy.oco_requires_tp_and_one_stop":         "oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)",
-	"items[i].new_client_order_id string.max_len":                                 "must be at most 36 characters",
-	"items[i].new_client_order_id string.pattern":                                 idPattern,
-	"items[i].new_price_ticks int64.gt":                                           greaterThanZero,
-	"items[i].new_qty_scaled int64.gt":                                            greaterThanZero,
-	"key required":                                                                oneofRequired,
-	"new_attached_risk risk_policy.oco_requires_tp_and_one_stop":                  "oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)",
-	"new_client_order_id string.max_len":                                          "must be at most 36 characters",
-	"new_client_order_id string.pattern":                                          idPattern,
-	"new_price_ticks int64.gt":                                                    greaterThanZero,
-	"new_attached_risk.take_profit.trigger_price_ticks int64.gt":                  greaterThanZero,
+	"items[i].client_order_id string.pattern":                             "does not match regex pattern `^[A-Za-z0-9._:/-]*$`",
+	"batch_cancel_item client_order_id string.pattern":                    "does not match regex pattern `^[A-Za-z0-9._:/-]*$`",
+	"batch_replace items[i].client_order_id string.pattern":               idPattern,
+	"items[i].key required":                                               oneofRequired,
+	"items[i].new_attached_risk risk_policy.oco_requires_tp_and_one_stop": "oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)",
+	"items[i].new_client_order_id string.max_len":                         "must be at most 36 characters",
+	"items[i].new_client_order_id string.pattern":                         idPattern,
+	"items[i].new_price_ticks int64.gt":                                   greaterThanZero,
+	"items[i].new_qty_scaled int64.gt":                                    greaterThanZero,
+	"key required":                                                        oneofRequired,
+	"new_attached_risk risk_policy.oco_requires_tp_and_one_stop":          "oco requires take_profit and exactly one stop leg (stop_loss or trailing_stop)",
+	"new_client_order_id string.max_len":                                  "must be at most 36 characters",
+	"new_client_order_id string.pattern":                                  idPattern,
+	"new_price_ticks int64.gt":                                            greaterThanZero,
+	"new_attached_risk.take_profit.trigger_price_ticks int64.gt":          greaterThanZero,
+	// A trigger create's labels, which request validation reads as enums.
+	"trigger.fee_asset enum.defined_only":                                         enumDefinedOnly,
+	"trigger.self_trade_prevention_mode enum.defined_only":                        enumDefinedOnly,
+	"trigger.stop_loss.side enum.defined_only":                                    enumDefinedOnly,
+	"trigger.take_profit.side enum.defined_only":                                  enumDefinedOnly,
+	"trigger.trailing_stop.side enum.defined_only":                                enumDefinedOnly,
+	"trigger.twap.side enum.defined_only":                                         enumDefinedOnly,
+	"trigger.ladder.side enum.defined_only":                                       enumDefinedOnly,
+	"trigger.pov.side enum.defined_only":                                          enumDefinedOnly,
 	"new_attached_risk.stop_loss.trigger_price_ticks int64.gt":                    greaterThanZero,
 	"new_attached_risk.take_profit.child.limit_gtc.price_ticks int64.gt":          greaterThanZero,
 	"new_attached_risk.stop_loss.child.limit_gtc.price_ticks int64.gt":            greaterThanZero,
@@ -133,9 +145,11 @@ var handlerCheckedRules = map[string]bool{
 	"order.symbol_id required":    true,
 	"order.sizing required":       true,
 	"order.execution required":    true,
+	"order.side required":         true,
 	"items[i].symbol_id required": true,
 	"items[i].sizing required":    true,
 	"items[i].execution required": true,
+	"items[i].side required":      true,
 	// An attached trailing stop without a distance: the order check's own
 	// rule (the contract's trailing_distance oneof is not required).
 	"order.attached_risk.trailing_stop.trailing_distance required":    true,

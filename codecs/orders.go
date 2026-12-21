@@ -164,6 +164,19 @@ type orderChecks struct {
 	// place in the order the API checks the grid in (see gridRank).
 	grid     error
 	gridRank gridRank
+	// sent is the first mistake of a batch create item that is sent as
+	// written for the API to answer on the item. When a later field makes
+	// the item one the wire can't carry, the item is refused before sending,
+	// and the API, which checks that mistake first, answers it.
+	sent error
+}
+
+// keepSent holds err, the refusal of a batch create item's mistake that is
+// sent as written, unless an earlier one is held.
+func (c *orderChecks) keepSent(err error) {
+	if c.sent == nil {
+		c.sent = err
+	}
 }
 
 // gridRank orders the API's check of an order's values against the pair's
@@ -265,6 +278,8 @@ func (c *orderChecks) settle() error {
 // returned where it was found.
 func (c *orderChecks) answer(err error) error {
 	switch {
+	case c.sent != nil:
+		return c.sent
 	case c.shape != nil && !c.answersFirst(err):
 		return c.shape
 	case c.grid != nil && !orderCheckRefusal(err):
@@ -407,17 +422,18 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 		symbolID = *req.SymbolID
 	}
 	if symbolID == 0 && refuse {
-		return nil, schemaError("orders.create requires a resolved non-zero symbol_id", "order.symbol_id", "required")
+		// The order check's rule, answered with its own message.
+		return nil, localrefusal.Own(orderv1.ErrorCode_ERROR_CODE_SYMBOL_REQUIRED, "orders.create requires a resolved non-zero symbol_id", "order.symbol_id", "required")
 	}
 	side := orderv1.Side_SIDE_UNSPECIFIED
 	if req.Side == "" {
 		if refuse {
-			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "orders.create requires side 'buy' or 'sell'", "order.side", "defined")
+			return nil, localrefusal.Own(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "orders.create requires side 'buy' or 'sell'", "order.side", "required")
 		}
 	} else {
 		known, ok := orderSideToProto[strings.ToLower(req.Side)]
 		if !ok {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be 'buy' or 'sell'")
+			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be 'buy' or 'sell'", "order.side", "defined")
 		}
 		side = known
 	}
@@ -469,9 +485,11 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 			checks.keepGrid(grid, gridQuantity)
 			qty = gridPlaceholder
 		} else if err != nil {
+			refused := codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.base_qty_scaled")
 			if qty, err = sentNotPositive(err, req.Qty, refuse); err != nil {
-				return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.base_qty_scaled")
+				return nil, refused
 			}
+			checks.keepSent(refused)
 		}
 		intent.Sizing = &orderv1.OrderIntent_BaseQtyScaled{BaseQtyScaled: qty}
 	case hasQuoteBudget:
@@ -480,9 +498,11 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 		}
 		budget, err := ResolveQuoteQtyScaled(req.MaxQuoteDebitScaled, quoteQuantityScale, "max_quote_debit_scaled", symbol, req.SymbolID)
 		if err != nil {
+			refused := codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.max_quote_debit_scaled")
 			if budget, err = sentNotPositive(err, req.MaxQuoteDebitScaled, refuse); err != nil {
-				return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.max_quote_debit_scaled")
+				return nil, refused
 			}
+			checks.keepSent(refused)
 		}
 		if side != orderv1.Side_BUY && refuse {
 			checks.holdShape(schemaError("max_quote_debit_scaled is only valid for buy orders", "order.max_quote_debit_scaled", "buy_only"))
@@ -494,9 +514,11 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 		}
 		target, err := ResolveQuoteQtyScaled(req.QuoteProceedsScaled, quoteQuantityScale, "quote_proceeds_scaled", symbol, req.SymbolID)
 		if err != nil {
+			refused := codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.quote_proceeds_scaled")
 			if target, err = sentNotPositive(err, req.QuoteProceedsScaled, refuse); err != nil {
-				return nil, codedNotPositive(err, orderv1.ErrorCode_ERROR_CODE_BAD_QTY, "order.quote_proceeds_scaled")
+				return nil, refused
 			}
+			checks.keepSent(refused)
 		}
 		if side != orderv1.Side_SELL && refuse {
 			checks.holdShape(schemaError("quote_proceeds_scaled is only valid for sell orders", "order.quote_proceeds_scaled", "sell_only"))
@@ -530,7 +552,7 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 	if req.FeeAsset != nil {
 		feeAsset, ok := feeAssetToProto[strings.ToLower(*req.FeeAsset)]
 		if !ok {
-			return nil, &errors.ValidationError{Msg: "fee_asset must be quote or base"}
+			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_FEE_ASSET, "fee_asset must be quote or base", "order.fee_asset", "defined")
 		}
 		if feeAsset == orderv1.FeeAsset_BASE && side != orderv1.Side_BUY && refuse {
 			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED, "fee_asset=base is only valid for buy orders", "order.fee_asset", "sell_quote_only")
@@ -540,7 +562,7 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 	if req.SelfTradePreventionMode != nil {
 		mode, ok := selfTradePreventionModeToProto[strings.ToLower(*req.SelfTradePreventionMode)]
 		if !ok {
-			return nil, refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement")
+			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement", "order.self_trade_prevention_mode", "defined")
 		}
 		intent.SelfTradePreventionMode = mode
 	}
@@ -648,8 +670,13 @@ func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, 
 		} else if err != nil {
 			return err
 		}
-		if ticks <= 0 && refuse {
-			priceRefusal = limitPriceRefusal(refusalfault.New("price must be positive", refusalfault.ErrNotPositive), req.TIF)
+		if ticks <= 0 {
+			refused := limitPriceRefusal(refusalfault.New("price must be positive", refusalfault.ErrNotPositive), req.TIF)
+			if refuse {
+				priceRefusal = refused
+			} else {
+				checks.keepSent(refused)
+			}
 		}
 		priceTicks = ticks
 	}
@@ -739,6 +766,17 @@ func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, 
 		return priceRefusal
 	}
 	if req.DisplayQty != nil && req.DisplayQty.IsSet() {
+		if path := displayQtyPath(intent); path != "" && negativeAmount(*req.DisplayQty, "display_qty") != nil {
+			// The order check's non_negative rule, a mistake of the order's
+			// shape: a precise mistake answers before it. A signed decimal
+			// can't be put on the wire.
+			refused := schemaError("display_qty must be non-negative", path, "non_negative")
+			if !refuse {
+				return refused
+			}
+			checks.holdShape(refused)
+			return nil
+		}
 		display, err := resolveDisplayQty(*req.DisplayQty, orderType, tif, quantityScale, symbol, req.SymbolID)
 		if err != nil {
 			return err
@@ -751,6 +789,18 @@ func applyExecution(intent *orderv1.OrderIntent, req models.CreateOrderRequest, 
 		}
 	}
 	return nil
+}
+
+// displayQtyPath is the field path of the display quantity intent's
+// execution carries, "" for an execution that carries none.
+func displayQtyPath(intent *orderv1.OrderIntent) string {
+	switch intent.Execution.(type) {
+	case *orderv1.OrderIntent_LimitGtc:
+		return "order.limit_gtc.display_qty_scaled"
+	case *orderv1.OrderIntent_LimitGtd:
+		return "order.limit_gtd.display_qty_scaled"
+	}
+	return ""
 }
 
 // resolveDisplayQty encodes an iceberg display quantity. Only limit GTC and
@@ -875,7 +925,7 @@ func negativeAmount(in interface{ Decimal() (string, bool) }, field string) erro
 // positive, as the API refuses an explicit zero or negative reference.
 func marketClientRefPriceTicks(in models.PriceInput, symbol string) (int64, error) {
 	const field = "market_client_ref_price"
-	notPositive := &errors.ValidationError{Msg: field + " must be positive", Code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE.String()}
+	notPositive := fieldRefusal(orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, field+" must be positive", "order.market_ioc.client_ref_price_ticks", "positive")
 	if dec, ok := in.Decimal(); ok {
 		// The strict decimal grammar has no sign: name a negative number
 		// as such rather than as malformed, whatever its scale or size.

@@ -46,7 +46,7 @@ func orderCheckCases() []struct {
 		{name: "no size and STP label", req: with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.Qty, r.SelfTradePreventionMode = models.QtyInput{}, refStr("none")
 		}),
-			want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, msg: stpLabel}},
+			want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, msg: stpLabel, path: "order.self_trade_prevention_mode", rule: "defined"}},
 		{name: "no size and client order ID", req: with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty, r.ClientOrderID = models.QtyInput{}, &badID }),
 			want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: badChars, path: "order.client_order_id", rule: "format"}},
 		{name: "no size and market slippage ticks 0", req: with(marketSell, func(r *models.CreateOrderRequest) { r.Qty, r.MaxSlippageTicks = models.QtyInput{}, refI64(0) }),
@@ -96,7 +96,7 @@ func orderCheckCases() []struct {
 			want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, msg: "max_slippage_bps must be between 1 and 9999", path: "order.market_ioc.max_slippage_bps", rule: "range"}},
 		{name: "attached trailing cap 10000 and trailing price source label", req: with(marketSell, func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), MaxSlippageBps: refI32(10_000), LimitPrice: refPrice("70000"), TriggerPriceSource: "book"}}
-		}), want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.trailing_stop.trigger_price_source must be last, index, or mark"}},
+		}), want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.trailing_stop.trigger_price_source must be last, index, or mark", path: "order.attached_risk.trailing_stop.trigger_price_source", rule: "defined_only"}},
 		// The reserved trigger prefix, which the account cell refuses after
 		// the order check, answers after the order's other mistakes.
 		{name: "trg client order ID and limit price 0", req: with(limitBuy, func(r *models.CreateOrderRequest) { r.ClientOrderID, r.Price = refStr("trg:mine"), refPrice("0") }),
@@ -137,7 +137,7 @@ func orderCheckCases() []struct {
 		}), want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, msg: "attached_risk.trailing_stop.max_slippage_bps must be between 1 and 9999", path: "order.attached_risk.trailing_stop.max_slippage_bps", rule: "range"}},
 		{name: "trailing price source label and maximum below the activation price", req: with(marketSell, func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TrailingStop: &models.TrailingStopInput{DistanceBps: refI32(100), ActivationPrice: refPrice("80000"), LimitPrice: refPrice("70000"), TriggerPriceSource: "book"}}
-		}), want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.trailing_stop.trigger_price_source must be last, index, or mark"}},
+		}), want: refusedCase{code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.trailing_stop.trigger_price_source must be last, index, or mark", path: "order.attached_risk.trailing_stop.trigger_price_source", rule: "defined_only"}},
 	}
 }
 

@@ -132,12 +132,17 @@ func TestMarketOrderRefusesANonPositiveClientRefPriceBeforeSending(t *testing.T)
 					if validation.Code != orderv1.ErrorCode_ERROR_CODE_BAD_PRICE.String() {
 						t.Fatalf("code = %q (%v), want ERROR_CODE_BAD_PRICE", validation.Code, err)
 					}
-					want := "market_client_ref_price must be positive"
+					// It names its field, the item's under its index, so it
+					// keeps its message.
+					path := "order.market_ioc.client_ref_price_ticks"
 					if method == "BatchCreate" {
-						want = "items[1]: " + want
+						path = "items[1].market_ioc.client_ref_price_ticks"
 					}
-					if validation.Msg != want {
+					if validation.Msg != "market_client_ref_price must be positive" {
 						t.Fatalf("msg = %q, want the market_client_ref_price refusal", validation.Msg)
+					}
+					if len(validation.Violations) != 1 || validation.Violations[0].FieldPath != path || validation.Violations[0].RuleID != "positive" {
+						t.Fatalf("violations = %+v, want %s / positive", validation.Violations, path)
 					}
 				})
 			}

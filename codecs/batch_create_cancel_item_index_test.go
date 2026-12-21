@@ -47,7 +47,7 @@ func TestBatchCreateAndCancelItemRefusalsNameTheItemIndex(t *testing.T) {
 		{name: "create qty finer than the scale", err: create(func(r *models.CreateOrderRequest) { r.Qty = models.QtyFromDecimal("1.000000001") }),
 			code: "ERROR_CODE_QTY_STEP_SIZE", msg: "qty supports at most 8 decimal places: 1.000000001", path: "items[1].base_qty_scaled", rule: "step_size"},
 		{name: "create side label", err: create(func(r *models.CreateOrderRequest) { r.Side = "up" }),
-			code: "ERROR_CODE_INVALID_SIDE", msg: "items[1]: side must be 'buy' or 'sell'"},
+			code: "ERROR_CODE_INVALID_SIDE", msg: "side must be 'buy' or 'sell'", path: "items[1].side", rule: "defined"},
 		{name: "create order type label", err: create(func(r *models.CreateOrderRequest) { r.OrderType = "weird" }),
 			code: "ERROR_CODE_INVALID_ORDER_TYPE", msg: "items[1]: order_type must be 'limit' or 'market'"},
 		{name: "create tif label", err: create(func(r *models.CreateOrderRequest) { r.TIF = str("zzz") }),

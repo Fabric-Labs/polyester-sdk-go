@@ -116,7 +116,7 @@ func TestSchemaRefusalsCarryTheAPIsValidationError(t *testing.T) {
 	requireRefusedCases(t, []refusedCase{
 		// K1: a symbol_id of 0.
 		{name: "create symbol_id 0", got: encode(OrderIntentToProto(models.CreateOrderRequest{SymbolID: &zero, Side: "buy", OrderType: "market", Qty: models.QtyFromDecimal("1")}, 8, 2)),
-			code: validationError, msg: "orders.create requires a resolved non-zero symbol_id", path: "order.symbol_id", rule: "required"},
+			code: orderv1.ErrorCode_ERROR_CODE_SYMBOL_REQUIRED, msg: "orders.create requires a resolved non-zero symbol_id", path: "order.symbol_id", rule: "required"},
 		{name: "modify symbol_id 0", got: modify(0, byID, nil, refPrice("1"), nil, nil),
 			code: validationError, msg: "modify requires a resolved non-zero symbol_id", path: "symbol_id", rule: "uint32.gt"},
 		{name: "batch replace symbol_id 0", got: replace(0, nil, models.BatchReplaceItem{Key: byID, NewPrice: refPrice("1")}),
@@ -361,11 +361,11 @@ func TestOrderKeyAndBatchItemRefusalsNameTheAPIsField(t *testing.T) {
 		// the contract's code. An unknown side label can't be put on the
 		// wire and keeps its refusal with no field.
 		{name: "create without a side", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "" }), 8, 2)),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "required"},
 		{name: "preview without a side", got: encode(PreviewOrderToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "" }), 8, 2)),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "required"},
 		{name: "create side label", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "hold" }), 8, 2)),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be 'buy' or 'sell'"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be 'buy' or 'sell'", path: "order.side", rule: "defined"},
 		{name: "create order type label", got: encode(OrderIntentToProto(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType = "stop" }), 8, 2)),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, msg: "order_type must be 'limit' or 'market'"},
 	})
@@ -509,12 +509,12 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		// client_order_id, fee asset, STP, execution, ioc_only, limit price,
 		// peg, attached risk).
 		{name: "create symbol_id 0 and qty 0", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID, r.Qty = &zero, models.QtyFromDecimal("0") })),
-			code: validationError, msg: noSymbol, path: "order.symbol_id", rule: "required"},
+			code: orderv1.ErrorCode_ERROR_CODE_SYMBOL_REQUIRED, msg: noSymbol, path: "order.symbol_id", rule: "required"},
 		{name: "create symbol_id 0 and side label", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID, r.Side = &zero, "hold" })),
-			code: validationError, msg: noSymbol, path: "order.symbol_id", rule: "required"},
+			code: orderv1.ErrorCode_ERROR_CODE_SYMBOL_REQUIRED, msg: noSymbol, path: "order.symbol_id", rule: "required"},
 		{name: "create symbol_id 0 and quote budget on a sell", got: create(with(marketSell, func(r *models.CreateOrderRequest) {
 			r.SymbolID, r.Qty, r.MaxQuoteDebitScaled = &zero, models.QtyInput{}, models.QtyFromQuoteDecimal("10")
-		})), code: validationError, msg: noSymbol, path: "order.symbol_id", rule: "required"},
+		})), code: orderv1.ErrorCode_ERROR_CODE_SYMBOL_REQUIRED, msg: noSymbol, path: "order.symbol_id", rule: "required"},
 		{name: "create quote budget 0 on a sell", got: create(with(marketSell, func(r *models.CreateOrderRequest) {
 			r.Qty, r.MaxQuoteDebitScaled = models.QtyInput{}, models.QtyFromQuoteScaled(0, 2)
 		})), code: orderv1.ErrorCode_ERROR_CODE_BAD_QTY, msg: "max_quote_debit_scaled must be positive", path: "order.max_quote_debit_scaled", rule: "positive"},
@@ -534,20 +534,20 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		// The OCO shape is the order's shape: a leg's precise mistake answers
 		// first.
 		{name: "create oco shape and leg price source label", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.AttachedRisk = ocoBadSource })),
-			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.take_profit.trigger_price_source must be last, index, or mark"},
+			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.take_profit.trigger_price_source must be last, index, or mark", path: "order.attached_risk.take_profit.trigger_price_source", rule: "defined_only"},
 		// A missing side (the side check), size (sizing) and order type
 		// (execution) are met in CreateOrder's order; an unknown order type
 		// label can't be put on the wire and is refused where it is met.
 		{name: "create no size and no order type", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty, r.OrderType = models.QtyInput{}, "" })),
 			code: validationError, msg: noSize, path: "order.sizing", rule: "required"},
 		{name: "create no side and no size", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side, r.Qty = "", models.QtyInput{} })),
-			code: invalidSide, msg: noSide, path: "order.side", rule: "defined"},
+			code: invalidSide, msg: noSide, path: "order.side", rule: "required"},
 		{name: "create no side and no order type", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.Side, r.OrderType = "", "" })),
-			code: invalidSide, msg: noSide, path: "order.side", rule: "defined"},
+			code: invalidSide, msg: noSide, path: "order.side", rule: "required"},
 		{name: "create symbol_id 0 and no side", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID, r.Side = &zero, "" })),
-			code: validationError, msg: noSymbol, path: "order.symbol_id", rule: "required"},
+			code: orderv1.ErrorCode_ERROR_CODE_SYMBOL_REQUIRED, msg: noSymbol, path: "order.symbol_id", rule: "required"},
 		{name: "create symbol_id 0 and no size", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID, r.Qty = &zero, models.QtyInput{} })),
-			code: validationError, msg: noSymbol, path: "order.symbol_id", rule: "required"},
+			code: orderv1.ErrorCode_ERROR_CODE_SYMBOL_REQUIRED, msg: noSymbol, path: "order.symbol_id", rule: "required"},
 		{name: "create no order type and client order id", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType, r.ClientOrderID = "", &badID })),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg: badChars, path: "order.client_order_id", rule: "format"},
 		{name: "create no order type and price finer than a tick", got: create(with(limitBuy, func(r *models.CreateOrderRequest) { r.OrderType, r.Price = "", refPrice("1.0000000001") })),
@@ -566,7 +566,7 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		// Batches: too many items, then the envelope, then an empty batch or
 		// the items in order.
 		{name: "batch create too large and request_id", got: encode(BatchCreateOrdersToProto(make([]models.CreateOrderRequest, MaxBatchCreateItems+1), nil, bad, 8, 2)),
-			code: tooLarge, msg: "batch_create accepts at most 20 items"},
+			code: tooLarge, msg: "batch_create accepts at most 20 items", path: "items", rule: "max_items"},
 		{name: "batch create request_id and item qty 0", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{with(limitBuy, func(r *models.CreateOrderRequest) { r.Qty = models.QtyFromDecimal("0") })}, nil, &badID, 8, 2)),
 			code: validationError, msg: "request_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "request_id", rule: "format"},
 		{name: "batch create request_id and item side label", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "hold" })}, nil, bad, 8, 2)),
@@ -580,7 +580,7 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		{name: "batch create item symbol_id 0 and later item side label", got: encode(BatchCreateOrdersToProto([]models.CreateOrderRequest{
 			with(limitBuy, func(r *models.CreateOrderRequest) { r.SymbolID = &zero }),
 			with(limitBuy, func(r *models.CreateOrderRequest) { r.Side = "hold" }),
-		}, nil, nil, 8, 2)), code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "items[1]: side must be 'buy' or 'sell'"},
+		}, nil, nil, 8, 2)), code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be 'buy' or 'sell'", path: "items[1].side", rule: "defined"},
 		{name: "batch cancel too large and request_id", got: encode(BatchCancelOrdersToProto(make([]models.BatchCancelItem, MaxBatchCancelItems+1), nil, bad)),
 			code: tooLarge, msg: "batch_cancel accepts at most 50 items"},
 		{name: "batch cancel request_id and empty", got: encode(BatchCancelOrdersToProto(nil, nil, bad)),
@@ -658,7 +658,7 @@ func TestTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T) {
 		{name: "trigger create symbol_id 0 and a trailing stop's time in force", got: encode(CreateTriggerToProto(0, "BTC-USDT", "trailing_stop", nil, "sell", models.QtyFromDecimal("0.001"), "", nil, "", "gtc", nil, nil, false, 8, CreateTriggerOptions{TrailingDistanceBps: refI32(100)})),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TIME_IN_FORCE, msg: "tif=gtc applies only to limit children; a market child or trailing_stop executes IOC"},
 		{name: "trigger create twap duration and symbol_id 0", got: encode(CreateTriggerToProto(0, "BTC-USDT", "twap", nil, "buy", models.QtyFromDecimal("0.001"), "market", nil, "", "", nil, nil, false, 8, CreateTriggerOptions{TwapDurationMs: refI64(999), TwapSliceIntervalMs: refI64(100)})),
-			code: orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID, msg: "twap_duration_ms 999 is outside 1000..9223372036854775807"},
+			code: orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID, msg: "twap_duration_ms 999 is outside 1000..9223372036854775807", path: "trigger.twap.duration_ms", rule: "range"},
 		{name: "oco symbol_id 0 and side label", got: encode(CreateOcoToProto(0, models.CreateOcoInput{Symbol: "BTC-USDT", Side: "hold", Qty: models.QtyFromDecimal("0.001")}, nil, 8)),
 			code: validationError, msg: "triggers.create_oco requires a resolved non-zero symbol_id", path: "oco.symbol_id", rule: "uint32.gt"},
 	})

@@ -165,6 +165,9 @@ func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bo
 	}
 	source, err := triggerPriceSourceToProto(leg.TriggerPriceSource, fieldName+".trigger_price_source")
 	if err != nil {
+		if path, ok := orderRiskPath(fieldName, "trigger_price_source"); ok {
+			err = atField(err, path, "defined_only")
+		}
 		return 0, 0, nil, err
 	}
 	return trigger, source, child, nil
@@ -271,6 +274,10 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 		if err != nil && holdLegGrid(checks, err, fieldName, "activation_price_ticks") {
 			ticks, err = gridPlaceholder, nil
 		}
+		if err != nil && onOrder && negativeAmount(*in.ActivationPrice, "activation_price") != nil {
+			// A signed decimal can't be put on the wire.
+			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TRIGGER_ACTIVATION_PRICE_INVALID, fieldName+".activation_price must be non-negative", path("activation_price_ticks"), "non_negative")
+		}
 		if err != nil {
 			// A batch create item's negative one is the API's to answer on
 			// the item; 0 would go as no activation price at all.
@@ -284,10 +291,17 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 	}
 	source, err := triggerPriceSourceToProto(in.TriggerPriceSource, fieldName+".trigger_price_source")
 	if err != nil {
+		if onOrder {
+			err = atField(err, path("trigger_price_source"), "defined_only")
+		}
 		return nil, err
 	}
 	out.TriggerPriceSource = source
 	if in.LimitPrice != nil && in.LimitPrice.IsSet() {
+		if onOrder && negativeAmount(*in.LimitPrice, "limit_price") != nil {
+			// A signed decimal can't be put on the wire.
+			return nil, fieldRefusal(orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, fieldName+".limit_price must be positive", path("limit_price_ticks"), "positive")
+		}
 		ticks, err := orderPriceTicks(*in.LimitPrice, fieldName+".limit_price", symbol)
 		if err != nil && !holdLegGrid(checks, err, fieldName, "limit_price_ticks") {
 			return nil, err
