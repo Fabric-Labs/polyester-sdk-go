@@ -166,7 +166,8 @@ func TestConnectCallsTakeAPrefixedSubAccountID(t *testing.T) {
 		"Withdraw default": {
 			call: func(t *testing.T, f *transport.Factory) error {
 				deadline := uint64(1000)
-				_, err := NewWithdrawService(f, prefixed(42)).CreateWalletTradingWithdraw(ctx, "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0x0000000000000000000000000000000000000001", nil, nil, 0, &deadline, "42", "", 0)
+				// Session-only: its request is captured without API-key signing.
+				_, err := NewWithdrawService(unsignedFactory(f), prefixed(42)).CreateWalletTradingWithdraw(ctx, "to_funding", 7, requestBuilderAmount(), "local", []byte("local"), "0x0000000000000000000000000000000000000001", nil, nil, 0, &deadline, "42", "", 0)
 				return err
 			},
 			want: map[string]uint64{"subaccount_id": 42},

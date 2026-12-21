@@ -74,7 +74,8 @@ func TestToFundingWithoutAChainIsSentByteForByte(t *testing.T) {
 			amount := models.AssetAmountFromDecimal(tc.amount)
 			var err error
 			if path == "wallet" {
-				_, err = withdraws.CreateWalletTradingWithdraw(context.Background(), tc.action, 7, amount, tc.key, []byte("signature"), wallet, nil, nil, 0, &deadline, tc.nonce, tc.address, tc.amountScale)
+				// Session-only: its request is captured without API-key signing.
+				_, err = NewWithdrawService(unsignedFactory(factory), nil).CreateWalletTradingWithdraw(context.Background(), tc.action, 7, amount, tc.key, []byte("signature"), wallet, nil, nil, 0, &deadline, tc.nonce, tc.address, tc.amountScale)
 			} else if tc.action == "to_funding" {
 				_, err = withdraws.CreateToFunding(context.Background(), 7, amount, []byte("signature"), tc.key, tc.nonce, &deadline, nil, nil, tc.address, tc.amountScale)
 			} else {

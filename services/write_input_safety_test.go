@@ -83,7 +83,8 @@ func TestSignProtectedActionRefusesChainIDsOutsideUint32(t *testing.T) {
 	for _, chainID := range []int{0, 137, math.MaxUint32} {
 		t.Run(fmt.Sprint(chainID), func(t *testing.T) {
 			factory, captures := scopeCaptureFactory(t)
-			guard := NewGuardSignerService(factory, nil)
+			// Session-only: the request is captured without API-key signing.
+			guard := NewGuardSignerService(unsignedFactory(factory), nil)
 			_, _ = guard.SignProtectedAction(context.Background(), "funding_add_external_whitelist", nil, nil, &chainID, addresses, nil, nil)
 			if len(captures) != 1 {
 				t.Fatal("valid chain ID never reached transport")
@@ -133,7 +134,8 @@ func TestBatchSignRefusesChainIDsOutsideUint32(t *testing.T) {
 	for name, chainID := range accepted {
 		t.Run(name, func(t *testing.T) {
 			factory, captures := scopeCaptureFactory(t)
-			guard := NewGuardSignerService(factory, nil)
+			// Session-only: the request is captured without API-key signing.
+			guard := NewGuardSignerService(unsignedFactory(factory), nil)
 			actions := []map[string]any{{
 				"action":                      "funding_add_external_whitelist",
 				"external_polychain_chain_id": chainID,

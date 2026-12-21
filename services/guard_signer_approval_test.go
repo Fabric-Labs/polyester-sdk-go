@@ -69,7 +69,9 @@ func guardApprovalService(t *testing.T, wire connectx.WireFormat, rotateApproval
 	cfg := transport.DefaultConfig()
 	cfg.APIURL = server.URL
 	cfg.WireFormat = wire
-	return NewGuardSignerService(transport.NewFactory(cfg, creds, server.Client()), nil)
+	// Session-only: answered without API-key signing, which refuses them
+	// before sending.
+	return NewGuardSignerService(unsignedFactory(transport.NewFactory(cfg, creds, server.Client())), nil)
 }
 
 func assertFixtureApproval(t *testing.T, got models.GuardApproval, sig string) {

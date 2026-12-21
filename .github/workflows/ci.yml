@@ -81,6 +81,11 @@ jobs:
       - name: Environments file
         run: python3 scripts/check_environments.py
 
+      # testdata/rpc_auth.tsv names the descriptor it was written from; this
+      # fails when it is not the one manifest.json pins.
+      - name: RPC authentication table
+        run: python3 scripts/gen_rpc_auth.py --check
+
       # Fails when an RPC is unwrapped and not allowlisted, or when the
       # committed sdk-capabilities.json or README capability table is stale.
       # Refresh both locally with --write-capabilities and commit them.
