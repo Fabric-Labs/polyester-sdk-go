@@ -151,6 +151,9 @@ func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bo
 			return 0, 0, nil, riskRefusal(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, fieldName, "trigger_price_ticks")
 		}
 		trigger = gridPlaceholder
+	} else if trigger <= 0 {
+		// Sent as written, for the API to answer on the item.
+		keepSentLeg(checks, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, fieldName, "trigger_price", "trigger_price_ticks")
 	}
 	child := &orderv1.RiskExecution{Execution: &orderv1.RiskExecution_MarketIoc{MarketIoc: &orderv1.RiskMarketIoc{}}}
 	if leg.LimitPrice != nil {
@@ -160,6 +163,9 @@ func riskLegToProto(leg models.RiskLegInput, fieldName, symbol string, refuse bo
 				return 0, 0, nil, riskRefusal(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, fieldName, "child.limit_gtc.price_ticks")
 			}
 			limit = gridPlaceholder
+		} else if limit <= 0 {
+			// Sent as written, for the API to answer on the item.
+			keepSentLeg(checks, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, fieldName, "limit_price", "child.limit_gtc.price_ticks")
 		}
 		child = &orderv1.RiskExecution{Execution: &orderv1.RiskExecution_LimitGtc{LimitGtc: &orderv1.RiskLimitGtc{PriceTicks: limit}}}
 	}
@@ -211,21 +217,31 @@ func trailingStopToProto(in models.TrailingStopInput, fieldName, symbol string, 
 	out := &orderv1.TrailingStopPolicy{}
 	switch {
 	case in.DistanceTicks != nil:
-		if *in.DistanceTicks <= 0 && refuse {
+		if *in.DistanceTicks <= 0 {
 			const code = orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID
 			msg := fieldName + ".distance_ticks must be positive"
-			if onOrder {
+			switch {
+			case onOrder && !refuse:
+				// Sent as written, for the API to answer on the item.
+				checks.keepSent(fieldRefusal(code, msg, path("trailing_distance_ticks"), "positive"))
+			case onOrder:
 				return nil, fieldRefusal(code, msg, path("trailing_distance_ticks"), "positive")
+			case refuse:
+				return nil, fieldRefusal(code, msg, fieldName+".trailing_distance_ticks", "int64.gt")
 			}
-			return nil, fieldRefusal(code, msg, fieldName+".trailing_distance_ticks", "int64.gt")
 		}
 		out.TrailingDistance = &orderv1.TrailingStopPolicy_TrailingDistanceTicks{TrailingDistanceTicks: *in.DistanceTicks}
 	case in.DistanceBps != nil:
-		if err := validateBps(fieldName+".distance_bps", *in.DistanceBps, false); err != nil && refuse {
-			if onOrder {
+		if err := validateBps(fieldName+".distance_bps", *in.DistanceBps, false); err != nil {
+			switch {
+			case onOrder && !refuse:
+				// Sent as written, for the API to answer on the item.
+				checks.keepSent(codedField(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, path("trailing_distance_bps"), "range"))
+			case onOrder:
 				return nil, codedField(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, path("trailing_distance_bps"), "range")
+			case refuse:
+				return nil, codedField(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, fieldName+".trailing_distance_bps", "int32.gt")
 			}
-			return nil, codedField(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, fieldName+".trailing_distance_bps", "int32.gt")
 		}
 		out.TrailingDistance = &orderv1.TrailingStopPolicy_TrailingDistanceBps{TrailingDistanceBps: *in.DistanceBps}
 	}
@@ -376,6 +392,18 @@ func holdLegGrid(checks *orderChecks, err error, fieldName, field string) bool {
 		checks.keep(handlerCheck(grid))
 	}
 	return true
+}
+
+// keepSentLeg holds in checks (nil for an OCO's leg, which holds nothing) the
+// refusal of an order's attached leg fieldName's price name, sent as written
+// at field because it is not positive, as the API answers it on the item:
+// code with the order check's rule positive.
+func keepSentLeg(checks *orderChecks, code orderv1.ErrorCode, fieldName, name, field string) {
+	path, onOrder := orderRiskPath(fieldName, field)
+	if checks == nil || !onOrder {
+		return
+	}
+	checks.keepSent(fieldRefusal(code, fieldName+"."+name+" must be positive", path, "positive"))
 }
 
 // positiveOrSentPriceTicks is positivePriceTicks, or with refuse false (a

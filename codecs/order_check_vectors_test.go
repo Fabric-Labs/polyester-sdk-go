@@ -118,12 +118,7 @@ var vectorNotExpressible = map[string]string{
 
 // vectorMismatch lists the vectors the SDK refuses differently today:
 // method:name and what it answers.
-var vectorMismatch = map[string]string{
-	"BatchCreateOrders:client_order_id_before_stp":      "SDK answers INVALID_STP_MODE, no violation",
-	"BatchCreateOrders:leg_child_before_source":         "SDK answers TRIGGER_PRICE_SOURCE_UNSUPPORTED, no violation",
-	"BatchCreateOrders:trailing_distance_before_source": "SDK answers TRIGGER_PRICE_SOURCE_UNSUPPORTED, no violation",
-	"BatchCreateOrders:symbol_before_side":              "SDK answers INVALID_SIDE, no violation",
-}
+var vectorMismatch = map[string]string{}
 
 // errNotExpressible marks a request the SDK's inputs cannot state.
 var errNotExpressible = stderrors.New("not expressible")
