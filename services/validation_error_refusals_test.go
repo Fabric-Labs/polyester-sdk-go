@@ -151,7 +151,7 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "orders.create without a side", call: func() error {
 			_, err := orders.Create(ctx, order(func(r *models.CreateOrderRequest) { r.Side = "" }), nil)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "required"},
 		{name: "orders.create without a size", call: func() error {
 			_, err := orders.Create(ctx, order(func(r *models.CreateOrderRequest) { r.Qty = models.QtyInput{} }), nil)
 			return err
@@ -167,7 +167,7 @@ func TestServiceRefusalsCarryTheAPIsCodeAndSendNothing(t *testing.T) {
 		{name: "orders.preview without a side", call: func() error {
 			_, err := orders.Preview(ctx, order(func(r *models.CreateOrderRequest) { r.Side = "" }), nil)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "required"},
 		{name: "orders.preview without a size", call: func() error {
 			_, err := orders.Preview(ctx, order(func(r *models.CreateOrderRequest) { r.Qty = models.QtyInput{} }), nil)
 			return err
@@ -355,7 +355,7 @@ func TestServiceTwoMistakeRefusalsTakeTheFirstMistakeInTheAPIsOrder(t *testing.T
 		{name: "orders.create no side and no size", call: func() error {
 			_, err := orders.Create(ctx, order(func(r *models.CreateOrderRequest) { r.Side, r.Qty = "", models.QtyInput{} }), nil)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "defined"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: noSide, path: "order.side", rule: "required"},
 		{name: "orders.preview no size and no order type", call: func() error {
 			_, err := orders.Preview(ctx, order(func(r *models.CreateOrderRequest) { r.Qty, r.OrderType = models.QtyInput{}, "" }), nil)
 			return err

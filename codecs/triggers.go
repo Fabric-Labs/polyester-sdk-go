@@ -178,20 +178,26 @@ type triggerLabels struct {
 }
 
 // readTriggerLabels reads a trigger create's labels: none needs the pair.
-func readTriggerLabels(side, orderType, triggerPriceSource, tif string, opts CreateTriggerOptions) triggerLabels {
+// kind is the trigger type, whose strategy carries the side.
+func readTriggerLabels(kind, side, orderType, triggerPriceSource, tif string, opts CreateTriggerOptions) triggerLabels {
 	var labels triggerLabels
 	var ok bool
 	if labels.side, ok = orderSideToProto[strings.ToLower(side)]; !ok {
-		labels.sideErr = refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell")
+		// The strategy's side: required, and one the contract defines.
+		rule := "enum.defined_only"
+		if side == "" {
+			rule = "required"
+		}
+		labels.sideErr = fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, "side must be buy or sell", "trigger."+kind+".side", rule)
 	}
 	if opts.FeeAsset != nil {
 		if labels.fee, ok = triggerFeeAssetToProto[strings.ToLower(*opts.FeeAsset)]; !ok {
-			labels.feeErr = refusal(orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_INVALID, "fee_asset must be quote or base")
+			labels.feeErr = fieldRefusal(orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_INVALID, "fee_asset must be quote or base", "trigger.fee_asset", "enum.defined_only")
 		}
 	}
 	if opts.SelfTradePreventionMode != nil {
 		if labels.stp, ok = selfTradePreventionModeToProto[strings.ToLower(*opts.SelfTradePreventionMode)]; !ok {
-			labels.stpErr = refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement")
+			labels.stpErr = fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement", "trigger.self_trade_prevention_mode", "enum.defined_only")
 		}
 	}
 	orderType, tif = strings.ToLower(orderType), strings.ToLower(tif)
@@ -229,21 +235,21 @@ func createTriggerShape(kind, side string, opts CreateTriggerOptions) error {
 	case "twap":
 		duration, err := requiredInRange(opts.TwapDurationMs, "twap_duration_ms", "twap", TwapDurationMsMin, TwapDurationMsMax)
 		if err != nil {
-			return coded(err, orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID)
+			return codedField(err, orderv1.ErrorCode_ERROR_CODE_TWAP_DURATION_INVALID, "trigger.twap.duration_ms", "range")
 		}
 		interval, err := requiredInRange(opts.TwapSliceIntervalMs, "twap_slice_interval_ms", "twap", TwapSliceIntervalMsMin, TwapSliceIntervalMsMax)
 		if err != nil {
-			return coded(err, orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID)
+			return codedField(err, orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID, "trigger.twap.slice_interval_ms", "range")
 		}
 		// The contract's twap_trigger.window rule.
 		if interval > duration {
-			return &errors.ValidationError{Msg: "twap_slice_interval_ms must not exceed twap_duration_ms", Code: orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID.String()}
+			return fieldRefusal(orderv1.ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID, "twap_slice_interval_ms must not exceed twap_duration_ms", "trigger.twap.slice_interval_ms", "range")
 		}
 		if v := opts.TwapSliceSizeVarianceBps; v != nil && (*v < TwapSliceSizeVarianceBpsMin || *v > TwapSliceSizeVarianceBpsMax) {
 			return &errors.ValidationError{Msg: fmt.Sprintf("twap_slice_size_variance_bps %d is outside %d..%d", *v, TwapSliceSizeVarianceBpsMin, TwapSliceSizeVarianceBpsMax), Code: orderv1.ErrorCode_ERROR_CODE_TWAP_SIZE_VARIANCE_INVALID.String()}
 		}
 	case "pov":
-		labels := readTriggerLabels(side, "", "", "", opts)
+		labels := readTriggerLabels(kind, side, "", "", "", opts)
 		if labels.sideErr != nil {
 			return labels.sideErr
 		}
@@ -348,7 +354,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		return nil, err
 	}
 	typeKey := strings.ToLower(strings.ReplaceAll(triggerType, "-", "_"))
-	labels := readTriggerLabels(side, orderType, triggerPriceSource, tif, opts)
+	labels := readTriggerLabels(strings.ToLower(strings.ReplaceAll(triggerType, "-", "_")), side, orderType, triggerPriceSource, tif, opts)
 	// Field 2, qty_scaled.
 	qtyScaled, err := triggerQtyScaled(qty, quantityScale, pairFree, symbol, &symbolID)
 	if err != nil {
@@ -413,6 +419,10 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		if err != nil {
 			err = tooPreciseAt(err, "trigger."+typeKey+".child."+childLimitField(tif)+".price_ticks")
 		}
+		if err != nil && labels.side == orderv1.Side_SELL && opts.MaxSlippageBps != nil && *opts.MaxSlippageBps == MaxSlippageBpsLimit {
+			// A sell market child's cap of 10000, which the handler refuses.
+			err = atField(err, "trigger."+typeKey+".child.market_ioc.max_slippage_bps", "sell_below_10000")
+		}
 		if err != nil && !held.keep(err) {
 			return nil, err
 		}
@@ -468,7 +478,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 				if *opts.TrailingDistanceBps != MaxSlippageBpsLimit {
 					return nil, refused
 				}
-				distanceHeld = handlerCheck(refused)
+				distanceHeld = handlerCheck(atField(refused, "trigger.trailing_stop.trailing_distance_bps", "range"))
 			}
 			trailing.TrailingDistance = &triggersv1.TrailingStopTrigger_TrailingDistanceBps{TrailingDistanceBps: *opts.TrailingDistanceBps}
 		default:
@@ -1401,7 +1411,7 @@ func coded(err error, code orderv1.ErrorCode) error {
 // feeAssetNotAllowed refuses a fee asset the contract's fee-asset rule refuses,
 // with the code the API answers for it.
 func feeAssetNotAllowed(msg string) error {
-	return &errors.ValidationError{Msg: msg, Code: orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED.String()}
+	return fieldRefusal(orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED, msg, "trigger.fee_asset", "sell_quote_only")
 }
 
 // clientTriggerIDMaxBytes is the contract's max_bytes on

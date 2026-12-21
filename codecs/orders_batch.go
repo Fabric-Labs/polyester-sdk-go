@@ -84,7 +84,7 @@ type OrderScales struct {
 // unless the parent buys, which it would carry as no maximum).
 func BatchCreateOrdersToProto(items []models.CreateOrderRequest, subAccountID *string, requestID *string, quantityScale, quoteQuantityScale int, itemScales ...OrderScales) (*orderv1.BatchCreateOrdersRequest, error) {
 	if err := batchTooLarge("batch_create", len(items), MaxBatchCreateItems); err != nil {
-		return nil, err
+		return nil, atField(err, "items", "max_items")
 	}
 	resolvedRequestID, err := coalesceRequestID(requestID, "batch-create")
 	if err != nil {

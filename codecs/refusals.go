@@ -202,6 +202,27 @@ func codedField(err error, code orderv1.ErrorCode, path, ruleID string) error {
 	return fieldRefusal(code, validation.Msg, path, ruleID)
 }
 
+// atField gives err, a refusal that carries a code and names no field, the
+// violation the API answers for it: the field at path with ruleID, keeping
+// its code, message and whether the API's handler checks it. Any other
+// error is returned as it is.
+func atField(err error, path, ruleID string) error {
+	var validation *errors.ValidationError
+	if !stderrors.As(err, &validation) || validation.Code == "" || len(validation.Violations) > 0 {
+		return err
+	}
+	named := localrefusal.Field(errorCodeName(validation.Code), validation.Msg, path, ruleID)
+	if stderrors.Is(err, refusalfault.ErrHandlerCheck) {
+		return handlerCheck(named)
+	}
+	return named
+}
+
+// errorCodeName is an error code by its name.
+type errorCodeName string
+
+func (c errorCodeName) String() string { return string(c) }
+
 // codedTooPrecise gives the refusal of a decimal with more decimal places
 // than its scale takes (refusalfault.ErrTooPrecise) the code code. Any other
 // error is returned as it is.

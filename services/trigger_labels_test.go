@@ -323,8 +323,31 @@ func TestTriggerLabelsAreRefusedAtTheirFieldBeforeTheSubAccountAndTheMarket(t *t
 		"decrement and a later bad client_list_id":                                               {"oco.client_list_id", "string.pattern"},
 		"take-profit source label and an earlier bad client_list_id":                             {"oco.client_list_id", "string.pattern"},
 	}
+	// These trigger create refusals carry their field's violation, as the
+	// API lists it.
+	createViolations := map[string][2]string{
+		"STP label and a later empty client_trigger_id":   {"trigger.self_trade_prevention_mode", "enum.defined_only"},
+		"STP label and a later side label":                {"trigger.self_trade_prevention_mode", "enum.defined_only"},
+		"STP label on an unknown market":                  {"trigger.self_trade_prevention_mode", "enum.defined_only"},
+		"STP label with sub-account 0":                    {"trigger.self_trade_prevention_mode", "enum.defined_only"},
+		"fee label and a later STP label":                 {"trigger.fee_asset", "enum.defined_only"},
+		"fee label on an unknown market":                  {"trigger.fee_asset", "enum.defined_only"},
+		"fee label with sub-account 0":                    {"trigger.fee_asset", "enum.defined_only"},
+		"ladder side label on an unknown market":          {"trigger.ladder.side", "enum.defined_only"},
+		"sell base fee and a later STP label":             {"trigger.self_trade_prevention_mode", "enum.defined_only"},
+		"side label and a later order type label":         {"trigger.stop_loss.side", "enum.defined_only"},
+		"side label on an unknown market":                 {"trigger.stop_loss.side", "enum.defined_only"},
+		"side label with sub-account 0":                   {"trigger.stop_loss.side", "enum.defined_only"},
+		"trailing side label and a later source label":    {"trigger.trailing_stop.side", "enum.defined_only"},
+		"twap duration of 999 ms and an earlier zero qty": {"trigger.twap.duration_ms", "range"},
+		"twap duration of 999 ms on an unknown market":    {"trigger.twap.duration_ms", "range"},
+		"twap side label on an unknown market":            {"trigger.twap.side", "enum.defined_only"},
+	}
 	for i, c := range cases {
 		if v, ok := violations[strings.TrimPrefix(c.name, "triggers.create_oco ")]; ok {
+			cases[i].path, cases[i].rule = v[0], v[1]
+		}
+		if v, ok := createViolations[strings.TrimPrefix(c.name, "triggers.create ")]; ok && strings.HasPrefix(c.name, "triggers.create ") {
 			cases[i].path, cases[i].rule = v[0], v[1]
 		}
 	}

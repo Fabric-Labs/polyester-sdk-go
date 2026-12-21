@@ -149,11 +149,11 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "price finer than a tick", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.Price = refPrice("1.0000000001") }),
 			code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "price supports at most 9 decimal places: 1.0000000001", path: "order.limit_gtc.price_ticks", rule: "tick_size"},
 		{name: "side label", err: createOrder(func(r *models.CreateOrderRequest) { r.Side = "hold" }),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be 'buy' or 'sell'"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be 'buy' or 'sell'", path: "order.side", rule: "defined"},
 		{name: "order type label", err: createOrder(func(r *models.CreateOrderRequest) { r.OrderType = "stop" }),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, msg: "order_type must be 'limit' or 'market'"},
 		{name: "stp label", err: createOrder(func(r *models.CreateOrderRequest) { r.SelfTradePreventionMode = refStr("none") }),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, msg: "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, msg: "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement", path: "order.self_trade_prevention_mode", rule: "defined"},
 		{name: "tif label", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.TIF = refStr("day") }),
 			code: tif, msg: "tif must be one of 'gtc', 'ioc', 'fok', or 'gtd'"},
 		{name: "expires_at without gtd", err: createOrder(func(r *models.CreateOrderRequest) { limitOrder(r); r.ExpiresAt = &soon }),
@@ -193,7 +193,8 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		}), code: peg, msg: "peg is not valid with attached_risk", path: "order.peg", rule: "combination"},
 		{name: "attached leg price source label", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("70000"), TriggerPriceSource: "book"}}
-		}), code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.take_profit.trigger_price_source must be last, index, or mark"},
+		}), code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "attached_risk.take_profit.trigger_price_source must be last, index, or mark",
+			path: "order.attached_risk.take_profit.trigger_price_source", rule: "defined_only"},
 		{name: "attached leg trigger price finer than a tick", err: createOrder(func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{TakeProfit: &models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("70000.0000000001")}}
 		}), code: orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE, msg: "attached_risk.take_profit.trigger_price supports at most 9 decimal places: 70000.0000000001",
@@ -220,8 +221,8 @@ func TestOrderCreateRefusalsCarryTheContractCodes(t *testing.T) {
 			p := models.PriceFromTicks(models.MustPriceTicks(1).WithSymbol("ETH-USDT"))
 			r.Price = &p
 		}), msg: "price: price symbol mismatch: value is for ETH-USDT, destination is BTC-USDT"},
-		{name: "order fee asset label keeps no code", err: createOrder(func(r *models.CreateOrderRequest) { r.FeeAsset = refStr("btc") }),
-			msg: "fee_asset must be quote or base"},
+		{name: "order fee asset label", err: createOrder(func(r *models.CreateOrderRequest) { r.FeeAsset = refStr("btc") }),
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_FEE_ASSET, msg: "fee_asset must be quote or base", path: "order.fee_asset", rule: "defined"},
 		{name: "malformed qty keeps no code", err: createOrder(func(r *models.CreateOrderRequest) { r.Qty = models.QtyFromDecimal("- 1") }),
 			msg: "qty must be a valid decimal string"},
 	} {
@@ -287,7 +288,7 @@ func TestOrderWriteRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "batch cancel key client order id", err: batchErr(BatchCancelOrdersToProto([]models.BatchCancelItem{{Key: models.OrderKeyByClientID(bad)}}, nil, nil)),
 			code: clientOrderID, msg: "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -", path: "items[0].client_order_id", rule: "string.pattern"},
 		{name: "batch create too large", err: batchErr(BatchCreateOrdersToProto(creates, nil, nil, 8, 2)),
-			code: orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, msg: "batch_create accepts at most 20 items"},
+			code: orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, msg: "batch_create accepts at most 20 items", path: "items", rule: "max_items"},
 		{name: "batch cancel too large", err: batchErr(BatchCancelOrdersToProto(cancels, nil, nil)),
 			code: orderv1.ErrorCode_ERROR_CODE_BATCH_TOO_LARGE, msg: "batch_cancel accepts at most 50 items"},
 		{name: "batch replace too large", err: batchErr(BatchReplaceOrdersToProto(replaces, 1, nil, nil, 8)),
@@ -343,15 +344,15 @@ func TestTriggerCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "trigger type label", err: create("iceberg", "buy", "market", nil, "", "", false, CreateTriggerOptions{}),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_TRIGGER_TYPE, msg: "trigger_type must be stop_loss, take_profit, trailing_stop, twap, ladder, or pov"},
 		{name: "side label", err: create("stop_loss", "hold", "market", nil, "", "", false, CreateTriggerOptions{}),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be buy or sell"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_SIDE, msg: "side must be buy or sell", path: "trigger.stop_loss.side", rule: "enum.defined_only"},
 		{name: "order type label", err: create("stop_loss", "sell", "stop", nil, "", "", false, CreateTriggerOptions{}),
 			code: orderv1.ErrorCode_ERROR_CODE_INVALID_ORDER_TYPE, msg: "order_type must be limit or market"},
 		{name: "missing order type keeps no code", err: create("stop_loss", "sell", "", nil, "", "", false, CreateTriggerOptions{}),
 			msg: "order_type must be limit or market"},
 		{name: "stp label", err: create("stop_loss", "sell", "market", nil, "", "", false, CreateTriggerOptions{SelfTradePreventionMode: refStr("none")}),
-			code: orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, msg: "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement"},
+			code: orderv1.ErrorCode_ERROR_CODE_INVALID_STP_MODE, msg: "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement", path: "trigger.self_trade_prevention_mode", rule: "enum.defined_only"},
 		{name: "fee asset label", err: create("stop_loss", "buy", "market", nil, "", "", false, CreateTriggerOptions{FeeAsset: refStr("btc")}),
-			code: orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_INVALID, msg: "fee_asset must be quote or base"},
+			code: orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_INVALID, msg: "fee_asset must be quote or base", path: "trigger.fee_asset", rule: "enum.defined_only"},
 		{name: "price source label", err: create("stop_loss", "sell", "market", nil, "book", "", false, CreateTriggerOptions{}),
 			code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, msg: "trigger_price_source must be last, index, or mark"},
 		{name: "price source label on a twap", err: create("twap", "buy", "market", nil, "book", "", false, twap),

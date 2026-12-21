@@ -116,7 +116,7 @@ func TestSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 		{name: "trigger create sub-account 0 and a sell's base fee", got: trigger("stop_loss", "sell", models.QtyFromDecimal("0.001"), nil, CreateTriggerOptions{FeeAsset: refStr("base")}),
 			msg: zeroSubMsg},
 		{name: "trigger create pov sub-account 0 and a sell's base fee", got: trigger("pov", "sell", models.QtyFromDecimal("0.001"), refPrice("60000"), CreateTriggerOptions{FeeAsset: refStr("base"), PovParticipationRateBps: refI32(1_000), PovDurationMs: refI64(60_000)}),
-			code: orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED, msg: "fee_asset=base is only valid for buy triggers; a sell pays its fee in quote"},
+			code: orderv1.ErrorCode_ERROR_CODE_FEE_ASSET_NOT_ALLOWED, msg: "fee_asset=base is only valid for buy triggers; a sell pays its fee in quote", path: "trigger.fee_asset", rule: "sell_quote_only"},
 		{name: "oco sub-account 0 and qty 0", got: oco(func(in *models.CreateOcoInput) { in.Qty = models.QtyFromDecimal("0") }),
 			code: triggerQty, msg: "qty must be positive", path: "oco.qty_scaled", rule: "int64.gt"},
 		{name: "oco sub-account 0 and stp decrement", got: oco(func(in *models.CreateOcoInput) { in.SelfTradePreventionMode = refStr("decrement") }),
