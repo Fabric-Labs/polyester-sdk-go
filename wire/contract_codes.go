@@ -205,7 +205,11 @@ var unavailableRefusalServices = map[string]bool{
 // retryableRefusalCodes are refusals that changed nothing and may be retried,
 // read so only from the service that defines them.
 var retryableRefusalCodes = map[string]map[string]bool{
-	ordersPackage:   {"ACCOUNT_REPAIRING": true, "BORROW_CAPACITY_UNAVAILABLE": true, "REQUEST_DEADLINE_EXCEEDED": true, "REQUEST_TIMESTAMP_AHEAD": true},
+	ordersPackage: {
+		"ACCOUNT_REPAIRING": true, "BORROW_CAPACITY_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true,
+		"INDEX_PRICE_STALE": true, "LENDING_POOL_UNAVAILABLE": true, "REQUEST_DEADLINE_EXCEEDED": true,
+		"REQUEST_TIMESTAMP_AHEAD": true,
+	},
 	transferPackage: {"DUST_BUSY": true},
 }
 

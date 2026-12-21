@@ -773,7 +773,8 @@ On REST outcome-unknown and refusal errors (including HTTP 400, 409, 412 and 422
 `ERROR_CODE_ACCOUNT_REPAIRING` and `AUTH_TEMPORARILY_UNAVAILABLE` changed
 nothing and `errors.IsRetryable` reports true: retry the same request shortly.
 `ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE`,
-`ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
+`ERROR_CODE_INDEX_PRICE_STALE`, `ERROR_CODE_LENDING_POOL_UNAVAILABLE`,
+`ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
 `ERROR_CODE_REQUEST_TIMESTAMP_AHEAD` and `ERROR_CODE_DUST_BUSY` are retryable
 only from the service that defines them
 (orders and triggers, or internal transfers for the dust code); from another
@@ -2787,9 +2788,9 @@ while the trigger stayed live. It is not terminal, so the trigger keeps its
 `armed` or `running` status; read `Trigger.Status` rather than inferring it
 from the last event. `FireRefusalReason` says why, with the `FailureReason`
 labels: `market_halted` or `post_only_cross` (it waits for the next price
-through its trigger price), `min_notional`, `min_quantity` or `step_size`
+through its trigger price), `min_notional`, `min_qty` or `qty_step_size`
 (the order would have been below the market's minimum; it fires again once
-the position changes), `rate_limited` or `account_repairing` (it fires again
+the position changes), `rate_limit_exceeded` or `account_repairing` (it fires again
 shortly), or `self_trade_prevented` (self-trade prevention expired an
 attached exit's order against another of the account's resting orders; it
 fires again at a new trade at or beyond its trigger price, or once that order

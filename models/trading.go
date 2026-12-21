@@ -1727,8 +1727,9 @@ type BatchCancelTriggersResult struct {
 // trigger stayed live: the market's or system's state (for example
 // FireRefusalReason "market_halted" or "post_only_cross"; it waits for the
 // next price through its trigger price), a remaining position below the
-// market's minimums ("min_notional", "min_quantity", "step_size"; it fires
-// again once the position changes), or "rate_limited" / "account_repairing"
+// market's minimums ("min_notional", "min_qty", "qty_step_size"; it fires
+// again once the position changes), or "rate_limit_exceeded" /
+// "account_repairing"
 // (it fires again shortly), or "self_trade_prevented": self-trade prevention
 // expired an attached take-profit, stop-loss or trailing stop order against
 // another of the account's resting orders (it fires again at a new trade at

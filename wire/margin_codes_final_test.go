@@ -97,3 +97,24 @@ func mappedCode(err error) string {
 	}
 	return ""
 }
+
+// ERROR_CODE_INDEX_PRICE_STALE (356), ERROR_CODE_LENDING_POOL_UNAVAILABLE
+// (357) and ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE (360) changed nothing and say
+// "Retry shortly" whatever the status they are answered with: retryable
+// answered failed precondition, as answered unavailable.
+func TestRetryShortlyMarginCodesAreRetryableUnderAnyStatus(t *testing.T) {
+	for _, number := range []int32{356, 357, 360} {
+		for _, code := range []connect.Code{connect.CodeFailedPrecondition, connect.CodeUnavailable} {
+			err := connect.NewError(code, errors.New("retry shortly"))
+			detail, detailErr := connect.NewErrorDetail(&orderv1.ErrorDetail{Code: orderv1.ErrorCode(number)})
+			if detailErr != nil {
+				t.Fatal(detailErr)
+			}
+			err.AddDetail(detail)
+			mapped := MapConnectError(err)
+			if !sdkerrors.IsRetryable(mapped) || sdkerrors.MutationOutcomeUnknown(mapped) {
+				t.Fatalf("%s answered %s: %T retryable=%v unknown=%v", orderv1.ErrorCode(number), code, mapped, sdkerrors.IsRetryable(mapped), sdkerrors.MutationOutcomeUnknown(mapped))
+			}
+		}
+	}
+}
