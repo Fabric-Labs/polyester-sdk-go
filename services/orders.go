@@ -69,7 +69,7 @@ func (s *OrdersService) ensureCatalogs(ctx context.Context) error {
 		}
 		return nil
 	case <-ctx.Done():
-		return ctx.Err()
+		return contextEnded(ctx)
 	}
 }
 

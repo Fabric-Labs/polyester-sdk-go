@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
+	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
@@ -289,7 +292,29 @@ func mapConnectError(err error) error {
 	if !errors.As(err, &connectErr) {
 		return &sdkerrors.TransportError{Msg: redact.Message(err.Error(), err)}
 	}
+	if noAnswer(err, connectErr) {
+		// The request may or may not have reached the server.
+		return &sdkerrors.TransportError{Msg: redact.Message(connectErr.Message(), err), Err: connectErr.Unwrap()}
+	}
 	return mapAnswer(connectErr)
+}
+
+// noAnswer reports whether a call failed before a complete HTTP answer: a
+// connection refused or reset, a response lost, or a body cut short.
+// connect-go codes such a failure unavailable or unknown itself, so it is
+// no error decoded from the wire, the transport recorded no failed answer
+// behind it, and its cause is the HTTP client's: a failed round trip (net/http
+// reports every one as a *url.Error), a body cut short, or a network error.
+func noAnswer(err error, connectErr *connect.Error) bool {
+	code := connectErr.Code()
+	if answerOf(err) != nil || connect.IsWireError(connectErr) ||
+		(code != connect.CodeUnavailable && code != connect.CodeUnknown) {
+		return false
+	}
+	cause := connectErr.Unwrap()
+	var urlErr *url.Error
+	var netErr net.Error
+	return errors.As(cause, &urlErr) || errors.Is(cause, io.ErrUnexpectedEOF) || errors.As(cause, &netErr)
 }
 
 // mapAnswer maps a ConnectRPC error decoded from an answer. It reads the
@@ -969,7 +994,7 @@ func isRetryableAdmissionCode(code string) bool {
 
 func isSpecificAdmissionRefusal(code string) bool {
 	switch strings.TrimPrefix(code, "ERROR_CODE_") {
-	case "FEE_SCHEDULE_UNAVAILABLE", "POLICY_UNAVAILABLE", "RATE_LIMIT_POLICY_UNAVAILABLE", "PAIR_BACKLOGGED", "CELL_BOOK_FULL", "SETTLEMENT_BACKLOGGED", "ORDER_MODIFY_IN_PROGRESS", "ORDER_PLACEMENT_PENDING", "TRIGGER_CONTROLS_BUSY", "TRIGGER_CONTROL_IN_PROGRESS", "QUICKSWAP_ACCOUNT_OWNER_UNKNOWN":
+	case "FEE_SCHEDULE_UNAVAILABLE", "POLICY_UNAVAILABLE", "RATE_LIMIT_POLICY_UNAVAILABLE", "PAIR_BACKLOGGED", "CELL_BACKLOGGED", "SHARD_BACKLOGGED", "CELL_BOOK_FULL", "SETTLEMENT_BACKLOGGED", "ORDER_MODIFY_IN_PROGRESS", "ORDER_PLACEMENT_PENDING", "TRIGGER_CONTROLS_BUSY", "TRIGGER_CONTROL_IN_PROGRESS", "QUICKSWAP_ACCOUNT_OWNER_UNKNOWN":
 		return true
 	default:
 		return false

@@ -311,8 +311,11 @@ A request body over an endpoint's size limit is refused with HTTP 413 and the pr
 `errors.IsRequestTooLarge(err)` reports it. Nothing changed and the same body is refused
 again: reduce it to fit the limit. A ConnectRPC message over the limit once decoded keeps
 its Connect `resource_exhausted` answer and maps as before.
-Canceled/deadline failures map to `errors.TransportError`; Connect validation
-codes map to `errors.ValidationError`. Structured order violations preserve the
+Canceled/deadline failures map to `errors.TransportError`, also when the context
+ends before the call is sent, as does a call that gets no complete HTTP answer
+(a connection refused or reset, a response lost, a body cut short): the request
+may or may not have reached the server. `errors.ServerError` is for an HTTP error
+answer. Connect validation codes map to `errors.ValidationError`. Structured order violations preserve the
 order code plus field/rule/message metadata on `ValidationError`.
 
 ## Authentication patterns
