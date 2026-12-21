@@ -3,6 +3,7 @@ package marketoverview
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/callbackmark"
@@ -14,6 +15,9 @@ import (
 //
 // Delivery contract matches realtime.Subscription: a full consumer queue fails
 // the subscription with QueueOverflowError instead of silently dropping rows.
+// A subscription whose OnEvent receives every view is the exception until
+// Updates() is called: nobody reads the queue then, so it keeps the newest
+// views instead of failing.
 type Subscription struct {
 	updates   chan []models.MarketOverviewEntry
 	stream    *realtime.SnapshotThenStream[models.MarketOverviewList, models.MarketOverviewList]
@@ -23,6 +27,9 @@ type Subscription struct {
 	mu        sync.Mutex
 	err       error
 	onError   func(error)
+	// onEvent: an OnEvent receives every view; read: Updates() was called.
+	onEvent atomic.Bool
+	read    atomic.Bool
 }
 
 // NewSubscription creates a managed market overview subscription.
@@ -44,9 +51,19 @@ func NewSubscription(stream *realtime.SnapshotThenStream[models.MarketOverviewLi
 	return sub
 }
 
-// Updates returns merged overview rows.
+// Updates returns merged overview rows. From its first call, a full channel
+// fails the subscription with a QueueOverflowError, OnEvent or not; before it,
+// a subscription with an OnEvent keeps the newest views in it, so the first
+// read starts from the oldest of those.
 func (s *Subscription) Updates() <-chan []models.MarketOverviewEntry {
+	s.read.Store(true)
 	return s.updates
+}
+
+// SetOnEventSet records whether an OnEvent receives every view.
+// CreateSubscription sets it from its options.
+func (s *Subscription) SetOnEventSet(set bool) {
+	s.onEvent.Store(set)
 }
 
 // Err returns the terminal subscription error, if any.
@@ -105,12 +122,28 @@ func (s *Subscription) closeUpdates() {
 }
 
 // Enqueue publishes the current merged overview rows.
-// Returns false and fails the subscription when the queue is full.
+// Returns false and fails the subscription when the queue is full, unless
+// OnEvent receives every view and Updates() has not been called: the oldest
+// queued view then makes room.
 func (s *Subscription) Enqueue(rows []models.MarketOverviewEntry) bool {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
 		return false
+	}
+	if s.onEvent.Load() && !s.read.Load() {
+		for {
+			select {
+			case s.updates <- rows:
+				s.mu.Unlock()
+				return true
+			default:
+			}
+			select {
+			case <-s.updates:
+			default:
+			}
+		}
 	}
 	select {
 	case s.updates <- rows:

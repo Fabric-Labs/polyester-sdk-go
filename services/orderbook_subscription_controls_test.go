@@ -331,6 +331,8 @@ func TestOverflowThenClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Updates() taken, the queue is read: a full one fails closed, OnEvent or not.
+	_ = sub.Updates()
 	// Keep the managed queue full while pacing transport delivery at the emit
 	// boundary. Otherwise a fast producer can overflow the raw transport first.
 	if view, ok := bookTicketNext(t, events); !ok || view.BookSeq != "1" {

@@ -88,14 +88,20 @@ type viewSource struct {
 // CreateSubscriptionOptions configures a managed orderbook subscription.
 type CreateSubscriptionOptions struct {
 	// Symbol or SymbolID selects the pair; with SymbolID alone, the symbol and
-	// quantity scale come from the spot catalog.
+	// quantity scale come from the spot catalog. The ID SymbolID points to is
+	// copied when the subscription is created.
 	Symbol   string
 	SymbolID *uint32
 	Depth    int
 	// Bucket aggregates levels client-side: "" for none, or a positive price
 	// with at most 9 decimal places, such as "0.01". Any other bucket is an
 	// *errors.ValidationError before connecting.
-	Bucket  string
+	Bucket string
+	// OnEvent receives every view. While it is set and Updates() has not been
+	// called, the Updates() queue keeps the newest views, dropping the oldest
+	// when full, so a subscription read through OnEvent alone runs on; once
+	// Updates() is called, a full queue fails the subscription with a
+	// QueueOverflowError, as without OnEvent.
 	OnEvent func(models.OrderbookData)
 	// OnSequenceGap is called once when a delta does not continue the book:
 	// the book then waits for the stream's next reset, published about every
@@ -135,7 +141,12 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 	if err != nil {
 		return nil, err
 	}
-	resolvedSymbolID := opts.SymbolID
+	// The subscription's own copy: a refresh reads the pair it was created for.
+	var resolvedSymbolID *uint32
+	if opts.SymbolID != nil {
+		id := *opts.SymbolID
+		resolvedSymbolID = &id
+	}
 	if s.catalogs.Hydration() != nil {
 		// Levels are decoded with the pair's catalog quantity scale.
 		if err := awaitCatalogs(ctx, s.catalogs, true); err != nil {
@@ -160,7 +171,7 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 	}
 	if opts.SymbolID != nil {
 		// The same rule as every call that takes both selectors.
-		if _, err := ResolveSymbolID(s.catalogs, &symbol, opts.SymbolID, "orderbook.create_subscription"); err != nil {
+		if _, err := ResolveSymbolID(s.catalogs, &symbol, resolvedSymbolID, "orderbook.create_subscription"); err != nil {
 			return nil, err
 		}
 	}
@@ -569,6 +580,12 @@ func (s *OrderbookService) CreateSubscription(ctx context.Context, opts CreateSu
 		mu.Lock()
 		bucketTicks = ticks
 		mu.Unlock()
+	})
+	subscription.SetOnEventSet(opts.OnEvent != nil)
+	subscription.SetDelivering(func() bool {
+		deliverMu.Lock()
+		defer deliverMu.Unlock()
+		return delivering
 	})
 	subscription.SetOnError(opts.OnError)
 	if err := subscription.SetBucket(opts.Bucket); err != nil {
