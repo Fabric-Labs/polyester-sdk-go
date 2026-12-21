@@ -188,6 +188,10 @@ procedure = "/chain.withdraw.v1.WithdrawService/CreateWalletTradingToFundingBatc
 reason = "The Trading to Funding withdraw batch takes an interactive session with a wallet signature and recent MFA or a fresh step-up; API keys are not accepted."
 
 [[allowlist]]
+procedure = "/marketdata.v1.MarketDataService/GetAuction"
+reason = "The public live call auction read is new in this contract release and not wrapped in this SDK yet; call it with the generated marketdatav1connect client."
+
+[[allowlist]]
 procedure = "/marketdata.v1.MarketDataService/GetPriceBand"
 reason = "The public live price band read is not wrapped in this SDK yet; call it with the generated marketdatav1connect client."
 
@@ -310,6 +314,10 @@ reason = "New in this contract release; wrapper to follow."
 [[allowlist]]
 procedure = "/lending.v1.LendingService/CancelWithdrawal"
 reason = "New in this contract release; wrapper to follow."
+
+[[allowlist]]
+procedure = "/lending.v1.LendingService/Repay"
+reason = "New in this contract release; wrapper to follow, with the other lending writes."
 
 [[allowlist]]
 procedure = "/lending.v1.LendingService/Supply"
