@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -811,7 +810,7 @@ var File_claims_v1_claims_proto protoreflect.FileDescriptor
 
 const file_claims_v1_claims_proto_rawDesc = "" +
 	"\n" +
-	"\x16claims/v1/claims.proto\x12\tclaims.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"X\n" +
+	"\x16claims/v1/claims.proto\x12\tclaims.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"X\n" +
 	"\vErrorDetail\x12(\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x14.claims.v1.ErrorCodeR\x04code\x12\x1f\n" +
 	"\bclaim_id\x18\x02 \x01(\tB\x04\x88\xb5\x18+R\aclaimId\"\xa1\x01\n" +
@@ -881,13 +880,10 @@ const file_claims_v1_claims_proto_rawDesc = "" +
 	"\x10CLAIM_PROCESSING\x10\x02\x12\x11\n" +
 	"\rCLAIM_CLAIMED\x10\x03\x12\x15\n" +
 	"\x11CLAIM_UNAVAILABLE\x10\x04\x12\x18\n" +
-	"\x14CLAIM_PAYOUT_DELAYED\x10\x052\xe7\x06\n" +
-	"\rClaimsService\x12\xf4\x02\n" +
-	"\x13GetDailyClaimStatus\x12%.claims.v1.GetDailyClaimStatusRequest\x1a&.claims.v1.GetDailyClaimStatusResponse\"\x8d\x02\xbaG\xe4\x01\n" +
-	"\vDaily Claim\x12\x16Get Daily Claim Status\x1a\xbc\x01Get today's reward and claim status for the authenticated root account. Future reward schedules are not returned. An API key needs READ_DAILY_CLAIMS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/trading/daily-claim\x12\xd1\x03\n" +
-	"\x10ClaimDailyReward\x12\".claims.v1.ClaimDailyRewardRequest\x1a#.claims.v1.ClaimDailyRewardResponse\"\xf3\x02\xbaG\xc1\x02\n" +
-	"\vDaily Claim\x12\x12Claim Daily Reward\x1a\x9d\x02Claim today's reward once for the authenticated root account, paid to the root account or to a subaccount it owns. All reward assets are transferred together, and retries return the same claim and destination. An API key needs CLAIM_DAILY_REWARD and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/trading/daily-claim/claim\x1a\v\x8a\xb5\x18\atestnetB\xc4\x01\xbaG\x80\x01:~\n" +
-	"\vDaily Claim\x12oDaily campaign rewards for authenticated root accounts, payable to the root account or to a subaccount it owns.Z>github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1;claimsv1b\x06proto3"
+	"\x14CLAIM_PAYOUT_DELAYED\x10\x052\xb8\x02\n" +
+	"\rClaimsService\x12\x8b\x01\n" +
+	"\x13GetDailyClaimStatus\x12%.claims.v1.GetDailyClaimStatusRequest\x1a&.claims.v1.GetDailyClaimStatusResponse\"%\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/trading/daily-claim\x12\x8b\x01\n" +
+	"\x10ClaimDailyReward\x12\".claims.v1.ClaimDailyRewardRequest\x1a#.claims.v1.ClaimDailyRewardResponse\".\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/trading/daily-claim/claim\x1a\v\x8a\xb5\x18\atestnetB@Z>github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1;claimsv1b\x06proto3"
 
 var (
 	file_claims_v1_claims_proto_rawDescOnce sync.Once

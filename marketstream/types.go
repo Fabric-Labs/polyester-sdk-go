@@ -78,7 +78,8 @@ type Topic struct {
 
 func (t Topic) String() string { return fmt.Sprintf("%d/%s", t.SymbolID, t.Stream) }
 
-// Side is the side of the order that took liquidity in a trade.
+// Side is a trade's aggressor side: the side of the order that took
+// liquidity, or SideNone for an auction print, which has no aggressor.
 type Side uint8
 
 const (
@@ -86,6 +87,8 @@ const (
 	SideUnknown Side = 0
 	SideBuy     Side = 1
 	SideSell    Side = 2
+	// SideNone is an auction print's: its matches had no aggressor.
+	SideNone Side = 3
 )
 
 func (s Side) String() string {
@@ -94,6 +97,8 @@ func (s Side) String() string {
 		return "buy"
 	case SideSell:
 		return "sell"
+	case SideNone:
+		return "none"
 	case SideUnknown:
 		return "unknown"
 	default:
@@ -177,14 +182,49 @@ type Level struct {
 	Qty   models.QtyScaled
 }
 
-// Trade is one public trade.
+// TradeType says how a trade print matched.
+type TradeType uint8
+
+const (
+	// TradeTypeUnknown is a type the server did not set.
+	TradeTypeUnknown TradeType = 0
+	// TradeTypeContinuous is one match of continuous trading.
+	TradeTypeContinuous TradeType = 1
+	// TradeTypeAuction is a call auction's uncross, or one of its
+	// consecutive parts when its quantity does not fit one print.
+	TradeTypeAuction TradeType = 2
+)
+
+func (t TradeType) String() string {
+	switch t {
+	case TradeTypeContinuous:
+		return "continuous"
+	case TradeTypeAuction:
+		return "auction"
+	case TradeTypeUnknown:
+		return "unknown"
+	default:
+		return fmt.Sprintf("TradeType(%d)", uint8(t))
+	}
+}
+
+// Trade is one public trade print.
 type Trade struct {
-	// TradeID is the trade's match ID, the ID the trade history API returns.
-	// Trade IDs ascend per pair, across book epochs too.
-	TradeID   uint64
-	Price     models.PriceTicks
-	Qty       models.QtyScaled
-	TakerSide Side
+	// FirstTradeID and LastTradeID are the trade IDs the print covers, both
+	// inclusive: one match for a continuous trade, an auction's whole
+	// uncross (or a consecutive part of it) for an auction print. Within a
+	// book epoch, FirstTradeID follows the previous print's LastTradeID by
+	// one. LastTradeID identifies the print, as the trade history API pages
+	// by it, and a print received again with the same LastTradeID replaces
+	// the earlier copy. Trade IDs ascend per pair, across book epochs too.
+	FirstTradeID uint64
+	LastTradeID  uint64
+	Price        models.PriceTicks
+	Qty          models.QtyScaled
+	// AggressorSide is the side of the order that took liquidity: SideBuy or
+	// SideSell for a continuous trade, SideNone for an auction print.
+	AggressorSide Side
+	TradeType     TradeType
 	// TransactTime is when the trade executed: the time of the book update
 	// that executed it, the Trades.TransactTime of a live trade. Zero when
 	// the trade history does not report it.
@@ -198,8 +238,8 @@ type Event interface {
 	event()
 }
 
-// Trades are trades of one book update, in ascending trade ID order. Each
-// trade is delivered at most once per Client, across reconnects.
+// Trades are trade prints of one book update, in ascending trade ID order.
+// Each print is delivered at most once per Client, across reconnects.
 type Trades struct {
 	SymbolID uint32
 	// Symbol is the pair's symbol from the catalog.

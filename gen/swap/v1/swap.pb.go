@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -2922,7 +2921,7 @@ var File_swap_v1_swap_proto protoreflect.FileDescriptor
 
 const file_swap_v1_swap_proto_rawDesc = "" +
 	"\n" +
-	"\x12swap/v1/swap.proto\x12\aswap.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a$polyester/type/v1/swap_purpose.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xaa\x03\n" +
+	"\x12swap/v1/swap.proto\x12\aswap.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a$polyester/type/v1/swap_purpose.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xaa\x03\n" +
 	"\tSwapTerms\x12:\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12/\n" +
 	"\x0fsource_asset_id\x18\x02 \x01(\rB\a\xbaH\x04*\x02 \x00R\rsourceAssetId\x129\n" +
@@ -3177,25 +3176,16 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\x10\x13\x12\x12\n" +
 	"\x0eINTERNAL_ERROR\x10\x14\x12\x1c\n" +
 	"\x18IDEMPOTENCY_KEY_RESERVED\x10\x15\x12\x1d\n" +
-	"\x19SLICE_COUNT_EXCEEDS_DEPTH\x10\x162\x8a\x13\n" +
-	"\vSwapService\x12\x93\x04\n" +
-	"\tQuoteSwap\x12\x19.swap.v1.QuoteSwapRequest\x1a\x1a.swap.v1.QuoteSwapResponse\"\xce\x03\xbaG]\n" +
-	"\x04Swap\x12\n" +
-	"Quote Swap\x1aIPrice a Swap of the account's Trading balance without reserving anything.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x19SLICE_COUNT_EXCEEDS_DEPTH\x12\xb1\x05\n" +
+	"\x19SLICE_COUNT_EXCEEDS_DEPTH\x10\x162\xa0\x0e\n" +
+	"\vSwapService\x12\xb3\x03\n" +
+	"\tQuoteSwap\x12\x19.swap.v1.QuoteSwapRequest\x1a\x1a.swap.v1.QuoteSwapResponse\"\xee\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x19SLICE_COUNT_EXCEEDS_DEPTH\x12\xb4\x04\n" +
 	"\n" +
-	"CreateSwap\x12\x1a.swap.v1.CreateSwapRequest\x1a\x1b.swap.v1.CreateSwapResponse\"\xe9\x04\xbaGz\n" +
-	"\x04Swap\x12\vCreate Swap\x1aeCreate and execute a Swap of the account's Trading balance, or return the Swap of an idempotency key.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\rQUOTE_EXPIRED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18\x0fOPEN_SWAP_LIMIT\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x18IDEMPOTENCY_KEY_RESERVED\xaa\xb5\x18\x19SLICE_COUNT_EXCEEDS_DEPTH\x12\xf4\x01\n" +
-	"\aGetSwap\x12\x17.swap.v1.GetSwapRequest\x1a\x18.swap.v1.GetSwapResponse\"\xb5\x01\xbaGC\n" +
-	"\x04Swap\x12\bGet Swap\x1a1Get one Swap by identifier or by idempotency key.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\xdc\x02\n" +
+	"CreateSwap\x12\x1a.swap.v1.CreateSwapRequest\x1a\x1b.swap.v1.CreateSwapResponse\"\xec\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\rQUOTE_EXPIRED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18\x0fOPEN_SWAP_LIMIT\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x18IDEMPOTENCY_KEY_RESERVED\xaa\xb5\x18\x19SLICE_COUNT_EXCEEDS_DEPTH\x12\xad\x01\n" +
+	"\aGetSwap\x12\x17.swap.v1.GetSwapRequest\x1a\x18.swap.v1.GetSwapResponse\"o\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\xe4\x01\n" +
 	"\n" +
-	"CancelSwap\x12\x1a.swap.v1.CancelSwapRequest\x1a\x1b.swap.v1.CancelSwapResponse\"\x94\x02\xbaGu\n" +
-	"\x04Swap\x12\vCancel Swap\x1a`Cancel a Swap that has not ended: no further slice starts, and what already traded stays traded.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12SWAP_ALREADY_FINAL\xaa\xb5\x18\x13SWAP_NOT_CANCELABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\xb0\x02\n" +
-	"\tListSwaps\x12\x19.swap.v1.ListSwapsRequest\x1a\x1a.swap.v1.ListSwapsResponse\"\xeb\x01\xbaGr\n" +
-	"\x04Swap\x12\n" +
-	"List Swaps\x1a^List the Swaps funded by one account, newest first, optionally only those that have not ended.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\x9a\x02\n" +
-	"\x0eListSwapOrders\x12\x1e.swap.v1.ListSwapOrdersRequest\x1a\x1f.swap.v1.ListSwapOrdersResponse\"\xc6\x01\xbaGT\n" +
-	"\x04Swap\x12\x10List Swap Orders\x1a:List every spot order of one Swap, newest first, in pages.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x1a\v\x8a\xb5\x18\atradingB\xa5\x01\xbaGf:d\n" +
-	"\x04Swap\x12\\Convert one asset of an account's Trading balance into another through the spot order books.Z:github.com/Fabric-Labs/polyester-sdk-go/gen/swap/v1;swapv1b\x06proto3"
+	"CancelSwap\x12\x1a.swap.v1.CancelSwapRequest\x1a\x1b.swap.v1.CancelSwapResponse\"\x9c\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12SWAP_ALREADY_FINAL\xaa\xb5\x18\x13SWAP_NOT_CANCELABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\xba\x01\n" +
+	"\tListSwaps\x12\x19.swap.v1.ListSwapsRequest\x1a\x1a.swap.v1.ListSwapsResponse\"v\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\xc2\x01\n" +
+	"\x0eListSwapOrders\x12\x1e.swap.v1.ListSwapOrdersRequest\x1a\x1f.swap.v1.ListSwapOrdersResponse\"o\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x1a\v\x8a\xb5\x18\atradingB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/swap/v1;swapv1b\x06proto3"
 
 var (
 	file_swap_v1_swap_proto_rawDescOnce sync.Once

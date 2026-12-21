@@ -9,7 +9,6 @@ package quickswapv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -2320,7 +2319,7 @@ var File_swap_quickswap_v1_quickswap_referral_proto protoreflect.FileDescriptor
 
 const file_swap_quickswap_v1_quickswap_referral_proto_rawDesc = "" +
 	"\n" +
-	"*swap/quickswap/v1/quickswap_referral.proto\x12\x11swap.quickswap.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a!swap/quickswap/v1/quickswap.proto\x1a(swap/quickswap/v1/quickswap_broker.proto\"Y\n" +
+	"*swap/quickswap/v1/quickswap_referral.proto\x12\x11swap.quickswap.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a!swap/quickswap/v1/quickswap.proto\x1a(swap/quickswap/v1/quickswap_broker.proto\"Y\n" +
 	"\rReferralRates\x12!\n" +
 	"\fdiscount_bps\x18\x01 \x01(\rR\vdiscountBps\x12%\n" +
 	"\x0ecommission_bps\x18\x02 \x01(\rR\rcommissionBps\"\xcb\x01\n" +
@@ -2492,27 +2491,17 @@ const file_swap_quickswap_v1_quickswap_referral_proto_rawDesc = "" +
 	"\x17APPLICATION_PARTNERSHIP\x10\x02*Q\n" +
 	"\x17ReferralCommissionBasis\x12 \n" +
 	"\x1cCOMMISSION_BASIS_UNSPECIFIED\x10\x00\x12\x14\n" +
-	"\x10PRE_DISCOUNT_FEE\x10\x012\xb9\x17\n" +
-	"\x18QuickSwapReferralService\x12\xe9\x02\n" +
-	"\x15EnrollReferralPartner\x12/.swap.quickswap.v1.EnrollReferralPartnerRequest\x1a0.swap.quickswap.v1.EnrollReferralPartnerResponse\"\xec\x01\xbaG~\n" +
-	"\x12QuickSwap Referral\x12\x17Enroll referral partner\x1aOApply to become a referral partner, paid into one of the caller's sub-accounts.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x18EARNINGS_ACCOUNT_INVALID\xaa\xb5\x18\x1aPARTNER_APPLICATION_EXISTS\xaa\xb5\x18\x17REFERRAL_PARTNER_EXISTS\x12\xd5\x02\n" +
-	"\x1cSubmitPartnershipApplication\x126.swap.quickswap.v1.SubmitPartnershipApplicationRequest\x1a7.swap.quickswap.v1.SubmitPartnershipApplicationResponse\"\xc3\x01\xbaG\x8b\x01\n" +
-	"\x12QuickSwap Referral\x12\x1eSubmit partnership application\x1aUApply for a business partnership with Polyester, with the application form's answers.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aPARTNER_APPLICATION_EXISTS\x12\x9c\x02\n" +
-	"\x12GetReferralPartner\x12,.swap.quickswap.v1.GetReferralPartnerRequest\x1a-.swap.quickswap.v1.GetReferralPartnerResponse\"\xa8\x01\xbaGq\n" +
-	"\x12QuickSwap Referral\x12\x14Get referral partner\x1aEGet the caller's referral partner record, rates, code and share link.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\x85\x02\n" +
-	"\x11CheckReferralCode\x12+.swap.quickswap.v1.CheckReferralCodeRequest\x1a,.swap.quickswap.v1.CheckReferralCodeResponse\"\x94\x01\xbaG]\n" +
-	"\x12QuickSwap Referral\x12\x13Check referral code\x1a2Check whether the caller may take a referral code.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\x9f\x03\n" +
-	"\x0fSetReferralCode\x12).swap.quickswap.v1.SetReferralCodeRequest\x1a*.swap.quickswap.v1.SetReferralCodeResponse\"\xb4\x02\xbaG\x7f\n" +
-	"\x12QuickSwap Referral\x12\x11Set referral code\x1aVReplace the caller's referral code; links with the old code keep crediting the caller.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x13REFERRAL_CODE_LIMIT\xaa\xb5\x18\x16REFERRAL_CODE_RESERVED\xaa\xb5\x18\x13REFERRAL_CODE_TAKEN\xaa\xb5\x18\x19REFERRAL_PARTNER_DISABLED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\xb9\x02\n" +
-	"\x16ListReferredQuickSwaps\x120.swap.quickswap.v1.ListReferredQuickSwapsRequest\x1a1.swap.quickswap.v1.ListReferredQuickSwapsResponse\"\xb9\x01\xbaG\x81\x01\n" +
-	"\x12QuickSwap Referral\x12\x18List referred QuickSwaps\x1aQList the QuickSwaps the caller referred, newest first, with rates and commission.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\xbe\x02\n" +
-	"\x14GetReferredQuickSwap\x12..swap.quickswap.v1.GetReferredQuickSwapRequest\x1a/.swap.quickswap.v1.GetReferredQuickSwapResponse\"\xc4\x01\xbaG{\n" +
-	"\x12QuickSwap Referral\x12\x16Get referred QuickSwap\x1aMGet one QuickSwap the caller referred, with its fee and commission breakdown.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\xaa\xb5\x18\x0eSWAP_NOT_FOUND\x12\xb3\x02\n" +
-	"\x12ListReferralLedger\x12,.swap.quickswap.v1.ListReferralLedgerRequest\x1a-.swap.quickswap.v1.ListReferralLedgerResponse\"\xbf\x01\xbaG\x87\x01\n" +
-	"\x12QuickSwap Referral\x12\x14List referral ledger\x1a[List the commission credits and payouts of the caller's earnings sub-account, newest first.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\xcd\x02\n" +
-	"\x10GetReferralStats\x12*.swap.quickswap.v1.GetReferralStatsRequest\x1a+.swap.quickswap.v1.GetReferralStatsResponse\"\xdf\x01\xbaG\x97\x01\n" +
-	"\x12QuickSwap Referral\x12\x12Get referral stats\x1amGet the activity and commission of the QuickSwaps the caller referred, over time, with an optional breakdown.\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x1a\r\x8a\xb5\x18\tquickswapB\xf4\x01\xbaG\xa5\x01:\xa2\x01\n" +
-	"\x12QuickSwap Referral\x12\x8b\x01A referral partner's own record: enrollment, status, rates, referral code, the QuickSwaps it referred, its commission ledger and its stats.ZIgithub.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1;quickswapv1b\x06proto3"
+	"\x10PRE_DISCOUNT_FEE\x10\x012\xa2\x0e\n" +
+	"\x18QuickSwapReferralService\x12\xe7\x01\n" +
+	"\x15EnrollReferralPartner\x12/.swap.quickswap.v1.EnrollReferralPartnerRequest\x1a0.swap.quickswap.v1.EnrollReferralPartnerResponse\"k\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x18EARNINGS_ACCOUNT_INVALID\xaa\xb5\x18\x1aPARTNER_APPLICATION_EXISTS\xaa\xb5\x18\x17REFERRAL_PARTNER_EXISTS\x12\xc5\x01\n" +
+	"\x1cSubmitPartnershipApplication\x126.swap.quickswap.v1.SubmitPartnershipApplicationRequest\x1a7.swap.quickswap.v1.SubmitPartnershipApplicationResponse\"4\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aPARTNER_APPLICATION_EXISTS\x12\xa7\x01\n" +
+	"\x12GetReferralPartner\x12,.swap.quickswap.v1.GetReferralPartnerRequest\x1a-.swap.quickswap.v1.GetReferralPartnerResponse\"4\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\xa4\x01\n" +
+	"\x11CheckReferralCode\x12+.swap.quickswap.v1.CheckReferralCodeRequest\x1a,.swap.quickswap.v1.CheckReferralCodeResponse\"4\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\x9d\x02\n" +
+	"\x0fSetReferralCode\x12).swap.quickswap.v1.SetReferralCodeRequest\x1a*.swap.quickswap.v1.SetReferralCodeResponse\"\xb2\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x13REFERRAL_CODE_LIMIT\xaa\xb5\x18\x16REFERRAL_CODE_RESERVED\xaa\xb5\x18\x13REFERRAL_CODE_TAKEN\xaa\xb5\x18\x19REFERRAL_PARTNER_DISABLED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\xb3\x01\n" +
+	"\x16ListReferredQuickSwaps\x120.swap.quickswap.v1.ListReferredQuickSwapsRequest\x1a1.swap.quickswap.v1.ListReferredQuickSwapsResponse\"4\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\xbf\x01\n" +
+	"\x14GetReferredQuickSwap\x12..swap.quickswap.v1.GetReferredQuickSwapRequest\x1a/.swap.quickswap.v1.GetReferredQuickSwapResponse\"F\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\xaa\xb5\x18\x0eSWAP_NOT_FOUND\x12\xa7\x01\n" +
+	"\x12ListReferralLedger\x12,.swap.quickswap.v1.ListReferralLedgerRequest\x1a-.swap.quickswap.v1.ListReferralLedgerResponse\"4\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\xb1\x01\n" +
+	"\x10GetReferralStats\x12*.swap.quickswap.v1.GetReferralStatsRequest\x1a+.swap.quickswap.v1.GetReferralStatsResponse\"D\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x1a\r\x8a\xb5\x18\tquickswapBKZIgithub.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1;quickswapv1b\x06proto3"
 
 var (
 	file_swap_quickswap_v1_quickswap_referral_proto_rawDescOnce sync.Once

@@ -518,7 +518,7 @@ func TestPrivateOrdersUnitDecodesOrdersRemovalsAndEvents(t *testing.T) {
 	ws.send(t, "s1", seq+1, unitFrame("c2", []*orderv1.Order{filled}, []uint64{2},
 		&privatewsv1.UnitEvent{Kind: &privatewsv1.UnitEvent_Order{Order: &privatewsv1.OrderEvent{
 			OrderId: 1, Version: 2, Kind: privatewsv1.OrderEvent_FILLED,
-			Fill: &privatewsv1.Fill{MatchId: 99, Ordinal: 1, Role: privatewsv1.Fill_MAKER, QtyScaled: 10, PriceTicks: 1_000_000_000},
+			Fill: &orderv1.Fill{MatchId: 99, Ordinal: 1, Role: orderv1.Fill_MAKER, QtyScaled: 10, PriceTicks: 1_000_000_000},
 		}}},
 		&privatewsv1.UnitEvent{Kind: &privatewsv1.UnitEvent_Outcome{Outcome: &privatewsv1.CommandOutcome{
 			Kind: privatewsv1.CommandOutcome_CANCEL_REJECTED, OrderId: 2, ClientOrderId: "cl-2",

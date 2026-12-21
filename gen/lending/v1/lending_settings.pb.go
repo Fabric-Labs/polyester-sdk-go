@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -881,7 +880,7 @@ var File_lending_v1_lending_settings_proto protoreflect.FileDescriptor
 const file_lending_v1_lending_settings_proto_rawDesc = "" +
 	"\n" +
 	"!lending/v1/lending_settings.proto\x12\n" +
-	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xf4\x01\n" +
+	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xf4\x01\n" +
 	"\x0fLendingSettings\x12%\n" +
 	"\x0emargin_enabled\x18\x01 \x01(\bR\rmarginEnabled\x12<\n" +
 	"\x16max_borrow_apr_percent\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x18\fR\x13maxBorrowAprPercent\x12M\n" +
@@ -944,15 +943,12 @@ const file_lending_v1_lending_settings_proto_rawDesc = "" +
 	"\x11OpenOrderPriority\x12\x18\n" +
 	"\x14PRIORITY_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13CANCEL_ORDERS_FIRST\x10\x01\x12\x0f\n" +
-	"\vKEEP_QUOTES\x10\x022\xe0\t\n" +
-	"\x16LendingSettingsService\x12\xff\x01\n" +
-	"\x12GetLendingSettings\x12%.lending.v1.GetLendingSettingsRequest\x1a&.lending.v1.GetLendingSettingsResponse\"\x99\x01\xbaG\x8b\x01\n" +
-	"\x10Lending Settings\x12\x14Get lending settings\x1aaRead the account's lending settings as saved and as in force, and its auto-lend setting per pool.\xa2\xb5\x18\x02\x01\x02\xb0\xb5\x18\x01\x12\xc3\x04\n" +
-	"\x15UpdateLendingSettings\x12(.lending.v1.UpdateLendingSettingsRequest\x1a).lending.v1.UpdateLendingSettingsResponse\"\xd4\x03\xbaG\xd8\x01\n" +
-	"\x10Lending Settings\x12\x17Update lending settings\x1a\xaa\x01Change the account's lending settings named by the update mask, if the expected revision is the stored one. Switching margin on needs a session login and a fresh step-up.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aSETTINGS_REVISION_CONFLICT\xaa\xb5\x18\x17SETTINGS_CHANGE_PENDING\xaa\xb5\x18\x0fSETTINGS_FROZEN\xaa\xb5\x18\x11ACCOUNT_NOT_READY\xaa\xb5\x18\x15RANKING_ASSET_UNKNOWN\xaa\xb5\x18\x10STEP_UP_REQUIRED\xaa\xb5\x18\x1bAUTH_STEP_UP_PROOF_CONSUMED\xaa\xb5\x18\x1cAUTH_STEP_UP_ALREADY_CLAIMED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\x12\xf0\x02\n" +
-	"\vSetAutoLend\x12\x1e.lending.v1.SetAutoLendRequest\x1a\x1f.lending.v1.SetAutoLendResponse\"\x9f\x02\xbaG\x89\x01\n" +
-	"\x10Lending Settings\x12\rSet auto-lend\x1afSet the account's auto-lend switch and floor for one pool, if the expected revision is the stored one.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x15AUTO_LEND_UNAVAILABLE\xaa\xb5\x18\x1aSETTINGS_REVISION_CONFLICT\xaa\xb5\x18\x17SETTINGS_CHANGE_PENDING\xaa\xb5\x18\x0fSETTINGS_FROZEN\xaa\xb5\x18\x11ACCOUNT_NOT_READY\x1a\v\x8a\xb5\x18\alendingB\xa8\x01\xbaGc:a\n" +
-	"\x10Lending Settings\x12MAn account's margin and lending settings, and its auto-lend setting per pool.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
+	"\vKEEP_QUOTES\x10\x022\xe6\x05\n" +
+	"\x16LendingSettingsService\x12o\n" +
+	"\x12GetLendingSettings\x12%.lending.v1.GetLendingSettingsRequest\x1a&.lending.v1.GetLendingSettingsResponse\"\n" +
+	"\xa2\xb5\x18\x02\x01\x02\xb0\xb5\x18\x01\x12\xe7\x02\n" +
+	"\x15UpdateLendingSettings\x12(.lending.v1.UpdateLendingSettingsRequest\x1a).lending.v1.UpdateLendingSettingsResponse\"\xf8\x01\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aSETTINGS_REVISION_CONFLICT\xaa\xb5\x18\x17SETTINGS_CHANGE_PENDING\xaa\xb5\x18\x0fSETTINGS_FROZEN\xaa\xb5\x18\x11ACCOUNT_NOT_READY\xaa\xb5\x18\x15RANKING_ASSET_UNKNOWN\xaa\xb5\x18\x10STEP_UP_REQUIRED\xaa\xb5\x18\x1bAUTH_STEP_UP_PROOF_CONSUMED\xaa\xb5\x18\x1cAUTH_STEP_UP_ALREADY_CLAIMED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\x12\xe3\x01\n" +
+	"\vSetAutoLend\x12\x1e.lending.v1.SetAutoLendRequest\x1a\x1f.lending.v1.SetAutoLendResponse\"\x92\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x15AUTO_LEND_UNAVAILABLE\xaa\xb5\x18\x1aSETTINGS_REVISION_CONFLICT\xaa\xb5\x18\x17SETTINGS_CHANGE_PENDING\xaa\xb5\x18\x0fSETTINGS_FROZEN\xaa\xb5\x18\x11ACCOUNT_NOT_READY\x1a\v\x8a\xb5\x18\alendingBBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
 	file_lending_v1_lending_settings_proto_rawDescOnce sync.Once

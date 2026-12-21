@@ -772,7 +772,9 @@ On REST outcome-unknown and refusal errors (including HTTP 400, 409, 412 and 422
 
 `ERROR_CODE_ACCOUNT_REPAIRING` and `AUTH_TEMPORARILY_UNAVAILABLE` changed
 nothing and `errors.IsRetryable` reports true: retry the same request shortly.
-`ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
+`ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE`,
+`ERROR_CODE_INDEX_PRICE_STALE`, `ERROR_CODE_LENDING_POOL_UNAVAILABLE`,
+`ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
 `ERROR_CODE_REQUEST_TIMESTAMP_AHEAD` and `ERROR_CODE_DUST_BUSY` are retryable
 only from the service that defines them
 (orders and triggers, or internal transfers for the dust code); from another
@@ -1231,6 +1233,33 @@ item, `BatchCancel` item and `Triggers.BatchCancel` item. A batch item is
 named from its error detail's code, or from the name it carries when the
 detail has none. A status item carries only the refusal's name, so a name this
 SDK does not know is kept as sent.
+
+A modify or cancel can be checked before it is sent for real: a dry run
+answers what the same request would do now, and changes, reserves and claims
+nothing. `Orders.ModifyWith` (`ModifyParams.DryRun`) and `Triggers.Modify`
+(`codecs.ModifyTriggerOptions.DryRun`) take it in their parameters;
+`Orders.Cancel`, `Orders.Modify`, `Orders.CancelOrderList`,
+`Triggers.Cancel`, `Triggers.Pause`, `Triggers.Resume` and
+`Triggers.CancelOco` take a trailing `models.DryRunOptions{DryRun: true}`.
+The result's `DryRunResult` holds the answer: `Admissible`, the `Rejection`
+a submit would get (its `Code` as every order path names it), the `Holds`
+per asset (decimal strings in asset units), the orders and triggers it would
+change, the order lists it would end, attached legs it would never place,
+and `MarketChecks` against recent market prices. A dry run's `Status` is
+`"dry_run"`, and a modify's other outcome fields are empty. It is advisory:
+the submit is evaluated again when it arrives.
+
+```go
+preview, err := client.Orders.Cancel(ctx, nil, models.OrderKeyByID(orderID), nil, nil, nil, models.DryRunOptions{DryRun: true})
+if err != nil {
+	log.Fatal(err)
+}
+if dr := preview.DryRunResult; dr.Admissible {
+	for _, hold := range dr.Holds {
+		fmt.Println("asset", hold.AssetID, "released", hold.Release)
+	}
+}
+```
 
 `Orders.CancelAll` returns `CancelledOrders` (order ID and client order ID),
 the orders whose cancellation was requested, oldest first and at most 200,
@@ -2759,9 +2788,9 @@ while the trigger stayed live. It is not terminal, so the trigger keeps its
 `armed` or `running` status; read `Trigger.Status` rather than inferring it
 from the last event. `FireRefusalReason` says why, with the `FailureReason`
 labels: `market_halted` or `post_only_cross` (it waits for the next price
-through its trigger price), `min_notional`, `min_quantity` or `step_size`
+through its trigger price), `min_notional`, `min_qty` or `qty_step_size`
 (the order would have been below the market's minimum; it fires again once
-the position changes), `rate_limited` or `account_repairing` (it fires again
+the position changes), `rate_limit_exceeded` or `account_repairing` (it fires again
 shortly), or `self_trade_prevented` (self-trade prevention expired an
 attached exit's order against another of the account's resting orders; it
 fires again at a new trade at or beyond its trigger price, or once that order
@@ -3706,7 +3735,7 @@ for event := range stream.Events() {
 	case *marketstream.Trades:
 		for _, t := range e.Trades {
 			qty, _ := t.Qty.Format()
-			fmt.Println(t.TradeID, t.TakerSide, t.Price.Format(), qty)
+			fmt.Println(t.FirstTradeID, t.LastTradeID, t.TradeType, t.AggressorSide, t.Price.Format(), qty)
 		}
 	case *marketstream.TradesGap:
 		log.Printf("trades after %d missed live (%s); recovering", e.AfterTradeID, e.Cause)
@@ -3734,14 +3763,22 @@ if err := stream.Err(); err != nil {
 
 Streams and recovery:
 
-- `StreamTrades` delivers every trade once, in trade ID order. The stream
+- `StreamTrades` delivers every trade print once, in trade ID order. A
+  continuous trade is one trade ID with a buy or sell `AggressorSide`; a call
+  auction's uncross prints once, over the range `FirstTradeID` through
+  `LastTradeID`, with `TradeType` auction and `SideNone`. `LastTradeID`
+  identifies a print: one received again with the same `LastTradeID`
+  replaces the earlier copy. The stream reads the market data stream schema
+  2.0.0 (frame header version 1) and stops with a `*marketstream.SchemaError`
+  on a server that sends an earlier version. The stream
   starts with a `TradesThrough` frontier and repeats it every second. Trades
   the connection did not receive live, whether the server named them, the
   client found them missing, or they fell between two connections, arrive as a
   `TradesGap`. With `Config.History` set (the default of
   `Client.MarketStream`), the client recovers each gap from the trade history
   API by trade ID and delivers a `TradesBackfill`; `marketstream.Backfill`
-  does the same on demand. A recovered trade carries the time it executed
+  does the same on demand. A gap's `AfterTradeID` is the trade history's
+  cursor as the server named it, 0 included. A recovered trade carries the time it executed
   (`Trade.TransactTime`), as a live one does. A recovery waits, retrying,
   while the trade history catches up with the live stream.
 - `StreamBBO` and `StreamDepth20` carry the full state in every message. The

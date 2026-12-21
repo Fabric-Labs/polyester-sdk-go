@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -389,7 +388,7 @@ var File_orderbook_v1_orderbook_proto protoreflect.FileDescriptor
 
 const file_orderbook_v1_orderbook_proto_rawDesc = "" +
 	"\n" +
-	"\x1corderbook/v1/orderbook.proto\x12\forderbook.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\"polyester/type/v1/depth_tier.proto\"y\n" +
+	"\x1corderbook/v1/orderbook.proto\x12\forderbook.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\"polyester/type/v1/depth_tier.proto\"y\n" +
 	"\x13GetOrderBookRequest\x12$\n" +
 	"\tsymbol_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\x12<\n" +
 	"\x05depth\x18\x02 \x01(\x0e2\x1c.polyester.type.v1.DepthTierB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05depth\"L\n" +
@@ -417,12 +416,10 @@ const file_orderbook_v1_orderbook_proto_rawDesc = "" +
 	"\x04bids\x18\x04 \x03(\v2\x18.orderbook.v1.PriceLevelR\x04bids\x12,\n" +
 	"\x04asks\x18\x05 \x03(\v2\x18.orderbook.v1.PriceLevelR\x04asks\x12\x14\n" +
 	"\x05reset\x18\x06 \x01(\bR\x05reset\x12*\n" +
-	"\x02ts\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x02ts2\xc1\x02\n" +
-	"\x10OrderbookService\x12\x9c\x02\n" +
-	"\fGetOrderBook\x12!.orderbook.v1.GetOrderBookRequest\x1a\".orderbook.v1.GetOrderBookResponse\"\xc4\x01\xbaG\xbc\x01\n" +
-	"\x11Orderbook Service\x12\x0eGet Order Book\x1a\x96\x01Retrieve a spot order book depth snapshot for a symbol. Supports a selectable depth tier per side, up to 5000 levels, and returns best bid/ask levels.\x88\xb5\x18\x01\x1a\x0e\x8a\xb5\x18\n" +
-	"marketdataB\x97\x01\xbaGN:L\n" +
-	"\x11Orderbook Service\x127Public read surface for spot orderbook depth snapshots.ZDgithub.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1;orderbookv1b\x06proto3"
+	"\x02ts\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x02ts2\x7f\n" +
+	"\x10OrderbookService\x12[\n" +
+	"\fGetOrderBook\x12!.orderbook.v1.GetOrderBookRequest\x1a\".orderbook.v1.GetOrderBookResponse\"\x04\x88\xb5\x18\x01\x1a\x0e\x8a\xb5\x18\n" +
+	"marketdataBFZDgithub.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1;orderbookv1b\x06proto3"
 
 var (
 	file_orderbook_v1_orderbook_proto_rawDescOnce sync.Once

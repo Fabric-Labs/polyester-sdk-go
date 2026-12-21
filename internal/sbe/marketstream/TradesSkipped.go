@@ -25,8 +25,8 @@ const (
 	TradesSkippedSbeBlockLength     uint16 = uint16(36)
 	TradesSkippedSbeTemplateID      uint16 = uint16(27)
 	TradesSkippedSbeSchemaID        uint16 = uint16(20)
-	TradesSkippedSbeSchemaVersion   uint16 = uint16(0)
-	TradesSkippedSbeSemanticVersion string = "1.0.0"
+	TradesSkippedSbeSchemaVersion   uint16 = uint16(1)
+	TradesSkippedSbeSemanticVersion string = "2.0.0"
 )
 
 func (m *TradesSkipped) SbeBlockLength() uint16 {
@@ -46,11 +46,11 @@ func (m *TradesSkipped) SbeSchemaId() uint16 {
 }
 
 func (m *TradesSkipped) SbeSchemaVersion() uint16 {
-	return uint16(0)
+	return uint16(1)
 }
 
 func (m *TradesSkipped) SbeSemanticVersion() string {
-	return "1.0.0"
+	return "2.0.0"
 }
 
 func (m *TradesSkipped) SbeSemanticType() string {
@@ -255,7 +255,7 @@ func (m *TradesSkipped) SetBookEpoch(value uint64) *TradesSkipped {
 	return m
 }
 
-func (m *TradesSkipped) FirstTradeIdMetaAttribute(metaAttribute string) string {
+func (m *TradesSkipped) AfterTradeIdMetaAttribute(metaAttribute string) string {
 	switch metaAttribute {
 	case "PRESENCE":
 		return "required"
@@ -264,43 +264,43 @@ func (m *TradesSkipped) FirstTradeIdMetaAttribute(metaAttribute string) string {
 	}
 }
 
-func (m *TradesSkipped) FirstTradeIdId() int {
+func (m *TradesSkipped) AfterTradeIdId() int {
 	return 3
 }
 
-func (m *TradesSkipped) FirstTradeIdSinceVersion() uint64 {
+func (m *TradesSkipped) AfterTradeIdSinceVersion() uint64 {
 	return 0
 }
 
-func (m *TradesSkipped) FirstTradeIdInActingVersion() bool {
+func (m *TradesSkipped) AfterTradeIdInActingVersion() bool {
 	return true
 }
 
-func (m *TradesSkipped) FirstTradeIdEncodingOffset() uint {
+func (m *TradesSkipped) AfterTradeIdEncodingOffset() uint {
 	return 12
 }
 
-func (m *TradesSkipped) FirstTradeIdNullValue() uint64 {
+func (m *TradesSkipped) AfterTradeIdNullValue() uint64 {
 	return SbeNullValueUint64()
 }
 
-func (m *TradesSkipped) FirstTradeIdMinValue() uint64 {
+func (m *TradesSkipped) AfterTradeIdMinValue() uint64 {
 	return uint64(0x0)
 }
 
-func (m *TradesSkipped) FirstTradeIdMaxValue() uint64 {
+func (m *TradesSkipped) AfterTradeIdMaxValue() uint64 {
 	return uint64(0xfffffffffffffffe)
 }
 
-func (m *TradesSkipped) FirstTradeIdEncodingLength() int {
+func (m *TradesSkipped) AfterTradeIdEncodingLength() int {
 	return 8
 }
 
-func (m *TradesSkipped) FirstTradeId() uint64 {
+func (m *TradesSkipped) AfterTradeId() uint64 {
 	return Uint64LittleEndian(m.buffer[(m.offset + 12):])
 }
 
-func (m *TradesSkipped) SetFirstTradeId(value uint64) *TradesSkipped {
+func (m *TradesSkipped) SetAfterTradeId(value uint64) *TradesSkipped {
 	PutUint64LittleEndian(m.buffer[(m.offset+12):], value)
 	return m
 }
@@ -423,8 +423,8 @@ func (writer *TradesSkipped) String() string {
 	builder.WriteString(fmt.Sprintf(`"%v"`, writer.BookEpoch()))
 
 	builder.WriteString(", ")
-	builder.WriteString(`"firstTradeId": `)
-	builder.WriteString(fmt.Sprintf(`"%v"`, writer.FirstTradeId()))
+	builder.WriteString(`"afterTradeId": `)
+	builder.WriteString(fmt.Sprintf(`"%v"`, writer.AfterTradeId()))
 
 	builder.WriteString(", ")
 	builder.WriteString(`"lastTradeId": `)

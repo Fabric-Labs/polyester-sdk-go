@@ -9,7 +9,6 @@ package pnlv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -1601,7 +1600,7 @@ var File_pnl_v1_pnl_proto protoreflect.FileDescriptor
 
 const file_pnl_v1_pnl_proto_rawDesc = "" +
 	"\n" +
-	"\x10pnl/v1/pnl.proto\x12\x06pnl.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xef\x01\n" +
+	"\x10pnl/v1/pnl.proto\x12\x06pnl.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xef\x01\n" +
 	"\x13MarketProfitAndLoss\x12\x1b\n" +
 	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\x126\n" +
 	"\aproduct\x18\x02 \x01(\x0e2\x1c.pnl.v1.ProfitAndLossProductR\aproduct\x12(\n" +
@@ -1786,15 +1785,11 @@ const file_pnl_v1_pnl_proto_rawDesc = "" +
 	"8PROFIT_AND_LOSS_NOTICE_CLOSED_TRADE_COVERAGE_UNAVAILABLE\x10\b\x12<\n" +
 	"8PROFIT_AND_LOSS_NOTICE_CLOSED_TRADES_PENDING_PUBLICATION\x10\t\x12/\n" +
 	"+PROFIT_AND_LOSS_NOTICE_SHARPE_ZERO_VARIANCE\x10\n" +
-	"2\x94\a\n" +
-	"\x14ProfitAndLossService\x12\xff\x01\n" +
-	"\x10GetProfitAndLoss\x12\x1f.pnl.v1.GetProfitAndLossRequest\x1a .pnl.v1.GetProfitAndLossResponse\"\xa7\x01\xbaG\x8b\x01\n" +
-	"\x0fProfit and Loss\x12\x13Get Profit and Loss\x1acGet realized and unrealized PnL in USD over a period, by product and market, with current holdings.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\t\x12\a/v1/pnl\x90\x02\x01\x12\xac\x02\n" +
-	"\x16ListDailyProfitAndLoss\x12%.pnl.v1.ListDailyProfitAndLossRequest\x1a&.pnl.v1.ListDailyProfitAndLossResponse\"\xc2\x01\xbaG\xa0\x01\n" +
-	"\x0fProfit and Loss\x12\x1aList Daily Profit and Loss\x1aqList realized PnL, closing unrealized PnL, fees, volume, equity and net external flows per UTC day, oldest first.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x0f\x12\r/v1/pnl/daily\x90\x02\x01\x12\xbd\x02\n" +
-	"\x14GetTradingStatistics\x12#.pnl.v1.GetTradingStatisticsRequest\x1a$.pnl.v1.GetTradingStatisticsResponse\"\xd9\x01\xbaG\xb2\x01\n" +
-	"\x0fProfit and Loss\x12\x16Get Trading Statistics\x1a\x86\x01Get trade count, volume, fees and realized PnL in USD over a period, with its time-weighted return, maximum drawdown and Sharpe ratio.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/pnl/statistics\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountB\xa9\x01\xbaGl:j\n" +
-	"\x0fProfit and Loss\x12WRealized and unrealized profit and loss, in USD, of the main account or one subaccount.Z8github.com/Fabric-Labs/polyester-sdk-go/gen/pnl/v1;pnlv1b\x06proto3"
+	"2\xa7\x03\n" +
+	"\x14ProfitAndLossService\x12o\n" +
+	"\x10GetProfitAndLoss\x12\x1f.pnl.v1.GetProfitAndLossRequest\x1a .pnl.v1.GetProfitAndLossResponse\"\x18\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\t\x12\a/v1/pnl\x90\x02\x01\x12\x87\x01\n" +
+	"\x16ListDailyProfitAndLoss\x12%.pnl.v1.ListDailyProfitAndLossRequest\x1a&.pnl.v1.ListDailyProfitAndLossResponse\"\x1e\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x0f\x12\r/v1/pnl/daily\x90\x02\x01\x12\x86\x01\n" +
+	"\x14GetTradingStatistics\x12#.pnl.v1.GetTradingStatisticsRequest\x1a$.pnl.v1.GetTradingStatisticsResponse\"#\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/pnl/statistics\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountB:Z8github.com/Fabric-Labs/polyester-sdk-go/gen/pnl/v1;pnlv1b\x06proto3"
 
 var (
 	file_pnl_v1_pnl_proto_rawDescOnce sync.Once

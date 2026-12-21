@@ -30,6 +30,12 @@ type OrderEvent struct {
 	ReplacementOrderID string `json:"replacement_order_id,omitempty"`
 	// Fill is set for filled events.
 	Fill *OrderFill `json:"fill,omitempty"`
+	// Side is the order's own side, "buy" or "sell", also on an auction
+	// fill; empty when the server does not send it.
+	Side string `json:"side,omitempty"`
+	// CumulativeQty is the base quantity executed across the order's replace
+	// lineage after the event.
+	CumulativeQty QtyScaled `json:"cumulative_qty"`
 }
 
 // OrderFill is one fill of an order.
@@ -38,7 +44,8 @@ type OrderFill struct {
 	MatchID string `json:"match_id"`
 	// Ordinal is the fill's position among the order's fills, from 1.
 	Ordinal uint32 `json:"ordinal"`
-	// Role is "maker" or "taker".
+	// Role is "maker", "taker", or "auction" for a fill of a call auction's
+	// uncross.
 	Role  string     `json:"role"`
 	Qty   QtyScaled  `json:"qty"`
 	Price PriceTicks `json:"price"`

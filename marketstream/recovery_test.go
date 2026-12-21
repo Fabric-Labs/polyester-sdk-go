@@ -97,7 +97,7 @@ func TestADepthGapRecoversOnlyThatStream(t *testing.T) {
 		depthSnapshotFrame(7, StreamDepth, 1, 12, []levelMsg{lv(99, 9)}, nil),
 		depthUpdateFrame(7, 1, 40, 40, nil, nil),
 		tradesFrame(7, 1, 12, fill(102)))
-	if tr := expect[*Trades](t, c); tr.Trades[0].TradeID != 102 {
+	if tr := expect[*Trades](t, c); tr.Trades[0].LastTradeID != 102 {
 		t.Fatalf("trades %+v while depth recovers", tr)
 	}
 	noRequest(t, sc)

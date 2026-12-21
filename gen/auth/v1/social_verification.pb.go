@@ -9,7 +9,6 @@ package authv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -985,7 +984,7 @@ var File_auth_v1_social_verification_proto protoreflect.FileDescriptor
 
 const file_auth_v1_social_verification_proto_rawDesc = "" +
 	"\n" +
-	"!auth/v1/social_verification.proto\x12\aauth.v1\x1a\x12auth/v1/auth.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xc8\x06\n" +
+	"!auth/v1/social_verification.proto\x12\aauth.v1\x1a\x12auth/v1/auth.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xc8\x06\n" +
 	"\x12SocialVerification\x12\x0e\n" +
 	"\x02id\x18\f \x01(\x03R\x02id\x123\n" +
 	"\bprovider\x18\x01 \x01(\x0e2\x17.auth.v1.SocialProviderR\bprovider\x129\n" +
@@ -1065,18 +1064,13 @@ const file_auth_v1_social_verification_proto_rawDesc = "" +
 	"\x12METHOD_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eMETHOD_PROFILE\x10\x01\x12\x12\n" +
 	"\x0eMETHOD_CHANNEL\x10\x02\x12\r\n" +
-	"\tMETHOD_DM\x10\x032\xc6\x16\n" +
-	"\x19SocialVerificationService\x12\x9a\x04\n" +
-	"\x17StartSocialVerification\x12'.auth.v1.StartSocialVerificationRequest\x1a(.auth.v1.StartSocialVerificationResponse\"\xab\x03\xbaG\xf1\x02\n" +
-	"\fAuth Service\x12\x19Start Social Verification\x1a\xc5\x02Issue a challenge code for the caller to submit through the provider-specific verification flow. While an X/Twitter or Discord account is linked, AUTH_SOCIAL_CHANGE_LIMIT_REACHED, checked before any step-up, means wait until retry_after; otherwise it needs enrolled MFA and a fresh step-up proof in the X-Auth-Step-Up header.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/auth/social/verification:start\x12\xd0\x03\n" +
-	"\x17SocialVerificationReady\x12'.auth.v1.SocialVerificationReadyRequest\x1a(.auth.v1.SocialVerificationReadyResponse\"\xe1\x02\xbaG\xab\x02\n" +
-	"\fAuth Service\x12\x1eMark Social Verification Ready\x1a\xfa\x01Mark verification as ready and request a provider account check. AUTH_SOCIAL_VERIFICATION_EXPIRED means start a new challenge. AUTH_SOCIAL_VERIFICATION_INVALID_STATE means Ready is not valid in the current state; use GetSocialVerification for status.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/auth/social/verification:ready\x12\xd4\x05\n" +
-	"\x19ConfirmSocialVerification\x12).auth.v1.ConfirmSocialVerificationRequest\x1a*.auth.v1.ConfirmSocialVerificationResponse\"\xdf\x04\xbaG\xa3\x04\n" +
-	"\fAuth Service\x12\x1bConfirm Social Verification\x1a\xf5\x03Link the Telegram account that submitted the caller's challenge code, after the user confirmed it. Requires enrolled MFA and a fresh step-up proof in the X-Auth-Step-Up header, or none from an MFA-elevated session. AUTH_MFA_NOT_ENROLLED means enroll MFA first. AUTH_SOCIAL_VERIFICATION_EXPIRED means start a new challenge. AUTH_SOCIAL_VERIFICATION_INVALID_STATE means no matching account awaits confirmation. AUTH_SOCIAL_ACCOUNT_ALREADY_LINKED means the account is linked to another Polyester account.\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02):\x01*\"$/v1/auth/social/verification:confirm\x12\xc1\x04\n" +
-	"\x13UnlinkSocialAccount\x12#.auth.v1.UnlinkSocialAccountRequest\x1a$.auth.v1.UnlinkSocialAccountResponse\"\xde\x03\xbaG\xa3\x03\n" +
-	"\fAuth Service\x12\x15Unlink Social Account\x1a\xfb\x02Unlink the caller's X/Twitter, Discord or Telegram account, or cancel a link in progress. Repeating it changes nothing. An X/Twitter or Discord unlink counts as the provider's one change per 30 days: AUTH_SOCIAL_CHANGE_LIMIT_REACHED, checked before any step-up, means wait until retry_after; otherwise it needs enrolled MFA and a fresh step-up proof in the X-Auth-Step-Up header.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02(:\x01*\"#/v1/auth/social/verification:unlink\x12\x90\x04\n" +
-	"\x15GetSocialVerification\x12%.auth.v1.GetSocialVerificationRequest\x1a&.auth.v1.GetSocialVerificationResponse\"\xa7\x03\xbaG\xf9\x02\n" +
-	"\fAuth Service\x12\x17Get Social Verification\x1a\xcf\x02Retrieve current social verification status, any typed failure code, and when a linked X/Twitter or Discord account can next be changed or unlinked (change_available_at). An API key needs READ_SOCIAL_VERIFICATION and must be scoped to the main account; it reads the status only: provider, method, handle, status, and verification time.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/auth/social/verification\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
+	"\tMETHOD_DM\x10\x032\xd2\x06\n" +
+	"\x19SocialVerificationService\x12\xa4\x01\n" +
+	"\x17StartSocialVerification\x12'.auth.v1.StartSocialVerificationRequest\x1a(.auth.v1.StartSocialVerificationResponse\"6\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/auth/social/verification:start\x12\xa0\x01\n" +
+	"\x17SocialVerificationReady\x12'.auth.v1.SocialVerificationReadyRequest\x1a(.auth.v1.SocialVerificationReadyResponse\"2\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/auth/social/verification:ready\x12\xac\x01\n" +
+	"\x19ConfirmSocialVerification\x12).auth.v1.ConfirmSocialVerificationRequest\x1a*.auth.v1.ConfirmSocialVerificationResponse\"8\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02):\x01*\"$/v1/auth/social/verification:confirm\x12\x99\x01\n" +
+	"\x13UnlinkSocialAccount\x12#.auth.v1.UnlinkSocialAccountRequest\x1a$.auth.v1.UnlinkSocialAccountResponse\"7\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02(:\x01*\"#/v1/auth/social/verification:unlink\x12\x92\x01\n" +
+	"\x15GetSocialVerification\x12%.auth.v1.GetSocialVerificationRequest\x1a&.auth.v1.GetSocialVerificationResponse\"*\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/auth/social/verification\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
 
 var (
 	file_auth_v1_social_verification_proto_rawDescOnce sync.Once

@@ -27,8 +27,8 @@ const (
 	DepthSnapshotSbeBlockLength     uint16 = uint16(39)
 	DepthSnapshotSbeTemplateID      uint16 = uint16(24)
 	DepthSnapshotSbeSchemaID        uint16 = uint16(20)
-	DepthSnapshotSbeSchemaVersion   uint16 = uint16(0)
-	DepthSnapshotSbeSemanticVersion string = "1.0.0"
+	DepthSnapshotSbeSchemaVersion   uint16 = uint16(1)
+	DepthSnapshotSbeSemanticVersion string = "2.0.0"
 )
 
 func (m *DepthSnapshot) SbeBlockLength() uint16 {
@@ -48,11 +48,11 @@ func (m *DepthSnapshot) SbeSchemaId() uint16 {
 }
 
 func (m *DepthSnapshot) SbeSchemaVersion() uint16 {
-	return uint16(0)
+	return uint16(1)
 }
 
 func (m *DepthSnapshot) SbeSemanticVersion() string {
-	return "1.0.0"
+	return "2.0.0"
 }
 
 func (m *DepthSnapshot) SbeSemanticType() string {

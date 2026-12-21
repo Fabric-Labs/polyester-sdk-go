@@ -258,12 +258,20 @@ func (s *TriggersService) PreviewLadder(ctx context.Context, symbol, side string
 // Resume and Modify of an ended trigger, a ladder, TWAP or POV included, answer the
 // same way. Trigger IDs are opaque, account-scoped public IDs: use one only as
 // the API gave it, for the account that owns it.
-func (s *TriggersService) Cancel(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (models.TriggerMutationResult, error) {
+//
+// With models.DryRunOptions{DryRun: true}, the cancel is checked, not made:
+// the result's DryRunResult says what it would do now.
+func (s *TriggersService) Cancel(ctx context.Context, account AccountScope, triggerID string, subAccountID *string, opts ...models.DryRunOptions) (models.TriggerMutationResult, error) {
+	dryRun, err := dryRunOption("triggers.cancel", opts)
+	if err != nil {
+		return models.TriggerMutationResult{}, err
+	}
 	id, err := triggerWriteID((*triggersv1.CancelTriggerRequest)(nil), triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
 	req := &triggersv1.CancelTriggerRequest{TriggerId: id}
+	req.DryRun = dryRun
 	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
@@ -273,7 +281,11 @@ func (s *TriggersService) Cancel(ctx context.Context, account AccountScope, trig
 	} else if parsed != nil {
 		req.SubaccountId = parsed
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.client().CancelTrigger, req, decode.TriggerMutationFromCancel)
+	result, err := UnaryAuthDecoded(ctx, s.transport, s.client().CancelTrigger, req, decode.TriggerMutationFromCancel)
+	if err == nil {
+		err = dryRunAnswered("CancelTrigger", dryRun, result.DryRunResult)
+	}
+	return result, err
 }
 
 // CreateOco creates a one-cancels-the-other order list: a take-profit and a
@@ -339,7 +351,14 @@ func (s *TriggersService) CreateOco(ctx context.Context, account AccountScope, i
 // one, read either leg with Get, or List with the OCO's ClientListID, and pass
 // the leg's current OrderListID; an old ID answers TRIGGER_NOT_FOUND and leaves
 // the legs live.
-func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, orderListID string, subAccountID *string) (models.CancelOcoResult, error) {
+//
+// With models.DryRunOptions{DryRun: true}, the cancel is checked, not made:
+// the result's DryRunResult says what it would do now.
+func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, orderListID string, subAccountID *string, opts ...models.DryRunOptions) (models.CancelOcoResult, error) {
+	dryRun, err := dryRunOption("triggers.cancel_oco", opts)
+	if err != nil {
+		return models.CancelOcoResult{}, err
+	}
 	id, err := codecs.ParseFieldID((*triggersv1.CancelOcoRequest)(nil), "order_list_id", orderListID, "order_list_id")
 	if err != nil {
 		return models.CancelOcoResult{}, err
@@ -347,7 +366,7 @@ func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, o
 	if id == 0 {
 		return models.CancelOcoResult{}, &sdkerrors.ValidationError{Msg: "order_list_id must be a non-zero OCO ID"}
 	}
-	req := &triggersv1.CancelOcoRequest{OrderListId: id}
+	req := &triggersv1.CancelOcoRequest{OrderListId: id, DryRun: dryRun}
 	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.CancelOcoResult{}, err
@@ -355,7 +374,11 @@ func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, o
 	if req.SubaccountId, err = codecs.ParseOptionalSubaccountID(sub); err != nil {
 		return models.CancelOcoResult{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.client().CancelOco, req, decode.CancelOcoFromProto)
+	result, err := UnaryAuthDecoded(ctx, s.transport, s.client().CancelOco, req, decode.CancelOcoFromProto)
+	if err == nil {
+		err = dryRunAnswered("CancelOco", dryRun, result.DryRunResult)
+	}
+	return result, err
 }
 
 // BatchCancel cancels 1 to codecs.MaxBatchCancelTriggers distinct triggers
@@ -497,12 +520,20 @@ func triggerWriteID(req proto.Message, triggerID string) (uint64, error) {
 // Pause pauses a trigger. An ended trigger is refused with
 // ERROR_CODE_TRIGGER_STATUS_INVALID (errors.IsTriggerAlreadyEnded), as for
 // Cancel.
-func (s *TriggersService) Pause(ctx context.Context, account AccountScope, triggerID string, subAccountID *string) (models.TriggerMutationResult, error) {
+//
+// With models.DryRunOptions{DryRun: true}, the pause is checked, not made:
+// the result's DryRunResult says what it would do now.
+func (s *TriggersService) Pause(ctx context.Context, account AccountScope, triggerID string, subAccountID *string, opts ...models.DryRunOptions) (models.TriggerMutationResult, error) {
+	dryRun, err := dryRunOption("triggers.pause", opts)
+	if err != nil {
+		return models.TriggerMutationResult{}, err
+	}
 	id, err := triggerWriteID((*triggersv1.PauseTriggerRequest)(nil), triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
 	req := &triggersv1.PauseTriggerRequest{TriggerId: id}
+	req.DryRun = dryRun
 	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
@@ -512,7 +543,11 @@ func (s *TriggersService) Pause(ctx context.Context, account AccountScope, trigg
 	} else if parsed != nil {
 		req.SubaccountId = parsed
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.client().PauseTrigger, req, decode.TriggerMutationFromPause)
+	result, err := UnaryAuthDecoded(ctx, s.transport, s.client().PauseTrigger, req, decode.TriggerMutationFromPause)
+	if err == nil {
+		err = dryRunAnswered("PauseTrigger", dryRun, result.DryRunResult)
+	}
+	return result, err
 }
 
 // Resume resumes a paused trigger; an ended one is refused with
@@ -524,7 +559,14 @@ func (s *TriggersService) Pause(ctx context.Context, account AccountScope, trigg
 // leg "running". A TWAP, ladder or POV cannot be paused or resumed. symbol and symbolID are optional: omitted,
 // the request targets the trigger's own market; when set, it must be that
 // market. An API key limited to specific markets must pass one.
-func (s *TriggersService) Resume(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32) (models.TriggerMutationResult, error) {
+//
+// With models.DryRunOptions{DryRun: true}, the resume is checked, not made:
+// the result's DryRunResult says what it would do now.
+func (s *TriggersService) Resume(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32, opts ...models.DryRunOptions) (models.TriggerMutationResult, error) {
+	dryRun, err := dryRunOption("triggers.resume", opts)
+	if err != nil {
+		return models.TriggerMutationResult{}, err
+	}
 	id, err := triggerWriteID((*triggersv1.ResumeTriggerRequest)(nil), triggerID)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
@@ -538,7 +580,7 @@ func (s *TriggersService) Resume(ctx context.Context, account AccountScope, trig
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
-	req := &triggersv1.ResumeTriggerRequest{TriggerId: id, SymbolId: resolvedSymbolID}
+	req := &triggersv1.ResumeTriggerRequest{TriggerId: id, SymbolId: resolvedSymbolID, DryRun: dryRun}
 	sub, err := s.scoped.ResolveSubAccountID(subAccountID, account)
 	if err != nil {
 		return models.TriggerMutationResult{}, err
@@ -548,7 +590,11 @@ func (s *TriggersService) Resume(ctx context.Context, account AccountScope, trig
 	} else if parsed != nil {
 		req.SubaccountId = parsed
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.client().ResumeTrigger, req, decode.TriggerMutationFromResume)
+	result, err := UnaryAuthDecoded(ctx, s.transport, s.client().ResumeTrigger, req, decode.TriggerMutationFromResume)
+	if err == nil {
+		err = dryRunAnswered("ResumeTrigger", dryRun, result.DryRunResult)
+	}
+	return result, err
 }
 
 // Modify patches a trigger. An ended trigger is refused with
@@ -556,6 +602,8 @@ func (s *TriggersService) Resume(ctx context.Context, account AccountScope, trig
 // POV, which supports only cancel, with ERROR_CODE_TRIGGER_NOT_MODIFIABLE. symbol
 // and symbolID are optional, as for Resume.
 // When either is given, a price bound to another market is refused.
+// opts.DryRun checks the patch without making it: the result's DryRunResult
+// says what it would do now.
 func (s *TriggersService) Modify(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32, opts codecs.ModifyTriggerOptions) (models.TriggerMutationResult, error) {
 	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
@@ -595,7 +643,11 @@ func (s *TriggersService) Modify(ctx context.Context, account AccountScope, trig
 	if err != nil {
 		return models.TriggerMutationResult{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.client().ModifyTrigger, req, decode.TriggerMutationFromModify)
+	result, err := UnaryAuthDecoded(ctx, s.transport, s.client().ModifyTrigger, req, decode.TriggerMutationFromModify)
+	if err == nil {
+		err = dryRunAnswered("ModifyTrigger", opts.DryRun, result.DryRunResult)
+	}
+	return result, err
 }
 
 // ListEvents lists a trigger's events, newest first. eventType (fired,

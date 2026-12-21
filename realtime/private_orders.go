@@ -932,9 +932,6 @@ func (p *privateOrderStream) onFrame(conn *privateConn, messageType int, data []
 			RemovedOrderIDs: removed,
 			Events:          events,
 		})
-	case *privatewsv1.ServerMessage_Covered:
-		s.cursor = frame.Covered.GetCursor()
-		s.retries = 0
 	case *privatewsv1.ServerMessage_Ready:
 		// A resumed subscription on a quiet account delivers no data, only this.
 		s.retries = 0

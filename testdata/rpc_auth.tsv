@@ -22,7 +22,7 @@
 # A guard test fails when the procedures `transport/session_only.go` refuses
 # differ from the `session` rows, or when the generated clients send an RPC
 # this table does not list.
-# descriptor-sha256: d8e8853e5907ea6bc8e25ce69a7fe555788c771f58f00bf2e2d7f987f2f267cb
+# descriptor-sha256: 7fdfa3d40024f57d9a4c458a8e88b12c1b1581eb33692052b69839d1ca0e12d1
 procedure	access
 /ai.v1.AssistantService/CancelRun	session
 /ai.v1.AssistantService/CompleteAssistantKeys	session
@@ -212,12 +212,14 @@ procedure	access
 /lending.v1.LendingReadService/ListLendingRequests	signed
 /lending.v1.LendingReadService/ListPools	public
 /lending.v1.LendingService/CancelWithdrawal	signed
+/lending.v1.LendingService/Repay	signed
 /lending.v1.LendingService/Supply	signed
 /lending.v1.LendingService/Withdraw	signed
 /lending.v1.LendingSettingsService/GetLendingSettings	signed
 /lending.v1.LendingSettingsService/SetAutoLend	signed
 /lending.v1.LendingSettingsService/UpdateLendingSettings	signed
 /marketdata.v1.HeatmapService/GetOrderbookHeatmap	public
+/marketdata.v1.MarketDataService/GetAuction	public
 /marketdata.v1.MarketDataService/GetCandles	public
 /marketdata.v1.MarketDataService/GetCandlesColumns	public
 /marketdata.v1.MarketDataService/GetIndexPriceCandles	public

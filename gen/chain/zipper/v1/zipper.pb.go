@@ -8,7 +8,6 @@ package chainzipperv1
 
 import (
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -1005,7 +1004,7 @@ var File_chain_zipper_v1_zipper_proto protoreflect.FileDescriptor
 
 const file_chain_zipper_v1_zipper_proto_rawDesc = "" +
 	"\n" +
-	"\x1cchain/zipper/v1/zipper.proto\x12\x0fchain.zipper.v1\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xf6\x04\n" +
+	"\x1cchain/zipper/v1/zipper.proto\x12\x0fchain.zipper.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xf6\x04\n" +
 	"\vChainConfig\x12\x19\n" +
 	"\bchain_id\x18\x01 \x01(\rR\achainId\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x12\n" +
@@ -1087,11 +1086,9 @@ const file_chain_zipper_v1_zipper_proto_rawDesc = "" +
 	"\x12SUPPLY_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tAVAILABLE\x10\x01\x12\t\n" +
 	"\x05STALE\x10\x02\x12\v\n" +
-	"\aMISSING\x10\x032\xe4\x02\n" +
-	"\rZipperService\x12\xc7\x02\n" +
-	"\x18GetDepositWithdrawConfig\x120.chain.zipper.v1.GetDepositWithdrawConfigRequest\x1a1.chain.zipper.v1.GetDepositWithdrawConfigResponse\"\xc5\x01\xbaG\x94\x01\n" +
-	"\x12Deposit & Withdraw\x12\x1dGet Deposit & Withdraw Config\x1a_Retrieve the supported chains and unified assets for Zipper-powered deposit and withdraw flows.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02#\x12!/v1/chain/deposit-withdraw/config\x1a\t\x8a\xb5\x18\x05chainB\xbe\x01\xbaGp:n\n" +
-	"\x12Deposit & Withdraw\x12XPublic Zipper-powered surface for deposit and withdraw chain configuration in Polyester.ZIgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/zipper/v1;chainzipperv1b\x06proto3"
+	"\aMISSING\x10\x032\xcb\x01\n" +
+	"\rZipperService\x12\xae\x01\n" +
+	"\x18GetDepositWithdrawConfig\x120.chain.zipper.v1.GetDepositWithdrawConfigRequest\x1a1.chain.zipper.v1.GetDepositWithdrawConfigResponse\"-\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02#\x12!/v1/chain/deposit-withdraw/config\x1a\t\x8a\xb5\x18\x05chainBKZIgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/zipper/v1;chainzipperv1b\x06proto3"
 
 var (
 	file_chain_zipper_v1_zipper_proto_rawDescOnce sync.Once

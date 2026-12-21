@@ -15,7 +15,6 @@ import (
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v11 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -11641,7 +11640,7 @@ var File_ai_v1_assistant_proto protoreflect.FileDescriptor
 
 const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\n" +
-	"\x15ai/v1/assistant.proto\x12\x05ai.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/deposit/v1/deposit.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a ledger/read/v1/ledger_read.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x16orders/v1/orders.proto\x1a\x1borders/v1/orders_read.proto\x1a\x1bpolyester/api/options.proto\x1a\x1atriggers/v1/triggers.proto\"\xa4\x01\n" +
+	"\x15ai/v1/assistant.proto\x12\x05ai.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/deposit/v1/deposit.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a ledger/read/v1/ledger_read.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x16orders/v1/orders.proto\x1a\x1borders/v1/orders_read.proto\x1a\x1bpolyester/api/options.proto\x1a\x1atriggers/v1/triggers.proto\"\xa4\x01\n" +
 	"\vErrorDetail\x12$\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x10.ai.v1.ErrorCodeR\x04code\x124\n" +
 	"\x13pending_approval_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18#R\x11pendingApprovalId\x129\n" +
@@ -12589,48 +12588,27 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\rTOOL_DECLINED\x10\x03\x12\x14\n" +
 	"\x10TOOL_INTERRUPTED\x10\x04\x12\x12\n" +
 	"\x0eTOOL_TIMED_OUT\x10\x05\x12\x12\n" +
-	"\x0eTOOL_CANCELLED\x10\x062\xd1\x1e\n" +
-	"\x10AssistantService\x12\xb3\x01\n" +
-	"\vSendMessage\x12\x19.ai.v1.SendMessageRequest\x1a\x1a.ai.v1.SendMessageResponse\"m\xbaGe\n" +
-	"\x11Assistant Service\x12\fSend Message\x1aBSend a message to the assistant and start the run that answers it.\xa2\xb5\x18\x01\x01\x12\xb1\x01\n" +
-	"\bWatchRun\x12\x16.ai.v1.WatchRunRequest\x1a\x17.ai.v1.WatchRunResponse\"r\xbaGj\n" +
-	"\x11Assistant Service\x12\tWatch Run\x1aJStream a run's events from a given position, then live until the run ends.\xa2\xb5\x18\x01\x010\x01\x12\x86\x01\n" +
-	"\tCancelRun\x12\x17.ai.v1.CancelRunRequest\x1a\x18.ai.v1.CancelRunResponse\"F\xbaG;\n" +
-	"\x11Assistant Service\x12\n" +
-	"Cancel Run\x1a\x1aAsk an active run to stop.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xb8\x01\n" +
-	"\x0eDecideApproval\x12\x1c.ai.v1.DecideApprovalRequest\x1a\x1d.ai.v1.DecideApprovalResponse\"i\xbaG^\n" +
-	"\x11Assistant Service\x12\x0fDecide Approval\x1a8Approve or reject an action the assistant asked to take.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xe2\x01\n" +
-	"\x12SubmitUiToolResult\x12 .ai.v1.SubmitUiToolResultRequest\x1a!.ai.v1.SubmitUiToolResultResponse\"\x86\x01\xbaG{\n" +
-	"\x11Assistant Service\x12\x15Submit UI Tool Result\x1aOReturn the result of a UI tool call the assistant asked the browser tab to run.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xc9\x01\n" +
-	"\x11ListConversations\x12\x1f.ai.v1.ListConversationsRequest\x1a .ai.v1.ListConversationsResponse\"q\xbaGf\n" +
-	"\x11Assistant Service\x12\x12List Conversations\x1a=List the caller's conversations, most recently updated first.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\xac\x01\n" +
-	"\fListMessages\x12\x1a.ai.v1.ListMessagesRequest\x1a\x1b.ai.v1.ListMessagesResponse\"c\xbaGX\n" +
-	"\x11Assistant Service\x12\rList Messages\x1a4List the messages of one conversation, newest first.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\xad\x01\n" +
-	"\x0fGetMessageImage\x12\x1d.ai.v1.GetMessageImageRequest\x1a\x1e.ai.v1.GetMessageImageResponse\"[\xbaGP\n" +
-	"\x11Assistant Service\x12\x11Get Message Image\x1a(Read one image of the caller's messages.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\xb9\x01\n" +
-	"\fListMemories\x12\x1a.ai.v1.ListMemoriesRequest\x1a\x1b.ai.v1.ListMemoriesResponse\"p\xbaGe\n" +
-	"\x11Assistant Service\x12\rList Memories\x1aAList what the assistant remembers about the caller, newest first.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\x9d\x01\n" +
-	"\fDeleteMemory\x12\x1a.ai.v1.DeleteMemoryRequest\x1a\x1b.ai.v1.DeleteMemoryResponse\"T\xbaGI\n" +
-	"\x11Assistant Service\x12\rDelete Memory\x1a%Make the assistant forget one memory.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xfb\x01\n" +
-	"\x14PrepareAssistantKeys\x12\".ai.v1.PrepareAssistantKeysRequest\x1a#.ai.v1.PrepareAssistantKeysResponse\"\x99\x01\xbaG\x90\x01\n" +
-	"\x11Assistant Service\x12\x16Prepare Assistant Keys\x1acGenerate the assistant's key pairs for the given accounts and return their public keys to register.\xa2\xb5\x18\x01\x01\x12\xdf\x01\n" +
-	"\x15CompleteAssistantKeys\x12#.ai.v1.CompleteAssistantKeysRequest\x1a$.ai.v1.CompleteAssistantKeysResponse\"{\xbaGp\n" +
-	"\x11Assistant Service\x12\x17Complete Assistant Keys\x1aBStart using the keys of a setup once their registration succeeded.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xc9\x01\n" +
-	"\x11ListAssistantKeys\x12\x1f.ai.v1.ListAssistantKeysRequest\x1a .ai.v1.ListAssistantKeysResponse\"q\xbaGf\n" +
-	"\x11Assistant Service\x12\x13List Assistant Keys\x1a<List the keys the assistant holds for the caller's accounts.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\xee\x01\n" +
-	"\x19GetTelegramApprovalLimits\x12'.ai.v1.GetTelegramApprovalLimitsRequest\x1a(.ai.v1.GetTelegramApprovalLimitsResponse\"~\xbaGs\n" +
-	"\x11Assistant Service\x12\x1cGet Telegram Approval Limits\x1a@Read the caller's limits on what they may approve from Telegram.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\xfc\x01\n" +
-	"\x19SetTelegramApprovalLimits\x12'.ai.v1.SetTelegramApprovalLimitsRequest\x1a(.ai.v1.SetTelegramApprovalLimitsResponse\"\x8b\x01\xbaG|\n" +
-	"\x11Assistant Service\x12\x1cSet Telegram Approval Limits\x1aIChange selected Telegram approval limits at the revision the caller read.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xeb\x01\n" +
-	"\vSetModelKey\x12\x19.ai.v1.SetModelKeyRequest\x1a\x1a.ai.v1.SetModelKeyResponse\"\xa4\x01\xbaG\x9b\x01\n" +
-	"\x11Assistant Service\x12\rSet Model Key\x1awSave the caller's own OpenAI API key, checked with OpenAI first, for the assistant to use instead of its own allowance.\xa2\xb5\x18\x01\x01\x12\xbe\x01\n" +
-	"\vGetModelKey\x12\x19.ai.v1.GetModelKeyRequest\x1a\x1a.ai.v1.GetModelKeyResponse\"x\xbaGm\n" +
-	"\x11Assistant Service\x12\rGet Model Key\x1aIRead the status of the caller's own OpenAI API key, never the key itself.\xa2\xb5\x18\x01\x01\x90\x02\x01\x12\xd5\x01\n" +
-	"\x0eDeleteModelKey\x12\x1c.ai.v1.DeleteModelKeyRequest\x1a\x1d.ai.v1.DeleteModelKeyResponse\"\x85\x01\xbaGz\n" +
-	"\x11Assistant Service\x12\x10Delete Model Key\x1aSDelete the caller's own OpenAI API key; the assistant uses its own allowance again.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xf0\x01\n" +
-	"\bGetUsage\x12\x16.ai.v1.GetUsageRequest\x1a\x17.ai.v1.GetUsageResponse\"\xb2\x01\xbaG\xa6\x01\n" +
-	"\x11Assistant Service\x12\tGet Usage\x1a\x85\x01Read the caller's assistant credits today: free credits by VIP tier, used, left, when they reset and what pays for the next messages.\xa2\xb5\x18\x01\x01\x90\x02\x01\x1a\r\x8a\xb5\x18\tassistantB\xc6\x01\xbaG\x8a\x01:\x87\x01\n" +
-	"\x11Assistant Service\x12rConversations with the Polyester trading assistant: messages, resumable run event streams, approvals and memories.Z6github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1;aiv1b\x06proto3"
+	"\x0eTOOL_CANCELLED\x10\x062\xe0\r\n" +
+	"\x10AssistantService\x12K\n" +
+	"\vSendMessage\x12\x19.ai.v1.SendMessageRequest\x1a\x1a.ai.v1.SendMessageResponse\"\x05\xa2\xb5\x18\x01\x01\x12D\n" +
+	"\bWatchRun\x12\x16.ai.v1.WatchRunRequest\x1a\x17.ai.v1.WatchRunResponse\"\x05\xa2\xb5\x18\x01\x010\x01\x12H\n" +
+	"\tCancelRun\x12\x17.ai.v1.CancelRunRequest\x1a\x18.ai.v1.CancelRunResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12W\n" +
+	"\x0eDecideApproval\x12\x1c.ai.v1.DecideApprovalRequest\x1a\x1d.ai.v1.DecideApprovalResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12c\n" +
+	"\x12SubmitUiToolResult\x12 .ai.v1.SubmitUiToolResultRequest\x1a!.ai.v1.SubmitUiToolResultResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12`\n" +
+	"\x11ListConversations\x12\x1f.ai.v1.ListConversationsRequest\x1a .ai.v1.ListConversationsResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12Q\n" +
+	"\fListMessages\x12\x1a.ai.v1.ListMessagesRequest\x1a\x1b.ai.v1.ListMessagesResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12Z\n" +
+	"\x0fGetMessageImage\x12\x1d.ai.v1.GetMessageImageRequest\x1a\x1e.ai.v1.GetMessageImageResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12Q\n" +
+	"\fListMemories\x12\x1a.ai.v1.ListMemoriesRequest\x1a\x1b.ai.v1.ListMemoriesResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12Q\n" +
+	"\fDeleteMemory\x12\x1a.ai.v1.DeleteMemoryRequest\x1a\x1b.ai.v1.DeleteMemoryResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12f\n" +
+	"\x14PrepareAssistantKeys\x12\".ai.v1.PrepareAssistantKeysRequest\x1a#.ai.v1.PrepareAssistantKeysResponse\"\x05\xa2\xb5\x18\x01\x01\x12l\n" +
+	"\x15CompleteAssistantKeys\x12#.ai.v1.CompleteAssistantKeysRequest\x1a$.ai.v1.CompleteAssistantKeysResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12`\n" +
+	"\x11ListAssistantKeys\x12\x1f.ai.v1.ListAssistantKeysRequest\x1a .ai.v1.ListAssistantKeysResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12x\n" +
+	"\x19GetTelegramApprovalLimits\x12'.ai.v1.GetTelegramApprovalLimitsRequest\x1a(.ai.v1.GetTelegramApprovalLimitsResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12|\n" +
+	"\x19SetTelegramApprovalLimits\x12'.ai.v1.SetTelegramApprovalLimitsRequest\x1a(.ai.v1.SetTelegramApprovalLimitsResponse\"\f\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x90\x02\x02\x12K\n" +
+	"\vSetModelKey\x12\x19.ai.v1.SetModelKeyRequest\x1a\x1a.ai.v1.SetModelKeyResponse\"\x05\xa2\xb5\x18\x01\x01\x12N\n" +
+	"\vGetModelKey\x12\x19.ai.v1.GetModelKeyRequest\x1a\x1a.ai.v1.GetModelKeyResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12W\n" +
+	"\x0eDeleteModelKey\x12\x1c.ai.v1.DeleteModelKeyRequest\x1a\x1d.ai.v1.DeleteModelKeyResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12E\n" +
+	"\bGetUsage\x12\x16.ai.v1.GetUsageRequest\x1a\x17.ai.v1.GetUsageResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x1a\r\x8a\xb5\x18\tassistantB8Z6github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1;aiv1b\x06proto3"
 
 var (
 	file_ai_v1_assistant_proto_rawDescOnce sync.Once

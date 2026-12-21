@@ -26,8 +26,8 @@ const (
 	TradesSbeBlockLength     uint16 = uint16(36)
 	TradesSbeTemplateID      uint16 = uint16(22)
 	TradesSbeSchemaID        uint16 = uint16(20)
-	TradesSbeSchemaVersion   uint16 = uint16(0)
-	TradesSbeSemanticVersion string = "1.0.0"
+	TradesSbeSchemaVersion   uint16 = uint16(1)
+	TradesSbeSemanticVersion string = "2.0.0"
 )
 
 func (m *Trades) SbeBlockLength() uint16 {
@@ -47,11 +47,11 @@ func (m *Trades) SbeSchemaId() uint16 {
 }
 
 func (m *Trades) SbeSchemaVersion() uint16 {
-	return uint16(0)
+	return uint16(1)
 }
 
 func (m *Trades) SbeSemanticVersion() string {
-	return "1.0.0"
+	return "2.0.0"
 }
 
 func (m *Trades) SbeSemanticType() string {
@@ -461,11 +461,11 @@ func (g *TradesEntries) WrapForEncode(
 	g.bufferLength = bufferLength
 	dimensions := GroupSizeEncoding{}
 	dimensions.Wrap(buffer, *pos, actingVersion, bufferLength)
-	dimensions.SetBlockLength(25)
+	dimensions.SetBlockLength(34)
 	dimensions.SetNumInGroup(count)
 	g.index = 0
 	g.count = uint64(count)
-	g.blockLength = 25
+	g.blockLength = 34
 	g.actingVersion = actingVersion
 	g.initialPosition = *pos
 	g.positionPtr = pos
@@ -477,7 +477,7 @@ func (g *TradesEntries) SbeHeaderSize() uint64 {
 }
 
 func (g *TradesEntries) SbeBlockLength() uint64 {
-	return 25
+	return 34
 }
 
 func (g *TradesEntries) SbePosition() uint64 {
@@ -532,7 +532,7 @@ func (g *TradesEntries) ForEach(fn func(group *TradesEntries)) {
 	}
 }
 
-func (m *TradesEntries) TradeIdMetaAttribute(metaAttribute string) string {
+func (m *TradesEntries) LastTradeIdMetaAttribute(metaAttribute string) string {
 	switch metaAttribute {
 	case "PRESENCE":
 		return "required"
@@ -541,43 +541,43 @@ func (m *TradesEntries) TradeIdMetaAttribute(metaAttribute string) string {
 	}
 }
 
-func (m *TradesEntries) TradeIdId() int {
+func (m *TradesEntries) LastTradeIdId() int {
 	return 1
 }
 
-func (m *TradesEntries) TradeIdSinceVersion() uint64 {
+func (m *TradesEntries) LastTradeIdSinceVersion() uint64 {
 	return 0
 }
 
-func (m *TradesEntries) TradeIdInActingVersion() bool {
+func (m *TradesEntries) LastTradeIdInActingVersion() bool {
 	return true
 }
 
-func (m *TradesEntries) TradeIdEncodingOffset() uint {
+func (m *TradesEntries) LastTradeIdEncodingOffset() uint {
 	return 0
 }
 
-func (m *TradesEntries) TradeIdNullValue() uint64 {
+func (m *TradesEntries) LastTradeIdNullValue() uint64 {
 	return SbeNullValueUint64()
 }
 
-func (m *TradesEntries) TradeIdMinValue() uint64 {
+func (m *TradesEntries) LastTradeIdMinValue() uint64 {
 	return uint64(0x0)
 }
 
-func (m *TradesEntries) TradeIdMaxValue() uint64 {
+func (m *TradesEntries) LastTradeIdMaxValue() uint64 {
 	return uint64(0xfffffffffffffffe)
 }
 
-func (m *TradesEntries) TradeIdEncodingLength() int {
+func (m *TradesEntries) LastTradeIdEncodingLength() int {
 	return 8
 }
 
-func (m *TradesEntries) TradeId() uint64 {
+func (m *TradesEntries) LastTradeId() uint64 {
 	return Uint64LittleEndian(m.buffer[(m.offset + 0):])
 }
 
-func (m *TradesEntries) SetTradeId(value uint64) *TradesEntries {
+func (m *TradesEntries) SetLastTradeId(value uint64) *TradesEntries {
 	PutUint64LittleEndian(m.buffer[(m.offset+0):], value)
 	return m
 }
@@ -682,7 +682,7 @@ func (m *TradesEntries) SetQtyScaled(value int64) *TradesEntries {
 	return m
 }
 
-func (m *TradesEntries) TakerSideMetaAttribute(metaAttribute string) string {
+func (m *TradesEntries) AggressorSideMetaAttribute(metaAttribute string) string {
 	switch metaAttribute {
 	case "PRESENCE":
 		return "required"
@@ -691,45 +691,138 @@ func (m *TradesEntries) TakerSideMetaAttribute(metaAttribute string) string {
 	}
 }
 
-func (m *TradesEntries) TakerSideId() int {
+func (m *TradesEntries) AggressorSideId() int {
 	return 4
 }
 
-func (m *TradesEntries) TakerSideSinceVersion() uint64 {
+func (m *TradesEntries) AggressorSideSinceVersion() uint64 {
 	return 0
 }
 
-func (m *TradesEntries) TakerSideInActingVersion() bool {
+func (m *TradesEntries) AggressorSideInActingVersion() bool {
 	return true
 }
 
-func (m *TradesEntries) TakerSideEncodingOffset() uint {
+func (m *TradesEntries) AggressorSideEncodingOffset() uint {
 	return 24
 }
 
-func (m *TradesEntries) TakerSideEncodingLength() int {
+func (m *TradesEntries) AggressorSideEncodingLength() int {
 	return 1
 }
 
-func (m *TradesEntries) TakerSideRaw() uint8 {
+func (m *TradesEntries) AggressorSideRaw() uint8 {
 	return Uint8LittleEndian(m.buffer[(m.offset + 24):])
 }
 
-func (m *TradesEntries) TakerSide() Side {
+func (m *TradesEntries) AggressorSide() Side {
 	return Side(Uint8LittleEndian(m.buffer[(m.offset + 24):]))
 }
 
-func (m *TradesEntries) SetTakerSide(value Side) *TradesEntries {
+func (m *TradesEntries) SetAggressorSide(value Side) *TradesEntries {
 	val := uint8(value)
 	PutUint8LittleEndian(m.buffer[(m.offset+24):], val)
+	return m
+}
+
+func (m *TradesEntries) FirstTradeIdMetaAttribute(metaAttribute string) string {
+	switch metaAttribute {
+	case "PRESENCE":
+		return "required"
+	default:
+		return ""
+	}
+}
+
+func (m *TradesEntries) FirstTradeIdId() int {
+	return 5
+}
+
+func (m *TradesEntries) FirstTradeIdSinceVersion() uint64 {
+	return 0
+}
+
+func (m *TradesEntries) FirstTradeIdInActingVersion() bool {
+	return true
+}
+
+func (m *TradesEntries) FirstTradeIdEncodingOffset() uint {
+	return 25
+}
+
+func (m *TradesEntries) FirstTradeIdNullValue() uint64 {
+	return SbeNullValueUint64()
+}
+
+func (m *TradesEntries) FirstTradeIdMinValue() uint64 {
+	return uint64(0x0)
+}
+
+func (m *TradesEntries) FirstTradeIdMaxValue() uint64 {
+	return uint64(0xfffffffffffffffe)
+}
+
+func (m *TradesEntries) FirstTradeIdEncodingLength() int {
+	return 8
+}
+
+func (m *TradesEntries) FirstTradeId() uint64 {
+	return Uint64LittleEndian(m.buffer[(m.offset + 25):])
+}
+
+func (m *TradesEntries) SetFirstTradeId(value uint64) *TradesEntries {
+	PutUint64LittleEndian(m.buffer[(m.offset+25):], value)
+	return m
+}
+
+func (m *TradesEntries) TradeTypeMetaAttribute(metaAttribute string) string {
+	switch metaAttribute {
+	case "PRESENCE":
+		return "required"
+	default:
+		return ""
+	}
+}
+
+func (m *TradesEntries) TradeTypeId() int {
+	return 6
+}
+
+func (m *TradesEntries) TradeTypeSinceVersion() uint64 {
+	return 0
+}
+
+func (m *TradesEntries) TradeTypeInActingVersion() bool {
+	return true
+}
+
+func (m *TradesEntries) TradeTypeEncodingOffset() uint {
+	return 33
+}
+
+func (m *TradesEntries) TradeTypeEncodingLength() int {
+	return 1
+}
+
+func (m *TradesEntries) TradeTypeRaw() uint8 {
+	return Uint8LittleEndian(m.buffer[(m.offset + 33):])
+}
+
+func (m *TradesEntries) TradeType() TradeType {
+	return TradeType(Uint8LittleEndian(m.buffer[(m.offset + 33):]))
+}
+
+func (m *TradesEntries) SetTradeType(value TradeType) *TradesEntries {
+	val := uint8(value)
+	PutUint8LittleEndian(m.buffer[(m.offset+33):], val)
 	return m
 }
 
 func (writer *TradesEntries) String() string {
 	builder := strings.Builder{}
 	builder.WriteString("{")
-	builder.WriteString(`"tradeId": `)
-	builder.WriteString(fmt.Sprintf(`"%v"`, writer.TradeId()))
+	builder.WriteString(`"lastTradeId": `)
+	builder.WriteString(fmt.Sprintf(`"%v"`, writer.LastTradeId()))
 
 	builder.WriteString(", ")
 	builder.WriteString(`"priceTicks": `)
@@ -740,8 +833,16 @@ func (writer *TradesEntries) String() string {
 	builder.WriteString(fmt.Sprintf(`"%v"`, writer.QtyScaled()))
 
 	builder.WriteString(", ")
-	builder.WriteString(`"takerSide": `)
-	builder.WriteString(fmt.Sprintf(`"%v"`, writer.TakerSide()))
+	builder.WriteString(`"aggressorSide": `)
+	builder.WriteString(fmt.Sprintf(`"%v"`, writer.AggressorSide()))
+
+	builder.WriteString(", ")
+	builder.WriteString(`"firstTradeId": `)
+	builder.WriteString(fmt.Sprintf(`"%v"`, writer.FirstTradeId()))
+
+	builder.WriteString(", ")
+	builder.WriteString(`"tradeType": `)
+	builder.WriteString(fmt.Sprintf(`"%v"`, writer.TradeType()))
 
 	builder.WriteString("}")
 

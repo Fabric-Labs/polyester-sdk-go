@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -2276,7 +2275,7 @@ var File_lending_v1_lending_read_proto protoreflect.FileDescriptor
 const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\n" +
 	"\x1dlending/v1/lending_read.proto\x12\n" +
-	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xdf\x02\n" +
+	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xdf\x02\n" +
 	"\tPoolCurve\x125\n" +
 	"\x17base_borrow_apr_percent\x18\x01 \x01(\tR\x14baseBorrowAprPercent\x128\n" +
 	"\x18kink_utilization_percent\x18\x02 \x01(\tR\x16kinkUtilizationPercent\x125\n" +
@@ -2468,21 +2467,15 @@ const file_lending_v1_lending_read_proto_rawDesc = "" +
 	"\x11POSITION_OUTDATED\x10\r\x12\x11\n" +
 	"\rNOT_PROCESSED\x10\x0e\x12\x13\n" +
 	"\x0fPOOL_QUEUE_FULL\x10\x0f\x12\x19\n" +
-	"\x15WITHDRAWAL_RESUPPLIED\x10\x102\xca\f\n" +
-	"\x12LendingReadService\x12\xc5\x01\n" +
-	"\tListPools\x12\x1c.lending.v1.ListPoolsRequest\x1a\x1d.lending.v1.ListPoolsResponse\"{\xbaGp\n" +
-	"\rLending Pools\x12\x12List lending pools\x1aKList the lending pools with their supply, borrowing, rates, caps and state.\x88\xb5\x18\x01\xb0\xb5\x18\x01\x12\xb2\x01\n" +
-	"\aGetPool\x12\x1a.lending.v1.GetPoolRequest\x1a\x1b.lending.v1.GetPoolResponse\"n\xbaGU\n" +
-	"\rLending Pools\x12\x12Get a lending pool\x1a0Get one lending pool by its asset and pool kind.\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\x12\xdd\x02\n" +
-	"\x12GetPoolRateHistory\x12%.lending.v1.GetPoolRateHistoryRequest\x1a&.lending.v1.GetPoolRateHistoryResponse\"\xf7\x01\xbaG\xc7\x01\n" +
-	"\rLending Pools\x12!Get a lending pool's rate history\x1a\x92\x01Get one pool's borrow APR, utilization, supply and borrowing over a time window, one point per minute or per hour, oldest first, with gaps marked.\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\xac\x02\n" +
-	"\x11GetLendingRequest\x12$.lending.v1.GetLendingRequestRequest\x1a%.lending.v1.GetLendingRequestResponse\"\xc9\x01\xbaG\xbb\x01\n" +
-	"\aLending\x12\x15Get a lending request\x1a\x98\x01Look up one lending request of the account by its public ID, or by its request ID with its terms, and say whether it was taken or cannot be settled yet.\xa2\xb5\x18\x02\x01\x02\xb0\xb5\x18\x01\x12\x85\x02\n" +
-	"\x13ListLendingRequests\x12&.lending.v1.ListLendingRequestsRequest\x1a'.lending.v1.ListLendingRequestsResponse\"\x9c\x01\xbaG}\n" +
-	"\aLending\x12\x15List lending requests\x1a[List the account's lending requests, newest first, each with its terms and where it stands.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x92\x02\n" +
-	"\x11GetLendingAccount\x12$.lending.v1.GetLendingAccountRequest\x1a%.lending.v1.GetLendingAccountResponse\"\xaf\x01\xbaG\x88\x01\n" +
-	"\aLending\x12\x17Get the lending account\x1adGet what the account has supplied to and borrowed from each lending pool, read at one point in time.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x19ACCOUNT_STATE_UNAVAILABLE\x1a\v\x8a\xb5\x18\alendingB\xb6\x01\xbaGq:o\n" +
-	"\rLending Pools\x12^Public, read-only view of the lending pools: supply, borrowing, rates, caps and their history.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
+	"\x15WITHDRAWAL_RESUPPLIED\x10\x102\xe2\x05\n" +
+	"\x12LendingReadService\x12R\n" +
+	"\tListPools\x12\x1c.lending.v1.ListPoolsRequest\x1a\x1d.lending.v1.ListPoolsResponse\"\b\x88\xb5\x18\x01\xb0\xb5\x18\x01\x12Z\n" +
+	"\aGetPool\x12\x1a.lending.v1.GetPoolRequest\x1a\x1b.lending.v1.GetPoolResponse\"\x16\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\x12\x91\x01\n" +
+	"\x12GetPoolRateHistory\x12%.lending.v1.GetPoolRateHistoryRequest\x1a&.lending.v1.GetPoolRateHistoryResponse\",\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12l\n" +
+	"\x11GetLendingRequest\x12$.lending.v1.GetLendingRequestRequest\x1a%.lending.v1.GetLendingRequestResponse\"\n" +
+	"\xa2\xb5\x18\x02\x01\x02\xb0\xb5\x18\x01\x12\x84\x01\n" +
+	"\x13ListLendingRequests\x12&.lending.v1.ListLendingRequestsRequest\x1a'.lending.v1.ListLendingRequestsResponse\"\x1c\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x85\x01\n" +
+	"\x11GetLendingAccount\x12$.lending.v1.GetLendingAccountRequest\x1a%.lending.v1.GetLendingAccountResponse\"#\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x19ACCOUNT_STATE_UNAVAILABLE\x1a\v\x8a\xb5\x18\alendingBBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
 	file_lending_v1_lending_read_proto_rawDescOnce sync.Once

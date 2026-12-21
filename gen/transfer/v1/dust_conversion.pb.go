@@ -873,7 +873,11 @@ type CreateDustConversionRequest struct {
 	SubaccountId uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3" json:"subaccount_id,omitempty"`
 	// Stable client-supplied key collapsing retries for the account. 1 to 128
 	// characters of UTF-8 without NUL (U+0000); other keys are refused with
-	// INVALID_ARGUMENT.
+	// error code INVALID_REQUEST (Connect status invalid_argument).
+	// Surrounding Unicode whitespace is trimmed and the trimmed key is the one
+	// stored, so keys that differ only in it are the same key. The length
+	// counts the untrimmed key; a key that is blank once trimmed is refused
+	// too.
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Quote from QuoteDustConversion, at most 30 seconds old. A quote converts
 	// once.

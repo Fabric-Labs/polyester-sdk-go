@@ -89,12 +89,13 @@ func TestAPIKeysFromProto(t *testing.T) {
 func TestMarketTradesFromProto(t *testing.T) {
 	msg := &marketdatav1.GetTradesResponse{
 		Trades: []*marketdatav1.MarketTrade{
-			{SymbolId: 1, MatchId: 55, IsBuy: true, PriceTicks: 100, QtyScaled: 200, TsNs: 300},
+			{SymbolId: 1, FirstTradeId: 53, LastTradeId: 55, AggressorSide: marketdatav1.MarketTrade_NONE, TradeType: marketdatav1.MarketTrade_AUCTION, PriceTicks: 100, QtyScaled: 200, TsNs: 300},
 		},
 		NextPageToken: "56",
 	}
 	result := mustDecoded(decode.MarketTradesFromProto(msg, 8))
-	if len(result.Trades) != 1 || result.Trades[0].MatchID != "55" {
+	if len(result.Trades) != 1 || result.Trades[0].FirstTradeID != "53" || result.Trades[0].LastTradeID != "55" ||
+		result.Trades[0].AggressorSide != "none" || result.Trades[0].TradeType != "auction" {
 		t.Fatalf("trades=%+v", result.Trades)
 	}
 	if result.NextPageToken != "56" {

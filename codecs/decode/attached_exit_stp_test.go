@@ -17,7 +17,7 @@ import (
 func TestAttachedExitFiredCancelReason(t *testing.T) {
 	if orderv1.CancelReason_CANCEL_REASON_ATTACHED_EXIT_FIRED != 18 ||
 		orderv1.ErrorCode_ERROR_CODE_SELF_TRADE_PREVENTED != 307 ||
-		triggersv1.TriggerFailureReason_TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED != 249 {
+		triggersv1.TriggerFailureReason_TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED != 307 {
 		t.Fatal("generated attached-exit reason numbers changed")
 	}
 	order := mustDecoded(decode.OrderFromProto(&orderv1.Order{

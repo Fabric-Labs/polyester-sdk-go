@@ -9,7 +9,6 @@ package quickswapv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -4936,7 +4935,7 @@ var File_swap_quickswap_v1_quickswap_proto protoreflect.FileDescriptor
 
 const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\n" +
-	"!swap/quickswap/v1/quickswap.proto\x12\x11swap.quickswap.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"p\n" +
+	"!swap/quickswap/v1/quickswap.proto\x12\x11swap.quickswap.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"p\n" +
 	"\vTokenAmount\x12<\n" +
 	"\n" +
 	"base_units\x18\x01 \x01(\tB\x1d\xbaH\x1ar\x182\x16^(0|[1-9][0-9]{0,77})$R\tbaseUnits\x12#\n" +
@@ -5403,21 +5402,11 @@ const file_swap_quickswap_v1_quickswap_proto_rawDesc = "" +
 	"\x13PAGE_TOKEN_MISMATCH\x10G\x12\x1b\n" +
 	"\x17ALLOWLIST_LABEL_INVALID\x10H\x12\x1c\n" +
 	"\x18ALLOWLIST_ACTION_INVALID\x10I\x12\x1b\n" +
-	"\x17ALLOWLIST_FIELD_INVALID\x10J2\xc2\x0e\n" +
-	"\x10QuickSwapService\x12\xcc\x05\n" +
-	"\x0eQuoteQuickSwap\x12(.swap.quickswap.v1.QuoteQuickSwapRequest\x1a).swap.quickswap.v1.QuoteQuickSwapResponse\"\xe4\x04\xbaG\x91\x01\n" +
-	"\tQuickSwap\x12\x0fQuote QuickSwap\x1a[Price QuickSwap terms, with estimated output and fees, without reserving a deposit address.Z\x16\n" +
-	"\x14\n" +
-	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x18AFFILIATE_VAULT_DISABLED\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x16REFUND_ADDRESS_INVALID\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\xd6\x06\n" +
-	"\x0fCreateQuickSwap\x12).swap.quickswap.v1.CreateQuickSwapRequest\x1a*.swap.quickswap.v1.CreateQuickSwapResponse\"\xeb\x05\xbaG\x81\x01\n" +
-	"\tQuickSwap\x12\x10Create QuickSwap\x1aJCreate or return the QuickSwap and deposit address for an idempotency key.Z\x16\n" +
-	"\x14\n" +
-	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x10ADDRESS_CONFLICT\xaa\xb5\x18\x13ADDRESS_UNAVAILABLE\xaa\xb5\x18\x18AFFILIATE_VAULT_DISABLED\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\x1bDESTINATION_ADDRESS_INVALID\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x16REFUND_ADDRESS_INVALID\xaa\xb5\x18\x17REFUND_ADDRESS_REQUIRED\xaa\xb5\x18\x16RETURN_ADDRESS_INVALID\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\xf6\x01\n" +
-	"\fGetQuickSwap\x12&.swap.quickswap.v1.GetQuickSwapRequest\x1a'.swap.quickswap.v1.GetQuickSwapResponse\"\x94\x01\xbaGj\n" +
-	"\tQuickSwap\x12\rGet QuickSwap\x1a6Get one QuickSwap by identifier or by idempotency key.Z\x16\n" +
-	"\x14\n" +
-	"\x10BrokerApiKeyAuth\x12\x00\xa2\xb5\x18\x01\x03\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x0eSWAP_NOT_FOUND\x1a\r\x8a\xb5\x18\tquickswapB\xa0\x01\xbaGR:P\n" +
-	"\tQuickSwap\x12CBroker-only swaps of an external deposit into external withdrawals.ZIgithub.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1;quickswapv1b\x06proto3"
+	"\x17ALLOWLIST_FIELD_INVALID\x10J2\xba\v\n" +
+	"\x10QuickSwapService\x12\xb7\x04\n" +
+	"\x0eQuoteQuickSwap\x12(.swap.quickswap.v1.QuoteQuickSwapRequest\x1a).swap.quickswap.v1.QuoteQuickSwapResponse\"\xcf\x03\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x18AFFILIATE_VAULT_DISABLED\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x16REFUND_ADDRESS_INVALID\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\xd1\x05\n" +
+	"\x0fCreateQuickSwap\x12).swap.quickswap.v1.CreateQuickSwapRequest\x1a*.swap.quickswap.v1.CreateQuickSwapResponse\"\xe6\x04\xa2\xb5\x18\x01\x03\xaa\xb5\x18\x10ADDRESS_CONFLICT\xaa\xb5\x18\x13ADDRESS_UNAVAILABLE\xaa\xb5\x18\x18AFFILIATE_VAULT_DISABLED\xaa\xb5\x18\x17AFFILIATE_VAULT_UNKNOWN\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x0fBROKER_DISABLED\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x11DECIMALS_MISMATCH\xaa\xb5\x18\x1bDESTINATION_ADDRESS_INVALID\xaa\xb5\x18\fFEES_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x15REFERRAL_CODE_INVALID\xaa\xb5\x18\x15REFERRAL_CODE_UNKNOWN\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\xaa\xb5\x18\x19REFERRAL_PARTNER_INACTIVE\xaa\xb5\x18\x16REFUND_ADDRESS_INVALID\xaa\xb5\x18\x17REFUND_ADDRESS_REQUIRED\xaa\xb5\x18\x16RETURN_ADDRESS_INVALID\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x15SOURCE_WALLET_INVALID\xaa\xb5\x18\x16SOURCE_WALLET_REJECTED\x12\x88\x01\n" +
+	"\fGetQuickSwap\x12&.swap.quickswap.v1.GetQuickSwapRequest\x1a'.swap.quickswap.v1.GetQuickSwapResponse\"'\xa2\xb5\x18\x01\x03\xaa\xb5\x18\fBROKER_LIMIT\xaa\xb5\x18\x0eSWAP_NOT_FOUND\x1a\r\x8a\xb5\x18\tquickswapBKZIgithub.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1;quickswapv1b\x06proto3"
 
 var (
 	file_swap_quickswap_v1_quickswap_proto_rawDescOnce sync.Once

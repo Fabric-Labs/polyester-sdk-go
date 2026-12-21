@@ -195,7 +195,8 @@ const (
 	LimiterScope_CLIENT_IP LimiterScope = 1
 	// The authenticated API key owns the capacity.
 	LimiterScope_API_KEY LimiterScope = 2
-	// The authenticated account owns the capacity.
+	// The authenticated account owns the capacity, or its main account and its
+	// subaccounts together hold it.
 	LimiterScope_ACCOUNT LimiterScope = 3
 	// The selected subaccount owns the capacity.
 	LimiterScope_SUBACCOUNT LimiterScope = 4

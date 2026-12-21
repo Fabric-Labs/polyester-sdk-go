@@ -329,6 +329,9 @@ type OrderMutationResult struct {
 	// when only that is sent; 0 when neither is, and on a cancel.
 	AcceptedTsNs uint64 `json:"accepted_ts_ns,omitempty"`
 	AttachedRiskTriggerIDs
+	// DryRunResult is what the write would do, set only for a dry run
+	// (Status "dry_run"); nil otherwise.
+	DryRunResult *DryRunResult `json:"dry_run_result,omitempty"`
 }
 
 // AttachedRiskTriggerIDs are the trigger IDs of an order's attached risk legs,
@@ -399,11 +402,13 @@ type GetOrderOptions struct {
 
 // UserTrade is a user fill record.
 type UserTrade struct {
-	SymbolID               uint32     `json:"symbol_id"`
-	MatchID                string     `json:"match_id,omitempty"`
-	OrderID                string     `json:"order_id,omitempty"`
-	Side                   string     `json:"side,omitempty"`
-	IsMaker                bool       `json:"is_maker,omitempty"`
+	SymbolID uint32 `json:"symbol_id"`
+	MatchID  string `json:"match_id,omitempty"`
+	OrderID  string `json:"order_id,omitempty"`
+	Side     string `json:"side,omitempty"`
+	// Liquidity is the fill's role: "maker", "taker", or "auction" for a
+	// fill of a call auction's uncross. Side stays the order's own side.
+	Liquidity              string     `json:"liquidity,omitempty"`
 	Price                  PriceTicks `json:"price,omitempty"`
 	Qty                    QtyScaled  `json:"qty,omitempty"`
 	FeeAmountE18           string     `json:"fee_amount_e18,omitempty"`
@@ -625,6 +630,9 @@ type ModifyOrderResult struct {
 	// the contract's ts_ns, or ts when only that is sent; 0 when neither is.
 	TsNs uint64 `json:"ts_ns,omitempty"`
 	AttachedRiskTriggerIDs
+	// DryRunResult is what the modification would do, set only for a dry
+	// run, whose other fields are then empty; nil otherwise.
+	DryRunResult *DryRunResult `json:"dry_run_result,omitempty"`
 }
 
 // ModifyOrderResultRead is a modification's result read back by its request
@@ -1636,6 +1644,9 @@ type TriggerMutationResult struct {
 	Status       string `json:"status,omitempty"`
 	AcceptedTsNs uint64 `json:"accepted_ts_ns,omitempty"`
 	TsNs         uint64 `json:"ts_ns,omitempty"`
+	// DryRunResult is what the write would do, set only for a dry run
+	// (Status "dry_run"); nil otherwise.
+	DryRunResult *DryRunResult `json:"dry_run_result,omitempty"`
 }
 
 // CreateOcoResult is the admission of an OCO. OrderListID is the OCO's ID,
@@ -1659,6 +1670,9 @@ type CancelOcoResult struct {
 	// TsNs is when the cancel was answered, in nanoseconds since the Unix
 	// epoch; 0 when the server sent no time.
 	TsNs uint64 `json:"ts_ns,omitempty"`
+	// DryRunResult is what the write would do, set only for a dry run
+	// (Status "dry_run"); nil otherwise.
+	DryRunResult *DryRunResult `json:"dry_run_result,omitempty"`
 }
 
 // BatchCancelTriggersResultItem is one trigger's outcome in a batch cancel,
@@ -1713,8 +1727,9 @@ type BatchCancelTriggersResult struct {
 // trigger stayed live: the market's or system's state (for example
 // FireRefusalReason "market_halted" or "post_only_cross"; it waits for the
 // next price through its trigger price), a remaining position below the
-// market's minimums ("min_notional", "min_quantity", "step_size"; it fires
-// again once the position changes), or "rate_limited" / "account_repairing"
+// market's minimums ("min_notional", "min_qty", "qty_step_size"; it fires
+// again once the position changes), or "rate_limit_exceeded" /
+// "account_repairing"
 // (it fires again shortly), or "self_trade_prevented": self-trade prevention
 // expired an attached take-profit, stop-loss or trailing stop order against
 // another of the account's resting orders (it fires again at a new trade at

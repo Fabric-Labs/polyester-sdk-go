@@ -11,7 +11,6 @@ import (
 	v11 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -837,8 +836,8 @@ type BalanceSeries struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	AssetId     uint32                 `protobuf:"varint,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`                                        // public unified asset id
 	AccountCode v11.AccountCode        `protobuf:"varint,2,opt,name=account_code,json=accountCode,proto3,enum=ledger.v1.AccountCode" json:"account_code,omitempty"` // account bucket
-	// Exact balance at each point at fixed 18-decimal ledger scale. Values align
-	// 1:1 with implicit timestamps.
+	// Exact balance at each point's timestamp at fixed 18-decimal ledger scale.
+	// Values align 1:1 with implicit timestamps.
 	Balance       []*v1.U128 `protobuf:"bytes,4,rep,name=balance,proto3" json:"balance,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -902,11 +901,19 @@ type GetBalanceHistoryResponse struct {
 	Range BalanceRange `protobuf:"varint,1,opt,name=range,proto3,enum=ledger.read.v1.BalanceRange" json:"range,omitempty"`
 	// Sampling interval between points, such as "5m" or "1h".
 	Bucket string `protobuf:"bytes,2,opt,name=bucket,proto3" json:"bucket,omitempty"`
-	// First point timestamp in seconds since epoch (UTC).
+	// First point timestamp in seconds since epoch (UTC): the start of the
+	// returned window, later than the requested range when earlier history is
+	// unavailable. The first point is the value at that time, before any change
+	// in the window.
 	StartTsSec uint32 `protobuf:"fixed32,3,opt,name=start_ts_sec,json=startTsSec,proto3" json:"start_ts_sec,omitempty"`
-	// Last point timestamp in seconds since epoch (UTC).
+	// Last point timestamp in seconds since epoch (UTC): the data cutoff of the
+	// read, a few seconds before the request. The last point is the value at
+	// that time.
 	EndTsSec uint32 `protobuf:"fixed32,4,opt,name=end_ts_sec,json=endTsSec,proto3" json:"end_ts_sec,omitempty"`
-	// Number of aligned points in each returned series.
+	// Number of points in each returned series. Each point is the value at its
+	// timestamp, including every change at that instant. Point i is at
+	// start_ts_sec + i * bucket, except the last, which is at end_ts_sec and can
+	// follow the point before it by less than one bucket.
 	Points uint32 `protobuf:"varint,5,opt,name=points,proto3" json:"points,omitempty"`
 	// Balance series ordered by asset ID, then account bucket.
 	Series        []*BalanceSeries `protobuf:"bytes,6,rep,name=series,proto3" json:"series,omitempty"`
@@ -1238,8 +1245,8 @@ type EquitySeries struct {
 	//	*EquitySeries_Asset
 	//	*EquitySeries_PortfolioAccount
 	Grouping isEquitySeries_Grouping `protobuf_oneof:"grouping"`
-	// Equity in quote currency (USDT) scaled by 1e4 (4 decimals).
-	// Values align 1:1 with timestamps.
+	// Equity in quote currency (USDT) at each point's timestamp, scaled by 1e4
+	// (4 decimals). Values align 1:1 with timestamps.
 	EquityQ       []int64 `protobuf:"zigzag64,2,rep,packed,name=equity_q,json=equityQ,proto3" json:"equity_q,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1345,13 +1352,21 @@ type GetEquityHistorySeriesResponse struct {
 	Range BalanceRange `protobuf:"varint,1,opt,name=range,proto3,enum=ledger.read.v1.BalanceRange" json:"range,omitempty"`
 	// Sampling interval between points, such as "5m" or "1h".
 	Bucket string `protobuf:"bytes,2,opt,name=bucket,proto3" json:"bucket,omitempty"`
-	// First point timestamp in seconds since epoch (UTC).
+	// First point timestamp in seconds since epoch (UTC): the start of the
+	// returned window, later than the requested range when earlier history is
+	// unavailable. The first point is the value at that time, before any change
+	// in the window.
 	StartTsSec uint32 `protobuf:"fixed32,3,opt,name=start_ts_sec,json=startTsSec,proto3" json:"start_ts_sec,omitempty"`
-	// Last point timestamp in seconds since epoch (UTC).
+	// Last point timestamp in seconds since epoch (UTC): the data cutoff of the
+	// read, a few seconds before the request. The last point is the value at
+	// that time.
 	EndTsSec uint32 `protobuf:"fixed32,4,opt,name=end_ts_sec,json=endTsSec,proto3" json:"end_ts_sec,omitempty"`
 	// Human-readable quote asset symbol (always "USDT").
 	QuoteAsset string `protobuf:"bytes,6,opt,name=quote_asset,json=quoteAsset,proto3" json:"quote_asset,omitempty"`
-	// Number of aligned points in each returned series.
+	// Number of points in each returned series. Each point is the value at its
+	// timestamp, including every change at that instant. Point i is at
+	// start_ts_sec + i * bucket, except the last, which is at end_ts_sec and can
+	// follow the point before it by less than one bucket.
 	Points uint32 `protobuf:"varint,7,opt,name=points,proto3" json:"points,omitempty"`
 	// Equity series ordered by grouping identifier ascending.
 	Series []*EquitySeries `protobuf:"bytes,8,rep,name=series,proto3" json:"series,omitempty"`
@@ -1501,13 +1516,21 @@ type GetPortfolioEquityHistorySeriesResponse struct {
 	Range BalanceRange `protobuf:"varint,1,opt,name=range,proto3,enum=ledger.read.v1.BalanceRange" json:"range,omitempty"`
 	// Sampling interval between points, such as "5m" or "1h".
 	Bucket string `protobuf:"bytes,2,opt,name=bucket,proto3" json:"bucket,omitempty"`
-	// First point timestamp in seconds since epoch (UTC).
+	// First point timestamp in seconds since epoch (UTC): the start of the
+	// returned window, later than the requested range when earlier history is
+	// unavailable. The first point is the value at that time, before any change
+	// in the window.
 	StartTsSec uint32 `protobuf:"fixed32,3,opt,name=start_ts_sec,json=startTsSec,proto3" json:"start_ts_sec,omitempty"`
-	// Last point timestamp in seconds since epoch (UTC).
+	// Last point timestamp in seconds since epoch (UTC): the data cutoff of the
+	// read, a few seconds before the request. The last point is the value at
+	// that time.
 	EndTsSec uint32 `protobuf:"fixed32,4,opt,name=end_ts_sec,json=endTsSec,proto3" json:"end_ts_sec,omitempty"`
 	// Human-readable quote asset symbol (always "USDT").
 	QuoteAsset string `protobuf:"bytes,5,opt,name=quote_asset,json=quoteAsset,proto3" json:"quote_asset,omitempty"`
-	// Number of aligned points in each returned series.
+	// Number of points in each returned series. Each point is the value at its
+	// timestamp, including every change at that instant. Point i is at
+	// start_ts_sec + i * bucket, except the last, which is at end_ts_sec and can
+	// follow the point before it by less than one bucket.
 	Points uint32 `protobuf:"varint,6,opt,name=points,proto3" json:"points,omitempty"`
 	// Master account first, followed by up to nine owned subaccounts ordered by
 	// current equity descending, then Remaining when other subaccounts exist.
@@ -2404,7 +2427,7 @@ var File_ledger_read_v1_ledger_read_proto protoreflect.FileDescriptor
 
 const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\n" +
-	" ledger/read/v1/ledger_read.proto\x12\x0eledger.read.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17ledger/v1/catalog.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"V\n" +
+	" ledger/read/v1/ledger_read.proto\x12\x0eledger.read.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17ledger/v1/catalog.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"V\n" +
 	"\x12GetBalancesRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
 	"\x0e_subaccount_id\"\xa6\x02\n" +
@@ -2616,8 +2639,7 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\x1fGetPortfolioEquityHistorySeries\x126.ledger.read.v1.GetPortfolioEquityHistorySeriesRequest\x1a7.ledger.read.v1.GetPortfolioEquityHistorySeriesResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\x8b\x01\n" +
 	"\x1aGetPortfolioEquitySnapshot\x121.ledger.read.v1.GetPortfolioEquitySnapshotRequest\x1a2.ledger.read.v1.GetPortfolioEquitySnapshotResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12d\n" +
 	"\rListTransfers\x12$.ledger.read.v1.ListTransfersRequest\x1a%.ledger.read.v1.ListTransfersResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12^\n" +
-	"\vGetBalances\x12\".ledger.read.v1.GetBalancesRequest\x1a#.ledger.read.v1.GetBalancesResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x1a\v\x8a\xb5\x18\aaccountB\x85\x01\xbaG;:9\n" +
-	"\vLedger Read\x12*Read endpoints for balances and transfers.ZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
+	"\vGetBalances\x12\".ledger.read.v1.GetBalancesRequest\x1a#.ledger.read.v1.GetBalancesResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x1a\v\x8a\xb5\x18\aaccountBGZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
 
 var (
 	file_ledger_read_v1_ledger_read_proto_rawDescOnce sync.Once

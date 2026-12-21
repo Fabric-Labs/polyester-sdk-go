@@ -25,8 +25,8 @@ const (
 	BestBidOfferSbeBlockLength     uint16 = uint16(68)
 	BestBidOfferSbeTemplateID      uint16 = uint16(23)
 	BestBidOfferSbeSchemaID        uint16 = uint16(20)
-	BestBidOfferSbeSchemaVersion   uint16 = uint16(0)
-	BestBidOfferSbeSemanticVersion string = "1.0.0"
+	BestBidOfferSbeSchemaVersion   uint16 = uint16(1)
+	BestBidOfferSbeSemanticVersion string = "2.0.0"
 )
 
 func (m *BestBidOffer) SbeBlockLength() uint16 {
@@ -46,11 +46,11 @@ func (m *BestBidOffer) SbeSchemaId() uint16 {
 }
 
 func (m *BestBidOffer) SbeSchemaVersion() uint16 {
-	return uint16(0)
+	return uint16(1)
 }
 
 func (m *BestBidOffer) SbeSemanticVersion() string {
-	return "1.0.0"
+	return "2.0.0"
 }
 
 func (m *BestBidOffer) SbeSemanticType() string {

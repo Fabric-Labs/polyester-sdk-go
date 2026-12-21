@@ -51,13 +51,16 @@ type (
 		fills                               []fillMsg
 	}
 	fillMsg struct {
-		tradeID    uint64
-		price, qty int64
-		side       uint8
+		first, last     uint64
+		price, qty      int64
+		side, tradeType uint8
 	}
+	// tradesSkippedMsg: after is the last trade ID before the skipped
+	// trades, exclusive; last the last one skipped, inclusive, or 0 for the
+	// rest of the epoch.
 	tradesSkippedMsg struct {
 		symbolID                   uint32
-		epoch, first, last, sendNs uint64
+		epoch, after, last, sendNs uint64
 	}
 	tradesThroughMsg struct {
 		symbolID            uint32
@@ -110,7 +113,9 @@ func decodeFrame(frame []byte) (msg any, err error) {
 	}
 	var h ms.MessageHeader
 	h.Wrap(frame, 0, uint64(SchemaVersion), uint64(len(frame)))
-	if h.SchemaId() != SchemaID {
+	// An earlier version's frame has another layout and other trade ID
+	// rules: this client reads none of it.
+	if h.SchemaId() != SchemaID || h.Version() < SchemaVersion {
 		return nil, &SchemaError{SchemaID: h.SchemaId(), Version: h.Version()}
 	}
 	template := h.TemplateId()
@@ -138,7 +143,7 @@ func decodeFrame(frame []byte) (msg any, err error) {
 		out.fills = make([]fillMsg, 0, g.Count())
 		for g.HasNext() {
 			f := g.Next()
-			out.fills = append(out.fills, fillMsg{tradeID: f.TradeId(), price: f.PriceTicks(), qty: f.QtyScaled(), side: uint8(f.TakerSide())})
+			out.fills = append(out.fills, fillMsg{first: f.FirstTradeId(), last: f.LastTradeId(), price: f.PriceTicks(), qty: f.QtyScaled(), side: uint8(f.AggressorSide()), tradeType: uint8(f.TradeType())})
 		}
 		return out, nil
 	case ms.TradesSkippedSbeTemplateID:
@@ -147,7 +152,7 @@ func decodeFrame(frame []byte) (msg any, err error) {
 			return nil, err
 		}
 		m.WrapForDecode(frame, uint64(headerLength), block, version, size)
-		return &tradesSkippedMsg{symbolID: m.SymbolId(), epoch: m.BookEpoch(), first: m.FirstTradeId(), last: m.LastTradeId(), sendNs: m.SendTsNs()}, nil
+		return &tradesSkippedMsg{symbolID: m.SymbolId(), epoch: m.BookEpoch(), after: m.AfterTradeId(), last: m.LastTradeId(), sendNs: m.SendTsNs()}, nil
 	case ms.TradesThroughSbeTemplateID:
 		var m ms.TradesThrough
 		if err := check(m.SbeBlockLength()); err != nil {

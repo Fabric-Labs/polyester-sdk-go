@@ -39,7 +39,7 @@ func TestGetTrades(t *testing.T) {
 		return client.MarketData.GetTrades(ctx, &symbol, nil, 5, nil)
 	})
 	for _, trade := range result.Trades {
-		if trade.SymbolID == 0 || trade.MatchID == "" {
+		if trade.SymbolID == 0 || trade.FirstTradeID == "" || trade.LastTradeID == "" || trade.LastTradeID == "0" {
 			t.Fatalf("trade missing ids: %+v", trade)
 		}
 		if testutil.NonNegativeIntStringPositive(t, fmt.Sprint(trade.Price.Ticks())).Sign() == 0 {

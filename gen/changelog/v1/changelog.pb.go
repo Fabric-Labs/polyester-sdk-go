@@ -9,7 +9,6 @@ package changelogv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -2179,7 +2178,7 @@ var File_changelog_v1_changelog_proto protoreflect.FileDescriptor
 
 const file_changelog_v1_changelog_proto_rawDesc = "" +
 	"\n" +
-	"\x1cchangelog/v1/changelog.proto\x12\fchangelog.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\x85\x01\n" +
+	"\x1cchangelog/v1/changelog.proto\x12\fchangelog.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\x85\x01\n" +
 	"\x11EnvironmentStatus\x12;\n" +
 	"\venvironment\x18\x01 \x01(\x0e2\x19.changelog.v1.EnvironmentR\venvironment\x123\n" +
 	"\alive_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06liveAt\"\xc9\x01\n" +
@@ -2372,19 +2371,13 @@ const file_changelog_v1_changelog_proto_rawDesc = "" +
 	"\rSortDirection\x12\x1e\n" +
 	"\x1aSORT_DIRECTION_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bSORT_ASC\x10\x01\x12\r\n" +
-	"\tSORT_DESC\x10\x022\xc0\a\n" +
-	"\x10ChangelogService\x12\x9e\x01\n" +
-	"\tListPosts\x12\x1e.changelog.v1.ListPostsRequest\x1a\x1f.changelog.v1.ListPostsResponse\"P\xbaG+\n" +
-	"\x11Changelog Service\x12\x14List Changelog PostsZ\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x15\x12\x13/v1/changelog/posts\x90\x02\x01\x12\x9d\x01\n" +
-	"\aGetPost\x12\x1c.changelog.v1.GetPostRequest\x1a\x1d.changelog.v1.GetPostResponse\"U\xbaG)\n" +
-	"\x11Changelog Service\x12\x12Get Changelog PostZ\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/changelog/posts/{slug}\x90\x02\x01\x12\xa8\x01\n" +
-	"\vListChanges\x12 .changelog.v1.ListChangesRequest\x1a!.changelog.v1.ListChangesResponse\"T\xbaG-\n" +
-	"\x11Changelog Service\x12\x16List Changelog ChangesZ\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/changelog/changes\x90\x02\x01\x12\xd7\x01\n" +
-	"\x14ListDeploymentGroups\x12).changelog.v1.ListDeploymentGroupsRequest\x1a*.changelog.v1.ListDeploymentGroupsResponse\"h\xbaG7\n" +
-	"\x11Changelog Service\x12 List Changelog Deployment GroupsZ\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02!\x12\x1f/v1/changelog/deployment-groups\x90\x02\x01\x12\xd6\x01\n" +
-	"\x12GetDeploymentGroup\x12'.changelog.v1.GetDeploymentGroupRequest\x1a(.changelog.v1.GetDeploymentGroupResponse\"m\xbaG5\n" +
-	"\x11Changelog Service\x12\x1eGet Changelog Deployment GroupZ\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02(\x12&/v1/changelog/deployment-groups/{slug}\x90\x02\x01\x1a\r\x8a\xb5\x18\tchangelogB\xb5\x01\xbaGl:j\n" +
-	"\x11Changelog Service\x12UPublished product changelog of this environment: posts and the changes they announce.ZDgithub.com/Fabric-Labs/polyester-sdk-go/gen/changelog/v1;changelogv1b\x06proto3"
+	"\tSORT_DESC\x10\x022\xc1\x05\n" +
+	"\x10ChangelogService\x12p\n" +
+	"\tListPosts\x12\x1e.changelog.v1.ListPostsRequest\x1a\x1f.changelog.v1.ListPostsResponse\"\"\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x15\x12\x13/v1/changelog/posts\x90\x02\x01\x12q\n" +
+	"\aGetPost\x12\x1c.changelog.v1.GetPostRequest\x1a\x1d.changelog.v1.GetPostResponse\")\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/changelog/posts/{slug}\x90\x02\x01\x12x\n" +
+	"\vListChanges\x12 .changelog.v1.ListChangesRequest\x1a!.changelog.v1.ListChangesResponse\"$\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/changelog/changes\x90\x02\x01\x12\x9d\x01\n" +
+	"\x14ListDeploymentGroups\x12).changelog.v1.ListDeploymentGroupsRequest\x1a*.changelog.v1.ListDeploymentGroupsResponse\".\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02!\x12\x1f/v1/changelog/deployment-groups\x90\x02\x01\x12\x9e\x01\n" +
+	"\x12GetDeploymentGroup\x12'.changelog.v1.GetDeploymentGroupRequest\x1a(.changelog.v1.GetDeploymentGroupResponse\"5\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02(\x12&/v1/changelog/deployment-groups/{slug}\x90\x02\x01\x1a\r\x8a\xb5\x18\tchangelogBFZDgithub.com/Fabric-Labs/polyester-sdk-go/gen/changelog/v1;changelogv1b\x06proto3"
 
 var (
 	file_changelog_v1_changelog_proto_rawDescOnce sync.Once

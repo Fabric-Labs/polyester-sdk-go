@@ -9,7 +9,6 @@ package authv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -48,6 +47,19 @@ const (
 	// Allow all spot order mutations: create, modify, replace, cancel, batch
 	// operations, live cancel-all, and arming or disabling cancel-all-after.
 	// Includes reading spot orders and trades and placing or modifying triggers.
+	// An API key's spot market allowlist limits its cancels too: order,
+	// order-list, batch, trigger, batch trigger and OCO cancels, trigger
+	// pauses, and the cancel-all-after switch. Cancelling or pausing a live
+	// order, order list, trigger or OCO on a market outside the allowlist
+	// answers as if it did not exist, and cancels nothing. ORDER_UNKNOWN does
+	// not show that an order never existed or never ended: an ended order, a
+	// fully filled one included, can answer it. A trigger that has already ended
+	// answers TRIGGER_STATUS_INVALID for at least 90 s after it ends, unless its
+	// market is re-listed in that time, and may answer TRIGGER_NOT_FOUND after
+	// that. A cancel of an OCO that has already ended answers either code at any
+	// time. A cancel-all without symbols, and a cancel-all-after switch armed
+	// without a symbol, reach only the allowed markets. A sub-account's
+	// allowlist never limits cancels.
 	// Authorized cancellation remains available when trading activity is disabled;
 	// this does not grant mutation access to a read-only API key.
 	PolicyAction_TRADE_SPOT PolicyAction = 1
@@ -286,6 +298,10 @@ const (
 	// connected-app scope holds it, and no assistant, admin or strategy bot
 	// key's policy: each is refused with AUTH_OWNER_GRANT_REQUIRED.
 	PolicyAction_TRADE_MARGIN PolicyAction = 63
+	// Allow repaying what the account has borrowed from a lending pool, from
+	// the account's free balance (lending.v1 Repay). It moves funds within
+	// the account, never off the platform, and needs no step-up.
+	PolicyAction_LENDING_REPAY PolicyAction = 64
 )
 
 // Enum value maps for PolicyAction.
@@ -351,6 +367,7 @@ var (
 		61: "EXPORT_TRADE_HISTORY",
 		62: "READ_LENDING_POSITIONS",
 		63: "TRADE_MARGIN",
+		64: "LENDING_REPAY",
 	}
 	PolicyAction_value = map[string]int32{
 		"UNSPECIFIED":                   0,
@@ -413,6 +430,7 @@ var (
 		"EXPORT_TRADE_HISTORY":          61,
 		"READ_LENDING_POSITIONS":        62,
 		"TRADE_MARGIN":                  63,
+		"LENDING_REPAY":                 64,
 	}
 )
 
@@ -444,8 +462,12 @@ func (PolicyAction) EnumDescriptor() ([]byte, []int) {
 }
 
 // Value is the market-level scope:
-// - ALL: no market-level restriction; new listings are automatically allowed.
-// - ALLOWLIST: only the listed markets are allowed.
+//   - ALL: no market-level restriction; new listings are automatically allowed.
+//   - ALLOWLIST: only the listed markets are allowed. On an API key it also
+//     limits the key's cancels, including order-list, trigger, batch trigger
+//     and OCO cancels, trigger pauses and the cancel-all-after switch. On a
+//     sub-account it limits new and modified orders and triggers only, never
+//     cancels.
 type MarketScope_Value int32
 
 const (
@@ -2492,7 +2514,7 @@ var File_auth_v1_policies_proto protoreflect.FileDescriptor
 
 const file_auth_v1_policies_proto_rawDesc = "" +
 	"\n" +
-	"\x16auth/v1/policies.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"?\n" +
+	"\x16auth/v1/policies.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"?\n" +
 	"\vMarketScope\"0\n" +
 	"\x05Value\x12\x0f\n" +
 	"\vUNSPECIFIED\x10\x00\x12\a\n" +
@@ -2635,7 +2657,7 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"\x06key_id\x18\x01 \x01(\tB!\xe0A\x02\xbaH\x17r\x15\x10\x012\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\x05keyId\x12!\n" +
 	"\tpolicy_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId\"<\n" +
 	"\x17SetApiKeyPolicyResponse\x12!\n" +
-	"\tpolicy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId*\xb2\v\n" +
+	"\tpolicy_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\bR\bpolicyId*\xc5\v\n" +
 	"\fPolicyAction\x12\x0f\n" +
 	"\vUNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -2698,32 +2720,21 @@ const file_auth_v1_policies_proto_rawDesc = "" +
 	"\x14EXPORT_ORDER_HISTORY\x10<\x12\x18\n" +
 	"\x14EXPORT_TRADE_HISTORY\x10=\x12\x1a\n" +
 	"\x16READ_LENDING_POSITIONS\x10>\x12\x10\n" +
-	"\fTRADE_MARGIN\x10?2\x9b\x1e\n" +
-	"\rPolicyService\x12\xfc\x02\n" +
-	"\x16ListSubaccountPolicies\x12&.auth.v1.ListSubaccountPoliciesRequest\x1a'.auth.v1.ListSubaccountPoliciesResponse\"\x90\x02\xbaG\xe1\x01\n" +
-	"\fAuth Service\x12\x18List Subaccount Policies\x1a\xb6\x01List sub-account policy templates available to the caller. An API key needs READ_SUBACCOUNT_POLICIES; a key scoped to a sub-account sees only the policy attached to that sub-account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/auth/policies/subaccounts\x12\xfe\x02\n" +
-	"\x13GetSubaccountPolicy\x12#.auth.v1.GetSubaccountPolicyRequest\x1a$.auth.v1.GetSubaccountPolicyResponse\"\x9b\x02\xbaG\xe0\x01\n" +
-	"\fAuth Service\x12\x15Get Subaccount Policy\x1a\xb8\x01Retrieve a single sub-account policy template by policy ID. An API key needs READ_SUBACCOUNT_POLICIES; a key scoped to a sub-account reads only the policy attached to that sub-account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02+\x12)/v1/auth/policies/subaccounts/{policy_id}\x12\x97\x02\n" +
-	"\x16CreateSubaccountPolicy\x12&.auth.v1.CreateSubaccountPolicyRequest\x1a'.auth.v1.CreateSubaccountPolicyResponse\"\xab\x01\xbaGw\n" +
-	"\fAuth Service\x12\x18Create Subaccount Policy\x1aMCreate a new sub-account policy template for the caller account or workspace.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/auth/policies/subaccounts\x12\xf2\x02\n" +
-	"\x16UpdateSubaccountPolicy\x12&.auth.v1.UpdateSubaccountPolicyRequest\x1a'.auth.v1.UpdateSubaccountPolicyResponse\"\x86\x02\xbaG\xc4\x01\n" +
-	"\fAuth Service\x12\x18Update Subaccount Policy\x1a\x99\x01Change selected fields on an existing sub-account policy. Editing a template changes only the template: sub-accounts it was applied to keep their copies.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x02.:\x01*2)/v1/auth/policies/subaccounts/{policy_id}\x12\x98\x02\n" +
-	"\x16DeleteSubaccountPolicy\x12&.auth.v1.DeleteSubaccountPolicyRequest\x1a'.auth.v1.DeleteSubaccountPolicyResponse\"\xac\x01\xbaGo\n" +
-	"\fAuth Service\x12\x18Delete Subaccount Policy\x1aEDelete an existing sub-account policy template when it is not in use.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02+*)/v1/auth/policies/subaccounts/{policy_id}\x12\xb3\x02\n" +
-	"\x13SetSubaccountPolicy\x12#.auth.v1.SetSubaccountPolicyRequest\x1a$.auth.v1.SetSubaccountPolicyResponse\"\xd0\x01\xbaG\x8c\x01\n" +
-	"\fAuth Service\x12\x15Set Subaccount Policy\x1aeAttach a policy to the target sub-account, apply a template to it as a new copy, or clear its policy.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x020:\x01*2+/v1/auth/subaccounts/{subaccount_id}/policy\x12\xdf\x02\n" +
-	"\x0fListApiPolicies\x12\x1f.auth.v1.ListApiPoliciesRequest\x1a .auth.v1.ListApiPoliciesResponse\"\x88\x02\xbaG\xdc\x01\n" +
-	"\fAuth Service\x12\x15List API Key Policies\x1a\xb4\x01List API key policy templates available to the caller. An API key needs READ_API_POLICIES; a key scoped to a sub-account sees only the policies attached to that sub-account's keys.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/auth/policies/api-keys\x12\xe1\x02\n" +
-	"\fGetApiPolicy\x12\x1c.auth.v1.GetApiPolicyRequest\x1a\x1d.auth.v1.GetApiPolicyResponse\"\x93\x02\xbaG\xdb\x01\n" +
-	"\fAuth Service\x12\x12Get API Key Policy\x1a\xb6\x01Retrieve a single API key policy template by policy ID. An API key needs READ_API_POLICIES; a key scoped to a sub-account reads only the policies attached to that sub-account's keys.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02(\x12&/v1/auth/policies/api-keys/{policy_id}\x12\xf8\x01\n" +
-	"\x0fCreateApiPolicy\x12\x1f.auth.v1.CreateApiPolicyRequest\x1a .auth.v1.CreateApiPolicyResponse\"\xa1\x01\xbaGp\n" +
-	"\fAuth Service\x12\x15Create API Key Policy\x1aICreate a new API key policy template for the caller account or workspace.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/v1/auth/policies/api-keys\x12\xca\x02\n" +
-	"\x0fUpdateApiPolicy\x12\x1f.auth.v1.UpdateApiPolicyRequest\x1a .auth.v1.UpdateApiPolicyResponse\"\xf3\x01\xbaG\xb5\x01\n" +
-	"\fAuth Service\x12\x15Update API Key Policy\x1a\x8d\x01Change selected fields on an existing API key policy. Editing a template changes only the template: keys it was applied to keep their copies.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02+:\x01*2&/v1/auth/policies/api-keys/{policy_id}\x12\xf9\x01\n" +
-	"\x0fDeleteApiPolicy\x12\x1f.auth.v1.DeleteApiPolicyRequest\x1a .auth.v1.DeleteApiPolicyResponse\"\xa2\x01\xbaGh\n" +
-	"\fAuth Service\x12\x15Delete API Key Policy\x1aADelete an existing API key policy template when it is not in use.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02(*&/v1/auth/policies/api-keys/{policy_id}\x12\x92\x02\n" +
-	"\x0fSetApiKeyPolicy\x12\x1f.auth.v1.SetApiKeyPolicyRequest\x1a .auth.v1.SetApiKeyPolicyResponse\"\xbb\x01\xbaG\x81\x01\n" +
-	"\fAuth Service\x12\x12Set API Key Policy\x1a]Attach a policy to the target key, apply a template to it as a new copy, or clear its policy.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x02&:\x01*2!/v1/auth/api-keys/{key_id}/policy\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
+	"\fTRADE_MARGIN\x10?\x12\x11\n" +
+	"\rLENDING_REPAY\x10@2\xa6\x0e\n" +
+	"\rPolicyService\x12\x96\x01\n" +
+	"\x16ListSubaccountPolicies\x12&.auth.v1.ListSubaccountPoliciesRequest\x1a'.auth.v1.ListSubaccountPoliciesResponse\"+\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/auth/policies/subaccounts\x12\x99\x01\n" +
+	"\x13GetSubaccountPolicy\x12#.auth.v1.GetSubaccountPolicyRequest\x1a$.auth.v1.GetSubaccountPolicyResponse\"7\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02+\x12)/v1/auth/policies/subaccounts/{policy_id}\x12\x9c\x01\n" +
+	"\x16CreateSubaccountPolicy\x12&.auth.v1.CreateSubaccountPolicyRequest\x1a'.auth.v1.CreateSubaccountPolicyResponse\"1\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/auth/policies/subaccounts\x12\xa9\x01\n" +
+	"\x16UpdateSubaccountPolicy\x12&.auth.v1.UpdateSubaccountPolicyRequest\x1a'.auth.v1.UpdateSubaccountPolicyResponse\">\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x02.:\x01*2)/v1/auth/policies/subaccounts/{policy_id}\x12\xa5\x01\n" +
+	"\x16DeleteSubaccountPolicy\x12&.auth.v1.DeleteSubaccountPolicyRequest\x1a'.auth.v1.DeleteSubaccountPolicyResponse\":\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02+*)/v1/auth/policies/subaccounts/{policy_id}\x12\xa2\x01\n" +
+	"\x13SetSubaccountPolicy\x12#.auth.v1.SetSubaccountPolicyRequest\x1a$.auth.v1.SetSubaccountPolicyResponse\"@\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x020:\x01*2+/v1/auth/subaccounts/{subaccount_id}/policy\x12~\n" +
+	"\x0fListApiPolicies\x12\x1f.auth.v1.ListApiPoliciesRequest\x1a .auth.v1.ListApiPoliciesResponse\"(\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/auth/policies/api-keys\x12\x81\x01\n" +
+	"\fGetApiPolicy\x12\x1c.auth.v1.GetApiPolicyRequest\x1a\x1d.auth.v1.GetApiPolicyResponse\"4\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02(\x12&/v1/auth/policies/api-keys/{policy_id}\x12\x84\x01\n" +
+	"\x0fCreateApiPolicy\x12\x1f.auth.v1.CreateApiPolicyRequest\x1a .auth.v1.CreateApiPolicyResponse\".\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x1f:\x01*\"\x1a/v1/auth/policies/api-keys\x12\x90\x01\n" +
+	"\x0fUpdateApiPolicy\x12\x1f.auth.v1.UpdateApiPolicyRequest\x1a .auth.v1.UpdateApiPolicyResponse\":\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02+:\x01*2&/v1/auth/policies/api-keys/{policy_id}\x12\x8d\x01\n" +
+	"\x0fDeleteApiPolicy\x12\x1f.auth.v1.DeleteApiPolicyRequest\x1a .auth.v1.DeleteApiPolicyResponse\"7\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02(*&/v1/auth/policies/api-keys/{policy_id}\x12\x8c\x01\n" +
+	"\x0fSetApiKeyPolicy\x12\x1f.auth.v1.SetApiKeyPolicyRequest\x1a .auth.v1.SetApiKeyPolicyResponse\"6\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x02&:\x01*2!/v1/auth/api-keys/{key_id}/policy\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
 
 var (
 	file_auth_v1_policies_proto_rawDescOnce sync.Once

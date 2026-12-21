@@ -11,7 +11,6 @@ import (
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v11 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -238,7 +237,7 @@ const (
 	// still holds. Once the parent order has ended, the position can no
 	// longer grow: an attached leg whose exit is then below the minimums ends
 	// with EVENT_FAILED and TRIGGER_FAILURE_REASON_MIN_NOTIONAL or
-	// TRIGGER_FAILURE_REASON_MIN_QUANTITY instead (orders.v1.RiskPolicy).
+	// TRIGGER_FAILURE_REASON_MIN_QTY instead (orders.v1.RiskPolicy).
 	// Not terminal: the trigger keeps its status. child_seq names
 	// the refused attempt, which placed no child order, and fire_refusal_reason
 	// says why; the next fire takes the next child_seq.
@@ -259,20 +258,24 @@ const (
 	// self-trade prevention. Read each level's own child order for its
 	// rejection.
 	TriggerEventType_EVENT_FIRE_REFUSED TriggerEventType = 7
-	// The order a take-profit, stop-loss or trailing stop placed when it fired,
-	// an OCO's leg or one attached to an order, was amended or replaced with
-	// ModifyOrder and is still working. child_order_id names the leg's working
-	// order right after the change: the same order after an amend, the
-	// replacement after a replace. That order may end later, so GetOpenOrders
-	// with the leg's trigger_id gives the order working now. child_seq is the
-	// fire's. Not terminal: the leg keeps its
-	// status, its configuration and qty_scaled, the position it protects.
-	// Quantity taken off the order stays protected: while the order works, the
-	// other leg protects it, and once the order ends the leg protects it again,
-	// at its own configuration. Read the working order's price and
-	// remaining quantity from the order itself. A repeated delivery of the same
-	// change publishes no second event, and an order amended to no remaining
-	// quantity ends instead.
+	// Recorded when the order a take-profit, stop-loss or trailing stop placed
+	// when it fired, an OCO's leg or one attached to an order, is amended to a
+	// new quantity or replaced with ModifyOrder, or cut by self-trade prevention
+	// in DECREMENT mode as maker or taker, and the change leaves it quantity to
+	// fill. After an amend or a cut, a leg that ends in the same step publishes
+	// only its end. child_order_id names the leg's order right after the
+	// change: the same order after an amend or a cut, the replacement after a
+	// replace, which may already have filled. The event does not report what
+	// happened to the leg next: a later fire is its own EVENT_FIRED, and the
+	// leg's completion shows in its status. GetOpenOrders with the leg's
+	// trigger_id gives the order working now, if any. child_seq is the fire's.
+	// Not terminal: the leg keeps its status, its configuration and qty_scaled,
+	// the position it protects. Quantity taken off the order stays protected:
+	// while the order works, the other leg protects it, and once the order ends
+	// the leg protects it again, at its own configuration. Read the working
+	// order's price and remaining quantity from the order itself. A repeated
+	// delivery of the same change publishes no second event, and an order
+	// amended or cut to no remaining quantity ends instead.
 	TriggerEventType_EVENT_EXIT_MODIFIED TriggerEventType = 8
 )
 
@@ -458,214 +461,229 @@ func (TriggerCancelReason) EnumDescriptor() ([]byte, []int) {
 	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{3}
 }
 
-// TriggerFailureReason identifies why an admitted trigger became failed.
+// TriggerFailureReason identifies why an admitted trigger became failed, or
+// why one of its fires placed no order. Each value has the number and, after
+// its prefix, the name of the orders.v1.ErrorCode of the same cause, so one
+// switch over ErrorCode numbers reads triggers, orders and the trading
+// WebSocket alike. A cause with no value here reads as
+// TRIGGER_FAILURE_REASON_INTERNAL_ERROR.
 type TriggerFailureReason int32
 
 const (
 	// No failure reason was provided.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_UNSPECIFIED TriggerFailureReason = 0
+	// The account did not have enough available funds for the child order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INSUFFICIENT_FUNDS TriggerFailureReason = 3
 	// The requested trading pair was not recognized.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL TriggerFailureReason = 1
-	// The trading pair was not accepting new orders.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_DISABLED TriggerFailureReason = 2
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL TriggerFailureReason = 4
+	// The trigger's limit price was not valid, including a buy trailing stop's
+	// maximum price below the price it watches (the last traded price or the
+	// index price) when it was placed without an activation price.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_BAD_PRICE TriggerFailureReason = 5
+	// The child order sizing fields did not form a valid sizing request.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_BAD_QTY TriggerFailureReason = 6
 	// The child order value was below the pair's minimum notional. An attached
 	// take-profit, stop-loss or trailing stop also ends with it, without
 	// firing, when its parent order ends with a filled quantity whose exit
 	// would be below the minimum order value (orders.v1.RiskPolicy).
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MIN_NOTIONAL TriggerFailureReason = 3
-	// The child order price was not aligned to the pair's tick size.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_TICK_SIZE TriggerFailureReason = 4
-	// The account did not have enough available funds for the child order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_INSUFFICIENT_FUNDS TriggerFailureReason = 5
-	// The child order would have exceeded an account risk limit.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_RISK_LIMIT TriggerFailureReason = 6
-	// The child order reused a client order ID that was already accepted.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_DUPLICATE_CLIENT_ID TriggerFailureReason = 7
-	// The market refused a child order in halted, cancel-only or reduce-only
-	// trading. This refusal ends a TWAP as failed. A POV that receives it
-	// stays running and can resume sending slices before its deadline.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_HALTED TriggerFailureReason = 8
-	// The market could not accept the child order at that time.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ENGINE_BUSY TriggerFailureReason = 9
-	// The account associated with the trigger was not recognized.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ACCOUNT_UNKNOWN TriggerFailureReason = 10
-	// An order referenced by the trigger was not found.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_UNKNOWN TriggerFailureReason = 11
-	// The post-only child order would have immediately taken liquidity.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_POST_ONLY_CROSS TriggerFailureReason = 12
-	// The reduce-only child order would not have reduced the position.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_REDUCE_ONLY_BLOCKED TriggerFailureReason = 13
-	// The child order price was outside the allowed market price band.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_PRICE_BAND_VIOLATION TriggerFailureReason = 14
-	// The market child order exceeded the configured execution cap.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_CAP_VIOLATION TriggerFailureReason = 15
-	// The order book had no liquidity available for the child order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_EMPTY_BOOK TriggerFailureReason = 16
-	// The order book could not fill the entire fill-or-kill child order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_FOK_INSUFFICIENT_LIQUIDITY TriggerFailureReason = 17
-	// The selected fee asset was not permitted for the child order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_FEE_ASSET_NOT_ALLOWED TriggerFailureReason = 18
-	// A current market price was unavailable for sizing or validation.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_PRICE_UNAVAILABLE TriggerFailureReason = 19
-	// The quote used to size or validate the child order was no longer current.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_STALE_QUOTE TriggerFailureReason = 20
-	// The child order quantity was below the pair's minimum quantity.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MIN_QUANTITY TriggerFailureReason = 21
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MIN_NOTIONAL TriggerFailureReason = 7
 	// The child order quantity was not aligned to the pair's step size.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_STEP_SIZE TriggerFailureReason = 22
-	// The child order sizing fields did not form a valid sizing request.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_SIZING TriggerFailureReason = 23
-	// The maximum quote debit could not fund the minimum valid child order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_QUOTE_SIZE_TOO_SMALL TriggerFailureReason = 24
-	// The applicable fee rate exceeded the maximum accepted by the trigger.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_FEE_CEILING_EXCEEDED TriggerFailureReason = 25
-	// The child order's time in force was not accepted.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_TIME_IN_FORCE TriggerFailureReason = 26
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_QTY_STEP_SIZE TriggerFailureReason = 8
+	// The child order reused a client order ID that was already accepted.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CONFLICT_DUPLICATE_CLIENT_ORDER_ID TriggerFailureReason = 9
+	// The market could not accept the child order at that time.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_UNAVAILABLE TriggerFailureReason = 10
+	// The selected fee asset was not permitted for the child order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_FEE_ASSET_NOT_ALLOWED TriggerFailureReason = 15
+	// The trading pair was not accepting new orders.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_DISABLED TriggerFailureReason = 16
+	// An order referenced by the trigger was not found.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_UNKNOWN TriggerFailureReason = 17
+	// An internal invariant or processing failure caused the trigger to fail.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INTERNAL_ERROR TriggerFailureReason = 18
+	// Account policy did not permit trading in this market.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_MARKET_DENY TriggerFailureReason = 20
+	// The child order would have exceeded the policy notional limit.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_MAX_NOTIONAL TriggerFailureReason = 21
+	// Account policy had halted trading.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_TRADING_HALTED TriggerFailureReason = 22
+	// Account policy did not permit spot trading.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_SPOT_TRADE_DENY TriggerFailureReason = 23
+	// The child order price was not aligned to the pair's tick size.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PRICE_TICK_SIZE TriggerFailureReason = 30
+	// The child order quantity was below the pair's minimum quantity.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MIN_QTY TriggerFailureReason = 31
+	// The child order would have exceeded the policy open-order limit.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_MAX_OPEN_ORDERS TriggerFailureReason = 34
+	// The requested modification required replacing the trigger instead.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MODIFICATION_REQUIRES_REPLACE TriggerFailureReason = 35
+	// An idempotency key was reused with different request details.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CONFLICT_IDEMPOTENCY_KEY_REUSE TriggerFailureReason = 36
+	// A current market price was unavailable for sizing or validation.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_PRICE_UNAVAILABLE TriggerFailureReason = 37
 	// The configured trigger price was invalid.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_PRICE_INVALID TriggerFailureReason = 40
 	// The selected trigger price source was not supported.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_PRICE_SOURCE_UNSUPPORTED TriggerFailureReason = 41
 	// The configured trailing distance was invalid.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRAILING_DISTANCE_INVALID TriggerFailureReason = 42
-	// The requested modification required replacing the trigger instead.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MODIFICATION_REQUIRES_REPLACE TriggerFailureReason = 43
-	// The referenced order had already reached a terminal state.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_ALREADY_TERMINAL TriggerFailureReason = 44
-	// An idempotency key was reused with different request details.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_CONFLICT_IDEMPOTENCY_KEY_REUSE TriggerFailureReason = 45
-	// The request exceeded an applicable rate limit.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_RATE_LIMITED TriggerFailureReason = 46
-	// Account policy did not permit spot trading.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_SPOT_TRADE_DENY TriggerFailureReason = 47
-	// Account policy did not permit trading in this market.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_MARKET_DENY TriggerFailureReason = 48
-	// The child order would have exceeded the policy notional limit.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_MAX_NOTIONAL TriggerFailureReason = 49
-	// The child order would have exceeded the policy open-order limit.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_MAX_OPEN_ORDERS TriggerFailureReason = 50
-	// Account policy had halted trading.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_TRADING_HALTED TriggerFailureReason = 51
 	// The maximum slippage could not produce a valid execution price bound.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_SLIPPAGE_INVALID TriggerFailureReason = 53
-	// The child order's identifier was already in use by another order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_DUPLICATE_ORDER_ID TriggerFailureReason = 57
-	// The child order quantity was above the pair's maximum.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_QUANTITY TriggerFailureReason = 60
-	// The child order notional was above the pair's maximum.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_NOTIONAL TriggerFailureReason = 61
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_SLIPPAGE_INVALID TriggerFailureReason = 48
+	// The market accepted cancellations only when the trigger fired, so the
+	// fire placed no order. An attached take-profit, stop-loss or trailing stop
+	// stays active and fires again once the market trades.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY TriggerFailureReason = 52
 	// The market took only post-only orders when the trigger fired.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_POST_ONLY TriggerFailureReason = 62
-	// The account had its maximum number of open orders.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_TOTAL TriggerFailureReason = 64
-	// The account had its maximum number of resting orders in this market when
-	// a limit TWAP slice was due.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_PER_PAIR TriggerFailureReason = 65
-	// The child order's self-trade prevention mode was not accepted.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_STP_MODE_NOT_ALLOWED TriggerFailureReason = 66
-	// The trading pair was busy with the account's earlier requests.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_BACKLOGGED TriggerFailureReason = 67
-	// The market does not support a trigger of this shape, including a
-	// trailing stop whose child order is not a market order when it fires.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MODE_NOT_SUPPORTED TriggerFailureReason = 68
-	// The market's reference quote was too old to price the market child order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_QUOTE_STALE TriggerFailureReason = 69
-	// The market's reference quote could not be used to price the market child
-	// order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_QUOTE_UNHEALTHY TriggerFailureReason = 70
-	// The trigger's quantity was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_QTY_INVALID TriggerFailureReason = 103
-	// The trigger's limit price was not valid, including a buy trailing stop's
-	// maximum price below the price it watches (the last traded price or the
-	// index price) when it was placed without an activation price.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_LIMIT_PRICE_INVALID TriggerFailureReason = 104
-	// The TWAP interval was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_TWAP_INTERVAL_INVALID TriggerFailureReason = 105
-	// The ladder's price range was too narrow for its number of levels.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_LADDER_RANGE_TOO_NARROW TriggerFailureReason = 106
-	// The ladder's number of levels was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_LADDER_LEVELS_INVALID TriggerFailureReason = 107
-	// The order carried more attached legs than allowed.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ATTACHED_LEGS_EXCEEDED TriggerFailureReason = 108
-	// The market held its maximum number of price levels.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_PRICE_LEVELS_EXHAUSTED TriggerFailureReason = 109
-	// The account had too many filled orders whose settlement had not completed.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_SETTLEMENT_BACKLOGGED TriggerFailureReason = 110
-	// The account reserved its maximum number of client order IDs.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_CLIENT_ORDER_IDS_EXHAUSTED TriggerFailureReason = 111
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_POST_ONLY TriggerFailureReason = 53
+	// The market accepted no new spot orders when the trigger fired, so the
+	// fire placed no order. An attached take-profit, stop-loss or trailing stop
+	// stays active and fires again once the market trades.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY TriggerFailureReason = 54
+	// The child order would have exceeded an account risk limit.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_RISK_LIMIT TriggerFailureReason = 55
+	// The market refused a child order in halted, cancel-only or reduce-only
+	// trading. This refusal ends a TWAP as failed. A POV that receives it
+	// stays running and can resume sending slices before its deadline.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_HALTED TriggerFailureReason = 56
+	// The account associated with the trigger was not recognized.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ACCOUNT_UNKNOWN TriggerFailureReason = 57
+	// The post-only child order would have immediately taken liquidity.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_POST_ONLY_CROSS TriggerFailureReason = 58
+	// The reduce-only child order would not have reduced the position.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_REDUCE_ONLY_BLOCKED TriggerFailureReason = 59
+	// The child order price was outside the allowed market price band.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PRICE_BAND_VIOLATION TriggerFailureReason = 60
+	// The market child order exceeded the configured execution cap.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_CAP_VIOLATION TriggerFailureReason = 61
+	// The order book had no liquidity available for the child order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_EMPTY_BOOK TriggerFailureReason = 62
+	// The order book could not fill the entire fill-or-kill child order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_FOK_INSUFFICIENT_LIQUIDITY TriggerFailureReason = 63
+	// The referenced order had already reached a terminal state.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_ALREADY_TERMINAL TriggerFailureReason = 64
+	// The quote used to size or validate the child order was no longer current.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_STALE_QUOTE TriggerFailureReason = 65
+	// The maximum quote debit could not fund the minimum valid child order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_QUOTE_SIZE_TOO_SMALL TriggerFailureReason = 68
+	// The request exceeded an applicable rate limit.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_RATE_LIMIT_EXCEEDED TriggerFailureReason = 69
+	// The child order quantity was above the pair's maximum.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_QTY TriggerFailureReason = 74
+	// The child order notional was above the pair's maximum.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_NOTIONAL TriggerFailureReason = 75
 	// The child order's identifier was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_ORDER_ID TriggerFailureReason = 112
-	// The child order's identifier was held by a different order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_ID_CONFLICT TriggerFailureReason = 113
-	// The child order's side was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_SIDE TriggerFailureReason = 114
-	// The child order's type was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_ORDER_TYPE TriggerFailureReason = 115
-	// The child order's self-trade prevention mode was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_STP_MODE TriggerFailureReason = 116
-	// The child order's flags were not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_ORDER_FLAGS TriggerFailureReason = 117
-	// The child order would take the total quantity resting at its price past
-	// the most a price level can hold, even if some quantity still fits; it was
-	// not placed.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_PRICE_LEVEL_QUANTITY_LIMIT TriggerFailureReason = 121
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_ORDER_ID TriggerFailureReason = 80
 	// A ladder's fills would have gone past its total quantity, so the ladder
 	// ended. Each level can be raised up to its planned quantity, never above
 	// it.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_CHILD_QTY_RAISE_NOT_ALLOWED TriggerFailureReason = 122
-	// The market held its maximum number of triggers.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGERS_EXHAUSTED TriggerFailureReason = 140
-	// The account used every order identifier available to it in this market.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_SEQUENCE_EXHAUSTED TriggerFailureReason = 144
-	// The fees that apply to the child order could not be determined.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_FEE_SCHEDULE_UNAVAILABLE TriggerFailureReason = 146
-	// The account's trading policy could not be evaluated.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_UNAVAILABLE TriggerFailureReason = 148
-	// The trigger could not be installed on its market's current route.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ACCOUNT_ROUTING_INVALID TriggerFailureReason = 164
-	// The client trigger ID was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_CLIENT_TRIGGER_ID_INVALID TriggerFailureReason = 165
-	// The trigger direction was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_DIRECTION_INVALID TriggerFailureReason = 166
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CHILD_QTY_RAISE_NOT_ALLOWED TriggerFailureReason = 81
+	// The account had too many filled orders whose settlement had not completed.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_SETTLEMENT_BACKLOGGED TriggerFailureReason = 84
+	// The order carried more attached legs than allowed.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ATTACHED_LEGS_EXCEEDED TriggerFailureReason = 86
 	// The fee asset was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_FEE_ASSET_INVALID TriggerFailureReason = 167
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_FEE_ASSET_INVALID TriggerFailureReason = 87
 	// The trigger's maximum fee rate was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_FEE_CEILING_INVALID TriggerFailureReason = 168
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_FEE_CEILING_INVALID TriggerFailureReason = 88
 	// The trigger set a field that must be left unset.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_UNSUPPORTED_FIELD_SET TriggerFailureReason = 169
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_UNSUPPORTED_FIELD_SET TriggerFailureReason = 89
 	// The trigger could not fire again.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_FIRE_LIMIT_REACHED TriggerFailureReason = 176
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_FIRE_LIMIT_REACHED TriggerFailureReason = 90
 	// The trigger's condition flags were not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_CONDITION_FLAGS_INVALID TriggerFailureReason = 202
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CONDITION_FLAGS_INVALID TriggerFailureReason = 91
 	// The trigger set a condition parameter its condition does not take.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_CONDITION_PARAMETER_SET TriggerFailureReason = 203
-	// The trigger's slippage bound in ticks was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_SLIPPAGE_TICKS_INVALID TriggerFailureReason = 204
-	// The trigger's slippage bound in basis points was not valid.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_SLIPPAGE_BPS_INVALID TriggerFailureReason = 205
-	// The trigger set both slippage bounds where only one is accepted.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_SLIPPAGE_BOUNDS_CONFLICT TriggerFailureReason = 206
-	// The trigger set a slippage bound on a LIMIT child order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_LIMIT_CHILD_SLIPPAGE_SET TriggerFailureReason = 207
-	// The venue could not admit the account to this market.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_NEW_ACCOUNT_CAPACITY_REACHED TriggerFailureReason = 216
-	// The trigger's order type isn't taken while the market is in an auction
-	// call.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_TYPE_NOT_ALLOWED_IN_AUCTION TriggerFailureReason = 225
-	// The trigger's post-only order isn't taken while the market is in an auction
-	// call.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_POST_ONLY_NOT_ALLOWED_IN_AUCTION TriggerFailureReason = 226
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CONDITION_PARAMETER_SET TriggerFailureReason = 92
 	// The market had no room for another TWAP or POV order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_TWAP_CAPACITY_REACHED TriggerFailureReason = 227
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TWAP_CAPACITY_REACHED TriggerFailureReason = 93
 	// The trigger's child order did not match the order the trigger requested,
 	// so the trigger failed and the child order was canceled.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_CHILD_ORDER_INCONSISTENT TriggerFailureReason = 235
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CHILD_ORDER_INCONSISTENT TriggerFailureReason = 94
+	// The trigger watches the index price and the market has no index price.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE TriggerFailureReason = 99
+	// The account's cancel-all, or its dead-man switch, with triggers included
+	// was stopping the trigger, so the fire placed no order; the trigger then
+	// ends canceled with reason TRIGGER_CANCEL_REASON_CANCEL_ALL. Only on
+	// EVENT_FIRE_REFUSED.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_STOPPING TriggerFailureReason = 100
+	// The child order would take the total quantity resting at its price past
+	// the most a price level can hold, even if some quantity still fits; it was
+	// not placed.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PRICE_LEVEL_QUANTITY_LIMIT TriggerFailureReason = 127
+	// The market's reference quote was too old to price the market child order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_QUOTE_STALE TriggerFailureReason = 200
+	// The market's reference quote could not be used to price the market child
+	// order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_QUOTE_UNHEALTHY TriggerFailureReason = 201
+	// The child order's time in force was not accepted.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_TIME_IN_FORCE TriggerFailureReason = 202
+	// The child order's identifier was already in use by another order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_DUPLICATE_ORDER_ID TriggerFailureReason = 204
+	// The account had its maximum number of open orders.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_TOTAL TriggerFailureReason = 205
+	// The child order's self-trade prevention mode was not accepted.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_STP_MODE_NOT_ALLOWED TriggerFailureReason = 206
+	// The trading pair was busy with the account's earlier requests.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_BACKLOGGED TriggerFailureReason = 207
+	// The market held its maximum number of price levels.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_PRICE_LEVELS_EXHAUSTED TriggerFailureReason = 208
+	// The account reserved its maximum number of client order IDs.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CLIENT_ORDER_IDS_EXHAUSTED TriggerFailureReason = 209
+	// The child order's identifier was held by a different order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_ID_CONFLICT TriggerFailureReason = 210
+	// The child order's side was not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_SIDE TriggerFailureReason = 211
+	// The child order's type was not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_ORDER_TYPE TriggerFailureReason = 212
+	// The child order's self-trade prevention mode was not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_STP_MODE TriggerFailureReason = 213
+	// The child order's flags were not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INVALID_ORDER_FLAGS TriggerFailureReason = 214
+	// The account used every order identifier available to it in this market.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_SEQUENCE_EXHAUSTED TriggerFailureReason = 218
+	// The fees that apply to the child order could not be determined.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_FEE_SCHEDULE_UNAVAILABLE TriggerFailureReason = 220
+	// The account's trading policy could not be evaluated.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_POLICY_UNAVAILABLE TriggerFailureReason = 221
+	// The venue could not admit the account to this market.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_NEW_ACCOUNT_CAPACITY_REACHED TriggerFailureReason = 235
+	// The market does not support a trigger of this shape, including a
+	// trailing stop whose child order is not a market order when it fires.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_TYPE_NOT_SUPPORTED TriggerFailureReason = 240
+	// The trigger direction was not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_DIRECTION_INVALID TriggerFailureReason = 242
+	// The trigger's quantity was not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_QTY_INVALID TriggerFailureReason = 243
+	// The trigger could not be installed on its market's current route.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ACCOUNT_ROUTING_INVALID TriggerFailureReason = 245
+	// The client trigger ID was not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CLIENT_TRIGGER_ID_INVALID TriggerFailureReason = 249
+	// The trigger's slippage bound in ticks was not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_SLIPPAGE_TICKS_INVALID TriggerFailureReason = 251
+	// The trigger's slippage bound in basis points was not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_SLIPPAGE_BPS_INVALID TriggerFailureReason = 252
+	// The market held its maximum number of triggers.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_CAPACITY_REACHED TriggerFailureReason = 254
+	// The trigger set a slippage bound on a LIMIT child order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_LIMIT_CHILD_SLIPPAGE_SET TriggerFailureReason = 267
+	// The trigger set both slippage bounds where only one is accepted.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_SLIPPAGE_BOUNDS_CONFLICT TriggerFailureReason = 268
+	// The TWAP interval was not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TWAP_INTERVAL_INVALID TriggerFailureReason = 269
+	// The ladder's price range was too narrow for its number of levels.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_LADDER_RANGE_TOO_NARROW TriggerFailureReason = 271
+	// The ladder's number of levels was not valid.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_LADDER_LEVELS_INVALID TriggerFailureReason = 272
 	// The market's order limits weren't set yet when the trigger fired.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_LIMITS_UNAVAILABLE TriggerFailureReason = 238
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_LIMITS_UNAVAILABLE TriggerFailureReason = 273
+	// The trigger's order type isn't taken while the market is in an auction
+	// call.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ORDER_TYPE_NOT_ALLOWED_IN_AUCTION TriggerFailureReason = 274
+	// The trigger's post-only order isn't taken while the market is in an auction
+	// call.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_POST_ONLY_NOT_ALLOWED_IN_AUCTION TriggerFailureReason = 275
 	// The account was under an automatic repair, so the fire was retried
 	// shortly instead of placing its child order.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING TriggerFailureReason = 239
-	// The trigger watches the index price and the market has no index price.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE TriggerFailureReason = 241
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING TriggerFailureReason = 300
 	// The trigger price, or a trailing stop's activation price, was already
 	// reached by the price the trigger watches (at or past it) when the trigger
 	// took effect, a few milliseconds after it was submitted, so the trigger
@@ -673,15 +691,10 @@ const (
 	// its reserved funds were released. A price that reaches it after the
 	// trigger is armed, or for a trailing stop created, fires or activates the
 	// trigger normally.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY TriggerFailureReason = 244
-	// The market accepted cancellations only when the trigger fired, so the
-	// fire placed no order. An attached take-profit, stop-loss or trailing stop
-	// stays active and fires again once the market trades.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY TriggerFailureReason = 246
-	// The market accepted no new spot orders when the trigger fired, so the
-	// fire placed no order. An attached take-profit, stop-loss or trailing stop
-	// stays active and fires again once the market trades.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY TriggerFailureReason = 247
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY TriggerFailureReason = 302
+	// The account had its maximum number of resting orders in this market when
+	// a limit TWAP slice was due.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_PER_PAIR TriggerFailureReason = 306
 	// Self-trade prevention expired the order of an attached take-profit,
 	// stop-loss or trailing stop because it would have traded with another of
 	// the account's resting orders. Reported only as a fire refusal reason
@@ -689,248 +702,265 @@ const (
 	// updates do not fire it while the other order is first in line at the best
 	// price; once that order is gone or no longer first there, it fires again if
 	// its trigger condition still holds.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED TriggerFailureReason = 249
-	// The account's cancel-all, or its dead-man switch, with triggers included
-	// was stopping the trigger, so the fire placed no order; the trigger then
-	// ends canceled with reason TRIGGER_CANCEL_REASON_CANCEL_ALL. Only on
-	// EVENT_FIRE_REFUSED.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRIGGER_STOPPING TriggerFailureReason = 263
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED TriggerFailureReason = 307
 	// The POV order's participation rate was outside 100 to 5000 basis points.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_POV_RATE_INVALID TriggerFailureReason = 254
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_POV_RATE_INVALID TriggerFailureReason = 316
 	// The POV order's duration was outside 60000 to 86400000 milliseconds.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_POV_DURATION_INVALID TriggerFailureReason = 255
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_POV_DURATION_INVALID TriggerFailureReason = 317
 	// A standalone OCO leg's fourth admitted exit order ended with quantity still
 	// left to trade. That leg failed and places no more exits. The other leg can
 	// still protect the remainder while it is running. A paused leg protects
 	// nothing until it is resumed. When the last leg ends, the OCO releases its
 	// remaining reserve and ceases to protect any untraded quantity.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT TriggerFailureReason = 318
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT TriggerFailureReason = 331
 	// The market's order book held its maximum number of resting orders, so
 	// the child order could not rest.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_CELL_BOOK_FULL TriggerFailureReason = 322
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CELL_BOOK_FULL TriggerFailureReason = 338
 	// The TWAP's slice size variance was above 2000 basis points.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID TriggerFailureReason = 329
-	// The terminal state did not contain a failure reason.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_MISSING_REASON_CODE TriggerFailureReason = 998
-	// An internal invariant or processing failure caused the trigger to fail.
-	TriggerFailureReason_TRIGGER_FAILURE_REASON_INTERNAL_ERROR TriggerFailureReason = 999
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID TriggerFailureReason = 343
+	// The account has borrowed, and the child order, which adds risk, would
+	// have left its collateral below the initial margin its debt needs. The
+	// trigger failed and placed no child order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INSUFFICIENT_MARGIN TriggerFailureReason = 355
+	// The account has borrowed, and a price needed to check the child order's
+	// margin was not available or not current. Reported as a fire refusal
+	// (EVENT_FIRE_REFUSED): the trigger stays active and fires again shortly.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_INDEX_PRICE_STALE TriggerFailureReason = 356
+	// The account has borrowed or lends in a lending pool whose current state
+	// could not be read, so the child order's margin could not be checked.
+	// Reported as a fire refusal (EVENT_FIRE_REFUSED): the trigger stays active
+	// and fires again shortly.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_LENDING_POOL_UNAVAILABLE TriggerFailureReason = 357
+	// The account was being liquidated when the trigger fired, so its order was
+	// not placed. The trigger ended and its reserved funds were released.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_ACCOUNT_LIQUIDATING TriggerFailureReason = 359
+	// The account has borrowed, and its balance could not be confirmed, so the
+	// child order's margin could not be checked. Reported as a fire refusal
+	// (EVENT_FIRE_REFUSED): the trigger stays active and fires again shortly.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_CAPITAL_VIEW_UNAVAILABLE TriggerFailureReason = 360
 )
 
 // Enum value maps for TriggerFailureReason.
 var (
 	TriggerFailureReason_name = map[int32]string{
 		0:   "TRIGGER_FAILURE_REASON_UNSPECIFIED",
-		1:   "TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL",
-		2:   "TRIGGER_FAILURE_REASON_PAIR_DISABLED",
-		3:   "TRIGGER_FAILURE_REASON_MIN_NOTIONAL",
-		4:   "TRIGGER_FAILURE_REASON_TICK_SIZE",
-		5:   "TRIGGER_FAILURE_REASON_INSUFFICIENT_FUNDS",
-		6:   "TRIGGER_FAILURE_REASON_RISK_LIMIT",
-		7:   "TRIGGER_FAILURE_REASON_DUPLICATE_CLIENT_ID",
-		8:   "TRIGGER_FAILURE_REASON_MARKET_HALTED",
-		9:   "TRIGGER_FAILURE_REASON_ENGINE_BUSY",
-		10:  "TRIGGER_FAILURE_REASON_ACCOUNT_UNKNOWN",
-		11:  "TRIGGER_FAILURE_REASON_ORDER_UNKNOWN",
-		12:  "TRIGGER_FAILURE_REASON_POST_ONLY_CROSS",
-		13:  "TRIGGER_FAILURE_REASON_REDUCE_ONLY_BLOCKED",
-		14:  "TRIGGER_FAILURE_REASON_PRICE_BAND_VIOLATION",
-		15:  "TRIGGER_FAILURE_REASON_MARKET_CAP_VIOLATION",
-		16:  "TRIGGER_FAILURE_REASON_EMPTY_BOOK",
-		17:  "TRIGGER_FAILURE_REASON_FOK_INSUFFICIENT_LIQUIDITY",
-		18:  "TRIGGER_FAILURE_REASON_FEE_ASSET_NOT_ALLOWED",
-		19:  "TRIGGER_FAILURE_REASON_MARKET_PRICE_UNAVAILABLE",
-		20:  "TRIGGER_FAILURE_REASON_STALE_QUOTE",
-		21:  "TRIGGER_FAILURE_REASON_MIN_QUANTITY",
-		22:  "TRIGGER_FAILURE_REASON_STEP_SIZE",
-		23:  "TRIGGER_FAILURE_REASON_INVALID_SIZING",
-		24:  "TRIGGER_FAILURE_REASON_QUOTE_SIZE_TOO_SMALL",
-		25:  "TRIGGER_FAILURE_REASON_FEE_CEILING_EXCEEDED",
-		26:  "TRIGGER_FAILURE_REASON_INVALID_TIME_IN_FORCE",
+		3:   "TRIGGER_FAILURE_REASON_INSUFFICIENT_FUNDS",
+		4:   "TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL",
+		5:   "TRIGGER_FAILURE_REASON_BAD_PRICE",
+		6:   "TRIGGER_FAILURE_REASON_BAD_QTY",
+		7:   "TRIGGER_FAILURE_REASON_MIN_NOTIONAL",
+		8:   "TRIGGER_FAILURE_REASON_QTY_STEP_SIZE",
+		9:   "TRIGGER_FAILURE_REASON_CONFLICT_DUPLICATE_CLIENT_ORDER_ID",
+		10:  "TRIGGER_FAILURE_REASON_UNAVAILABLE",
+		15:  "TRIGGER_FAILURE_REASON_FEE_ASSET_NOT_ALLOWED",
+		16:  "TRIGGER_FAILURE_REASON_PAIR_DISABLED",
+		17:  "TRIGGER_FAILURE_REASON_ORDER_UNKNOWN",
+		18:  "TRIGGER_FAILURE_REASON_INTERNAL_ERROR",
+		20:  "TRIGGER_FAILURE_REASON_POLICY_MARKET_DENY",
+		21:  "TRIGGER_FAILURE_REASON_POLICY_MAX_NOTIONAL",
+		22:  "TRIGGER_FAILURE_REASON_POLICY_TRADING_HALTED",
+		23:  "TRIGGER_FAILURE_REASON_POLICY_SPOT_TRADE_DENY",
+		30:  "TRIGGER_FAILURE_REASON_PRICE_TICK_SIZE",
+		31:  "TRIGGER_FAILURE_REASON_MIN_QTY",
+		34:  "TRIGGER_FAILURE_REASON_POLICY_MAX_OPEN_ORDERS",
+		35:  "TRIGGER_FAILURE_REASON_MODIFICATION_REQUIRES_REPLACE",
+		36:  "TRIGGER_FAILURE_REASON_CONFLICT_IDEMPOTENCY_KEY_REUSE",
+		37:  "TRIGGER_FAILURE_REASON_MARKET_PRICE_UNAVAILABLE",
 		40:  "TRIGGER_FAILURE_REASON_TRIGGER_PRICE_INVALID",
 		41:  "TRIGGER_FAILURE_REASON_TRIGGER_PRICE_SOURCE_UNSUPPORTED",
 		42:  "TRIGGER_FAILURE_REASON_TRAILING_DISTANCE_INVALID",
-		43:  "TRIGGER_FAILURE_REASON_MODIFICATION_REQUIRES_REPLACE",
-		44:  "TRIGGER_FAILURE_REASON_ORDER_ALREADY_TERMINAL",
-		45:  "TRIGGER_FAILURE_REASON_CONFLICT_IDEMPOTENCY_KEY_REUSE",
-		46:  "TRIGGER_FAILURE_REASON_RATE_LIMITED",
-		47:  "TRIGGER_FAILURE_REASON_POLICY_SPOT_TRADE_DENY",
-		48:  "TRIGGER_FAILURE_REASON_POLICY_MARKET_DENY",
-		49:  "TRIGGER_FAILURE_REASON_POLICY_MAX_NOTIONAL",
-		50:  "TRIGGER_FAILURE_REASON_POLICY_MAX_OPEN_ORDERS",
-		51:  "TRIGGER_FAILURE_REASON_POLICY_TRADING_HALTED",
-		53:  "TRIGGER_FAILURE_REASON_MAX_SLIPPAGE_INVALID",
-		57:  "TRIGGER_FAILURE_REASON_DUPLICATE_ORDER_ID",
-		60:  "TRIGGER_FAILURE_REASON_MAX_QUANTITY",
-		61:  "TRIGGER_FAILURE_REASON_MAX_NOTIONAL",
-		62:  "TRIGGER_FAILURE_REASON_PAIR_POST_ONLY",
-		64:  "TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_TOTAL",
-		65:  "TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_PER_PAIR",
-		66:  "TRIGGER_FAILURE_REASON_STP_MODE_NOT_ALLOWED",
-		67:  "TRIGGER_FAILURE_REASON_PAIR_BACKLOGGED",
-		68:  "TRIGGER_FAILURE_REASON_MODE_NOT_SUPPORTED",
-		69:  "TRIGGER_FAILURE_REASON_MARKET_QUOTE_STALE",
-		70:  "TRIGGER_FAILURE_REASON_MARKET_QUOTE_UNHEALTHY",
-		103: "TRIGGER_FAILURE_REASON_QTY_INVALID",
-		104: "TRIGGER_FAILURE_REASON_LIMIT_PRICE_INVALID",
-		105: "TRIGGER_FAILURE_REASON_TWAP_INTERVAL_INVALID",
-		106: "TRIGGER_FAILURE_REASON_LADDER_RANGE_TOO_NARROW",
-		107: "TRIGGER_FAILURE_REASON_LADDER_LEVELS_INVALID",
-		108: "TRIGGER_FAILURE_REASON_ATTACHED_LEGS_EXCEEDED",
-		109: "TRIGGER_FAILURE_REASON_PRICE_LEVELS_EXHAUSTED",
-		110: "TRIGGER_FAILURE_REASON_SETTLEMENT_BACKLOGGED",
-		111: "TRIGGER_FAILURE_REASON_CLIENT_ORDER_IDS_EXHAUSTED",
-		112: "TRIGGER_FAILURE_REASON_INVALID_ORDER_ID",
-		113: "TRIGGER_FAILURE_REASON_ORDER_ID_CONFLICT",
-		114: "TRIGGER_FAILURE_REASON_INVALID_SIDE",
-		115: "TRIGGER_FAILURE_REASON_INVALID_ORDER_TYPE",
-		116: "TRIGGER_FAILURE_REASON_INVALID_STP_MODE",
-		117: "TRIGGER_FAILURE_REASON_INVALID_ORDER_FLAGS",
-		121: "TRIGGER_FAILURE_REASON_PRICE_LEVEL_QUANTITY_LIMIT",
-		122: "TRIGGER_FAILURE_REASON_CHILD_QTY_RAISE_NOT_ALLOWED",
-		140: "TRIGGER_FAILURE_REASON_TRIGGERS_EXHAUSTED",
-		144: "TRIGGER_FAILURE_REASON_ORDER_SEQUENCE_EXHAUSTED",
-		146: "TRIGGER_FAILURE_REASON_FEE_SCHEDULE_UNAVAILABLE",
-		148: "TRIGGER_FAILURE_REASON_POLICY_UNAVAILABLE",
-		164: "TRIGGER_FAILURE_REASON_ACCOUNT_ROUTING_INVALID",
-		165: "TRIGGER_FAILURE_REASON_CLIENT_TRIGGER_ID_INVALID",
-		166: "TRIGGER_FAILURE_REASON_TRIGGER_DIRECTION_INVALID",
-		167: "TRIGGER_FAILURE_REASON_FEE_ASSET_INVALID",
-		168: "TRIGGER_FAILURE_REASON_FEE_CEILING_INVALID",
-		169: "TRIGGER_FAILURE_REASON_UNSUPPORTED_FIELD_SET",
-		176: "TRIGGER_FAILURE_REASON_TRIGGER_FIRE_LIMIT_REACHED",
-		202: "TRIGGER_FAILURE_REASON_CONDITION_FLAGS_INVALID",
-		203: "TRIGGER_FAILURE_REASON_CONDITION_PARAMETER_SET",
-		204: "TRIGGER_FAILURE_REASON_SLIPPAGE_TICKS_INVALID",
-		205: "TRIGGER_FAILURE_REASON_SLIPPAGE_BPS_INVALID",
-		206: "TRIGGER_FAILURE_REASON_SLIPPAGE_BOUNDS_CONFLICT",
-		207: "TRIGGER_FAILURE_REASON_LIMIT_CHILD_SLIPPAGE_SET",
-		216: "TRIGGER_FAILURE_REASON_NEW_ACCOUNT_CAPACITY_REACHED",
-		225: "TRIGGER_FAILURE_REASON_ORDER_TYPE_NOT_ALLOWED_IN_AUCTION",
-		226: "TRIGGER_FAILURE_REASON_POST_ONLY_NOT_ALLOWED_IN_AUCTION",
-		227: "TRIGGER_FAILURE_REASON_TWAP_CAPACITY_REACHED",
-		235: "TRIGGER_FAILURE_REASON_CHILD_ORDER_INCONSISTENT",
-		238: "TRIGGER_FAILURE_REASON_ORDER_LIMITS_UNAVAILABLE",
-		239: "TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING",
-		241: "TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE",
-		244: "TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY",
-		246: "TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY",
-		247: "TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY",
-		249: "TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED",
-		263: "TRIGGER_FAILURE_REASON_TRIGGER_STOPPING",
-		254: "TRIGGER_FAILURE_REASON_POV_RATE_INVALID",
-		255: "TRIGGER_FAILURE_REASON_POV_DURATION_INVALID",
-		318: "TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT",
-		322: "TRIGGER_FAILURE_REASON_CELL_BOOK_FULL",
-		329: "TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID",
-		998: "TRIGGER_FAILURE_REASON_MISSING_REASON_CODE",
-		999: "TRIGGER_FAILURE_REASON_INTERNAL_ERROR",
+		48:  "TRIGGER_FAILURE_REASON_MAX_SLIPPAGE_INVALID",
+		52:  "TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY",
+		53:  "TRIGGER_FAILURE_REASON_PAIR_POST_ONLY",
+		54:  "TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY",
+		55:  "TRIGGER_FAILURE_REASON_RISK_LIMIT",
+		56:  "TRIGGER_FAILURE_REASON_MARKET_HALTED",
+		57:  "TRIGGER_FAILURE_REASON_ACCOUNT_UNKNOWN",
+		58:  "TRIGGER_FAILURE_REASON_POST_ONLY_CROSS",
+		59:  "TRIGGER_FAILURE_REASON_REDUCE_ONLY_BLOCKED",
+		60:  "TRIGGER_FAILURE_REASON_PRICE_BAND_VIOLATION",
+		61:  "TRIGGER_FAILURE_REASON_MARKET_CAP_VIOLATION",
+		62:  "TRIGGER_FAILURE_REASON_EMPTY_BOOK",
+		63:  "TRIGGER_FAILURE_REASON_FOK_INSUFFICIENT_LIQUIDITY",
+		64:  "TRIGGER_FAILURE_REASON_ORDER_ALREADY_TERMINAL",
+		65:  "TRIGGER_FAILURE_REASON_STALE_QUOTE",
+		68:  "TRIGGER_FAILURE_REASON_QUOTE_SIZE_TOO_SMALL",
+		69:  "TRIGGER_FAILURE_REASON_RATE_LIMIT_EXCEEDED",
+		74:  "TRIGGER_FAILURE_REASON_MAX_QTY",
+		75:  "TRIGGER_FAILURE_REASON_MAX_NOTIONAL",
+		80:  "TRIGGER_FAILURE_REASON_INVALID_ORDER_ID",
+		81:  "TRIGGER_FAILURE_REASON_CHILD_QTY_RAISE_NOT_ALLOWED",
+		84:  "TRIGGER_FAILURE_REASON_SETTLEMENT_BACKLOGGED",
+		86:  "TRIGGER_FAILURE_REASON_ATTACHED_LEGS_EXCEEDED",
+		87:  "TRIGGER_FAILURE_REASON_FEE_ASSET_INVALID",
+		88:  "TRIGGER_FAILURE_REASON_FEE_CEILING_INVALID",
+		89:  "TRIGGER_FAILURE_REASON_UNSUPPORTED_FIELD_SET",
+		90:  "TRIGGER_FAILURE_REASON_TRIGGER_FIRE_LIMIT_REACHED",
+		91:  "TRIGGER_FAILURE_REASON_CONDITION_FLAGS_INVALID",
+		92:  "TRIGGER_FAILURE_REASON_CONDITION_PARAMETER_SET",
+		93:  "TRIGGER_FAILURE_REASON_TWAP_CAPACITY_REACHED",
+		94:  "TRIGGER_FAILURE_REASON_CHILD_ORDER_INCONSISTENT",
+		99:  "TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE",
+		100: "TRIGGER_FAILURE_REASON_TRIGGER_STOPPING",
+		127: "TRIGGER_FAILURE_REASON_PRICE_LEVEL_QUANTITY_LIMIT",
+		200: "TRIGGER_FAILURE_REASON_MARKET_QUOTE_STALE",
+		201: "TRIGGER_FAILURE_REASON_MARKET_QUOTE_UNHEALTHY",
+		202: "TRIGGER_FAILURE_REASON_INVALID_TIME_IN_FORCE",
+		204: "TRIGGER_FAILURE_REASON_DUPLICATE_ORDER_ID",
+		205: "TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_TOTAL",
+		206: "TRIGGER_FAILURE_REASON_STP_MODE_NOT_ALLOWED",
+		207: "TRIGGER_FAILURE_REASON_PAIR_BACKLOGGED",
+		208: "TRIGGER_FAILURE_REASON_PRICE_LEVELS_EXHAUSTED",
+		209: "TRIGGER_FAILURE_REASON_CLIENT_ORDER_IDS_EXHAUSTED",
+		210: "TRIGGER_FAILURE_REASON_ORDER_ID_CONFLICT",
+		211: "TRIGGER_FAILURE_REASON_INVALID_SIDE",
+		212: "TRIGGER_FAILURE_REASON_INVALID_ORDER_TYPE",
+		213: "TRIGGER_FAILURE_REASON_INVALID_STP_MODE",
+		214: "TRIGGER_FAILURE_REASON_INVALID_ORDER_FLAGS",
+		218: "TRIGGER_FAILURE_REASON_ORDER_SEQUENCE_EXHAUSTED",
+		220: "TRIGGER_FAILURE_REASON_FEE_SCHEDULE_UNAVAILABLE",
+		221: "TRIGGER_FAILURE_REASON_POLICY_UNAVAILABLE",
+		235: "TRIGGER_FAILURE_REASON_NEW_ACCOUNT_CAPACITY_REACHED",
+		240: "TRIGGER_FAILURE_REASON_TRIGGER_TYPE_NOT_SUPPORTED",
+		242: "TRIGGER_FAILURE_REASON_TRIGGER_DIRECTION_INVALID",
+		243: "TRIGGER_FAILURE_REASON_TRIGGER_QTY_INVALID",
+		245: "TRIGGER_FAILURE_REASON_ACCOUNT_ROUTING_INVALID",
+		249: "TRIGGER_FAILURE_REASON_CLIENT_TRIGGER_ID_INVALID",
+		251: "TRIGGER_FAILURE_REASON_SLIPPAGE_TICKS_INVALID",
+		252: "TRIGGER_FAILURE_REASON_SLIPPAGE_BPS_INVALID",
+		254: "TRIGGER_FAILURE_REASON_TRIGGER_CAPACITY_REACHED",
+		267: "TRIGGER_FAILURE_REASON_LIMIT_CHILD_SLIPPAGE_SET",
+		268: "TRIGGER_FAILURE_REASON_SLIPPAGE_BOUNDS_CONFLICT",
+		269: "TRIGGER_FAILURE_REASON_TWAP_INTERVAL_INVALID",
+		271: "TRIGGER_FAILURE_REASON_LADDER_RANGE_TOO_NARROW",
+		272: "TRIGGER_FAILURE_REASON_LADDER_LEVELS_INVALID",
+		273: "TRIGGER_FAILURE_REASON_ORDER_LIMITS_UNAVAILABLE",
+		274: "TRIGGER_FAILURE_REASON_ORDER_TYPE_NOT_ALLOWED_IN_AUCTION",
+		275: "TRIGGER_FAILURE_REASON_POST_ONLY_NOT_ALLOWED_IN_AUCTION",
+		300: "TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING",
+		302: "TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY",
+		306: "TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_PER_PAIR",
+		307: "TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED",
+		316: "TRIGGER_FAILURE_REASON_POV_RATE_INVALID",
+		317: "TRIGGER_FAILURE_REASON_POV_DURATION_INVALID",
+		331: "TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT",
+		338: "TRIGGER_FAILURE_REASON_CELL_BOOK_FULL",
+		343: "TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID",
+		355: "TRIGGER_FAILURE_REASON_INSUFFICIENT_MARGIN",
+		356: "TRIGGER_FAILURE_REASON_INDEX_PRICE_STALE",
+		357: "TRIGGER_FAILURE_REASON_LENDING_POOL_UNAVAILABLE",
+		359: "TRIGGER_FAILURE_REASON_ACCOUNT_LIQUIDATING",
+		360: "TRIGGER_FAILURE_REASON_CAPITAL_VIEW_UNAVAILABLE",
 	}
 	TriggerFailureReason_value = map[string]int32{
-		"TRIGGER_FAILURE_REASON_UNSPECIFIED":                       0,
-		"TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL":                    1,
-		"TRIGGER_FAILURE_REASON_PAIR_DISABLED":                     2,
-		"TRIGGER_FAILURE_REASON_MIN_NOTIONAL":                      3,
-		"TRIGGER_FAILURE_REASON_TICK_SIZE":                         4,
-		"TRIGGER_FAILURE_REASON_INSUFFICIENT_FUNDS":                5,
-		"TRIGGER_FAILURE_REASON_RISK_LIMIT":                        6,
-		"TRIGGER_FAILURE_REASON_DUPLICATE_CLIENT_ID":               7,
-		"TRIGGER_FAILURE_REASON_MARKET_HALTED":                     8,
-		"TRIGGER_FAILURE_REASON_ENGINE_BUSY":                       9,
-		"TRIGGER_FAILURE_REASON_ACCOUNT_UNKNOWN":                   10,
-		"TRIGGER_FAILURE_REASON_ORDER_UNKNOWN":                     11,
-		"TRIGGER_FAILURE_REASON_POST_ONLY_CROSS":                   12,
-		"TRIGGER_FAILURE_REASON_REDUCE_ONLY_BLOCKED":               13,
-		"TRIGGER_FAILURE_REASON_PRICE_BAND_VIOLATION":              14,
-		"TRIGGER_FAILURE_REASON_MARKET_CAP_VIOLATION":              15,
-		"TRIGGER_FAILURE_REASON_EMPTY_BOOK":                        16,
-		"TRIGGER_FAILURE_REASON_FOK_INSUFFICIENT_LIQUIDITY":        17,
-		"TRIGGER_FAILURE_REASON_FEE_ASSET_NOT_ALLOWED":             18,
-		"TRIGGER_FAILURE_REASON_MARKET_PRICE_UNAVAILABLE":          19,
-		"TRIGGER_FAILURE_REASON_STALE_QUOTE":                       20,
-		"TRIGGER_FAILURE_REASON_MIN_QUANTITY":                      21,
-		"TRIGGER_FAILURE_REASON_STEP_SIZE":                         22,
-		"TRIGGER_FAILURE_REASON_INVALID_SIZING":                    23,
-		"TRIGGER_FAILURE_REASON_QUOTE_SIZE_TOO_SMALL":              24,
-		"TRIGGER_FAILURE_REASON_FEE_CEILING_EXCEEDED":              25,
-		"TRIGGER_FAILURE_REASON_INVALID_TIME_IN_FORCE":             26,
-		"TRIGGER_FAILURE_REASON_TRIGGER_PRICE_INVALID":             40,
-		"TRIGGER_FAILURE_REASON_TRIGGER_PRICE_SOURCE_UNSUPPORTED":  41,
-		"TRIGGER_FAILURE_REASON_TRAILING_DISTANCE_INVALID":         42,
-		"TRIGGER_FAILURE_REASON_MODIFICATION_REQUIRES_REPLACE":     43,
-		"TRIGGER_FAILURE_REASON_ORDER_ALREADY_TERMINAL":            44,
-		"TRIGGER_FAILURE_REASON_CONFLICT_IDEMPOTENCY_KEY_REUSE":    45,
-		"TRIGGER_FAILURE_REASON_RATE_LIMITED":                      46,
-		"TRIGGER_FAILURE_REASON_POLICY_SPOT_TRADE_DENY":            47,
-		"TRIGGER_FAILURE_REASON_POLICY_MARKET_DENY":                48,
-		"TRIGGER_FAILURE_REASON_POLICY_MAX_NOTIONAL":               49,
-		"TRIGGER_FAILURE_REASON_POLICY_MAX_OPEN_ORDERS":            50,
-		"TRIGGER_FAILURE_REASON_POLICY_TRADING_HALTED":             51,
-		"TRIGGER_FAILURE_REASON_MAX_SLIPPAGE_INVALID":              53,
-		"TRIGGER_FAILURE_REASON_DUPLICATE_ORDER_ID":                57,
-		"TRIGGER_FAILURE_REASON_MAX_QUANTITY":                      60,
-		"TRIGGER_FAILURE_REASON_MAX_NOTIONAL":                      61,
-		"TRIGGER_FAILURE_REASON_PAIR_POST_ONLY":                    62,
-		"TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_TOTAL":             64,
-		"TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_PER_PAIR":          65,
-		"TRIGGER_FAILURE_REASON_STP_MODE_NOT_ALLOWED":              66,
-		"TRIGGER_FAILURE_REASON_PAIR_BACKLOGGED":                   67,
-		"TRIGGER_FAILURE_REASON_MODE_NOT_SUPPORTED":                68,
-		"TRIGGER_FAILURE_REASON_MARKET_QUOTE_STALE":                69,
-		"TRIGGER_FAILURE_REASON_MARKET_QUOTE_UNHEALTHY":            70,
-		"TRIGGER_FAILURE_REASON_QTY_INVALID":                       103,
-		"TRIGGER_FAILURE_REASON_LIMIT_PRICE_INVALID":               104,
-		"TRIGGER_FAILURE_REASON_TWAP_INTERVAL_INVALID":             105,
-		"TRIGGER_FAILURE_REASON_LADDER_RANGE_TOO_NARROW":           106,
-		"TRIGGER_FAILURE_REASON_LADDER_LEVELS_INVALID":             107,
-		"TRIGGER_FAILURE_REASON_ATTACHED_LEGS_EXCEEDED":            108,
-		"TRIGGER_FAILURE_REASON_PRICE_LEVELS_EXHAUSTED":            109,
-		"TRIGGER_FAILURE_REASON_SETTLEMENT_BACKLOGGED":             110,
-		"TRIGGER_FAILURE_REASON_CLIENT_ORDER_IDS_EXHAUSTED":        111,
-		"TRIGGER_FAILURE_REASON_INVALID_ORDER_ID":                  112,
-		"TRIGGER_FAILURE_REASON_ORDER_ID_CONFLICT":                 113,
-		"TRIGGER_FAILURE_REASON_INVALID_SIDE":                      114,
-		"TRIGGER_FAILURE_REASON_INVALID_ORDER_TYPE":                115,
-		"TRIGGER_FAILURE_REASON_INVALID_STP_MODE":                  116,
-		"TRIGGER_FAILURE_REASON_INVALID_ORDER_FLAGS":               117,
-		"TRIGGER_FAILURE_REASON_PRICE_LEVEL_QUANTITY_LIMIT":        121,
-		"TRIGGER_FAILURE_REASON_CHILD_QTY_RAISE_NOT_ALLOWED":       122,
-		"TRIGGER_FAILURE_REASON_TRIGGERS_EXHAUSTED":                140,
-		"TRIGGER_FAILURE_REASON_ORDER_SEQUENCE_EXHAUSTED":          144,
-		"TRIGGER_FAILURE_REASON_FEE_SCHEDULE_UNAVAILABLE":          146,
-		"TRIGGER_FAILURE_REASON_POLICY_UNAVAILABLE":                148,
-		"TRIGGER_FAILURE_REASON_ACCOUNT_ROUTING_INVALID":           164,
-		"TRIGGER_FAILURE_REASON_CLIENT_TRIGGER_ID_INVALID":         165,
-		"TRIGGER_FAILURE_REASON_TRIGGER_DIRECTION_INVALID":         166,
-		"TRIGGER_FAILURE_REASON_FEE_ASSET_INVALID":                 167,
-		"TRIGGER_FAILURE_REASON_FEE_CEILING_INVALID":               168,
-		"TRIGGER_FAILURE_REASON_UNSUPPORTED_FIELD_SET":             169,
-		"TRIGGER_FAILURE_REASON_TRIGGER_FIRE_LIMIT_REACHED":        176,
-		"TRIGGER_FAILURE_REASON_CONDITION_FLAGS_INVALID":           202,
-		"TRIGGER_FAILURE_REASON_CONDITION_PARAMETER_SET":           203,
-		"TRIGGER_FAILURE_REASON_SLIPPAGE_TICKS_INVALID":            204,
-		"TRIGGER_FAILURE_REASON_SLIPPAGE_BPS_INVALID":              205,
-		"TRIGGER_FAILURE_REASON_SLIPPAGE_BOUNDS_CONFLICT":          206,
-		"TRIGGER_FAILURE_REASON_LIMIT_CHILD_SLIPPAGE_SET":          207,
-		"TRIGGER_FAILURE_REASON_NEW_ACCOUNT_CAPACITY_REACHED":      216,
-		"TRIGGER_FAILURE_REASON_ORDER_TYPE_NOT_ALLOWED_IN_AUCTION": 225,
-		"TRIGGER_FAILURE_REASON_POST_ONLY_NOT_ALLOWED_IN_AUCTION":  226,
-		"TRIGGER_FAILURE_REASON_TWAP_CAPACITY_REACHED":             227,
-		"TRIGGER_FAILURE_REASON_CHILD_ORDER_INCONSISTENT":          235,
-		"TRIGGER_FAILURE_REASON_ORDER_LIMITS_UNAVAILABLE":          238,
-		"TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING":                 239,
-		"TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE":           241,
-		"TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY": 244,
-		"TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY":                  246,
-		"TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY":                  247,
-		"TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED":              249,
-		"TRIGGER_FAILURE_REASON_TRIGGER_STOPPING":                  263,
-		"TRIGGER_FAILURE_REASON_POV_RATE_INVALID":                  254,
-		"TRIGGER_FAILURE_REASON_POV_DURATION_INVALID":              255,
-		"TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT":                   318,
-		"TRIGGER_FAILURE_REASON_CELL_BOOK_FULL":                    322,
-		"TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID":        329,
-		"TRIGGER_FAILURE_REASON_MISSING_REASON_CODE":               998,
-		"TRIGGER_FAILURE_REASON_INTERNAL_ERROR":                    999,
+		"TRIGGER_FAILURE_REASON_UNSPECIFIED":                        0,
+		"TRIGGER_FAILURE_REASON_INSUFFICIENT_FUNDS":                 3,
+		"TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL":                     4,
+		"TRIGGER_FAILURE_REASON_BAD_PRICE":                          5,
+		"TRIGGER_FAILURE_REASON_BAD_QTY":                            6,
+		"TRIGGER_FAILURE_REASON_MIN_NOTIONAL":                       7,
+		"TRIGGER_FAILURE_REASON_QTY_STEP_SIZE":                      8,
+		"TRIGGER_FAILURE_REASON_CONFLICT_DUPLICATE_CLIENT_ORDER_ID": 9,
+		"TRIGGER_FAILURE_REASON_UNAVAILABLE":                        10,
+		"TRIGGER_FAILURE_REASON_FEE_ASSET_NOT_ALLOWED":              15,
+		"TRIGGER_FAILURE_REASON_PAIR_DISABLED":                      16,
+		"TRIGGER_FAILURE_REASON_ORDER_UNKNOWN":                      17,
+		"TRIGGER_FAILURE_REASON_INTERNAL_ERROR":                     18,
+		"TRIGGER_FAILURE_REASON_POLICY_MARKET_DENY":                 20,
+		"TRIGGER_FAILURE_REASON_POLICY_MAX_NOTIONAL":                21,
+		"TRIGGER_FAILURE_REASON_POLICY_TRADING_HALTED":              22,
+		"TRIGGER_FAILURE_REASON_POLICY_SPOT_TRADE_DENY":             23,
+		"TRIGGER_FAILURE_REASON_PRICE_TICK_SIZE":                    30,
+		"TRIGGER_FAILURE_REASON_MIN_QTY":                            31,
+		"TRIGGER_FAILURE_REASON_POLICY_MAX_OPEN_ORDERS":             34,
+		"TRIGGER_FAILURE_REASON_MODIFICATION_REQUIRES_REPLACE":      35,
+		"TRIGGER_FAILURE_REASON_CONFLICT_IDEMPOTENCY_KEY_REUSE":     36,
+		"TRIGGER_FAILURE_REASON_MARKET_PRICE_UNAVAILABLE":           37,
+		"TRIGGER_FAILURE_REASON_TRIGGER_PRICE_INVALID":              40,
+		"TRIGGER_FAILURE_REASON_TRIGGER_PRICE_SOURCE_UNSUPPORTED":   41,
+		"TRIGGER_FAILURE_REASON_TRAILING_DISTANCE_INVALID":          42,
+		"TRIGGER_FAILURE_REASON_MAX_SLIPPAGE_INVALID":               48,
+		"TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY":                   52,
+		"TRIGGER_FAILURE_REASON_PAIR_POST_ONLY":                     53,
+		"TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY":                   54,
+		"TRIGGER_FAILURE_REASON_RISK_LIMIT":                         55,
+		"TRIGGER_FAILURE_REASON_MARKET_HALTED":                      56,
+		"TRIGGER_FAILURE_REASON_ACCOUNT_UNKNOWN":                    57,
+		"TRIGGER_FAILURE_REASON_POST_ONLY_CROSS":                    58,
+		"TRIGGER_FAILURE_REASON_REDUCE_ONLY_BLOCKED":                59,
+		"TRIGGER_FAILURE_REASON_PRICE_BAND_VIOLATION":               60,
+		"TRIGGER_FAILURE_REASON_MARKET_CAP_VIOLATION":               61,
+		"TRIGGER_FAILURE_REASON_EMPTY_BOOK":                         62,
+		"TRIGGER_FAILURE_REASON_FOK_INSUFFICIENT_LIQUIDITY":         63,
+		"TRIGGER_FAILURE_REASON_ORDER_ALREADY_TERMINAL":             64,
+		"TRIGGER_FAILURE_REASON_STALE_QUOTE":                        65,
+		"TRIGGER_FAILURE_REASON_QUOTE_SIZE_TOO_SMALL":               68,
+		"TRIGGER_FAILURE_REASON_RATE_LIMIT_EXCEEDED":                69,
+		"TRIGGER_FAILURE_REASON_MAX_QTY":                            74,
+		"TRIGGER_FAILURE_REASON_MAX_NOTIONAL":                       75,
+		"TRIGGER_FAILURE_REASON_INVALID_ORDER_ID":                   80,
+		"TRIGGER_FAILURE_REASON_CHILD_QTY_RAISE_NOT_ALLOWED":        81,
+		"TRIGGER_FAILURE_REASON_SETTLEMENT_BACKLOGGED":              84,
+		"TRIGGER_FAILURE_REASON_ATTACHED_LEGS_EXCEEDED":             86,
+		"TRIGGER_FAILURE_REASON_FEE_ASSET_INVALID":                  87,
+		"TRIGGER_FAILURE_REASON_FEE_CEILING_INVALID":                88,
+		"TRIGGER_FAILURE_REASON_UNSUPPORTED_FIELD_SET":              89,
+		"TRIGGER_FAILURE_REASON_TRIGGER_FIRE_LIMIT_REACHED":         90,
+		"TRIGGER_FAILURE_REASON_CONDITION_FLAGS_INVALID":            91,
+		"TRIGGER_FAILURE_REASON_CONDITION_PARAMETER_SET":            92,
+		"TRIGGER_FAILURE_REASON_TWAP_CAPACITY_REACHED":              93,
+		"TRIGGER_FAILURE_REASON_CHILD_ORDER_INCONSISTENT":           94,
+		"TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE":            99,
+		"TRIGGER_FAILURE_REASON_TRIGGER_STOPPING":                   100,
+		"TRIGGER_FAILURE_REASON_PRICE_LEVEL_QUANTITY_LIMIT":         127,
+		"TRIGGER_FAILURE_REASON_MARKET_QUOTE_STALE":                 200,
+		"TRIGGER_FAILURE_REASON_MARKET_QUOTE_UNHEALTHY":             201,
+		"TRIGGER_FAILURE_REASON_INVALID_TIME_IN_FORCE":              202,
+		"TRIGGER_FAILURE_REASON_DUPLICATE_ORDER_ID":                 204,
+		"TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_TOTAL":              205,
+		"TRIGGER_FAILURE_REASON_STP_MODE_NOT_ALLOWED":               206,
+		"TRIGGER_FAILURE_REASON_PAIR_BACKLOGGED":                    207,
+		"TRIGGER_FAILURE_REASON_PRICE_LEVELS_EXHAUSTED":             208,
+		"TRIGGER_FAILURE_REASON_CLIENT_ORDER_IDS_EXHAUSTED":         209,
+		"TRIGGER_FAILURE_REASON_ORDER_ID_CONFLICT":                  210,
+		"TRIGGER_FAILURE_REASON_INVALID_SIDE":                       211,
+		"TRIGGER_FAILURE_REASON_INVALID_ORDER_TYPE":                 212,
+		"TRIGGER_FAILURE_REASON_INVALID_STP_MODE":                   213,
+		"TRIGGER_FAILURE_REASON_INVALID_ORDER_FLAGS":                214,
+		"TRIGGER_FAILURE_REASON_ORDER_SEQUENCE_EXHAUSTED":           218,
+		"TRIGGER_FAILURE_REASON_FEE_SCHEDULE_UNAVAILABLE":           220,
+		"TRIGGER_FAILURE_REASON_POLICY_UNAVAILABLE":                 221,
+		"TRIGGER_FAILURE_REASON_NEW_ACCOUNT_CAPACITY_REACHED":       235,
+		"TRIGGER_FAILURE_REASON_TRIGGER_TYPE_NOT_SUPPORTED":         240,
+		"TRIGGER_FAILURE_REASON_TRIGGER_DIRECTION_INVALID":          242,
+		"TRIGGER_FAILURE_REASON_TRIGGER_QTY_INVALID":                243,
+		"TRIGGER_FAILURE_REASON_ACCOUNT_ROUTING_INVALID":            245,
+		"TRIGGER_FAILURE_REASON_CLIENT_TRIGGER_ID_INVALID":          249,
+		"TRIGGER_FAILURE_REASON_SLIPPAGE_TICKS_INVALID":             251,
+		"TRIGGER_FAILURE_REASON_SLIPPAGE_BPS_INVALID":               252,
+		"TRIGGER_FAILURE_REASON_TRIGGER_CAPACITY_REACHED":           254,
+		"TRIGGER_FAILURE_REASON_LIMIT_CHILD_SLIPPAGE_SET":           267,
+		"TRIGGER_FAILURE_REASON_SLIPPAGE_BOUNDS_CONFLICT":           268,
+		"TRIGGER_FAILURE_REASON_TWAP_INTERVAL_INVALID":              269,
+		"TRIGGER_FAILURE_REASON_LADDER_RANGE_TOO_NARROW":            271,
+		"TRIGGER_FAILURE_REASON_LADDER_LEVELS_INVALID":              272,
+		"TRIGGER_FAILURE_REASON_ORDER_LIMITS_UNAVAILABLE":           273,
+		"TRIGGER_FAILURE_REASON_ORDER_TYPE_NOT_ALLOWED_IN_AUCTION":  274,
+		"TRIGGER_FAILURE_REASON_POST_ONLY_NOT_ALLOWED_IN_AUCTION":   275,
+		"TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING":                  300,
+		"TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY":  302,
+		"TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_PER_PAIR":           306,
+		"TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED":               307,
+		"TRIGGER_FAILURE_REASON_POV_RATE_INVALID":                   316,
+		"TRIGGER_FAILURE_REASON_POV_DURATION_INVALID":               317,
+		"TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT":                    331,
+		"TRIGGER_FAILURE_REASON_CELL_BOOK_FULL":                     338,
+		"TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID":         343,
+		"TRIGGER_FAILURE_REASON_INSUFFICIENT_MARGIN":                355,
+		"TRIGGER_FAILURE_REASON_INDEX_PRICE_STALE":                  356,
+		"TRIGGER_FAILURE_REASON_LENDING_POOL_UNAVAILABLE":           357,
+		"TRIGGER_FAILURE_REASON_ACCOUNT_LIQUIDATING":                359,
+		"TRIGGER_FAILURE_REASON_CAPITAL_VIEW_UNAVAILABLE":           360,
 	}
 )
 
@@ -2033,7 +2063,8 @@ type TwapTrigger struct {
 	// Total execution duration in milliseconds, at least 1000.
 	DurationMs int64 `protobuf:"varint,2,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
 	// Interval between slices in milliseconds, at least 100 and at most
-	// duration_ms.
+	// duration_ms. duration_ms divided by it, rounded up, must be at most
+	// 1,000,000 slices.
 	SliceIntervalMs int64 `protobuf:"varint,3,opt,name=slice_interval_ms,json=sliceIntervalMs,proto3" json:"slice_interval_ms,omitempty"`
 	// Proven slice execution behavior. Required: exactly one variant.
 	//
@@ -3289,7 +3320,23 @@ type CancelOcoRequest struct {
 	// Optional public subaccount ID for authorization. When omitted,
 	// subaccount-scoped API keys use their bound subaccount; other callers use
 	// their authenticated root account.
-	SubaccountId  *uint64 `protobuf:"fixed64,2,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	SubaccountId *uint64 `protobuf:"fixed64,2,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	// True checks the cancel without making it: the response's
+	// `dry_run_result` says what the same request would do now, and nothing
+	// is canceled or released. Default false. A dry run is charged to the
+	// account's trading read budget, never its cancel budget, and needs only
+	// the spot read action; a refusal the cancel itself would get, the trade
+	// action's included, is reported in `dry_run_result` with the same code.
+	// The result lists both legs as ENDS and the OCO in
+	// `ended_order_list_ids`; a leg's LIMIT exit resting on the book, which
+	// the cancel cancels, as CANCELED; and per asset what the free balance
+	// gets back once the cancel applies, if nothing fills before. The checks
+	// the trading pair makes of a trigger are not evaluated (its
+	// TRIGGER_STATE check is NOT_CHECKED): a leg that already fired or ended
+	// at the trading pair can still refuse the submit with
+	// ERROR_CODE_TRIGGER_STATUS_INVALID. Read the legs' status for their
+	// current state.
+	DryRun        bool `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3338,18 +3385,29 @@ func (x *CancelOcoRequest) GetSubaccountId() uint64 {
 	return 0
 }
 
+func (x *CancelOcoRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 // CancelOcoResponse confirms the cancellation: both legs end CANCELED, and
 // the OCO's reserved quantity is released.
 type CancelOcoResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// OCO ID that was canceled: the request's order_list_id, exactly as sent.
 	OrderListId uint64 `protobuf:"fixed64,1,opt,name=order_list_id,json=orderListId,proto3" json:"order_list_id,omitempty"`
-	// Both legs' status after the cancel, which is always canceled.
+	// Both legs' status after the cancel, which is always canceled;
+	// unspecified for a dry run.
 	Status TriggerStatus `protobuf:"varint,2,opt,name=status,proto3,enum=triggers.v1.TriggerStatus" json:"status,omitempty"`
 	// Server timestamp.
 	Ts *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=ts,proto3" json:"ts,omitempty"`
 	// Server timestamp in nanoseconds since epoch (UTC).
-	TsNs          uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	TsNs uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	// What the cancel would do. Set only when the request set `dry_run`;
+	// `status` is then unspecified.
+	DryRunResult  *v1.DryRunResult `protobuf:"bytes,5,opt,name=dry_run_result,json=dryRunResult,proto3" json:"dry_run_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3410,6 +3468,13 @@ func (x *CancelOcoResponse) GetTsNs() uint64 {
 		return x.TsNs
 	}
 	return 0
+}
+
+func (x *CancelOcoResponse) GetDryRunResult() *v1.DryRunResult {
+	if x != nil {
+		return x.DryRunResult
+	}
+	return nil
 }
 
 // GetTriggerRequest retrieves one trigger by ID.
@@ -4125,7 +4190,24 @@ type CancelTriggerRequest struct {
 	// Optional public subaccount ID for authorization. When omitted,
 	// subaccount-scoped API keys use their bound subaccount; other callers use
 	// their authenticated root account.
-	SubaccountId  *uint64 `protobuf:"fixed64,2,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	SubaccountId *uint64 `protobuf:"fixed64,2,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	// True checks the cancel without making it: the response's
+	// `dry_run_result` says what the same request would do now, and nothing
+	// is canceled or released. Default false. A dry run is charged to the
+	// account's trading read budget, never its cancel budget, and needs only
+	// the spot read action; a refusal the cancel itself would get, the trade
+	// action's included, is reported in `dry_run_result` with the same code.
+	// The result lists the trigger as ENDS, and for a standalone OCO's leg
+	// the other leg and the OCO, which end with it; each order of the
+	// trigger's resting on the book, which the cancel cancels, as CANCELED (a
+	// ladder's levels, a TWAP's LIMIT slice, a leg's LIMIT exit); and per
+	// asset what the free balance gets back once the cancel applies, if
+	// nothing fills before. The checks the trading pair makes of a trigger
+	// are not evaluated (its TRIGGER_STATE check is NOT_CHECKED): a trigger
+	// that already fired or ended at the trading pair can still refuse the
+	// submit with ERROR_CODE_TRIGGER_STATUS_INVALID. Read the trigger's
+	// status for its current state.
+	DryRun        bool `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4174,17 +4256,28 @@ func (x *CancelTriggerRequest) GetSubaccountId() uint64 {
 	return 0
 }
 
+func (x *CancelTriggerRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 // CancelTriggerResponse returns the final status after cancellation.
 type CancelTriggerResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Trigger ID that was canceled: the request's trigger_id, exactly as sent.
 	TriggerId uint64 `protobuf:"fixed64,1,opt,name=trigger_id,json=triggerId,proto3" json:"trigger_id,omitempty"`
-	// The trigger's status after the cancel, which is always canceled.
+	// The trigger's status after the cancel, which is always canceled;
+	// unspecified for a dry run.
 	Status TriggerStatus `protobuf:"varint,2,opt,name=status,proto3,enum=triggers.v1.TriggerStatus" json:"status,omitempty"`
 	// Server timestamp.
 	Ts *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=ts,proto3" json:"ts,omitempty"`
 	// Server timestamp in nanoseconds since epoch (UTC).
-	TsNs          uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	TsNs uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	// What the cancel would do. Set only when the request set `dry_run`;
+	// `status` is then unspecified.
+	DryRunResult  *v1.DryRunResult `protobuf:"bytes,5,opt,name=dry_run_result,json=dryRunResult,proto3" json:"dry_run_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4245,6 +4338,13 @@ func (x *CancelTriggerResponse) GetTsNs() uint64 {
 		return x.TsNs
 	}
 	return 0
+}
+
+func (x *CancelTriggerResponse) GetDryRunResult() *v1.DryRunResult {
+	if x != nil {
+		return x.DryRunResult
+	}
+	return nil
 }
 
 // BatchCancelTriggersRequest cancels up to 50 of the account's triggers in one
@@ -4745,7 +4845,20 @@ type ModifyTriggerRequest struct {
 	//
 	//	*ModifyTriggerRequest_MaxSlippageTicks
 	//	*ModifyTriggerRequest_MaxSlippageBps
-	MaxSlippage   isModifyTriggerRequest_MaxSlippage `protobuf_oneof:"max_slippage"`
+	MaxSlippage isModifyTriggerRequest_MaxSlippage `protobuf_oneof:"max_slippage"`
+	// True checks the modification without making it: the response's
+	// `dry_run_result` says what the same request would do now, and nothing
+	// is changed or reserved. Default false. A dry run is charged to the
+	// account's trading read budget, never its order placement budget, and
+	// needs only the spot read action; a refusal the modification itself would
+	// get, the trade action's included, is reported in `dry_run_result` with
+	// the same code. The checks the trading pair makes of a trigger are not
+	// evaluated (its TRIGGER_STATE check is NOT_CHECKED): a fire already in
+	// flight, a pause or change made just before, or a trigger price the last
+	// trade has already crossed, which the submit refuses with
+	// ERROR_CODE_TRIGGER_WOULD_TRIGGER_IMMEDIATELY, can still refuse the
+	// submit. Read the trigger's status for its current state.
+	DryRun        bool `protobuf:"varint,17,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4872,6 +4985,13 @@ func (x *ModifyTriggerRequest) GetMaxSlippageBps() int32 {
 	return 0
 }
 
+func (x *ModifyTriggerRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 type isModifyTriggerRequest_TrailingDistance interface {
 	isModifyTriggerRequest_TrailingDistance()
 }
@@ -4931,7 +5051,10 @@ type ModifyTriggerResponse struct {
 	// Server timestamp.
 	Ts *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=ts,proto3" json:"ts,omitempty"`
 	// Server timestamp in nanoseconds since epoch (UTC).
-	TsNs          uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	TsNs uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	// What the modification would do. Set only when the request set `dry_run`;
+	// `status` is then unspecified.
+	DryRunResult  *v1.DryRunResult `protobuf:"bytes,5,opt,name=dry_run_result,json=dryRunResult,proto3" json:"dry_run_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4994,6 +5117,13 @@ func (x *ModifyTriggerResponse) GetTsNs() uint64 {
 	return 0
 }
 
+func (x *ModifyTriggerResponse) GetDryRunResult() *v1.DryRunResult {
+	if x != nil {
+		return x.DryRunResult
+	}
+	return nil
+}
+
 // PauseTriggerRequest pauses an active trigger by ID. Supported for
 // stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP
 // or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger
@@ -5006,7 +5136,20 @@ type PauseTriggerRequest struct {
 	// Optional public subaccount ID for authorization. When omitted,
 	// subaccount-scoped API keys use their bound subaccount; other callers use
 	// their authenticated root account.
-	SubaccountId  *uint64 `protobuf:"fixed64,2,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	SubaccountId *uint64 `protobuf:"fixed64,2,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	// True checks the pause without making it: the response's
+	// `dry_run_result` says what the same request would do now, and nothing
+	// is changed or reserved. Default false. A dry run is charged to the
+	// account's trading read budget, never its cancel budget, and
+	// needs only the spot read action; a refusal the pause itself would
+	// get, the trade action's included, is reported in `dry_run_result` with
+	// the same code. The checks the trading pair makes of a trigger are not
+	// evaluated (its TRIGGER_STATE check is NOT_CHECKED): a fire already in
+	// flight, a pause or change made just before, or a trigger price the last
+	// trade has already crossed, which the submit refuses with
+	// ERROR_CODE_TRIGGER_WOULD_TRIGGER_IMMEDIATELY, can still refuse the
+	// submit. Read the trigger's status for its current state.
+	DryRun        bool `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5055,6 +5198,13 @@ func (x *PauseTriggerRequest) GetSubaccountId() uint64 {
 	return 0
 }
 
+func (x *PauseTriggerRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 // PauseTriggerResponse returns the trigger status after pausing.
 type PauseTriggerResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -5065,7 +5215,10 @@ type PauseTriggerResponse struct {
 	// Server timestamp.
 	Ts *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=ts,proto3" json:"ts,omitempty"`
 	// Server timestamp in nanoseconds since epoch (UTC).
-	TsNs          uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	TsNs uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	// What the pause would do. Set only when the request set `dry_run`;
+	// `status` is then unspecified.
+	DryRunResult  *v1.DryRunResult `protobuf:"bytes,5,opt,name=dry_run_result,json=dryRunResult,proto3" json:"dry_run_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5128,6 +5281,13 @@ func (x *PauseTriggerResponse) GetTsNs() uint64 {
 	return 0
 }
 
+func (x *PauseTriggerResponse) GetDryRunResult() *v1.DryRunResult {
+	if x != nil {
+		return x.DryRunResult
+	}
+	return nil
+}
+
 // ResumeTriggerRequest resumes a paused trigger by ID. Supported for
 // stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP
 // or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger
@@ -5149,7 +5309,20 @@ type ResumeTriggerRequest struct {
 	// on a trigger whose pair is one of its markets, whether or not the
 	// request names it: any other trigger, or a named pair outside those
 	// markets, is rejected with ERROR_CODE_API_KEY_MARKET_DENY.
-	SymbolId      uint32 `protobuf:"varint,3,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
+	SymbolId uint32 `protobuf:"varint,3,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
+	// True checks the resume without making it: the response's
+	// `dry_run_result` says what the same request would do now, and nothing
+	// is changed or reserved. Default false. A dry run is charged to the
+	// account's trading read budget, never its order placement budget, and
+	// needs only the spot read action; a refusal the resume itself would
+	// get, the trade action's included, is reported in `dry_run_result` with
+	// the same code. The checks the trading pair makes of a trigger are not
+	// evaluated (its TRIGGER_STATE check is NOT_CHECKED): a fire already in
+	// flight, a pause or change made just before, or a trigger price the last
+	// trade has already crossed, which the submit refuses with
+	// ERROR_CODE_TRIGGER_WOULD_TRIGGER_IMMEDIATELY, can still refuse the
+	// submit. Read the trigger's status for its current state.
+	DryRun        bool `protobuf:"varint,4,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5205,6 +5378,13 @@ func (x *ResumeTriggerRequest) GetSymbolId() uint32 {
 	return 0
 }
 
+func (x *ResumeTriggerRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 // ResumeTriggerResponse returns the trigger status after resuming.
 type ResumeTriggerResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -5215,7 +5395,10 @@ type ResumeTriggerResponse struct {
 	// Server timestamp.
 	Ts *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=ts,proto3" json:"ts,omitempty"`
 	// Server timestamp in nanoseconds since epoch (UTC).
-	TsNs          uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	TsNs uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	// What the resume would do. Set only when the request set `dry_run`;
+	// `status` is then unspecified.
+	DryRunResult  *v1.DryRunResult `protobuf:"bytes,5,opt,name=dry_run_result,json=dryRunResult,proto3" json:"dry_run_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5276,6 +5459,13 @@ func (x *ResumeTriggerResponse) GetTsNs() uint64 {
 		return x.TsNs
 	}
 	return 0
+}
+
+func (x *ResumeTriggerResponse) GetDryRunResult() *v1.DryRunResult {
+	if x != nil {
+		return x.DryRunResult
+	}
+	return nil
 }
 
 // StopDetails contains configuration for STOP_LOSS and TAKE_PROFIT triggers.
@@ -5871,7 +6061,7 @@ type Trigger struct {
 	// keeps the quantity it had when it was paused until it resumes. For the
 	// total a leg executed, add up the filled quantities of the orders
 	// GetOrderHistory returns for its trigger_id. A leg that ends with
-	// TRIGGER_FAILURE_REASON_MIN_NOTIONAL or TRIGGER_FAILURE_REASON_MIN_QUANTITY
+	// TRIGGER_FAILURE_REASON_MIN_NOTIONAL or TRIGGER_FAILURE_REASON_MIN_QTY
 	// when its parent order ends shows that rounded filled quantity, the one
 	// it was checked at. While a leg's order is working, an OCO leg and an
 	// attached leg still show the whole remaining position, the working
@@ -6314,7 +6504,7 @@ var File_triggers_v1_triggers_proto protoreflect.FileDescriptor
 
 const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\n" +
-	"\x1atriggers/v1/triggers.proto\x12\vtriggers.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16orders/v1/orders.proto\x1a\x1cpolyester/type/v1/u128.proto\x1a\x1bpolyester/api/options.proto\"\x93\x01\n" +
+	"\x1atriggers/v1/triggers.proto\x12\vtriggers.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16orders/v1/orders.proto\x1a\x1cpolyester/type/v1/u128.proto\x1a\x1bpolyester/api/options.proto\"\x93\x01\n" +
 	"\x10TriggerMarketIoc\x127\n" +
 	"\x12max_slippage_ticks\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00H\x00R\x10maxSlippageTicks\x126\n" +
 	"\x10max_slippage_bps\x18\x02 \x01(\x05B\n" +
@@ -6467,16 +6657,18 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x14stop_loss_trigger_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x03R\x11stopLossTriggerId\x12;\n" +
 	"\vaccepted_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"acceptedAt\x12)\n" +
-	"\x11accepted_at_ts_ns\x18\x06 \x01(\x04R\x0eacceptedAtTsNs\"\x8c\x01\n" +
+	"\x11accepted_at_ts_ns\x18\x06 \x01(\x04R\x0eacceptedAtTsNs\"\xa5\x01\n" +
 	"\x10CancelOcoRequest\x126\n" +
 	"\rorder_list_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x04R\vorderListId\x12.\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
-	"\x0e_subaccount_id\"\xb2\x01\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x17\n" +
+	"\adry_run\x18\x03 \x01(\bR\x06dryRunB\x10\n" +
+	"\x0e_subaccount_id\"\xf1\x01\n" +
 	"\x11CancelOcoResponse\x12(\n" +
 	"\rorder_list_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x04R\vorderListId\x122\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1a.triggers.v1.TriggerStatusR\x06status\x12*\n" +
 	"\x02ts\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\"\x88\x01\n" +
+	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\x12=\n" +
+	"\x0edry_run_result\x18\x05 \x01(\v2\x17.orders.v1.DryRunResultR\fdryRunResult\"\x88\x01\n" +
 	"\x11GetTriggerRequest\x121\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x03R\ttriggerId\x12.\n" +
@@ -6541,18 +6733,20 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x06events\x18\x01 \x03(\v2\x19.triggers.v1.TriggerEventR\x06events\"\x80\x01\n" +
 	"\x19ListTriggerEventsResponse\x121\n" +
 	"\x06events\x18\x01 \x03(\v2\x19.triggers.v1.TriggerEventR\x06events\x120\n" +
-	"\x0fnext_page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\x8b\x01\n" +
+	"\x0fnext_page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\rnextPageToken\"\xa4\x01\n" +
 	"\x14CancelTriggerRequest\x121\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x03R\ttriggerId\x12.\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
-	"\x0e_subaccount_id\"\xb1\x01\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x17\n" +
+	"\adry_run\x18\x03 \x01(\bR\x06dryRunB\x10\n" +
+	"\x0e_subaccount_id\"\xf0\x01\n" +
 	"\x15CancelTriggerResponse\x12#\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x122\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1a.triggers.v1.TriggerStatusR\x06status\x12*\n" +
 	"\x02ts\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\"\xe0\x01\n" +
+	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\x12=\n" +
+	"\x0edry_run_result\x18\x05 \x01(\v2\x17.orders.v1.DryRunResultR\fdryRunResult\"\xe0\x01\n" +
 	"\x1aBatchCancelTriggersRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12@\n" +
 	"\n" +
@@ -6594,7 +6788,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tSUBMITTED\x10\x01\x12\v\n" +
-	"\aDRY_RUN\x10\x02\"\xbc\x05\n" +
+	"\aDRY_RUN\x10\x02\"\xd5\x05\n" +
 	"\x14ModifyTriggerRequest\x121\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x03R\ttriggerId\x12.\n" +
@@ -6608,42 +6802,48 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\xbaH\a\x1a\x05\x18\x90N(\x01H\x00R\x13trailingDistanceBps\x12B\n" +
 	"\x16activation_price_ticks\x18\x0e \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x05R\x14activationPriceTicks\x88\x01\x01\x127\n" +
 	"\x12max_slippage_ticks\x18\x0f \x01(\x03B\a\xbaH\x04\"\x02(\x00H\x01R\x10maxSlippageTicks\x123\n" +
-	"\x10max_slippage_bps\x18\x10 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00H\x01R\x0emaxSlippageBpsB\x13\n" +
+	"\x10max_slippage_bps\x18\x10 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00H\x01R\x0emaxSlippageBps\x12\x17\n" +
+	"\adry_run\x18\x11 \x01(\bR\x06dryRunB\x13\n" +
 	"\x11trailing_distanceB\x0e\n" +
 	"\fmax_slippageB\x10\n" +
 	"\x0e_subaccount_idB\x16\n" +
 	"\x14_trigger_price_ticksB\x14\n" +
 	"\x12_limit_price_ticksB\x19\n" +
-	"\x17_activation_price_ticks\"\xb1\x01\n" +
+	"\x17_activation_price_ticks\"\xf0\x01\n" +
 	"\x15ModifyTriggerResponse\x12#\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x122\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1a.triggers.v1.TriggerStatusR\x06status\x12*\n" +
 	"\x02ts\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\"\x8a\x01\n" +
+	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\x12=\n" +
+	"\x0edry_run_result\x18\x05 \x01(\v2\x17.orders.v1.DryRunResultR\fdryRunResult\"\xa3\x01\n" +
 	"\x13PauseTriggerRequest\x121\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x03R\ttriggerId\x12.\n" +
-	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01B\x10\n" +
-	"\x0e_subaccount_id\"\xb0\x01\n" +
+	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x17\n" +
+	"\adry_run\x18\x03 \x01(\bR\x06dryRunB\x10\n" +
+	"\x0e_subaccount_id\"\xef\x01\n" +
 	"\x14PauseTriggerResponse\x12#\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x122\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1a.triggers.v1.TriggerStatusR\x06status\x12*\n" +
 	"\x02ts\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\"\xa8\x01\n" +
+	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\x12=\n" +
+	"\x0edry_run_result\x18\x05 \x01(\v2\x17.orders.v1.DryRunResultR\fdryRunResult\"\xc1\x01\n" +
 	"\x14ResumeTriggerRequest\x121\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x03R\ttriggerId\x12.\n" +
 	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12\x1b\n" +
-	"\tsymbol_id\x18\x03 \x01(\rR\bsymbolIdB\x10\n" +
-	"\x0e_subaccount_id\"\xb1\x01\n" +
+	"\tsymbol_id\x18\x03 \x01(\rR\bsymbolId\x12\x17\n" +
+	"\adry_run\x18\x04 \x01(\bR\x06dryRunB\x10\n" +
+	"\x0e_subaccount_id\"\xf0\x01\n" +
 	"\x15ResumeTriggerResponse\x12#\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x122\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1a.triggers.v1.TriggerStatusR\x06status\x12*\n" +
 	"\x02ts\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\"\xd8\x01\n" +
+	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\x12=\n" +
+	"\x0edry_run_result\x18\x05 \x01(\v2\x17.orders.v1.DryRunResultR\fdryRunResult\"\xd8\x01\n" +
 	"\vStopDetails\x12.\n" +
 	"\x13trigger_price_ticks\x18\x01 \x01(\x03R\x11triggerPriceTicks\x12O\n" +
 	"\x14trigger_price_source\x18\x02 \x01(\x0e2\x1d.orders.v1.TriggerPriceSourceR\x12triggerPriceSource\x12H\n" +
@@ -6777,114 +6977,117 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"#TRIGGER_CANCEL_REASON_MARKET_HALTED\x10\r\x12$\n" +
 	" TRIGGER_CANCEL_REASON_CANCEL_ALL\x10\x10\x12.\n" +
 	")TRIGGER_CANCEL_REASON_MISSING_REASON_CODE\x10\xe6\a\x12)\n" +
-	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\x9f(\n" +
+	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\xdc)\n" +
 	"\x14TriggerFailureReason\x12&\n" +
-	"\"TRIGGER_FAILURE_REASON_UNSPECIFIED\x10\x00\x12)\n" +
-	"%TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL\x10\x01\x12(\n" +
-	"$TRIGGER_FAILURE_REASON_PAIR_DISABLED\x10\x02\x12'\n" +
-	"#TRIGGER_FAILURE_REASON_MIN_NOTIONAL\x10\x03\x12$\n" +
-	" TRIGGER_FAILURE_REASON_TICK_SIZE\x10\x04\x12-\n" +
-	")TRIGGER_FAILURE_REASON_INSUFFICIENT_FUNDS\x10\x05\x12%\n" +
-	"!TRIGGER_FAILURE_REASON_RISK_LIMIT\x10\x06\x12.\n" +
-	"*TRIGGER_FAILURE_REASON_DUPLICATE_CLIENT_ID\x10\a\x12(\n" +
-	"$TRIGGER_FAILURE_REASON_MARKET_HALTED\x10\b\x12&\n" +
-	"\"TRIGGER_FAILURE_REASON_ENGINE_BUSY\x10\t\x12*\n" +
-	"&TRIGGER_FAILURE_REASON_ACCOUNT_UNKNOWN\x10\n" +
-	"\x12(\n" +
-	"$TRIGGER_FAILURE_REASON_ORDER_UNKNOWN\x10\v\x12*\n" +
-	"&TRIGGER_FAILURE_REASON_POST_ONLY_CROSS\x10\f\x12.\n" +
-	"*TRIGGER_FAILURE_REASON_REDUCE_ONLY_BLOCKED\x10\r\x12/\n" +
-	"+TRIGGER_FAILURE_REASON_PRICE_BAND_VIOLATION\x10\x0e\x12/\n" +
-	"+TRIGGER_FAILURE_REASON_MARKET_CAP_VIOLATION\x10\x0f\x12%\n" +
-	"!TRIGGER_FAILURE_REASON_EMPTY_BOOK\x10\x10\x125\n" +
-	"1TRIGGER_FAILURE_REASON_FOK_INSUFFICIENT_LIQUIDITY\x10\x11\x120\n" +
-	",TRIGGER_FAILURE_REASON_FEE_ASSET_NOT_ALLOWED\x10\x12\x123\n" +
-	"/TRIGGER_FAILURE_REASON_MARKET_PRICE_UNAVAILABLE\x10\x13\x12&\n" +
-	"\"TRIGGER_FAILURE_REASON_STALE_QUOTE\x10\x14\x12'\n" +
-	"#TRIGGER_FAILURE_REASON_MIN_QUANTITY\x10\x15\x12$\n" +
-	" TRIGGER_FAILURE_REASON_STEP_SIZE\x10\x16\x12)\n" +
-	"%TRIGGER_FAILURE_REASON_INVALID_SIZING\x10\x17\x12/\n" +
-	"+TRIGGER_FAILURE_REASON_QUOTE_SIZE_TOO_SMALL\x10\x18\x12/\n" +
-	"+TRIGGER_FAILURE_REASON_FEE_CEILING_EXCEEDED\x10\x19\x120\n" +
-	",TRIGGER_FAILURE_REASON_INVALID_TIME_IN_FORCE\x10\x1a\x120\n" +
+	"\"TRIGGER_FAILURE_REASON_UNSPECIFIED\x10\x00\x12-\n" +
+	")TRIGGER_FAILURE_REASON_INSUFFICIENT_FUNDS\x10\x03\x12)\n" +
+	"%TRIGGER_FAILURE_REASON_UNKNOWN_SYMBOL\x10\x04\x12$\n" +
+	" TRIGGER_FAILURE_REASON_BAD_PRICE\x10\x05\x12\"\n" +
+	"\x1eTRIGGER_FAILURE_REASON_BAD_QTY\x10\x06\x12'\n" +
+	"#TRIGGER_FAILURE_REASON_MIN_NOTIONAL\x10\a\x12(\n" +
+	"$TRIGGER_FAILURE_REASON_QTY_STEP_SIZE\x10\b\x12=\n" +
+	"9TRIGGER_FAILURE_REASON_CONFLICT_DUPLICATE_CLIENT_ORDER_ID\x10\t\x12&\n" +
+	"\"TRIGGER_FAILURE_REASON_UNAVAILABLE\x10\n" +
+	"\x120\n" +
+	",TRIGGER_FAILURE_REASON_FEE_ASSET_NOT_ALLOWED\x10\x0f\x12(\n" +
+	"$TRIGGER_FAILURE_REASON_PAIR_DISABLED\x10\x10\x12(\n" +
+	"$TRIGGER_FAILURE_REASON_ORDER_UNKNOWN\x10\x11\x12)\n" +
+	"%TRIGGER_FAILURE_REASON_INTERNAL_ERROR\x10\x12\x12-\n" +
+	")TRIGGER_FAILURE_REASON_POLICY_MARKET_DENY\x10\x14\x12.\n" +
+	"*TRIGGER_FAILURE_REASON_POLICY_MAX_NOTIONAL\x10\x15\x120\n" +
+	",TRIGGER_FAILURE_REASON_POLICY_TRADING_HALTED\x10\x16\x121\n" +
+	"-TRIGGER_FAILURE_REASON_POLICY_SPOT_TRADE_DENY\x10\x17\x12*\n" +
+	"&TRIGGER_FAILURE_REASON_PRICE_TICK_SIZE\x10\x1e\x12\"\n" +
+	"\x1eTRIGGER_FAILURE_REASON_MIN_QTY\x10\x1f\x121\n" +
+	"-TRIGGER_FAILURE_REASON_POLICY_MAX_OPEN_ORDERS\x10\"\x128\n" +
+	"4TRIGGER_FAILURE_REASON_MODIFICATION_REQUIRES_REPLACE\x10#\x129\n" +
+	"5TRIGGER_FAILURE_REASON_CONFLICT_IDEMPOTENCY_KEY_REUSE\x10$\x123\n" +
+	"/TRIGGER_FAILURE_REASON_MARKET_PRICE_UNAVAILABLE\x10%\x120\n" +
 	",TRIGGER_FAILURE_REASON_TRIGGER_PRICE_INVALID\x10(\x12;\n" +
 	"7TRIGGER_FAILURE_REASON_TRIGGER_PRICE_SOURCE_UNSUPPORTED\x10)\x124\n" +
-	"0TRIGGER_FAILURE_REASON_TRAILING_DISTANCE_INVALID\x10*\x128\n" +
-	"4TRIGGER_FAILURE_REASON_MODIFICATION_REQUIRES_REPLACE\x10+\x121\n" +
-	"-TRIGGER_FAILURE_REASON_ORDER_ALREADY_TERMINAL\x10,\x129\n" +
-	"5TRIGGER_FAILURE_REASON_CONFLICT_IDEMPOTENCY_KEY_REUSE\x10-\x12'\n" +
-	"#TRIGGER_FAILURE_REASON_RATE_LIMITED\x10.\x121\n" +
-	"-TRIGGER_FAILURE_REASON_POLICY_SPOT_TRADE_DENY\x10/\x12-\n" +
-	")TRIGGER_FAILURE_REASON_POLICY_MARKET_DENY\x100\x12.\n" +
-	"*TRIGGER_FAILURE_REASON_POLICY_MAX_NOTIONAL\x101\x121\n" +
-	"-TRIGGER_FAILURE_REASON_POLICY_MAX_OPEN_ORDERS\x102\x120\n" +
-	",TRIGGER_FAILURE_REASON_POLICY_TRADING_HALTED\x103\x12/\n" +
-	"+TRIGGER_FAILURE_REASON_MAX_SLIPPAGE_INVALID\x105\x12-\n" +
-	")TRIGGER_FAILURE_REASON_DUPLICATE_ORDER_ID\x109\x12'\n" +
-	"#TRIGGER_FAILURE_REASON_MAX_QUANTITY\x10<\x12'\n" +
-	"#TRIGGER_FAILURE_REASON_MAX_NOTIONAL\x10=\x12)\n" +
-	"%TRIGGER_FAILURE_REASON_PAIR_POST_ONLY\x10>\x120\n" +
-	",TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_TOTAL\x10@\x123\n" +
-	"/TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_PER_PAIR\x10A\x12/\n" +
-	"+TRIGGER_FAILURE_REASON_STP_MODE_NOT_ALLOWED\x10B\x12*\n" +
-	"&TRIGGER_FAILURE_REASON_PAIR_BACKLOGGED\x10C\x12-\n" +
-	")TRIGGER_FAILURE_REASON_MODE_NOT_SUPPORTED\x10D\x12-\n" +
-	")TRIGGER_FAILURE_REASON_MARKET_QUOTE_STALE\x10E\x121\n" +
-	"-TRIGGER_FAILURE_REASON_MARKET_QUOTE_UNHEALTHY\x10F\x12&\n" +
-	"\"TRIGGER_FAILURE_REASON_QTY_INVALID\x10g\x12.\n" +
-	"*TRIGGER_FAILURE_REASON_LIMIT_PRICE_INVALID\x10h\x120\n" +
-	",TRIGGER_FAILURE_REASON_TWAP_INTERVAL_INVALID\x10i\x122\n" +
-	".TRIGGER_FAILURE_REASON_LADDER_RANGE_TOO_NARROW\x10j\x120\n" +
-	",TRIGGER_FAILURE_REASON_LADDER_LEVELS_INVALID\x10k\x121\n" +
-	"-TRIGGER_FAILURE_REASON_ATTACHED_LEGS_EXCEEDED\x10l\x121\n" +
-	"-TRIGGER_FAILURE_REASON_PRICE_LEVELS_EXHAUSTED\x10m\x120\n" +
-	",TRIGGER_FAILURE_REASON_SETTLEMENT_BACKLOGGED\x10n\x125\n" +
-	"1TRIGGER_FAILURE_REASON_CLIENT_ORDER_IDS_EXHAUSTED\x10o\x12+\n" +
-	"'TRIGGER_FAILURE_REASON_INVALID_ORDER_ID\x10p\x12,\n" +
-	"(TRIGGER_FAILURE_REASON_ORDER_ID_CONFLICT\x10q\x12'\n" +
-	"#TRIGGER_FAILURE_REASON_INVALID_SIDE\x10r\x12-\n" +
-	")TRIGGER_FAILURE_REASON_INVALID_ORDER_TYPE\x10s\x12+\n" +
-	"'TRIGGER_FAILURE_REASON_INVALID_STP_MODE\x10t\x12.\n" +
-	"*TRIGGER_FAILURE_REASON_INVALID_ORDER_FLAGS\x10u\x125\n" +
-	"1TRIGGER_FAILURE_REASON_PRICE_LEVEL_QUANTITY_LIMIT\x10y\x126\n" +
-	"2TRIGGER_FAILURE_REASON_CHILD_QTY_RAISE_NOT_ALLOWED\x10z\x12.\n" +
-	")TRIGGER_FAILURE_REASON_TRIGGERS_EXHAUSTED\x10\x8c\x01\x124\n" +
-	"/TRIGGER_FAILURE_REASON_ORDER_SEQUENCE_EXHAUSTED\x10\x90\x01\x124\n" +
-	"/TRIGGER_FAILURE_REASON_FEE_SCHEDULE_UNAVAILABLE\x10\x92\x01\x12.\n" +
-	")TRIGGER_FAILURE_REASON_POLICY_UNAVAILABLE\x10\x94\x01\x123\n" +
-	".TRIGGER_FAILURE_REASON_ACCOUNT_ROUTING_INVALID\x10\xa4\x01\x125\n" +
-	"0TRIGGER_FAILURE_REASON_CLIENT_TRIGGER_ID_INVALID\x10\xa5\x01\x125\n" +
-	"0TRIGGER_FAILURE_REASON_TRIGGER_DIRECTION_INVALID\x10\xa6\x01\x12-\n" +
-	"(TRIGGER_FAILURE_REASON_FEE_ASSET_INVALID\x10\xa7\x01\x12/\n" +
-	"*TRIGGER_FAILURE_REASON_FEE_CEILING_INVALID\x10\xa8\x01\x121\n" +
-	",TRIGGER_FAILURE_REASON_UNSUPPORTED_FIELD_SET\x10\xa9\x01\x126\n" +
-	"1TRIGGER_FAILURE_REASON_TRIGGER_FIRE_LIMIT_REACHED\x10\xb0\x01\x123\n" +
-	".TRIGGER_FAILURE_REASON_CONDITION_FLAGS_INVALID\x10\xca\x01\x123\n" +
-	".TRIGGER_FAILURE_REASON_CONDITION_PARAMETER_SET\x10\xcb\x01\x122\n" +
-	"-TRIGGER_FAILURE_REASON_SLIPPAGE_TICKS_INVALID\x10\xcc\x01\x120\n" +
-	"+TRIGGER_FAILURE_REASON_SLIPPAGE_BPS_INVALID\x10\xcd\x01\x124\n" +
-	"/TRIGGER_FAILURE_REASON_SLIPPAGE_BOUNDS_CONFLICT\x10\xce\x01\x124\n" +
-	"/TRIGGER_FAILURE_REASON_LIMIT_CHILD_SLIPPAGE_SET\x10\xcf\x01\x128\n" +
-	"3TRIGGER_FAILURE_REASON_NEW_ACCOUNT_CAPACITY_REACHED\x10\xd8\x01\x12=\n" +
-	"8TRIGGER_FAILURE_REASON_ORDER_TYPE_NOT_ALLOWED_IN_AUCTION\x10\xe1\x01\x12<\n" +
-	"7TRIGGER_FAILURE_REASON_POST_ONLY_NOT_ALLOWED_IN_AUCTION\x10\xe2\x01\x121\n" +
-	",TRIGGER_FAILURE_REASON_TWAP_CAPACITY_REACHED\x10\xe3\x01\x124\n" +
-	"/TRIGGER_FAILURE_REASON_CHILD_ORDER_INCONSISTENT\x10\xeb\x01\x124\n" +
-	"/TRIGGER_FAILURE_REASON_ORDER_LIMITS_UNAVAILABLE\x10\xee\x01\x12-\n" +
-	"(TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING\x10\xef\x01\x123\n" +
-	".TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE\x10\xf1\x01\x12=\n" +
-	"8TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY\x10\xf4\x01\x12,\n" +
-	"'TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY\x10\xf6\x01\x12,\n" +
-	"'TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY\x10\xf7\x01\x120\n" +
-	"+TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED\x10\xf9\x01\x12,\n" +
-	"'TRIGGER_FAILURE_REASON_TRIGGER_STOPPING\x10\x87\x02\x12,\n" +
-	"'TRIGGER_FAILURE_REASON_POV_RATE_INVALID\x10\xfe\x01\x120\n" +
-	"+TRIGGER_FAILURE_REASON_POV_DURATION_INVALID\x10\xff\x01\x12+\n" +
-	"&TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT\x10\xbe\x02\x12*\n" +
-	"%TRIGGER_FAILURE_REASON_CELL_BOOK_FULL\x10\xc2\x02\x126\n" +
-	"1TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID\x10\xc9\x02\x12/\n" +
-	"*TRIGGER_FAILURE_REASON_MISSING_REASON_CODE\x10\xe6\a\x12*\n" +
-	"%TRIGGER_FAILURE_REASON_INTERNAL_ERROR\x10\xe7\a*\x8e\x01\n" +
+	"0TRIGGER_FAILURE_REASON_TRAILING_DISTANCE_INVALID\x10*\x12/\n" +
+	"+TRIGGER_FAILURE_REASON_MAX_SLIPPAGE_INVALID\x100\x12+\n" +
+	"'TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY\x104\x12)\n" +
+	"%TRIGGER_FAILURE_REASON_PAIR_POST_ONLY\x105\x12+\n" +
+	"'TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY\x106\x12%\n" +
+	"!TRIGGER_FAILURE_REASON_RISK_LIMIT\x107\x12(\n" +
+	"$TRIGGER_FAILURE_REASON_MARKET_HALTED\x108\x12*\n" +
+	"&TRIGGER_FAILURE_REASON_ACCOUNT_UNKNOWN\x109\x12*\n" +
+	"&TRIGGER_FAILURE_REASON_POST_ONLY_CROSS\x10:\x12.\n" +
+	"*TRIGGER_FAILURE_REASON_REDUCE_ONLY_BLOCKED\x10;\x12/\n" +
+	"+TRIGGER_FAILURE_REASON_PRICE_BAND_VIOLATION\x10<\x12/\n" +
+	"+TRIGGER_FAILURE_REASON_MARKET_CAP_VIOLATION\x10=\x12%\n" +
+	"!TRIGGER_FAILURE_REASON_EMPTY_BOOK\x10>\x125\n" +
+	"1TRIGGER_FAILURE_REASON_FOK_INSUFFICIENT_LIQUIDITY\x10?\x121\n" +
+	"-TRIGGER_FAILURE_REASON_ORDER_ALREADY_TERMINAL\x10@\x12&\n" +
+	"\"TRIGGER_FAILURE_REASON_STALE_QUOTE\x10A\x12/\n" +
+	"+TRIGGER_FAILURE_REASON_QUOTE_SIZE_TOO_SMALL\x10D\x12.\n" +
+	"*TRIGGER_FAILURE_REASON_RATE_LIMIT_EXCEEDED\x10E\x12\"\n" +
+	"\x1eTRIGGER_FAILURE_REASON_MAX_QTY\x10J\x12'\n" +
+	"#TRIGGER_FAILURE_REASON_MAX_NOTIONAL\x10K\x12+\n" +
+	"'TRIGGER_FAILURE_REASON_INVALID_ORDER_ID\x10P\x126\n" +
+	"2TRIGGER_FAILURE_REASON_CHILD_QTY_RAISE_NOT_ALLOWED\x10Q\x120\n" +
+	",TRIGGER_FAILURE_REASON_SETTLEMENT_BACKLOGGED\x10T\x121\n" +
+	"-TRIGGER_FAILURE_REASON_ATTACHED_LEGS_EXCEEDED\x10V\x12,\n" +
+	"(TRIGGER_FAILURE_REASON_FEE_ASSET_INVALID\x10W\x12.\n" +
+	"*TRIGGER_FAILURE_REASON_FEE_CEILING_INVALID\x10X\x120\n" +
+	",TRIGGER_FAILURE_REASON_UNSUPPORTED_FIELD_SET\x10Y\x125\n" +
+	"1TRIGGER_FAILURE_REASON_TRIGGER_FIRE_LIMIT_REACHED\x10Z\x122\n" +
+	".TRIGGER_FAILURE_REASON_CONDITION_FLAGS_INVALID\x10[\x122\n" +
+	".TRIGGER_FAILURE_REASON_CONDITION_PARAMETER_SET\x10\\\x120\n" +
+	",TRIGGER_FAILURE_REASON_TWAP_CAPACITY_REACHED\x10]\x123\n" +
+	"/TRIGGER_FAILURE_REASON_CHILD_ORDER_INCONSISTENT\x10^\x122\n" +
+	".TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE\x10c\x12+\n" +
+	"'TRIGGER_FAILURE_REASON_TRIGGER_STOPPING\x10d\x125\n" +
+	"1TRIGGER_FAILURE_REASON_PRICE_LEVEL_QUANTITY_LIMIT\x10\x7f\x12.\n" +
+	")TRIGGER_FAILURE_REASON_MARKET_QUOTE_STALE\x10\xc8\x01\x122\n" +
+	"-TRIGGER_FAILURE_REASON_MARKET_QUOTE_UNHEALTHY\x10\xc9\x01\x121\n" +
+	",TRIGGER_FAILURE_REASON_INVALID_TIME_IN_FORCE\x10\xca\x01\x12.\n" +
+	")TRIGGER_FAILURE_REASON_DUPLICATE_ORDER_ID\x10\xcc\x01\x121\n" +
+	",TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_TOTAL\x10\xcd\x01\x120\n" +
+	"+TRIGGER_FAILURE_REASON_STP_MODE_NOT_ALLOWED\x10\xce\x01\x12+\n" +
+	"&TRIGGER_FAILURE_REASON_PAIR_BACKLOGGED\x10\xcf\x01\x122\n" +
+	"-TRIGGER_FAILURE_REASON_PRICE_LEVELS_EXHAUSTED\x10\xd0\x01\x126\n" +
+	"1TRIGGER_FAILURE_REASON_CLIENT_ORDER_IDS_EXHAUSTED\x10\xd1\x01\x12-\n" +
+	"(TRIGGER_FAILURE_REASON_ORDER_ID_CONFLICT\x10\xd2\x01\x12(\n" +
+	"#TRIGGER_FAILURE_REASON_INVALID_SIDE\x10\xd3\x01\x12.\n" +
+	")TRIGGER_FAILURE_REASON_INVALID_ORDER_TYPE\x10\xd4\x01\x12,\n" +
+	"'TRIGGER_FAILURE_REASON_INVALID_STP_MODE\x10\xd5\x01\x12/\n" +
+	"*TRIGGER_FAILURE_REASON_INVALID_ORDER_FLAGS\x10\xd6\x01\x124\n" +
+	"/TRIGGER_FAILURE_REASON_ORDER_SEQUENCE_EXHAUSTED\x10\xda\x01\x124\n" +
+	"/TRIGGER_FAILURE_REASON_FEE_SCHEDULE_UNAVAILABLE\x10\xdc\x01\x12.\n" +
+	")TRIGGER_FAILURE_REASON_POLICY_UNAVAILABLE\x10\xdd\x01\x128\n" +
+	"3TRIGGER_FAILURE_REASON_NEW_ACCOUNT_CAPACITY_REACHED\x10\xeb\x01\x126\n" +
+	"1TRIGGER_FAILURE_REASON_TRIGGER_TYPE_NOT_SUPPORTED\x10\xf0\x01\x125\n" +
+	"0TRIGGER_FAILURE_REASON_TRIGGER_DIRECTION_INVALID\x10\xf2\x01\x12/\n" +
+	"*TRIGGER_FAILURE_REASON_TRIGGER_QTY_INVALID\x10\xf3\x01\x123\n" +
+	".TRIGGER_FAILURE_REASON_ACCOUNT_ROUTING_INVALID\x10\xf5\x01\x125\n" +
+	"0TRIGGER_FAILURE_REASON_CLIENT_TRIGGER_ID_INVALID\x10\xf9\x01\x122\n" +
+	"-TRIGGER_FAILURE_REASON_SLIPPAGE_TICKS_INVALID\x10\xfb\x01\x120\n" +
+	"+TRIGGER_FAILURE_REASON_SLIPPAGE_BPS_INVALID\x10\xfc\x01\x124\n" +
+	"/TRIGGER_FAILURE_REASON_TRIGGER_CAPACITY_REACHED\x10\xfe\x01\x124\n" +
+	"/TRIGGER_FAILURE_REASON_LIMIT_CHILD_SLIPPAGE_SET\x10\x8b\x02\x124\n" +
+	"/TRIGGER_FAILURE_REASON_SLIPPAGE_BOUNDS_CONFLICT\x10\x8c\x02\x121\n" +
+	",TRIGGER_FAILURE_REASON_TWAP_INTERVAL_INVALID\x10\x8d\x02\x123\n" +
+	".TRIGGER_FAILURE_REASON_LADDER_RANGE_TOO_NARROW\x10\x8f\x02\x121\n" +
+	",TRIGGER_FAILURE_REASON_LADDER_LEVELS_INVALID\x10\x90\x02\x124\n" +
+	"/TRIGGER_FAILURE_REASON_ORDER_LIMITS_UNAVAILABLE\x10\x91\x02\x12=\n" +
+	"8TRIGGER_FAILURE_REASON_ORDER_TYPE_NOT_ALLOWED_IN_AUCTION\x10\x92\x02\x12<\n" +
+	"7TRIGGER_FAILURE_REASON_POST_ONLY_NOT_ALLOWED_IN_AUCTION\x10\x93\x02\x12-\n" +
+	"(TRIGGER_FAILURE_REASON_ACCOUNT_REPAIRING\x10\xac\x02\x12=\n" +
+	"8TRIGGER_FAILURE_REASON_TRIGGER_WOULD_TRIGGER_IMMEDIATELY\x10\xae\x02\x124\n" +
+	"/TRIGGER_FAILURE_REASON_MAX_OPEN_ORDERS_PER_PAIR\x10\xb2\x02\x120\n" +
+	"+TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED\x10\xb3\x02\x12,\n" +
+	"'TRIGGER_FAILURE_REASON_POV_RATE_INVALID\x10\xbc\x02\x120\n" +
+	"+TRIGGER_FAILURE_REASON_POV_DURATION_INVALID\x10\xbd\x02\x12+\n" +
+	"&TRIGGER_FAILURE_REASON_LEG_CHILD_LIMIT\x10\xcb\x02\x12*\n" +
+	"%TRIGGER_FAILURE_REASON_CELL_BOOK_FULL\x10\xd2\x02\x126\n" +
+	"1TRIGGER_FAILURE_REASON_TWAP_SIZE_VARIANCE_INVALID\x10\xd7\x02\x12/\n" +
+	"*TRIGGER_FAILURE_REASON_INSUFFICIENT_MARGIN\x10\xe3\x02\x12-\n" +
+	"(TRIGGER_FAILURE_REASON_INDEX_PRICE_STALE\x10\xe4\x02\x124\n" +
+	"/TRIGGER_FAILURE_REASON_LENDING_POOL_UNAVAILABLE\x10\xe5\x02\x12/\n" +
+	"*TRIGGER_FAILURE_REASON_ACCOUNT_LIQUIDATING\x10\xe7\x02\x124\n" +
+	"/TRIGGER_FAILURE_REASON_CAPITAL_VIEW_UNAVAILABLE\x10\xe8\x02*\x8e\x01\n" +
 	"\x12LadderDistribution\x12#\n" +
 	"\x1fLADDER_DISTRIBUTION_UNSPECIFIED\x10\x00\x12\b\n" +
 	"\x04EVEN\x10\x04\x12\x15\n" +
@@ -6897,36 +7100,21 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x1aLADDER_OUTCOME_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fALL_ADMITTED\x10\x01\x12\x14\n" +
 	"\x10MIXED_REJECTIONS\x10\x02\x12\x19\n" +
-	"\x15ALL_CHILDREN_REJECTED\x10\x032\x8c:\n" +
-	"\x0fTriggersService\x12\x87\x02\n" +
-	"\rCreateTrigger\x12!.triggers.v1.CreateTriggerRequest\x1a\".triggers.v1.CreateTriggerResponse\"\xae\x01\xbaG\x8d\x01\n" +
-	"\x10Triggers Service\x12\x0eCreate Trigger\x1aiCreate a standalone trigger order. Supports stop, trailing, TWAP, ladder, and POV trigger configurations.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x11:\x01*\"\f/v1/triggers\x12\x8d\x05\n" +
-	"\tCreateOco\x12\x1d.triggers.v1.CreateOcoRequest\x1a\x1e.triggers.v1.CreateOcoResponse\"\xc0\x04\xbaG\x9b\x04\n" +
-	"\x10Triggers Service\x12\n" +
-	"Create OCO\x1a\xfa\x03Create a one-cancels-the-other order list: a take-profit and a stop-loss over a quantity the account already holds. The quantity is reserved once for both legs. When one leg's order trades the whole quantity, the other is canceled; a partly filled order's rest stays protected by the other leg. Cancel All Triggers cancels OCOs. Cancel All Orders and the dead-man switch can end an OCO by canceling its working exit. Set include_triggers to stop matching OCOs directly, even when they have no working exit.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/v1/triggers/oco\x12\x90\x05\n" +
-	"\tCancelOco\x12\x1d.triggers.v1.CancelOcoRequest\x1a\x1e.triggers.v1.CancelOcoResponse\"\xc3\x04\xbaG\x91\x04\n" +
-	"\x10Triggers Service\x12\n" +
-	"Cancel OCO\x1a\xf0\x03Cancel an OCO by its ID: both legs end CANCELED and the reserved quantity is released. Cancelling either leg with Cancel Trigger does the same. An OCO ID that Create OCO returned for the same account answers TRIGGER_STATUS_INVALID or TRIGGER_NOT_FOUND once the OCO has ended; treat either as already done. An ID that is not an OCO of the account, such as a trigger, leg or order ID, is refused with either code and nothing is canceled; these codes alone do not establish that the ID named an OCO.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\"* /v1/triggers/oco/{order_list_id}\x12\xb5\x04\n" +
+	"\x15ALL_CHILDREN_REJECTED\x10\x032\xbe\f\n" +
+	"\x0fTriggersService\x12u\n" +
+	"\rCreateTrigger\x12!.triggers.v1.CreateTriggerRequest\x1a\".triggers.v1.CreateTriggerResponse\"\x1d\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x11:\x01*\"\f/v1/triggers\x12m\n" +
+	"\tCreateOco\x12\x1d.triggers.v1.CreateOcoRequest\x1a\x1e.triggers.v1.CreateOcoResponse\"!\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x15:\x01*\"\x10/v1/triggers/oco\x12z\n" +
+	"\tCancelOco\x12\x1d.triggers.v1.CancelOcoRequest\x1a\x1e.triggers.v1.CancelOcoResponse\".\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\"* /v1/triggers/oco/{order_list_id}\x12v\n" +
 	"\n" +
-	"GetTrigger\x12\x1e.triggers.v1.GetTriggerRequest\x1a\x1f.triggers.v1.GetTriggerResponse\"\xe5\x03\xbaG\xba\x03\n" +
-	"\x10Triggers Service\x12\vGet Trigger\x1a\x98\x03Retrieve a single trigger by trigger ID, including lifecycle state and strategy-specific fields. Costs one unit of the account's trading read limit. A trigger that has ended stays readable with no expiry: its history keeps it. NOT_FOUND means the account has no trigger of that ID; while neither an ended trigger's state nor proof that the account has none is ready, the read answers a retryable UNAVAILABLE.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/triggers/{trigger_id}\x12\xa1\x04\n" +
-	"\fListTriggers\x12 .triggers.v1.ListTriggersRequest\x1a!.triggers.v1.ListTriggersResponse\"\xcb\x03\xbaG\xad\x03\n" +
-	"\x10Triggers Service\x12\rList Triggers\x1a\x89\x03List triggers for an account with optional symbol, status, trigger-type and client trigger ID filters. An ended trigger can usually still be listed; an empty result does not prove a trigger was never created. Follow realtime trigger updates and use this list to recover and reconcile, not to poll. Costs one unit of the account's trading read limit per 100 rows the limit asks for, rounded up.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x0e\x12\f/v1/triggers\x12\xb3\x03\n" +
-	"\x11ListTriggerEvents\x12%.triggers.v1.ListTriggerEventsRequest\x1a&.triggers.v1.ListTriggerEventsResponse\"\xce\x02\xbaG\x9c\x02\n" +
-	"\x10Triggers Service\x12\x13List Trigger Events\x1a\xf2\x01List append-only trigger events for a trigger, including child-order actions, with optional event-category filtering and reverse-time pagination. Costs two units of the account's trading read limit per 100 rows the limit asks for, rounded up.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\"\x12 /v1/triggers/{trigger_id}/events\x12\xcc\x05\n" +
-	"\rCancelTrigger\x12!.triggers.v1.CancelTriggerRequest\x1a\".triggers.v1.CancelTriggerResponse\"\xf3\x04\xbaG\xc8\x04\n" +
-	"\x10Triggers Service\x12\x0eCancel Trigger\x1a\xa3\x04Cancel a trigger by trigger ID and release its reserved quantity. Use Cancel All Triggers to cancel every trigger matching symbols, side and trigger types and the orders they still manage. Cancel All Orders and the dead-man switch can end ladders, standalone OCOs and attached legs by canceling orders. Set include_triggers on those operations to also stop matching triggers directly. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND. Treat either as already done.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b*\x19/v1/triggers/{trigger_id}\x12\xfd\x03\n" +
-	"\x13BatchCancelTriggers\x12'.triggers.v1.BatchCancelTriggersRequest\x1a(.triggers.v1.BatchCancelTriggersResponse\"\x92\x03\xbaG\xe4\x02\n" +
-	"\x10Triggers Service\x12\x15Batch Cancel Triggers\x1a\xb8\x02Cancel up to 50 triggers by trigger ID in one request. Returns per-trigger accept or reject results in request order with aggregate counts. Each trigger counts one against the cancel rate limit; a retry with the same request_id and trigger IDs within 90 seconds of the first attempt returns the original results.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/v1/triggers/cancel-batch\x12\xae\t\n" +
-	"\x11CancelAllTriggers\x12%.triggers.v1.CancelAllTriggersRequest\x1a&.triggers.v1.CancelAllTriggersResponse\"\xc9\b\xbaG\x9d\b\n" +
-	"\x10Triggers Service\x12\x13Cancel All Triggers\x1a\xf3\aCancel all of the account's triggers that match an optional list of symbols, a side and a list of trigger types in one request, with a dry-run count. It also cancels the orders those triggers still manage, including a TWAP's working slice, a ladder's open levels and an attached leg's working exit. An order placed by a stop that already fired and the parent order of canceled attached legs stay open. Every matching trigger created before the requestId was first accepted ends canceled with reason TRIGGER_CANCEL_REASON_CANCEL_ALL, releases its reserved funds and places no order after the response; a trigger created later keeps running. Only attached legs of a matching type end: an order's other attached legs keep running. An OCO's two legs end together when either matches. Every request counts 10 against the cancel rate limit, however many triggers match, a dry run and a retry included. A retry with the same requestId and criteria within 2 minutes returns the original count and cancels nothing again.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/triggers/cancel-all\x12\xb3\x04\n" +
-	"\rModifyTrigger\x12!.triggers.v1.ModifyTriggerRequest\x1a\".triggers.v1.ModifyTriggerResponse\"\xda\x03\xbaG\xac\x03\n" +
-	"\x10Triggers Service\x12\x0eModify Trigger\x1a\x87\x03Modify a trigger by trigger ID using a limited patch for trigger pricing and trailing/slippage parameters. Supported for stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e:\x01*\x1a\x19/v1/triggers/{trigger_id}\x12\xfd\x03\n" +
-	"\fPauseTrigger\x12 .triggers.v1.PauseTriggerRequest\x1a!.triggers.v1.PauseTriggerResponse\"\xa7\x03\xbaG\xf3\x02\n" +
-	"\x10Triggers Service\x12\rPause Trigger\x1a\xcf\x02Pause a trigger by trigger ID without deleting it. Supported for stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/triggers/{trigger_id}/pause\x12\xf6\x05\n" +
-	"\rResumeTrigger\x12!.triggers.v1.ResumeTriggerRequest\x1a\".triggers.v1.ResumeTriggerResponse\"\x9d\x05\xbaG\xe8\x04\n" +
-	"\x10Triggers Service\x12\x0eResume Trigger\x1a\xc3\x04Resume a paused trigger by trigger ID. Supported for stop-loss, take-profit and trailing-stop triggers; a running ladder, TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE. A standalone stop-loss or take-profit resumes ARMED, and a trailing stop ARMED, or CREATED while its activation price has not activated it. An attached leg resumes RUNNING once its parent order has a settled fill, else CREATED; an OCO leg resumes RUNNING. A trigger that has ended answers TRIGGER_STATUS_INVALID for at least 90 s after it ends; after that it may answer TRIGGER_NOT_FOUND.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02%:\x01*\" /v1/triggers/{trigger_id}/resume\x1a\v\x8a\xb5\x18\atradingB\xae\x01\xbaGg:e\n" +
-	"\x10Triggers Service\x12QPublic surface for managing standalone triggers (Stop orders, TWAP, Ladder, POV).ZBgithub.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1;triggersv1b\x06proto3"
+	"GetTrigger\x12\x1e.triggers.v1.GetTriggerRequest\x1a\x1f.triggers.v1.GetTriggerResponse\"'\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/triggers/{trigger_id}\x12o\n" +
+	"\fListTriggers\x12 .triggers.v1.ListTriggersRequest\x1a!.triggers.v1.ListTriggersResponse\"\x1a\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x0e\x12\f/v1/triggers\x12\x92\x01\n" +
+	"\x11ListTriggerEvents\x12%.triggers.v1.ListTriggerEventsRequest\x1a&.triggers.v1.ListTriggerEventsResponse\".\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\"\x12 /v1/triggers/{trigger_id}/events\x12\x7f\n" +
+	"\rCancelTrigger\x12!.triggers.v1.CancelTriggerRequest\x1a\".triggers.v1.CancelTriggerResponse\"'\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b*\x19/v1/triggers/{trigger_id}\x12\x94\x01\n" +
+	"\x13BatchCancelTriggers\x12'.triggers.v1.BatchCancelTriggersRequest\x1a(.triggers.v1.BatchCancelTriggersResponse\"*\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/v1/triggers/cancel-batch\x12\x8c\x01\n" +
+	"\x11CancelAllTriggers\x12%.triggers.v1.CancelAllTriggersRequest\x1a&.triggers.v1.CancelAllTriggersResponse\"(\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/triggers/cancel-all\x12\x82\x01\n" +
+	"\rModifyTrigger\x12!.triggers.v1.ModifyTriggerRequest\x1a\".triggers.v1.ModifyTriggerResponse\"*\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e:\x01*\x1a\x19/v1/triggers/{trigger_id}\x12\x85\x01\n" +
+	"\fPauseTrigger\x12 .triggers.v1.PauseTriggerRequest\x1a!.triggers.v1.PauseTriggerResponse\"0\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/triggers/{trigger_id}/pause\x12\x89\x01\n" +
+	"\rResumeTrigger\x12!.triggers.v1.ResumeTriggerRequest\x1a\".triggers.v1.ResumeTriggerResponse\"1\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02%:\x01*\" /v1/triggers/{trigger_id}/resume\x1a\v\x8a\xb5\x18\atradingBDZBgithub.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1;triggersv1b\x06proto3"
 
 var (
 	file_triggers_v1_triggers_proto_rawDescOnce sync.Once
@@ -7008,9 +7196,10 @@ var file_triggers_v1_triggers_proto_goTypes = []any{
 	(v1.SelfTradePreventionMode)(0),           // 62: orders.v1.SelfTradePreventionMode
 	(*timestamppb.Timestamp)(nil),             // 63: google.protobuf.Timestamp
 	(*v1.RiskExecution)(nil),                  // 64: orders.v1.RiskExecution
-	(*v1.ErrorDetail)(nil),                    // 65: orders.v1.ErrorDetail
-	(v1.TriggerDirection)(0),                  // 66: orders.v1.TriggerDirection
-	(*v11.U128)(nil),                          // 67: polyester.type.v1.U128
+	(*v1.DryRunResult)(nil),                   // 65: orders.v1.DryRunResult
+	(*v1.ErrorDetail)(nil),                    // 66: orders.v1.ErrorDetail
+	(v1.TriggerDirection)(0),                  // 67: orders.v1.TriggerDirection
+	(*v11.U128)(nil),                          // 68: polyester.type.v1.U128
 }
 var file_triggers_v1_triggers_proto_depIdxs = []int32{
 	9,   // 0: triggers.v1.ConditionalChildExecution.market_ioc:type_name -> triggers.v1.TriggerMarketIoc
@@ -7050,91 +7239,96 @@ var file_triggers_v1_triggers_proto_depIdxs = []int32{
 	63,  // 34: triggers.v1.CreateOcoResponse.accepted_at:type_name -> google.protobuf.Timestamp
 	1,   // 35: triggers.v1.CancelOcoResponse.status:type_name -> triggers.v1.TriggerStatus
 	63,  // 36: triggers.v1.CancelOcoResponse.ts:type_name -> google.protobuf.Timestamp
-	58,  // 37: triggers.v1.GetTriggerResponse.trigger:type_name -> triggers.v1.Trigger
-	1,   // 38: triggers.v1.ListTriggersRequest.status:type_name -> triggers.v1.TriggerStatus
-	0,   // 39: triggers.v1.ListTriggersRequest.trigger_type:type_name -> triggers.v1.TriggerType
-	58,  // 40: triggers.v1.ListTriggersResponse.triggers:type_name -> triggers.v1.Trigger
-	2,   // 41: triggers.v1.ListTriggerEventsRequest.event_type:type_name -> triggers.v1.TriggerEventType
-	0,   // 42: triggers.v1.TriggerEvent.trigger_type:type_name -> triggers.v1.TriggerType
-	2,   // 43: triggers.v1.TriggerEvent.event_type:type_name -> triggers.v1.TriggerEventType
-	3,   // 44: triggers.v1.TriggerEvent.cancel_reason:type_name -> triggers.v1.TriggerCancelReason
-	4,   // 45: triggers.v1.TriggerEvent.failure_reason:type_name -> triggers.v1.TriggerFailureReason
-	4,   // 46: triggers.v1.TriggerEvent.fire_refusal_reason:type_name -> triggers.v1.TriggerFailureReason
-	37,  // 47: triggers.v1.TriggerEventBatch.events:type_name -> triggers.v1.TriggerEvent
-	37,  // 48: triggers.v1.ListTriggerEventsResponse.events:type_name -> triggers.v1.TriggerEvent
-	1,   // 49: triggers.v1.CancelTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	63,  // 50: triggers.v1.CancelTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	7,   // 51: triggers.v1.BatchCancelTriggersResultItem.status:type_name -> triggers.v1.BatchCancelTriggersResultItem.Status
-	65,  // 52: triggers.v1.BatchCancelTriggersResultItem.error:type_name -> orders.v1.ErrorDetail
-	43,  // 53: triggers.v1.BatchCancelTriggersResponse.results:type_name -> triggers.v1.BatchCancelTriggersResultItem
-	63,  // 54: triggers.v1.BatchCancelTriggersResponse.ts:type_name -> google.protobuf.Timestamp
-	59,  // 55: triggers.v1.CancelAllTriggersRequest.side:type_name -> orders.v1.Side
-	0,   // 56: triggers.v1.CancelAllTriggersRequest.trigger_types:type_name -> triggers.v1.TriggerType
-	8,   // 57: triggers.v1.CancelAllTriggersResponse.status:type_name -> triggers.v1.CancelAllTriggersResponse.Status
-	63,  // 58: triggers.v1.CancelAllTriggersResponse.ts:type_name -> google.protobuf.Timestamp
-	1,   // 59: triggers.v1.ModifyTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	63,  // 60: triggers.v1.ModifyTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	1,   // 61: triggers.v1.PauseTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	63,  // 62: triggers.v1.PauseTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	1,   // 63: triggers.v1.ResumeTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	63,  // 64: triggers.v1.ResumeTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	60,  // 65: triggers.v1.StopDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	66,  // 66: triggers.v1.StopDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
-	60,  // 67: triggers.v1.TrailingDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	66,  // 68: triggers.v1.TrailingDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
-	5,   // 69: triggers.v1.LadderDetails.ladder_distribution:type_name -> triggers.v1.LadderDistribution
-	6,   // 70: triggers.v1.LadderDetails.outcome:type_name -> triggers.v1.LadderOutcome
-	59,  // 71: triggers.v1.LadderDetails.side:type_name -> orders.v1.Side
-	67,  // 72: triggers.v1.PovDetails.eligible_volume_scaled:type_name -> polyester.type.v1.U128
-	63,  // 73: triggers.v1.PovDetails.expires_at:type_name -> google.protobuf.Timestamp
-	1,   // 74: triggers.v1.Trigger.status:type_name -> triggers.v1.TriggerStatus
-	3,   // 75: triggers.v1.Trigger.cancel_reason:type_name -> triggers.v1.TriggerCancelReason
-	4,   // 76: triggers.v1.Trigger.failure_reason:type_name -> triggers.v1.TriggerFailureReason
-	61,  // 77: triggers.v1.Trigger.fee_asset:type_name -> orders.v1.FeeAsset
-	62,  // 78: triggers.v1.Trigger.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
-	14,  // 79: triggers.v1.Trigger.stop_loss:type_name -> triggers.v1.ConditionalTrigger
-	14,  // 80: triggers.v1.Trigger.take_profit:type_name -> triggers.v1.ConditionalTrigger
-	15,  // 81: triggers.v1.Trigger.trailing_stop:type_name -> triggers.v1.TrailingStopTrigger
-	18,  // 82: triggers.v1.Trigger.twap:type_name -> triggers.v1.TwapTrigger
-	22,  // 83: triggers.v1.Trigger.pov:type_name -> triggers.v1.PovTrigger
-	53,  // 84: triggers.v1.Trigger.stop:type_name -> triggers.v1.StopDetails
-	54,  // 85: triggers.v1.Trigger.trailing:type_name -> triggers.v1.TrailingDetails
-	55,  // 86: triggers.v1.Trigger.twap_state:type_name -> triggers.v1.TwapDetails
-	56,  // 87: triggers.v1.Trigger.ladder_state:type_name -> triggers.v1.LadderDetails
-	57,  // 88: triggers.v1.Trigger.pov_state:type_name -> triggers.v1.PovDetails
-	63,  // 89: triggers.v1.Trigger.created_at:type_name -> google.protobuf.Timestamp
-	63,  // 90: triggers.v1.Trigger.updated_at:type_name -> google.protobuf.Timestamp
-	63,  // 91: triggers.v1.Trigger.armed_at:type_name -> google.protobuf.Timestamp
-	63,  // 92: triggers.v1.Trigger.completed_at:type_name -> google.protobuf.Timestamp
-	24,  // 93: triggers.v1.TriggersService.CreateTrigger:input_type -> triggers.v1.CreateTriggerRequest
-	28,  // 94: triggers.v1.TriggersService.CreateOco:input_type -> triggers.v1.CreateOcoRequest
-	30,  // 95: triggers.v1.TriggersService.CancelOco:input_type -> triggers.v1.CancelOcoRequest
-	32,  // 96: triggers.v1.TriggersService.GetTrigger:input_type -> triggers.v1.GetTriggerRequest
-	34,  // 97: triggers.v1.TriggersService.ListTriggers:input_type -> triggers.v1.ListTriggersRequest
-	36,  // 98: triggers.v1.TriggersService.ListTriggerEvents:input_type -> triggers.v1.ListTriggerEventsRequest
-	40,  // 99: triggers.v1.TriggersService.CancelTrigger:input_type -> triggers.v1.CancelTriggerRequest
-	42,  // 100: triggers.v1.TriggersService.BatchCancelTriggers:input_type -> triggers.v1.BatchCancelTriggersRequest
-	45,  // 101: triggers.v1.TriggersService.CancelAllTriggers:input_type -> triggers.v1.CancelAllTriggersRequest
-	47,  // 102: triggers.v1.TriggersService.ModifyTrigger:input_type -> triggers.v1.ModifyTriggerRequest
-	49,  // 103: triggers.v1.TriggersService.PauseTrigger:input_type -> triggers.v1.PauseTriggerRequest
-	51,  // 104: triggers.v1.TriggersService.ResumeTrigger:input_type -> triggers.v1.ResumeTriggerRequest
-	25,  // 105: triggers.v1.TriggersService.CreateTrigger:output_type -> triggers.v1.CreateTriggerResponse
-	29,  // 106: triggers.v1.TriggersService.CreateOco:output_type -> triggers.v1.CreateOcoResponse
-	31,  // 107: triggers.v1.TriggersService.CancelOco:output_type -> triggers.v1.CancelOcoResponse
-	33,  // 108: triggers.v1.TriggersService.GetTrigger:output_type -> triggers.v1.GetTriggerResponse
-	35,  // 109: triggers.v1.TriggersService.ListTriggers:output_type -> triggers.v1.ListTriggersResponse
-	39,  // 110: triggers.v1.TriggersService.ListTriggerEvents:output_type -> triggers.v1.ListTriggerEventsResponse
-	41,  // 111: triggers.v1.TriggersService.CancelTrigger:output_type -> triggers.v1.CancelTriggerResponse
-	44,  // 112: triggers.v1.TriggersService.BatchCancelTriggers:output_type -> triggers.v1.BatchCancelTriggersResponse
-	46,  // 113: triggers.v1.TriggersService.CancelAllTriggers:output_type -> triggers.v1.CancelAllTriggersResponse
-	48,  // 114: triggers.v1.TriggersService.ModifyTrigger:output_type -> triggers.v1.ModifyTriggerResponse
-	50,  // 115: triggers.v1.TriggersService.PauseTrigger:output_type -> triggers.v1.PauseTriggerResponse
-	52,  // 116: triggers.v1.TriggersService.ResumeTrigger:output_type -> triggers.v1.ResumeTriggerResponse
-	105, // [105:117] is the sub-list for method output_type
-	93,  // [93:105] is the sub-list for method input_type
-	93,  // [93:93] is the sub-list for extension type_name
-	93,  // [93:93] is the sub-list for extension extendee
-	0,   // [0:93] is the sub-list for field type_name
+	65,  // 37: triggers.v1.CancelOcoResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	58,  // 38: triggers.v1.GetTriggerResponse.trigger:type_name -> triggers.v1.Trigger
+	1,   // 39: triggers.v1.ListTriggersRequest.status:type_name -> triggers.v1.TriggerStatus
+	0,   // 40: triggers.v1.ListTriggersRequest.trigger_type:type_name -> triggers.v1.TriggerType
+	58,  // 41: triggers.v1.ListTriggersResponse.triggers:type_name -> triggers.v1.Trigger
+	2,   // 42: triggers.v1.ListTriggerEventsRequest.event_type:type_name -> triggers.v1.TriggerEventType
+	0,   // 43: triggers.v1.TriggerEvent.trigger_type:type_name -> triggers.v1.TriggerType
+	2,   // 44: triggers.v1.TriggerEvent.event_type:type_name -> triggers.v1.TriggerEventType
+	3,   // 45: triggers.v1.TriggerEvent.cancel_reason:type_name -> triggers.v1.TriggerCancelReason
+	4,   // 46: triggers.v1.TriggerEvent.failure_reason:type_name -> triggers.v1.TriggerFailureReason
+	4,   // 47: triggers.v1.TriggerEvent.fire_refusal_reason:type_name -> triggers.v1.TriggerFailureReason
+	37,  // 48: triggers.v1.TriggerEventBatch.events:type_name -> triggers.v1.TriggerEvent
+	37,  // 49: triggers.v1.ListTriggerEventsResponse.events:type_name -> triggers.v1.TriggerEvent
+	1,   // 50: triggers.v1.CancelTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
+	63,  // 51: triggers.v1.CancelTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	65,  // 52: triggers.v1.CancelTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	7,   // 53: triggers.v1.BatchCancelTriggersResultItem.status:type_name -> triggers.v1.BatchCancelTriggersResultItem.Status
+	66,  // 54: triggers.v1.BatchCancelTriggersResultItem.error:type_name -> orders.v1.ErrorDetail
+	43,  // 55: triggers.v1.BatchCancelTriggersResponse.results:type_name -> triggers.v1.BatchCancelTriggersResultItem
+	63,  // 56: triggers.v1.BatchCancelTriggersResponse.ts:type_name -> google.protobuf.Timestamp
+	59,  // 57: triggers.v1.CancelAllTriggersRequest.side:type_name -> orders.v1.Side
+	0,   // 58: triggers.v1.CancelAllTriggersRequest.trigger_types:type_name -> triggers.v1.TriggerType
+	8,   // 59: triggers.v1.CancelAllTriggersResponse.status:type_name -> triggers.v1.CancelAllTriggersResponse.Status
+	63,  // 60: triggers.v1.CancelAllTriggersResponse.ts:type_name -> google.protobuf.Timestamp
+	1,   // 61: triggers.v1.ModifyTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
+	63,  // 62: triggers.v1.ModifyTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	65,  // 63: triggers.v1.ModifyTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	1,   // 64: triggers.v1.PauseTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
+	63,  // 65: triggers.v1.PauseTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	65,  // 66: triggers.v1.PauseTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	1,   // 67: triggers.v1.ResumeTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
+	63,  // 68: triggers.v1.ResumeTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	65,  // 69: triggers.v1.ResumeTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	60,  // 70: triggers.v1.StopDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	67,  // 71: triggers.v1.StopDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
+	60,  // 72: triggers.v1.TrailingDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	67,  // 73: triggers.v1.TrailingDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
+	5,   // 74: triggers.v1.LadderDetails.ladder_distribution:type_name -> triggers.v1.LadderDistribution
+	6,   // 75: triggers.v1.LadderDetails.outcome:type_name -> triggers.v1.LadderOutcome
+	59,  // 76: triggers.v1.LadderDetails.side:type_name -> orders.v1.Side
+	68,  // 77: triggers.v1.PovDetails.eligible_volume_scaled:type_name -> polyester.type.v1.U128
+	63,  // 78: triggers.v1.PovDetails.expires_at:type_name -> google.protobuf.Timestamp
+	1,   // 79: triggers.v1.Trigger.status:type_name -> triggers.v1.TriggerStatus
+	3,   // 80: triggers.v1.Trigger.cancel_reason:type_name -> triggers.v1.TriggerCancelReason
+	4,   // 81: triggers.v1.Trigger.failure_reason:type_name -> triggers.v1.TriggerFailureReason
+	61,  // 82: triggers.v1.Trigger.fee_asset:type_name -> orders.v1.FeeAsset
+	62,  // 83: triggers.v1.Trigger.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
+	14,  // 84: triggers.v1.Trigger.stop_loss:type_name -> triggers.v1.ConditionalTrigger
+	14,  // 85: triggers.v1.Trigger.take_profit:type_name -> triggers.v1.ConditionalTrigger
+	15,  // 86: triggers.v1.Trigger.trailing_stop:type_name -> triggers.v1.TrailingStopTrigger
+	18,  // 87: triggers.v1.Trigger.twap:type_name -> triggers.v1.TwapTrigger
+	22,  // 88: triggers.v1.Trigger.pov:type_name -> triggers.v1.PovTrigger
+	53,  // 89: triggers.v1.Trigger.stop:type_name -> triggers.v1.StopDetails
+	54,  // 90: triggers.v1.Trigger.trailing:type_name -> triggers.v1.TrailingDetails
+	55,  // 91: triggers.v1.Trigger.twap_state:type_name -> triggers.v1.TwapDetails
+	56,  // 92: triggers.v1.Trigger.ladder_state:type_name -> triggers.v1.LadderDetails
+	57,  // 93: triggers.v1.Trigger.pov_state:type_name -> triggers.v1.PovDetails
+	63,  // 94: triggers.v1.Trigger.created_at:type_name -> google.protobuf.Timestamp
+	63,  // 95: triggers.v1.Trigger.updated_at:type_name -> google.protobuf.Timestamp
+	63,  // 96: triggers.v1.Trigger.armed_at:type_name -> google.protobuf.Timestamp
+	63,  // 97: triggers.v1.Trigger.completed_at:type_name -> google.protobuf.Timestamp
+	24,  // 98: triggers.v1.TriggersService.CreateTrigger:input_type -> triggers.v1.CreateTriggerRequest
+	28,  // 99: triggers.v1.TriggersService.CreateOco:input_type -> triggers.v1.CreateOcoRequest
+	30,  // 100: triggers.v1.TriggersService.CancelOco:input_type -> triggers.v1.CancelOcoRequest
+	32,  // 101: triggers.v1.TriggersService.GetTrigger:input_type -> triggers.v1.GetTriggerRequest
+	34,  // 102: triggers.v1.TriggersService.ListTriggers:input_type -> triggers.v1.ListTriggersRequest
+	36,  // 103: triggers.v1.TriggersService.ListTriggerEvents:input_type -> triggers.v1.ListTriggerEventsRequest
+	40,  // 104: triggers.v1.TriggersService.CancelTrigger:input_type -> triggers.v1.CancelTriggerRequest
+	42,  // 105: triggers.v1.TriggersService.BatchCancelTriggers:input_type -> triggers.v1.BatchCancelTriggersRequest
+	45,  // 106: triggers.v1.TriggersService.CancelAllTriggers:input_type -> triggers.v1.CancelAllTriggersRequest
+	47,  // 107: triggers.v1.TriggersService.ModifyTrigger:input_type -> triggers.v1.ModifyTriggerRequest
+	49,  // 108: triggers.v1.TriggersService.PauseTrigger:input_type -> triggers.v1.PauseTriggerRequest
+	51,  // 109: triggers.v1.TriggersService.ResumeTrigger:input_type -> triggers.v1.ResumeTriggerRequest
+	25,  // 110: triggers.v1.TriggersService.CreateTrigger:output_type -> triggers.v1.CreateTriggerResponse
+	29,  // 111: triggers.v1.TriggersService.CreateOco:output_type -> triggers.v1.CreateOcoResponse
+	31,  // 112: triggers.v1.TriggersService.CancelOco:output_type -> triggers.v1.CancelOcoResponse
+	33,  // 113: triggers.v1.TriggersService.GetTrigger:output_type -> triggers.v1.GetTriggerResponse
+	35,  // 114: triggers.v1.TriggersService.ListTriggers:output_type -> triggers.v1.ListTriggersResponse
+	39,  // 115: triggers.v1.TriggersService.ListTriggerEvents:output_type -> triggers.v1.ListTriggerEventsResponse
+	41,  // 116: triggers.v1.TriggersService.CancelTrigger:output_type -> triggers.v1.CancelTriggerResponse
+	44,  // 117: triggers.v1.TriggersService.BatchCancelTriggers:output_type -> triggers.v1.BatchCancelTriggersResponse
+	46,  // 118: triggers.v1.TriggersService.CancelAllTriggers:output_type -> triggers.v1.CancelAllTriggersResponse
+	48,  // 119: triggers.v1.TriggersService.ModifyTrigger:output_type -> triggers.v1.ModifyTriggerResponse
+	50,  // 120: triggers.v1.TriggersService.PauseTrigger:output_type -> triggers.v1.PauseTriggerResponse
+	52,  // 121: triggers.v1.TriggersService.ResumeTrigger:output_type -> triggers.v1.ResumeTriggerResponse
+	110, // [110:122] is the sub-list for method output_type
+	98,  // [98:110] is the sub-list for method input_type
+	98,  // [98:98] is the sub-list for extension type_name
+	98,  // [98:98] is the sub-list for extension extendee
+	0,   // [0:98] is the sub-list for field type_name
 }
 
 func init() { file_triggers_v1_triggers_proto_init() }

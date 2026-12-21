@@ -11,7 +11,6 @@ import (
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api/validation/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -256,6 +255,9 @@ const (
 	// sub-account policy, which holds TRADE_MARGIN only when the main account's
 	// owner grants it.
 	SubaccountPermission_SUBACCOUNT_PERMISSION_TRADE_MARGIN SubaccountPermission = 42
+	// Repay what the sub-account has borrowed from a lending pool, from its
+	// free balance.
+	SubaccountPermission_SUBACCOUNT_PERMISSION_LENDING_REPAY SubaccountPermission = 43
 )
 
 // Enum value maps for SubaccountPermission.
@@ -304,6 +306,7 @@ var (
 		40: "SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY",
 		41: "SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS",
 		42: "SUBACCOUNT_PERMISSION_TRADE_MARGIN",
+		43: "SUBACCOUNT_PERMISSION_LENDING_REPAY",
 	}
 	SubaccountPermission_value = map[string]int32{
 		"SUBACCOUNT_PERMISSION_UNSPECIFIED":                    0,
@@ -349,6 +352,7 @@ var (
 		"SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY":           40,
 		"SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS":         41,
 		"SUBACCOUNT_PERMISSION_TRADE_MARGIN":                   42,
+		"SUBACCOUNT_PERMISSION_LENDING_REPAY":                  43,
 	}
 )
 
@@ -7058,7 +7062,7 @@ var File_auth_v1_subaccounts_proto protoreflect.FileDescriptor
 
 const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\n" +
-	"\x19auth/v1/subaccounts.proto\x12\aauth.v1\x1a\x16auth/v1/api_keys.proto\x1a\x11auth/v1/mfa.proto\x1a\x16auth/v1/policies.proto\x1a\x16auth/v1/sessions.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a ledger/read/v1/ledger_read.proto\x1a\x1bpolyester/api/options.proto\x1a9polyester/api/validation/v1/predefined_string_rules.proto\"\xf7\x01\n" +
+	"\x19auth/v1/subaccounts.proto\x12\aauth.v1\x1a\x16auth/v1/api_keys.proto\x1a\x11auth/v1/mfa.proto\x1a\x16auth/v1/policies.proto\x1a\x16auth/v1/sessions.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a ledger/read/v1/ledger_read.proto\x1a\x1bpolyester/api/options.proto\x1a9polyester/api/validation/v1/predefined_string_rules.proto\"\xf7\x01\n" +
 	"\x1eSubaccountPermissionDefinition\x12J\n" +
 	"\n" +
 	"permission\x18\x01 \x01(\x0e2\x1d.auth.v1.SubaccountPermissionB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\n" +
@@ -7484,7 +7488,7 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x10LEVERAGED_TRADER\x10\x03\x12\f\n" +
 	"\bTREASURY\x10\x04\x12\t\n" +
 	"\x05ADMIN\x10\x05\x12\t\n" +
-	"\x05OWNER\x10\x06*\x9e\x0f\n" +
+	"\x05OWNER\x10\x06*\xc7\x0f\n" +
 	"\x14SubaccountPermission\x12%\n" +
 	"!SUBACCOUNT_PERMISSION_UNSPECIFIED\x10\x00\x12)\n" +
 	"%SUBACCOUNT_PERMISSION_READ_SUBACCOUNT\x10\x01\x12+\n" +
@@ -7529,7 +7533,8 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"*SUBACCOUNT_PERMISSION_EXPORT_ORDER_HISTORY\x10'\x12.\n" +
 	"*SUBACCOUNT_PERMISSION_EXPORT_TRADE_HISTORY\x10(\x120\n" +
 	",SUBACCOUNT_PERMISSION_READ_LENDING_POSITIONS\x10)\x12&\n" +
-	"\"SUBACCOUNT_PERMISSION_TRADE_MARGIN\x10**\xde\x01\n" +
+	"\"SUBACCOUNT_PERMISSION_TRADE_MARGIN\x10*\x12'\n" +
+	"#SUBACCOUNT_PERMISSION_LENDING_REPAY\x10+*\xde\x01\n" +
 	"\x16SubaccountInviteStatus\x12(\n" +
 	"$SUBACCOUNT_INVITE_STATUS_UNSPECIFIED\x10\x00\x12$\n" +
 	" SUBACCOUNT_INVITE_STATUS_PENDING\x10\x01\x12%\n" +
@@ -7644,40 +7649,25 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x1aActivityDepositDestination\x12,\n" +
 	"(ACTIVITY_DEPOSIT_DESTINATION_UNSPECIFIED\x10\x00\x12(\n" +
 	"$ACTIVITY_DEPOSIT_DESTINATION_FUNDING\x10\x01\x12(\n" +
-	"$ACTIVITY_DEPOSIT_DESTINATION_TRADING\x10\x022\xfa\x06\n" +
-	"\x15SubaccountViewService\x12\x86\x04\n" +
-	"\rGetSubaccount\x12\x1d.auth.v1.GetSubaccountRequest\x1a\x1e.auth.v1.GetSubaccountResponse\"\xb5\x03\xbaG\xff\x02\n" +
-	"\fAuth Service\x12\x13Get Subaccount View\x1a\xd9\x02Return a single payload containing the sub-account and requested related read models, such as members, API keys, invites, policy, and balances. An API key needs READ_SUBACCOUNTS within its scope; it gets the members and invites expansions only with READ_SUBACCOUNT_MEMBERS and READ_SUBACCOUNT_INVITES, and never the API-key or policy expansions.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02&\x12$/v1/auth/subaccounts/{subaccount_id}\x12\xca\x02\n" +
-	"\x16ListSubaccountActivity\x12$.auth.v1.ListSubaccountEventsRequest\x1a%.auth.v1.ListSubaccountEventsResponse\"\xe2\x01\xbaG\xa5\x01\n" +
-	"\fAuth Service\x12\x18List Subaccount Activity\x1a{List audit and activity events for a sub-account, newest first. An API key needs READ_SUBACCOUNT_ACTIVITY within its scope.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02-\x12+/v1/auth/subaccounts/{subaccount_id}/events\x1a\v\x8a\xb5\x18\aaccount2\x97\x1c\n" +
-	"\x11SubaccountService\x12\xc3\x02\n" +
-	"\x0fListSubaccounts\x12\x1f.auth.v1.ListSubaccountsRequest\x1a .auth.v1.ListSubaccountsResponse\"\xec\x01\xbaG\xc6\x01\n" +
-	"\fAuth Service\x12\x10List Subaccounts\x1a\xa3\x01List sub-accounts owned by or shared with the caller, including role and label. An API key needs READ_SUBACCOUNTS and lists only the sub-accounts within its scope.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/auth/subaccounts\x12\xb3\x02\n" +
-	"\x19CreateSubaccountChallenge\x12).auth.v1.CreateSubaccountChallengeRequest\x1a*.auth.v1.CreateSubaccountChallengeResponse\"\xbe\x01\xbaG\x8c\x01\n" +
-	"\fAuth Service\x12\x1bCreate Subaccount Challenge\x1a_Request the next smart account and an EIP-191 authorization. Requires current terms acceptance.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/v1/auth/subaccounts/challenge\x12\x96\x02\n" +
-	"\x10CreateSubaccount\x12 .auth.v1.CreateSubaccountRequest\x1a!.auth.v1.CreateSubaccountResponse\"\xbc\x01\xbaG\x94\x01\n" +
-	"\fAuth Service\x12\x11Create Subaccount\x1aqCreate a new sub-account under the caller's root account. Requires the caller to have accepted the current terms.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/v1/auth/subaccounts\x12\xfd\x01\n" +
-	"\x10UpdateSubaccount\x12 .auth.v1.UpdateSubaccountRequest\x1a!.auth.v1.UpdateSubaccountResponse\"\xa3\x01\xbaGl\n" +
-	"\fAuth Service\x12\x11Update Subaccount\x1aIUpdate mutable sub-account fields such as label, icon, color, and status.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02):\x01*2$/v1/auth/subaccounts/{subaccount_id}\x12\xe9\x02\n" +
-	"!SetSubaccountMemberMFARequirement\x121.auth.v1.SetSubaccountMemberMFARequirementRequest\x1a2.auth.v1.SetSubaccountMemberMFARequirementResponse\"\xdc\x01\xbaG\x95\x01\n" +
-	"\fAuth Service\x12%Set Subaccount Member MFA Requirement\x1a^Enable or disable the owner-controlled MFA requirement for protected delegated-member actions.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x024:\x01*2//v1/auth/subaccounts/{subaccount_id}/member-mfa\x12\xcd\x02\n" +
-	"\x15ListSubaccountMembers\x12%.auth.v1.ListSubaccountMembersRequest\x1a&.auth.v1.ListSubaccountMembersResponse\"\xe4\x01\xbaG\xa6\x01\n" +
-	"\fAuth Service\x12\x17List Subaccount Members\x1a}List all members and roles for a sub-account, including the owner. An API key needs READ_SUBACCOUNT_MEMBERS within its scope.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02.\x12,/v1/auth/subaccounts/{subaccount_id}/members\x12\x8e\x02\n" +
-	"\x16RemoveSubaccountMember\x12&.auth.v1.RemoveSubaccountMemberRequest\x1a'.auth.v1.RemoveSubaccountMemberResponse\"\xa2\x01\xbaGM\n" +
-	"\fAuth Service\x12\x18Remove Subaccount Member\x1a#Remove a member from a sub-account.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02C*A/v1/auth/subaccounts/{subaccount_id}/members/{grantee_account_id}\x12\xb1\x02\n" +
-	"\x1aUpdateSubaccountMemberRole\x12*.auth.v1.UpdateSubaccountMemberRoleRequest\x1a+.auth.v1.UpdateSubaccountMemberRoleResponse\"\xb9\x01\xbaGa\n" +
-	"\fAuth Service\x12\x1dUpdate Subaccount Member Role\x1a2Update the role of an existing sub-account member.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02F:\x01*2A/v1/auth/subaccounts/{subaccount_id}/members/{grantee_account_id}\x12\x96\x02\n" +
-	"\x16InviteSubaccountMember\x12&.auth.v1.InviteSubaccountMemberRequest\x1a'.auth.v1.InviteSubaccountMemberResponse\"\xaa\x01\xbaGg\n" +
-	"\fAuth Service\x12\x18Invite Subaccount Member\x1a=Create a pending invitation to grant a role on a sub-account.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x021:\x01*\",/v1/auth/subaccounts/{subaccount_id}/invites\x12\x96\x03\n" +
-	"\x15ListSubaccountInvites\x12%.auth.v1.ListSubaccountInvitesRequest\x1a&.auth.v1.ListSubaccountInvitesResponse\"\xad\x02\xbaG\xff\x01\n" +
-	"\fAuth Service\x12\x17List Subaccount Invites\x1a\xd5\x01List incoming invitations and all invitations for sub-accounts the caller owns or administers. An API key needs READ_SUBACCOUNT_INVITES and lists only the outgoing invitations of the sub-accounts within its scope.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/auth/subaccounts:invites\x12\xac\x03\n" +
-	"\x17RespondSubaccountInvite\x12'.auth.v1.RespondSubaccountInviteRequest\x1a(.auth.v1.RespondSubaccountInviteResponse\"\xbd\x02\xbaG\xf5\x01\n" +
-	"\fAuth Service\x12\x19Respond Subaccount Invite\x1a\xc9\x01Accept or decline an invite as grantee, or cancel it as an authorized owner or admin. Acceptance requires an enrolled factor and a recently MFA-elevated session when the subaccount requires member MFA.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x025:\x01*\"0/v1/auth/subaccounts/invites/{invite_id}:respond\x1a\v\x8a\xb5\x18\aaccount2\xe4\x06\n" +
-	"\x15SubaccountRoleService\x12\x9b\x02\n" +
-	"\x13ListSubaccountRoles\x12#.auth.v1.ListSubaccountRolesRequest\x1a$.auth.v1.ListSubaccountRolesResponse\"\xb8\x01\xbaG\x8f\x01\n" +
-	"\fAuth Service\x12\x15List Subaccount Roles\x1ahList every built-in sub-account role and the exact permission definitions used by backend authorization.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/auth/subaccount-roles\x12\x9f\x04\n" +
-	"!GetEffectiveSubaccountPermissions\x121.auth.v1.GetEffectiveSubaccountPermissionsRequest\x1a2.auth.v1.GetEffectiveSubaccountPermissionsResponse\"\x92\x03\xbaG\xd0\x02\n" +
-	"\fAuth Service\x12$Get Effective Subaccount Permissions\x1a\x99\x02Return permissions granted by the caller's current role after applying the attached sub-account policy. An API key needs READ_SUBACCOUNT_PERMISSIONS and gets what the key itself may do on a sub-account within its scope. Contextual checks such as MFA and resource state still apply.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x022\x120/v1/auth/subaccounts/{subaccount_id}/permissions\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
+	"$ACTIVITY_DEPOSIT_DESTINATION_TRADING\x10\x022\xcc\x02\n" +
+	"\x15SubaccountViewService\x12\x82\x01\n" +
+	"\rGetSubaccount\x12\x1d.auth.v1.GetSubaccountRequest\x1a\x1e.auth.v1.GetSubaccountResponse\"2\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02&\x12$/v1/auth/subaccounts/{subaccount_id}\x12\xa0\x01\n" +
+	"\x16ListSubaccountActivity\x12$.auth.v1.ListSubaccountEventsRequest\x1a%.auth.v1.ListSubaccountEventsResponse\"9\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02-\x12+/v1/auth/subaccounts/{subaccount_id}/events\x1a\v\x8a\xb5\x18\aaccount2\xcc\x0e\n" +
+	"\x11SubaccountService\x12x\n" +
+	"\x0fListSubaccounts\x12\x1f.auth.v1.ListSubaccountsRequest\x1a .auth.v1.ListSubaccountsResponse\"\"\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/auth/subaccounts\x12\xa2\x01\n" +
+	"\x19CreateSubaccountChallenge\x12).auth.v1.CreateSubaccountChallengeRequest\x1a*.auth.v1.CreateSubaccountChallengeResponse\".\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/v1/auth/subaccounts/challenge\x12}\n" +
+	"\x10CreateSubaccount\x12 .auth.v1.CreateSubaccountRequest\x1a!.auth.v1.CreateSubaccountResponse\"$\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/v1/auth/subaccounts\x12\x8d\x01\n" +
+	"\x10UpdateSubaccount\x12 .auth.v1.UpdateSubaccountRequest\x1a!.auth.v1.UpdateSubaccountResponse\"4\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02):\x01*2$/v1/auth/subaccounts/{subaccount_id}\x12\xcf\x01\n" +
+	"!SetSubaccountMemberMFARequirement\x121.auth.v1.SetSubaccountMemberMFARequirementRequest\x1a2.auth.v1.SetSubaccountMemberMFARequirementResponse\"C\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x024:\x01*2//v1/auth/subaccounts/{subaccount_id}/member-mfa\x12\xa2\x01\n" +
+	"\x15ListSubaccountMembers\x12%.auth.v1.ListSubaccountMembersRequest\x1a&.auth.v1.ListSubaccountMembersResponse\":\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02.\x12,/v1/auth/subaccounts/{subaccount_id}/members\x12\xbd\x01\n" +
+	"\x16RemoveSubaccountMember\x12&.auth.v1.RemoveSubaccountMemberRequest\x1a'.auth.v1.RemoveSubaccountMemberResponse\"R\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02C*A/v1/auth/subaccounts/{subaccount_id}/members/{grantee_account_id}\x12\xcc\x01\n" +
+	"\x1aUpdateSubaccountMemberRole\x12*.auth.v1.UpdateSubaccountMemberRoleRequest\x1a+.auth.v1.UpdateSubaccountMemberRoleResponse\"U\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02F:\x01*2A/v1/auth/subaccounts/{subaccount_id}/members/{grantee_account_id}\x12\xab\x01\n" +
+	"\x16InviteSubaccountMember\x12&.auth.v1.InviteSubaccountMemberRequest\x1a'.auth.v1.InviteSubaccountMemberResponse\"@\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x021:\x01*\",/v1/auth/subaccounts/{subaccount_id}/invites\x12\x92\x01\n" +
+	"\x15ListSubaccountInvites\x12%.auth.v1.ListSubaccountInvitesRequest\x1a&.auth.v1.ListSubaccountInvitesResponse\"*\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/auth/subaccounts:invites\x12\xb2\x01\n" +
+	"\x17RespondSubaccountInvite\x12'.auth.v1.RespondSubaccountInviteRequest\x1a(.auth.v1.RespondSubaccountInviteResponse\"D\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x025:\x01*\"0/v1/auth/subaccounts/invites/{invite_id}:respond\x1a\v\x8a\xb5\x18\aaccount2\xfb\x02\n" +
+	"\x15SubaccountRoleService\x12\x87\x01\n" +
+	"\x13ListSubaccountRoles\x12#.auth.v1.ListSubaccountRolesRequest\x1a$.auth.v1.ListSubaccountRolesResponse\"%\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/auth/subaccount-roles\x12\xca\x01\n" +
+	"!GetEffectiveSubaccountPermissions\x121.auth.v1.GetEffectiveSubaccountPermissionsRequest\x1a2.auth.v1.GetEffectiveSubaccountPermissionsResponse\">\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x022\x120/v1/auth/subaccounts/{subaccount_id}/permissions\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
 
 var (
 	file_auth_v1_subaccounts_proto_rawDescOnce sync.Once

@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -3853,7 +3852,7 @@ var File_lending_v1_lending_explorer_proto protoreflect.FileDescriptor
 const file_lending_v1_lending_explorer_proto_rawDesc = "" +
 	"\n" +
 	"!lending/v1/lending_explorer.proto\x12\n" +
-	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\x9d\x05\n" +
+	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\x9d\x05\n" +
 	"\rEmergencyFund\x12\x19\n" +
 	"\basset_id\x18\x01 \x01(\rR\aassetId\x121\n" +
 	"\tpool_kind\x18\x02 \x01(\x0e2\x14.lending.v1.PoolKindR\bpoolKind\x122\n" +
@@ -4187,26 +4186,17 @@ const file_lending_v1_lending_explorer_proto_rawDesc = "" +
 	"\bFillSide\x12\x19\n" +
 	"\x15FILL_SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03BUY\x10\x01\x12\b\n" +
-	"\x04SELL\x10\x022\xa8\x11\n" +
-	"\x16LendingExplorerService\x12\x90\x02\n" +
-	"\x10GetEmergencyFund\x12#.lending.v1.GetEmergencyFundRequest\x1a$.lending.v1.GetEmergencyFundResponse\"\xb0\x01\xbaG\xa4\x01\n" +
-	"\x10Lending Explorer\x12\x17Get the emergency funds\x1awGet every regular pool's emergency fund, with the treasury's backstop beside it, and their total USD value for display.\x88\xb5\x18\x01\xb0\xb5\x18\x01\x12\xd4\x02\n" +
-	"\x18ListEmergencyFundEntries\x12+.lending.v1.ListEmergencyFundEntriesRequest\x1a,.lending.v1.ListEmergencyFundEntriesResponse\"\xdc\x01\xbaG\xa8\x01\n" +
-	"\x10Lending Explorer\x12\x1bList emergency fund entries\x1awList the committed movements into and out of one pool's emergency fund and the treasury's backstop of it, newest first.\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\xab\x02\n" +
-	"\x0eListPoolLosses\x12!.lending.v1.ListPoolLossesRequest\x1a\".lending.v1.ListPoolLossesResponse\"\xd1\x01\xbaG\xa1\x01\n" +
-	"\x10Lending Explorer\x12\x10List pool losses\x1a{List one pool's losses, newest first, each with its declarations, the payments toward it and the cut that ended it, if any.\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x84\x02\n" +
-	"\vGetPoolLoss\x12\x1e.lending.v1.GetPoolLossRequest\x1a\x1f.lending.v1.GetPoolLossResponse\"\xb3\x01\xbaG\x99\x01\n" +
-	"\x10Lending Explorer\x12\x0fGet a pool loss\x1atGet one pool loss by its public ID, with its declarations, the payments toward it and the cut that ended it, if any.\x88\xb5\x18\x01\xaa\xb5\x18\x0eLOSS_NOT_FOUND\x12\x8b\x02\n" +
-	"\x10ListFundHoldings\x12#.lending.v1.ListFundHoldingsRequest\x1a$.lending.v1.ListFundHoldingsResponse\"\xab\x01\xbaG\x89\x01\n" +
-	"\x10Lending Explorer\x12\x12List fund holdings\x1aaList what the emergency funds and the treasury hold in kind, one holding at a time, newest first.\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\xda\x01\n" +
+	"\x04SELL\x10\x022\xb2\b\n" +
+	"\x16LendingExplorerService\x12g\n" +
+	"\x10GetEmergencyFund\x12#.lending.v1.GetEmergencyFundRequest\x1a$.lending.v1.GetEmergencyFundResponse\"\b\x88\xb5\x18\x01\xb0\xb5\x18\x01\x12\xa7\x01\n" +
+	"\x18ListEmergencyFundEntries\x12+.lending.v1.ListEmergencyFundEntriesRequest\x1a,.lending.v1.ListEmergencyFundEntriesResponse\"0\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x85\x01\n" +
+	"\x0eListPoolLosses\x12!.lending.v1.ListPoolLossesRequest\x1a\".lending.v1.ListPoolLossesResponse\",\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12f\n" +
+	"\vGetPoolLoss\x12\x1e.lending.v1.GetPoolLossRequest\x1a\x1f.lending.v1.GetPoolLossResponse\"\x16\x88\xb5\x18\x01\xaa\xb5\x18\x0eLOSS_NOT_FOUND\x12}\n" +
+	"\x10ListFundHoldings\x12#.lending.v1.ListFundHoldingsRequest\x1a$.lending.v1.ListFundHoldingsResponse\"\x1e\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12f\n" +
 	"\n" +
-	"GetFundLot\x12\x1d.lending.v1.GetFundLotRequest\x1a\x1e.lending.v1.GetFundLotResponse\"\x8c\x01\xbaGp\n" +
-	"\x10Lending Explorer\x12\x12Get a fund holding\x1aHGet one holding of the emergency funds or the treasury by its public ID.\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\rLOT_NOT_FOUND\x12\x89\x02\n" +
-	"\x17ListLiquidationReceipts\x12*.lending.v1.ListLiquidationReceiptsRequest\x1a+.lending.v1.ListLiquidationReceiptsResponse\"\x94\x01\xbaGs\n" +
-	"\x10Lending Explorer\x12\x19List liquidation receipts\x1aDList liquidation receipts, newest first, without naming any account.\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\xea\x01\n" +
-	"\x15GetLiquidationReceipt\x12(.lending.v1.GetLiquidationReceiptRequest\x1a).lending.v1.GetLiquidationReceiptResponse\"|\xbaG\\\n" +
-	"\x10Lending Explorer\x12\x19Get a liquidation receipt\x1a-Get one liquidation receipt by its public ID.\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x11RECEIPT_NOT_FOUND\x1a\v\x8a\xb5\x18\alendingB\xc6\x01\xbaG\x80\x01:~\n" +
-	"\x10Lending Explorer\x12jPublic, read-only view of the lending pools' emergency funds and their losses, without naming any account.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
+	"GetFundLot\x12\x1d.lending.v1.GetFundLotRequest\x1a\x1e.lending.v1.GetFundLotResponse\"\x19\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\rLOT_NOT_FOUND\x12\x92\x01\n" +
+	"\x17ListLiquidationReceipts\x12*.lending.v1.ListLiquidationReceiptsRequest\x1a+.lending.v1.ListLiquidationReceiptsResponse\"\x1e\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x8b\x01\n" +
+	"\x15GetLiquidationReceipt\x12(.lending.v1.GetLiquidationReceiptRequest\x1a).lending.v1.GetLiquidationReceiptResponse\"\x1d\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x11RECEIPT_NOT_FOUND\x1a\v\x8a\xb5\x18\alendingBBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
 	file_lending_v1_lending_explorer_proto_rawDescOnce sync.Once

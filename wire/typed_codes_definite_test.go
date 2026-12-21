@@ -277,11 +277,16 @@ func TestUnavailableStatusCodesAreTheContracts(t *testing.T) {
 			want[entry.Code] = true
 		}
 	}
-	// CELL_BOOK_FULL, CELL_BACKLOGGED and SHARD_BACKLOGGED are newer than
-	// the table.
+	// CELL_BOOK_FULL, CELL_BACKLOGGED, SHARD_BACKLOGGED, INDEX_PRICE_STALE
+	// and LENDING_POOL_UNAVAILABLE are newer than the table. The last two
+	// are answered unavailable and, as their contract says "Retry shortly"
+	// under no particular status, are also retryable refusals under any
+	// other status (retryableRefusalCodes).
 	want["CELL_BOOK_FULL"] = true
 	want["CELL_BACKLOGGED"] = true
 	want["SHARD_BACKLOGGED"] = true
+	want["INDEX_PRICE_STALE"] = true
+	want["LENDING_POOL_UNAVAILABLE"] = true
 	if !maps.Equal(want, unavailableStatusCodes) {
 		t.Fatalf("unavailableStatusCodes = %v, want %v", unavailableStatusCodes, want)
 	}

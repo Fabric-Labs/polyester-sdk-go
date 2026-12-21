@@ -193,20 +193,53 @@ func marketTradesFromProto(trades []*marketdatav1.MarketTrade, quantityScale int
 }
 
 func marketTradeFromProto(t *marketdatav1.MarketTrade, quantityScale int) (models.MarketTrade, error) {
-	side := "sell"
-	if t.GetIsBuy() {
-		side = "buy"
-	}
 	qty, err := codecs.DecodeQtyScaled(t.GetQtyScaled(), quantityScale, "", nil, "MarketTrade.qty_scaled")
 	if err != nil {
 		return models.MarketTrade{}, err
 	}
 	return models.MarketTrade{
-		SymbolID: t.GetSymbolId(), MatchID: strconv.FormatUint(t.GetMatchId(), 10),
-		Price: codecs.DecodePriceTicks(t.GetPriceTicks(), ""),
-		Qty:   qty,
-		TsNs:  strconv.FormatUint(t.GetTsNs(), 10), Side: side,
+		SymbolID:      t.GetSymbolId(),
+		FirstTradeID:  strconv.FormatUint(t.GetFirstTradeId(), 10),
+		LastTradeID:   strconv.FormatUint(t.GetLastTradeId(), 10),
+		Price:         codecs.DecodePriceTicks(t.GetPriceTicks(), ""),
+		Qty:           qty,
+		TsNs:          strconv.FormatUint(t.GetTsNs(), 10),
+		AggressorSide: aggressorSideName(t.GetAggressorSide()),
+		TradeType:     tradeTypeName(t.GetTradeType()),
 	}, nil
+}
+
+// aggressorSideName is a public trade's aggressor side: "buy", "sell",
+// "none" for an auction print, "" when unset, and "unknown(n)" for a value
+// this SDK does not know.
+func aggressorSideName(side marketdatav1.MarketTrade_AggressorSide) string {
+	switch side {
+	case marketdatav1.MarketTrade_BUY:
+		return "buy"
+	case marketdatav1.MarketTrade_SELL:
+		return "sell"
+	case marketdatav1.MarketTrade_NONE:
+		return "none"
+	case marketdatav1.MarketTrade_AGGRESSOR_SIDE_UNSPECIFIED:
+		return ""
+	default:
+		return fmt.Sprintf("unknown(%d)", side)
+	}
+}
+
+// tradeTypeName is a public trade's type: "continuous", "auction", "" when
+// unset, and "unknown(n)" for a value this SDK does not know.
+func tradeTypeName(kind marketdatav1.MarketTrade_TradeType) string {
+	switch kind {
+	case marketdatav1.MarketTrade_CONTINUOUS:
+		return "continuous"
+	case marketdatav1.MarketTrade_AUCTION:
+		return "auction"
+	case marketdatav1.MarketTrade_TRADE_TYPE_UNSPECIFIED:
+		return ""
+	default:
+		return fmt.Sprintf("unknown(%d)", kind)
+	}
 }
 
 // MarketTradesBackfillFromProto decodes a GetTrades response to an

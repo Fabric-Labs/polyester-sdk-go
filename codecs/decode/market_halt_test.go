@@ -62,11 +62,11 @@ func TestMarketHaltReasonsLabelOnReadsAndStreams(t *testing.T) {
 }
 
 // A trigger the halted market refuses reads TRIGGER_FAILURE_REASON_MARKET_HALTED
-// (8), on the failed trigger, its failed event and a refused fire alike. A
+// (56, ERROR_CODE_MARKET_HALTED's number), on the failed trigger, its failed event and a refused fire alike. A
 // failure reason newer than this SDK still decodes.
 func TestTriggerRefusedByHaltReadsMarketHalted(t *testing.T) {
 	halted := triggersv1.TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_HALTED
-	if halted != 8 {
+	if halted != 56 {
 		t.Fatal("generated market-halt failure reason number changed")
 	}
 	trigger := mustDecoded(decode.TriggerFromProto(&triggersv1.Trigger{

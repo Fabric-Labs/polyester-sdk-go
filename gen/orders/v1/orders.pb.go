@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -539,8 +538,9 @@ const (
 	// attached leg past its parent's price is named by a field violation on
 	// its trigger price, as RiskPolicy describes.
 	ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID ErrorCode = 40
-	// Trigger price source not supported (e.g., INDEX_PRICE before it's
-	// available).
+	// The trigger price source is not defined, or is not supported on the
+	// market (MARK_PRICE on a spot market). A market without an index price
+	// refuses INDEX_PRICE with ERROR_CODE_INDEX_PRICE_UNAVAILABLE instead.
 	ErrorCode_ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED ErrorCode = 41
 	// Trailing stop distance must be positive.
 	ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID ErrorCode = 42
@@ -576,7 +576,9 @@ const (
 	// all-in quote budget at the order's highest price, or a quote proceeds
 	// target at its lowest price.
 	ErrorCode_ERROR_CODE_QUOTE_SIZE_TOO_SMALL ErrorCode = 68
-	// The account exhausted its current order-admission quota.
+	// The account exhausted its current order-admission quota, or its main
+	// account and its subaccounts together exhausted the share of the venue's
+	// admission rate they hold. The rate-limit details give the wait.
 	ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED ErrorCode = 69
 	// Caller has a sub-account role that does not allow reading spot data.
 	ErrorCode_ERROR_CODE_SUBACCOUNT_READ_FORBIDDEN ErrorCode = 70
@@ -645,6 +647,8 @@ const (
 	ErrorCode_ERROR_CODE_DUPLICATE_ORDER_ID ErrorCode = 204
 	// The account has reached its maximum number of open orders across all markets.
 	// A stricter sub-account policy cap returns POLICY_MAX_OPEN_ORDERS instead.
+	// While the account has borrowed, the cap for an order that adds risk is 32
+	// open orders; cancel orders or repay to place more.
 	ErrorCode_ERROR_CODE_MAX_OPEN_ORDERS_TOTAL ErrorCode = 205
 	// The self-trade prevention mode is not one the venue accepts for this order.
 	ErrorCode_ERROR_CODE_STP_MODE_NOT_ALLOWED ErrorCode = 206
@@ -676,8 +680,9 @@ const (
 	// The replacement order identifier equals the identifier of the order it
 	// replaces.
 	ErrorCode_ERROR_CODE_REPLACE_ONTO_OWN_ID ErrorCode = 216
-	// The client order ID is longer than 36 bytes, starts with the reserved
-	// prefix trg: or is otherwise invalid.
+	// The client order ID is longer than 36 bytes, starts with a reserved
+	// prefix, trg: or liq:, or is otherwise invalid. Also returned for a modify
+	// or a replacement of an order whose own client order ID starts with liq:.
 	ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID ErrorCode = 217
 	// The account used every order identifier available to it in this market.
 	// Retrying does not help; contact support.
@@ -828,8 +833,8 @@ const (
 	ErrorCode_ERROR_CODE_LIMIT_CHILD_SLIPPAGE_SET ErrorCode = 267
 	// The slippage bound is given both in ticks and in basis points; give only one.
 	ErrorCode_ERROR_CODE_SLIPPAGE_BOUNDS_CONFLICT ErrorCode = 268
-	// The TWAP slice interval is shorter than 100 milliseconds or longer than its
-	// duration.
+	// The TWAP slice interval is shorter than 100 milliseconds, longer than its
+	// duration, or so short that the TWAP would plan more than 1,000,000 slices.
 	ErrorCode_ERROR_CODE_TWAP_INTERVAL_INVALID ErrorCode = 269
 	// One of the ladder's orders can't be placed, so the ladder was not created.
 	// Nothing changed.
@@ -841,9 +846,11 @@ const (
 	ErrorCode_ERROR_CODE_LADDER_LEVELS_INVALID ErrorCode = 272
 	// This market's order limits aren't set yet, so it can't take new orders.
 	ErrorCode_ERROR_CODE_ORDER_LIMITS_UNAVAILABLE ErrorCode = 273
-	// This market is in an auction call and takes only limit orders that rest
-	// without crossing the book; market, immediate-or-cancel and fill-or-kill
-	// orders are refused. Nothing changed.
+	// This market is in an auction call. Market, immediate-or-cancel,
+	// fill-or-kill and pegged orders are refused. Good-till-cancelled and
+	// good-till-date limit orders that aren't post-only are accepted and rest
+	// without matching until the auction ends, even at a price that crosses the
+	// book. Nothing changed.
 	ErrorCode_ERROR_CODE_ORDER_TYPE_NOT_ALLOWED_IN_AUCTION ErrorCode = 274
 	// This market is in an auction call; new post-only orders are refused.
 	// Nothing changed.
@@ -972,6 +979,12 @@ const (
 	// New trades and price updates do not fire it while the other order is first
 	// in line at the best price; once that order is gone or no longer first
 	// there, it fires again if its trigger condition still holds.
+	// It is also an order list's failure, with failure stage
+	// LIST_WORKING_REFUSED, when DECREMENT self-trade prevention ended the
+	// list's working order before it filled completely: unfilled, or cut down
+	// to a partial fill. The list then ends LIST_ENDED without placing its
+	// pending member. A working order that self-trade prevention expires ends
+	// the list with no failure.
 	ErrorCode_ERROR_CODE_SELF_TRADE_PREVENTED ErrorCode = 307
 	// The order already carries every attached leg it may hold, so another
 	// attached leg was refused. Legs being cancelled count until they end:
@@ -1017,6 +1030,15 @@ const (
 	// GetUserTrades, the lists that answer it, then cover the whole history,
 	// and page_token leads through all of it.
 	ErrorCode_ERROR_CODE_TIME_RANGE_TOO_LONG ErrorCode = 98
+	// The stop, take-profit or trailing stop watches the index price, and the
+	// market has no index price. Nothing was placed. A market whose index price
+	// is only out of date accepts the trigger, which then waits for a current
+	// index price.
+	ErrorCode_ERROR_CODE_INDEX_PRICE_UNAVAILABLE ErrorCode = 99
+	// A cancel-all, or a dead-man switch, with triggers included was stopping
+	// the trigger, so its fire placed no order. The trigger then ends canceled.
+	// Reported as a trigger's fire refusal reason, never as a request's answer.
+	ErrorCode_ERROR_CODE_TRIGGER_STOPPING ErrorCode = 100
 	// The request's deadline passed before it was recorded for processing: the
 	// request was not processed and changed nothing. The deadline is the
 	// request's timestamp plus its receive window plus 1 ms: the X-API-TIMESTAMP
@@ -1170,7 +1192,11 @@ const (
 	ErrorCode_ERROR_CODE_CELL_BOOK_FULL ErrorCode = 338
 	// Independent order lists are unavailable for this request.
 	ErrorCode_ERROR_CODE_ORDER_LIST_NOT_SUPPORTED ErrorCode = 341
-	// List members cannot be amended. Cancel the list and place a new one.
+	// The order can't be changed: it belongs to an order list that is still
+	// working, or a take-profit or stop-loss of an order list placed it. Cancel a
+	// working list and place a new one, or cancel the exit order and place a new
+	// order. A working order that a list leaves open once the list has ended is
+	// an ordinary order and can be changed.
 	ErrorCode_ERROR_CODE_ORDER_LIST_MEMBER_NOT_MODIFIABLE ErrorCode = 340
 	// The market is listed but not open for trading right now. The order or
 	// trigger was not placed and nothing changed.
@@ -1182,6 +1208,12 @@ const (
 	// Retry once the market's public configuration shows it open; retrying
 	// sooner returns the same answer.
 	ErrorCode_ERROR_CODE_PAIR_NOT_IN_SERVICE ErrorCode = 335
+	// A cancel-all-after arm by an API key on an account whose cancel-all-after
+	// timers are already armed by eight other API keys: each API key arms its
+	// own timer, at most eight API keys per account. Nothing was armed. Disarm
+	// one of those timers (timeout 0) or arm with one of those keys; refreshing
+	// a key's armed timer is always accepted.
+	ErrorCode_ERROR_CODE_CANCEL_ALL_AFTER_KEY_LIMIT_REACHED ErrorCode = 342
 	// The TWAP's slice size variance is above 2000 basis points (20 %) of the
 	// even slice. The trigger was not placed and nothing changed.
 	ErrorCode_ERROR_CODE_TWAP_SIZE_VARIANCE_INVALID ErrorCode = 343
@@ -1189,23 +1221,79 @@ const (
 	// orders that may borrow, and the role is the one named: it does not hold
 	// TRADE_MARGIN. The order was not placed. Answered for an order, an order
 	// preview and a batch create item that sets allow_borrow, even when the
-	// balance covers the order. Margin trading is not available yet: send the
-	// order without allow_borrow.
+	// balance covers the order. Retrying returns the same answer until the
+	// role is granted TRADE_MARGIN, which is not possible yet: send the order
+	// without allow_borrow.
 	ErrorCode_ERROR_CODE_ROLE_MARGIN_TRADE_DENY ErrorCode = 347
 	// As ERROR_CODE_ROLE_MARGIN_TRADE_DENY, and the API key's policy is the one
-	// named: the role holds TRADE_MARGIN and the key's policy does not. Margin
-	// trading is not available yet: send the order without allow_borrow.
+	// named: the role holds TRADE_MARGIN and the key's policy does not.
+	// Retrying returns the same answer until the key's policy holds it.
 	ErrorCode_ERROR_CODE_API_KEY_MARGIN_TRADE_DENY ErrorCode = 348
 	// As ERROR_CODE_ROLE_MARGIN_TRADE_DENY, and the sub-account's policy is the
 	// one named: the role, and the API key's policy when a key places the
-	// order, hold TRADE_MARGIN and the sub-account's policy does not. Margin
-	// trading is not available yet: send the order without allow_borrow.
+	// order, hold TRADE_MARGIN and the sub-account's policy does not. Retrying
+	// returns the same answer until the sub-account's policy holds it.
 	ErrorCode_ERROR_CODE_POLICY_MARGIN_TRADE_DENY ErrorCode = 349
-	// Borrowing is not available for this order. The order was not placed, and
-	// it is never placed as a cash order instead. Answered for an order, an
-	// order preview and a batch create item that sets allow_borrow, from a
-	// caller that holds TRADE_MARGIN. Do not retry.
-	ErrorCode_ERROR_CODE_BORROW_NOT_AVAILABLE ErrorCode = 350
+	// The asset the order would pay with cannot be borrowed: it is not offered
+	// for borrowing. Answered for an order, an order preview and a batch create
+	// item that sets allow_borrow and that the free balance does not cover,
+	// from a caller that holds TRADE_MARGIN. The order was not placed, and it
+	// is never placed as a cash order instead. Retrying returns the same answer
+	// until the asset is offered for borrowing.
+	ErrorCode_ERROR_CODE_ASSET_NOT_BORROWABLE ErrorCode = 350
+	// No borrow capacity is free for the order right now: the asset's lending
+	// pool has none to lend it, or lending from the pool is paused. Answered as
+	// ERROR_CODE_ASSET_NOT_BORROWABLE is, for an asset that can be borrowed on
+	// an account with margin enabled. The order was not placed. Capacity
+	// returns as lenders supply and borrowers repay: a later retry of the same
+	// order can succeed.
+	ErrorCode_ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE ErrorCode = 351
+	// Margin is not enabled for the account the order is for
+	// (lending.v1 LendingSettings.margin_enabled). Answered as
+	// ERROR_CODE_ASSET_NOT_BORROWABLE is, before the asset is looked at. The
+	// order was not placed. Retrying returns the same answer until margin is
+	// enabled for the account.
+	ErrorCode_ERROR_CODE_ACCOUNT_MARGIN_NOT_ENABLED ErrorCode = 352
+	// The order would take the account's debt past its limit, counting what it
+	// already owes and what its open orders may still borrow. Answered as
+	// ERROR_CODE_ASSET_NOT_BORROWABLE is. The order was not placed. Retrying
+	// returns the same answer until the account repays, its open orders that
+	// may borrow end, or the order is made smaller.
+	ErrorCode_ERROR_CODE_ACCOUNT_DEBT_LIMIT_REACHED ErrorCode = 353
+	// The API key's policy allows trading only some pairs, and
+	// cancel-on-disconnect cancels the account's orders on every pair: such a
+	// key cannot opt in to it. Answered with HTTP 403 to a trade WebSocket
+	// upgrade that asks for cancel-on-disconnect; no session starts and
+	// nothing is armed. Open the session without cancel-on-disconnect, or
+	// use a key whose policy allows every pair (spot market scope ALL).
+	ErrorCode_ERROR_CODE_API_KEY_CANCEL_ON_DISCONNECT_DENY ErrorCode = 354
+	// The account has borrowed, and this order adds risk: placing it would
+	// leave the account's collateral below the initial margin its debt needs.
+	// The order was not placed and nothing changed. A smaller order, a
+	// repayment, more collateral or a price move lets a retry pass. Orders that
+	// reduce risk, cancels, and any order of an account that owes nothing are
+	// not refused this way.
+	ErrorCode_ERROR_CODE_INSUFFICIENT_MARGIN ErrorCode = 355
+	// The account has borrowed, and this order adds risk, but a price needed to
+	// value the account's collateral and debt is not available or not current
+	// right now. The order was not placed and nothing changed. Retry shortly.
+	ErrorCode_ERROR_CODE_INDEX_PRICE_STALE ErrorCode = 356
+	// The account has borrowed or lends in a lending pool whose current state
+	// cannot be read right now, so the account's margin cannot be checked. The
+	// order was not placed and nothing changed. Retry shortly.
+	ErrorCode_ERROR_CODE_LENDING_POOL_UNAVAILABLE ErrorCode = 357
+	// The account is being liquidated, so it takes no new order and no change to
+	// an order until the liquidation has ended, whichever side the order is on.
+	// The order was not placed and nothing changed. Cancels still work. Retrying
+	// does not help while the liquidation runs: send the request again once it
+	// has ended.
+	ErrorCode_ERROR_CODE_ACCOUNT_LIQUIDATING ErrorCode = 359
+	// The account has borrowed, and this order adds risk, but the account's
+	// balance cannot be confirmed right now, so its margin cannot be checked. The
+	// order was not placed and nothing changed. Retry shortly. Orders that reduce
+	// risk, cancels, and any order of an account that owes nothing are not
+	// refused this way.
+	ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE ErrorCode = 360
 )
 
 // Enum value maps for ErrorCode.
@@ -1413,6 +1501,8 @@ var (
 		96:  "ERROR_CODE_SYMBOL_REQUIRED",
 		97:  "ERROR_CODE_PAGE_TOKEN_INVALID",
 		98:  "ERROR_CODE_TIME_RANGE_TOO_LONG",
+		99:  "ERROR_CODE_INDEX_PRICE_UNAVAILABLE",
+		100: "ERROR_CODE_TRIGGER_STOPPING",
 		308: "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED",
 		309: "ERROR_CODE_ICEBERG_NOT_ALLOWED",
 		310: "ERROR_CODE_ICEBERG_DISPLAY_TOO_SMALL",
@@ -1444,11 +1534,21 @@ var (
 		341: "ERROR_CODE_ORDER_LIST_NOT_SUPPORTED",
 		340: "ERROR_CODE_ORDER_LIST_MEMBER_NOT_MODIFIABLE",
 		335: "ERROR_CODE_PAIR_NOT_IN_SERVICE",
+		342: "ERROR_CODE_CANCEL_ALL_AFTER_KEY_LIMIT_REACHED",
 		343: "ERROR_CODE_TWAP_SIZE_VARIANCE_INVALID",
 		347: "ERROR_CODE_ROLE_MARGIN_TRADE_DENY",
 		348: "ERROR_CODE_API_KEY_MARGIN_TRADE_DENY",
 		349: "ERROR_CODE_POLICY_MARGIN_TRADE_DENY",
-		350: "ERROR_CODE_BORROW_NOT_AVAILABLE",
+		350: "ERROR_CODE_ASSET_NOT_BORROWABLE",
+		351: "ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE",
+		352: "ERROR_CODE_ACCOUNT_MARGIN_NOT_ENABLED",
+		353: "ERROR_CODE_ACCOUNT_DEBT_LIMIT_REACHED",
+		354: "ERROR_CODE_API_KEY_CANCEL_ON_DISCONNECT_DENY",
+		355: "ERROR_CODE_INSUFFICIENT_MARGIN",
+		356: "ERROR_CODE_INDEX_PRICE_STALE",
+		357: "ERROR_CODE_LENDING_POOL_UNAVAILABLE",
+		359: "ERROR_CODE_ACCOUNT_LIQUIDATING",
+		360: "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                             0,
@@ -1653,6 +1753,8 @@ var (
 		"ERROR_CODE_SYMBOL_REQUIRED":                         96,
 		"ERROR_CODE_PAGE_TOKEN_INVALID":                      97,
 		"ERROR_CODE_TIME_RANGE_TOO_LONG":                     98,
+		"ERROR_CODE_INDEX_PRICE_UNAVAILABLE":                 99,
+		"ERROR_CODE_TRIGGER_STOPPING":                        100,
 		"ERROR_CODE_REQUEST_DEADLINE_EXCEEDED":               308,
 		"ERROR_CODE_ICEBERG_NOT_ALLOWED":                     309,
 		"ERROR_CODE_ICEBERG_DISPLAY_TOO_SMALL":               310,
@@ -1684,11 +1786,21 @@ var (
 		"ERROR_CODE_ORDER_LIST_NOT_SUPPORTED":                341,
 		"ERROR_CODE_ORDER_LIST_MEMBER_NOT_MODIFIABLE":        340,
 		"ERROR_CODE_PAIR_NOT_IN_SERVICE":                     335,
+		"ERROR_CODE_CANCEL_ALL_AFTER_KEY_LIMIT_REACHED":      342,
 		"ERROR_CODE_TWAP_SIZE_VARIANCE_INVALID":              343,
 		"ERROR_CODE_ROLE_MARGIN_TRADE_DENY":                  347,
 		"ERROR_CODE_API_KEY_MARGIN_TRADE_DENY":               348,
 		"ERROR_CODE_POLICY_MARGIN_TRADE_DENY":                349,
-		"ERROR_CODE_BORROW_NOT_AVAILABLE":                    350,
+		"ERROR_CODE_ASSET_NOT_BORROWABLE":                    350,
+		"ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE":             351,
+		"ERROR_CODE_ACCOUNT_MARGIN_NOT_ENABLED":              352,
+		"ERROR_CODE_ACCOUNT_DEBT_LIMIT_REACHED":              353,
+		"ERROR_CODE_API_KEY_CANCEL_ON_DISCONNECT_DENY":       354,
+		"ERROR_CODE_INSUFFICIENT_MARGIN":                     355,
+		"ERROR_CODE_INDEX_PRICE_STALE":                       356,
+		"ERROR_CODE_LENDING_POOL_UNAVAILABLE":                357,
+		"ERROR_CODE_ACCOUNT_LIQUIDATING":                     359,
+		"ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE":                360,
 	}
 )
 
@@ -2084,7 +2196,9 @@ type OrderListPhase int32
 const (
 	// No phase selected.
 	OrderListPhase_LIST_PHASE_UNSPECIFIED OrderListPhase = 0
-	// Waiting for full execution of the working order.
+	// Waiting for full execution of the working order. A working order that
+	// DECREMENT self-trade prevention of another order of the same root
+	// account reduced executes fully once the rest of it fills.
 	OrderListPhase_WAITING_WORKING OrderListPhase = 1
 	// Waiting for all working fills to settle.
 	OrderListPhase_WAITING_SETTLEMENT OrderListPhase = 2
@@ -2100,7 +2214,10 @@ const (
 	OrderListPhase_LIST_CANCELED OrderListPhase = 5
 	// No further list action is due: the pending limit or OCO ended, or the
 	// working order ended without full execution, including a refusal of the
-	// working order (failure_stage LIST_WORKING_REFUSED).
+	// working order and an end by DECREMENT self-trade prevention before it
+	// filled completely (failure_stage LIST_WORKING_REFUSED, failure
+	// ERROR_CODE_SELF_TRADE_PREVENTED for DECREMENT). A working order that
+	// self-trade prevention expires ends the list with no failure.
 	OrderListPhase_LIST_ENDED OrderListPhase = 6
 )
 
@@ -2368,6 +2485,342 @@ func (CancelAllAfterResponse_Status) EnumDescriptor() ([]byte, []int) {
 	return file_orders_v1_orders_proto_rawDescGZIP(), []int{29, 0}
 }
 
+// The effect on an order.
+type DryRunOrderEffect_Effect int32
+
+const (
+	// Effect was not provided.
+	DryRunOrderEffect_EFFECT_UNSPECIFIED DryRunOrderEffect_Effect = 0
+	// Amended in place, under the same order ID, keeping its queue priority.
+	DryRunOrderEffect_AMENDED DryRunOrderEffect_Effect = 1
+	// Replaced by a new order under a new ID, assigned at submit.
+	DryRunOrderEffect_REPLACED DryRunOrderEffect_Effect = 2
+	// Canceled.
+	DryRunOrderEffect_CANCELED DryRunOrderEffect_Effect = 3
+	// A new total quantity at or below the filled quantity ends the order at
+	// its filled quantity, with no replacement.
+	DryRunOrderEffect_ENDS_AT_FILLED_QUANTITY DryRunOrderEffect_Effect = 4
+)
+
+// Enum value maps for DryRunOrderEffect_Effect.
+var (
+	DryRunOrderEffect_Effect_name = map[int32]string{
+		0: "EFFECT_UNSPECIFIED",
+		1: "AMENDED",
+		2: "REPLACED",
+		3: "CANCELED",
+		4: "ENDS_AT_FILLED_QUANTITY",
+	}
+	DryRunOrderEffect_Effect_value = map[string]int32{
+		"EFFECT_UNSPECIFIED":      0,
+		"AMENDED":                 1,
+		"REPLACED":                2,
+		"CANCELED":                3,
+		"ENDS_AT_FILLED_QUANTITY": 4,
+	}
+)
+
+func (x DryRunOrderEffect_Effect) Enum() *DryRunOrderEffect_Effect {
+	p := new(DryRunOrderEffect_Effect)
+	*p = x
+	return p
+}
+
+func (x DryRunOrderEffect_Effect) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DryRunOrderEffect_Effect) Descriptor() protoreflect.EnumDescriptor {
+	return file_orders_v1_orders_proto_enumTypes[18].Descriptor()
+}
+
+func (DryRunOrderEffect_Effect) Type() protoreflect.EnumType {
+	return &file_orders_v1_orders_proto_enumTypes[18]
+}
+
+func (x DryRunOrderEffect_Effect) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DryRunOrderEffect_Effect.Descriptor instead.
+func (DryRunOrderEffect_Effect) EnumDescriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{39, 0}
+}
+
+// The effect on a leg.
+type DryRunTriggerEffect_Effect int32
+
+const (
+	// Effect was not provided.
+	DryRunTriggerEffect_TRIGGER_EFFECT_UNSPECIFIED DryRunTriggerEffect_Effect = 0
+	// Canceled with nothing in its place.
+	DryRunTriggerEffect_ENDS DryRunTriggerEffect_Effect = 1
+	// Keeps its ID and moves to the replacement order, its pause state
+	// included.
+	DryRunTriggerEffect_MOVES_TO_REPLACEMENT DryRunTriggerEffect_Effect = 2
+	// Canceled; a new leg under a new ID takes its place, never paused.
+	DryRunTriggerEffect_REPLACED DryRunTriggerEffect_Effect = 3
+	// Unchanged: sent with the same terms.
+	DryRunTriggerEffect_KEPT DryRunTriggerEffect_Effect = 4
+	// Changed in place.
+	DryRunTriggerEffect_CHANGED DryRunTriggerEffect_Effect = 5
+	// Paused.
+	DryRunTriggerEffect_PAUSED DryRunTriggerEffect_Effect = 6
+	// Resumed.
+	DryRunTriggerEffect_RESUMED DryRunTriggerEffect_Effect = 7
+	// New; its ID is assigned at submit.
+	DryRunTriggerEffect_INSTALLED DryRunTriggerEffect_Effect = 8
+)
+
+// Enum value maps for DryRunTriggerEffect_Effect.
+var (
+	DryRunTriggerEffect_Effect_name = map[int32]string{
+		0: "TRIGGER_EFFECT_UNSPECIFIED",
+		1: "ENDS",
+		2: "MOVES_TO_REPLACEMENT",
+		3: "REPLACED",
+		4: "KEPT",
+		5: "CHANGED",
+		6: "PAUSED",
+		7: "RESUMED",
+		8: "INSTALLED",
+	}
+	DryRunTriggerEffect_Effect_value = map[string]int32{
+		"TRIGGER_EFFECT_UNSPECIFIED": 0,
+		"ENDS":                       1,
+		"MOVES_TO_REPLACEMENT":       2,
+		"REPLACED":                   3,
+		"KEPT":                       4,
+		"CHANGED":                    5,
+		"PAUSED":                     6,
+		"RESUMED":                    7,
+		"INSTALLED":                  8,
+	}
+)
+
+func (x DryRunTriggerEffect_Effect) Enum() *DryRunTriggerEffect_Effect {
+	p := new(DryRunTriggerEffect_Effect)
+	*p = x
+	return p
+}
+
+func (x DryRunTriggerEffect_Effect) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DryRunTriggerEffect_Effect) Descriptor() protoreflect.EnumDescriptor {
+	return file_orders_v1_orders_proto_enumTypes[19].Descriptor()
+}
+
+func (DryRunTriggerEffect_Effect) Type() protoreflect.EnumType {
+	return &file_orders_v1_orders_proto_enumTypes[19]
+}
+
+func (x DryRunTriggerEffect_Effect) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DryRunTriggerEffect_Effect.Descriptor instead.
+func (DryRunTriggerEffect_Effect) EnumDescriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{40, 0}
+}
+
+// An attached leg's kind.
+type DryRunTriggerEffect_Leg int32
+
+const (
+	// Leg kind was not provided.
+	DryRunTriggerEffect_LEG_UNSPECIFIED DryRunTriggerEffect_Leg = 0
+	// A stop-loss.
+	DryRunTriggerEffect_STOP_LOSS DryRunTriggerEffect_Leg = 1
+	// A take-profit.
+	DryRunTriggerEffect_TAKE_PROFIT DryRunTriggerEffect_Leg = 2
+	// A trailing stop.
+	DryRunTriggerEffect_TRAILING_STOP DryRunTriggerEffect_Leg = 3
+)
+
+// Enum value maps for DryRunTriggerEffect_Leg.
+var (
+	DryRunTriggerEffect_Leg_name = map[int32]string{
+		0: "LEG_UNSPECIFIED",
+		1: "STOP_LOSS",
+		2: "TAKE_PROFIT",
+		3: "TRAILING_STOP",
+	}
+	DryRunTriggerEffect_Leg_value = map[string]int32{
+		"LEG_UNSPECIFIED": 0,
+		"STOP_LOSS":       1,
+		"TAKE_PROFIT":     2,
+		"TRAILING_STOP":   3,
+	}
+)
+
+func (x DryRunTriggerEffect_Leg) Enum() *DryRunTriggerEffect_Leg {
+	p := new(DryRunTriggerEffect_Leg)
+	*p = x
+	return p
+}
+
+func (x DryRunTriggerEffect_Leg) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DryRunTriggerEffect_Leg) Descriptor() protoreflect.EnumDescriptor {
+	return file_orders_v1_orders_proto_enumTypes[20].Descriptor()
+}
+
+func (DryRunTriggerEffect_Leg) Type() protoreflect.EnumType {
+	return &file_orders_v1_orders_proto_enumTypes[20]
+}
+
+func (x DryRunTriggerEffect_Leg) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DryRunTriggerEffect_Leg.Descriptor instead.
+func (DryRunTriggerEffect_Leg) EnumDescriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{40, 1}
+}
+
+// What is checked.
+type MarketCheck_Kind int32
+
+const (
+	// Kind was not provided.
+	MarketCheck_KIND_UNSPECIFIED MarketCheck_Kind = 0
+	// The trading pair's price band.
+	MarketCheck_PRICE_BAND MarketCheck_Kind = 1
+	// Whether a post-only order would cross the best opposite price.
+	MarketCheck_POST_ONLY_CROSS MarketCheck_Kind = 2
+	// The price a pegged order's peg sets.
+	MarketCheck_PEG_PRICE MarketCheck_Kind = 3
+	// Whether the visible opposite liquidity could fill a fill-or-kill
+	// order.
+	MarketCheck_FOK_VISIBLE_LIQUIDITY MarketCheck_Kind = 4
+	// Whether a trigger is paused, firing or changing, and the other checks
+	// the trading pair makes of a trigger. Never checked: a fire already in
+	// flight, or a pause or change made just before, can still refuse the
+	// submit, as can a trigger price the last trade has already crossed,
+	// which the submit refuses with ERROR_CODE_TRIGGER_WOULD_TRIGGER_IMMEDIATELY,
+	// and for a cancel a trigger that already fired or ended at the trading
+	// pair, which the submit refuses with ERROR_CODE_TRIGGER_STATUS_INVALID.
+	MarketCheck_TRIGGER_STATE MarketCheck_Kind = 5
+	// The best bid a new trailing sell leg's lowest exit price is valued
+	// from.
+	MarketCheck_TRAILING_EXIT_BID MarketCheck_Kind = 6
+)
+
+// Enum value maps for MarketCheck_Kind.
+var (
+	MarketCheck_Kind_name = map[int32]string{
+		0: "KIND_UNSPECIFIED",
+		1: "PRICE_BAND",
+		2: "POST_ONLY_CROSS",
+		3: "PEG_PRICE",
+		4: "FOK_VISIBLE_LIQUIDITY",
+		5: "TRIGGER_STATE",
+		6: "TRAILING_EXIT_BID",
+	}
+	MarketCheck_Kind_value = map[string]int32{
+		"KIND_UNSPECIFIED":      0,
+		"PRICE_BAND":            1,
+		"POST_ONLY_CROSS":       2,
+		"PEG_PRICE":             3,
+		"FOK_VISIBLE_LIQUIDITY": 4,
+		"TRIGGER_STATE":         5,
+		"TRAILING_EXIT_BID":     6,
+	}
+)
+
+func (x MarketCheck_Kind) Enum() *MarketCheck_Kind {
+	p := new(MarketCheck_Kind)
+	*p = x
+	return p
+}
+
+func (x MarketCheck_Kind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MarketCheck_Kind) Descriptor() protoreflect.EnumDescriptor {
+	return file_orders_v1_orders_proto_enumTypes[21].Descriptor()
+}
+
+func (MarketCheck_Kind) Type() protoreflect.EnumType {
+	return &file_orders_v1_orders_proto_enumTypes[21]
+}
+
+func (x MarketCheck_Kind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MarketCheck_Kind.Descriptor instead.
+func (MarketCheck_Kind) EnumDescriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{42, 0}
+}
+
+// The check's result.
+type MarketCheck_Result int32
+
+const (
+	// Result was not provided.
+	MarketCheck_RESULT_UNSPECIFIED MarketCheck_Result = 0
+	// Checked and passed.
+	MarketCheck_PASSED MarketCheck_Result = 1
+	// Checked and refused: a submit would be refused unless the market
+	// moves.
+	MarketCheck_REFUSED MarketCheck_Result = 2
+	// No recent price was available, so nothing was checked.
+	MarketCheck_NOT_CHECKED MarketCheck_Result = 3
+	// Advisory only: a submit may still be refused.
+	MarketCheck_AT_RISK MarketCheck_Result = 4
+)
+
+// Enum value maps for MarketCheck_Result.
+var (
+	MarketCheck_Result_name = map[int32]string{
+		0: "RESULT_UNSPECIFIED",
+		1: "PASSED",
+		2: "REFUSED",
+		3: "NOT_CHECKED",
+		4: "AT_RISK",
+	}
+	MarketCheck_Result_value = map[string]int32{
+		"RESULT_UNSPECIFIED": 0,
+		"PASSED":             1,
+		"REFUSED":            2,
+		"NOT_CHECKED":        3,
+		"AT_RISK":            4,
+	}
+)
+
+func (x MarketCheck_Result) Enum() *MarketCheck_Result {
+	p := new(MarketCheck_Result)
+	*p = x
+	return p
+}
+
+func (x MarketCheck_Result) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MarketCheck_Result) Descriptor() protoreflect.EnumDescriptor {
+	return file_orders_v1_orders_proto_enumTypes[22].Descriptor()
+}
+
+func (MarketCheck_Result) Type() protoreflect.EnumType {
+	return &file_orders_v1_orders_proto_enumTypes[22]
+}
+
+func (x MarketCheck_Result) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MarketCheck_Result.Descriptor instead.
+func (MarketCheck_Result) EnumDescriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{42, 1}
+}
+
 // Per-item cancellation outcome.
 type BatchCancelResultItem_Status int32
 
@@ -2405,11 +2858,11 @@ func (x BatchCancelResultItem_Status) String() string {
 }
 
 func (BatchCancelResultItem_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_orders_v1_orders_proto_enumTypes[18].Descriptor()
+	return file_orders_v1_orders_proto_enumTypes[23].Descriptor()
 }
 
 func (BatchCancelResultItem_Status) Type() protoreflect.EnumType {
-	return &file_orders_v1_orders_proto_enumTypes[18]
+	return &file_orders_v1_orders_proto_enumTypes[23]
 }
 
 func (x BatchCancelResultItem_Status) Number() protoreflect.EnumNumber {
@@ -2418,7 +2871,7 @@ func (x BatchCancelResultItem_Status) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BatchCancelResultItem_Status.Descriptor instead.
 func (BatchCancelResultItem_Status) EnumDescriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{42, 0}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{48, 0}
 }
 
 // MarketIoc configures a market order. Market orders always execute as
@@ -2906,8 +3359,10 @@ type OrderIntent struct {
 	// same payload. This identifier enables GetOrder reconciliation after a
 	// timeout; it does not provide exact replay. At most 36 ASCII characters
 	// using letters, digits, period, underscore, colon, slash, or hyphen. The
-	// prefix trg: is reserved for trigger children and order list members.
-	// Names starting with it are refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID.
+	// prefix trg: is reserved for trigger children and order list members, and
+	// the prefix liq: for the orders the exchange places to liquidate an
+	// account. Names starting with either are refused with
+	// ERROR_CODE_INVALID_CLIENT_ORDER_ID.
 	ClientOrderId string `protobuf:"bytes,20,opt,name=client_order_id,json=clientOrderId,proto3" json:"client_order_id,omitempty"`
 	// Asset charged for fees. Defaults to QUOTE. BASE is available only for BUY
 	// orders on a pair whose allow_buy_fee_from_base is true in GetSpotConfig;
@@ -2940,13 +3395,21 @@ type OrderIntent struct {
 	// An order the balance covers is a cash order whatever this says. Borrowing
 	// also needs margin in force for the account and borrowing open for the
 	// asset.
-	// Margin trading is not enabled yet: until it is, every order, order preview
-	// and batch create item that sets this is refused, even when the balance
-	// covers it. TRADE_MARGIN cannot be granted, so the refusal is
+	// A caller without TRADE_MARGIN is refused with
 	// ERROR_CODE_ROLE_MARGIN_TRADE_DENY, ERROR_CODE_API_KEY_MARGIN_TRADE_DENY or
-	// ERROR_CODE_POLICY_MARGIN_TRADE_DENY. A caller that holds TRADE_MARGIN is
-	// refused with ERROR_CODE_BORROW_NOT_AVAILABLE while borrowing is not
-	// available.
+	// ERROR_CODE_POLICY_MARGIN_TRADE_DENY, even when the balance covers the
+	// order. No role holds TRADE_MARGIN yet (the main account's owner can grant
+	// it on sub-account and standard API-key policies, but the caller's role
+	// must hold it too), so today every order, order preview and batch create
+	// item that sets this is refused with ERROR_CODE_ROLE_MARGIN_TRADE_DENY.
+	// For a caller that holds TRADE_MARGIN, an order the balance does not cover
+	// is refused, never placed as a cash order: with
+	// ERROR_CODE_ACCOUNT_MARGIN_NOT_ENABLED when margin is off for the account,
+	// ERROR_CODE_ASSET_NOT_BORROWABLE when the asset it would pay with cannot be
+	// borrowed, ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE when no borrow capacity
+	// is free for it now, or ERROR_CODE_ACCOUNT_DEBT_LIMIT_REACHED when it
+	// would take the account's debt past its limit. No other order is ever
+	// answered with one of these seven codes.
 	// Not allowed with attached_risk: such an order is refused with
 	// ERROR_CODE_VALIDATION_ERROR, naming this field.
 	AllowBorrow   bool `protobuf:"varint,33,opt,name=allow_borrow,json=allowBorrow,proto3" json:"allow_borrow,omitempty"`
@@ -3660,7 +4123,33 @@ type CancelOrderRequest struct {
 	// Optional public subaccount ID. When omitted, subaccount-scoped API keys
 	// use their bound subaccount; other callers use their authenticated root
 	// account.
-	SubaccountId  *uint64 `protobuf:"fixed64,4,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	SubaccountId *uint64 `protobuf:"fixed64,4,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	// True checks the cancel without making it: the response's
+	// `dry_run_result` says what the same request would do now, and nothing
+	// is canceled or released. Default false. A dry run is charged to the
+	// account's trading read budget, never its cancel budget, and needs only
+	// the spot read action; a refusal the cancel itself would get, the trade
+	// action's included, is reported in `dry_run_result` with the same code.
+	// The result lists the order as CANCELED, with the order a modification
+	// still in flight replaces it with, or was replaced by, which the cancel
+	// cancels too. It lists as ENDS the triggers the cancel ends: the order's
+	// attached take-profit, stop-loss and trailing stop, if the order is still
+	// unfilled when the cancel applies; for the exit order of a take-profit,
+	// stop-loss or trailing-stop leg, that leg, and with OCO set every other
+	// leg of its order or list; for a ladder's last working level, the
+	// ladder. In
+	// `ended_order_list_ids` it lists the order list the cancel ends: the
+	// order is its working order and its pending order has not started, or
+	// its started pending order, or the exit order of a standalone OCO. And
+	// per asset what the free balance gets back once the cancel applies, if
+	// nothing fills before. The checks the trading pair makes of a trigger are
+	// not evaluated (its TRIGGER_STATE check is NOT_CHECKED): a trigger that
+	// fired or ended at the trading pair since is not seen. An order whose
+	// cancel is already in flight lists nothing more: the request sends no
+	// second cancel. A fill or end of the order at the trading pair not yet
+	// reported is not evaluated either: such a cancel is still accepted, and
+	// cancels nothing.
+	DryRun        bool `protobuf:"varint,5,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3734,6 +4223,13 @@ func (x *CancelOrderRequest) GetSubaccountId() uint64 {
 	return 0
 }
 
+func (x *CancelOrderRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 type isCancelOrderRequest_Key interface {
 	isCancelOrderRequest_Key()
 }
@@ -3757,14 +4253,17 @@ func (*CancelOrderRequest_ClientOrderId) isCancelOrderRequest_Key() {}
 // CancelOrderResponse is the binary (protobuf) response after canceling an order.
 type CancelOrderResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Cancellation submission outcome.
+	// Cancellation submission outcome; unspecified for a dry run.
 	Status CancelOrderResponse_Status `protobuf:"varint,1,opt,name=status,proto3,enum=orders.v1.CancelOrderResponse_Status" json:"status,omitempty"`
 	// Public order ID.
 	OrderId uint64 `protobuf:"fixed64,2,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
 	// Server timestamp.
 	Ts *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=ts,proto3" json:"ts,omitempty"`
 	// Server timestamp as epoch nanoseconds (for bots).
-	TsNs          uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	TsNs uint64 `protobuf:"varint,4,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	// What the cancel would do. Set only when the request set `dry_run`;
+	// `status` is then unspecified.
+	DryRunResult  *DryRunResult `protobuf:"bytes,5,opt,name=dry_run_result,json=dryRunResult,proto3" json:"dry_run_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3825,6 +4324,13 @@ func (x *CancelOrderResponse) GetTsNs() uint64 {
 		return x.TsNs
 	}
 	return 0
+}
+
+func (x *CancelOrderResponse) GetDryRunResult() *DryRunResult {
+	if x != nil {
+		return x.DryRunResult
+	}
+	return nil
 }
 
 // FieldViolation describes one actionable request validation failure.
@@ -4298,10 +4804,11 @@ type TakeProfitPolicy struct {
 	// Price the take-profit watches. Unspecified or LAST_PRICE watches the last
 	// traded price. INDEX_PRICE watches the market's index price; on a market
 	// without an index price the order is rejected before any fill with
-	// reject_reason ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, and a modify
-	// that adds such a leg is refused with the same code, leaving the order and
-	// its legs unchanged. MARK_PRICE is not supported. A modify naming
-	// another source replaces the leg.
+	// reject_reason ERROR_CODE_INDEX_PRICE_UNAVAILABLE, and a modify that adds
+	// such a leg is refused with the same code, leaving the order and its legs
+	// unchanged. MARK_PRICE is not supported
+	// (ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED). A modify naming another
+	// source replaces the leg.
 	TriggerPriceSource TriggerPriceSource `protobuf:"varint,3,opt,name=trigger_price_source,json=triggerPriceSource,proto3,enum=orders.v1.TriggerPriceSource" json:"trigger_price_source,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
@@ -4370,10 +4877,11 @@ type StopLossPolicy struct {
 	// Price the stop-loss watches. Unspecified or LAST_PRICE watches the last
 	// traded price. INDEX_PRICE watches the market's index price; on a market
 	// without an index price the order is rejected before any fill with
-	// reject_reason ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, and a modify
-	// that adds such a leg is refused with the same code, leaving the order and
-	// its legs unchanged. MARK_PRICE is not supported. A modify naming
-	// another source replaces the leg.
+	// reject_reason ERROR_CODE_INDEX_PRICE_UNAVAILABLE, and a modify that adds
+	// such a leg is refused with the same code, leaving the order and its legs
+	// unchanged. MARK_PRICE is not supported
+	// (ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED). A modify naming another
+	// source replaces the leg.
 	TriggerPriceSource TriggerPriceSource `protobuf:"varint,3,opt,name=trigger_price_source,json=triggerPriceSource,proto3,enum=orders.v1.TriggerPriceSource" json:"trigger_price_source,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
@@ -4463,10 +4971,11 @@ type TrailingStopPolicy struct {
 	// and fire all follow this price. Unspecified or LAST_PRICE watches the last
 	// traded price. INDEX_PRICE watches the market's index price; on a market
 	// without an index price the order is rejected before any fill with
-	// reject_reason ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED, and a modify
-	// that adds such a leg is refused with the same code, leaving the order and
-	// its legs unchanged. MARK_PRICE is not supported. A modify naming
-	// another source replaces the leg.
+	// reject_reason ERROR_CODE_INDEX_PRICE_UNAVAILABLE, and a modify that adds
+	// such a leg is refused with the same code, leaving the order and its legs
+	// unchanged. MARK_PRICE is not supported
+	// (ERROR_CODE_TRIGGER_PRICE_SOURCE_UNSUPPORTED). A modify naming another
+	// source replaces the leg.
 	TriggerPriceSource TriggerPriceSource `protobuf:"varint,8,opt,name=trigger_price_source,json=triggerPriceSource,proto3,enum=orders.v1.TriggerPriceSource" json:"trigger_price_source,omitempty"`
 	// Positive maximum price of a trailing stop that buys back, in quote units
 	// scaled by 1e9: the most its exit pays per unit, at which the quote it may
@@ -4705,7 +5214,7 @@ func (*TrailingStopPolicy_MaxSlippageBps) isTrailingStopPolicy_MaxSlippage() {}
 // remainder of an immediate-or-cancel or market order. A leg whose exit
 // would be below the minimum order value could never be placed, so it ends
 // at once, without firing, with status STATUS_FAILED and failure reason
-// TRIGGER_FAILURE_REASON_MIN_NOTIONAL (TRIGGER_FAILURE_REASON_MIN_QUANTITY
+// TRIGGER_FAILURE_REASON_MIN_NOTIONAL (TRIGGER_FAILURE_REASON_MIN_QTY
 // below the minimum quantity); its quantity shows the filled quantity,
 // rounded down to the pair's quantity step, that it was checked at. The
 // parent's other legs whose exits meet the minimums stay active and protect
@@ -4850,10 +5359,11 @@ func (*RiskPolicy_TrailingStop) isRiskPolicy_StopLeg() {}
 // CancelAllOrdersRequest cancels matching open orders for an account.
 // Canceling those orders can end ladders, standalone OCOs and attached legs.
 // It also ends the account's matching order lists that have not placed their
-// pending member: a list whose working order it cancels, and a list whose
+// pending member: a list whose working order it selects, and a list whose
 // working order already filled, matched by its pending member's side. Each
-// ends LIST_CANCELED with `canceled_by_cancel_all`, and none places its
-// pending member after the request.
+// ends LIST_CANCELED with `canceled_by_cancel_all`, even if its selected
+// working order fills before the cancellation reaches it, and none places
+// its pending member after the request.
 // Set `include_triggers` to also stop matching triggers directly.
 // To target triggers and the orders they still manage, use
 // triggers.v1.TriggersService.CancelAllTriggers.
@@ -4884,9 +5394,11 @@ type CancelAllOrdersRequest struct {
 	// pending member yet, matched by that member's side. Each ends canceled with reason
 	// `TRIGGER_CANCEL_REASON_CANCEL_ALL` and releases its reserved funds, its
 	// open orders are canceled with the others, and none places an order after
-	// the response. Defaults to false. Canceling orders can still end ladders,
-	// standalone OCOs and attached legs as described in CancelAllOrders.
-	// Part of the criteria a retry must keep.
+	// the response. Defaults to false: the request still ends the order lists
+	// described in CancelAllOrdersRequest, those whose working order it
+	// selects or whose working order already filled, and canceling orders can
+	// still end ladders, standalone OCOs and attached legs as described in
+	// CancelAllOrders. Part of the criteria a retry must keep.
 	IncludeTriggers bool `protobuf:"varint,7,opt,name=include_triggers,json=includeTriggers,proto3" json:"include_triggers,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -5223,8 +5735,11 @@ type CancelAllAfterRequest struct {
 	// before the expiry time, even when the expiry is processed later, and
 	// none of them places an order once it is processed. A trigger created at
 	// or after the expiry time is outside the direct trigger cancellation scope.
-	// Defaults to false. Canceling orders on expiry can still end ladders,
-	// standalone OCOs and attached legs. Each arm or refresh sets it again.
+	// Defaults to false: expiry still cancels the orders in scope and ends the
+	// order lists that CancelAllOrders without `include_triggers` ends, those
+	// whose working order it selects or whose working order already filled,
+	// and canceling orders on expiry can still end ladders, standalone OCOs and
+	// attached legs. Each arm or refresh sets it again.
 	// A disable ignores it.
 	IncludeTriggers bool `protobuf:"varint,6,opt,name=include_triggers,json=includeTriggers,proto3" json:"include_triggers,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -5305,8 +5820,9 @@ func (x *CancelAllAfterRequest) GetIncludeTriggers() bool {
 
 // DeadManSwitchScope describes the recorded scope of an armed dead-man switch.
 // Expiry cancels working orders in this scope, including orders that
-// triggers placed. Closing those orders can end ladders, standalone OCOs and
-// attached legs. Without `include_triggers`, armed standalone stops and
+// triggers placed, and ends the order lists in this scope that
+// CancelAllOrders ends. Closing those orders can end ladders, standalone OCOs
+// and attached legs. Without `include_triggers`, armed standalone stops and
 // running TWAPs and POVs remain active and can place orders after expiry.
 // To stop them and cancel any orders they still manage, use
 // triggers.v1.TriggersService.CancelAllTriggers.
@@ -5951,13 +6467,24 @@ type ModifyOrderRequest struct {
 	// new total quantity at or below the order's filled quantity ends the order
 	// with no successor (see ModifyBehavior), so no order takes this client
 	// order ID. At most 36 ASCII characters using letters, digits, period,
-	// underscore, colon, slash, or hyphen. A new identifier starting with the
-	// reserved prefix trg: is refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID;
-	// an order a trigger placed may keep its own.
+	// underscore, colon, slash, or hyphen. A new identifier starting with a
+	// reserved prefix, trg: or liq:, is refused with
+	// ERROR_CODE_INVALID_CLIENT_ORDER_ID; an order a trigger placed may keep
+	// its own. An order whose own client order ID starts with liq: takes no
+	// modify: every amend and replacement of it is refused with
+	// ERROR_CODE_INVALID_CLIENT_ORDER_ID. It can still be cancelled.
 	NewClientOrderId string `protobuf:"bytes,9,opt,name=new_client_order_id,json=newClientOrderId,proto3" json:"new_client_order_id,omitempty"`
 	// Trading symbol numeric identifier. Required for API-key market policy and
 	// must match the target order.
-	SymbolId      uint32 `protobuf:"varint,10,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
+	SymbolId uint32 `protobuf:"varint,10,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
+	// True checks the modification without making it: the response's
+	// `dry_run_result` says what the same request would do now, and nothing is
+	// changed, reserved or claimed, including `request_id`. Default false. A
+	// dry run is charged to the account's trading read budget, never its order
+	// placement budget, and needs only the spot read action; a refusal the
+	// modification itself would get, the trade action's included, is reported
+	// in `dry_run_result` with the same code.
+	DryRun        bool `protobuf:"varint,11,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6073,6 +6600,13 @@ func (x *ModifyOrderRequest) GetSymbolId() uint32 {
 	return 0
 }
 
+func (x *ModifyOrderRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 type isModifyOrderRequest_Key interface {
 	isModifyOrderRequest_Key()
 }
@@ -6113,7 +6647,10 @@ type ModifyOrderResponse struct {
 	// Server timestamp.
 	Ts *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=ts,proto3" json:"ts,omitempty"`
 	// Server timestamp as epoch nanoseconds (for bots).
-	TsNs          uint64 `protobuf:"varint,9,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	TsNs uint64 `protobuf:"varint,9,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	// What the modification would do. Set only when the request set
+	// `dry_run`; the other outcome fields are then empty.
+	DryRunResult  *DryRunResult `protobuf:"bytes,10,opt,name=dry_run_result,json=dryRunResult,proto3" json:"dry_run_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6211,6 +6748,546 @@ func (x *ModifyOrderResponse) GetTsNs() uint64 {
 	return 0
 }
 
+func (x *ModifyOrderResponse) GetDryRunResult() *DryRunResult {
+	if x != nil {
+		return x.DryRunResult
+	}
+	return nil
+}
+
+// DryRunResult is the answer to a request sent with `dry_run` set: what a
+// submit of the same request would do if received at `evaluated_at`. A dry
+// run changes nothing: it creates, amends, replaces, cancels and reserves
+// nothing, and claims no identifier. It is advisory: balances, orders,
+// triggers and the market can change before a submit arrives, and every
+// submit is evaluated again.
+type DryRunResult struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True when a submit at `evaluated_at` would pass every check this answer
+	// reports. A market check whose result is `NOT_CHECKED` or `AT_RISK` does
+	// not make it false.
+	Admissible bool `protobuf:"varint,1,opt,name=admissible,proto3" json:"admissible,omitempty"`
+	// The refusal a submit would receive, with the same code. Omitted when
+	// `admissible` is true.
+	Rejection *ErrorDetail `protobuf:"bytes,2,opt,name=rejection,proto3" json:"rejection,omitempty"`
+	// When the evaluation ran.
+	EvaluatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=evaluated_at,json=evaluatedAt,proto3" json:"evaluated_at,omitempty"`
+	// Per asset, what a submit would take from and give back to the free
+	// balance: the order's or trigger's own reserve and, for an order with
+	// attached take-profit, stop-loss or trailing-stop legs, the funds those
+	// legs keep for their exit orders, which can be in the pair's other asset
+	// (a SELL order's buy-back legs keep the quote asset). Every asset the
+	// order or trigger and its legs hold is listed, with zero amounts when the
+	// submit leaves it unchanged. Empty when `admissible` is false.
+	Holds []*DryRunHold `protobuf:"bytes,4,rep,name=holds,proto3" json:"holds,omitempty"`
+	// Orders a submit would amend, replace or end.
+	Orders []*DryRunOrderEffect `protobuf:"bytes,5,rep,name=orders,proto3" json:"orders,omitempty"`
+	// Triggers, take-profit, stop-loss and trailing-stop legs included, a
+	// submit would end, move, replace, keep, change, pause, resume or install.
+	Triggers []*DryRunTriggerEffect `protobuf:"bytes,6,rep,name=triggers,proto3" json:"triggers,omitempty"`
+	// Order lists a submit would end. Always empty for ModifyOrder: an order
+	// list's orders take no modify, which is refused with
+	// ERROR_CODE_ORDER_LIST_MEMBER_NOT_MODIFIABLE.
+	EndedOrderListIds []uint64 `protobuf:"fixed64,7,rep,packed,name=ended_order_list_ids,json=endedOrderListIds,proto3" json:"ended_order_list_ids,omitempty"`
+	// Attached legs the request declares that a submit would never place.
+	UnplacedLegs []*DryRunUnplacedLeg `protobuf:"bytes,8,rep,name=unplaced_legs,json=unplacedLegs,proto3" json:"unplaced_legs,omitempty"`
+	// Checks against recently published market prices, and of a trigger's
+	// state, in the order a submit meets them. Each says which price it used
+	// and when that price was published; the exchange decides again when a
+	// submit arrives.
+	MarketChecks []*MarketCheck `protobuf:"bytes,9,rep,name=market_checks,json=marketChecks,proto3" json:"market_checks,omitempty"`
+	// True when `request_id` names an earlier request: a submit would return
+	// that request's result and change nothing.
+	ReplaysEarlierRequest bool `protobuf:"varint,10,opt,name=replays_earlier_request,json=replaysEarlierRequest,proto3" json:"replays_earlier_request,omitempty"`
+	// The action a modification would take. Set only when `admissible` is
+	// true.
+	ModifyAction  ModifyActionTaken `protobuf:"varint,11,opt,name=modify_action,json=modifyAction,proto3,enum=orders.v1.ModifyActionTaken" json:"modify_action,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DryRunResult) Reset() {
+	*x = DryRunResult{}
+	mi := &file_orders_v1_orders_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DryRunResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DryRunResult) ProtoMessage() {}
+
+func (x *DryRunResult) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DryRunResult.ProtoReflect.Descriptor instead.
+func (*DryRunResult) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *DryRunResult) GetAdmissible() bool {
+	if x != nil {
+		return x.Admissible
+	}
+	return false
+}
+
+func (x *DryRunResult) GetRejection() *ErrorDetail {
+	if x != nil {
+		return x.Rejection
+	}
+	return nil
+}
+
+func (x *DryRunResult) GetEvaluatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EvaluatedAt
+	}
+	return nil
+}
+
+func (x *DryRunResult) GetHolds() []*DryRunHold {
+	if x != nil {
+		return x.Holds
+	}
+	return nil
+}
+
+func (x *DryRunResult) GetOrders() []*DryRunOrderEffect {
+	if x != nil {
+		return x.Orders
+	}
+	return nil
+}
+
+func (x *DryRunResult) GetTriggers() []*DryRunTriggerEffect {
+	if x != nil {
+		return x.Triggers
+	}
+	return nil
+}
+
+func (x *DryRunResult) GetEndedOrderListIds() []uint64 {
+	if x != nil {
+		return x.EndedOrderListIds
+	}
+	return nil
+}
+
+func (x *DryRunResult) GetUnplacedLegs() []*DryRunUnplacedLeg {
+	if x != nil {
+		return x.UnplacedLegs
+	}
+	return nil
+}
+
+func (x *DryRunResult) GetMarketChecks() []*MarketCheck {
+	if x != nil {
+		return x.MarketChecks
+	}
+	return nil
+}
+
+func (x *DryRunResult) GetReplaysEarlierRequest() bool {
+	if x != nil {
+		return x.ReplaysEarlierRequest
+	}
+	return false
+}
+
+func (x *DryRunResult) GetModifyAction() ModifyActionTaken {
+	if x != nil {
+		return x.ModifyAction
+	}
+	return ModifyActionTaken_MODIFY_ACTION_UNSPECIFIED
+}
+
+// DryRunHold is what a submit would take from and give back to the free
+// balance of one asset, if nothing fills before the change applies.
+type DryRunHold struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Asset identifier from GetSpotConfig.
+	AssetId uint32 `protobuf:"varint,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	// Taken from the free balance: when the submit is accepted, and when the
+	// change applies if it then takes more than it gives back. Encoded as a
+	// decimal string in asset units.
+	Reserve string `protobuf:"bytes,2,opt,name=reserve,proto3" json:"reserve,omitempty"`
+	// The part of `reserve` held for the most fee the order can pay. Zero for
+	// the funds attached legs keep and for an attached leg's exit order, whose
+	// amounts are not split. Encoded as a decimal string in asset units.
+	FeeReserve string `protobuf:"bytes,3,opt,name=fee_reserve,json=feeReserve,proto3" json:"fee_reserve,omitempty"`
+	// Given back to the free balance when the change applies, net of what it
+	// then takes. An attached leg's exit order settles its reserve with the
+	// funds its legs keep: what the change frees beyond what those funds must
+	// still cover is given back here, and what they then lack is taken in
+	// `reserve`. Encoded as a decimal string in asset units.
+	Release string `protobuf:"bytes,4,opt,name=release,proto3" json:"release,omitempty"`
+	// The part of `release` that was held for fees. Zero where `fee_reserve`
+	// is not split. Encoded as a decimal string in asset units.
+	FeeRelease    string `protobuf:"bytes,5,opt,name=fee_release,json=feeRelease,proto3" json:"fee_release,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DryRunHold) Reset() {
+	*x = DryRunHold{}
+	mi := &file_orders_v1_orders_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DryRunHold) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DryRunHold) ProtoMessage() {}
+
+func (x *DryRunHold) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DryRunHold.ProtoReflect.Descriptor instead.
+func (*DryRunHold) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *DryRunHold) GetAssetId() uint32 {
+	if x != nil {
+		return x.AssetId
+	}
+	return 0
+}
+
+func (x *DryRunHold) GetReserve() string {
+	if x != nil {
+		return x.Reserve
+	}
+	return ""
+}
+
+func (x *DryRunHold) GetFeeReserve() string {
+	if x != nil {
+		return x.FeeReserve
+	}
+	return ""
+}
+
+func (x *DryRunHold) GetRelease() string {
+	if x != nil {
+		return x.Release
+	}
+	return ""
+}
+
+func (x *DryRunHold) GetFeeRelease() string {
+	if x != nil {
+		return x.FeeRelease
+	}
+	return ""
+}
+
+// DryRunOrderEffect is what a submit would do to one order.
+type DryRunOrderEffect struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public order ID.
+	OrderId uint64 `protobuf:"fixed64,1,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
+	// What a submit would do to it.
+	Effect        DryRunOrderEffect_Effect `protobuf:"varint,2,opt,name=effect,proto3,enum=orders.v1.DryRunOrderEffect_Effect" json:"effect,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DryRunOrderEffect) Reset() {
+	*x = DryRunOrderEffect{}
+	mi := &file_orders_v1_orders_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DryRunOrderEffect) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DryRunOrderEffect) ProtoMessage() {}
+
+func (x *DryRunOrderEffect) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DryRunOrderEffect.ProtoReflect.Descriptor instead.
+func (*DryRunOrderEffect) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *DryRunOrderEffect) GetOrderId() uint64 {
+	if x != nil {
+		return x.OrderId
+	}
+	return 0
+}
+
+func (x *DryRunOrderEffect) GetEffect() DryRunOrderEffect_Effect {
+	if x != nil {
+		return x.Effect
+	}
+	return DryRunOrderEffect_EFFECT_UNSPECIFIED
+}
+
+// DryRunTriggerEffect is what a submit would do to one trigger: a
+// take-profit, stop-loss or trailing-stop leg, or a standalone trigger.
+type DryRunTriggerEffect struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public trigger ID. Zero when `effect` is `INSTALLED`.
+	TriggerId uint64 `protobuf:"fixed64,1,opt,name=trigger_id,json=triggerId,proto3" json:"trigger_id,omitempty"`
+	// What a submit would do to it.
+	Effect DryRunTriggerEffect_Effect `protobuf:"varint,2,opt,name=effect,proto3,enum=orders.v1.DryRunTriggerEffect_Effect" json:"effect,omitempty"`
+	// The attached leg's kind. Unset for a standalone trigger.
+	Leg DryRunTriggerEffect_Leg `protobuf:"varint,3,opt,name=leg,proto3,enum=orders.v1.DryRunTriggerEffect_Leg" json:"leg,omitempty"`
+	// True when the effect happens only if the order is still unfilled when
+	// the submit applies.
+	IfUnfilled bool `protobuf:"varint,4,opt,name=if_unfilled,json=ifUnfilled,proto3" json:"if_unfilled,omitempty"`
+	// True when the leg keeps its pause state, paused or not. False when
+	// `effect` is `REPLACED`: the new leg that takes its place is never
+	// paused, so a paused leg becomes active again. Read the leg's status to
+	// know whether it is paused now.
+	PauseKept bool `protobuf:"varint,5,opt,name=pause_kept,json=pauseKept,proto3" json:"pause_kept,omitempty"`
+	// For an installed leg, the leg it replaces. Zero when `effect` is not
+	// `INSTALLED`.
+	ReplacesTriggerId uint64 `protobuf:"fixed64,6,opt,name=replaces_trigger_id,json=replacesTriggerId,proto3" json:"replaces_trigger_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *DryRunTriggerEffect) Reset() {
+	*x = DryRunTriggerEffect{}
+	mi := &file_orders_v1_orders_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DryRunTriggerEffect) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DryRunTriggerEffect) ProtoMessage() {}
+
+func (x *DryRunTriggerEffect) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DryRunTriggerEffect.ProtoReflect.Descriptor instead.
+func (*DryRunTriggerEffect) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *DryRunTriggerEffect) GetTriggerId() uint64 {
+	if x != nil {
+		return x.TriggerId
+	}
+	return 0
+}
+
+func (x *DryRunTriggerEffect) GetEffect() DryRunTriggerEffect_Effect {
+	if x != nil {
+		return x.Effect
+	}
+	return DryRunTriggerEffect_TRIGGER_EFFECT_UNSPECIFIED
+}
+
+func (x *DryRunTriggerEffect) GetLeg() DryRunTriggerEffect_Leg {
+	if x != nil {
+		return x.Leg
+	}
+	return DryRunTriggerEffect_LEG_UNSPECIFIED
+}
+
+func (x *DryRunTriggerEffect) GetIfUnfilled() bool {
+	if x != nil {
+		return x.IfUnfilled
+	}
+	return false
+}
+
+func (x *DryRunTriggerEffect) GetPauseKept() bool {
+	if x != nil {
+		return x.PauseKept
+	}
+	return false
+}
+
+func (x *DryRunTriggerEffect) GetReplacesTriggerId() uint64 {
+	if x != nil {
+		return x.ReplacesTriggerId
+	}
+	return 0
+}
+
+// DryRunUnplacedLeg is an attached leg a submit would never place.
+type DryRunUnplacedLeg struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The leg's kind.
+	Leg DryRunTriggerEffect_Leg `protobuf:"varint,1,opt,name=leg,proto3,enum=orders.v1.DryRunTriggerEffect_Leg" json:"leg,omitempty"`
+	// Why a submit would never place it: the code a submit refusing it
+	// returns.
+	Code          ErrorCode `protobuf:"varint,2,opt,name=code,proto3,enum=orders.v1.ErrorCode" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DryRunUnplacedLeg) Reset() {
+	*x = DryRunUnplacedLeg{}
+	mi := &file_orders_v1_orders_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DryRunUnplacedLeg) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DryRunUnplacedLeg) ProtoMessage() {}
+
+func (x *DryRunUnplacedLeg) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DryRunUnplacedLeg.ProtoReflect.Descriptor instead.
+func (*DryRunUnplacedLeg) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *DryRunUnplacedLeg) GetLeg() DryRunTriggerEffect_Leg {
+	if x != nil {
+		return x.Leg
+	}
+	return DryRunTriggerEffect_LEG_UNSPECIFIED
+}
+
+func (x *DryRunUnplacedLeg) GetCode() ErrorCode {
+	if x != nil {
+		return x.Code
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+// MarketCheck is a check against a recently published market price that a
+// submit meets when it reaches the order book.
+type MarketCheck struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What is checked.
+	Kind MarketCheck_Kind `protobuf:"varint,1,opt,name=kind,proto3,enum=orders.v1.MarketCheck_Kind" json:"kind,omitempty"`
+	// The check's result.
+	Result MarketCheck_Result `protobuf:"varint,2,opt,name=result,proto3,enum=orders.v1.MarketCheck_Result" json:"result,omitempty"`
+	// The price the check used, in quote units scaled by 1e9: the band limit
+	// or the best opposite price. Omitted when `result` is `NOT_CHECKED`.
+	PriceTicks *int64 `protobuf:"varint,3,opt,name=price_ticks,json=priceTicks,proto3,oneof" json:"price_ticks,omitempty"`
+	// When that price was published. Omitted when `result` is `NOT_CHECKED`.
+	ObservedAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarketCheck) Reset() {
+	*x = MarketCheck{}
+	mi := &file_orders_v1_orders_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarketCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarketCheck) ProtoMessage() {}
+
+func (x *MarketCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarketCheck.ProtoReflect.Descriptor instead.
+func (*MarketCheck) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *MarketCheck) GetKind() MarketCheck_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return MarketCheck_KIND_UNSPECIFIED
+}
+
+func (x *MarketCheck) GetResult() MarketCheck_Result {
+	if x != nil {
+		return x.Result
+	}
+	return MarketCheck_RESULT_UNSPECIFIED
+}
+
+func (x *MarketCheck) GetPriceTicks() int64 {
+	if x != nil && x.PriceTicks != nil {
+		return *x.PriceTicks
+	}
+	return 0
+}
+
+func (x *MarketCheck) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
 // BatchReplaceOrderItem identifies one order to modify inside a quote-refresh
 // batch. Each item follows ModifyOrder's default AMEND_OR_REPLACE rule: an item
 // that keeps the order's price (new_price_ticks unset or equal to it), does not
@@ -6248,9 +7325,11 @@ type BatchReplaceOrderItem struct {
 	// or below the order's filled quantity when the item applies ends the order
 	// with no successor, so no order takes this client order ID. At most 36
 	// ASCII characters using letters, digits, period, underscore, colon, slash,
-	// or hyphen. A new identifier starting with the reserved prefix trg: is
-	// refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID; an order a trigger
-	// placed may keep its own.
+	// or hyphen. A new identifier starting with a reserved prefix, trg: or
+	// liq:, is refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID; an order a
+	// trigger placed may keep its own. An item whose order's own client order
+	// ID starts with liq: is refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID,
+	// whatever it changes. That order can still be cancelled.
 	NewClientOrderId string `protobuf:"bytes,6,opt,name=new_client_order_id,json=newClientOrderId,proto3" json:"new_client_order_id,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
@@ -6258,7 +7337,7 @@ type BatchReplaceOrderItem struct {
 
 func (x *BatchReplaceOrderItem) Reset() {
 	*x = BatchReplaceOrderItem{}
-	mi := &file_orders_v1_orders_proto_msgTypes[37]
+	mi := &file_orders_v1_orders_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6270,7 +7349,7 @@ func (x *BatchReplaceOrderItem) String() string {
 func (*BatchReplaceOrderItem) ProtoMessage() {}
 
 func (x *BatchReplaceOrderItem) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[37]
+	mi := &file_orders_v1_orders_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6283,7 +7362,7 @@ func (x *BatchReplaceOrderItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchReplaceOrderItem.ProtoReflect.Descriptor instead.
 func (*BatchReplaceOrderItem) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{37}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *BatchReplaceOrderItem) GetKey() isBatchReplaceOrderItem_Key {
@@ -6397,7 +7476,7 @@ type BatchReplaceAdmissionItem struct {
 
 func (x *BatchReplaceAdmissionItem) Reset() {
 	*x = BatchReplaceAdmissionItem{}
-	mi := &file_orders_v1_orders_proto_msgTypes[38]
+	mi := &file_orders_v1_orders_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6409,7 +7488,7 @@ func (x *BatchReplaceAdmissionItem) String() string {
 func (*BatchReplaceAdmissionItem) ProtoMessage() {}
 
 func (x *BatchReplaceAdmissionItem) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[38]
+	mi := &file_orders_v1_orders_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6422,7 +7501,7 @@ func (x *BatchReplaceAdmissionItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchReplaceAdmissionItem.ProtoReflect.Descriptor instead.
 func (*BatchReplaceAdmissionItem) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{38}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *BatchReplaceAdmissionItem) GetItemIndex() uint32 {
@@ -6544,7 +7623,7 @@ type BatchReplaceOrdersRequest struct {
 
 func (x *BatchReplaceOrdersRequest) Reset() {
 	*x = BatchReplaceOrdersRequest{}
-	mi := &file_orders_v1_orders_proto_msgTypes[39]
+	mi := &file_orders_v1_orders_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6556,7 +7635,7 @@ func (x *BatchReplaceOrdersRequest) String() string {
 func (*BatchReplaceOrdersRequest) ProtoMessage() {}
 
 func (x *BatchReplaceOrdersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[39]
+	mi := &file_orders_v1_orders_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6569,7 +7648,7 @@ func (x *BatchReplaceOrdersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchReplaceOrdersRequest.ProtoReflect.Descriptor instead.
 func (*BatchReplaceOrdersRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{39}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *BatchReplaceOrdersRequest) GetSubaccountId() uint64 {
@@ -6623,7 +7702,7 @@ type BatchReplaceOrdersResponse struct {
 
 func (x *BatchReplaceOrdersResponse) Reset() {
 	*x = BatchReplaceOrdersResponse{}
-	mi := &file_orders_v1_orders_proto_msgTypes[40]
+	mi := &file_orders_v1_orders_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6635,7 +7714,7 @@ func (x *BatchReplaceOrdersResponse) String() string {
 func (*BatchReplaceOrdersResponse) ProtoMessage() {}
 
 func (x *BatchReplaceOrdersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[40]
+	mi := &file_orders_v1_orders_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6648,7 +7727,7 @@ func (x *BatchReplaceOrdersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchReplaceOrdersResponse.ProtoReflect.Descriptor instead.
 func (*BatchReplaceOrdersResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{40}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *BatchReplaceOrdersResponse) GetBatchRequestId() uint64 {
@@ -6719,7 +7798,7 @@ type BatchCancelItem struct {
 
 func (x *BatchCancelItem) Reset() {
 	*x = BatchCancelItem{}
-	mi := &file_orders_v1_orders_proto_msgTypes[41]
+	mi := &file_orders_v1_orders_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6731,7 +7810,7 @@ func (x *BatchCancelItem) String() string {
 func (*BatchCancelItem) ProtoMessage() {}
 
 func (x *BatchCancelItem) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[41]
+	mi := &file_orders_v1_orders_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6744,7 +7823,7 @@ func (x *BatchCancelItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchCancelItem.ProtoReflect.Descriptor instead.
 func (*BatchCancelItem) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{41}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *BatchCancelItem) GetOrderId() uint64 {
@@ -6787,7 +7866,7 @@ type BatchCancelResultItem struct {
 
 func (x *BatchCancelResultItem) Reset() {
 	*x = BatchCancelResultItem{}
-	mi := &file_orders_v1_orders_proto_msgTypes[42]
+	mi := &file_orders_v1_orders_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6799,7 +7878,7 @@ func (x *BatchCancelResultItem) String() string {
 func (*BatchCancelResultItem) ProtoMessage() {}
 
 func (x *BatchCancelResultItem) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[42]
+	mi := &file_orders_v1_orders_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6812,7 +7891,7 @@ func (x *BatchCancelResultItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchCancelResultItem.ProtoReflect.Descriptor instead.
 func (*BatchCancelResultItem) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{42}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *BatchCancelResultItem) GetStatus() BatchCancelResultItem_Status {
@@ -6881,7 +7960,7 @@ type BatchCancelOrdersRequest struct {
 
 func (x *BatchCancelOrdersRequest) Reset() {
 	*x = BatchCancelOrdersRequest{}
-	mi := &file_orders_v1_orders_proto_msgTypes[43]
+	mi := &file_orders_v1_orders_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6893,7 +7972,7 @@ func (x *BatchCancelOrdersRequest) String() string {
 func (*BatchCancelOrdersRequest) ProtoMessage() {}
 
 func (x *BatchCancelOrdersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[43]
+	mi := &file_orders_v1_orders_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6906,7 +7985,7 @@ func (x *BatchCancelOrdersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchCancelOrdersRequest.ProtoReflect.Descriptor instead.
 func (*BatchCancelOrdersRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{43}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *BatchCancelOrdersRequest) GetSubaccountId() uint64 {
@@ -6949,7 +8028,7 @@ type BatchCancelOrdersResponse struct {
 
 func (x *BatchCancelOrdersResponse) Reset() {
 	*x = BatchCancelOrdersResponse{}
-	mi := &file_orders_v1_orders_proto_msgTypes[44]
+	mi := &file_orders_v1_orders_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6961,7 +8040,7 @@ func (x *BatchCancelOrdersResponse) String() string {
 func (*BatchCancelOrdersResponse) ProtoMessage() {}
 
 func (x *BatchCancelOrdersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[44]
+	mi := &file_orders_v1_orders_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6974,7 +8053,7 @@ func (x *BatchCancelOrdersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchCancelOrdersResponse.ProtoReflect.Descriptor instead.
 func (*BatchCancelOrdersResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{44}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *BatchCancelOrdersResponse) GetResults() []*BatchCancelResultItem {
@@ -7031,7 +8110,7 @@ type OrderListLimit struct {
 
 func (x *OrderListLimit) Reset() {
 	*x = OrderListLimit{}
-	mi := &file_orders_v1_orders_proto_msgTypes[45]
+	mi := &file_orders_v1_orders_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7043,7 +8122,7 @@ func (x *OrderListLimit) String() string {
 func (*OrderListLimit) ProtoMessage() {}
 
 func (x *OrderListLimit) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[45]
+	mi := &file_orders_v1_orders_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7056,7 +8135,7 @@ func (x *OrderListLimit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderListLimit.ProtoReflect.Descriptor instead.
 func (*OrderListLimit) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{45}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *OrderListLimit) GetSide() Side {
@@ -7095,7 +8174,10 @@ func (x *OrderListLimit) GetFeeAsset() FeeAsset {
 }
 
 // OrderListOco is a take-profit and a stop-loss over one quantity, placed
-// together once the working order fully executes and settles. They then
+// together once the working order fully executes and settles. If DECREMENT
+// self-trade prevention of another order of the same root account reduced
+// the working order below that quantity, they cover what the working order
+// filled instead. They then
 // behave as an OCO created with CreateOco: the first leg to reach its trigger
 // price places its order for the remaining quantity; if that order fills only
 // partly, the other leg, while it is still running, keeps protecting the rest.
@@ -7121,7 +8203,7 @@ type OrderListOco struct {
 
 func (x *OrderListOco) Reset() {
 	*x = OrderListOco{}
-	mi := &file_orders_v1_orders_proto_msgTypes[46]
+	mi := &file_orders_v1_orders_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7133,7 +8215,7 @@ func (x *OrderListOco) String() string {
 func (*OrderListOco) ProtoMessage() {}
 
 func (x *OrderListOco) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[46]
+	mi := &file_orders_v1_orders_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7146,7 +8228,7 @@ func (x *OrderListOco) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderListOco.ProtoReflect.Descriptor instead.
 func (*OrderListOco) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{46}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *OrderListOco) GetSide() Side {
@@ -7200,6 +8282,8 @@ type CreateOrderListRequest struct {
 	//	*CreateOrderListRequest_PendingOco
 	Pending isCreateOrderListRequest_Pending `protobuf_oneof:"pending"`
 	// Shared by both members. Defaults to EXPIRE_MAKER. DECREMENT is unavailable.
+	// Another order of the same root account with DECREMENT can still reduce
+	// the resting working order: see WAITING_WORKING and LIST_ENDED.
 	StpMode       SelfTradePreventionMode `protobuf:"varint,6,opt,name=stp_mode,json=stpMode,proto3,enum=orders.v1.SelfTradePreventionMode" json:"stp_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7207,7 +8291,7 @@ type CreateOrderListRequest struct {
 
 func (x *CreateOrderListRequest) Reset() {
 	*x = CreateOrderListRequest{}
-	mi := &file_orders_v1_orders_proto_msgTypes[47]
+	mi := &file_orders_v1_orders_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7219,7 +8303,7 @@ func (x *CreateOrderListRequest) String() string {
 func (*CreateOrderListRequest) ProtoMessage() {}
 
 func (x *CreateOrderListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[47]
+	mi := &file_orders_v1_orders_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7232,7 +8316,7 @@ func (x *CreateOrderListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOrderListRequest.ProtoReflect.Descriptor instead.
 func (*CreateOrderListRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{47}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *CreateOrderListRequest) GetSubaccountId() uint64 {
@@ -7332,7 +8416,7 @@ type CreateOrderListResponse struct {
 
 func (x *CreateOrderListResponse) Reset() {
 	*x = CreateOrderListResponse{}
-	mi := &file_orders_v1_orders_proto_msgTypes[48]
+	mi := &file_orders_v1_orders_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7344,7 +8428,7 @@ func (x *CreateOrderListResponse) String() string {
 func (*CreateOrderListResponse) ProtoMessage() {}
 
 func (x *CreateOrderListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[48]
+	mi := &file_orders_v1_orders_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7357,7 +8441,7 @@ func (x *CreateOrderListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOrderListResponse.ProtoReflect.Descriptor instead.
 func (*CreateOrderListResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{48}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *CreateOrderListResponse) GetOrderListId() uint64 {
@@ -7401,14 +8485,31 @@ type CancelOrderListRequest struct {
 	// Defaults to the caller's trading account.
 	SubaccountId *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
 	// ID from the creation receipt.
-	OrderListId   uint64 `protobuf:"fixed64,2,opt,name=order_list_id,json=orderListId,proto3" json:"order_list_id,omitempty"`
+	OrderListId uint64 `protobuf:"fixed64,2,opt,name=order_list_id,json=orderListId,proto3" json:"order_list_id,omitempty"`
+	// True checks the cancel without making it: the response's
+	// `dry_run_result` says what the same request would do now, and nothing
+	// is canceled, fenced or released. Default false. A dry run is charged to
+	// the account's trading read budget, never its cancel budget, and needs
+	// only the spot read action; a refusal the cancel itself would get, the
+	// trade action's included, is reported in `dry_run_result` with the same
+	// code. The result lists the list in `ended_order_list_ids`, but a list
+	// that already ended, which the cancel leaves as it is. Before the
+	// pending order starts, it lists the working order as CANCELED; after,
+	// the pending order, or for an OTOCO both legs of its OCO as ENDS. And
+	// per asset what the free balance gets back once the cancel applies, if
+	// nothing fills before. A member whose own cancel is already in flight
+	// lists nothing more: the request sends no second cancel. The checks the
+	// trading pair makes of a trigger are not evaluated (its TRIGGER_STATE
+	// check is NOT_CHECKED): a leg that fired or ended at the trading pair
+	// since is not seen.
+	DryRun        bool `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CancelOrderListRequest) Reset() {
 	*x = CancelOrderListRequest{}
-	mi := &file_orders_v1_orders_proto_msgTypes[49]
+	mi := &file_orders_v1_orders_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7420,7 +8521,7 @@ func (x *CancelOrderListRequest) String() string {
 func (*CancelOrderListRequest) ProtoMessage() {}
 
 func (x *CancelOrderListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[49]
+	mi := &file_orders_v1_orders_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7433,7 +8534,7 @@ func (x *CancelOrderListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOrderListRequest.ProtoReflect.Descriptor instead.
 func (*CancelOrderListRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{49}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *CancelOrderListRequest) GetSubaccountId() uint64 {
@@ -7448,6 +8549,13 @@ func (x *CancelOrderListRequest) GetOrderListId() uint64 {
 		return x.OrderListId
 	}
 	return 0
+}
+
+func (x *CancelOrderListRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
 }
 
 // CancelOrderListResponse reports the current state, including on repeat.
@@ -7468,14 +8576,17 @@ type CancelOrderListResponse struct {
 	// Last update time in Unix nanoseconds.
 	UpdatedAtTsNs uint64 `protobuf:"varint,7,opt,name=updated_at_ts_ns,json=updatedAtTsNs,proto3" json:"updated_at_ts_ns,omitempty"`
 	// Original caller-supplied key.
-	ClientListId  string `protobuf:"bytes,8,opt,name=client_list_id,json=clientListId,proto3" json:"client_list_id,omitempty"`
+	ClientListId string `protobuf:"bytes,8,opt,name=client_list_id,json=clientListId,proto3" json:"client_list_id,omitempty"`
+	// What the cancel would do. Set only when the request set `dry_run`;
+	// the other fields but `order_list_id` are then empty.
+	DryRunResult  *DryRunResult `protobuf:"bytes,9,opt,name=dry_run_result,json=dryRunResult,proto3" json:"dry_run_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CancelOrderListResponse) Reset() {
 	*x = CancelOrderListResponse{}
-	mi := &file_orders_v1_orders_proto_msgTypes[50]
+	mi := &file_orders_v1_orders_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7487,7 +8598,7 @@ func (x *CancelOrderListResponse) String() string {
 func (*CancelOrderListResponse) ProtoMessage() {}
 
 func (x *CancelOrderListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_proto_msgTypes[50]
+	mi := &file_orders_v1_orders_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7500,7 +8611,7 @@ func (x *CancelOrderListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelOrderListResponse.ProtoReflect.Descriptor instead.
 func (*CancelOrderListResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_proto_rawDescGZIP(), []int{50}
+	return file_orders_v1_orders_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *CancelOrderListResponse) GetOrderListId() uint64 {
@@ -7559,11 +8670,18 @@ func (x *CancelOrderListResponse) GetClientListId() string {
 	return ""
 }
 
+func (x *CancelOrderListResponse) GetDryRunResult() *DryRunResult {
+	if x != nil {
+		return x.DryRunResult
+	}
+	return nil
+}
+
 var File_orders_v1_orders_proto protoreflect.FileDescriptor
 
 const file_orders_v1_orders_proto_rawDesc = "" +
 	"\n" +
-	"\x16orders/v1/orders.proto\x12\torders.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\"polyester/ratelimit/v1/types.proto\"\xea\x01\n" +
+	"\x16orders/v1/orders.proto\x12\torders.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\"polyester/ratelimit/v1/types.proto\"\xea\x01\n" +
 	"\tMarketIoc\x127\n" +
 	"\x12max_slippage_ticks\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00H\x00R\x10maxSlippageTicks\x126\n" +
 	"\x10max_slippage_bps\x18\x02 \x01(\x05B\n" +
@@ -7656,20 +8774,22 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\fevaluated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vevaluatedAtB\r\n" +
 	"\v_admissibleB\x1b\n" +
 	"\x19_resolved_base_qty_scaledB\x1e\n" +
-	"\x1c_protected_price_bound_ticks\"\x88\x03\n" +
+	"\x1c_protected_price_bound_ticks\"\xa1\x03\n" +
 	"\x12CancelOrderRequest\x12/\n" +
 	"\border_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x02H\x00R\aorderId\x12H\n" +
 	"\x0fclient_order_id\x18\x02 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18$2\x13^[A-Za-z0-9._:/-]+$H\x00R\rclientOrderId\x12\x1b\n" +
 	"\tsymbol_id\x18\x03 \x01(\rR\bsymbolId\x12.\n" +
-	"\rsubaccount_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01:\x90\x01\xbaH\x8c\x01\x1a\x89\x01\n" +
+	"\rsubaccount_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01\x12\x17\n" +
+	"\adry_run\x18\x05 \x01(\bR\x06dryRun:\x90\x01\xbaH\x8c\x01\x1a\x89\x01\n" +
 	"\x19cancel_order.key_required\x126exactly one of order_id or client_order_id must be set\x1a4(this.order_id > 0u) != (this.client_order_id != \"\")B\x05\n" +
 	"\x03keyB\x10\n" +
-	"\x0e_subaccount_id\"\xf0\x01\n" +
+	"\x0e_subaccount_id\"\xaf\x02\n" +
 	"\x13CancelOrderResponse\x12G\n" +
 	"\x06status\x18\x01 \x01(\x0e2%.orders.v1.CancelOrderResponse.StatusB\b\xbaH\x05\x82\x01\x02\x10\x01R\x06status\x12\x1f\n" +
 	"\border_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12*\n" +
 	"\x02ts\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\".\n" +
+	"\x05ts_ns\x18\x04 \x01(\x04R\x04tsNs\x12=\n" +
+	"\x0edry_run_result\x18\x05 \x01(\v2\x17.orders.v1.DryRunResultR\fdryRunResult\".\n" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bACCEPTED\x10\x01\"b\n" +
@@ -7835,7 +8955,7 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x0eaccepted_count\x18\x02 \x01(\rR\racceptedCount\x12%\n" +
 	"\x0erejected_count\x18\x03 \x01(\rR\rrejectedCount\x12*\n" +
 	"\x02ts\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\x05 \x01(\x04R\x04tsNs\"\xff\x06\n" +
+	"\x05ts_ns\x18\x05 \x01(\x04R\x04tsNs\"\x98\a\n" +
 	"\x12ModifyOrderRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01\x12/\n" +
 	"\border_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x02H\x00R\aorderId\x12H\n" +
@@ -7849,12 +8969,13 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x13new_client_order_id\x18\t \x01(\tB\x1f\xbaH\x1c\xd8\x01\x01r\x17\x18$2\x13^[A-Za-z0-9._:/-]+$R\x10newClientOrderId\x12'\n" +
 	"\tsymbol_id\x18\n" +
 	" \x01(\rB\n" +
-	"\xe0A\x02\xbaH\x04*\x02 \x00R\bsymbolId:\xcd\x01\xbaH\xc9\x01\x1a\xc6\x01\n" +
+	"\xe0A\x02\xbaH\x04*\x02 \x00R\bsymbolId\x12\x17\n" +
+	"\adry_run\x18\v \x01(\bR\x06dryRun:\xcd\x01\xbaH\xc9\x01\x1a\xc6\x01\n" +
 	"\x1bmodify_order.patch_required\x12Qat least one of new_price_ticks, new_qty_scaled, or new_attached_risk must be set\x1aThas(this.new_price_ticks) || has(this.new_qty_scaled) || has(this.new_attached_risk)B\f\n" +
 	"\x03key\x12\x05\xbaH\x02\b\x01B\x10\n" +
 	"\x0e_subaccount_idB\x12\n" +
 	"\x10_new_price_ticksB\x11\n" +
-	"\x0f_new_qty_scaled\"\x90\x04\n" +
+	"\x0f_new_qty_scaled\"\xcf\x04\n" +
 	"\x13ModifyOrderResponse\x12?\n" +
 	"\faction_taken\x18\x01 \x01(\x0e2\x1c.orders.v1.ModifyActionTakenR\vactionTaken\x12&\n" +
 	"\fold_order_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x02R\n" +
@@ -7865,10 +8986,98 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x14stop_loss_trigger_id\x18\x06 \x01(\x04B\x04\x88\xb5\x18\x03H\x01R\x11stopLossTriggerId\x88\x01\x01\x12B\n" +
 	"\x18trailing_stop_trigger_id\x18\a \x01(\x04B\x04\x88\xb5\x18\x03H\x02R\x15trailingStopTriggerId\x88\x01\x01\x12*\n" +
 	"\x02ts\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\x12\x13\n" +
-	"\x05ts_ns\x18\t \x01(\x04R\x04tsNsB\x19\n" +
+	"\x05ts_ns\x18\t \x01(\x04R\x04tsNs\x12=\n" +
+	"\x0edry_run_result\x18\n" +
+	" \x01(\v2\x17.orders.v1.DryRunResultR\fdryRunResultB\x19\n" +
 	"\x17_take_profit_trigger_idB\x17\n" +
 	"\x15_stop_loss_trigger_idB\x1b\n" +
-	"\x19_trailing_stop_trigger_id\"\xed\x04\n" +
+	"\x19_trailing_stop_trigger_id\"\xf4\x04\n" +
+	"\fDryRunResult\x12\x1e\n" +
+	"\n" +
+	"admissible\x18\x01 \x01(\bR\n" +
+	"admissible\x124\n" +
+	"\trejection\x18\x02 \x01(\v2\x16.orders.v1.ErrorDetailR\trejection\x12=\n" +
+	"\fevaluated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vevaluatedAt\x12+\n" +
+	"\x05holds\x18\x04 \x03(\v2\x15.orders.v1.DryRunHoldR\x05holds\x124\n" +
+	"\x06orders\x18\x05 \x03(\v2\x1c.orders.v1.DryRunOrderEffectR\x06orders\x12:\n" +
+	"\btriggers\x18\x06 \x03(\v2\x1e.orders.v1.DryRunTriggerEffectR\btriggers\x125\n" +
+	"\x14ended_order_list_ids\x18\a \x03(\x06B\x04\x88\xb5\x18\x04R\x11endedOrderListIds\x12A\n" +
+	"\runplaced_legs\x18\b \x03(\v2\x1c.orders.v1.DryRunUnplacedLegR\funplacedLegs\x12;\n" +
+	"\rmarket_checks\x18\t \x03(\v2\x16.orders.v1.MarketCheckR\fmarketChecks\x126\n" +
+	"\x17replays_earlier_request\x18\n" +
+	" \x01(\bR\x15replaysEarlierRequest\x12A\n" +
+	"\rmodify_action\x18\v \x01(\x0e2\x1c.orders.v1.ModifyActionTakenR\fmodifyAction\"\x9d\x01\n" +
+	"\n" +
+	"DryRunHold\x12\x19\n" +
+	"\basset_id\x18\x01 \x01(\rR\aassetId\x12\x18\n" +
+	"\areserve\x18\x02 \x01(\tR\areserve\x12\x1f\n" +
+	"\vfee_reserve\x18\x03 \x01(\tR\n" +
+	"feeReserve\x12\x18\n" +
+	"\arelease\x18\x04 \x01(\tR\arelease\x12\x1f\n" +
+	"\vfee_release\x18\x05 \x01(\tR\n" +
+	"feeRelease\"\xd9\x01\n" +
+	"\x11DryRunOrderEffect\x12\x1f\n" +
+	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12;\n" +
+	"\x06effect\x18\x02 \x01(\x0e2#.orders.v1.DryRunOrderEffect.EffectR\x06effect\"f\n" +
+	"\x06Effect\x12\x16\n" +
+	"\x12EFFECT_UNSPECIFIED\x10\x00\x12\v\n" +
+	"\aAMENDED\x10\x01\x12\f\n" +
+	"\bREPLACED\x10\x02\x12\f\n" +
+	"\bCANCELED\x10\x03\x12\x1b\n" +
+	"\x17ENDS_AT_FILLED_QUANTITY\x10\x04\"\x90\x04\n" +
+	"\x13DryRunTriggerEffect\x12#\n" +
+	"\n" +
+	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x12=\n" +
+	"\x06effect\x18\x02 \x01(\x0e2%.orders.v1.DryRunTriggerEffect.EffectR\x06effect\x124\n" +
+	"\x03leg\x18\x03 \x01(\x0e2\".orders.v1.DryRunTriggerEffect.LegR\x03leg\x12\x1f\n" +
+	"\vif_unfilled\x18\x04 \x01(\bR\n" +
+	"ifUnfilled\x12\x1d\n" +
+	"\n" +
+	"pause_kept\x18\x05 \x01(\bR\tpauseKept\x124\n" +
+	"\x13replaces_trigger_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x03R\x11replacesTriggerId\"\x99\x01\n" +
+	"\x06Effect\x12\x1e\n" +
+	"\x1aTRIGGER_EFFECT_UNSPECIFIED\x10\x00\x12\b\n" +
+	"\x04ENDS\x10\x01\x12\x18\n" +
+	"\x14MOVES_TO_REPLACEMENT\x10\x02\x12\f\n" +
+	"\bREPLACED\x10\x03\x12\b\n" +
+	"\x04KEPT\x10\x04\x12\v\n" +
+	"\aCHANGED\x10\x05\x12\n" +
+	"\n" +
+	"\x06PAUSED\x10\x06\x12\v\n" +
+	"\aRESUMED\x10\a\x12\r\n" +
+	"\tINSTALLED\x10\b\"M\n" +
+	"\x03Leg\x12\x13\n" +
+	"\x0fLEG_UNSPECIFIED\x10\x00\x12\r\n" +
+	"\tSTOP_LOSS\x10\x01\x12\x0f\n" +
+	"\vTAKE_PROFIT\x10\x02\x12\x11\n" +
+	"\rTRAILING_STOP\x10\x03\"s\n" +
+	"\x11DryRunUnplacedLeg\x124\n" +
+	"\x03leg\x18\x01 \x01(\x0e2\".orders.v1.DryRunTriggerEffect.LegR\x03leg\x12(\n" +
+	"\x04code\x18\x02 \x01(\x0e2\x14.orders.v1.ErrorCodeR\x04code\"\xd9\x03\n" +
+	"\vMarketCheck\x12/\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1b.orders.v1.MarketCheck.KindR\x04kind\x125\n" +
+	"\x06result\x18\x02 \x01(\x0e2\x1d.orders.v1.MarketCheck.ResultR\x06result\x12$\n" +
+	"\vprice_ticks\x18\x03 \x01(\x03H\x00R\n" +
+	"priceTicks\x88\x01\x01\x12;\n" +
+	"\vobserved_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\"\x95\x01\n" +
+	"\x04Kind\x12\x14\n" +
+	"\x10KIND_UNSPECIFIED\x10\x00\x12\x0e\n" +
+	"\n" +
+	"PRICE_BAND\x10\x01\x12\x13\n" +
+	"\x0fPOST_ONLY_CROSS\x10\x02\x12\r\n" +
+	"\tPEG_PRICE\x10\x03\x12\x19\n" +
+	"\x15FOK_VISIBLE_LIQUIDITY\x10\x04\x12\x11\n" +
+	"\rTRIGGER_STATE\x10\x05\x12\x15\n" +
+	"\x11TRAILING_EXIT_BID\x10\x06\"W\n" +
+	"\x06Result\x12\x16\n" +
+	"\x12RESULT_UNSPECIFIED\x10\x00\x12\n" +
+	"\n" +
+	"\x06PASSED\x10\x01\x12\v\n" +
+	"\aREFUSED\x10\x02\x12\x0f\n" +
+	"\vNOT_CHECKED\x10\x03\x12\v\n" +
+	"\aAT_RISK\x10\x04B\x0e\n" +
+	"\f_price_ticks\"\xed\x04\n" +
 	"\x15BatchReplaceOrderItem\x12/\n" +
 	"\border_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x02H\x00R\aorderId\x12H\n" +
 	"\x0fclient_order_id\x18\x02 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18$2\x13^[A-Za-z0-9._:/-]+$H\x00R\rclientOrderId\x124\n" +
@@ -7968,11 +9177,12 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x0eclient_list_id\x18\x02 \x01(\tR\fclientListId\x12\x1b\n" +
 	"\tsymbol_id\x18\x03 \x01(\rR\bsymbolId\x12.\n" +
 	"\x10working_order_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x02R\x0eworkingOrderId\x12)\n" +
-	"\x11accepted_at_ts_ns\x18\x05 \x01(\x04R\x0eacceptedAtTsNs\"\x92\x01\n" +
+	"\x11accepted_at_ts_ns\x18\x05 \x01(\x04R\x0eacceptedAtTsNs\"\xab\x01\n" +
 	"\x16CancelOrderListRequest\x12.\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x126\n" +
-	"\rorder_list_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x04R\vorderListIdB\x10\n" +
-	"\x0e_subaccount_id\"\xc6\x02\n" +
+	"\rorder_list_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x04R\vorderListId\x12\x17\n" +
+	"\adry_run\x18\x03 \x01(\bR\x06dryRunB\x10\n" +
+	"\x0e_subaccount_id\"\x85\x03\n" +
 	"\x17CancelOrderListResponse\x12(\n" +
 	"\rorder_list_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x04R\vorderListId\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\rR\brevision\x12/\n" +
@@ -7981,7 +9191,8 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x10working_order_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x02R\x0eworkingOrderId\x12\x1b\n" +
 	"\tsymbol_id\x18\x06 \x01(\rR\bsymbolId\x12'\n" +
 	"\x10updated_at_ts_ns\x18\a \x01(\x04R\rupdatedAtTsNs\x12$\n" +
-	"\x0eclient_list_id\x18\b \x01(\tR\fclientListId*/\n" +
+	"\x0eclient_list_id\x18\b \x01(\tR\fclientListId\x12=\n" +
+	"\x0edry_run_result\x18\t \x01(\v2\x17.orders.v1.DryRunResultR\fdryRunResult*/\n" +
 	"\x04Side\x12\x14\n" +
 	"\x10SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03BUY\x10\x01\x12\b\n" +
@@ -8010,7 +9221,7 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\fPegReference\x12\x1d\n" +
 	"\x19PEG_REFERENCE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bBEST_BID\x10\x01\x12\f\n" +
-	"\bBEST_ASK\x10\x02*\x88J\n" +
+	"\bBEST_ASK\x10\x02*\xfeM\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12\x1f\n" +
@@ -8214,7 +9425,9 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	" ERROR_CODE_PATH_BODY_ID_MISMATCH\x10_\x12\x1e\n" +
 	"\x1aERROR_CODE_SYMBOL_REQUIRED\x10`\x12!\n" +
 	"\x1dERROR_CODE_PAGE_TOKEN_INVALID\x10a\x12\"\n" +
-	"\x1eERROR_CODE_TIME_RANGE_TOO_LONG\x10b\x12)\n" +
+	"\x1eERROR_CODE_TIME_RANGE_TOO_LONG\x10b\x12&\n" +
+	"\"ERROR_CODE_INDEX_PRICE_UNAVAILABLE\x10c\x12\x1f\n" +
+	"\x1bERROR_CODE_TRIGGER_STOPPING\x10d\x12)\n" +
 	"$ERROR_CODE_REQUEST_DEADLINE_EXCEEDED\x10\xb4\x02\x12#\n" +
 	"\x1eERROR_CODE_ICEBERG_NOT_ALLOWED\x10\xb5\x02\x12)\n" +
 	"$ERROR_CODE_ICEBERG_DISPLAY_TOO_SMALL\x10\xb6\x02\x12'\n" +
@@ -8245,12 +9458,22 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\x19ERROR_CODE_CELL_BOOK_FULL\x10\xd2\x02\x12(\n" +
 	"#ERROR_CODE_ORDER_LIST_NOT_SUPPORTED\x10\xd5\x02\x120\n" +
 	"+ERROR_CODE_ORDER_LIST_MEMBER_NOT_MODIFIABLE\x10\xd4\x02\x12#\n" +
-	"\x1eERROR_CODE_PAIR_NOT_IN_SERVICE\x10\xcf\x02\x12*\n" +
+	"\x1eERROR_CODE_PAIR_NOT_IN_SERVICE\x10\xcf\x02\x122\n" +
+	"-ERROR_CODE_CANCEL_ALL_AFTER_KEY_LIMIT_REACHED\x10\xd6\x02\x12*\n" +
 	"%ERROR_CODE_TWAP_SIZE_VARIANCE_INVALID\x10\xd7\x02\x12&\n" +
 	"!ERROR_CODE_ROLE_MARGIN_TRADE_DENY\x10\xdb\x02\x12)\n" +
 	"$ERROR_CODE_API_KEY_MARGIN_TRADE_DENY\x10\xdc\x02\x12(\n" +
 	"#ERROR_CODE_POLICY_MARGIN_TRADE_DENY\x10\xdd\x02\x12$\n" +
-	"\x1fERROR_CODE_BORROW_NOT_AVAILABLE\x10\xde\x02*k\n" +
+	"\x1fERROR_CODE_ASSET_NOT_BORROWABLE\x10\xde\x02\x12+\n" +
+	"&ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE\x10\xdf\x02\x12*\n" +
+	"%ERROR_CODE_ACCOUNT_MARGIN_NOT_ENABLED\x10\xe0\x02\x12*\n" +
+	"%ERROR_CODE_ACCOUNT_DEBT_LIMIT_REACHED\x10\xe1\x02\x121\n" +
+	",ERROR_CODE_API_KEY_CANCEL_ON_DISCONNECT_DENY\x10\xe2\x02\x12#\n" +
+	"\x1eERROR_CODE_INSUFFICIENT_MARGIN\x10\xe3\x02\x12!\n" +
+	"\x1cERROR_CODE_INDEX_PRICE_STALE\x10\xe4\x02\x12(\n" +
+	"#ERROR_CODE_LENDING_POOL_UNAVAILABLE\x10\xe5\x02\x12#\n" +
+	"\x1eERROR_CODE_ACCOUNT_LIQUIDATING\x10\xe7\x02\x12(\n" +
+	"#ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE\x10\xe8\x02*k\n" +
 	"\x12TriggerPriceSource\x12$\n" +
 	" TRIGGER_PRICE_SOURCE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -8289,31 +9512,19 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\vLIST_FAILED\x10\x04\x12\x11\n" +
 	"\rLIST_CANCELED\x10\x05\x12\x0e\n" +
 	"\n" +
-	"LIST_ENDED\x10\x062\xee?\n" +
+	"LIST_ENDED\x10\x062\xb7\b\n" +
 	"\rOrdersService\x12`\n" +
 	"\x0fCreateOrderList\x12!.orders.v1.CreateOrderListRequest\x1a\".orders.v1.CreateOrderListResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12`\n" +
-	"\x0fCancelOrderList\x12!.orders.v1.CancelOrderListRequest\x1a\".orders.v1.CancelOrderListResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\xbb\x04\n" +
-	"\fPreviewOrder\x12\x1e.orders.v1.PreviewOrderRequest\x1a\x1f.orders.v1.PreviewOrderResponse\"\xe9\x03\xbaG\xdf\x03\n" +
-	"\x0eOrders Service\x12\rPreview Order\x1a\xbd\x03Check current order eligibility and available balance without creating an order or reservation. Returns resolved sizing and price protection when available. A post-only limit is checked against a recent best opposite price, at the price a peg sets for a pegged order; the check is skipped when no recent price is available or a pegged order's price cannot be set from it, and the market can move, so CreateOrder may still return POST_ONLY_CROSS.\xa2\xb5\x18\x02\x01\x02\x12\xb0\x02\n" +
-	"\vCreateOrder\x12\x1d.orders.v1.CreateOrderRequest\x1a\x1e.orders.v1.CreateOrderResponse\"\xe1\x01\xbaG\xd7\x01\n" +
-	"\x0eOrders Service\x12\fCreate Order\x1a\xb6\x01Create a single order with side, type, quantity, and optional price fields. Supports optional client order IDs and attached risk instructions (take-profit, stop-loss, trailing stop).\xa2\xb5\x18\x02\x01\x02\x12\xe4\x01\n" +
-	"\vCancelOrder\x12\x1d.orders.v1.CancelOrderRequest\x1a\x1e.orders.v1.CancelOrderResponse\"\x95\x01\xbaG\x8b\x01\n" +
-	"\x0eOrders Service\x12\fCancel Order\x1akCancel a single open order by order ID or client order ID. Supports optional subaccount and symbol scoping.\xa2\xb5\x18\x02\x01\x02\x12\xec\x11\n" +
-	"\x0fCancelAllOrders\x12!.orders.v1.CancelAllOrdersRequest\x1a\".orders.v1.CancelAllOrdersResponse\"\x91\x11\xbaG\x87\x11\n" +
-	"\x0eOrders Service\x12\x11Cancel All Orders\x1a\xe1\x10Cancel all matching open orders for an account. Supports an optional list of symbols and a side filter plus dry-run preview. Returns up to 200 canceled order IDs, oldest first, with the total count. Unless it is a dry run, it covers every matching order admitted before its requestId was first admitted, from any interface, including orders not yet open and replacement orders: an order whose create or replace response arrived before the first request with this requestId was sent is covered, while requests still in flight or with an unknown outcome have no defined order with it. A retry with the same requestId keeps the original scope and covers no order admitted since; use a fresh requestId for a new cancellation. Each covered order eventually ends; any still open when the cancellation applies is canceled. The default sweep selects orders, including TWAP slices, ladder levels and exit orders. Armed standalone stops and running TWAPs and POVs can still place new orders. A ladder ends when its last level closes. Canceling a standalone OCO's working exit ends both legs. An attached stop-loss, take-profit or trailing leg whose exit order is canceled ends, and so do the parent's other legs when oco is set, so the position loses that protection. Other attached legs keep protecting the parent's filled quantity; those of a parent canceled before any fill end with it. A leg whose exit of a partially filled parent's quantity would be below the pair's minimum order value could never be placed, so it ends failed with reason MIN_NOTIONAL when the parent is canceled, while the parent's other legs whose exits meet the minimums keep protecting that quantity. Triggers that continue retain the funds they still need. Triggers that end release their unused reserved funds. Set include_triggers to also stop every matching trigger, attached legs included, in the same request; matched_triggers counts them. Use Cancel All Triggers to target triggers and the orders they still manage while leaving unrelated orders open. Every request counts 10 against the cancel rate limit, however many orders it cancels, a dry run and a retry included.\xa2\xb5\x18\x02\x01\x02\x12\xb2\n" +
-	"\n" +
-	"\x0eCancelAllAfter\x12 .orders.v1.CancelAllAfterRequest\x1a!.orders.v1.CancelAllAfterResponse\"\xda\t\xbaG\xd0\t\n" +
-	"\x0eOrders Service\x12\"Cancel All After (Dead-Man Switch)\x1a\x99\tSet or disable a dead-man switch timeout for automatic cancel-all. Supports optional symbol and side scope with idempotent heartbeat refresh. On expiry it cancels open orders in scope, including those that triggers placed (TWAP slices, ladder levels and exit orders). Armed standalone stops and running TWAPs and POVs can still place new orders unless the switch also targets triggers. A ladder ends when its last level closes. Canceling a standalone OCO's working exit ends both legs. An attached stop-loss, take-profit or trailing leg whose exit order is canceled ends, and so do the parent's other legs when oco is set, so the position loses that protection. Other attached legs keep protecting the parent's filled quantity; those of a parent canceled before any fill end with it. A leg whose exit of a partially filled parent's quantity would be below the pair's minimum order value could never be placed, so it ends failed with reason MIN_NOTIONAL when the parent is canceled, while the parent's other legs whose exits meet the minimums keep protecting that quantity. Set include_triggers to also stop every matching trigger, attached legs included, when the switch fires.\xa2\xb5\x18\x02\x01\x02\x12\xd8\a\n" +
-	"\x11BatchCreateOrders\x12#.orders.v1.BatchCreateOrdersRequest\x1a$.orders.v1.BatchCreateOrdersResponse\"\xf7\x06\xbaG\xed\x06\n" +
-	"\x0eOrders Service\x12\x13Batch Create Orders\x1a\xc5\x06Create up to 20 orders in a single request with per-item results. Supports mixed symbols and attached risk payloads. A request can be refused as a whole before admission, admitting nothing: for example a body that is not valid JSON or that repeats a member, an invalid request ID or number of items, or a failed authentication, permission or receive-window check. An item whose fields cannot be decoded, such as one with more than one execution field, an unknown enum name or a malformed number, depends on the transport: over ConnectRPC the whole request is refused with invalid_argument, and over REST that item alone is rejected with its own code. Otherwise each item is admitted or rejected on its own, never all-or-nothing: a rejected item, such as one with an unknown enum number, does not stop the other items from being admitted.\xa2\xb5\x18\x02\x01\x02\x12\x98\x02\n" +
-	"\vModifyOrder\x12\x1d.orders.v1.ModifyOrderRequest\x1a\x1e.orders.v1.ModifyOrderResponse\"\xc9\x01\xbaG\xbf\x01\n" +
-	"\x0eOrders Service\x12\fModify Order\x1a\x9e\x01Modify a single open order by order ID or client order ID. Supports amend-or-replace behavior policies, price and quantity updates, and attached risk updates.\xa2\xb5\x18\x02\x01\x02\x12\xc5\n" +
-	"\n" +
-	"\x12BatchReplaceOrders\x12$.orders.v1.BatchReplaceOrdersRequest\x1a%.orders.v1.BatchReplaceOrdersResponse\"\xe1\t\xbaG\xd7\t\n" +
-	"\x0eOrders Service\x12\x14Batch Replace Orders\x1a\xae\tModify up to 50 orders for one symbol as a quote refresh. Each item amends its order in place, keeping its order ID and queue priority, when it keeps the price, does not raise the total quantity and keeps the client order ID; otherwise it replaces the order with a successor under a new order ID. Returns an admission receipt for status and private realtime reconciliation. A request can be refused as a whole before admission, changing nothing: for example an invalid request ID or number of items, an item that names no order, supplies no patch field or breaks a field rule, or a failed authentication, permission or receive-window check. An item's new attached risk is the exception: an invalid value in it rejects only that item, with the code and field of its first invalid value, while the other items are still admitted. The request is still refused when the policy's shape is invalid: an OCO without a take profit and exactly one stop leg, a leg without its child execution, a child limit price that is not positive, or a trailing activation or maximum price that is negative or a maximum below the activation. Once a request reaches admission, each item is admitted or rejected on its own.\xa2\xb5\x18\x02\x01\x02\x12\xd1\x04\n" +
-	"\x11BatchCancelOrders\x12#.orders.v1.BatchCancelOrdersRequest\x1a$.orders.v1.BatchCancelOrdersResponse\"\xf0\x03\xbaG\xe6\x03\n" +
-	"\x0eOrders Service\x12\x13Batch Cancel Orders\x1a\xbe\x03Cancel up to 50 orders by order ID or client order ID in one request. A request can be refused as a whole before admission, canceling nothing: for example an invalid request ID or number of items, an item that sets both identifiers or neither, or a failed authentication, permission or receive-window check. Once a request reaches admission, each item's cancellation is accepted or rejected on its own, with per-item results and aggregate counts.\xa2\xb5\x18\x02\x01\x02\x1a\v\x8a\xb5\x18\atradingB\x8d\x01\xbaGJ:H\n" +
-	"\x0eOrders Service\x126Public write surface for placing and canceling orders.Z>github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1;ordersv1b\x06proto3"
+	"\x0fCancelOrderList\x12!.orders.v1.CancelOrderListRequest\x1a\".orders.v1.CancelOrderListResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12W\n" +
+	"\fPreviewOrder\x12\x1e.orders.v1.PreviewOrderRequest\x1a\x1f.orders.v1.PreviewOrderResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12T\n" +
+	"\vCreateOrder\x12\x1d.orders.v1.CreateOrderRequest\x1a\x1e.orders.v1.CreateOrderResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12T\n" +
+	"\vCancelOrder\x12\x1d.orders.v1.CancelOrderRequest\x1a\x1e.orders.v1.CancelOrderResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12`\n" +
+	"\x0fCancelAllOrders\x12!.orders.v1.CancelAllOrdersRequest\x1a\".orders.v1.CancelAllOrdersResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12]\n" +
+	"\x0eCancelAllAfter\x12 .orders.v1.CancelAllAfterRequest\x1a!.orders.v1.CancelAllAfterResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12f\n" +
+	"\x11BatchCreateOrders\x12#.orders.v1.BatchCreateOrdersRequest\x1a$.orders.v1.BatchCreateOrdersResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12T\n" +
+	"\vModifyOrder\x12\x1d.orders.v1.ModifyOrderRequest\x1a\x1e.orders.v1.ModifyOrderResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12i\n" +
+	"\x12BatchReplaceOrders\x12$.orders.v1.BatchReplaceOrdersRequest\x1a%.orders.v1.BatchReplaceOrdersResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12f\n" +
+	"\x11BatchCancelOrders\x12#.orders.v1.BatchCancelOrdersRequest\x1a$.orders.v1.BatchCancelOrdersResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x1a\v\x8a\xb5\x18\atradingB@Z>github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1;ordersv1b\x06proto3"
 
 var (
 	file_orders_v1_orders_proto_rawDescOnce sync.Once
@@ -8327,8 +9538,8 @@ func file_orders_v1_orders_proto_rawDescGZIP() []byte {
 	return file_orders_v1_orders_proto_rawDescData
 }
 
-var file_orders_v1_orders_proto_enumTypes = make([]protoimpl.EnumInfo, 19)
-var file_orders_v1_orders_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_orders_v1_orders_proto_enumTypes = make([]protoimpl.EnumInfo, 24)
+var file_orders_v1_orders_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
 var file_orders_v1_orders_proto_goTypes = []any{
 	(Side)(0),                                  // 0: orders.v1.Side
 	(OrderType)(0),                             // 1: orders.v1.OrderType
@@ -8348,167 +9559,197 @@ var file_orders_v1_orders_proto_goTypes = []any{
 	(CancelAllOrdersResponse_Status)(0),        // 15: orders.v1.CancelAllOrdersResponse.Status
 	(CancelAllOrdersResponse_ListingStatus)(0), // 16: orders.v1.CancelAllOrdersResponse.ListingStatus
 	(CancelAllAfterResponse_Status)(0),         // 17: orders.v1.CancelAllAfterResponse.Status
-	(BatchCancelResultItem_Status)(0),          // 18: orders.v1.BatchCancelResultItem.Status
-	(*MarketIoc)(nil),                          // 19: orders.v1.MarketIoc
-	(*LimitGtc)(nil),                           // 20: orders.v1.LimitGtc
-	(*LimitGtd)(nil),                           // 21: orders.v1.LimitGtd
-	(*LimitIoc)(nil),                           // 22: orders.v1.LimitIoc
-	(*LimitFok)(nil),                           // 23: orders.v1.LimitFok
-	(*StaticPeg)(nil),                          // 24: orders.v1.StaticPeg
-	(*OrderIntent)(nil),                        // 25: orders.v1.OrderIntent
-	(*IntegratorFee)(nil),                      // 26: orders.v1.IntegratorFee
-	(*CreateOrderRequest)(nil),                 // 27: orders.v1.CreateOrderRequest
-	(*CreateOrderResponse)(nil),                // 28: orders.v1.CreateOrderResponse
-	(*PreviewOrderRequest)(nil),                // 29: orders.v1.PreviewOrderRequest
-	(*PreviewOrderResponse)(nil),               // 30: orders.v1.PreviewOrderResponse
-	(*CancelOrderRequest)(nil),                 // 31: orders.v1.CancelOrderRequest
-	(*CancelOrderResponse)(nil),                // 32: orders.v1.CancelOrderResponse
-	(*FieldViolation)(nil),                     // 33: orders.v1.FieldViolation
-	(*ErrorDetail)(nil),                        // 34: orders.v1.ErrorDetail
-	(*DeadlineHorizon)(nil),                    // 35: orders.v1.DeadlineHorizon
-	(*RiskMarketIoc)(nil),                      // 36: orders.v1.RiskMarketIoc
-	(*RiskLimitGtc)(nil),                       // 37: orders.v1.RiskLimitGtc
-	(*RiskExecution)(nil),                      // 38: orders.v1.RiskExecution
-	(*TakeProfitPolicy)(nil),                   // 39: orders.v1.TakeProfitPolicy
-	(*StopLossPolicy)(nil),                     // 40: orders.v1.StopLossPolicy
-	(*TrailingStopPolicy)(nil),                 // 41: orders.v1.TrailingStopPolicy
-	(*RiskPolicy)(nil),                         // 42: orders.v1.RiskPolicy
-	(*CancelAllOrdersRequest)(nil),             // 43: orders.v1.CancelAllOrdersRequest
-	(*CancelledOrder)(nil),                     // 44: orders.v1.CancelledOrder
-	(*CancelAllOrdersResponse)(nil),            // 45: orders.v1.CancelAllOrdersResponse
-	(*CancelAllAfterRequest)(nil),              // 46: orders.v1.CancelAllAfterRequest
-	(*DeadManSwitchScope)(nil),                 // 47: orders.v1.DeadManSwitchScope
-	(*CancelAllAfterResponse)(nil),             // 48: orders.v1.CancelAllAfterResponse
-	(*BatchCreateAccepted)(nil),                // 49: orders.v1.BatchCreateAccepted
-	(*BatchCreateRejected)(nil),                // 50: orders.v1.BatchCreateRejected
-	(*BatchCreateResultItem)(nil),              // 51: orders.v1.BatchCreateResultItem
-	(*BatchCreateOrdersRequest)(nil),           // 52: orders.v1.BatchCreateOrdersRequest
-	(*BatchCreateOrdersResponse)(nil),          // 53: orders.v1.BatchCreateOrdersResponse
-	(*ModifyOrderRequest)(nil),                 // 54: orders.v1.ModifyOrderRequest
-	(*ModifyOrderResponse)(nil),                // 55: orders.v1.ModifyOrderResponse
-	(*BatchReplaceOrderItem)(nil),              // 56: orders.v1.BatchReplaceOrderItem
-	(*BatchReplaceAdmissionItem)(nil),          // 57: orders.v1.BatchReplaceAdmissionItem
-	(*BatchReplaceOrdersRequest)(nil),          // 58: orders.v1.BatchReplaceOrdersRequest
-	(*BatchReplaceOrdersResponse)(nil),         // 59: orders.v1.BatchReplaceOrdersResponse
-	(*BatchCancelItem)(nil),                    // 60: orders.v1.BatchCancelItem
-	(*BatchCancelResultItem)(nil),              // 61: orders.v1.BatchCancelResultItem
-	(*BatchCancelOrdersRequest)(nil),           // 62: orders.v1.BatchCancelOrdersRequest
-	(*BatchCancelOrdersResponse)(nil),          // 63: orders.v1.BatchCancelOrdersResponse
-	(*OrderListLimit)(nil),                     // 64: orders.v1.OrderListLimit
-	(*OrderListOco)(nil),                       // 65: orders.v1.OrderListOco
-	(*CreateOrderListRequest)(nil),             // 66: orders.v1.CreateOrderListRequest
-	(*CreateOrderListResponse)(nil),            // 67: orders.v1.CreateOrderListResponse
-	(*CancelOrderListRequest)(nil),             // 68: orders.v1.CancelOrderListRequest
-	(*CancelOrderListResponse)(nil),            // 69: orders.v1.CancelOrderListResponse
-	(*timestamppb.Timestamp)(nil),              // 70: google.protobuf.Timestamp
-	(*v1.RateLimitDetail)(nil),                 // 71: polyester.ratelimit.v1.RateLimitDetail
+	(DryRunOrderEffect_Effect)(0),              // 18: orders.v1.DryRunOrderEffect.Effect
+	(DryRunTriggerEffect_Effect)(0),            // 19: orders.v1.DryRunTriggerEffect.Effect
+	(DryRunTriggerEffect_Leg)(0),               // 20: orders.v1.DryRunTriggerEffect.Leg
+	(MarketCheck_Kind)(0),                      // 21: orders.v1.MarketCheck.Kind
+	(MarketCheck_Result)(0),                    // 22: orders.v1.MarketCheck.Result
+	(BatchCancelResultItem_Status)(0),          // 23: orders.v1.BatchCancelResultItem.Status
+	(*MarketIoc)(nil),                          // 24: orders.v1.MarketIoc
+	(*LimitGtc)(nil),                           // 25: orders.v1.LimitGtc
+	(*LimitGtd)(nil),                           // 26: orders.v1.LimitGtd
+	(*LimitIoc)(nil),                           // 27: orders.v1.LimitIoc
+	(*LimitFok)(nil),                           // 28: orders.v1.LimitFok
+	(*StaticPeg)(nil),                          // 29: orders.v1.StaticPeg
+	(*OrderIntent)(nil),                        // 30: orders.v1.OrderIntent
+	(*IntegratorFee)(nil),                      // 31: orders.v1.IntegratorFee
+	(*CreateOrderRequest)(nil),                 // 32: orders.v1.CreateOrderRequest
+	(*CreateOrderResponse)(nil),                // 33: orders.v1.CreateOrderResponse
+	(*PreviewOrderRequest)(nil),                // 34: orders.v1.PreviewOrderRequest
+	(*PreviewOrderResponse)(nil),               // 35: orders.v1.PreviewOrderResponse
+	(*CancelOrderRequest)(nil),                 // 36: orders.v1.CancelOrderRequest
+	(*CancelOrderResponse)(nil),                // 37: orders.v1.CancelOrderResponse
+	(*FieldViolation)(nil),                     // 38: orders.v1.FieldViolation
+	(*ErrorDetail)(nil),                        // 39: orders.v1.ErrorDetail
+	(*DeadlineHorizon)(nil),                    // 40: orders.v1.DeadlineHorizon
+	(*RiskMarketIoc)(nil),                      // 41: orders.v1.RiskMarketIoc
+	(*RiskLimitGtc)(nil),                       // 42: orders.v1.RiskLimitGtc
+	(*RiskExecution)(nil),                      // 43: orders.v1.RiskExecution
+	(*TakeProfitPolicy)(nil),                   // 44: orders.v1.TakeProfitPolicy
+	(*StopLossPolicy)(nil),                     // 45: orders.v1.StopLossPolicy
+	(*TrailingStopPolicy)(nil),                 // 46: orders.v1.TrailingStopPolicy
+	(*RiskPolicy)(nil),                         // 47: orders.v1.RiskPolicy
+	(*CancelAllOrdersRequest)(nil),             // 48: orders.v1.CancelAllOrdersRequest
+	(*CancelledOrder)(nil),                     // 49: orders.v1.CancelledOrder
+	(*CancelAllOrdersResponse)(nil),            // 50: orders.v1.CancelAllOrdersResponse
+	(*CancelAllAfterRequest)(nil),              // 51: orders.v1.CancelAllAfterRequest
+	(*DeadManSwitchScope)(nil),                 // 52: orders.v1.DeadManSwitchScope
+	(*CancelAllAfterResponse)(nil),             // 53: orders.v1.CancelAllAfterResponse
+	(*BatchCreateAccepted)(nil),                // 54: orders.v1.BatchCreateAccepted
+	(*BatchCreateRejected)(nil),                // 55: orders.v1.BatchCreateRejected
+	(*BatchCreateResultItem)(nil),              // 56: orders.v1.BatchCreateResultItem
+	(*BatchCreateOrdersRequest)(nil),           // 57: orders.v1.BatchCreateOrdersRequest
+	(*BatchCreateOrdersResponse)(nil),          // 58: orders.v1.BatchCreateOrdersResponse
+	(*ModifyOrderRequest)(nil),                 // 59: orders.v1.ModifyOrderRequest
+	(*ModifyOrderResponse)(nil),                // 60: orders.v1.ModifyOrderResponse
+	(*DryRunResult)(nil),                       // 61: orders.v1.DryRunResult
+	(*DryRunHold)(nil),                         // 62: orders.v1.DryRunHold
+	(*DryRunOrderEffect)(nil),                  // 63: orders.v1.DryRunOrderEffect
+	(*DryRunTriggerEffect)(nil),                // 64: orders.v1.DryRunTriggerEffect
+	(*DryRunUnplacedLeg)(nil),                  // 65: orders.v1.DryRunUnplacedLeg
+	(*MarketCheck)(nil),                        // 66: orders.v1.MarketCheck
+	(*BatchReplaceOrderItem)(nil),              // 67: orders.v1.BatchReplaceOrderItem
+	(*BatchReplaceAdmissionItem)(nil),          // 68: orders.v1.BatchReplaceAdmissionItem
+	(*BatchReplaceOrdersRequest)(nil),          // 69: orders.v1.BatchReplaceOrdersRequest
+	(*BatchReplaceOrdersResponse)(nil),         // 70: orders.v1.BatchReplaceOrdersResponse
+	(*BatchCancelItem)(nil),                    // 71: orders.v1.BatchCancelItem
+	(*BatchCancelResultItem)(nil),              // 72: orders.v1.BatchCancelResultItem
+	(*BatchCancelOrdersRequest)(nil),           // 73: orders.v1.BatchCancelOrdersRequest
+	(*BatchCancelOrdersResponse)(nil),          // 74: orders.v1.BatchCancelOrdersResponse
+	(*OrderListLimit)(nil),                     // 75: orders.v1.OrderListLimit
+	(*OrderListOco)(nil),                       // 76: orders.v1.OrderListOco
+	(*CreateOrderListRequest)(nil),             // 77: orders.v1.CreateOrderListRequest
+	(*CreateOrderListResponse)(nil),            // 78: orders.v1.CreateOrderListResponse
+	(*CancelOrderListRequest)(nil),             // 79: orders.v1.CancelOrderListRequest
+	(*CancelOrderListResponse)(nil),            // 80: orders.v1.CancelOrderListResponse
+	(*timestamppb.Timestamp)(nil),              // 81: google.protobuf.Timestamp
+	(*v1.RateLimitDetail)(nil),                 // 82: polyester.ratelimit.v1.RateLimitDetail
 }
 var file_orders_v1_orders_proto_depIdxs = []int32{
-	70, // 0: orders.v1.LimitGtd.expire_at:type_name -> google.protobuf.Timestamp
-	5,  // 1: orders.v1.StaticPeg.reference:type_name -> orders.v1.PegReference
-	0,  // 2: orders.v1.OrderIntent.side:type_name -> orders.v1.Side
-	19, // 3: orders.v1.OrderIntent.market_ioc:type_name -> orders.v1.MarketIoc
-	20, // 4: orders.v1.OrderIntent.limit_gtc:type_name -> orders.v1.LimitGtc
-	22, // 5: orders.v1.OrderIntent.limit_ioc:type_name -> orders.v1.LimitIoc
-	23, // 6: orders.v1.OrderIntent.limit_fok:type_name -> orders.v1.LimitFok
-	21, // 7: orders.v1.OrderIntent.limit_gtd:type_name -> orders.v1.LimitGtd
-	3,  // 8: orders.v1.OrderIntent.fee_asset:type_name -> orders.v1.FeeAsset
-	4,  // 9: orders.v1.OrderIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
-	42, // 10: orders.v1.OrderIntent.attached_risk:type_name -> orders.v1.RiskPolicy
-	24, // 11: orders.v1.OrderIntent.peg:type_name -> orders.v1.StaticPeg
-	26, // 12: orders.v1.OrderIntent.integrator_fee:type_name -> orders.v1.IntegratorFee
-	25, // 13: orders.v1.CreateOrderRequest.order:type_name -> orders.v1.OrderIntent
-	70, // 14: orders.v1.CreateOrderResponse.accepted_at:type_name -> google.protobuf.Timestamp
-	25, // 15: orders.v1.PreviewOrderRequest.order:type_name -> orders.v1.OrderIntent
-	34, // 16: orders.v1.PreviewOrderResponse.rejection:type_name -> orders.v1.ErrorDetail
-	70, // 17: orders.v1.PreviewOrderResponse.evaluated_at:type_name -> google.protobuf.Timestamp
-	14, // 18: orders.v1.CancelOrderResponse.status:type_name -> orders.v1.CancelOrderResponse.Status
-	70, // 19: orders.v1.CancelOrderResponse.ts:type_name -> google.protobuf.Timestamp
-	6,  // 20: orders.v1.ErrorDetail.code:type_name -> orders.v1.ErrorCode
-	33, // 21: orders.v1.ErrorDetail.violations:type_name -> orders.v1.FieldViolation
-	71, // 22: orders.v1.ErrorDetail.rate_limit:type_name -> polyester.ratelimit.v1.RateLimitDetail
-	6,  // 23: orders.v1.ErrorDetail.cause_code:type_name -> orders.v1.ErrorCode
-	35, // 24: orders.v1.ErrorDetail.deadline_horizon:type_name -> orders.v1.DeadlineHorizon
-	36, // 25: orders.v1.RiskExecution.market_ioc:type_name -> orders.v1.RiskMarketIoc
-	37, // 26: orders.v1.RiskExecution.limit_gtc:type_name -> orders.v1.RiskLimitGtc
-	38, // 27: orders.v1.TakeProfitPolicy.child:type_name -> orders.v1.RiskExecution
-	7,  // 28: orders.v1.TakeProfitPolicy.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	38, // 29: orders.v1.StopLossPolicy.child:type_name -> orders.v1.RiskExecution
-	7,  // 30: orders.v1.StopLossPolicy.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	7,  // 31: orders.v1.TrailingStopPolicy.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	39, // 32: orders.v1.RiskPolicy.take_profit:type_name -> orders.v1.TakeProfitPolicy
-	40, // 33: orders.v1.RiskPolicy.stop_loss:type_name -> orders.v1.StopLossPolicy
-	41, // 34: orders.v1.RiskPolicy.trailing_stop:type_name -> orders.v1.TrailingStopPolicy
-	0,  // 35: orders.v1.CancelAllOrdersRequest.side:type_name -> orders.v1.Side
-	15, // 36: orders.v1.CancelAllOrdersResponse.status:type_name -> orders.v1.CancelAllOrdersResponse.Status
-	70, // 37: orders.v1.CancelAllOrdersResponse.ts:type_name -> google.protobuf.Timestamp
-	44, // 38: orders.v1.CancelAllOrdersResponse.cancelled_orders:type_name -> orders.v1.CancelledOrder
-	16, // 39: orders.v1.CancelAllOrdersResponse.listing_status:type_name -> orders.v1.CancelAllOrdersResponse.ListingStatus
-	0,  // 40: orders.v1.CancelAllAfterRequest.side:type_name -> orders.v1.Side
-	0,  // 41: orders.v1.DeadManSwitchScope.side:type_name -> orders.v1.Side
-	17, // 42: orders.v1.CancelAllAfterResponse.status:type_name -> orders.v1.CancelAllAfterResponse.Status
-	70, // 43: orders.v1.CancelAllAfterResponse.ts:type_name -> google.protobuf.Timestamp
-	47, // 44: orders.v1.CancelAllAfterResponse.effective_scope:type_name -> orders.v1.DeadManSwitchScope
-	34, // 45: orders.v1.BatchCreateRejected.error:type_name -> orders.v1.ErrorDetail
-	49, // 46: orders.v1.BatchCreateResultItem.accepted:type_name -> orders.v1.BatchCreateAccepted
-	50, // 47: orders.v1.BatchCreateResultItem.rejected:type_name -> orders.v1.BatchCreateRejected
-	25, // 48: orders.v1.BatchCreateOrdersRequest.items:type_name -> orders.v1.OrderIntent
-	51, // 49: orders.v1.BatchCreateOrdersResponse.results:type_name -> orders.v1.BatchCreateResultItem
-	70, // 50: orders.v1.BatchCreateOrdersResponse.ts:type_name -> google.protobuf.Timestamp
-	42, // 51: orders.v1.ModifyOrderRequest.new_attached_risk:type_name -> orders.v1.RiskPolicy
-	9,  // 52: orders.v1.ModifyOrderRequest.behavior:type_name -> orders.v1.ModifyBehavior
-	10, // 53: orders.v1.ModifyOrderResponse.action_taken:type_name -> orders.v1.ModifyActionTaken
-	70, // 54: orders.v1.ModifyOrderResponse.ts:type_name -> google.protobuf.Timestamp
-	42, // 55: orders.v1.BatchReplaceOrderItem.new_attached_risk:type_name -> orders.v1.RiskPolicy
-	12, // 56: orders.v1.BatchReplaceAdmissionItem.status:type_name -> orders.v1.BatchReplaceItemAdmissionStatus
-	34, // 57: orders.v1.BatchReplaceAdmissionItem.error:type_name -> orders.v1.ErrorDetail
-	10, // 58: orders.v1.BatchReplaceAdmissionItem.action_taken:type_name -> orders.v1.ModifyActionTaken
-	56, // 59: orders.v1.BatchReplaceOrdersRequest.items:type_name -> orders.v1.BatchReplaceOrderItem
-	11, // 60: orders.v1.BatchReplaceOrdersResponse.status:type_name -> orders.v1.BatchReplaceAdmissionStatus
-	57, // 61: orders.v1.BatchReplaceOrdersResponse.results:type_name -> orders.v1.BatchReplaceAdmissionItem
-	70, // 62: orders.v1.BatchReplaceOrdersResponse.accepted_ts:type_name -> google.protobuf.Timestamp
-	18, // 63: orders.v1.BatchCancelResultItem.status:type_name -> orders.v1.BatchCancelResultItem.Status
-	34, // 64: orders.v1.BatchCancelResultItem.error:type_name -> orders.v1.ErrorDetail
-	60, // 65: orders.v1.BatchCancelOrdersRequest.items:type_name -> orders.v1.BatchCancelItem
-	61, // 66: orders.v1.BatchCancelOrdersResponse.results:type_name -> orders.v1.BatchCancelResultItem
-	70, // 67: orders.v1.BatchCancelOrdersResponse.ts:type_name -> google.protobuf.Timestamp
-	0,  // 68: orders.v1.OrderListLimit.side:type_name -> orders.v1.Side
-	3,  // 69: orders.v1.OrderListLimit.fee_asset:type_name -> orders.v1.FeeAsset
-	0,  // 70: orders.v1.OrderListOco.side:type_name -> orders.v1.Side
-	39, // 71: orders.v1.OrderListOco.take_profit:type_name -> orders.v1.TakeProfitPolicy
-	40, // 72: orders.v1.OrderListOco.stop_loss:type_name -> orders.v1.StopLossPolicy
-	64, // 73: orders.v1.CreateOrderListRequest.working:type_name -> orders.v1.OrderListLimit
-	64, // 74: orders.v1.CreateOrderListRequest.pending_order:type_name -> orders.v1.OrderListLimit
-	65, // 75: orders.v1.CreateOrderListRequest.pending_oco:type_name -> orders.v1.OrderListOco
-	4,  // 76: orders.v1.CreateOrderListRequest.stp_mode:type_name -> orders.v1.SelfTradePreventionMode
-	13, // 77: orders.v1.CancelOrderListResponse.phase:type_name -> orders.v1.OrderListPhase
-	66, // 78: orders.v1.OrdersService.CreateOrderList:input_type -> orders.v1.CreateOrderListRequest
-	68, // 79: orders.v1.OrdersService.CancelOrderList:input_type -> orders.v1.CancelOrderListRequest
-	29, // 80: orders.v1.OrdersService.PreviewOrder:input_type -> orders.v1.PreviewOrderRequest
-	27, // 81: orders.v1.OrdersService.CreateOrder:input_type -> orders.v1.CreateOrderRequest
-	31, // 82: orders.v1.OrdersService.CancelOrder:input_type -> orders.v1.CancelOrderRequest
-	43, // 83: orders.v1.OrdersService.CancelAllOrders:input_type -> orders.v1.CancelAllOrdersRequest
-	46, // 84: orders.v1.OrdersService.CancelAllAfter:input_type -> orders.v1.CancelAllAfterRequest
-	52, // 85: orders.v1.OrdersService.BatchCreateOrders:input_type -> orders.v1.BatchCreateOrdersRequest
-	54, // 86: orders.v1.OrdersService.ModifyOrder:input_type -> orders.v1.ModifyOrderRequest
-	58, // 87: orders.v1.OrdersService.BatchReplaceOrders:input_type -> orders.v1.BatchReplaceOrdersRequest
-	62, // 88: orders.v1.OrdersService.BatchCancelOrders:input_type -> orders.v1.BatchCancelOrdersRequest
-	67, // 89: orders.v1.OrdersService.CreateOrderList:output_type -> orders.v1.CreateOrderListResponse
-	69, // 90: orders.v1.OrdersService.CancelOrderList:output_type -> orders.v1.CancelOrderListResponse
-	30, // 91: orders.v1.OrdersService.PreviewOrder:output_type -> orders.v1.PreviewOrderResponse
-	28, // 92: orders.v1.OrdersService.CreateOrder:output_type -> orders.v1.CreateOrderResponse
-	32, // 93: orders.v1.OrdersService.CancelOrder:output_type -> orders.v1.CancelOrderResponse
-	45, // 94: orders.v1.OrdersService.CancelAllOrders:output_type -> orders.v1.CancelAllOrdersResponse
-	48, // 95: orders.v1.OrdersService.CancelAllAfter:output_type -> orders.v1.CancelAllAfterResponse
-	53, // 96: orders.v1.OrdersService.BatchCreateOrders:output_type -> orders.v1.BatchCreateOrdersResponse
-	55, // 97: orders.v1.OrdersService.ModifyOrder:output_type -> orders.v1.ModifyOrderResponse
-	59, // 98: orders.v1.OrdersService.BatchReplaceOrders:output_type -> orders.v1.BatchReplaceOrdersResponse
-	63, // 99: orders.v1.OrdersService.BatchCancelOrders:output_type -> orders.v1.BatchCancelOrdersResponse
-	89, // [89:100] is the sub-list for method output_type
-	78, // [78:89] is the sub-list for method input_type
-	78, // [78:78] is the sub-list for extension type_name
-	78, // [78:78] is the sub-list for extension extendee
-	0,  // [0:78] is the sub-list for field type_name
+	81,  // 0: orders.v1.LimitGtd.expire_at:type_name -> google.protobuf.Timestamp
+	5,   // 1: orders.v1.StaticPeg.reference:type_name -> orders.v1.PegReference
+	0,   // 2: orders.v1.OrderIntent.side:type_name -> orders.v1.Side
+	24,  // 3: orders.v1.OrderIntent.market_ioc:type_name -> orders.v1.MarketIoc
+	25,  // 4: orders.v1.OrderIntent.limit_gtc:type_name -> orders.v1.LimitGtc
+	27,  // 5: orders.v1.OrderIntent.limit_ioc:type_name -> orders.v1.LimitIoc
+	28,  // 6: orders.v1.OrderIntent.limit_fok:type_name -> orders.v1.LimitFok
+	26,  // 7: orders.v1.OrderIntent.limit_gtd:type_name -> orders.v1.LimitGtd
+	3,   // 8: orders.v1.OrderIntent.fee_asset:type_name -> orders.v1.FeeAsset
+	4,   // 9: orders.v1.OrderIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
+	47,  // 10: orders.v1.OrderIntent.attached_risk:type_name -> orders.v1.RiskPolicy
+	29,  // 11: orders.v1.OrderIntent.peg:type_name -> orders.v1.StaticPeg
+	31,  // 12: orders.v1.OrderIntent.integrator_fee:type_name -> orders.v1.IntegratorFee
+	30,  // 13: orders.v1.CreateOrderRequest.order:type_name -> orders.v1.OrderIntent
+	81,  // 14: orders.v1.CreateOrderResponse.accepted_at:type_name -> google.protobuf.Timestamp
+	30,  // 15: orders.v1.PreviewOrderRequest.order:type_name -> orders.v1.OrderIntent
+	39,  // 16: orders.v1.PreviewOrderResponse.rejection:type_name -> orders.v1.ErrorDetail
+	81,  // 17: orders.v1.PreviewOrderResponse.evaluated_at:type_name -> google.protobuf.Timestamp
+	14,  // 18: orders.v1.CancelOrderResponse.status:type_name -> orders.v1.CancelOrderResponse.Status
+	81,  // 19: orders.v1.CancelOrderResponse.ts:type_name -> google.protobuf.Timestamp
+	61,  // 20: orders.v1.CancelOrderResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	6,   // 21: orders.v1.ErrorDetail.code:type_name -> orders.v1.ErrorCode
+	38,  // 22: orders.v1.ErrorDetail.violations:type_name -> orders.v1.FieldViolation
+	82,  // 23: orders.v1.ErrorDetail.rate_limit:type_name -> polyester.ratelimit.v1.RateLimitDetail
+	6,   // 24: orders.v1.ErrorDetail.cause_code:type_name -> orders.v1.ErrorCode
+	40,  // 25: orders.v1.ErrorDetail.deadline_horizon:type_name -> orders.v1.DeadlineHorizon
+	41,  // 26: orders.v1.RiskExecution.market_ioc:type_name -> orders.v1.RiskMarketIoc
+	42,  // 27: orders.v1.RiskExecution.limit_gtc:type_name -> orders.v1.RiskLimitGtc
+	43,  // 28: orders.v1.TakeProfitPolicy.child:type_name -> orders.v1.RiskExecution
+	7,   // 29: orders.v1.TakeProfitPolicy.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	43,  // 30: orders.v1.StopLossPolicy.child:type_name -> orders.v1.RiskExecution
+	7,   // 31: orders.v1.StopLossPolicy.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	7,   // 32: orders.v1.TrailingStopPolicy.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	44,  // 33: orders.v1.RiskPolicy.take_profit:type_name -> orders.v1.TakeProfitPolicy
+	45,  // 34: orders.v1.RiskPolicy.stop_loss:type_name -> orders.v1.StopLossPolicy
+	46,  // 35: orders.v1.RiskPolicy.trailing_stop:type_name -> orders.v1.TrailingStopPolicy
+	0,   // 36: orders.v1.CancelAllOrdersRequest.side:type_name -> orders.v1.Side
+	15,  // 37: orders.v1.CancelAllOrdersResponse.status:type_name -> orders.v1.CancelAllOrdersResponse.Status
+	81,  // 38: orders.v1.CancelAllOrdersResponse.ts:type_name -> google.protobuf.Timestamp
+	49,  // 39: orders.v1.CancelAllOrdersResponse.cancelled_orders:type_name -> orders.v1.CancelledOrder
+	16,  // 40: orders.v1.CancelAllOrdersResponse.listing_status:type_name -> orders.v1.CancelAllOrdersResponse.ListingStatus
+	0,   // 41: orders.v1.CancelAllAfterRequest.side:type_name -> orders.v1.Side
+	0,   // 42: orders.v1.DeadManSwitchScope.side:type_name -> orders.v1.Side
+	17,  // 43: orders.v1.CancelAllAfterResponse.status:type_name -> orders.v1.CancelAllAfterResponse.Status
+	81,  // 44: orders.v1.CancelAllAfterResponse.ts:type_name -> google.protobuf.Timestamp
+	52,  // 45: orders.v1.CancelAllAfterResponse.effective_scope:type_name -> orders.v1.DeadManSwitchScope
+	39,  // 46: orders.v1.BatchCreateRejected.error:type_name -> orders.v1.ErrorDetail
+	54,  // 47: orders.v1.BatchCreateResultItem.accepted:type_name -> orders.v1.BatchCreateAccepted
+	55,  // 48: orders.v1.BatchCreateResultItem.rejected:type_name -> orders.v1.BatchCreateRejected
+	30,  // 49: orders.v1.BatchCreateOrdersRequest.items:type_name -> orders.v1.OrderIntent
+	56,  // 50: orders.v1.BatchCreateOrdersResponse.results:type_name -> orders.v1.BatchCreateResultItem
+	81,  // 51: orders.v1.BatchCreateOrdersResponse.ts:type_name -> google.protobuf.Timestamp
+	47,  // 52: orders.v1.ModifyOrderRequest.new_attached_risk:type_name -> orders.v1.RiskPolicy
+	9,   // 53: orders.v1.ModifyOrderRequest.behavior:type_name -> orders.v1.ModifyBehavior
+	10,  // 54: orders.v1.ModifyOrderResponse.action_taken:type_name -> orders.v1.ModifyActionTaken
+	81,  // 55: orders.v1.ModifyOrderResponse.ts:type_name -> google.protobuf.Timestamp
+	61,  // 56: orders.v1.ModifyOrderResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	39,  // 57: orders.v1.DryRunResult.rejection:type_name -> orders.v1.ErrorDetail
+	81,  // 58: orders.v1.DryRunResult.evaluated_at:type_name -> google.protobuf.Timestamp
+	62,  // 59: orders.v1.DryRunResult.holds:type_name -> orders.v1.DryRunHold
+	63,  // 60: orders.v1.DryRunResult.orders:type_name -> orders.v1.DryRunOrderEffect
+	64,  // 61: orders.v1.DryRunResult.triggers:type_name -> orders.v1.DryRunTriggerEffect
+	65,  // 62: orders.v1.DryRunResult.unplaced_legs:type_name -> orders.v1.DryRunUnplacedLeg
+	66,  // 63: orders.v1.DryRunResult.market_checks:type_name -> orders.v1.MarketCheck
+	10,  // 64: orders.v1.DryRunResult.modify_action:type_name -> orders.v1.ModifyActionTaken
+	18,  // 65: orders.v1.DryRunOrderEffect.effect:type_name -> orders.v1.DryRunOrderEffect.Effect
+	19,  // 66: orders.v1.DryRunTriggerEffect.effect:type_name -> orders.v1.DryRunTriggerEffect.Effect
+	20,  // 67: orders.v1.DryRunTriggerEffect.leg:type_name -> orders.v1.DryRunTriggerEffect.Leg
+	20,  // 68: orders.v1.DryRunUnplacedLeg.leg:type_name -> orders.v1.DryRunTriggerEffect.Leg
+	6,   // 69: orders.v1.DryRunUnplacedLeg.code:type_name -> orders.v1.ErrorCode
+	21,  // 70: orders.v1.MarketCheck.kind:type_name -> orders.v1.MarketCheck.Kind
+	22,  // 71: orders.v1.MarketCheck.result:type_name -> orders.v1.MarketCheck.Result
+	81,  // 72: orders.v1.MarketCheck.observed_at:type_name -> google.protobuf.Timestamp
+	47,  // 73: orders.v1.BatchReplaceOrderItem.new_attached_risk:type_name -> orders.v1.RiskPolicy
+	12,  // 74: orders.v1.BatchReplaceAdmissionItem.status:type_name -> orders.v1.BatchReplaceItemAdmissionStatus
+	39,  // 75: orders.v1.BatchReplaceAdmissionItem.error:type_name -> orders.v1.ErrorDetail
+	10,  // 76: orders.v1.BatchReplaceAdmissionItem.action_taken:type_name -> orders.v1.ModifyActionTaken
+	67,  // 77: orders.v1.BatchReplaceOrdersRequest.items:type_name -> orders.v1.BatchReplaceOrderItem
+	11,  // 78: orders.v1.BatchReplaceOrdersResponse.status:type_name -> orders.v1.BatchReplaceAdmissionStatus
+	68,  // 79: orders.v1.BatchReplaceOrdersResponse.results:type_name -> orders.v1.BatchReplaceAdmissionItem
+	81,  // 80: orders.v1.BatchReplaceOrdersResponse.accepted_ts:type_name -> google.protobuf.Timestamp
+	23,  // 81: orders.v1.BatchCancelResultItem.status:type_name -> orders.v1.BatchCancelResultItem.Status
+	39,  // 82: orders.v1.BatchCancelResultItem.error:type_name -> orders.v1.ErrorDetail
+	71,  // 83: orders.v1.BatchCancelOrdersRequest.items:type_name -> orders.v1.BatchCancelItem
+	72,  // 84: orders.v1.BatchCancelOrdersResponse.results:type_name -> orders.v1.BatchCancelResultItem
+	81,  // 85: orders.v1.BatchCancelOrdersResponse.ts:type_name -> google.protobuf.Timestamp
+	0,   // 86: orders.v1.OrderListLimit.side:type_name -> orders.v1.Side
+	3,   // 87: orders.v1.OrderListLimit.fee_asset:type_name -> orders.v1.FeeAsset
+	0,   // 88: orders.v1.OrderListOco.side:type_name -> orders.v1.Side
+	44,  // 89: orders.v1.OrderListOco.take_profit:type_name -> orders.v1.TakeProfitPolicy
+	45,  // 90: orders.v1.OrderListOco.stop_loss:type_name -> orders.v1.StopLossPolicy
+	75,  // 91: orders.v1.CreateOrderListRequest.working:type_name -> orders.v1.OrderListLimit
+	75,  // 92: orders.v1.CreateOrderListRequest.pending_order:type_name -> orders.v1.OrderListLimit
+	76,  // 93: orders.v1.CreateOrderListRequest.pending_oco:type_name -> orders.v1.OrderListOco
+	4,   // 94: orders.v1.CreateOrderListRequest.stp_mode:type_name -> orders.v1.SelfTradePreventionMode
+	13,  // 95: orders.v1.CancelOrderListResponse.phase:type_name -> orders.v1.OrderListPhase
+	61,  // 96: orders.v1.CancelOrderListResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	77,  // 97: orders.v1.OrdersService.CreateOrderList:input_type -> orders.v1.CreateOrderListRequest
+	79,  // 98: orders.v1.OrdersService.CancelOrderList:input_type -> orders.v1.CancelOrderListRequest
+	34,  // 99: orders.v1.OrdersService.PreviewOrder:input_type -> orders.v1.PreviewOrderRequest
+	32,  // 100: orders.v1.OrdersService.CreateOrder:input_type -> orders.v1.CreateOrderRequest
+	36,  // 101: orders.v1.OrdersService.CancelOrder:input_type -> orders.v1.CancelOrderRequest
+	48,  // 102: orders.v1.OrdersService.CancelAllOrders:input_type -> orders.v1.CancelAllOrdersRequest
+	51,  // 103: orders.v1.OrdersService.CancelAllAfter:input_type -> orders.v1.CancelAllAfterRequest
+	57,  // 104: orders.v1.OrdersService.BatchCreateOrders:input_type -> orders.v1.BatchCreateOrdersRequest
+	59,  // 105: orders.v1.OrdersService.ModifyOrder:input_type -> orders.v1.ModifyOrderRequest
+	69,  // 106: orders.v1.OrdersService.BatchReplaceOrders:input_type -> orders.v1.BatchReplaceOrdersRequest
+	73,  // 107: orders.v1.OrdersService.BatchCancelOrders:input_type -> orders.v1.BatchCancelOrdersRequest
+	78,  // 108: orders.v1.OrdersService.CreateOrderList:output_type -> orders.v1.CreateOrderListResponse
+	80,  // 109: orders.v1.OrdersService.CancelOrderList:output_type -> orders.v1.CancelOrderListResponse
+	35,  // 110: orders.v1.OrdersService.PreviewOrder:output_type -> orders.v1.PreviewOrderResponse
+	33,  // 111: orders.v1.OrdersService.CreateOrder:output_type -> orders.v1.CreateOrderResponse
+	37,  // 112: orders.v1.OrdersService.CancelOrder:output_type -> orders.v1.CancelOrderResponse
+	50,  // 113: orders.v1.OrdersService.CancelAllOrders:output_type -> orders.v1.CancelAllOrdersResponse
+	53,  // 114: orders.v1.OrdersService.CancelAllAfter:output_type -> orders.v1.CancelAllAfterResponse
+	58,  // 115: orders.v1.OrdersService.BatchCreateOrders:output_type -> orders.v1.BatchCreateOrdersResponse
+	60,  // 116: orders.v1.OrdersService.ModifyOrder:output_type -> orders.v1.ModifyOrderResponse
+	70,  // 117: orders.v1.OrdersService.BatchReplaceOrders:output_type -> orders.v1.BatchReplaceOrdersResponse
+	74,  // 118: orders.v1.OrdersService.BatchCancelOrders:output_type -> orders.v1.BatchCancelOrdersResponse
+	108, // [108:119] is the sub-list for method output_type
+	97,  // [97:108] is the sub-list for method input_type
+	97,  // [97:97] is the sub-list for extension type_name
+	97,  // [97:97] is the sub-list for extension extendee
+	0,   // [0:97] is the sub-list for field type_name
 }
 
 func init() { file_orders_v1_orders_proto_init() }
@@ -8566,24 +9807,25 @@ func file_orders_v1_orders_proto_init() {
 		(*ModifyOrderRequest_ClientOrderId)(nil),
 	}
 	file_orders_v1_orders_proto_msgTypes[36].OneofWrappers = []any{}
-	file_orders_v1_orders_proto_msgTypes[37].OneofWrappers = []any{
+	file_orders_v1_orders_proto_msgTypes[42].OneofWrappers = []any{}
+	file_orders_v1_orders_proto_msgTypes[43].OneofWrappers = []any{
 		(*BatchReplaceOrderItem_OrderId)(nil),
 		(*BatchReplaceOrderItem_ClientOrderId)(nil),
 	}
-	file_orders_v1_orders_proto_msgTypes[39].OneofWrappers = []any{}
-	file_orders_v1_orders_proto_msgTypes[43].OneofWrappers = []any{}
-	file_orders_v1_orders_proto_msgTypes[47].OneofWrappers = []any{
+	file_orders_v1_orders_proto_msgTypes[45].OneofWrappers = []any{}
+	file_orders_v1_orders_proto_msgTypes[49].OneofWrappers = []any{}
+	file_orders_v1_orders_proto_msgTypes[53].OneofWrappers = []any{
 		(*CreateOrderListRequest_PendingOrder)(nil),
 		(*CreateOrderListRequest_PendingOco)(nil),
 	}
-	file_orders_v1_orders_proto_msgTypes[49].OneofWrappers = []any{}
+	file_orders_v1_orders_proto_msgTypes[55].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orders_v1_orders_proto_rawDesc), len(file_orders_v1_orders_proto_rawDesc)),
-			NumEnums:      19,
-			NumMessages:   51,
+			NumEnums:      24,
+			NumMessages:   57,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

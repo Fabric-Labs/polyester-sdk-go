@@ -9,7 +9,6 @@ package vipv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -649,7 +648,7 @@ var File_vip_v1_vip_proto protoreflect.FileDescriptor
 
 const file_vip_v1_vip_proto_rawDesc = "" +
 	"\n" +
-	"\x10vip/v1/vip.proto\x12\x06vip.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xf7\x03\n" +
+	"\x10vip/v1/vip.proto\x12\x06vip.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xf7\x03\n" +
 	"\aVIPTier\x12\x1b\n" +
 	"\x04tier\x18\x01 \x01(\rB\a\xbaH\x04*\x02\x18\n" +
 	"R\x04tier\x12d\n" +
@@ -704,14 +703,11 @@ const file_vip_v1_vip_proto_rawDesc = "" +
 	"\x12METRIC_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bCOMPLETE\x10\x01\x12\x15\n" +
 	"\x11PRICE_UNAVAILABLE\x10\x02\x12\x16\n" +
-	"\x12INCOMPLETE_HISTORY\x10\x032\x81\x04\n" +
+	"\x12INCOMPLETE_HISTORY\x10\x032\xeb\x01\n" +
 	"\n" +
-	"VIPService\x12\xc4\x01\n" +
-	"\fListVIPTiers\x12\x1b.vip.v1.ListVIPTiersRequest\x1a\x1c.vip.v1.ListVIPTiersResponse\"y\xbaGZ\n" +
-	"\vVIP Service\x12\x0eList VIP Tiers\x1a9List the complete active VIP0 through VIP10 tier catalog.Z\x00\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x0f\x12\r/v1/vip/tiers\x90\x02\x01\x12\x9e\x02\n" +
-	"\fGetVIPStatus\x12\x1b.vip.v1.GetVIPStatusRequest\x1a\x1c.vip.v1.GetVIPStatusResponse\"\xd2\x01\xbaG\xb2\x01\n" +
-	"\vVIP Service\x12\x0eGet VIP Status\x1a\x92\x01Get VIP qualification status for the authenticated caller's root account. An API key needs READ_VIP_STATUS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x10\x12\x0e/v1/vip/status\x1a\v\x8a\xb5\x18\aaccountB\xa1\x01\xbaGd:b\n" +
-	"\vVIP Service\x12SPublic VIP tier reference data and authenticated root-account qualification status.Z8github.com/Fabric-Labs/polyester-sdk-go/gen/vip/v1;vipv1b\x06proto3"
+	"VIPService\x12g\n" +
+	"\fListVIPTiers\x12\x1b.vip.v1.ListVIPTiersRequest\x1a\x1c.vip.v1.ListVIPTiersResponse\"\x1c\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x0f\x12\r/v1/vip/tiers\x90\x02\x01\x12g\n" +
+	"\fGetVIPStatus\x12\x1b.vip.v1.GetVIPStatusRequest\x1a\x1c.vip.v1.GetVIPStatusResponse\"\x1c\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x10\x12\x0e/v1/vip/status\x1a\v\x8a\xb5\x18\aaccountB:Z8github.com/Fabric-Labs/polyester-sdk-go/gen/vip/v1;vipv1b\x06proto3"
 
 var (
 	file_vip_v1_vip_proto_rawDescOnce sync.Once

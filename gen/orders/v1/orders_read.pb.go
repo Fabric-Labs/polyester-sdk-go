@@ -632,7 +632,10 @@ type OrderListFailureStage int32
 const (
 	// No failure.
 	OrderListFailureStage_LIST_FAILURE_UNSPECIFIED OrderListFailureStage = 0
-	// The working limit was refused after admission.
+	// The working limit was refused after admission, or DECREMENT self-trade
+	// prevention ended it before it filled completely (failure
+	// ERROR_CODE_SELF_TRADE_PREVENTED): unfilled, or cut down to a partial
+	// fill.
 	OrderListFailureStage_LIST_WORKING_REFUSED OrderListFailureStage = 1
 	// Admission of the pending limit or OCO failed before submission.
 	OrderListFailureStage_LIST_ACTIVATION_REFUSED OrderListFailureStage = 2
@@ -682,6 +685,63 @@ func (x OrderListFailureStage) Number() protoreflect.EnumNumber {
 // Deprecated: Use OrderListFailureStage.Descriptor instead.
 func (OrderListFailureStage) EnumDescriptor() ([]byte, []int) {
 	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{8}
+}
+
+// The order's role in this execution.
+type Fill_Role int32
+
+const (
+	// Not set.
+	Fill_ROLE_UNSPECIFIED Fill_Role = 0
+	// The order was resting.
+	Fill_MAKER Fill_Role = 1
+	// The order took resting liquidity.
+	Fill_TAKER Fill_Role = 2
+	// Both orders rested in a call auction. Neither took liquidity.
+	Fill_AUCTION Fill_Role = 3
+)
+
+// Enum value maps for Fill_Role.
+var (
+	Fill_Role_name = map[int32]string{
+		0: "ROLE_UNSPECIFIED",
+		1: "MAKER",
+		2: "TAKER",
+		3: "AUCTION",
+	}
+	Fill_Role_value = map[string]int32{
+		"ROLE_UNSPECIFIED": 0,
+		"MAKER":            1,
+		"TAKER":            2,
+		"AUCTION":          3,
+	}
+)
+
+func (x Fill_Role) Enum() *Fill_Role {
+	p := new(Fill_Role)
+	*p = x
+	return p
+}
+
+func (x Fill_Role) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Fill_Role) Descriptor() protoreflect.EnumDescriptor {
+	return file_orders_v1_orders_read_proto_enumTypes[9].Descriptor()
+}
+
+func (Fill_Role) Type() protoreflect.EnumType {
+	return &file_orders_v1_orders_read_proto_enumTypes[9]
+}
+
+func (x Fill_Role) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Fill_Role.Descriptor instead.
+func (Fill_Role) EnumDescriptor() ([]byte, []int) {
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{0, 0}
 }
 
 // Runtime lifecycle for an attached-risk trigger leg.
@@ -749,11 +809,11 @@ func (x AttachedRiskLegState_Status) String() string {
 }
 
 func (AttachedRiskLegState_Status) Descriptor() protoreflect.EnumDescriptor {
-	return file_orders_v1_orders_read_proto_enumTypes[9].Descriptor()
+	return file_orders_v1_orders_read_proto_enumTypes[10].Descriptor()
 }
 
 func (AttachedRiskLegState_Status) Type() protoreflect.EnumType {
-	return &file_orders_v1_orders_read_proto_enumTypes[9]
+	return &file_orders_v1_orders_read_proto_enumTypes[10]
 }
 
 func (x AttachedRiskLegState_Status) Number() protoreflect.EnumNumber {
@@ -762,7 +822,91 @@ func (x AttachedRiskLegState_Status) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AttachedRiskLegState_Status.Descriptor instead.
 func (AttachedRiskLegState_Status) EnumDescriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{1, 0}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{2, 0}
+}
+
+// Fill is one fill of an order.
+type Fill struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The match's identifier, equal to the trade's match_id in the Orders
+	// API's user trades.
+	MatchId uint64 `protobuf:"varint,1,opt,name=match_id,json=matchId,proto3" json:"match_id,omitempty"`
+	// The fill's ordinal among this order's fills, from 1.
+	Ordinal uint32 `protobuf:"varint,2,opt,name=ordinal,proto3" json:"ordinal,omitempty"`
+	// Maker, taker or auction participant.
+	Role Fill_Role `protobuf:"varint,3,opt,name=role,proto3,enum=orders.v1.Fill_Role" json:"role,omitempty"`
+	// Filled quantity, scaled by the pair's base_quantity_scale from
+	// GetSpotConfig for the order's symbol_id.
+	QtyScaled int64 `protobuf:"varint,4,opt,name=qty_scaled,json=qtyScaled,proto3" json:"qty_scaled,omitempty"`
+	// Fill price, in quote units scaled by 1e9.
+	PriceTicks    int64 `protobuf:"varint,5,opt,name=price_ticks,json=priceTicks,proto3" json:"price_ticks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Fill) Reset() {
+	*x = Fill{}
+	mi := &file_orders_v1_orders_read_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Fill) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Fill) ProtoMessage() {}
+
+func (x *Fill) ProtoReflect() protoreflect.Message {
+	mi := &file_orders_v1_orders_read_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Fill.ProtoReflect.Descriptor instead.
+func (*Fill) Descriptor() ([]byte, []int) {
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *Fill) GetMatchId() uint64 {
+	if x != nil {
+		return x.MatchId
+	}
+	return 0
+}
+
+func (x *Fill) GetOrdinal() uint32 {
+	if x != nil {
+		return x.Ordinal
+	}
+	return 0
+}
+
+func (x *Fill) GetRole() Fill_Role {
+	if x != nil {
+		return x.Role
+	}
+	return Fill_ROLE_UNSPECIFIED
+}
+
+func (x *Fill) GetQtyScaled() int64 {
+	if x != nil {
+		return x.QtyScaled
+	}
+	return 0
+}
+
+func (x *Fill) GetPriceTicks() int64 {
+	if x != nil {
+		return x.PriceTicks
+	}
+	return 0
 }
 
 // OrderOrigin explains why an order exists and where it came from.
@@ -804,7 +948,7 @@ type OrderOrigin struct {
 
 func (x *OrderOrigin) Reset() {
 	*x = OrderOrigin{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[0]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -816,7 +960,7 @@ func (x *OrderOrigin) String() string {
 func (*OrderOrigin) ProtoMessage() {}
 
 func (x *OrderOrigin) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[0]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -829,7 +973,7 @@ func (x *OrderOrigin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderOrigin.ProtoReflect.Descriptor instead.
 func (*OrderOrigin) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{0}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *OrderOrigin) GetScope() OrderOriginScope {
@@ -887,10 +1031,12 @@ type AttachedRiskLegState struct {
 	// Trigger identifier for this attached-risk leg.
 	TriggerId *uint64 `protobuf:"fixed64,4,opt,name=trigger_id,json=triggerId,proto3,oneof" json:"trigger_id,omitempty"`
 	// The leg's latest order: the one its latest fire created, or, after that
-	// order was amended or replaced with ModifyOrder, the order working right
-	// after the change (triggers.v1 EVENT_EXIT_MODIFIED). It keeps naming that
-	// order once it ends; GetOpenOrders with the leg's trigger_id returns the
-	// order working now, if any.
+	// order was amended to a new quantity or replaced with ModifyOrder, or cut
+	// by self-trade prevention in DECREMENT mode, the leg's order right after
+	// the change, which may already have filled (triggers.v1
+	// EVENT_EXIT_MODIFIED). It keeps naming that order once it ends;
+	// GetOpenOrders with the leg's trigger_id returns the order working now, if
+	// any.
 	ChildOrderId  *uint64 `protobuf:"fixed64,5,opt,name=child_order_id,json=childOrderId,proto3,oneof" json:"child_order_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -898,7 +1044,7 @@ type AttachedRiskLegState struct {
 
 func (x *AttachedRiskLegState) Reset() {
 	*x = AttachedRiskLegState{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[1]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -910,7 +1056,7 @@ func (x *AttachedRiskLegState) String() string {
 func (*AttachedRiskLegState) ProtoMessage() {}
 
 func (x *AttachedRiskLegState) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[1]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -923,7 +1069,7 @@ func (x *AttachedRiskLegState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachedRiskLegState.ProtoReflect.Descriptor instead.
 func (*AttachedRiskLegState) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{1}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *AttachedRiskLegState) GetStatus() AttachedRiskLegState_Status {
@@ -974,7 +1120,7 @@ type AttachedRiskTakeProfit struct {
 
 func (x *AttachedRiskTakeProfit) Reset() {
 	*x = AttachedRiskTakeProfit{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[2]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -986,7 +1132,7 @@ func (x *AttachedRiskTakeProfit) String() string {
 func (*AttachedRiskTakeProfit) ProtoMessage() {}
 
 func (x *AttachedRiskTakeProfit) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[2]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -999,7 +1145,7 @@ func (x *AttachedRiskTakeProfit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachedRiskTakeProfit.ProtoReflect.Descriptor instead.
 func (*AttachedRiskTakeProfit) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{2}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AttachedRiskTakeProfit) GetPolicy() *TakeProfitPolicy {
@@ -1029,7 +1175,7 @@ type AttachedRiskStopLoss struct {
 
 func (x *AttachedRiskStopLoss) Reset() {
 	*x = AttachedRiskStopLoss{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[3]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1041,7 +1187,7 @@ func (x *AttachedRiskStopLoss) String() string {
 func (*AttachedRiskStopLoss) ProtoMessage() {}
 
 func (x *AttachedRiskStopLoss) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[3]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1054,7 +1200,7 @@ func (x *AttachedRiskStopLoss) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachedRiskStopLoss.ProtoReflect.Descriptor instead.
 func (*AttachedRiskStopLoss) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{3}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AttachedRiskStopLoss) GetPolicy() *StopLossPolicy {
@@ -1084,7 +1230,7 @@ type AttachedRiskTrailingStop struct {
 
 func (x *AttachedRiskTrailingStop) Reset() {
 	*x = AttachedRiskTrailingStop{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[4]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1096,7 +1242,7 @@ func (x *AttachedRiskTrailingStop) String() string {
 func (*AttachedRiskTrailingStop) ProtoMessage() {}
 
 func (x *AttachedRiskTrailingStop) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[4]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1109,7 +1255,7 @@ func (x *AttachedRiskTrailingStop) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachedRiskTrailingStop.ProtoReflect.Descriptor instead.
 func (*AttachedRiskTrailingStop) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{4}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AttachedRiskTrailingStop) GetPolicy() *TrailingStopPolicy {
@@ -1147,7 +1293,7 @@ type AttachedRisk struct {
 
 func (x *AttachedRisk) Reset() {
 	*x = AttachedRisk{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[5]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1159,7 +1305,7 @@ func (x *AttachedRisk) String() string {
 func (*AttachedRisk) ProtoMessage() {}
 
 func (x *AttachedRisk) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[5]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1172,7 +1318,7 @@ func (x *AttachedRisk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachedRisk.ProtoReflect.Descriptor instead.
 func (*AttachedRisk) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{5}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AttachedRisk) GetTakeProfit() *AttachedRiskTakeProfit {
@@ -1217,7 +1363,7 @@ type OrderLineage struct {
 
 func (x *OrderLineage) Reset() {
 	*x = OrderLineage{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[6]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1229,7 +1375,7 @@ func (x *OrderLineage) String() string {
 func (*OrderLineage) ProtoMessage() {}
 
 func (x *OrderLineage) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[6]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1242,7 +1388,7 @@ func (x *OrderLineage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderLineage.ProtoReflect.Descriptor instead.
 func (*OrderLineage) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{6}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *OrderLineage) GetId() uint64 {
@@ -1284,7 +1430,7 @@ type OrderFeeTotal struct {
 
 func (x *OrderFeeTotal) Reset() {
 	*x = OrderFeeTotal{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[7]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1296,7 +1442,7 @@ func (x *OrderFeeTotal) String() string {
 func (*OrderFeeTotal) ProtoMessage() {}
 
 func (x *OrderFeeTotal) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[7]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1309,7 +1455,7 @@ func (x *OrderFeeTotal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderFeeTotal.ProtoReflect.Descriptor instead.
 func (*OrderFeeTotal) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{7}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *OrderFeeTotal) GetAmountE18() *v1.U128 {
@@ -1346,7 +1492,7 @@ type OrderListMembership struct {
 
 func (x *OrderListMembership) Reset() {
 	*x = OrderListMembership{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[8]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1358,7 +1504,7 @@ func (x *OrderListMembership) String() string {
 func (*OrderListMembership) ProtoMessage() {}
 
 func (x *OrderListMembership) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[8]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1371,7 +1517,7 @@ func (x *OrderListMembership) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderListMembership.ProtoReflect.Descriptor instead.
 func (*OrderListMembership) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{8}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *OrderListMembership) GetOrderListId() uint64 {
@@ -1641,7 +1787,7 @@ type Order struct {
 
 func (x *Order) Reset() {
 	*x = Order{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[9]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1653,7 +1799,7 @@ func (x *Order) String() string {
 func (*Order) ProtoMessage() {}
 
 func (x *Order) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[9]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1666,7 +1812,7 @@ func (x *Order) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Order.ProtoReflect.Descriptor instead.
 func (*Order) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{9}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Order) GetOrderList() *OrderListMembership {
@@ -1946,8 +2092,9 @@ type UserTrade struct {
 	OrderId uint64 `protobuf:"fixed64,4,opt,name=order_id,json=orderId,proto3" json:"order_id,omitempty"`
 	// Fill side.
 	Side Side `protobuf:"varint,5,opt,name=side,proto3,enum=orders.v1.Side" json:"side,omitempty"`
-	// True if this fill was maker-side.
-	IsMaker bool `protobuf:"varint,6,opt,name=is_maker,json=isMaker,proto3" json:"is_maker,omitempty"`
+	// Execution role. An auction fill keeps its own side and match_id.
+	// Its public print covers that ID in [first_trade_id, last_trade_id].
+	Liquidity Fill_Role `protobuf:"varint,6,opt,name=liquidity,proto3,enum=orders.v1.Fill_Role" json:"liquidity,omitempty"`
 	// Execution price in quote units scaled by 1e9.
 	PriceTicks int64 `protobuf:"varint,7,opt,name=price_ticks,json=priceTicks,proto3" json:"price_ticks,omitempty"`
 	// Executed quantity scaled by the pair's base_quantity_scale from
@@ -1979,7 +2126,7 @@ type UserTrade struct {
 
 func (x *UserTrade) Reset() {
 	*x = UserTrade{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[10]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1991,7 +2138,7 @@ func (x *UserTrade) String() string {
 func (*UserTrade) ProtoMessage() {}
 
 func (x *UserTrade) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[10]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2004,7 +2151,7 @@ func (x *UserTrade) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserTrade.ProtoReflect.Descriptor instead.
 func (*UserTrade) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{10}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UserTrade) GetSymbolId() uint32 {
@@ -2035,11 +2182,11 @@ func (x *UserTrade) GetSide() Side {
 	return Side_SIDE_UNSPECIFIED
 }
 
-func (x *UserTrade) GetIsMaker() bool {
+func (x *UserTrade) GetLiquidity() Fill_Role {
 	if x != nil {
-		return x.IsMaker
+		return x.Liquidity
 	}
-	return false
+	return Fill_ROLE_UNSPECIFIED
 }
 
 func (x *UserTrade) GetPriceTicks() int64 {
@@ -2132,7 +2279,7 @@ type UserTradeBatch struct {
 
 func (x *UserTradeBatch) Reset() {
 	*x = UserTradeBatch{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[11]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2144,7 +2291,7 @@ func (x *UserTradeBatch) String() string {
 func (*UserTradeBatch) ProtoMessage() {}
 
 func (x *UserTradeBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[11]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2157,7 +2304,7 @@ func (x *UserTradeBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserTradeBatch.ProtoReflect.Descriptor instead.
 func (*UserTradeBatch) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{11}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UserTradeBatch) GetEvents() []*UserTrade {
@@ -2198,7 +2345,7 @@ type OrderTransfer struct {
 
 func (x *OrderTransfer) Reset() {
 	*x = OrderTransfer{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[12]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2210,7 +2357,7 @@ func (x *OrderTransfer) String() string {
 func (*OrderTransfer) ProtoMessage() {}
 
 func (x *OrderTransfer) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[12]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2223,7 +2370,7 @@ func (x *OrderTransfer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderTransfer.ProtoReflect.Descriptor instead.
 func (*OrderTransfer) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{12}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *OrderTransfer) GetMatchId() uint64 {
@@ -2331,7 +2478,7 @@ type GetOpenOrdersRequest struct {
 
 func (x *GetOpenOrdersRequest) Reset() {
 	*x = GetOpenOrdersRequest{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[13]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2343,7 +2490,7 @@ func (x *GetOpenOrdersRequest) String() string {
 func (*GetOpenOrdersRequest) ProtoMessage() {}
 
 func (x *GetOpenOrdersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[13]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2356,7 +2503,7 @@ func (x *GetOpenOrdersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOpenOrdersRequest.ProtoReflect.Descriptor instead.
 func (*GetOpenOrdersRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{13}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetOpenOrdersRequest) GetSubaccountId() uint64 {
@@ -2436,7 +2583,7 @@ type GetOpenOrdersResponse struct {
 
 func (x *GetOpenOrdersResponse) Reset() {
 	*x = GetOpenOrdersResponse{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[14]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2448,7 +2595,7 @@ func (x *GetOpenOrdersResponse) String() string {
 func (*GetOpenOrdersResponse) ProtoMessage() {}
 
 func (x *GetOpenOrdersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[14]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2461,7 +2608,7 @@ func (x *GetOpenOrdersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOpenOrdersResponse.ProtoReflect.Descriptor instead.
 func (*GetOpenOrdersResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{14}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetOpenOrdersResponse) GetOrders() []*Order {
@@ -2537,7 +2684,7 @@ type GetOrderHistoryRequest struct {
 
 func (x *GetOrderHistoryRequest) Reset() {
 	*x = GetOrderHistoryRequest{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[15]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2549,7 +2696,7 @@ func (x *GetOrderHistoryRequest) String() string {
 func (*GetOrderHistoryRequest) ProtoMessage() {}
 
 func (x *GetOrderHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[15]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2562,7 +2709,7 @@ func (x *GetOrderHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOrderHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetOrderHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{15}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetOrderHistoryRequest) GetSubaccountId() uint64 {
@@ -2665,7 +2812,7 @@ type GetOrderHistoryResponse struct {
 
 func (x *GetOrderHistoryResponse) Reset() {
 	*x = GetOrderHistoryResponse{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[16]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2677,7 +2824,7 @@ func (x *GetOrderHistoryResponse) String() string {
 func (*GetOrderHistoryResponse) ProtoMessage() {}
 
 func (x *GetOrderHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[16]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2690,7 +2837,7 @@ func (x *GetOrderHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOrderHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetOrderHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{16}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetOrderHistoryResponse) GetOrders() []*Order {
@@ -2767,7 +2914,7 @@ type GetUserTradesRequest struct {
 
 func (x *GetUserTradesRequest) Reset() {
 	*x = GetUserTradesRequest{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[17]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2779,7 +2926,7 @@ func (x *GetUserTradesRequest) String() string {
 func (*GetUserTradesRequest) ProtoMessage() {}
 
 func (x *GetUserTradesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[17]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2792,7 +2939,7 @@ func (x *GetUserTradesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserTradesRequest.ProtoReflect.Descriptor instead.
 func (*GetUserTradesRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{17}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetUserTradesRequest) GetSubaccountId() uint64 {
@@ -2926,7 +3073,7 @@ type GetUserTradesResponse struct {
 
 func (x *GetUserTradesResponse) Reset() {
 	*x = GetUserTradesResponse{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[18]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2938,7 +3085,7 @@ func (x *GetUserTradesResponse) String() string {
 func (*GetUserTradesResponse) ProtoMessage() {}
 
 func (x *GetUserTradesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[18]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2951,7 +3098,7 @@ func (x *GetUserTradesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserTradesResponse.ProtoReflect.Descriptor instead.
 func (*GetUserTradesResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{18}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetUserTradesResponse) GetTrades() []*UserTrade {
@@ -3015,7 +3162,7 @@ type GetOrderRequest struct {
 
 func (x *GetOrderRequest) Reset() {
 	*x = GetOrderRequest{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[19]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3027,7 +3174,7 @@ func (x *GetOrderRequest) String() string {
 func (*GetOrderRequest) ProtoMessage() {}
 
 func (x *GetOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[19]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3040,7 +3187,7 @@ func (x *GetOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOrderRequest.ProtoReflect.Descriptor instead.
 func (*GetOrderRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{19}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetOrderRequest) GetSubaccountId() uint64 {
@@ -3164,7 +3311,7 @@ type GetOrderResponse struct {
 
 func (x *GetOrderResponse) Reset() {
 	*x = GetOrderResponse{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[20]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3176,7 +3323,7 @@ func (x *GetOrderResponse) String() string {
 func (*GetOrderResponse) ProtoMessage() {}
 
 func (x *GetOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[20]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3189,7 +3336,7 @@ func (x *GetOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOrderResponse.ProtoReflect.Descriptor instead.
 func (*GetOrderResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{20}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetOrderResponse) GetOrder() *Order {
@@ -3252,7 +3399,7 @@ type GetBatchReplaceStatusRequest struct {
 
 func (x *GetBatchReplaceStatusRequest) Reset() {
 	*x = GetBatchReplaceStatusRequest{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[21]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3264,7 +3411,7 @@ func (x *GetBatchReplaceStatusRequest) String() string {
 func (*GetBatchReplaceStatusRequest) ProtoMessage() {}
 
 func (x *GetBatchReplaceStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[21]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3277,7 +3424,7 @@ func (x *GetBatchReplaceStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBatchReplaceStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetBatchReplaceStatusRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{21}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetBatchReplaceStatusRequest) GetSubaccountId() uint64 {
@@ -3325,7 +3472,7 @@ type GetModifyOrderResultRequest struct {
 
 func (x *GetModifyOrderResultRequest) Reset() {
 	*x = GetModifyOrderResultRequest{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[22]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3337,7 +3484,7 @@ func (x *GetModifyOrderResultRequest) String() string {
 func (*GetModifyOrderResultRequest) ProtoMessage() {}
 
 func (x *GetModifyOrderResultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[22]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3350,7 +3497,7 @@ func (x *GetModifyOrderResultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetModifyOrderResultRequest.ProtoReflect.Descriptor instead.
 func (*GetModifyOrderResultRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{22}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetModifyOrderResultRequest) GetSubaccountId() uint64 {
@@ -3389,7 +3536,7 @@ type GetModifyOrderResultResponse struct {
 
 func (x *GetModifyOrderResultResponse) Reset() {
 	*x = GetModifyOrderResultResponse{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[23]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3401,7 +3548,7 @@ func (x *GetModifyOrderResultResponse) String() string {
 func (*GetModifyOrderResultResponse) ProtoMessage() {}
 
 func (x *GetModifyOrderResultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[23]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3414,7 +3561,7 @@ func (x *GetModifyOrderResultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetModifyOrderResultResponse.ProtoReflect.Descriptor instead.
 func (*GetModifyOrderResultResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{23}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetModifyOrderResultResponse) GetRequestId() string {
@@ -3468,7 +3615,7 @@ type BatchReplaceStatusItem struct {
 
 func (x *BatchReplaceStatusItem) Reset() {
 	*x = BatchReplaceStatusItem{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[24]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3480,7 +3627,7 @@ func (x *BatchReplaceStatusItem) String() string {
 func (*BatchReplaceStatusItem) ProtoMessage() {}
 
 func (x *BatchReplaceStatusItem) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[24]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3493,7 +3640,7 @@ func (x *BatchReplaceStatusItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchReplaceStatusItem.ProtoReflect.Descriptor instead.
 func (*BatchReplaceStatusItem) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{24}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *BatchReplaceStatusItem) GetItemIndex() uint32 {
@@ -3578,7 +3725,7 @@ type GetBatchReplaceStatusResponse struct {
 
 func (x *GetBatchReplaceStatusResponse) Reset() {
 	*x = GetBatchReplaceStatusResponse{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[25]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3590,7 +3737,7 @@ func (x *GetBatchReplaceStatusResponse) String() string {
 func (*GetBatchReplaceStatusResponse) ProtoMessage() {}
 
 func (x *GetBatchReplaceStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[25]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3603,7 +3750,7 @@ func (x *GetBatchReplaceStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBatchReplaceStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetBatchReplaceStatusResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{25}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetBatchReplaceStatusResponse) GetBatchRequestId() uint64 {
@@ -3695,7 +3842,9 @@ type OrderList struct {
 	StopLossTriggerId *uint64 `protobuf:"fixed64,20,opt,name=stop_loss_trigger_id,json=stopLossTriggerId,proto3,oneof" json:"stop_loss_trigger_id,omitempty"`
 	// Shared self-trade prevention mode.
 	StpMode SelfTradePreventionMode `protobuf:"varint,13,opt,name=stp_mode,json=stpMode,proto3,enum=orders.v1.SelfTradePreventionMode" json:"stp_mode,omitempty"`
-	// Refusal of the working member, activation, or submitted child.
+	// Refusal of the working member, activation, or submitted child, or
+	// DECREMENT self-trade prevention's end of the working member before it
+	// filled completely.
 	Failure *ErrorCode `protobuf:"varint,14,opt,name=failure,proto3,enum=orders.v1.ErrorCode,oneof" json:"failure,omitempty"`
 	// True when a cancel-all, CancelAllTriggers or the dead-man switch ended
 	// this list, including by canceling one of its orders: its working order,
@@ -3705,7 +3854,7 @@ type OrderList struct {
 	CanceledByCancelAll bool `protobuf:"varint,15,opt,name=canceled_by_cancel_all,json=canceledByCancelAll,proto3" json:"canceled_by_cancel_all,omitempty"`
 	// When funds are checked and locked for the second member.
 	FundingPolicy OrderListFundingPolicy `protobuf:"varint,16,opt,name=funding_policy,json=fundingPolicy,proto3,enum=orders.v1.OrderListFundingPolicy" json:"funding_policy,omitempty"`
-	// Which step failed. Absent without a refusal.
+	// Which step failed. Absent without a failure.
 	FailureStage  *OrderListFailureStage `protobuf:"varint,17,opt,name=failure_stage,json=failureStage,proto3,enum=orders.v1.OrderListFailureStage,oneof" json:"failure_stage,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3713,7 +3862,7 @@ type OrderList struct {
 
 func (x *OrderList) Reset() {
 	*x = OrderList{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[26]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3725,7 +3874,7 @@ func (x *OrderList) String() string {
 func (*OrderList) ProtoMessage() {}
 
 func (x *OrderList) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[26]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3738,7 +3887,7 @@ func (x *OrderList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderList.ProtoReflect.Descriptor instead.
 func (*OrderList) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{26}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *OrderList) GetOrderListId() uint64 {
@@ -3928,7 +4077,7 @@ type GetOrderListRequest struct {
 
 func (x *GetOrderListRequest) Reset() {
 	*x = GetOrderListRequest{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[27]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3940,7 +4089,7 @@ func (x *GetOrderListRequest) String() string {
 func (*GetOrderListRequest) ProtoMessage() {}
 
 func (x *GetOrderListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[27]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3953,7 +4102,7 @@ func (x *GetOrderListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOrderListRequest.ProtoReflect.Descriptor instead.
 func (*GetOrderListRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{27}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetOrderListRequest) GetSubaccountId() uint64 {
@@ -4017,7 +4166,7 @@ type GetOrderListResponse struct {
 
 func (x *GetOrderListResponse) Reset() {
 	*x = GetOrderListResponse{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[28]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4029,7 +4178,7 @@ func (x *GetOrderListResponse) String() string {
 func (*GetOrderListResponse) ProtoMessage() {}
 
 func (x *GetOrderListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[28]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4042,7 +4191,7 @@ func (x *GetOrderListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOrderListResponse.ProtoReflect.Descriptor instead.
 func (*GetOrderListResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{28}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetOrderListResponse) GetOrderList() *OrderList {
@@ -4082,7 +4231,7 @@ type ListOrderListsRequest struct {
 
 func (x *ListOrderListsRequest) Reset() {
 	*x = ListOrderListsRequest{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[29]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4094,7 +4243,7 @@ func (x *ListOrderListsRequest) String() string {
 func (*ListOrderListsRequest) ProtoMessage() {}
 
 func (x *ListOrderListsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[29]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4107,7 +4256,7 @@ func (x *ListOrderListsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOrderListsRequest.ProtoReflect.Descriptor instead.
 func (*ListOrderListsRequest) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{29}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListOrderListsRequest) GetSubaccountId() uint64 {
@@ -4179,7 +4328,7 @@ type ListOrderListsResponse struct {
 
 func (x *ListOrderListsResponse) Reset() {
 	*x = ListOrderListsResponse{}
-	mi := &file_orders_v1_orders_read_proto_msgTypes[30]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4191,7 +4340,7 @@ func (x *ListOrderListsResponse) String() string {
 func (*ListOrderListsResponse) ProtoMessage() {}
 
 func (x *ListOrderListsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orders_v1_orders_read_proto_msgTypes[30]
+	mi := &file_orders_v1_orders_read_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4204,7 +4353,7 @@ func (x *ListOrderListsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOrderListsResponse.ProtoReflect.Descriptor instead.
 func (*ListOrderListsResponse) Descriptor() ([]byte, []int) {
-	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{30}
+	return file_orders_v1_orders_read_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListOrderListsResponse) GetOrderLists() []*OrderList {
@@ -4225,7 +4374,20 @@ var File_orders_v1_orders_read_proto protoreflect.FileDescriptor
 
 const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\n" +
-	"\x1borders/v1/orders_read.proto\x12\torders.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17ledger/v1/catalog.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xe1\x02\n" +
+	"\x1borders/v1/orders_read.proto\x12\torders.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17ledger/v1/catalog.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xe6\x01\n" +
+	"\x04Fill\x12\x19\n" +
+	"\bmatch_id\x18\x01 \x01(\x04R\amatchId\x12\x18\n" +
+	"\aordinal\x18\x02 \x01(\rR\aordinal\x12(\n" +
+	"\x04role\x18\x03 \x01(\x0e2\x14.orders.v1.Fill.RoleR\x04role\x12\x1d\n" +
+	"\n" +
+	"qty_scaled\x18\x04 \x01(\x03R\tqtyScaled\x12\x1f\n" +
+	"\vprice_ticks\x18\x05 \x01(\x03R\n" +
+	"priceTicks\"?\n" +
+	"\x04Role\x12\x14\n" +
+	"\x10ROLE_UNSPECIFIED\x10\x00\x12\t\n" +
+	"\x05MAKER\x10\x01\x12\t\n" +
+	"\x05TAKER\x10\x02\x12\v\n" +
+	"\aAUCTION\x10\x03\"\xe1\x02\n" +
 	"\vOrderOrigin\x12;\n" +
 	"\x05scope\x18\x01 \x01(\x0e2\x1b.orders.v1.OrderOriginScopeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x05scope\x12H\n" +
 	"\ftrigger_type\x18\x02 \x01(\x0e2\x1b.orders.v1.OrderTriggerTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\vtriggerType\x12(\n" +
@@ -4333,13 +4495,13 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\texpire_at\x18  \x01(\v2\x1a.google.protobuf.TimestampR\bexpireAtB\x17\n" +
 	"\x15_stp_reduced_quantityB#\n" +
 	"!_submitted_max_quote_debit_scaledB\"\n" +
-	" _submitted_quote_proceeds_scaled\"\xb5\x05\n" +
+	" _submitted_quote_proceeds_scaled\"\xce\x05\n" +
 	"\tUserTrade\x12\x1b\n" +
 	"\tsymbol_id\x18\x02 \x01(\rR\bsymbolId\x12\x19\n" +
 	"\bmatch_id\x18\x03 \x01(\x04R\amatchId\x12\x1f\n" +
 	"\border_id\x18\x04 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12-\n" +
-	"\x04side\x18\x05 \x01(\x0e2\x0f.orders.v1.SideB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\x12\x19\n" +
-	"\bis_maker\x18\x06 \x01(\bR\aisMaker\x12\x1f\n" +
+	"\x04side\x18\x05 \x01(\x0e2\x0f.orders.v1.SideB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\x122\n" +
+	"\tliquidity\x18\x06 \x01(\x0e2\x14.orders.v1.Fill.RoleR\tliquidity\x12\x1f\n" +
 	"\vprice_ticks\x18\a \x01(\x03R\n" +
 	"priceTicks\x12\x1d\n" +
 	"\n" +
@@ -4643,15 +4805,15 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\x18LIST_FAILURE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14LIST_WORKING_REFUSED\x10\x01\x12\x1b\n" +
 	"\x17LIST_ACTIVATION_REFUSED\x10\x02\x12\x18\n" +
-	"\x14LIST_PENDING_REFUSED\x10\x032\x9e\x06\n" +
+	"\x14LIST_PENDING_REFUSED\x10\x032\xa4\x06\n" +
 	"\x11OrdersReadService\x12W\n" +
 	"\fGetOrderList\x12\x1e.orders.v1.GetOrderListRequest\x1a\x1f.orders.v1.GetOrderListResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12]\n" +
 	"\x0eListOrderLists\x12 .orders.v1.ListOrderListsRequest\x1a!.orders.v1.ListOrderListsResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12Z\n" +
 	"\rGetOpenOrders\x12\x1f.orders.v1.GetOpenOrdersRequest\x1a .orders.v1.GetOpenOrdersResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12`\n" +
 	"\x0fGetOrderHistory\x12!.orders.v1.GetOrderHistoryRequest\x1a\".orders.v1.GetOrderHistoryResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12Z\n" +
 	"\rGetUserTrades\x12\x1f.orders.v1.GetUserTradesRequest\x1a .orders.v1.GetUserTradesResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12K\n" +
-	"\bGetOrder\x12\x1a.orders.v1.GetOrderRequest\x1a\x1b.orders.v1.GetOrderResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12l\n" +
-	"\x15GetBatchReplaceStatus\x12'.orders.v1.GetBatchReplaceStatusRequest\x1a(.orders.v1.GetBatchReplaceStatusResponse\"\x00\x12o\n" +
+	"\bGetOrder\x12\x1a.orders.v1.GetOrderRequest\x1a\x1b.orders.v1.GetOrderResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12r\n" +
+	"\x15GetBatchReplaceStatus\x12'.orders.v1.GetBatchReplaceStatusRequest\x1a(.orders.v1.GetBatchReplaceStatusResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12o\n" +
 	"\x14GetModifyOrderResult\x12&.orders.v1.GetModifyOrderResultRequest\x1a'.orders.v1.GetModifyOrderResultResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x1a\v\x8a\xb5\x18\atradingB@Z>github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1;ordersv1b\x06proto3"
 
 var (
@@ -4666,8 +4828,8 @@ func file_orders_v1_orders_read_proto_rawDescGZIP() []byte {
 	return file_orders_v1_orders_read_proto_rawDescData
 }
 
-var file_orders_v1_orders_read_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
-var file_orders_v1_orders_read_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_orders_v1_orders_read_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
+var file_orders_v1_orders_read_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_orders_v1_orders_read_proto_goTypes = []any{
 	(OrderStatus)(0),                      // 0: orders.v1.OrderStatus
 	(CancelReason)(0),                     // 1: orders.v1.CancelReason
@@ -4678,151 +4840,155 @@ var file_orders_v1_orders_read_proto_goTypes = []any{
 	(OrderListRole)(0),                    // 6: orders.v1.OrderListRole
 	(OrderListFundingPolicy)(0),           // 7: orders.v1.OrderListFundingPolicy
 	(OrderListFailureStage)(0),            // 8: orders.v1.OrderListFailureStage
-	(AttachedRiskLegState_Status)(0),      // 9: orders.v1.AttachedRiskLegState.Status
-	(*OrderOrigin)(nil),                   // 10: orders.v1.OrderOrigin
-	(*AttachedRiskLegState)(nil),          // 11: orders.v1.AttachedRiskLegState
-	(*AttachedRiskTakeProfit)(nil),        // 12: orders.v1.AttachedRiskTakeProfit
-	(*AttachedRiskStopLoss)(nil),          // 13: orders.v1.AttachedRiskStopLoss
-	(*AttachedRiskTrailingStop)(nil),      // 14: orders.v1.AttachedRiskTrailingStop
-	(*AttachedRisk)(nil),                  // 15: orders.v1.AttachedRisk
-	(*OrderLineage)(nil),                  // 16: orders.v1.OrderLineage
-	(*OrderFeeTotal)(nil),                 // 17: orders.v1.OrderFeeTotal
-	(*OrderListMembership)(nil),           // 18: orders.v1.OrderListMembership
-	(*Order)(nil),                         // 19: orders.v1.Order
-	(*UserTrade)(nil),                     // 20: orders.v1.UserTrade
-	(*UserTradeBatch)(nil),                // 21: orders.v1.UserTradeBatch
-	(*OrderTransfer)(nil),                 // 22: orders.v1.OrderTransfer
-	(*GetOpenOrdersRequest)(nil),          // 23: orders.v1.GetOpenOrdersRequest
-	(*GetOpenOrdersResponse)(nil),         // 24: orders.v1.GetOpenOrdersResponse
-	(*GetOrderHistoryRequest)(nil),        // 25: orders.v1.GetOrderHistoryRequest
-	(*GetOrderHistoryResponse)(nil),       // 26: orders.v1.GetOrderHistoryResponse
-	(*GetUserTradesRequest)(nil),          // 27: orders.v1.GetUserTradesRequest
-	(*GetUserTradesResponse)(nil),         // 28: orders.v1.GetUserTradesResponse
-	(*GetOrderRequest)(nil),               // 29: orders.v1.GetOrderRequest
-	(*GetOrderResponse)(nil),              // 30: orders.v1.GetOrderResponse
-	(*GetBatchReplaceStatusRequest)(nil),  // 31: orders.v1.GetBatchReplaceStatusRequest
-	(*GetModifyOrderResultRequest)(nil),   // 32: orders.v1.GetModifyOrderResultRequest
-	(*GetModifyOrderResultResponse)(nil),  // 33: orders.v1.GetModifyOrderResultResponse
-	(*BatchReplaceStatusItem)(nil),        // 34: orders.v1.BatchReplaceStatusItem
-	(*GetBatchReplaceStatusResponse)(nil), // 35: orders.v1.GetBatchReplaceStatusResponse
-	(*OrderList)(nil),                     // 36: orders.v1.OrderList
-	(*GetOrderListRequest)(nil),           // 37: orders.v1.GetOrderListRequest
-	(*GetOrderListResponse)(nil),          // 38: orders.v1.GetOrderListResponse
-	(*ListOrderListsRequest)(nil),         // 39: orders.v1.ListOrderListsRequest
-	(*ListOrderListsResponse)(nil),        // 40: orders.v1.ListOrderListsResponse
-	(*TakeProfitPolicy)(nil),              // 41: orders.v1.TakeProfitPolicy
-	(*StopLossPolicy)(nil),                // 42: orders.v1.StopLossPolicy
-	(*TrailingStopPolicy)(nil),            // 43: orders.v1.TrailingStopPolicy
-	(*v1.U128)(nil),                       // 44: polyester.type.v1.U128
-	(Side)(0),                             // 45: orders.v1.Side
-	(OrderType)(0),                        // 46: orders.v1.OrderType
-	(TimeInForce)(0),                      // 47: orders.v1.TimeInForce
-	(SelfTradePreventionMode)(0),          // 48: orders.v1.SelfTradePreventionMode
-	(FeeAsset)(0),                         // 49: orders.v1.FeeAsset
-	(ErrorCode)(0),                        // 50: orders.v1.ErrorCode
-	(*timestamppb.Timestamp)(nil),         // 51: google.protobuf.Timestamp
-	(v11.TransferCode)(0),                 // 52: ledger.v1.TransferCode
-	(v11.AccountCode)(0),                  // 53: ledger.v1.AccountCode
-	(*ModifyOrderResponse)(nil),           // 54: orders.v1.ModifyOrderResponse
-	(ModifyActionTaken)(0),                // 55: orders.v1.ModifyActionTaken
-	(BatchReplaceAdmissionStatus)(0),      // 56: orders.v1.BatchReplaceAdmissionStatus
-	(OrderListPhase)(0),                   // 57: orders.v1.OrderListPhase
-	(*OrderListLimit)(nil),                // 58: orders.v1.OrderListLimit
-	(*OrderListOco)(nil),                  // 59: orders.v1.OrderListOco
+	(Fill_Role)(0),                        // 9: orders.v1.Fill.Role
+	(AttachedRiskLegState_Status)(0),      // 10: orders.v1.AttachedRiskLegState.Status
+	(*Fill)(nil),                          // 11: orders.v1.Fill
+	(*OrderOrigin)(nil),                   // 12: orders.v1.OrderOrigin
+	(*AttachedRiskLegState)(nil),          // 13: orders.v1.AttachedRiskLegState
+	(*AttachedRiskTakeProfit)(nil),        // 14: orders.v1.AttachedRiskTakeProfit
+	(*AttachedRiskStopLoss)(nil),          // 15: orders.v1.AttachedRiskStopLoss
+	(*AttachedRiskTrailingStop)(nil),      // 16: orders.v1.AttachedRiskTrailingStop
+	(*AttachedRisk)(nil),                  // 17: orders.v1.AttachedRisk
+	(*OrderLineage)(nil),                  // 18: orders.v1.OrderLineage
+	(*OrderFeeTotal)(nil),                 // 19: orders.v1.OrderFeeTotal
+	(*OrderListMembership)(nil),           // 20: orders.v1.OrderListMembership
+	(*Order)(nil),                         // 21: orders.v1.Order
+	(*UserTrade)(nil),                     // 22: orders.v1.UserTrade
+	(*UserTradeBatch)(nil),                // 23: orders.v1.UserTradeBatch
+	(*OrderTransfer)(nil),                 // 24: orders.v1.OrderTransfer
+	(*GetOpenOrdersRequest)(nil),          // 25: orders.v1.GetOpenOrdersRequest
+	(*GetOpenOrdersResponse)(nil),         // 26: orders.v1.GetOpenOrdersResponse
+	(*GetOrderHistoryRequest)(nil),        // 27: orders.v1.GetOrderHistoryRequest
+	(*GetOrderHistoryResponse)(nil),       // 28: orders.v1.GetOrderHistoryResponse
+	(*GetUserTradesRequest)(nil),          // 29: orders.v1.GetUserTradesRequest
+	(*GetUserTradesResponse)(nil),         // 30: orders.v1.GetUserTradesResponse
+	(*GetOrderRequest)(nil),               // 31: orders.v1.GetOrderRequest
+	(*GetOrderResponse)(nil),              // 32: orders.v1.GetOrderResponse
+	(*GetBatchReplaceStatusRequest)(nil),  // 33: orders.v1.GetBatchReplaceStatusRequest
+	(*GetModifyOrderResultRequest)(nil),   // 34: orders.v1.GetModifyOrderResultRequest
+	(*GetModifyOrderResultResponse)(nil),  // 35: orders.v1.GetModifyOrderResultResponse
+	(*BatchReplaceStatusItem)(nil),        // 36: orders.v1.BatchReplaceStatusItem
+	(*GetBatchReplaceStatusResponse)(nil), // 37: orders.v1.GetBatchReplaceStatusResponse
+	(*OrderList)(nil),                     // 38: orders.v1.OrderList
+	(*GetOrderListRequest)(nil),           // 39: orders.v1.GetOrderListRequest
+	(*GetOrderListResponse)(nil),          // 40: orders.v1.GetOrderListResponse
+	(*ListOrderListsRequest)(nil),         // 41: orders.v1.ListOrderListsRequest
+	(*ListOrderListsResponse)(nil),        // 42: orders.v1.ListOrderListsResponse
+	(*TakeProfitPolicy)(nil),              // 43: orders.v1.TakeProfitPolicy
+	(*StopLossPolicy)(nil),                // 44: orders.v1.StopLossPolicy
+	(*TrailingStopPolicy)(nil),            // 45: orders.v1.TrailingStopPolicy
+	(*v1.U128)(nil),                       // 46: polyester.type.v1.U128
+	(Side)(0),                             // 47: orders.v1.Side
+	(OrderType)(0),                        // 48: orders.v1.OrderType
+	(TimeInForce)(0),                      // 49: orders.v1.TimeInForce
+	(SelfTradePreventionMode)(0),          // 50: orders.v1.SelfTradePreventionMode
+	(FeeAsset)(0),                         // 51: orders.v1.FeeAsset
+	(ErrorCode)(0),                        // 52: orders.v1.ErrorCode
+	(*timestamppb.Timestamp)(nil),         // 53: google.protobuf.Timestamp
+	(v11.TransferCode)(0),                 // 54: ledger.v1.TransferCode
+	(v11.AccountCode)(0),                  // 55: ledger.v1.AccountCode
+	(*ModifyOrderResponse)(nil),           // 56: orders.v1.ModifyOrderResponse
+	(ModifyActionTaken)(0),                // 57: orders.v1.ModifyActionTaken
+	(BatchReplaceAdmissionStatus)(0),      // 58: orders.v1.BatchReplaceAdmissionStatus
+	(OrderListPhase)(0),                   // 59: orders.v1.OrderListPhase
+	(*OrderListLimit)(nil),                // 60: orders.v1.OrderListLimit
+	(*OrderListOco)(nil),                  // 61: orders.v1.OrderListOco
 }
 var file_orders_v1_orders_read_proto_depIdxs = []int32{
-	4,  // 0: orders.v1.OrderOrigin.scope:type_name -> orders.v1.OrderOriginScope
-	5,  // 1: orders.v1.OrderOrigin.trigger_type:type_name -> orders.v1.OrderTriggerType
-	9,  // 2: orders.v1.AttachedRiskLegState.status:type_name -> orders.v1.AttachedRiskLegState.Status
-	41, // 3: orders.v1.AttachedRiskTakeProfit.policy:type_name -> orders.v1.TakeProfitPolicy
-	11, // 4: orders.v1.AttachedRiskTakeProfit.state:type_name -> orders.v1.AttachedRiskLegState
-	42, // 5: orders.v1.AttachedRiskStopLoss.policy:type_name -> orders.v1.StopLossPolicy
-	11, // 6: orders.v1.AttachedRiskStopLoss.state:type_name -> orders.v1.AttachedRiskLegState
-	43, // 7: orders.v1.AttachedRiskTrailingStop.policy:type_name -> orders.v1.TrailingStopPolicy
-	11, // 8: orders.v1.AttachedRiskTrailingStop.state:type_name -> orders.v1.AttachedRiskLegState
-	12, // 9: orders.v1.AttachedRisk.take_profit:type_name -> orders.v1.AttachedRiskTakeProfit
-	13, // 10: orders.v1.AttachedRisk.stop_loss:type_name -> orders.v1.AttachedRiskStopLoss
-	14, // 11: orders.v1.AttachedRisk.trailing_stop:type_name -> orders.v1.AttachedRiskTrailingStop
-	44, // 12: orders.v1.OrderFeeTotal.amount_e18:type_name -> polyester.type.v1.U128
-	6,  // 13: orders.v1.OrderListMembership.role:type_name -> orders.v1.OrderListRole
-	18, // 14: orders.v1.Order.order_list:type_name -> orders.v1.OrderListMembership
-	45, // 15: orders.v1.Order.side:type_name -> orders.v1.Side
-	0,  // 16: orders.v1.Order.status:type_name -> orders.v1.OrderStatus
-	46, // 17: orders.v1.Order.order_type:type_name -> orders.v1.OrderType
-	47, // 18: orders.v1.Order.time_in_force:type_name -> orders.v1.TimeInForce
-	48, // 19: orders.v1.Order.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
-	49, // 20: orders.v1.Order.fee_asset:type_name -> orders.v1.FeeAsset
-	44, // 21: orders.v1.Order.avg_price_e18:type_name -> polyester.type.v1.U128
-	44, // 22: orders.v1.Order.cum_notional:type_name -> polyester.type.v1.U128
-	17, // 23: orders.v1.Order.fee_total:type_name -> orders.v1.OrderFeeTotal
-	50, // 24: orders.v1.Order.reject_reason:type_name -> orders.v1.ErrorCode
-	1,  // 25: orders.v1.Order.cancel_reason:type_name -> orders.v1.CancelReason
-	15, // 26: orders.v1.Order.attached_risk:type_name -> orders.v1.AttachedRisk
-	10, // 27: orders.v1.Order.origin:type_name -> orders.v1.OrderOrigin
-	16, // 28: orders.v1.Order.lineage:type_name -> orders.v1.OrderLineage
-	51, // 29: orders.v1.Order.expire_at:type_name -> google.protobuf.Timestamp
-	45, // 30: orders.v1.UserTrade.side:type_name -> orders.v1.Side
-	44, // 31: orders.v1.UserTrade.fee_amount_e18:type_name -> polyester.type.v1.U128
-	49, // 32: orders.v1.UserTrade.fee_asset:type_name -> orders.v1.FeeAsset
-	44, // 33: orders.v1.UserTrade.referral_share_amount_e18:type_name -> polyester.type.v1.U128
-	16, // 34: orders.v1.UserTrade.lineage:type_name -> orders.v1.OrderLineage
-	44, // 35: orders.v1.UserTrade.integrator_fee_amount_e18:type_name -> polyester.type.v1.U128
-	20, // 36: orders.v1.UserTradeBatch.events:type_name -> orders.v1.UserTrade
-	44, // 37: orders.v1.OrderTransfer.amount_e18:type_name -> polyester.type.v1.U128
-	52, // 38: orders.v1.OrderTransfer.transfer_code:type_name -> ledger.v1.TransferCode
-	53, // 39: orders.v1.OrderTransfer.account_code:type_name -> ledger.v1.AccountCode
-	45, // 40: orders.v1.GetOpenOrdersRequest.side:type_name -> orders.v1.Side
-	19, // 41: orders.v1.GetOpenOrdersResponse.orders:type_name -> orders.v1.Order
-	45, // 42: orders.v1.GetOrderHistoryRequest.side:type_name -> orders.v1.Side
-	0,  // 43: orders.v1.GetOrderHistoryRequest.status:type_name -> orders.v1.OrderStatus
-	19, // 44: orders.v1.GetOrderHistoryResponse.orders:type_name -> orders.v1.Order
-	45, // 45: orders.v1.GetUserTradesRequest.side:type_name -> orders.v1.Side
-	20, // 46: orders.v1.GetUserTradesResponse.trades:type_name -> orders.v1.UserTrade
-	22, // 47: orders.v1.GetUserTradesResponse.transfers:type_name -> orders.v1.OrderTransfer
-	19, // 48: orders.v1.GetOrderResponse.order:type_name -> orders.v1.Order
-	20, // 49: orders.v1.GetOrderResponse.trades:type_name -> orders.v1.UserTrade
-	22, // 50: orders.v1.GetOrderResponse.transfers:type_name -> orders.v1.OrderTransfer
-	3,  // 51: orders.v1.GetModifyOrderResultResponse.phase:type_name -> orders.v1.ModifyOrderResultPhase
-	54, // 52: orders.v1.GetModifyOrderResultResponse.result:type_name -> orders.v1.ModifyOrderResponse
-	2,  // 53: orders.v1.BatchReplaceStatusItem.phase:type_name -> orders.v1.BatchReplacePhase
-	0,  // 54: orders.v1.BatchReplaceStatusItem.order_status:type_name -> orders.v1.OrderStatus
-	55, // 55: orders.v1.BatchReplaceStatusItem.action_taken:type_name -> orders.v1.ModifyActionTaken
-	56, // 56: orders.v1.GetBatchReplaceStatusResponse.admission_status:type_name -> orders.v1.BatchReplaceAdmissionStatus
-	34, // 57: orders.v1.GetBatchReplaceStatusResponse.items:type_name -> orders.v1.BatchReplaceStatusItem
-	57, // 58: orders.v1.OrderList.phase:type_name -> orders.v1.OrderListPhase
-	58, // 59: orders.v1.OrderList.working:type_name -> orders.v1.OrderListLimit
-	58, // 60: orders.v1.OrderList.pending_order:type_name -> orders.v1.OrderListLimit
-	59, // 61: orders.v1.OrderList.pending_oco:type_name -> orders.v1.OrderListOco
-	48, // 62: orders.v1.OrderList.stp_mode:type_name -> orders.v1.SelfTradePreventionMode
-	50, // 63: orders.v1.OrderList.failure:type_name -> orders.v1.ErrorCode
-	7,  // 64: orders.v1.OrderList.funding_policy:type_name -> orders.v1.OrderListFundingPolicy
-	8,  // 65: orders.v1.OrderList.failure_stage:type_name -> orders.v1.OrderListFailureStage
-	36, // 66: orders.v1.GetOrderListResponse.order_list:type_name -> orders.v1.OrderList
-	57, // 67: orders.v1.ListOrderListsRequest.phase:type_name -> orders.v1.OrderListPhase
-	51, // 68: orders.v1.ListOrderListsRequest.start_time:type_name -> google.protobuf.Timestamp
-	51, // 69: orders.v1.ListOrderListsRequest.end_time:type_name -> google.protobuf.Timestamp
-	36, // 70: orders.v1.ListOrderListsResponse.order_lists:type_name -> orders.v1.OrderList
-	37, // 71: orders.v1.OrdersReadService.GetOrderList:input_type -> orders.v1.GetOrderListRequest
-	39, // 72: orders.v1.OrdersReadService.ListOrderLists:input_type -> orders.v1.ListOrderListsRequest
-	23, // 73: orders.v1.OrdersReadService.GetOpenOrders:input_type -> orders.v1.GetOpenOrdersRequest
-	25, // 74: orders.v1.OrdersReadService.GetOrderHistory:input_type -> orders.v1.GetOrderHistoryRequest
-	27, // 75: orders.v1.OrdersReadService.GetUserTrades:input_type -> orders.v1.GetUserTradesRequest
-	29, // 76: orders.v1.OrdersReadService.GetOrder:input_type -> orders.v1.GetOrderRequest
-	31, // 77: orders.v1.OrdersReadService.GetBatchReplaceStatus:input_type -> orders.v1.GetBatchReplaceStatusRequest
-	32, // 78: orders.v1.OrdersReadService.GetModifyOrderResult:input_type -> orders.v1.GetModifyOrderResultRequest
-	38, // 79: orders.v1.OrdersReadService.GetOrderList:output_type -> orders.v1.GetOrderListResponse
-	40, // 80: orders.v1.OrdersReadService.ListOrderLists:output_type -> orders.v1.ListOrderListsResponse
-	24, // 81: orders.v1.OrdersReadService.GetOpenOrders:output_type -> orders.v1.GetOpenOrdersResponse
-	26, // 82: orders.v1.OrdersReadService.GetOrderHistory:output_type -> orders.v1.GetOrderHistoryResponse
-	28, // 83: orders.v1.OrdersReadService.GetUserTrades:output_type -> orders.v1.GetUserTradesResponse
-	30, // 84: orders.v1.OrdersReadService.GetOrder:output_type -> orders.v1.GetOrderResponse
-	35, // 85: orders.v1.OrdersReadService.GetBatchReplaceStatus:output_type -> orders.v1.GetBatchReplaceStatusResponse
-	33, // 86: orders.v1.OrdersReadService.GetModifyOrderResult:output_type -> orders.v1.GetModifyOrderResultResponse
-	79, // [79:87] is the sub-list for method output_type
-	71, // [71:79] is the sub-list for method input_type
-	71, // [71:71] is the sub-list for extension type_name
-	71, // [71:71] is the sub-list for extension extendee
-	0,  // [0:71] is the sub-list for field type_name
+	9,  // 0: orders.v1.Fill.role:type_name -> orders.v1.Fill.Role
+	4,  // 1: orders.v1.OrderOrigin.scope:type_name -> orders.v1.OrderOriginScope
+	5,  // 2: orders.v1.OrderOrigin.trigger_type:type_name -> orders.v1.OrderTriggerType
+	10, // 3: orders.v1.AttachedRiskLegState.status:type_name -> orders.v1.AttachedRiskLegState.Status
+	43, // 4: orders.v1.AttachedRiskTakeProfit.policy:type_name -> orders.v1.TakeProfitPolicy
+	13, // 5: orders.v1.AttachedRiskTakeProfit.state:type_name -> orders.v1.AttachedRiskLegState
+	44, // 6: orders.v1.AttachedRiskStopLoss.policy:type_name -> orders.v1.StopLossPolicy
+	13, // 7: orders.v1.AttachedRiskStopLoss.state:type_name -> orders.v1.AttachedRiskLegState
+	45, // 8: orders.v1.AttachedRiskTrailingStop.policy:type_name -> orders.v1.TrailingStopPolicy
+	13, // 9: orders.v1.AttachedRiskTrailingStop.state:type_name -> orders.v1.AttachedRiskLegState
+	14, // 10: orders.v1.AttachedRisk.take_profit:type_name -> orders.v1.AttachedRiskTakeProfit
+	15, // 11: orders.v1.AttachedRisk.stop_loss:type_name -> orders.v1.AttachedRiskStopLoss
+	16, // 12: orders.v1.AttachedRisk.trailing_stop:type_name -> orders.v1.AttachedRiskTrailingStop
+	46, // 13: orders.v1.OrderFeeTotal.amount_e18:type_name -> polyester.type.v1.U128
+	6,  // 14: orders.v1.OrderListMembership.role:type_name -> orders.v1.OrderListRole
+	20, // 15: orders.v1.Order.order_list:type_name -> orders.v1.OrderListMembership
+	47, // 16: orders.v1.Order.side:type_name -> orders.v1.Side
+	0,  // 17: orders.v1.Order.status:type_name -> orders.v1.OrderStatus
+	48, // 18: orders.v1.Order.order_type:type_name -> orders.v1.OrderType
+	49, // 19: orders.v1.Order.time_in_force:type_name -> orders.v1.TimeInForce
+	50, // 20: orders.v1.Order.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
+	51, // 21: orders.v1.Order.fee_asset:type_name -> orders.v1.FeeAsset
+	46, // 22: orders.v1.Order.avg_price_e18:type_name -> polyester.type.v1.U128
+	46, // 23: orders.v1.Order.cum_notional:type_name -> polyester.type.v1.U128
+	19, // 24: orders.v1.Order.fee_total:type_name -> orders.v1.OrderFeeTotal
+	52, // 25: orders.v1.Order.reject_reason:type_name -> orders.v1.ErrorCode
+	1,  // 26: orders.v1.Order.cancel_reason:type_name -> orders.v1.CancelReason
+	17, // 27: orders.v1.Order.attached_risk:type_name -> orders.v1.AttachedRisk
+	12, // 28: orders.v1.Order.origin:type_name -> orders.v1.OrderOrigin
+	18, // 29: orders.v1.Order.lineage:type_name -> orders.v1.OrderLineage
+	53, // 30: orders.v1.Order.expire_at:type_name -> google.protobuf.Timestamp
+	47, // 31: orders.v1.UserTrade.side:type_name -> orders.v1.Side
+	9,  // 32: orders.v1.UserTrade.liquidity:type_name -> orders.v1.Fill.Role
+	46, // 33: orders.v1.UserTrade.fee_amount_e18:type_name -> polyester.type.v1.U128
+	51, // 34: orders.v1.UserTrade.fee_asset:type_name -> orders.v1.FeeAsset
+	46, // 35: orders.v1.UserTrade.referral_share_amount_e18:type_name -> polyester.type.v1.U128
+	18, // 36: orders.v1.UserTrade.lineage:type_name -> orders.v1.OrderLineage
+	46, // 37: orders.v1.UserTrade.integrator_fee_amount_e18:type_name -> polyester.type.v1.U128
+	22, // 38: orders.v1.UserTradeBatch.events:type_name -> orders.v1.UserTrade
+	46, // 39: orders.v1.OrderTransfer.amount_e18:type_name -> polyester.type.v1.U128
+	54, // 40: orders.v1.OrderTransfer.transfer_code:type_name -> ledger.v1.TransferCode
+	55, // 41: orders.v1.OrderTransfer.account_code:type_name -> ledger.v1.AccountCode
+	47, // 42: orders.v1.GetOpenOrdersRequest.side:type_name -> orders.v1.Side
+	21, // 43: orders.v1.GetOpenOrdersResponse.orders:type_name -> orders.v1.Order
+	47, // 44: orders.v1.GetOrderHistoryRequest.side:type_name -> orders.v1.Side
+	0,  // 45: orders.v1.GetOrderHistoryRequest.status:type_name -> orders.v1.OrderStatus
+	21, // 46: orders.v1.GetOrderHistoryResponse.orders:type_name -> orders.v1.Order
+	47, // 47: orders.v1.GetUserTradesRequest.side:type_name -> orders.v1.Side
+	22, // 48: orders.v1.GetUserTradesResponse.trades:type_name -> orders.v1.UserTrade
+	24, // 49: orders.v1.GetUserTradesResponse.transfers:type_name -> orders.v1.OrderTransfer
+	21, // 50: orders.v1.GetOrderResponse.order:type_name -> orders.v1.Order
+	22, // 51: orders.v1.GetOrderResponse.trades:type_name -> orders.v1.UserTrade
+	24, // 52: orders.v1.GetOrderResponse.transfers:type_name -> orders.v1.OrderTransfer
+	3,  // 53: orders.v1.GetModifyOrderResultResponse.phase:type_name -> orders.v1.ModifyOrderResultPhase
+	56, // 54: orders.v1.GetModifyOrderResultResponse.result:type_name -> orders.v1.ModifyOrderResponse
+	2,  // 55: orders.v1.BatchReplaceStatusItem.phase:type_name -> orders.v1.BatchReplacePhase
+	0,  // 56: orders.v1.BatchReplaceStatusItem.order_status:type_name -> orders.v1.OrderStatus
+	57, // 57: orders.v1.BatchReplaceStatusItem.action_taken:type_name -> orders.v1.ModifyActionTaken
+	58, // 58: orders.v1.GetBatchReplaceStatusResponse.admission_status:type_name -> orders.v1.BatchReplaceAdmissionStatus
+	36, // 59: orders.v1.GetBatchReplaceStatusResponse.items:type_name -> orders.v1.BatchReplaceStatusItem
+	59, // 60: orders.v1.OrderList.phase:type_name -> orders.v1.OrderListPhase
+	60, // 61: orders.v1.OrderList.working:type_name -> orders.v1.OrderListLimit
+	60, // 62: orders.v1.OrderList.pending_order:type_name -> orders.v1.OrderListLimit
+	61, // 63: orders.v1.OrderList.pending_oco:type_name -> orders.v1.OrderListOco
+	50, // 64: orders.v1.OrderList.stp_mode:type_name -> orders.v1.SelfTradePreventionMode
+	52, // 65: orders.v1.OrderList.failure:type_name -> orders.v1.ErrorCode
+	7,  // 66: orders.v1.OrderList.funding_policy:type_name -> orders.v1.OrderListFundingPolicy
+	8,  // 67: orders.v1.OrderList.failure_stage:type_name -> orders.v1.OrderListFailureStage
+	38, // 68: orders.v1.GetOrderListResponse.order_list:type_name -> orders.v1.OrderList
+	59, // 69: orders.v1.ListOrderListsRequest.phase:type_name -> orders.v1.OrderListPhase
+	53, // 70: orders.v1.ListOrderListsRequest.start_time:type_name -> google.protobuf.Timestamp
+	53, // 71: orders.v1.ListOrderListsRequest.end_time:type_name -> google.protobuf.Timestamp
+	38, // 72: orders.v1.ListOrderListsResponse.order_lists:type_name -> orders.v1.OrderList
+	39, // 73: orders.v1.OrdersReadService.GetOrderList:input_type -> orders.v1.GetOrderListRequest
+	41, // 74: orders.v1.OrdersReadService.ListOrderLists:input_type -> orders.v1.ListOrderListsRequest
+	25, // 75: orders.v1.OrdersReadService.GetOpenOrders:input_type -> orders.v1.GetOpenOrdersRequest
+	27, // 76: orders.v1.OrdersReadService.GetOrderHistory:input_type -> orders.v1.GetOrderHistoryRequest
+	29, // 77: orders.v1.OrdersReadService.GetUserTrades:input_type -> orders.v1.GetUserTradesRequest
+	31, // 78: orders.v1.OrdersReadService.GetOrder:input_type -> orders.v1.GetOrderRequest
+	33, // 79: orders.v1.OrdersReadService.GetBatchReplaceStatus:input_type -> orders.v1.GetBatchReplaceStatusRequest
+	34, // 80: orders.v1.OrdersReadService.GetModifyOrderResult:input_type -> orders.v1.GetModifyOrderResultRequest
+	40, // 81: orders.v1.OrdersReadService.GetOrderList:output_type -> orders.v1.GetOrderListResponse
+	42, // 82: orders.v1.OrdersReadService.ListOrderLists:output_type -> orders.v1.ListOrderListsResponse
+	26, // 83: orders.v1.OrdersReadService.GetOpenOrders:output_type -> orders.v1.GetOpenOrdersResponse
+	28, // 84: orders.v1.OrdersReadService.GetOrderHistory:output_type -> orders.v1.GetOrderHistoryResponse
+	30, // 85: orders.v1.OrdersReadService.GetUserTrades:output_type -> orders.v1.GetUserTradesResponse
+	32, // 86: orders.v1.OrdersReadService.GetOrder:output_type -> orders.v1.GetOrderResponse
+	37, // 87: orders.v1.OrdersReadService.GetBatchReplaceStatus:output_type -> orders.v1.GetBatchReplaceStatusResponse
+	35, // 88: orders.v1.OrdersReadService.GetModifyOrderResult:output_type -> orders.v1.GetModifyOrderResultResponse
+	81, // [81:89] is the sub-list for method output_type
+	73, // [73:81] is the sub-list for method input_type
+	73, // [73:73] is the sub-list for extension type_name
+	73, // [73:73] is the sub-list for extension extendee
+	0,  // [0:73] is the sub-list for field type_name
 }
 
 func init() { file_orders_v1_orders_read_proto_init() }
@@ -4831,38 +4997,38 @@ func file_orders_v1_orders_read_proto_init() {
 		return
 	}
 	file_orders_v1_orders_proto_init()
-	file_orders_v1_orders_read_proto_msgTypes[0].OneofWrappers = []any{}
 	file_orders_v1_orders_read_proto_msgTypes[1].OneofWrappers = []any{}
-	file_orders_v1_orders_read_proto_msgTypes[9].OneofWrappers = []any{}
+	file_orders_v1_orders_read_proto_msgTypes[2].OneofWrappers = []any{}
 	file_orders_v1_orders_read_proto_msgTypes[10].OneofWrappers = []any{}
-	file_orders_v1_orders_read_proto_msgTypes[13].OneofWrappers = []any{}
-	file_orders_v1_orders_read_proto_msgTypes[15].OneofWrappers = []any{}
-	file_orders_v1_orders_read_proto_msgTypes[17].OneofWrappers = []any{
+	file_orders_v1_orders_read_proto_msgTypes[11].OneofWrappers = []any{}
+	file_orders_v1_orders_read_proto_msgTypes[14].OneofWrappers = []any{}
+	file_orders_v1_orders_read_proto_msgTypes[16].OneofWrappers = []any{}
+	file_orders_v1_orders_read_proto_msgTypes[18].OneofWrappers = []any{
 		(*GetUserTradesRequest_OrderId)(nil),
 		(*GetUserTradesRequest_LineageId)(nil),
 	}
-	file_orders_v1_orders_read_proto_msgTypes[19].OneofWrappers = []any{
+	file_orders_v1_orders_read_proto_msgTypes[20].OneofWrappers = []any{
 		(*GetOrderRequest_OrderId)(nil),
 		(*GetOrderRequest_ClientOrderId)(nil),
 	}
-	file_orders_v1_orders_read_proto_msgTypes[21].OneofWrappers = []any{}
 	file_orders_v1_orders_read_proto_msgTypes[22].OneofWrappers = []any{}
-	file_orders_v1_orders_read_proto_msgTypes[26].OneofWrappers = []any{
+	file_orders_v1_orders_read_proto_msgTypes[23].OneofWrappers = []any{}
+	file_orders_v1_orders_read_proto_msgTypes[27].OneofWrappers = []any{
 		(*OrderList_PendingOrder)(nil),
 		(*OrderList_PendingOco)(nil),
 	}
-	file_orders_v1_orders_read_proto_msgTypes[27].OneofWrappers = []any{
+	file_orders_v1_orders_read_proto_msgTypes[28].OneofWrappers = []any{
 		(*GetOrderListRequest_OrderListId)(nil),
 		(*GetOrderListRequest_ClientListId)(nil),
 	}
-	file_orders_v1_orders_read_proto_msgTypes[29].OneofWrappers = []any{}
+	file_orders_v1_orders_read_proto_msgTypes[30].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orders_v1_orders_read_proto_rawDesc), len(file_orders_v1_orders_read_proto_rawDesc)),
-			NumEnums:      10,
-			NumMessages:   31,
+			NumEnums:      11,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -533,7 +533,7 @@ func TestAReplacementSubscriptionIsNotLiveOnItsPredecessorsState(t *testing.T) {
 					case *TradesGap:
 						t.Fatalf("gap %+v across the resubscription", e)
 					case *Trades:
-						delivered = e.Trades[0].TradeID == s.trade[topic.SymbolID]
+						delivered = e.Trades[0].LastTradeID == s.trade[topic.SymbolID]
 					}
 				}
 				if !delivered {

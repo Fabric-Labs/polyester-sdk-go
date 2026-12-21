@@ -256,7 +256,7 @@ func (x ResyncRequired_Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ResyncRequired_Reason.Descriptor instead.
 func (ResyncRequired_Reason) EnumDescriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{21, 0}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{20, 0}
 }
 
 // A request failure.
@@ -326,7 +326,7 @@ func (x RequestError_Code) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RequestError_Code.Descriptor instead.
 func (RequestError_Code) EnumDescriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{24, 0}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{23, 0}
 }
 
 // What happened.
@@ -398,60 +398,7 @@ func (x OrderEvent_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderEvent_Kind.Descriptor instead.
 func (OrderEvent_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{28, 0}
-}
-
-// Whether the order provided or took liquidity.
-type Fill_Role int32
-
-const (
-	// Not set.
-	Fill_ROLE_UNSPECIFIED Fill_Role = 0
-	// The order was resting.
-	Fill_MAKER Fill_Role = 1
-	// The order took resting liquidity.
-	Fill_TAKER Fill_Role = 2
-)
-
-// Enum value maps for Fill_Role.
-var (
-	Fill_Role_name = map[int32]string{
-		0: "ROLE_UNSPECIFIED",
-		1: "MAKER",
-		2: "TAKER",
-	}
-	Fill_Role_value = map[string]int32{
-		"ROLE_UNSPECIFIED": 0,
-		"MAKER":            1,
-		"TAKER":            2,
-	}
-)
-
-func (x Fill_Role) Enum() *Fill_Role {
-	p := new(Fill_Role)
-	*p = x
-	return p
-}
-
-func (x Fill_Role) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (Fill_Role) Descriptor() protoreflect.EnumDescriptor {
-	return file_privatews_v1_private_ws_proto_enumTypes[6].Descriptor()
-}
-
-func (Fill_Role) Type() protoreflect.EnumType {
-	return &file_privatews_v1_private_ws_proto_enumTypes[6]
-}
-
-func (x Fill_Role) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use Fill_Role.Descriptor instead.
-func (Fill_Role) EnumDescriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{29, 0}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{27, 0}
 }
 
 // The answer.
@@ -505,11 +452,11 @@ func (x CommandOutcome_Kind) String() string {
 }
 
 func (CommandOutcome_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_privatews_v1_private_ws_proto_enumTypes[7].Descriptor()
+	return file_privatews_v1_private_ws_proto_enumTypes[6].Descriptor()
 }
 
 func (CommandOutcome_Kind) Type() protoreflect.EnumType {
-	return &file_privatews_v1_private_ws_proto_enumTypes[7]
+	return &file_privatews_v1_private_ws_proto_enumTypes[6]
 }
 
 func (x CommandOutcome_Kind) Number() protoreflect.EnumNumber {
@@ -518,7 +465,7 @@ func (x CommandOutcome_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CommandOutcome_Kind.Descriptor instead.
 func (CommandOutcome_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{30, 0}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{28, 0}
 }
 
 // ClientMessage is one frame a client sends on the private WebSocket,
@@ -755,7 +702,7 @@ type Subscribe struct {
 	// 1 minute.
 	Token string `protobuf:"bytes,4,opt,name=token,proto3" json:"token,omitempty"`
 	// Optional resume position: the last cursor the client applied, from
-	// SnapshotEnd, Unit or Covered. Empty for a fresh snapshot.
+	// SnapshotEnd or Unit. Empty for a fresh snapshot.
 	Cursor        string `protobuf:"bytes,5,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1050,7 +997,7 @@ func (x *Ping) GetId() string {
 // ServerMessage is one frame the server sends.
 //
 // Sequence: each frame of a subscription's stream (SnapshotBegin,
-// SnapshotPage, SnapshotEnd, Unit, Covered, Ready, Synced, ResyncRequired,
+// SnapshotPage, SnapshotEnd, Unit, Ready, Synced, ResyncRequired,
 // Unavailable, Available) carries the subscription's `sub` and a `seq` that
 // starts at 1 and increases by exactly 1 per such frame. On a gap or a
 // repeat, drop the subscription and subscribe again. Subscribed,
@@ -1090,7 +1037,6 @@ type ServerMessage struct {
 	//	*ServerMessage_SnapshotPage
 	//	*ServerMessage_SnapshotEnd
 	//	*ServerMessage_Unit
-	//	*ServerMessage_Covered
 	//	*ServerMessage_Ready
 	//	*ServerMessage_Synced
 	//	*ServerMessage_ResyncRequired
@@ -1245,15 +1191,6 @@ func (x *ServerMessage) GetUnit() *Unit {
 	return nil
 }
 
-func (x *ServerMessage) GetCovered() *Covered {
-	if x != nil {
-		if x, ok := x.Frame.(*ServerMessage_Covered); ok {
-			return x.Covered
-		}
-	}
-	return nil
-}
-
 func (x *ServerMessage) GetReady() *Ready {
 	if x != nil {
 		if x, ok := x.Frame.(*ServerMessage_Ready); ok {
@@ -1380,11 +1317,6 @@ type ServerMessage_Unit struct {
 	Unit *Unit `protobuf:"bytes,19,opt,name=unit,proto3,oneof"`
 }
 
-type ServerMessage_Covered struct {
-	// The account moved on with no change.
-	Covered *Covered `protobuf:"bytes,20,opt,name=covered,proto3,oneof"`
-}
-
 type ServerMessage_Ready struct {
 	// The subscription has reached its channel's Ready boundary.
 	Ready *Ready `protobuf:"bytes,21,opt,name=ready,proto3,oneof"`
@@ -1445,8 +1377,6 @@ func (*ServerMessage_SnapshotPage) isServerMessage_Frame() {}
 func (*ServerMessage_SnapshotEnd) isServerMessage_Frame() {}
 
 func (*ServerMessage_Unit) isServerMessage_Frame() {}
-
-func (*ServerMessage_Covered) isServerMessage_Frame() {}
 
 func (*ServerMessage_Ready) isServerMessage_Frame() {}
 
@@ -2066,52 +1996,6 @@ func (x *Unit) GetRemovedSwapIds() []uint64 {
 	return nil
 }
 
-// Covered says the account moved on with no change.
-type Covered struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The resume cursor at the new position.
-	Cursor        string `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Covered) Reset() {
-	*x = Covered{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Covered) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Covered) ProtoMessage() {}
-
-func (x *Covered) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Covered.ProtoReflect.Descriptor instead.
-func (*Covered) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *Covered) GetCursor() string {
-	if x != nil {
-		return x.Cursor
-	}
-	return ""
-}
-
 // Ready on ORDERS covers every acknowledgement and order read before subscribe.
 // Any Unavailable that applies when Ready is sent comes before it on the same
 // subscription, so a Ready with no Unavailable outstanding (none, or Available
@@ -2126,7 +2010,7 @@ type Ready struct {
 
 func (x *Ready) Reset() {
 	*x = Ready{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[19]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2138,7 +2022,7 @@ func (x *Ready) String() string {
 func (*Ready) ProtoMessage() {}
 
 func (x *Ready) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[19]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2151,7 +2035,7 @@ func (x *Ready) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ready.ProtoReflect.Descriptor instead.
 func (*Ready) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{19}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{18}
 }
 
 // Synced answers a Sync.
@@ -2165,7 +2049,7 @@ type Synced struct {
 
 func (x *Synced) Reset() {
 	*x = Synced{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[20]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2177,7 +2061,7 @@ func (x *Synced) String() string {
 func (*Synced) ProtoMessage() {}
 
 func (x *Synced) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[20]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2190,7 +2074,7 @@ func (x *Synced) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Synced.ProtoReflect.Descriptor instead.
 func (*Synced) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{20}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Synced) GetId() string {
@@ -2214,7 +2098,7 @@ type ResyncRequired struct {
 
 func (x *ResyncRequired) Reset() {
 	*x = ResyncRequired{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[21]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2226,7 +2110,7 @@ func (x *ResyncRequired) String() string {
 func (*ResyncRequired) ProtoMessage() {}
 
 func (x *ResyncRequired) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[21]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2239,7 +2123,7 @@ func (x *ResyncRequired) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResyncRequired.ProtoReflect.Descriptor instead.
 func (*ResyncRequired) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{21}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ResyncRequired) GetReason() ResyncRequired_Reason {
@@ -2270,7 +2154,7 @@ type Unavailable struct {
 
 func (x *Unavailable) Reset() {
 	*x = Unavailable{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[22]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2282,7 +2166,7 @@ func (x *Unavailable) String() string {
 func (*Unavailable) ProtoMessage() {}
 
 func (x *Unavailable) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[22]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2295,7 +2179,7 @@ func (x *Unavailable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Unavailable.ProtoReflect.Descriptor instead.
 func (*Unavailable) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{22}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Unavailable) GetReason() UnavailableReason {
@@ -2322,7 +2206,7 @@ type Available struct {
 
 func (x *Available) Reset() {
 	*x = Available{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[23]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2334,7 +2218,7 @@ func (x *Available) String() string {
 func (*Available) ProtoMessage() {}
 
 func (x *Available) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[23]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2347,7 +2231,7 @@ func (x *Available) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Available.ProtoReflect.Descriptor instead.
 func (*Available) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{23}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{22}
 }
 
 // RequestError answers a failed request. It does not close the connection.
@@ -2365,7 +2249,7 @@ type RequestError struct {
 
 func (x *RequestError) Reset() {
 	*x = RequestError{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[24]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2377,7 +2261,7 @@ func (x *RequestError) String() string {
 func (*RequestError) ProtoMessage() {}
 
 func (x *RequestError) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[24]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2390,7 +2274,7 @@ func (x *RequestError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestError.ProtoReflect.Descriptor instead.
 func (*RequestError) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{24}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RequestError) GetId() string {
@@ -2426,7 +2310,7 @@ type Heartbeat struct {
 
 func (x *Heartbeat) Reset() {
 	*x = Heartbeat{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[25]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2438,7 +2322,7 @@ func (x *Heartbeat) String() string {
 func (*Heartbeat) ProtoMessage() {}
 
 func (x *Heartbeat) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[25]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2451,7 +2335,7 @@ func (x *Heartbeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Heartbeat.ProtoReflect.Descriptor instead.
 func (*Heartbeat) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{25}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Heartbeat) GetServerTsNs() int64 {
@@ -2472,7 +2356,7 @@ type Pong struct {
 
 func (x *Pong) Reset() {
 	*x = Pong{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[26]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2484,7 +2368,7 @@ func (x *Pong) String() string {
 func (*Pong) ProtoMessage() {}
 
 func (x *Pong) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[26]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2497,7 +2381,7 @@ func (x *Pong) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pong.ProtoReflect.Descriptor instead.
 func (*Pong) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{26}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *Pong) GetId() string {
@@ -2523,7 +2407,7 @@ type UnitEvent struct {
 
 func (x *UnitEvent) Reset() {
 	*x = UnitEvent{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[27]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2535,7 +2419,7 @@ func (x *UnitEvent) String() string {
 func (*UnitEvent) ProtoMessage() {}
 
 func (x *UnitEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[27]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2548,7 +2432,7 @@ func (x *UnitEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnitEvent.ProtoReflect.Descriptor instead.
 func (*UnitEvent) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{27}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UnitEvent) GetKind() isUnitEvent_Kind {
@@ -2621,14 +2505,18 @@ type OrderEvent struct {
 	// For REPLACED: the successor's public ID; 0 otherwise.
 	ReplacementOrderId uint64 `protobuf:"fixed64,5,opt,name=replacement_order_id,json=replacementOrderId,proto3" json:"replacement_order_id,omitempty"`
 	// For FILLED: the fill.
-	Fill          *Fill `protobuf:"bytes,6,opt,name=fill,proto3" json:"fill,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Fill *v1.Fill `protobuf:"bytes,6,opt,name=fill,proto3" json:"fill,omitempty"`
+	// The original order side, including on an auction fill.
+	Side v1.Side `protobuf:"varint,9,opt,name=side,proto3,enum=orders.v1.Side" json:"side,omitempty"`
+	// Executed base quantity across the replace lineage after this event.
+	CumulativeQtyScaled int64 `protobuf:"varint,10,opt,name=cumulative_qty_scaled,json=cumulativeQtyScaled,proto3" json:"cumulative_qty_scaled,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *OrderEvent) Reset() {
 	*x = OrderEvent{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[28]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2640,7 +2528,7 @@ func (x *OrderEvent) String() string {
 func (*OrderEvent) ProtoMessage() {}
 
 func (x *OrderEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[28]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2653,7 +2541,7 @@ func (x *OrderEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderEvent.ProtoReflect.Descriptor instead.
 func (*OrderEvent) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{28}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *OrderEvent) GetOrderId() uint64 {
@@ -2698,93 +2586,23 @@ func (x *OrderEvent) GetReplacementOrderId() uint64 {
 	return 0
 }
 
-func (x *OrderEvent) GetFill() *Fill {
+func (x *OrderEvent) GetFill() *v1.Fill {
 	if x != nil {
 		return x.Fill
 	}
 	return nil
 }
 
-// Fill is one fill of an order.
-type Fill struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The match's identifier, equal to the trade's match_id in the Orders
-	// API's user trades.
-	MatchId uint64 `protobuf:"varint,1,opt,name=match_id,json=matchId,proto3" json:"match_id,omitempty"`
-	// The fill's ordinal among this order's fills, from 1.
-	Ordinal uint32 `protobuf:"varint,2,opt,name=ordinal,proto3" json:"ordinal,omitempty"`
-	// Maker or taker.
-	Role Fill_Role `protobuf:"varint,3,opt,name=role,proto3,enum=privatews.v1.Fill_Role" json:"role,omitempty"`
-	// Filled quantity, scaled by the pair's base_quantity_scale from
-	// GetSpotConfig for the order's symbol_id.
-	QtyScaled int64 `protobuf:"varint,4,opt,name=qty_scaled,json=qtyScaled,proto3" json:"qty_scaled,omitempty"`
-	// Fill price, in quote units scaled by 1e9.
-	PriceTicks    int64 `protobuf:"varint,5,opt,name=price_ticks,json=priceTicks,proto3" json:"price_ticks,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Fill) Reset() {
-	*x = Fill{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Fill) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Fill) ProtoMessage() {}
-
-func (x *Fill) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[29]
+func (x *OrderEvent) GetSide() v1.Side {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
+		return x.Side
 	}
-	return mi.MessageOf(x)
+	return v1.Side(0)
 }
 
-// Deprecated: Use Fill.ProtoReflect.Descriptor instead.
-func (*Fill) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *Fill) GetMatchId() uint64 {
+func (x *OrderEvent) GetCumulativeQtyScaled() int64 {
 	if x != nil {
-		return x.MatchId
-	}
-	return 0
-}
-
-func (x *Fill) GetOrdinal() uint32 {
-	if x != nil {
-		return x.Ordinal
-	}
-	return 0
-}
-
-func (x *Fill) GetRole() Fill_Role {
-	if x != nil {
-		return x.Role
-	}
-	return Fill_ROLE_UNSPECIFIED
-}
-
-func (x *Fill) GetQtyScaled() int64 {
-	if x != nil {
-		return x.QtyScaled
-	}
-	return 0
-}
-
-func (x *Fill) GetPriceTicks() int64 {
-	if x != nil {
-		return x.PriceTicks
+		return x.CumulativeQtyScaled
 	}
 	return 0
 }
@@ -2809,7 +2627,7 @@ type CommandOutcome struct {
 
 func (x *CommandOutcome) Reset() {
 	*x = CommandOutcome{}
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[30]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2821,7 +2639,7 @@ func (x *CommandOutcome) String() string {
 func (*CommandOutcome) ProtoMessage() {}
 
 func (x *CommandOutcome) ProtoReflect() protoreflect.Message {
-	mi := &file_privatews_v1_private_ws_proto_msgTypes[30]
+	mi := &file_privatews_v1_private_ws_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2834,7 +2652,7 @@ func (x *CommandOutcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandOutcome.ProtoReflect.Descriptor instead.
 func (*CommandOutcome) Descriptor() ([]byte, []int) {
-	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{30}
+	return file_privatews_v1_private_ws_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CommandOutcome) GetKind() CommandOutcome_Kind {
@@ -2904,7 +2722,7 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03sub\x18\x02 \x01(\tR\x03sub\"\x16\n" +
 	"\x04Ping\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xc7\t\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x94\t\n" +
 	"\rServerMessage\x12\x10\n" +
 	"\x03sub\x18\x01 \x01(\tR\x03sub\x12\x10\n" +
 	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12C\n" +
@@ -2920,8 +2738,7 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\x0esnapshot_begin\x18\x10 \x01(\v2\x1b.privatews.v1.SnapshotBeginH\x00R\rsnapshotBegin\x12A\n" +
 	"\rsnapshot_page\x18\x11 \x01(\v2\x1a.privatews.v1.SnapshotPageH\x00R\fsnapshotPage\x12>\n" +
 	"\fsnapshot_end\x18\x12 \x01(\v2\x19.privatews.v1.SnapshotEndH\x00R\vsnapshotEnd\x12(\n" +
-	"\x04unit\x18\x13 \x01(\v2\x12.privatews.v1.UnitH\x00R\x04unit\x121\n" +
-	"\acovered\x18\x14 \x01(\v2\x15.privatews.v1.CoveredH\x00R\acovered\x12+\n" +
+	"\x04unit\x18\x13 \x01(\v2\x12.privatews.v1.UnitH\x00R\x04unit\x12+\n" +
 	"\x05ready\x18\x15 \x01(\v2\x13.privatews.v1.ReadyH\x00R\x05ready\x12.\n" +
 	"\x06synced\x18\x16 \x01(\v2\x14.privatews.v1.SyncedH\x00R\x06synced\x12G\n" +
 	"\x0fresync_required\x18\x17 \x01(\v2\x1c.privatews.v1.ResyncRequiredH\x00R\x0eresyncRequired\x12=\n" +
@@ -2970,9 +2787,7 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\x11removed_order_ids\x18\x04 \x03(\x06B\x04\x88\xb5\x18\x02R\x0fremovedOrderIds\x12/\n" +
 	"\x06events\x18\x05 \x03(\v2\x17.privatews.v1.UnitEventR\x06events\x12#\n" +
 	"\x05swaps\x18\x06 \x03(\v2\r.swap.v1.SwapR\x05swaps\x12.\n" +
-	"\x10removed_swap_ids\x18\a \x03(\x06B\x04\x88\xb5\x18\x0fR\x0eremovedSwapIds\"!\n" +
-	"\aCovered\x12\x16\n" +
-	"\x06cursor\x18\x01 \x01(\tR\x06cursor\"\a\n" +
+	"\x10removed_swap_ids\x18\a \x03(\x06B\x04\x88\xb5\x18\x0fR\x0eremovedSwapIds\"\a\n" +
 	"\x05Ready\"\x18\n" +
 	"\x06Synced\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\xaa\x01\n" +
@@ -3008,7 +2823,7 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\tUnitEvent\x120\n" +
 	"\x05order\x18\x01 \x01(\v2\x18.privatews.v1.OrderEventH\x00R\x05order\x128\n" +
 	"\aoutcome\x18\x02 \x01(\v2\x1c.privatews.v1.CommandOutcomeH\x00R\aoutcomeB\x06\n" +
-	"\x04kind\"\xc8\x03\n" +
+	"\x04kind\"\x9e\x04\n" +
 	"\n" +
 	"OrderEvent\x12\x1f\n" +
 	"\border_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12\x18\n" +
@@ -3016,8 +2831,11 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\x04kind\x18\x03 \x01(\x0e2\x1d.privatews.v1.OrderEvent.KindR\x04kind\x129\n" +
 	"\rreject_reason\x18\a \x01(\x0e2\x14.orders.v1.ErrorCodeR\frejectReason\x12<\n" +
 	"\rcancel_reason\x18\b \x01(\x0e2\x17.orders.v1.CancelReasonR\fcancelReason\x126\n" +
-	"\x14replacement_order_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x02R\x12replacementOrderId\x12&\n" +
-	"\x04fill\x18\x06 \x01(\v2\x12.privatews.v1.FillR\x04fill\"s\n" +
+	"\x14replacement_order_id\x18\x05 \x01(\x06B\x04\x88\xb5\x18\x02R\x12replacementOrderId\x12#\n" +
+	"\x04fill\x18\x06 \x01(\v2\x0f.orders.v1.FillR\x04fill\x12#\n" +
+	"\x04side\x18\t \x01(\x0e2\x0f.orders.v1.SideR\x04side\x122\n" +
+	"\x15cumulative_qty_scaled\x18\n" +
+	" \x01(\x03R\x13cumulativeQtyScaled\"s\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bACCEPTED\x10\x01\x12\n" +
@@ -3026,19 +2844,7 @@ const file_privatews_v1_private_ws_proto_rawDesc = "" +
 	"\bCANCELED\x10\x03\x12\f\n" +
 	"\bREJECTED\x10\x04\x12\f\n" +
 	"\bREPLACED\x10\x05\x12\x11\n" +
-	"\rATTACHED_RISK\x10\x06\"\xdc\x01\n" +
-	"\x04Fill\x12\x19\n" +
-	"\bmatch_id\x18\x01 \x01(\x04R\amatchId\x12\x18\n" +
-	"\aordinal\x18\x02 \x01(\rR\aordinal\x12+\n" +
-	"\x04role\x18\x03 \x01(\x0e2\x17.privatews.v1.Fill.RoleR\x04role\x12\x1d\n" +
-	"\n" +
-	"qty_scaled\x18\x04 \x01(\x03R\tqtyScaled\x12\x1f\n" +
-	"\vprice_ticks\x18\x05 \x01(\x03R\n" +
-	"priceTicks\"2\n" +
-	"\x04Role\x12\x14\n" +
-	"\x10ROLE_UNSPECIFIED\x10\x00\x12\t\n" +
-	"\x05MAKER\x10\x01\x12\t\n" +
-	"\x05TAKER\x10\x02\"\xe6\x02\n" +
+	"\rATTACHED_RISK\x10\x06\"\xe6\x02\n" +
 	"\x0eCommandOutcome\x125\n" +
 	"\x04kind\x18\x01 \x01(\x0e2!.privatews.v1.CommandOutcome.KindR\x04kind\x12\x1f\n" +
 	"\border_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x02R\aorderId\x12&\n" +
@@ -3078,8 +2884,8 @@ func file_privatews_v1_private_ws_proto_rawDescGZIP() []byte {
 	return file_privatews_v1_private_ws_proto_rawDescData
 }
 
-var file_privatews_v1_private_ws_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_privatews_v1_private_ws_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_privatews_v1_private_ws_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_privatews_v1_private_ws_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_privatews_v1_private_ws_proto_goTypes = []any{
 	(Channel)(0),               // 0: privatews.v1.Channel
 	(UnavailableReason)(0),     // 1: privatews.v1.UnavailableReason
@@ -3087,94 +2893,92 @@ var file_privatews_v1_private_ws_proto_goTypes = []any{
 	(ResyncRequired_Reason)(0), // 3: privatews.v1.ResyncRequired.Reason
 	(RequestError_Code)(0),     // 4: privatews.v1.RequestError.Code
 	(OrderEvent_Kind)(0),       // 5: privatews.v1.OrderEvent.Kind
-	(Fill_Role)(0),             // 6: privatews.v1.Fill.Role
-	(CommandOutcome_Kind)(0),   // 7: privatews.v1.CommandOutcome.Kind
-	(*ClientMessage)(nil),      // 8: privatews.v1.ClientMessage
-	(*Auth)(nil),               // 9: privatews.v1.Auth
-	(*Subscribe)(nil),          // 10: privatews.v1.Subscribe
-	(*SubscribeRefresh)(nil),   // 11: privatews.v1.SubscribeRefresh
-	(*Unsubscribe)(nil),        // 12: privatews.v1.Unsubscribe
-	(*Sync)(nil),               // 13: privatews.v1.Sync
-	(*Ping)(nil),               // 14: privatews.v1.Ping
-	(*ServerMessage)(nil),      // 15: privatews.v1.ServerMessage
-	(*Authenticated)(nil),      // 16: privatews.v1.Authenticated
-	(*TokenExpiring)(nil),      // 17: privatews.v1.TokenExpiring
-	(*Subscribed)(nil),         // 18: privatews.v1.Subscribed
-	(*SubscribeRefreshed)(nil), // 19: privatews.v1.SubscribeRefreshed
-	(*Unsubscribed)(nil),       // 20: privatews.v1.Unsubscribed
-	(*SubscribeExpiring)(nil),  // 21: privatews.v1.SubscribeExpiring
-	(*SnapshotBegin)(nil),      // 22: privatews.v1.SnapshotBegin
-	(*SnapshotPage)(nil),       // 23: privatews.v1.SnapshotPage
-	(*SnapshotEnd)(nil),        // 24: privatews.v1.SnapshotEnd
-	(*Unit)(nil),               // 25: privatews.v1.Unit
-	(*Covered)(nil),            // 26: privatews.v1.Covered
-	(*Ready)(nil),              // 27: privatews.v1.Ready
-	(*Synced)(nil),             // 28: privatews.v1.Synced
-	(*ResyncRequired)(nil),     // 29: privatews.v1.ResyncRequired
-	(*Unavailable)(nil),        // 30: privatews.v1.Unavailable
-	(*Available)(nil),          // 31: privatews.v1.Available
-	(*RequestError)(nil),       // 32: privatews.v1.RequestError
-	(*Heartbeat)(nil),          // 33: privatews.v1.Heartbeat
-	(*Pong)(nil),               // 34: privatews.v1.Pong
-	(*UnitEvent)(nil),          // 35: privatews.v1.UnitEvent
-	(*OrderEvent)(nil),         // 36: privatews.v1.OrderEvent
-	(*Fill)(nil),               // 37: privatews.v1.Fill
-	(*CommandOutcome)(nil),     // 38: privatews.v1.CommandOutcome
-	(*v1.Order)(nil),           // 39: orders.v1.Order
-	(*v11.Swap)(nil),           // 40: swap.v1.Swap
-	(v1.ErrorCode)(0),          // 41: orders.v1.ErrorCode
-	(v1.CancelReason)(0),       // 42: orders.v1.CancelReason
+	(CommandOutcome_Kind)(0),   // 6: privatews.v1.CommandOutcome.Kind
+	(*ClientMessage)(nil),      // 7: privatews.v1.ClientMessage
+	(*Auth)(nil),               // 8: privatews.v1.Auth
+	(*Subscribe)(nil),          // 9: privatews.v1.Subscribe
+	(*SubscribeRefresh)(nil),   // 10: privatews.v1.SubscribeRefresh
+	(*Unsubscribe)(nil),        // 11: privatews.v1.Unsubscribe
+	(*Sync)(nil),               // 12: privatews.v1.Sync
+	(*Ping)(nil),               // 13: privatews.v1.Ping
+	(*ServerMessage)(nil),      // 14: privatews.v1.ServerMessage
+	(*Authenticated)(nil),      // 15: privatews.v1.Authenticated
+	(*TokenExpiring)(nil),      // 16: privatews.v1.TokenExpiring
+	(*Subscribed)(nil),         // 17: privatews.v1.Subscribed
+	(*SubscribeRefreshed)(nil), // 18: privatews.v1.SubscribeRefreshed
+	(*Unsubscribed)(nil),       // 19: privatews.v1.Unsubscribed
+	(*SubscribeExpiring)(nil),  // 20: privatews.v1.SubscribeExpiring
+	(*SnapshotBegin)(nil),      // 21: privatews.v1.SnapshotBegin
+	(*SnapshotPage)(nil),       // 22: privatews.v1.SnapshotPage
+	(*SnapshotEnd)(nil),        // 23: privatews.v1.SnapshotEnd
+	(*Unit)(nil),               // 24: privatews.v1.Unit
+	(*Ready)(nil),              // 25: privatews.v1.Ready
+	(*Synced)(nil),             // 26: privatews.v1.Synced
+	(*ResyncRequired)(nil),     // 27: privatews.v1.ResyncRequired
+	(*Unavailable)(nil),        // 28: privatews.v1.Unavailable
+	(*Available)(nil),          // 29: privatews.v1.Available
+	(*RequestError)(nil),       // 30: privatews.v1.RequestError
+	(*Heartbeat)(nil),          // 31: privatews.v1.Heartbeat
+	(*Pong)(nil),               // 32: privatews.v1.Pong
+	(*UnitEvent)(nil),          // 33: privatews.v1.UnitEvent
+	(*OrderEvent)(nil),         // 34: privatews.v1.OrderEvent
+	(*CommandOutcome)(nil),     // 35: privatews.v1.CommandOutcome
+	(*v1.Order)(nil),           // 36: orders.v1.Order
+	(*v11.Swap)(nil),           // 37: swap.v1.Swap
+	(v1.ErrorCode)(0),          // 38: orders.v1.ErrorCode
+	(v1.CancelReason)(0),       // 39: orders.v1.CancelReason
+	(*v1.Fill)(nil),            // 40: orders.v1.Fill
+	(v1.Side)(0),               // 41: orders.v1.Side
 }
 var file_privatews_v1_private_ws_proto_depIdxs = []int32{
-	9,  // 0: privatews.v1.ClientMessage.auth:type_name -> privatews.v1.Auth
-	10, // 1: privatews.v1.ClientMessage.subscribe:type_name -> privatews.v1.Subscribe
-	11, // 2: privatews.v1.ClientMessage.subscribe_refresh:type_name -> privatews.v1.SubscribeRefresh
-	12, // 3: privatews.v1.ClientMessage.unsubscribe:type_name -> privatews.v1.Unsubscribe
-	13, // 4: privatews.v1.ClientMessage.sync:type_name -> privatews.v1.Sync
-	14, // 5: privatews.v1.ClientMessage.ping:type_name -> privatews.v1.Ping
+	8,  // 0: privatews.v1.ClientMessage.auth:type_name -> privatews.v1.Auth
+	9,  // 1: privatews.v1.ClientMessage.subscribe:type_name -> privatews.v1.Subscribe
+	10, // 2: privatews.v1.ClientMessage.subscribe_refresh:type_name -> privatews.v1.SubscribeRefresh
+	11, // 3: privatews.v1.ClientMessage.unsubscribe:type_name -> privatews.v1.Unsubscribe
+	12, // 4: privatews.v1.ClientMessage.sync:type_name -> privatews.v1.Sync
+	13, // 5: privatews.v1.ClientMessage.ping:type_name -> privatews.v1.Ping
 	0,  // 6: privatews.v1.Subscribe.channel:type_name -> privatews.v1.Channel
-	16, // 7: privatews.v1.ServerMessage.authenticated:type_name -> privatews.v1.Authenticated
-	17, // 8: privatews.v1.ServerMessage.token_expiring:type_name -> privatews.v1.TokenExpiring
-	18, // 9: privatews.v1.ServerMessage.subscribed:type_name -> privatews.v1.Subscribed
-	19, // 10: privatews.v1.ServerMessage.subscribe_refreshed:type_name -> privatews.v1.SubscribeRefreshed
-	20, // 11: privatews.v1.ServerMessage.unsubscribed:type_name -> privatews.v1.Unsubscribed
-	21, // 12: privatews.v1.ServerMessage.subscribe_expiring:type_name -> privatews.v1.SubscribeExpiring
-	22, // 13: privatews.v1.ServerMessage.snapshot_begin:type_name -> privatews.v1.SnapshotBegin
-	23, // 14: privatews.v1.ServerMessage.snapshot_page:type_name -> privatews.v1.SnapshotPage
-	24, // 15: privatews.v1.ServerMessage.snapshot_end:type_name -> privatews.v1.SnapshotEnd
-	25, // 16: privatews.v1.ServerMessage.unit:type_name -> privatews.v1.Unit
-	26, // 17: privatews.v1.ServerMessage.covered:type_name -> privatews.v1.Covered
-	27, // 18: privatews.v1.ServerMessage.ready:type_name -> privatews.v1.Ready
-	28, // 19: privatews.v1.ServerMessage.synced:type_name -> privatews.v1.Synced
-	29, // 20: privatews.v1.ServerMessage.resync_required:type_name -> privatews.v1.ResyncRequired
-	30, // 21: privatews.v1.ServerMessage.unavailable:type_name -> privatews.v1.Unavailable
-	31, // 22: privatews.v1.ServerMessage.available:type_name -> privatews.v1.Available
-	32, // 23: privatews.v1.ServerMessage.error:type_name -> privatews.v1.RequestError
-	33, // 24: privatews.v1.ServerMessage.heartbeat:type_name -> privatews.v1.Heartbeat
-	34, // 25: privatews.v1.ServerMessage.pong:type_name -> privatews.v1.Pong
-	2,  // 26: privatews.v1.Unsubscribed.reason:type_name -> privatews.v1.Unsubscribed.Reason
-	39, // 27: privatews.v1.SnapshotPage.orders:type_name -> orders.v1.Order
-	40, // 28: privatews.v1.SnapshotPage.swaps:type_name -> swap.v1.Swap
-	39, // 29: privatews.v1.Unit.orders:type_name -> orders.v1.Order
-	35, // 30: privatews.v1.Unit.events:type_name -> privatews.v1.UnitEvent
-	40, // 31: privatews.v1.Unit.swaps:type_name -> swap.v1.Swap
-	3,  // 32: privatews.v1.ResyncRequired.reason:type_name -> privatews.v1.ResyncRequired.Reason
-	1,  // 33: privatews.v1.Unavailable.reason:type_name -> privatews.v1.UnavailableReason
-	4,  // 34: privatews.v1.RequestError.code:type_name -> privatews.v1.RequestError.Code
-	36, // 35: privatews.v1.UnitEvent.order:type_name -> privatews.v1.OrderEvent
-	38, // 36: privatews.v1.UnitEvent.outcome:type_name -> privatews.v1.CommandOutcome
-	5,  // 37: privatews.v1.OrderEvent.kind:type_name -> privatews.v1.OrderEvent.Kind
-	41, // 38: privatews.v1.OrderEvent.reject_reason:type_name -> orders.v1.ErrorCode
-	42, // 39: privatews.v1.OrderEvent.cancel_reason:type_name -> orders.v1.CancelReason
-	37, // 40: privatews.v1.OrderEvent.fill:type_name -> privatews.v1.Fill
-	6,  // 41: privatews.v1.Fill.role:type_name -> privatews.v1.Fill.Role
-	7,  // 42: privatews.v1.CommandOutcome.kind:type_name -> privatews.v1.CommandOutcome.Kind
-	41, // 43: privatews.v1.CommandOutcome.reason:type_name -> orders.v1.ErrorCode
-	44, // [44:44] is the sub-list for method output_type
-	44, // [44:44] is the sub-list for method input_type
-	44, // [44:44] is the sub-list for extension type_name
-	44, // [44:44] is the sub-list for extension extendee
-	0,  // [0:44] is the sub-list for field type_name
+	15, // 7: privatews.v1.ServerMessage.authenticated:type_name -> privatews.v1.Authenticated
+	16, // 8: privatews.v1.ServerMessage.token_expiring:type_name -> privatews.v1.TokenExpiring
+	17, // 9: privatews.v1.ServerMessage.subscribed:type_name -> privatews.v1.Subscribed
+	18, // 10: privatews.v1.ServerMessage.subscribe_refreshed:type_name -> privatews.v1.SubscribeRefreshed
+	19, // 11: privatews.v1.ServerMessage.unsubscribed:type_name -> privatews.v1.Unsubscribed
+	20, // 12: privatews.v1.ServerMessage.subscribe_expiring:type_name -> privatews.v1.SubscribeExpiring
+	21, // 13: privatews.v1.ServerMessage.snapshot_begin:type_name -> privatews.v1.SnapshotBegin
+	22, // 14: privatews.v1.ServerMessage.snapshot_page:type_name -> privatews.v1.SnapshotPage
+	23, // 15: privatews.v1.ServerMessage.snapshot_end:type_name -> privatews.v1.SnapshotEnd
+	24, // 16: privatews.v1.ServerMessage.unit:type_name -> privatews.v1.Unit
+	25, // 17: privatews.v1.ServerMessage.ready:type_name -> privatews.v1.Ready
+	26, // 18: privatews.v1.ServerMessage.synced:type_name -> privatews.v1.Synced
+	27, // 19: privatews.v1.ServerMessage.resync_required:type_name -> privatews.v1.ResyncRequired
+	28, // 20: privatews.v1.ServerMessage.unavailable:type_name -> privatews.v1.Unavailable
+	29, // 21: privatews.v1.ServerMessage.available:type_name -> privatews.v1.Available
+	30, // 22: privatews.v1.ServerMessage.error:type_name -> privatews.v1.RequestError
+	31, // 23: privatews.v1.ServerMessage.heartbeat:type_name -> privatews.v1.Heartbeat
+	32, // 24: privatews.v1.ServerMessage.pong:type_name -> privatews.v1.Pong
+	2,  // 25: privatews.v1.Unsubscribed.reason:type_name -> privatews.v1.Unsubscribed.Reason
+	36, // 26: privatews.v1.SnapshotPage.orders:type_name -> orders.v1.Order
+	37, // 27: privatews.v1.SnapshotPage.swaps:type_name -> swap.v1.Swap
+	36, // 28: privatews.v1.Unit.orders:type_name -> orders.v1.Order
+	33, // 29: privatews.v1.Unit.events:type_name -> privatews.v1.UnitEvent
+	37, // 30: privatews.v1.Unit.swaps:type_name -> swap.v1.Swap
+	3,  // 31: privatews.v1.ResyncRequired.reason:type_name -> privatews.v1.ResyncRequired.Reason
+	1,  // 32: privatews.v1.Unavailable.reason:type_name -> privatews.v1.UnavailableReason
+	4,  // 33: privatews.v1.RequestError.code:type_name -> privatews.v1.RequestError.Code
+	34, // 34: privatews.v1.UnitEvent.order:type_name -> privatews.v1.OrderEvent
+	35, // 35: privatews.v1.UnitEvent.outcome:type_name -> privatews.v1.CommandOutcome
+	5,  // 36: privatews.v1.OrderEvent.kind:type_name -> privatews.v1.OrderEvent.Kind
+	38, // 37: privatews.v1.OrderEvent.reject_reason:type_name -> orders.v1.ErrorCode
+	39, // 38: privatews.v1.OrderEvent.cancel_reason:type_name -> orders.v1.CancelReason
+	40, // 39: privatews.v1.OrderEvent.fill:type_name -> orders.v1.Fill
+	41, // 40: privatews.v1.OrderEvent.side:type_name -> orders.v1.Side
+	6,  // 41: privatews.v1.CommandOutcome.kind:type_name -> privatews.v1.CommandOutcome.Kind
+	38, // 42: privatews.v1.CommandOutcome.reason:type_name -> orders.v1.ErrorCode
+	43, // [43:43] is the sub-list for method output_type
+	43, // [43:43] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_privatews_v1_private_ws_proto_init() }
@@ -3201,7 +3005,6 @@ func file_privatews_v1_private_ws_proto_init() {
 		(*ServerMessage_SnapshotPage)(nil),
 		(*ServerMessage_SnapshotEnd)(nil),
 		(*ServerMessage_Unit)(nil),
-		(*ServerMessage_Covered)(nil),
 		(*ServerMessage_Ready)(nil),
 		(*ServerMessage_Synced)(nil),
 		(*ServerMessage_ResyncRequired)(nil),
@@ -3211,7 +3014,7 @@ func file_privatews_v1_private_ws_proto_init() {
 		(*ServerMessage_Heartbeat)(nil),
 		(*ServerMessage_Pong)(nil),
 	}
-	file_privatews_v1_private_ws_proto_msgTypes[27].OneofWrappers = []any{
+	file_privatews_v1_private_ws_proto_msgTypes[26].OneofWrappers = []any{
 		(*UnitEvent_Order)(nil),
 		(*UnitEvent_Outcome)(nil),
 	}
@@ -3220,8 +3023,8 @@ func file_privatews_v1_private_ws_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_privatews_v1_private_ws_proto_rawDesc), len(file_privatews_v1_private_ws_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   31,
+			NumEnums:      7,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

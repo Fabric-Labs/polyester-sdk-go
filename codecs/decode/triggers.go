@@ -128,15 +128,20 @@ func TriggerTypeLabel(triggerType triggersv1.TriggerType) string {
 
 // triggerMutationResult decodes a cancel, pause, resume or modify: its time
 // is ts_ns, else its paired ts (pairedTsNs).
-func triggerMutationResult(operation string, msg proto.Message, triggerID uint64, status triggersv1.TriggerStatus, tsNs uint64, ts *timestamppb.Timestamp) (models.TriggerMutationResult, error) {
+func triggerMutationResult(operation string, msg proto.Message, triggerID uint64, status triggersv1.TriggerStatus, tsNs uint64, ts *timestamppb.Timestamp, dryRun *orderv1.DryRunResult) (models.TriggerMutationResult, error) {
 	if err := requireID(operation, "trigger_id", triggerID); err != nil {
 		return models.TriggerMutationResult{}, err
 	}
-	return models.TriggerMutationResult{
+	result := models.TriggerMutationResult{
 		TriggerID: codecs.PublicID(msg, "trigger_id"),
 		Status:    TriggerStatusLabel(status),
 		TsNs:      pairedTsNs(tsNs, ts),
-	}, nil
+	}
+	if result.DryRunResult = DryRunResultFromProto(dryRun); result.DryRunResult != nil {
+		// A dry run leaves the status unset.
+		result.Status = "dry_run"
+	}
+	return result, nil
 }
 
 func triggerDirectionLabel(v orderv1.TriggerDirection) string {
@@ -575,25 +580,25 @@ func TriggerMutationFromProto(msg *triggersv1.CreateTriggerResponse) (models.Tri
 // TriggerMutationFromCancel decodes cancel trigger response. A reply without
 // a trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromCancel(msg *triggersv1.CancelTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("CancelTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
+	return triggerMutationResult("CancelTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs(), msg.GetDryRunResult())
 }
 
 // TriggerMutationFromPause decodes pause trigger response. A reply without a
 // trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromPause(msg *triggersv1.PauseTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("PauseTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
+	return triggerMutationResult("PauseTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs(), msg.GetDryRunResult())
 }
 
 // TriggerMutationFromResume decodes resume trigger response. A reply without
 // a trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromResume(msg *triggersv1.ResumeTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("ResumeTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
+	return triggerMutationResult("ResumeTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs(), msg.GetDryRunResult())
 }
 
 // TriggerMutationFromModify decodes modify trigger response. A reply without
 // a trigger ID returns a *errors.ResponseContractError.
 func TriggerMutationFromModify(msg *triggersv1.ModifyTriggerResponse) (models.TriggerMutationResult, error) {
-	return triggerMutationResult("ModifyTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs())
+	return triggerMutationResult("ModifyTrigger", msg, msg.GetTriggerId(), msg.GetStatus(), msg.GetTsNs(), msg.GetTs(), msg.GetDryRunResult())
 }
 
 // CreateOcoFromProto decodes an OCO create response. A reply without the OCO
@@ -662,11 +667,16 @@ func CancelOcoFromProto(msg *triggersv1.CancelOcoResponse) (models.CancelOcoResu
 	if err := requireID("CancelOco", "order_list_id", msg.GetOrderListId()); err != nil {
 		return models.CancelOcoResult{}, err
 	}
-	return models.CancelOcoResult{
+	result := models.CancelOcoResult{
 		OrderListID: codecs.PublicID(msg, "order_list_id"),
 		Status:      TriggerStatusLabel(msg.GetStatus()),
 		TsNs:        pairedTsNs(msg.GetTsNs(), msg.GetTs()),
-	}, nil
+	}
+	if result.DryRunResult = DryRunResultFromProto(msg.GetDryRunResult()); result.DryRunResult != nil {
+		// A dry run leaves the status unset.
+		result.Status = "dry_run"
+	}
+	return result, nil
 }
 
 // BatchCancelTriggersFromProto decodes a batch trigger cancel response. It

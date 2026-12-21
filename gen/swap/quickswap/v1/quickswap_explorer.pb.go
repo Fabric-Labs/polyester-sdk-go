@@ -9,7 +9,6 @@ package quickswapv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -1553,7 +1552,7 @@ var File_swap_quickswap_v1_quickswap_explorer_proto protoreflect.FileDescriptor
 
 const file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc = "" +
 	"\n" +
-	"*swap/quickswap/v1/quickswap_explorer.proto\x12\x11swap.quickswap.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a!swap/quickswap/v1/quickswap.proto\"/\n" +
+	"*swap/quickswap/v1/quickswap_explorer.proto\x12\x11swap.quickswap.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a!swap/quickswap/v1/quickswap.proto\"/\n" +
 	"\x10ExplorerRouteLeg\x12\x1b\n" +
 	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\"D\n" +
 	"\x0fExplorerDeposit\x12\x17\n" +
@@ -1675,17 +1674,12 @@ const file_swap_quickswap_v1_quickswap_explorer_proto_rawDesc = "" +
 	"\x11CODE_STATUS_VALID\x10\x01\x12\x17\n" +
 	"\x13CODE_STATUS_UNKNOWN\x10\x02\x12\x1e\n" +
 	"\x1aCODE_STATUS_INVALID_FORMAT\x10\x03\x12\"\n" +
-	"\x1eCODE_STATUS_PARTNER_NOT_ACTIVE\x10\x042\xc5\t\n" +
-	"\x18QuickSwapExplorerService\x12\xd1\x02\n" +
-	"\x17ListCompletedQuickSwaps\x121.swap.quickswap.v1.ListCompletedQuickSwapsRequest\x1a2.swap.quickswap.v1.ListCompletedQuickSwapsResponse\"\xce\x01\xbaG\xb0\x01\n" +
-	"\x12QuickSwap Explorer\x12\x19List completed QuickSwaps\x1a\x7fList completed QuickSwaps of every broker, newest first, by source and destination assets and networks and by source USD value.\x88\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x80\x02\n" +
-	"\x15GetCompletedQuickSwap\x12/.swap.quickswap.v1.GetCompletedQuickSwapRequest\x1a0.swap.quickswap.v1.GetCompletedQuickSwapResponse\"\x83\x01\xbaGj\n" +
-	"\x12QuickSwap Explorer\x12\x19Get a completed QuickSwap\x1a9Get one completed QuickSwap of any broker by its swap ID.\x88\xb5\x18\x01\xaa\xb5\x18\x0eSWAP_NOT_FOUND\x12\xa2\x02\n" +
-	"\x11GetQuickSwapStats\x12+.swap.quickswap.v1.GetQuickSwapStatsRequest\x1a,.swap.quickswap.v1.GetQuickSwapStatsResponse\"\xb1\x01\xbaG\x95\x01\n" +
-	"\x12QuickSwap Explorer\x12\x18Get QuickSwap statistics\x1aeGet totals, a time series and per-route totals of completed QuickSwaps of every broker over a window.\x88\xb5\x18\x01\xaa\xb5\x18\x10STATS_INCOMPLETE\x12\x9d\x02\n" +
-	"\x15GetReferralCodeStatus\x12/.swap.quickswap.v1.GetReferralCodeStatusRequest\x1a0.swap.quickswap.v1.GetReferralCodeStatusResponse\"\xa0\x01\xbaG\x7f\n" +
-	"\x12QuickSwap Explorer\x12\x15Check a referral link\x1aRCheck whether a referral code can refer a visitor now, without requesting a quote.\x88\xb5\x18\x01\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\x1a\r\x8a\xb5\x18\tquickswapB\xcc\x01\xbaG~:|\n" +
-	"\x12QuickSwap Explorer\x12fPublic, read-only access to completed QuickSwaps, their aggregate statistics and referral code status.ZIgithub.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1;quickswapv1b\x06proto3"
+	"\x1eCODE_STATUS_PARTNER_NOT_ACTIVE\x10\x042\x85\x05\n" +
+	"\x18QuickSwapExplorerService\x12\x9c\x01\n" +
+	"\x17ListCompletedQuickSwaps\x121.swap.quickswap.v1.ListCompletedQuickSwapsRequest\x1a2.swap.quickswap.v1.ListCompletedQuickSwapsResponse\"\x1a\x88\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x92\x01\n" +
+	"\x15GetCompletedQuickSwap\x12/.swap.quickswap.v1.GetCompletedQuickSwapRequest\x1a0.swap.quickswap.v1.GetCompletedQuickSwapResponse\"\x16\x88\xb5\x18\x01\xaa\xb5\x18\x0eSWAP_NOT_FOUND\x12\x88\x01\n" +
+	"\x11GetQuickSwapStats\x12+.swap.quickswap.v1.GetQuickSwapStatsRequest\x1a,.swap.quickswap.v1.GetQuickSwapStatsResponse\"\x18\x88\xb5\x18\x01\xaa\xb5\x18\x10STATS_INCOMPLETE\x12\x9a\x01\n" +
+	"\x15GetReferralCodeStatus\x12/.swap.quickswap.v1.GetReferralCodeStatusRequest\x1a0.swap.quickswap.v1.GetReferralCodeStatusResponse\"\x1e\x88\xb5\x18\x01\xaa\xb5\x18\x16REFERRAL_NOT_SUPPORTED\x1a\r\x8a\xb5\x18\tquickswapBKZIgithub.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1;quickswapv1b\x06proto3"
 
 var (
 	file_swap_quickswap_v1_quickswap_explorer_proto_rawDescOnce sync.Once

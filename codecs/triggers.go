@@ -930,6 +930,9 @@ type ModifyTriggerOptions struct {
 	// no side or type, so the server decides from 10000; only a negative
 	// value is refused before sending.
 	MaxSlippageBps *int32
+	// DryRun checks the patch without making it: the result's DryRunResult
+	// says what the same request would do now, and nothing changes.
+	DryRun bool
 }
 
 // ModifyTriggerToProto encodes a trigger patch. A zero symbolID targets the
@@ -945,6 +948,7 @@ func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subA
 		return nil, err
 	}
 	req.SubaccountId = sub
+	req.DryRun = opts.DryRun
 	return req, nil
 }
 

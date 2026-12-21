@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -42,7 +41,7 @@ type SupplyRequest struct {
 	// The client's identifier of this request: 1 to 64 ASCII characters using
 	// letters, digits, period, underscore, colon, slash or hyphen, not
 	// starting with "yr:", which is reserved. It names one request of the
-	// account for ever, across every pool and both commands: never use one
+	// account for ever, across every pool and every command: never use one
 	// twice. Send a copy of a request under the same request_id and the same
 	// terms, not_after included: a copy never takes effect twice.
 	RequestId string `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -507,12 +506,217 @@ func (*CancelWithdrawalResponse) Descriptor() ([]byte, []int) {
 	return file_lending_v1_lending_service_proto_rawDescGZIP(), []int{5}
 }
 
+// RepayRequest repays what the account has borrowed from one lending pool,
+// from the account's free balance: an amount, or all of it.
+type RepayRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Subaccount that repays; omit for the caller's root account. Above 0
+	// when set.
+	SubaccountId *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
+	// Asset of the pool: an asset ID above 0 and below 2^29.
+	AssetId uint32 `protobuf:"varint,2,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	// Kind of the pool. Required.
+	PoolKind PoolKind `protobuf:"varint,3,opt,name=pool_kind,json=poolKind,proto3,enum=lending.v1.PoolKind" json:"pool_kind,omitempty"`
+	// What to repay. Exactly one is required.
+	//
+	// Types that are valid to be assigned to Amount:
+	//
+	//	*RepayRequest_AmountE18
+	//	*RepayRequest_All
+	Amount isRepayRequest_Amount `protobuf_oneof:"amount"`
+	// The client's identifier of this request, as SupplyRequest.request_id
+	// says: 1 to 64 ASCII characters, not starting with "yr:", never used
+	// twice.
+	RequestId string `protobuf:"bytes,6,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Deadline of the request, inclusive, as SupplyRequest.not_after says.
+	// Required, and at most 15 minutes after the moment the request is taken.
+	// A repay of all sets aside what the account can owe up to this deadline,
+	// so a nearer deadline sets aside less.
+	NotAfter      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=not_after,json=notAfter,proto3" json:"not_after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RepayRequest) Reset() {
+	*x = RepayRequest{}
+	mi := &file_lending_v1_lending_service_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RepayRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RepayRequest) ProtoMessage() {}
+
+func (x *RepayRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lending_v1_lending_service_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RepayRequest.ProtoReflect.Descriptor instead.
+func (*RepayRequest) Descriptor() ([]byte, []int) {
+	return file_lending_v1_lending_service_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RepayRequest) GetSubaccountId() uint64 {
+	if x != nil && x.SubaccountId != nil {
+		return *x.SubaccountId
+	}
+	return 0
+}
+
+func (x *RepayRequest) GetAssetId() uint32 {
+	if x != nil {
+		return x.AssetId
+	}
+	return 0
+}
+
+func (x *RepayRequest) GetPoolKind() PoolKind {
+	if x != nil {
+		return x.PoolKind
+	}
+	return PoolKind_POOL_KIND_UNSPECIFIED
+}
+
+func (x *RepayRequest) GetAmount() isRepayRequest_Amount {
+	if x != nil {
+		return x.Amount
+	}
+	return nil
+}
+
+func (x *RepayRequest) GetAmountE18() *v1.U128 {
+	if x != nil {
+		if x, ok := x.Amount.(*RepayRequest_AmountE18); ok {
+			return x.AmountE18
+		}
+	}
+	return nil
+}
+
+func (x *RepayRequest) GetAll() bool {
+	if x != nil {
+		if x, ok := x.Amount.(*RepayRequest_All); ok {
+			return x.All
+		}
+	}
+	return false
+}
+
+func (x *RepayRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *RepayRequest) GetNotAfter() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NotAfter
+	}
+	return nil
+}
+
+type isRepayRequest_Amount interface {
+	isRepayRequest_Amount()
+}
+
+type RepayRequest_AmountE18 struct {
+	// Amount to repay, in whole units of the asset scaled by 10^18. Above
+	// 0. The amount leaves the free balance when the request is taken. The
+	// pool takes what the account owes it, at most this amount, interest
+	// first and then principal, and what it does not take returns to the
+	// free balance.
+	AmountE18 *v1.U128 `protobuf:"bytes,4,opt,name=amount_e18,json=amountE18,proto3,oneof"`
+}
+
+type RepayRequest_All struct {
+	// Repay everything the account owes the pool. Only true is accepted. A
+	// repay of all pays the whole debt or is refused: it never leaves a
+	// part of the debt unpaid. To pay as much as the free balance allows
+	// when it is less than the debt, repay an amount instead.
+	All bool `protobuf:"varint,5,opt,name=all,proto3,oneof"`
+}
+
+func (*RepayRequest_AmountE18) isRepayRequest_Amount() {}
+
+func (*RepayRequest_All) isRepayRequest_Amount() {}
+
+// RepayResponse says the repay was taken. What it sets aside leaves the
+// free balance at once; the pool's outcome follows. Read what the account
+// still owes with the lending account read.
+type RepayResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public ID of this request, one per request taken. Unique within the
+	// account only. Under another account, the caller's own included, it
+	// names no request.
+	LendingRequestId uint64 `protobuf:"fixed64,1,opt,name=lending_request_id,json=lendingRequestId,proto3" json:"lending_request_id,omitempty"`
+	// When the request was taken.
+	AdmittedAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=admitted_at,json=admittedAt,proto3" json:"admitted_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RepayResponse) Reset() {
+	*x = RepayResponse{}
+	mi := &file_lending_v1_lending_service_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RepayResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RepayResponse) ProtoMessage() {}
+
+func (x *RepayResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lending_v1_lending_service_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RepayResponse.ProtoReflect.Descriptor instead.
+func (*RepayResponse) Descriptor() ([]byte, []int) {
+	return file_lending_v1_lending_service_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RepayResponse) GetLendingRequestId() uint64 {
+	if x != nil {
+		return x.LendingRequestId
+	}
+	return 0
+}
+
+func (x *RepayResponse) GetAdmittedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AdmittedAt
+	}
+	return nil
+}
+
 var File_lending_v1_lending_service_proto protoreflect.FileDescriptor
 
 const file_lending_v1_lending_service_proto_rawDesc = "" +
 	"\n" +
 	" lending/v1/lending_service.proto\x12\n" +
-	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\x89\x03\n" +
+	"lending.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\x89\x03\n" +
 	"\rSupplyRequest\x12<\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x12(\n" +
 	"\basset_id\x18\x02 \x01(\rB\r\xbaH\n" +
@@ -552,18 +756,33 @@ const file_lending_v1_lending_service_proto_rawDesc = "" +
 	"\x12lending_request_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x181R\x10lendingRequestId\x12?\n" +
 	"\tnot_after\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\bnotAfterB\x10\n" +
 	"\x0e_subaccount_id\"\x1a\n" +
-	"\x18CancelWithdrawalResponse2\xd5\r\n" +
-	"\x0eLendingService\x12\x89\x05\n" +
-	"\x06Supply\x12\x19.lending.v1.SupplyRequest\x1a\x1a.lending.v1.SupplyResponse\"\xc7\x04\xbaG\xd3\x01\n" +
-	"\aLending\x12\x18Supply to a lending pool\x1a\xad\x01Supply an amount of an asset from the account's free balance to one lending pool. The answer says whether the request was taken; the outcome is read with the request lookup.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
-	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x12\xb5\x05\n" +
-	"\bWithdraw\x12\x1b.lending.v1.WithdrawRequest\x1a\x1c.lending.v1.WithdrawResponse\"\xed\x04\xbaG\xd0\x01\n" +
-	"\aLending\x12\x1cWithdraw from a lending pool\x1a\xa6\x01Withdraw an amount, or everything the position holds free, from one lending pool to the account's free balance. The pool pays what it can at once and queues the rest.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x10POSITION_CHANGED\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x11POOL_STATE_BEHIND\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
-	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x12\xf1\x02\n" +
-	"\x10CancelWithdrawal\x12#.lending.v1.CancelWithdrawalRequest\x1a$.lending.v1.CancelWithdrawalResponse\"\x91\x02\xbaG\xa8\x01\n" +
-	"\aLending\x12\x1aCancel a queued withdrawal\x1a\x80\x01Cancel the queued part of one withdrawal, named by its public ID. The outcome is the withdrawal's, read with the request lookup.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\n" +
-	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\x1a\v\x8a\xb5\x18\alendingB\xce\x01\xbaG\x88\x01:\x85\x01\n" +
-	"\aLending\x12zSupply to a lending pool from the free balance, withdraw from it back to the free balance, and cancel a queued withdrawal.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
+	"\x18CancelWithdrawalResponse\"\xb0\x03\n" +
+	"\fRepayRequest\x12<\n" +
+	"\rsubaccount_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x01R\fsubaccountId\x88\x01\x01\x12(\n" +
+	"\basset_id\x18\x02 \x01(\rB\r\xbaH\n" +
+	"*\b\x10\x80\x80\x80\x80\x02 \x00R\aassetId\x12>\n" +
+	"\tpool_kind\x18\x03 \x01(\x0e2\x14.lending.v1.PoolKindB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\bpoolKind\x128\n" +
+	"\n" +
+	"amount_e18\x18\x04 \x01(\v2\x17.polyester.type.v1.U128H\x00R\tamountE18\x12\x1b\n" +
+	"\x03all\x18\x05 \x01(\bB\a\xbaH\x04j\x02\b\x01H\x00R\x03all\x12=\n" +
+	"\n" +
+	"request_id\x18\x06 \x01(\tB\x1e\xbaH\x1br\x19\x10\x01\x18@2\x13^[A-Za-z0-9._:/-]+$R\trequestId\x12?\n" +
+	"\tnot_after\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\bnotAfterB\x0f\n" +
+	"\x06amount\x12\x05\xbaH\x02\b\x01B\x10\n" +
+	"\x0e_subaccount_id\"\x80\x01\n" +
+	"\rRepayResponse\x122\n" +
+	"\x12lending_request_id\x18\x01 \x01(\x06B\x04\x88\xb5\x181R\x10lendingRequestId\x12;\n" +
+	"\vadmitted_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"admittedAt2\xc5\f\n" +
+	"\x0eLendingService\x12\xb2\x03\n" +
+	"\x06Supply\x12\x19.lending.v1.SupplyRequest\x1a\x1a.lending.v1.SupplyResponse\"\xf0\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
+	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x12\xe1\x03\n" +
+	"\bWithdraw\x12\x1b.lending.v1.WithdrawRequest\x1a\x1c.lending.v1.WithdrawResponse\"\x99\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x10POSITION_CHANGED\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x11POOL_STATE_BEHIND\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
+	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x12\xc4\x01\n" +
+	"\x10CancelWithdrawal\x12#.lending.v1.CancelWithdrawalRequest\x1a$.lending.v1.CancelWithdrawalResponse\"e\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\n" +
+	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\x12\xc5\x03\n" +
+	"\x05Repay\x12\x18.lending.v1.RepayRequest\x1a\x19.lending.v1.RepayResponse\"\x86\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x12REPAY_ALREADY_OPEN\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
+	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x1a\v\x8a\xb5\x18\alendingBBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
 	file_lending_v1_lending_service_proto_rawDescOnce sync.Once
@@ -577,7 +796,7 @@ func file_lending_v1_lending_service_proto_rawDescGZIP() []byte {
 	return file_lending_v1_lending_service_proto_rawDescData
 }
 
-var file_lending_v1_lending_service_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_lending_v1_lending_service_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_lending_v1_lending_service_proto_goTypes = []any{
 	(*SupplyRequest)(nil),            // 0: lending.v1.SupplyRequest
 	(*SupplyResponse)(nil),           // 1: lending.v1.SupplyResponse
@@ -585,31 +804,39 @@ var file_lending_v1_lending_service_proto_goTypes = []any{
 	(*WithdrawResponse)(nil),         // 3: lending.v1.WithdrawResponse
 	(*CancelWithdrawalRequest)(nil),  // 4: lending.v1.CancelWithdrawalRequest
 	(*CancelWithdrawalResponse)(nil), // 5: lending.v1.CancelWithdrawalResponse
-	(PoolKind)(0),                    // 6: lending.v1.PoolKind
-	(*v1.U128)(nil),                  // 7: polyester.type.v1.U128
-	(*timestamppb.Timestamp)(nil),    // 8: google.protobuf.Timestamp
+	(*RepayRequest)(nil),             // 6: lending.v1.RepayRequest
+	(*RepayResponse)(nil),            // 7: lending.v1.RepayResponse
+	(PoolKind)(0),                    // 8: lending.v1.PoolKind
+	(*v1.U128)(nil),                  // 9: polyester.type.v1.U128
+	(*timestamppb.Timestamp)(nil),    // 10: google.protobuf.Timestamp
 }
 var file_lending_v1_lending_service_proto_depIdxs = []int32{
-	6,  // 0: lending.v1.SupplyRequest.pool_kind:type_name -> lending.v1.PoolKind
-	7,  // 1: lending.v1.SupplyRequest.amount_e18:type_name -> polyester.type.v1.U128
-	8,  // 2: lending.v1.SupplyRequest.not_after:type_name -> google.protobuf.Timestamp
-	8,  // 3: lending.v1.SupplyResponse.admitted_at:type_name -> google.protobuf.Timestamp
-	6,  // 4: lending.v1.WithdrawRequest.pool_kind:type_name -> lending.v1.PoolKind
-	7,  // 5: lending.v1.WithdrawRequest.amount_e18:type_name -> polyester.type.v1.U128
-	8,  // 6: lending.v1.WithdrawRequest.not_after:type_name -> google.protobuf.Timestamp
-	8,  // 7: lending.v1.WithdrawResponse.admitted_at:type_name -> google.protobuf.Timestamp
-	8,  // 8: lending.v1.CancelWithdrawalRequest.not_after:type_name -> google.protobuf.Timestamp
-	0,  // 9: lending.v1.LendingService.Supply:input_type -> lending.v1.SupplyRequest
-	2,  // 10: lending.v1.LendingService.Withdraw:input_type -> lending.v1.WithdrawRequest
-	4,  // 11: lending.v1.LendingService.CancelWithdrawal:input_type -> lending.v1.CancelWithdrawalRequest
-	1,  // 12: lending.v1.LendingService.Supply:output_type -> lending.v1.SupplyResponse
-	3,  // 13: lending.v1.LendingService.Withdraw:output_type -> lending.v1.WithdrawResponse
-	5,  // 14: lending.v1.LendingService.CancelWithdrawal:output_type -> lending.v1.CancelWithdrawalResponse
-	12, // [12:15] is the sub-list for method output_type
-	9,  // [9:12] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	8,  // 0: lending.v1.SupplyRequest.pool_kind:type_name -> lending.v1.PoolKind
+	9,  // 1: lending.v1.SupplyRequest.amount_e18:type_name -> polyester.type.v1.U128
+	10, // 2: lending.v1.SupplyRequest.not_after:type_name -> google.protobuf.Timestamp
+	10, // 3: lending.v1.SupplyResponse.admitted_at:type_name -> google.protobuf.Timestamp
+	8,  // 4: lending.v1.WithdrawRequest.pool_kind:type_name -> lending.v1.PoolKind
+	9,  // 5: lending.v1.WithdrawRequest.amount_e18:type_name -> polyester.type.v1.U128
+	10, // 6: lending.v1.WithdrawRequest.not_after:type_name -> google.protobuf.Timestamp
+	10, // 7: lending.v1.WithdrawResponse.admitted_at:type_name -> google.protobuf.Timestamp
+	10, // 8: lending.v1.CancelWithdrawalRequest.not_after:type_name -> google.protobuf.Timestamp
+	8,  // 9: lending.v1.RepayRequest.pool_kind:type_name -> lending.v1.PoolKind
+	9,  // 10: lending.v1.RepayRequest.amount_e18:type_name -> polyester.type.v1.U128
+	10, // 11: lending.v1.RepayRequest.not_after:type_name -> google.protobuf.Timestamp
+	10, // 12: lending.v1.RepayResponse.admitted_at:type_name -> google.protobuf.Timestamp
+	0,  // 13: lending.v1.LendingService.Supply:input_type -> lending.v1.SupplyRequest
+	2,  // 14: lending.v1.LendingService.Withdraw:input_type -> lending.v1.WithdrawRequest
+	4,  // 15: lending.v1.LendingService.CancelWithdrawal:input_type -> lending.v1.CancelWithdrawalRequest
+	6,  // 16: lending.v1.LendingService.Repay:input_type -> lending.v1.RepayRequest
+	1,  // 17: lending.v1.LendingService.Supply:output_type -> lending.v1.SupplyResponse
+	3,  // 18: lending.v1.LendingService.Withdraw:output_type -> lending.v1.WithdrawResponse
+	5,  // 19: lending.v1.LendingService.CancelWithdrawal:output_type -> lending.v1.CancelWithdrawalResponse
+	7,  // 20: lending.v1.LendingService.Repay:output_type -> lending.v1.RepayResponse
+	17, // [17:21] is the sub-list for method output_type
+	13, // [13:17] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_lending_v1_lending_service_proto_init() }
@@ -624,13 +851,17 @@ func file_lending_v1_lending_service_proto_init() {
 		(*WithdrawRequest_All)(nil),
 	}
 	file_lending_v1_lending_service_proto_msgTypes[4].OneofWrappers = []any{}
+	file_lending_v1_lending_service_proto_msgTypes[6].OneofWrappers = []any{
+		(*RepayRequest_AmountE18)(nil),
+		(*RepayRequest_All)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lending_v1_lending_service_proto_rawDesc), len(file_lending_v1_lending_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

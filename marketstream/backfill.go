@@ -74,9 +74,16 @@ func historyPage(res models.MarketTradesResult) (HistoryPage, error) {
 		page.EpochEnds = append(page.EpochEnds, EpochEnd{Epoch: end.Epoch, LastTradeID: last})
 	}
 	for _, t := range res.Trades {
-		id, err := codecs.ParseRequiredUint64Decimal(t.MatchID, "match_id")
+		id, err := codecs.ParseRequiredUint64Decimal(t.LastTradeID, "last_trade_id")
 		if err != nil {
 			return HistoryPage{}, err
+		}
+		first, err := codecs.ParseRequiredUint64Decimal(t.FirstTradeID, "first_trade_id")
+		if err != nil {
+			return HistoryPage{}, err
+		}
+		if first == 0 || first > id {
+			return HistoryPage{}, &sdkerrors.ResponseContractError{Operation: "get_trades_after", Msg: fmt.Sprintf("trade print %d starts at %d", id, first)}
 		}
 		// The history leaves the time empty, or 0, when it does not report it.
 		var transact time.Time
@@ -89,13 +96,43 @@ func historyPage(res models.MarketTradesResult) (HistoryPage, error) {
 				transact = timeOf(ns)
 			}
 		}
-		side := SideSell
-		if t.Side == "buy" {
-			side = SideBuy
-		}
-		page.Trades = append(page.Trades, Trade{TradeID: id, Price: t.Price, Qty: t.Qty, TakerSide: side, TransactTime: transact})
+		page.Trades = append(page.Trades, Trade{
+			FirstTradeID:  first,
+			LastTradeID:   id,
+			Price:         t.Price,
+			Qty:           t.Qty,
+			AggressorSide: historySide(t.AggressorSide),
+			TradeType:     historyTradeType(t.TradeType),
+			TransactTime:  transact,
+		})
 	}
 	return page, nil
+}
+
+// historySide is the stream's Side of a trade history aggressor side.
+func historySide(side string) Side {
+	switch side {
+	case "buy":
+		return SideBuy
+	case "sell":
+		return SideSell
+	case "none":
+		return SideNone
+	default:
+		return SideUnknown
+	}
+}
+
+// historyTradeType is the stream's TradeType of a trade history trade type.
+func historyTradeType(kind string) TradeType {
+	switch kind {
+	case "continuous":
+		return TradeTypeContinuous
+	case "auction":
+		return TradeTypeAuction
+	default:
+		return TradeTypeUnknown
+	}
 }
 
 // backfillPageLimit is the page size of a backfill walk.
@@ -115,7 +152,9 @@ const backfillFetchAttempts = 10
 // Backfill recovers the trades of a gap from history: it walks the pair's
 // trades by ID from gap.AfterTradeID until it holds every trade through
 // gap.ThroughTradeID, or, for an epoch tail, through the epoch's last trade.
-// It returns the gap's trades in ascending ID order.
+// It returns the gap's trade prints in ascending ID order. The walk starts at
+// gap.AfterTradeID as given, 0 included: a TradesSkipped's afterTradeId is
+// already the exclusive cursor of the trade history.
 //
 // A page without progress is retried with backoff until ctx ends: the
 // history lags the live stream. A page that breaks the walk's contract (a
@@ -203,14 +242,18 @@ func (w *walk) take(page HistoryPage, gap TradesGap) error {
 		w.ends[end.Epoch] = end.LastTradeID
 	}
 	for _, t := range page.Trades {
+		// A print continues the cursor with its first trade ID and moves it
+		// to its last; a range never crosses an epoch.
 		switch {
-		case t.TradeID == w.cursor+1 && epochOf(t.TradeID) == epochOf(w.cursor):
-		case epochOf(t.TradeID) > epochOf(w.cursor) && t.TradeID == mustEpochBase(epochOf(t.TradeID))+1 && w.closedThrough(w.cursor, epochOf(t.TradeID)):
+		case epochOf(t.LastTradeID) != epochOf(t.FirstTradeID):
+			return fmt.Errorf("trades %d..%d cross a book epoch", t.FirstTradeID, t.LastTradeID)
+		case t.FirstTradeID == w.cursor+1 && epochOf(t.FirstTradeID) == epochOf(w.cursor):
+		case epochOf(t.FirstTradeID) > epochOf(w.cursor) && t.FirstTradeID == mustEpochBase(epochOf(t.FirstTradeID))+1 && w.closedThrough(w.cursor, epochOf(t.FirstTradeID)):
 		default:
-			return fmt.Errorf("trade %d does not continue cursor %d", t.TradeID, w.cursor)
+			return fmt.Errorf("trades %d..%d do not continue cursor %d", t.FirstTradeID, t.LastTradeID, w.cursor)
 		}
-		w.cursor = t.TradeID
-		if gap.TailEpoch != 0 && epochOf(t.TradeID) == gap.TailEpoch || gap.TailEpoch == 0 && t.TradeID <= gap.ThroughTradeID {
+		w.cursor = t.LastTradeID
+		if gap.TailEpoch != 0 && epochOf(t.LastTradeID) == gap.TailEpoch || gap.TailEpoch == 0 && t.LastTradeID <= gap.ThroughTradeID {
 			w.trades = append(w.trades, t)
 		}
 	}

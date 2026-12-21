@@ -40,12 +40,12 @@ func (h *fakeHistory) TradesAfter(_ context.Context, symbolID uint32, after uint
 	page := HistoryPage{CompleteThroughTradeID: w}
 	for _, id := range h.trades {
 		if id > after && id <= w && len(page.Trades) < limit {
-			page.Trades = append(page.Trades, Trade{TradeID: id})
+			page.Trades = append(page.Trades, Trade{FirstTradeID: id, LastTradeID: id})
 		}
 	}
 	switch {
 	case len(page.Trades) == limit:
-		page.NextAfterTradeID = page.Trades[len(page.Trades)-1].TradeID
+		page.NextAfterTradeID = page.Trades[len(page.Trades)-1].LastTradeID
 	default:
 		page.NextAfterTradeID = max(after, w)
 	}
@@ -71,7 +71,7 @@ func span(from, to uint64) []uint64 {
 func tradeIDs(trades []Trade) []uint64 {
 	var out []uint64
 	for _, t := range trades {
-		out = append(out, t.TradeID)
+		out = append(out, t.LastTradeID)
 	}
 	return out
 }
@@ -149,6 +149,13 @@ func TestBackfillTerminationCases(t *testing.T) {
 			gap: TradesGap{SymbolID: 7, AfterTradeID: e2 + 3, ThroughTradeID: e2 + 5}, want: span(e2+4, e2+5), pages: 2,
 		},
 		{
+			// A gap a TradesSkipped reported after the first epoch's base:
+			// the walk starts at 0, the cursor as sent.
+			name: "from the first epoch's base",
+			h:    &fakeHistory{trades: span(1, 5), w: constW(5)},
+			gap:  TradesGap{SymbolID: 7, AfterTradeID: 0, ThroughTradeID: 5}, want: span(1, 5), pages: 1,
+		},
+		{
 			name: "a gap of more than two pages",
 			h:    &fakeHistory{trades: span(1, 3000), w: constW(3000)},
 			gap:  TradesGap{SymbolID: 7, AfterTradeID: 400, ThroughTradeID: 2900}, want: span(401, 2900), pages: 3,
@@ -178,7 +185,7 @@ func TestBackfillTerminationCases(t *testing.T) {
 func TestBackfillRefusesABrokenContract(t *testing.T) {
 	fastRetries(t)
 	cases := map[string]func(*HistoryPage){
-		"a trade that skips the next ID": func(p *HistoryPage) { p.Trades = []Trade{{TradeID: 102}} },
+		"a trade that skips the next ID": func(p *HistoryPage) { p.Trades = []Trade{{FirstTradeID: 102, LastTradeID: 102}} },
 		"a cursor below the request":     func(p *HistoryPage) { p.Trades, p.NextAfterTradeID = nil, 99 },
 		"a short page skipping trades":   func(p *HistoryPage) { p.Trades, p.NextAfterTradeID = p.Trades[:1], 105 },
 		"an epoch jump without its end":  func(p *HistoryPage) { p.Trades, p.NextAfterTradeID, p.EpochEnds = nil, e2, nil },
@@ -223,8 +230,8 @@ func TestBackfillGivesUpAfterRepeatedFailures(t *testing.T) {
 // A recovered trade keeps its exchange time: the trade history's ts_ns
 // becomes the trade's TransactTime, as on a live trade.
 func TestBackfilledTradesKeepTheirExchangeTime(t *testing.T) {
-	wire := func(matchID, tsNs uint64) *marketdatav1.MarketTrade {
-		return &marketdatav1.MarketTrade{SymbolId: 7, MatchId: matchID, IsBuy: true, PriceTicks: 65_000_000_000_000, QtyScaled: 1_500, TsNs: tsNs}
+	wire := func(tradeID, tsNs uint64) *marketdatav1.MarketTrade {
+		return &marketdatav1.MarketTrade{SymbolId: 7, FirstTradeId: tradeID, LastTradeId: tradeID, AggressorSide: marketdatav1.MarketTrade_BUY, TradeType: marketdatav1.MarketTrade_CONTINUOUS, PriceTicks: 65_000_000_000_000, QtyScaled: 1_500, TsNs: tsNs}
 	}
 	res := mustDecoded(decode.MarketTradesBackfillFromProto(&marketdatav1.GetTradesResponse{
 		Trades:                 []*marketdatav1.MarketTrade{wire(101, 1_700_000_000_123_456_789), wire(102, 0), wire(103, 1<<63)},
@@ -252,7 +259,7 @@ func TestBackfilledTradesKeepTheirExchangeTime(t *testing.T) {
 
 func TestABackfilledTradeTimeThatIsNotANumberBreaksTheContract(t *testing.T) {
 	res := models.MarketTradesResult{
-		Trades:                 []models.MarketTrade{{SymbolID: 7, MatchID: "101", TsNs: "soon", Side: "buy"}},
+		Trades:                 []models.MarketTrade{{SymbolID: 7, FirstTradeID: "101", LastTradeID: "101", TsNs: "soon", AggressorSide: "buy"}},
 		CompleteThroughTradeID: "101",
 		NextAfterTradeID:       "101",
 	}
@@ -260,4 +267,33 @@ func TestABackfilledTradeTimeThatIsNotANumberBreaksTheContract(t *testing.T) {
 	if _, err := historyPage(res); !errors.As(err, &contract) {
 		t.Fatalf("err %v, want a ResponseContractError", err)
 	}
+}
+
+// An auction print continues the walk with its first trade ID and moves the
+// cursor to its last.
+func TestBackfillWalksAnAuctionPrintAsOneRange(t *testing.T) {
+	h := auctionHistory{}
+	got, err := Backfill(context.Background(), h, TradesGap{SymbolID: 7, AfterTradeID: 100, ThroughTradeID: 106})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].FirstTradeID != 101 || got[0].LastTradeID != 105 || got[0].AggressorSide != SideNone || got[0].TradeType != TradeTypeAuction || got[1].LastTradeID != 106 {
+		t.Fatalf("trades %+v", got)
+	}
+}
+
+type auctionHistory struct{}
+
+func (auctionHistory) TradesAfter(_ context.Context, _ uint32, after uint64, _ int) (HistoryPage, error) {
+	if after != 100 {
+		return HistoryPage{CompleteThroughTradeID: 106, NextAfterTradeID: 106}, nil
+	}
+	return HistoryPage{
+		Trades: []Trade{
+			{FirstTradeID: 101, LastTradeID: 105, AggressorSide: SideNone, TradeType: TradeTypeAuction},
+			{FirstTradeID: 106, LastTradeID: 106, AggressorSide: SideBuy, TradeType: TradeTypeContinuous},
+		},
+		CompleteThroughTradeID: 106,
+		NextAfterTradeID:       106,
+	}, nil
 }

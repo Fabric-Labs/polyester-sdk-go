@@ -9,7 +9,6 @@ package alertsv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -1255,7 +1254,7 @@ var File_alerts_v1_price_alerts_proto protoreflect.FileDescriptor
 
 const file_alerts_v1_price_alerts_proto_rawDesc = "" +
 	"\n" +
-	"\x1calerts/v1/price_alerts.proto\x12\talerts.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"i\n" +
+	"\x1calerts/v1/price_alerts.proto\x12\talerts.v1\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"i\n" +
 	"\vErrorDetail\x12(\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x14.alerts.v1.ErrorCodeR\x04code\x120\n" +
 	"\x11existing_alert_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x14R\x0fexistingAlertId\"\x98\x05\n" +
@@ -1359,18 +1358,13 @@ const file_alerts_v1_price_alerts_proto_rawDesc = "" +
 	"\x13CHANNEL_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
 	"\x06IN_APP\x10\x01\x12\f\n" +
-	"\bTELEGRAM\x10\x022\xc9\b\n" +
-	"\x11PriceAlertService\x12\xa1\x02\n" +
-	"\vCreateAlert\x12\x1d.alerts.v1.CreateAlertRequest\x1a\x1e.alerts.v1.CreateAlertResponse\"\xd2\x01\xbaG\xc8\x01\n" +
-	"\x13Price Alert Service\x12\fCreate Alert\x1a\xa2\x01Create a price alert that fires once when the market's price crosses the alert price. An API key needs MANAGE_PRICE_ALERTS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x12\xf5\x01\n" +
+	"\bTELEGRAM\x10\x022\xfb\x02\n" +
+	"\x11PriceAlertService\x12T\n" +
+	"\vCreateAlert\x12\x1d.alerts.v1.CreateAlertRequest\x1a\x1e.alerts.v1.CreateAlertResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12T\n" +
 	"\n" +
-	"ListAlerts\x12\x1c.alerts.v1.ListAlertsRequest\x1a\x1d.alerts.v1.ListAlertsResponse\"\xa9\x01\xbaG\x9c\x01\n" +
-	"\x13Price Alert Service\x12\vList Alerts\x1axList the caller's price alerts, newest first. An API key needs READ_PRICE_ALERTS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x9c\x02\n" +
-	"\vUpdateAlert\x12\x1d.alerts.v1.UpdateAlertRequest\x1a\x1e.alerts.v1.UpdateAlertResponse\"\xcd\x01\xbaG\xc3\x01\n" +
-	"\x13Price Alert Service\x12\fUpdate Alert\x1a\x9d\x01Change a price alert's direction, price or channels, or set a fired alert again. An API key needs MANAGE_PRICE_ALERTS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x12\xeb\x01\n" +
-	"\vCancelAlert\x12\x1d.alerts.v1.CancelAlertRequest\x1a\x1e.alerts.v1.CancelAlertResponse\"\x9c\x01\xbaG\x8f\x01\n" +
-	"\x13Price Alert Service\x12\fCancel Alert\x1ajCancel an active price alert. An API key needs MANAGE_PRICE_ALERTS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x1a\v\x8a\xb5\x18\aaccountB\xb8\x01\xbaGu:s\n" +
-	"\x13Price Alert Service\x12\\Durable price alerts: a notification when a market's price crosses a level the caller chose.Z>github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1;alertsv1b\x06proto3"
+	"ListAlerts\x12\x1c.alerts.v1.ListAlertsRequest\x1a\x1d.alerts.v1.ListAlertsResponse\"\t\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12T\n" +
+	"\vUpdateAlert\x12\x1d.alerts.v1.UpdateAlertRequest\x1a\x1e.alerts.v1.UpdateAlertResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12W\n" +
+	"\vCancelAlert\x12\x1d.alerts.v1.CancelAlertRequest\x1a\x1e.alerts.v1.CancelAlertResponse\"\t\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x1a\v\x8a\xb5\x18\aaccountB@Z>github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1;alertsv1b\x06proto3"
 
 var (
 	file_alerts_v1_price_alerts_proto_rawDescOnce sync.Once
