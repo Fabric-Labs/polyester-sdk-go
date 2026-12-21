@@ -9,7 +9,6 @@ package authv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -821,7 +820,7 @@ var File_auth_v1_profile_proto protoreflect.FileDescriptor
 
 const file_auth_v1_profile_proto_rawDesc = "" +
 	"\n" +
-	"\x15auth/v1/profile.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xe5\x01\n" +
+	"\x15auth/v1/profile.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xe5\x01\n" +
 	"\x0fAccountIdentity\x12#\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12>\n" +
@@ -890,19 +889,14 @@ const file_auth_v1_profile_proto_rawDesc = "" +
 	"\x16PROFILE_FIELD_TOO_LONG\x10\x02\x12\x17\n" +
 	"\x13PROFILE_URL_INVALID\x10\x03\x12\x1e\n" +
 	"\x1aPROFILE_URL_SCHEME_INVALID\x10\x04\x12\"\n" +
-	"\x1ePROFILE_AVATAR_URL_NOT_ALLOWED\x10\x052\xa0\v\n" +
-	"\x0eProfileService\x12\xe4\x01\n" +
+	"\x1ePROFILE_AVATAR_URL_NOT_ALLOWED\x10\x052\xb1\x05\n" +
+	"\x0eProfileService\x12^\n" +
 	"\n" +
-	"GetProfile\x12\x1a.auth.v1.GetProfileRequest\x1a\x14.auth.v1.UserProfile\"\xa3\x01\xbaG\x81\x01\n" +
-	"\fAuth Service\x12\vGet Profile\x1adRetrieve the caller's profile. An API key needs READ_PROFILE and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x12\x12\x10/v1/auth/profile\x12\x82\x02\n" +
-	"\rUpdateProfile\x12\x19.auth.v1.UserProfilePatch\x1a\x14.auth.v1.UserProfile\"\xbf\x01\xbaG\x9b\x01\n" +
-	"\fAuth Service\x12\x0eUpdate Profile\x1a{Update the caller's mutable profile fields. Omitted fields are unchanged; present empty strings clear optional text fields.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x15:\x01*2\x10/v1/auth/profile\x12\xe2\x02\n" +
-	"\x12GetUsernameHistory\x12\".auth.v1.GetUsernameHistoryRequest\x1a#.auth.v1.GetUsernameHistoryResponse\"\x82\x02\xbaG\xcf\x01\n" +
-	"\fAuth Service\x12\x14Get Username History\x1a\xa8\x01Retrieve recent username history entries for the caller, newest first. Returns at most 20 entries. An API key needs READ_PROFILE and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02#\x12!/v1/auth/profile/username-history\x12\xaf\x02\n" +
-	"\x17GenerateUsernameOptions\x12'.auth.v1.GenerateUsernameOptionsRequest\x1a(.auth.v1.GenerateUsernameOptionsResponse\"\xc0\x01\xbaG\x82\x01\n" +
-	"\fAuth Service\x12\x19Generate Username Options\x1aWGenerate five random username options for an account that has never claimed a username.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02/:\x01*\"*/v1/auth/profile/username-options:generate\x12\xfd\x01\n" +
-	"\x16ClaimGeneratedUsername\x12&.auth.v1.ClaimGeneratedUsernameRequest\x1a\x14.auth.v1.UserProfile\"\xa4\x01\xbaGh\n" +
-	"\fAuth Service\x12\x18Claim Generated Username\x1a>Claim one username by its position in a valid generated offer.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02.:\x01*\")/v1/auth/profile/username:claim-generated\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
+	"GetProfile\x12\x1a.auth.v1.GetProfileRequest\x1a\x14.auth.v1.UserProfile\"\x1e\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x12\x12\x10/v1/auth/profile\x12b\n" +
+	"\rUpdateProfile\x12\x19.auth.v1.UserProfilePatch\x1a\x14.auth.v1.UserProfile\" \xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x15:\x01*2\x10/v1/auth/profile\x12\x8e\x01\n" +
+	"\x12GetUsernameHistory\x12\".auth.v1.GetUsernameHistoryRequest\x1a#.auth.v1.GetUsernameHistoryResponse\"/\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02#\x12!/v1/auth/profile/username-history\x12\xa8\x01\n" +
+	"\x17GenerateUsernameOptions\x12'.auth.v1.GenerateUsernameOptionsRequest\x1a(.auth.v1.GenerateUsernameOptionsResponse\":\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02/:\x01*\"*/v1/auth/profile/username-options:generate\x12\x91\x01\n" +
+	"\x16ClaimGeneratedUsername\x12&.auth.v1.ClaimGeneratedUsernameRequest\x1a\x14.auth.v1.UserProfile\"9\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02.:\x01*\")/v1/auth/profile/username:claim-generated\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
 
 var (
 	file_auth_v1_profile_proto_rawDescOnce sync.Once

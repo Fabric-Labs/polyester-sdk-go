@@ -40,6 +40,8 @@ const (
 	// LendingServiceCancelWithdrawalProcedure is the fully-qualified name of the LendingService's
 	// CancelWithdrawal RPC.
 	LendingServiceCancelWithdrawalProcedure = "/lending.v1.LendingService/CancelWithdrawal"
+	// LendingServiceRepayProcedure is the fully-qualified name of the LendingService's Repay RPC.
+	LendingServiceRepayProcedure = "/lending.v1.LendingService/Repay"
 )
 
 // LendingServiceClient is a client for the lending.v1.LendingService service.
@@ -100,6 +102,33 @@ type LendingServiceClient interface {
 	// cannot be taken now, and OUTCOME_UNKNOWN when no answer came in time:
 	// send it again; PERMISSION_DENIED when the caller lacks the action.
 	CancelWithdrawal(context.Context, *connect.Request[v1.CancelWithdrawalRequest]) (*connect.Response[v1.CancelWithdrawalResponse], error)
+	// Repay what the account has borrowed from one lending pool, from the
+	// account's free balance: an amount, or all of it. Repaying an amount,
+	// the pool takes what the account owes it, at most the amount, interest
+	// first and then principal, and the rest returns to the free balance.
+	// Repaying all, the whole debt is paid or the request is refused: no part
+	// of the debt is left unpaid.
+	//
+	// The answer says whether the request was taken. Read what the account
+	// still owes with the lending account read: the request lookup does not
+	// return a repay.
+	//
+	// Needs the LENDING_REPAY action (owner, admin, treasury, leveraged
+	// trader and trader roles), from a session or an API key.
+	//
+	// Errors: as Supply, and INSUFFICIENT_FUNDS when the free balance does
+	// not cover the amount, or a repay of all finds no debt recorded for the
+	// account in the pool yet, or no free balance to repay with;
+	// POOL_UNAVAILABLE also when a repay of all cannot be sized up to its
+	// not_after: once that not_after has passed, send the intent as a new
+	// request with a nearer one;
+	// REPAY_ALREADY_OPEN when another repay of the account is open on the
+	// same pool: keep this request and send it again once that repay has
+	// ended. A copy of the open repay, under its own request_id and terms,
+	// is answered as it was. After any of these the request stays alive
+	// until its not_after: do not send the intent under a new request_id
+	// before then.
+	Repay(context.Context, *connect.Request[v1.RepayRequest]) (*connect.Response[v1.RepayResponse], error)
 }
 
 // NewLendingServiceClient constructs a client for the lending.v1.LendingService service. By
@@ -131,6 +160,12 @@ func NewLendingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(lendingServiceMethods.ByName("CancelWithdrawal")),
 			connect.WithClientOptions(opts...),
 		),
+		repay: connect.NewClient[v1.RepayRequest, v1.RepayResponse](
+			httpClient,
+			baseURL+LendingServiceRepayProcedure,
+			connect.WithSchema(lendingServiceMethods.ByName("Repay")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -139,6 +174,7 @@ type lendingServiceClient struct {
 	supply           *connect.Client[v1.SupplyRequest, v1.SupplyResponse]
 	withdraw         *connect.Client[v1.WithdrawRequest, v1.WithdrawResponse]
 	cancelWithdrawal *connect.Client[v1.CancelWithdrawalRequest, v1.CancelWithdrawalResponse]
+	repay            *connect.Client[v1.RepayRequest, v1.RepayResponse]
 }
 
 // Supply calls lending.v1.LendingService.Supply.
@@ -154,6 +190,11 @@ func (c *lendingServiceClient) Withdraw(ctx context.Context, req *connect.Reques
 // CancelWithdrawal calls lending.v1.LendingService.CancelWithdrawal.
 func (c *lendingServiceClient) CancelWithdrawal(ctx context.Context, req *connect.Request[v1.CancelWithdrawalRequest]) (*connect.Response[v1.CancelWithdrawalResponse], error) {
 	return c.cancelWithdrawal.CallUnary(ctx, req)
+}
+
+// Repay calls lending.v1.LendingService.Repay.
+func (c *lendingServiceClient) Repay(ctx context.Context, req *connect.Request[v1.RepayRequest]) (*connect.Response[v1.RepayResponse], error) {
+	return c.repay.CallUnary(ctx, req)
 }
 
 // LendingServiceHandler is an implementation of the lending.v1.LendingService service.
@@ -214,6 +255,33 @@ type LendingServiceHandler interface {
 	// cannot be taken now, and OUTCOME_UNKNOWN when no answer came in time:
 	// send it again; PERMISSION_DENIED when the caller lacks the action.
 	CancelWithdrawal(context.Context, *connect.Request[v1.CancelWithdrawalRequest]) (*connect.Response[v1.CancelWithdrawalResponse], error)
+	// Repay what the account has borrowed from one lending pool, from the
+	// account's free balance: an amount, or all of it. Repaying an amount,
+	// the pool takes what the account owes it, at most the amount, interest
+	// first and then principal, and the rest returns to the free balance.
+	// Repaying all, the whole debt is paid or the request is refused: no part
+	// of the debt is left unpaid.
+	//
+	// The answer says whether the request was taken. Read what the account
+	// still owes with the lending account read: the request lookup does not
+	// return a repay.
+	//
+	// Needs the LENDING_REPAY action (owner, admin, treasury, leveraged
+	// trader and trader roles), from a session or an API key.
+	//
+	// Errors: as Supply, and INSUFFICIENT_FUNDS when the free balance does
+	// not cover the amount, or a repay of all finds no debt recorded for the
+	// account in the pool yet, or no free balance to repay with;
+	// POOL_UNAVAILABLE also when a repay of all cannot be sized up to its
+	// not_after: once that not_after has passed, send the intent as a new
+	// request with a nearer one;
+	// REPAY_ALREADY_OPEN when another repay of the account is open on the
+	// same pool: keep this request and send it again once that repay has
+	// ended. A copy of the open repay, under its own request_id and terms,
+	// is answered as it was. After any of these the request stays alive
+	// until its not_after: do not send the intent under a new request_id
+	// before then.
+	Repay(context.Context, *connect.Request[v1.RepayRequest]) (*connect.Response[v1.RepayResponse], error)
 }
 
 // NewLendingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -241,6 +309,12 @@ func NewLendingServiceHandler(svc LendingServiceHandler, opts ...connect.Handler
 		connect.WithSchema(lendingServiceMethods.ByName("CancelWithdrawal")),
 		connect.WithHandlerOptions(opts...),
 	)
+	lendingServiceRepayHandler := connect.NewUnaryHandler(
+		LendingServiceRepayProcedure,
+		svc.Repay,
+		connect.WithSchema(lendingServiceMethods.ByName("Repay")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lending.v1.LendingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LendingServiceSupplyProcedure:
@@ -249,6 +323,8 @@ func NewLendingServiceHandler(svc LendingServiceHandler, opts ...connect.Handler
 			lendingServiceWithdrawHandler.ServeHTTP(w, r)
 		case LendingServiceCancelWithdrawalProcedure:
 			lendingServiceCancelWithdrawalHandler.ServeHTTP(w, r)
+		case LendingServiceRepayProcedure:
+			lendingServiceRepayHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -268,4 +344,8 @@ func (UnimplementedLendingServiceHandler) Withdraw(context.Context, *connect.Req
 
 func (UnimplementedLendingServiceHandler) CancelWithdrawal(context.Context, *connect.Request[v1.CancelWithdrawalRequest]) (*connect.Response[v1.CancelWithdrawalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lending.v1.LendingService.CancelWithdrawal is not implemented"))
+}
+
+func (UnimplementedLendingServiceHandler) Repay(context.Context, *connect.Request[v1.RepayRequest]) (*connect.Response[v1.RepayResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lending.v1.LendingService.Repay is not implemented"))
 }

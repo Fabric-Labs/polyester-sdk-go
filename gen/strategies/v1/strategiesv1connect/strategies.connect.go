@@ -182,13 +182,13 @@ type StrategiesServiceClient interface {
 	//
 	// Errors:
 	// - INVALID_ARGUMENT: malformed request, or RUNTIME_VERSION_UNSUPPORTED.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	// - UNAVAILABLE: the service isn't ready yet; retry.
 	GetStrategyReference(context.Context, *connect.Request[v1.GetStrategyReferenceRequest]) (*connect.Response[v1.GetStrategyReferenceResponse], error)
 	// ListStrategyTemplates lists the bot templates: starting points with a
 	// manifest and code.
 	//
 	// Errors:
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	// - UNAVAILABLE: the service isn't ready yet; retry.
 	ListStrategyTemplates(context.Context, *connect.Request[v1.ListStrategyTemplatesRequest]) (*connect.Response[v1.ListStrategyTemplatesResponse], error)
 	// CreateStrategy creates a strategy of the caller: blank, from a bot
 	// template, or as a copy of one of the caller's own versions. A template
@@ -199,10 +199,11 @@ type StrategiesServiceClient interface {
 	// 100 strategies.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, or MANIFEST_TOO_LARGE for a
-	//     template.
-	//   - NOT_FOUND: TEMPLATE_NOT_FOUND, or VERSION_NOT_FOUND, for another
-	//     account's version as for an unknown or expired one.
+	//   - INVALID_ARGUMENT: malformed request.
+	//   - NOT_FOUND: TEMPLATE_NOT_FOUND; VERSION_NOT_FOUND, for another
+	//     account's version as for an unknown or expired one; or
+	//     STRATEGY_NOT_FOUND when the new strategy was deleted before it was
+	//     read back.
 	//   - FAILED_PRECONDITION: STRATEGY_CAP_REACHED; strategy_cap gives the cap.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original strategy stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
@@ -381,7 +382,8 @@ type StrategiesServiceClient interface {
 	// again and counts toward the per-minute limit.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request.
+	//   - INVALID_ARGUMENT: malformed request, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: VERSION_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID, also when a market of the
 	//     version isn't listed on the exchange.
@@ -403,13 +405,14 @@ type StrategiesServiceClient interface {
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, FUNDING_INVALID,
-	//     FUNDING_BELOW_SPEND or WINDOW_TOO_LONG.
+	//     FUNDING_BELOW_SPEND, WINDOW_TOO_LONG, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: VERSION_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID, WINDOW_HAS_NO_DATA or
 	//     NOT_BACKTESTABLE.
 	//   - RESOURCE_EXHAUSTED: BACKTEST_LIMIT_REACHED, for the daily limit retry
 	//     after retry_after, for the limit on backtests at once retry when one
-	//     finishes; or INDICATOR_SETTINGS_LIMIT_REACHED.
+	//     finishes.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original backtest stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
@@ -448,7 +451,8 @@ type StrategiesServiceClient interface {
 	// backtest a proposal of those settings attaches.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request or SETTINGS_INVALID.
+	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: VERSION_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
@@ -470,14 +474,14 @@ type StrategiesServiceClient interface {
 	// it is recorded.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, FUNDING_INVALID
-	//     or FUNDING_BELOW_SPEND.
+	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, FUNDING_INVALID,
+	//     FUNDING_BELOW_SPEND, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: STRATEGY_NOT_FOUND, for another account's strategy as for
 	//     an unknown one; REVISION_NOT_FOUND; or FUNDING_SUBACCOUNT_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID, SCENARIOS_FAILING,
 	//     MARKET_NOT_ALLOWED, INSUFFICIENT_FUNDS, FUNDING_SOURCE_IS_BOT or
-	//     BOT_CAP_REACHED. BACKTEST_MISSING is not returned yet.
-	//   - RESOURCE_EXHAUSTED: INDICATOR_SETTINGS_LIMIT_REACHED.
+	//     BOT_CAP_REACHED.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original proposal stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
@@ -509,7 +513,8 @@ type StrategiesServiceClient interface {
 	// the user sign it, and pass it as subaccount_authorization.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request.
+	//   - INVALID_ARGUMENT: malformed request, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: PROPOSAL_NOT_FOUND, for another account's proposal as for
 	//     an unknown one.
 	//   - FAILED_PRECONDITION: PROPOSAL_EXPIRED, BOT_CAP_REACHED, or
@@ -703,6 +708,7 @@ type StrategiesServiceClient interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: neither or both of return_id and bot_id are set.
 	//   - NOT_FOUND: the caller has no such return, or no return of the bot.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
@@ -774,6 +780,7 @@ type StrategiesServiceClient interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: neither or both of change_id and bot_id are set.
 	//   - NOT_FOUND: the caller has no such change, or no change of the bot.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
@@ -784,6 +791,7 @@ type StrategiesServiceClient interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: a malformed request or page token.
 	//   - NOT_FOUND: BOT_NOT_FOUND when the caller has no such bot.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
@@ -865,6 +873,10 @@ type StrategiesServiceClient interface {
 	//     running, a pause not yet reported to the service included;
 	//     BOT_ALREADY_STOPPING while it is being stopped; BOT_NOT_RUNNING once it
 	//     has stopped. Each answers before the pause is compared.
+	//     MARKET_NOT_ALLOWED, with markets, when a market the bot trades is no
+	//     longer open to bots, so funds it acquires there could not be returned.
+	//     Nothing is recorded, and the bot stays PAUSED in the same pause. Resume
+	//     it once the market is open again.
 	//   - ABORTED: BOT_PAUSE_ID_MISMATCH when the bot is paused, but not in the
 	//     pause expected_pause_id names. Read the bot again and resume it with
 	//     its current pause_id.
@@ -890,7 +902,8 @@ type StrategiesServiceClient interface {
 	// most 20 times per UTC day. Publishing shows the author by username.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request.
+	//   - INVALID_ARGUMENT: malformed request, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: STRATEGY_NOT_FOUND, for another account's strategy as for
 	//     an unknown one; VERSION_NOT_FOUND when no revision of the strategy
 	//     saved the version.
@@ -962,7 +975,8 @@ type StrategiesServiceClient interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request.
 	//   - NOT_FOUND: LISTING_NOT_FOUND, for an unpublished listing as for an
-	//     unknown one.
+	//     unknown one; or STRATEGY_NOT_FOUND when the new strategy was deleted
+	//     before it was read back.
 	//   - FAILED_PRECONDITION: STRATEGY_CAP_REACHED; strategy_cap gives the cap.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original strategy stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
@@ -1005,9 +1019,10 @@ type StrategiesServiceClient interface {
 	// Public: it needs no sign-in. The answer is never cached by shared caches.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: malformed request.
-	// - NOT_FOUND: TEMPLATE_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	//   - INVALID_ARGUMENT: malformed request, or SETTINGS_INVALID for settings
+	//     the template's settings form refuses.
+	//   - NOT_FOUND: TEMPLATE_NOT_FOUND.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	GetStrategyTemplateFilm(context.Context, *connect.Request[v1.GetStrategyTemplateFilmRequest]) (*connect.Response[v1.GetStrategyTemplateFilmResponse], error)
 	// GetCommunityStrategyFilm returns the explanation film of a public
 	// community listing's published version with its default settings, or why
@@ -1648,13 +1663,13 @@ type StrategiesServiceHandler interface {
 	//
 	// Errors:
 	// - INVALID_ARGUMENT: malformed request, or RUNTIME_VERSION_UNSUPPORTED.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	// - UNAVAILABLE: the service isn't ready yet; retry.
 	GetStrategyReference(context.Context, *connect.Request[v1.GetStrategyReferenceRequest]) (*connect.Response[v1.GetStrategyReferenceResponse], error)
 	// ListStrategyTemplates lists the bot templates: starting points with a
 	// manifest and code.
 	//
 	// Errors:
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	// - UNAVAILABLE: the service isn't ready yet; retry.
 	ListStrategyTemplates(context.Context, *connect.Request[v1.ListStrategyTemplatesRequest]) (*connect.Response[v1.ListStrategyTemplatesResponse], error)
 	// CreateStrategy creates a strategy of the caller: blank, from a bot
 	// template, or as a copy of one of the caller's own versions. A template
@@ -1665,10 +1680,11 @@ type StrategiesServiceHandler interface {
 	// 100 strategies.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, or MANIFEST_TOO_LARGE for a
-	//     template.
-	//   - NOT_FOUND: TEMPLATE_NOT_FOUND, or VERSION_NOT_FOUND, for another
-	//     account's version as for an unknown or expired one.
+	//   - INVALID_ARGUMENT: malformed request.
+	//   - NOT_FOUND: TEMPLATE_NOT_FOUND; VERSION_NOT_FOUND, for another
+	//     account's version as for an unknown or expired one; or
+	//     STRATEGY_NOT_FOUND when the new strategy was deleted before it was
+	//     read back.
 	//   - FAILED_PRECONDITION: STRATEGY_CAP_REACHED; strategy_cap gives the cap.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original strategy stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
@@ -1847,7 +1863,8 @@ type StrategiesServiceHandler interface {
 	// again and counts toward the per-minute limit.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request.
+	//   - INVALID_ARGUMENT: malformed request, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: VERSION_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID, also when a market of the
 	//     version isn't listed on the exchange.
@@ -1869,13 +1886,14 @@ type StrategiesServiceHandler interface {
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, FUNDING_INVALID,
-	//     FUNDING_BELOW_SPEND or WINDOW_TOO_LONG.
+	//     FUNDING_BELOW_SPEND, WINDOW_TOO_LONG, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: VERSION_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID, WINDOW_HAS_NO_DATA or
 	//     NOT_BACKTESTABLE.
 	//   - RESOURCE_EXHAUSTED: BACKTEST_LIMIT_REACHED, for the daily limit retry
 	//     after retry_after, for the limit on backtests at once retry when one
-	//     finishes; or INDICATOR_SETTINGS_LIMIT_REACHED.
+	//     finishes.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original backtest stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
@@ -1914,7 +1932,8 @@ type StrategiesServiceHandler interface {
 	// backtest a proposal of those settings attaches.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request or SETTINGS_INVALID.
+	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: VERSION_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
@@ -1936,14 +1955,14 @@ type StrategiesServiceHandler interface {
 	// it is recorded.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, FUNDING_INVALID
-	//     or FUNDING_BELOW_SPEND.
+	//   - INVALID_ARGUMENT: malformed request, SETTINGS_INVALID, FUNDING_INVALID,
+	//     FUNDING_BELOW_SPEND, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: STRATEGY_NOT_FOUND, for another account's strategy as for
 	//     an unknown one; REVISION_NOT_FOUND; or FUNDING_SUBACCOUNT_NOT_FOUND.
 	//   - FAILED_PRECONDITION: VERSION_INVALID, SCENARIOS_FAILING,
 	//     MARKET_NOT_ALLOWED, INSUFFICIENT_FUNDS, FUNDING_SOURCE_IS_BOT or
-	//     BOT_CAP_REACHED. BACKTEST_MISSING is not returned yet.
-	//   - RESOURCE_EXHAUSTED: INDICATOR_SETTINGS_LIMIT_REACHED.
+	//     BOT_CAP_REACHED.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original proposal stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
@@ -1975,7 +1994,8 @@ type StrategiesServiceHandler interface {
 	// the user sign it, and pass it as subaccount_authorization.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request.
+	//   - INVALID_ARGUMENT: malformed request, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: PROPOSAL_NOT_FOUND, for another account's proposal as for
 	//     an unknown one.
 	//   - FAILED_PRECONDITION: PROPOSAL_EXPIRED, BOT_CAP_REACHED, or
@@ -2169,6 +2189,7 @@ type StrategiesServiceHandler interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: neither or both of return_id and bot_id are set.
 	//   - NOT_FOUND: the caller has no such return, or no return of the bot.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
@@ -2240,6 +2261,7 @@ type StrategiesServiceHandler interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: neither or both of change_id and bot_id are set.
 	//   - NOT_FOUND: the caller has no such change, or no change of the bot.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
@@ -2250,6 +2272,7 @@ type StrategiesServiceHandler interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: a malformed request or page token.
 	//   - NOT_FOUND: BOT_NOT_FOUND when the caller has no such bot.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant READ_STRATEGIES or the key is scoped to a subaccount.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
@@ -2331,6 +2354,10 @@ type StrategiesServiceHandler interface {
 	//     running, a pause not yet reported to the service included;
 	//     BOT_ALREADY_STOPPING while it is being stopped; BOT_NOT_RUNNING once it
 	//     has stopped. Each answers before the pause is compared.
+	//     MARKET_NOT_ALLOWED, with markets, when a market the bot trades is no
+	//     longer open to bots, so funds it acquires there could not be returned.
+	//     Nothing is recorded, and the bot stays PAUSED in the same pause. Resume
+	//     it once the market is open again.
 	//   - ABORTED: BOT_PAUSE_ID_MISMATCH when the bot is paused, but not in the
 	//     pause expected_pause_id names. Read the bot again and resume it with
 	//     its current pause_id.
@@ -2356,7 +2383,8 @@ type StrategiesServiceHandler interface {
 	// most 20 times per UTC day. Publishing shows the author by username.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: malformed request.
+	//   - INVALID_ARGUMENT: malformed request, or
+	//     RUNTIME_VERSION_UNSUPPORTED for a version of a runtime no longer offered.
 	//   - NOT_FOUND: STRATEGY_NOT_FOUND, for another account's strategy as for
 	//     an unknown one; VERSION_NOT_FOUND when no revision of the strategy
 	//     saved the version.
@@ -2428,7 +2456,8 @@ type StrategiesServiceHandler interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request.
 	//   - NOT_FOUND: LISTING_NOT_FOUND, for an unpublished listing as for an
-	//     unknown one.
+	//     unknown one; or STRATEGY_NOT_FOUND when the new strategy was deleted
+	//     before it was read back.
 	//   - FAILED_PRECONDITION: STRATEGY_CAP_REACHED; strategy_cap gives the cap.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original strategy stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
@@ -2471,9 +2500,10 @@ type StrategiesServiceHandler interface {
 	// Public: it needs no sign-in. The answer is never cached by shared caches.
 	//
 	// Errors:
-	// - INVALID_ARGUMENT: malformed request.
-	// - NOT_FOUND: TEMPLATE_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
+	//   - INVALID_ARGUMENT: malformed request, or SETTINGS_INVALID for settings
+	//     the template's settings form refuses.
+	//   - NOT_FOUND: TEMPLATE_NOT_FOUND.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	GetStrategyTemplateFilm(context.Context, *connect.Request[v1.GetStrategyTemplateFilmRequest]) (*connect.Response[v1.GetStrategyTemplateFilmResponse], error)
 	// GetCommunityStrategyFilm returns the explanation film of a public
 	// community listing's published version with its default settings, or why

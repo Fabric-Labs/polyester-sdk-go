@@ -12,7 +12,6 @@ import (
 	v11 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v12 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	structpb "google.golang.org/protobuf/types/known/structpb"
@@ -65,12 +64,6 @@ const (
 	// A behaviour example of the version fails, or the examples were never
 	// run. RunScenarios shows each result.
 	ErrorCode_SCENARIOS_FAILING ErrorCode = 10
-	// The version has no finished backtest. A bot that cannot be backtested
-	// (NOT_BACKTESTABLE, for any of the NotBacktestableReason causes) is exempt:
-	// its proposal records why, and the deploy page tells the user before they
-	// approve. Not returned yet: a finished backtest is not required to
-	// deploy.
-	ErrorCode_BACKTEST_MISSING ErrorCode = 11
 	// A market of the bot is not open to bots. markets lists them.
 	ErrorCode_MARKET_NOT_ALLOWED ErrorCode = 12
 	// The funding account does not hold the funding. shortfall gives the
@@ -102,10 +95,6 @@ const (
 	// or the same identity, never counts; starting a failed backtest again
 	// under a new key counts as a new start.
 	ErrorCode_BACKTEST_LIMIT_REACHED ErrorCode = 18
-	// The caller's bots and backtests would read more distinct indicator
-	// settings than allowed. Reuse an indicator setting another bot reads, or
-	// stop a bot. Not returned until the limit is enforced.
-	ErrorCode_INDICATOR_SETTINGS_LIMIT_REACHED ErrorCode = 19
 	// The idempotency key was already used with a different request. The
 	// original backtest, proposal, stop, strategy, saved draft or funds return
 	// stands.
@@ -245,7 +234,6 @@ var (
 		8:  "FUNDING_INVALID",
 		9:  "VERSION_INVALID",
 		10: "SCENARIOS_FAILING",
-		11: "BACKTEST_MISSING",
 		12: "MARKET_NOT_ALLOWED",
 		13: "INSUFFICIENT_FUNDS",
 		14: "BOT_CAP_REACHED",
@@ -253,7 +241,6 @@ var (
 		16: "NOT_BACKTESTABLE",
 		17: "SCENARIO_RUN_LIMIT_REACHED",
 		18: "BACKTEST_LIMIT_REACHED",
-		19: "INDICATOR_SETTINGS_LIMIT_REACHED",
 		20: "IDEMPOTENCY_CONFLICT",
 		21: "SERVICE_UNAVAILABLE",
 		22: "FUNDING_SUBACCOUNT_NOT_FOUND",
@@ -298,7 +285,6 @@ var (
 		"FUNDING_INVALID":                   8,
 		"VERSION_INVALID":                   9,
 		"SCENARIOS_FAILING":                 10,
-		"BACKTEST_MISSING":                  11,
 		"MARKET_NOT_ALLOWED":                12,
 		"INSUFFICIENT_FUNDS":                13,
 		"BOT_CAP_REACHED":                   14,
@@ -306,7 +292,6 @@ var (
 		"NOT_BACKTESTABLE":                  16,
 		"SCENARIO_RUN_LIMIT_REACHED":        17,
 		"BACKTEST_LIMIT_REACHED":            18,
-		"INDICATOR_SETTINGS_LIMIT_REACHED":  19,
 		"IDEMPOTENCY_CONFLICT":              20,
 		"SERVICE_UNAVAILABLE":               21,
 		"FUNDING_SUBACCOUNT_NOT_FOUND":      22,
@@ -804,6 +789,9 @@ const (
 	// The fixed base quantity is below one market step and rounds down to
 	// zero. Use at least one step and meet the market's order minimums.
 	BotRefusalCode_QUANTITY_BELOW_STEP BotRefusalCode = 47
+	// A request with dry_run set. A bot's orders and triggers always go out as
+	// real changes, never as previews. Send it without dry_run.
+	BotRefusalCode_DRY_RUN_UNAVAILABLE BotRefusalCode = 48
 )
 
 // Enum value maps for BotRefusalCode.
@@ -857,6 +845,7 @@ var (
 		45: "SHARE_BASIS_UNKNOWN",
 		46: "SHARE_TOO_SMALL",
 		47: "QUANTITY_BELOW_STEP",
+		48: "DRY_RUN_UNAVAILABLE",
 	}
 	BotRefusalCode_value = map[string]int32{
 		"REFUSAL_CODE_UNSPECIFIED":         0,
@@ -907,6 +896,7 @@ var (
 		"SHARE_BASIS_UNKNOWN":              45,
 		"SHARE_TOO_SMALL":                  46,
 		"QUANTITY_BELOW_STEP":              47,
+		"DRY_RUN_UNAVAILABLE":              48,
 	}
 )
 
@@ -1665,7 +1655,8 @@ const (
 	// outside it and the replacement couldn't be followed, because the
 	// exchange reported an update of one of its orders that it couldn't read
 	// reliably, because an exit order couldn't be found, or because it
-	// couldn't start. status_reason says why. Its orders stay. ResumeBot runs it
+	// couldn't start. Paused by the platform when a market it trades closed
+	// to bots. status_reason says why. Its orders stay. ResumeBot runs it
 	// again, StopBot stops it.
 	// Read only once the bot's pause has been reported to the service;
 	// until then a paused bot reads RUNNING. A paused bot that is being
@@ -1771,6 +1762,11 @@ const (
 	// Protect or close any remaining position before resuming. ResumeBot
 	// keeps the bot's state and does not recreate protection.
 	Bot_MISSING_EXIT_ORDER Bot_PauseReason = 8
+	// A market the bot trades closed to bots, so the platform paused it;
+	// status_reason names the market. Its funds, orders and state are kept.
+	// ResumeBot answers MARKET_NOT_ALLOWED until the market is open to bots
+	// again; the bot doesn't resume by itself when it reopens.
+	Bot_MARKET_CLOSED Bot_PauseReason = 9
 )
 
 // Enum value maps for Bot_PauseReason.
@@ -1785,6 +1781,7 @@ var (
 		6: "ORDER_UPDATE_UNREADABLE",
 		7: "START_FAILED",
 		8: "MISSING_EXIT_ORDER",
+		9: "MARKET_CLOSED",
 	}
 	Bot_PauseReason_value = map[string]int32{
 		"PAUSE_REASON_UNSPECIFIED": 0,
@@ -1796,6 +1793,7 @@ var (
 		"ORDER_UPDATE_UNREADABLE":  6,
 		"START_FAILED":             7,
 		"MISSING_EXIT_ORDER":       8,
+		"MARKET_CLOSED":            9,
 	}
 )
 
@@ -9078,6 +9076,13 @@ type ExplainStrategyResponse struct {
 	// What to weigh before deploying, for example "no completed backtest
 	// available", "trades a thin market", or "no behaviour examples: nothing
 	// checked what the bot does before it trades" for a version without any.
+	// Each is a plain phrase that says what a fact means for the deploy, for
+	// an owner who does not write code, such as "with these settings the bot
+	// may never trade, as in its backtest". A warning never names a function
+	// of the bot's code or quotes an error, and never repeats a count that
+	// backtest carries: backtest.metrics, backtest.held_back_metrics,
+	// backtest.failed_calls and backtest.first_failed_call hold those
+	// details. The no-trade warning appears only when neither period traded.
 	Warnings []string `protobuf:"bytes,7,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	// What the bot does not do, for example "stopping the bot does not sell its
 	// holdings".
@@ -12804,7 +12809,7 @@ type AddBotFundsRequest struct {
 	// Client-chosen key, unique per caller, that makes the call idempotent: the
 	// same key and request answer the same change and never send a second
 	// transfer; the same key for another request is IDEMPOTENCY_CONFLICT.
-	// Required.
+	// Required unless `validate_only` is true.
 	IdempotencyKey string `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// The new value of the bot's total budget setting, the version's one
 	// setting whose spend is total, in its quote asset. Unset leaves it. It
@@ -18403,8 +18408,10 @@ type GetStrategyTemplateFilmRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The template, from ListStrategyTemplates.
 	TemplateId string `protobuf:"bytes,1,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`
-	// Template settings, at most 64, each name once. Omitted settings use
-	// their defaults. The film illustrates the default market.
+	// Values for the template's settings form, at most 64, each setting once,
+	// checked as ExplainStrategy checks them for a version saved from the
+	// template unchanged. Settings left out take their default value, so an
+	// empty list asks the template's film.
 	Settings      []*SettingInput `protobuf:"bytes,2,rep,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -23195,7 +23202,7 @@ var File_strategies_v1_strategies_proto protoreflect.FileDescriptor
 
 const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\n" +
-	"\x1estrategies/v1/strategies.proto\x12\rstrategies.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a\x1atriggers/v1/triggers.proto\"\x9c\x01\n" +
+	"\x1estrategies/v1/strategies.proto\x12\rstrategies.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a\x1atriggers/v1/triggers.proto\"\x9c\x01\n" +
 	"\fBotCapDetail\x12\x19\n" +
 	"\bvip_tier\x18\x01 \x01(\rR\avipTier\x12\x17\n" +
 	"\abot_cap\x18\x02 \x01(\rR\x06botCap\x12\x12\n" +
@@ -23801,7 +23808,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x06status\x18\x03 \x01(\v2\x1b.strategies.v1.DeployStatusR\x06status\x129\n" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x128\n" +
-	"\x18funding_subaccount_label\x18\x05 \x01(\tR\x16fundingSubaccountLabel\"\xd9\t\n" +
+	"\x18funding_subaccount_label\x18\x05 \x01(\tR\x16fundingSubaccountLabel\"\xec\t\n" +
 	"\x03Bot\x12\x1b\n" +
 	"\x06bot_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x1dR\x05botId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -23835,7 +23842,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\bSTOPPING\x10\x03\x12\v\n" +
 	"\aSTOPPED\x10\x04\x12\n" +
 	"\n" +
-	"\x06PAUSED\x10\x05\"\xe7\x01\n" +
+	"\x06PAUSED\x10\x05\"\xfa\x01\n" +
 	"\vPauseReason\x12\x1c\n" +
 	"\x18PAUSE_REASON_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vBOT_DECIDED\x10\x01\x12\x15\n" +
@@ -23845,7 +23852,8 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x18REPLACED_ORDER_UNTRACKED\x10\x05\x12\x1b\n" +
 	"\x17ORDER_UPDATE_UNREADABLE\x10\x06\x12\x10\n" +
 	"\fSTART_FAILED\x10\a\x12\x16\n" +
-	"\x12MISSING_EXIT_ORDER\x10\b\"\xf1\x01\n" +
+	"\x12MISSING_EXIT_ORDER\x10\b\x12\x11\n" +
+	"\rMARKET_CLOSED\x10\t\"\xf1\x01\n" +
 	"\x0fBotCallFailures\x12!\n" +
 	"\ffailed_calls\x18\x01 \x01(\rR\vfailedCalls\x120\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12-\n" +
@@ -24017,19 +24025,20 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\tDELIVERED\x10\x02\x12\x11\n" +
 	"\rNOT_DELIVERED\x10\x03B\x14\n" +
 	"\x12_settings_revisionB\x18\n" +
-	"\x16_budget_decline_reason\"\xec\x1b\n" +
+	"\x16_budget_decline_reason\"\x84\x1d\n" +
 	"\x12AddBotFundsRequest\x12)\n" +
 	"\x06bot_id\x18\x01 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x1dR\x05botId\x12\xf7\f\n" +
 	"\afunding\x18\x02 \x03(\v2\x14.strategies.v1.MoneyB\xc6\f\xbaH\xc2\f\xba\x01R\n" +
 	"\x13money.unique_assets\x12\x1ceach asset may be given once\x1a\x1dthis.map(m, m.asset).unique()\x92\x01\xe9\v\b\x01\x10\x10\"\xe2\v\xba\x01\x8e\x01\n" +
 	"\x15money.amount_positive\x12\x1aamount must be more than 0\x1aY!this.amount.matches('^[0-9]{1,30}([.][0-9]{1,18})?$') || !this.amount.matches('^[0.]*$')\xba\x01\xcc\n" +
 	"\n" +
-	"\x12funding.amount_max\x12gamount must be at most 340282366920938463463.374607431768211455, what 18-decimal units hold in 128 bits\x1a\xcc\t!this.amount.matches('^[0-9]{1,30}([.][0-9]{1,18})?$') || this.amount.matches('^0*(?:(?:[0-9]{0,20}|[0-2][0-9]{20}|3[0-3][0-9]{19}|340[0-1][0-9]{17}|3402[0-7][0-9]{16}|34028[0-1][0-9]{15}|340282[0-2][0-9]{14}|3402823[0-5][0-9]{13}|34028236[0-5][0-9]{12}|340282366[0-8][0-9]{11}|3402823669[0-1][0-9]{10}|340282366920[0-8][0-9]{8}|3402823669209[0-2][0-9]{7}|34028236692093[0-7][0-9]{6}|340282366920938[0-3][0-9]{5}|3402823669209384[0-5][0-9]{4}|34028236692093846[0-2][0-9]{3}|340282366920938463[0-3][0-9]{2}|3402823669209384634[0-5][0-9]{1}|34028236692093846346[0-2])(?:[.][0-9]{1,18})?|340282366920938463463(?:[.](?:[0-2][0-9]{0,17}|3[0-6][0-9]{0,16}|37[0-3][0-9]{0,15}|374[0-5][0-9]{0,14}|37460[0-6][0-9]{0,12}|374607[0-3][0-9]{0,11}|3746074[0-2][0-9]{0,10}|37460743[0-0][0-9]{0,9}|374607431[0-6][0-9]{0,8}|3746074317[0-5][0-9]{0,7}|37460743176[0-7][0-9]{0,6}|374607431768[0-1][0-9]{0,5}|3746074317682[0-0][0-9]{0,4}|37460743176821[0-0][0-9]{0,3}|374607431768211[0-3][0-9]{0,2}|3746074317682114[0-4][0-9]{0,1}|37460743176821145[0-4]|3|37|374|3746|37460|374607|3746074|37460743|374607431|3746074317|37460743176|374607431768|3746074317682|37460743176821|374607431768211|3746074317682114|37460743176821145|374607431768211455))?)$')R\afunding\x12H\n" +
-	"\x0fidempotency_key\x18\x03 \x01(\tB\x1f\xbaH\x1cr\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\x12\xb9\r\n" +
+	"\x12funding.amount_max\x12gamount must be at most 340282366920938463463.374607431768211455, what 18-decimal units hold in 128 bits\x1a\xcc\t!this.amount.matches('^[0-9]{1,30}([.][0-9]{1,18})?$') || this.amount.matches('^0*(?:(?:[0-9]{0,20}|[0-2][0-9]{20}|3[0-3][0-9]{19}|340[0-1][0-9]{17}|3402[0-7][0-9]{16}|34028[0-1][0-9]{15}|340282[0-2][0-9]{14}|3402823[0-5][0-9]{13}|34028236[0-5][0-9]{12}|340282366[0-8][0-9]{11}|3402823669[0-1][0-9]{10}|340282366920[0-8][0-9]{8}|3402823669209[0-2][0-9]{7}|34028236692093[0-7][0-9]{6}|340282366920938[0-3][0-9]{5}|3402823669209384[0-5][0-9]{4}|34028236692093846[0-2][0-9]{3}|340282366920938463[0-3][0-9]{2}|3402823669209384634[0-5][0-9]{1}|34028236692093846346[0-2])(?:[.][0-9]{1,18})?|340282366920938463463(?:[.](?:[0-2][0-9]{0,17}|3[0-6][0-9]{0,16}|37[0-3][0-9]{0,15}|374[0-5][0-9]{0,14}|37460[0-6][0-9]{0,12}|374607[0-3][0-9]{0,11}|3746074[0-2][0-9]{0,10}|37460743[0-0][0-9]{0,9}|374607431[0-6][0-9]{0,8}|3746074317[0-5][0-9]{0,7}|37460743176[0-7][0-9]{0,6}|374607431768[0-1][0-9]{0,5}|3746074317682[0-0][0-9]{0,4}|37460743176821[0-0][0-9]{0,3}|374607431768211[0-3][0-9]{0,2}|3746074317682114[0-4][0-9]{0,1}|37460743176821145[0-4]|3|37|374|3746|37460|374607|3746074|37460743|374607431|3746074317|37460743176|374607431768|3746074317682|37460743176821|374607431768211|3746074317682114|37460743176821145|374607431768211455))?)$')R\afunding\x12K\n" +
+	"\x0fidempotency_key\x18\x03 \x01(\tB\"\xbaH\x1f\xd8\x01\x01r\x1a2\x18^[A-Za-z0-9._:-]{1,128}$R\x0eidempotencyKey\x12\xb9\r\n" +
 	"\ftotal_budget\x18\x04 \x01(\v2\x14.strategies.v1.MoneyB\xff\f\xbaH\xfb\f\xba\x01\x8e\x01\n" +
 	"\x15money.amount_positive\x12\x1aamount must be more than 0\x1aY!this.amount.matches('^[0-9]{1,30}([.][0-9]{1,18})?$') || !this.amount.matches('^[0.]*$')\xba\x01\xe5\v\n" +
 	"\x13total_budget.digits\x12Damount must have at most 28 digits, leading and trailing zeros aside\x1a\x87\v!this.amount.matches('^[0-9]{1,30}([.][0-9]{1,18})?$') || this.amount.matches('^(?:0*(?:[.](?:[0-9]{0,26}[1-9])?0*)?|0*[1-9](?:[.](?:[0-9]{0,26}[1-9])?0*)?|0*[1-9][0-9]{1}(?:[.](?:[0-9]{0,25}[1-9])?0*)?|0*[1-9][0-9]{2}(?:[.](?:[0-9]{0,24}[1-9])?0*)?|0*[1-9][0-9]{3}(?:[.](?:[0-9]{0,23}[1-9])?0*)?|0*[1-9][0-9]{4}(?:[.](?:[0-9]{0,22}[1-9])?0*)?|0*[1-9][0-9]{5}(?:[.](?:[0-9]{0,21}[1-9])?0*)?|0*[1-9][0-9]{6}(?:[.](?:[0-9]{0,20}[1-9])?0*)?|0*[1-9][0-9]{7}(?:[.](?:[0-9]{0,19}[1-9])?0*)?|0*[1-9][0-9]{8}(?:[.](?:[0-9]{0,18}[1-9])?0*)?|0*[1-9][0-9]{9}(?:[.](?:[0-9]{0,17}[1-9])?0*)?|0*[1-9][0-9]{10}(?:[.](?:[0-9]{0,16}[1-9])?0*)?|0*[1-9][0-9]{11}(?:[.](?:[0-9]{0,15}[1-9])?0*)?|0*[1-9][0-9]{12}(?:[.](?:[0-9]{0,14}[1-9])?0*)?|0*[1-9][0-9]{13}(?:[.](?:[0-9]{0,13}[1-9])?0*)?|0*[1-9][0-9]{14}(?:[.](?:[0-9]{0,12}[1-9])?0*)?|0*[1-9][0-9]{15}(?:[.](?:[0-9]{0,11}[1-9])?0*)?|0*[1-9][0-9]{16}(?:[.](?:[0-9]{0,10}[1-9])?0*)?|0*[1-9][0-9]{17}(?:[.](?:[0-9]{0,9}[1-9])?0*)?|0*[1-9][0-9]{18}(?:[.](?:[0-9]{0,8}[1-9])?0*)?|0*[1-9][0-9]{19}(?:[.](?:[0-9]{0,7}[1-9])?0*)?|0*[1-9][0-9]{20}(?:[.](?:[0-9]{0,6}[1-9])?0*)?|0*[1-9][0-9]{21}(?:[.](?:[0-9]{0,5}[1-9])?0*)?|0*[1-9][0-9]{22}(?:[.](?:[0-9]{0,4}[1-9])?0*)?|0*[1-9][0-9]{23}(?:[.](?:[0-9]{0,3}[1-9])?0*)?|0*[1-9][0-9]{24}(?:[.](?:[0-9]{0,2}[1-9])?0*)?|0*[1-9][0-9]{25}(?:[.](?:[0-9]{0,1}[1-9])?0*)?|0*[1-9][0-9]{26}(?:[.](?:[0-9]{0,0}[1-9])?0*)?|0*[1-9][0-9]{27}(?:[.]0*)?)$')R\vtotalBudget\x12+\n" +
-	"\rvalidate_only\x18\x05 \x01(\bB\x06\xbaH\x03\xd8\x01\x03R\fvalidateOnly\"\x8f\x01\n" +
+	"\rvalidate_only\x18\x05 \x01(\bB\x06\xbaH\x03\xd8\x01\x03R\fvalidateOnly:\x92\x01\xbaH\x8e\x01\x1a\x8b\x01\n" +
+	"\x1dadd_bot_funds.idempotency_key\x128idempotency_key is required unless validate_only is true\x1a0this.validate_only || this.idempotency_key != ''\"\x8f\x01\n" +
 	"\x13AddBotFundsResponse\x127\n" +
 	"\x06change\x18\x01 \x01(\v2\x1f.strategies.v1.BotFundingChangeR\x06change\x12?\n" +
 	"\x10required_funding\x18\x02 \x01(\v2\x14.strategies.v1.MoneyR\x0frequiredFunding\"x\n" +
@@ -25020,8 +25029,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x06age_ms\x18\x01 \x01(\x04R\x05ageMs\x12\x19\n" +
 	"\btrade_id\x18\x02 \x01(\x04R\atradeId\x12\x14\n" +
 	"\x05price\x18\x03 \x01(\x12R\x05price\x12\x12\n" +
-	"\x04lots\x18\x04 \x01(\x12R\x04lots*\x8e\n" +
-	"\n" +
+	"\x04lots\x18\x04 \x01(\x12R\x04lots*\xd2\t\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11VERSION_NOT_FOUND\x10\x01\x12\x16\n" +
@@ -25034,16 +25042,14 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x0fFUNDING_INVALID\x10\b\x12\x13\n" +
 	"\x0fVERSION_INVALID\x10\t\x12\x15\n" +
 	"\x11SCENARIOS_FAILING\x10\n" +
-	"\x12\x14\n" +
-	"\x10BACKTEST_MISSING\x10\v\x12\x16\n" +
+	"\x12\x16\n" +
 	"\x12MARKET_NOT_ALLOWED\x10\f\x12\x16\n" +
 	"\x12INSUFFICIENT_FUNDS\x10\r\x12\x13\n" +
 	"\x0fBOT_CAP_REACHED\x10\x0e\x12\x16\n" +
 	"\x12WINDOW_HAS_NO_DATA\x10\x0f\x12\x14\n" +
 	"\x10NOT_BACKTESTABLE\x10\x10\x12\x1e\n" +
 	"\x1aSCENARIO_RUN_LIMIT_REACHED\x10\x11\x12\x1a\n" +
-	"\x16BACKTEST_LIMIT_REACHED\x10\x12\x12$\n" +
-	" INDICATOR_SETTINGS_LIMIT_REACHED\x10\x13\x12\x18\n" +
+	"\x16BACKTEST_LIMIT_REACHED\x10\x12\x12\x18\n" +
 	"\x14IDEMPOTENCY_CONFLICT\x10\x14\x12\x17\n" +
 	"\x13SERVICE_UNAVAILABLE\x10\x15\x12 \n" +
 	"\x1cFUNDING_SUBACCOUNT_NOT_FOUND\x10\x16\x12\x13\n" +
@@ -25109,7 +25115,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x03LOW\x10\x02\x12\n" +
 	"\n" +
 	"\x06MEDIUM\x10\x03\x12\b\n" +
-	"\x04HIGH\x10\x04*\xb8\t\n" +
+	"\x04HIGH\x10\x04*\xd1\t\n" +
 	"\x0eBotRefusalCode\x12\x1c\n" +
 	"\x18REFUSAL_CODE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10NOT_SENT_EXPIRED\x10\x01\x12\x19\n" +
@@ -25160,7 +25166,8 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x14NOT_SENT_NOT_ENABLED\x10,\x12\x17\n" +
 	"\x13SHARE_BASIS_UNKNOWN\x10-\x12\x13\n" +
 	"\x0fSHARE_TOO_SMALL\x10.\x12\x17\n" +
-	"\x13QUANTITY_BELOW_STEP\x10/*D\n" +
+	"\x13QUANTITY_BELOW_STEP\x10/\x12\x17\n" +
+	"\x13DRY_RUN_UNAVAILABLE\x100*D\n" +
 	"\bStopMode\x12\x14\n" +
 	"\x10STOP_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vKEEP_ORDERS\x10\x01\x12\x11\n" +
@@ -25197,103 +25204,54 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x05CHART\x10\x01\x12\t\n" +
 	"\x05WATCH\x10\x02\x12\v\n" +
 	"\aMEASURE\x10\x03\x12\v\n" +
-	"\aBALANCE\x10\x042\xfey\n" +
-	"\x11StrategiesService\x12\xfc\x02\n" +
-	"\x14GetStrategyReference\x12*.strategies.v1.GetStrategyReferenceRequest\x1a+.strategies.v1.GetStrategyReferenceResponse\"\x8a\x02\xbaG\xff\x01\n" +
-	"\x12Strategies Service\x12\x16Get Strategy Reference\x1a\xce\x01Get the bot API reference and the skill pack for writing bots, the manifest's JSON Schema, the allowed indicators and the limits of one runtime version once they are available, and the markets open to bots.Z\x00\x88\xb5\x18\x01\x90\x02\x01\x12\xf0\x01\n" +
-	"\x15ListStrategyTemplates\x12+.strategies.v1.ListStrategyTemplatesRequest\x1a,.strategies.v1.ListStrategyTemplatesResponse\"|\xbaGr\n" +
-	"\x12Strategies Service\x12\x17List Strategy Templates\x1aAList the bot templates: starting points with a manifest and code.Z\x00\x88\xb5\x18\x01\x90\x02\x01\x12\xbb\x02\n" +
-	"\x0eCreateStrategy\x12$.strategies.v1.CreateStrategyRequest\x1a%.strategies.v1.CreateStrategyResponse\"\xdb\x01\xbaG\xce\x01\n" +
-	"\x12Strategies Service\x12\x0fCreate Strategy\x1a\xa6\x01Create a strategy: blank, from a bot template, or as a copy of one of the caller's versions. An API key needs DRAFT_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xf3\x03\n" +
-	"\x10SaveDraftVersion\x12&.strategies.v1.SaveDraftVersionRequest\x1a'.strategies.v1.SaveDraftVersionResponse\"\x8d\x03\xbaG\x80\x03\n" +
-	"\x12Strategies Service\x12\x12Save Draft Version\x1a\xd5\x02Check a bot and save it as the next revision of a strategy, valid or not. expected_revision must be the current revision. Saving a version that validates queues a run of its behaviour examples, which runs asynchronously without counting toward the scenario run limit. An API key needs DRAFT_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xa3\x02\n" +
-	"\vGetStrategy\x12!.strategies.v1.GetStrategyRequest\x1a\".strategies.v1.GetStrategyResponse\"\xcc\x01\xbaG\xbf\x01\n" +
-	"\x12Strategies Service\x12\fGet Strategy\x1a\x9a\x01Read a strategy and the manifest, code and settings form of its current revision. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xa1\x02\n" +
-	"\x0eListStrategies\x12$.strategies.v1.ListStrategiesRequest\x1a%.strategies.v1.ListStrategiesResponse\"\xc1\x01\xbaG\xb4\x01\n" +
-	"\x12Strategies Service\x12\x0fList Strategies\x1a\x8c\x01List the caller's strategies, most recently saved or renamed first. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xc1\x02\n" +
-	"\x15ListStrategyRevisions\x12+.strategies.v1.ListStrategyRevisionsRequest\x1a,.strategies.v1.ListStrategyRevisionsResponse\"\xcc\x01\xbaG\xbf\x01\n" +
-	"\x12Strategies Service\x12\x17List Strategy Revisions\x1a\x8f\x01List a strategy's saved drafts, newest first, with how each was saved. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xf0\x01\n" +
-	"\x0eRenameStrategy\x12$.strategies.v1.RenameStrategyRequest\x1a%.strategies.v1.RenameStrategyResponse\"\x90\x01\xbaG\x83\x01\n" +
-	"\x12Strategies Service\x12\x0fRename Strategy\x1a\\Rename a strategy. An API key needs DRAFT_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\x90\x03\n" +
-	"\x0eDeleteStrategy\x12$.strategies.v1.DeleteStrategyRequest\x1a%.strategies.v1.DeleteStrategyResponse\"\xb0\x02\xbaG\xa3\x02\n" +
-	"\x12Strategies Service\x12\x0fDelete Strategy\x1a\xfb\x01Delete a strategy and its revisions, unless a bot deployed from it is still running, a deploy proposal of it is waiting or its community listing is public or held by moderation. An API key needs DRAFT_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xab\x02\n" +
-	"\x10GetStrategyNotes\x12&.strategies.v1.GetStrategyNotesRequest\x1a'.strategies.v1.GetStrategyNotesResponse\"\xc5\x01\xbaG\xb8\x01\n" +
-	"\x12Strategies Service\x12\x12Get Strategy Notes\x1a\x8d\x01Read a strategy's notes: its one-line summary and its Markdown body. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xd8\x02\n" +
-	"\x11SaveStrategyNotes\x12'.strategies.v1.SaveStrategyNotesRequest\x1a(.strategies.v1.SaveStrategyNotesResponse\"\xef\x01\xbaG\xe2\x01\n" +
-	"\x12Strategies Service\x12\x13Save Strategy Notes\x1a\xb6\x01Save a strategy's notes as their next revision. expected_notes_revision must be the notes' current revision. An API key needs DRAFT_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xd5\x02\n" +
-	"\x1aListStrategyNotesRevisions\x120.strategies.v1.ListStrategyNotesRevisionsRequest\x1a1.strategies.v1.ListStrategyNotesRevisionsResponse\"\xd1\x01\xbaG\xc4\x01\n" +
-	"\x12Strategies Service\x12\x1dList Strategy Notes Revisions\x1a\x8e\x01List a strategy's saved notes, newest first, with how each was saved. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x98\x02\n" +
-	"\rListBacktests\x12#.strategies.v1.ListBacktestsRequest\x1a$.strategies.v1.ListBacktestsResponse\"\xbb\x01\xbaG\xae\x01\n" +
-	"\x12Strategies Service\x12\x0eList Backtests\x1a\x87\x01List a strategy's backtests, newest first, each as a headline. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xbc\x04\n" +
-	"\fRunScenarios\x12\".strategies.v1.RunScenariosRequest\x1a#.strategies.v1.RunScenariosResponse\"\xe2\x03\xbaG\xd5\x03\n" +
-	"\x12Strategies Service\x12\rRun Scenarios\x1a\xaf\x03Run a version's behaviour examples against its code and record the results. Saving a version that validates queues a run of them; a call while it runs waits for its result, and a later call answers from its record. A run where a call takes longer than allowed or the runtime fails is returned but not recorded, so running the examples again runs them again. An API key needs DRAFT_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\x9b\x02\n" +
-	"\rStartBacktest\x12#.strategies.v1.StartBacktestRequest\x1a$.strategies.v1.StartBacktestResponse\"\xbe\x01\xbaG\xb1\x01\n" +
-	"\x12Strategies Service\x12\x0eStart Backtest\x1a\x8a\x01Start a backtest of a version over a window of past market data. An API key needs DRAFT_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\x84\x02\n" +
-	"\vGetBacktest\x12!.strategies.v1.GetBacktestRequest\x1a\".strategies.v1.GetBacktestResponse\"\xad\x01\xbaG\xa0\x01\n" +
-	"\x12Strategies Service\x12\fGet Backtest\x1a|Read one backtest, with its report once it is done. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xa9\x02\n" +
-	"\x12ListBacktestTrades\x12(.strategies.v1.ListBacktestTradesRequest\x1a).strategies.v1.ListBacktestTradesResponse\"\xbd\x01\xbaG\xb0\x01\n" +
-	"\x12Strategies Service\x12\x14List Backtest Trades\x1a\x83\x01List every trade of a finished backtest, a page at a time. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x82\x03\n" +
-	"\x0fExplainStrategy\x12%.strategies.v1.ExplainStrategyRequest\x1a&.strategies.v1.ExplainStrategyResponse\"\x9f\x02\xbaG\x92\x02\n" +
-	"\x12Strategies Service\x12\x10Explain Strategy\x1a\xe9\x01Get the review summary of a version with the given settings: its money rules, settings, behaviour examples, the backtest of exactly those settings and warnings. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xe4\x02\n" +
-	"\rProposeDeploy\x12#.strategies.v1.ProposeDeployRequest\x1a$.strategies.v1.ProposeDeployResponse\"\x87\x02\xbaG\xfa\x01\n" +
-	"\x12Strategies Service\x12\x0ePropose Deploy\x1a\xd3\x01Record a deploy proposal for a revision of a strategy and get the link where the user deploys it. It never deploys or moves funds. An API key needs PROPOSE_STRATEGY_DEPLOY and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xcc\x02\n" +
-	"\tDeployBot\x12\x1f.strategies.v1.DeployBotRequest\x1a .strategies.v1.DeployBotResponse\"\xfb\x01\xbaG\xeb\x01\n" +
-	"\x12Strategies Service\x12\n" +
-	"Deploy Bot\x1a\xc8\x01Deploy a deploy proposal: check it again, prepare the bot's subaccount, set its limits and trading key, and start the bot. Session only, recently MFA-elevated. Calling again continues the same deploy.\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xa6\x02\n" +
-	"\x0fGetDeployStatus\x12%.strategies.v1.GetDeployStatusRequest\x1a&.strategies.v1.GetDeployStatusResponse\"\xc3\x01\xbaG\xb6\x01\n" +
-	"\x12Strategies Service\x12\x11Get Deploy Status\x1a\x8c\x01Read the step a deploy proposal is at, and its bot once it is live. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x91\x03\n" +
-	"\x11GetDeployProposal\x12'.strategies.v1.GetDeployProposalRequest\x1a(.strategies.v1.GetDeployProposalResponse\"\xa8\x02\xbaG\x9b\x02\n" +
-	"\x12Strategies Service\x12\x13Get Deploy Proposal\x1a\xef\x01Read a deploy proposal as the user approves it: the version, the bot's name, its limits, its settings and its funding, with where the proposal is and when it expires. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xea\x01\n" +
-	"\bListBots\x12\x1e.strategies.v1.ListBotsRequest\x1a\x1f.strategies.v1.ListBotsResponse\"\x9c\x01\xbaG\x8f\x01\n" +
-	"\x12Strategies Service\x12\tList Bots\x1anList the caller's bots, newest first. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xd5\x02\n" +
-	"\x06GetBot\x12\x1c.strategies.v1.GetBotRequest\x1a\x1d.strategies.v1.GetBotResponse\"\x8d\x02\xbaG\x80\x02\n" +
-	"\x12Strategies Service\x12\aGet Bot\x1a\xe0\x01Read one bot with its money rules, settings and recent decisions. Read its subaccount's balances, open orders and profit and loss by its subaccount ID. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xb1\x02\n" +
-	"\x0fListBotVersions\x12%.strategies.v1.ListBotVersionsRequest\x1a&.strategies.v1.ListBotVersionsResponse\"\xce\x01\xbaG\xc1\x01\n" +
-	"\x12Strategies Service\x12\x11List Bot Versions\x1a\x97\x01List the versions a bot ran, newest first, with when each started and stopped. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xaa\x02\n" +
-	"\x12GetStrategyVersion\x12(.strategies.v1.GetStrategyVersionRequest\x1a).strategies.v1.GetStrategyVersionResponse\"\xbe\x01\xbaG\xb1\x01\n" +
-	"\x12Strategies Service\x12\x14Get Strategy Version\x1a\x84\x01Read a strategy version's manifest, code and settings form. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xed\x02\n" +
-	"\vListBotLogs\x12!.strategies.v1.ListBotLogsRequest\x1a\".strategies.v1.ListBotLogsResponse\"\x96\x02\xbaG\x89\x02\n" +
-	"\x12Strategies Service\x12\rList Bot Logs\x1a\xe3\x01Read a bot's recent activity, oldest first: its last 20 decisions, each with the lines its call wrote, and its last 20 errors. Older entries are not kept. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xa1\x03\n" +
-	"\x10ListBotDecisions\x12&.strategies.v1.ListBotDecisionsRequest\x1a'.strategies.v1.ListBotDecisionsResponse\"\xbb\x02\xbaG\xae\x02\n" +
-	"\x12Strategies Service\x12\x12List Bot Decisions\x1a\x83\x02Page a bot's decisions that placed, cancelled or refused orders, paused the bot or failed, newest first, back to its first. Calls that did nothing are counted by List Bot Activity Hours. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x99\x03\n" +
-	"\x13GetBotOrderDecision\x12).strategies.v1.GetBotOrderDecisionRequest\x1a*.strategies.v1.GetBotOrderDecisionResponse\"\xaa\x02\xbaG\x9d\x02\n" +
-	"\x12Strategies Service\x12\x16Get Bot Order Decision\x1a\xee\x01Find the decision behind one of a bot's orders by its client order ID: the call that placed it, with its reason and log lines, and the bot's calls that cancelled it. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x8a\x03\n" +
-	"\x14ListBotActivityHours\x12*.strategies.v1.ListBotActivityHoursRequest\x1a+.strategies.v1.ListBotActivityHoursResponse\"\x98\x02\xbaG\x8b\x02\n" +
-	"\x12Strategies Service\x12\x17List Bot Activity Hours\x1a\xdb\x01Read a bot's decisions, fills and skipped events per UTC hour over a window of at most 744 whole hours, oldest first. Hours are kept for 400 days. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xe1\x02\n" +
-	"\x0eReturnBotFunds\x12$.strategies.v1.ReturnBotFundsRequest\x1a%.strategies.v1.ReturnBotFundsResponse\"\x81\x02\xbaG\xf4\x01\n" +
-	"\x12Strategies Service\x12\x10Return Bot Funds\x1a\xcb\x01Return every available balance of a stopped bot's subaccount to the owner's main account. Only the bot's owner calls it. An API key needs RETURN_STRATEGY_BOT_FUNDS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xed\x02\n" +
-	"\x11GetBotFundsReturn\x12'.strategies.v1.GetBotFundsReturnRequest\x1a(.strategies.v1.GetBotFundsReturnResponse\"\x84\x02\xbaG\xf7\x01\n" +
-	"\x12Strategies Service\x12\x14Get Bot Funds Return\x1a\xca\x01Read one return of a stopped bot's funds to the owner's main account, by its return ID, or the bot's latest return by its bot ID. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xab\x03\n" +
-	"\vAddBotFunds\x12!.strategies.v1.AddBotFundsRequest\x1a\".strategies.v1.AddBotFundsResponse\"\xd4\x02\xbaG\xc4\x02\n" +
-	"\x12Strategies Service\x12\rAdd Bot Funds\x1a\x9e\x02Move funds from the owner's main account into a running or paused bot's subaccount, and optionally raise its total budget. Session only, recently MFA-elevated. The change's status says when the credit is confirmed, and its delivery whether the bot received a balance update covering it.\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xcd\x02\n" +
-	"\x13GetBotFundingChange\x12).strategies.v1.GetBotFundingChangeRequest\x1a*.strategies.v1.GetBotFundingChangeResponse\"\xde\x01\xbaG\xd1\x01\n" +
-	"\x12Strategies Service\x12\x16Get Bot Funding Change\x1a\xa2\x01Read one addition of funds to a bot, by its change ID, or the bot's latest by its bot ID. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xb0\x02\n" +
-	"\x15ListBotFundingChanges\x12+.strategies.v1.ListBotFundingChangesRequest\x1a,.strategies.v1.ListBotFundingChangesResponse\"\xbb\x01\xbaG\xae\x01\n" +
-	"\x12Strategies Service\x12\x18List Bot Funding Changes\x1a~List the additions of funds to one bot, newest first. An API key needs READ_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xd0\x02\n" +
-	"\aStopBot\x12\x1d.strategies.v1.StopBotRequest\x1a\x1e.strategies.v1.StopBotResponse\"\x85\x02\xbaG\xf8\x01\n" +
-	"\x12Strategies Service\x12\bStop Bot\x1a\xd7\x01Stop a bot, handing its open orders to its subaccount or cancelling them. It reads stopping until the stop is reported complete, then stopped. An API key needs STOP_STRATEGIES and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xfb\x02\n" +
-	"\tResumeBot\x12\x1f.strategies.v1.ResumeBotRequest\x1a .strategies.v1.ResumeBotResponse\"\xaa\x02\xbaG\x9d\x02\n" +
-	"\x12Strategies Service\x12\n" +
-	"Resume Bot\x1a\xfa\x01Run a paused bot again, with its state, orders and price levels as it paused. It reads paused until the resumption is reported, then running. Only the bot's owner calls it. An API key needs RESUME_STRATEGY_BOTS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xc4\x02\n" +
-	"\x16PublishStrategyVersion\x12,.strategies.v1.PublishStrategyVersionRequest\x1a-.strategies.v1.PublishStrategyVersionResponse\"\xcc\x01\xbaG\xc0\x01\n" +
-	"\x12Strategies Service\x12\x18Publish Strategy Version\x1a\x8f\x01Publish a version of a strategy as its community listing, with a title, a description and types, and start its platform backtest. Session only.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xf8\x01\n" +
-	"\x11UnpublishStrategy\x12'.strategies.v1.UnpublishStrategyRequest\x1a(.strategies.v1.UnpublishStrategyResponse\"\x8f\x01\xbaG\x83\x01\n" +
-	"\x12Strategies Service\x12\x12Unpublish Strategy\x1aYUnpublish one of the caller's community listings. Copies already made stay. Session only.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xb8\x02\n" +
-	"\x17ListCommunityStrategies\x12-.strategies.v1.ListCommunityStrategiesRequest\x1a..strategies.v1.ListCommunityStrategiesResponse\"\xbd\x01\xbaG\xb2\x01\n" +
-	"\x12Strategies Service\x12\x19List Community Strategies\x1a\x7fList the public community listings, most recently published first, optionally only those of some types or trading some markets.Z\x00\x88\xb5\x18\x01\x90\x02\x01\x12\xb2\x02\n" +
-	"\x17ReportCommunityStrategy\x12-.strategies.v1.ReportCommunityStrategyRequest\x1a..strategies.v1.ReportCommunityStrategyResponse\"\xb7\x01\xbaG\xab\x01\n" +
-	"\x12Strategies Service\x12\x19Report Community Strategy\x1azReport a public community listing to moderation, with a reason and a note, about the version the reader saw. Session only.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xc7\x02\n" +
-	"\fForkStrategy\x12\".strategies.v1.ForkStrategyRequest\x1a#.strategies.v1.ForkStrategyResponse\"\xed\x01\xbaG\xe0\x01\n" +
-	"\x12Strategies Service\x12\rFork Strategy\x1a\xba\x01Copy a public community listing's published version into a new strategy of the caller. An API key needs FORK_STRATEGIES and must be scoped to the main account; connected apps can't fork.\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x12\xa4\x02\n" +
-	"\x14GetCommunityStrategy\x12*.strategies.v1.GetCommunityStrategyRequest\x1a+.strategies.v1.GetCommunityStrategyResponse\"\xb2\x01\xbaG\xa7\x01\n" +
-	"\x12Strategies Service\x12\x16Get Community Strategy\x1awRead a public community listing with its published version's code, manifest, settings form, flow and platform backtest.Z\x00\x88\xb5\x18\x01\x90\x02\x01\x12\xa0\x03\n" +
-	"\x0fGetStrategyFilm\x12%.strategies.v1.GetStrategyFilmRequest\x1a&.strategies.v1.GetStrategyFilmResponse\"\xbd\x02\xbaG\xb0\x02\n" +
-	"\x12Strategies Service\x12\x11Get Strategy Film\x1a\x86\x02Get the explanation film of one of the caller's versions with the given settings, or why there is none. A film is an illustration on simulated prices, never market history. An API key needs READ_STRATEGIES and must be scoped to the main account. Send it as POST.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xfb\x01\n" +
-	"\x17GetStrategyTemplateFilm\x12-.strategies.v1.GetStrategyTemplateFilmRequest\x1a..strategies.v1.GetStrategyTemplateFilmResponse\"\x80\x01\xbaGv\n" +
-	"\x12Strategies Service\x12\x1aGet Strategy Template Film\x1aBRead the explanation film of a bot template, or why there is none.Z\x00\x88\xb5\x18\x01\x90\x02\x01\x12\xa0\x02\n" +
-	"\x18GetCommunityStrategyFilm\x12..strategies.v1.GetCommunityStrategyFilmRequest\x1a/.strategies.v1.GetCommunityStrategyFilmResponse\"\xa2\x01\xbaG\x97\x01\n" +
-	"\x12Strategies Service\x12\x1bGet Community Strategy Film\x1abRead the explanation film of a public community listing's published version, or why there is none.Z\x00\x88\xb5\x18\x01\x90\x02\x01\x1a\v\x8a\xb5\x18\atradingB\x8c\x02\xbaG\xc0\x01:\xbd\x01\n" +
-	"\x12Strategies Service\x12\xa6\x01Write, test and propose trading bots: the bot format, validation, behaviour examples, backtests, deploy proposals, reads of the caller's bots, and community listings.ZFgithub.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1;strategiesv1b\x06proto3"
+	"\aBALANCE\x10\x042\xe9G\n" +
+	"\x11StrategiesService\x12\x97\x01\n" +
+	"\x14GetStrategyReference\x12*.strategies.v1.GetStrategyReferenceRequest\x1a+.strategies.v1.GetStrategyReferenceResponse\"&\x88\xb5\x18\x01\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\x90\x02\x01\x12\x7f\n" +
+	"\x15ListStrategyTemplates\x12+.strategies.v1.ListStrategyTemplatesRequest\x1a,.strategies.v1.ListStrategyTemplatesResponse\"\v\x88\xb5\x18\x01\xb0\xb5\x18\x01\x90\x02\x01\x12\xf1\x01\n" +
+	"\x0eCreateStrategy\x12$.strategies.v1.CreateStrategyRequest\x1a%.strategies.v1.CreateStrategyResponse\"\x91\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x14STRATEGY_CAP_REACHED\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\xaa\xb5\x18\x12TEMPLATE_NOT_FOUND\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x02\x12\x9f\x02\n" +
+	"\x10SaveDraftVersion\x12&.strategies.v1.SaveDraftVersionRequest\x1a'.strategies.v1.SaveDraftVersionResponse\"\xb9\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x17DRAFT_REVISION_CONFLICT\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12MANIFEST_TOO_LARGE\xaa\xb5\x18\x17NOTES_REVISION_CONFLICT\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\x8c\x01\n" +
+	"\vGetStrategy\x12!.strategies.v1.GetStrategyRequest\x1a\".strategies.v1.GetStrategyResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\x7f\n" +
+	"\x0eListStrategies\x12$.strategies.v1.ListStrategiesRequest\x1a%.strategies.v1.ListStrategiesResponse\" \xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xaa\x01\n" +
+	"\x15ListStrategyRevisions\x12+.strategies.v1.ListStrategyRevisionsRequest\x1a,.strategies.v1.ListStrategyRevisionsResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\x95\x01\n" +
+	"\x0eRenameStrategy\x12$.strategies.v1.RenameStrategyRequest\x1a%.strategies.v1.RenameStrategyResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xb8\x01\n" +
+	"\x0eDeleteStrategy\x12$.strategies.v1.DeleteStrategyRequest\x1a%.strategies.v1.DeleteStrategyResponse\"Y\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\fLISTING_HELD\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0fSTRATEGY_IN_USE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\x9b\x01\n" +
+	"\x10GetStrategyNotes\x12&.strategies.v1.GetStrategyNotesRequest\x1a'.strategies.v1.GetStrategyNotesResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\xed\x01\n" +
+	"\x11SaveStrategyNotes\x12'.strategies.v1.SaveStrategyNotesRequest\x1a(.strategies.v1.SaveStrategyNotesResponse\"\x84\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x17DRAFT_REVISION_CONFLICT\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x17NOTES_REVISION_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xb9\x01\n" +
+	"\x1aListStrategyNotesRevisions\x120.strategies.v1.ListStrategyNotesRevisionsRequest\x1a1.strategies.v1.ListStrategyNotesRevisionsResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\x92\x01\n" +
+	"\rListBacktests\x12#.strategies.v1.ListBacktestsRequest\x1a$.strategies.v1.ListBacktestsResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\xdf\x01\n" +
+	"\fRunScenarios\x12\".strategies.v1.RunScenariosRequest\x1a#.strategies.v1.RunScenariosResponse\"\x85\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x1aSCENARIO_RUN_LIMIT_REACHED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x02\x12\xf1\x02\n" +
+	"\rStartBacktest\x12#.strategies.v1.StartBacktestRequest\x1a$.strategies.v1.StartBacktestResponse\"\x94\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x16BACKTEST_LIMIT_REACHED\xaa\xb5\x18\x13FUNDING_BELOW_SPEND\xaa\xb5\x18\x0fFUNDING_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x10NOT_BACKTESTABLE\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\xaa\xb5\x18\x12WINDOW_HAS_NO_DATA\xaa\xb5\x18\x0fWINDOW_TOO_LONG\x90\x02\x02\x12\x8c\x01\n" +
+	"\vGetBacktest\x12!.strategies.v1.GetBacktestRequest\x1a\".strategies.v1.GetBacktestResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12BACKTEST_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xb6\x01\n" +
+	"\x12ListBacktestTrades\x12(.strategies.v1.ListBacktestTradesRequest\x1a).strategies.v1.ListBacktestTradesResponse\"K\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11BACKTEST_NOT_DONE\xaa\xb5\x18\x12BACKTEST_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xdd\x01\n" +
+	"\x0fExplainStrategy\x12%.strategies.v1.ExplainStrategyRequest\x1a&.strategies.v1.ExplainStrategyResponse\"{\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x01\x12\xbe\x03\n" +
+	"\rProposeDeploy\x12#.strategies.v1.ProposeDeployRequest\x1a$.strategies.v1.ProposeDeployResponse\"\xe1\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fBOT_CAP_REACHED\xaa\xb5\x18\x13FUNDING_BELOW_SPEND\xaa\xb5\x18\x0fFUNDING_INVALID\xaa\xb5\x18\x15FUNDING_SOURCE_IS_BOT\xaa\xb5\x18\x1cFUNDING_SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x12REVISION_NOT_FOUND\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x11SCENARIOS_FAILING\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\xaa\xb5\x18\x0fVERSION_INVALID\x90\x02\x02\x12\xa5\x02\n" +
+	"\tDeployBot\x12\x1f.strategies.v1.DeployBotRequest\x1a .strategies.v1.DeployBotResponse\"\xd4\x01\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x0fBOT_CAP_REACHED\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x16MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x10PROPOSAL_EXPIRED\xaa\xb5\x18\x12PROPOSAL_NOT_FOUND\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18!SUBACCOUNT_AUTHORIZATION_REQUIRED\x90\x02\x02\x12\x98\x01\n" +
+	"\x0fGetDeployStatus\x12%.strategies.v1.GetDeployStatusRequest\x1a&.strategies.v1.GetDeployStatusResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12PROPOSAL_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x9e\x01\n" +
+	"\x11GetDeployProposal\x12'.strategies.v1.GetDeployProposalRequest\x1a(.strategies.v1.GetDeployProposalResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12PROPOSAL_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12m\n" +
+	"\bListBots\x12\x1e.strategies.v1.ListBotsRequest\x1a\x1f.strategies.v1.ListBotsResponse\" \xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12x\n" +
+	"\x06GetBot\x12\x1c.strategies.v1.GetBotRequest\x1a\x1d.strategies.v1.GetBotResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x93\x01\n" +
+	"\x0fListBotVersions\x12%.strategies.v1.ListBotVersionsRequest\x1a&.strategies.v1.ListBotVersionsResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xa0\x01\n" +
+	"\x12GetStrategyVersion\x12(.strategies.v1.GetStrategyVersionRequest\x1a).strategies.v1.GetStrategyVersionResponse\"5\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x01\x12\x87\x01\n" +
+	"\vListBotLogs\x12!.strategies.v1.ListBotLogsRequest\x1a\".strategies.v1.ListBotLogsResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x96\x01\n" +
+	"\x10ListBotDecisions\x12&.strategies.v1.ListBotDecisionsRequest\x1a'.strategies.v1.ListBotDecisionsResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x9f\x01\n" +
+	"\x13GetBotOrderDecision\x12).strategies.v1.GetBotOrderDecisionRequest\x1a*.strategies.v1.GetBotOrderDecisionResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xb5\x01\n" +
+	"\x14ListBotActivityHours\x12*.strategies.v1.ListBotActivityHoursRequest\x1a+.strategies.v1.ListBotActivityHoursResponse\"D\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0fWINDOW_TOO_LONG\x90\x02\x01\x12\xbb\x01\n" +
+	"\x0eReturnBotFunds\x12$.strategies.v1.ReturnBotFundsRequest\x1a%.strategies.v1.ReturnBotFundsResponse\"\\\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0fBOT_NOT_STOPPED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\x88\x01\n" +
+	"\x11GetBotFundsReturn\x12'.strategies.v1.GetBotFundsReturnRequest\x1a(.strategies.v1.GetBotFundsReturnResponse\" \xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xee\x02\n" +
+	"\vAddBotFunds\x12!.strategies.v1.AddBotFundsRequest\x1a\".strategies.v1.AddBotFundsResponse\"\x97\x02\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x12BOT_FUNDING_CLOSED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0fBOT_NOT_RUNNING\xaa\xb5\x18\x13FUNDING_BELOW_SPEND\xaa\xb5\x18\x1aFUNDING_CHANGE_IN_PROGRESS\xaa\xb5\x18\x0fFUNDING_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x16MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\x90\x02\x02\x12\x8e\x01\n" +
+	"\x13GetBotFundingChange\x12).strategies.v1.GetBotFundingChangeRequest\x1a*.strategies.v1.GetBotFundingChangeResponse\" \xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xa5\x01\n" +
+	"\x15ListBotFundingChanges\x12+.strategies.v1.ListBotFundingChangesRequest\x1a,.strategies.v1.ListBotFundingChangesResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xbe\x01\n" +
+	"\aStopBot\x12\x1d.strategies.v1.StopBotRequest\x1a\x1e.strategies.v1.StopBotResponse\"t\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x14BOT_ALREADY_STOPPING\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0fBOT_NOT_RUNNING\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\x86\x02\n" +
+	"\tResumeBot\x12\x1f.strategies.v1.ResumeBotRequest\x1a .strategies.v1.ResumeBotResponse\"\xb5\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x14BOT_ALREADY_STOPPING\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0eBOT_NOT_PAUSED\xaa\xb5\x18\x0fBOT_NOT_RUNNING\xaa\xb5\x18\x15BOT_PAUSE_ID_MISMATCH\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\x8c\x03\n" +
+	"\x16PublishStrategyVersion\x12,.strategies.v1.PublishStrategyVersionRequest\x1a-.strategies.v1.PublishStrategyVersionResponse\"\x94\x02\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13LISTING_CAP_REACHED\xaa\xb5\x18\fLISTING_HELD\xaa\xb5\x18\x15PUBLISH_LIMIT_REACHED\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x11SCENARIOS_FAILING\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\xaa\xb5\x18\x11USERNAME_REQUIRED\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\xaa\xb5\x18\x12WINDOW_HAS_NO_DATA\x90\x02\x02\x12\xac\x01\n" +
+	"\x11UnpublishStrategy\x12'.strategies.v1.UnpublishStrategyRequest\x1a(.strategies.v1.UnpublishStrategyResponse\"D\xa2\xb5\x18\x01\x01\xaa\xb5\x18\fLISTING_HELD\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\x98\x01\n" +
+	"\x17ListCommunityStrategies\x12-.strategies.v1.ListCommunityStrategiesRequest\x1a..strategies.v1.ListCommunityStrategiesResponse\"\x1e\x88\xb5\x18\x01\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xf8\x01\n" +
+	"\x17ReportCommunityStrategy\x12-.strategies.v1.ReportCommunityStrategyRequest\x1a..strategies.v1.ReportCommunityStrategyResponse\"~\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x19CANNOT_REPORT_OWN_LISTING\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x14REPORT_LIMIT_REACHED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x02\x12\xd4\x01\n" +
+	"\fForkStrategy\x12\".strategies.v1.ForkStrategyRequest\x1a#.strategies.v1.ForkStrategyResponse\"{\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x14STRATEGY_CAP_REACHED\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xa4\x01\n" +
+	"\x14GetCommunityStrategy\x12*.strategies.v1.GetCommunityStrategyRequest\x1a+.strategies.v1.GetCommunityStrategyResponse\"3\x88\xb5\x18\x01\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xdd\x01\n" +
+	"\x0fGetStrategyFilm\x12%.strategies.v1.GetStrategyFilmRequest\x1a&.strategies.v1.GetStrategyFilmResponse\"{\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x01\x12\xc2\x01\n" +
+	"\x17GetStrategyTemplateFilm\x12-.strategies.v1.GetStrategyTemplateFilmRequest\x1a..strategies.v1.GetStrategyTemplateFilmResponse\"H\x88\xb5\x18\x01\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x12TEMPLATE_NOT_FOUND\x90\x02\x01\x12\xb0\x01\n" +
+	"\x18GetCommunityStrategyFilm\x12..strategies.v1.GetCommunityStrategyFilmRequest\x1a/.strategies.v1.GetCommunityStrategyFilmResponse\"3\x88\xb5\x18\x01\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x1a\v\x8a\xb5\x18\atradingBHZFgithub.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1;strategiesv1b\x06proto3"
 
 var (
 	file_strategies_v1_strategies_proto_rawDescOnce sync.Once

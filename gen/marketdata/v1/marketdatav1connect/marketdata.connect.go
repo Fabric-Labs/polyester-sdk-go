@@ -54,6 +54,9 @@ const (
 	// MarketDataServiceGetPriceBandProcedure is the fully-qualified name of the MarketDataService's
 	// GetPriceBand RPC.
 	MarketDataServiceGetPriceBandProcedure = "/marketdata.v1.MarketDataService/GetPriceBand"
+	// MarketDataServiceGetAuctionProcedure is the fully-qualified name of the MarketDataService's
+	// GetAuction RPC.
+	MarketDataServiceGetAuctionProcedure = "/marketdata.v1.MarketDataService/GetAuction"
 )
 
 // MarketDataServiceClient is a client for the marketdata.v1.MarketDataService service.
@@ -66,6 +69,8 @@ type MarketDataServiceClient interface {
 	// inclusive time-range, and opaque keyset pagination filters. With
 	// after_trade_id, it walks the symbol's trades by trade identifier,
 	// oldest first and gap-free, to backfill trades missed on a live stream.
+	// With through_trade_id, it returns the newest trades at or before one
+	// trade identifier, newest first and gap-free.
 	// A bad page_token fails with invalid_argument (PAGE_TOKEN_INVALID).
 	GetTrades(context.Context, *connect.Request[v1.GetTradesRequest]) (*connect.Response[v1.GetTradesResponse], error)
 	// Retrieve OHLCV candles for a spot market and timeframe.
@@ -98,6 +103,21 @@ type MarketDataServiceClient interface {
 	// (PRICE_BAND_UNKNOWN). Retry after a second. An unknown symbol_id fails with
 	// not_found (UNKNOWN_SYMBOL).
 	GetPriceBand(context.Context, *connect.Request[v1.GetPriceBandRequest]) (*connect.Response[v1.GetPriceBandResponse], error)
+	// Retrieve a spot pair's live call auction state: its phase, when it
+	// closes, and the indicative price and quantities it would match at now.
+	// Never cached. A call auction in progress is returned only when it was
+	// confirmed current within the last 5 seconds. A pair with no call auction
+	// in progress answers CLOSED, but only while its price band is current, as
+	// GetPriceBand would return it. Otherwise the call fails with unavailable,
+	// and its error code tells a state that went stale (AUCTION_STALE) from one
+	// that is not known (AUCTION_UNKNOWN): never read either as CLOSED. Retry
+	// after a second. A call auction whose close time or last confirmation is
+	// more than 5 seconds old, its end not confirmed, is stale
+	// (AUCTION_STALE), and the auction streams send UNKNOWN once. Once both are
+	// more than 60 seconds old, the call auction is no longer on record and the
+	// pair answers as one with no call auction in progress. An unknown
+	// symbol_id fails with not_found (UNKNOWN_SYMBOL).
+	GetAuction(context.Context, *connect.Request[v1.GetAuctionRequest]) (*connect.Response[v1.GetAuctionResponse], error)
 }
 
 // NewMarketDataServiceClient constructs a client for the marketdata.v1.MarketDataService service.
@@ -154,6 +174,12 @@ func NewMarketDataServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(marketDataServiceMethods.ByName("GetPriceBand")),
 			connect.WithClientOptions(opts...),
 		),
+		getAuction: connect.NewClient[v1.GetAuctionRequest, v1.GetAuctionResponse](
+			httpClient,
+			baseURL+MarketDataServiceGetAuctionProcedure,
+			connect.WithSchema(marketDataServiceMethods.ByName("GetAuction")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -166,6 +192,7 @@ type marketDataServiceClient struct {
 	getIndexPriceCandles *connect.Client[v1.GetIndexPriceCandlesRequest, v1.GetIndexPriceCandlesResponse]
 	getSpotConfig        *connect.Client[v1.GetSpotConfigRequest, v1.GetSpotConfigResponse]
 	getPriceBand         *connect.Client[v1.GetPriceBandRequest, v1.GetPriceBandResponse]
+	getAuction           *connect.Client[v1.GetAuctionRequest, v1.GetAuctionResponse]
 }
 
 // ListAssetInfo calls marketdata.v1.MarketDataService.ListAssetInfo.
@@ -203,6 +230,11 @@ func (c *marketDataServiceClient) GetPriceBand(ctx context.Context, req *connect
 	return c.getPriceBand.CallUnary(ctx, req)
 }
 
+// GetAuction calls marketdata.v1.MarketDataService.GetAuction.
+func (c *marketDataServiceClient) GetAuction(ctx context.Context, req *connect.Request[v1.GetAuctionRequest]) (*connect.Response[v1.GetAuctionResponse], error) {
+	return c.getAuction.CallUnary(ctx, req)
+}
+
 // MarketDataServiceHandler is an implementation of the marketdata.v1.MarketDataService service.
 type MarketDataServiceHandler interface {
 	// ListAssetInfo returns a cacheable, caller-independent asset information snapshot.
@@ -213,6 +245,8 @@ type MarketDataServiceHandler interface {
 	// inclusive time-range, and opaque keyset pagination filters. With
 	// after_trade_id, it walks the symbol's trades by trade identifier,
 	// oldest first and gap-free, to backfill trades missed on a live stream.
+	// With through_trade_id, it returns the newest trades at or before one
+	// trade identifier, newest first and gap-free.
 	// A bad page_token fails with invalid_argument (PAGE_TOKEN_INVALID).
 	GetTrades(context.Context, *connect.Request[v1.GetTradesRequest]) (*connect.Response[v1.GetTradesResponse], error)
 	// Retrieve OHLCV candles for a spot market and timeframe.
@@ -245,6 +279,21 @@ type MarketDataServiceHandler interface {
 	// (PRICE_BAND_UNKNOWN). Retry after a second. An unknown symbol_id fails with
 	// not_found (UNKNOWN_SYMBOL).
 	GetPriceBand(context.Context, *connect.Request[v1.GetPriceBandRequest]) (*connect.Response[v1.GetPriceBandResponse], error)
+	// Retrieve a spot pair's live call auction state: its phase, when it
+	// closes, and the indicative price and quantities it would match at now.
+	// Never cached. A call auction in progress is returned only when it was
+	// confirmed current within the last 5 seconds. A pair with no call auction
+	// in progress answers CLOSED, but only while its price band is current, as
+	// GetPriceBand would return it. Otherwise the call fails with unavailable,
+	// and its error code tells a state that went stale (AUCTION_STALE) from one
+	// that is not known (AUCTION_UNKNOWN): never read either as CLOSED. Retry
+	// after a second. A call auction whose close time or last confirmation is
+	// more than 5 seconds old, its end not confirmed, is stale
+	// (AUCTION_STALE), and the auction streams send UNKNOWN once. Once both are
+	// more than 60 seconds old, the call auction is no longer on record and the
+	// pair answers as one with no call auction in progress. An unknown
+	// symbol_id fails with not_found (UNKNOWN_SYMBOL).
+	GetAuction(context.Context, *connect.Request[v1.GetAuctionRequest]) (*connect.Response[v1.GetAuctionResponse], error)
 }
 
 // NewMarketDataServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -297,6 +346,12 @@ func NewMarketDataServiceHandler(svc MarketDataServiceHandler, opts ...connect.H
 		connect.WithSchema(marketDataServiceMethods.ByName("GetPriceBand")),
 		connect.WithHandlerOptions(opts...),
 	)
+	marketDataServiceGetAuctionHandler := connect.NewUnaryHandler(
+		MarketDataServiceGetAuctionProcedure,
+		svc.GetAuction,
+		connect.WithSchema(marketDataServiceMethods.ByName("GetAuction")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/marketdata.v1.MarketDataService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MarketDataServiceListAssetInfoProcedure:
@@ -313,6 +368,8 @@ func NewMarketDataServiceHandler(svc MarketDataServiceHandler, opts ...connect.H
 			marketDataServiceGetSpotConfigHandler.ServeHTTP(w, r)
 		case MarketDataServiceGetPriceBandProcedure:
 			marketDataServiceGetPriceBandHandler.ServeHTTP(w, r)
+		case MarketDataServiceGetAuctionProcedure:
+			marketDataServiceGetAuctionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -348,4 +405,8 @@ func (UnimplementedMarketDataServiceHandler) GetSpotConfig(context.Context, *con
 
 func (UnimplementedMarketDataServiceHandler) GetPriceBand(context.Context, *connect.Request[v1.GetPriceBandRequest]) (*connect.Response[v1.GetPriceBandResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("marketdata.v1.MarketDataService.GetPriceBand is not implemented"))
+}
+
+func (UnimplementedMarketDataServiceHandler) GetAuction(context.Context, *connect.Request[v1.GetAuctionRequest]) (*connect.Response[v1.GetAuctionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("marketdata.v1.MarketDataService.GetAuction is not implemented"))
 }

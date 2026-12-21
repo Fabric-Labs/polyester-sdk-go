@@ -9,7 +9,6 @@ package ledgerrdv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -333,7 +332,8 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 // liquidity. Each row is a settled fill as in GetUserTrades, selected
 // by execution time. trade_id is match_id within the symbol. Identify a
 // fill across files by (symbol_id, trade_id, order_id). Liquidity is
-// maker or taker. The integrator fee is separate from the trading fee.
+// maker, taker or auction. Each auction row keeps its own trade ID and
+// side. The integrator fee is separate from the trading fee.
 //
 // An ACCOUNT_STATEMENT row is the effect of one entry on one account bucket
 // in one asset. An entry is one ledger operation, such as a trade with its
@@ -1466,7 +1466,7 @@ var File_ledger_read_v1_statement_export_proto protoreflect.FileDescriptor
 
 const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"\n" +
-	"%ledger/read/v1/statement_export.proto\x12\x0eledger.read.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xfe\a\n" +
+	"%ledger/read/v1/statement_export.proto\x12\x0eledger.read.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xfe\a\n" +
 	"\x0fStatementExport\x12!\n" +
 	"\texport_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x18R\bexportId\x12.\n" +
 	"\rsubaccount_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01H\x00R\fsubaccountId\x88\x01\x01\x129\n" +
@@ -1565,21 +1565,14 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"+STATEMENT_EXPORT_FAILURE_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE\x10\x01\x12/\n" +
 	"+STATEMENT_EXPORT_FAILURE_REASON_UNAVAILABLE\x10\x02\x127\n" +
-	"3STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE\x10\x032\xe5\x0e\n" +
-	"\x16StatementExportService\x12\xe3\x02\n" +
-	"\x15CreateStatementExport\x12,.ledger.read.v1.CreateStatementExportRequest\x1a-.ledger.read.v1.CreateStatementExportResponse\"\xec\x01\xbaG\xc1\x01\n" +
-	"\x11Statement Exports\x12\x17Create Statement Export\x1a\x92\x01Create an account statement, ledger, balances or spot history file in CSV or XLSX, or an account statement in PDF. Idempotent per idempotency key.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/statements/exports\x12\x84\x02\n" +
-	"\x12GetStatementExport\x12).ledger.read.v1.GetStatementExportRequest\x1a*.ledger.read.v1.GetStatementExportResponse\"\x96\x01\xbaG`\n" +
-	"\x11Statement Exports\x12\x14Get Statement Export\x1a5Get a statement export's status, progress and expiry.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02$\x12\"/v1/statements/exports/{export_id}\x90\x02\x01\x12\xf3\x02\n" +
-	"\x1dGetStatementExportDownloadUrl\x124.ledger.read.v1.GetStatementExportDownloadUrlRequest\x1a5.ledger.read.v1.GetStatementExportDownloadUrlResponse\"\xe4\x01\xbaG\xa0\x01\n" +
-	"\x11Statement Exports\x12!Get Statement Export Download URL\x1ahGet a 60-second URL that downloads a ready statement file without credentials, for a browser to save it.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x021\x12//v1/statements/exports/{export_id}/download-url\x90\x02\x01\x12\xc7\x02\n" +
-	"\x15CancelStatementExport\x12,.ledger.read.v1.CancelStatementExportRequest\x1a-.ledger.read.v1.CancelStatementExportResponse\"\xd0\x01\xbaG\x8f\x01\n" +
-	"\x11Statement Exports\x12\x17Cancel Statement Export\x1aaCancel a queued or processing statement export, freeing its place under the root account's limit.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02.:\x01*\")/v1/statements/exports/{export_id}/cancel\x90\x02\x02\x12\xfd\x01\n" +
-	"\x14ListStatementExports\x12+.ledger.read.v1.ListStatementExportsRequest\x1a,.ledger.read.v1.ListStatementExportsResponse\"\x89\x01\xbaG_\n" +
-	"\x11Statement Exports\x12\x16List Statement Exports\x1a2List an account's statement exports, newest first.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/exports\x90\x02\x01\x12\x90\x02\n" +
-	"\x13GetStatementHistory\x12*.ledger.read.v1.GetStatementHistoryRequest\x1a+.ledger.read.v1.GetStatementHistoryResponse\"\x9f\x01\xbaGu\n" +
-	"\x11Statement Exports\x12\x15Get Statement History\x1aIGet the earliest instant a balances or PDF statement export may start at.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/history\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountB\x85\x02\xbaG\xba\x01:\xb7\x01\n" +
-	"\x11Statement Exports\x12\xa1\x01Whole-period account statement, ledger, balances, spot order history and spot trade history files in CSV or XLSX, with PDF also available for account statements.ZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
+	"3STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE\x10\x032\xa6\b\n" +
+	"\x16StatementExportService\x12\x9d\x01\n" +
+	"\x15CreateStatementExport\x12,.ledger.read.v1.CreateStatementExportRequest\x1a-.ledger.read.v1.CreateStatementExportResponse\"'\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/statements/exports\x12\xa0\x01\n" +
+	"\x12GetStatementExport\x12).ledger.read.v1.GetStatementExportRequest\x1a*.ledger.read.v1.GetStatementExportResponse\"3\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02$\x12\"/v1/statements/exports/{export_id}\x90\x02\x01\x12\xce\x01\n" +
+	"\x1dGetStatementExportDownloadUrl\x124.ledger.read.v1.GetStatementExportDownloadUrlRequest\x1a5.ledger.read.v1.GetStatementExportDownloadUrlResponse\"@\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x021\x12//v1/statements/exports/{export_id}/download-url\x90\x02\x01\x12\xb3\x01\n" +
+	"\x15CancelStatementExport\x12,.ledger.read.v1.CancelStatementExportRequest\x1a-.ledger.read.v1.CancelStatementExportResponse\"=\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02.:\x01*\")/v1/statements/exports/{export_id}/cancel\x90\x02\x02\x12\x9a\x01\n" +
+	"\x14ListStatementExports\x12+.ledger.read.v1.ListStatementExportsRequest\x1a,.ledger.read.v1.ListStatementExportsResponse\"'\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/exports\x90\x02\x01\x12\x97\x01\n" +
+	"\x13GetStatementHistory\x12*.ledger.read.v1.GetStatementHistoryRequest\x1a+.ledger.read.v1.GetStatementHistoryResponse\"'\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/history\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountBGZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
 
 var (
 	file_ledger_read_v1_statement_export_proto_rawDescOnce sync.Once

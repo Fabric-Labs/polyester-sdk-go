@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -460,7 +459,11 @@ type CreateInternalTransferRequest struct {
 	AmountE18 *v1.U128 `protobuf:"bytes,6,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
 	// Stable client-supplied idempotency key used to collapse safe retries.
 	// 1 to 128 characters of UTF-8 without NUL (U+0000); other keys are
-	// refused with INVALID_ARGUMENT.
+	// refused with error code INVALID_REQUEST (Connect status
+	// invalid_argument). Surrounding Unicode whitespace is trimmed and the
+	// trimmed key is the one stored, so keys that differ only in it are the
+	// same key. The length counts the untrimmed key; a key that is blank once
+	// trimmed is refused too.
 	IdempotencyKey string `protobuf:"bytes,7,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -978,7 +981,11 @@ type BatchCreateInternalTransfersRequest struct {
 	// account, or the API key. A retry must send the same legs in the same
 	// order; different legs under the same key are refused. 1 to 128
 	// characters of UTF-8 without NUL (U+0000); other keys are refused with
-	// INVALID_ARGUMENT.
+	// error code INVALID_REQUEST (Connect status invalid_argument).
+	// Surrounding Unicode whitespace is trimmed and the trimmed key is the one
+	// stored, so keys that differ only in it are the same key. The length
+	// counts the untrimmed key; a key that is blank once trimmed is refused
+	// too.
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1244,7 +1251,9 @@ type GetInternalTransferBatchRequest struct {
 	// to the authenticated caller as that request scoped it: the session's
 	// account, or the API key. Reads the batch's stored outcome when its answer
 	// was lost. At most 128 characters of UTF-8 without NUL (U+0000); other
-	// keys are refused with INVALID_ARGUMENT.
+	// keys are refused with error code INVALID_REQUEST (Connect status
+	// invalid_argument). Surrounding Unicode whitespace is trimmed, as
+	// BatchCreateInternalTransfers trims the key it stores.
 	IdempotencyKey string `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Optional SHA-256 fingerprint of the intended create request, used only
 	// with idempotency_key. A different stored request is refused with
@@ -1399,7 +1408,10 @@ type AbandonInternalTransferBatchRequest struct {
 	// BatchCreateInternalTransfers, scoped to the authenticated caller as that
 	// request scopes it: the session's account, or the API key. 1 to 128
 	// characters of UTF-8 without NUL (U+0000); other keys are refused with
-	// INVALID_ARGUMENT.
+	// error code INVALID_REQUEST (Connect status invalid_argument).
+	// Surrounding Unicode whitespace is trimmed, as
+	// BatchCreateInternalTransfers trims the key it stores. The length counts
+	// the untrimmed key; a key that is blank once trimmed is refused too.
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Optional 32-byte create fingerprint, computed as documented for
 	// GetInternalTransferBatchRequest.expected_request_hash. A different
@@ -1694,7 +1706,7 @@ var File_transfer_v1_internal_transfer_proto protoreflect.FileDescriptor
 
 const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\n" +
-	"#transfer/v1/internal_transfer.proto\x12\vtransfer.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\x87\x04\n" +
+	"#transfer/v1/internal_transfer.proto\x12\vtransfer.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\x87\x04\n" +
 	"\x1dCreateInternalTransferRequest\x12:\n" +
 	"\rsubaccount_id\x18\x01 \x01(\x06B\x15\xbaH\x0e\xd8\x01\x01R\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01R\fsubaccountId\x12J\n" +
 	"\x16destination_account_id\x18\x02 \x01(\x06B\x12\xbaH\vR\t!\x00\x00\x00\x00\x00\x00\x00\x00\x88\xb5\x18\x01H\x00R\x14destinationAccountId\x12P\n" +
@@ -1869,19 +1881,13 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\x16LEG_STATUS_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eLEG_PROCESSING\x10\x05\x12\x10\n" +
 	"\fLEG_CREDITED\x10\x06\x12\x11\n" +
-	"\rLEG_NOT_MOVED\x10\a2\x8e\x14\n" +
-	"\x17InternalTransferService\x12\xc0\x02\n" +
-	"\x13GetInternalTransfer\x12'.transfer.v1.GetInternalTransferRequest\x1a(.transfer.v1.GetInternalTransferResponse\"\xd5\x01\xbaG\xa6\x01\n" +
-	"\x12Internal Transfers\x12\x15Get Internal Transfer\x1ayRead an accepted transfer by request ID or transfer ID for an authorized source account. JWT session authentication only.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02 \x12\x1e/v1/trading/internal-transfers\x12\xfa\x04\n" +
-	"\x16CreateInternalTransfer\x12*.transfer.v1.CreateInternalTransferRequest\x1a+.transfer.v1.CreateInternalTransferResponse\"\x86\x04\xbaG\xcf\x03\n" +
-	"\x12Internal Transfers\x12\x18Create Internal Transfer\x1a\x9e\x03Create or return one authenticated Trading to Trading internal transfer. Root-owner same-owner transfers and root-owner transfers to explicitly whitelisted destinations accept an MFA-elevated session (MFA completed in the last 30 minutes); delegated and other interactive transfers require fresh step-up. Without them the transfer is refused HTTP 403 with code AUTH_MFA_ELEVATION_REQUIRED or AUTH_STEP_UP_REQUIRED.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/v1/trading/internal-transfers\x12\xed\x04\n" +
-	"\x1cBatchCreateInternalTransfers\x120.transfer.v1.BatchCreateInternalTransfersRequest\x1a1.transfer.v1.BatchCreateInternalTransfersResponse\"\xe7\x03\xbaG\xaa\x03\n" +
-	"\x12Internal Transfers\x12\x1fBatch Create Internal Transfers\x1a\xf2\x02Move up to 500 Trading to Trading transfers together, authorized by one MFA check: every leg is credited, or none moves. A batch debits at most 50 distinct source account and asset pairs from at most 10 source accounts. A batch without the MFA-elevated session or fresh step-up it needs is refused HTTP 403 with code AUTH_MFA_ELEVATION_REQUIRED or AUTH_STEP_UP_REQUIRED.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02):\x01*\"$/v1/trading/internal-transfers/batch\x12\xe3\x03\n" +
-	"\x18GetInternalTransferBatch\x12,.transfer.v1.GetInternalTransferBatchRequest\x1a-.transfer.v1.GetInternalTransferBatchResponse\"\xe9\x02\xbaG\xb3\x02\n" +
-	"\x12Internal Transfers\x12\x1bGet Internal Transfer Batch\x1a\xff\x01Read a batch's current outcome and the state of every leg by the request ID that Batch Create Internal Transfers returned, or by the idempotency key the caller sent it. The caller must be allowed to read the transfers of every source account of the batch.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02&\x12$/v1/trading/internal-transfers/batch\x12\xcf\x03\n" +
-	"\x1cAbandonInternalTransferBatch\x120.transfer.v1.AbandonInternalTransferBatchRequest\x1a1.transfer.v1.AbandonInternalTransferBatchResponse\"\xc9\x02\xbaG\x88\x02\n" +
-	"\x12Internal Transfers\x12\x1fAbandon Internal Transfer Batch\x1a\xd0\x01Make the absence of a batch under an idempotency key final: answer the batch submitted under the key, or record the key as abandoned, after which no batch is ever accepted under it and no funds move under it.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x021:\x01*\",/v1/trading/internal-transfers/batch/abandon\x1a\v\x8a\xb5\x18\aaccountB\x99\x01\xbaGR:P\n" +
-	"\x12Internal Transfers\x12:Authenticated Trading to Trading internal transfer intake.ZBgithub.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1;transferv1b\x06proto3"
+	"\rLEG_NOT_MOVED\x10\a2\x9b\a\n" +
+	"\x17InternalTransferService\x12\x95\x01\n" +
+	"\x13GetInternalTransfer\x12'.transfer.v1.GetInternalTransferRequest\x1a(.transfer.v1.GetInternalTransferResponse\"+\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02 \x12\x1e/v1/trading/internal-transfers\x12\xa6\x01\n" +
+	"\x16CreateInternalTransfer\x12*.transfer.v1.CreateInternalTransferRequest\x1a+.transfer.v1.CreateInternalTransferResponse\"3\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/v1/trading/internal-transfers\x12\xbe\x01\n" +
+	"\x1cBatchCreateInternalTransfers\x120.transfer.v1.BatchCreateInternalTransfersRequest\x1a1.transfer.v1.BatchCreateInternalTransfersResponse\"9\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02):\x01*\"$/v1/trading/internal-transfers/batch\x12\xab\x01\n" +
+	"\x18GetInternalTransferBatch\x12,.transfer.v1.GetInternalTransferBatchRequest\x1a-.transfer.v1.GetInternalTransferBatchResponse\"2\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02&\x12$/v1/trading/internal-transfers/batch\x12\xc2\x01\n" +
+	"\x1cAbandonInternalTransferBatch\x120.transfer.v1.AbandonInternalTransferBatchRequest\x1a1.transfer.v1.AbandonInternalTransferBatchResponse\"=\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x021:\x01*\",/v1/trading/internal-transfers/batch/abandon\x1a\v\x8a\xb5\x18\aaccountBDZBgithub.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1;transferv1b\x06proto3"
 
 var (
 	file_transfer_v1_internal_transfer_proto_rawDescOnce sync.Once

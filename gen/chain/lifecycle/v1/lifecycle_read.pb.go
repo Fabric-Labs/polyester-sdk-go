@@ -12,7 +12,6 @@ import (
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api/validation/v1"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -2796,7 +2795,7 @@ var File_chain_lifecycle_v1_lifecycle_read_proto protoreflect.FileDescriptor
 
 const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\n" +
-	"'chain/lifecycle/v1/lifecycle_read.proto\x12\x12chain.lifecycle.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/lifecycle/v1/types.proto\x1a\x1cchain/zipper/v1/reason.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1bpolyester/api/options.proto\x1a9polyester/api/validation/v1/predefined_string_rules.proto\x1a\x1cpolyester/type/v1/u128.proto\"I\n" +
+	"'chain/lifecycle/v1/lifecycle_read.proto\x12\x12chain.lifecycle.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1echain/lifecycle/v1/types.proto\x1a\x1cchain/zipper/v1/reason.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1bpolyester/api/options.proto\x1a9polyester/api/validation/v1/predefined_string_rules.proto\x1a\x1cpolyester/type/v1/u128.proto\"I\n" +
 	"\x0fGetFlowResponse\x126\n" +
 	"\x04flow\x18\x01 \x01(\v2\".chain.lifecycle.v1.FlowDetailViewR\x04flow\"Z\n" +
 	"\x12GetFlowByIdRequest\x12D\n" +
@@ -3060,20 +3059,13 @@ const file_chain_lifecycle_v1_lifecycle_read_proto_rawDesc = "" +
 	"\x1bTIMELINE_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19TIMELINE_STATUS_COMPLETED\x10\x01\x12\x1b\n" +
 	"\x17TIMELINE_STATUS_CURRENT\x10\x02\x12\x1b\n" +
-	"\x17TIMELINE_STATUS_PLANNED\x10\x032\x91\r\n" +
-	"\x14LifecycleReadService\x12\xa8\x02\n" +
-	"\vGetFlowById\x12&.chain.lifecycle.v1.GetFlowByIdRequest\x1a#.chain.lifecycle.v1.GetFlowResponse\"\xcb\x01\xbaG\x8f\x01\n" +
-	"\tLifecycle\x12\x0eGet Flow By Id\x1arRetrieve one lifecycle flow by public flow id: a flow that carries a chain transaction, or one the ledger settled.\x88\xb5\x18\x01\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/chain/flows/{flow_id}\x12\xc5\x02\n" +
-	"\tListFlows\x12$.chain.lifecycle.v1.ListFlowsRequest\x1a%.chain.lifecycle.v1.ListFlowsResponse\"\xea\x01\xbaG\x8b\x01\n" +
-	"\tLifecycle\x12\n" +
-	"List Flows\x1arList lifecycle flows that carry a chain transaction, with optional smart account, chain, asset, and state filters.\x88\xb5\x18\x01\xaa\xb5\x18\x13TIME_RANGE_TOO_LONG\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/chain/flows\x12\xba\x02\n" +
-	"\rListFlowsByTx\x12(.chain.lifecycle.v1.ListFlowsByTxRequest\x1a).chain.lifecycle.v1.ListFlowsByTxResponse\"\xd3\x01\xbaGt\n" +
-	"\tLifecycle\x12\x10List Flows By Tx\x1aUList lifecycle flows that carry a chain transaction and reference a transaction hash.\x88\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02)\x12'/v1/chain/flows/by-tx/{tx_hash}/matches\x12\xfe\x02\n" +
-	"\x10ListAccountFlows\x12+.chain.lifecycle.v1.ListAccountFlowsRequest\x1a,.chain.lifecycle.v1.ListAccountFlowsResponse\"\x8e\x02\xbaG\xa5\x01\n" +
-	"\tLifecycle\x12\x12List Account Flows\x1a\x83\x01List the account's own and received lifecycle flows, including those without a chain transaction. API keys need READ_FUNDING_FLOWS.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13TIME_RANGE_TOO_LONG\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/chain/account-flows\x12\xbc\x02\n" +
-	"\x0eGetAccountFlow\x12).chain.lifecycle.v1.GetAccountFlowRequest\x1a*.chain.lifecycle.v1.GetAccountFlowResponse\"\xd2\x01\xbaG\x8c\x01\n" +
-	"\tLifecycle\x12\x10Get Account Flow\x1amRetrieve one lifecycle flow the account owns or receives by public flow id. API keys need READ_FUNDING_FLOWS.\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02#\x12!/v1/chain/account-flows/{flow_id}\x1a\t\x8a\xb5\x18\x05chainB\x94\x01\xbaG@:>\n" +
-	"\tLifecycle\x121Read lifecycle flow state, history, and progress.ZOgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1;chainlifecyclev1b\x06proto3"
+	"\x17TIMELINE_STATUS_PLANNED\x10\x032\xba\a\n" +
+	"\x14LifecycleReadService\x12\x94\x01\n" +
+	"\vGetFlowById\x12&.chain.lifecycle.v1.GetFlowByIdRequest\x1a#.chain.lifecycle.v1.GetFlowResponse\"8\x88\xb5\x18\x01\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/chain/flows/{flow_id}\x12\xb5\x01\n" +
+	"\tListFlows\x12$.chain.lifecycle.v1.ListFlowsRequest\x1a%.chain.lifecycle.v1.ListFlowsResponse\"[\x88\xb5\x18\x01\xaa\xb5\x18\x13TIME_RANGE_TOO_LONG\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/chain/flows\x12\xc2\x01\n" +
+	"\rListFlowsByTx\x12(.chain.lifecycle.v1.ListFlowsByTxRequest\x1a).chain.lifecycle.v1.ListFlowsByTxResponse\"\\\x88\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02)\x12'/v1/chain/flows/by-tx/{tx_hash}/matches\x12\xd4\x01\n" +
+	"\x10ListAccountFlows\x12+.chain.lifecycle.v1.ListAccountFlowsRequest\x1a,.chain.lifecycle.v1.ListAccountFlowsResponse\"e\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13TIME_RANGE_TOO_LONG\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/chain/account-flows\x12\xab\x01\n" +
+	"\x0eGetAccountFlow\x12).chain.lifecycle.v1.GetAccountFlowRequest\x1a*.chain.lifecycle.v1.GetAccountFlowResponse\"B\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fINVALID_REQUEST\x82\xd3\xe4\x93\x02#\x12!/v1/chain/account-flows/{flow_id}\x1a\t\x8a\xb5\x18\x05chainBQZOgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1;chainlifecyclev1b\x06proto3"
 
 var (
 	file_chain_lifecycle_v1_lifecycle_read_proto_rawDescOnce sync.Once

@@ -96,6 +96,13 @@ type ClientFrame struct {
 	//	*ClientFrame_Withdraw
 	//	*ClientFrame_CreateOrderList
 	//	*ClientFrame_CancelOrderList
+	//	*ClientFrame_CreateTrigger
+	//	*ClientFrame_CancelTrigger
+	//	*ClientFrame_BatchCancelTriggers
+	//	*ClientFrame_PauseTrigger
+	//	*ClientFrame_ResumeTrigger
+	//	*ClientFrame_ModifyTrigger
+	//	*ClientFrame_CancelAllTriggers
 	Payload       isClientFrame_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -301,6 +308,69 @@ func (x *ClientFrame) GetCancelOrderList() *v1.CancelOrderListRequest {
 	return nil
 }
 
+func (x *ClientFrame) GetCreateTrigger() *v11.CreateTriggerRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_CreateTrigger); ok {
+			return x.CreateTrigger
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetCancelTrigger() *v11.CancelTriggerRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_CancelTrigger); ok {
+			return x.CancelTrigger
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetBatchCancelTriggers() *v11.BatchCancelTriggersRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_BatchCancelTriggers); ok {
+			return x.BatchCancelTriggers
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetPauseTrigger() *v11.PauseTriggerRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_PauseTrigger); ok {
+			return x.PauseTrigger
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetResumeTrigger() *v11.ResumeTriggerRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_ResumeTrigger); ok {
+			return x.ResumeTrigger
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetModifyTrigger() *v11.ModifyTriggerRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_ModifyTrigger); ok {
+			return x.ModifyTrigger
+		}
+	}
+	return nil
+}
+
+func (x *ClientFrame) GetCancelAllTriggers() *v11.CancelAllTriggersRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*ClientFrame_CancelAllTriggers); ok {
+			return x.CancelAllTriggers
+		}
+	}
+	return nil
+}
+
 type isClientFrame_Payload interface {
 	isClientFrame_Payload()
 }
@@ -423,6 +493,41 @@ type ClientFrame_CancelOrderList struct {
 	CancelOrderList *v1.CancelOrderListRequest `protobuf:"bytes,25,opt,name=cancel_order_list,json=cancelOrderList,proto3,oneof"`
 }
 
+type ClientFrame_CreateTrigger struct {
+	// Create a stop-loss, take-profit, trailing stop, TWAP, ladder or POV. Reuse the same client_trigger_id and intent for retries. Omit subaccount_id on this connection.
+	CreateTrigger *v11.CreateTriggerRequest `protobuf:"bytes,26,opt,name=create_trigger,json=createTrigger,proto3,oneof"`
+}
+
+type ClientFrame_CancelTrigger struct {
+	// Cancel by public trigger ID. An ended trigger may answer TRIGGER_STATUS_INVALID or TRIGGER_NOT_FOUND. Omit subaccount_id on this connection.
+	CancelTrigger *v11.CancelTriggerRequest `protobuf:"bytes,27,opt,name=cancel_trigger,json=cancelTrigger,proto3,oneof"`
+}
+
+type ClientFrame_BatchCancelTriggers struct {
+	// Cancel 1 to 50 distinct triggers. Retry with the same request_id and ordered trigger_ids for the original retained results within 90 seconds. Omit subaccount_id on this connection.
+	BatchCancelTriggers *v11.BatchCancelTriggersRequest `protobuf:"bytes,28,opt,name=batch_cancel_triggers,json=batchCancelTriggers,proto3,oneof"`
+}
+
+type ClientFrame_PauseTrigger struct {
+	// Pause a stop-loss, take-profit or trailing stop. Omit subaccount_id on this connection.
+	PauseTrigger *v11.PauseTriggerRequest `protobuf:"bytes,29,opt,name=pause_trigger,json=pauseTrigger,proto3,oneof"`
+}
+
+type ClientFrame_ResumeTrigger struct {
+	// Resume a paused trigger. A supplied symbol_id must match its pair. Omit subaccount_id on this connection.
+	ResumeTrigger *v11.ResumeTriggerRequest `protobuf:"bytes,30,opt,name=resume_trigger,json=resumeTrigger,proto3,oneof"`
+}
+
+type ClientFrame_ModifyTrigger struct {
+	// Patch a stop-loss, take-profit or trailing stop. Preserve explicit zero values in the patch. Omit subaccount_id on this connection.
+	ModifyTrigger *v11.ModifyTriggerRequest `protobuf:"bytes,31,opt,name=modify_trigger,json=modifyTrigger,proto3,oneof"`
+}
+
+type ClientFrame_CancelAllTriggers struct {
+	// Count or cancel matching triggers. Use the same request_id and filters for retries within two minutes. Omit subaccount_id on this connection.
+	CancelAllTriggers *v11.CancelAllTriggersRequest `protobuf:"bytes,32,opt,name=cancel_all_triggers,json=cancelAllTriggers,proto3,oneof"`
+}
+
 func (*ClientFrame_Ping) isClientFrame_Payload() {}
 
 func (*ClientFrame_CreateOrder) isClientFrame_Payload() {}
@@ -452,6 +557,20 @@ func (*ClientFrame_Withdraw) isClientFrame_Payload() {}
 func (*ClientFrame_CreateOrderList) isClientFrame_Payload() {}
 
 func (*ClientFrame_CancelOrderList) isClientFrame_Payload() {}
+
+func (*ClientFrame_CreateTrigger) isClientFrame_Payload() {}
+
+func (*ClientFrame_CancelTrigger) isClientFrame_Payload() {}
+
+func (*ClientFrame_BatchCancelTriggers) isClientFrame_Payload() {}
+
+func (*ClientFrame_PauseTrigger) isClientFrame_Payload() {}
+
+func (*ClientFrame_ResumeTrigger) isClientFrame_Payload() {}
+
+func (*ClientFrame_ModifyTrigger) isClientFrame_Payload() {}
+
+func (*ClientFrame_CancelAllTriggers) isClientFrame_Payload() {}
 
 // PingRequest carries an opaque payload that is echoed by PongResponse.
 type PingRequest struct {
@@ -723,6 +842,13 @@ type AckResponse struct {
 	//	*AckResponse_Withdraw
 	//	*AckResponse_CreateOrderList
 	//	*AckResponse_CancelOrderList
+	//	*AckResponse_CreateTrigger
+	//	*AckResponse_CancelTrigger
+	//	*AckResponse_BatchCancelTriggers
+	//	*AckResponse_PauseTrigger
+	//	*AckResponse_ResumeTrigger
+	//	*AckResponse_ModifyTrigger
+	//	*AckResponse_CancelAllTriggers
 	Result        isAckResponse_Result `protobuf_oneof:"result"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -891,6 +1017,69 @@ func (x *AckResponse) GetCancelOrderList() *v1.CancelOrderListResponse {
 	return nil
 }
 
+func (x *AckResponse) GetCreateTrigger() *v11.CreateTriggerResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AckResponse_CreateTrigger); ok {
+			return x.CreateTrigger
+		}
+	}
+	return nil
+}
+
+func (x *AckResponse) GetCancelTrigger() *v11.CancelTriggerResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AckResponse_CancelTrigger); ok {
+			return x.CancelTrigger
+		}
+	}
+	return nil
+}
+
+func (x *AckResponse) GetBatchCancelTriggers() *v11.BatchCancelTriggersResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AckResponse_BatchCancelTriggers); ok {
+			return x.BatchCancelTriggers
+		}
+	}
+	return nil
+}
+
+func (x *AckResponse) GetPauseTrigger() *v11.PauseTriggerResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AckResponse_PauseTrigger); ok {
+			return x.PauseTrigger
+		}
+	}
+	return nil
+}
+
+func (x *AckResponse) GetResumeTrigger() *v11.ResumeTriggerResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AckResponse_ResumeTrigger); ok {
+			return x.ResumeTrigger
+		}
+	}
+	return nil
+}
+
+func (x *AckResponse) GetModifyTrigger() *v11.ModifyTriggerResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AckResponse_ModifyTrigger); ok {
+			return x.ModifyTrigger
+		}
+	}
+	return nil
+}
+
+func (x *AckResponse) GetCancelAllTriggers() *v11.CancelAllTriggersResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AckResponse_CancelAllTriggers); ok {
+			return x.CancelAllTriggers
+		}
+	}
+	return nil
+}
+
 type isAckResponse_Result interface {
 	isAckResponse_Result()
 }
@@ -972,6 +1161,41 @@ type AckResponse_CancelOrderList struct {
 	CancelOrderList *v1.CancelOrderListResponse `protobuf:"bytes,15,opt,name=cancel_order_list,json=cancelOrderList,proto3,oneof"`
 }
 
+type AckResponse_CreateTrigger struct {
+	// Created trigger ID and admission time, before execution.
+	CreateTrigger *v11.CreateTriggerResponse `protobuf:"bytes,16,opt,name=create_trigger,json=createTrigger,proto3,oneof"`
+}
+
+type AckResponse_CancelTrigger struct {
+	// Trigger status after cancellation.
+	CancelTrigger *v11.CancelTriggerResponse `protobuf:"bytes,17,opt,name=cancel_trigger,json=cancelTrigger,proto3,oneof"`
+}
+
+type AckResponse_BatchCancelTriggers struct {
+	// Per-trigger results in request order and aggregate counts.
+	BatchCancelTriggers *v11.BatchCancelTriggersResponse `protobuf:"bytes,18,opt,name=batch_cancel_triggers,json=batchCancelTriggers,proto3,oneof"`
+}
+
+type AckResponse_PauseTrigger struct {
+	// Trigger status after pausing.
+	PauseTrigger *v11.PauseTriggerResponse `protobuf:"bytes,19,opt,name=pause_trigger,json=pauseTrigger,proto3,oneof"`
+}
+
+type AckResponse_ResumeTrigger struct {
+	// Trigger status after resuming.
+	ResumeTrigger *v11.ResumeTriggerResponse `protobuf:"bytes,20,opt,name=resume_trigger,json=resumeTrigger,proto3,oneof"`
+}
+
+type AckResponse_ModifyTrigger struct {
+	// Trigger status after the patch.
+	ModifyTrigger *v11.ModifyTriggerResponse `protobuf:"bytes,21,opt,name=modify_trigger,json=modifyTrigger,proto3,oneof"`
+}
+
+type AckResponse_CancelAllTriggers struct {
+	// Matching trigger count and submission or dry-run status.
+	CancelAllTriggers *v11.CancelAllTriggersResponse `protobuf:"bytes,22,opt,name=cancel_all_triggers,json=cancelAllTriggers,proto3,oneof"`
+}
+
 func (*AckResponse_CreateOrder) isAckResponse_Result() {}
 
 func (*AckResponse_CancelOrder) isAckResponse_Result() {}
@@ -999,6 +1223,20 @@ func (*AckResponse_Withdraw) isAckResponse_Result() {}
 func (*AckResponse_CreateOrderList) isAckResponse_Result() {}
 
 func (*AckResponse_CancelOrderList) isAckResponse_Result() {}
+
+func (*AckResponse_CreateTrigger) isAckResponse_Result() {}
+
+func (*AckResponse_CancelTrigger) isAckResponse_Result() {}
+
+func (*AckResponse_BatchCancelTriggers) isAckResponse_Result() {}
+
+func (*AckResponse_PauseTrigger) isAckResponse_Result() {}
+
+func (*AckResponse_ResumeTrigger) isAckResponse_Result() {}
+
+func (*AckResponse_ModifyTrigger) isAckResponse_Result() {}
+
+func (*AckResponse_CancelAllTriggers) isAckResponse_Result() {}
 
 // CommandReject reports a command-level failure without closing the session.
 type CommandReject struct {
@@ -1201,7 +1439,7 @@ var File_tradews_v1_trade_ws_proto protoreflect.FileDescriptor
 const file_tradews_v1_trade_ws_proto_rawDesc = "" +
 	"\n" +
 	"\x19tradews/v1/trade_ws.proto\x12\n" +
-	"tradews.v1\x1a\x18lending/v1/lending.proto\x1a lending/v1/lending_service.proto\x1a\x16orders/v1/orders.proto\x1a\x1atriggers/v1/triggers.proto\"\xce\t\n" +
+	"tradews.v1\x1a\x18lending/v1/lending.proto\x1a lending/v1/lending_service.proto\x1a\x16orders/v1/orders.proto\x1a\x1atriggers/v1/triggers.proto\"\xff\r\n" +
 	"\vClientFrame\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12%\n" +
 	"\x0ecorrelation_id\x18\x02 \x01(\tR\rcorrelationId\x12!\n" +
@@ -1224,7 +1462,14 @@ const file_tradews_v1_trade_ws_proto_rawDesc = "" +
 	"\x06supply\x18\x15 \x01(\v2\x19.lending.v1.SupplyRequestH\x00R\x06supply\x129\n" +
 	"\bwithdraw\x18\x16 \x01(\v2\x1b.lending.v1.WithdrawRequestH\x00R\bwithdraw\x12O\n" +
 	"\x11create_order_list\x18\x18 \x01(\v2!.orders.v1.CreateOrderListRequestH\x00R\x0fcreateOrderList\x12O\n" +
-	"\x11cancel_order_list\x18\x19 \x01(\v2!.orders.v1.CancelOrderListRequestH\x00R\x0fcancelOrderListB\t\n" +
+	"\x11cancel_order_list\x18\x19 \x01(\v2!.orders.v1.CancelOrderListRequestH\x00R\x0fcancelOrderList\x12J\n" +
+	"\x0ecreate_trigger\x18\x1a \x01(\v2!.triggers.v1.CreateTriggerRequestH\x00R\rcreateTrigger\x12J\n" +
+	"\x0ecancel_trigger\x18\x1b \x01(\v2!.triggers.v1.CancelTriggerRequestH\x00R\rcancelTrigger\x12]\n" +
+	"\x15batch_cancel_triggers\x18\x1c \x01(\v2'.triggers.v1.BatchCancelTriggersRequestH\x00R\x13batchCancelTriggers\x12G\n" +
+	"\rpause_trigger\x18\x1d \x01(\v2 .triggers.v1.PauseTriggerRequestH\x00R\fpauseTrigger\x12J\n" +
+	"\x0eresume_trigger\x18\x1e \x01(\v2!.triggers.v1.ResumeTriggerRequestH\x00R\rresumeTrigger\x12J\n" +
+	"\x0emodify_trigger\x18\x1f \x01(\v2!.triggers.v1.ModifyTriggerRequestH\x00R\rmodifyTrigger\x12W\n" +
+	"\x13cancel_all_triggers\x18  \x01(\v2%.triggers.v1.CancelAllTriggersRequestH\x00R\x11cancelAllTriggersB\t\n" +
 	"\apayload\"'\n" +
 	"\vPingRequest\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\"\xdf\x02\n" +
@@ -1239,7 +1484,7 @@ const file_tradews_v1_trade_ws_proto_rawDesc = "" +
 	"\bterminal\x18\x0e \x01(\v2 .tradews.v1.TerminalSessionEventH\x00R\bterminalB\t\n" +
 	"\apayload\"(\n" +
 	"\fPongResponse\x12\x18\n" +
-	"\apayload\x18\x01 \x01(\fR\apayload\"\xaa\b\n" +
+	"\apayload\x18\x01 \x01(\fR\apayload\"\xe2\f\n" +
 	"\vAckResponse\x12C\n" +
 	"\fcreate_order\x18\x01 \x01(\v2\x1e.orders.v1.CreateOrderResponseH\x00R\vcreateOrder\x12C\n" +
 	"\fcancel_order\x18\x02 \x01(\v2\x1e.orders.v1.CancelOrderResponseH\x00R\vcancelOrder\x12C\n" +
@@ -1257,7 +1502,14 @@ const file_tradews_v1_trade_ws_proto_rawDesc = "" +
 	"\x06supply\x18\v \x01(\v2\x1a.lending.v1.SupplyResponseH\x00R\x06supply\x12:\n" +
 	"\bwithdraw\x18\f \x01(\v2\x1c.lending.v1.WithdrawResponseH\x00R\bwithdraw\x12P\n" +
 	"\x11create_order_list\x18\x0e \x01(\v2\".orders.v1.CreateOrderListResponseH\x00R\x0fcreateOrderList\x12P\n" +
-	"\x11cancel_order_list\x18\x0f \x01(\v2\".orders.v1.CancelOrderListResponseH\x00R\x0fcancelOrderListB\b\n" +
+	"\x11cancel_order_list\x18\x0f \x01(\v2\".orders.v1.CancelOrderListResponseH\x00R\x0fcancelOrderList\x12K\n" +
+	"\x0ecreate_trigger\x18\x10 \x01(\v2\".triggers.v1.CreateTriggerResponseH\x00R\rcreateTrigger\x12K\n" +
+	"\x0ecancel_trigger\x18\x11 \x01(\v2\".triggers.v1.CancelTriggerResponseH\x00R\rcancelTrigger\x12^\n" +
+	"\x15batch_cancel_triggers\x18\x12 \x01(\v2(.triggers.v1.BatchCancelTriggersResponseH\x00R\x13batchCancelTriggers\x12H\n" +
+	"\rpause_trigger\x18\x13 \x01(\v2!.triggers.v1.PauseTriggerResponseH\x00R\fpauseTrigger\x12K\n" +
+	"\x0eresume_trigger\x18\x14 \x01(\v2\".triggers.v1.ResumeTriggerResponseH\x00R\rresumeTrigger\x12K\n" +
+	"\x0emodify_trigger\x18\x15 \x01(\v2\".triggers.v1.ModifyTriggerResponseH\x00R\rmodifyTrigger\x12X\n" +
+	"\x13cancel_all_triggers\x18\x16 \x01(\v2&.triggers.v1.CancelAllTriggersResponseH\x00R\x11cancelAllTriggersB\b\n" +
 	"\x06result\"\xbc\x01\n" +
 	"\rCommandReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x16\n" +
@@ -1286,44 +1538,58 @@ func file_tradews_v1_trade_ws_proto_rawDescGZIP() []byte {
 
 var file_tradews_v1_trade_ws_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_tradews_v1_trade_ws_proto_goTypes = []any{
-	(*ClientFrame)(nil),                   // 0: tradews.v1.ClientFrame
-	(*PingRequest)(nil),                   // 1: tradews.v1.PingRequest
-	(*ServerFrame)(nil),                   // 2: tradews.v1.ServerFrame
-	(*PongResponse)(nil),                  // 3: tradews.v1.PongResponse
-	(*AckResponse)(nil),                   // 4: tradews.v1.AckResponse
-	(*CommandReject)(nil),                 // 5: tradews.v1.CommandReject
-	(*OverloadResponse)(nil),              // 6: tradews.v1.OverloadResponse
-	(*TerminalSessionEvent)(nil),          // 7: tradews.v1.TerminalSessionEvent
-	(*v1.CreateOrderRequest)(nil),         // 8: orders.v1.CreateOrderRequest
-	(*v1.CancelOrderRequest)(nil),         // 9: orders.v1.CancelOrderRequest
-	(*v1.ModifyOrderRequest)(nil),         // 10: orders.v1.ModifyOrderRequest
-	(*v1.CancelAllOrdersRequest)(nil),     // 11: orders.v1.CancelAllOrdersRequest
-	(*v1.BatchCreateOrdersRequest)(nil),   // 12: orders.v1.BatchCreateOrdersRequest
-	(*v1.BatchReplaceOrdersRequest)(nil),  // 13: orders.v1.BatchReplaceOrdersRequest
-	(*v1.BatchCancelOrdersRequest)(nil),   // 14: orders.v1.BatchCancelOrdersRequest
-	(*v1.CancelAllAfterRequest)(nil),      // 15: orders.v1.CancelAllAfterRequest
-	(*v11.CreateOcoRequest)(nil),          // 16: triggers.v1.CreateOcoRequest
-	(*v11.CancelOcoRequest)(nil),          // 17: triggers.v1.CancelOcoRequest
-	(*v12.SupplyRequest)(nil),             // 18: lending.v1.SupplyRequest
-	(*v12.WithdrawRequest)(nil),           // 19: lending.v1.WithdrawRequest
-	(*v1.CreateOrderListRequest)(nil),     // 20: orders.v1.CreateOrderListRequest
-	(*v1.CancelOrderListRequest)(nil),     // 21: orders.v1.CancelOrderListRequest
-	(*v1.CreateOrderResponse)(nil),        // 22: orders.v1.CreateOrderResponse
-	(*v1.CancelOrderResponse)(nil),        // 23: orders.v1.CancelOrderResponse
-	(*v1.ModifyOrderResponse)(nil),        // 24: orders.v1.ModifyOrderResponse
-	(*v1.CancelAllOrdersResponse)(nil),    // 25: orders.v1.CancelAllOrdersResponse
-	(*v1.BatchCreateOrdersResponse)(nil),  // 26: orders.v1.BatchCreateOrdersResponse
-	(*v1.BatchReplaceOrdersResponse)(nil), // 27: orders.v1.BatchReplaceOrdersResponse
-	(*v1.BatchCancelOrdersResponse)(nil),  // 28: orders.v1.BatchCancelOrdersResponse
-	(*v1.CancelAllAfterResponse)(nil),     // 29: orders.v1.CancelAllAfterResponse
-	(*v11.CreateOcoResponse)(nil),         // 30: triggers.v1.CreateOcoResponse
-	(*v11.CancelOcoResponse)(nil),         // 31: triggers.v1.CancelOcoResponse
-	(*v12.SupplyResponse)(nil),            // 32: lending.v1.SupplyResponse
-	(*v12.WithdrawResponse)(nil),          // 33: lending.v1.WithdrawResponse
-	(*v1.CreateOrderListResponse)(nil),    // 34: orders.v1.CreateOrderListResponse
-	(*v1.CancelOrderListResponse)(nil),    // 35: orders.v1.CancelOrderListResponse
-	(*v1.ErrorDetail)(nil),                // 36: orders.v1.ErrorDetail
-	(*v12.ErrorDetail)(nil),               // 37: lending.v1.ErrorDetail
+	(*ClientFrame)(nil),                     // 0: tradews.v1.ClientFrame
+	(*PingRequest)(nil),                     // 1: tradews.v1.PingRequest
+	(*ServerFrame)(nil),                     // 2: tradews.v1.ServerFrame
+	(*PongResponse)(nil),                    // 3: tradews.v1.PongResponse
+	(*AckResponse)(nil),                     // 4: tradews.v1.AckResponse
+	(*CommandReject)(nil),                   // 5: tradews.v1.CommandReject
+	(*OverloadResponse)(nil),                // 6: tradews.v1.OverloadResponse
+	(*TerminalSessionEvent)(nil),            // 7: tradews.v1.TerminalSessionEvent
+	(*v1.CreateOrderRequest)(nil),           // 8: orders.v1.CreateOrderRequest
+	(*v1.CancelOrderRequest)(nil),           // 9: orders.v1.CancelOrderRequest
+	(*v1.ModifyOrderRequest)(nil),           // 10: orders.v1.ModifyOrderRequest
+	(*v1.CancelAllOrdersRequest)(nil),       // 11: orders.v1.CancelAllOrdersRequest
+	(*v1.BatchCreateOrdersRequest)(nil),     // 12: orders.v1.BatchCreateOrdersRequest
+	(*v1.BatchReplaceOrdersRequest)(nil),    // 13: orders.v1.BatchReplaceOrdersRequest
+	(*v1.BatchCancelOrdersRequest)(nil),     // 14: orders.v1.BatchCancelOrdersRequest
+	(*v1.CancelAllAfterRequest)(nil),        // 15: orders.v1.CancelAllAfterRequest
+	(*v11.CreateOcoRequest)(nil),            // 16: triggers.v1.CreateOcoRequest
+	(*v11.CancelOcoRequest)(nil),            // 17: triggers.v1.CancelOcoRequest
+	(*v12.SupplyRequest)(nil),               // 18: lending.v1.SupplyRequest
+	(*v12.WithdrawRequest)(nil),             // 19: lending.v1.WithdrawRequest
+	(*v1.CreateOrderListRequest)(nil),       // 20: orders.v1.CreateOrderListRequest
+	(*v1.CancelOrderListRequest)(nil),       // 21: orders.v1.CancelOrderListRequest
+	(*v11.CreateTriggerRequest)(nil),        // 22: triggers.v1.CreateTriggerRequest
+	(*v11.CancelTriggerRequest)(nil),        // 23: triggers.v1.CancelTriggerRequest
+	(*v11.BatchCancelTriggersRequest)(nil),  // 24: triggers.v1.BatchCancelTriggersRequest
+	(*v11.PauseTriggerRequest)(nil),         // 25: triggers.v1.PauseTriggerRequest
+	(*v11.ResumeTriggerRequest)(nil),        // 26: triggers.v1.ResumeTriggerRequest
+	(*v11.ModifyTriggerRequest)(nil),        // 27: triggers.v1.ModifyTriggerRequest
+	(*v11.CancelAllTriggersRequest)(nil),    // 28: triggers.v1.CancelAllTriggersRequest
+	(*v1.CreateOrderResponse)(nil),          // 29: orders.v1.CreateOrderResponse
+	(*v1.CancelOrderResponse)(nil),          // 30: orders.v1.CancelOrderResponse
+	(*v1.ModifyOrderResponse)(nil),          // 31: orders.v1.ModifyOrderResponse
+	(*v1.CancelAllOrdersResponse)(nil),      // 32: orders.v1.CancelAllOrdersResponse
+	(*v1.BatchCreateOrdersResponse)(nil),    // 33: orders.v1.BatchCreateOrdersResponse
+	(*v1.BatchReplaceOrdersResponse)(nil),   // 34: orders.v1.BatchReplaceOrdersResponse
+	(*v1.BatchCancelOrdersResponse)(nil),    // 35: orders.v1.BatchCancelOrdersResponse
+	(*v1.CancelAllAfterResponse)(nil),       // 36: orders.v1.CancelAllAfterResponse
+	(*v11.CreateOcoResponse)(nil),           // 37: triggers.v1.CreateOcoResponse
+	(*v11.CancelOcoResponse)(nil),           // 38: triggers.v1.CancelOcoResponse
+	(*v12.SupplyResponse)(nil),              // 39: lending.v1.SupplyResponse
+	(*v12.WithdrawResponse)(nil),            // 40: lending.v1.WithdrawResponse
+	(*v1.CreateOrderListResponse)(nil),      // 41: orders.v1.CreateOrderListResponse
+	(*v1.CancelOrderListResponse)(nil),      // 42: orders.v1.CancelOrderListResponse
+	(*v11.CreateTriggerResponse)(nil),       // 43: triggers.v1.CreateTriggerResponse
+	(*v11.CancelTriggerResponse)(nil),       // 44: triggers.v1.CancelTriggerResponse
+	(*v11.BatchCancelTriggersResponse)(nil), // 45: triggers.v1.BatchCancelTriggersResponse
+	(*v11.PauseTriggerResponse)(nil),        // 46: triggers.v1.PauseTriggerResponse
+	(*v11.ResumeTriggerResponse)(nil),       // 47: triggers.v1.ResumeTriggerResponse
+	(*v11.ModifyTriggerResponse)(nil),       // 48: triggers.v1.ModifyTriggerResponse
+	(*v11.CancelAllTriggersResponse)(nil),   // 49: triggers.v1.CancelAllTriggersResponse
+	(*v1.ErrorDetail)(nil),                  // 50: orders.v1.ErrorDetail
+	(*v12.ErrorDetail)(nil),                 // 51: lending.v1.ErrorDetail
 }
 var file_tradews_v1_trade_ws_proto_depIdxs = []int32{
 	1,  // 0: tradews.v1.ClientFrame.ping:type_name -> tradews.v1.PingRequest
@@ -1341,32 +1607,46 @@ var file_tradews_v1_trade_ws_proto_depIdxs = []int32{
 	19, // 12: tradews.v1.ClientFrame.withdraw:type_name -> lending.v1.WithdrawRequest
 	20, // 13: tradews.v1.ClientFrame.create_order_list:type_name -> orders.v1.CreateOrderListRequest
 	21, // 14: tradews.v1.ClientFrame.cancel_order_list:type_name -> orders.v1.CancelOrderListRequest
-	3,  // 15: tradews.v1.ServerFrame.pong:type_name -> tradews.v1.PongResponse
-	4,  // 16: tradews.v1.ServerFrame.ack:type_name -> tradews.v1.AckResponse
-	5,  // 17: tradews.v1.ServerFrame.reject:type_name -> tradews.v1.CommandReject
-	6,  // 18: tradews.v1.ServerFrame.overload:type_name -> tradews.v1.OverloadResponse
-	7,  // 19: tradews.v1.ServerFrame.terminal:type_name -> tradews.v1.TerminalSessionEvent
-	22, // 20: tradews.v1.AckResponse.create_order:type_name -> orders.v1.CreateOrderResponse
-	23, // 21: tradews.v1.AckResponse.cancel_order:type_name -> orders.v1.CancelOrderResponse
-	24, // 22: tradews.v1.AckResponse.modify_order:type_name -> orders.v1.ModifyOrderResponse
-	25, // 23: tradews.v1.AckResponse.cancel_all_orders:type_name -> orders.v1.CancelAllOrdersResponse
-	26, // 24: tradews.v1.AckResponse.batch_create_orders:type_name -> orders.v1.BatchCreateOrdersResponse
-	27, // 25: tradews.v1.AckResponse.batch_replace_orders:type_name -> orders.v1.BatchReplaceOrdersResponse
-	28, // 26: tradews.v1.AckResponse.batch_cancel_orders:type_name -> orders.v1.BatchCancelOrdersResponse
-	29, // 27: tradews.v1.AckResponse.cancel_all_after:type_name -> orders.v1.CancelAllAfterResponse
-	30, // 28: tradews.v1.AckResponse.create_oco:type_name -> triggers.v1.CreateOcoResponse
-	31, // 29: tradews.v1.AckResponse.cancel_oco:type_name -> triggers.v1.CancelOcoResponse
-	32, // 30: tradews.v1.AckResponse.supply:type_name -> lending.v1.SupplyResponse
-	33, // 31: tradews.v1.AckResponse.withdraw:type_name -> lending.v1.WithdrawResponse
-	34, // 32: tradews.v1.AckResponse.create_order_list:type_name -> orders.v1.CreateOrderListResponse
-	35, // 33: tradews.v1.AckResponse.cancel_order_list:type_name -> orders.v1.CancelOrderListResponse
-	36, // 34: tradews.v1.CommandReject.error:type_name -> orders.v1.ErrorDetail
-	37, // 35: tradews.v1.CommandReject.lending_error:type_name -> lending.v1.ErrorDetail
-	36, // [36:36] is the sub-list for method output_type
-	36, // [36:36] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	22, // 15: tradews.v1.ClientFrame.create_trigger:type_name -> triggers.v1.CreateTriggerRequest
+	23, // 16: tradews.v1.ClientFrame.cancel_trigger:type_name -> triggers.v1.CancelTriggerRequest
+	24, // 17: tradews.v1.ClientFrame.batch_cancel_triggers:type_name -> triggers.v1.BatchCancelTriggersRequest
+	25, // 18: tradews.v1.ClientFrame.pause_trigger:type_name -> triggers.v1.PauseTriggerRequest
+	26, // 19: tradews.v1.ClientFrame.resume_trigger:type_name -> triggers.v1.ResumeTriggerRequest
+	27, // 20: tradews.v1.ClientFrame.modify_trigger:type_name -> triggers.v1.ModifyTriggerRequest
+	28, // 21: tradews.v1.ClientFrame.cancel_all_triggers:type_name -> triggers.v1.CancelAllTriggersRequest
+	3,  // 22: tradews.v1.ServerFrame.pong:type_name -> tradews.v1.PongResponse
+	4,  // 23: tradews.v1.ServerFrame.ack:type_name -> tradews.v1.AckResponse
+	5,  // 24: tradews.v1.ServerFrame.reject:type_name -> tradews.v1.CommandReject
+	6,  // 25: tradews.v1.ServerFrame.overload:type_name -> tradews.v1.OverloadResponse
+	7,  // 26: tradews.v1.ServerFrame.terminal:type_name -> tradews.v1.TerminalSessionEvent
+	29, // 27: tradews.v1.AckResponse.create_order:type_name -> orders.v1.CreateOrderResponse
+	30, // 28: tradews.v1.AckResponse.cancel_order:type_name -> orders.v1.CancelOrderResponse
+	31, // 29: tradews.v1.AckResponse.modify_order:type_name -> orders.v1.ModifyOrderResponse
+	32, // 30: tradews.v1.AckResponse.cancel_all_orders:type_name -> orders.v1.CancelAllOrdersResponse
+	33, // 31: tradews.v1.AckResponse.batch_create_orders:type_name -> orders.v1.BatchCreateOrdersResponse
+	34, // 32: tradews.v1.AckResponse.batch_replace_orders:type_name -> orders.v1.BatchReplaceOrdersResponse
+	35, // 33: tradews.v1.AckResponse.batch_cancel_orders:type_name -> orders.v1.BatchCancelOrdersResponse
+	36, // 34: tradews.v1.AckResponse.cancel_all_after:type_name -> orders.v1.CancelAllAfterResponse
+	37, // 35: tradews.v1.AckResponse.create_oco:type_name -> triggers.v1.CreateOcoResponse
+	38, // 36: tradews.v1.AckResponse.cancel_oco:type_name -> triggers.v1.CancelOcoResponse
+	39, // 37: tradews.v1.AckResponse.supply:type_name -> lending.v1.SupplyResponse
+	40, // 38: tradews.v1.AckResponse.withdraw:type_name -> lending.v1.WithdrawResponse
+	41, // 39: tradews.v1.AckResponse.create_order_list:type_name -> orders.v1.CreateOrderListResponse
+	42, // 40: tradews.v1.AckResponse.cancel_order_list:type_name -> orders.v1.CancelOrderListResponse
+	43, // 41: tradews.v1.AckResponse.create_trigger:type_name -> triggers.v1.CreateTriggerResponse
+	44, // 42: tradews.v1.AckResponse.cancel_trigger:type_name -> triggers.v1.CancelTriggerResponse
+	45, // 43: tradews.v1.AckResponse.batch_cancel_triggers:type_name -> triggers.v1.BatchCancelTriggersResponse
+	46, // 44: tradews.v1.AckResponse.pause_trigger:type_name -> triggers.v1.PauseTriggerResponse
+	47, // 45: tradews.v1.AckResponse.resume_trigger:type_name -> triggers.v1.ResumeTriggerResponse
+	48, // 46: tradews.v1.AckResponse.modify_trigger:type_name -> triggers.v1.ModifyTriggerResponse
+	49, // 47: tradews.v1.AckResponse.cancel_all_triggers:type_name -> triggers.v1.CancelAllTriggersResponse
+	50, // 48: tradews.v1.CommandReject.error:type_name -> orders.v1.ErrorDetail
+	51, // 49: tradews.v1.CommandReject.lending_error:type_name -> lending.v1.ErrorDetail
+	50, // [50:50] is the sub-list for method output_type
+	50, // [50:50] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_tradews_v1_trade_ws_proto_init() }
@@ -1390,6 +1670,13 @@ func file_tradews_v1_trade_ws_proto_init() {
 		(*ClientFrame_Withdraw)(nil),
 		(*ClientFrame_CreateOrderList)(nil),
 		(*ClientFrame_CancelOrderList)(nil),
+		(*ClientFrame_CreateTrigger)(nil),
+		(*ClientFrame_CancelTrigger)(nil),
+		(*ClientFrame_BatchCancelTriggers)(nil),
+		(*ClientFrame_PauseTrigger)(nil),
+		(*ClientFrame_ResumeTrigger)(nil),
+		(*ClientFrame_ModifyTrigger)(nil),
+		(*ClientFrame_CancelAllTriggers)(nil),
 	}
 	file_tradews_v1_trade_ws_proto_msgTypes[2].OneofWrappers = []any{
 		(*ServerFrame_Pong)(nil),
@@ -1413,6 +1700,13 @@ func file_tradews_v1_trade_ws_proto_init() {
 		(*AckResponse_Withdraw)(nil),
 		(*AckResponse_CreateOrderList)(nil),
 		(*AckResponse_CancelOrderList)(nil),
+		(*AckResponse_CreateTrigger)(nil),
+		(*AckResponse_CancelTrigger)(nil),
+		(*AckResponse_BatchCancelTriggers)(nil),
+		(*AckResponse_PauseTrigger)(nil),
+		(*AckResponse_ResumeTrigger)(nil),
+		(*AckResponse_ModifyTrigger)(nil),
+		(*AckResponse_CancelAllTriggers)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

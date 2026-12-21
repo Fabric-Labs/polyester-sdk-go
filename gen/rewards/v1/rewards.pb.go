@@ -9,7 +9,6 @@ package rewardsv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -655,7 +654,7 @@ var File_rewards_v1_rewards_proto protoreflect.FileDescriptor
 const file_rewards_v1_rewards_proto_rawDesc = "" +
 	"\n" +
 	"\x18rewards/v1/rewards.proto\x12\n" +
-	"rewards.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xc1\x05\n" +
+	"rewards.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xc1\x05\n" +
 	"\vRewardAward\x12\x19\n" +
 	"\baward_id\x18\x01 \x01(\tR\aawardId\x12\x1f\n" +
 	"\vcampaign_id\x18\x02 \x01(\tR\n" +
@@ -711,15 +710,11 @@ const file_rewards_v1_rewards_proto_rawDesc = "" +
 	"\x04PAID\x10\x03\x12\n" +
 	"\n" +
 	"\x06FAILED\x10\x04\x12\f\n" +
-	"\bCANCELED\x10\x052\xb7\t\n" +
-	"\x15RewardCampaignService\x12\xc3\x02\n" +
-	"\x12ListMyRewardAwards\x12%.rewards.v1.ListMyRewardAwardsRequest\x1a&.rewards.v1.ListMyRewardAwardsResponse\"\xdd\x01\xbaG\xb9\x01\n" +
-	"\aRewards\x12\x15List My Reward Awards\x1a\x96\x01List published campaign awards for the authenticated root account, newest first. An API key needs READ_REWARDS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/rewards/awards\x12\xca\x03\n" +
-	"\x18AcknowledgeMyRewardAward\x12+.rewards.v1.AcknowledgeMyRewardAwardRequest\x1a,.rewards.v1.AcknowledgeMyRewardAwardResponse\"\xd2\x02\xbaG\x95\x02\n" +
-	"\aRewards\x12\x1bAcknowledge My Reward Award\x1a\xec\x01Record revealing an award or seeing a paid award's delivery for the authenticated recipient. Requires a session token. Repeated acknowledgements preserve the first timestamps. Existing awards remain unseen until explicitly acknowledged.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02.:\x01*\")/v1/rewards/awards/{award_id}/acknowledge\x12\xfd\x02\n" +
-	"\x16SetMyRewardDestination\x12).rewards.v1.SetMyRewardDestinationRequest\x1a*.rewards.v1.SetMyRewardDestinationResponse\"\x8b\x02\xbaG\xce\x01\n" +
-	"\aRewards\x12\x19Set My Reward Destination\x1a\xa7\x01Record a write-once payout destination for the authenticated recipient's award. Requires a session token. This does not execute a transfer or mark the award delivered.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02.:\x01*\x1a)/v1/rewards/awards/{award_id}/destination\x1a\v\x8a\xb5\x18\arewardsB\x8c\x01\xbaGG:E\n" +
-	"\aRewards\x12:Published campaign awards for authenticated root accounts.Z@github.com/Fabric-Labs/polyester-sdk-go/gen/rewards/v1;rewardsv1b\x06proto3"
+	"\bCANCELED\x10\x052\x8c\x04\n" +
+	"\x15RewardCampaignService\x12\x85\x01\n" +
+	"\x12ListMyRewardAwards\x12%.rewards.v1.ListMyRewardAwardsRequest\x1a&.rewards.v1.ListMyRewardAwardsResponse\" \xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/rewards/awards\x12\xb0\x01\n" +
+	"\x18AcknowledgeMyRewardAward\x12+.rewards.v1.AcknowledgeMyRewardAwardRequest\x1a,.rewards.v1.AcknowledgeMyRewardAwardResponse\"9\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02.:\x01*\")/v1/rewards/awards/{award_id}/acknowledge\x12\xaa\x01\n" +
+	"\x16SetMyRewardDestination\x12).rewards.v1.SetMyRewardDestinationRequest\x1a*.rewards.v1.SetMyRewardDestinationResponse\"9\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02.:\x01*\x1a)/v1/rewards/awards/{award_id}/destination\x1a\v\x8a\xb5\x18\arewardsBBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/rewards/v1;rewardsv1b\x06proto3"
 
 var (
 	file_rewards_v1_rewards_proto_rawDescOnce sync.Once

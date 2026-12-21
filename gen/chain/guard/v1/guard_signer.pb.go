@@ -9,7 +9,6 @@ package chainguardv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -1164,7 +1163,7 @@ var File_chain_guard_v1_guard_signer_proto protoreflect.FileDescriptor
 
 const file_chain_guard_v1_guard_signer_proto_rawDesc = "" +
 	"\n" +
-	"!chain/guard/v1/guard_signer.proto\x12\x0echain.guard.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1bpolyester/api/options.proto\"\xc9\x01\n" +
+	"!chain/guard/v1/guard_signer.proto\x12\x0echain.guard.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1bpolyester/api/options.proto\"\xc9\x01\n" +
 	"\x11GuardSignerStatus\x12%\n" +
 	"\x0esigner_address\x18\x01 \x01(\tR\rsignerAddress\x124\n" +
 	"\x16onchain_signer_address\x18\x02 \x01(\tR\x14onchainSignerAddress\x12 \n" +
@@ -1229,21 +1228,14 @@ const file_chain_guard_v1_guard_signer_proto_rawDesc = "" +
 	"2PROTECTED_ACTION_FUNDING_REMOVE_EXTERNAL_WHITELIST\x10\x03\x123\n" +
 	"/PROTECTED_ACTION_FUNDING_ADD_INTERNAL_WHITELIST\x10\x04\x126\n" +
 	"2PROTECTED_ACTION_FUNDING_REMOVE_INTERNAL_WHITELIST\x10\x05\x12<\n" +
-	"8PROTECTED_ACTION_FUNDING_SET_INTERNAL_WHITELIST_REQUIRED\x10\x062\xcf\f\n" +
-	"\x12GuardSignerService\x12\xf2\x01\n" +
-	"\x17CreateGuardSignerWallet\x12..chain.guard.v1.CreateGuardSignerWalletRequest\x1a/.chain.guard.v1.CreateGuardSignerWalletResponse\"v\xbaGn\n" +
-	"\fGuard Signer\x12\x1aCreate Guard Signer Wallet\x1aBCreate a guard signer wallet for one authenticated account target.\xa2\xb5\x18\x01\x01\x12\xa9\x02\n" +
-	"\x14GetGuardSignerStatus\x12+.chain.guard.v1.GetGuardSignerStatusRequest\x1a,.chain.guard.v1.GetGuardSignerStatusResponse\"\xb5\x01\xbaG\xab\x01\n" +
-	"\fGuard Signer\x12\x17Get Guard Signer Status\x1a\x81\x01Return stored and live guard signer status. An API key needs READ_GUARD_SIGNER_STATUS and reads only within its own main account.\xa2\xb5\x18\x02\x01\x02\x12\xe1\x01\n" +
-	"\x13SignProtectedAction\x12*.chain.guard.v1.SignProtectedActionRequest\x1a+.chain.guard.v1.SignProtectedActionResponse\"q\xbaGe\n" +
-	"\fGuard Signer\x12\x15Sign Protected Action\x1a>Create an approval signature for a supported protected action.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x12\x98\x02\n" +
-	"\x19BatchSignProtectedActions\x120.chain.guard.v1.BatchSignProtectedActionsRequest\x1a1.chain.guard.v1.BatchSignProtectedActionsResponse\"\x95\x01\xbaG\x88\x01\n" +
-	"\fGuard Signer\x12\x1cBatch Sign Protected Actions\x1aZCreate ordered approval signatures for a batched SmartAccount protected action submission.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x12\x88\x02\n" +
-	"\x17RotateGuardSignerWallet\x12..chain.guard.v1.RotateGuardSignerWalletRequest\x1a/.chain.guard.v1.RotateGuardSignerWalletResponse\"\x8b\x01\xbaG\x7f\n" +
-	"\fGuard Signer\x12\x1aRotate Guard Signer Wallet\x1aSGenerate a backend-managed replacement signer and return the rotateSigner approval.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x12\x82\x02\n" +
-	"\x17ExportGuardSignerWallet\x12..chain.guard.v1.ExportGuardSignerWalletRequest\x1a/.chain.guard.v1.ExportGuardSignerWalletResponse\"\x85\x01\xbaGy\n" +
-	"\fGuard Signer\x12\x1aExport Guard Signer Wallet\x1aMExport guard signer key material after owner authorization and fresh step-up.\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x1a\t\x8a\xb5\x18\x05chainB\xba\x01\xbaGn:l\n" +
-	"\fGuard Signer\x12\\Manage guard signer wallets and approval signatures for protected Polyester account actions.ZGgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/guard/v1;chainguardv1b\x06proto3"
+	"8PROTECTED_ACTION_FUNDING_SET_INTERNAL_WHITELIST_REQUIRED\x10\x062\xb7\x06\n" +
+	"\x12GuardSignerService\x12\x81\x01\n" +
+	"\x17CreateGuardSignerWallet\x12..chain.guard.v1.CreateGuardSignerWalletRequest\x1a/.chain.guard.v1.CreateGuardSignerWalletResponse\"\x05\xa2\xb5\x18\x01\x01\x12y\n" +
+	"\x14GetGuardSignerStatus\x12+.chain.guard.v1.GetGuardSignerStatusRequest\x1a,.chain.guard.v1.GetGuardSignerStatusResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12y\n" +
+	"\x13SignProtectedAction\x12*.chain.guard.v1.SignProtectedActionRequest\x1a+.chain.guard.v1.SignProtectedActionResponse\"\t\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x12\x8b\x01\n" +
+	"\x19BatchSignProtectedActions\x120.chain.guard.v1.BatchSignProtectedActionsRequest\x1a1.chain.guard.v1.BatchSignProtectedActionsResponse\"\t\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x12\x85\x01\n" +
+	"\x17RotateGuardSignerWallet\x12..chain.guard.v1.RotateGuardSignerWalletRequest\x1a/.chain.guard.v1.RotateGuardSignerWalletResponse\"\t\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x12\x85\x01\n" +
+	"\x17ExportGuardSignerWallet\x12..chain.guard.v1.ExportGuardSignerWalletRequest\x1a/.chain.guard.v1.ExportGuardSignerWalletResponse\"\t\x98\xb5\x18\x02\xa2\xb5\x18\x01\x01\x1a\t\x8a\xb5\x18\x05chainBIZGgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/guard/v1;chainguardv1b\x06proto3"
 
 var (
 	file_chain_guard_v1_guard_signer_proto_rawDescOnce sync.Once

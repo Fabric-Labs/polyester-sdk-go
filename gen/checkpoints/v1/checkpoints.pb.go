@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -1903,7 +1902,7 @@ var File_checkpoints_v1_checkpoints_proto protoreflect.FileDescriptor
 
 const file_checkpoints_v1_checkpoints_proto_rawDesc = "" +
 	"\n" +
-	" checkpoints/v1/checkpoints.proto\x12\x0echeckpoints.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\"\x8f\x01\n" +
+	" checkpoints/v1/checkpoints.proto\x12\x0echeckpoints.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\"\x8f\x01\n" +
 	"\vVolumePoint\x124\n" +
 	"\x03day\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x06\xbaH\x03\xc8\x01\x01R\x03day\x12\x10\n" +
 	"\x03usd\x18\x02 \x01(\tR\x03usd\x12 \n" +
@@ -2091,11 +2090,9 @@ const file_checkpoints_v1_checkpoints_proto_rawDesc = "" +
 	"\x10TRADING_BALANCES\x10\r\x12\x14\n" +
 	"\x10FUNDING_BALANCES\x10\x0e\x12\r\n" +
 	"\tTRANSFERS\x10\x0f\x12\x11\n" +
-	"\rSEASON_RESULT\x10\x102\xa5\x03\n" +
-	"\x11CheckpointService\x12\x82\x03\n" +
-	"\x11ListMyCheckpoints\x12(.checkpoints.v1.ListMyCheckpointsRequest\x1a).checkpoints.v1.ListMyCheckpointsResponse\"\x97\x02\xbaG\xf3\x01\n" +
-	"\x12Checkpoint Service\x12\x13List My Checkpoints\x1a\xc7\x01List every checkpoint of the authenticated caller's root account, newest first. Checkpoints are private to the account owner. An API key needs READ_CHECKPOINTS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/checkpoints\x90\x02\x01\x1a\v\x8a\xb5\x18\atestnetB\xa6\x01\xbaGY:W\n" +
-	"\x12Checkpoint Service\x12AFrozen testnet season recaps, readable only by the account owner.ZHgithub.com/Fabric-Labs/polyester-sdk-go/gen/checkpoints/v1;checkpointsv1b\x06proto3"
+	"\rSEASON_RESULT\x10\x102\xad\x01\n" +
+	"\x11CheckpointService\x12\x8a\x01\n" +
+	"\x11ListMyCheckpoints\x12(.checkpoints.v1.ListMyCheckpointsRequest\x1a).checkpoints.v1.ListMyCheckpointsResponse\" \xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/checkpoints\x90\x02\x01\x1a\v\x8a\xb5\x18\atestnetBJZHgithub.com/Fabric-Labs/polyester-sdk-go/gen/checkpoints/v1;checkpointsv1b\x06proto3"
 
 var (
 	file_checkpoints_v1_checkpoints_proto_rawDescOnce sync.Once

@@ -122,9 +122,9 @@ const (
 	// The account is not ready for lending settings yet. Nothing was written.
 	// FailedPrecondition.
 	ErrorCode_ACCOUNT_NOT_READY ErrorCode = 11
-	// The supply or withdrawal carried no not_after. Every copy of it is
-	// refused the same way, so it never took effect: send the intent again at
-	// once, with a deadline. InvalidArgument.
+	// The supply, withdrawal or repay carried no not_after. Every copy of it
+	// is refused the same way, so it never took effect: send the intent again
+	// at once, with a deadline. InvalidArgument.
 	ErrorCode_NOT_AFTER_REQUIRED ErrorCode = 12
 	// not_after is more than 15 minutes after the time the request was taken.
 	// This request can never take effect: send the intent again at once as a
@@ -152,21 +152,27 @@ const (
 	ErrorCode_POSITION_CHANGED ErrorCode = 17
 	// The position's revision count, or the account's count of lending
 	// requests taken, has reached its bound, so the position, or the account,
-	// takes no further supply or withdrawal. Nothing moved. Final.
+	// takes no further supply, withdrawal or repay. Nothing moved. Final.
 	// FailedPrecondition.
 	ErrorCode_POSITION_REVISION_EXHAUSTED ErrorCode = 18
 	// The pool cannot take a request now: its current state is not known yet.
-	// Nothing was taken; the request stays alive until its not_after, and the
-	// same request may be sent again. Unavailable.
+	// A repay of all is answered this too when what the account owes cannot
+	// be sized up to the request's not_after: once that not_after has
+	// passed, a new request with a nearer one can be sized. Nothing was
+	// taken; the request stays alive until its not_after, and the same
+	// request may be sent again. Unavailable.
 	ErrorCode_POOL_UNAVAILABLE ErrorCode = 19
 	// The free balance does not cover the supply, or the free part of the
 	// position does not cover the withdrawal, or a withdrawal of everything
 	// found nothing free. A withdrawal is answered POOL_STATE_BEHIND instead
 	// while a supply of the account into the same pool has not reached its
-	// position yet. Nothing was taken, and the refusal is not final: the
-	// request stays alive until its not_after, and a later delivery of it can
-	// still take effect. Send the same request_id and terms again, and do not
-	// send the intent under a new request_id before then. FailedPrecondition.
+	// position yet. For a repay: the free balance does not cover the amount,
+	// or a repay of all found no debt recorded for the account in the pool
+	// yet, or no free balance to repay with. Nothing was taken, and the
+	// refusal is not final: the request stays alive until its not_after, and
+	// a later delivery of it can still take effect. Send the same request_id
+	// and terms again, and do not send the intent under a new request_id
+	// before then. FailedPrecondition.
 	ErrorCode_INSUFFICIENT_FUNDS ErrorCode = 20
 	// The account has too many requests in flight to take another now. Keep
 	// the same request_id and terms, and send it again later; it stays alive
@@ -191,8 +197,10 @@ const (
 	// request lookup. Unavailable.
 	ErrorCode_OUTCOME_UNKNOWN ErrorCode = 25
 	// The account's request rate limit, which lending commands share with
-	// order entry, is exhausted. Nothing was taken: send the same request
-	// again later, before its not_after. ResourceExhausted.
+	// order entry, is exhausted, or the share of the venue's admission rate
+	// its main account and its subaccounts hold together is. Nothing was
+	// taken: send the same request again later, before its not_after.
+	// ResourceExhausted.
 	ErrorCode_RATE_LIMIT_EXCEEDED ErrorCode = 29
 	// The venue's shared admission capacity is exhausted right now; the
 	// account's own limit was not reached. Nothing was taken: send the same
@@ -225,6 +233,14 @@ const (
 	// The account's lending figures cannot be read at one point in time right
 	// now. Nothing is wrong with the account. Ask again shortly. Unavailable.
 	ErrorCode_ACCOUNT_STATE_UNAVAILABLE ErrorCode = 34
+	// Another repay of the account is still open on the same pool. One repay
+	// per account and pool is taken at a time, so that two never pay the same
+	// debt twice. Nothing was taken for this request, and the open repay is
+	// unchanged. The request stays alive until its not_after: keep its
+	// request_id and terms, and send it again once the open repay has ended.
+	// A copy of the open repay itself, under its own request_id and terms, is
+	// answered as that repay was. Unavailable.
+	ErrorCode_REPAY_ALREADY_OPEN ErrorCode = 35
 )
 
 // Enum value maps for ErrorCode.
@@ -262,6 +278,7 @@ var (
 		32: "SETTINGS_FROZEN",
 		33: "POOL_STATE_BEHIND",
 		34: "ACCOUNT_STATE_UNAVAILABLE",
+		35: "REPAY_ALREADY_OPEN",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":             0,
@@ -296,6 +313,7 @@ var (
 		"SETTINGS_FROZEN":               32,
 		"POOL_STATE_BEHIND":             33,
 		"ACCOUNT_STATE_UNAVAILABLE":     34,
+		"REPAY_ALREADY_OPEN":            35,
 	}
 )
 
@@ -401,7 +419,7 @@ const file_lending_v1_lending_proto_rawDesc = "" +
 	"\x19current_position_revision\x18\x02 \x01(\x06R\x17currentPositionRevision*2\n" +
 	"\bPoolKind\x12\x19\n" +
 	"\x15POOL_KIND_UNSPECIFIED\x10\x00\x12\v\n" +
-	"\aREGULAR\x10\x01*\x97\x06\n" +
+	"\aREGULAR\x10\x01*\xaf\x06\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0ePOOL_NOT_FOUND\x10\x01\x12\x16\n" +
@@ -436,7 +454,8 @@ const file_lending_v1_lending_proto_rawDesc = "" +
 	"\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x10\x1f\x12\x13\n" +
 	"\x0fSETTINGS_FROZEN\x10 \x12\x15\n" +
 	"\x11POOL_STATE_BEHIND\x10!\x12\x1d\n" +
-	"\x19ACCOUNT_STATE_UNAVAILABLE\x10\"BBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
+	"\x19ACCOUNT_STATE_UNAVAILABLE\x10\"\x12\x16\n" +
+	"\x12REPAY_ALREADY_OPEN\x10#BBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
 	file_lending_v1_lending_proto_rawDescOnce sync.Once

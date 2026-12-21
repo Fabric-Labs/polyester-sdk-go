@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -1870,7 +1869,7 @@ var File_marketoverview_v1_marketoverview_proto protoreflect.FileDescriptor
 
 const file_marketoverview_v1_marketoverview_proto_rawDesc = "" +
 	"\n" +
-	"&marketoverview/v1/marketoverview.proto\x12\x11marketoverview.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x1bpolyester/api/options.proto\"?\n" +
+	"&marketoverview/v1/marketoverview.proto\x12\x11marketoverview.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1emarketdata/v1/marketdata.proto\x1a\x1bpolyester/api/options.proto\"?\n" +
 	"\vErrorDetail\x120\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1c.marketoverview.v1.ErrorCodeR\x04code\"x\n" +
 	"\tSparkline\x12J\n" +
@@ -2027,18 +2026,13 @@ const file_marketoverview_v1_marketoverview_proto_rawDesc = "" +
 	"\x1bERROR_CODE_INVALID_ARGUMENT\x10\x02\x12\x18\n" +
 	"\x14ERROR_CODE_NOT_FOUND\x10\x03\x12\x1a\n" +
 	"\x16ERROR_CODE_UNAVAILABLE\x10\x04\x12\x1d\n" +
-	"\x19ERROR_CODE_UPSTREAM_ERROR\x10\x052\x88\f\n" +
-	"\x15MarketOverviewService\x12\x8f\x03\n" +
-	"\x1bGetCurrencyConversionConfig\x125.marketoverview.v1.GetCurrencyConversionConfigRequest\x1a6.marketoverview.v1.GetCurrencyConversionConfigResponse\"\x80\x02\xbaG\xcb\x01\n" +
-	"\x17Market Overview Service\x12\x1eGet Currency Conversion Config\x1a\x8f\x01Get supported fiat and stablecoin display metadata with default English names, symbols, and fraction digits. Clients may localize presentation.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02'\x12%/v1/market/currency-conversion/config\x12\xcc\x02\n" +
-	"\x1aGetCurrencyConversionRates\x124.marketoverview.v1.GetCurrencyConversionRatesRequest\x1a5.marketoverview.v1.GetCurrencyConversionRatesResponse\"\xc0\x01\xbaG\x8c\x01\n" +
-	"\x17Market Overview Service\x12\x1dGet Currency Conversion Rates\x1aRGet fiat units per USD and USD per stablecoin unit, grouped with source freshness.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02&\x12$/v1/market/currency-conversion/rates\x12\xf4\x02\n" +
-	"\x14GetSpotVolumeHistory\x12..marketoverview.v1.GetSpotVolumeHistoryRequest\x1a/.marketoverview.v1.GetSpotVolumeHistoryResponse\"\xfa\x01\xbaG\xcb\x01\n" +
-	"\x17Market Overview Service\x12\x17Get Spot Volume History\x1a\x96\x01Get aligned columnar pair-level and total trailing-24h USD volume at 15-minute intervals over the latest day. Unavailable valuations fail the request.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02!\x12\x1f/v1/spot/markets/volume-history\x12\x86\x03\n" +
-	"\x12ListMarketOverview\x12,.marketoverview.v1.ListMarketOverviewRequest\x1a-.marketoverview.v1.ListMarketOverviewResponse\"\x92\x02\xbaG\xe9\x01\n" +
-	"\x17Market Overview Service\x12\x15List Market Overviews\x1a\xb6\x01List ticker-style market overview rows with optional sparklines. Supports symbol filtering, last price, 24h change and 24h USD volume range filters, sorting, and pagination controls.\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/spot/markets/overview\x1a\x0e\x8a\xb5\x18\n" +
-	"marketdataB\xc8\x01\xbaGu:s\n" +
-	"\x17Market Overview Service\x12XPublic read surface for per-market overview (ticker-like) stats and optional sparklines.ZNgithub.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1;marketoverviewv1b\x06proto3"
+	"\x19ERROR_CODE_UPSTREAM_ERROR\x10\x052\xe9\x05\n" +
+	"\x15MarketOverviewService\x12\xbf\x01\n" +
+	"\x1bGetCurrencyConversionConfig\x125.marketoverview.v1.GetCurrencyConversionConfigRequest\x1a6.marketoverview.v1.GetCurrencyConversionConfigResponse\"1\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02'\x12%/v1/market/currency-conversion/config\x12\xbb\x01\n" +
+	"\x1aGetCurrencyConversionRates\x124.marketoverview.v1.GetCurrencyConversionRatesRequest\x1a5.marketoverview.v1.GetCurrencyConversionRatesResponse\"0\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02&\x12$/v1/market/currency-conversion/rates\x12\xa4\x01\n" +
+	"\x14GetSpotVolumeHistory\x12..marketoverview.v1.GetSpotVolumeHistoryRequest\x1a/.marketoverview.v1.GetSpotVolumeHistoryResponse\"+\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02!\x12\x1f/v1/spot/markets/volume-history\x12\x98\x01\n" +
+	"\x12ListMarketOverview\x12,.marketoverview.v1.ListMarketOverviewRequest\x1a-.marketoverview.v1.ListMarketOverviewResponse\"%\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/spot/markets/overview\x1a\x0e\x8a\xb5\x18\n" +
+	"marketdataBPZNgithub.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1;marketoverviewv1b\x06proto3"
 
 var (
 	file_marketoverview_v1_marketoverview_proto_rawDescOnce sync.Once

@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api/validation/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -1794,7 +1793,7 @@ var File_auth_v1_api_keys_proto protoreflect.FileDescriptor
 
 const file_auth_v1_api_keys_proto_rawDesc = "" +
 	"\n" +
-	"\x16auth/v1/api_keys.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x16auth/v1/policies.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a9polyester/api/validation/v1/predefined_string_rules.proto\"\xc8\x06\n" +
+	"\x16auth/v1/api_keys.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x16auth/v1/policies.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a9polyester/api/validation/v1/predefined_string_rules.proto\"\xc8\x06\n" +
 	"\x06ApiKey\x123\n" +
 	"\x06key_id\x18\x02 \x01(\tB\x1c\xbaH\x15r\x132\x11^ak_[a-f0-9]{32}$\x88\xb5\x18(R\x05keyId\x12\x14\n" +
 	"\x05label\x18\x03 \x01(\tR\x05label\x12\x1b\n" +
@@ -1925,24 +1924,16 @@ const file_auth_v1_api_keys_proto_rawDesc = "" +
 	"\x12AssistantKeyPreset\x12\x16\n" +
 	"\x12PRESET_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tREAD_ONLY\x10\x01\x12\x17\n" +
-	"\x13TRADE_WITH_APPROVAL\x10\x022\xaf\x17\n" +
-	"\rApiKeyService\x12\xb0\x02\n" +
-	"\fCreateApiKey\x12\x1c.auth.v1.CreateApiKeyRequest\x1a\x1d.auth.v1.CreateApiKeyResponse\"\xe2\x01\xbaG\xb8\x01\n" +
-	"\fAuth Service\x12\x0eCreate API Key\x1a\x97\x01Create a new API key for the caller account, including public key material and metadata. Requires the acting caller to have accepted the current terms.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/v1/auth/api-keys\x12\xe3\x02\n" +
-	"\vListApiKeys\x12\x1b.auth.v1.ListApiKeysRequest\x1a\x1c.auth.v1.ListApiKeysResponse\"\x98\x02\xbaG\xf5\x01\n" +
-	"\fAuth Service\x12\rList API Keys\x1a\xd5\x01List non-revoked API keys for the caller account, or for a sub-account the caller owns or administers, newest first. An API key needs READ_API_KEYS; a key scoped to a sub-account sees only that sub-account's keys.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/auth/api-keys\x12\xd9\x02\n" +
-	"\tGetApiKey\x12\x19.auth.v1.GetApiKeyRequest\x1a\x1a.auth.v1.GetApiKeyResponse\"\x94\x02\xbaG\xe8\x01\n" +
-	"\fAuth Service\x12\vGet API Key\x1a\xca\x01Retrieve a single API key owned by the caller account or scoped to a sub-account the caller administers. An API key needs READ_API_KEYS; a key scoped to a sub-account reads only that sub-account's keys.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/auth/api-keys/{key_id}\x12\xe4\x01\n" +
-	"\fDeleteApiKey\x12\x1c.auth.v1.DeleteApiKeyRequest\x1a\x1d.auth.v1.DeleteApiKeyResponse\"\x96\x01\xbaGg\n" +
-	"\fAuth Service\x12\x0eDelete API Key\x1aGRevoke an API key owned by the caller account. Revocation is permanent.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x02\x1c*\x1a/v1/auth/api-keys/{key_id}\x12\xee\x01\n" +
-	"\fUpdateApiKey\x12\x1c.auth.v1.UpdateApiKeyRequest\x1a\x1d.auth.v1.UpdateApiKeyResponse\"\xa0\x01\xbaGn\n" +
-	"\fAuth Service\x12\x0eUpdate API Key\x1aNUpdate mutable API key fields, including label, status, whitelist, and expiry.\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x02\x1f:\x01*2\x1a/v1/auth/api-keys/{key_id}\x12\xf7\x02\n" +
-	"\x10SetAssistantKeys\x12 .auth.v1.SetAssistantKeysRequest\x1a!.auth.v1.SetAssistantKeysResponse\"\x9d\x02\xbaG\xee\x01\n" +
-	"\fAuth Service\x12\x12Set Assistant Keys\x1a\xc9\x01Create or replace the caller's Polyester AI assistant key set with one fresh step-up proof, or none from an MFA-elevated session. All keys change or none do; accounts left out lose their assistant key.\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x1c:\x01*\x1a\x17/v1/auth/assistant-keys\x12\xf1\x01\n" +
-	"\x11ListAssistantKeys\x12!.auth.v1.ListAssistantKeysRequest\x1a\".auth.v1.ListAssistantKeysResponse\"\x94\x01\xbaGm\n" +
-	"\fAuth Service\x12\x13List Assistant Keys\x1aHList the caller's non-revoked Polyester AI assistant keys, newest first.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/auth/assistant-keys\x12\x83\x02\n" +
-	"\x13DeleteAssistantKeys\x12#.auth.v1.DeleteAssistantKeysRequest\x1a$.auth.v1.DeleteAssistantKeysResponse\"\xa0\x01\xbaGy\n" +
-	"\fAuth Service\x12\x15Delete Assistant Keys\x1aRRevoke every Polyester AI assistant key the caller set up. Needs no step-up proof.\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x19*\x17/v1/auth/assistant-keys\x12\xa2\x03\n" +
+	"\x13TRADE_WITH_APPROVAL\x10\x022\xc8\f\n" +
+	"\rApiKeyService\x12s\n" +
+	"\fCreateApiKey\x12\x1c.auth.v1.CreateApiKeyRequest\x1a\x1d.auth.v1.CreateApiKeyResponse\"&\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/v1/auth/api-keys\x12i\n" +
+	"\vListApiKeys\x12\x1b.auth.v1.ListApiKeysRequest\x1a\x1c.auth.v1.ListApiKeysResponse\"\x1f\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/auth/api-keys\x12l\n" +
+	"\tGetApiKey\x12\x19.auth.v1.GetApiKeyRequest\x1a\x1a.auth.v1.GetApiKeyResponse\"(\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/auth/api-keys/{key_id}\x12y\n" +
+	"\fDeleteApiKey\x12\x1c.auth.v1.DeleteApiKeyRequest\x1a\x1d.auth.v1.DeleteApiKeyResponse\",\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x02\x1c*\x1a/v1/auth/api-keys/{key_id}\x12|\n" +
+	"\fUpdateApiKey\x12\x1c.auth.v1.UpdateApiKeyRequest\x1a\x1d.auth.v1.UpdateApiKeyResponse\"/\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x04\x82\xd3\xe4\x93\x02\x1f:\x01*2\x1a/v1/auth/api-keys/{key_id}\x12\x84\x01\n" +
+	"\x10SetAssistantKeys\x12 .auth.v1.SetAssistantKeysRequest\x1a!.auth.v1.SetAssistantKeysResponse\"+\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x1c:\x01*\x1a\x17/v1/auth/assistant-keys\x12\x80\x01\n" +
+	"\x11ListAssistantKeys\x12!.auth.v1.ListAssistantKeysRequest\x1a\".auth.v1.ListAssistantKeysResponse\"$\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/auth/assistant-keys\x12\x86\x01\n" +
+	"\x13DeleteAssistantKeys\x12#.auth.v1.DeleteAssistantKeysRequest\x1a$.auth.v1.DeleteAssistantKeysResponse\"$\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02\x19*\x17/v1/auth/assistant-keys\x12\xa2\x03\n" +
 	"\x14SetStrategyBotAccess\x12$.auth.v1.SetStrategyBotAccessRequest\x1a%.auth.v1.SetStrategyBotAccessResponse\"\xbc\x02\x90\xb5\x18\x01\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x14AUTH_INVALID_REQUEST\xaa\xb5\x18\x13AUTH_POLICY_INVALID\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x17AUTH_TERMS_NOT_ACCEPTED\xaa\xb5\x18\x15AUTH_MFA_NOT_ENROLLED\xaa\xb5\x18\x15AUTH_STEP_UP_REQUIRED\xaa\xb5\x18\x17AUTH_RESOURCE_NOT_FOUND\xaa\xb5\x18\x1dAUTH_SUBACCOUNT_ACCESS_DENIED\xaa\xb5\x18'AUTH_STRATEGY_BOT_SUBACCOUNT_INELIGIBLE\xaa\xb5\x18$AUTH_STRATEGY_BOT_OPERATION_CONFLICT\x90\x02\x02\x12\xaa\x01\n" +
 	"\x14EndStrategyBotAccess\x12$.auth.v1.EndStrategyBotAccessRequest\x1a%.auth.v1.EndStrategyBotAccessResponse\"E\x90\xb5\x18\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x14AUTH_INVALID_REQUEST\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\x90\x02\x02\x1a\v\x8a\xb5\x18\aaccountB<Z:github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1;authv1b\x06proto3"
 

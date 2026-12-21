@@ -16,7 +16,6 @@ import (
 	v11 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	v15 "github.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1"
 	v13 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -3795,7 +3794,7 @@ var File_notifications_v1_notifications_proto protoreflect.FileDescriptor
 
 const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\n" +
-	"$notifications/v1/notifications.proto\x12\x10notifications.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x19auth/v1/subaccounts.proto\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a!lending/v1/lending_explorer.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a4polyester/type/v1/auto_withdraw_funds_location.proto\x1a\x1cpolyester/type/v1/u128.proto\x1a\x1estrategies/v1/strategies.proto\x1a(swap/quickswap/v1/quickswap_broker.proto\">\n" +
+	"$notifications/v1/notifications.proto\x12\x10notifications.v1\x1a\x1calerts/v1/price_alerts.proto\x1a\x19auth/v1/subaccounts.proto\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18lending/v1/lending.proto\x1a!lending/v1/lending_explorer.proto\x1a\x16orders/v1/orders.proto\x1a\x1bpolyester/api/options.proto\x1a4polyester/type/v1/auto_withdraw_funds_location.proto\x1a\x1cpolyester/type/v1/u128.proto\x1a\x1estrategies/v1/strategies.proto\x1a(swap/quickswap/v1/quickswap_broker.proto\">\n" +
 	"\vErrorDetail\x12/\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1b.notifications.v1.ErrorCodeR\x04code\"\xe6\t\n" +
 	"\fNotification\x12-\n" +
@@ -4123,21 +4122,14 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0eDELETE_API_KEY\x10\x03\x12\x16\n" +
 	"\x12SET_API_KEY_POLICY\x10\x04\x12\x19\n" +
 	"\x15SET_SUBACCOUNT_POLICY\x10\x05\x12\x1c\n" +
-	"\x18UPDATE_SUBACCOUNT_POLICY\x10\x062\xe6\f\n" +
-	"\x13NotificationService\x12\xa2\x02\n" +
-	"\x11ListNotifications\x12*.notifications.v1.ListNotificationsRequest\x1a+.notifications.v1.ListNotificationsResponse\"\xb3\x01\xbaG\xa6\x01\n" +
-	"\x14Notification Service\x12\x12List Notifications\x1azList the caller's notifications, newest first. An API key needs READ_NOTIFICATIONS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x90\x02\n" +
-	"\x0fGetNotification\x12(.notifications.v1.GetNotificationRequest\x1a).notifications.v1.GetNotificationResponse\"\xa7\x01\xbaG\x9a\x01\n" +
-	"\x14Notification Service\x12\x10Get Notification\x1apRead one notification of the caller. An API key needs READ_NOTIFICATIONS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xc9\x02\n" +
-	"\x15GetNotificationCounts\x12..notifications.v1.GetNotificationCountsRequest\x1a/.notifications.v1.GetNotificationCountsResponse\"\xce\x01\xbaG\xc1\x01\n" +
-	"\x14Notification Service\x12\x17Get Notification Counts\x1a\x8f\x01Count the caller's notifications and unread notifications, by type. An API key needs READ_NOTIFICATIONS and must be scoped to the main account.\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\xdc\x01\n" +
-	"\x15MarkNotificationsRead\x12..notifications.v1.MarkNotificationsReadRequest\x1a/.notifications.v1.MarkNotificationsReadResponse\"b\xbaGW\n" +
-	"\x14Notification Service\x12\x17Mark Notifications Read\x1a&Mark notifications of the caller read.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xe6\x01\n" +
-	"\x17MarkNotificationsUnread\x120.notifications.v1.MarkNotificationsUnreadRequest\x1a1.notifications.v1.MarkNotificationsUnreadResponse\"f\xbaG[\n" +
-	"\x14Notification Service\x12\x19Mark Notifications Unread\x1a(Mark notifications of the caller unread.\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\xf5\x01\n" +
-	"\x18MarkAllNotificationsRead\x121.notifications.v1.MarkAllNotificationsReadRequest\x1a2.notifications.v1.MarkAllNotificationsReadResponse\"r\xbaGg\n" +
-	"\x14Notification Service\x12\x1bMark All Notifications Read\x1a2Mark every unread notification of the caller read.\xa2\xb5\x18\x01\x01\x90\x02\x02\x1a\v\x8a\xb5\x18\aaccountB\xc9\x01\xbaGx:v\n" +
-	"\x14Notification Service\x12^The caller's notification center: what happened on the account, newest first, with read state.ZLgithub.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1;notificationsv1b\x06proto3"
+	"\x18UPDATE_SUBACCOUNT_POLICY\x10\x062\xb2\x06\n" +
+	"\x13NotificationService\x12w\n" +
+	"\x11ListNotifications\x12*.notifications.v1.ListNotificationsRequest\x1a+.notifications.v1.ListNotificationsResponse\"\t\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12q\n" +
+	"\x0fGetNotification\x12(.notifications.v1.GetNotificationRequest\x1a).notifications.v1.GetNotificationResponse\"\t\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x83\x01\n" +
+	"\x15GetNotificationCounts\x12..notifications.v1.GetNotificationCountsRequest\x1a/.notifications.v1.GetNotificationCountsResponse\"\t\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x82\x01\n" +
+	"\x15MarkNotificationsRead\x12..notifications.v1.MarkNotificationsReadRequest\x1a/.notifications.v1.MarkNotificationsReadResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\x88\x01\n" +
+	"\x17MarkNotificationsUnread\x120.notifications.v1.MarkNotificationsUnreadRequest\x1a1.notifications.v1.MarkNotificationsUnreadResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\x8b\x01\n" +
+	"\x18MarkAllNotificationsRead\x121.notifications.v1.MarkAllNotificationsReadRequest\x1a2.notifications.v1.MarkAllNotificationsReadResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x1a\v\x8a\xb5\x18\aaccountBNZLgithub.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1;notificationsv1b\x06proto3"
 
 var (
 	file_notifications_v1_notifications_proto_rawDescOnce sync.Once

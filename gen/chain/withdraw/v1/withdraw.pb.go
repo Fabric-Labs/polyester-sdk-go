@@ -10,7 +10,6 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
 	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
-	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -1899,7 +1898,7 @@ var File_chain_withdraw_v1_withdraw_proto protoreflect.FileDescriptor
 
 const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\n" +
-	" chain/withdraw/v1/withdraw.proto\x12\x11chain.withdraw.v1\x1a\x1bbuf/validate/validate.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"<\n" +
+	" chain/withdraw/v1/withdraw.proto\x12\x11chain.withdraw.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"<\n" +
 	"\x1dCreateTradingWithdrawResponse\x12\x1b\n" +
 	"\tintent_id\x18\x01 \x01(\tR\bintentId\"B\n" +
 	"#CreateWalletTradingWithdrawResponse\x12\x1b\n" +
@@ -2092,19 +2091,13 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x17UNAVAILABLE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vNO_CONTRACT\x10\x01\x12\x0f\n" +
 	"\vREAD_FAILED\x10\x02\x12\x13\n" +
-	"\x0fINVALID_BALANCE\x10\x032\xb7\x12\n" +
-	"\x0fWithdrawService\x12\xe7\x02\n" +
-	"\x11GetWalletBalances\x12+.chain.withdraw.v1.GetWalletBalancesRequest\x1a,.chain.withdraw.v1.GetWalletBalancesResponse\"\xf6\x01\xbaG\xcb\x01\n" +
-	"\vWithdrawals\x12\x13Get Wallet Balances\x1a\xa6\x01Read the zTokens the account's smart account wallet holds on Polyester Chain, such as a rejected withdrawal's refund. An API key needs READ_BALANCES within its scope.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/chain/wallet/balances\x12\x9f\x03\n" +
-	"\x1bValidateWithdrawDestination\x125.chain.withdraw.v1.ValidateWithdrawDestinationRequest\x1a6.chain.withdraw.v1.ValidateWithdrawDestinationResponse\"\x90\x02\xbaG\xd3\x01\n" +
-	"\vWithdrawals\x12\x1dValidate Withdraw Destination\x1a\xa4\x01Validate an external-chain withdraw destination for an authenticated caller without creating a withdraw. An API key needs READ_WITHDRAW_VALIDATION within its scope.\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/chain/withdraws:validate-destination\x12\xd0\x02\n" +
-	"\x15CreateTradingWithdraw\x12/.chain.withdraw.v1.CreateTradingWithdrawRequest\x1a0.chain.withdraw.v1.CreateTradingWithdrawResponse\"\xd3\x01\xbaG\xa4\x01\n" +
-	"\x11Trading Withdraws\x12\x17Create Trading Withdraw\x1avCreate or return one durable withdraw from Trading to Funding or to an external chain for the selected account target.\xa2\xb5\x18\x01\x02\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/v1/chain/trading-withdraws\x12\xe4\x04\n" +
-	"\x1bCreateWalletTradingWithdraw\x125.chain.withdraw.v1.CreateWalletTradingWithdrawRequest\x1a6.chain.withdraw.v1.CreateWalletTradingWithdrawResponse\"\xd5\x03\xbaG\x9b\x03\n" +
-	"\x11Trading Withdraws\x12\x1eCreate Wallet Trading Withdraw\x1a\xe5\x02Create or return one durable Trading withdraw intent from typed frontend fields and a wallet personal_sign signature. Root-owner Trading to Funding and root-owner withdrawals to explicitly whitelisted external destinations accept an MFA-elevated session (MFA completed in the last 30 minutes); other interactive movements require a fresh single-use step-up.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/chain/trading-withdraws:wallet\x12\xd2\x04\n" +
-	"!CreateWalletTradingToFundingBatch\x12;.chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest\x1a<.chain.withdraw.v1.CreateWalletTradingToFundingBatchResponse\"\xb1\x03\xbaG\xf1\x02\n" +
-	"\x11Trading Withdraws\x12&Create Wallet Trading To Funding Batch\x1a\xb3\x02Move up to 100 amounts from one Trading account to Funding accounts with one wallet signature and one MFA check. All legs are accepted or none, and an accepted batch is paid as one. Moves between the caller's own accounts accept recent MFA; any other leg requires one fresh single-use step-up for the batch.\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/chain/trading-withdraws:wallet-batch\x1a\t\x8a\xb5\x18\x05chainB\xb0\x01\xbaG^:\\\n" +
-	"\x11Trading Withdraws\x12GRequest withdrawals from Trading for a Polyester account or subaccount.ZMgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1;chainwithdrawv1b\x06proto3"
+	"\x0fINVALID_BALANCE\x10\x032\xd0\a\n" +
+	"\x0fWithdrawService\x12\x97\x01\n" +
+	"\x11GetWalletBalances\x12+.chain.withdraw.v1.GetWalletBalancesRequest\x1a,.chain.withdraw.v1.GetWalletBalancesResponse\"'\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/chain/wallet/balances\x12\xc7\x01\n" +
+	"\x1bValidateWithdrawDestination\x125.chain.withdraw.v1.ValidateWithdrawDestinationRequest\x1a6.chain.withdraw.v1.ValidateWithdrawDestinationResponse\"9\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/chain/withdraws:validate-destination\x12\xa7\x01\n" +
+	"\x15CreateTradingWithdraw\x12/.chain.withdraw.v1.CreateTradingWithdrawRequest\x1a0.chain.withdraw.v1.CreateTradingWithdrawResponse\"+\xa2\xb5\x18\x01\x02\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/v1/chain/trading-withdraws\x12\xc4\x01\n" +
+	"\x1bCreateWalletTradingWithdraw\x125.chain.withdraw.v1.CreateWalletTradingWithdrawRequest\x1a6.chain.withdraw.v1.CreateWalletTradingWithdrawResponse\"6\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/chain/trading-withdraws:wallet\x12\xdc\x01\n" +
+	"!CreateWalletTradingToFundingBatch\x12;.chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest\x1a<.chain.withdraw.v1.CreateWalletTradingToFundingBatchResponse\"<\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/chain/trading-withdraws:wallet-batch\x1a\t\x8a\xb5\x18\x05chainBOZMgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1;chainwithdrawv1b\x06proto3"
 
 var (
 	file_chain_withdraw_v1_withdraw_proto_rawDescOnce sync.Once

@@ -9,6 +9,7 @@ package marketdatav1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api"
+	v1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/type/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -28,7 +29,7 @@ const (
 type SideFilter int32
 
 const (
-	// Return trades from both BUY and SELL aggressors.
+	// Return all prints, including auctions. BUY and SELL exclude auctions.
 	SideFilter_SIDE_UNSPECIFIED SideFilter = 0
 	// Return trades where the taker/aggressor was buying the base asset.
 	SideFilter_BUY SideFilter = 1
@@ -433,15 +434,258 @@ func (PriceBandReferenceSource) EnumDescriptor() ([]byte, []int) {
 	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{5}
 }
 
+// How this print was executed.
+type MarketTrade_TradeType int32
+
+const (
+	// Not set.
+	MarketTrade_TRADE_TYPE_UNSPECIFIED MarketTrade_TradeType = 0
+	// A single match in continuous trading.
+	MarketTrade_CONTINUOUS MarketTrade_TradeType = 1
+	// A call auction at one price.
+	MarketTrade_AUCTION MarketTrade_TradeType = 2
+)
+
+// Enum value maps for MarketTrade_TradeType.
+var (
+	MarketTrade_TradeType_name = map[int32]string{
+		0: "TRADE_TYPE_UNSPECIFIED",
+		1: "CONTINUOUS",
+		2: "AUCTION",
+	}
+	MarketTrade_TradeType_value = map[string]int32{
+		"TRADE_TYPE_UNSPECIFIED": 0,
+		"CONTINUOUS":             1,
+		"AUCTION":                2,
+	}
+)
+
+func (x MarketTrade_TradeType) Enum() *MarketTrade_TradeType {
+	p := new(MarketTrade_TradeType)
+	*p = x
+	return p
+}
+
+func (x MarketTrade_TradeType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MarketTrade_TradeType) Descriptor() protoreflect.EnumDescriptor {
+	return file_marketdata_v1_marketdata_proto_enumTypes[6].Descriptor()
+}
+
+func (MarketTrade_TradeType) Type() protoreflect.EnumType {
+	return &file_marketdata_v1_marketdata_proto_enumTypes[6]
+}
+
+func (x MarketTrade_TradeType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MarketTrade_TradeType.Descriptor instead.
+func (MarketTrade_TradeType) EnumDescriptor() ([]byte, []int) {
+	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{1, 0}
+}
+
+// Side that took liquidity, if any.
+type MarketTrade_AggressorSide int32
+
+const (
+	// Not set.
+	MarketTrade_AGGRESSOR_SIDE_UNSPECIFIED MarketTrade_AggressorSide = 0
+	// The aggressor bought base.
+	MarketTrade_BUY MarketTrade_AggressorSide = 1
+	// The aggressor sold base.
+	MarketTrade_SELL MarketTrade_AggressorSide = 2
+	// Neither side took liquidity in the auction.
+	MarketTrade_NONE MarketTrade_AggressorSide = 3
+)
+
+// Enum value maps for MarketTrade_AggressorSide.
+var (
+	MarketTrade_AggressorSide_name = map[int32]string{
+		0: "AGGRESSOR_SIDE_UNSPECIFIED",
+		1: "BUY",
+		2: "SELL",
+		3: "NONE",
+	}
+	MarketTrade_AggressorSide_value = map[string]int32{
+		"AGGRESSOR_SIDE_UNSPECIFIED": 0,
+		"BUY":                        1,
+		"SELL":                       2,
+		"NONE":                       3,
+	}
+)
+
+func (x MarketTrade_AggressorSide) Enum() *MarketTrade_AggressorSide {
+	p := new(MarketTrade_AggressorSide)
+	*p = x
+	return p
+}
+
+func (x MarketTrade_AggressorSide) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MarketTrade_AggressorSide) Descriptor() protoreflect.EnumDescriptor {
+	return file_marketdata_v1_marketdata_proto_enumTypes[7].Descriptor()
+}
+
+func (MarketTrade_AggressorSide) Type() protoreflect.EnumType {
+	return &file_marketdata_v1_marketdata_proto_enumTypes[7]
+}
+
+func (x MarketTrade_AggressorSide) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MarketTrade_AggressorSide.Descriptor instead.
+func (MarketTrade_AggressorSide) EnumDescriptor() ([]byte, []int) {
+	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{1, 1}
+}
+
+// Phase is where the pair's call auction stands.
+type LiveAuction_Phase int32
+
+const (
+	// Never returned.
+	LiveAuction_PHASE_UNSPECIFIED LiveAuction_Phase = 0
+	// A call auction is collecting orders until its close time.
+	LiveAuction_COLLECTING LiveAuction_Phase = 1
+	// A call auction could not match at its close and goes on collecting
+	// with a wider price range, until a later close time.
+	LiveAuction_EXTENDED LiveAuction_Phase = 2
+	// No call auction is in progress: the last one ended, or the pair has
+	// had none. The pair trades continuously, as its status says.
+	LiveAuction_CLOSED LiveAuction_Phase = 3
+	// No auction state was confirmed current within the last 5 seconds: do
+	// not rely on the state received before, and do not read it as CLOSED.
+	// Only the auction streams send it, once, when the state lapses;
+	// GetAuction answers AUCTION_STALE or AUCTION_UNKNOWN instead, which
+	// means the same. An UNKNOWN state has no close time or indicative price,
+	// zero quantities and imbalance side NONE. Its epoch, update ID and as-of
+	// time are those of the last confirmation of the state it replaces, 0
+	// when there was none, and its valid-until time equals its as-of time.
+	LiveAuction_UNKNOWN LiveAuction_Phase = 4
+)
+
+// Enum value maps for LiveAuction_Phase.
+var (
+	LiveAuction_Phase_name = map[int32]string{
+		0: "PHASE_UNSPECIFIED",
+		1: "COLLECTING",
+		2: "EXTENDED",
+		3: "CLOSED",
+		4: "UNKNOWN",
+	}
+	LiveAuction_Phase_value = map[string]int32{
+		"PHASE_UNSPECIFIED": 0,
+		"COLLECTING":        1,
+		"EXTENDED":          2,
+		"CLOSED":            3,
+		"UNKNOWN":           4,
+	}
+)
+
+func (x LiveAuction_Phase) Enum() *LiveAuction_Phase {
+	p := new(LiveAuction_Phase)
+	*p = x
+	return p
+}
+
+func (x LiveAuction_Phase) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LiveAuction_Phase) Descriptor() protoreflect.EnumDescriptor {
+	return file_marketdata_v1_marketdata_proto_enumTypes[8].Descriptor()
+}
+
+func (LiveAuction_Phase) Type() protoreflect.EnumType {
+	return &file_marketdata_v1_marketdata_proto_enumTypes[8]
+}
+
+func (x LiveAuction_Phase) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LiveAuction_Phase.Descriptor instead.
+func (LiveAuction_Phase) EnumDescriptor() ([]byte, []int) {
+	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{22, 0}
+}
+
+// ImbalanceSide is the side with more quantity than the indicative price
+// can match.
+type LiveAuction_ImbalanceSide int32
+
+const (
+	// Never returned.
+	LiveAuction_IMBALANCE_SIDE_UNSPECIFIED LiveAuction_ImbalanceSide = 0
+	// Buy orders exceed sell orders at the indicative price.
+	LiveAuction_BUY LiveAuction_ImbalanceSide = 1
+	// Sell orders exceed buy orders at the indicative price.
+	LiveAuction_SELL LiveAuction_ImbalanceSide = 2
+	// The quantities balance, or no price clears, or no call auction is in
+	// progress.
+	LiveAuction_NONE LiveAuction_ImbalanceSide = 3
+)
+
+// Enum value maps for LiveAuction_ImbalanceSide.
+var (
+	LiveAuction_ImbalanceSide_name = map[int32]string{
+		0: "IMBALANCE_SIDE_UNSPECIFIED",
+		1: "BUY",
+		2: "SELL",
+		3: "NONE",
+	}
+	LiveAuction_ImbalanceSide_value = map[string]int32{
+		"IMBALANCE_SIDE_UNSPECIFIED": 0,
+		"BUY":                        1,
+		"SELL":                       2,
+		"NONE":                       3,
+	}
+)
+
+func (x LiveAuction_ImbalanceSide) Enum() *LiveAuction_ImbalanceSide {
+	p := new(LiveAuction_ImbalanceSide)
+	*p = x
+	return p
+}
+
+func (x LiveAuction_ImbalanceSide) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LiveAuction_ImbalanceSide) Descriptor() protoreflect.EnumDescriptor {
+	return file_marketdata_v1_marketdata_proto_enumTypes[9].Descriptor()
+}
+
+func (LiveAuction_ImbalanceSide) Type() protoreflect.EnumType {
+	return &file_marketdata_v1_marketdata_proto_enumTypes[9]
+}
+
+func (x LiveAuction_ImbalanceSide) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LiveAuction_ImbalanceSide.Descriptor instead.
+func (LiveAuction_ImbalanceSide) EnumDescriptor() ([]byte, []int) {
+	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{22, 1}
+}
+
 // GetTradesRequest selects recent public trades for one spot market.
 //
-// Results are ordered newest-first by execution timestamp, with match_id as a
+// Results are ordered newest-first by execution timestamp, with last_trade_id as a
 // tie-breaker. When both start_time and end_time are set, both bounds are
 // inclusive.
 //
 // With after_trade_id set, the request instead walks the symbol's trades by
-// trade identifier (match_id), oldest first and gap-free, to backfill trades
+// trade identifier (last_trade_id), oldest first and gap-free, to backfill trades
 // missed on a live stream: see after_trade_id.
+//
+// With through_trade_id set, the request instead returns the symbol's newest
+// trades at or before one trade identifier, newest first and gap-free: see
+// through_trade_id.
 type GetTradesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable numeric pair id from GetSpotConfig.
@@ -459,19 +703,36 @@ type GetTradesRequest struct {
 	Side SideFilter `protobuf:"varint,5,opt,name=side,proto3,enum=marketdata.v1.SideFilter" json:"side,omitempty"`
 	// Opaque keyset cursor from a previous response. The cursor is exclusive and
 	// bound to symbol, time bounds, side filter, and newest-first sort order.
+	// With through_trade_id, it is bound to symbol and through_trade_id instead:
+	// send it with the same through_trade_id. A page_token from another
+	// request, or one that names no trade of this request, fails with
+	// invalid_argument (PAGE_TOKEN_INVALID).
 	PageToken string `protobuf:"bytes,6,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Exclusive trade-identifier cursor for gap-free backfill. When set, the
-	// results are the symbol's trades with match_id greater than
-	// after_trade_id, ascending by match_id, up to limit, and only trades at or
+	// results are the symbol's trades with last_trade_id greater than
+	// after_trade_id, ascending by last_trade_id, up to limit, and only trades at or
 	// below the response's complete_through_trade_id: every page is gap-free.
 	// Trade identifiers order trades across epochs too, so a walk crosses
 	// epoch ends without a gap. The inclusive maximum is 9223372036854775807.
 	// Pass 0 to start from the symbol's first trade, then pass the response's
 	// next_after_trade_id. Cannot be combined with start_time, end_time, side
 	// or page_token.
-	AfterTradeId  *uint64 `protobuf:"varint,7,opt,name=after_trade_id,json=afterTradeId,proto3,oneof" json:"after_trade_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AfterTradeId *uint64 `protobuf:"varint,7,opt,name=after_trade_id,json=afterTradeId,proto3,oneof" json:"after_trade_id,omitempty"`
+	// Inclusive trade-identifier bound for reading back from a known trade.
+	// When set, the results are the symbol's newest trades whose
+	// first_trade_id is at or below through_trade_id, newest first, up to
+	// limit. A trade whose range from first_trade_id to last_trade_id contains
+	// through_trade_id is included. Trade identifiers order trades across
+	// epochs too, so a page can continue into an earlier epoch. Pages are
+	// gap-free: no trade at or below through_trade_id is skipped. Pass 0 for
+	// an empty page. The inclusive maximum is 9223372036854775807. A value
+	// newer than the trades available yet fails with unavailable: retry with
+	// backoff. Continue with the response's next_page_token and the same
+	// through_trade_id. Cannot be combined with after_trade_id, start_time,
+	// end_time or side.
+	ThroughTradeId *uint64 `protobuf:"varint,8,opt,name=through_trade_id,json=throughTradeId,proto3,oneof" json:"through_trade_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetTradesRequest) Reset() {
@@ -553,6 +814,13 @@ func (x *GetTradesRequest) GetAfterTradeId() uint64 {
 	return 0
 }
 
+func (x *GetTradesRequest) GetThroughTradeId() uint64 {
+	if x != nil && x.ThroughTradeId != nil {
+		return *x.ThroughTradeId
+	}
+	return 0
+}
+
 // MarketTrade is one public trade print represented with scaled integers.
 //
 // REST responses render price and quantity as decimal strings.
@@ -560,20 +828,25 @@ type MarketTrade struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable numeric pair id from GetSpotConfig.
 	SymbolId uint32 `protobuf:"varint,1,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
-	// Stable trade id within the symbol, suitable for pagination and de-duplication.
-	// Trades in epoch e have contiguous ids starting at (e-1) * 2^47 + 1.
-	// The epoch is (match_id >> 47) + 1.
-	MatchId uint64 `protobuf:"varint,2,opt,name=match_id,json=matchId,proto3" json:"match_id,omitempty"`
-	// True when the taker/aggressor bought the base asset; false when the
-	// taker/aggressor sold the base asset.
-	IsBuy bool `protobuf:"varint,3,opt,name=is_buy,json=isBuy,proto3" json:"is_buy,omitempty"`
+	// Inclusive last match ID. Within a symbol this is the replacement key.
+	// The epoch is (last_trade_id >> 47) + 1.
+	LastTradeId uint64 `protobuf:"varint,2,opt,name=last_trade_id,json=lastTradeId,proto3" json:"last_trade_id,omitempty"`
+	// NONE for auctions. BUY or SELL for continuous trades.
+	AggressorSide MarketTrade_AggressorSide `protobuf:"varint,3,opt,name=aggressor_side,json=aggressorSide,proto3,enum=marketdata.v1.MarketTrade_AggressorSide" json:"aggressor_side,omitempty"`
 	// Trade price in quote-asset units scaled by 1e9.
 	PriceTicks int64 `protobuf:"varint,4,opt,name=price_ticks,json=priceTicks,proto3" json:"price_ticks,omitempty"`
 	// Traded base-asset quantity scaled by the pair's base_quantity_scale from
 	// GetSpotConfig.
 	QtyScaled int64 `protobuf:"varint,5,opt,name=qty_scaled,json=qtyScaled,proto3" json:"qty_scaled,omitempty"`
 	// Trade execution timestamp, in nanoseconds since the Unix epoch (UTC).
-	TsNs          uint64 `protobuf:"varint,6,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	TsNs uint64 `protobuf:"varint,6,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
+	// Inclusive first match ID, equal to last_trade_id for a single match.
+	// Within an epoch this follows the previous print's last_trade_id by one.
+	// The first print of epoch e starts at (e-1) * 2^47 + 1.
+	FirstTradeId uint64 `protobuf:"varint,7,opt,name=first_trade_id,json=firstTradeId,proto3" json:"first_trade_id,omitempty"`
+	// An auction normally produces one print. If the total exceeds int64,
+	// consecutive prints at the same price cover disjoint whole matches.
+	TradeType     MarketTrade_TradeType `protobuf:"varint,8,opt,name=trade_type,json=tradeType,proto3,enum=marketdata.v1.MarketTrade_TradeType" json:"trade_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -615,18 +888,18 @@ func (x *MarketTrade) GetSymbolId() uint32 {
 	return 0
 }
 
-func (x *MarketTrade) GetMatchId() uint64 {
+func (x *MarketTrade) GetLastTradeId() uint64 {
 	if x != nil {
-		return x.MatchId
+		return x.LastTradeId
 	}
 	return 0
 }
 
-func (x *MarketTrade) GetIsBuy() bool {
+func (x *MarketTrade) GetAggressorSide() MarketTrade_AggressorSide {
 	if x != nil {
-		return x.IsBuy
+		return x.AggressorSide
 	}
-	return false
+	return MarketTrade_AGGRESSOR_SIDE_UNSPECIFIED
 }
 
 func (x *MarketTrade) GetPriceTicks() int64 {
@@ -650,12 +923,26 @@ func (x *MarketTrade) GetTsNs() uint64 {
 	return 0
 }
 
+func (x *MarketTrade) GetFirstTradeId() uint64 {
+	if x != nil {
+		return x.FirstTradeId
+	}
+	return 0
+}
+
+func (x *MarketTrade) GetTradeType() MarketTrade_TradeType {
+	if x != nil {
+		return x.TradeType
+	}
+	return MarketTrade_TRADE_TYPE_UNSPECIFIED
+}
+
 // MarketTradeBatch is one realtime publication on a symbol's public trade
 // stream: every trade queued for the stream when it was sent, at most 256 and
 // at most 64 KiB, in execution order.
 //
-// match_id identifies a trade. Apply trades in array order and in publication
-// order; a trade whose match_id was already received replaces the earlier copy.
+// last_trade_id identifies a trade. Apply trades in array order and in publication
+// order; a trade whose last_trade_id was already received replaces the earlier copy.
 // When the subscription reports that missed publications could not be
 // recovered, reload recent trades over REST.
 type MarketTradeBatch struct {
@@ -711,7 +998,7 @@ type TradeEpochEnd struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The epoch.
 	Epoch uint64 `protobuf:"varint,1,opt,name=epoch,proto3" json:"epoch,omitempty"`
-	// match_id of the epoch's last trade; (epoch-1) * 2^47 when the epoch
+	// last_trade_id of the epoch's last trade; (epoch-1) * 2^47 when the epoch
 	// ended without trades.
 	LastTradeId   uint64 `protobuf:"varint,2,opt,name=last_trade_id,json=lastTradeId,proto3" json:"last_trade_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -765,14 +1052,16 @@ func (x *TradeEpochEnd) GetLastTradeId() uint64 {
 // GetTradesResponse contains public trades for one spot market.
 type GetTradesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Trades ordered newest-first by execution timestamp, with match_id as a
-	// tie-breaker; with after_trade_id, ascending by match_id.
+	// Trades ordered newest-first by execution timestamp, with last_trade_id as a
+	// tie-breaker; with after_trade_id, ascending by last_trade_id. With
+	// through_trade_id, newest first.
 	Trades []*MarketTrade `protobuf:"bytes,1,rep,name=trades,proto3" json:"trades,omitempty"`
 	// Opaque cursor for the next page. Empty when no more results exist, and
-	// always empty with after_trade_id.
+	// always empty with after_trade_id. With through_trade_id, it continues
+	// with the next older trades.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	// Set only with after_trade_id; 0 otherwise. Every trade of the symbol
-	// with match_id at or below this value exists and is returned by this
+	// with last_trade_id at or below this value exists and is returned by this
 	// method. Identifiers in that range that no trade has, the rest of an
 	// ended epoch and every identifier below a later epoch's first, are
 	// covered too. Newer trades may exist that are not available here yet; it
@@ -780,7 +1069,7 @@ type GetTradesResponse struct {
 	CompleteThroughTradeId uint64 `protobuf:"varint,3,opt,name=complete_through_trade_id,json=completeThroughTradeId,proto3" json:"complete_through_trade_id,omitempty"`
 	// Set only with after_trade_id; 0 otherwise. The after_trade_id of the
 	// next call; it never moves backwards. On a full page (limit trades) it is
-	// the last trade's match_id. Otherwise it is the greater of after_trade_id
+	// the last trade's last_trade_id. Otherwise it is the greater of after_trade_id
 	// and complete_through_trade_id, so a walk progresses across epoch ends
 	// and empty epochs without trades to carry it. When it equals the
 	// request's after_trade_id, nothing newer is available yet: retry later
@@ -2874,6 +3163,273 @@ func (x *GetPriceBandResponse) GetBand() *LivePriceBand {
 	return nil
 }
 
+// LiveAuction is one pair's call auction state as of as_of_ts_ns. While a
+// call auction runs, the pair collects limit orders without matching them,
+// then matches them all at one price when the auction closes. The pair's
+// status in GetSpotConfig stays ENABLED throughout: show the pair as in an
+// auction while phase is `COLLECTING` or `EXTENDED`.
+//
+// The indicative price and quantities are an advisory estimate, recomputed
+// about once a second from the orders collected so far, not a firm price:
+// label them as indicative. The auction's own match decides the price when
+// it closes. REST responses render prices and quantities as decimal strings
+// and times as RFC 3339 timestamps.
+//
+// GetAuction returns a state confirmed current; the auction streams also send
+// phase `UNKNOWN`, once, when the state lapses.
+type LiveAuction struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable numeric pair id from GetSpotConfig.
+	SymbolId uint32 `protobuf:"varint,1,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
+	// The call auction's phase. `UNKNOWN` is sent only on the auction streams,
+	// once, when the state lapses; GetAuction never returns it.
+	Phase LiveAuction_Phase `protobuf:"varint,2,opt,name=phase,proto3,enum=marketdata.v1.LiveAuction_Phase" json:"phase,omitempty"`
+	// When the call auction is scheduled to close and match, in nanoseconds
+	// since the Unix epoch (UTC). It moves later when the auction is extended.
+	// Set only when `phase` is `COLLECTING` or `EXTENDED`.
+	CloseTsNs *uint64 `protobuf:"varint,3,opt,name=close_ts_ns,json=closeTsNs,proto3,oneof" json:"close_ts_ns,omitempty"`
+	// The price the auction would match at if it closed now, in quote-asset
+	// units scaled by 1e9. Absent when no price clears, for example while no
+	// buy and sell orders cross, and when no call auction is in progress.
+	IndicativePriceTicks *int64 `protobuf:"varint,4,opt,name=indicative_price_ticks,json=indicativePriceTicks,proto3,oneof" json:"indicative_price_ticks,omitempty"`
+	// The base-asset quantity that would match at the indicative price, scaled
+	// by the pair's base_quantity_scale from GetSpotConfig. Zero when no price
+	// clears.
+	ExecutableQtyScaled *v1.U128 `protobuf:"bytes,5,opt,name=executable_qty_scaled,json=executableQtyScaled,proto3" json:"executable_qty_scaled,omitempty"`
+	// The base-asset quantity on imbalance_side that would stay unmatched at
+	// the indicative price, scaled by the pair's base_quantity_scale from
+	// GetSpotConfig. Zero when imbalance_side is `NONE`.
+	ImbalanceQtyScaled *v1.U128 `protobuf:"bytes,6,opt,name=imbalance_qty_scaled,json=imbalanceQtyScaled,proto3" json:"imbalance_qty_scaled,omitempty"`
+	// The side with more quantity than the indicative price can match.
+	ImbalanceSide LiveAuction_ImbalanceSide `protobuf:"varint,7,opt,name=imbalance_side,json=imbalanceSide,proto3,enum=marketdata.v1.LiveAuction_ImbalanceSide" json:"imbalance_side,omitempty"`
+	// The epoch of the pair's order book this state describes. It never
+	// decreases, but at a reset (as_of_ts_ns), and a state of a greater epoch
+	// is newer. Compare update_id only within one epoch. Zero when no call auction of the pair is on
+	// record: it has had none, or its last one was dropped (GetAuction).
+	Epoch uint64 `protobuf:"varint,8,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	// The order book update this state describes. Compare it only within one
+	// epoch: a greater value is newer. Two states with the same epoch and
+	// update ID can differ, as when an estimate completes between two order
+	// book updates: the later as_of_ts_ns is the newer one, never a conflict.
+	// Zero when no call auction of the pair is on record.
+	UpdateId uint64 `protobuf:"varint,9,opt,name=update_id,json=updateId,proto3" json:"update_id,omitempty"`
+	// When the state was last confirmed current, in nanoseconds since the Unix
+	// epoch (UTC). For CLOSED, the time the pair's price band was last
+	// confirmed current: a call auction that started by then would have been
+	// reported. Keep the state with the greatest epoch, then update ID, then
+	// as-of time; at an equal one, UNKNOWN replaces the state, and a later
+	// confirmation replaces UNKNOWN. A state whose epoch and update ID are both
+	// 0 is a reset: it replaces whatever state is held, and ordering resumes
+	// from it.
+	AsOfTsNs uint64 `protobuf:"varint,10,opt,name=as_of_ts_ns,json=asOfTsNs,proto3" json:"as_of_ts_ns,omitempty"`
+	// Exactly 5 seconds after `as_of_ts_ns`. After it, treat the state as
+	// unknown, not as CLOSED, and read it again.
+	ValidUntilTsNs uint64 `protobuf:"varint,11,opt,name=valid_until_ts_ns,json=validUntilTsNs,proto3" json:"valid_until_ts_ns,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *LiveAuction) Reset() {
+	*x = LiveAuction{}
+	mi := &file_marketdata_v1_marketdata_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LiveAuction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LiveAuction) ProtoMessage() {}
+
+func (x *LiveAuction) ProtoReflect() protoreflect.Message {
+	mi := &file_marketdata_v1_marketdata_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LiveAuction.ProtoReflect.Descriptor instead.
+func (*LiveAuction) Descriptor() ([]byte, []int) {
+	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *LiveAuction) GetSymbolId() uint32 {
+	if x != nil {
+		return x.SymbolId
+	}
+	return 0
+}
+
+func (x *LiveAuction) GetPhase() LiveAuction_Phase {
+	if x != nil {
+		return x.Phase
+	}
+	return LiveAuction_PHASE_UNSPECIFIED
+}
+
+func (x *LiveAuction) GetCloseTsNs() uint64 {
+	if x != nil && x.CloseTsNs != nil {
+		return *x.CloseTsNs
+	}
+	return 0
+}
+
+func (x *LiveAuction) GetIndicativePriceTicks() int64 {
+	if x != nil && x.IndicativePriceTicks != nil {
+		return *x.IndicativePriceTicks
+	}
+	return 0
+}
+
+func (x *LiveAuction) GetExecutableQtyScaled() *v1.U128 {
+	if x != nil {
+		return x.ExecutableQtyScaled
+	}
+	return nil
+}
+
+func (x *LiveAuction) GetImbalanceQtyScaled() *v1.U128 {
+	if x != nil {
+		return x.ImbalanceQtyScaled
+	}
+	return nil
+}
+
+func (x *LiveAuction) GetImbalanceSide() LiveAuction_ImbalanceSide {
+	if x != nil {
+		return x.ImbalanceSide
+	}
+	return LiveAuction_IMBALANCE_SIDE_UNSPECIFIED
+}
+
+func (x *LiveAuction) GetEpoch() uint64 {
+	if x != nil {
+		return x.Epoch
+	}
+	return 0
+}
+
+func (x *LiveAuction) GetUpdateId() uint64 {
+	if x != nil {
+		return x.UpdateId
+	}
+	return 0
+}
+
+func (x *LiveAuction) GetAsOfTsNs() uint64 {
+	if x != nil {
+		return x.AsOfTsNs
+	}
+	return 0
+}
+
+func (x *LiveAuction) GetValidUntilTsNs() uint64 {
+	if x != nil {
+		return x.ValidUntilTsNs
+	}
+	return 0
+}
+
+// GetAuctionRequest selects one spot pair.
+type GetAuctionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable numeric pair id from GetSpotConfig.
+	SymbolId      uint32 `protobuf:"varint,1,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAuctionRequest) Reset() {
+	*x = GetAuctionRequest{}
+	mi := &file_marketdata_v1_marketdata_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAuctionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAuctionRequest) ProtoMessage() {}
+
+func (x *GetAuctionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_marketdata_v1_marketdata_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAuctionRequest.ProtoReflect.Descriptor instead.
+func (*GetAuctionRequest) Descriptor() ([]byte, []int) {
+	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *GetAuctionRequest) GetSymbolId() uint32 {
+	if x != nil {
+		return x.SymbolId
+	}
+	return 0
+}
+
+// GetAuctionResponse carries the pair's live call auction state.
+type GetAuctionResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The pair's call auction state, confirmed current within the last 5
+	// seconds. GetAuction never returns an UNKNOWN state: it refuses one. The
+	// auction streams send this message with an UNKNOWN state too.
+	Auction       *LiveAuction `protobuf:"bytes,1,opt,name=auction,proto3" json:"auction,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAuctionResponse) Reset() {
+	*x = GetAuctionResponse{}
+	mi := &file_marketdata_v1_marketdata_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAuctionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAuctionResponse) ProtoMessage() {}
+
+func (x *GetAuctionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_marketdata_v1_marketdata_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAuctionResponse.ProtoReflect.Descriptor instead.
+func (*GetAuctionResponse) Descriptor() ([]byte, []int) {
+	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *GetAuctionResponse) GetAuction() *LiveAuction {
+	if x != nil {
+		return x.Auction
+	}
+	return nil
+}
+
 // ErrorDetail is attached to a ConnectRPC error the caller can correct:
 // BAD_REQUEST, INVALID_ARGUMENT, UNKNOWN_SYMBOL, NOT_FOUND and
 // PAGE_TOKEN_INVALID. The error message is the stable error code; branch on
@@ -2892,7 +3448,7 @@ type ErrorDetail struct {
 
 func (x *ErrorDetail) Reset() {
 	*x = ErrorDetail{}
-	mi := &file_marketdata_v1_marketdata_proto_msgTypes[22]
+	mi := &file_marketdata_v1_marketdata_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2904,7 +3460,7 @@ func (x *ErrorDetail) String() string {
 func (*ErrorDetail) ProtoMessage() {}
 
 func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_marketdata_v1_marketdata_proto_msgTypes[22]
+	mi := &file_marketdata_v1_marketdata_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2917,7 +3473,7 @@ func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ErrorDetail.ProtoReflect.Descriptor instead.
 func (*ErrorDetail) Descriptor() ([]byte, []int) {
-	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{22}
+	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ErrorDetail) GetReason() string {
@@ -2931,7 +3487,8 @@ var File_marketdata_v1_marketdata_proto protoreflect.FileDescriptor
 
 const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\n" +
-	"\x1emarketdata/v1/marketdata.proto\x12\rmarketdata.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1emarketdata/v1/asset_info.proto\x1a\x1bpolyester/api/options.proto\"\xf7\a\n" +
+	"\x1emarketdata/v1/marketdata.proto\x12\rmarketdata.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1emarketdata/v1/asset_info.proto\x1a\x1bpolyester/api/options.proto\x1a\x1cpolyester/type/v1/u128.proto\"\xba\n" +
+	"\n" +
 	"\x10GetTradesRequest\x12$\n" +
 	"\tsymbol_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\x12\x1e\n" +
 	"\x05limit\x18\x02 \x01(\rB\b\xbaH\x05*\x03\x18\xe8\aR\x05limit\x129\n" +
@@ -2941,20 +3498,36 @@ const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\x04side\x18\x05 \x01(\x0e2\x19.marketdata.v1.SideFilterB\b\xbaH\x05\x82\x01\x02\x10\x01R\x04side\x12'\n" +
 	"\n" +
 	"page_token\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\x12)\n" +
-	"\x0eafter_trade_id\x18\a \x01(\x04H\x00R\fafterTradeId\x88\x01\x01:\x8a\x05\xbaH\x86\x05\x1a\xa1\x01\n" +
+	"\x0eafter_trade_id\x18\a \x01(\x04H\x00R\fafterTradeId\x88\x01\x01\x12-\n" +
+	"\x10through_trade_id\x18\b \x01(\x04H\x01R\x0ethroughTradeId\x88\x01\x01:\x89\a\xbaH\x85\a\x1a\xa1\x01\n" +
 	"\x1bget_trades.time_range_valid\x120end_time must be >= start_time when both are set\x1aP!has(this.start_time) || !has(this.end_time) || this.end_time >= this.start_time\x1a\xee\x01\n" +
 	"\x1aget_trades.time_not_future\x12Estart_time and end_time must not be more than 5 minutes in the future\x1a\x88\x01(!has(this.start_time) || this.start_time <= now + duration('300s')) && (!has(this.end_time) || this.end_time <= now + duration('300s'))\x1a\xee\x01\n" +
-	"#get_trades.after_trade_id_exclusive\x12Oafter_trade_id cannot be combined with start_time, end_time, side or page_token\x1av!has(this.after_trade_id) || (!has(this.start_time) && !has(this.end_time) && this.side == 0 && this.page_token == '')B\x11\n" +
-	"\x0f_after_trade_id\"\xb1\x01\n" +
+	"#get_trades.after_trade_id_exclusive\x12Oafter_trade_id cannot be combined with start_time, end_time, side or page_token\x1av!has(this.after_trade_id) || (!has(this.start_time) && !has(this.end_time) && this.side == 0 && this.page_token == '')\x1a\xfc\x01\n" +
+	"%get_trades.through_trade_id_exclusive\x12Uthrough_trade_id cannot be combined with after_trade_id, start_time, end_time or side\x1a|!has(this.through_trade_id) || (!has(this.after_trade_id) && !has(this.start_time) && !has(this.end_time) && this.side == 0)B\x11\n" +
+	"\x0f_after_trade_idB\x13\n" +
+	"\x11_through_trade_id\"\xf3\x03\n" +
 	"\vMarketTrade\x12\x1b\n" +
-	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\x12\x19\n" +
-	"\bmatch_id\x18\x02 \x01(\x04R\amatchId\x12\x15\n" +
-	"\x06is_buy\x18\x03 \x01(\bR\x05isBuy\x12\x1f\n" +
+	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\x12\"\n" +
+	"\rlast_trade_id\x18\x02 \x01(\x04R\vlastTradeId\x12O\n" +
+	"\x0eaggressor_side\x18\x03 \x01(\x0e2(.marketdata.v1.MarketTrade.AggressorSideR\raggressorSide\x12\x1f\n" +
 	"\vprice_ticks\x18\x04 \x01(\x03R\n" +
 	"priceTicks\x12\x1d\n" +
 	"\n" +
 	"qty_scaled\x18\x05 \x01(\x03R\tqtyScaled\x12\x13\n" +
-	"\x05ts_ns\x18\x06 \x01(\x04R\x04tsNs\"F\n" +
+	"\x05ts_ns\x18\x06 \x01(\x04R\x04tsNs\x12$\n" +
+	"\x0efirst_trade_id\x18\a \x01(\x04R\ffirstTradeId\x12C\n" +
+	"\n" +
+	"trade_type\x18\b \x01(\x0e2$.marketdata.v1.MarketTrade.TradeTypeR\ttradeType\"D\n" +
+	"\tTradeType\x12\x1a\n" +
+	"\x16TRADE_TYPE_UNSPECIFIED\x10\x00\x12\x0e\n" +
+	"\n" +
+	"CONTINUOUS\x10\x01\x12\v\n" +
+	"\aAUCTION\x10\x02\"L\n" +
+	"\rAggressorSide\x12\x1e\n" +
+	"\x1aAGGRESSOR_SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
+	"\x03BUY\x10\x01\x12\b\n" +
+	"\x04SELL\x10\x02\x12\b\n" +
+	"\x04NONE\x10\x03\"F\n" +
 	"\x10MarketTradeBatch\x122\n" +
 	"\x06events\x18\x01 \x03(\v2\x1a.marketdata.v1.MarketTradeR\x06events\"I\n" +
 	"\rTradeEpochEnd\x12\x14\n" +
@@ -3148,7 +3721,39 @@ const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\x13GetPriceBandRequest\x12$\n" +
 	"\tsymbol_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\"H\n" +
 	"\x14GetPriceBandResponse\x120\n" +
-	"\x04band\x18\x01 \x01(\v2\x1c.marketdata.v1.LivePriceBandR\x04band\"%\n" +
+	"\x04band\x18\x01 \x01(\v2\x1c.marketdata.v1.LivePriceBandR\x04band\"\xf8\x05\n" +
+	"\vLiveAuction\x12\x1b\n" +
+	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\x126\n" +
+	"\x05phase\x18\x02 \x01(\x0e2 .marketdata.v1.LiveAuction.PhaseR\x05phase\x12#\n" +
+	"\vclose_ts_ns\x18\x03 \x01(\x04H\x00R\tcloseTsNs\x88\x01\x01\x129\n" +
+	"\x16indicative_price_ticks\x18\x04 \x01(\x03H\x01R\x14indicativePriceTicks\x88\x01\x01\x12K\n" +
+	"\x15executable_qty_scaled\x18\x05 \x01(\v2\x17.polyester.type.v1.U128R\x13executableQtyScaled\x12I\n" +
+	"\x14imbalance_qty_scaled\x18\x06 \x01(\v2\x17.polyester.type.v1.U128R\x12imbalanceQtyScaled\x12O\n" +
+	"\x0eimbalance_side\x18\a \x01(\x0e2(.marketdata.v1.LiveAuction.ImbalanceSideR\rimbalanceSide\x12\x14\n" +
+	"\x05epoch\x18\b \x01(\x04R\x05epoch\x12\x1b\n" +
+	"\tupdate_id\x18\t \x01(\x04R\bupdateId\x12\x1d\n" +
+	"\vas_of_ts_ns\x18\n" +
+	" \x01(\x04R\basOfTsNs\x12)\n" +
+	"\x11valid_until_ts_ns\x18\v \x01(\x04R\x0evalidUntilTsNs\"U\n" +
+	"\x05Phase\x12\x15\n" +
+	"\x11PHASE_UNSPECIFIED\x10\x00\x12\x0e\n" +
+	"\n" +
+	"COLLECTING\x10\x01\x12\f\n" +
+	"\bEXTENDED\x10\x02\x12\n" +
+	"\n" +
+	"\x06CLOSED\x10\x03\x12\v\n" +
+	"\aUNKNOWN\x10\x04\"L\n" +
+	"\rImbalanceSide\x12\x1e\n" +
+	"\x1aIMBALANCE_SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
+	"\x03BUY\x10\x01\x12\b\n" +
+	"\x04SELL\x10\x02\x12\b\n" +
+	"\x04NONE\x10\x03B\x0e\n" +
+	"\f_close_ts_nsB\x19\n" +
+	"\x17_indicative_price_ticks\"9\n" +
+	"\x11GetAuctionRequest\x12$\n" +
+	"\tsymbol_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\"J\n" +
+	"\x12GetAuctionResponse\x124\n" +
+	"\aauction\x18\x01 \x01(\v2\x1a.marketdata.v1.LiveAuctionR\aauction\"%\n" +
 	"\vErrorDetail\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason*5\n" +
 	"\n" +
@@ -3208,7 +3813,7 @@ const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\n" +
 	"LAST_TRADE\x10\x01\x12\x15\n" +
 	"\x11LISTING_REFERENCE\x10\x02\x12\x0f\n" +
-	"\vINDEX_PRICE\x10\x032\xe1\x05\n" +
+	"\vINDEX_PRICE\x10\x032\xba\x06\n" +
 	"\x11MarketDataService\x12c\n" +
 	"\rListAssetInfo\x12#.marketdata.v1.ListAssetInfoRequest\x1a$.marketdata.v1.ListAssetInfoResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12T\n" +
 	"\tGetTrades\x12\x1f.marketdata.v1.GetTradesRequest\x1a .marketdata.v1.GetTradesResponse\"\x04\x88\xb5\x18\x01\x12W\n" +
@@ -3217,7 +3822,9 @@ const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\x11GetCandlesColumns\x12'.marketdata.v1.GetCandlesColumnsRequest\x1a(.marketdata.v1.GetCandlesColumnsResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12u\n" +
 	"\x14GetIndexPriceCandles\x12*.marketdata.v1.GetIndexPriceCandlesRequest\x1a+.marketdata.v1.GetIndexPriceCandlesResponse\"\x04\x88\xb5\x18\x01\x12`\n" +
 	"\rGetSpotConfig\x12#.marketdata.v1.GetSpotConfigRequest\x1a$.marketdata.v1.GetSpotConfigResponse\"\x04\x88\xb5\x18\x01\x12]\n" +
-	"\fGetPriceBand\x12\".marketdata.v1.GetPriceBandRequest\x1a#.marketdata.v1.GetPriceBandResponse\"\x04\x88\xb5\x18\x01\x1a\x0e\x8a\xb5\x18\n" +
+	"\fGetPriceBand\x12\".marketdata.v1.GetPriceBandRequest\x1a#.marketdata.v1.GetPriceBandResponse\"\x04\x88\xb5\x18\x01\x12W\n" +
+	"\n" +
+	"GetAuction\x12 .marketdata.v1.GetAuctionRequest\x1a!.marketdata.v1.GetAuctionResponse\"\x04\x88\xb5\x18\x01\x1a\x0e\x8a\xb5\x18\n" +
 	"marketdataBHZFgithub.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1;marketdatav1b\x06proto3"
 
 var (
@@ -3232,8 +3839,8 @@ func file_marketdata_v1_marketdata_proto_rawDescGZIP() []byte {
 	return file_marketdata_v1_marketdata_proto_rawDescData
 }
 
-var file_marketdata_v1_marketdata_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_marketdata_v1_marketdata_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_marketdata_v1_marketdata_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
+var file_marketdata_v1_marketdata_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_marketdata_v1_marketdata_proto_goTypes = []any{
 	(SideFilter)(0),                      // 0: marketdata.v1.SideFilter
 	(Timeframe)(0),                       // 1: marketdata.v1.Timeframe
@@ -3241,86 +3848,103 @@ var file_marketdata_v1_marketdata_proto_goTypes = []any{
 	(PairStatus)(0),                      // 3: marketdata.v1.PairStatus
 	(PriceBandState)(0),                  // 4: marketdata.v1.PriceBandState
 	(PriceBandReferenceSource)(0),        // 5: marketdata.v1.PriceBandReferenceSource
-	(*GetTradesRequest)(nil),             // 6: marketdata.v1.GetTradesRequest
-	(*MarketTrade)(nil),                  // 7: marketdata.v1.MarketTrade
-	(*MarketTradeBatch)(nil),             // 8: marketdata.v1.MarketTradeBatch
-	(*TradeEpochEnd)(nil),                // 9: marketdata.v1.TradeEpochEnd
-	(*GetTradesResponse)(nil),            // 10: marketdata.v1.GetTradesResponse
-	(*GetCandlesRequest)(nil),            // 11: marketdata.v1.GetCandlesRequest
-	(*GetCandlesColumnsRequest)(nil),     // 12: marketdata.v1.GetCandlesColumnsRequest
-	(*CandlePoint)(nil),                  // 13: marketdata.v1.CandlePoint
-	(*GetCandlesResponse)(nil),           // 14: marketdata.v1.GetCandlesResponse
-	(*GetCandlesColumnsResponse)(nil),    // 15: marketdata.v1.GetCandlesColumnsResponse
-	(*GetIndexPriceCandlesRequest)(nil),  // 16: marketdata.v1.GetIndexPriceCandlesRequest
-	(*GetIndexPriceCandlesResponse)(nil), // 17: marketdata.v1.GetIndexPriceCandlesResponse
-	(*Candle)(nil),                       // 18: marketdata.v1.Candle
-	(*AssetConfig)(nil),                  // 19: marketdata.v1.AssetConfig
-	(*PairMarketdataConfig)(nil),         // 20: marketdata.v1.PairMarketdataConfig
-	(*PairConfig)(nil),                   // 21: marketdata.v1.PairConfig
-	(*PriceBand)(nil),                    // 22: marketdata.v1.PriceBand
-	(*GetSpotConfigRequest)(nil),         // 23: marketdata.v1.GetSpotConfigRequest
-	(*GetSpotConfigResponse)(nil),        // 24: marketdata.v1.GetSpotConfigResponse
-	(*LivePriceBand)(nil),                // 25: marketdata.v1.LivePriceBand
-	(*GetPriceBandRequest)(nil),          // 26: marketdata.v1.GetPriceBandRequest
-	(*GetPriceBandResponse)(nil),         // 27: marketdata.v1.GetPriceBandResponse
-	(*ErrorDetail)(nil),                  // 28: marketdata.v1.ErrorDetail
-	(*timestamppb.Timestamp)(nil),        // 29: google.protobuf.Timestamp
-	(*ListAssetInfoRequest)(nil),         // 30: marketdata.v1.ListAssetInfoRequest
-	(*ListAssetInfoResponse)(nil),        // 31: marketdata.v1.ListAssetInfoResponse
+	(MarketTrade_TradeType)(0),           // 6: marketdata.v1.MarketTrade.TradeType
+	(MarketTrade_AggressorSide)(0),       // 7: marketdata.v1.MarketTrade.AggressorSide
+	(LiveAuction_Phase)(0),               // 8: marketdata.v1.LiveAuction.Phase
+	(LiveAuction_ImbalanceSide)(0),       // 9: marketdata.v1.LiveAuction.ImbalanceSide
+	(*GetTradesRequest)(nil),             // 10: marketdata.v1.GetTradesRequest
+	(*MarketTrade)(nil),                  // 11: marketdata.v1.MarketTrade
+	(*MarketTradeBatch)(nil),             // 12: marketdata.v1.MarketTradeBatch
+	(*TradeEpochEnd)(nil),                // 13: marketdata.v1.TradeEpochEnd
+	(*GetTradesResponse)(nil),            // 14: marketdata.v1.GetTradesResponse
+	(*GetCandlesRequest)(nil),            // 15: marketdata.v1.GetCandlesRequest
+	(*GetCandlesColumnsRequest)(nil),     // 16: marketdata.v1.GetCandlesColumnsRequest
+	(*CandlePoint)(nil),                  // 17: marketdata.v1.CandlePoint
+	(*GetCandlesResponse)(nil),           // 18: marketdata.v1.GetCandlesResponse
+	(*GetCandlesColumnsResponse)(nil),    // 19: marketdata.v1.GetCandlesColumnsResponse
+	(*GetIndexPriceCandlesRequest)(nil),  // 20: marketdata.v1.GetIndexPriceCandlesRequest
+	(*GetIndexPriceCandlesResponse)(nil), // 21: marketdata.v1.GetIndexPriceCandlesResponse
+	(*Candle)(nil),                       // 22: marketdata.v1.Candle
+	(*AssetConfig)(nil),                  // 23: marketdata.v1.AssetConfig
+	(*PairMarketdataConfig)(nil),         // 24: marketdata.v1.PairMarketdataConfig
+	(*PairConfig)(nil),                   // 25: marketdata.v1.PairConfig
+	(*PriceBand)(nil),                    // 26: marketdata.v1.PriceBand
+	(*GetSpotConfigRequest)(nil),         // 27: marketdata.v1.GetSpotConfigRequest
+	(*GetSpotConfigResponse)(nil),        // 28: marketdata.v1.GetSpotConfigResponse
+	(*LivePriceBand)(nil),                // 29: marketdata.v1.LivePriceBand
+	(*GetPriceBandRequest)(nil),          // 30: marketdata.v1.GetPriceBandRequest
+	(*GetPriceBandResponse)(nil),         // 31: marketdata.v1.GetPriceBandResponse
+	(*LiveAuction)(nil),                  // 32: marketdata.v1.LiveAuction
+	(*GetAuctionRequest)(nil),            // 33: marketdata.v1.GetAuctionRequest
+	(*GetAuctionResponse)(nil),           // 34: marketdata.v1.GetAuctionResponse
+	(*ErrorDetail)(nil),                  // 35: marketdata.v1.ErrorDetail
+	(*timestamppb.Timestamp)(nil),        // 36: google.protobuf.Timestamp
+	(*v1.U128)(nil),                      // 37: polyester.type.v1.U128
+	(*ListAssetInfoRequest)(nil),         // 38: marketdata.v1.ListAssetInfoRequest
+	(*ListAssetInfoResponse)(nil),        // 39: marketdata.v1.ListAssetInfoResponse
 }
 var file_marketdata_v1_marketdata_proto_depIdxs = []int32{
-	29, // 0: marketdata.v1.GetTradesRequest.start_time:type_name -> google.protobuf.Timestamp
-	29, // 1: marketdata.v1.GetTradesRequest.end_time:type_name -> google.protobuf.Timestamp
+	36, // 0: marketdata.v1.GetTradesRequest.start_time:type_name -> google.protobuf.Timestamp
+	36, // 1: marketdata.v1.GetTradesRequest.end_time:type_name -> google.protobuf.Timestamp
 	0,  // 2: marketdata.v1.GetTradesRequest.side:type_name -> marketdata.v1.SideFilter
-	7,  // 3: marketdata.v1.MarketTradeBatch.events:type_name -> marketdata.v1.MarketTrade
-	7,  // 4: marketdata.v1.GetTradesResponse.trades:type_name -> marketdata.v1.MarketTrade
-	9,  // 5: marketdata.v1.GetTradesResponse.epoch_ends:type_name -> marketdata.v1.TradeEpochEnd
-	1,  // 6: marketdata.v1.GetCandlesRequest.timeframe:type_name -> marketdata.v1.Timeframe
-	29, // 7: marketdata.v1.GetCandlesRequest.start_time:type_name -> google.protobuf.Timestamp
-	29, // 8: marketdata.v1.GetCandlesRequest.end_time:type_name -> google.protobuf.Timestamp
-	1,  // 9: marketdata.v1.GetCandlesColumnsRequest.timeframe:type_name -> marketdata.v1.Timeframe
-	29, // 10: marketdata.v1.GetCandlesColumnsRequest.start_time:type_name -> google.protobuf.Timestamp
-	29, // 11: marketdata.v1.GetCandlesColumnsRequest.end_time:type_name -> google.protobuf.Timestamp
-	1,  // 12: marketdata.v1.GetCandlesResponse.timeframe:type_name -> marketdata.v1.Timeframe
-	13, // 13: marketdata.v1.GetCandlesResponse.candles:type_name -> marketdata.v1.CandlePoint
-	13, // 14: marketdata.v1.GetCandlesResponse.reference_candles:type_name -> marketdata.v1.CandlePoint
-	1,  // 15: marketdata.v1.GetCandlesColumnsResponse.timeframe:type_name -> marketdata.v1.Timeframe
-	1,  // 16: marketdata.v1.GetIndexPriceCandlesRequest.timeframe:type_name -> marketdata.v1.Timeframe
-	29, // 17: marketdata.v1.GetIndexPriceCandlesRequest.start_time:type_name -> google.protobuf.Timestamp
-	29, // 18: marketdata.v1.GetIndexPriceCandlesRequest.end_time:type_name -> google.protobuf.Timestamp
-	1,  // 19: marketdata.v1.GetIndexPriceCandlesResponse.timeframe:type_name -> marketdata.v1.Timeframe
-	2,  // 20: marketdata.v1.GetIndexPriceCandlesResponse.source:type_name -> marketdata.v1.IndexPriceCandleSource
-	1,  // 21: marketdata.v1.Candle.timeframe:type_name -> marketdata.v1.Timeframe
-	20, // 22: marketdata.v1.PairConfig.marketdata:type_name -> marketdata.v1.PairMarketdataConfig
-	29, // 23: marketdata.v1.PairConfig.listing_at:type_name -> google.protobuf.Timestamp
-	29, // 24: marketdata.v1.PairConfig.delisting_at:type_name -> google.protobuf.Timestamp
-	3,  // 25: marketdata.v1.PairConfig.status:type_name -> marketdata.v1.PairStatus
-	22, // 26: marketdata.v1.PairConfig.price_band:type_name -> marketdata.v1.PriceBand
-	19, // 27: marketdata.v1.GetSpotConfigResponse.assets:type_name -> marketdata.v1.AssetConfig
-	21, // 28: marketdata.v1.GetSpotConfigResponse.pairs:type_name -> marketdata.v1.PairConfig
-	4,  // 29: marketdata.v1.LivePriceBand.state:type_name -> marketdata.v1.PriceBandState
-	5,  // 30: marketdata.v1.LivePriceBand.reference_source:type_name -> marketdata.v1.PriceBandReferenceSource
-	22, // 31: marketdata.v1.LivePriceBand.parameters:type_name -> marketdata.v1.PriceBand
-	25, // 32: marketdata.v1.GetPriceBandResponse.band:type_name -> marketdata.v1.LivePriceBand
-	30, // 33: marketdata.v1.MarketDataService.ListAssetInfo:input_type -> marketdata.v1.ListAssetInfoRequest
-	6,  // 34: marketdata.v1.MarketDataService.GetTrades:input_type -> marketdata.v1.GetTradesRequest
-	11, // 35: marketdata.v1.MarketDataService.GetCandles:input_type -> marketdata.v1.GetCandlesRequest
-	12, // 36: marketdata.v1.MarketDataService.GetCandlesColumns:input_type -> marketdata.v1.GetCandlesColumnsRequest
-	16, // 37: marketdata.v1.MarketDataService.GetIndexPriceCandles:input_type -> marketdata.v1.GetIndexPriceCandlesRequest
-	23, // 38: marketdata.v1.MarketDataService.GetSpotConfig:input_type -> marketdata.v1.GetSpotConfigRequest
-	26, // 39: marketdata.v1.MarketDataService.GetPriceBand:input_type -> marketdata.v1.GetPriceBandRequest
-	31, // 40: marketdata.v1.MarketDataService.ListAssetInfo:output_type -> marketdata.v1.ListAssetInfoResponse
-	10, // 41: marketdata.v1.MarketDataService.GetTrades:output_type -> marketdata.v1.GetTradesResponse
-	14, // 42: marketdata.v1.MarketDataService.GetCandles:output_type -> marketdata.v1.GetCandlesResponse
-	15, // 43: marketdata.v1.MarketDataService.GetCandlesColumns:output_type -> marketdata.v1.GetCandlesColumnsResponse
-	17, // 44: marketdata.v1.MarketDataService.GetIndexPriceCandles:output_type -> marketdata.v1.GetIndexPriceCandlesResponse
-	24, // 45: marketdata.v1.MarketDataService.GetSpotConfig:output_type -> marketdata.v1.GetSpotConfigResponse
-	27, // 46: marketdata.v1.MarketDataService.GetPriceBand:output_type -> marketdata.v1.GetPriceBandResponse
-	40, // [40:47] is the sub-list for method output_type
-	33, // [33:40] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	7,  // 3: marketdata.v1.MarketTrade.aggressor_side:type_name -> marketdata.v1.MarketTrade.AggressorSide
+	6,  // 4: marketdata.v1.MarketTrade.trade_type:type_name -> marketdata.v1.MarketTrade.TradeType
+	11, // 5: marketdata.v1.MarketTradeBatch.events:type_name -> marketdata.v1.MarketTrade
+	11, // 6: marketdata.v1.GetTradesResponse.trades:type_name -> marketdata.v1.MarketTrade
+	13, // 7: marketdata.v1.GetTradesResponse.epoch_ends:type_name -> marketdata.v1.TradeEpochEnd
+	1,  // 8: marketdata.v1.GetCandlesRequest.timeframe:type_name -> marketdata.v1.Timeframe
+	36, // 9: marketdata.v1.GetCandlesRequest.start_time:type_name -> google.protobuf.Timestamp
+	36, // 10: marketdata.v1.GetCandlesRequest.end_time:type_name -> google.protobuf.Timestamp
+	1,  // 11: marketdata.v1.GetCandlesColumnsRequest.timeframe:type_name -> marketdata.v1.Timeframe
+	36, // 12: marketdata.v1.GetCandlesColumnsRequest.start_time:type_name -> google.protobuf.Timestamp
+	36, // 13: marketdata.v1.GetCandlesColumnsRequest.end_time:type_name -> google.protobuf.Timestamp
+	1,  // 14: marketdata.v1.GetCandlesResponse.timeframe:type_name -> marketdata.v1.Timeframe
+	17, // 15: marketdata.v1.GetCandlesResponse.candles:type_name -> marketdata.v1.CandlePoint
+	17, // 16: marketdata.v1.GetCandlesResponse.reference_candles:type_name -> marketdata.v1.CandlePoint
+	1,  // 17: marketdata.v1.GetCandlesColumnsResponse.timeframe:type_name -> marketdata.v1.Timeframe
+	1,  // 18: marketdata.v1.GetIndexPriceCandlesRequest.timeframe:type_name -> marketdata.v1.Timeframe
+	36, // 19: marketdata.v1.GetIndexPriceCandlesRequest.start_time:type_name -> google.protobuf.Timestamp
+	36, // 20: marketdata.v1.GetIndexPriceCandlesRequest.end_time:type_name -> google.protobuf.Timestamp
+	1,  // 21: marketdata.v1.GetIndexPriceCandlesResponse.timeframe:type_name -> marketdata.v1.Timeframe
+	2,  // 22: marketdata.v1.GetIndexPriceCandlesResponse.source:type_name -> marketdata.v1.IndexPriceCandleSource
+	1,  // 23: marketdata.v1.Candle.timeframe:type_name -> marketdata.v1.Timeframe
+	24, // 24: marketdata.v1.PairConfig.marketdata:type_name -> marketdata.v1.PairMarketdataConfig
+	36, // 25: marketdata.v1.PairConfig.listing_at:type_name -> google.protobuf.Timestamp
+	36, // 26: marketdata.v1.PairConfig.delisting_at:type_name -> google.protobuf.Timestamp
+	3,  // 27: marketdata.v1.PairConfig.status:type_name -> marketdata.v1.PairStatus
+	26, // 28: marketdata.v1.PairConfig.price_band:type_name -> marketdata.v1.PriceBand
+	23, // 29: marketdata.v1.GetSpotConfigResponse.assets:type_name -> marketdata.v1.AssetConfig
+	25, // 30: marketdata.v1.GetSpotConfigResponse.pairs:type_name -> marketdata.v1.PairConfig
+	4,  // 31: marketdata.v1.LivePriceBand.state:type_name -> marketdata.v1.PriceBandState
+	5,  // 32: marketdata.v1.LivePriceBand.reference_source:type_name -> marketdata.v1.PriceBandReferenceSource
+	26, // 33: marketdata.v1.LivePriceBand.parameters:type_name -> marketdata.v1.PriceBand
+	29, // 34: marketdata.v1.GetPriceBandResponse.band:type_name -> marketdata.v1.LivePriceBand
+	8,  // 35: marketdata.v1.LiveAuction.phase:type_name -> marketdata.v1.LiveAuction.Phase
+	37, // 36: marketdata.v1.LiveAuction.executable_qty_scaled:type_name -> polyester.type.v1.U128
+	37, // 37: marketdata.v1.LiveAuction.imbalance_qty_scaled:type_name -> polyester.type.v1.U128
+	9,  // 38: marketdata.v1.LiveAuction.imbalance_side:type_name -> marketdata.v1.LiveAuction.ImbalanceSide
+	32, // 39: marketdata.v1.GetAuctionResponse.auction:type_name -> marketdata.v1.LiveAuction
+	38, // 40: marketdata.v1.MarketDataService.ListAssetInfo:input_type -> marketdata.v1.ListAssetInfoRequest
+	10, // 41: marketdata.v1.MarketDataService.GetTrades:input_type -> marketdata.v1.GetTradesRequest
+	15, // 42: marketdata.v1.MarketDataService.GetCandles:input_type -> marketdata.v1.GetCandlesRequest
+	16, // 43: marketdata.v1.MarketDataService.GetCandlesColumns:input_type -> marketdata.v1.GetCandlesColumnsRequest
+	20, // 44: marketdata.v1.MarketDataService.GetIndexPriceCandles:input_type -> marketdata.v1.GetIndexPriceCandlesRequest
+	27, // 45: marketdata.v1.MarketDataService.GetSpotConfig:input_type -> marketdata.v1.GetSpotConfigRequest
+	30, // 46: marketdata.v1.MarketDataService.GetPriceBand:input_type -> marketdata.v1.GetPriceBandRequest
+	33, // 47: marketdata.v1.MarketDataService.GetAuction:input_type -> marketdata.v1.GetAuctionRequest
+	39, // 48: marketdata.v1.MarketDataService.ListAssetInfo:output_type -> marketdata.v1.ListAssetInfoResponse
+	14, // 49: marketdata.v1.MarketDataService.GetTrades:output_type -> marketdata.v1.GetTradesResponse
+	18, // 50: marketdata.v1.MarketDataService.GetCandles:output_type -> marketdata.v1.GetCandlesResponse
+	19, // 51: marketdata.v1.MarketDataService.GetCandlesColumns:output_type -> marketdata.v1.GetCandlesColumnsResponse
+	21, // 52: marketdata.v1.MarketDataService.GetIndexPriceCandles:output_type -> marketdata.v1.GetIndexPriceCandlesResponse
+	28, // 53: marketdata.v1.MarketDataService.GetSpotConfig:output_type -> marketdata.v1.GetSpotConfigResponse
+	31, // 54: marketdata.v1.MarketDataService.GetPriceBand:output_type -> marketdata.v1.GetPriceBandResponse
+	34, // 55: marketdata.v1.MarketDataService.GetAuction:output_type -> marketdata.v1.GetAuctionResponse
+	48, // [48:56] is the sub-list for method output_type
+	40, // [40:48] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_marketdata_v1_marketdata_proto_init() }
@@ -3333,13 +3957,14 @@ func file_marketdata_v1_marketdata_proto_init() {
 	file_marketdata_v1_marketdata_proto_msgTypes[13].OneofWrappers = []any{}
 	file_marketdata_v1_marketdata_proto_msgTypes[15].OneofWrappers = []any{}
 	file_marketdata_v1_marketdata_proto_msgTypes[19].OneofWrappers = []any{}
+	file_marketdata_v1_marketdata_proto_msgTypes[22].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_marketdata_v1_marketdata_proto_rawDesc), len(file_marketdata_v1_marketdata_proto_rawDesc)),
-			NumEnums:      6,
-			NumMessages:   23,
+			NumEnums:      10,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
