@@ -683,7 +683,7 @@ func applyListTriggersOptions(req *triggersv1.ListTriggersRequest, opts models.L
 	if opts.ClientListID != nil {
 		id, err := codecs.ValidateClientListID(*opts.ClientListID)
 		if err != nil {
-			return err
+			return codecs.ClientListIDRefusal(err, req, "client_list_id", *opts.ClientListID)
 		}
 		req.ClientListId = &id
 	}

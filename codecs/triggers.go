@@ -15,8 +15,10 @@ import (
 	triggersv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/protorule"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"google.golang.org/protobuf/proto"
 )
 
 var triggerTypeToProto = map[string]triggersv1.TriggerType{
@@ -1155,7 +1157,7 @@ func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale in
 	// Field 5, client_list_id.
 	if in.ClientListID != nil {
 		if intent.ClientListId, err = ValidateClientListID(*in.ClientListID); err != nil {
-			return nil, contractRefusal(err, orderv1.ErrorCode_ERROR_CODE_CLIENT_LIST_ID_INVALID, &triggersv1.CreateOcoRequest{}, "oco.client_list_id", localrefusal.StringRule(*in.ClientListID, clientIDMaxLen))
+			return nil, ClientListIDRefusal(err, &triggersv1.CreateOcoRequest{}, "oco.client_list_id", *in.ClientListID)
 		}
 	} else {
 		intent.ClientListId = newTriggerRequestID()
@@ -1169,6 +1171,23 @@ func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale in
 	}
 	req = &triggersv1.CreateOcoRequest{Oco: intent}
 	return req, nil
+}
+
+// ClientListIDRefusal is err, ValidateClientListID's refusal of value, with
+// the violation the API's request validation reports for it at path of req:
+// the first rule of that field value breaks (localrefusal.StringRule's), or
+// its pattern when the field has only a pattern. Any other error, or one that
+// already names a violation, is returned as it is.
+func ClientListIDRefusal(err error, req proto.Message, path, value string) error {
+	var validation *errors.ValidationError
+	if !stderrors.As(err, &validation) || len(validation.Violations) > 0 {
+		return err
+	}
+	rule := localrefusal.StringRule(value, clientIDMaxLen)
+	if _, _, ok := protorule.Violation(req, path, rule); !ok {
+		rule = "string.pattern"
+	}
+	return localrefusal.Contract(orderv1.ErrorCode_ERROR_CODE_CLIENT_LIST_ID_INVALID, validation.Msg, req, path, rule)
 }
 
 // ValidateClientListID checks a client OCO ID as the contract does, with the
