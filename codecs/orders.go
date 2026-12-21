@@ -421,9 +421,14 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 	if req.SymbolID != nil {
 		symbolID = *req.SymbolID
 	}
-	if symbolID == 0 && refuse {
-		// The order check's rule, answered with its own message.
-		return nil, localrefusal.Own(orderv1.ErrorCode_ERROR_CODE_SYMBOL_REQUIRED, "orders.create requires a resolved non-zero symbol_id", "order.symbol_id", "required")
+	if symbolID == 0 {
+		// The order check's rule, answered with its own message. A batch
+		// create item without one is sent, for the API to answer on the item.
+		refused := localrefusal.Own(orderv1.ErrorCode_ERROR_CODE_SYMBOL_REQUIRED, "orders.create requires a resolved non-zero symbol_id", "order.symbol_id", "required")
+		if refuse {
+			return nil, refused
+		}
+		checks.keepSent(refused)
 	}
 	side := orderv1.Side_SIDE_UNSPECIFIED
 	if req.Side == "" {
@@ -543,6 +548,8 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 			// mistakes.
 		case refuse || !utf8.ValidString(sent):
 			return nil, err
+		default:
+			checks.keepSent(err)
 		}
 		clientOrderID = &sent
 	}
