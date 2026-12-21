@@ -28,7 +28,8 @@ func inEpoch(id, epoch uint64) bool {
 }
 
 // tradeTracker accounts for one pair's trades stream: every trade ID up to
-// last has been delivered or reported in a gap. It survives reconnects, so a
+// last has been delivered or reported in a gap. last is always the end of a
+// print (its last trade ID), or an epoch base. It survives reconnects, so a
 // new subscription's baseline is reconciled against what was accounted for
 // before.
 type tradeTracker struct {
@@ -124,7 +125,10 @@ func (t *tradeTracker) through(m *tradesThroughMsg) ([]*TradesGap, error) {
 	return gaps, nil
 }
 
-// skipped applies a TradesSkipped.
+// skipped applies a TradesSkipped: the trades after m.after (exclusive)
+// through m.last (inclusive), or the rest of the epoch when m.last is 0.
+// m.after is the gap's cursor as sent, the epoch's base 0 included, never
+// adjusted: the trade history walks from it.
 func (t *tradeTracker) skipped(m *tradesSkippedMsg) ([]*TradesGap, error) {
 	if !t.started {
 		if t.missed {
@@ -132,8 +136,9 @@ func (t *tradeTracker) skipped(m *tradesSkippedMsg) ([]*TradesGap, error) {
 		}
 		return nil, fmt.Errorf("trades skipped before the subscription's baseline")
 	}
-	if !inEpoch(m.first, m.epoch) || (m.last != 0 && (!inEpoch(m.last, m.epoch) || m.last < m.first)) {
-		return nil, fmt.Errorf("skipped trades %d..%d outside book epoch %d", m.first, m.last, m.epoch)
+	base, ok := epochBase(m.epoch)
+	if !ok || (m.after != base && !inEpoch(m.after, m.epoch)) || (m.last != 0 && (!inEpoch(m.last, m.epoch) || m.last <= m.after)) {
+		return nil, fmt.Errorf("skipped trades after %d through %d outside book epoch %d", m.after, m.last, m.epoch)
 	}
 	var gaps []*TradesGap
 	switch {
@@ -147,9 +152,9 @@ func (t *tradeTracker) skipped(m *tradesSkippedMsg) ([]*TradesGap, error) {
 	case t.tailOpen:
 		return nil, nil
 	}
-	if m.first > t.last+1 {
-		gaps = append(gaps, t.gap(t.last, m.first-1, 0, GapDetected))
-		t.last = m.first - 1
+	if m.after > t.last {
+		gaps = append(gaps, t.gap(t.last, m.after, 0, GapDetected))
+		t.last = m.after
 	}
 	if m.last == 0 {
 		gaps = append(gaps, t.gap(t.last, 0, m.epoch, GapSkipped))
@@ -163,8 +168,9 @@ func (t *tradeTracker) skipped(m *tradesSkippedMsg) ([]*TradesGap, error) {
 	return gaps, nil
 }
 
-// trades applies a Trades message: it returns the fills not yet accounted
-// for, and the gaps before them.
+// trades applies a Trades message: it returns the prints not yet accounted
+// for, and the gaps before them. A print is keyed on its last trade ID: one
+// at or below last was delivered or reported already.
 func (t *tradeTracker) trades(m *tradesMsg) ([]fillMsg, []*TradesGap, error) {
 	if !t.started {
 		if t.missed {
@@ -177,13 +183,13 @@ func (t *tradeTracker) trades(m *tradesMsg) ([]fillMsg, []*TradesGap, error) {
 	}
 	prev := uint64(0)
 	for _, f := range m.fills {
-		if !inEpoch(f.tradeID, m.epoch) {
-			return nil, nil, fmt.Errorf("trade %d outside book epoch %d", f.tradeID, m.epoch)
+		if !inEpoch(f.first, m.epoch) || !inEpoch(f.last, m.epoch) || f.last < f.first {
+			return nil, nil, fmt.Errorf("trades %d..%d outside book epoch %d", f.first, f.last, m.epoch)
 		}
-		if f.tradeID <= prev {
-			return nil, nil, fmt.Errorf("trade %d after trade %d", f.tradeID, prev)
+		if f.first <= prev {
+			return nil, nil, fmt.Errorf("trades %d..%d after trade %d", f.first, f.last, prev)
 		}
-		prev = f.tradeID
+		prev = f.last
 	}
 	var gaps []*TradesGap
 	switch {
@@ -201,14 +207,16 @@ func (t *tradeTracker) trades(m *tradesMsg) ([]fillMsg, []*TradesGap, error) {
 	}
 	fresh := m.fills[:0:0]
 	for _, f := range m.fills {
-		if f.tradeID <= t.last {
+		if f.last <= t.last {
 			continue // already delivered or reported
 		}
-		if f.tradeID > t.last+1 {
-			gaps = append(gaps, t.gap(t.last, f.tradeID-1, 0, GapDetected))
+		if f.first > t.last+1 {
+			// The trades before the print's first are missing: through the
+			// previous print's last.
+			gaps = append(gaps, t.gap(t.last, f.first-1, 0, GapDetected))
 		}
 		fresh = append(fresh, f)
-		t.last = f.tradeID
+		t.last = f.last
 	}
 	return fresh, gaps, nil
 }

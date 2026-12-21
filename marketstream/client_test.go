@@ -294,7 +294,7 @@ func TestClientDeliversEveryStream(t *testing.T) {
 		t.Fatalf("baseline %+v", through)
 	}
 	trades := expect[*Trades](t, c)
-	if trades.Symbol != "BTC-USDC" || len(trades.Trades) != 2 || trades.Trades[0].TradeID != 101 || trades.Trades[0].TakerSide != SideBuy {
+	if trades.Symbol != "BTC-USDC" || len(trades.Trades) != 2 || trades.Trades[0].LastTradeID != 101 || trades.Trades[0].AggressorSide != SideBuy {
 		t.Fatalf("trades %+v", trades)
 	}
 	if want := time.Unix(0, 1_700_000_000_000_000_000).UTC(); !trades.TransactTime.Equal(want) {
@@ -302,7 +302,7 @@ func TestClientDeliversEveryStream(t *testing.T) {
 	}
 	for _, tr := range trades.Trades {
 		if tr.TransactTime != trades.TransactTime {
-			t.Fatalf("trade %d time %v: each trade carries its book update's time %v", tr.TradeID, tr.TransactTime, trades.TransactTime)
+			t.Fatalf("trade %d time %v: each trade carries its book update's time %v", tr.LastTradeID, tr.TransactTime, trades.TransactTime)
 		}
 	}
 	if trades.Trades[0].Price.Format() != "65000" {
@@ -665,7 +665,7 @@ func TestClientBackfillsTradeGaps(t *testing.T) {
 	sc := fs.accept(t)
 	results := subscribeAsync(c, Topic{7, StreamTrades})
 	sub := sc.subscribe(t)
-	sc.send(t, respond(sub, SubscribeOK), tradesThroughFrame(7, 1, 100), tradesSkippedFrame(7, 1, 101, 104), tradesFrame(7, 1, 9, fill(105)))
+	sc.send(t, respond(sub, SubscribeOK), tradesThroughFrame(7, 1, 100), tradesSkippedFrame(7, 1, 100, 104), tradesFrame(7, 1, 9, fill(105)))
 	awaitResults(t, results)
 	g := expect[*TradesGap](t, c)
 	if g.AfterTradeID != 100 || g.ThroughTradeID != 104 || g.Cause != GapSkipped {
@@ -777,7 +777,7 @@ func TestUnsubscribeEndsAStreamAndItsState(t *testing.T) {
 	}
 	// A late quote of the ended stream is ignored.
 	sc.send(t, bboFrame(7, 1, 6, 100, 1, 101, 1), tradesFrame(7, 1, 9, fill(101)))
-	if tr := expect[*Trades](t, c); tr.Trades[0].TradeID != 101 {
+	if tr := expect[*Trades](t, c); tr.Trades[0].LastTradeID != 101 {
 		t.Fatalf("trades %+v", tr)
 	}
 	if _, ok := c.BestBidOffer(7); ok {
@@ -851,7 +851,7 @@ func TestResubscribedTradesReportNoGap(t *testing.T) {
 			if g, ok := e.(*TradesGap); ok {
 				t.Fatalf("gap %+v after a deliberate resubscribe", g)
 			}
-			if tr, ok := e.(*Trades); ok && tr.Trades[0].TradeID == 201 {
+			if tr, ok := e.(*Trades); ok && tr.Trades[0].LastTradeID == 201 {
 				return
 			}
 		case <-time.After(5 * time.Second):

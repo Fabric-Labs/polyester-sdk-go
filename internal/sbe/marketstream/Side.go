@@ -13,6 +13,7 @@ type Side uint8
 const (
 	Side_BUY        Side = Side(uint8(1))
 	Side_SELL       Side = Side(uint8(2))
+	Side_NONE       Side = Side(uint8(3))
 	Side_NULL_VALUE Side = Side(uint8(0))
 )
 
@@ -24,6 +25,8 @@ func LookupSide(value uint8) (Side, error) {
 		return Side_BUY, nil
 	case uint8(2):
 		return Side_SELL, nil
+	case uint8(3):
+		return Side_NONE, nil
 	case uint8(0):
 		return Side_NULL_VALUE, nil
 	}
@@ -37,6 +40,8 @@ func (value Side) String() string {
 		return "BUY"
 	case Side_SELL:
 		return "SELL"
+	case Side_NONE:
+		return "NONE"
 	case Side_NULL_VALUE:
 		return "NULL_VALUE"
 	}

@@ -358,11 +358,13 @@ func (c *Client) onTrades(m *tradesMsg) error {
 			return &FrameError{TemplateID: ms.TradesSbeTemplateID, Msg: err.Error()}
 		}
 		ev.Trades[i] = Trade{
-			TradeID:      f.tradeID,
-			Price:        codecs.DecodePriceTicks(f.price, symbol),
-			Qty:          qty,
-			TakerSide:    Side(f.side),
-			TransactTime: transact,
+			FirstTradeID:  f.first,
+			LastTradeID:   f.last,
+			Price:         codecs.DecodePriceTicks(f.price, symbol),
+			Qty:           qty,
+			AggressorSide: Side(f.side),
+			TradeType:     TradeType(f.tradeType),
+			TransactTime:  transact,
 		}
 	}
 	c.emit(ev)

@@ -84,26 +84,26 @@ func TestL2MarketTradeBatchEmitsEachTradeInOrder(t *testing.T) {
 	}
 	defer sub.Close()
 	stream.publish(t, &marketdatav1.MarketTradeBatch{Events: []*marketdatav1.MarketTrade{
-		{SymbolId: 1, MatchId: 10, IsBuy: true, PriceTicks: 100_000_000_000, QtyScaled: 150_000_000, TsNs: 1},
-		{SymbolId: 1, MatchId: 11, PriceTicks: 101_000_000_000, QtyScaled: 1, TsNs: 2},
+		{SymbolId: 1, FirstTradeId: 10, LastTradeId: 10, AggressorSide: marketdatav1.MarketTrade_BUY, TradeType: marketdatav1.MarketTrade_CONTINUOUS, PriceTicks: 100_000_000_000, QtyScaled: 150_000_000, TsNs: 1},
+		{SymbolId: 1, FirstTradeId: 11, LastTradeId: 11, AggressorSide: marketdatav1.MarketTrade_SELL, TradeType: marketdatav1.MarketTrade_CONTINUOUS, PriceTicks: 101_000_000_000, QtyScaled: 1, TsNs: 2},
 	}})
 	stream.publish(t, &marketdatav1.MarketTradeBatch{Events: []*marketdatav1.MarketTrade{
-		{SymbolId: 1, MatchId: 12, IsBuy: true, PriceTicks: 102_000_000_000, QtyScaled: 2, TsNs: 3},
+		{SymbolId: 1, FirstTradeId: 12, LastTradeId: 14, AggressorSide: marketdatav1.MarketTrade_NONE, TradeType: marketdatav1.MarketTrade_AUCTION, PriceTicks: 102_000_000_000, QtyScaled: 2, TsNs: 3},
 	}})
 	got := receiveN(t, sub, 3)
 	for i, want := range []struct {
-		matchID, side, qty string
-		priceTicks         int64
+		first, last, side, tradeType, qty string
+		priceTicks                        int64
 	}{
-		{"10", "buy", "1.5", 100_000_000_000},
-		{"11", "sell", "0.00000001", 101_000_000_000},
-		{"12", "buy", "0.00000002", 102_000_000_000},
+		{"10", "10", "buy", "continuous", "1.5", 100_000_000_000},
+		{"11", "11", "sell", "continuous", "0.00000001", 101_000_000_000},
+		{"12", "14", "none", "auction", "0.00000002", 102_000_000_000},
 	} {
 		qty, err := got[i].Qty.Format()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got[i].SymbolID != 1 || got[i].MatchID != want.matchID || got[i].Side != want.side ||
+		if got[i].SymbolID != 1 || got[i].FirstTradeID != want.first || got[i].LastTradeID != want.last || got[i].AggressorSide != want.side || got[i].TradeType != want.tradeType ||
 			got[i].Price.Ticks() != want.priceTicks || qty != want.qty {
 			t.Fatalf("trade %d = %+v (qty %s), want %+v", i, got[i], qty, want)
 		}
@@ -120,19 +120,18 @@ func TestL2UserTradeBatchEmitsEachFillInOrder(t *testing.T) {
 	defer sub.Close()
 	stream.publish(t, &orderv1.UserTradeBatch{Events: []*orderv1.UserTrade{
 		{SymbolId: 1, MatchId: 20, OrderId: 7, Side: orderv1.Side_BUY, TsNs: 5},
-		{SymbolId: 1, MatchId: 21, OrderId: 8, Side: orderv1.Side_SELL, IsMaker: true, TsNs: 6},
-		{SymbolId: 2, MatchId: 22, OrderId: 9, Side: orderv1.Side_BUY, TsNs: 7},
+		{SymbolId: 1, MatchId: 21, OrderId: 8, Side: orderv1.Side_SELL, Liquidity: orderv1.Fill_MAKER, TsNs: 6},
+		{SymbolId: 2, MatchId: 22, OrderId: 9, Side: orderv1.Side_BUY, Liquidity: orderv1.Fill_AUCTION, TsNs: 7},
 	}})
 	got := receiveN(t, sub, 3)
 	for i, want := range []struct {
-		matchID, orderID, side string
-		maker                  bool
+		matchID, orderID, side, liquidity string
 	}{
-		{"20", publicid.Format(publicid.Order, 7), "buy", false},
-		{"21", publicid.Format(publicid.Order, 8), "sell", true},
-		{"22", publicid.Format(publicid.Order, 9), "buy", false},
+		{"20", publicid.Format(publicid.Order, 7), "buy", ""},
+		{"21", publicid.Format(publicid.Order, 8), "sell", "maker"},
+		{"22", publicid.Format(publicid.Order, 9), "buy", "auction"},
 	} {
-		if got[i].MatchID != want.matchID || got[i].OrderID != want.orderID || got[i].Side != want.side || got[i].IsMaker != want.maker {
+		if got[i].MatchID != want.matchID || got[i].OrderID != want.orderID || got[i].Side != want.side || got[i].Liquidity != want.liquidity {
 			t.Fatalf("fill %d = %+v, want %+v", i, got[i], want)
 		}
 	}

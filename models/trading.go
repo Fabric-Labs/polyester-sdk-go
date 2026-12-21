@@ -399,11 +399,13 @@ type GetOrderOptions struct {
 
 // UserTrade is a user fill record.
 type UserTrade struct {
-	SymbolID               uint32     `json:"symbol_id"`
-	MatchID                string     `json:"match_id,omitempty"`
-	OrderID                string     `json:"order_id,omitempty"`
-	Side                   string     `json:"side,omitempty"`
-	IsMaker                bool       `json:"is_maker,omitempty"`
+	SymbolID uint32 `json:"symbol_id"`
+	MatchID  string `json:"match_id,omitempty"`
+	OrderID  string `json:"order_id,omitempty"`
+	Side     string `json:"side,omitempty"`
+	// Liquidity is the fill's role: "maker", "taker", or "auction" for a
+	// fill of a call auction's uncross. Side stays the order's own side.
+	Liquidity              string     `json:"liquidity,omitempty"`
 	Price                  PriceTicks `json:"price,omitempty"`
 	Qty                    QtyScaled  `json:"qty,omitempty"`
 	FeeAmountE18           string     `json:"fee_amount_e18,omitempty"`

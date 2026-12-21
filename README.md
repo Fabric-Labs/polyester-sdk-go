@@ -3706,7 +3706,7 @@ for event := range stream.Events() {
 	case *marketstream.Trades:
 		for _, t := range e.Trades {
 			qty, _ := t.Qty.Format()
-			fmt.Println(t.TradeID, t.TakerSide, t.Price.Format(), qty)
+			fmt.Println(t.FirstTradeID, t.LastTradeID, t.TradeType, t.AggressorSide, t.Price.Format(), qty)
 		}
 	case *marketstream.TradesGap:
 		log.Printf("trades after %d missed live (%s); recovering", e.AfterTradeID, e.Cause)
@@ -3734,14 +3734,22 @@ if err := stream.Err(); err != nil {
 
 Streams and recovery:
 
-- `StreamTrades` delivers every trade once, in trade ID order. The stream
+- `StreamTrades` delivers every trade print once, in trade ID order. A
+  continuous trade is one trade ID with a buy or sell `AggressorSide`; a call
+  auction's uncross prints once, over the range `FirstTradeID` through
+  `LastTradeID`, with `TradeType` auction and `SideNone`. `LastTradeID`
+  identifies a print: one received again with the same `LastTradeID`
+  replaces the earlier copy. The stream reads the market data stream schema
+  2.0.0 (frame header version 1) and stops with a `*marketstream.SchemaError`
+  on a server that sends an earlier version. The stream
   starts with a `TradesThrough` frontier and repeats it every second. Trades
   the connection did not receive live, whether the server named them, the
   client found them missing, or they fell between two connections, arrive as a
   `TradesGap`. With `Config.History` set (the default of
   `Client.MarketStream`), the client recovers each gap from the trade history
   API by trade ID and delivers a `TradesBackfill`; `marketstream.Backfill`
-  does the same on demand. A recovered trade carries the time it executed
+  does the same on demand. A gap's `AfterTradeID` is the trade history's
+  cursor as the server named it, 0 included. A recovered trade carries the time it executed
   (`Trade.TransactTime`), as a live one does. A recovery waits, retrying,
   while the trade history catches up with the live stream.
 - `StreamBBO` and `StreamDepth20` carry the full state in every message. The

@@ -26,8 +26,8 @@ const (
 	UnsubscribeSbeBlockLength     uint16 = uint16(8)
 	UnsubscribeSbeTemplateID      uint16 = uint16(2)
 	UnsubscribeSbeSchemaID        uint16 = uint16(20)
-	UnsubscribeSbeSchemaVersion   uint16 = uint16(0)
-	UnsubscribeSbeSemanticVersion string = "1.0.0"
+	UnsubscribeSbeSchemaVersion   uint16 = uint16(1)
+	UnsubscribeSbeSemanticVersion string = "2.0.0"
 )
 
 func (m *Unsubscribe) SbeBlockLength() uint16 {
@@ -47,11 +47,11 @@ func (m *Unsubscribe) SbeSchemaId() uint16 {
 }
 
 func (m *Unsubscribe) SbeSchemaVersion() uint16 {
-	return uint16(0)
+	return uint16(1)
 }
 
 func (m *Unsubscribe) SbeSemanticVersion() string {
-	return "1.0.0"
+	return "2.0.0"
 }
 
 func (m *Unsubscribe) SbeSemanticType() string {

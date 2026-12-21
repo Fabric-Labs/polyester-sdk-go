@@ -49,7 +49,7 @@ func TestOrderStreamDecodersRefuseANegativeQuantity(t *testing.T) {
 
 	_, err = decode.OrderUnitEventsFromProto([]*privatewsv1.UnitEvent{{Kind: &privatewsv1.UnitEvent_Order{Order: &privatewsv1.OrderEvent{
 		OrderId: 1, Kind: privatewsv1.OrderEvent_FILLED,
-		Fill: &privatewsv1.Fill{MatchId: 9, QtyScaled: -7, PriceTicks: 1_000_000_000},
+		Fill: &orderv1.Fill{MatchId: 9, QtyScaled: -7, PriceTicks: 1_000_000_000},
 	}}}}, nil)
 	requireNegativeQty(t, err, "OrderEvent.fill.qty_scaled", "-7")
 }
@@ -69,7 +69,7 @@ func TestTriggerFromProtoRefusesANegativeQuantity(t *testing.T) {
 }
 
 func TestMarketDecodersRefuseANegativeQuantity(t *testing.T) {
-	_, err := decode.MarketTradesFromProto(&marketdatav1.GetTradesResponse{Trades: []*marketdatav1.MarketTrade{{SymbolId: 1, MatchId: 1, PriceTicks: 5, QtyScaled: -1}}}, 8)
+	_, err := decode.MarketTradesFromProto(&marketdatav1.GetTradesResponse{Trades: []*marketdatav1.MarketTrade{{SymbolId: 1, FirstTradeId: 1, LastTradeId: 1, PriceTicks: 5, QtyScaled: -1}}}, 8)
 	requireNegativeQty(t, err, "MarketTrade.qty_scaled", "-1")
 
 	_, err = decode.MarketOverviewEntryFromProto(&marketoverviewv1.MarketOverview{SymbolId: 1, BestAskTicks: 75, BestAskQtyScaled: -3}, nil)

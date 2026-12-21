@@ -27,13 +27,20 @@ func tradesFrameAt(symbol uint32, epoch, updateID, transactNs uint64, fills ...f
 		SetSymbolId(symbol).SetBookEpoch(epoch).SetUpdateId(updateID).SetTransactTsNs(transactNs).SetSendTsNs(1_700_000_000_000_001_000)
 	g := m.EntriesCount(uint16(len(fills)))
 	for _, f := range fills {
-		g.Next().SetTradeId(f.tradeID).SetPriceTicks(f.price).SetQtyScaled(f.qty).SetTakerSide(ms.Side(f.side))
+		g.Next().SetLastTradeId(f.last).SetPriceTicks(f.price).SetQtyScaled(f.qty).SetAggressorSide(ms.Side(f.side)).SetFirstTradeId(f.first).SetTradeType(ms.TradeType(f.tradeType))
 	}
 	return finish(buf, m.EncodedLength())
 }
 
+// fill is one continuous trade: a print of one trade ID, bought.
 func fill(id uint64) fillMsg {
-	return fillMsg{tradeID: id, price: 65_000_000_000_000, qty: 1_500, side: 1}
+	return fillMsg{first: id, last: id, price: 65_000_000_000_000, qty: 1_500, side: 1, tradeType: 1}
+}
+
+// auction is one auction print of trade IDs first through last, with no
+// aggressor.
+func auction(first, last uint64) fillMsg {
+	return fillMsg{first: first, last: last, price: 65_000_000_000_000, qty: 1_500, side: 3, tradeType: 2}
 }
 
 func tradesThroughFrame(symbol uint32, epoch, last uint64) []byte {
@@ -43,10 +50,12 @@ func tradesThroughFrame(symbol uint32, epoch, last uint64) []byte {
 	return finish(buf, m.EncodedLength())
 }
 
-func tradesSkippedFrame(symbol uint32, epoch, first, last uint64) []byte {
+// tradesSkippedFrame skips the trades after after (exclusive) through last
+// (inclusive; 0 for the rest of the epoch).
+func tradesSkippedFrame(symbol uint32, epoch, after, last uint64) []byte {
 	buf := make([]byte, testBufSize)
 	var m ms.TradesSkipped
-	m.WrapAndApplyHeader(buf, 0, uint64(len(buf))).SetSymbolId(symbol).SetBookEpoch(epoch).SetFirstTradeId(first).SetLastTradeId(last).SetSendTsNs(1)
+	m.WrapAndApplyHeader(buf, 0, uint64(len(buf))).SetSymbolId(symbol).SetBookEpoch(epoch).SetAfterTradeId(after).SetLastTradeId(last).SetSendTsNs(1)
 	return finish(buf, m.EncodedLength())
 }
 

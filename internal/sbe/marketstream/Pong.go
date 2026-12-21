@@ -25,8 +25,8 @@ const (
 	PongSbeBlockLength     uint16 = uint16(16)
 	PongSbeTemplateID      uint16 = uint16(21)
 	PongSbeSchemaID        uint16 = uint16(20)
-	PongSbeSchemaVersion   uint16 = uint16(0)
-	PongSbeSemanticVersion string = "1.0.0"
+	PongSbeSchemaVersion   uint16 = uint16(1)
+	PongSbeSemanticVersion string = "2.0.0"
 )
 
 func (m *Pong) SbeBlockLength() uint16 {
@@ -46,11 +46,11 @@ func (m *Pong) SbeSchemaId() uint16 {
 }
 
 func (m *Pong) SbeSchemaVersion() uint16 {
-	return uint16(0)
+	return uint16(1)
 }
 
 func (m *Pong) SbeSemanticVersion() string {
-	return "1.0.0"
+	return "2.0.0"
 }
 
 func (m *Pong) SbeSemanticType() string {

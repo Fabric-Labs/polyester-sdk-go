@@ -12,8 +12,10 @@ func thr(epoch, last uint64) *tradesThroughMsg {
 	return &tradesThroughMsg{symbolID: 7, epoch: epoch, last: last}
 }
 
-func skip(epoch, first, last uint64) *tradesSkippedMsg {
-	return &tradesSkippedMsg{symbolID: 7, epoch: epoch, first: first, last: last}
+// skip skips the trades after after (exclusive) through last (inclusive; 0
+// for the rest of the epoch).
+func skip(epoch, after, last uint64) *tradesSkippedMsg {
+	return &tradesSkippedMsg{symbolID: 7, epoch: epoch, after: after, last: last}
 }
 
 func trd(epoch uint64, ids ...uint64) *tradesMsg {
@@ -31,7 +33,7 @@ func g(after, through, tail uint64, cause GapCause) *TradesGap {
 func ids(fills []fillMsg) []uint64 {
 	out := []uint64{}
 	for _, f := range fills {
-		out = append(out, f.tradeID)
+		out = append(out, f.last)
 	}
 	return out
 }
@@ -90,7 +92,7 @@ func TestTradesBeforeBaselineAreAProtocolError(t *testing.T) {
 	if _, _, err := tr.trades(trd(1, 1)); err == nil {
 		t.Fatal("trades before the baseline accepted")
 	}
-	if _, err := tr.skipped(skip(1, 1, 2)); err == nil {
+	if _, err := tr.skipped(skip(1, 0, 2)); err == nil {
 		t.Fatal("skipped before the baseline accepted")
 	}
 }
@@ -99,10 +101,10 @@ func TestTradesBeforeBaselineAreAProtocolError(t *testing.T) {
 func TestTradesServerSkippedRanges(t *testing.T) {
 	tr := &tradeTracker{symbolID: 7}
 	step(t, tr, thr(1, 100), nil)
-	step(t, tr, skip(1, 101, 107), nil, g(100, 107, 0, GapSkipped))
+	step(t, tr, skip(1, 100, 107), nil, g(100, 107, 0, GapSkipped))
 	step(t, tr, trd(1, 108, 109, 110), []uint64{108, 109, 110})
 	// A duplicate range is ignored; a duplicate trade is not delivered again.
-	step(t, tr, skip(1, 101, 105), nil)
+	step(t, tr, skip(1, 100, 105), nil)
 	step(t, tr, trd(1, 109, 110, 111), []uint64{111})
 }
 
@@ -116,13 +118,13 @@ func TestTradesGapsTheClientDetects(t *testing.T) {
 	// A frontier past the last trade accounted for.
 	step(t, tr, thr(1, 110), nil, g(107, 110, 0, GapDetected))
 	// A skipped range that does not start at the next ID.
-	step(t, tr, skip(1, 113, 114), nil, g(110, 112, 0, GapDetected), g(112, 114, 0, GapSkipped))
+	step(t, tr, skip(1, 112, 114), nil, g(110, 112, 0, GapDetected), g(112, 114, 0, GapSkipped))
 }
 
 func TestTradesEpochChangeWithReportedTail(t *testing.T) {
 	tr := &tradeTracker{symbolID: 7}
 	step(t, tr, thr(1, 100), nil)
-	step(t, tr, skip(1, 101, 0), nil, g(100, 0, 1, GapSkipped))
+	step(t, tr, skip(1, 100, 0), nil, g(100, 0, 1, GapSkipped))
 	// Late trades of the closed epoch are covered by the tail's recovery.
 	step(t, tr, trd(1, 101), nil)
 	step(t, tr, trd(2, e2+1, e2+2), []uint64{e2 + 1, e2 + 2})
@@ -136,7 +138,7 @@ func TestTradesEpochChangeWithoutReportedTail(t *testing.T) {
 	// through epoch 2's base is unaccounted.
 	step(t, tr, trd(2, e2+1), []uint64{e2 + 1}, g(100, e2, 0, GapDetected))
 	// Epoch 2's tail reported, then epoch 4 skipping epoch 3 entirely.
-	step(t, tr, skip(2, e2+2, 0), nil, g(e2+1, 0, 2, GapSkipped))
+	step(t, tr, skip(2, e2+1, 0), nil, g(e2+1, 0, 2, GapSkipped))
 	e4 := uint64(3) << 47
 	step(t, tr, thr(4, e4+5), nil, g(e3, e4, 0, GapDetected), g(e4, e4+5, 0, GapDetected))
 }
@@ -145,7 +147,7 @@ func TestTradesStaleEpochIsIgnored(t *testing.T) {
 	tr := &tradeTracker{symbolID: 7}
 	step(t, tr, thr(2, e2+10), nil)
 	step(t, tr, trd(1, 50), nil)
-	step(t, tr, skip(1, 40, 60), nil)
+	step(t, tr, skip(1, 39, 60), nil)
 	step(t, tr, thr(1, 60), nil)
 }
 
@@ -176,7 +178,7 @@ func TestTradesOutOfEpochIDsAreAProtocolError(t *testing.T) {
 			t.Fatalf("%+v accepted", m)
 		}
 	}
-	if _, err := tr.skipped(skip(1, 105, 103)); err == nil {
+	if _, err := tr.skipped(skip(1, 104, 103)); err == nil {
 		t.Fatal("reversed skipped range accepted")
 	}
 }
@@ -222,4 +224,37 @@ func TestIDAtEpoch2BaseBelongsToEpoch2(t *testing.T) {
 	if epochOf(1<<40) != 1 || !inEpoch(1<<40, 1) || inEpoch(1<<40, 2) {
 		t.Fatal("1<<40 is not an epoch 1 trade")
 	}
+}
+
+// An auction prints one range of trade IDs. It is keyed on its last ID: the
+// next print continues from it, and the same print received again is not
+// delivered twice. A print whose first ID does not follow is a gap through
+// the trade before it.
+func TestAnAuctionPrintIsOneRangeKeyedOnItsLastTradeID(t *testing.T) {
+	tr := &tradeTracker{symbolID: 7}
+	step(t, tr, thr(1, 100), nil)
+	step(t, tr, &tradesMsg{symbolID: 7, epoch: 1, fills: []fillMsg{auction(101, 105), fill(106)}}, []uint64{105, 106})
+	step(t, tr, &tradesMsg{symbolID: 7, epoch: 1, fills: []fillMsg{auction(101, 105)}}, nil)
+	step(t, tr, &tradesMsg{symbolID: 7, epoch: 1, fills: []fillMsg{auction(109, 112)}}, []uint64{112}, g(106, 108, 0, GapDetected))
+	if tr.last != 112 {
+		t.Fatalf("last %d, want 112", tr.last)
+	}
+	// A range that crosses its epoch or ends before it starts breaks the
+	// protocol.
+	for _, bad := range []fillMsg{auction(e2, e2+2), auction(115, 113)} {
+		if _, _, err := tr.trades(&tradesMsg{symbolID: 7, epoch: 1, fills: []fillMsg{bad}}); err == nil {
+			t.Fatalf("print %d..%d accepted", bad.first, bad.last)
+		}
+	}
+}
+
+// A TradesSkipped's afterTradeId is the gap's cursor as sent: 0, the first
+// epoch's base, included. Nothing is subtracted from it.
+func TestSkippedTradesAfterTheFirstEpochsBaseKeepItsCursor(t *testing.T) {
+	tr := &tradeTracker{symbolID: 7}
+	step(t, tr, thr(1, 0), nil)
+	step(t, tr, skip(1, 0, 5), nil, g(0, 5, 0, GapSkipped))
+	tr = &tradeTracker{symbolID: 7}
+	step(t, tr, thr(2, e2), nil)
+	step(t, tr, skip(2, e2, 0), nil, g(e2, 0, 2, GapSkipped))
 }

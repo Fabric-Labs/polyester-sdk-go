@@ -25,8 +25,8 @@ const (
 	MarketStatusSbeBlockLength     uint16 = uint16(13)
 	MarketStatusSbeTemplateID      uint16 = uint16(26)
 	MarketStatusSbeSchemaID        uint16 = uint16(20)
-	MarketStatusSbeSchemaVersion   uint16 = uint16(0)
-	MarketStatusSbeSemanticVersion string = "1.0.0"
+	MarketStatusSbeSchemaVersion   uint16 = uint16(1)
+	MarketStatusSbeSemanticVersion string = "2.0.0"
 )
 
 func (m *MarketStatus) SbeBlockLength() uint16 {
@@ -46,11 +46,11 @@ func (m *MarketStatus) SbeSchemaId() uint16 {
 }
 
 func (m *MarketStatus) SbeSchemaVersion() uint16 {
-	return uint16(0)
+	return uint16(1)
 }
 
 func (m *MarketStatus) SbeSemanticVersion() string {
-	return "1.0.0"
+	return "2.0.0"
 }
 
 func (m *MarketStatus) SbeSemanticType() string {

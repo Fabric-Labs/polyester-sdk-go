@@ -16,7 +16,7 @@ func TestDecodeEveryServerTemplate(t *testing.T) {
 	}{
 		{"trades", tradesFrame(7, 1, 42, fill(1), fill(2)), &tradesMsg{symbolID: 7, epoch: 1, updateID: 42, transactNs: 1_700_000_000_000_000_000, sendNs: 1_700_000_000_000_001_000, fills: []fillMsg{fill(1), fill(2)}}},
 		{"trades through", tradesThroughFrame(7, 2, 1<<47), &tradesThroughMsg{symbolID: 7, epoch: 2, last: 1 << 47, sendNs: 1}},
-		{"trades skipped", tradesSkippedFrame(7, 1, 5, 0), &tradesSkippedMsg{symbolID: 7, epoch: 1, first: 5, sendNs: 1}},
+		{"trades skipped", tradesSkippedFrame(7, 1, 5, 0), &tradesSkippedMsg{symbolID: 7, epoch: 1, after: 5, sendNs: 1}},
 		{"bbo", bboFrame(7, 1, 9, 100, 2, noPrice, 0), &bboMsg{symbolID: 7, epoch: 1, updateID: 9, transactNs: 1, sendNs: 2, bidPrice: 100, bidQty: 2, askPrice: noPrice}},
 		{"depth20 snapshot", depthSnapshotFrame(7, StreamDepth20, 1, 9, []levelMsg{lv(100, 1)}, []levelMsg{lv(101, 2), lv(102, 3)}),
 			&depthSnapshotMsg{symbolID: 7, stream: uint8(StreamDepth20), epoch: 1, updateID: 9, transactNs: 1, sendNs: 2, levelsPerSide: 20, bids: []levelMsg{lv(100, 1)}, asks: []levelMsg{lv(101, 2), lv(102, 3)}}},
@@ -59,6 +59,17 @@ func TestAnotherSchemaIsRefused(t *testing.T) {
 	var schema *SchemaError
 	if !errors.As(err, &schema) || schema.SchemaID != 7 {
 		t.Fatalf("err %v, want SchemaError for schema 7", err)
+	}
+}
+
+// A frame of the 1.0.0 schema, version 0, has another trades layout and
+// another skipped-range cursor: it is refused, never misread.
+func TestAnEarlierVersionIsRefused(t *testing.T) {
+	frame := withHeader(tradesFrame(7, 1, 42, fill(1)), ms.TradesSbeBlockLength, ms.TradesSbeTemplateID, SchemaID, 0)
+	_, err := decodeFrame(frame)
+	var schema *SchemaError
+	if !errors.As(err, &schema) || schema.Version != 0 {
+		t.Fatalf("err %v, want SchemaError for version 0", err)
 	}
 }
 

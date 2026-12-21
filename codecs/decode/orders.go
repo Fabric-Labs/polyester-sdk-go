@@ -458,7 +458,7 @@ func UserTradeFromProto(msg *orderv1.UserTrade) (models.UserTrade, error) {
 		MatchID:                strconv.FormatUint(msg.GetMatchId(), 10),
 		OrderID:                codecs.PublicID(msg, "order_id"),
 		Side:                   codecs.OrderSideName(msg.GetSide()),
-		IsMaker:                msg.GetIsMaker(),
+		Liquidity:              FillRoleName(msg.GetLiquidity()),
 		Price:                  codecs.DecodePriceTicks(msg.GetPriceTicks(), ""),
 		Qty:                    qty,
 		FeeAmountE18:           u128(msg.GetFeeAmountE18()),

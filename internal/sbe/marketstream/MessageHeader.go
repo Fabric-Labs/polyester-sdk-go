@@ -18,7 +18,7 @@ type MessageHeader struct {
 const (
 	MessageHeaderEncodedLength    uint64 = 8
 	MessageHeaderSbeSchemaID      uint16 = uint16(20)
-	MessageHeaderSbeSchemaVersion uint16 = uint16(0)
+	MessageHeaderSbeSchemaVersion uint16 = uint16(1)
 )
 
 func (m *MessageHeader) Wrap(
@@ -60,7 +60,7 @@ func (m *MessageHeader) SbeSchemaId() uint16 {
 }
 
 func (m *MessageHeader) SbeSchemaVersion() uint16 {
-	return uint16(0)
+	return uint16(1)
 }
 
 func (m *MessageHeader) BlockLengthMetaAttribute(metaAttribute string) string {

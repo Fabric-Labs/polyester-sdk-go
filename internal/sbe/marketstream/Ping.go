@@ -25,8 +25,8 @@ const (
 	PingSbeBlockLength     uint16 = uint16(8)
 	PingSbeTemplateID      uint16 = uint16(3)
 	PingSbeSchemaID        uint16 = uint16(20)
-	PingSbeSchemaVersion   uint16 = uint16(0)
-	PingSbeSemanticVersion string = "1.0.0"
+	PingSbeSchemaVersion   uint16 = uint16(1)
+	PingSbeSemanticVersion string = "2.0.0"
 )
 
 func (m *Ping) SbeBlockLength() uint16 {
@@ -46,11 +46,11 @@ func (m *Ping) SbeSchemaId() uint16 {
 }
 
 func (m *Ping) SbeSchemaVersion() uint16 {
-	return uint16(0)
+	return uint16(1)
 }
 
 func (m *Ping) SbeSemanticVersion() string {
-	return "1.0.0"
+	return "2.0.0"
 }
 
 func (m *Ping) SbeSemanticType() string {

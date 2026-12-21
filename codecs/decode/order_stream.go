@@ -98,15 +98,21 @@ func orderEventFromProto(msg *privatewsv1.OrderEvent, orders []*orderv1.Order) (
 	if id := msg.GetReplacementOrderId(); id != 0 {
 		event.ReplacementOrderID = codecs.PublicID(msg, "replacement_order_id")
 	}
-	if fill := msg.GetFill(); fill != nil {
-		var symbolID *uint32
-		for _, order := range orders {
-			if order.GetOrderId() == msg.GetOrderId() {
-				id := order.GetSymbolId()
-				symbolID = &id
-				break
-			}
+	var symbolID *uint32
+	for _, order := range orders {
+		if order.GetOrderId() == msg.GetOrderId() {
+			id := order.GetSymbolId()
+			symbolID = &id
+			break
 		}
+	}
+	event.Side = codecs.OrderSideName(msg.GetSide())
+	cumulative, err := codecs.DecodeQtyScaled(msg.GetCumulativeQtyScaled(), -1, "", symbolID, "OrderEvent.cumulative_qty_scaled")
+	if err != nil {
+		return nil, err
+	}
+	event.CumulativeQty = cumulative
+	if fill := msg.GetFill(); fill != nil {
 		qty, err := codecs.DecodeQtyScaled(fill.GetQtyScaled(), -1, "", symbolID, "OrderEvent.fill.qty_scaled")
 		if err != nil {
 			return nil, err
@@ -114,7 +120,7 @@ func orderEventFromProto(msg *privatewsv1.OrderEvent, orders []*orderv1.Order) (
 		event.Fill = &models.OrderFill{
 			MatchID: strconv.FormatUint(fill.GetMatchId(), 10),
 			Ordinal: fill.GetOrdinal(),
-			Role:    fillRole(fill.GetRole()),
+			Role:    FillRoleName(fill.GetRole()),
 			Qty:     qty,
 			Price:   codecs.DecodePriceTicks(fill.GetPriceTicks(), ""),
 		}
@@ -173,13 +179,21 @@ func commandOutcomeKind(kind privatewsv1.CommandOutcome_Kind) models.OrderComman
 	}
 }
 
-func fillRole(role privatewsv1.Fill_Role) string {
+// FillRoleName is a fill's liquidity role, as UserTrade.Liquidity and
+// OrderFill.Role name it: "maker", "taker", "auction" for a fill of a call
+// auction's uncross, "" when unset, and "unknown(n)" for a value this SDK
+// does not know.
+func FillRoleName(role orderv1.Fill_Role) string {
 	switch role {
-	case privatewsv1.Fill_MAKER:
+	case orderv1.Fill_MAKER:
 		return "maker"
-	case privatewsv1.Fill_TAKER:
+	case orderv1.Fill_TAKER:
 		return "taker"
-	default:
+	case orderv1.Fill_AUCTION:
+		return "auction"
+	case orderv1.Fill_ROLE_UNSPECIFIED:
 		return ""
+	default:
+		return fmt.Sprintf("unknown(%d)", role)
 	}
 }

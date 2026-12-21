@@ -366,7 +366,7 @@ func TestFixtureTradesSkippedAfterTheBaseline(t *testing.T) {
 			gaps = append(gaps, g)
 		}
 	}
-	want := TradesGap{SymbolID: skipped.symbolID, AfterTradeID: skipped.first - 1, ThroughTradeID: skipped.last, Cause: GapSkipped}
+	want := TradesGap{SymbolID: skipped.symbolID, AfterTradeID: skipped.after, ThroughTradeID: skipped.last, Cause: GapSkipped}
 	if len(gaps) != 1 || *gaps[0] != want {
 		t.Fatalf("gaps %+v, want only %+v", gaps, want)
 	}

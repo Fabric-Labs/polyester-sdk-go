@@ -56,9 +56,9 @@ const (
 type level struct{ price, qty int64 }
 
 type fill struct {
-	id         uint64
-	price, qty int64
-	side       uint8
+	first, last     uint64
+	price, qty      int64
+	side, tradeType uint8
 }
 
 type item struct {
@@ -74,7 +74,7 @@ type msg struct {
 	symbol           uint32
 	stream, feed     uint8
 	epoch, update    uint64
-	first, last      uint64 // DepthUpdate range; TradesSkipped range (last 0: the rest of the epoch)
+	first, last      uint64 // DepthUpdate range; TradesSkipped afterTradeId (exclusive) and lastTradeId (0: the rest of the epoch)
 	lastTrade        uint64 // TradesThrough
 	transact, send   uint64
 	levelsPerSide    uint16
@@ -214,7 +214,9 @@ func (r *rewrite) apply(m msg) msg {
 		m.first, m.last = r.update(m.first), r.update(m.last)
 	}
 	if m.template == ms.TradesSkippedSbeTemplateID {
-		m.first, m.last = r.trade(m.first), r.trade(m.last)
+		// afterTradeId is a position, an epoch's base (0 for epoch 1)
+		// included, as a frontier is.
+		m.first, m.last = m.first+tradeOffset, r.trade(m.last)
 	}
 	if m.template == ms.TradesThroughSbeTemplateID {
 		// A frontier moves with the trades it accounts for, an epoch's base
@@ -225,7 +227,7 @@ func (r *rewrite) apply(m msg) msg {
 	m.bids, m.asks = r.levels(m.bids), r.levels(m.asks)
 	fills := make([]fill, len(m.fills))
 	for i, f := range m.fills {
-		fills[i] = fill{id: r.trade(f.id), price: r.price(f.price), qty: qty(f.qty), side: f.side}
+		fills[i] = fill{first: r.trade(f.first), last: r.trade(f.last), price: r.price(f.price), qty: qty(f.qty), side: f.side, tradeType: f.tradeType}
 	}
 	m.fills = fills
 	if m.template == ms.BestBidOfferSbeTemplateID {
@@ -620,12 +622,12 @@ func decode(b []byte) (m msg, err error) {
 		g := x.Entries()
 		for g.HasNext() {
 			f := g.Next()
-			m.fills = append(m.fills, fill{id: f.TradeId(), price: f.PriceTicks(), qty: f.QtyScaled(), side: uint8(f.TakerSide())})
+			m.fills = append(m.fills, fill{first: f.FirstTradeId(), last: f.LastTradeId(), price: f.PriceTicks(), qty: f.QtyScaled(), side: uint8(f.AggressorSide()), tradeType: uint8(f.TradeType())})
 		}
 	case ms.TradesSkippedSbeTemplateID:
 		var x ms.TradesSkipped
 		x.WrapForDecode(b, off, block, ver, size)
-		m.symbol, m.epoch, m.first, m.last, m.send = x.SymbolId(), x.BookEpoch(), x.FirstTradeId(), x.LastTradeId(), x.SendTsNs()
+		m.symbol, m.epoch, m.first, m.last, m.send = x.SymbolId(), x.BookEpoch(), x.AfterTradeId(), x.LastTradeId(), x.SendTsNs()
 	case ms.TradesThroughSbeTemplateID:
 		var x ms.TradesThrough
 		x.WrapForDecode(b, off, block, ver, size)
@@ -717,12 +719,12 @@ func encode(m msg) ([]byte, error) {
 		x.WrapAndApplyHeader(buf, 0, n).SetSymbolId(m.symbol).SetBookEpoch(m.epoch).SetUpdateId(m.update).SetTransactTsNs(m.transact).SetSendTsNs(m.send)
 		g := x.EntriesCount(uint16(len(m.fills)))
 		for _, f := range m.fills {
-			g.Next().SetTradeId(f.id).SetPriceTicks(f.price).SetQtyScaled(f.qty).SetTakerSide(ms.Side(f.side))
+			g.Next().SetLastTradeId(f.last).SetPriceTicks(f.price).SetQtyScaled(f.qty).SetAggressorSide(ms.Side(f.side)).SetFirstTradeId(f.first).SetTradeType(ms.TradeType(f.tradeType))
 		}
 		length = x.EncodedLength()
 	case ms.TradesSkippedSbeTemplateID:
 		var x ms.TradesSkipped
-		x.WrapAndApplyHeader(buf, 0, n).SetSymbolId(m.symbol).SetBookEpoch(m.epoch).SetFirstTradeId(m.first).SetLastTradeId(m.last).SetSendTsNs(m.send)
+		x.WrapAndApplyHeader(buf, 0, n).SetSymbolId(m.symbol).SetBookEpoch(m.epoch).SetAfterTradeId(m.first).SetLastTradeId(m.last).SetSendTsNs(m.send)
 		length = x.EncodedLength()
 	case ms.TradesThroughSbeTemplateID:
 		var x ms.TradesThrough

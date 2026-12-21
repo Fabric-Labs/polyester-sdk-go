@@ -59,22 +59,36 @@ type IndexPriceCandlesResult struct {
 	NextPageToken string `json:"next_page_token,omitempty"`
 }
 
-// MarketTrade is a public market trade.
+// MarketTrade is one public trade print. A continuous trade is one match,
+// with a buy or sell aggressor; the matches of a call auction print once, at
+// one price, with no aggressor (an uncross too large for one quantity prints
+// as consecutive parts).
+//
+// FirstTradeID and LastTradeID, both inclusive, are the trade IDs the print
+// covers; a continuous trade's are equal. LastTradeID identifies the print:
+// a print received again with the same LastTradeID replaces the earlier
+// copy. Within a book epoch, a print's FirstTradeID follows the previous
+// print's LastTradeID by one.
 type MarketTrade struct {
-	SymbolID uint32     `json:"symbol_id,omitempty"`
-	MatchID  string     `json:"match_id,omitempty"`
-	Price    PriceTicks `json:"price,omitempty"`
-	Qty      QtyScaled  `json:"qty,omitempty"`
-	TsNs     string     `json:"ts_ns,omitempty"`
-	Side     string     `json:"side,omitempty"`
+	SymbolID     uint32     `json:"symbol_id,omitempty"`
+	FirstTradeID string     `json:"first_trade_id,omitempty"`
+	LastTradeID  string     `json:"last_trade_id,omitempty"`
+	Price        PriceTicks `json:"price,omitempty"`
+	Qty          QtyScaled  `json:"qty,omitempty"`
+	TsNs         string     `json:"ts_ns,omitempty"`
+	// AggressorSide is "buy" or "sell" for a continuous trade and "none" for
+	// an auction print.
+	AggressorSide string `json:"aggressor_side,omitempty"`
+	// TradeType is "continuous" or "auction".
+	TradeType string `json:"trade_type,omitempty"`
 }
 
 // MarketTradesResult holds public trades.
 //
 // CompleteThroughTradeID, NextAfterTradeID and EpochEnds are set only by
 // MarketData.GetTradesAfter (gap-free backfill), where both watermarks are
-// always decimal match IDs, "0" included; trade IDs are formatted as in
-// MarketTrade.MatchID.
+// always decimal trade IDs, "0" included, formatted as in
+// MarketTrade.LastTradeID.
 type MarketTradesResult struct {
 	Trades        []MarketTrade `json:"trades"`
 	NextPageToken string        `json:"next_page_token,omitempty"`
