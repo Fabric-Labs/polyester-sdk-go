@@ -122,7 +122,7 @@ func TestTrailingStopSlippageCapValidation(t *testing.T) {
 	wantValidation(t, err, "at most one of max_slippage_ticks or max_slippage_bps")
 	full := int32(10_000)
 	_, err = create(CreateTriggerOptions{MaxSlippageBps: &full})
-	wantValidation(t, err, "between 1 and 9999")
+	wantValidation(t, err, "max_slippage_bps must be below 10000 for a SELL trailing stop")
 	req, err := create(CreateTriggerOptions{MaxSlippageBps: &bps})
 	if err != nil {
 		t.Fatal(err)
