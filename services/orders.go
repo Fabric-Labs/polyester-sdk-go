@@ -583,24 +583,26 @@ type CancelAllParams struct {
 	// take-profit, trailing stop, TWAP, ladder and attached leg created
 	// before the request was accepted ends canceled (cancel reason
 	// "cancel_all") and releases its reserved funds, and none places an order
-	// after the response. False cancels open orders only. A retry with the
-	// same RequestID must keep it unchanged: it is part of the request's
-	// criteria.
+	// after the response. False leaves triggers as CancelAll describes. A
+	// retry with the same RequestID must keep it unchanged: it is part of the
+	// request's criteria.
 	IncludeTriggers bool
 }
 
 // CancelAll cancels all matching orders. A nil symbol matches every pair; a
 // blank one is refused, as for CancelAllWith.
-// It cancels open orders only, never triggers: the open orders triggers
-// placed (a TWAP's working slice, a ladder's levels, a fired stop's order, an
-// attached leg's working exit) are canceled like any other, while the
-// triggers stay live and keep their reserved funds. MatchedOrders counts
-// orders, never triggers. Standalone stop-loss, take-profit and trailing
-// triggers, TWAPs and POVs keep running and can place new orders; a ladder stops
-// once its levels are canceled. An attached stop-loss, take-profit or
-// trailing leg whose exit order is canceled ends, and so do the parent's
-// other legs when OCO is set, so the position loses that protection. To stop
-// triggers too, in the same request, use CancelAllWith with IncludeTriggers.
+// It cancels matching orders, those triggers placed included (a TWAP's working
+// slice, a ladder's levels, a fired stop's order, a working OCO or attached
+// exit), and canceling them can end their strategies. Matching order lists
+// that have not placed their pending member end too. MatchedOrders counts
+// orders. Without IncludeTriggers, an unfired stop-loss, take-profit or
+// trailing stop stays armed, a running TWAP or POV can still place slices and
+// a paused trigger stays paused. A ladder ends once none of its levels is
+// open, and canceling a standalone OCO's working exit ends both legs. An
+// attached leg whose working exit is canceled ends canceled, with the
+// parent's other legs when OCO is set. Attached legs without a working exit
+// keep protecting the filled position. To stop every matching trigger too, in
+// the same request, use CancelAllWith with IncludeTriggers.
 //
 // What a cancel-all cancels is fixed when its request ID is first admitted:
 // every matching order admitted before that, from any interface, and none
@@ -727,12 +729,14 @@ func exactRequestIDRefusal(requestID *string) error {
 }
 
 // CancelAllAfter arms cancel-all-after (the dead-man switch). When it fires
-// it cancels open orders in scope, never triggers: a client that stopped
-// still has its standalone triggers and TWAPs live, and an attached leg whose
-// exit order it cancels ends (with its OCO siblings). To stop triggers too,
-// use CancelAllAfterWith with IncludeTriggers. timeoutSec is 10 to 120, or 0
-// to disarm the switch; any other value is a ValidationError before sending,
-// and before any catalog wait, as is a side that is not buy or sell.
+// it cancels matching orders in scope as CancelAll does, those triggers placed
+// included. Without IncludeTriggers, a client that stopped still has its
+// unfired stops armed and its TWAPs and POVs running, and an attached leg
+// whose working exit it cancels ends canceled (with its OCO siblings). To stop
+// every matching trigger too, use CancelAllAfterWith with IncludeTriggers.
+// timeoutSec is 10 to 120, or 0 to disarm the switch; any other value is a
+// ValidationError before sending, and before any catalog wait, as is a side
+// that is not buy or sell.
 // A nil symbol arms the switch for every market; a blank one is a
 // ValidationError before sending, never read as every market.
 func (s *OrdersService) CancelAllAfter(ctx context.Context, account AccountScope, timeoutSec int, subAccountID, symbol, side, requestID *string) (models.CancelAllAfterResult, error) {

@@ -648,8 +648,12 @@ type CancelAllOrdersResult struct {
 	TotalCancelled   int              `json:"total_cancelled,omitempty"`
 	Truncated        bool             `json:"truncated,omitempty"`
 	ListingStatus    string           `json:"listing_status,omitempty"`
-	// MatchedTriggers counts the triggers a cancel-all with IncludeTriggers
-	// matched, each stopped unless it was a dry run; 0 without it.
+	// MatchedTriggers counts the matching order lists whose working order
+	// already filled and, with IncludeTriggers, also the matching triggers and
+	// the lists still waiting on their working order, as they were when the
+	// request was accepted. Each is stopped unless it was a dry run. A list
+	// whose working order this request cancels shows as that order in
+	// CancelledOrders.
 	MatchedTriggers int `json:"matched_triggers,omitempty"`
 	// TsNs is the server's response time in nanoseconds since the Unix epoch:
 	// the contract's ts_ns, or ts when only that is sent; 0 when neither is.
