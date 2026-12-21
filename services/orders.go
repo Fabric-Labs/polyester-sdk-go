@@ -1500,7 +1500,7 @@ func (s *OrdersService) GetOrderList(ctx context.Context, account AccountScope, 
 	case clientListID != nil:
 		key, err := codecs.ValidateClientListID(*clientListID)
 		if err != nil {
-			return models.OrderList{}, err
+			return models.OrderList{}, codecs.ClientListIDRefusal(err, req, "client_list_id", *clientListID)
 		}
 		req.Selector = &orderv1.GetOrderListRequest_ClientListId{ClientListId: key}
 	default:

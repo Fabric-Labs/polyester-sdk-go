@@ -55,7 +55,7 @@ func encodeCreateOrderList(symbolID uint32, symbol string, in models.CreateOrder
 	if in.ClientListID != nil {
 		id, err := ValidateClientListID(*in.ClientListID)
 		if err != nil {
-			return nil, err
+			return nil, ClientListIDRefusal(err, req, "client_list_id", *in.ClientListID)
 		}
 		req.ClientListId = id
 	} else {
