@@ -438,6 +438,10 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 		// its child pays per unit, which also sizes the reserved funds.
 		sell := labels.sideErr == nil && labels.side == orderv1.Side_SELL
 		trailing := &triggersv1.TrailingStopTrigger{}
+		// The handler checks the maximum price's side rule, then the
+		// distance and the activation price, then the slippage cap: a
+		// distance or cap it refuses is held until the maximum is checked.
+		var distanceHeld, capHeld error
 		// Fields 1 and 2, the trailing distance, a required oneof.
 		switch {
 		case opts.TrailingDistanceTicks != nil:
@@ -462,7 +466,7 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 				if *opts.TrailingDistanceBps != MaxSlippageBpsLimit {
 					return nil, refused
 				}
-				held.keep(handlerCheck(refused))
+				distanceHeld = handlerCheck(refused)
 			}
 			trailing.TrailingDistance = &triggersv1.TrailingStopTrigger_TrailingDistanceBps{TrailingDistanceBps: *opts.TrailingDistanceBps}
 		default:
@@ -487,9 +491,18 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 			if opts.MaxSlippageTicks == nil && opts.MaxSlippageBps != nil && *opts.MaxSlippageBps > MaxSlippageBpsLimit {
 				return nil, refusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, err.Error())
 			}
-			if !held.keep(err) {
+			if !stderrors.Is(err, refusalfault.ErrHandlerCheck) {
 				return nil, err
 			}
+			// 10000, the one cap the handler refuses, with its words and
+			// rule for the side.
+			sideLabel := "BUY"
+			if sell {
+				sideLabel = "SELL"
+			}
+			capHeld = handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID,
+				"max_slippage_bps must be below 10000 for a "+sideLabel+" trailing stop",
+				"trigger.trailing_stop.max_slippage_bps", strings.ToLower(sideLabel)+"_below_10000"))
 		}
 		switch {
 		case ticks != nil:
@@ -532,8 +545,14 @@ func encodeCreateTrigger(symbolID uint32, symbol, triggerType string, triggerPri
 			}
 			trailing.LimitPriceTicks = ticks
 		}
+		if distanceHeld != nil {
+			held.keep(distanceHeld)
+		}
 		if trailing.LimitPriceTicks > 0 && trailing.ActivationPriceTicks > trailing.LimitPriceTicks {
-			held.keep(handlerCheck(refusal(orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "trailing_stop limit_price must be at least activation_price")))
+			held.keep(handlerCheck(fieldRefusal(orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, "trailing_stop limit_price must be at least activation_price", limitPath, "buy_at_least_activation")))
+		}
+		if capHeld != nil {
+			held.keep(capHeld)
 		}
 		// Field 8, trigger_price_source.
 		if labels.sourceErr != nil {

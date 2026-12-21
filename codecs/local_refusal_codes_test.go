@@ -389,7 +389,7 @@ func TestTriggerCreateRefusalsCarryTheContractCodes(t *testing.T) {
 		{name: "sell trailing stop with a limit child", err: create("trailing_stop", "sell", "limit", nil, "", "", false, trailing),
 			code: orderv1.ErrorCode_ERROR_CODE_TRAILING_CHILD_NOT_MARKET, msg: "order_type=limit applies only to buy trailing_stop children"},
 		{name: "buy trailing stop limit below activation", err: create("trailing_stop", "buy", "", refPrice("60000"), "", "", false, with(trailing, func(o *CreateTriggerOptions) { o.ActivationPrice = refPrice("61000") })),
-			code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "trailing_stop limit_price must be at least activation_price"},
+			code: orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, msg: "trailing_stop limit_price must be at least activation_price", path: buyLimit, rule: "buy_at_least_activation"},
 		{name: "trailing slippage bps above 10000", err: create("trailing_stop", "sell", "", nil, "", "", false, with(trailing, func(o *CreateTriggerOptions) { o.MaxSlippageBps = refI32(10_001) })),
 			code: orderv1.ErrorCode_ERROR_CODE_MAX_SLIPPAGE_INVALID, msg: "max_slippage_bps must be between 1 and 9999"},
 		{name: "trailing slippage bps zero keeps its code", err: create("trailing_stop", "sell", "", nil, "", "", false, with(trailing, func(o *CreateTriggerOptions) { o.MaxSlippageBps = refI32(0) })),
