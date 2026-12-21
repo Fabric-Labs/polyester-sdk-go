@@ -772,7 +772,8 @@ On REST outcome-unknown and refusal errors (including HTTP 400, 409, 412 and 422
 
 `ERROR_CODE_ACCOUNT_REPAIRING` and `AUTH_TEMPORARILY_UNAVAILABLE` changed
 nothing and `errors.IsRetryable` reports true: retry the same request shortly.
-`ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
+`ERROR_CODE_ACCOUNT_REPAIRING`, `ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE`,
+`ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
 `ERROR_CODE_REQUEST_TIMESTAMP_AHEAD` and `ERROR_CODE_DUST_BUSY` are retryable
 only from the service that defines them
 (orders and triggers, or internal transfers for the dust code); from another

@@ -436,8 +436,8 @@ type ValidationError struct {
 	Reason string
 	// Retryable is true for a refusal that changed nothing and may be sent
 	// again, from the service that defines its code: orders
-	// ERROR_CODE_ACCOUNT_REPAIRING, CodeRequestDeadlineExceeded and
-	// CodeRequestTimestampAhead. The
+	// ERROR_CODE_ACCOUNT_REPAIRING, ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE,
+	// CodeRequestDeadlineExceeded and CodeRequestTimestampAhead. The
 	// same code from another service is not retryable. IsRetryable reports
 	// it.
 	Retryable bool
@@ -808,7 +808,8 @@ type APIError struct {
 	DustPayoutRoundsToZero bool
 	// Retryable is true for a refusal that changed nothing and may be sent
 	// again, read from the service that answered it: orders
-	// ERROR_CODE_ACCOUNT_REPAIRING and CodeRequestDeadlineExceeded,
+	// ERROR_CODE_ACCOUNT_REPAIRING, ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE and
+	// CodeRequestDeadlineExceeded,
 	// internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
 	// aborted or HTTP 409 and under no other status ("Retry the request."),
 	// and ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again

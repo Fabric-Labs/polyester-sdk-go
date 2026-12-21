@@ -12,7 +12,7 @@ import (
 // its fire price and why the order was refused, places no order and sets no
 // terminal reason.
 func TestFireRefusedEventCarriesItsReason(t *testing.T) {
-	reason := triggersv1.TriggerFailureReason_TRIGGER_FAILURE_REASON_RATE_LIMITED
+	reason := triggersv1.TriggerFailureReason_TRIGGER_FAILURE_REASON_RATE_LIMIT_EXCEEDED
 	got := decode.TriggerEventMessageFromProto(&triggersv1.TriggerEvent{
 		TriggerId:         11,
 		EventType:         triggersv1.TriggerEventType_EVENT_FIRE_REFUSED,
@@ -21,7 +21,7 @@ func TestFireRefusedEventCarriesItsReason(t *testing.T) {
 		TsNs:              5,
 		FireRefusalReason: &reason,
 	})
-	if got.EventType != "fire_refused" || got.FireRefusalReason != "rate_limited" || got.ChildSeq != 1 ||
+	if got.EventType != "fire_refused" || got.FireRefusalReason != "rate_limit_exceeded" || got.ChildSeq != 1 ||
 		got.FirePrice == nil || got.FirePrice.Ticks() != 104_000_000_000 || got.ChildOrderID != "" || got.CancelReason != "" || got.FailureReason != "" {
 		t.Fatalf("event=%+v", got)
 	}

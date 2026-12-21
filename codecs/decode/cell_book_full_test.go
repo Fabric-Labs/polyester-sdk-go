@@ -8,8 +8,8 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 )
 
-// ERROR_CODE_CELL_BOOK_FULL (338) and TRIGGER_FAILURE_REASON_CELL_BOOK_FULL
-// (322) read by number: an order's reject reason and a trigger's failure
+// ERROR_CODE_CELL_BOOK_FULL and TRIGGER_FAILURE_REASON_CELL_BOOK_FULL (both
+// 338) read by number: an order's reject reason and a trigger's failure
 // reason read "cell_book_full", and the code keeps its full name. A number
 // this SDK does not know still reads as unknown.
 func TestCellBookFullIsNamedByNumber(t *testing.T) {
@@ -19,8 +19,8 @@ func TestCellBookFullIsNamedByNumber(t *testing.T) {
 	if got := orderRejectReasonLabel(orderv1.ErrorCode(9999)); got != "UNKNOWN_ERROR_CODE(9999)" {
 		t.Fatalf("reject reason 9999 = %q", got)
 	}
-	if got := TriggerFailureReasonLabel(triggersv1.TriggerFailureReason(322)); got != "cell_book_full" {
-		t.Fatalf("failure reason 322 = %q", got)
+	if got := TriggerFailureReasonLabel(triggersv1.TriggerFailureReason(338)); got != "cell_book_full" {
+		t.Fatalf("failure reason 338 = %q", got)
 	}
 	if got := TriggerFailureReasonLabel(triggersv1.TriggerFailureReason(9999)); got != "unknown(9999)" {
 		t.Fatalf("failure reason 9999 = %q", got)
@@ -35,7 +35,7 @@ func TestCellBookFullIsNamedByNumber(t *testing.T) {
 	}
 	order, err := TriggerFromProto(&triggersv1.Trigger{
 		TriggerId:      5,
-		TerminalReason: &triggersv1.Trigger_FailureReason{FailureReason: triggersv1.TriggerFailureReason(322)},
+		TerminalReason: &triggersv1.Trigger_FailureReason{FailureReason: triggersv1.TriggerFailureReason(338)},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func TestCellBookFullIsNamedByNumber(t *testing.T) {
 
 // A fire refused because the book was full reads cell_book_full too.
 func TestAFireRefusedForAFullBookReadsCellBookFull(t *testing.T) {
-	reason := triggersv1.TriggerFailureReason(322)
+	reason := triggersv1.TriggerFailureReason(338)
 	event := TriggerEventMessageFromProto(&triggersv1.TriggerEvent{
 		TriggerId:         5,
 		EventType:         triggersv1.TriggerEventType_EVENT_FIRE_REFUSED,
