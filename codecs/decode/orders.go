@@ -632,6 +632,15 @@ func attachedRiskTriggerIDs(msg proto.Message) models.AttachedRiskTriggerIDs {
 
 // OrderMutationFromCancel decodes cancel response.
 func OrderMutationFromCancel(msg *orderv1.CancelOrderResponse) (models.OrderMutationResult, error) {
+	if dryRun := DryRunResultFromProto(msg.GetDryRunResult()); dryRun != nil {
+		// A dry run names the order and leaves the status unset.
+		if err := requireID("CancelOrder", "order_id", msg.GetOrderId()); err != nil {
+			return models.OrderMutationResult{}, err
+		}
+		result := orderMutation("dry_run", msg, "")
+		result.DryRunResult = dryRun
+		return result, nil
+	}
 	status := cancelOrderStatusName(msg.GetStatus())
 	if msg.GetOrderId() == 0 || status == "" {
 		return models.OrderMutationResult{}, &sdkerrors.ResponseContractError{Operation: "CancelOrder", Msg: "missing order_id or status"}
@@ -741,6 +750,10 @@ func fieldViolationsFromProto(msg *orderv1.ErrorDetail) []models.OrderFieldViola
 
 // ModifyOrderFromProto decodes modify order response.
 func ModifyOrderFromProto(msg *orderv1.ModifyOrderResponse) (models.ModifyOrderResult, error) {
+	if dryRun := DryRunResultFromProto(msg.GetDryRunResult()); dryRun != nil {
+		// A dry run leaves the other outcome fields empty.
+		return models.ModifyOrderResult{TsNs: pairedTsNs(msg.GetTsNs(), msg.GetTs()), DryRunResult: dryRun}, nil
+	}
 	action := modifyActionName(msg.GetActionTaken())
 	if action == "" || msg.GetOldOrderId() == 0 || msg.GetFinalOrderId() == 0 {
 		return models.ModifyOrderResult{}, &sdkerrors.ResponseContractError{Operation: "ModifyOrder", Msg: "missing action_taken, old_order_id, or final_order_id"}

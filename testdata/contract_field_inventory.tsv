@@ -776,6 +776,8 @@ orders.v1.CancelOrderListResponse.working_order_id	covered	models.CancelOrderLis
 orders.v1.CancelOrderListResponse.symbol_id	covered	models.CancelOrderListResult.SymbolID
 orders.v1.CancelOrderListResponse.updated_at_ts_ns	covered	models.CancelOrderListResult.UpdatedTsNs
 orders.v1.CancelOrderListResponse.client_list_id	covered	models.CancelOrderListResult.ClientListID
+orders.v1.CancelOrderListRequest.dry_run	covered	Orders.CancelOrderList opts, models.DryRunOptions.DryRun
+orders.v1.CancelOrderListResponse.dry_run_result	covered	models.CancelOrderListResult.DryRunResult
 orders.v1.CreateOrderListRequest.subaccount_id	covered	Orders.CreateOrderList account, subAccountID
 orders.v1.CreateOrderListRequest.symbol_id	covered	models.CreateOrderListInput.Symbol, SymbolID
 orders.v1.CreateOrderListRequest.client_list_id	covered	models.CreateOrderListInput.ClientListID

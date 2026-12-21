@@ -97,6 +97,9 @@ type CancelOrderListResult struct {
 	SymbolID       uint32 `json:"symbol_id,omitempty"`
 	UpdatedTsNs    uint64 `json:"updated_ts_ns,omitempty"`
 	ClientListID   string `json:"client_list_id,omitempty"`
+	// DryRunResult is what the cancel would do, set only for a dry run,
+	// whose other fields but OrderListID are then empty; nil otherwise.
+	DryRunResult *DryRunResult `json:"dry_run_result,omitempty"`
 }
 
 // OrderListLimit is a limit member's terms as created. Side is "buy" or

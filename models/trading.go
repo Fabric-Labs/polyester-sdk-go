@@ -329,6 +329,9 @@ type OrderMutationResult struct {
 	// when only that is sent; 0 when neither is, and on a cancel.
 	AcceptedTsNs uint64 `json:"accepted_ts_ns,omitempty"`
 	AttachedRiskTriggerIDs
+	// DryRunResult is what the write would do, set only for a dry run
+	// (Status "dry_run"); nil otherwise.
+	DryRunResult *DryRunResult `json:"dry_run_result,omitempty"`
 }
 
 // AttachedRiskTriggerIDs are the trigger IDs of an order's attached risk legs,
@@ -627,6 +630,9 @@ type ModifyOrderResult struct {
 	// the contract's ts_ns, or ts when only that is sent; 0 when neither is.
 	TsNs uint64 `json:"ts_ns,omitempty"`
 	AttachedRiskTriggerIDs
+	// DryRunResult is what the modification would do, set only for a dry
+	// run, whose other fields are then empty; nil otherwise.
+	DryRunResult *DryRunResult `json:"dry_run_result,omitempty"`
 }
 
 // ModifyOrderResultRead is a modification's result read back by its request
@@ -1638,6 +1644,9 @@ type TriggerMutationResult struct {
 	Status       string `json:"status,omitempty"`
 	AcceptedTsNs uint64 `json:"accepted_ts_ns,omitempty"`
 	TsNs         uint64 `json:"ts_ns,omitempty"`
+	// DryRunResult is what the write would do, set only for a dry run
+	// (Status "dry_run"); nil otherwise.
+	DryRunResult *DryRunResult `json:"dry_run_result,omitempty"`
 }
 
 // CreateOcoResult is the admission of an OCO. OrderListID is the OCO's ID,
@@ -1661,6 +1670,9 @@ type CancelOcoResult struct {
 	// TsNs is when the cancel was answered, in nanoseconds since the Unix
 	// epoch; 0 when the server sent no time.
 	TsNs uint64 `json:"ts_ns,omitempty"`
+	// DryRunResult is what the write would do, set only for a dry run
+	// (Status "dry_run"); nil otherwise.
+	DryRunResult *DryRunResult `json:"dry_run_result,omitempty"`
 }
 
 // BatchCancelTriggersResultItem is one trigger's outcome in a batch cancel,

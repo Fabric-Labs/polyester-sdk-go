@@ -466,7 +466,15 @@ func (s *OrdersService) Preview(ctx context.Context, req models.CreateOrderReque
 // retry by order ID to tell the two apart. An open order is never reported
 // unknown under its own order ID and market. Every cancel, a repeat
 // included, counts against the cancel rate limit.
-func (s *OrdersService) Cancel(ctx context.Context, account AccountScope, key models.OrderKey, symbol *string, symbolID *uint32, subAccountID *string) (models.OrderMutationResult, error) {
+//
+// With models.DryRunOptions{DryRun: true}, the cancel is checked, not made:
+// the result's Status is "dry_run" and its DryRunResult says what the cancel
+// would do now.
+func (s *OrdersService) Cancel(ctx context.Context, account AccountScope, key models.OrderKey, symbol *string, symbolID *uint32, subAccountID *string, opts ...models.DryRunOptions) (models.OrderMutationResult, error) {
+	dryRun, err := dryRunOption("orders.cancel", opts)
+	if err != nil {
+		return models.OrderMutationResult{}, err
+	}
 	if symbolID != nil && *symbolID == 0 {
 		return models.OrderMutationResult{}, &sdkerrors.ValidationError{Msg: "symbol_id must be non-zero when explicitly supplied"}
 	}
@@ -484,13 +492,24 @@ func (s *OrdersService) Cancel(ctx context.Context, account AccountScope, key mo
 	if err := s.scoped.ApplyOptionalSubaccountIDPtr(&req.SubaccountId, account, subAccountID); err != nil {
 		return models.OrderMutationResult{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().CancelOrder, req, decode.OrderMutationFromCancel)
+	req.DryRun = dryRun
+	result, err := UnaryAuthDecoded(ctx, s.transport, s.writeClient().CancelOrder, req, decode.OrderMutationFromCancel)
+	if err == nil {
+		err = dryRunAnswered("CancelOrder", dryRun, result.DryRunResult)
+	}
+	return result, err
 }
 
 // Modify modifies an open order's price and/or quantity. Use ModifyWith to
-// also replace the order's attached risk.
-func (s *OrdersService) Modify(ctx context.Context, account AccountScope, symbol string, key models.OrderKey, subAccountID, requestID *string, newPrice *models.PriceInput, newQty *models.QtyInput, behavior, newClientOrderID *string) (models.ModifyOrderResult, error) {
+// also replace the order's attached risk. models.DryRunOptions{DryRun: true}
+// checks the modification without making it, as ModifyParams.DryRun does.
+func (s *OrdersService) Modify(ctx context.Context, account AccountScope, symbol string, key models.OrderKey, subAccountID, requestID *string, newPrice *models.PriceInput, newQty *models.QtyInput, behavior, newClientOrderID *string, opts ...models.DryRunOptions) (models.ModifyOrderResult, error) {
+	dryRun, err := dryRunOption("orders.modify", opts)
+	if err != nil {
+		return models.ModifyOrderResult{}, err
+	}
 	return s.ModifyWith(ctx, account, ModifyParams{
+		DryRun:           dryRun,
 		Symbol:           symbol,
 		Key:              key,
 		SubAccountID:     subAccountID,
@@ -522,6 +541,11 @@ type ModifyParams struct {
 	ClearAttachedRisk bool
 	Behavior          *string
 	NewClientOrderID  *string
+	// DryRun checks the modification without making it: the result's
+	// DryRunResult says what the same request would do now, and nothing is
+	// changed, reserved or claimed, RequestID included. A refusal the
+	// modification would get is reported in DryRunResult with the same code.
+	DryRun bool
 }
 
 // ModifyWith modifies an open order from the expanded parameter set.
@@ -556,7 +580,12 @@ func (s *OrdersService) ModifyWith(ctx context.Context, account AccountScope, pa
 	if err != nil {
 		return models.ModifyOrderResult{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().ModifyOrder, protoReq, decode.ModifyOrderFromProto)
+	protoReq.DryRun = params.DryRun
+	result, err := UnaryAuthDecoded(ctx, s.transport, s.writeClient().ModifyOrder, protoReq, decode.ModifyOrderFromProto)
+	if err == nil {
+		err = dryRunAnswered("ModifyOrder", params.DryRun, result.DryRunResult)
+	}
+	return result, err
 }
 
 // CancelAllParams is the expanded cancel-all filter set.
@@ -1459,8 +1488,15 @@ func (s *OrdersService) CreateOrderList(ctx context.Context, account AccountScop
 //
 // Until the feature opens, the API answers ERROR_CODE_ORDER_LIST_NOT_SUPPORTED
 // as an *errors.APIError carrying that code.
-func (s *OrdersService) CancelOrderList(ctx context.Context, account AccountScope, orderListID string, subAccountID *string) (models.CancelOrderListResult, error) {
-	req := &orderv1.CancelOrderListRequest{}
+//
+// With models.DryRunOptions{DryRun: true}, the cancel is checked, not made:
+// the result's DryRunResult says what it would do now.
+func (s *OrdersService) CancelOrderList(ctx context.Context, account AccountScope, orderListID string, subAccountID *string, opts ...models.DryRunOptions) (models.CancelOrderListResult, error) {
+	dryRun, err := dryRunOption("orders.cancel_order_list", opts)
+	if err != nil {
+		return models.CancelOrderListResult{}, err
+	}
+	req := &orderv1.CancelOrderListRequest{DryRun: dryRun}
 	id, err := codecs.ParseFieldID(req, "order_list_id", orderListID, "order_list_id")
 	if err != nil {
 		return models.CancelOrderListResult{}, localrefusal.ZeroID(err, "order_list_id", "fixed64.gt")
@@ -1473,7 +1509,11 @@ func (s *OrdersService) CancelOrderList(ctx context.Context, account AccountScop
 	if req.SubaccountId, err = codecs.ParseOptionalSubaccountID(sub); err != nil {
 		return models.CancelOrderListResult{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().CancelOrderList, req, decode.CancelOrderListFromProto)
+	result, err := UnaryAuthDecoded(ctx, s.transport, s.writeClient().CancelOrderList, req, decode.CancelOrderListFromProto)
+	if err == nil {
+		err = dryRunAnswered("CancelOrderList", dryRun, result.DryRunResult)
+	}
+	return result, err
 }
 
 // GetOrderList reads one order list by exactly one of orderListID, its

@@ -1233,6 +1233,33 @@ named from its error detail's code, or from the name it carries when the
 detail has none. A status item carries only the refusal's name, so a name this
 SDK does not know is kept as sent.
 
+A modify or cancel can be checked before it is sent for real: a dry run
+answers what the same request would do now, and changes, reserves and claims
+nothing. `Orders.ModifyWith` (`ModifyParams.DryRun`) and `Triggers.Modify`
+(`codecs.ModifyTriggerOptions.DryRun`) take it in their parameters;
+`Orders.Cancel`, `Orders.Modify`, `Orders.CancelOrderList`,
+`Triggers.Cancel`, `Triggers.Pause`, `Triggers.Resume` and
+`Triggers.CancelOco` take a trailing `models.DryRunOptions{DryRun: true}`.
+The result's `DryRunResult` holds the answer: `Admissible`, the `Rejection`
+a submit would get (its `Code` as every order path names it), the `Holds`
+per asset (decimal strings in asset units), the orders and triggers it would
+change, the order lists it would end, attached legs it would never place,
+and `MarketChecks` against recent market prices. A dry run's `Status` is
+`"dry_run"`, and a modify's other outcome fields are empty. It is advisory:
+the submit is evaluated again when it arrives.
+
+```go
+preview, err := client.Orders.Cancel(ctx, nil, models.OrderKeyByID(orderID), nil, nil, nil, models.DryRunOptions{DryRun: true})
+if err != nil {
+	log.Fatal(err)
+}
+if dr := preview.DryRunResult; dr.Admissible {
+	for _, hold := range dr.Holds {
+		fmt.Println("asset", hold.AssetID, "released", hold.Release)
+	}
+}
+```
+
 `Orders.CancelAll` returns `CancelledOrders` (order ID and client order ID),
 the orders whose cancellation was requested, oldest first and at most 200,
 with `TotalCancelled` and `Truncated` when more were canceled. Each moves to

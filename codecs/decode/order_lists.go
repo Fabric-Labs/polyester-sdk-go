@@ -38,6 +38,7 @@ func CancelOrderListFromProto(msg *orderv1.CancelOrderListResponse) (models.Canc
 		SymbolID:       msg.GetSymbolId(),
 		UpdatedTsNs:    msg.GetUpdatedAtTsNs(),
 		ClientListID:   msg.GetClientListId(),
+		DryRunResult:   DryRunResultFromProto(msg.GetDryRunResult()),
 	}, nil
 }
 
