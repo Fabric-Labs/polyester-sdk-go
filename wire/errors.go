@@ -23,6 +23,7 @@ import (
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	polyesterapiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api/v1"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
+	swapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/v1"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/redact"
@@ -464,7 +465,7 @@ func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error
 				// Valid credentials, not processed: a retryable rate refusal.
 				return rateLimitError(detailMsg, codeName, nil, headerRetry)
 			}
-			if apiKeyRefusalCodes[authDetail.GetCode()] {
+			if credentialRefusalCodes[authDetail.GetCode()] {
 				return &sdkerrors.AuthError{Msg: detailMsg, Code: codeName}
 			}
 			apiErr := &sdkerrors.APIError{Msg: detailMsg, Code: codeName}
@@ -628,6 +629,12 @@ func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
 			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(claimsPackage, code, connectErr.Code())}
+		}
+		if swapDetail, ok := value.(*swapv1.ErrorDetail); ok && swapDetail.GetCode() == swapv1.ErrorCode_INTERNAL_ERROR {
+			// Swap INTERNAL_ERROR changed nothing, as its contract says: no
+			// Swap was created, reserved or canceled. A definite failure,
+			// which retrying does not resolve.
+			return &sdkerrors.APIError{Msg: msg, Code: swapDetail.GetCode().String()}
 		}
 		if _, code, ok := serviceDetailCode(value); ok {
 			// Another published service's detail. Its generic code was read
@@ -908,18 +915,22 @@ func isServerFailureCode(code connect.Code) bool {
 	return false
 }
 
-// apiKeyRefusalCodes are the auth.v1 reasons an API key's credentials were
-// refused, other than AUTH_TIMESTAMP_SKEW (a TimestampSkewError). They map to
-// *AuthError, as the bare unauthenticated answer that preceded them did.
-var apiKeyRefusalCodes = map[authv1.AuthErrorCode]bool{
-	authv1.AuthErrorCode_AUTH_SIGNATURE_INVALID:    true,
-	authv1.AuthErrorCode_AUTH_MISSING_HEADERS:      true,
-	authv1.AuthErrorCode_AUTH_KEY_EXPIRED:          true,
-	authv1.AuthErrorCode_AUTH_KEY_DISABLED:         true,
-	authv1.AuthErrorCode_AUTH_IP_NOT_ALLOWED:       true,
-	authv1.AuthErrorCode_AUTH_API_KEY_NOT_ACCEPTED: true,
-	authv1.AuthErrorCode_AUTH_RECV_WINDOW_INVALID:  true,
-	authv1.AuthErrorCode_AUTH_REPLAY_DETECTED:      true,
+// credentialRefusalCodes are the auth.v1 reasons the request's credentials
+// were refused, an API key's or a session's, other than AUTH_TIMESTAMP_SKEW
+// (a TimestampSkewError). They map to *AuthError, as the same refusal does
+// over REST (HTTP 401 or 403) and as the bare unauthenticated answer that
+// preceded them did.
+var credentialRefusalCodes = map[authv1.AuthErrorCode]bool{
+	authv1.AuthErrorCode_AUTH_AUTHENTICATION_REQUIRED: true,
+	authv1.AuthErrorCode_AUTH_SESSION_ENDED:           true,
+	authv1.AuthErrorCode_AUTH_SIGNATURE_INVALID:       true,
+	authv1.AuthErrorCode_AUTH_MISSING_HEADERS:         true,
+	authv1.AuthErrorCode_AUTH_KEY_EXPIRED:             true,
+	authv1.AuthErrorCode_AUTH_KEY_DISABLED:            true,
+	authv1.AuthErrorCode_AUTH_IP_NOT_ALLOWED:          true,
+	authv1.AuthErrorCode_AUTH_API_KEY_NOT_ACCEPTED:    true,
+	authv1.AuthErrorCode_AUTH_RECV_WINDOW_INVALID:     true,
+	authv1.AuthErrorCode_AUTH_REPLAY_DETECTED:         true,
 }
 
 // protovalidateFieldPath renders a buf.validate field path the way order
