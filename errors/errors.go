@@ -537,11 +537,16 @@ func ViolationMetadata(violations []FieldViolation) map[string]string {
 	return metadata
 }
 
-// TransportError indicates network or timeout failures.
+// TransportError indicates network or timeout failures: a call that got no
+// complete HTTP answer, such as a connection refused or reset, a response
+// lost or a body cut short, or one whose context ended, before or while it
+// was sent. The request may or may not have reached the server.
 //
 // Err is the caller's context error when the call's context was cancelled or
 // its deadline passed, so errors.Is(err, context.Canceled) and
-// errors.Is(err, context.DeadlineExceeded) report it. It is nil otherwise.
+// errors.Is(err, context.DeadlineExceeded) report it. For a call with no
+// complete answer it is the HTTP client's failure, such as
+// io.ErrUnexpectedEOF. It is nil otherwise.
 type TransportError struct {
 	Msg string
 	Err error
@@ -695,9 +700,9 @@ type RateLimitError struct {
 func (e *RateLimitError) Error() string        { return e.Msg }
 func (e *RateLimitError) Is(target error) bool { return target == ErrPolyester }
 
-// ServerError indicates a server-side failure, or any HTTP error that can't
-// prove a refusal: a 5xx, or a 4xx other than 401 and 403 with no code in
-// the contract's form. A gateway or an edge can send those too. A service
+// ServerError indicates a server-side failure, or any HTTP error answer that
+// can't prove a refusal: a 5xx, or a 4xx other than 401 and 403 with no code
+// in the contract's form. A gateway or an edge can send those too. A service
 // code answered unavailable can also be a *ServerError, whose flags say what
 // it means.
 type ServerError struct {

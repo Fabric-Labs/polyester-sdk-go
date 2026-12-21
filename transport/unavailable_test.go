@@ -19,6 +19,8 @@ func TestRESTOrderUnavailableClassification(t *testing.T) {
 		{"FEE_SCHEDULE_UNAVAILABLE", 503},
 		{"UNAVAILABLE", 503},
 		{"PAIR_BACKLOGGED", 503},
+		{"CELL_BACKLOGGED", 503},
+		{"SHARD_BACKLOGGED", 503},
 		{"CELL_BOOK_FULL", 503},
 		{"ORDER_MODIFY_IN_PROGRESS", 503},
 		{"ORDER_PLACEMENT_PENDING", 503},
@@ -55,7 +57,7 @@ func TestRESTOrderUnavailableClassification(t *testing.T) {
 		// 503 changed nothing and may be retried, except the generic
 		// UNAVAILABLE. A code orders does not define (the withdraw and
 		// internal transfer codes here) and a 502 prove nothing.
-		known := map[string]bool{"FEE_SCHEDULE_UNAVAILABLE": true, "POLICY_UNAVAILABLE": true, "RATE_LIMIT_POLICY_UNAVAILABLE": true, "PAIR_BACKLOGGED": true, "CELL_BOOK_FULL": true, "SETTLEMENT_BACKLOGGED": true, "ORDER_MODIFY_IN_PROGRESS": true, "ORDER_PLACEMENT_PENDING": true, "TRIGGER_CONTROLS_BUSY": true, "TRIGGER_CONTROL_IN_PROGRESS": true}[code]
+		known := map[string]bool{"FEE_SCHEDULE_UNAVAILABLE": true, "POLICY_UNAVAILABLE": true, "RATE_LIMIT_POLICY_UNAVAILABLE": true, "PAIR_BACKLOGGED": true, "CELL_BACKLOGGED": true, "SHARD_BACKLOGGED": true, "CELL_BOOK_FULL": true, "SETTLEMENT_BACKLOGGED": true, "ORDER_MODIFY_IN_PROGRESS": true, "ORDER_PLACEMENT_PENDING": true, "TRIGGER_CONTROLS_BUSY": true, "TRIGGER_CONTROL_IN_PROGRESS": true}[code]
 		if sdkerrors.IsRetryable(err) != known || sdkerrors.MutationOutcomeUnknown(err) == known {
 			t.Fatalf("%s retryable=%v unknown=%v", code, sdkerrors.IsRetryable(err), sdkerrors.MutationOutcomeUnknown(err))
 		}

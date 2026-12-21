@@ -156,9 +156,10 @@ func TestL2PersistentlyDroppedFundingReadNamesAClosedConnection(t *testing.T) {
 	if !strings.Contains(failure.Error(), "connection closed after 3 attempts") {
 		t.Fatalf("message = %q", failure.Error())
 	}
-	var serverErr *sdkerrors.ServerError
-	if !errors.As(failure, &serverErr) {
-		t.Fatalf("cause = %T, want *ServerError", failure.Err)
+	// A dropped connection is no answer at all.
+	var transportErr *sdkerrors.TransportError
+	if !errors.As(failure, &transportErr) {
+		t.Fatalf("cause = %T, want *TransportError", failure.Err)
 	}
 	assertRedacted(t, failure)
 }

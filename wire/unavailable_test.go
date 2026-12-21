@@ -33,6 +33,8 @@ func TestServiceUnavailableClassification(t *testing.T) {
 		{"orders/FEE_SCHEDULE_UNAVAILABLE", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_FEE_SCHEDULE_UNAVAILABLE}},
 		{"orders/UNAVAILABLE", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_UNAVAILABLE}},
 		{"orders/PAIR_BACKLOGGED", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_PAIR_BACKLOGGED}},
+		{"orders/CELL_BACKLOGGED", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_CELL_BACKLOGGED}},
+		{"orders/SHARD_BACKLOGGED", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_SHARD_BACKLOGGED}},
 		{"orders/ORDER_MODIFY_IN_PROGRESS", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ORDER_MODIFY_IN_PROGRESS}},
 		{"orders/ORDER_PLACEMENT_PENDING", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ORDER_PLACEMENT_PENDING}},
 		{"orders/SETTLEMENT_BACKLOGGED", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_SETTLEMENT_BACKLOGGED}},

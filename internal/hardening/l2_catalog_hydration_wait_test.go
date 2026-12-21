@@ -655,12 +655,14 @@ func TestL2HydrationDisabledKeepsTodaysRefusals(t *testing.T) {
 }
 
 // endedAtCatalogWait reports whether a call cancelled while hydration is held
-// ended waiting for the catalogs: with its context's error itself, not one a
-// request or stream attempt wrapped it in.
+// ended waiting for the catalogs: with the *errors.TransportError of its
+// context's error alone, not the error of a request or stream attempt, which
+// names the attempt.
 func endedAtCatalogWait(err error) bool {
 	var transportErr *sdkerrors.TransportError
 	var realtimeErr *sdkerrors.RealtimeError
-	return errors.Is(err, context.Canceled) && !errors.As(err, &transportErr) && !errors.As(err, &realtimeErr)
+	return errors.As(err, &transportErr) && transportErr.Err == context.Canceled &&
+		transportErr.Msg == context.Canceled.Error() && !errors.As(err, &realtimeErr)
 }
 
 func containsID(ids []uint32, want uint32) bool {

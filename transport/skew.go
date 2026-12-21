@@ -291,7 +291,7 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		// doesn't already say better.
 		if !hasServiceDetail && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
 			code := connectCodeForStatus(resp.StatusCode)
-			mapped := wire.MapConnectError(connect.NewError(code, errors.New(firstNonEmpty(detail.Message, statusLine(resp.StatusCode)))))
+			mapped := wire.MapConnectError(answered(resp, connect.NewError(code, errors.New(firstNonEmpty(detail.Message, statusLine(resp.StatusCode))))))
 			sdkerrors.AttachAnswer(mapped, resp.StatusCode, wire.RetryAfterHeaderSeconds(resp.Header))
 			_ = resp.Body.Close()
 			return nil, connect.NewError(code, mapped)
@@ -531,6 +531,12 @@ func problemInstant(raw json.RawMessage) *time.Time {
 	return &at
 }
 
+// answered is connectErr, made here for resp, together with resp's status:
+// an error the SDK reads from an answer, never one with no answer behind it.
+func answered(resp *http.Response, connectErr *connect.Error) error {
+	return &wire.AnswerError{Err: connectErr, Status: resp.StatusCode}
+}
+
 // passToConnect hands a failed answer to connect-go, which decodes a
 // ConnectRPC error body and keeps the answer's headers on the error; its
 // status and wire code are the transport's record. An answer it cannot decode (an
@@ -543,7 +549,7 @@ func passToConnect(resp *http.Response, _ bool, decoded []byte) (*http.Response,
 		return resp, nil
 	}
 	code := connectCodeForUndecodable(resp.StatusCode)
-	mapped := wire.MapConnectError(connect.NewError(code, errors.New(resp.Status)))
+	mapped := wire.MapConnectError(answered(resp, connect.NewError(code, errors.New(resp.Status))))
 	sdkerrors.AttachAnswer(mapped, resp.StatusCode, wire.RetryAfterHeaderSeconds(resp.Header))
 	_ = resp.Body.Close()
 	// The same code connect-go reports, so retries choose as before.

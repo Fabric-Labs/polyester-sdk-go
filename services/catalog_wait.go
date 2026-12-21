@@ -6,6 +6,7 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
+	"github.com/Fabric-Labs/polyester-sdk-go/transport"
 )
 
 // awaitCatalogs waits for the catalog load the client began when it was
@@ -41,7 +42,7 @@ func awaitLoad(ctx context.Context, done <-chan struct{}, loadErr func() error, 
 	select {
 	case <-done:
 	case <-ctx.Done():
-		return ctx.Err()
+		return contextEnded(ctx)
 	}
 	if err := loadErr(); err != nil && required {
 		return hydrationFailure(err)
@@ -75,4 +76,11 @@ func namesSymbol(symbol *string, symbols ...string) bool {
 		}
 	}
 	return false
+}
+
+// contextEnded is the error of a call whose ctx ended before it was sent: the
+// *errors.TransportError a call ended in flight returns, through which
+// errors.Is reaches context.Canceled or context.DeadlineExceeded.
+func contextEnded(ctx context.Context) error {
+	return transport.MapError(ctx.Err())
 }
