@@ -10,6 +10,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
+	"google.golang.org/protobuf/proto"
 )
 
 // refusal is a request the SDK refuses before sending, with the contract's
@@ -71,6 +72,42 @@ func (h *handlerHold) settle(err error) error {
 		return err
 	}
 	return h.err
+}
+
+// offTheWire reports whether validation, err, refuses a decimal finer than its
+// pair's tick or step: a value the request cannot carry.
+func offTheWire(err error, validation *errors.ValidationError) bool {
+	return stderrors.Is(err, refusalfault.ErrTooPrecise) ||
+		validation.Code == orderv1.ErrorCode_ERROR_CODE_PRICE_TICK_SIZE.String() ||
+		validation.Code == orderv1.ErrorCode_ERROR_CODE_QTY_STEP_SIZE.String()
+}
+
+// contractRefusal is err, the refusal of a value of field path of req that
+// breaks the contract's rule, with code and the violation the API's request
+// validation reports for it (localrefusal.Contract): its rule ID and message.
+// The message is err's.
+func contractRefusal(err error, code orderv1.ErrorCode, req proto.Message, path, rule string) error {
+	return localrefusal.Contract(code, err.Error(), req, path, rule)
+}
+
+// answerAfterHeld is the refusal of a request whose checks ended with err
+// after held, the refusal of a field rule of request validation that answers
+// ERROR_CODE_VALIDATION_ERROR. Request validation lists every field the
+// request breaks and answers the first precise code among them, so err
+// answers instead only when it is another field's refusal by request
+// validation: a precise code with the field's violation, not marked as the
+// handler's. A mistake that can't be put on the wire, such as a label the
+// contract has no value for or a price finer than a tick, is refused where
+// the SDK meets it, after held; so is a mistake the handler finds.
+func answerAfterHeld(held, err error) error {
+	var validation *errors.ValidationError
+	if err != nil && stderrors.As(err, &validation) && validation.Code != "" &&
+		validation.Code != orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR.String() &&
+		len(validation.Violations) > 0 && !stderrors.Is(err, refusalfault.ErrHandlerCheck) &&
+		!offTheWire(err, validation) {
+		return err
+	}
+	return held
 }
 
 // sdkOnlyRefusal reports whether err is a refusal of the SDK's own, which

@@ -84,11 +84,11 @@ func TestServiceSubAccountZeroIsRefusedWhereTheAPIChecksIt(t *testing.T) {
 				StopLoss:   models.RiskLegInput{TriggerPrice: models.PriceFromDecimal("50000")},
 			}, &zeroSub)
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID, msg: "qty must be positive"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID, msg: "qty must be positive", path: "oco.qty_scaled", rule: "int64.gt"},
 		{name: "triggers.modify sub-account 0 and trigger price 0", call: func() error {
 			_, err := triggers.Modify(ctx, nil, publicid.Format(publicid.Trigger, 2), &zeroSub, nil, nil, codecs.ModifyTriggerOptions{TriggerPrice: price("0")})
 			return err
-		}, code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, msg: "trigger_price must be positive"},
+		}, code: orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, msg: "trigger_price must be positive", path: "trigger_price_ticks", rule: "int64.gt"},
 		{name: "triggers.modify sub-account 0 and nothing to change", call: func() error {
 			_, err := triggers.Modify(ctx, nil, publicid.Format(publicid.Trigger, 2), &zeroSub, nil, nil, codecs.ModifyTriggerOptions{})
 			return err

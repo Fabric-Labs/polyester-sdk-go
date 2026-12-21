@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
@@ -311,5 +312,21 @@ func TestTriggerLabelsAreRefusedAtTheirFieldBeforeTheSubAccountAndTheMarket(t *t
 			return newTriggerCreate(both(sub0, unknown)).send(ctx, triggers)
 		}, msg: zeroSubMsg},
 	)
+	// These OCO refusals carry their field's violation, as the API lists it.
+	violations := map[string][2]string{
+		"STP label and an earlier zero qty":                                                      {"oco.qty_scaled", "int64.gt"},
+		"zero qty and a later STP label on an unknown market":                                    {"oco.qty_scaled", "int64.gt"},
+		"a mark leg and a later zero stop-loss trigger price":                                    {"oco.stop_loss.trigger_price_ticks", "int64.gt"},
+		"take-profit source label and an earlier zero take-profit trigger price":                 {"oco.take_profit.trigger_price_ticks", "int64.gt"},
+		"zero take-profit trigger price and a later stop-loss source label on an unknown market": {"oco.take_profit.trigger_price_ticks", "int64.gt"},
+		"bad client_list_id and a later take-profit source label on an unknown market":           {"oco.client_list_id", "string.pattern"},
+		"decrement and a later bad client_list_id":                                               {"oco.client_list_id", "string.pattern"},
+		"take-profit source label and an earlier bad client_list_id":                             {"oco.client_list_id", "string.pattern"},
+	}
+	for i, c := range cases {
+		if v, ok := violations[strings.TrimPrefix(c.name, "triggers.create_oco ")]; ok {
+			cases[i].path, cases[i].rule = v[0], v[1]
+		}
+	}
 	requireServiceRefusals(t, sent, cases)
 }
