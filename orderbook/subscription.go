@@ -16,6 +16,9 @@ import (
 //
 // Delivery contract matches realtime.Subscription: a full consumer queue fails
 // the subscription with QueueOverflowError instead of silently dropping books.
+// A subscription whose OnEvent receives every view is the exception until
+// Updates() is called: nobody reads the queue then, so it keeps the newest
+// views instead of failing.
 type Subscription struct {
 	updates   chan models.OrderbookData
 	stream    *realtime.SnapshotThenStream[models.OrderbookData, models.OrderBookDeltaUpdate]
@@ -32,6 +35,11 @@ type Subscription struct {
 	// lastPublication is the latest, as time since created.
 	created         time.Time
 	lastPublication atomic.Int64
+	// onEvent: an OnEvent receives every view; read: Updates() was called.
+	onEvent atomic.Bool
+	read    atomic.Bool
+	// delivering reports whether a view is being delivered.
+	delivering atomic.Pointer[func() bool]
 }
 
 // NewSubscription wires snapshot-then-stream state for an orderbook channel.
@@ -95,9 +103,25 @@ func (s *Subscription) SinceLastPublication() time.Duration {
 	return time.Since(s.created) - last
 }
 
-// Updates returns merged orderbook snapshots.
+// Updates returns merged orderbook snapshots. From its first call, a full
+// channel fails the subscription with a QueueOverflowError, OnEvent or not;
+// before it, a subscription with an OnEvent keeps the newest views in it, so
+// the first read starts from the oldest of those.
 func (s *Subscription) Updates() <-chan models.OrderbookData {
+	s.read.Store(true)
 	return s.updates
+}
+
+// SetOnEventSet records whether an OnEvent receives every view.
+// CreateSubscription sets it from its options.
+func (s *Subscription) SetOnEventSet(set bool) {
+	s.onEvent.Store(set)
+}
+
+// SetDelivering installs the report of whether a view is being delivered,
+// for SetBucket. CreateSubscription sets it.
+func (s *Subscription) SetDelivering(delivering func() bool) {
+	s.delivering.Store(&delivering)
 }
 
 // Err returns the terminal subscription error, if any.
@@ -128,6 +152,12 @@ func (s *Subscription) SetOnError(callback func(error)) {
 // SetBucket changes the active price bucket, as ParseBucketTicks reads it: ""
 // turns bucketing off. An invalid bucket returns its *errors.ValidationError
 // and leaves the current bucket and view unchanged.
+//
+// The re-bucketed view is emitted at once while the book is shown: when the
+// subscription is ready, and while a view is being delivered, such as from
+// OnEvent for a snapshot view, after which it comes. Before the first
+// snapshot, or while a snapshot refresh is still loading, the bucket applies
+// from the next view: the snapshot's.
 func (s *Subscription) SetBucket(bucket string) error {
 	ticks, err := ParseBucketTicks(bucket)
 	if err != nil {
@@ -142,10 +172,15 @@ func (s *Subscription) SetBucket(bucket string) error {
 	}
 	// Before a snapshot there is no book to render: a default view would read as
 	// a real empty book.
-	if s.emit != nil && (s.stream == nil || s.stream.IsReady()) {
+	if s.emit != nil && (s.stream == nil || s.stream.IsReady() || s.isDelivering()) {
 		s.runCallback(s.emit)
 	}
 	return nil
+}
+
+func (s *Subscription) isDelivering() bool {
+	delivering := s.delivering.Load()
+	return delivering != nil && (*delivering)()
 }
 
 // RefreshSnapshot refetches the REST snapshot. A gap the stream reports
@@ -179,12 +214,28 @@ func (s *Subscription) closeUpdates() {
 }
 
 // Enqueue adds an orderbook snapshot to the consumer channel.
-// Returns false and fails the subscription when the queue is full.
+// Returns false and fails the subscription when the queue is full, unless
+// OnEvent receives every view and Updates() has not been called: the oldest
+// queued view then makes room.
 func (s *Subscription) Enqueue(data models.OrderbookData) bool {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
 		return false
+	}
+	if s.onEvent.Load() && !s.read.Load() {
+		for {
+			select {
+			case s.updates <- data:
+				s.mu.Unlock()
+				return true
+			default:
+			}
+			select {
+			case <-s.updates:
+			default:
+			}
+		}
 	}
 	select {
 	case s.updates <- data:

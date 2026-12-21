@@ -450,6 +450,8 @@ func TestOrderbookNoDeliveryAfterAnOverflowCloses(t *testing.T) {
 			}
 		}
 	})
+	// Updates() taken, the queue is read: a full one fails closed, OnEvent or not.
+	_ = sub.Updates()
 	// The snapshot's view plus 199 more fill the 200-view Updates() buffer.
 	for i := range 199 {
 		bucket := "0.001"

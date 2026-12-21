@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
@@ -14,6 +15,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/realtime"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
+	"google.golang.org/protobuf/proto"
 )
 
 type MarketOverviewService struct {
@@ -57,6 +59,16 @@ type ListMarketOverviewParams struct {
 	// models.MarketOverviewSparkline.Interval reads them. Empty asks for the
 	// server's default, the 24h one.
 	SparklineIntervals []string
+	// LastPrice, Change24h and Volume24h filter by the last price in ticks,
+	// the signed 24h change in basis points and the 24h USD volume (scaled
+	// 1e6). Each bound is inclusive and an unset one leaves that side open; a
+	// market is listed only when it matches every filter given, and filters
+	// apply before sorting and paging, so a PageToken is bound to them too.
+	// With a bound set, a market with no trade yet, an unknown 24h open or no
+	// USD volume never matches its filter. Nil sends none.
+	LastPrice *marketoverviewv1.PriceTicksRange
+	Change24h *marketoverviewv1.BpsRange
+	Volume24h *marketoverviewv1.UsdVolumeRange
 }
 
 // List reads one overview page. The legacy string argument before
@@ -91,6 +103,16 @@ func (s *MarketOverviewService) ListWith(ctx context.Context, params ListMarketO
 		return models.MarketOverviewList{}, err
 	}
 	req := &marketoverviewv1.ListMarketOverviewRequest{Limit: parsedLimit, IncludeSparklines: params.IncludeSparklines, PageToken: params.PageToken}
+	// Copies: the caller keeps its ranges, and the request is not changed under it.
+	if params.LastPrice != nil {
+		req.LastPrice = proto.Clone(params.LastPrice).(*marketoverviewv1.PriceTicksRange)
+	}
+	if params.Change24h != nil {
+		req.Change_24H = proto.Clone(params.Change24h).(*marketoverviewv1.BpsRange)
+	}
+	if params.Volume24h != nil {
+		req.Volume_24H = proto.Clone(params.Volume24h).(*marketoverviewv1.UsdVolumeRange)
+	}
 	if err := codecs.CheckPageLimit(req); err != nil {
 		return models.MarketOverviewList{}, err
 	}
@@ -250,11 +272,18 @@ func (s *MarketOverviewService) GetCurrencyConversionRates(ctx context.Context) 
 
 // CreateSubscriptionOptions configures a managed market overview subscription.
 type MarketOverviewCreateSubscriptionOptions struct {
+	// Symbols is copied when the subscription is created: changing the
+	// slice afterwards changes neither its filter nor a snapshot refresh.
 	Symbols           []string
 	Limit             int
 	IncludeSparklines bool
-	OnEvent           func([]models.MarketOverviewEntry)
-	OnError           func(error)
+	// OnEvent receives every view. While it is set and Updates() has not been
+	// called, the Updates() queue keeps the newest views, dropping the oldest
+	// when full, so a subscription read through OnEvent alone runs on; once
+	// Updates() is called, a full queue fails the subscription with a
+	// QueueOverflowError, as without OnEvent.
+	OnEvent func([]models.MarketOverviewEntry)
+	OnError func(error)
 }
 
 // CreateSubscription starts snapshot-then-stream market overview merging.
@@ -264,12 +293,14 @@ func (s *MarketOverviewService) CreateSubscription(ctx context.Context, opts Mar
 	if err := requireRealtime(s.realtime); err != nil {
 		return nil, err
 	}
+	// The subscription's own copy: a refresh resends the request it was created with.
+	symbols := slices.Clone(opts.Symbols)
 	// Rows are labelled and scaled from the catalogs; only a symbol filter needs them.
-	if err := awaitCatalogs(ctx, s.catalogs, namesSymbol(nil, opts.Symbols...)); err != nil {
+	if err := awaitCatalogs(ctx, s.catalogs, namesSymbol(nil, symbols...)); err != nil {
 		return nil, err
 	}
 	selected := map[uint32]struct{}{}
-	for _, symbol := range opts.Symbols {
+	for _, symbol := range symbols {
 		trimmed := strings.TrimSpace(symbol)
 		if trimmed == "" {
 			continue
@@ -312,7 +343,7 @@ func (s *MarketOverviewService) CreateSubscription(ctx context.Context, opts Mar
 		Channel: channel,
 		Decode:  decodeBatch,
 		FetchSnapshot: func(fetchCtx context.Context) (models.MarketOverviewList, error) {
-			return s.List(fetchCtx, opts.Symbols, limit, "", opts.IncludeSparklines)
+			return s.List(fetchCtx, symbols, limit, "", opts.IncludeSparklines)
 		},
 		ReadPublication: func(batch models.MarketOverviewList) []models.MarketOverviewList {
 			markets := make([]models.MarketOverviewEntry, 0, len(batch.Markets))
@@ -334,6 +365,7 @@ func (s *MarketOverviewService) CreateSubscription(ctx context.Context, opts Mar
 	})
 
 	subscription = mosub.NewSubscription(stream)
+	subscription.SetOnEventSet(opts.OnEvent != nil)
 	subscription.SetOnError(opts.OnError)
 	if err := stream.Start(ctx); err != nil {
 		subscription.Close()

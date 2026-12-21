@@ -139,10 +139,13 @@ func TestMarketOverviewTerminalLifecycle(t *testing.T) {
 					t.Fatalf("expected price %d: %+v", price, rows)
 				}
 			}
+			// Updates() taken, the queue is read: a slow reader fails it closed,
+			// OnEvent or not.
+			updates := sub.Updates()
 			row, _ := overviewTicketNext(t, events)
 			expectPrice(row, 1)
 			if mode != "overflow" {
-				row, ok := overviewTicketNext(t, sub.Updates())
+				row, ok := overviewTicketNext(t, updates)
 				if !ok {
 					t.Fatal("healthy snapshot missing")
 				}
@@ -203,7 +206,7 @@ func TestMarketOverviewTerminalLifecycle(t *testing.T) {
 			}
 			count := 0
 			for {
-				rows, ok := overviewTicketNext(t, sub.Updates())
+				rows, ok := overviewTicketNext(t, updates)
 				if !ok {
 					break
 				}
