@@ -684,7 +684,7 @@ auth.v1.SubaccountInvite.grantee_root_smart_account_address	covered	models.SubAc
 auth.v1.SubaccountInvite.require_member_mfa	covered	models.SubAccountInvite.RequireMemberMFA
 auth.v1.ActivitySessionDetails.sessions_ended	omitted	the sessions an activity event ended are not decoded yet, as session controls are not wrapped yet
 auth.v1.LoginWithWalletRequest.installation_id	omitted	wallet sign-in takes an interactive session and is not wrapped
-orders.v1.Order.order_list	omitted	an order read does not decode its order list membership yet; read the list with Orders.GetOrderList
+orders.v1.Order.order_list	covered	models.Order.OrderList
 tradews.v1.AckResponse.cancel_order_list	omitted	the trading WebSocket is not wrapped; Orders.CancelOrderList cancels a list over ConnectRPC
 tradews.v1.AckResponse.create_order_list	omitted	the trading WebSocket is not wrapped; Orders.CreateOrderList creates a list over ConnectRPC
 tradews.v1.ClientFrame.cancel_order_list	omitted	the trading WebSocket is not wrapped; Orders.CancelOrderList cancels a list over ConnectRPC
@@ -831,8 +831,8 @@ orders.v1.OrderListLimit.base_qty_scaled	covered	models.OrderListLimitInput.Qty,
 orders.v1.OrderListLimit.price_ticks	covered	models.OrderListLimitInput.Price, models.OrderListLimit.Price
 orders.v1.OrderListLimit.post_only	covered	models.OrderListLimitInput.PostOnly, models.OrderListLimit.PostOnly
 orders.v1.OrderListLimit.fee_asset	covered	models.OrderListLimitInput.FeeAsset, models.OrderListLimit.FeeAsset
-orders.v1.OrderListMembership.order_list_id	omitted	an order read does not decode its order list membership yet; read the list with Orders.GetOrderList
-orders.v1.OrderListMembership.role	omitted	an order read does not decode its order list membership yet; read the list with Orders.GetOrderList
+orders.v1.OrderListMembership.order_list_id	covered	models.OrderListMembership.OrderListID
+orders.v1.OrderListMembership.role	covered	models.OrderListMembership.Role
 notifications.v1.BotNotice.bot_id	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
 notifications.v1.BotNotice.bot_name	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml
 notifications.v1.BotNotice.subaccount_id	omitted	notifications are not wrapped: NotificationService is allowlisted in sdk-coverage.toml

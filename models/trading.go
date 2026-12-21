@@ -106,6 +106,10 @@ type Order struct {
 	// Origin is how the order was created: directly, or as the child of a
 	// trigger or attached-risk leg. Nil when the server does not report it.
 	Origin *OrderOrigin `json:"origin,omitempty"`
+	// OrderList is the order list that placed the order and its role in it;
+	// nil for an order no list placed. Order history keeps it once the order
+	// ends.
+	OrderList *OrderListMembership `json:"order_list,omitempty"`
 	// MarketClientRefPrice is the reference price a MARKET order's
 	// slippage protection was measured from; nil when none was supplied.
 	MarketClientRefPrice *PriceTicks `json:"market_client_ref_price,omitempty"`
@@ -183,6 +187,15 @@ type OrderOrigin struct {
 	ParentOrderID string `json:"parent_order_id,omitempty"`
 	ChildSeq      uint32 `json:"child_seq,omitempty"`
 	SwapID        string `json:"swap_id,omitempty"`
+}
+
+// OrderListMembership is the order list that placed an order. OrderListID is
+// the list's public ID, as Orders.GetOrderList takes it. Role is "working" for
+// the list's working limit or "pending" for its second limit, placed once the
+// working one settles, and "unknown(N)" for a role newer than this SDK.
+type OrderListMembership struct {
+	OrderListID string `json:"order_list_id,omitempty"`
+	Role        string `json:"role,omitempty"`
 }
 
 // OrderFeeTotal is the net fee of an order's fills in the order's FeeAsset.
@@ -515,10 +528,11 @@ type ListTriggersOptions struct {
 // ListOrderHistoryOptions are optional GetOrderHistory filters.
 type ListOrderHistoryOptions struct {
 	// StartTsNs is the inclusive start of the time range, in nanoseconds
-	// since the Unix epoch (UTC). One call reads at most 31 days: nil (or 0)
-	// reads the 7 days before the end. Every filter reads within the range,
-	// and a page token keeps its first page's range: send the same bounds
-	// with it, and step the range back to read older history.
+	// since the Unix epoch (UTC). nil (or 0) sets no lower bound: the list
+	// covers the whole order history up to the end, and the page tokens lead
+	// through all of it. A set start limits the range to at most 31 days.
+	// Every filter reads within the range, and a page token keeps its first
+	// page's range: send the same bounds with it.
 	StartTsNs *uint64
 	// EndTsNs is the inclusive end of the time range, in nanoseconds since
 	// the Unix epoch (UTC). nil ends it at the server's clock (or at
@@ -578,10 +592,11 @@ type ListUserTradesOptions struct {
 	ThroughGeneration *uint32
 	IncludeTransfers  bool
 	// StartTsNs is the inclusive start of the time range, in nanoseconds
-	// since the Unix epoch (UTC). One call reads at most 31 days: nil (or 0)
-	// reads the 7 days before the end. Every filter reads within the range,
-	// and a page token keeps its first page's range: send the same bounds
-	// with it, and step the range back to read older history.
+	// since the Unix epoch (UTC). nil (or 0) sets no lower bound: the list
+	// covers the whole trade history up to the end, and the page tokens lead
+	// through all of it. A set start limits the range to at most 31 days.
+	// Every filter reads within the range, and a page token keeps its first
+	// page's range: send the same bounds with it.
 	StartTsNs *uint64
 	// EndTsNs is the inclusive end of the time range, in nanoseconds since
 	// the Unix epoch (UTC). nil ends it at the server's clock (or at
