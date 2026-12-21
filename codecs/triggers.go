@@ -937,12 +937,18 @@ func ModifyTriggerToProto(triggerID string, symbolID uint32, symbol string, subA
 }
 
 // modifyTriggerToProto is ModifyTriggerToProto without the sub-account.
-func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts ModifyTriggerOptions) (*triggersv1.ModifyTriggerRequest, error) {
-	// The API validates trigger_id, field 1, before its handler finds the
-	// patch empty.
+func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts ModifyTriggerOptions) (req *triggersv1.ModifyTriggerRequest, err error) {
+	// The API's request validation lists every field the modify breaks and
+	// answers the first precise code among them. A trigger ID of 0 breaks
+	// trigger_id's fixed64.gt, which answers ERROR_CODE_VALIDATION_ERROR: its
+	// refusal is held, and a later refusal answers instead only with a
+	// precise code of request validation (see answerAfterHeld).
 	id, err := ParseFieldID((*triggersv1.ModifyTriggerRequest)(nil), "trigger_id", triggerID, "trigger_id")
-	if err != nil {
-		return nil, localrefusal.ZeroID(err, "trigger_id", "fixed64.gt")
+	if err != nil && !stderrors.Is(err, refusalfault.ErrZeroID) {
+		return nil, err
+	}
+	if zeroID := localrefusal.ZeroID(err, "trigger_id", "fixed64.gt"); zeroID != nil {
+		defer func() { req, err = nil, answerAfterHeld(zeroID, err) }()
 	}
 	if (opts.TriggerPrice == nil || !opts.TriggerPrice.IsSet()) &&
 		opts.TrailingDistanceTicks == nil && opts.TrailingDistanceBps == nil &&
@@ -966,9 +972,12 @@ func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts
 	if opts.TrailingDistanceTicks != nil && opts.TrailingDistanceBps != nil {
 		return nil, &errors.ValidationError{Msg: "set at most one of trailing_distance_ticks or trailing_distance_bps"}
 	}
-	req := &triggersv1.ModifyTriggerRequest{TriggerId: id, SymbolId: symbolID}
+	req = &triggersv1.ModifyTriggerRequest{TriggerId: id, SymbolId: symbolID}
 	if opts.TriggerPrice != nil && opts.TriggerPrice.IsSet() {
 		ticks, err := positivePriceTicks(*opts.TriggerPrice, "trigger_price", symbol)
+		if stderrors.Is(err, refusalfault.ErrNotPositive) {
+			return nil, contractRefusal(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, &triggersv1.ModifyTriggerRequest{}, "trigger_price_ticks", "int64.gt")
+		}
 		if err != nil {
 			return nil, coded(tooPreciseAt(err, "trigger_price_ticks"), orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
 		}
@@ -976,16 +985,14 @@ func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts
 	}
 	if opts.TrailingDistanceTicks != nil {
 		if *opts.TrailingDistanceTicks < ModifyTrailingDistanceTicksMin {
-			return nil, &errors.ValidationError{
-				Msg:  fmt.Sprintf("trailing_distance_ticks %d must be at least %d", *opts.TrailingDistanceTicks, ModifyTrailingDistanceTicksMin),
-				Code: orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID.String(),
-			}
+			err := fmt.Errorf("trailing_distance_ticks %d must be at least %d", *opts.TrailingDistanceTicks, ModifyTrailingDistanceTicksMin)
+			return nil, contractRefusal(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, &triggersv1.ModifyTriggerRequest{}, "trailing_distance_ticks", "int64.gt")
 		}
 		req.TrailingDistance = &triggersv1.ModifyTriggerRequest_TrailingDistanceTicks{TrailingDistanceTicks: *opts.TrailingDistanceTicks}
 	}
 	if opts.TrailingDistanceBps != nil {
 		if err := validateBps("trailing_distance_bps", *opts.TrailingDistanceBps, false); err != nil {
-			return nil, coded(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID)
+			return nil, contractRefusal(err, orderv1.ErrorCode_ERROR_CODE_TRAILING_DISTANCE_INVALID, &triggersv1.ModifyTriggerRequest{}, "trailing_distance_bps", "int32.gte")
 		}
 		req.TrailingDistance = &triggersv1.ModifyTriggerRequest_TrailingDistanceBps{TrailingDistanceBps: *opts.TrailingDistanceBps}
 	}
@@ -998,7 +1005,8 @@ func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts
 	}
 	if opts.MaxSlippageTicks != nil {
 		if *opts.MaxSlippageTicks < 0 {
-			return nil, &errors.ValidationError{Msg: "max_slippage_ticks must not be negative; send 0 to clear the cap", Code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID.String()}
+			err := stderrors.New("max_slippage_ticks must not be negative; send 0 to clear the cap")
+			return nil, contractRefusal(err, orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_TICKS_INVALID, &triggersv1.ModifyTriggerRequest{}, "max_slippage_ticks", "int64.gte")
 		}
 		req.MaxSlippage = &triggersv1.ModifyTriggerRequest_MaxSlippageTicks{MaxSlippageTicks: *opts.MaxSlippageTicks}
 	}
@@ -1011,7 +1019,8 @@ func modifyTriggerToProto(triggerID string, symbolID uint32, symbol string, opts
 		// answers MAX_SLIPPAGE_INVALID and a stop-loss or take-profit
 		// SLIPPAGE_BPS_INVALID.
 		if *opts.MaxSlippageBps < 0 {
-			return nil, &errors.ValidationError{Msg: "max_slippage_bps must not be negative; send 0 to clear the cap", Code: orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID.String()}
+			err := stderrors.New("max_slippage_bps must not be negative; send 0 to clear the cap")
+			return nil, contractRefusal(err, orderv1.ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID, &triggersv1.ModifyTriggerRequest{}, "max_slippage_bps", "int32.gte")
 		}
 		req.MaxSlippage = &triggersv1.ModifyTriggerRequest_MaxSlippageBps{MaxSlippageBps: *opts.MaxSlippageBps}
 	}
@@ -1109,10 +1118,14 @@ func createOcoToProto(symbolID uint32, in models.CreateOcoInput, quantityScale i
 // encodeCreateOco is createOcoToProto's encoding, with handler refusals held
 // in held. With pairFree no pair is resolved: neither its ID nor the
 // quantity's scale is checked (see triggerQtyScaled).
-func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale int, pairFree bool, held *handlerHold) (*triggersv1.CreateOcoRequest, error) {
-	// symbol_id is field 1 of the OCO, which the API validates first.
+func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale int, pairFree bool, held *handlerHold) (req *triggersv1.CreateOcoRequest, err error) {
+	// symbol_id is field 1 of the OCO, which the API validates first. A 0
+	// breaks its uint32.gt, which answers ERROR_CODE_VALIDATION_ERROR: its
+	// refusal is held, and a later refusal answers instead only with a
+	// precise code of request validation (see answerAfterHeld).
 	if symbolID == 0 && !pairFree {
-		return nil, schemaError("triggers.create_oco requires a resolved non-zero symbol_id", "oco.symbol_id", "uint32.gt")
+		zeroSymbol := schemaError("triggers.create_oco requires a resolved non-zero symbol_id", "oco.symbol_id", "uint32.gt")
+		defer func() { req, err = nil, answerAfterHeld(zeroSymbol, err) }()
 	}
 	// Field 2, side.
 	side, err := ocoSide(in.Side)
@@ -1121,6 +1134,9 @@ func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale in
 	}
 	// Field 3, qty_scaled.
 	qtyScaled, err := triggerQtyScaled(in.Qty, quantityScale, pairFree, in.Symbol, &symbolID)
+	if stderrors.Is(err, refusalfault.ErrNotPositive) {
+		return nil, contractRefusal(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_QTY_INVALID, &triggersv1.CreateOcoRequest{}, "oco.qty_scaled", "int64.gt")
+	}
 	if err != nil {
 		// The code a standalone trigger's quantity answers, as the API
 		// answers an OCO's.
@@ -1139,7 +1155,7 @@ func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale in
 	// Field 5, client_list_id.
 	if in.ClientListID != nil {
 		if intent.ClientListId, err = ValidateClientListID(*in.ClientListID); err != nil {
-			return nil, err
+			return nil, contractRefusal(err, orderv1.ErrorCode_ERROR_CODE_CLIENT_LIST_ID_INVALID, &triggersv1.CreateOcoRequest{}, "oco.client_list_id", localrefusal.StringRule(*in.ClientListID, clientIDMaxLen))
 		}
 	} else {
 		intent.ClientListId = newTriggerRequestID()
@@ -1151,7 +1167,7 @@ func encodeCreateOco(symbolID uint32, in models.CreateOcoInput, quantityScale in
 	if intent.StopLoss, err = ocoLegToProto(in.StopLoss, "stop_loss", in.Symbol); err != nil && !held.keep(err) {
 		return nil, err
 	}
-	req := &triggersv1.CreateOcoRequest{Oco: intent}
+	req = &triggersv1.CreateOcoRequest{Oco: intent}
 	return req, nil
 }
 
@@ -1175,11 +1191,15 @@ func ValidateClientListID(value string) (string, error) {
 func ocoLegToProto(leg models.RiskLegInput, fieldName, symbol string) (*triggersv1.OcoLeg, error) {
 	// A leg's prices are refused with the codes the API answers for an OCO:
 	// ERROR_CODE_TRIGGER_PRICE_INVALID and ERROR_CODE_BAD_PRICE.
-	if _, err := positivePriceTicks(leg.TriggerPrice, fieldName+".trigger_price", symbol); err != nil {
+	if _, err := positivePriceTicks(leg.TriggerPrice, fieldName+".trigger_price", symbol); stderrors.Is(err, refusalfault.ErrNotPositive) {
+		return nil, contractRefusal(err, orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID, &triggersv1.CreateOcoRequest{}, "oco."+fieldName+".trigger_price_ticks", "int64.gt")
+	} else if err != nil {
 		return nil, coded(tooPreciseAt(err, "oco."+fieldName+".trigger_price_ticks"), orderv1.ErrorCode_ERROR_CODE_TRIGGER_PRICE_INVALID)
 	}
 	if leg.LimitPrice != nil {
-		if _, err := positivePriceTicks(*leg.LimitPrice, fieldName+".limit_price", symbol); err != nil {
+		if _, err := positivePriceTicks(*leg.LimitPrice, fieldName+".limit_price", symbol); stderrors.Is(err, refusalfault.ErrNotPositive) {
+			return nil, contractRefusal(err, orderv1.ErrorCode_ERROR_CODE_BAD_PRICE, &triggersv1.CreateOcoRequest{}, "oco."+fieldName+".child.limit_gtc.price_ticks", "int64.gt")
+		} else if err != nil {
 			return nil, coded(tooPreciseAt(err, "oco."+fieldName+".child.limit_gtc.price_ticks"), orderv1.ErrorCode_ERROR_CODE_BAD_PRICE)
 		}
 	}
