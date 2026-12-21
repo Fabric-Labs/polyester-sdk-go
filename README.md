@@ -1791,14 +1791,13 @@ cannot be resolved to a non-zero `symbol_id`.
 
 `Orders.ListHistory` (trailing `models.ListOrderHistoryOptions`) and
 `Trades.List` (`models.ListUserTradesOptions`) take an inclusive time window,
-`StartTsNs` and `EndTsNs` (Unix nanoseconds), sent only when non-nil. One call
-reads at most 31 days: without a start it reads only the 7 days before the end
-(the server's clock without an end), so a catch-up after more than 7 days must
-pass a start, and older history is read by stepping 31-day windows back. Bounds
-further apart than 31 days are refused before sending with
-`ERROR_CODE_TIME_RANGE_TOO_LONG`, an explicit `EndTsNs` of 0 returns an empty
-page, and a start after any other end is an `*errors.ValidationError` before
-sending.
+`StartTsNs` and `EndTsNs` (Unix nanoseconds), sent only when non-nil. Without a
+start the list has no lower bound: it covers the whole history up to the end
+(the server's clock without an end), and the page tokens lead through all of it.
+A set start limits the range to at most 31 days: bounds further apart are
+refused before sending with `ERROR_CODE_TIME_RANGE_TOO_LONG`, an explicit
+`EndTsNs` of 0 returns an empty page, and a start after any other end is an
+`*errors.ValidationError` before sending.
 
 `Transfers.ListWith` takes `Since` / `Until` (inclusive, UTC epoch microseconds)
 under another rule: without `Since` (or with 0) its pages lead through the whole

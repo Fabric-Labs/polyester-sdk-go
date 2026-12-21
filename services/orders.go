@@ -226,7 +226,7 @@ func validateTimeRange(method string, startTsNs, endTsNs *uint64) error {
 	if startTsNs != nil && endTsNs != nil && *endTsNs != 0 && *startTsNs > *endTsNs {
 		return &sdkerrors.ValidationError{Msg: fmt.Sprintf("%s start_ts_ns (%d) must be <= end_ts_ns (%d) when both are set", method, *startTsNs, *endTsNs)}
 	}
-	// One call reads at most 31 days. A start of 0 is omitted and an end of 0
+	// A set range spans at most 31 days. A start of 0 is omitted and an end of 0
 	// is the empty page; the server resolves a range with one end against
 	// its own clock, so only two set bounds are checked here. A bound past
 	// MaxInt64 the server refuses first, with its own code.

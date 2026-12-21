@@ -20,15 +20,21 @@ var heatmapIntervalChannelLabels = map[string]string{
 	"INTERVAL_1H": "1h",
 }
 
-// ResolveHeatmapInterval returns the HeatmapInterval value of interval, an
-// alias ("1s", "1m", "5m", "1h") or an interval enum name ("INTERVAL_1S").
-// Any other value, INTERVAL_UNSPECIFIED and quantity modes included, is a
-// ValidationError.
-func ResolveHeatmapInterval(interval string) (heatmapv1.HeatmapInterval, error) {
-	name := interval
+// heatmapIntervalName is the interval enum name interval names: an alias's,
+// or interval itself upper-cased.
+func heatmapIntervalName(interval string) string {
 	if alias, ok := IntervalAliases[interval]; ok {
-		name = alias
+		return alias
 	}
+	return strings.ToUpper(interval)
+}
+
+// ResolveHeatmapInterval returns the HeatmapInterval value of interval, an
+// alias ("1s", "1m", "5m", "1h") or an interval enum name ("INTERVAL_1S") in
+// any case. Any other value, INTERVAL_UNSPECIFIED and quantity modes included,
+// is a ValidationError.
+func ResolveHeatmapInterval(interval string) (heatmapv1.HeatmapInterval, error) {
+	name := heatmapIntervalName(interval)
 	if _, ok := heatmapIntervalChannelLabels[name]; !ok {
 		return 0, &errors.ValidationError{Msg: fmt.Sprintf("unknown heatmap interval %q; use 1s, 1m, 5m or 1h", interval)}
 	}
@@ -37,14 +43,10 @@ func ResolveHeatmapInterval(interval string) (heatmapv1.HeatmapInterval, error) 
 
 // HeatmapIntervalChannelLabel returns the interval segment of the live heatmap
 // channel for interval, an alias ("1s", "1m", "5m", "1h") or an interval enum
-// name ("INTERVAL_1S"), as Heatmap.Get accepts it. Any other value is a
-// ValidationError: the server publishes on no other channel.
+// name ("INTERVAL_1S") in any case, as Heatmap.Get accepts it. Any other value
+// is a ValidationError: the server publishes on no other channel.
 func HeatmapIntervalChannelLabel(interval string) (string, error) {
-	name := interval
-	if alias, ok := IntervalAliases[interval]; ok {
-		name = alias
-	}
-	if label, ok := heatmapIntervalChannelLabels[name]; ok {
+	if label, ok := heatmapIntervalChannelLabels[heatmapIntervalName(interval)]; ok {
 		return label, nil
 	}
 	return "", &errors.ValidationError{Msg: fmt.Sprintf("unknown heatmap interval %q; use 1s, 1m, 5m or 1h", interval)}

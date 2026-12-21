@@ -76,6 +76,7 @@ func OrderFromProto(msg *orderv1.Order) (models.Order, error) {
 		AttachedRisk:         attachedRiskFromProto(msg.GetAttachedRisk()),
 		Lineage:              orderLineageFromProto(msg.GetLineage()),
 		Origin:               orderOriginFromProto(msg.GetOrigin()),
+		OrderList:            orderListMembershipFromProto(msg.GetOrderList()),
 		MarketClientRefPrice: optionalPriceTicks(msg.GetMarketClientRefPriceTicks()),
 		MarketMaxSlippage:    optionalPriceTicks(msg.GetMarketMaxSlippageTicks()),
 		MarketMaxSlippageBps: msg.GetMarketMaxSlippageBps(),
@@ -146,6 +147,18 @@ func optionalPriceTicks(ticks int64) *models.PriceTicks {
 	}
 	price := codecs.DecodePriceTicks(ticks, "")
 	return &price
+}
+
+// orderListMembershipFromProto decodes the order list that placed an order;
+// nil for an order no list placed. The role is its name without LIST_.
+func orderListMembershipFromProto(msg *orderv1.OrderListMembership) *models.OrderListMembership {
+	if msg == nil {
+		return nil
+	}
+	return &models.OrderListMembership{
+		OrderListID: codecs.PublicID(msg, "order_list_id"),
+		Role:        strings.TrimPrefix(codecs.ProtoEnumName(msg.GetRole(), msg.GetRole().Number()), "list_"),
+	}
 }
 
 func orderOriginFromProto(msg *orderv1.OrderOrigin) *models.OrderOrigin {
