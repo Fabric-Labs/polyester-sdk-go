@@ -474,9 +474,14 @@ func flowParticipationFromLabel(label string) (lifecyclev1.FlowParticipation, er
 	return 0, &errors.ValidationError{Msg: "participation must be one of 'owner' or 'recipient'"}
 }
 
-// GetFlow reads one flow a chain transaction started, by flowID, or by
-// intentID when flowID is nil: its summary and its observed steps
-// (ObservedSteps), each with the activities that advanced it.
+// GetFlow reads one flow by flowID, or by intentID when flowID is nil: its
+// summary and its observed steps (ObservedSteps), each with the activities
+// that advanced it. It is public. It finds the flows that carry a chain
+// transaction (SourceTxHash), and the flows the ledger settled without one:
+// each transfer of an atomic batch between Trading accounts, or a single
+// transfer whose Polyester Chain transaction is not observed yet. Any other
+// flow without a chain transaction, such as a Trading withdrawal not yet sent
+// to a chain, is not found: its account reads it with GetAccountFlow.
 func (s *LifecycleService) GetFlow(ctx context.Context, intentID, flowID *string) (models.LifecycleFlowDetail, error) {
 	// Only a nil flow ID is unset: a supplied one never falls back to the
 	// intent ID.
