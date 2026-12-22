@@ -770,7 +770,11 @@ func mapByStatus(connectErr *connect.Error, msg string, headerRetry *float64, fu
 		// Only the typed RequestErrorDetail or the REST problem is the size
 		// refusal: a message that reads REQUEST_TOO_LARGE stays a rate refusal.
 		if _, known := orderv1.ErrorCode_value[namedCode]; known || (isServiceCodeMessage(messageCode) && messageCode != sdkerrors.CodeRequestTooLarge) {
-			return &sdkerrors.APIError{Msg: msg, Code: namedCode, Retryable: known && retryLater(ordersPackage, namedCode, connectErr.Code())}
+			// A message names no service: an orders refusal that is
+			// retryable under any status, such as CAPITAL_VIEW_UNAVAILABLE,
+			// is not read so when another service defines the same name.
+			// Every other code keeps its reading.
+			return &sdkerrors.APIError{Msg: msg, Code: namedCode, Retryable: known && !sharedAnyStatusRefusal(namedCode) && retryLater(ordersPackage, namedCode, connectErr.Code())}
 		}
 	}
 
