@@ -387,10 +387,11 @@ func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, o
 // order (see models.BatchCancelTriggersResultItem). Each trigger counts one
 // against the account's cancel rate limit, as a Cancel does.
 //
-// requestID identifies the request for 2 minutes; one is generated when it
-// is nil or empty. A request whose outcome is unknown can be sent again
-// unchanged, with the same requestID and trigger IDs: it returns the
-// original results and cancels nothing again. The same requestID with other
+// requestID identifies the request for 90 seconds from the first attempt; one
+// is generated when it is nil or empty. Within that time a request whose
+// outcome is unknown can be sent again unchanged, with the same requestID and
+// trigger IDs: it returns the original results and cancels nothing again.
+// After that a repeat is a new request. The same requestID with other
 // trigger IDs rejects every item with CONFLICT_IDEMPOTENCY_KEY_REUSE.
 func (s *TriggersService) BatchCancel(ctx context.Context, account AccountScope, triggerIDs []string, subAccountID *string, requestID *string) (models.BatchCancelTriggersResult, error) {
 	// The codec checks the sub-account ID, refusing one that decodes to 0

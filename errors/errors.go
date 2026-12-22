@@ -83,6 +83,14 @@ const (
 // the limit. Read it with IsRequestTooLarge.
 const CodeRequestTooLarge = "REQUEST_TOO_LARGE"
 
+// CodeRateLimitAuthorityUnavailable is the code of a *ServerError for a rate
+// limiter that could not decide: REST problem RATE_LIMIT_AUTHORITY_UNAVAILABLE
+// (HTTP 503), or ConnectRPC unavailable with a RateLimitDetail whose reason is
+// AUTHORITY_UNAVAILABLE. It proves neither that a write failed nor that it
+// succeeded, so MutationOutcomeUnknown is true: keep the idempotency key, wait
+// RetryAfter and reconcile before sending a new request.
+const CodeRateLimitAuthorityUnavailable = "RATE_LIMIT_AUTHORITY_UNAVAILABLE"
+
 // IsRequestTooLarge reports whether err refuses a request body over the
 // endpoint's size limit (REQUEST_TOO_LARGE).
 func IsRequestTooLarge(err error) bool {
@@ -1003,10 +1011,13 @@ func (e *TimestampSkewError) Error() string        { return e.Msg }
 func (e *TimestampSkewError) Is(target error) bool { return target == ErrPolyester }
 
 // NotImplementedError indicates that the server does not implement the
-// requested operation (Connect unimplemented, or a contract code at HTTP 501).
-// Retrying does not help.
+// requested operation or feature (Connect unimplemented, or a contract code at
+// HTTP 501). Retrying does not help.
 type NotImplementedError struct {
 	Msg string
+	// Code is the service's code, such as
+	// ERROR_CODE_ATTACHED_RISK_NOT_SUPPORTED; empty when the answer named none.
+	Code string
 	// Status is the HTTP status of the answer behind the error; 0 when
 	// there was no answer. See errors.AnswerStatus.
 	Status int
@@ -1219,7 +1230,8 @@ func (e *QueueOverflowError) Unwrap() error        { return e.Err }
 //     internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
 //     aborted or HTTP 409 and under no other status, and
 //     CodeClaimTemporarilyUnavailable;
-//   - rate refusals (including replay capacity), timestamp skew,
+//   - rate refusals (including replay capacity, but not
+//     CodeRateLimitAuthorityUnavailable), timestamp skew,
 //     AUTH_TEMPORARILY_UNAVAILABLE, and alerts PRICE_UNAVAILABLE.
 //
 // An unknown outcome (see MutationOutcomeUnknown) is never retryable: read
@@ -1274,6 +1286,7 @@ func IsRetryable(err error) bool {
 //     cannot name, or a REST code that the service the request path names
 //     does not define, or any code of a path naming none) answered with a
 //     server failure: ConnectRPC unavailable or internal, or any HTTP 5xx;
+//   - a rate limiter that could not decide (CodeRateLimitAuthorityUnavailable);
 //   - any other answer that proves no refusal: a transport failure or a
 //     deadline, ConnectRPC unavailable or internal with no code, an orders,
 //     withdraw, internal transfer, ledger or claims code answered

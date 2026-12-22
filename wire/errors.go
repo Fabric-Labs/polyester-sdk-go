@@ -336,7 +336,8 @@ func noAnswer(err error, connectErr *connect.Error) bool {
 //  6. The details, in the order sent. An empty one, and a code number this
 //     SDK cannot name under a server failure, are passed over; the first of
 //     the others decides, by its own mapping: a size refusal, an auth
-//     detail, a rate_limit detail, request violations, or a service detail.
+//     detail, a rate_limit detail (an unknown outcome when the limiter
+//     could not decide), request violations, or a service detail.
 //     A service detail reads a backoff hint or a rate code first, then a
 //     code answered with its own unavailable status (definite and
 //     retryable), then any other code under unavailable (it proves no
@@ -476,6 +477,11 @@ func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error
 			return apiErr
 		}
 		if rl, ok := value.(*ratelimitv1.RateLimitDetail); ok {
+			if connectErr.Code() == connect.CodeUnavailable && rl.GetReason() == ratelimitv1.FailureReason_AUTHORITY_UNAVAILABLE {
+				// The rate limiter could not decide, which proves nothing
+				// about the write: the same error as the REST problem.
+				return &sdkerrors.ServerError{Msg: msg, Code: sdkerrors.CodeRateLimitAuthorityUnavailable, RetryAfter: headerRetry}
+			}
 			return rateLimitError(msg, "", rateLimitDetailFromProto(rl), headerRetry)
 		}
 		if orderDetail, ok := value.(*orderv1.ErrorDetail); ok {
@@ -514,7 +520,13 @@ func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error
 			if isAuthLikeErrorCode(code, connectErr.Code()) {
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
-			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, LadderLevelCause: cause, Retryable: retryLater(ordersPackage, code, connectErr.Code())}
+			retryable := retryLater(ordersPackage, code, connectErr.Code())
+			if connectErr.Code() == connect.CodeUnimplemented && !retryable {
+				// The same error as the REST problem at HTTP 501
+				// (ERROR_CODE_ATTACHED_RISK_NOT_SUPPORTED).
+				return &sdkerrors.NotImplementedError{Msg: msg, Code: code}
+			}
+			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, LadderLevelCause: cause, Retryable: retryable}
 			if orderDetail.ExistingOrderId != nil {
 				apiErr.ExistingOrderID = codecs.PublicID(orderDetail, "existing_order_id")
 			}
@@ -734,6 +746,8 @@ func withRequestViolations(mapped error, violations []sdkerrors.FieldViolation, 
 func surfaceCode(err error, code string) {
 	switch e := err.(type) {
 	case *sdkerrors.APIError:
+		e.Code = code
+	case *sdkerrors.NotImplementedError:
 		e.Code = code
 	case *sdkerrors.ServerError:
 		e.Code = code

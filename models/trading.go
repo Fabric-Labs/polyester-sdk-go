@@ -718,9 +718,9 @@ type BatchReplaceAdmissionItem struct {
 	// RateLimit is set when ErrorDetail.rate_limit is present on rejection.
 	RateLimit *RateLimitDetail `json:"rate_limit,omitempty"`
 	// Violations names the fields of this item a rejection asks to fix, in the
-	// order the server sent them, as the request item names them and without
-	// its index (for example new_attached_risk.stop_loss or order_id; REST:
-	// newAttachedRisk.stopLoss); the item is ItemIndex. Empty when it named none.
+	// order the server sent them, under the item's index in the request (for
+	// example items[1].new_price_ticks or items[1].new_attached_risk.stop_loss;
+	// REST: items[1].newPrice); the index is ItemIndex. Empty when it named none.
 	Violations []OrderFieldViolation `json:"violations,omitempty"`
 }
 
@@ -850,10 +850,9 @@ type BatchCreateResultItem struct {
 	// RateLimit is set when ErrorDetail.rate_limit is present on rejection.
 	RateLimit *RateLimitDetail `json:"rate_limit,omitempty"`
 	// Violations names the fields of this item a rejection asks to fix, in the
-	// order the server sent them, as a CreateOrderRequest carrying the item
-	// would, under order and without the item's index (for example
-	// order.limit_gtc.price_ticks; REST: order.limitGtc.price); the item is
-	// this result's position in Results. Empty when it named none.
+	// order the server sent them, under the item's index in the request (for
+	// example items[1].limit_gtc.price_ticks; REST: items[1].limitGtc.price);
+	// the index is this result's position in Results. Empty when it named none.
 	Violations []OrderFieldViolation `json:"violations,omitempty"`
 }
 

@@ -455,7 +455,7 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		if msg == "" {
 			msg = detail.Code
 		}
-		mapped = &sdkerrors.NotImplementedError{Msg: msg}
+		mapped = &sdkerrors.NotImplementedError{Msg: msg, Code: wire.ErrorCodeFromREST(detail.Code)}
 	case recognised && resp.StatusCode >= 500:
 		if msg == "" {
 			msg = detail.Code
