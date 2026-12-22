@@ -545,6 +545,8 @@ type ModifyParams struct {
 	// DryRunResult says what the same request would do now, and nothing is
 	// changed, reserved or claimed, RequestID included. A refusal the
 	// modification would get is reported in DryRunResult with the same code.
+	// It is always sent as JSON, and a backend that does not know it refuses
+	// it and applies nothing: see models.DryRunOptions.
 	DryRun bool
 }
 

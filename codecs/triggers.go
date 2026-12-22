@@ -931,7 +931,9 @@ type ModifyTriggerOptions struct {
 	// value is refused before sending.
 	MaxSlippageBps *int32
 	// DryRun checks the patch without making it: the result's DryRunResult
-	// says what the same request would do now, and nothing changes.
+	// says what the same request would do now, and nothing changes. It is
+	// always sent as JSON, and a backend that does not know it refuses it and
+	// applies nothing: see models.DryRunOptions.
 	DryRun bool
 }
 

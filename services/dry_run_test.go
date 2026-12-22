@@ -109,21 +109,34 @@ func (h *dryRunTriggers) CancelOco(_ context.Context, req *connect.Request[trigg
 	return connect.NewResponse(&triggersv1.CancelOcoResponse{OrderListId: req.Msg.GetOrderListId(), DryRunResult: h.orders.answer(req.Msg.GetDryRun())}), nil
 }
 
-func newDryRunServices(t *testing.T, h *dryRunOrders) (*OrdersService, *TriggersService) {
-	t.Helper()
+// dryRunHandler serves the orders and triggers writes h answers.
+func dryRunHandler(h *dryRunOrders) http.Handler {
 	mux := http.NewServeMux()
 	ordersPath, ordersHandler := ordersv1connect.NewOrdersServiceHandler(h)
 	mux.Handle(ordersPath, ordersHandler)
 	triggersPath, triggersHandler := triggersv1connect.NewTriggersServiceHandler(&dryRunTriggers{orders: h})
 	mux.Handle(triggersPath, triggersHandler)
-	srv := hardening.NewTestServer(mux)
+	return mux
+}
+
+func newDryRunServices(t *testing.T, h *dryRunOrders) (*OrdersService, *TriggersService) {
+	t.Helper()
+	return newDryRunServicesAt(t, dryRunHandler(h), "", auth.GenerateEd25519Keypair())
+}
+
+// newDryRunServicesAt are the services of a client that sends to handler in
+// the wire format and signs with keypair.
+func newDryRunServicesAt(t *testing.T, handler http.Handler, wire string, keypair models.Ed25519Keypair) (*OrdersService, *TriggersService) {
+	t.Helper()
+	srv := hardening.NewTestServer(handler)
 	t.Cleanup(srv.Close)
-	creds, err := auth.LoadCredentials("ak_test", auth.GenerateEd25519Keypair().SecretKeyHex.Reveal(), false)
+	creds, err := auth.LoadCredentials("ak_test", keypair.SecretKeyHex.Reveal(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := transport.DefaultConfig()
 	cfg.APIURL = srv.URL
+	cfg.WireFormat = transport.WireFormatFromString(wire)
 	cats := catalogs.NewManager()
 	if err := cats.HydrateSpotConfig(map[string]any{"pairs": []any{map[string]any{
 		"symbol": "BTC-USDT", "symbol_id": float64(1), "base_quantity_scale": float64(8), "quote_quantity_scale": float64(6),

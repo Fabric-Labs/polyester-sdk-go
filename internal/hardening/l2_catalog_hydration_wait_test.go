@@ -33,6 +33,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/hardening"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/services"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -122,7 +123,7 @@ func (h *hydrationStub) GetDepositWithdrawConfig(ctx context.Context, _ *connect
 // record records any other RPC with the symbol_ids it carries and refuses it.
 func (h *hydrationStub) record(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
-	ids := requestSymbolIDs(r.URL.Path, body)
+	ids := requestSymbolIDs(r.URL.Path, r.Header.Get("Content-Type"), body)
 	h.mu.Lock()
 	h.reached = append(h.reached, r.URL.Path)
 	h.symbolIDs = append(h.symbolIDs, ids...)
@@ -139,9 +140,10 @@ func (h *hydrationStub) sent() ([]string, []uint32) {
 	return append([]string(nil), h.reached...), append([]uint32(nil), h.symbolIDs...)
 }
 
-// requestSymbolIDs decodes a Connect request by its procedure and returns
-// every symbol_id set in it, nested messages included.
-func requestSymbolIDs(path string, body []byte) []uint32 {
+// requestSymbolIDs decodes a Connect request, binary or JSON as its content
+// type says, by its procedure and returns every symbol_id set in it, nested
+// messages included.
+func requestSymbolIDs(path, contentType string, body []byte) []uint32 {
 	procedure := strings.Trim(path, "/")
 	service, method, ok := strings.Cut(procedure, "/")
 	if !ok {
@@ -160,7 +162,11 @@ func requestSymbolIDs(path string, body []byte) []uint32 {
 		return nil
 	}
 	msg := dynamicpb.NewMessage(methodDesc.Input())
-	if err := proto.Unmarshal(body, msg); err != nil {
+	unmarshal := proto.Unmarshal
+	if contentType == "application/json" {
+		unmarshal = protojson.Unmarshal
+	}
+	if err := unmarshal(body, msg); err != nil {
 		return nil
 	}
 	return collectSymbolIDs(msg)
