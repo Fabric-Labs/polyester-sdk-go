@@ -669,7 +669,12 @@ applies decides:
    transfers, swap, the assistant, strategies and price alerts. Nothing else the answer
    carries changes that: not a rate-limit hint or `Retry-After`, field
    violations, another error detail, or the HTTP status, 401, 403 and 501
-   included. The same name from any other service is not generic. Send the
+   included. The same name from any other service is not generic. A rate
+   limiter that could not decide is an unknown outcome too: REST
+   `RATE_LIMIT_AUTHORITY_UNAVAILABLE` (HTTP 503), or ConnectRPC `unavailable`
+   with a `RateLimitDetail` whose reason is `AUTHORITY_UNAVAILABLE`, is an
+   `*errors.ServerError` with `errors.CodeRateLimitAuthorityUnavailable`; wait
+   `RetryAfter` first. For all of these, send the
    same request or idempotency key again, or read back. On a read nothing was
    written, and the SDK's own read retries still retry them.
 2. Final, a known refusal that is never retryable, under any status: the
@@ -807,8 +812,9 @@ timestamp fell outside the server's window, for example after waiting in a
 large concurrent burst or with a drifting clock. It changed nothing and is
 retryable: a retry signs again. Bound concurrency or fix the clock if it
 recurs. `errors.NotImplementedError` (Connect `unimplemented`, or a contract
-code at HTTP 501) means the server does not offer the operation; retrying does
-not help. An HTTP error with no code in the contract's form can come from a
+code at HTTP 501) means the server does not offer the operation or feature, and
+`Code` names it when the service does
+(`ERROR_CODE_ATTACHED_RISK_NOT_SUPPORTED`); retrying does not help. An HTTP error with no code in the contract's form can come from a
 gateway or an edge, so it doesn't prove a request was refused. Only a 401 or
 403 is a refusal on its status alone (`errors.AuthError`). Every other status
 returns `errors.ServerError` with `errors.MutationOutcomeUnknown` true and
