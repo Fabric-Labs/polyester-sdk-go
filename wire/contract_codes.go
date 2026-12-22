@@ -59,12 +59,17 @@ const (
 	authPackage           = "auth.v1"
 )
 
-// definedByAnotherService reports whether a service other than orders (and
-// triggers, which answer with the orders codes) defines code too, by its name
-// without the ERROR_CODE_ prefix: a code an answer names without its service
-// can then be either service's.
-func definedByAnotherService(code string) bool {
+// sharedAnyStatusRefusal reports whether code is an orders refusal that is
+// retryable under any status (retryableRefusalCodes) and that a service other
+// than orders (and triggers, which answer with the orders codes) also
+// defines, by its name without the ERROR_CODE_ prefix: such a code an answer
+// names without its service can be the other service's, which is not
+// retryable so.
+func sharedAnyStatusRefusal(code string) bool {
 	name := strings.TrimPrefix(code, "ERROR_CODE_")
+	if !retryableRefusalCodes[ordersPackage][name] {
+		return false
+	}
 	for pkg, enums := range serviceCodes {
 		if pkg == ordersPackage {
 			continue

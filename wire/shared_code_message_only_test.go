@@ -61,3 +61,15 @@ func TestTheOrdersRetryableCodesStayRetryable(t *testing.T) {
 		t.Fatalf("message only: %T %+v is not retryable", mapped, mapped)
 	}
 }
+
+// A shared code that is no orders any-status refusal keeps its reading when
+// a message names it alone: ERROR_CODE_RATE_LIMIT_EXCEEDED, which the
+// withdraw and internal transfer services define too, stays a retryable rate
+// limit under resource exhausted.
+func TestASharedRateLimitCodeInAMessageStaysRetryable(t *testing.T) {
+	mapped := MapConnectError(connect.NewError(connect.CodeResourceExhausted, errors.New("ERROR_CODE_RATE_LIMIT_EXCEEDED")))
+	var rate *sdkerrors.RateLimitError
+	if !errors.As(mapped, &rate) || !sdkerrors.IsRetryable(mapped) {
+		t.Fatalf("%T %+v: retryable=%v, want a retryable rate limit", mapped, mapped, sdkerrors.IsRetryable(mapped))
+	}
+}
