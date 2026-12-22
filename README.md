@@ -692,7 +692,14 @@ applies decides:
    `STEP_UP_UNAVAILABLE`, `WALLET_RESOLUTION_UNAVAILABLE` and ledger
    `UPSTREAM_ERROR`. Retry later, after any
    `RetryAfter`. `ACCOUNT_ROUTING_INVALID` is the exception: the trigger was
-   not admitted, it is not retryable; contact support if it persists. Claims
+   not admitted, it is not retryable; contact support if it persists.
+   `PAIR_BACKLOGGED`, `CELL_BACKLOGGED` and `SHARD_BACKLOGGED` refusing a whole
+   `Orders.BatchCreate` or `Orders.BatchCancel` are an exception too: other
+   items may be in effect, so the outcome is unknown and not retryable. Resend
+   the same request ID and items within 90 seconds of the first attempt,
+   otherwise read the orders back. Pass your own `requestID` to be able to
+   resend it: a generated one isn't returned with the error. From a
+   single-order call these codes are refusals that changed nothing. Claims
    `ERROR_CODE_CONFLICT` ("Retry the request.") is retryable when answered
    `aborted` or HTTP 409, and only then: not under `already_exists` or any
    other status. Claims `CLAIM_TEMPORARILY_UNAVAILABLE` ("Please try again
