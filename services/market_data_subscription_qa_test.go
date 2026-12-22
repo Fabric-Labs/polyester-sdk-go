@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -221,26 +222,45 @@ func TestOrderbookRefreshReadsTheSymbolIDItWasCreatedFor(t *testing.T) {
 // An order book whose views go to OnEvent alone, never reading Updates(), is
 // not failed by the queue nobody reads.
 func TestOrderbookOnEventAloneOutlivesTheUpdatesQueue(t *testing.T) {
-	var errs atomic.Int32
-	sub, seen, publish := nestedBucketStream(t, func(*orderbook.Subscription, models.OrderbookData) {}, func(opts *CreateSubscriptionOptions) {
-		opts.OnError = func(error) { errs.Add(1) }
+	viewed := make(chan string, 1)
+	failed := make(chan error, 1)
+	sub, _, publish := nestedBucketStream(t, func(_ *orderbook.Subscription, view models.OrderbookData) {
+		viewed <- view.BookSeq
+	}, func(opts *CreateSubscriptionOptions) {
+		opts.OnError = func(err error) {
+			select {
+			case failed <- err:
+			default:
+			}
+		}
 	})
+	// More views than the 200 the Updates() queue holds. Each delta waits for
+	// the view of the one before: a burst could overflow the realtime client's
+	// own queue, which fails the subscription whoever reads the views.
 	const deltas = 230
 	for seq := uint64(1); seq <= deltas; seq++ {
 		publish(bookTicketFrame(&ob.OrderBookDelta{
 			SymbolId: 1, BookSeqStart: seq, BookSeqEnd: seq + 1,
 			Bids: []*ob.PriceLevel{{PriceTicks: nestedRaw, QtyScaled: int64(seq + 1)}},
 		}))
+		select {
+		case got := <-viewed:
+			if want := strconv.FormatUint(seq+1, 10); got != want {
+				t.Fatalf("OnEvent saw the view of sequence %s, want %s", got, want)
+			}
+		case err := <-failed:
+			t.Fatalf("OnEvent-only order book failed at delta %d: %v", seq, err)
+		case <-time.After(10 * time.Second):
+			t.Fatalf("OnEvent did not see delta %d: %v", seq, sub.Err())
+		}
 	}
-	deadline := time.Now().Add(10 * time.Second)
-	for len(seen()) < deltas+1 && time.Now().Before(deadline) && sub.Err() == nil {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if err := sub.Err(); err != nil || errs.Load() != 0 {
+	select {
+	case err := <-failed:
 		t.Fatalf("OnEvent-only order book failed: %v", err)
+	default:
 	}
-	if n := len(seen()); n != deltas+1 {
-		t.Fatalf("OnEvent saw %d views, want %d", n, deltas+1)
+	if err := sub.Err(); err != nil {
+		t.Fatalf("OnEvent-only order book failed: %v", err)
 	}
 }
 
