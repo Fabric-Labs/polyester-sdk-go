@@ -489,7 +489,8 @@ type ClientFrame_CreateOrderList struct {
 }
 
 type ClientFrame_CancelOrderList struct {
-	// Fence activation and cancel any live member.
+	// Prevent a pending order from activating and request cancellation of any live
+	// order in the list. Fills stand.
 	CancelOrderList *v1.CancelOrderListRequest `protobuf:"bytes,25,opt,name=cancel_order_list,json=cancelOrderList,proto3,oneof"`
 }
 

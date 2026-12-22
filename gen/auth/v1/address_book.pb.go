@@ -3747,8 +3747,8 @@ type GetAddressBookViewRequest struct {
 	// omitted; maximum is 200.
 	Limit uint32 `protobuf:"varint,6,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Minimum revision observed in AddressBookViewInvalidated. When set, the
-	// server waits for its local projection to reach this revision instead of
-	// returning an older view.
+	// server waits until the view reaches this revision instead of returning an
+	// older view.
 	MinimumViewRevision uint64 `protobuf:"varint,7,opt,name=minimum_view_revision,json=minimumViewRevision,proto3" json:"minimum_view_revision,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -3820,7 +3820,7 @@ type GetAddressBookViewResponse struct {
 	// True when more recent destinations exist than were returned. This bounded
 	// aggregate view does not provide continuation.
 	RecentDestinationsTruncated bool `protobuf:"varint,6,opt,name=recent_destinations_truncated,json=recentDestinationsTruncated,proto3" json:"recent_destinations_truncated,omitempty"`
-	// Revision of the complete scope projection returned by this response.
+	// Revision of the address-book view returned by this response.
 	ViewRevision  uint64 `protobuf:"varint,7,opt,name=view_revision,json=viewRevision,proto3" json:"view_revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

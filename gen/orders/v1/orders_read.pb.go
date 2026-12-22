@@ -3059,7 +3059,8 @@ func (*GetUserTradesRequest_LineageId) isGetUserTradesRequest_ExecutionScope() {
 type GetUserTradesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Trades ordered by timestamp, symbol, match and physical order, descending.
-	// Projection is eventual: an empty page is not proof of order-state reconciliation.
+	// New trades can take a moment to appear, so an empty page does not prove
+	// that an order had no fills.
 	Trades []*UserTrade `protobuf:"bytes,1,rep,name=trades,proto3" json:"trades,omitempty"`
 	// Opaque cursor for the next page. Empty when no more results exist: only
 	// an empty token ends the list. A page can hold fewer trades than limit,

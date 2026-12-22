@@ -2702,6 +2702,10 @@ type Deposit struct {
 	// Public, URL-safe lifecycle flow identifier of this deposit, usable with
 	// GET /v1/chain/flows/{flow_id}; empty until the flow exists. Lifecycle flow
 	// amounts are 18-decimal unified units (amount_e18), not token base units.
+	// The flow of a deposit returned directly (direct_return) ends REFUNDED
+	// once direct_return is RETURN_COMPLETED, with the return transaction as
+	// its final step's transaction and no amount on that step. It stays open
+	// while the return is RETURN_PENDING or RETURN_HELD.
 	FlowId string `protobuf:"bytes,14,opt,name=flow_id,json=flowId,proto3" json:"flow_id,omitempty"`
 	// Direct return to return_address of a deposit that was never credited
 	// (credited_at unset): a RETURN_ONLY deposit with reason
