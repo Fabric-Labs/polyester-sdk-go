@@ -998,6 +998,10 @@ func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, i
 // at least one item keeps its result: one whose every item was rejected keeps
 // none, so a repeat under its request ID is evaluated as a new request and
 // GetBatchReplaceStatus answers not found for it.
+//
+// A reply without exactly one result per item is a
+// *errors.ResponseContractError: orders may have been replaced, so read them
+// back.
 func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, items []models.BatchReplaceItem, symbol string, subAccountID *string, requestID *string) (models.BatchReplaceOrdersResult, error) {
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.BatchReplaceOrdersResult{}, err
@@ -1020,7 +1024,12 @@ func (s *OrdersService) BatchReplace(ctx context.Context, account AccountScope, 
 	if err != nil {
 		return models.BatchReplaceOrdersResult{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().BatchReplaceOrders, protoReq, decode.BatchReplaceFromProto)
+	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().BatchReplaceOrders, protoReq, func(msg *orderv1.BatchReplaceOrdersResponse) (models.BatchReplaceOrdersResult, error) {
+		if err := batchResultCount("BatchReplaceOrders", len(items), len(msg.GetResults())); err != nil {
+			return models.BatchReplaceOrdersResult{}, err
+		}
+		return decode.BatchReplaceFromProto(msg)
+	})
 }
 
 // GetBatchReplaceStatus returns the execution status of one accepted batch
