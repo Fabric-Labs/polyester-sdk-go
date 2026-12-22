@@ -277,3 +277,24 @@ func TestAnUnknownFieldRefusesTheDryRun(t *testing.T) {
 		})
 	}
 }
+
+// A service refusal whose message happens to speak of an unknown field is no
+// refusal of the dry run: it keeps its own code and message.
+func TestATriggerPatchRefusalOfADryRunKeepsItsCode(t *testing.T) {
+	const message = "The trigger modification names an unknown field."
+	s := newDryRunServer(t)
+	s.answer = func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		// The detail is an orders.v1.ErrorDetail with code 260.
+		_, _ = io.WriteString(w, `{"code":"invalid_argument","message":"`+message+`","details":[{"type":"orders.v1.ErrorDetail","value":"CIQC"}]}`)
+	}
+	_, err := s.call(dryRunMessage(futureDryRunRequest(t), true), true)
+	var refused *sdkerrors.APIError
+	if !errors.As(err, &refused) {
+		t.Fatalf("err %T %v, want an APIError", err, err)
+	}
+	if refused.Code != "ERROR_CODE_TRIGGER_PATCH_FIELD_UNKNOWN" || refused.Msg != message || refused.Status != http.StatusBadRequest {
+		t.Fatalf("refusal %q, HTTP %d, code %q; want its own code and message", refused.Msg, refused.Status, refused.Code)
+	}
+}
