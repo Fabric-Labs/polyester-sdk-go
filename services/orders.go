@@ -858,6 +858,13 @@ func (s *OrdersService) CancelAllAfterWith(ctx context.Context, account AccountS
 // A reply without exactly one result per item is a
 // *errors.ResponseContractError: orders may have been placed, so reconcile
 // them rather than placing them again.
+//
+// A whole-request refusal with ERROR_CODE_PAIR_BACKLOGGED,
+// ERROR_CODE_CELL_BACKLOGGED or ERROR_CODE_SHARD_BACKLOGGED is an unknown
+// outcome (errors.MutationOutcomeUnknown), not a retryable refusal as on a
+// single-order call. Other items may be in effect: resend the same request ID
+// and items within 90 seconds of the first attempt, otherwise read the orders
+// back. Pass your own requestID to be able to resend it.
 func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, items []models.CreateOrderRequest, subAccountID *string, symbol *string, requestID *string) (models.BatchCreateOrdersResult, error) {
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.BatchCreateOrdersResult{}, err
@@ -899,7 +906,7 @@ func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, i
 	if err != nil {
 		return models.BatchCreateOrdersResult{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().BatchCreateOrders, protoReq, func(msg *orderv1.BatchCreateOrdersResponse) (models.BatchCreateOrdersResult, error) {
+	result, err := UnaryAuthDecoded(ctx, s.transport, s.writeClient().BatchCreateOrders, protoReq, func(msg *orderv1.BatchCreateOrdersResponse) (models.BatchCreateOrdersResult, error) {
 		if err := batchResultCount("BatchCreateOrders", len(resolvedItems), len(msg.GetResults())); err != nil {
 			return models.BatchCreateOrdersResult{}, err
 		}
@@ -917,6 +924,7 @@ func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, i
 		}
 		return result, nil
 	})
+	return result, batchBacklogCertainty(err)
 }
 
 // batchResultCount refuses a batch reply that does not carry one result per
@@ -929,12 +937,37 @@ func batchResultCount(operation string, sent, received int) error {
 	return &sdkerrors.ResponseContractError{Operation: operation, Msg: fmt.Sprintf("expected %d results, one per item sent, received %d", sent, received)}
 }
 
+// batchBacklogCertainty reads a backlog refusal of a whole batch create or
+// cancel as an unknown outcome: it does not prove that no item applied. Its
+// status, Retry-After, code and message are kept as mapped, and any other
+// error is left as it maps.
+func batchBacklogCertainty(err error) error {
+	code := answerCode(err)
+	switch code {
+	case orderv1.ErrorCode_ERROR_CODE_PAIR_BACKLOGGED.String(),
+		orderv1.ErrorCode_ERROR_CODE_CELL_BACKLOGGED.String(),
+		orderv1.ErrorCode_ERROR_CODE_SHARD_BACKLOGGED.String():
+	default:
+		return err
+	}
+	return &sdkerrors.ServerError{
+		Msg: err.Error(), Code: code, Status: sdkerrors.AnswerStatus(err), RetryAfter: sdkerrors.RetryAfter(err), OutcomeUnknown: true,
+	}
+}
+
 // BatchCancel cancels multiple orders in one request. Results holds each
 // item's outcome, in the order of items.
 //
 // A reply without exactly one result per item is a
 // *errors.ResponseContractError: orders may have been canceled, so read them
 // back.
+//
+// A whole-request refusal with ERROR_CODE_PAIR_BACKLOGGED,
+// ERROR_CODE_CELL_BACKLOGGED or ERROR_CODE_SHARD_BACKLOGGED is an unknown
+// outcome (errors.MutationOutcomeUnknown), not a retryable refusal as on a
+// single-order call. Other items may be in effect: resend the same request ID
+// and items within 90 seconds of the first attempt, otherwise read the orders
+// back. Pass your own requestID to be able to resend it.
 func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, items []models.BatchCancelItem, subAccountID *string, requestID *string) (models.BatchCancelOrdersResult, error) {
 	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
@@ -944,12 +977,13 @@ func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, i
 	if err != nil {
 		return models.BatchCancelOrdersResult{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().BatchCancelOrders, protoReq, func(msg *orderv1.BatchCancelOrdersResponse) (models.BatchCancelOrdersResult, error) {
+	result, err := UnaryAuthDecoded(ctx, s.transport, s.writeClient().BatchCancelOrders, protoReq, func(msg *orderv1.BatchCancelOrdersResponse) (models.BatchCancelOrdersResult, error) {
 		if err := batchResultCount("BatchCancelOrders", len(items), len(msg.GetResults())); err != nil {
 			return models.BatchCancelOrdersResult{}, err
 		}
 		return decode.BatchCancelFromProto(msg)
 	})
+	return result, batchBacklogCertainty(err)
 }
 
 // BatchReplace replaces multiple same-symbol orders and returns after admission.
