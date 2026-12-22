@@ -59,6 +59,28 @@ const (
 	authPackage           = "auth.v1"
 )
 
+// definedByAnotherService reports whether a service other than orders (and
+// triggers, which answer with the orders codes) defines code too, by its name
+// without the ERROR_CODE_ prefix: a code an answer names without its service
+// can then be either service's.
+func definedByAnotherService(code string) bool {
+	name := strings.TrimPrefix(code, "ERROR_CODE_")
+	for pkg, enums := range serviceCodes {
+		if pkg == ordersPackage {
+			continue
+		}
+		for _, enum := range enums {
+			if _, ok := enum["ERROR_CODE_"+name]; ok {
+				return true
+			}
+			if _, ok := enum[name]; ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // serviceCodes holds every code each package's error enums name.
 var serviceCodes = map[string][]map[string]int32{
 	ordersPackage:         {orderv1.ErrorCode_value},
