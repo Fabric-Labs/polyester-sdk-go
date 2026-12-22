@@ -4430,8 +4430,8 @@ account.
 
 ## Lifecycle flow lists
 
-The public flow reads (`ListFlows`, `ListFlowsWith`, `GetFlow`,
-`ListFlowsByTx`) show only flows a chain transaction started, and select an
+The public flow lists (`ListFlows`, `ListFlowsWith`, `ListFlowsByTx`) show
+only flows that carry a chain transaction (`SourceTxHash`), and select an
 account only by its smart account address. A list that selects one returns the
 flows it owns and the transfers other accounts sent to it. Each row's
 `Participation` says which: `"owner"` (its deposit, withdrawal, or a transfer
@@ -4445,6 +4445,13 @@ in one request: `FlowKinds` (`deposit`, `withdraw`, `transfer`) and
 selected kind, a selected state within the `Scope`, and every other filter, so
 an `open_only` list of `failed` flows is empty; an empty list keeps every value
 the scope allows.
+
+`GetFlow`, public too, reads one flow by its ID. It finds the flows that carry
+a chain transaction, and the flows the ledger settled without one: each
+transfer of an atomic batch between Trading accounts, or a single transfer
+whose Polyester Chain transaction is not observed yet. Any other flow without a
+chain transaction, such as a Trading withdrawal not yet sent to a chain, is not
+found: its account reads it with `GetAccountFlow`.
 
 ```go
 address, received := "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed", "recipient"
