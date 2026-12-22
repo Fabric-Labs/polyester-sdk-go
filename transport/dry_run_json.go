@@ -83,17 +83,22 @@ func (dryRunInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc)
 	return next
 }
 
+// unknownFieldText is how a backend's JSON decoder starts to name a field it
+// does not know, up to the quoted name: unknown field "dryRun".
+const unknownFieldText = `unknown field "`
+
 // dryRunNotAccepted returns err, the error of a dry run, saying that nothing
 // was applied when the backend refused the request for a field it does not
-// know: an HTTP 400 that names an unknown field, in a ConnectRPC error or
+// know: an HTTP 400 with the JSON decoder's own text, in a ConnectRPC error or
 // any other body. The request was never decoded, so it is a definite refusal
-// that is not retryable.
+// that is not retryable. A service's refusal keeps its code and message, one
+// that speaks of an unknown field included.
 func dryRunNotAccepted(ctx context.Context, err error) error {
 	if !answerRecordOf(ctx).has(http.StatusBadRequest) {
 		return err
 	}
 	message := wire.MapConnectError(err).Error()
-	if !strings.Contains(strings.ToLower(message), "unknown field") {
+	if !strings.Contains(message, unknownFieldText) {
 		return err
 	}
 	return connect.NewError(connect.CodeInvalidArgument, &sdkerrors.ValidationError{
