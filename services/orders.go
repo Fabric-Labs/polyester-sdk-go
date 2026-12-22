@@ -854,6 +854,10 @@ func (s *OrdersService) CancelAllAfterWith(ctx context.Context, account AccountS
 //
 // requestID is the batch's idempotency key; the SDK generates a
 // batch-create-* one when it is nil.
+//
+// A reply without exactly one result per item is a
+// *errors.ResponseContractError: orders may have been placed, so reconcile
+// them rather than placing them again.
 func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, items []models.CreateOrderRequest, subAccountID *string, symbol *string, requestID *string) (models.BatchCreateOrdersResult, error) {
 	if err := s.ensureCatalogs(ctx); err != nil {
 		return models.BatchCreateOrdersResult{}, err
@@ -896,8 +900,11 @@ func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, i
 		return models.BatchCreateOrdersResult{}, err
 	}
 	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().BatchCreateOrders, protoReq, func(msg *orderv1.BatchCreateOrdersResponse) (models.BatchCreateOrdersResult, error) {
+		if err := batchResultCount("BatchCreateOrders", len(resolvedItems), len(msg.GetResults())); err != nil {
+			return models.BatchCreateOrdersResult{}, err
+		}
 		result, err := decode.BatchCreateFromProto(msg)
-		if err != nil || len(result.Results) != len(resolvedItems) {
+		if err != nil {
 			return result, err
 		}
 		// Results come in request order: scale each resolved quantity as
@@ -912,7 +919,22 @@ func (s *OrdersService) BatchCreate(ctx context.Context, account AccountScope, i
 	})
 }
 
-// BatchCancel cancels multiple orders in one request.
+// batchResultCount refuses a batch reply that does not carry one result per
+// item sent: results are matched to items by position, so with another count
+// none can be read as an item's outcome.
+func batchResultCount(operation string, sent, received int) error {
+	if received == sent {
+		return nil
+	}
+	return &sdkerrors.ResponseContractError{Operation: operation, Msg: fmt.Sprintf("expected %d results, one per item sent, received %d", sent, received)}
+}
+
+// BatchCancel cancels multiple orders in one request. Results holds each
+// item's outcome, in the order of items.
+//
+// A reply without exactly one result per item is a
+// *errors.ResponseContractError: orders may have been canceled, so read them
+// back.
 func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, items []models.BatchCancelItem, subAccountID *string, requestID *string) (models.BatchCancelOrdersResult, error) {
 	sub, err := s.scoped.resolveWriteSubAccountID(subAccountID, account)
 	if err != nil {
@@ -922,7 +944,12 @@ func (s *OrdersService) BatchCancel(ctx context.Context, account AccountScope, i
 	if err != nil {
 		return models.BatchCancelOrdersResult{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().BatchCancelOrders, protoReq, decode.BatchCancelFromProto)
+	return UnaryAuthDecoded(ctx, s.transport, s.writeClient().BatchCancelOrders, protoReq, func(msg *orderv1.BatchCancelOrdersResponse) (models.BatchCancelOrdersResult, error) {
+		if err := batchResultCount("BatchCancelOrders", len(items), len(msg.GetResults())); err != nil {
+			return models.BatchCancelOrdersResult{}, err
+		}
+		return decode.BatchCancelFromProto(msg)
+	})
 }
 
 // BatchReplace replaces multiple same-symbol orders and returns after admission.

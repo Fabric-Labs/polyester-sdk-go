@@ -20,7 +20,11 @@ func (h *readPreservationHandler) CreateOrder(_ context.Context, r *connect.Requ
 
 func (h *readPreservationHandler) BatchCreateOrders(_ context.Context, r *connect.Request[orders.BatchCreateOrdersRequest]) (*connect.Response[orders.BatchCreateOrdersResponse], error) {
 	h.record(r.Msg)
-	return connect.NewResponse(&orders.BatchCreateOrdersResponse{}), nil
+	results := make([]*orders.BatchCreateResultItem, len(r.Msg.GetItems()))
+	for i := range results {
+		results[i] = &orders.BatchCreateResultItem{Outcome: &orders.BatchCreateResultItem_Accepted{Accepted: &orders.BatchCreateAccepted{OrderId: uint64(42 + i)}}}
+	}
+	return connect.NewResponse(&orders.BatchCreateOrdersResponse{Results: results, AcceptedCount: uint32(len(results))}), nil
 }
 
 func TestCreateQuantityCatalogScale(t *testing.T) {
