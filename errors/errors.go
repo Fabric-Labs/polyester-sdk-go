@@ -730,8 +730,10 @@ type ServerError struct {
 	// ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
 	// withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
 	// withdraw, internal transfers, swap, the assistant, strategies and price
-	// alerts), and
-	// for every 5xx answer to InternalTransfers.CreateBatch.
+	// alerts), for every 5xx answer to InternalTransfers.CreateBatch, and for
+	// a backlog code (ERROR_CODE_PAIR_BACKLOGGED, ERROR_CODE_CELL_BACKLOGGED
+	// or ERROR_CODE_SHARD_BACKLOGGED) refusing a whole Orders.BatchCreate or
+	// Orders.BatchCancel.
 	// MutationOutcomeUnknown reports it and IsRetryable does not.
 	OutcomeUnknown bool
 	Msg            string
@@ -1223,7 +1225,9 @@ func (e *QueueOverflowError) Unwrap() error        { return e.Err }
 //   - a service code whose own contract status is unavailable, answered
 //     ConnectRPC unavailable or HTTP 503 by an orders, triggers, withdraw,
 //     internal transfer, ledger or alerts call, other than the generic codes
-//     MutationOutcomeUnknown names and ERROR_CODE_ACCOUNT_ROUTING_INVALID;
+//     MutationOutcomeUnknown names, ERROR_CODE_ACCOUNT_ROUTING_INVALID and
+//     the backlog codes refusing a whole order batch, which
+//     MutationOutcomeUnknown names too;
 //   - from the service that defines the code (APIError.Retryable,
 //     ValidationError.Retryable): orders account repairing and a request
 //     deadline exceeded before admission (CodeRequestDeadlineExceeded),
@@ -1287,6 +1291,10 @@ func IsRetryable(err error) bool {
 //     does not define, or any code of a path naming none) answered with a
 //     server failure: ConnectRPC unavailable or internal, or any HTTP 5xx;
 //   - a rate limiter that could not decide (CodeRateLimitAuthorityUnavailable);
+//   - ERROR_CODE_PAIR_BACKLOGGED, ERROR_CODE_CELL_BACKLOGGED or
+//     ERROR_CODE_SHARD_BACKLOGGED refusing a whole Orders.BatchCreate or
+//     Orders.BatchCancel, whose other items may be in effect; from a
+//     single-order call they are refusals that changed nothing;
 //   - any other answer that proves no refusal: a transport failure or a
 //     deadline, ConnectRPC unavailable or internal with no code, an orders,
 //     withdraw, internal transfer, ledger or claims code answered

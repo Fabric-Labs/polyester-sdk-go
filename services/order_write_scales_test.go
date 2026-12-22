@@ -20,7 +20,11 @@ func (h *readPreservationHandler) CreateOrder(_ context.Context, r *connect.Requ
 
 func (h *readPreservationHandler) BatchCreateOrders(_ context.Context, r *connect.Request[orders.BatchCreateOrdersRequest]) (*connect.Response[orders.BatchCreateOrdersResponse], error) {
 	h.record(r.Msg)
-	return connect.NewResponse(&orders.BatchCreateOrdersResponse{}), nil
+	results := make([]*orders.BatchCreateResultItem, len(r.Msg.GetItems()))
+	for i := range results {
+		results[i] = &orders.BatchCreateResultItem{Outcome: &orders.BatchCreateResultItem_Accepted{Accepted: &orders.BatchCreateAccepted{OrderId: uint64(42 + i)}}}
+	}
+	return connect.NewResponse(&orders.BatchCreateOrdersResponse{Results: results, AcceptedCount: uint32(len(results))}), nil
 }
 
 func TestCreateQuantityCatalogScale(t *testing.T) {
@@ -153,7 +157,11 @@ func (h *readPreservationHandler) ModifyOrder(_ context.Context, r *connect.Requ
 }
 func (h *readPreservationHandler) BatchReplaceOrders(_ context.Context, r *connect.Request[orders.BatchReplaceOrdersRequest]) (*connect.Response[orders.BatchReplaceOrdersResponse], error) {
 	h.record(r.Msg)
-	return connect.NewResponse(&orders.BatchReplaceOrdersResponse{BatchRequestId: 42, Status: 1}), nil
+	results := make([]*orders.BatchReplaceAdmissionItem, len(r.Msg.GetItems()))
+	for i := range results {
+		results[i] = &orders.BatchReplaceAdmissionItem{ItemIndex: uint32(i), Status: orders.BatchReplaceItemAdmissionStatus_BATCH_REPLACE_ITEM_ADMISSION_STATUS_ADMITTED, OldOrderId: uint64(42 + i)}
+	}
+	return connect.NewResponse(&orders.BatchReplaceOrdersResponse{BatchRequestId: 42, Status: 1, Results: results, AcceptedCount: uint32(len(results))}), nil
 }
 func TestOrderWritesValidatePairIdentity(t *testing.T) {
 	for _, operation := range []string{"create_id", "create_name", "batch_create", "modify", "batch_replace"} {

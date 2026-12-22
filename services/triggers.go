@@ -393,6 +393,10 @@ func (s *TriggersService) CancelOco(ctx context.Context, account AccountScope, o
 // trigger IDs: it returns the original results and cancels nothing again.
 // After that a repeat is a new request. The same requestID with other
 // trigger IDs rejects every item with CONFLICT_IDEMPOTENCY_KEY_REUSE.
+//
+// A reply without exactly one result per trigger is a
+// *errors.ResponseContractError: triggers may have been canceled, so read them
+// back.
 func (s *TriggersService) BatchCancel(ctx context.Context, account AccountScope, triggerIDs []string, subAccountID *string, requestID *string) (models.BatchCancelTriggersResult, error) {
 	// The codec checks the sub-account ID, refusing one that decodes to 0
 	// with ERROR_CODE_INVALID_ARGUMENT.
@@ -404,7 +408,12 @@ func (s *TriggersService) BatchCancel(ctx context.Context, account AccountScope,
 	if err != nil {
 		return models.BatchCancelTriggersResult{}, err
 	}
-	return UnaryAuthDecoded(ctx, s.transport, s.client().BatchCancelTriggers, req, decode.BatchCancelTriggersFromProto)
+	return UnaryAuthDecoded(ctx, s.transport, s.client().BatchCancelTriggers, req, func(msg *triggersv1.BatchCancelTriggersResponse) (models.BatchCancelTriggersResult, error) {
+		if err := batchResultCount("BatchCancelTriggers", len(triggerIDs), len(msg.GetResults())); err != nil {
+			return models.BatchCancelTriggersResult{}, err
+		}
+		return decode.BatchCancelTriggersFromProto(msg)
+	})
 }
 
 // CancelAllTriggersParams selects the triggers Triggers.CancelAll cancels.
