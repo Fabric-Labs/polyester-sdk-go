@@ -13,9 +13,11 @@ import (
 )
 
 // APIKeyInterceptor signs unary Connect requests over the exact body bytes the
-// configured wire format will transmit (binary protobuf or ProtoJSON). It
-// refuses a session-only procedure (see sessionOnlyProcedures) with a
-// *errors.SessionRequiredError before signing or sending it.
+// configured wire format will transmit (binary protobuf or ProtoJSON). A
+// request whose dry_run is true is always sent, and signed, as ProtoJSON (see
+// Factory.ConnectOptions). It refuses a session-only procedure (see
+// sessionOnlyProcedures) with a *errors.SessionRequiredError before signing or
+// sending it.
 type APIKeyInterceptor struct {
 	Credentials *auth.Credentials
 	BaseURL     string
@@ -25,7 +27,10 @@ type APIKeyInterceptor struct {
 	RecvWindowMS int
 }
 
-// NewAPIKeyInterceptor constructs an API-key signing interceptor.
+// NewAPIKeyInterceptor constructs an API-key signing interceptor. Use it
+// through Factory.ConnectOptions, whose clients send the bytes it signs: a
+// binary client built without them sends a dry run as binary under a
+// signature over its JSON, which the API refuses.
 func NewAPIKeyInterceptor(creds *auth.Credentials, baseURL string, wire connectx.WireFormat) *APIKeyInterceptor {
 	return &APIKeyInterceptor{
 		Credentials: creds,
@@ -68,8 +73,10 @@ func (i *APIKeyInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc 
 	}
 }
 
+// encodeWireBody is msg as a client configured for wire sends it: a dry run
+// is JSON for every client.
 func encodeWireBody(msg proto.Message, wire connectx.WireFormat) ([]byte, error) {
-	if wire == connectx.WireJSON {
+	if requestWireFormat(msg, wire) == connectx.WireJSON {
 		// Must match connect.WithProtoJSON() / connect's jsonCodec (default protojson).
 		return protojson.MarshalOptions{}.Marshal(msg)
 	}

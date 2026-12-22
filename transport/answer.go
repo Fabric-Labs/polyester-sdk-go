@@ -74,6 +74,16 @@ func (r *answerRecord) set(resp *http.Response) {
 	r.status, r.header = resp.StatusCode, header
 }
 
+// has reports whether the recorded answer has status.
+func (r *answerRecord) has(status int) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.status == status
+}
+
 // attach gives err the recorded answer: its delay headers where the error
 // lacks them, and its status and wire code in a *wire.AnswerError wrapping
 // err, so wire.MapConnectError reads them whatever error it maps to and

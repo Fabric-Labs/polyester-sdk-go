@@ -54,7 +54,10 @@ type Config struct {
 	DefaultSubAccountID *string
 	DefaultAccountID    *string
 	Timeout             time.Duration
-	WireFormat          string
+	// WireFormat encodes the requests: "binary" (the default) or "json". A
+	// dry run is always sent as JSON, whatever this says, so that a backend
+	// that does not know dry runs refuses it instead of making the write.
+	WireFormat string
 	// SkipCatalogHydration leaves the spot and funding catalogs unloaded. By
 	// default New begins loading both in the background, as the Python and
 	// Rust SDKs do, and every call that names a market by symbol, needs a

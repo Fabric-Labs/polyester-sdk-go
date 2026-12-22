@@ -22,9 +22,11 @@ const MaxConnectResponseBytes = 4 * 1024 * 1024
 
 // Config holds HTTP and Connect client settings.
 type Config struct {
-	APIURL     string
-	WSURL      string
-	Timeout    time.Duration
+	APIURL  string
+	WSURL   string
+	Timeout time.Duration
+	// WireFormat encodes every Connect request but a dry run, which is
+	// always JSON (see connectx.WireFormat).
 	WireFormat connectx.WireFormat
 	// RecvWindowMS is the receive window of every signed Connect request, in
 	// milliseconds (1 to 60000); 0 sends no window and the server applies
@@ -112,7 +114,7 @@ func registerClientSecrets(cfg Config, creds *auth.Credentials, httpClient *http
 
 func wrapHTTPClient(client *http.Client, noUpdateWarning bool) *http.Client {
 	recording := *client
-	recording.Transport = signedGetRefusal{base: responseRefRoundTripper{base: unsentResendRoundTripper{base: client.Transport}}}
+	recording.Transport = dryRunReplyRoundTripper{base: signedGetRefusal{base: responseRefRoundTripper{base: unsentResendRoundTripper{base: client.Transport}}}}
 	return wrapTimestampSkew(useragent.Wrap(auth.RefuseSignedRedirects(&recording), noUpdateWarning))
 }
 
@@ -141,13 +143,21 @@ func (f *Factory) FreshHTTP() (*http.Client, func()) {
 // Authenticated clients (authenticated true) are signed for POST and must not
 // use connect.WithHTTPGet(), so a signed GET sent through HTTP is refused
 // before it leaves.
+//
+// A request whose dry_run field is true is sent as JSON whatever
+// Config.WireFormat says, its signature over the JSON body, so a backend
+// that does not know the field refuses it instead of making the write. Build
+// the client on the factory's HTTP client (HTTP or FreshHTTP), which such a
+// call's JSON reply needs.
 func (f *Factory) ConnectOptions(authenticated bool) []connect.ClientOption {
 	// The closed guard is outermost, so a call on a closed client is neither
 	// signed nor sent. The answer interceptor is next: every attempt inside it
 	// records its answer, and the call's error carries the last one.
-	opts := []connect.ClientOption{connect.WithReadMaxBytes(MaxConnectResponseBytes), connect.WithInterceptors(closedGuard{f}, answerInterceptor{}, userAgentInterceptor{})}
+	opts := []connect.ClientOption{connect.WithReadMaxBytes(MaxConnectResponseBytes), connect.WithInterceptors(closedGuard{f}, answerInterceptor{}, userAgentInterceptor{}, dryRunInterceptor{f.Config.WireFormat})}
 	if f.Config.WireFormat == connectx.WireJSON {
 		opts = append(opts, connect.WithProtoJSON())
+	} else {
+		opts = append(opts, connect.WithCodec(dryRunCodec{}))
 	}
 	if authenticated && f.authInterceptor != nil {
 		opts = append(opts, connect.WithInterceptors(f.authInterceptor))

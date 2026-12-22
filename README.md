@@ -1249,6 +1249,13 @@ and `MarketChecks` against recent market prices. A dry run's `Status` is
 `"dry_run"`, and a modify's other outcome fields are empty. It is advisory:
 the submit is evaluated again when it arrives.
 
+A dry run is always sent as JSON, whatever `Config.WireFormat` says. These dry
+runs came with backend 0.94.13. An older one would drop the field it does not
+know from a binary request and make the change; it refuses the field in JSON,
+so the call returns an `*errors.ValidationError` (HTTP 400, `Code`
+`invalid_argument`) whose message starts "the backend did not accept the dry
+run, and nothing was applied". The refusal is final: do not retry it.
+
 ```go
 preview, err := client.Orders.Cancel(ctx, nil, models.OrderKeyByID(orderID), nil, nil, nil, models.DryRunOptions{DryRun: true})
 if err != nil {
@@ -4575,7 +4582,12 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## Transport
 
 Connect RPC over HTTP via generated clients in `gen/`. Wire format defaults to
-**binary protobuf**; set `Config.WireFormat` to `"json"` for debugging.
+**binary protobuf**; set `Config.WireFormat` to `"json"` for debugging. A
+request whose `dry_run` field is true is always sent, signed and answered as
+JSON, whatever the setting: a backend that does not know the field refuses it
+in JSON, but drops it from a binary request and makes the write. This covers
+every client built with `transport.Factory.ConnectOptions` on the factory's
+`HTTP`; a generated client you build without them sends its own format.
 
 ### Startup catalogs, timeouts and proxies
 

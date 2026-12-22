@@ -120,6 +120,11 @@ type MarketCheck struct {
 // with DryRun set, the call checks the request without making it, and the
 // result's DryRunResult says what the same request would do now. Pass at
 // most one.
+//
+// A dry run is always sent as JSON, whatever the client's WireFormat. A
+// backend older than 0.94.13 does not know these dry runs and refuses one
+// with an *errors.ValidationError (HTTP 400) that says nothing was applied;
+// it is final, so do not retry it.
 type DryRunOptions struct {
 	DryRun bool
 }

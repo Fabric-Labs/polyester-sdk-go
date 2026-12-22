@@ -1,6 +1,9 @@
 package connectx
 
-// WireFormat selects Connect unary encoding.
+// WireFormat selects Connect unary encoding. It does not apply to a request
+// whose dry_run field is true, which is always sent as JSON: a backend that
+// does not know the field refuses it in JSON, but drops it from a binary
+// request and makes the write.
 type WireFormat string
 
 const (
