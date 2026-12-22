@@ -725,7 +725,7 @@ type SetAutoLendRequest struct {
 	Enabled bool `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// Free balance to keep out of the pool, in units of the asset × 10^18;
 	// 0 supplies all of it. Required. Every U128 value, 0 to 2^128 - 1, is an
-	// amount the engine accepts, so no range rule applies.
+	// accepted amount, so no range rule applies.
 	FloorE18 *v1.U128 `protobuf:"bytes,5,opt,name=floor_e18,json=floorE18,proto3" json:"floor_e18,omitempty"`
 	// Revision the change is based on. Required, and never implied by
 	// omission: stored.revision of this pool's setting from the last read to

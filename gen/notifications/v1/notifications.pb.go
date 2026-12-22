@@ -554,6 +554,10 @@ const (
 	// PLACE_ORDER only: the order's send could not start in time, and the
 	// account holder then chose to stop tracking the order.
 	TelegramApprovalNotSentReason_SEND_NOT_STARTED TelegramApprovalNotSentReason = 2
+	// The approved trigger changed before the action was sent, so it was no
+	// longer what was approved; nothing changed. A new request and a new
+	// approval are needed to run the action.
+	TelegramApprovalNotSentReason_TRIGGER_CHANGED_BEFORE_SEND TelegramApprovalNotSentReason = 3
 )
 
 // Enum value maps for TelegramApprovalNotSentReason.
@@ -562,11 +566,13 @@ var (
 		0: "REASON_UNSPECIFIED",
 		1: "EXPIRED_BEFORE_SEND",
 		2: "SEND_NOT_STARTED",
+		3: "TRIGGER_CHANGED_BEFORE_SEND",
 	}
 	TelegramApprovalNotSentReason_value = map[string]int32{
-		"REASON_UNSPECIFIED":  0,
-		"EXPIRED_BEFORE_SEND": 1,
-		"SEND_NOT_STARTED":    2,
+		"REASON_UNSPECIFIED":          0,
+		"EXPIRED_BEFORE_SEND":         1,
+		"SEND_NOT_STARTED":            2,
+		"TRIGGER_CHANGED_BEFORE_SEND": 3,
 	}
 )
 
@@ -4101,11 +4107,12 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0fPARTLY_ACCEPTED\x10\x02\x12\v\n" +
 	"\aREFUSED\x10\x03\x12\f\n" +
 	"\bNOT_SENT\x10\x04\x12\x0f\n" +
-	"\vUNCONFIRMED\x10\x05*f\n" +
+	"\vUNCONFIRMED\x10\x05*\x87\x01\n" +
 	"\x1dTelegramApprovalNotSentReason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13EXPIRED_BEFORE_SEND\x10\x01\x12\x14\n" +
-	"\x10SEND_NOT_STARTED\x10\x02*\x80\x01\n" +
+	"\x10SEND_NOT_STARTED\x10\x02\x12\x1f\n" +
+	"\x1bTRIGGER_CHANGED_BEFORE_SEND\x10\x03*\x80\x01\n" +
 	"\x14BrokerAllowlistEvent\x12&\n" +
 	"\"BROKER_ALLOWLIST_EVENT_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10CHANGE_REQUESTED\x10\x01\x12\x12\n" +

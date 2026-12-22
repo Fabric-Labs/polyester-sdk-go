@@ -2214,10 +2214,13 @@ type FlowStepView struct {
 	PolyesterChainId uint32 `protobuf:"varint,8,opt,name=polyester_chain_id,json=polyesterChainId,proto3" json:"polyester_chain_id,omitempty"`
 	// Amount represented by this step in 18-decimal unified asset units. Steps
 	// may carry the actual net movement amount when fees have already been taken.
-	// Unset on the step that pays out a deposit Zipper's compliance screening
-	// rejected: `FLOW_STEP_REFUNDED`, Zipper's return of the deposit, and
-	// `FLOW_STEP_FAILED` with `ZIPPER_COMPLIANCE_TRANSFERRED`. Zipper pays out
-	// the deposit less its fees and does not report the amount it paid or the
+	// Unset on the step that pays out a deposit Zipper never credited:
+	// `FLOW_STEP_REFUNDED`, Zipper's return of the deposit, and
+	// `FLOW_STEP_FAILED` with `ZIPPER_COMPLIANCE_TRANSFERRED`. A deposit is
+	// returned after its compliance screening rejected it, or directly when it
+	// could not be credited, for example a Quick Swap deposit that reached its
+	// address after the address took its one deposit. Zipper pays out the
+	// deposit less its fees and does not report the amount it paid or the
 	// fees, so the deposited amount on the flow's summary is not the amount
 	// paid.
 	AmountE18 *v1.U128 `protobuf:"bytes,9,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
@@ -2733,8 +2736,8 @@ type FlowDetailView struct {
 	// Factual visible steps observed for this flow, ordered by sequence. Open
 	// flows may have `summary.current_step` ahead of the last observed step.
 	ObservedSteps []*FlowStepView `protobuf:"bytes,2,rep,name=observed_steps,json=observedSteps,proto3" json:"observed_steps,omitempty"`
-	// True when this detail was served from live in-memory state rather than
-	// historical terminal state.
+	// True when this detail shows the flow's live state rather than its recorded
+	// final state.
 	FromLiveState bool `protobuf:"varint,3,opt,name=from_live_state,json=fromLiveState,proto3" json:"from_live_state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

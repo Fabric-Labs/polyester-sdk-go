@@ -769,7 +769,8 @@ const (
 	BotRefusalCode_AUTH_IP_NOT_ALLOWED BotRefusalCode = 39
 	// The order's receive window was refused.
 	BotRefusalCode_AUTH_RECV_WINDOW_INVALID BotRefusalCode = 40
-	// The exchange couldn't record the order against replays right now.
+	// The order passed the duplicate check, but the exchange couldn't record it
+	// right now to prevent later duplicates.
 	BotRefusalCode_AUTH_REPLAY_CAPACITY_EXHAUSTED BotRefusalCode = 41
 	// The bot's trading key was refused for another reason.
 	BotRefusalCode_AUTH_REFUSED BotRefusalCode = 42
@@ -1834,7 +1835,7 @@ const (
 	// settles by itself, and a read shows it.
 	BotFundingChange_FUNDING_CHANGE_PROCESSING BotFundingChange_Status = 1
 	// The credit to the bot's subaccount was confirmed, in the environment
-	// current then. A later core reset of the environment may clear or
+	// current then. A later reset of the environment may clear or
 	// refund the subaccount's balances; the change itself stays.
 	// delivery says whether the bot received a balance update covering it.
 	BotFundingChange_FUNDING_CHANGE_COMPLETED BotFundingChange_Status = 2
@@ -1899,7 +1900,7 @@ const (
 	// The transfer couldn't be admitted yet. Add the funds again with a new
 	// key.
 	BotFundingChange_TRANSFER_NOT_READY BotFundingChange_Refusal = 3
-	// The environment had a core reset before the credit was confirmed. Its
+	// The environment was reset before the credit was confirmed. Its
 	// funds may have reached the bot's subaccount before the reset, which
 	// may have cleared or refunded its balances.
 	BotFundingChange_ENVIRONMENT_RESET BotFundingChange_Refusal = 4
@@ -1970,8 +1971,8 @@ const (
 	// for. See total_budget_applied for the budget decision.
 	BotFundingChange_DELIVERED BotFundingChange_Delivery = 2
 	// No balance update confirmed to cover the credit will come for this
-	// change: for example, the bot stopped or its environment had a core
-	// reset before one came, or the change completed before delivery was
+	// change: for example, the bot stopped or its environment was reset
+	// before one came, or the change completed before delivery was
 	// tracked. It doesn't mean the bot never saw the funds through its
 	// ordinary balance updates.
 	BotFundingChange_NOT_DELIVERED BotFundingChange_Delivery = 3
@@ -6086,10 +6087,10 @@ type ScenarioResult struct {
 	Actual []*ScenarioAction `protobuf:"bytes,8,rep,name=actual,proto3" json:"actual,omitempty"`
 	// The code's log lines, oldest first: at most 50.
 	Logs []string `protobuf:"bytes,5,rep,name=logs,proto3" json:"logs,omitempty"`
-	// Why the example failed: the handler's error, the host's reason for
-	// refusing a call's whole decision, or that a call took longer than
-	// allowed or the runtime failed on this run, which running the examples
-	// again retries. Empty otherwise.
+	// Why the example failed: the handler's error, the reason a call's whole
+	// decision was refused, or that a call took longer than allowed or the
+	// runtime failed on this run, which running the examples again retries.
+	// Empty otherwise.
 	Error         string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -10936,7 +10937,7 @@ type BotFunding struct {
 	// its completed funding changes, one entry per asset. The bot's
 	// investment is initial_funding plus added. Empty when no change
 	// completed. Transfers made otherwise are not counted. It is the history
-	// of confirmed credits: a later core reset of the environment clears the
+	// of confirmed credits: a later reset of the environment clears the
 	// bot's balances and keeps added.
 	Added         []*Money `protobuf:"bytes,4,rep,name=added,proto3" json:"added,omitempty"`
 	unknownFields protoimpl.UnknownFields

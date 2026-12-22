@@ -961,7 +961,7 @@ func (x *BatchSignProtectedActionsResponse) GetApprovals() []*GuardApproval {
 	return nil
 }
 
-// RotateGuardSignerWalletRequest asks the backend to generate a replacement
+// RotateGuardSignerWalletRequest asks Polyester to generate a replacement
 // guard signer wallet and sign the on-chain rotation approval.
 type RotateGuardSignerWalletRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1009,7 +1009,7 @@ func (x *RotateGuardSignerWalletRequest) GetSubaccountId() uint64 {
 	return 0
 }
 
-// RotateGuardSignerWalletResponse returns the backend-generated replacement
+// RotateGuardSignerWalletResponse returns the Polyester-generated replacement
 // signer and the approval needed to submit signer rotation on-chain.
 type RotateGuardSignerWalletResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`

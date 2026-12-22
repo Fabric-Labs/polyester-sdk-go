@@ -1178,9 +1178,9 @@ const (
 	// attached to an order that buys, whose exit sells. Nothing changed: unset
 	// the maximum price and send again.
 	ErrorCode_ERROR_CODE_TRAILING_LIMIT_PRICE_BUY_ONLY ErrorCode = 329
-	// Markets on the same trading engine as this one are busy with earlier
-	// requests from accounts served with yours, so this request was not
-	// admitted and nothing was reserved. Retry shortly.
+	// This market and others served with it are busy with earlier requests from
+	// accounts served with yours, so this request was not admitted and nothing
+	// was reserved. Retry shortly.
 	ErrorCode_ERROR_CODE_CELL_BACKLOGGED ErrorCode = 332
 	// The exchange is busy with earlier requests from accounts served with
 	// yours, so this request was not admitted and nothing was reserved. Retry
@@ -1217,22 +1217,29 @@ const (
 	// The TWAP's slice size variance is above 2000 basis points (20 %) of the
 	// even slice. The trigger was not placed and nothing changed.
 	ErrorCode_ERROR_CODE_TWAP_SIZE_VARIANCE_INVALID ErrorCode = 343
-	// The role, the API key's policy or the sub-account's policy does not allow
-	// orders that may borrow, and the role is the one named: it does not hold
+	// The caller's role does not allow orders that may borrow: it does not hold
 	// TRADE_MARGIN. The order was not placed. Answered for an order, an order
 	// preview and a batch create item that sets allow_borrow, even when the
-	// balance covers the order. Retrying returns the same answer until the
-	// role is granted TRADE_MARGIN, which is not possible yet: send the order
-	// without allow_borrow.
+	// balance covers the order. The role is asked before the API key's policy
+	// and the sub-account's policy. The owner, admin and leveraged trader roles
+	// hold TRADE_MARGIN, and a connected app never does. Retrying returns the
+	// same answer until the caller's role holds it: send the order without
+	// allow_borrow.
 	ErrorCode_ERROR_CODE_ROLE_MARGIN_TRADE_DENY ErrorCode = 347
-	// As ERROR_CODE_ROLE_MARGIN_TRADE_DENY, and the API key's policy is the one
-	// named: the role holds TRADE_MARGIN and the key's policy does not.
-	// Retrying returns the same answer until the key's policy holds it.
+	// The API key's policy does not allow orders that may borrow: the caller's
+	// role holds TRADE_MARGIN and the key's policy does not. The order was not
+	// placed. Answered as ERROR_CODE_ROLE_MARGIN_TRADE_DENY is, for the same
+	// requests. Only the main account's owner grants TRADE_MARGIN on a key's
+	// policy. Retrying returns the same answer until the key's policy holds
+	// it.
 	ErrorCode_ERROR_CODE_API_KEY_MARGIN_TRADE_DENY ErrorCode = 348
-	// As ERROR_CODE_ROLE_MARGIN_TRADE_DENY, and the sub-account's policy is the
-	// one named: the role, and the API key's policy when a key places the
-	// order, hold TRADE_MARGIN and the sub-account's policy does not. Retrying
-	// returns the same answer until the sub-account's policy holds it.
+	// The sub-account's policy does not allow orders that may borrow: the
+	// caller's role, and the API key's policy when a key places the order, hold
+	// TRADE_MARGIN and the sub-account's policy does not. The order was not
+	// placed. Answered as ERROR_CODE_ROLE_MARGIN_TRADE_DENY is, for the same
+	// requests. Only the main account's owner grants TRADE_MARGIN on a
+	// sub-account's policy. Retrying returns the same answer until the
+	// sub-account's policy holds it.
 	ErrorCode_ERROR_CODE_POLICY_MARGIN_TRADE_DENY ErrorCode = 349
 	// The asset the order would pay with cannot be borrowed: it is not offered
 	// for borrowing. Answered for an order, an order preview and a batch create
@@ -3398,10 +3405,12 @@ type OrderIntent struct {
 	// A caller without TRADE_MARGIN is refused with
 	// ERROR_CODE_ROLE_MARGIN_TRADE_DENY, ERROR_CODE_API_KEY_MARGIN_TRADE_DENY or
 	// ERROR_CODE_POLICY_MARGIN_TRADE_DENY, even when the balance covers the
-	// order. No role holds TRADE_MARGIN yet (the main account's owner can grant
-	// it on sub-account and standard API-key policies, but the caller's role
-	// must hold it too), so today every order, order preview and batch create
-	// item that sets this is refused with ERROR_CODE_ROLE_MARGIN_TRADE_DENY.
+	// order. The caller's role must hold it: the owner, admin and leveraged
+	// trader roles do, for a signed-in session and for an API key, and a
+	// connected app never holds it. An API key's policy must hold it too, and
+	// so must the sub-account's policy when the order is for a sub-account:
+	// only the main account's owner grants it there, on sub-account and
+	// standard API-key policies.
 	// For a caller that holds TRADE_MARGIN, an order the balance does not cover
 	// is refused, never placed as a cash order: with
 	// ERROR_CODE_ACCOUNT_MARGIN_NOT_ENABLED when margin is off for the account,
@@ -8488,7 +8497,7 @@ type CancelOrderListRequest struct {
 	OrderListId uint64 `protobuf:"fixed64,2,opt,name=order_list_id,json=orderListId,proto3" json:"order_list_id,omitempty"`
 	// True checks the cancel without making it: the response's
 	// `dry_run_result` says what the same request would do now, and nothing
-	// is canceled, fenced or released. Default false. A dry run is charged to
+	// is canceled, blocked or released. Default false. A dry run is charged to
 	// the account's trading read budget, never its cancel budget, and needs
 	// only the spot read action; a refusal the cancel itself would get, the
 	// trade action's included, is reported in `dry_run_result` with the same

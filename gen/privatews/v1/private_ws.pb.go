@@ -90,7 +90,7 @@ const (
 	UnavailableReason_NOT_READY UnavailableReason = 2
 	// The service is failing over; the view resumes after it.
 	UnavailableReason_FAILOVER UnavailableReason = 3
-	// The read fence could not be established for now.
+	// The server can't confirm right now that the view is current.
 	UnavailableReason_BOUNDARY_UNAVAILABLE UnavailableReason = 4
 	// The current state of the orders that `order_ids` names is temporarily
 	// unknown. Their rows, when the snapshot or a unit carried one, show an

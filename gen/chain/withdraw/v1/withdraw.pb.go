@@ -857,7 +857,7 @@ func (x *ErrorDetail) GetUnitE18() *v1.U128 {
 }
 
 // TradingWithdrawIntentPayload is the client-signed typed withdraw request.
-// Account scope and backend intent ids are derived server-side.
+// Polyester sets the account scope and the withdraw ID.
 type TradingWithdrawIntentPayload struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Destination for funds leaving Trading.
@@ -984,8 +984,8 @@ func (x *TradingWithdrawIntentPayload) GetIdempotencyKey() string {
 	return ""
 }
 
-// CreateTradingWithdrawRequest creates or returns one durable backend-authorized
-// Trading withdraw intent from typed protobuf fields and an API-key signature.
+// CreateTradingWithdrawRequest creates or returns one authorized Trading
+// withdrawal from typed protobuf fields and an API-key signature.
 type CreateTradingWithdrawRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Client-signed withdraw details.

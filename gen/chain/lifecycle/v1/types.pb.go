@@ -122,16 +122,14 @@ const (
 	// step's transaction is the delivery. No Funding or Trading balance was
 	// credited; `destination_address` stays the deposit address.
 	LifecycleReason_ZIPPER_DEPOSIT_DELIVERED_TO_WALLET LifecycleReason = 106
-	// Ledger mirror rejected a command before it could be durably applied.
+	// The transfer was refused before it was applied.
 	LifecycleReason_LEDGER_MIRROR_REJECTED LifecycleReason = 200
-	// Ledger settlement rejected the mirror command because the source account did
-	// not have enough credits for the transfer.
+	// The transfer was refused because the source account did not have enough
+	// funds.
 	LifecycleReason_LEDGER_MIRROR_TRANSFER_EXCEEDS_CREDITS LifecycleReason = 201
-	// Ledger settlement reported that the transfer already exists for this mirror
-	// command identity.
+	// This transfer was already recorded.
 	LifecycleReason_LEDGER_MIRROR_TRANSFER_EXISTS LifecycleReason = 202
-	// Ledger settlement reported that the pending transfer referenced by the
-	// command was not found.
+	// The pending transfer this step refers to was not found.
 	LifecycleReason_LEDGER_MIRROR_PENDING_TRANSFER_NOT_FOUND LifecycleReason = 203
 	// Ledger settlement reported that this transfer id is already marked failed.
 	LifecycleReason_LEDGER_MIRROR_TRANSFER_ID_ALREADY_FAILED LifecycleReason = 204
@@ -335,8 +333,8 @@ func (FlowDomain) EnumDescriptor() ([]byte, []int) {
 	return file_chain_lifecycle_v1_types_proto_rawDescGZIP(), []int{3}
 }
 
-// LifecycleSource identifies the subsystem that emitted a normalized fact or
-// visible milestone.
+// LifecycleSource identifies where a lifecycle fact or visible milestone came
+// from.
 type LifecycleSource int32
 
 const (
@@ -345,7 +343,8 @@ const (
 	LifecycleSource_SOURCE_RELAYER LifecycleSource = 1
 	// Polyester Chain contract event or other chain-owned lifecycle fact.
 	LifecycleSource_SOURCE_POLYESTER_CHAIN LifecycleSource = 2
-	// Executor-owned lifecycle fact.
+	// Fact reported by the execution of a withdrawal from Trading or of a Quick
+	// Swap deposit refund.
 	LifecycleSource_SOURCE_EXECUTOR LifecycleSource = 3
 	// Off-chain ledger posting or settlement fact.
 	LifecycleSource_SOURCE_LEDGER LifecycleSource = 4
