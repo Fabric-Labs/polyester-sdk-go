@@ -640,6 +640,7 @@ marketdata.v1.GetIndexPriceCandlesResponse.source	covered	models.IndexPriceCandl
 marketdata.v1.GetIndexPriceCandlesResponse.next_page_token	covered	models.IndexPriceCandlesResult.NextPageToken
 auth.v1.ListSubaccountsResponse.subaccounts	covered	models.SubAccountsList.Subaccounts
 auth.v1.ListSubaccountsResponse.total_created	covered	models.SubAccountsList.TotalCreated
+auth.v1.ListSubaccountsResponse.subaccount_limit	omitted	not wrapped yet: the sub-account list does not carry the limit
 auth.v1.Subaccount.id	covered	models.SubAccount.SubaccountID
 auth.v1.Subaccount.role	covered	models.SubAccount.Role
 auth.v1.Subaccount.label	covered	models.SubAccount.Label
@@ -723,6 +724,8 @@ auth.v1.SignOutResponse.acknowledgement	omitted	session controls (ListSessions, 
 lending.v1.GetLendingAccountRequest.subaccount_id	omitted	lending is not wrapped yet
 lending.v1.GetLendingAccountResponse.version	omitted	lending is not wrapped yet. It is an opaque string, compared only for equality
 lending.v1.GetLendingAccountResponse.positions	omitted	lending is not wrapped yet
+lending.v1.GetLendingAccountResponse.health	omitted	lending is not wrapped yet
+lending.v1.GetLendingAccountResponse.health_status	omitted	lending is not wrapped yet
 lending.v1.LendingPosition.asset_id	omitted	lending is not wrapped yet
 lending.v1.LendingPosition.pool_kind	omitted	lending is not wrapped yet
 lending.v1.LendingPosition.supplied_e18	omitted	lending is not wrapped yet
@@ -754,6 +757,8 @@ lending.v1.Pool.interest_charged_undistributed_e18	omitted	lending is not wrappe
 lending.v1.Pool.covering	omitted	lending is not wrapped yet
 lending.v1.Pool.version	omitted	lending is not wrapped yet. It is an opaque string, compared only for equality
 lending.v1.Pool.lender_ratio	omitted	lending is not wrapped yet
+lending.v1.Pool.amount_decimals	omitted	lending is not wrapped yet
+lending.v1.Pool.min_supply_e18	omitted	lending is not wrapped yet
 lending.v1.EmergencyFund.asset_id	omitted	lending is not wrapped yet
 lending.v1.EmergencyFund.pool_kind	omitted	lending is not wrapped yet
 lending.v1.EmergencyFund.cash_e18	omitted	lending is not wrapped yet

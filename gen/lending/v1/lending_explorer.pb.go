@@ -93,14 +93,17 @@ const (
 	// A payment toward a loss the pool was covering. Out; loss_id names the
 	// loss.
 	FundEntryKind_COVER_OUT FundEntryKind = 3
-	// A pool claim bought in a liquidation's claim sale. Out; receipt_id names
-	// the liquidation and lot_id the holding it opened.
+	// What a backstop paid for a pool claim or for collateral in a
+	// liquidation. Out. receipt_id names the liquidation and lot_id the holding
+	// it opened.
 	FundEntryKind_PURCHASE_OUT FundEntryKind = 4
 	// Proceeds of the disposal of a holding. In; lot_id names the holding.
 	FundEntryKind_DISPOSAL_PROCEEDS_IN FundEntryKind = 5
-	// Money added to the backstop on an operator's instruction. In.
+	// Money added to the backstop on an operator's instruction. In. Not
+	// returned yet (see ListEmergencyFundEntries).
 	FundEntryKind_FUNDING_IN FundEntryKind = 6
-	// Money released from the backstop on an operator's instruction. Out.
+	// Money released from the backstop on an operator's instruction. Out. Not
+	// returned yet (see ListEmergencyFundEntries).
 	FundEntryKind_RELEASE_OUT FundEntryKind = 7
 )
 
@@ -1085,7 +1088,9 @@ type ListEmergencyFundEntriesRequest struct {
 	// binary timestamp whose nanos are outside 0 to 999,999,999 is refused
 	// INVALID_ARGUMENT by the service before the read.
 	EndTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	// Maximum number of entries to return; 0 means 100, at most 500.
+	// Maximum number of entries to return; 0 means 100, at most 500. A page
+	// can hold fewer entries than this, or none, and still not be the last
+	// (see next_page_token).
 	Limit uint32 `protobuf:"varint,7,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Opaque keyset cursor from a previous next_page_token, exclusive. It is
 	// bound to the pool, the filters, the time bounds and the newest-first
@@ -1194,7 +1199,11 @@ type ListEmergencyFundEntriesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The entries, newest first.
 	Entries []*FundEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
-	// Cursor for the next page. Empty when no more results exist.
+	// Cursor for the next page. Empty when no more results exist. Keep asking
+	// while there is a next_page_token, whatever the number of entries a page
+	// holds. A request that filters by kind reads a bounded number of
+	// movements, so one of its pages can hold fewer entries than limit, or
+	// none, and still have a next_page_token.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1902,8 +1911,12 @@ type FundLot struct {
 	// What the backstop paid for it, in units of the debt asset × 10^18; 0
 	// for collateral taken over without payment.
 	ConsiderationE18 *v1.U128 `protobuf:"bytes,7,opt,name=consideration_e18,json=considerationE18,proto3" json:"consideration_e18,omitempty"`
-	// What its disposal has recovered so far, in units of the debt asset ×
-	// 10^18.
+	// What its sales have brought in so far, in units of the debt asset ×
+	// 10^18. It can be above what has reached its owner's backstop. Proceeds
+	// are credited once, when the whole holding is sold, so a holding that
+	// is partly sold shows proceeds that are not credited yet. A credit can
+	// be on its way. And a credit is a whole number of the debt asset's
+	// smallest unit, so a remainder below one unit stays with the holding.
 	RecoveredE18 *v1.U128 `protobuf:"bytes,8,opt,name=recovered_e18,json=recoveredE18,proto3" json:"recovered_e18,omitempty"`
 	// The holding this one was left over from, when a disposal left part of
 	// an intermediate asset unconverted; unset otherwise.
@@ -4186,15 +4199,15 @@ const file_lending_v1_lending_explorer_proto_rawDesc = "" +
 	"\bFillSide\x12\x19\n" +
 	"\x15FILL_SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03BUY\x10\x01\x12\b\n" +
-	"\x04SELL\x10\x022\xb2\b\n" +
+	"\x04SELL\x10\x022\xa6\b\n" +
 	"\x16LendingExplorerService\x12g\n" +
-	"\x10GetEmergencyFund\x12#.lending.v1.GetEmergencyFundRequest\x1a$.lending.v1.GetEmergencyFundResponse\"\b\x88\xb5\x18\x01\xb0\xb5\x18\x01\x12\xa7\x01\n" +
-	"\x18ListEmergencyFundEntries\x12+.lending.v1.ListEmergencyFundEntriesRequest\x1a,.lending.v1.ListEmergencyFundEntriesResponse\"0\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x85\x01\n" +
+	"\x10GetEmergencyFund\x12#.lending.v1.GetEmergencyFundRequest\x1a$.lending.v1.GetEmergencyFundResponse\"\b\x88\xb5\x18\x01\xb0\xb5\x18\x01\x12\xa3\x01\n" +
+	"\x18ListEmergencyFundEntries\x12+.lending.v1.ListEmergencyFundEntriesRequest\x1a,.lending.v1.ListEmergencyFundEntriesResponse\",\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x85\x01\n" +
 	"\x0eListPoolLosses\x12!.lending.v1.ListPoolLossesRequest\x1a\".lending.v1.ListPoolLossesResponse\",\x88\xb5\x18\x01\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12f\n" +
-	"\vGetPoolLoss\x12\x1e.lending.v1.GetPoolLossRequest\x1a\x1f.lending.v1.GetPoolLossResponse\"\x16\x88\xb5\x18\x01\xaa\xb5\x18\x0eLOSS_NOT_FOUND\x12}\n" +
-	"\x10ListFundHoldings\x12#.lending.v1.ListFundHoldingsRequest\x1a$.lending.v1.ListFundHoldingsResponse\"\x1e\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12f\n" +
+	"\vGetPoolLoss\x12\x1e.lending.v1.GetPoolLossRequest\x1a\x1f.lending.v1.GetPoolLossResponse\"\x16\x88\xb5\x18\x01\xaa\xb5\x18\x0eLOSS_NOT_FOUND\x12y\n" +
+	"\x10ListFundHoldings\x12#.lending.v1.ListFundHoldingsRequest\x1a$.lending.v1.ListFundHoldingsResponse\"\x1a\x88\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12b\n" +
 	"\n" +
-	"GetFundLot\x12\x1d.lending.v1.GetFundLotRequest\x1a\x1e.lending.v1.GetFundLotResponse\"\x19\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\rLOT_NOT_FOUND\x12\x92\x01\n" +
+	"GetFundLot\x12\x1d.lending.v1.GetFundLotRequest\x1a\x1e.lending.v1.GetFundLotResponse\"\x15\x88\xb5\x18\x01\xaa\xb5\x18\rLOT_NOT_FOUND\x12\x92\x01\n" +
 	"\x17ListLiquidationReceipts\x12*.lending.v1.ListLiquidationReceiptsRequest\x1a+.lending.v1.ListLiquidationReceiptsResponse\"\x1e\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x12\x8b\x01\n" +
 	"\x15GetLiquidationReceipt\x12(.lending.v1.GetLiquidationReceiptRequest\x1a).lending.v1.GetLiquidationReceiptResponse\"\x1d\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x11RECEIPT_NOT_FOUND\x1a\v\x8a\xb5\x18\alendingBBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 

@@ -52,6 +52,8 @@ type RewardCampaignServiceClient interface {
 	// Acknowledge revealing an award or seeing its delivery for the authenticated root account. At least one mark is required. Marks are independent, permanent and idempotent; timestamps are assigned at first acknowledgement. Awards owned by another account return not_found.
 	AcknowledgeMyRewardAward(context.Context, *connect.Request[v1.AcknowledgeMyRewardAwardRequest]) (*connect.Response[v1.AcknowledgeMyRewardAwardResponse], error)
 	// Record a write-once external payout destination for an award owned by the authenticated root account.
+	//
+	// UNAUTHENTICATED with AUTH_SESSION_ENDED when the web session was signed out or has ended: sign in again. UNAVAILABLE with AUTH_TEMPORARILY_UNAVAILABLE when the web session could not be confirmed right now: this attempt recorded nothing, so send the same request again with the same request_id.
 	SetMyRewardDestination(context.Context, *connect.Request[v1.SetMyRewardDestinationRequest]) (*connect.Response[v1.SetMyRewardDestinationResponse], error)
 }
 
@@ -118,6 +120,8 @@ type RewardCampaignServiceHandler interface {
 	// Acknowledge revealing an award or seeing its delivery for the authenticated root account. At least one mark is required. Marks are independent, permanent and idempotent; timestamps are assigned at first acknowledgement. Awards owned by another account return not_found.
 	AcknowledgeMyRewardAward(context.Context, *connect.Request[v1.AcknowledgeMyRewardAwardRequest]) (*connect.Response[v1.AcknowledgeMyRewardAwardResponse], error)
 	// Record a write-once external payout destination for an award owned by the authenticated root account.
+	//
+	// UNAUTHENTICATED with AUTH_SESSION_ENDED when the web session was signed out or has ended: sign in again. UNAVAILABLE with AUTH_TEMPORARILY_UNAVAILABLE when the web session could not be confirmed right now: this attempt recorded nothing, so send the same request again with the same request_id.
 	SetMyRewardDestination(context.Context, *connect.Request[v1.SetMyRewardDestinationRequest]) (*connect.Response[v1.SetMyRewardDestinationResponse], error)
 }
 

@@ -43,7 +43,9 @@ type HeatmapServiceClient interface {
 	// Retrieve historical orderbook heatmap data for a spot symbol.
 	// - All intervals (1s/1m/5m/1h) return snapshot + sparse delta chain.
 	// - Response may also include the latest live bucket state when available.
-	// Response always includes realtime stitching anchors.
+	// The response includes a realtime stitching anchor when has_live_anchor is
+	// true. It is false when no anchor matches the returned history, for example
+	// just after a market starts; request the history again to get one.
 	// Replayable history starts after the oldest available snapshot. Update
 	// buckets at or before it are omitted, and pagination ends with an empty
 	// next_page_token.
@@ -86,7 +88,9 @@ type HeatmapServiceHandler interface {
 	// Retrieve historical orderbook heatmap data for a spot symbol.
 	// - All intervals (1s/1m/5m/1h) return snapshot + sparse delta chain.
 	// - Response may also include the latest live bucket state when available.
-	// Response always includes realtime stitching anchors.
+	// The response includes a realtime stitching anchor when has_live_anchor is
+	// true. It is false when no anchor matches the returned history, for example
+	// just after a market starts; request the history again to get one.
 	// Replayable history starts after the oldest available snapshot. Update
 	// buckets at or before it are omitted, and pagination ends with an empty
 	// next_page_token.

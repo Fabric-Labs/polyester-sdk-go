@@ -356,6 +356,7 @@ func (x *HeatmapLevels) GetQtyScaled() []int64 {
 // Arrays are aligned by index and prices are sorted ascending for both sides:
 // - price_ticks[i] <-> qty_scaled[i]
 // Delete semantics: qty_scaled[i] = 0 means delete level at price_ticks[i].
+// In a HeatmapLiveBucket the levels are the whole view and not changes.
 type HeatmapDeltaLevels struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Price levels in quote units scaled by 1e9.
@@ -639,9 +640,17 @@ type HeatmapLiveBucket struct {
 	// open bucket. A finalized bucket can still be republished with a higher
 	// book_seq_end.
 	IsFinal bool `protobuf:"varint,4,opt,name=is_final,json=isFinal,proto3" json:"is_final,omitempty"`
-	// Sparse bid-side level changes represented by this bucket.
+	// Bid levels of the order book as this bucket leaves it, within the stored
+	// depth, or the request's depth limit where it has one. This is the whole
+	// view, not changes to an earlier bucket: do not carry levels over from
+	// another bucket or payload. A quantity of zero means that the level is
+	// empty; not every level that emptied is listed.
 	Bids *HeatmapDeltaLevels `protobuf:"bytes,5,opt,name=bids,proto3" json:"bids,omitempty"`
-	// Sparse ask-side level changes represented by this bucket.
+	// Ask levels of the order book as this bucket leaves it, within the stored
+	// depth, or the request's depth limit where it has one. This is the whole
+	// view, not changes to an earlier bucket: do not carry levels over from
+	// another bucket or payload. A quantity of zero means that the level is
+	// empty; not every level that emptied is listed.
 	Asks *HeatmapDeltaLevels `protobuf:"bytes,6,opt,name=asks,proto3" json:"asks,omitempty"`
 	// Number of upstream L2 updates aggregated into this interval bucket.
 	UpdatesInBucket uint32 `protobuf:"varint,7,opt,name=updates_in_bucket,json=updatesInBucket,proto3" json:"updates_in_bucket,omitempty"`
@@ -768,13 +777,20 @@ func (x *HeatmapLiveBucket) GetEffectiveBinTicks() uint64 {
 // HeatmapDeltaChain is the historical payload for all intervals.
 // Reconstruct by applying deltas over base_keyframe, oldest first: set each
 // listed level's quantity, and delete it when the quantity is zero. After each
-// bucket the result is exactly the top-N levels per side of the requested
-// depth and quantity mode, the same at every page limit. No further clipping
-// is needed.
+// bucket the result is the top-N levels per side of the requested depth and
+// quantity mode. Every page limit returns the same buckets with the same
+// levels, except that the deepest levels of a side can be wrong or differ
+// between page limits. No further clipping is needed.
+// Updates can be missing from the history. A level they changed can then stay
+// wrong until a later stored book snapshot shows the difference and a bucket
+// with changes, the snapshot's own or a later one, returns the correction. On a
+// quiet market that can take long, and that bucket can lie after the end of the
+// requested window.
 //   - CLOSE: the order book at the bucket's close. It equals the base_keyframe
 //     of a chain anchored at that bucket.
 //   - PEAK: each price's highest quantity during the bucket, among the prices
-//     that held liquidity during it.
+//     that held liquidity during it. After missing updates, the quantity can be
+//     too low.
 type HeatmapDeltaChain struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Top-N order book from which to apply the returned deltas, from strictly
@@ -850,10 +866,14 @@ type GetOrderbookHeatmapResponse struct {
 	// Latest finalized historical bucket timestamp in seconds since epoch (UTC).
 	LastPersistedTsSec uint64 `protobuf:"varint,5,opt,name=last_persisted_ts_sec,json=lastPersistedTsSec,proto3" json:"last_persisted_ts_sec,omitempty"`
 	// Book sequence anchor for realtime continuation; apply live updates where book_seq_end is greater than this value.
+	// It is the end of the stored history and does not include `live_bucket`.
+	// Zero with `has_live_anchor` true means that every live update applies.
 	LiveFromBookSeqEnd uint64 `protobuf:"varint,6,opt,name=live_from_book_seq_end,json=liveFromBookSeqEnd,proto3" json:"live_from_book_seq_end,omitempty"`
-	// True when live_from_book_seq_end is available and can be used as a realtime continuation anchor.
+	// True when live_from_book_seq_end can be used as a realtime continuation
+	// anchor, also when it is zero.
 	HasLiveAnchor bool `protobuf:"varint,7,opt,name=has_live_anchor,json=hasLiveAnchor,proto3" json:"has_live_anchor,omitempty"`
-	// Opaque cursor for the next page. Empty when no more results exist.
+	// Opaque cursor for the next page. Empty when no more results exist. A page
+	// can hold fewer delta buckets than `limit` and still have a next page.
 	NextPageToken string `protobuf:"bytes,8,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	// Server response time in seconds since epoch (UTC).
 	ServerTimeSec uint64 `protobuf:"varint,10,opt,name=server_time_sec,json=serverTimeSec,proto3" json:"server_time_sec,omitempty"`
@@ -861,6 +881,11 @@ type GetOrderbookHeatmapResponse struct {
 	QuantityMode HeatmapQuantityMode `protobuf:"varint,11,opt,name=quantity_mode,json=quantityMode,proto3,enum=marketdata.v1.HeatmapQuantityMode" json:"quantity_mode,omitempty"`
 	// Optional latest live bucket for the requested interval and depth.
 	// Present only when it is newer than the historical anchor and its quantity semantics match quantity_mode.
+	// It can arrive again as a live update: keep the payload with the highest
+	// `book_seq_end` per `ts_sec`. At an equal `book_seq_end`, a final bucket
+	// replaces an open one.
+	// A level with quantity zero is empty and does not count towards the requested
+	// depth, so a side can list more entries than that depth.
 	LiveBucket    *HeatmapLiveBucket `protobuf:"bytes,12,opt,name=live_bucket,json=liveBucket,proto3" json:"live_bucket,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

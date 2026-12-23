@@ -36,7 +36,10 @@ type SupplyRequest struct {
 	AssetId uint32 `protobuf:"varint,2,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
 	// Kind of the pool. Required.
 	PoolKind PoolKind `protobuf:"varint,3,opt,name=pool_kind,json=poolKind,proto3,enum=lending.v1.PoolKind" json:"pool_kind,omitempty"`
-	// Amount to supply, in whole units of the asset scaled by 10^18. Above 0.
+	// Amount to supply, in whole units of the asset scaled by 10^18. Above 0,
+	// with at most the pool's Pool.amount_decimals decimal places. A supply
+	// below the pool's Pool.min_supply_e18 is never booked, and can be
+	// answered as taken before the pool refuses it: check it before sending.
 	AmountE18 *v1.U128 `protobuf:"bytes,4,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
 	// The client's identifier of this request: 1 to 64 ASCII characters using
 	// letters, digits, period, underscore, colon, slash or hyphen, not
@@ -323,7 +326,7 @@ type isWithdrawRequest_Amount interface {
 
 type WithdrawRequest_AmountE18 struct {
 	// Amount to withdraw, in whole units of the asset scaled by 10^18. Above
-	// 0.
+	// 0, with at most the pool's Pool.amount_decimals decimal places.
 	AmountE18 *v1.U128 `protobuf:"bytes,4,opt,name=amount_e18,json=amountE18,proto3,oneof"`
 }
 
@@ -633,7 +636,8 @@ type isRepayRequest_Amount interface {
 
 type RepayRequest_AmountE18 struct {
 	// Amount to repay, in whole units of the asset scaled by 10^18. Above
-	// 0. The amount leaves the free balance when the request is taken. The
+	// 0, with at most the pool's Pool.amount_decimals decimal places. The
+	// amount leaves the free balance when the request is taken. The
 	// pool takes what the account owes it, at most this amount, interest
 	// first and then principal, and what it does not take returns to the
 	// free balance.
@@ -773,12 +777,12 @@ const file_lending_v1_lending_service_proto_rawDesc = "" +
 	"\rRepayResponse\x122\n" +
 	"\x12lending_request_id\x18\x01 \x01(\x06B\x04\x88\xb5\x181R\x10lendingRequestId\x12;\n" +
 	"\vadmitted_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"admittedAt2\xc5\f\n" +
-	"\x0eLendingService\x12\xb2\x03\n" +
-	"\x06Supply\x12\x19.lending.v1.SupplyRequest\x1a\x1a.lending.v1.SupplyResponse\"\xf0\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
-	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x12\xe1\x03\n" +
-	"\bWithdraw\x12\x1b.lending.v1.WithdrawRequest\x1a\x1c.lending.v1.WithdrawResponse\"\x99\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x10POSITION_CHANGED\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x11POOL_STATE_BEHIND\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
-	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x12\xc4\x01\n" +
+	"admittedAt2\xb1\r\n" +
+	"\x0eLendingService\x12\xe8\x03\n" +
+	"\x06Supply\x12\x19.lending.v1.SupplyRequest\x1a\x1a.lending.v1.SupplyResponse\"\xa6\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
+	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x12\x97\x04\n" +
+	"\bWithdraw\x12\x1b.lending.v1.WithdrawRequest\x1a\x1c.lending.v1.WithdrawResponse\"\xcf\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x10POSITION_CHANGED\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x11POOL_STATE_BEHIND\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
+	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x12\xc4\x01\n" +
 	"\x10CancelWithdrawal\x12#.lending.v1.CancelWithdrawalRequest\x1a$.lending.v1.CancelWithdrawalResponse\"e\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\n" +
 	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\x12\xc5\x03\n" +
 	"\x05Repay\x12\x18.lending.v1.RepayRequest\x1a\x19.lending.v1.RepayResponse\"\x86\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x12REPAY_ALREADY_OPEN\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +

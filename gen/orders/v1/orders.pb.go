@@ -1289,6 +1289,12 @@ const (
 	// cannot be read right now, so the account's margin cannot be checked. The
 	// order was not placed and nothing changed. Retry shortly.
 	ErrorCode_ERROR_CODE_LENDING_POOL_UNAVAILABLE ErrorCode = 357
+	// The order is funded by borrowing, and an order funded by borrowing cannot
+	// be modified or replaced. Answered by ModifyOrder, and for each
+	// BatchReplaceOrders item, that names such an order. Nothing was changed:
+	// the order rests as it was. Retrying returns the same answer. Cancel the
+	// order and place another.
+	ErrorCode_ERROR_CODE_CREDIT_ORDER_NOT_MODIFIABLE ErrorCode = 358
 	// The account is being liquidated, so it takes no new order and no change to
 	// an order until the liquidation has ended, whichever side the order is on.
 	// The order was not placed and nothing changed. Cancels still work. Retrying
@@ -1554,6 +1560,7 @@ var (
 		355: "ERROR_CODE_INSUFFICIENT_MARGIN",
 		356: "ERROR_CODE_INDEX_PRICE_STALE",
 		357: "ERROR_CODE_LENDING_POOL_UNAVAILABLE",
+		358: "ERROR_CODE_CREDIT_ORDER_NOT_MODIFIABLE",
 		359: "ERROR_CODE_ACCOUNT_LIQUIDATING",
 		360: "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE",
 	}
@@ -1806,6 +1813,7 @@ var (
 		"ERROR_CODE_INSUFFICIENT_MARGIN":                     355,
 		"ERROR_CODE_INDEX_PRICE_STALE":                       356,
 		"ERROR_CODE_LENDING_POOL_UNAVAILABLE":                357,
+		"ERROR_CODE_CREDIT_ORDER_NOT_MODIFIABLE":             358,
 		"ERROR_CODE_ACCOUNT_LIQUIDATING":                     359,
 		"ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE":                360,
 	}
@@ -9230,7 +9238,7 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\fPegReference\x12\x1d\n" +
 	"\x19PEG_REFERENCE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bBEST_BID\x10\x01\x12\f\n" +
-	"\bBEST_ASK\x10\x02*\xfeM\n" +
+	"\bBEST_ASK\x10\x02*\xabN\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12\x1f\n" +
@@ -9480,7 +9488,8 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	",ERROR_CODE_API_KEY_CANCEL_ON_DISCONNECT_DENY\x10\xe2\x02\x12#\n" +
 	"\x1eERROR_CODE_INSUFFICIENT_MARGIN\x10\xe3\x02\x12!\n" +
 	"\x1cERROR_CODE_INDEX_PRICE_STALE\x10\xe4\x02\x12(\n" +
-	"#ERROR_CODE_LENDING_POOL_UNAVAILABLE\x10\xe5\x02\x12#\n" +
+	"#ERROR_CODE_LENDING_POOL_UNAVAILABLE\x10\xe5\x02\x12+\n" +
+	"&ERROR_CODE_CREDIT_ORDER_NOT_MODIFIABLE\x10\xe6\x02\x12#\n" +
 	"\x1eERROR_CODE_ACCOUNT_LIQUIDATING\x10\xe7\x02\x12(\n" +
 	"#ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE\x10\xe8\x02*k\n" +
 	"\x12TriggerPriceSource\x12$\n" +

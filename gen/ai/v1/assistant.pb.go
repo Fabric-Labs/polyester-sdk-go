@@ -3550,7 +3550,7 @@ func (x *ChoiceOption) GetLabel() string {
 // reply only: once the conversation has a newer user message, show them as
 // answered and let nothing pick them. The assistant offers choices only when
 // it cannot go on without the user's answer and no sensible default settles
-// it, and never in place of the approval of an order, a transfer or any other
+// it, and never in place of the approval of an order, a swap or any other
 // action.
 type ChoicesOffered struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -7255,8 +7255,8 @@ type TriggerChangePreview struct {
 	//	*TriggerChangePreview_ReserveIncrease
 	//	*TriggerChangePreview_ReserveRelease
 	ReserveChange isTriggerChangePreview_ReserveChange `protobuf_oneof:"reserve_change"`
-	// True for a resume when the watched price is already past the trigger
-	// price: the trigger fires as soon as it resumes.
+	// True for a resume when the watched price has already passed the trigger
+	// price: the trigger can then place its order right away on resume.
 	FiresOnResume bool `protobuf:"varint,16,opt,name=fires_on_resume,json=firesOnResume,proto3" json:"fires_on_resume,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

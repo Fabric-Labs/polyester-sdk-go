@@ -2491,9 +2491,9 @@ const file_swap_quickswap_v1_quickswap_referral_proto_rawDesc = "" +
 	"\x17APPLICATION_PARTNERSHIP\x10\x02*Q\n" +
 	"\x17ReferralCommissionBasis\x12 \n" +
 	"\x1cCOMMISSION_BASIS_UNSPECIFIED\x10\x00\x12\x14\n" +
-	"\x10PRE_DISCOUNT_FEE\x10\x012\xa2\x0e\n" +
-	"\x18QuickSwapReferralService\x12\xe7\x01\n" +
-	"\x15EnrollReferralPartner\x12/.swap.quickswap.v1.EnrollReferralPartnerRequest\x1a0.swap.quickswap.v1.EnrollReferralPartnerResponse\"k\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x18EARNINGS_ACCOUNT_INVALID\xaa\xb5\x18\x1aPARTNER_APPLICATION_EXISTS\xaa\xb5\x18\x17REFERRAL_PARTNER_EXISTS\x12\xc5\x01\n" +
+	"\x10PRE_DISCOUNT_FEE\x10\x012\xd9\x0e\n" +
+	"\x18QuickSwapReferralService\x12\x9e\x02\n" +
+	"\x15EnrollReferralPartner\x12/.swap.quickswap.v1.EnrollReferralPartnerRequest\x1a0.swap.quickswap.v1.EnrollReferralPartnerResponse\"\xa1\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x18EARNINGS_ACCOUNT_INVALID\xaa\xb5\x18\x1aPARTNER_APPLICATION_EXISTS\xaa\xb5\x18\x17REFERRAL_PARTNER_EXISTS\x12\xc5\x01\n" +
 	"\x1cSubmitPartnershipApplication\x126.swap.quickswap.v1.SubmitPartnershipApplicationRequest\x1a7.swap.quickswap.v1.SubmitPartnershipApplicationResponse\"4\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aPARTNER_APPLICATION_EXISTS\x12\xa7\x01\n" +
 	"\x12GetReferralPartner\x12,.swap.quickswap.v1.GetReferralPartnerRequest\x1a-.swap.quickswap.v1.GetReferralPartnerResponse\"4\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\xa4\x01\n" +
 	"\x11CheckReferralCode\x12+.swap.quickswap.v1.CheckReferralCodeRequest\x1a,.swap.quickswap.v1.CheckReferralCodeResponse\"4\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rACTION_DENIED\xaa\xb5\x18\x1aREFERRAL_PARTNER_NOT_FOUND\x12\x9d\x02\n" +
