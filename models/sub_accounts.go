@@ -56,6 +56,26 @@ type SubAccountsList struct {
 	// created, soft-deleted ones included. It is not len(Subaccounts),
 	// which lists the sub-accounts owned by or shared with the caller.
 	TotalCreated uint32 `json:"total_created"`
+	// SubaccountLimit is how many sub-accounts the caller's main account may
+	// create, and how many count against that. Nil for an API key scoped to a
+	// sub-account, and while the server cannot read the limit: creating a
+	// sub-account can still succeed then.
+	SubaccountLimit *SubAccountLimit `json:"subaccount_limit,omitempty"`
+}
+
+// SubAccountLimit is how many sub-accounts a main account may create for
+// itself.
+type SubAccountLimit struct {
+	// Limit is the most sub-accounts the main account may have. It grows with
+	// its VIP level, and can be higher or lower for some main accounts. At or
+	// below Used, creating another one fails with
+	// AUTH_SUBACCOUNT_LIMIT_REACHED; existing sub-accounts are never affected,
+	// even when Limit falls below Used.
+	Limit uint32 `json:"limit"`
+	// Used counts the sub-accounts counted against Limit: those the main
+	// account created for itself, disabled ones included. Sub-accounts created
+	// for strategy bots do not count.
+	Used uint32 `json:"used"`
 }
 
 // GetSubaccountResult is a detailed subaccount view.
