@@ -194,6 +194,13 @@ const (
 	// canceled reads CANCEL_REASON_CANCEL_ALL_AFTER instead. Fills before the
 	// cancel stand.
 	CancelReason_CANCEL_REASON_CANCEL_ON_DISCONNECT CancelReason = 21
+	// The order was canceled because the account was being liquidated: the
+	// exchange cancels a liquidating account's open orders before it sells any
+	// collateral. Fills before the cancel stand.
+	CancelReason_CANCEL_REASON_LIQUIDATION CancelReason = 22
+	// Cancelled because borrowing for this asset was paused. Once borrowing
+	// resumes, you may submit a new order for the remaining quantity.
+	CancelReason_CANCEL_REASON_BORROW_PAUSED CancelReason = 24
 )
 
 // Enum value maps for CancelReason.
@@ -221,6 +228,8 @@ var (
 		19: "CANCEL_REASON_STP_DECREMENT",
 		20: "CANCEL_REASON_PRICE_BAND",
 		21: "CANCEL_REASON_CANCEL_ON_DISCONNECT",
+		22: "CANCEL_REASON_LIQUIDATION",
+		24: "CANCEL_REASON_BORROW_PAUSED",
 	}
 	CancelReason_value = map[string]int32{
 		"CANCEL_REASON_UNSPECIFIED":            0,
@@ -245,6 +254,8 @@ var (
 		"CANCEL_REASON_STP_DECREMENT":          19,
 		"CANCEL_REASON_PRICE_BAND":             20,
 		"CANCEL_REASON_CANCEL_ON_DISCONNECT":   21,
+		"CANCEL_REASON_LIQUIDATION":            22,
+		"CANCEL_REASON_BORROW_PAUSED":          24,
 	}
 )
 
@@ -4742,7 +4753,7 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\n" +
 	"\x06FILLED\x10\x04\x12\f\n" +
 	"\bCANCELED\x10\x05\x12\f\n" +
-	"\bREJECTED\x10\x06*\xfc\x05\n" +
+	"\bREJECTED\x10\x06*\xbc\x06\n" +
 	"\fCancelReason\x12\x1d\n" +
 	"\x19CANCEL_REASON_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aCANCEL_REASON_USER_REQUEST\x10\x01\x12\x1f\n" +
@@ -4766,7 +4777,9 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"!CANCEL_REASON_ATTACHED_EXIT_FIRED\x10\x12\x12\x1f\n" +
 	"\x1bCANCEL_REASON_STP_DECREMENT\x10\x13\x12\x1c\n" +
 	"\x18CANCEL_REASON_PRICE_BAND\x10\x14\x12&\n" +
-	"\"CANCEL_REASON_CANCEL_ON_DISCONNECT\x10\x15*\xbf\x01\n" +
+	"\"CANCEL_REASON_CANCEL_ON_DISCONNECT\x10\x15\x12\x1d\n" +
+	"\x19CANCEL_REASON_LIQUIDATION\x10\x16\x12\x1f\n" +
+	"\x1bCANCEL_REASON_BORROW_PAUSED\x10\x18*\xbf\x01\n" +
 	"\x11BatchReplacePhase\x12#\n" +
 	"\x1fBATCH_REPLACE_PHASE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cBATCH_REPLACE_PHASE_ADMITTED\x10\x01\x12\x1f\n" +

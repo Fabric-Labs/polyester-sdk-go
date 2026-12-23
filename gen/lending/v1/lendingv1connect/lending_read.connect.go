@@ -106,9 +106,11 @@ type LendingReadServiceClient interface {
 	// the account; INVALID_ARGUMENT for a malformed field.
 	ListLendingRequests(context.Context, *connect.Request[v1.ListLendingRequestsRequest]) (*connect.Response[v1.ListLendingRequestsResponse], error)
 	// Get the account's lending side at one point in time: what it has
-	// supplied to and borrowed from each pool. A request in progress is not
-	// netted out: see ListLendingRequests. Just after a supply or a withdrawal
-	// the answer can take up to a second, while the new figures settle.
+	// supplied to and borrowed from each pool, and the margin health of an
+	// account that owes. A request in progress is not netted out: see
+	// ListLendingRequests. Just after a supply or a withdrawal the answer can
+	// take up to a second, while the new figures settle. Health that has no
+	// figure does not fail the read: see `health_status`.
 	//
 	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
 	// included.
@@ -262,9 +264,11 @@ type LendingReadServiceHandler interface {
 	// the account; INVALID_ARGUMENT for a malformed field.
 	ListLendingRequests(context.Context, *connect.Request[v1.ListLendingRequestsRequest]) (*connect.Response[v1.ListLendingRequestsResponse], error)
 	// Get the account's lending side at one point in time: what it has
-	// supplied to and borrowed from each pool. A request in progress is not
-	// netted out: see ListLendingRequests. Just after a supply or a withdrawal
-	// the answer can take up to a second, while the new figures settle.
+	// supplied to and borrowed from each pool, and the margin health of an
+	// account that owes. A request in progress is not netted out: see
+	// ListLendingRequests. Just after a supply or a withdrawal the answer can
+	// take up to a second, while the new figures settle. Health that has no
+	// figure does not fail the read: see `health_status`.
 	//
 	// Needs the READ_LENDING_POSITIONS action, which every role has, viewers
 	// included.

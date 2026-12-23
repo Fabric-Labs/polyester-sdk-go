@@ -341,6 +341,13 @@ const (
 	// assistant, admin or strategy bot key's, whoever asks. Nothing was
 	// changed. HTTP 403, AUTH_OWNER_GRANT_REQUIRED.
 	AuthErrorCode_AUTH_OWNER_GRANT_REQUIRED AuthErrorCode = 83
+	// The main account has created the most sub-accounts it may have. The limit
+	// grows with its VIP level; ListSubaccounts returns it with the number used.
+	// Disabled sub-accounts count toward the limit, and those of strategy bots
+	// have a separate one. Nothing was created, and retrying does not help until
+	// the limit rises. ResourceExhausted, HTTP 429,
+	// AUTH_SUBACCOUNT_LIMIT_REACHED.
+	AuthErrorCode_AUTH_SUBACCOUNT_LIMIT_REACHED AuthErrorCode = 84
 )
 
 // Enum value maps for AuthErrorCode.
@@ -428,6 +435,7 @@ var (
 		81: "AUTH_SESSION_IDEMPOTENCY_CONFLICT",
 		82: "AUTH_SESSION_CONTROLS_UNAVAILABLE",
 		83: "AUTH_OWNER_GRANT_REQUIRED",
+		84: "AUTH_SUBACCOUNT_LIMIT_REACHED",
 	}
 	AuthErrorCode_value = map[string]int32{
 		"AUTH_UNSPECIFIED":                         0,
@@ -512,6 +520,7 @@ var (
 		"AUTH_SESSION_IDEMPOTENCY_CONFLICT":        81,
 		"AUTH_SESSION_CONTROLS_UNAVAILABLE":        82,
 		"AUTH_OWNER_GRANT_REQUIRED":                83,
+		"AUTH_SUBACCOUNT_LIMIT_REACHED":            84,
 	}
 )
 
@@ -1306,7 +1315,7 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x13AcceptTermsResponse*A\n" +
 	"\x16WalletChallengePurpose\x12\x1c\n" +
 	"\x18WALLET_PROOF_UNSPECIFIED\x10\x00\x12\t\n" +
-	"\x05LOGIN\x10\x01*\xa0\x15\n" +
+	"\x05LOGIN\x10\x01*\xc3\x15\n" +
 	"\rAuthErrorCode\x12\x14\n" +
 	"\x10AUTH_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15AUTH_USERNAME_INVALID\x10\x01\x12\x17\n" +
@@ -1390,7 +1399,8 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x12AUTH_SESSION_ENDED\x10P\x12%\n" +
 	"!AUTH_SESSION_IDEMPOTENCY_CONFLICT\x10Q\x12%\n" +
 	"!AUTH_SESSION_CONTROLS_UNAVAILABLE\x10R\x12\x1d\n" +
-	"\x19AUTH_OWNER_GRANT_REQUIRED\x10S2\xdb\x05\n" +
+	"\x19AUTH_OWNER_GRANT_REQUIRED\x10S\x12!\n" +
+	"\x1dAUTH_SUBACCOUNT_LIMIT_REACHED\x10T2\xdb\x05\n" +
 	"\vAuthService\x12\x90\x01\n" +
 	"\x15CreateWalletChallenge\x12%.auth.v1.CreateWalletChallengeRequest\x1a&.auth.v1.CreateWalletChallengeResponse\"(\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/v1/auth/wallet-challenge\x12z\n" +
 	"\x0fLoginWithWallet\x12\x1f.auth.v1.LoginWithWalletRequest\x1a .auth.v1.LoginWithWalletResponse\"$\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/v1/auth/login/wallet\x12r\n" +

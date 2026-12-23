@@ -132,6 +132,13 @@ type LendingSettingsServiceClient interface {
 	// the account is not ready for lending settings yet; PERMISSION_DENIED
 	// when the caller lacks the authority; INVALID_ARGUMENT for a missing pool
 	// kind, floor or expected_revision.
+	//
+	// Any request with enabled true, one that only changes the floor included,
+	// first confirms the web session it is sent from. It answers
+	// AUTH_SESSION_ENDED when the session was signed out or has ended (sign in
+	// again), and AUTH_TEMPORARILY_UNAVAILABLE when it could not be confirmed
+	// right now: this attempt changed nothing, so send the same request again.
+	// Switching auto-lend off never waits for that confirmation.
 	SetAutoLend(context.Context, *connect.Request[v1.SetAutoLendRequest]) (*connect.Response[v1.SetAutoLendResponse], error)
 }
 
@@ -278,6 +285,13 @@ type LendingSettingsServiceHandler interface {
 	// the account is not ready for lending settings yet; PERMISSION_DENIED
 	// when the caller lacks the authority; INVALID_ARGUMENT for a missing pool
 	// kind, floor or expected_revision.
+	//
+	// Any request with enabled true, one that only changes the floor included,
+	// first confirms the web session it is sent from. It answers
+	// AUTH_SESSION_ENDED when the session was signed out or has ended (sign in
+	// again), and AUTH_TEMPORARILY_UNAVAILABLE when it could not be confirmed
+	// right now: this attempt changed nothing, so send the same request again.
+	// Switching auto-lend off never waits for that confirmation.
 	SetAutoLend(context.Context, *connect.Request[v1.SetAutoLendRequest]) (*connect.Response[v1.SetAutoLendResponse], error)
 }
 

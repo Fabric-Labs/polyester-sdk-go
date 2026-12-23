@@ -75,6 +75,11 @@ type QuickSwapReferralServiceClient interface {
 	//   - FAILED_PRECONDITION: EARNINGS_ACCOUNT_INVALID.
 	//   - ALREADY_EXISTS: REFERRAL_PARTNER_EXISTS, or PARTNER_APPLICATION_EXISTS
 	//     when the caller applied for a partnership.
+	//   - UNAUTHENTICATED: AUTH_SESSION_ENDED when the session was signed out or
+	//     has ended: sign in again, then send the request again.
+	//   - UNAVAILABLE: AUTH_TEMPORARILY_UNAVAILABLE when the session could not
+	//     be confirmed right now: this attempt recorded nothing, so send the
+	//     same request again.
 	EnrollReferralPartner(context.Context, *connect.Request[v1.EnrollReferralPartnerRequest]) (*connect.Response[v1.EnrollReferralPartnerResponse], error)
 	// SubmitPartnershipApplication applies for a business partnership with
 	// Polyester, with the form's answers for Polyester's review. It creates no
@@ -305,6 +310,11 @@ type QuickSwapReferralServiceHandler interface {
 	//   - FAILED_PRECONDITION: EARNINGS_ACCOUNT_INVALID.
 	//   - ALREADY_EXISTS: REFERRAL_PARTNER_EXISTS, or PARTNER_APPLICATION_EXISTS
 	//     when the caller applied for a partnership.
+	//   - UNAUTHENTICATED: AUTH_SESSION_ENDED when the session was signed out or
+	//     has ended: sign in again, then send the request again.
+	//   - UNAVAILABLE: AUTH_TEMPORARILY_UNAVAILABLE when the session could not
+	//     be confirmed right now: this attempt recorded nothing, so send the
+	//     same request again.
 	EnrollReferralPartner(context.Context, *connect.Request[v1.EnrollReferralPartnerRequest]) (*connect.Response[v1.EnrollReferralPartnerResponse], error)
 	// SubmitPartnershipApplication applies for a business partnership with
 	// Polyester, with the form's answers for Polyester's review. It creates no

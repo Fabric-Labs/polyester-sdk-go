@@ -388,6 +388,11 @@ const (
 	// stopped the trigger: its reserved funds were released and its open
 	// orders were canceled with the account's other orders.
 	TriggerCancelReason_TRIGGER_CANCEL_REASON_CANCEL_ALL TriggerCancelReason = 16
+	// The trigger was canceled because the account was being liquidated: the
+	// exchange cancels a liquidating account's open orders and working
+	// triggers before it sells any collateral. A child order the trigger had
+	// already placed is canceled with CANCEL_REASON_LIQUIDATION.
+	TriggerCancelReason_TRIGGER_CANCEL_REASON_LIQUIDATION TriggerCancelReason = 24
 	// The terminal state did not contain a cancellation reason.
 	TriggerCancelReason_TRIGGER_CANCEL_REASON_MISSING_REASON_CODE TriggerCancelReason = 998
 	// An internal invariant or processing failure canceled the trigger.
@@ -411,6 +416,7 @@ var (
 		15:  "TRIGGER_CANCEL_REASON_PAIR_DRAIN_POV",
 		13:  "TRIGGER_CANCEL_REASON_MARKET_HALTED",
 		16:  "TRIGGER_CANCEL_REASON_CANCEL_ALL",
+		24:  "TRIGGER_CANCEL_REASON_LIQUIDATION",
 		998: "TRIGGER_CANCEL_REASON_MISSING_REASON_CODE",
 		999: "TRIGGER_CANCEL_REASON_INTERNAL_ERROR",
 	}
@@ -429,6 +435,7 @@ var (
 		"TRIGGER_CANCEL_REASON_PAIR_DRAIN_POV":          15,
 		"TRIGGER_CANCEL_REASON_MARKET_HALTED":           13,
 		"TRIGGER_CANCEL_REASON_CANCEL_ALL":              16,
+		"TRIGGER_CANCEL_REASON_LIQUIDATION":             24,
 		"TRIGGER_CANCEL_REASON_MISSING_REASON_CODE":     998,
 		"TRIGGER_CANCEL_REASON_INTERNAL_ERROR":          999,
 	}
@@ -6959,7 +6966,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x0fEVENT_ACTIVATED\x10\x05\x12\x0f\n" +
 	"\vEVENT_ARMED\x10\x06\x12\x16\n" +
 	"\x12EVENT_FIRE_REFUSED\x10\a\x12\x17\n" +
-	"\x13EVENT_EXIT_MODIFIED\x10\b*\xc1\x05\n" +
+	"\x13EVENT_EXIT_MODIFIED\x10\b*\xe8\x05\n" +
 	"\x13TriggerCancelReason\x12%\n" +
 	"!TRIGGER_CANCEL_REASON_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"TRIGGER_CANCEL_REASON_USER_REQUEST\x10\x01\x12\x1d\n" +
@@ -6975,7 +6982,8 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\x1dTRIGGER_CANCEL_REASON_EXPIRED\x10\x0e\x12(\n" +
 	"$TRIGGER_CANCEL_REASON_PAIR_DRAIN_POV\x10\x0f\x12'\n" +
 	"#TRIGGER_CANCEL_REASON_MARKET_HALTED\x10\r\x12$\n" +
-	" TRIGGER_CANCEL_REASON_CANCEL_ALL\x10\x10\x12.\n" +
+	" TRIGGER_CANCEL_REASON_CANCEL_ALL\x10\x10\x12%\n" +
+	"!TRIGGER_CANCEL_REASON_LIQUIDATION\x10\x18\x12.\n" +
 	")TRIGGER_CANCEL_REASON_MISSING_REASON_CODE\x10\xe6\a\x12)\n" +
 	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\xdc)\n" +
 	"\x14TriggerFailureReason\x12&\n" +

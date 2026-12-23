@@ -1882,10 +1882,11 @@ type Subaccount struct {
 	// kind of caller that can create one; real-time updates omit it. Empty when
 	// none was given.
 	IdempotencyKey string `protobuf:"bytes,17,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	// True once a strategy bot has held this sub-account; never cleared, also
-	// after the bot's access ends or the sub-account's policy is cleared. Use it
-	// to keep bot sub-accounts out of funding-source choices. Real-time updates
-	// carry it too.
+	// True for a sub-account created for a strategy bot or ever held by one;
+	// never cleared, also after the bot's access ends, the sub-account's policy
+	// is cleared, or a deploy fails before its bot starts. Use it to keep bot
+	// sub-accounts out of funding-source choices. Real-time updates carry it
+	// too.
 	StrategyBot   bool `protobuf:"varint,18,opt,name=strategy_bot,json=strategyBot,proto3" json:"strategy_bot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2084,6 +2085,67 @@ func (*ListSubaccountsRequest) Descriptor() ([]byte, []int) {
 	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{8}
 }
 
+// How many sub-accounts a main account may create for itself.
+type SubaccountLimit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Most sub-accounts the main account may have. It grows with its VIP level,
+	// from 3 at VIP 0 to 1,000 at VIP 10, and can be higher or lower for some
+	// main accounts. At or below used, creating another one fails with
+	// AUTH_SUBACCOUNT_LIMIT_REACHED; existing sub-accounts are never affected,
+	// even when the limit falls below used.
+	Limit uint32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Sub-accounts counted against the limit: those the main account created for
+	// itself, disabled ones included. Sub-accounts created for strategy bots do
+	// not count.
+	Used          uint32 `protobuf:"varint,2,opt,name=used,proto3" json:"used,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubaccountLimit) Reset() {
+	*x = SubaccountLimit{}
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubaccountLimit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubaccountLimit) ProtoMessage() {}
+
+func (x *SubaccountLimit) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubaccountLimit.ProtoReflect.Descriptor instead.
+func (*SubaccountLimit) Descriptor() ([]byte, []int) {
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SubaccountLimit) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *SubaccountLimit) GetUsed() uint32 {
+	if x != nil {
+		return x.Used
+	}
+	return 0
+}
+
 // Response containing sub-accounts visible to the caller.
 type ListSubaccountsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2094,14 +2156,18 @@ type ListSubaccountsResponse struct {
 	// the number of sub-accounts visible to the caller.
 	// Request CreateSubaccountChallenge to obtain the canonical next
 	// smart-account address and salt.
-	TotalCreated  uint32 `protobuf:"varint,2,opt,name=total_created,json=totalCreated,proto3" json:"total_created,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	TotalCreated uint32 `protobuf:"varint,2,opt,name=total_created,json=totalCreated,proto3" json:"total_created,omitempty"`
+	// How many sub-accounts the caller's main account may create, and how many
+	// it has. Absent for sub-account-scoped API keys, and while the limit cannot
+	// be read: creating a sub-account can still succeed then.
+	SubaccountLimit *SubaccountLimit `protobuf:"bytes,3,opt,name=subaccount_limit,json=subaccountLimit,proto3" json:"subaccount_limit,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListSubaccountsResponse) Reset() {
 	*x = ListSubaccountsResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[9]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2113,7 +2179,7 @@ func (x *ListSubaccountsResponse) String() string {
 func (*ListSubaccountsResponse) ProtoMessage() {}
 
 func (x *ListSubaccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[9]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2126,7 +2192,7 @@ func (x *ListSubaccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubaccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListSubaccountsResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{9}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListSubaccountsResponse) GetSubaccounts() []*Subaccount {
@@ -2141,6 +2207,13 @@ func (x *ListSubaccountsResponse) GetTotalCreated() uint32 {
 		return x.TotalCreated
 	}
 	return 0
+}
+
+func (x *ListSubaccountsResponse) GetSubaccountLimit() *SubaccountLimit {
+	if x != nil {
+		return x.SubaccountLimit
+	}
+	return nil
 }
 
 // Request an authorization for the canonical next sub-account. Requires a
@@ -2158,7 +2231,7 @@ type CreateSubaccountChallengeRequest struct {
 
 func (x *CreateSubaccountChallengeRequest) Reset() {
 	*x = CreateSubaccountChallengeRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[10]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2170,7 +2243,7 @@ func (x *CreateSubaccountChallengeRequest) String() string {
 func (*CreateSubaccountChallengeRequest) ProtoMessage() {}
 
 func (x *CreateSubaccountChallengeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[10]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2183,7 +2256,7 @@ func (x *CreateSubaccountChallengeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSubaccountChallengeRequest.ProtoReflect.Descriptor instead.
 func (*CreateSubaccountChallengeRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{10}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateSubaccountChallengeRequest) GetOwnerAddress() string {
@@ -2224,7 +2297,7 @@ type CreateSubaccountChallengeResponse struct {
 
 func (x *CreateSubaccountChallengeResponse) Reset() {
 	*x = CreateSubaccountChallengeResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[11]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2236,7 +2309,7 @@ func (x *CreateSubaccountChallengeResponse) String() string {
 func (*CreateSubaccountChallengeResponse) ProtoMessage() {}
 
 func (x *CreateSubaccountChallengeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[11]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2249,7 +2322,7 @@ func (x *CreateSubaccountChallengeResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CreateSubaccountChallengeResponse.ProtoReflect.Descriptor instead.
 func (*CreateSubaccountChallengeResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{11}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CreateSubaccountChallengeResponse) GetMessage() string {
@@ -2325,7 +2398,7 @@ type CreateSubaccountRequest struct {
 
 func (x *CreateSubaccountRequest) Reset() {
 	*x = CreateSubaccountRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[12]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2337,7 +2410,7 @@ func (x *CreateSubaccountRequest) String() string {
 func (*CreateSubaccountRequest) ProtoMessage() {}
 
 func (x *CreateSubaccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[12]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2350,7 +2423,7 @@ func (x *CreateSubaccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSubaccountRequest.ProtoReflect.Descriptor instead.
 func (*CreateSubaccountRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{12}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateSubaccountRequest) GetLabel() string {
@@ -2427,7 +2500,7 @@ type CreateSubaccountResponse struct {
 
 func (x *CreateSubaccountResponse) Reset() {
 	*x = CreateSubaccountResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[13]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2439,7 +2512,7 @@ func (x *CreateSubaccountResponse) String() string {
 func (*CreateSubaccountResponse) ProtoMessage() {}
 
 func (x *CreateSubaccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[13]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2452,7 +2525,7 @@ func (x *CreateSubaccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSubaccountResponse.ProtoReflect.Descriptor instead.
 func (*CreateSubaccountResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{13}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CreateSubaccountResponse) GetSubaccountId() uint64 {
@@ -2507,7 +2580,7 @@ type SubaccountUpdateSpec struct {
 
 func (x *SubaccountUpdateSpec) Reset() {
 	*x = SubaccountUpdateSpec{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[14]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2519,7 +2592,7 @@ func (x *SubaccountUpdateSpec) String() string {
 func (*SubaccountUpdateSpec) ProtoMessage() {}
 
 func (x *SubaccountUpdateSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[14]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2532,7 +2605,7 @@ func (x *SubaccountUpdateSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubaccountUpdateSpec.ProtoReflect.Descriptor instead.
 func (*SubaccountUpdateSpec) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{14}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SubaccountUpdateSpec) GetLabel() string {
@@ -2581,7 +2654,7 @@ type UpdateSubaccountRequest struct {
 
 func (x *UpdateSubaccountRequest) Reset() {
 	*x = UpdateSubaccountRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[15]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2593,7 +2666,7 @@ func (x *UpdateSubaccountRequest) String() string {
 func (*UpdateSubaccountRequest) ProtoMessage() {}
 
 func (x *UpdateSubaccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[15]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2606,7 +2679,7 @@ func (x *UpdateSubaccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSubaccountRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSubaccountRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{15}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdateSubaccountRequest) GetSubaccountId() uint64 {
@@ -2648,7 +2721,7 @@ type UpdateSubaccountResponse struct {
 
 func (x *UpdateSubaccountResponse) Reset() {
 	*x = UpdateSubaccountResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[16]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2660,7 +2733,7 @@ func (x *UpdateSubaccountResponse) String() string {
 func (*UpdateSubaccountResponse) ProtoMessage() {}
 
 func (x *UpdateSubaccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[16]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2673,7 +2746,7 @@ func (x *UpdateSubaccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSubaccountResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSubaccountResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{16}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateSubaccountResponse) GetSubaccount() *Subaccount {
@@ -2698,7 +2771,7 @@ type SetSubaccountMemberMFARequirementRequest struct {
 
 func (x *SetSubaccountMemberMFARequirementRequest) Reset() {
 	*x = SetSubaccountMemberMFARequirementRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[17]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2710,7 +2783,7 @@ func (x *SetSubaccountMemberMFARequirementRequest) String() string {
 func (*SetSubaccountMemberMFARequirementRequest) ProtoMessage() {}
 
 func (x *SetSubaccountMemberMFARequirementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[17]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2723,7 +2796,7 @@ func (x *SetSubaccountMemberMFARequirementRequest) ProtoReflect() protoreflect.M
 
 // Deprecated: Use SetSubaccountMemberMFARequirementRequest.ProtoReflect.Descriptor instead.
 func (*SetSubaccountMemberMFARequirementRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{17}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetSubaccountMemberMFARequirementRequest) GetSubaccountId() uint64 {
@@ -2749,7 +2822,7 @@ type SetSubaccountMemberMFARequirementResponse struct {
 
 func (x *SetSubaccountMemberMFARequirementResponse) Reset() {
 	*x = SetSubaccountMemberMFARequirementResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[18]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2761,7 +2834,7 @@ func (x *SetSubaccountMemberMFARequirementResponse) String() string {
 func (*SetSubaccountMemberMFARequirementResponse) ProtoMessage() {}
 
 func (x *SetSubaccountMemberMFARequirementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[18]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2774,7 +2847,7 @@ func (x *SetSubaccountMemberMFARequirementResponse) ProtoReflect() protoreflect.
 
 // Deprecated: Use SetSubaccountMemberMFARequirementResponse.ProtoReflect.Descriptor instead.
 func (*SetSubaccountMemberMFARequirementResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{18}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{19}
 }
 
 // Member summary for a root account with access to a sub-account.
@@ -2798,7 +2871,7 @@ type SubaccountMemberView struct {
 
 func (x *SubaccountMemberView) Reset() {
 	*x = SubaccountMemberView{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[19]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2810,7 +2883,7 @@ func (x *SubaccountMemberView) String() string {
 func (*SubaccountMemberView) ProtoMessage() {}
 
 func (x *SubaccountMemberView) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[19]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2823,7 +2896,7 @@ func (x *SubaccountMemberView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubaccountMemberView.ProtoReflect.Descriptor instead.
 func (*SubaccountMemberView) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{19}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SubaccountMemberView) GetAccountId() uint64 {
@@ -2879,7 +2952,7 @@ type ListSubaccountMembersRequest struct {
 
 func (x *ListSubaccountMembersRequest) Reset() {
 	*x = ListSubaccountMembersRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[20]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2891,7 +2964,7 @@ func (x *ListSubaccountMembersRequest) String() string {
 func (*ListSubaccountMembersRequest) ProtoMessage() {}
 
 func (x *ListSubaccountMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[20]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2904,7 +2977,7 @@ func (x *ListSubaccountMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubaccountMembersRequest.ProtoReflect.Descriptor instead.
 func (*ListSubaccountMembersRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{20}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListSubaccountMembersRequest) GetSubaccountId() uint64 {
@@ -2925,7 +2998,7 @@ type ListSubaccountMembersResponse struct {
 
 func (x *ListSubaccountMembersResponse) Reset() {
 	*x = ListSubaccountMembersResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[21]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2937,7 +3010,7 @@ func (x *ListSubaccountMembersResponse) String() string {
 func (*ListSubaccountMembersResponse) ProtoMessage() {}
 
 func (x *ListSubaccountMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[21]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2950,7 +3023,7 @@ func (x *ListSubaccountMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubaccountMembersResponse.ProtoReflect.Descriptor instead.
 func (*ListSubaccountMembersResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{21}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListSubaccountMembersResponse) GetMembers() []*SubaccountMemberView {
@@ -2973,7 +3046,7 @@ type RemoveSubaccountMemberRequest struct {
 
 func (x *RemoveSubaccountMemberRequest) Reset() {
 	*x = RemoveSubaccountMemberRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[22]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2985,7 +3058,7 @@ func (x *RemoveSubaccountMemberRequest) String() string {
 func (*RemoveSubaccountMemberRequest) ProtoMessage() {}
 
 func (x *RemoveSubaccountMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[22]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2998,7 +3071,7 @@ func (x *RemoveSubaccountMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSubaccountMemberRequest.ProtoReflect.Descriptor instead.
 func (*RemoveSubaccountMemberRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{22}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RemoveSubaccountMemberRequest) GetSubaccountId() uint64 {
@@ -3024,7 +3097,7 @@ type RemoveSubaccountMemberResponse struct {
 
 func (x *RemoveSubaccountMemberResponse) Reset() {
 	*x = RemoveSubaccountMemberResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[23]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3036,7 +3109,7 @@ func (x *RemoveSubaccountMemberResponse) String() string {
 func (*RemoveSubaccountMemberResponse) ProtoMessage() {}
 
 func (x *RemoveSubaccountMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[23]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3049,7 +3122,7 @@ func (x *RemoveSubaccountMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSubaccountMemberResponse.ProtoReflect.Descriptor instead.
 func (*RemoveSubaccountMemberResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{23}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{24}
 }
 
 // Request to change the role of an existing sub-account member without sending a new invitation.
@@ -3067,7 +3140,7 @@ type UpdateSubaccountMemberRoleRequest struct {
 
 func (x *UpdateSubaccountMemberRoleRequest) Reset() {
 	*x = UpdateSubaccountMemberRoleRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[24]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3079,7 +3152,7 @@ func (x *UpdateSubaccountMemberRoleRequest) String() string {
 func (*UpdateSubaccountMemberRoleRequest) ProtoMessage() {}
 
 func (x *UpdateSubaccountMemberRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[24]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3092,7 +3165,7 @@ func (x *UpdateSubaccountMemberRoleRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use UpdateSubaccountMemberRoleRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSubaccountMemberRoleRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{24}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UpdateSubaccountMemberRoleRequest) GetSubaccountId() uint64 {
@@ -3125,7 +3198,7 @@ type UpdateSubaccountMemberRoleResponse struct {
 
 func (x *UpdateSubaccountMemberRoleResponse) Reset() {
 	*x = UpdateSubaccountMemberRoleResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[25]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3137,7 +3210,7 @@ func (x *UpdateSubaccountMemberRoleResponse) String() string {
 func (*UpdateSubaccountMemberRoleResponse) ProtoMessage() {}
 
 func (x *UpdateSubaccountMemberRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[25]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3150,7 +3223,7 @@ func (x *UpdateSubaccountMemberRoleResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use UpdateSubaccountMemberRoleResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSubaccountMemberRoleResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{25}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{26}
 }
 
 // View of a pending or historical invitation to a sub-account.
@@ -3193,7 +3266,7 @@ type SubaccountInvite struct {
 
 func (x *SubaccountInvite) Reset() {
 	*x = SubaccountInvite{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[26]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3205,7 +3278,7 @@ func (x *SubaccountInvite) String() string {
 func (*SubaccountInvite) ProtoMessage() {}
 
 func (x *SubaccountInvite) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[26]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3218,7 +3291,7 @@ func (x *SubaccountInvite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubaccountInvite.ProtoReflect.Descriptor instead.
 func (*SubaccountInvite) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{26}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SubaccountInvite) GetId() uint64 {
@@ -3334,7 +3407,7 @@ type InviteSubaccountMemberRequest struct {
 
 func (x *InviteSubaccountMemberRequest) Reset() {
 	*x = InviteSubaccountMemberRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[27]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3346,7 +3419,7 @@ func (x *InviteSubaccountMemberRequest) String() string {
 func (*InviteSubaccountMemberRequest) ProtoMessage() {}
 
 func (x *InviteSubaccountMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[27]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3359,7 +3432,7 @@ func (x *InviteSubaccountMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InviteSubaccountMemberRequest.ProtoReflect.Descriptor instead.
 func (*InviteSubaccountMemberRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{27}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *InviteSubaccountMemberRequest) GetSubaccountId() uint64 {
@@ -3394,7 +3467,7 @@ type InviteSubaccountMemberResponse struct {
 
 func (x *InviteSubaccountMemberResponse) Reset() {
 	*x = InviteSubaccountMemberResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[28]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3406,7 +3479,7 @@ func (x *InviteSubaccountMemberResponse) String() string {
 func (*InviteSubaccountMemberResponse) ProtoMessage() {}
 
 func (x *InviteSubaccountMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[28]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3419,7 +3492,7 @@ func (x *InviteSubaccountMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InviteSubaccountMemberResponse.ProtoReflect.Descriptor instead.
 func (*InviteSubaccountMemberResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{28}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *InviteSubaccountMemberResponse) GetInvite() *SubaccountInvite {
@@ -3440,7 +3513,7 @@ type ListSubaccountInvitesRequest struct {
 
 func (x *ListSubaccountInvitesRequest) Reset() {
 	*x = ListSubaccountInvitesRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[29]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3452,7 +3525,7 @@ func (x *ListSubaccountInvitesRequest) String() string {
 func (*ListSubaccountInvitesRequest) ProtoMessage() {}
 
 func (x *ListSubaccountInvitesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[29]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3465,7 +3538,7 @@ func (x *ListSubaccountInvitesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubaccountInvitesRequest.ProtoReflect.Descriptor instead.
 func (*ListSubaccountInvitesRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{29}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListSubaccountInvitesRequest) GetDirection() SubaccountInviteDirection {
@@ -3487,7 +3560,7 @@ type ListSubaccountInvitesResponse struct {
 
 func (x *ListSubaccountInvitesResponse) Reset() {
 	*x = ListSubaccountInvitesResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[30]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3499,7 +3572,7 @@ func (x *ListSubaccountInvitesResponse) String() string {
 func (*ListSubaccountInvitesResponse) ProtoMessage() {}
 
 func (x *ListSubaccountInvitesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[30]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3512,7 +3585,7 @@ func (x *ListSubaccountInvitesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubaccountInvitesResponse.ProtoReflect.Descriptor instead.
 func (*ListSubaccountInvitesResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{30}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListSubaccountInvitesResponse) GetInvites() []*SubaccountInvite {
@@ -3535,7 +3608,7 @@ type RespondSubaccountInviteRequest struct {
 
 func (x *RespondSubaccountInviteRequest) Reset() {
 	*x = RespondSubaccountInviteRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[31]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3547,7 +3620,7 @@ func (x *RespondSubaccountInviteRequest) String() string {
 func (*RespondSubaccountInviteRequest) ProtoMessage() {}
 
 func (x *RespondSubaccountInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[31]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3560,7 +3633,7 @@ func (x *RespondSubaccountInviteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondSubaccountInviteRequest.ProtoReflect.Descriptor instead.
 func (*RespondSubaccountInviteRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{31}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RespondSubaccountInviteRequest) GetInviteId() uint64 {
@@ -3589,7 +3662,7 @@ type RespondSubaccountInviteResponse struct {
 
 func (x *RespondSubaccountInviteResponse) Reset() {
 	*x = RespondSubaccountInviteResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[32]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3601,7 +3674,7 @@ func (x *RespondSubaccountInviteResponse) String() string {
 func (*RespondSubaccountInviteResponse) ProtoMessage() {}
 
 func (x *RespondSubaccountInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[32]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3614,7 +3687,7 @@ func (x *RespondSubaccountInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondSubaccountInviteResponse.ProtoReflect.Descriptor instead.
 func (*RespondSubaccountInviteResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{32}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RespondSubaccountInviteResponse) GetInvite() *SubaccountInvite {
@@ -3653,7 +3726,7 @@ type GetSubaccountRequest struct {
 
 func (x *GetSubaccountRequest) Reset() {
 	*x = GetSubaccountRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[33]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3665,7 +3738,7 @@ func (x *GetSubaccountRequest) String() string {
 func (*GetSubaccountRequest) ProtoMessage() {}
 
 func (x *GetSubaccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[33]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3678,7 +3751,7 @@ func (x *GetSubaccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSubaccountRequest.ProtoReflect.Descriptor instead.
 func (*GetSubaccountRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{33}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetSubaccountRequest) GetSubaccountId() uint64 {
@@ -3751,7 +3824,7 @@ type GetSubaccountResponse struct {
 
 func (x *GetSubaccountResponse) Reset() {
 	*x = GetSubaccountResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[34]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3763,7 +3836,7 @@ func (x *GetSubaccountResponse) String() string {
 func (*GetSubaccountResponse) ProtoMessage() {}
 
 func (x *GetSubaccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[34]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3776,7 +3849,7 @@ func (x *GetSubaccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSubaccountResponse.ProtoReflect.Descriptor instead.
 func (*GetSubaccountResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{34}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetSubaccountResponse) GetSubaccount() *Subaccount {
@@ -3847,7 +3920,7 @@ type ActivityActor struct {
 
 func (x *ActivityActor) Reset() {
 	*x = ActivityActor{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[35]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3859,7 +3932,7 @@ func (x *ActivityActor) String() string {
 func (*ActivityActor) ProtoMessage() {}
 
 func (x *ActivityActor) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[35]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3872,7 +3945,7 @@ func (x *ActivityActor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityActor.ProtoReflect.Descriptor instead.
 func (*ActivityActor) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{35}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ActivityActor) GetKind() ActivityActorKind {
@@ -3956,7 +4029,7 @@ type ActivityItem struct {
 
 func (x *ActivityItem) Reset() {
 	*x = ActivityItem{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[36]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3968,7 +4041,7 @@ func (x *ActivityItem) String() string {
 func (*ActivityItem) ProtoMessage() {}
 
 func (x *ActivityItem) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[36]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3981,7 +4054,7 @@ func (x *ActivityItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityItem.ProtoReflect.Descriptor instead.
 func (*ActivityItem) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{36}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ActivityItem) GetId() isActivityItem_Id {
@@ -4179,7 +4252,7 @@ type ActivityTextChange struct {
 
 func (x *ActivityTextChange) Reset() {
 	*x = ActivityTextChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[37]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4191,7 +4264,7 @@ func (x *ActivityTextChange) String() string {
 func (*ActivityTextChange) ProtoMessage() {}
 
 func (x *ActivityTextChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[37]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4204,7 +4277,7 @@ func (x *ActivityTextChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityTextChange.ProtoReflect.Descriptor instead.
 func (*ActivityTextChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{37}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ActivityTextChange) GetFrom() string {
@@ -4234,7 +4307,7 @@ type ActivityBoolChange struct {
 
 func (x *ActivityBoolChange) Reset() {
 	*x = ActivityBoolChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[38]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4246,7 +4319,7 @@ func (x *ActivityBoolChange) String() string {
 func (*ActivityBoolChange) ProtoMessage() {}
 
 func (x *ActivityBoolChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[38]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4259,7 +4332,7 @@ func (x *ActivityBoolChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityBoolChange.ProtoReflect.Descriptor instead.
 func (*ActivityBoolChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{38}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ActivityBoolChange) GetFrom() bool {
@@ -4289,7 +4362,7 @@ type ActivityUintChange struct {
 
 func (x *ActivityUintChange) Reset() {
 	*x = ActivityUintChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[39]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4301,7 +4374,7 @@ func (x *ActivityUintChange) String() string {
 func (*ActivityUintChange) ProtoMessage() {}
 
 func (x *ActivityUintChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[39]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4314,7 +4387,7 @@ func (x *ActivityUintChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityUintChange.ProtoReflect.Descriptor instead.
 func (*ActivityUintChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{39}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ActivityUintChange) GetFrom() uint64 {
@@ -4344,7 +4417,7 @@ type ActivityTimeChange struct {
 
 func (x *ActivityTimeChange) Reset() {
 	*x = ActivityTimeChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[40]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4356,7 +4429,7 @@ func (x *ActivityTimeChange) String() string {
 func (*ActivityTimeChange) ProtoMessage() {}
 
 func (x *ActivityTimeChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[40]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4369,7 +4442,7 @@ func (x *ActivityTimeChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityTimeChange.ProtoReflect.Descriptor instead.
 func (*ActivityTimeChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{40}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ActivityTimeChange) GetFrom() *timestamppb.Timestamp {
@@ -4399,7 +4472,7 @@ type ActivityIdChange struct {
 
 func (x *ActivityIdChange) Reset() {
 	*x = ActivityIdChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[41]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4411,7 +4484,7 @@ func (x *ActivityIdChange) String() string {
 func (*ActivityIdChange) ProtoMessage() {}
 
 func (x *ActivityIdChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[41]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4424,7 +4497,7 @@ func (x *ActivityIdChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityIdChange.ProtoReflect.Descriptor instead.
 func (*ActivityIdChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{41}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ActivityIdChange) GetFromId() uint64 {
@@ -4454,7 +4527,7 @@ type ActivityActionsChange struct {
 
 func (x *ActivityActionsChange) Reset() {
 	*x = ActivityActionsChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[42]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4466,7 +4539,7 @@ func (x *ActivityActionsChange) String() string {
 func (*ActivityActionsChange) ProtoMessage() {}
 
 func (x *ActivityActionsChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[42]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4479,7 +4552,7 @@ func (x *ActivityActionsChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityActionsChange.ProtoReflect.Descriptor instead.
 func (*ActivityActionsChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{42}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ActivityActionsChange) GetAdded() []PolicyAction {
@@ -4509,7 +4582,7 @@ type ActivityListChange struct {
 
 func (x *ActivityListChange) Reset() {
 	*x = ActivityListChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[43]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4521,7 +4594,7 @@ func (x *ActivityListChange) String() string {
 func (*ActivityListChange) ProtoMessage() {}
 
 func (x *ActivityListChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[43]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4534,7 +4607,7 @@ func (x *ActivityListChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityListChange.ProtoReflect.Descriptor instead.
 func (*ActivityListChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{43}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ActivityListChange) GetAdded() []string {
@@ -4564,7 +4637,7 @@ type ActivityIdListChange struct {
 
 func (x *ActivityIdListChange) Reset() {
 	*x = ActivityIdListChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[44]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4576,7 +4649,7 @@ func (x *ActivityIdListChange) String() string {
 func (*ActivityIdListChange) ProtoMessage() {}
 
 func (x *ActivityIdListChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[44]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4589,7 +4662,7 @@ func (x *ActivityIdListChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityIdListChange.ProtoReflect.Descriptor instead.
 func (*ActivityIdListChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{44}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ActivityIdListChange) GetAddedIds() []uint64 {
@@ -4619,7 +4692,7 @@ type ActivityApiKeyStatusChange struct {
 
 func (x *ActivityApiKeyStatusChange) Reset() {
 	*x = ActivityApiKeyStatusChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[45]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4631,7 +4704,7 @@ func (x *ActivityApiKeyStatusChange) String() string {
 func (*ActivityApiKeyStatusChange) ProtoMessage() {}
 
 func (x *ActivityApiKeyStatusChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[45]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4644,7 +4717,7 @@ func (x *ActivityApiKeyStatusChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityApiKeyStatusChange.ProtoReflect.Descriptor instead.
 func (*ActivityApiKeyStatusChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{45}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ActivityApiKeyStatusChange) GetFrom() ApiKeyStatus {
@@ -4674,7 +4747,7 @@ type ActivityApiKeyPurposeChange struct {
 
 func (x *ActivityApiKeyPurposeChange) Reset() {
 	*x = ActivityApiKeyPurposeChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[46]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4686,7 +4759,7 @@ func (x *ActivityApiKeyPurposeChange) String() string {
 func (*ActivityApiKeyPurposeChange) ProtoMessage() {}
 
 func (x *ActivityApiKeyPurposeChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[46]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4699,7 +4772,7 @@ func (x *ActivityApiKeyPurposeChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityApiKeyPurposeChange.ProtoReflect.Descriptor instead.
 func (*ActivityApiKeyPurposeChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{46}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ActivityApiKeyPurposeChange) GetFrom() ApiKeyPurpose {
@@ -4729,7 +4802,7 @@ type ActivitySubaccountStatusChange struct {
 
 func (x *ActivitySubaccountStatusChange) Reset() {
 	*x = ActivitySubaccountStatusChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[47]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4741,7 +4814,7 @@ func (x *ActivitySubaccountStatusChange) String() string {
 func (*ActivitySubaccountStatusChange) ProtoMessage() {}
 
 func (x *ActivitySubaccountStatusChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[47]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4754,7 +4827,7 @@ func (x *ActivitySubaccountStatusChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivitySubaccountStatusChange.ProtoReflect.Descriptor instead.
 func (*ActivitySubaccountStatusChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{47}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ActivitySubaccountStatusChange) GetFrom() SubaccountStatus {
@@ -4784,7 +4857,7 @@ type ActivitySubaccountRoleChange struct {
 
 func (x *ActivitySubaccountRoleChange) Reset() {
 	*x = ActivitySubaccountRoleChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[48]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4796,7 +4869,7 @@ func (x *ActivitySubaccountRoleChange) String() string {
 func (*ActivitySubaccountRoleChange) ProtoMessage() {}
 
 func (x *ActivitySubaccountRoleChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[48]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4809,7 +4882,7 @@ func (x *ActivitySubaccountRoleChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivitySubaccountRoleChange.ProtoReflect.Descriptor instead.
 func (*ActivitySubaccountRoleChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{48}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ActivitySubaccountRoleChange) GetFrom() SubaccountRole {
@@ -4839,7 +4912,7 @@ type ActivityBrokerRoleChange struct {
 
 func (x *ActivityBrokerRoleChange) Reset() {
 	*x = ActivityBrokerRoleChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[49]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4851,7 +4924,7 @@ func (x *ActivityBrokerRoleChange) String() string {
 func (*ActivityBrokerRoleChange) ProtoMessage() {}
 
 func (x *ActivityBrokerRoleChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[49]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4864,7 +4937,7 @@ func (x *ActivityBrokerRoleChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityBrokerRoleChange.ProtoReflect.Descriptor instead.
 func (*ActivityBrokerRoleChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{49}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ActivityBrokerRoleChange) GetFrom() ActivityBrokerRole {
@@ -4894,7 +4967,7 @@ type ActivityInviteStatusChange struct {
 
 func (x *ActivityInviteStatusChange) Reset() {
 	*x = ActivityInviteStatusChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[50]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4906,7 +4979,7 @@ func (x *ActivityInviteStatusChange) String() string {
 func (*ActivityInviteStatusChange) ProtoMessage() {}
 
 func (x *ActivityInviteStatusChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[50]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4919,7 +4992,7 @@ func (x *ActivityInviteStatusChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityInviteStatusChange.ProtoReflect.Descriptor instead.
 func (*ActivityInviteStatusChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{50}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ActivityInviteStatusChange) GetFrom() SubaccountInviteStatus {
@@ -4950,7 +5023,7 @@ type ActivityAccountDetails struct {
 
 func (x *ActivityAccountDetails) Reset() {
 	*x = ActivityAccountDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[51]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4962,7 +5035,7 @@ func (x *ActivityAccountDetails) String() string {
 func (*ActivityAccountDetails) ProtoMessage() {}
 
 func (x *ActivityAccountDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[51]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4975,7 +5048,7 @@ func (x *ActivityAccountDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityAccountDetails.ProtoReflect.Descriptor instead.
 func (*ActivityAccountDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{51}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ActivityAccountDetails) GetUsername() *ActivityTextChange {
@@ -5014,7 +5087,7 @@ type ActivitySessionDetails struct {
 
 func (x *ActivitySessionDetails) Reset() {
 	*x = ActivitySessionDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[52]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5026,7 +5099,7 @@ func (x *ActivitySessionDetails) String() string {
 func (*ActivitySessionDetails) ProtoMessage() {}
 
 func (x *ActivitySessionDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[52]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5039,7 +5112,7 @@ func (x *ActivitySessionDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivitySessionDetails.ProtoReflect.Descriptor instead.
 func (*ActivitySessionDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{52}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ActivitySessionDetails) GetMethod() ActivitySignInMethod {
@@ -5099,7 +5172,7 @@ type ActivitySessionsEnded struct {
 
 func (x *ActivitySessionsEnded) Reset() {
 	*x = ActivitySessionsEnded{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[53]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5111,7 +5184,7 @@ func (x *ActivitySessionsEnded) String() string {
 func (*ActivitySessionsEnded) ProtoMessage() {}
 
 func (x *ActivitySessionsEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[53]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5124,7 +5197,7 @@ func (x *ActivitySessionsEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivitySessionsEnded.ProtoReflect.Descriptor instead.
 func (*ActivitySessionsEnded) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{53}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ActivitySessionsEnded) GetScope() SessionEndScope {
@@ -5170,7 +5243,7 @@ type ActivityApiKeyDetails struct {
 
 func (x *ActivityApiKeyDetails) Reset() {
 	*x = ActivityApiKeyDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[54]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5182,7 +5255,7 @@ func (x *ActivityApiKeyDetails) String() string {
 func (*ActivityApiKeyDetails) ProtoMessage() {}
 
 func (x *ActivityApiKeyDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[54]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5195,7 +5268,7 @@ func (x *ActivityApiKeyDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityApiKeyDetails.ProtoReflect.Descriptor instead.
 func (*ActivityApiKeyDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{54}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ActivityApiKeyDetails) GetLabel() *ActivityTextChange {
@@ -5274,7 +5347,7 @@ type ActivitySpotMarketsChange struct {
 
 func (x *ActivitySpotMarketsChange) Reset() {
 	*x = ActivitySpotMarketsChange{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[55]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5286,7 +5359,7 @@ func (x *ActivitySpotMarketsChange) String() string {
 func (*ActivitySpotMarketsChange) ProtoMessage() {}
 
 func (x *ActivitySpotMarketsChange) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[55]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5299,7 +5372,7 @@ func (x *ActivitySpotMarketsChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivitySpotMarketsChange.ProtoReflect.Descriptor instead.
 func (*ActivitySpotMarketsChange) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{55}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ActivitySpotMarketsChange) GetAdded() []*SpotMarketRule {
@@ -5364,7 +5437,7 @@ type ActivityPolicyDetails struct {
 
 func (x *ActivityPolicyDetails) Reset() {
 	*x = ActivityPolicyDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[56]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5376,7 +5449,7 @@ func (x *ActivityPolicyDetails) String() string {
 func (*ActivityPolicyDetails) ProtoMessage() {}
 
 func (x *ActivityPolicyDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[56]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5389,7 +5462,7 @@ func (x *ActivityPolicyDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityPolicyDetails.ProtoReflect.Descriptor instead.
 func (*ActivityPolicyDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{56}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ActivityPolicyDetails) GetName() *ActivityTextChange {
@@ -5537,7 +5610,7 @@ type ActivitySubaccountDetails struct {
 
 func (x *ActivitySubaccountDetails) Reset() {
 	*x = ActivitySubaccountDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[57]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5549,7 +5622,7 @@ func (x *ActivitySubaccountDetails) String() string {
 func (*ActivitySubaccountDetails) ProtoMessage() {}
 
 func (x *ActivitySubaccountDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[57]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5562,7 +5635,7 @@ func (x *ActivitySubaccountDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivitySubaccountDetails.ProtoReflect.Descriptor instead.
 func (*ActivitySubaccountDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{57}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ActivitySubaccountDetails) GetLabel() *ActivityTextChange {
@@ -5615,7 +5688,7 @@ type ActivityMemberDetails struct {
 
 func (x *ActivityMemberDetails) Reset() {
 	*x = ActivityMemberDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[58]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5627,7 +5700,7 @@ func (x *ActivityMemberDetails) String() string {
 func (*ActivityMemberDetails) ProtoMessage() {}
 
 func (x *ActivityMemberDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[58]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5640,7 +5713,7 @@ func (x *ActivityMemberDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityMemberDetails.ProtoReflect.Descriptor instead.
 func (*ActivityMemberDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{58}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ActivityMemberDetails) GetRole() *ActivitySubaccountRoleChange {
@@ -5681,7 +5754,7 @@ type ActivityInviteDetails struct {
 
 func (x *ActivityInviteDetails) Reset() {
 	*x = ActivityInviteDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[59]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5693,7 +5766,7 @@ func (x *ActivityInviteDetails) String() string {
 func (*ActivityInviteDetails) ProtoMessage() {}
 
 func (x *ActivityInviteDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[59]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5706,7 +5779,7 @@ func (x *ActivityInviteDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityInviteDetails.ProtoReflect.Descriptor instead.
 func (*ActivityInviteDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{59}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ActivityInviteDetails) GetGranteeAccountId() uint64 {
@@ -5758,7 +5831,7 @@ type ActivityDestinationDetails struct {
 
 func (x *ActivityDestinationDetails) Reset() {
 	*x = ActivityDestinationDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[60]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5770,7 +5843,7 @@ func (x *ActivityDestinationDetails) String() string {
 func (*ActivityDestinationDetails) ProtoMessage() {}
 
 func (x *ActivityDestinationDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[60]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5783,7 +5856,7 @@ func (x *ActivityDestinationDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityDestinationDetails.ProtoReflect.Descriptor instead.
 func (*ActivityDestinationDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{60}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ActivityDestinationDetails) GetLabel() *ActivityTextChange {
@@ -5846,7 +5919,7 @@ type ActivityBrokerAllowlistDetails struct {
 
 func (x *ActivityBrokerAllowlistDetails) Reset() {
 	*x = ActivityBrokerAllowlistDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[61]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5858,7 +5931,7 @@ func (x *ActivityBrokerAllowlistDetails) String() string {
 func (*ActivityBrokerAllowlistDetails) ProtoMessage() {}
 
 func (x *ActivityBrokerAllowlistDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[61]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5871,7 +5944,7 @@ func (x *ActivityBrokerAllowlistDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityBrokerAllowlistDetails.ProtoReflect.Descriptor instead.
 func (*ActivityBrokerAllowlistDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{61}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ActivityBrokerAllowlistDetails) GetAction() ActivityAllowlistAction {
@@ -5919,7 +5992,7 @@ type ActivitySecurityDetails struct {
 
 func (x *ActivitySecurityDetails) Reset() {
 	*x = ActivitySecurityDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[62]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5931,7 +6004,7 @@ func (x *ActivitySecurityDetails) String() string {
 func (*ActivitySecurityDetails) ProtoMessage() {}
 
 func (x *ActivitySecurityDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[62]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5944,7 +6017,7 @@ func (x *ActivitySecurityDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivitySecurityDetails.ProtoReflect.Descriptor instead.
 func (*ActivitySecurityDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{62}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ActivitySecurityDetails) GetFactorType() MFAFactorType {
@@ -5989,7 +6062,7 @@ type ActivityChainConfirmation struct {
 
 func (x *ActivityChainConfirmation) Reset() {
 	*x = ActivityChainConfirmation{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[63]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6001,7 +6074,7 @@ func (x *ActivityChainConfirmation) String() string {
 func (*ActivityChainConfirmation) ProtoMessage() {}
 
 func (x *ActivityChainConfirmation) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[63]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6014,7 +6087,7 @@ func (x *ActivityChainConfirmation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityChainConfirmation.ProtoReflect.Descriptor instead.
 func (*ActivityChainConfirmation) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{63}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ActivityChainConfirmation) GetTransactionHash() string {
@@ -6052,7 +6125,7 @@ type ActivityGuardSignerDetails struct {
 
 func (x *ActivityGuardSignerDetails) Reset() {
 	*x = ActivityGuardSignerDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[64]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6064,7 +6137,7 @@ func (x *ActivityGuardSignerDetails) String() string {
 func (*ActivityGuardSignerDetails) ProtoMessage() {}
 
 func (x *ActivityGuardSignerDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[64]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6077,7 +6150,7 @@ func (x *ActivityGuardSignerDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityGuardSignerDetails.ProtoReflect.Descriptor instead.
 func (*ActivityGuardSignerDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{64}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ActivityGuardSignerDetails) GetSignerAddress() string {
@@ -6125,7 +6198,7 @@ type ActivityWhitelistDetails struct {
 
 func (x *ActivityWhitelistDetails) Reset() {
 	*x = ActivityWhitelistDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[65]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6137,7 +6210,7 @@ func (x *ActivityWhitelistDetails) String() string {
 func (*ActivityWhitelistDetails) ProtoMessage() {}
 
 func (x *ActivityWhitelistDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[65]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6150,7 +6223,7 @@ func (x *ActivityWhitelistDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityWhitelistDetails.ProtoReflect.Descriptor instead.
 func (*ActivityWhitelistDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{65}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ActivityWhitelistDetails) GetAddress() string {
@@ -6196,7 +6269,7 @@ type ActivityAutoWithdrawDestination struct {
 
 func (x *ActivityAutoWithdrawDestination) Reset() {
 	*x = ActivityAutoWithdrawDestination{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[66]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6208,7 +6281,7 @@ func (x *ActivityAutoWithdrawDestination) String() string {
 func (*ActivityAutoWithdrawDestination) ProtoMessage() {}
 
 func (x *ActivityAutoWithdrawDestination) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[66]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6221,7 +6294,7 @@ func (x *ActivityAutoWithdrawDestination) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityAutoWithdrawDestination.ProtoReflect.Descriptor instead.
 func (*ActivityAutoWithdrawDestination) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{66}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ActivityAutoWithdrawDestination) GetAssetId() uint32 {
@@ -6282,7 +6355,7 @@ type ActivityAutoWithdrawRuleDetails struct {
 
 func (x *ActivityAutoWithdrawRuleDetails) Reset() {
 	*x = ActivityAutoWithdrawRuleDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[67]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6294,7 +6367,7 @@ func (x *ActivityAutoWithdrawRuleDetails) String() string {
 func (*ActivityAutoWithdrawRuleDetails) ProtoMessage() {}
 
 func (x *ActivityAutoWithdrawRuleDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[67]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6307,7 +6380,7 @@ func (x *ActivityAutoWithdrawRuleDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityAutoWithdrawRuleDetails.ProtoReflect.Descriptor instead.
 func (*ActivityAutoWithdrawRuleDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{67}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ActivityAutoWithdrawRuleDetails) GetVersion() *ActivityUintChange {
@@ -6393,7 +6466,7 @@ type ActivityBridgeDepositsDetails struct {
 
 func (x *ActivityBridgeDepositsDetails) Reset() {
 	*x = ActivityBridgeDepositsDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[68]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6405,7 +6478,7 @@ func (x *ActivityBridgeDepositsDetails) String() string {
 func (*ActivityBridgeDepositsDetails) ProtoMessage() {}
 
 func (x *ActivityBridgeDepositsDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[68]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6418,7 +6491,7 @@ func (x *ActivityBridgeDepositsDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityBridgeDepositsDetails.ProtoReflect.Descriptor instead.
 func (*ActivityBridgeDepositsDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{68}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ActivityBridgeDepositsDetails) GetChain() *ActivityChainConfirmation {
@@ -6446,7 +6519,7 @@ type ActivityDepositDestinationDetails struct {
 
 func (x *ActivityDepositDestinationDetails) Reset() {
 	*x = ActivityDepositDestinationDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[69]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6458,7 +6531,7 @@ func (x *ActivityDepositDestinationDetails) String() string {
 func (*ActivityDepositDestinationDetails) ProtoMessage() {}
 
 func (x *ActivityDepositDestinationDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[69]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6471,7 +6544,7 @@ func (x *ActivityDepositDestinationDetails) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ActivityDepositDestinationDetails.ProtoReflect.Descriptor instead.
 func (*ActivityDepositDestinationDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{69}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ActivityDepositDestinationDetails) GetPreviousDestination() ActivityDepositDestination {
@@ -6524,7 +6597,7 @@ type ActivityDetails struct {
 
 func (x *ActivityDetails) Reset() {
 	*x = ActivityDetails{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[70]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6536,7 +6609,7 @@ func (x *ActivityDetails) String() string {
 func (*ActivityDetails) ProtoMessage() {}
 
 func (x *ActivityDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[70]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6549,7 +6622,7 @@ func (x *ActivityDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityDetails.ProtoReflect.Descriptor instead.
 func (*ActivityDetails) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{70}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ActivityDetails) GetKind() isActivityDetails_Kind {
@@ -6839,7 +6912,7 @@ type ActivityEvent struct {
 
 func (x *ActivityEvent) Reset() {
 	*x = ActivityEvent{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[71]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6851,7 +6924,7 @@ func (x *ActivityEvent) String() string {
 func (*ActivityEvent) ProtoMessage() {}
 
 func (x *ActivityEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[71]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6864,7 +6937,7 @@ func (x *ActivityEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityEvent.ProtoReflect.Descriptor instead.
 func (*ActivityEvent) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{71}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ActivityEvent) GetCreatedAt() *timestamppb.Timestamp {
@@ -6954,7 +7027,7 @@ type ListSubaccountEventsRequest struct {
 
 func (x *ListSubaccountEventsRequest) Reset() {
 	*x = ListSubaccountEventsRequest{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[72]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6966,7 +7039,7 @@ func (x *ListSubaccountEventsRequest) String() string {
 func (*ListSubaccountEventsRequest) ProtoMessage() {}
 
 func (x *ListSubaccountEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[72]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6979,7 +7052,7 @@ func (x *ListSubaccountEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubaccountEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListSubaccountEventsRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{72}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ListSubaccountEventsRequest) GetSubaccountId() uint64 {
@@ -7016,7 +7089,7 @@ type ListSubaccountEventsResponse struct {
 
 func (x *ListSubaccountEventsResponse) Reset() {
 	*x = ListSubaccountEventsResponse{}
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[73]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7028,7 +7101,7 @@ func (x *ListSubaccountEventsResponse) String() string {
 func (*ListSubaccountEventsResponse) ProtoMessage() {}
 
 func (x *ListSubaccountEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_subaccounts_proto_msgTypes[73]
+	mi := &file_auth_v1_subaccounts_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7041,7 +7114,7 @@ func (x *ListSubaccountEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubaccountEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListSubaccountEventsResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{73}
+	return file_auth_v1_subaccounts_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ListSubaccountEventsResponse) GetEvents() []*ActivityEvent {
@@ -7116,10 +7189,14 @@ const file_auth_v1_subaccounts_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x11 \x01(\tR\x0eidempotencyKey\x12!\n" +
 	"\fstrategy_bot\x18\x12 \x01(\bR\vstrategyBotB\x1b\n" +
 	"\x19_smart_account_salt_nonce\"\x18\n" +
-	"\x16ListSubaccountsRequest\"u\n" +
+	"\x16ListSubaccountsRequest\";\n" +
+	"\x0fSubaccountLimit\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\rR\x05limit\x12\x12\n" +
+	"\x04used\x18\x02 \x01(\rR\x04used\"\xba\x01\n" +
 	"\x17ListSubaccountsResponse\x125\n" +
 	"\vsubaccounts\x18\x01 \x03(\v2\x13.auth.v1.SubaccountR\vsubaccounts\x12#\n" +
-	"\rtotal_created\x18\x02 \x01(\rR\ftotalCreated\"\x87\x01\n" +
+	"\rtotal_created\x18\x02 \x01(\rR\ftotalCreated\x12C\n" +
+	"\x10subaccount_limit\x18\x03 \x01(\v2\x18.auth.v1.SubaccountLimitR\x0fsubaccountLimit\"\x87\x01\n" +
 	" CreateSubaccountChallengeRequest\x12B\n" +
 	"\rowner_address\x18\x01 \x01(\tB\x1d\xe0A\x02\xbaH\x17r\x152\x13^0x[0-9a-fA-F]{40}$R\fownerAddress\x12\x1f\n" +
 	"\x03uri\x18\x02 \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01\x18\x80\x10R\x03uri\"\x93\x02\n" +
@@ -7682,7 +7759,7 @@ func file_auth_v1_subaccounts_proto_rawDescGZIP() []byte {
 }
 
 var file_auth_v1_subaccounts_proto_enumTypes = make([]protoimpl.EnumInfo, 18)
-var file_auth_v1_subaccounts_proto_msgTypes = make([]protoimpl.MessageInfo, 74)
+var file_auth_v1_subaccounts_proto_msgTypes = make([]protoimpl.MessageInfo, 75)
 var file_auth_v1_subaccounts_proto_goTypes = []any{
 	(SubaccountStatus)(0),                             // 0: auth.v1.SubaccountStatus
 	(SubaccountRole)(0),                               // 1: auth.v1.SubaccountRole
@@ -7711,88 +7788,89 @@ var file_auth_v1_subaccounts_proto_goTypes = []any{
 	(*SubaccountRoleView)(nil),                        // 24: auth.v1.SubaccountRoleView
 	(*Subaccount)(nil),                                // 25: auth.v1.Subaccount
 	(*ListSubaccountsRequest)(nil),                    // 26: auth.v1.ListSubaccountsRequest
-	(*ListSubaccountsResponse)(nil),                   // 27: auth.v1.ListSubaccountsResponse
-	(*CreateSubaccountChallengeRequest)(nil),          // 28: auth.v1.CreateSubaccountChallengeRequest
-	(*CreateSubaccountChallengeResponse)(nil),         // 29: auth.v1.CreateSubaccountChallengeResponse
-	(*CreateSubaccountRequest)(nil),                   // 30: auth.v1.CreateSubaccountRequest
-	(*CreateSubaccountResponse)(nil),                  // 31: auth.v1.CreateSubaccountResponse
-	(*SubaccountUpdateSpec)(nil),                      // 32: auth.v1.SubaccountUpdateSpec
-	(*UpdateSubaccountRequest)(nil),                   // 33: auth.v1.UpdateSubaccountRequest
-	(*UpdateSubaccountResponse)(nil),                  // 34: auth.v1.UpdateSubaccountResponse
-	(*SetSubaccountMemberMFARequirementRequest)(nil),  // 35: auth.v1.SetSubaccountMemberMFARequirementRequest
-	(*SetSubaccountMemberMFARequirementResponse)(nil), // 36: auth.v1.SetSubaccountMemberMFARequirementResponse
-	(*SubaccountMemberView)(nil),                      // 37: auth.v1.SubaccountMemberView
-	(*ListSubaccountMembersRequest)(nil),              // 38: auth.v1.ListSubaccountMembersRequest
-	(*ListSubaccountMembersResponse)(nil),             // 39: auth.v1.ListSubaccountMembersResponse
-	(*RemoveSubaccountMemberRequest)(nil),             // 40: auth.v1.RemoveSubaccountMemberRequest
-	(*RemoveSubaccountMemberResponse)(nil),            // 41: auth.v1.RemoveSubaccountMemberResponse
-	(*UpdateSubaccountMemberRoleRequest)(nil),         // 42: auth.v1.UpdateSubaccountMemberRoleRequest
-	(*UpdateSubaccountMemberRoleResponse)(nil),        // 43: auth.v1.UpdateSubaccountMemberRoleResponse
-	(*SubaccountInvite)(nil),                          // 44: auth.v1.SubaccountInvite
-	(*InviteSubaccountMemberRequest)(nil),             // 45: auth.v1.InviteSubaccountMemberRequest
-	(*InviteSubaccountMemberResponse)(nil),            // 46: auth.v1.InviteSubaccountMemberResponse
-	(*ListSubaccountInvitesRequest)(nil),              // 47: auth.v1.ListSubaccountInvitesRequest
-	(*ListSubaccountInvitesResponse)(nil),             // 48: auth.v1.ListSubaccountInvitesResponse
-	(*RespondSubaccountInviteRequest)(nil),            // 49: auth.v1.RespondSubaccountInviteRequest
-	(*RespondSubaccountInviteResponse)(nil),           // 50: auth.v1.RespondSubaccountInviteResponse
-	(*GetSubaccountRequest)(nil),                      // 51: auth.v1.GetSubaccountRequest
-	(*GetSubaccountResponse)(nil),                     // 52: auth.v1.GetSubaccountResponse
-	(*ActivityActor)(nil),                             // 53: auth.v1.ActivityActor
-	(*ActivityItem)(nil),                              // 54: auth.v1.ActivityItem
-	(*ActivityTextChange)(nil),                        // 55: auth.v1.ActivityTextChange
-	(*ActivityBoolChange)(nil),                        // 56: auth.v1.ActivityBoolChange
-	(*ActivityUintChange)(nil),                        // 57: auth.v1.ActivityUintChange
-	(*ActivityTimeChange)(nil),                        // 58: auth.v1.ActivityTimeChange
-	(*ActivityIdChange)(nil),                          // 59: auth.v1.ActivityIdChange
-	(*ActivityActionsChange)(nil),                     // 60: auth.v1.ActivityActionsChange
-	(*ActivityListChange)(nil),                        // 61: auth.v1.ActivityListChange
-	(*ActivityIdListChange)(nil),                      // 62: auth.v1.ActivityIdListChange
-	(*ActivityApiKeyStatusChange)(nil),                // 63: auth.v1.ActivityApiKeyStatusChange
-	(*ActivityApiKeyPurposeChange)(nil),               // 64: auth.v1.ActivityApiKeyPurposeChange
-	(*ActivitySubaccountStatusChange)(nil),            // 65: auth.v1.ActivitySubaccountStatusChange
-	(*ActivitySubaccountRoleChange)(nil),              // 66: auth.v1.ActivitySubaccountRoleChange
-	(*ActivityBrokerRoleChange)(nil),                  // 67: auth.v1.ActivityBrokerRoleChange
-	(*ActivityInviteStatusChange)(nil),                // 68: auth.v1.ActivityInviteStatusChange
-	(*ActivityAccountDetails)(nil),                    // 69: auth.v1.ActivityAccountDetails
-	(*ActivitySessionDetails)(nil),                    // 70: auth.v1.ActivitySessionDetails
-	(*ActivitySessionsEnded)(nil),                     // 71: auth.v1.ActivitySessionsEnded
-	(*ActivityApiKeyDetails)(nil),                     // 72: auth.v1.ActivityApiKeyDetails
-	(*ActivitySpotMarketsChange)(nil),                 // 73: auth.v1.ActivitySpotMarketsChange
-	(*ActivityPolicyDetails)(nil),                     // 74: auth.v1.ActivityPolicyDetails
-	(*ActivitySubaccountDetails)(nil),                 // 75: auth.v1.ActivitySubaccountDetails
-	(*ActivityMemberDetails)(nil),                     // 76: auth.v1.ActivityMemberDetails
-	(*ActivityInviteDetails)(nil),                     // 77: auth.v1.ActivityInviteDetails
-	(*ActivityDestinationDetails)(nil),                // 78: auth.v1.ActivityDestinationDetails
-	(*ActivityBrokerAllowlistDetails)(nil),            // 79: auth.v1.ActivityBrokerAllowlistDetails
-	(*ActivitySecurityDetails)(nil),                   // 80: auth.v1.ActivitySecurityDetails
-	(*ActivityChainConfirmation)(nil),                 // 81: auth.v1.ActivityChainConfirmation
-	(*ActivityGuardSignerDetails)(nil),                // 82: auth.v1.ActivityGuardSignerDetails
-	(*ActivityWhitelistDetails)(nil),                  // 83: auth.v1.ActivityWhitelistDetails
-	(*ActivityAutoWithdrawDestination)(nil),           // 84: auth.v1.ActivityAutoWithdrawDestination
-	(*ActivityAutoWithdrawRuleDetails)(nil),           // 85: auth.v1.ActivityAutoWithdrawRuleDetails
-	(*ActivityBridgeDepositsDetails)(nil),             // 86: auth.v1.ActivityBridgeDepositsDetails
-	(*ActivityDepositDestinationDetails)(nil),         // 87: auth.v1.ActivityDepositDestinationDetails
-	(*ActivityDetails)(nil),                           // 88: auth.v1.ActivityDetails
-	(*ActivityEvent)(nil),                             // 89: auth.v1.ActivityEvent
-	(*ListSubaccountEventsRequest)(nil),               // 90: auth.v1.ListSubaccountEventsRequest
-	(*ListSubaccountEventsResponse)(nil),              // 91: auth.v1.ListSubaccountEventsResponse
-	(PolicyAction)(0),                                 // 92: auth.v1.PolicyAction
-	(*timestamppb.Timestamp)(nil),                     // 93: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),                     // 94: google.protobuf.FieldMask
-	(*ApiKey)(nil),                                    // 95: auth.v1.ApiKey
-	(*SubaccountPolicyView)(nil),                      // 96: auth.v1.SubaccountPolicyView
-	(*v1.GetBalancesResponse)(nil),                    // 97: ledger.read.v1.GetBalancesResponse
-	(ApiKeyStatus)(0),                                 // 98: auth.v1.ApiKeyStatus
-	(ApiKeyPurpose)(0),                                // 99: auth.v1.ApiKeyPurpose
-	(SessionEndScope)(0),                              // 100: auth.v1.SessionEndScope
-	(*SpotMarketRule)(nil),                            // 101: auth.v1.SpotMarketRule
-	(AssistantKeyPreset)(0),                           // 102: auth.v1.AssistantKeyPreset
-	(MFAFactorType)(0),                                // 103: auth.v1.MFAFactorType
-	(MFAChallengePurpose)(0),                          // 104: auth.v1.MFAChallengePurpose
+	(*SubaccountLimit)(nil),                           // 27: auth.v1.SubaccountLimit
+	(*ListSubaccountsResponse)(nil),                   // 28: auth.v1.ListSubaccountsResponse
+	(*CreateSubaccountChallengeRequest)(nil),          // 29: auth.v1.CreateSubaccountChallengeRequest
+	(*CreateSubaccountChallengeResponse)(nil),         // 30: auth.v1.CreateSubaccountChallengeResponse
+	(*CreateSubaccountRequest)(nil),                   // 31: auth.v1.CreateSubaccountRequest
+	(*CreateSubaccountResponse)(nil),                  // 32: auth.v1.CreateSubaccountResponse
+	(*SubaccountUpdateSpec)(nil),                      // 33: auth.v1.SubaccountUpdateSpec
+	(*UpdateSubaccountRequest)(nil),                   // 34: auth.v1.UpdateSubaccountRequest
+	(*UpdateSubaccountResponse)(nil),                  // 35: auth.v1.UpdateSubaccountResponse
+	(*SetSubaccountMemberMFARequirementRequest)(nil),  // 36: auth.v1.SetSubaccountMemberMFARequirementRequest
+	(*SetSubaccountMemberMFARequirementResponse)(nil), // 37: auth.v1.SetSubaccountMemberMFARequirementResponse
+	(*SubaccountMemberView)(nil),                      // 38: auth.v1.SubaccountMemberView
+	(*ListSubaccountMembersRequest)(nil),              // 39: auth.v1.ListSubaccountMembersRequest
+	(*ListSubaccountMembersResponse)(nil),             // 40: auth.v1.ListSubaccountMembersResponse
+	(*RemoveSubaccountMemberRequest)(nil),             // 41: auth.v1.RemoveSubaccountMemberRequest
+	(*RemoveSubaccountMemberResponse)(nil),            // 42: auth.v1.RemoveSubaccountMemberResponse
+	(*UpdateSubaccountMemberRoleRequest)(nil),         // 43: auth.v1.UpdateSubaccountMemberRoleRequest
+	(*UpdateSubaccountMemberRoleResponse)(nil),        // 44: auth.v1.UpdateSubaccountMemberRoleResponse
+	(*SubaccountInvite)(nil),                          // 45: auth.v1.SubaccountInvite
+	(*InviteSubaccountMemberRequest)(nil),             // 46: auth.v1.InviteSubaccountMemberRequest
+	(*InviteSubaccountMemberResponse)(nil),            // 47: auth.v1.InviteSubaccountMemberResponse
+	(*ListSubaccountInvitesRequest)(nil),              // 48: auth.v1.ListSubaccountInvitesRequest
+	(*ListSubaccountInvitesResponse)(nil),             // 49: auth.v1.ListSubaccountInvitesResponse
+	(*RespondSubaccountInviteRequest)(nil),            // 50: auth.v1.RespondSubaccountInviteRequest
+	(*RespondSubaccountInviteResponse)(nil),           // 51: auth.v1.RespondSubaccountInviteResponse
+	(*GetSubaccountRequest)(nil),                      // 52: auth.v1.GetSubaccountRequest
+	(*GetSubaccountResponse)(nil),                     // 53: auth.v1.GetSubaccountResponse
+	(*ActivityActor)(nil),                             // 54: auth.v1.ActivityActor
+	(*ActivityItem)(nil),                              // 55: auth.v1.ActivityItem
+	(*ActivityTextChange)(nil),                        // 56: auth.v1.ActivityTextChange
+	(*ActivityBoolChange)(nil),                        // 57: auth.v1.ActivityBoolChange
+	(*ActivityUintChange)(nil),                        // 58: auth.v1.ActivityUintChange
+	(*ActivityTimeChange)(nil),                        // 59: auth.v1.ActivityTimeChange
+	(*ActivityIdChange)(nil),                          // 60: auth.v1.ActivityIdChange
+	(*ActivityActionsChange)(nil),                     // 61: auth.v1.ActivityActionsChange
+	(*ActivityListChange)(nil),                        // 62: auth.v1.ActivityListChange
+	(*ActivityIdListChange)(nil),                      // 63: auth.v1.ActivityIdListChange
+	(*ActivityApiKeyStatusChange)(nil),                // 64: auth.v1.ActivityApiKeyStatusChange
+	(*ActivityApiKeyPurposeChange)(nil),               // 65: auth.v1.ActivityApiKeyPurposeChange
+	(*ActivitySubaccountStatusChange)(nil),            // 66: auth.v1.ActivitySubaccountStatusChange
+	(*ActivitySubaccountRoleChange)(nil),              // 67: auth.v1.ActivitySubaccountRoleChange
+	(*ActivityBrokerRoleChange)(nil),                  // 68: auth.v1.ActivityBrokerRoleChange
+	(*ActivityInviteStatusChange)(nil),                // 69: auth.v1.ActivityInviteStatusChange
+	(*ActivityAccountDetails)(nil),                    // 70: auth.v1.ActivityAccountDetails
+	(*ActivitySessionDetails)(nil),                    // 71: auth.v1.ActivitySessionDetails
+	(*ActivitySessionsEnded)(nil),                     // 72: auth.v1.ActivitySessionsEnded
+	(*ActivityApiKeyDetails)(nil),                     // 73: auth.v1.ActivityApiKeyDetails
+	(*ActivitySpotMarketsChange)(nil),                 // 74: auth.v1.ActivitySpotMarketsChange
+	(*ActivityPolicyDetails)(nil),                     // 75: auth.v1.ActivityPolicyDetails
+	(*ActivitySubaccountDetails)(nil),                 // 76: auth.v1.ActivitySubaccountDetails
+	(*ActivityMemberDetails)(nil),                     // 77: auth.v1.ActivityMemberDetails
+	(*ActivityInviteDetails)(nil),                     // 78: auth.v1.ActivityInviteDetails
+	(*ActivityDestinationDetails)(nil),                // 79: auth.v1.ActivityDestinationDetails
+	(*ActivityBrokerAllowlistDetails)(nil),            // 80: auth.v1.ActivityBrokerAllowlistDetails
+	(*ActivitySecurityDetails)(nil),                   // 81: auth.v1.ActivitySecurityDetails
+	(*ActivityChainConfirmation)(nil),                 // 82: auth.v1.ActivityChainConfirmation
+	(*ActivityGuardSignerDetails)(nil),                // 83: auth.v1.ActivityGuardSignerDetails
+	(*ActivityWhitelistDetails)(nil),                  // 84: auth.v1.ActivityWhitelistDetails
+	(*ActivityAutoWithdrawDestination)(nil),           // 85: auth.v1.ActivityAutoWithdrawDestination
+	(*ActivityAutoWithdrawRuleDetails)(nil),           // 86: auth.v1.ActivityAutoWithdrawRuleDetails
+	(*ActivityBridgeDepositsDetails)(nil),             // 87: auth.v1.ActivityBridgeDepositsDetails
+	(*ActivityDepositDestinationDetails)(nil),         // 88: auth.v1.ActivityDepositDestinationDetails
+	(*ActivityDetails)(nil),                           // 89: auth.v1.ActivityDetails
+	(*ActivityEvent)(nil),                             // 90: auth.v1.ActivityEvent
+	(*ListSubaccountEventsRequest)(nil),               // 91: auth.v1.ListSubaccountEventsRequest
+	(*ListSubaccountEventsResponse)(nil),              // 92: auth.v1.ListSubaccountEventsResponse
+	(PolicyAction)(0),                                 // 93: auth.v1.PolicyAction
+	(*timestamppb.Timestamp)(nil),                     // 94: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),                     // 95: google.protobuf.FieldMask
+	(*ApiKey)(nil),                                    // 96: auth.v1.ApiKey
+	(*SubaccountPolicyView)(nil),                      // 97: auth.v1.SubaccountPolicyView
+	(*v1.GetBalancesResponse)(nil),                    // 98: ledger.read.v1.GetBalancesResponse
+	(ApiKeyStatus)(0),                                 // 99: auth.v1.ApiKeyStatus
+	(ApiKeyPurpose)(0),                                // 100: auth.v1.ApiKeyPurpose
+	(SessionEndScope)(0),                              // 101: auth.v1.SessionEndScope
+	(*SpotMarketRule)(nil),                            // 102: auth.v1.SpotMarketRule
+	(AssistantKeyPreset)(0),                           // 103: auth.v1.AssistantKeyPreset
+	(MFAFactorType)(0),                                // 104: auth.v1.MFAFactorType
+	(MFAChallengePurpose)(0),                          // 105: auth.v1.MFAChallengePurpose
 }
 var file_auth_v1_subaccounts_proto_depIdxs = []int32{
 	2,   // 0: auth.v1.SubaccountPermissionDefinition.permission:type_name -> auth.v1.SubaccountPermission
-	92,  // 1: auth.v1.SubaccountPermissionDefinition.policy_action:type_name -> auth.v1.PolicyAction
+	93,  // 1: auth.v1.SubaccountPermissionDefinition.policy_action:type_name -> auth.v1.PolicyAction
 	1,   // 2: auth.v1.SubaccountRoleDefinition.role:type_name -> auth.v1.SubaccountRole
 	2,   // 3: auth.v1.SubaccountRoleDefinition.permissions:type_name -> auth.v1.SubaccountPermission
 	18,  // 4: auth.v1.ListSubaccountRolesResponse.permissions:type_name -> auth.v1.SubaccountPermissionDefinition
@@ -7802,167 +7880,168 @@ var file_auth_v1_subaccounts_proto_depIdxs = []int32{
 	1,   // 8: auth.v1.SubaccountRoleView.role:type_name -> auth.v1.SubaccountRole
 	1,   // 9: auth.v1.Subaccount.role:type_name -> auth.v1.SubaccountRole
 	0,   // 10: auth.v1.Subaccount.status:type_name -> auth.v1.SubaccountStatus
-	93,  // 11: auth.v1.Subaccount.updated_at:type_name -> google.protobuf.Timestamp
+	94,  // 11: auth.v1.Subaccount.updated_at:type_name -> google.protobuf.Timestamp
 	25,  // 12: auth.v1.ListSubaccountsResponse.subaccounts:type_name -> auth.v1.Subaccount
-	93,  // 13: auth.v1.CreateSubaccountChallengeResponse.expires_at:type_name -> google.protobuf.Timestamp
-	0,   // 14: auth.v1.SubaccountUpdateSpec.status:type_name -> auth.v1.SubaccountStatus
-	32,  // 15: auth.v1.UpdateSubaccountRequest.subaccount:type_name -> auth.v1.SubaccountUpdateSpec
-	94,  // 16: auth.v1.UpdateSubaccountRequest.update_mask:type_name -> google.protobuf.FieldMask
-	25,  // 17: auth.v1.UpdateSubaccountResponse.subaccount:type_name -> auth.v1.Subaccount
-	1,   // 18: auth.v1.SubaccountMemberView.role:type_name -> auth.v1.SubaccountRole
-	37,  // 19: auth.v1.ListSubaccountMembersResponse.members:type_name -> auth.v1.SubaccountMemberView
-	1,   // 20: auth.v1.UpdateSubaccountMemberRoleRequest.role:type_name -> auth.v1.SubaccountRole
-	1,   // 21: auth.v1.SubaccountInvite.role:type_name -> auth.v1.SubaccountRole
-	3,   // 22: auth.v1.SubaccountInvite.status:type_name -> auth.v1.SubaccountInviteStatus
-	93,  // 23: auth.v1.SubaccountInvite.created_at:type_name -> google.protobuf.Timestamp
-	93,  // 24: auth.v1.SubaccountInvite.responded_at:type_name -> google.protobuf.Timestamp
-	1,   // 25: auth.v1.InviteSubaccountMemberRequest.role:type_name -> auth.v1.SubaccountRole
-	44,  // 26: auth.v1.InviteSubaccountMemberResponse.invite:type_name -> auth.v1.SubaccountInvite
-	4,   // 27: auth.v1.ListSubaccountInvitesRequest.direction:type_name -> auth.v1.SubaccountInviteDirection
-	44,  // 28: auth.v1.ListSubaccountInvitesResponse.invites:type_name -> auth.v1.SubaccountInvite
-	5,   // 29: auth.v1.RespondSubaccountInviteRequest.action:type_name -> auth.v1.SubaccountInviteAction
-	44,  // 30: auth.v1.RespondSubaccountInviteResponse.invite:type_name -> auth.v1.SubaccountInvite
-	4,   // 31: auth.v1.GetSubaccountRequest.invites_direction:type_name -> auth.v1.SubaccountInviteDirection
-	25,  // 32: auth.v1.GetSubaccountResponse.subaccount:type_name -> auth.v1.Subaccount
-	95,  // 33: auth.v1.GetSubaccountResponse.api_keys:type_name -> auth.v1.ApiKey
-	37,  // 34: auth.v1.GetSubaccountResponse.members:type_name -> auth.v1.SubaccountMemberView
-	44,  // 35: auth.v1.GetSubaccountResponse.invites:type_name -> auth.v1.SubaccountInvite
-	96,  // 36: auth.v1.GetSubaccountResponse.policy:type_name -> auth.v1.SubaccountPolicyView
-	97,  // 37: auth.v1.GetSubaccountResponse.balances:type_name -> ledger.read.v1.GetBalancesResponse
-	9,   // 38: auth.v1.ActivityActor.kind:type_name -> auth.v1.ActivityActorKind
-	10,  // 39: auth.v1.ActivityActor.api_key_kind:type_name -> auth.v1.ActivityApiKeyKind
-	12,  // 40: auth.v1.ActivityActor.system_reason:type_name -> auth.v1.ActivitySystemReason
-	93,  // 41: auth.v1.ActivityTimeChange.from:type_name -> google.protobuf.Timestamp
-	93,  // 42: auth.v1.ActivityTimeChange.to:type_name -> google.protobuf.Timestamp
-	92,  // 43: auth.v1.ActivityActionsChange.added:type_name -> auth.v1.PolicyAction
-	92,  // 44: auth.v1.ActivityActionsChange.removed:type_name -> auth.v1.PolicyAction
-	98,  // 45: auth.v1.ActivityApiKeyStatusChange.from:type_name -> auth.v1.ApiKeyStatus
-	98,  // 46: auth.v1.ActivityApiKeyStatusChange.to:type_name -> auth.v1.ApiKeyStatus
-	99,  // 47: auth.v1.ActivityApiKeyPurposeChange.from:type_name -> auth.v1.ApiKeyPurpose
-	99,  // 48: auth.v1.ActivityApiKeyPurposeChange.to:type_name -> auth.v1.ApiKeyPurpose
-	0,   // 49: auth.v1.ActivitySubaccountStatusChange.from:type_name -> auth.v1.SubaccountStatus
-	0,   // 50: auth.v1.ActivitySubaccountStatusChange.to:type_name -> auth.v1.SubaccountStatus
-	1,   // 51: auth.v1.ActivitySubaccountRoleChange.from:type_name -> auth.v1.SubaccountRole
-	1,   // 52: auth.v1.ActivitySubaccountRoleChange.to:type_name -> auth.v1.SubaccountRole
-	11,  // 53: auth.v1.ActivityBrokerRoleChange.from:type_name -> auth.v1.ActivityBrokerRole
-	11,  // 54: auth.v1.ActivityBrokerRoleChange.to:type_name -> auth.v1.ActivityBrokerRole
-	3,   // 55: auth.v1.ActivityInviteStatusChange.from:type_name -> auth.v1.SubaccountInviteStatus
-	3,   // 56: auth.v1.ActivityInviteStatusChange.to:type_name -> auth.v1.SubaccountInviteStatus
-	55,  // 57: auth.v1.ActivityAccountDetails.username:type_name -> auth.v1.ActivityTextChange
-	13,  // 58: auth.v1.ActivitySessionDetails.method:type_name -> auth.v1.ActivitySignInMethod
-	14,  // 59: auth.v1.ActivitySessionDetails.failure:type_name -> auth.v1.ActivitySignInFailure
-	15,  // 60: auth.v1.ActivitySessionDetails.elevated_action:type_name -> auth.v1.ActivityElevatedAction
-	71,  // 61: auth.v1.ActivitySessionDetails.sessions_ended:type_name -> auth.v1.ActivitySessionsEnded
-	100, // 62: auth.v1.ActivitySessionsEnded.scope:type_name -> auth.v1.SessionEndScope
-	55,  // 63: auth.v1.ActivityApiKeyDetails.label:type_name -> auth.v1.ActivityTextChange
-	63,  // 64: auth.v1.ActivityApiKeyDetails.status:type_name -> auth.v1.ActivityApiKeyStatusChange
-	64,  // 65: auth.v1.ActivityApiKeyDetails.purpose:type_name -> auth.v1.ActivityApiKeyPurposeChange
-	55,  // 66: auth.v1.ActivityApiKeyDetails.icon:type_name -> auth.v1.ActivityTextChange
-	55,  // 67: auth.v1.ActivityApiKeyDetails.color:type_name -> auth.v1.ActivityTextChange
-	61,  // 68: auth.v1.ActivityApiKeyDetails.ip_allowlist:type_name -> auth.v1.ActivityListChange
-	58,  // 69: auth.v1.ActivityApiKeyDetails.expires_at:type_name -> auth.v1.ActivityTimeChange
-	59,  // 70: auth.v1.ActivityApiKeyDetails.api_policy_id:type_name -> auth.v1.ActivityIdChange
-	101, // 71: auth.v1.ActivitySpotMarketsChange.added:type_name -> auth.v1.SpotMarketRule
-	101, // 72: auth.v1.ActivitySpotMarketsChange.removed:type_name -> auth.v1.SpotMarketRule
-	55,  // 73: auth.v1.ActivityPolicyDetails.name:type_name -> auth.v1.ActivityTextChange
-	55,  // 74: auth.v1.ActivityPolicyDetails.description:type_name -> auth.v1.ActivityTextChange
-	60,  // 75: auth.v1.ActivityPolicyDetails.actions:type_name -> auth.v1.ActivityActionsChange
-	56,  // 76: auth.v1.ActivityPolicyDetails.all_spot_markets:type_name -> auth.v1.ActivityBoolChange
-	57,  // 77: auth.v1.ActivityPolicyDetails.max_order_notional:type_name -> auth.v1.ActivityUintChange
-	57,  // 78: auth.v1.ActivityPolicyDetails.max_open_orders:type_name -> auth.v1.ActivityUintChange
-	56,  // 79: auth.v1.ActivityPolicyDetails.trading_halted:type_name -> auth.v1.ActivityBoolChange
-	56,  // 80: auth.v1.ActivityPolicyDetails.locked:type_name -> auth.v1.ActivityBoolChange
-	58,  // 81: auth.v1.ActivityPolicyDetails.review_at:type_name -> auth.v1.ActivityTimeChange
-	58,  // 82: auth.v1.ActivityPolicyDetails.expires_at:type_name -> auth.v1.ActivityTimeChange
-	102, // 83: auth.v1.ActivityPolicyDetails.assistant_preset:type_name -> auth.v1.AssistantKeyPreset
-	59,  // 84: auth.v1.ActivityPolicyDetails.subaccount_policy_id:type_name -> auth.v1.ActivityIdChange
-	73,  // 85: auth.v1.ActivityPolicyDetails.spot_markets:type_name -> auth.v1.ActivitySpotMarketsChange
-	55,  // 86: auth.v1.ActivitySubaccountDetails.label:type_name -> auth.v1.ActivityTextChange
-	65,  // 87: auth.v1.ActivitySubaccountDetails.status:type_name -> auth.v1.ActivitySubaccountStatusChange
-	55,  // 88: auth.v1.ActivitySubaccountDetails.icon:type_name -> auth.v1.ActivityTextChange
-	55,  // 89: auth.v1.ActivitySubaccountDetails.color:type_name -> auth.v1.ActivityTextChange
-	56,  // 90: auth.v1.ActivitySubaccountDetails.require_member_mfa:type_name -> auth.v1.ActivityBoolChange
-	66,  // 91: auth.v1.ActivityMemberDetails.role:type_name -> auth.v1.ActivitySubaccountRoleChange
-	67,  // 92: auth.v1.ActivityMemberDetails.broker_role:type_name -> auth.v1.ActivityBrokerRoleChange
-	1,   // 93: auth.v1.ActivityInviteDetails.role:type_name -> auth.v1.SubaccountRole
-	11,  // 94: auth.v1.ActivityInviteDetails.broker_role:type_name -> auth.v1.ActivityBrokerRole
-	68,  // 95: auth.v1.ActivityInviteDetails.status:type_name -> auth.v1.ActivityInviteStatusChange
-	55,  // 96: auth.v1.ActivityDestinationDetails.label:type_name -> auth.v1.ActivityTextChange
-	62,  // 97: auth.v1.ActivityDestinationDetails.tag_ids:type_name -> auth.v1.ActivityIdListChange
-	16,  // 98: auth.v1.ActivityBrokerAllowlistDetails.action:type_name -> auth.v1.ActivityAllowlistAction
-	103, // 99: auth.v1.ActivitySecurityDetails.factor_type:type_name -> auth.v1.MFAFactorType
-	55,  // 100: auth.v1.ActivitySecurityDetails.label:type_name -> auth.v1.ActivityTextChange
-	104, // 101: auth.v1.ActivitySecurityDetails.challenge_purpose:type_name -> auth.v1.MFAChallengePurpose
-	93,  // 102: auth.v1.ActivityChainConfirmation.block_time:type_name -> google.protobuf.Timestamp
-	81,  // 103: auth.v1.ActivityGuardSignerDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
-	56,  // 104: auth.v1.ActivityWhitelistDetails.required:type_name -> auth.v1.ActivityBoolChange
-	81,  // 105: auth.v1.ActivityWhitelistDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
-	57,  // 106: auth.v1.ActivityAutoWithdrawRuleDetails.version:type_name -> auth.v1.ActivityUintChange
-	56,  // 107: auth.v1.ActivityAutoWithdrawRuleDetails.enabled:type_name -> auth.v1.ActivityBoolChange
-	84,  // 108: auth.v1.ActivityAutoWithdrawRuleDetails.destinations_added:type_name -> auth.v1.ActivityAutoWithdrawDestination
-	84,  // 109: auth.v1.ActivityAutoWithdrawRuleDetails.destinations_removed:type_name -> auth.v1.ActivityAutoWithdrawDestination
-	81,  // 110: auth.v1.ActivityBridgeDepositsDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
-	17,  // 111: auth.v1.ActivityDepositDestinationDetails.previous_destination:type_name -> auth.v1.ActivityDepositDestination
-	17,  // 112: auth.v1.ActivityDepositDestinationDetails.destination:type_name -> auth.v1.ActivityDepositDestination
-	81,  // 113: auth.v1.ActivityDepositDestinationDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
-	69,  // 114: auth.v1.ActivityDetails.account:type_name -> auth.v1.ActivityAccountDetails
-	70,  // 115: auth.v1.ActivityDetails.session:type_name -> auth.v1.ActivitySessionDetails
-	72,  // 116: auth.v1.ActivityDetails.api_key:type_name -> auth.v1.ActivityApiKeyDetails
-	74,  // 117: auth.v1.ActivityDetails.policy:type_name -> auth.v1.ActivityPolicyDetails
-	75,  // 118: auth.v1.ActivityDetails.subaccount:type_name -> auth.v1.ActivitySubaccountDetails
-	76,  // 119: auth.v1.ActivityDetails.member:type_name -> auth.v1.ActivityMemberDetails
-	77,  // 120: auth.v1.ActivityDetails.invite:type_name -> auth.v1.ActivityInviteDetails
-	78,  // 121: auth.v1.ActivityDetails.destination:type_name -> auth.v1.ActivityDestinationDetails
-	79,  // 122: auth.v1.ActivityDetails.broker_allowlist:type_name -> auth.v1.ActivityBrokerAllowlistDetails
-	80,  // 123: auth.v1.ActivityDetails.security:type_name -> auth.v1.ActivitySecurityDetails
-	82,  // 124: auth.v1.ActivityDetails.guard_signer:type_name -> auth.v1.ActivityGuardSignerDetails
-	83,  // 125: auth.v1.ActivityDetails.whitelist:type_name -> auth.v1.ActivityWhitelistDetails
-	85,  // 126: auth.v1.ActivityDetails.auto_withdraw_rule:type_name -> auth.v1.ActivityAutoWithdrawRuleDetails
-	86,  // 127: auth.v1.ActivityDetails.bridge_deposits:type_name -> auth.v1.ActivityBridgeDepositsDetails
-	87,  // 128: auth.v1.ActivityDetails.deposit_destination:type_name -> auth.v1.ActivityDepositDestinationDetails
-	93,  // 129: auth.v1.ActivityEvent.created_at:type_name -> google.protobuf.Timestamp
-	6,   // 130: auth.v1.ActivityEvent.entity_kind:type_name -> auth.v1.ActivityEntityKind
-	7,   // 131: auth.v1.ActivityEvent.event_action:type_name -> auth.v1.ActivityEventAction
-	8,   // 132: auth.v1.ActivityEvent.source:type_name -> auth.v1.ActivityEventSource
-	53,  // 133: auth.v1.ActivityEvent.actor:type_name -> auth.v1.ActivityActor
-	54,  // 134: auth.v1.ActivityEvent.item:type_name -> auth.v1.ActivityItem
-	88,  // 135: auth.v1.ActivityEvent.details:type_name -> auth.v1.ActivityDetails
-	89,  // 136: auth.v1.ListSubaccountEventsResponse.events:type_name -> auth.v1.ActivityEvent
-	51,  // 137: auth.v1.SubaccountViewService.GetSubaccount:input_type -> auth.v1.GetSubaccountRequest
-	90,  // 138: auth.v1.SubaccountViewService.ListSubaccountActivity:input_type -> auth.v1.ListSubaccountEventsRequest
-	26,  // 139: auth.v1.SubaccountService.ListSubaccounts:input_type -> auth.v1.ListSubaccountsRequest
-	28,  // 140: auth.v1.SubaccountService.CreateSubaccountChallenge:input_type -> auth.v1.CreateSubaccountChallengeRequest
-	30,  // 141: auth.v1.SubaccountService.CreateSubaccount:input_type -> auth.v1.CreateSubaccountRequest
-	33,  // 142: auth.v1.SubaccountService.UpdateSubaccount:input_type -> auth.v1.UpdateSubaccountRequest
-	35,  // 143: auth.v1.SubaccountService.SetSubaccountMemberMFARequirement:input_type -> auth.v1.SetSubaccountMemberMFARequirementRequest
-	38,  // 144: auth.v1.SubaccountService.ListSubaccountMembers:input_type -> auth.v1.ListSubaccountMembersRequest
-	40,  // 145: auth.v1.SubaccountService.RemoveSubaccountMember:input_type -> auth.v1.RemoveSubaccountMemberRequest
-	42,  // 146: auth.v1.SubaccountService.UpdateSubaccountMemberRole:input_type -> auth.v1.UpdateSubaccountMemberRoleRequest
-	45,  // 147: auth.v1.SubaccountService.InviteSubaccountMember:input_type -> auth.v1.InviteSubaccountMemberRequest
-	47,  // 148: auth.v1.SubaccountService.ListSubaccountInvites:input_type -> auth.v1.ListSubaccountInvitesRequest
-	49,  // 149: auth.v1.SubaccountService.RespondSubaccountInvite:input_type -> auth.v1.RespondSubaccountInviteRequest
-	20,  // 150: auth.v1.SubaccountRoleService.ListSubaccountRoles:input_type -> auth.v1.ListSubaccountRolesRequest
-	22,  // 151: auth.v1.SubaccountRoleService.GetEffectiveSubaccountPermissions:input_type -> auth.v1.GetEffectiveSubaccountPermissionsRequest
-	52,  // 152: auth.v1.SubaccountViewService.GetSubaccount:output_type -> auth.v1.GetSubaccountResponse
-	91,  // 153: auth.v1.SubaccountViewService.ListSubaccountActivity:output_type -> auth.v1.ListSubaccountEventsResponse
-	27,  // 154: auth.v1.SubaccountService.ListSubaccounts:output_type -> auth.v1.ListSubaccountsResponse
-	29,  // 155: auth.v1.SubaccountService.CreateSubaccountChallenge:output_type -> auth.v1.CreateSubaccountChallengeResponse
-	31,  // 156: auth.v1.SubaccountService.CreateSubaccount:output_type -> auth.v1.CreateSubaccountResponse
-	34,  // 157: auth.v1.SubaccountService.UpdateSubaccount:output_type -> auth.v1.UpdateSubaccountResponse
-	36,  // 158: auth.v1.SubaccountService.SetSubaccountMemberMFARequirement:output_type -> auth.v1.SetSubaccountMemberMFARequirementResponse
-	39,  // 159: auth.v1.SubaccountService.ListSubaccountMembers:output_type -> auth.v1.ListSubaccountMembersResponse
-	41,  // 160: auth.v1.SubaccountService.RemoveSubaccountMember:output_type -> auth.v1.RemoveSubaccountMemberResponse
-	43,  // 161: auth.v1.SubaccountService.UpdateSubaccountMemberRole:output_type -> auth.v1.UpdateSubaccountMemberRoleResponse
-	46,  // 162: auth.v1.SubaccountService.InviteSubaccountMember:output_type -> auth.v1.InviteSubaccountMemberResponse
-	48,  // 163: auth.v1.SubaccountService.ListSubaccountInvites:output_type -> auth.v1.ListSubaccountInvitesResponse
-	50,  // 164: auth.v1.SubaccountService.RespondSubaccountInvite:output_type -> auth.v1.RespondSubaccountInviteResponse
-	21,  // 165: auth.v1.SubaccountRoleService.ListSubaccountRoles:output_type -> auth.v1.ListSubaccountRolesResponse
-	23,  // 166: auth.v1.SubaccountRoleService.GetEffectiveSubaccountPermissions:output_type -> auth.v1.GetEffectiveSubaccountPermissionsResponse
-	152, // [152:167] is the sub-list for method output_type
-	137, // [137:152] is the sub-list for method input_type
-	137, // [137:137] is the sub-list for extension type_name
-	137, // [137:137] is the sub-list for extension extendee
-	0,   // [0:137] is the sub-list for field type_name
+	27,  // 13: auth.v1.ListSubaccountsResponse.subaccount_limit:type_name -> auth.v1.SubaccountLimit
+	94,  // 14: auth.v1.CreateSubaccountChallengeResponse.expires_at:type_name -> google.protobuf.Timestamp
+	0,   // 15: auth.v1.SubaccountUpdateSpec.status:type_name -> auth.v1.SubaccountStatus
+	33,  // 16: auth.v1.UpdateSubaccountRequest.subaccount:type_name -> auth.v1.SubaccountUpdateSpec
+	95,  // 17: auth.v1.UpdateSubaccountRequest.update_mask:type_name -> google.protobuf.FieldMask
+	25,  // 18: auth.v1.UpdateSubaccountResponse.subaccount:type_name -> auth.v1.Subaccount
+	1,   // 19: auth.v1.SubaccountMemberView.role:type_name -> auth.v1.SubaccountRole
+	38,  // 20: auth.v1.ListSubaccountMembersResponse.members:type_name -> auth.v1.SubaccountMemberView
+	1,   // 21: auth.v1.UpdateSubaccountMemberRoleRequest.role:type_name -> auth.v1.SubaccountRole
+	1,   // 22: auth.v1.SubaccountInvite.role:type_name -> auth.v1.SubaccountRole
+	3,   // 23: auth.v1.SubaccountInvite.status:type_name -> auth.v1.SubaccountInviteStatus
+	94,  // 24: auth.v1.SubaccountInvite.created_at:type_name -> google.protobuf.Timestamp
+	94,  // 25: auth.v1.SubaccountInvite.responded_at:type_name -> google.protobuf.Timestamp
+	1,   // 26: auth.v1.InviteSubaccountMemberRequest.role:type_name -> auth.v1.SubaccountRole
+	45,  // 27: auth.v1.InviteSubaccountMemberResponse.invite:type_name -> auth.v1.SubaccountInvite
+	4,   // 28: auth.v1.ListSubaccountInvitesRequest.direction:type_name -> auth.v1.SubaccountInviteDirection
+	45,  // 29: auth.v1.ListSubaccountInvitesResponse.invites:type_name -> auth.v1.SubaccountInvite
+	5,   // 30: auth.v1.RespondSubaccountInviteRequest.action:type_name -> auth.v1.SubaccountInviteAction
+	45,  // 31: auth.v1.RespondSubaccountInviteResponse.invite:type_name -> auth.v1.SubaccountInvite
+	4,   // 32: auth.v1.GetSubaccountRequest.invites_direction:type_name -> auth.v1.SubaccountInviteDirection
+	25,  // 33: auth.v1.GetSubaccountResponse.subaccount:type_name -> auth.v1.Subaccount
+	96,  // 34: auth.v1.GetSubaccountResponse.api_keys:type_name -> auth.v1.ApiKey
+	38,  // 35: auth.v1.GetSubaccountResponse.members:type_name -> auth.v1.SubaccountMemberView
+	45,  // 36: auth.v1.GetSubaccountResponse.invites:type_name -> auth.v1.SubaccountInvite
+	97,  // 37: auth.v1.GetSubaccountResponse.policy:type_name -> auth.v1.SubaccountPolicyView
+	98,  // 38: auth.v1.GetSubaccountResponse.balances:type_name -> ledger.read.v1.GetBalancesResponse
+	9,   // 39: auth.v1.ActivityActor.kind:type_name -> auth.v1.ActivityActorKind
+	10,  // 40: auth.v1.ActivityActor.api_key_kind:type_name -> auth.v1.ActivityApiKeyKind
+	12,  // 41: auth.v1.ActivityActor.system_reason:type_name -> auth.v1.ActivitySystemReason
+	94,  // 42: auth.v1.ActivityTimeChange.from:type_name -> google.protobuf.Timestamp
+	94,  // 43: auth.v1.ActivityTimeChange.to:type_name -> google.protobuf.Timestamp
+	93,  // 44: auth.v1.ActivityActionsChange.added:type_name -> auth.v1.PolicyAction
+	93,  // 45: auth.v1.ActivityActionsChange.removed:type_name -> auth.v1.PolicyAction
+	99,  // 46: auth.v1.ActivityApiKeyStatusChange.from:type_name -> auth.v1.ApiKeyStatus
+	99,  // 47: auth.v1.ActivityApiKeyStatusChange.to:type_name -> auth.v1.ApiKeyStatus
+	100, // 48: auth.v1.ActivityApiKeyPurposeChange.from:type_name -> auth.v1.ApiKeyPurpose
+	100, // 49: auth.v1.ActivityApiKeyPurposeChange.to:type_name -> auth.v1.ApiKeyPurpose
+	0,   // 50: auth.v1.ActivitySubaccountStatusChange.from:type_name -> auth.v1.SubaccountStatus
+	0,   // 51: auth.v1.ActivitySubaccountStatusChange.to:type_name -> auth.v1.SubaccountStatus
+	1,   // 52: auth.v1.ActivitySubaccountRoleChange.from:type_name -> auth.v1.SubaccountRole
+	1,   // 53: auth.v1.ActivitySubaccountRoleChange.to:type_name -> auth.v1.SubaccountRole
+	11,  // 54: auth.v1.ActivityBrokerRoleChange.from:type_name -> auth.v1.ActivityBrokerRole
+	11,  // 55: auth.v1.ActivityBrokerRoleChange.to:type_name -> auth.v1.ActivityBrokerRole
+	3,   // 56: auth.v1.ActivityInviteStatusChange.from:type_name -> auth.v1.SubaccountInviteStatus
+	3,   // 57: auth.v1.ActivityInviteStatusChange.to:type_name -> auth.v1.SubaccountInviteStatus
+	56,  // 58: auth.v1.ActivityAccountDetails.username:type_name -> auth.v1.ActivityTextChange
+	13,  // 59: auth.v1.ActivitySessionDetails.method:type_name -> auth.v1.ActivitySignInMethod
+	14,  // 60: auth.v1.ActivitySessionDetails.failure:type_name -> auth.v1.ActivitySignInFailure
+	15,  // 61: auth.v1.ActivitySessionDetails.elevated_action:type_name -> auth.v1.ActivityElevatedAction
+	72,  // 62: auth.v1.ActivitySessionDetails.sessions_ended:type_name -> auth.v1.ActivitySessionsEnded
+	101, // 63: auth.v1.ActivitySessionsEnded.scope:type_name -> auth.v1.SessionEndScope
+	56,  // 64: auth.v1.ActivityApiKeyDetails.label:type_name -> auth.v1.ActivityTextChange
+	64,  // 65: auth.v1.ActivityApiKeyDetails.status:type_name -> auth.v1.ActivityApiKeyStatusChange
+	65,  // 66: auth.v1.ActivityApiKeyDetails.purpose:type_name -> auth.v1.ActivityApiKeyPurposeChange
+	56,  // 67: auth.v1.ActivityApiKeyDetails.icon:type_name -> auth.v1.ActivityTextChange
+	56,  // 68: auth.v1.ActivityApiKeyDetails.color:type_name -> auth.v1.ActivityTextChange
+	62,  // 69: auth.v1.ActivityApiKeyDetails.ip_allowlist:type_name -> auth.v1.ActivityListChange
+	59,  // 70: auth.v1.ActivityApiKeyDetails.expires_at:type_name -> auth.v1.ActivityTimeChange
+	60,  // 71: auth.v1.ActivityApiKeyDetails.api_policy_id:type_name -> auth.v1.ActivityIdChange
+	102, // 72: auth.v1.ActivitySpotMarketsChange.added:type_name -> auth.v1.SpotMarketRule
+	102, // 73: auth.v1.ActivitySpotMarketsChange.removed:type_name -> auth.v1.SpotMarketRule
+	56,  // 74: auth.v1.ActivityPolicyDetails.name:type_name -> auth.v1.ActivityTextChange
+	56,  // 75: auth.v1.ActivityPolicyDetails.description:type_name -> auth.v1.ActivityTextChange
+	61,  // 76: auth.v1.ActivityPolicyDetails.actions:type_name -> auth.v1.ActivityActionsChange
+	57,  // 77: auth.v1.ActivityPolicyDetails.all_spot_markets:type_name -> auth.v1.ActivityBoolChange
+	58,  // 78: auth.v1.ActivityPolicyDetails.max_order_notional:type_name -> auth.v1.ActivityUintChange
+	58,  // 79: auth.v1.ActivityPolicyDetails.max_open_orders:type_name -> auth.v1.ActivityUintChange
+	57,  // 80: auth.v1.ActivityPolicyDetails.trading_halted:type_name -> auth.v1.ActivityBoolChange
+	57,  // 81: auth.v1.ActivityPolicyDetails.locked:type_name -> auth.v1.ActivityBoolChange
+	59,  // 82: auth.v1.ActivityPolicyDetails.review_at:type_name -> auth.v1.ActivityTimeChange
+	59,  // 83: auth.v1.ActivityPolicyDetails.expires_at:type_name -> auth.v1.ActivityTimeChange
+	103, // 84: auth.v1.ActivityPolicyDetails.assistant_preset:type_name -> auth.v1.AssistantKeyPreset
+	60,  // 85: auth.v1.ActivityPolicyDetails.subaccount_policy_id:type_name -> auth.v1.ActivityIdChange
+	74,  // 86: auth.v1.ActivityPolicyDetails.spot_markets:type_name -> auth.v1.ActivitySpotMarketsChange
+	56,  // 87: auth.v1.ActivitySubaccountDetails.label:type_name -> auth.v1.ActivityTextChange
+	66,  // 88: auth.v1.ActivitySubaccountDetails.status:type_name -> auth.v1.ActivitySubaccountStatusChange
+	56,  // 89: auth.v1.ActivitySubaccountDetails.icon:type_name -> auth.v1.ActivityTextChange
+	56,  // 90: auth.v1.ActivitySubaccountDetails.color:type_name -> auth.v1.ActivityTextChange
+	57,  // 91: auth.v1.ActivitySubaccountDetails.require_member_mfa:type_name -> auth.v1.ActivityBoolChange
+	67,  // 92: auth.v1.ActivityMemberDetails.role:type_name -> auth.v1.ActivitySubaccountRoleChange
+	68,  // 93: auth.v1.ActivityMemberDetails.broker_role:type_name -> auth.v1.ActivityBrokerRoleChange
+	1,   // 94: auth.v1.ActivityInviteDetails.role:type_name -> auth.v1.SubaccountRole
+	11,  // 95: auth.v1.ActivityInviteDetails.broker_role:type_name -> auth.v1.ActivityBrokerRole
+	69,  // 96: auth.v1.ActivityInviteDetails.status:type_name -> auth.v1.ActivityInviteStatusChange
+	56,  // 97: auth.v1.ActivityDestinationDetails.label:type_name -> auth.v1.ActivityTextChange
+	63,  // 98: auth.v1.ActivityDestinationDetails.tag_ids:type_name -> auth.v1.ActivityIdListChange
+	16,  // 99: auth.v1.ActivityBrokerAllowlistDetails.action:type_name -> auth.v1.ActivityAllowlistAction
+	104, // 100: auth.v1.ActivitySecurityDetails.factor_type:type_name -> auth.v1.MFAFactorType
+	56,  // 101: auth.v1.ActivitySecurityDetails.label:type_name -> auth.v1.ActivityTextChange
+	105, // 102: auth.v1.ActivitySecurityDetails.challenge_purpose:type_name -> auth.v1.MFAChallengePurpose
+	94,  // 103: auth.v1.ActivityChainConfirmation.block_time:type_name -> google.protobuf.Timestamp
+	82,  // 104: auth.v1.ActivityGuardSignerDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
+	57,  // 105: auth.v1.ActivityWhitelistDetails.required:type_name -> auth.v1.ActivityBoolChange
+	82,  // 106: auth.v1.ActivityWhitelistDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
+	58,  // 107: auth.v1.ActivityAutoWithdrawRuleDetails.version:type_name -> auth.v1.ActivityUintChange
+	57,  // 108: auth.v1.ActivityAutoWithdrawRuleDetails.enabled:type_name -> auth.v1.ActivityBoolChange
+	85,  // 109: auth.v1.ActivityAutoWithdrawRuleDetails.destinations_added:type_name -> auth.v1.ActivityAutoWithdrawDestination
+	85,  // 110: auth.v1.ActivityAutoWithdrawRuleDetails.destinations_removed:type_name -> auth.v1.ActivityAutoWithdrawDestination
+	82,  // 111: auth.v1.ActivityBridgeDepositsDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
+	17,  // 112: auth.v1.ActivityDepositDestinationDetails.previous_destination:type_name -> auth.v1.ActivityDepositDestination
+	17,  // 113: auth.v1.ActivityDepositDestinationDetails.destination:type_name -> auth.v1.ActivityDepositDestination
+	82,  // 114: auth.v1.ActivityDepositDestinationDetails.chain:type_name -> auth.v1.ActivityChainConfirmation
+	70,  // 115: auth.v1.ActivityDetails.account:type_name -> auth.v1.ActivityAccountDetails
+	71,  // 116: auth.v1.ActivityDetails.session:type_name -> auth.v1.ActivitySessionDetails
+	73,  // 117: auth.v1.ActivityDetails.api_key:type_name -> auth.v1.ActivityApiKeyDetails
+	75,  // 118: auth.v1.ActivityDetails.policy:type_name -> auth.v1.ActivityPolicyDetails
+	76,  // 119: auth.v1.ActivityDetails.subaccount:type_name -> auth.v1.ActivitySubaccountDetails
+	77,  // 120: auth.v1.ActivityDetails.member:type_name -> auth.v1.ActivityMemberDetails
+	78,  // 121: auth.v1.ActivityDetails.invite:type_name -> auth.v1.ActivityInviteDetails
+	79,  // 122: auth.v1.ActivityDetails.destination:type_name -> auth.v1.ActivityDestinationDetails
+	80,  // 123: auth.v1.ActivityDetails.broker_allowlist:type_name -> auth.v1.ActivityBrokerAllowlistDetails
+	81,  // 124: auth.v1.ActivityDetails.security:type_name -> auth.v1.ActivitySecurityDetails
+	83,  // 125: auth.v1.ActivityDetails.guard_signer:type_name -> auth.v1.ActivityGuardSignerDetails
+	84,  // 126: auth.v1.ActivityDetails.whitelist:type_name -> auth.v1.ActivityWhitelistDetails
+	86,  // 127: auth.v1.ActivityDetails.auto_withdraw_rule:type_name -> auth.v1.ActivityAutoWithdrawRuleDetails
+	87,  // 128: auth.v1.ActivityDetails.bridge_deposits:type_name -> auth.v1.ActivityBridgeDepositsDetails
+	88,  // 129: auth.v1.ActivityDetails.deposit_destination:type_name -> auth.v1.ActivityDepositDestinationDetails
+	94,  // 130: auth.v1.ActivityEvent.created_at:type_name -> google.protobuf.Timestamp
+	6,   // 131: auth.v1.ActivityEvent.entity_kind:type_name -> auth.v1.ActivityEntityKind
+	7,   // 132: auth.v1.ActivityEvent.event_action:type_name -> auth.v1.ActivityEventAction
+	8,   // 133: auth.v1.ActivityEvent.source:type_name -> auth.v1.ActivityEventSource
+	54,  // 134: auth.v1.ActivityEvent.actor:type_name -> auth.v1.ActivityActor
+	55,  // 135: auth.v1.ActivityEvent.item:type_name -> auth.v1.ActivityItem
+	89,  // 136: auth.v1.ActivityEvent.details:type_name -> auth.v1.ActivityDetails
+	90,  // 137: auth.v1.ListSubaccountEventsResponse.events:type_name -> auth.v1.ActivityEvent
+	52,  // 138: auth.v1.SubaccountViewService.GetSubaccount:input_type -> auth.v1.GetSubaccountRequest
+	91,  // 139: auth.v1.SubaccountViewService.ListSubaccountActivity:input_type -> auth.v1.ListSubaccountEventsRequest
+	26,  // 140: auth.v1.SubaccountService.ListSubaccounts:input_type -> auth.v1.ListSubaccountsRequest
+	29,  // 141: auth.v1.SubaccountService.CreateSubaccountChallenge:input_type -> auth.v1.CreateSubaccountChallengeRequest
+	31,  // 142: auth.v1.SubaccountService.CreateSubaccount:input_type -> auth.v1.CreateSubaccountRequest
+	34,  // 143: auth.v1.SubaccountService.UpdateSubaccount:input_type -> auth.v1.UpdateSubaccountRequest
+	36,  // 144: auth.v1.SubaccountService.SetSubaccountMemberMFARequirement:input_type -> auth.v1.SetSubaccountMemberMFARequirementRequest
+	39,  // 145: auth.v1.SubaccountService.ListSubaccountMembers:input_type -> auth.v1.ListSubaccountMembersRequest
+	41,  // 146: auth.v1.SubaccountService.RemoveSubaccountMember:input_type -> auth.v1.RemoveSubaccountMemberRequest
+	43,  // 147: auth.v1.SubaccountService.UpdateSubaccountMemberRole:input_type -> auth.v1.UpdateSubaccountMemberRoleRequest
+	46,  // 148: auth.v1.SubaccountService.InviteSubaccountMember:input_type -> auth.v1.InviteSubaccountMemberRequest
+	48,  // 149: auth.v1.SubaccountService.ListSubaccountInvites:input_type -> auth.v1.ListSubaccountInvitesRequest
+	50,  // 150: auth.v1.SubaccountService.RespondSubaccountInvite:input_type -> auth.v1.RespondSubaccountInviteRequest
+	20,  // 151: auth.v1.SubaccountRoleService.ListSubaccountRoles:input_type -> auth.v1.ListSubaccountRolesRequest
+	22,  // 152: auth.v1.SubaccountRoleService.GetEffectiveSubaccountPermissions:input_type -> auth.v1.GetEffectiveSubaccountPermissionsRequest
+	53,  // 153: auth.v1.SubaccountViewService.GetSubaccount:output_type -> auth.v1.GetSubaccountResponse
+	92,  // 154: auth.v1.SubaccountViewService.ListSubaccountActivity:output_type -> auth.v1.ListSubaccountEventsResponse
+	28,  // 155: auth.v1.SubaccountService.ListSubaccounts:output_type -> auth.v1.ListSubaccountsResponse
+	30,  // 156: auth.v1.SubaccountService.CreateSubaccountChallenge:output_type -> auth.v1.CreateSubaccountChallengeResponse
+	32,  // 157: auth.v1.SubaccountService.CreateSubaccount:output_type -> auth.v1.CreateSubaccountResponse
+	35,  // 158: auth.v1.SubaccountService.UpdateSubaccount:output_type -> auth.v1.UpdateSubaccountResponse
+	37,  // 159: auth.v1.SubaccountService.SetSubaccountMemberMFARequirement:output_type -> auth.v1.SetSubaccountMemberMFARequirementResponse
+	40,  // 160: auth.v1.SubaccountService.ListSubaccountMembers:output_type -> auth.v1.ListSubaccountMembersResponse
+	42,  // 161: auth.v1.SubaccountService.RemoveSubaccountMember:output_type -> auth.v1.RemoveSubaccountMemberResponse
+	44,  // 162: auth.v1.SubaccountService.UpdateSubaccountMemberRole:output_type -> auth.v1.UpdateSubaccountMemberRoleResponse
+	47,  // 163: auth.v1.SubaccountService.InviteSubaccountMember:output_type -> auth.v1.InviteSubaccountMemberResponse
+	49,  // 164: auth.v1.SubaccountService.ListSubaccountInvites:output_type -> auth.v1.ListSubaccountInvitesResponse
+	51,  // 165: auth.v1.SubaccountService.RespondSubaccountInvite:output_type -> auth.v1.RespondSubaccountInviteResponse
+	21,  // 166: auth.v1.SubaccountRoleService.ListSubaccountRoles:output_type -> auth.v1.ListSubaccountRolesResponse
+	23,  // 167: auth.v1.SubaccountRoleService.GetEffectiveSubaccountPermissions:output_type -> auth.v1.GetEffectiveSubaccountPermissionsResponse
+	153, // [153:168] is the sub-list for method output_type
+	138, // [138:153] is the sub-list for method input_type
+	138, // [138:138] is the sub-list for extension type_name
+	138, // [138:138] is the sub-list for extension extendee
+	0,   // [0:138] is the sub-list for field type_name
 }
 
 func init() { file_auth_v1_subaccounts_proto_init() }
@@ -7975,7 +8054,7 @@ func file_auth_v1_subaccounts_proto_init() {
 	file_auth_v1_policies_proto_init()
 	file_auth_v1_sessions_proto_init()
 	file_auth_v1_subaccounts_proto_msgTypes[7].OneofWrappers = []any{}
-	file_auth_v1_subaccounts_proto_msgTypes[36].OneofWrappers = []any{
+	file_auth_v1_subaccounts_proto_msgTypes[37].OneofWrappers = []any{
 		(*ActivityItem_AccountId)(nil),
 		(*ActivityItem_SubaccountId)(nil),
 		(*ActivityItem_InviteId)(nil),
@@ -7987,9 +8066,9 @@ func file_auth_v1_subaccounts_proto_init() {
 		(*ActivityItem_BrokerAllowlistChangeId)(nil),
 		(*ActivityItem_ConnectedAppId)(nil),
 	}
-	file_auth_v1_subaccounts_proto_msgTypes[38].OneofWrappers = []any{}
-	file_auth_v1_subaccounts_proto_msgTypes[56].OneofWrappers = []any{}
-	file_auth_v1_subaccounts_proto_msgTypes[70].OneofWrappers = []any{
+	file_auth_v1_subaccounts_proto_msgTypes[39].OneofWrappers = []any{}
+	file_auth_v1_subaccounts_proto_msgTypes[57].OneofWrappers = []any{}
+	file_auth_v1_subaccounts_proto_msgTypes[71].OneofWrappers = []any{
 		(*ActivityDetails_Account)(nil),
 		(*ActivityDetails_Session)(nil),
 		(*ActivityDetails_ApiKey)(nil),
@@ -8012,7 +8091,7 @@ func file_auth_v1_subaccounts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_auth_v1_subaccounts_proto_rawDesc), len(file_auth_v1_subaccounts_proto_rawDesc)),
 			NumEnums:      18,
-			NumMessages:   74,
+			NumMessages:   75,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

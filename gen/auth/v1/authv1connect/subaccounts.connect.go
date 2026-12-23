@@ -202,7 +202,12 @@ type SubaccountServiceClient interface {
 	CreateSubaccountChallenge(context.Context, *connect.Request[v1.CreateSubaccountChallengeRequest]) (*connect.Response[v1.CreateSubaccountChallengeResponse], error)
 	// Create a new sub-account under the caller's root account. Requires current
 	// terms acceptance; otherwise FailedPrecondition with AUTH_TERMS_NOT_ACCEPTED
-	// is returned.
+	// is returned. A main account creates a limited number of sub-accounts, which
+	// grows with its VIP level (ListSubaccounts returns the limit and the number
+	// used); past it, ResourceExhausted with AUTH_SUBACCOUNT_LIMIT_REACHED is
+	// returned and nothing is created. Repeating a request that created a
+	// sub-account, under its idempotency_key, returns that sub-account at the
+	// limit too. Unavailable means the limit could not be checked: retry.
 	CreateSubaccount(context.Context, *connect.Request[v1.CreateSubaccountRequest]) (*connect.Response[v1.CreateSubaccountResponse], error)
 	// Update mutable sub-account fields (label/status/icon/color).
 	UpdateSubaccount(context.Context, *connect.Request[v1.UpdateSubaccountRequest]) (*connect.Response[v1.UpdateSubaccountResponse], error)
@@ -390,7 +395,12 @@ type SubaccountServiceHandler interface {
 	CreateSubaccountChallenge(context.Context, *connect.Request[v1.CreateSubaccountChallengeRequest]) (*connect.Response[v1.CreateSubaccountChallengeResponse], error)
 	// Create a new sub-account under the caller's root account. Requires current
 	// terms acceptance; otherwise FailedPrecondition with AUTH_TERMS_NOT_ACCEPTED
-	// is returned.
+	// is returned. A main account creates a limited number of sub-accounts, which
+	// grows with its VIP level (ListSubaccounts returns the limit and the number
+	// used); past it, ResourceExhausted with AUTH_SUBACCOUNT_LIMIT_REACHED is
+	// returned and nothing is created. Repeating a request that created a
+	// sub-account, under its idempotency_key, returns that sub-account at the
+	// limit too. Unavailable means the limit could not be checked: retry.
 	CreateSubaccount(context.Context, *connect.Request[v1.CreateSubaccountRequest]) (*connect.Response[v1.CreateSubaccountResponse], error)
 	// Update mutable sub-account fields (label/status/icon/color).
 	UpdateSubaccount(context.Context, *connect.Request[v1.UpdateSubaccountRequest]) (*connect.Response[v1.UpdateSubaccountResponse], error)

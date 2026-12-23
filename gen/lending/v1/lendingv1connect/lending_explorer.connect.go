@@ -65,7 +65,15 @@ type LendingExplorerServiceClient interface {
 	// beside it, and their total USD value for display.
 	GetEmergencyFund(context.Context, *connect.Request[v1.GetEmergencyFundRequest]) (*connect.Response[v1.GetEmergencyFundResponse], error)
 	// List the committed movements into and out of one pool's emergency fund
-	// and the treasury's backstop of it, newest first.
+	// and the treasury's backstop of it, newest first. The entries of an owner
+	// add up to its cash: each entry's balance_after_e18 is the sum of the
+	// owner's entries up to it. They reach as far as the cash GetEmergencyFund
+	// reports.
+	//
+	// No movement is left out. A movement of a kind this list does not return
+	// yet (FUNDING_IN, RELEASE_OUT) ends the list there with UNAVAILABLE, for
+	// every filter, so the entries never add up to another figure than the
+	// cash. So does a pool whose backstop cash is not reconciled.
 	//
 	// Errors: POOL_NOT_FOUND when no pool exists for the asset and kind;
 	// PAGE_TOKEN_INVALID for a well-formed page_token that is not a token of
@@ -238,7 +246,15 @@ type LendingExplorerServiceHandler interface {
 	// beside it, and their total USD value for display.
 	GetEmergencyFund(context.Context, *connect.Request[v1.GetEmergencyFundRequest]) (*connect.Response[v1.GetEmergencyFundResponse], error)
 	// List the committed movements into and out of one pool's emergency fund
-	// and the treasury's backstop of it, newest first.
+	// and the treasury's backstop of it, newest first. The entries of an owner
+	// add up to its cash: each entry's balance_after_e18 is the sum of the
+	// owner's entries up to it. They reach as far as the cash GetEmergencyFund
+	// reports.
+	//
+	// No movement is left out. A movement of a kind this list does not return
+	// yet (FUNDING_IN, RELEASE_OUT) ends the list there with UNAVAILABLE, for
+	// every filter, so the entries never add up to another figure than the
+	// cash. So does a pool whose backstop cash is not reconciled.
 	//
 	// Errors: POOL_NOT_FOUND when no pool exists for the asset and kind;
 	// PAGE_TOKEN_INVALID for a well-formed page_token that is not a token of
