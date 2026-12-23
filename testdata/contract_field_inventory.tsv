@@ -640,7 +640,9 @@ marketdata.v1.GetIndexPriceCandlesResponse.source	covered	models.IndexPriceCandl
 marketdata.v1.GetIndexPriceCandlesResponse.next_page_token	covered	models.IndexPriceCandlesResult.NextPageToken
 auth.v1.ListSubaccountsResponse.subaccounts	covered	models.SubAccountsList.Subaccounts
 auth.v1.ListSubaccountsResponse.total_created	covered	models.SubAccountsList.TotalCreated
-auth.v1.ListSubaccountsResponse.subaccount_limit	omitted	not wrapped yet: the sub-account list does not carry the limit
+auth.v1.ListSubaccountsResponse.subaccount_limit	covered	models.SubAccountsList.SubaccountLimit
+auth.v1.SubaccountLimit.limit	covered	models.SubAccountLimit.Limit
+auth.v1.SubaccountLimit.used	covered	models.SubAccountLimit.Used
 auth.v1.Subaccount.id	covered	models.SubAccount.SubaccountID
 auth.v1.Subaccount.role	covered	models.SubAccount.Role
 auth.v1.Subaccount.label	covered	models.SubAccount.Label

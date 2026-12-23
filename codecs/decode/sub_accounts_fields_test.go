@@ -112,6 +112,30 @@ func TestSubaccountsListKeepsTotalCreated(t *testing.T) {
 	}
 }
 
+// Contract subaccounts.proto: ListSubaccountsResponse.subaccount_limit carries
+// the most sub-accounts the main account may have and how many count against
+// it. The limit can fall below used, and a sent message of zeros is still a
+// limit. The server leaves it out for a sub-account-scoped API key and while
+// the limit cannot be read, which reads as nil, never as a limit of 0.
+func TestSubaccountsListReadsSubaccountLimit(t *testing.T) {
+	for name, tc := range map[string]struct {
+		sent *authv1.SubaccountLimit
+		want *models.SubAccountLimit
+	}{
+		"room left":        {&authv1.SubaccountLimit{Limit: 10, Used: 4}, &models.SubAccountLimit{Limit: 10, Used: 4}},
+		"limit below used": {&authv1.SubaccountLimit{Limit: 3, Used: 5}, &models.SubAccountLimit{Limit: 3, Used: 5}},
+		"zeros":            {&authv1.SubaccountLimit{}, &models.SubAccountLimit{}},
+		"absent":           {nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			list := mustReply(SubaccountsListFromProto(&authv1.ListSubaccountsResponse{SubaccountLimit: tc.sent}))
+			if !reflect.DeepEqual(list.SubaccountLimit, tc.want) {
+				t.Errorf("SubaccountLimit = %+v, want %+v", list.SubaccountLimit, tc.want)
+			}
+		})
+	}
+}
+
 // Fields the server leaves out stay absent: no inviter, no policy, no
 // response time and no salt nonce read as "", nil and nil.
 func TestSubaccountReadsLeaveUnsentFieldsAbsent(t *testing.T) {

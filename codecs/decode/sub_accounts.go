@@ -77,9 +77,9 @@ func optionalTime(ts *timestamppb.Timestamp) *time.Time {
 // SubaccountMessageFromProto decodes one subaccount message.
 func SubaccountMessageFromProto(msg *authv1.Subaccount) models.SubAccount { return subAccount(msg) }
 
-// SubaccountsListFromProto decodes the account's sub-accounts and the number
-// the root has ever created. A sub-account without its ID returns a
-// *errors.ResponseContractError.
+// SubaccountsListFromProto decodes the account's sub-accounts, the number the
+// root has ever created and its sub-account limit, nil when the server sends
+// none. A sub-account without its ID returns a *errors.ResponseContractError.
 func SubaccountsListFromProto(msg *authv1.ListSubaccountsResponse) (models.SubAccountsList, error) {
 	out := make([]models.SubAccount, 0, len(msg.GetSubaccounts()))
 	for _, s := range msg.GetSubaccounts() {
@@ -88,7 +88,20 @@ func SubaccountsListFromProto(msg *authv1.ListSubaccountsResponse) (models.SubAc
 		}
 		out = append(out, subAccount(s))
 	}
-	return models.SubAccountsList{Subaccounts: out, TotalCreated: msg.GetTotalCreated()}, nil
+	return models.SubAccountsList{
+		Subaccounts:     out,
+		TotalCreated:    msg.GetTotalCreated(),
+		SubaccountLimit: subAccountLimit(msg.GetSubaccountLimit()),
+	}, nil
+}
+
+// subAccountLimit decodes the main account's sub-account limit; nil when
+// absent.
+func subAccountLimit(msg *authv1.SubaccountLimit) *models.SubAccountLimit {
+	if msg == nil {
+		return nil
+	}
+	return &models.SubAccountLimit{Limit: msg.GetLimit(), Used: msg.GetUsed()}
 }
 
 // requireInviteIDs refuses an invite without its ID or its sub-account's ID.
