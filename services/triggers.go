@@ -570,8 +570,17 @@ func (s *TriggersService) Pause(ctx context.Context, account AccountScope, trigg
 // the request targets the trigger's own market; when set, it must be that
 // market. An API key limited to specific markets must pass one.
 //
+// The trigger is checked at once: when the latest price has already passed
+// its trigger price, it places its order immediately. A standalone stop-loss,
+// take-profit or trailing stop is refused on a market that would refuse
+// creating it now, with the code a create gets there, such as
+// ERROR_CODE_MARKET_HALTED, and stays paused. When the answer to a resume is
+// lost and it is sent again, ERROR_CODE_TRIGGER_STATUS_INVALID can mean the
+// trigger has already placed its order: read the trigger before acting on it.
+//
 // With models.DryRunOptions{DryRun: true}, the resume is checked, not made:
-// the result's DryRunResult says what it would do now.
+// the result's DryRunResult says what it would do now, and names the trigger
+// price and self-trade prevention mode the trigger resumes with.
 func (s *TriggersService) Resume(ctx context.Context, account AccountScope, triggerID string, subAccountID, symbol *string, symbolID *uint32, opts ...models.DryRunOptions) (models.TriggerMutationResult, error) {
 	dryRun, err := dryRunOption("triggers.resume", opts)
 	if err != nil {

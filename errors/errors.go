@@ -732,7 +732,7 @@ type ServerError struct {
 	// retried later: a service code whose own contract status is
 	// unavailable, answered unavailable (ConnectRPC unavailable, HTTP 503),
 	// such as an orders admission refusal (ERROR_CODE_POLICY_UNAVAILABLE) or
-	// withdraw ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE, and a price alert
+	// internal transfer ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE, and a price alert
 	// refused for want of a current price. MutationOutcomeUnknown reports
 	// false and IsRetryable true.
 	AdmissionRefused bool
@@ -742,7 +742,9 @@ type ServerError struct {
 	// ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
 	// withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
 	// withdraw, internal transfers, swap, the assistant, strategies and price
-	// alerts), for every 5xx answer to InternalTransfers.CreateBatch, and for
+	// alerts; withdraw ERROR_CODE_CONFLICT, ERROR_CODE_FUNDS_LOCK_CONFLICT,
+	// ERROR_CODE_WITHDRAWAL_UNRESOLVED and the withdraw codes ending in
+	// _UNAVAILABLE that say to send the same withdrawal again), for every 5xx answer to InternalTransfers.CreateBatch, and for
 	// a backlog code (ERROR_CODE_PAIR_BACKLOGGED, ERROR_CODE_CELL_BACKLOGGED
 	// or ERROR_CODE_SHARD_BACKLOGGED) refusing a whole Orders.BatchCreate or
 	// Orders.BatchCancel.

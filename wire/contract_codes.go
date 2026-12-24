@@ -119,8 +119,18 @@ var serviceCodes = map[string][]map[string]int32{
 // carries (see IsGenericOutcomeUnknownCode). Named per service, without the
 // ERROR_CODE_ prefix; the triggers service answers with the orders codes.
 var genericOutcomeUnknownCodes = map[string]map[string]bool{
-	ordersPackage:     {"UPSTREAM_ERROR": true, "UNAVAILABLE": true, "INTERNAL_ERROR": true},
-	withdrawPackage:   {"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true},
+	ordersPackage: {"UPSTREAM_ERROR": true, "UNAVAILABLE": true, "INTERNAL_ERROR": true},
+	// The withdraw contract says to send the same withdrawal again with the
+	// same idempotency key on each of these: an earlier attempt may have
+	// moved the funds. Internal transfers use some of the same names as
+	// refusals to retry.
+	withdrawPackage: {
+		"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true,
+		"CONFLICT": true, "FUNDS_LOCK_CONFLICT": true, "WITHDRAWAL_UNRESOLVED": true,
+		"ACCOUNT_SHARD_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true,
+		"DESTINATION_VALIDATION_UNAVAILABLE": true, "FEE_UNAVAILABLE": true,
+		"STEP_UP_UNAVAILABLE": true, "SUPPLY_UNAVAILABLE": true,
+	},
 	transferPackage:   {"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true},
 	claimsPackage:     {"INTERNAL_ERROR": true},
 	swapPackage:       {"SERVICE_UNAVAILABLE": true},
@@ -219,7 +229,6 @@ var unavailableStatusCodes = map[string]bool{
 	"TRIGGER_CONTROL_IN_PROGRESS":            true,
 	"UNAVAILABLE":                            true,
 	"UPSTREAM_ERROR":                         true,
-	"WALLET_RESOLUTION_UNAVAILABLE":          true,
 }
 
 // unavailableRefusalServices are the services whose code, answered with its

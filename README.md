@@ -670,7 +670,11 @@ first reading that applies decides:
    `ERROR_CODE_UPSTREAM_ERROR` and `ERROR_CODE_UNAVAILABLE`;
    `ERROR_CODE_INTERNAL_ERROR` from orders, triggers, withdraw, internal
    transfers and claims; `SERVICE_UNAVAILABLE` from withdraw, internal
-   transfers, swap, the assistant, strategies and price alerts. Nothing else the answer
+   transfers, swap, the assistant, strategies and price alerts; and the
+   withdraw codes `CONFLICT`, `FUNDS_LOCK_CONFLICT`, `WITHDRAWAL_UNRESOLVED`,
+   `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE`, `FEE_UNAVAILABLE`,
+   `SUPPLY_UNAVAILABLE`, `STEP_UP_UNAVAILABLE` and
+   `DESTINATION_VALIDATION_UNAVAILABLE`. Nothing else the answer
    carries changes that: not a rate-limit hint or `Retry-After`, field
    violations, another error detail, or the HTTP status, 401, 403 and 501
    included. The same name from any other service is not generic. A rate
@@ -696,10 +700,9 @@ first reading that applies decides:
    reads: to any other call, a write above all, it is an unknown outcome. For
    example
    `FEE_SCHEDULE_UNAVAILABLE`, `POLICY_UNAVAILABLE`,
-   `QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE`, `ACCOUNT_SHARD_UNAVAILABLE`,
-   `CAPITAL_VIEW_UNAVAILABLE`,
-   `STEP_UP_UNAVAILABLE`, `WALLET_RESOLUTION_UNAVAILABLE`, ledger
-   `UPSTREAM_ERROR` and the market data and order book reads' `UNAVAILABLE`
+   `QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE`, internal transfer
+   `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE` and
+   `STEP_UP_UNAVAILABLE`, ledger `UPSTREAM_ERROR` and the market data and order book reads' `UNAVAILABLE`
    (from orders, triggers and any other service that code is an unknown
    outcome). Retry later, after any
    `RetryAfter`. `ACCOUNT_ROUTING_INVALID` is the exception: the trigger was
@@ -715,7 +718,7 @@ first reading that applies decides:
    `aborted` or HTTP 409, and only then: not under `already_exists` or any
    other status. Claims `CLAIM_TEMPORARILY_UNAVAILABLE` ("Please try again
    later.") is retryable under any status but HTTP 504. `APIError.Retryable`
-   marks both, since the withdraw `ERROR_CODE_CONFLICT` is not retryable.
+   marks both, since the withdraw `ERROR_CODE_CONFLICT` is an unknown outcome.
 4. An unrecognised code (an enum number this SDK cannot name, or a REST code
    the called service does not define) is an unknown outcome when answered
    with a server failure (ConnectRPC `unavailable`, `internal`, `unknown`,
@@ -821,6 +824,23 @@ them. Send the same request again with the same idempotency key, which returns
 the earlier one if it was accepted; never use a new key. A batch
 (`InternalTransfers.CreateBatch`) keeps reading every HTTP 5xx as an unknown
 outcome, this code included, with the same next step.
+
+A withdrawal answered `CONFLICT`, `FUNDS_LOCK_CONFLICT`,
+`WITHDRAWAL_UNRESOLVED`, `ACCOUNT_SHARD_UNAVAILABLE`,
+`CAPITAL_VIEW_UNAVAILABLE`, `FEE_UNAVAILABLE`, `SUPPLY_UNAVAILABLE`,
+`STEP_UP_UNAVAILABLE` or `DESTINATION_VALIDATION_UNAVAILABLE` has an unknown
+outcome, over ConnectRPC and REST and whatever the status:
+`errors.MutationOutcomeUnknown` reports true and `errors.IsRetryable` false. An
+earlier attempt with the same idempotency key may have moved the funds, so send
+the same request again with the same key
+(`Withdraw.SubmitPrepared` with the prepared request you stored), never a new
+one. After `WITHDRAWAL_UNRESOLVED` keep the key and send no other withdrawal in
+its place: Polyester resolves it. A withdrawal refused with
+`RATE_LIMIT_EXCEEDED` is retryable after its delay, with the same key too.
+`WITHDRAWAL_NOT_ACCEPTED` (it will not be paid, and its reserved funds are
+given back) and `WITHDRAWAL_CAPACITY_EXCEEDED` (nothing was taken) are final
+refusals for their key: send a new request with a new idempotency key.
+
 `errors.CodeRequestTimestampAhead` (`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD`, 330,
 REST 400 `REQUEST_TIMESTAMP_AHEAD`, Connect `failed_precondition`) refuses an
 order or trigger write whose deadline (its timestamp plus its receive window
@@ -1286,7 +1306,10 @@ The result's `DryRunResult` holds the answer: `Admissible`, the `Rejection`
 a submit would get (its `Code` as every order path names it), the `Holds`
 per asset (decimal strings in asset units), the orders and triggers it would
 change, the order lists it would end, attached legs it would never place,
-and `MarketChecks` against recent market prices. A dry run's `Status` is
+and `MarketChecks` against recent market prices. A trigger it would resume
+names the `TriggerPrice` and `SelfTradePreventionMode` it resumes with, and an
+exit it would leave too small to place an order reads `ends_below_minimum`.
+A dry run's `Status` is
 `"dry_run"`, and a modify's other outcome fields are empty. It is advisory:
 the submit is evaluated again when it arrives.
 

@@ -17,10 +17,16 @@ import (
 // genericOutcomeUnknown are the cases below whose generic code can still
 // follow a write the service forwarded.
 var genericOutcomeUnknown = map[string]bool{
-	"orders/UNAVAILABLE":           true,
-	"orders/UPSTREAM_ERROR":        true,
-	"withdraw/SERVICE_UNAVAILABLE": true,
-	"transfer/SERVICE_UNAVAILABLE": true,
+	"orders/UNAVAILABLE":                          true,
+	"orders/UPSTREAM_ERROR":                       true,
+	"withdraw/SERVICE_UNAVAILABLE":                true,
+	"withdraw/ACCOUNT_SHARD_UNAVAILABLE":          true,
+	"withdraw/CAPITAL_VIEW_UNAVAILABLE":           true,
+	"withdraw/DESTINATION_VALIDATION_UNAVAILABLE": true,
+	"withdraw/FEE_UNAVAILABLE":                    true,
+	"withdraw/STEP_UP_UNAVAILABLE":                true,
+	"withdraw/SUPPLY_UNAVAILABLE":                 true,
+	"transfer/SERVICE_UNAVAILABLE":                true,
 }
 
 func TestServiceUnavailableClassification(t *testing.T) {

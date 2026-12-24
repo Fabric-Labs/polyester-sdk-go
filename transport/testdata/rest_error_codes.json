@@ -119,7 +119,6 @@
     {"code": "INTERNAL", "status": 500, "connect": "internal"},
     {"code": "INTERNAL_ERROR", "status": 500, "connect": "internal"},
     {"code": "INTERNAL_RECIPIENT_NOT_WHITELISTED", "status": 403, "connect": "permission_denied"},
-    {"code": "INVALID_ACCOUNT_ID", "status": 400, "connect": "invalid_argument"},
     {"code": "INVALID_AMOUNT", "status": 400, "connect": "invalid_argument"},
     {"code": "INVALID_ARGUMENT", "status": 400, "connect": "invalid_argument"},
     {"code": "INVALID_AUTO_WITHDRAW_SCHEDULE", "status": 400, "connect": "invalid_argument"},
@@ -174,8 +173,6 @@
     {"code": "MIN_AMOUNT_BELOW_FLOOR", "status": 400, "connect": "invalid_argument"},
     {"code": "MIN_NOTIONAL", "status": 400, "connect": "invalid_argument"},
     {"code": "MIN_QTY", "status": 400, "connect": "invalid_argument"},
-    {"code": "MISSING_ACCOUNT_ID", "status": 400, "connect": "invalid_argument"},
-    {"code": "MISSING_WALLET", "status": 400, "connect": "invalid_argument"},
     {"code": "MODIFICATION_REQUIRES_REPLACE", "status": 400, "connect": "invalid_argument"},
     {"code": "MODIFY_APPLY_EXPIRED", "status": 400, "connect": "failed_precondition"},
     {"code": "NEW_ACCOUNT_CAPACITY_REACHED", "status": 429, "connect": "resource_exhausted"},
@@ -350,7 +347,8 @@
     {"code": "WALLET_BINDING_INVALID", "status": 403, "connect": "permission_denied"},
     {"code": "WALLET_BINDING_SCOPE_MISMATCH", "status": 403, "connect": "permission_denied"},
     {"code": "WALLET_BINDING_SIGNER_MISMATCH", "status": 403, "connect": "permission_denied"},
-    {"code": "WALLET_NOT_FOUND", "status": 404, "connect": "not_found"},
-    {"code": "WALLET_RESOLUTION_UNAVAILABLE", "status": 503, "connect": "unavailable"}
+    {"code": "WITHDRAWAL_CAPACITY_EXCEEDED", "status": 400, "connect": "failed_precondition"},
+    {"code": "WITHDRAWAL_NOT_ACCEPTED", "status": 400, "connect": "failed_precondition"},
+    {"code": "WITHDRAWAL_UNRESOLVED", "status": 400, "connect": "failed_precondition"}
   ]
 }

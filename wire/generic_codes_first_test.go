@@ -29,8 +29,12 @@ import (
 // documentation together. The triggers service answers with orders details.
 func TestTheGenericSetIsTheDocumentedOne(t *testing.T) {
 	want := map[string][]string{
-		ordersPackage:     {"INTERNAL_ERROR", "UNAVAILABLE", "UPSTREAM_ERROR"},
-		withdrawPackage:   {"INTERNAL_ERROR", "SERVICE_UNAVAILABLE"},
+		ordersPackage: {"INTERNAL_ERROR", "UNAVAILABLE", "UPSTREAM_ERROR"},
+		withdrawPackage: {
+			"ACCOUNT_SHARD_UNAVAILABLE", "CAPITAL_VIEW_UNAVAILABLE", "CONFLICT", "DESTINATION_VALIDATION_UNAVAILABLE",
+			"FEE_UNAVAILABLE", "FUNDS_LOCK_CONFLICT", "INTERNAL_ERROR", "SERVICE_UNAVAILABLE", "STEP_UP_UNAVAILABLE",
+			"SUPPLY_UNAVAILABLE", "WITHDRAWAL_UNRESOLVED",
+		},
 		transferPackage:   {"INTERNAL_ERROR", "SERVICE_UNAVAILABLE"},
 		claimsPackage:     {"INTERNAL_ERROR"},
 		swapPackage:       {"SERVICE_UNAVAILABLE"},
@@ -284,6 +288,16 @@ func TestGenericNameFromAnotherServiceIsNotGeneric(t *testing.T) {
 		{authPackage, "INTERNAL_ERROR", false},
 		{ordersPackage, "ERROR_CODE_UPSTREAM_ERROR", true},
 		{withdrawPackage, "SERVICE_UNAVAILABLE", true},
+		{withdrawPackage, "ERROR_CODE_CONFLICT", true},
+		{withdrawPackage, "FUNDS_LOCK_CONFLICT", true},
+		{withdrawPackage, "WITHDRAWAL_UNRESOLVED", true},
+		{withdrawPackage, "WITHDRAWAL_NOT_ACCEPTED", false},
+		{withdrawPackage, "WITHDRAWAL_CAPACITY_EXCEEDED", false},
+		{withdrawPackage, "IDEMPOTENCY_CONFLICT", false},
+		{transferPackage, "CONFLICT", false},
+		{transferPackage, "FUNDS_LOCK_CONFLICT", false},
+		{transferPackage, "ACCOUNT_SHARD_UNAVAILABLE", false},
+		{ordersPackage, "CAPITAL_VIEW_UNAVAILABLE", false},
 		{alertsPackage, "SERVICE_UNAVAILABLE", true},
 	} {
 		if got := ClassifyCode(tc.pkg, tc.name, connect.CodeFailedPrecondition) == CodeOutcomeUnknown; got != tc.generic {

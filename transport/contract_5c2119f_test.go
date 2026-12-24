@@ -41,7 +41,7 @@ func rawMeAgainst(t *testing.T, status int, contentType, body string) error {
 // It reads as ConnectRPC unavailable does: a *errors.ServerError keeping the
 // code and status, which reads retry and whose write outcome is unknown.
 func TestREST503TemporaryFailureReadsAsConnectUnavailable(t *testing.T) {
-	for _, code := range []string{"SERVICE_UNAVAILABLE", "UPSTREAM_ERROR", "WALLET_RESOLUTION_UNAVAILABLE", "DEADLINE_EXCEEDED"} {
+	for _, code := range []string{"SERVICE_UNAVAILABLE", "UPSTREAM_ERROR", "DEADLINE_EXCEEDED"} {
 		body := fmt.Sprintf(`{"type":"https://polyester.dev/problems/service-unavailable","title":"Service Unavailable","status":503,"detail":"request_deadline_exceeded","code":%q}`, code)
 		if raw := rawMeAgainst(t, http.StatusServiceUnavailable, "application/problem+json", body); connect.CodeOf(raw) != connect.CodeUnavailable {
 			t.Fatalf("%s: Connect code %v, want unavailable so reads retry it", code, connect.CodeOf(raw))

@@ -53,14 +53,22 @@ func DryRunResultFromProto(msg *orderv1.DryRunResult) *models.DryRunResult {
 		})
 	}
 	for _, effect := range msg.GetTriggers() {
-		out.Triggers = append(out.Triggers, models.DryRunTriggerEffect{
+		decoded := models.DryRunTriggerEffect{
 			TriggerID:         codecs.PublicID(effect, "trigger_id"),
 			Effect:            codecs.ProtoEnumName(effect.GetEffect(), effect.GetEffect().Number()),
 			Leg:               codecs.ProtoEnumName(effect.GetLeg(), effect.GetLeg().Number()),
 			IfUnfilled:        effect.GetIfUnfilled(),
 			PauseKept:         effect.GetPauseKept(),
 			ReplacesTriggerID: codecs.PublicID(effect, "replaces_trigger_id"),
-		})
+			SelfTradePreventionMode: codecs.ProtoEnumName(
+				effect.GetSelfTradePreventionMode(), effect.GetSelfTradePreventionMode().Number(),
+			),
+		}
+		if effect.TriggerPriceTicks != nil {
+			price := codecs.DecodePriceTicks(effect.GetTriggerPriceTicks(), "")
+			decoded.TriggerPrice = &price
+		}
+		out.Triggers = append(out.Triggers, decoded)
 	}
 	for _, leg := range msg.GetUnplacedLegs() {
 		out.UnplacedLegs = append(out.UnplacedLegs, models.DryRunUnplacedLeg{
