@@ -157,9 +157,16 @@ func blankClientOrderID(value, field string) error {
 // own name when modified or replaced.
 const ReservedClientOrderIDPrefix = "trg:"
 
+// LiquidationClientOrderIDPrefix starts the client order ID of every order the
+// exchange places to liquidate an account. The API refuses a new order that
+// names a client order ID with this prefix, with
+// ERROR_CODE_INVALID_CLIENT_ORDER_ID, and every modify or replacement of an
+// order that has one.
+const LiquidationClientOrderIDPrefix = "liq:"
+
 // ValidateClientOrderID validates the required client order ID of a new
 // order, exactly as given: 1 to 36 characters of [A-Za-z0-9._:/-], not starting with
-// ReservedClientOrderIDPrefix. A refusal carries
+// ReservedClientOrderIDPrefix or LiquidationClientOrderIDPrefix. A refusal carries
 // ERROR_CODE_INVALID_CLIENT_ORDER_ID. An existing order, a trigger's child
 // included, is still addressed by its client order ID with
 // models.OrderKeyByClientID.
@@ -168,21 +175,27 @@ func ValidateClientOrderID(value string) (string, error) {
 }
 
 // newClientOrderID checks the client order ID of a new order: a correlation
-// ID outside the reserved trigger prefix. A refusal carries
-// ERROR_CODE_INVALID_CLIENT_ORDER_ID; when path is not empty, one of its
-// length or characters also names the field path with the rule ID "format",
-// as CreateOrder does. The reserved prefix, which the API's order check
-// accepts and its account cell refuses after it, is marked by handlerCheck.
+// ID outside the reserved prefixes. A refusal carries
+// ERROR_CODE_INVALID_CLIENT_ORDER_ID; when path is not empty, it also names
+// the field path as CreateOrder does, with the rule ID "format" for its length
+// or characters and then "reserved_prefix" for a reserved prefix.
 func newClientOrderID(value, field, path string) (string, error) {
 	validated, err := requiredClientOrderID(value, field, formatViolation(path))
 	if err != nil {
 		return "", err
 	}
-	if strings.HasPrefix(validated, ReservedClientOrderIDPrefix) {
-		return "", handlerCheck(&errors.ValidationError{
-			Msg:  field + " must not start with \"" + ReservedClientOrderIDPrefix + "\": the API reserves it for the orders a trigger places",
-			Code: orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID.String(),
-		})
+	for _, reserved := range []struct{ prefix, orders string }{
+		{ReservedClientOrderIDPrefix, "a trigger places"},
+		{LiquidationClientOrderIDPrefix, "the exchange places to liquidate an account"},
+	} {
+		if !strings.HasPrefix(validated, reserved.prefix) {
+			continue
+		}
+		msg := field + " must not start with \"" + reserved.prefix + "\": the API reserves it for the orders " + reserved.orders
+		if path == "" {
+			return "", refusal(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg)
+		}
+		return "", fieldRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, msg, path, "reserved_prefix")
 	}
 	return validated, nil
 }

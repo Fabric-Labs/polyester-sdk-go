@@ -314,10 +314,9 @@ func TestClaimsConflictIsRetryableOnlyAnsweredAborted(t *testing.T) {
 			}
 		})
 	}
-	// The same name from withdraw and internal transfers is never retryable.
+	// The same name from withdraw is never retryable.
 	for _, other := range []proto.Message{
 		&withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CONFLICT},
-		&transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_CONFLICT},
 	} {
 		for _, status := range everyConnectCode() {
 			if err := mappedWithDetail(t, status, other); sdkerrors.IsRetryable(err) {

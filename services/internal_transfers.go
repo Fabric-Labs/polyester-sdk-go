@@ -103,8 +103,8 @@ func (s *InternalTransfersService) Create(ctx context.Context, assetID uint32, q
 //
 // "refused" is final for its key even once the cause is gone: the same legs
 // under it answer the same refusal. Any HTTP 5xx answer, whatever it names
-// (ERROR_CODE_SERVICE_UNAVAILABLE, ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE and
-// RATE_LIMIT_EXCEEDED included), is an unknown outcome: no answer proves that
+// (ERROR_CODE_SERVICE_UNAVAILABLE, ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE,
+// ERROR_CODE_REQUEST_DEADLINE_EXCEEDED and RATE_LIMIT_EXCEEDED included), is an unknown outcome: no answer proves that
 // nothing was recorded under the key. Check it with
 // errors.MutationOutcomeUnknown(err), which reports it, and
 // errors.IsRetryable(err), which does not; that is the stable interface, not

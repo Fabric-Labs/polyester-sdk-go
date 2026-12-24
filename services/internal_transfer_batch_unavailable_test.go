@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
@@ -116,6 +117,8 @@ func TestInternalTransferBatchUnavailableAnswersStayUnknown(t *testing.T) {
 		// A retry under a key whose batch's outcome cannot be returned yet:
 		// a read of the batch would retry it, but a create proves nothing.
 		{"typed BATCH_OUTCOME_UNAVAILABLE", 503, json, transferDetailBody(t, transferv1.ErrorCode_ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE), nil, "ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE"},
+		{"typed REQUEST_DEADLINE_EXCEEDED", 504, json, strings.Replace(transferDetailBody(t, transferv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED), `"unavailable"`, `"deadline_exceeded"`, 1), nil, "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED"},
+		{"problem REQUEST_DEADLINE_EXCEEDED", 503, problemType, `{"code":"REQUEST_DEADLINE_EXCEEDED","detail":"time limit passed"}`, nil, "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED"},
 		{"problem with parameters", 503, []string{"Application/Problem+JSON; charset=utf-8"}, problem, nil, "SERVICE_UNAVAILABLE"},
 		// Ambiguous or forged evidence, which already read as unknown.
 		{"504 typed", 504, json, service, nil, ""},

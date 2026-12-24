@@ -84,8 +84,8 @@ func newPerItemService(t *testing.T, h *perItemHandler) *OrdersService {
 
 // itemRefusal is the API's answer to an item's own mistake: its code and,
 // when the API names a field, the violation at order.<field>. A refusal the
-// account cell makes (a "trg:" client order ID, a sell's 10000 bps cap, a
-// duplicate client order ID) names none: path is empty for it.
+// account cell makes (a sell's 10000 bps cap, a duplicate client order ID)
+// names none: path is empty for it.
 func itemRefusal(code orderv1.ErrorCode, path, rule string) *orderv1.ErrorDetail {
 	detail := &orderv1.ErrorDetail{Code: code}
 	if path != "" {
@@ -227,8 +227,11 @@ func TestBatchCreateSendsAnItemsOwnMistakeForTheAPIToAnswer(t *testing.T) {
 			itemRefusal(orderv1.ErrorCode_ERROR_CODE_VALIDATION_ERROR, "order.client_order_id", "format"),
 			func(o *orderv1.OrderIntent) bool { return o.GetClientOrderId() == strings.Repeat("a", 37) }},
 		{"client order ID with the trigger prefix", func(i *models.CreateOrderRequest) { i.ClientOrderID = ptr("trg:mine") },
-			itemRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, "", ""),
+			itemRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, "order.client_order_id", "reserved_prefix"),
 			func(o *orderv1.OrderIntent) bool { return o.GetClientOrderId() == "trg:mine" }},
+		{"client order ID with the liquidation prefix", func(i *models.CreateOrderRequest) { i.ClientOrderID = ptr("liq:mine") },
+			itemRefusal(orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID, "order.client_order_id", "reserved_prefix"),
+			func(o *orderv1.OrderIntent) bool { return o.GetClientOrderId() == "liq:mine" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := &perItemHandler{refusal: tc.refusal}

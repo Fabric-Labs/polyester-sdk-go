@@ -96,13 +96,14 @@ type InternalTransferBatchLegResult struct {
 }
 
 // ResolvedDestination is the destination the server resolved for a transfer:
-// the destination's root account, its sub-account when the transfer targets
-// one, and its smart account address. Each is empty when the server does not
-// name it.
+// the account that receives it, that account's main account, and its smart
+// account address. Each is empty when the server does not name it.
 type ResolvedDestination struct {
-	// RootAccountPublicID and SubaccountPublicID are the destination's
-	// "acc_" account IDs; empty when the server names none.
-	RootAccountPublicID string `json:"root_account_public_id,omitempty"`
-	SubaccountPublicID  string `json:"subaccount_public_id,omitempty"`
+	// RootAccountID is the main account of the destination, an "acc_" ID.
+	RootAccountID string `json:"root_account_id,omitempty"`
+	// AccountID is the account that receives the transfer, an "acc_" ID: a
+	// sub-account, or the main account itself, and then it equals
+	// RootAccountID.
+	AccountID           string `json:"account_id,omitempty"`
 	SmartAccountAddress string `json:"smart_account_address,omitempty"`
 }

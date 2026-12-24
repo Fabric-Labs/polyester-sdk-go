@@ -770,6 +770,10 @@ func exactRequestIDRefusal(requestID *string) error {
 // that is not buy or sell.
 // A nil symbol arms the switch for every market; a blank one is a
 // ValidationError before sending, never read as every market.
+// Each API key has its own switch on an account: this call arms, refreshes or
+// disarms the calling key's alone, and a switch another key armed can still
+// fire. One that fires cancels the account's orders in its scope, whichever key
+// placed them.
 func (s *OrdersService) CancelAllAfter(ctx context.Context, account AccountScope, timeoutSec int, subAccountID, symbol, side, requestID *string) (models.CancelAllAfterResult, error) {
 	return s.CancelAllAfterWith(ctx, account, CancelAllAfterParams{TimeoutSec: timeoutSec, SubAccountID: subAccountID, Symbol: symbol, Side: side, RequestID: requestID})
 }

@@ -12,9 +12,11 @@ import (
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1/marketdatav1connect"
 	marketoverviewv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
 	notificationsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1"
+	orderbookv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
 	strategiesv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1"
@@ -57,6 +59,7 @@ const (
 	notificationsPackage  = "notifications.v1"
 	marketOverviewPackage = "marketoverview.v1"
 	marketDataPackage     = "marketdata.v1"
+	orderBookPackage      = "orderbook.v1"
 	authPackage           = "auth.v1"
 )
 
@@ -101,10 +104,11 @@ var serviceCodes = map[string][]map[string]int32{
 	strategiesPackage:     {strategiesv1.ErrorCode_value},
 	notificationsPackage:  {notificationsv1.ErrorCode_value},
 	marketOverviewPackage: {marketoverviewv1.ErrorCode_value},
-	// Only the price band read answers these, in a REST problem
-	// (RESTCodeService) and over ConnectRPC as the message
-	// (isPriceBandRefusal); no ErrorDetail this SDK decodes carries them.
-	marketDataPackage: {{"PRICE_BAND_STALE": 0, "PRICE_BAND_UNKNOWN": 0}},
+	// The price band codes among these are the price band read's alone: in a
+	// REST problem (RESTCodeService), and as a ConnectRPC message with no
+	// detail (isPriceBandRefusal).
+	marketDataPackage: {marketdatav1.ErrorCode_value},
+	orderBookPackage:  {orderbookv1.ErrorCode_value},
 	authPackage:       {authv1.AuthErrorCode_value, authv1.ProfileErrorCode_value},
 }
 
@@ -185,11 +189,12 @@ func typedDetailCode(detail any) (pkg, code string, ok bool) {
 var unavailableStatusCodes = map[string]bool{
 	"ACCOUNT_ROUTING_INVALID":                true,
 	"ACCOUNT_SHARD_UNAVAILABLE":              true,
+	"AUCTION_STALE":                          true,
+	"AUCTION_UNKNOWN":                        true,
 	"BATCH_OUTCOME_UNAVAILABLE":              true,
 	"CAPITAL_VIEW_UNAVAILABLE":               true,
 	"CELL_BACKLOGGED":                        true,
 	"CELL_BOOK_FULL":                         true,
-	"CHAIN_METADATA_UNAVAILABLE":             true,
 	"DESTINATION_VALIDATION_UNAVAILABLE":     true,
 	"FEE_SCHEDULE_UNAVAILABLE":               true,
 	"FEE_UNAVAILABLE":                        true,
@@ -220,15 +225,16 @@ var unavailableStatusCodes = map[string]bool{
 // unavailableRefusalServices are the services whose code, answered with its
 // own unavailable status, is a refusal that changed nothing: those whose
 // codes the contract's code table gives a status (orders and triggers,
-// withdraw, internal transfers, ledger, and market data's price band
-// codes). The other services' codes, auth, claims and alerts codes
-// included, read as their mappings read them.
+// withdraw, internal transfers, ledger, and the market data and order book
+// reads). The other services' codes, auth, claims and alerts codes included,
+// read as their mappings read them.
 var unavailableRefusalServices = map[string]bool{
 	ordersPackage:     true,
 	withdrawPackage:   true,
 	transferPackage:   true,
 	ledgerPackage:     true,
 	marketDataPackage: true,
+	orderBookPackage:  true,
 }
 
 // retryableRefusalCodes are refusals that changed nothing and may be retried,
@@ -242,6 +248,33 @@ var retryableRefusalCodes = map[string]map[string]bool{
 	transferPackage: {"DUST_BUSY": true},
 }
 
+// attemptRefusedCodes are refusals of one attempt alone, under any status: a
+// request whose time limit passed before it was committed. This attempt moved
+// no funds and changed nothing, but an earlier one with the same idempotency
+// key may have moved them, so the same request is sent again with the same
+// key, never a new one. ConnectRPC answers them deadline_exceeded and REST
+// HTTP 503. The orders code of the same name is in retryableRefusalCodes.
+var attemptRefusedCodes = map[string]map[string]bool{
+	withdrawPackage: {"REQUEST_DEADLINE_EXCEEDED": true},
+	transferPackage: {"REQUEST_DEADLINE_EXCEEDED": true},
+}
+
+// IsAttemptRefusedCode reports whether code, with or without its ERROR_CODE_
+// prefix, refuses one attempt alone, answered by the service whose details are
+// in proto package pkg (see attemptRefusedCodes).
+func IsAttemptRefusedCode(pkg, code string) bool {
+	return attemptRefusedCodes[pkg][strings.TrimPrefix(code, "ERROR_CODE_")]
+}
+
+// AttemptRefusedCode returns the code of an encoded detail when it refuses
+// one attempt alone (see IsAttemptRefusedCode), or "".
+func AttemptRefusedCode(detailType string, value []byte) string {
+	if pkg, code, ok := typedDetailCode(decodeServiceDetail(detailType, value)); ok && IsAttemptRefusedCode(pkg, code) {
+		return code
+	}
+	return ""
+}
+
 // ClassifyCode says what a reply carrying code, a code that the error enums
 // of the service whose details are in proto package pkg name, says about the
 // call, where the code alone decides it. status is the ConnectRPC code of the
@@ -253,6 +286,8 @@ var retryableRefusalCodes = map[string]map[string]bool{
 //   - A code whose own contract status is unavailable, answered unavailable,
 //     changed nothing and may be retried, except ACCOUNT_ROUTING_INVALID,
 //     which the contract marks not retryable.
+//   - A code of attemptRefusedCodes may be retried with the same request,
+//     under any status.
 //   - Claims CONFLICT answered aborted ("Retry the request.") and
 //     CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again later.") may be
 //     retried, as may a code of retryableRefusalCodes answered with any
@@ -265,6 +300,8 @@ func ClassifyCode(pkg, code string, status connect.Code) CodeOutcome {
 	switch {
 	case strings.HasSuffix(name, "_OUTCOME_UNKNOWN") || genericOutcomeUnknownCodes[pkg][name]:
 		return CodeOutcomeUnknown
+	case attemptRefusedCodes[pkg][name]:
+		return CodeRetryLater
 	case status == connect.CodeUnavailable && unavailableRefusalServices[pkg] &&
 		unavailableStatusCodes[name] && name != "ACCOUNT_ROUTING_INVALID":
 		return CodeRetryLater
@@ -297,16 +334,14 @@ func AnswerCode(status int) connect.Code {
 // the code. A code the service does not name, or any code of a path that
 // names no service with typed codes, is unrecognised: never read as another
 // service's code. The triggers service shares the orders service's codes. The
-// price band codes are recognised only from the price band read, over its
-// procedure or its REST route, never from another market data call.
+// price band and auction codes are recognised only from the read that answers
+// them, never from another market data call (marketReadAnswers).
 func RESTCodeService(procedure, code string) (pkg string, recognised bool) {
 	pkg = ProcedurePackage(procedure)
-	route := isPriceBandRoute(procedure)
-	if route {
+	if isPriceBandRoute(procedure) {
 		pkg = marketDataPackage
 	}
-	if isPriceBandCode(strings.TrimPrefix(code, "ERROR_CODE_")) && !route &&
-		!strings.HasSuffix(strings.TrimRight(procedure, "/"), marketdatav1connect.MarketDataServiceGetPriceBandProcedure) {
+	if name := strings.TrimPrefix(code, "ERROR_CODE_"); (isPriceBandCode(name) || isAuctionCode(name)) && !marketReadAnswers(procedure, pkg, name) {
 		return pkg, false
 	}
 	return pkg, pkg != "" && namesCode(pkg, code)
@@ -318,9 +353,32 @@ func isPriceBandCode(code string) bool {
 	return code == "PRICE_BAND_STALE" || code == "PRICE_BAND_UNKNOWN"
 }
 
+// isAuctionCode reports whether code is one the auction read answers
+// unavailable when no auction state is current.
+func isAuctionCode(code string) bool {
+	return code == "AUCTION_STALE" || code == "AUCTION_UNKNOWN"
+}
+
+// marketReadAnswers reports whether procedure is a read that answers code, a
+// code of the market data or order book service pkg: the price band read for
+// its codes, over its procedure or its REST route, the auction read for its
+// own, and any read of pkg's service for another. Named by the answer to any
+// other call, or to one not known, a write above all, the code proves nothing,
+// even in a typed detail.
+func marketReadAnswers(procedure, pkg, code string) bool {
+	called := strings.TrimRight(procedure, "/")
+	switch {
+	case isPriceBandCode(code):
+		return isPriceBandRoute(procedure) || strings.HasSuffix(called, marketdatav1connect.MarketDataServiceGetPriceBandProcedure)
+	case isAuctionCode(code):
+		return strings.HasSuffix(called, marketdatav1connect.MarketDataServiceGetAuctionProcedure)
+	}
+	return ProcedurePackage(procedure) == pkg
+}
+
 // isPriceBandRoute reports whether path is the price band read's REST route,
 // GET /v1/spot/markets/{symbol}/price-band, the one that answers market
-// data's REST-only codes.
+// data's codes.
 func isPriceBandRoute(path string) bool {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	n := len(parts)
@@ -382,12 +440,14 @@ func ProcedurePackage(procedure string) string {
 
 // serviceDetailCode reads the code of an ErrorDetail this package has no
 // dedicated mapping for (ai, swap, QuickSwap, strategies, notifications,
-// market overview and profile details): the proto package it belongs to, and
-// the code's enum name, or its number for a code this SDK cannot name.
+// market overview, market data, order book and profile details): the proto
+// package it belongs to, and the code's enum name, or its number for a code
+// this SDK cannot name.
 func serviceDetailCode(detail any) (pkg, code string, ok bool) {
 	switch detail.(type) {
 	case *aiv1.ErrorDetail, *swapv1.ErrorDetail, *quickswapv1.ErrorDetail, *strategiesv1.ErrorDetail,
-		*notificationsv1.ErrorDetail, *marketoverviewv1.ErrorDetail, *authv1.ProfileErrorDetail:
+		*notificationsv1.ErrorDetail, *marketoverviewv1.ErrorDetail, *marketdatav1.ErrorDetail,
+		*orderbookv1.ErrorDetail, *authv1.ProfileErrorDetail:
 	default:
 		return "", "", false
 	}
@@ -434,7 +494,7 @@ var restOnlyCodes = map[string]struct{}{
 // provided", never a code of its own.
 func IsPlaceholderCode(code string) bool {
 	switch code {
-	case "UNSPECIFIED", "ERROR_CODE_UNSPECIFIED", "AUTH_UNSPECIFIED":
+	case "UNSPECIFIED", "ERROR_UNSPECIFIED", "ERROR_CODE_UNSPECIFIED", "AUTH_UNSPECIFIED":
 		return true
 	}
 	return false

@@ -269,7 +269,8 @@ with `errors.ValidationError` before anything is sent. Zero sends no header, and
 5 seconds. A request that arrives after its window is refused as the retryable
 `errors.TimestampSkewError`; one that waited past it before admission is refused as
 `errors.CodeRequestDeadlineExceeded`, also retryable. Both changed nothing, and a retry signs again
-with a fresh timestamp. Realtime token requests always use the default window. To sign requests
+with a fresh timestamp. A withdrawal or an internal transfer is retried with the same idempotency
+key, since an earlier attempt may have been accepted. Realtime token requests always use the default window. To sign requests
 yourself, `auth.SignRequestWithRecvWindow` and `auth.CanonicalSigningStringWithRecvWindow` insert the
 window's line right after the timestamp line.
 
@@ -685,13 +686,19 @@ applies decides:
    status, a 5xx and 504 included.
 3. Definite and retryable: a code whose own contract status is unavailable
    (HTTP 503), answered ConnectRPC `unavailable` or HTTP 503 by an orders,
-   triggers, withdraw, internal transfer or ledger call, or
-   `PRICE_BAND_STALE` or `PRICE_BAND_UNKNOWN` by the price band read. For example
+   triggers, withdraw, internal transfer, ledger, market data, heatmap or
+   order book call. A market data or order book code counts only as the answer
+   to a read of its own service, and `PRICE_BAND_STALE`, `PRICE_BAND_UNKNOWN`,
+   `AUCTION_STALE` and `AUCTION_UNKNOWN` only by the price band and auction
+   reads: to any other call, a write above all, it is an unknown outcome. For
+   example
    `FEE_SCHEDULE_UNAVAILABLE`, `POLICY_UNAVAILABLE`,
    `QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE`, `ACCOUNT_SHARD_UNAVAILABLE`,
-   `CAPITAL_VIEW_UNAVAILABLE`, `CHAIN_METADATA_UNAVAILABLE`,
-   `STEP_UP_UNAVAILABLE`, `WALLET_RESOLUTION_UNAVAILABLE` and ledger
-   `UPSTREAM_ERROR`. Retry later, after any
+   `CAPITAL_VIEW_UNAVAILABLE`,
+   `STEP_UP_UNAVAILABLE`, `WALLET_RESOLUTION_UNAVAILABLE`, ledger
+   `UPSTREAM_ERROR` and the market data and order book reads' `UNAVAILABLE`
+   (from orders, triggers and any other service that code is an unknown
+   outcome). Retry later, after any
    `RetryAfter`. `ACCOUNT_ROUTING_INVALID` is the exception: the trigger was
    not admitted, it is not retryable; contact support if it persists.
    `PAIR_BACKLOGGED`, `CELL_BACKLOGGED` and `SHARD_BACKLOGGED` refusing a whole
@@ -705,8 +712,7 @@ applies decides:
    `aborted` or HTTP 409, and only then: not under `already_exists` or any
    other status. Claims `CLAIM_TEMPORARILY_UNAVAILABLE` ("Please try again
    later.") is retryable under any status but HTTP 504. `APIError.Retryable`
-   marks both, since the withdraw and internal transfer `ERROR_CODE_CONFLICT`
-   are not retryable.
+   marks both, since the withdraw `ERROR_CODE_CONFLICT` is not retryable.
 4. An unrecognised code (an enum number this SDK cannot name, or a REST code
    the called service does not define) is an unknown outcome when answered
    with a server failure (ConnectRPC `unavailable`, `internal`, `unknown`,
@@ -725,15 +731,16 @@ applies decides:
    contract marks retryable, such as claims `ERROR_CODE_CONFLICT` and the
    rate and retry-later codes below.
 6. Any other code reads by the status it is answered with. For example a
-   withdraw `ERROR_CODE_NOT_FOUND` answered ConnectRPC `unavailable` or HTTP
+   withdraw `ERROR_CODE_SUBACCOUNT_NOT_FOUND` answered ConnectRPC `unavailable` or HTTP
    503 is an unknown outcome, not a refusal: its own status is another.
    Claims and notifications `SERVICE_UNAVAILABLE`, which have no documented
    status, are unknown outcomes answered `unavailable` or 503. Over
    ConnectRPC a code of the assistant, swap, QuickSwap, strategies,
    notifications, market overview or profile services reads by its
-   ConnectRPC status alone, and `Code` names it. An HTTP 504 is an unknown
-   outcome whatever else it carries; only a final order code is read before
-   it.
+   ConnectRPC status alone, and `Code` names it, as any other code of the
+   market data and order book reads does. An HTTP 504 is an unknown outcome
+   whatever else it carries; only a final order code and a withdraw or internal
+   transfer `REQUEST_DEADLINE_EXCEEDED` detail are read before it.
 
 `RATE_LIMIT_EXCEEDED`, `PRICE_LEVELS_EXHAUSTED` and retry-later capacity codes
 are known, retryable admission refusals; preserve and respect any server delay.
@@ -761,10 +768,12 @@ with no typed detail, reads so under `resource_exhausted`, their own status.
 
 A REST 504 returns `*errors.ServerError` with `Status == 504` whatever code its
 body names, a retryable rate-limit or admission code included:
-`errors.IsRetryable` is false and `errors.MutationOutcomeUnknown` is true. Two
+`errors.IsRetryable` is false and `errors.MutationOutcomeUnknown` is true. Three
 kinds of code keep their `errors.APIError` at 504: an `*_OUTCOME_UNKNOWN` code,
-still an unknown outcome, and one of the five final order codes above from an
-orders or triggers call, still a known refusal that is not retryable. Every error that comes from an
+still an unknown outcome; one of the five final order codes above from an
+orders or triggers call, still a known refusal that is not retryable; and
+`REQUEST_DEADLINE_EXCEEDED` in a withdraw or internal transfer call's typed
+detail, a refusal of this attempt to send again. Every error that comes from an
 answer carries the delay its `Retry-After` asked for in `RetryAfter`, seconds,
 nil when none; read it with `errors.RetryAfter(err)`. `Retry-After` can be a
 number of seconds (`30`) or an HTTP date (`Sun, 06 Dec 2026 15:10:30 GMT`): a
@@ -790,7 +799,8 @@ nothing and `errors.IsRetryable` reports true: retry the same request shortly.
 `ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
 `ERROR_CODE_REQUEST_TIMESTAMP_AHEAD` and `ERROR_CODE_DUST_BUSY` are retryable
 only from the service that defines them
-(orders and triggers, or internal transfers for the dust code); from another
+(orders and triggers, or internal transfers for the dust code, or also withdraw
+and internal transfers for `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`); from another
 service such a code is unrecognised and not retryable.
 `errors.CodeRequestDeadlineExceeded` (`ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
 REST 400 `REQUEST_DEADLINE_EXCEEDED`, Connect `failed_precondition`) refuses an
@@ -799,6 +809,15 @@ before it was sent on for admission. It is an `errors.APIError` that
 `errors.IsRequestDeadlineExceeded` reports; nothing changed, it is never an
 unknown outcome, and `errors.IsRetryable` reports true: sending it again signs
 it with a fresh timestamp.
+A withdrawal, an auto-withdraw rule change, an internal transfer or a dust
+conversion answers the same code (REST 503, Connect `deadline_exceeded`) when its
+time limit passed before it was committed, and `errors.IsRequestDeadlineExceeded`
+and `errors.IsRetryable` report it too. It speaks of this attempt alone, which
+moved no funds: an earlier attempt with the same idempotency key may have moved
+them. Send the same request again with the same idempotency key, which returns
+the earlier one if it was accepted; never use a new key. A batch
+(`InternalTransfers.CreateBatch`) keeps reading every HTTP 5xx as an unknown
+outcome, this code included, with the same next step.
 `errors.CodeRequestTimestampAhead` (`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD`, 330,
 REST 400 `REQUEST_TIMESTAMP_AHEAD`, Connect `failed_precondition`) refuses an
 order or trigger write whose deadline (its timestamp plus its receive window
@@ -963,10 +982,13 @@ any (orders and triggers name a message rule's field, as `timeout_sec`),
 else the request validation's. Without a service code it reads
 `invalid_argument`, as before.
 
-A market data request the caller can correct (candles, trades and the other
-`MarketData` reads) is refused with its stable code as the error's message:
-`BAD_REQUEST`, `INVALID_ARGUMENT`, `UNKNOWN_SYMBOL`, `NOT_FOUND` or
-`PAGE_TOKEN_INVALID`. Branch on that. `errors.Reason(err)` returns the
+A market data, heatmap or order book error names its code in `Code`:
+`INVALID_ARGUMENT`, `INVALID_DEPTH`, `UNKNOWN_SYMBOL` or `PAGE_TOKEN_INVALID` for
+a request the caller can correct, and `UNAVAILABLE`, `PRICE_BAND_STALE`,
+`PRICE_BAND_UNKNOWN`, `AUCTION_STALE` or `AUCTION_UNKNOWN` for one to read again
+shortly (`errors.IsRetryable`). Branch on that. A server older than these codes
+sends none: a `MarketData` read then has the code as the error's message only.
+`errors.Reason(err)` returns the
 server's text for it, from its `marketdata.v1.ErrorDetail` (the `Reason` of
 the `*errors.ValidationError` or `*errors.APIError`), for display: for example
 `bad page_token` against `page_token does not match request`; either way,
@@ -1175,9 +1197,11 @@ call that takes an order key, except a batch cancel item's order ID of 0: the
 contract ignores it, so it is no key, refused by the item's key rule
 (`ERROR_CODE_VALIDATION_ERROR`, `items[i]` / `batch_cancel_item.key_required`). The prefix `trg:` is reserved for the orders a trigger places (a stop's
 order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
-client order IDs the API assigns: a new order (`Orders.Create`,
-`Orders.Preview`) whose client order ID starts with `trg:` is refused before
-sending with `ERROR_CODE_INVALID_CLIENT_ORDER_ID`, as the API refuses it; a
+client order IDs the API assigns, and `liq:` for the orders the exchange places
+to liquidate an account: a new order (`Orders.Create`, `Orders.Preview`) whose
+client order ID starts with either is refused before sending with
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID` and the violation
+`order.client_order_id` / `reserved_prefix`, as the API refuses it; a
 batch create sends it, and the API rejects that item. `codecs.ValidateClientOrderID` applies the same rule. A
 modify's or batch replace's new client order ID is sent as given: an order a
 trigger placed may keep its own `trg:` name, and the API answers
@@ -1212,7 +1236,7 @@ order ID an earlier item uses. Its rejected result carries the API's `Code`
 and, when the API names a field, its violation at `order.<field>`, for example
 `ERROR_CODE_BAD_QTY` on `order.base_qty_scaled` / `positive`. Some refusals
 name no field, so `Violations` is empty, such as a client order ID an earlier
-item uses, a `trg:` client order ID (`ERROR_CODE_INVALID_CLIENT_ORDER_ID`), a
+item uses, a
 sell's 10000 bps market slippage cap and an attached trailing stop's 10000 bps
 cap (`ERROR_CODE_MAX_SLIPPAGE_INVALID`). Only what can't
 reach the API as an item refuses the whole batch before sending, with
@@ -3522,7 +3546,9 @@ HTTP 429 `RATE_LIMIT_EXCEEDED` without a Retry-After (an
 `*errors.RateLimitError`), a definite throttle: the batch outweighs the
 account's burst. Different legs under a used key are refused with
 `ERROR_CODE_IDEMPOTENCY_CONFLICT`.
-Each leg's `Destination` is the destination the server resolved for it.
+Each leg's `Destination` is the destination the server resolved for it:
+`AccountID`, the account that receives the transfer, and `RootAccountID`, its
+main account. The two are equal when the main account itself receives it.
 
 To give up a batch whose outcome you never learned, abandon its key:
 

@@ -567,7 +567,7 @@ func mapAnswerDetails(connectErr *connect.Error, procedure string, behindService
 			if isAuthLikeErrorCode(code, connectErr.Code()) {
 				return &sdkerrors.AuthError{Msg: msg, Code: code}
 			}
-			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, FieldPath: withdrawDetail.GetFieldPath()}
+			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, FieldPath: withdrawDetail.GetFieldPath(), Retryable: retryLater(withdrawPackage, code, connectErr.Code())}
 			if floor := withdrawDetail.GetMinFloorE18(); floor != nil {
 				apiErr.MinFloorE18 = codecs.U128ToStr(floor.GetHi(), floor.GetLo())
 			}
@@ -655,7 +655,15 @@ func mapAnswerDetails(connectErr *connect.Error, procedure string, behindService
 			// which retrying does not resolve.
 			return &sdkerrors.APIError{Msg: msg, Code: swapDetail.GetCode().String()}
 		}
-		if _, code, ok := serviceDetailCode(value); ok {
+		if pkg, code, ok := serviceDetailCode(value); ok {
+			// A market data or order book read answered with its code's own
+			// unavailable status may be read again. As the answer to any
+			// other call, such as an order create, the code proves nothing.
+			if marketReadAnswers(procedure, pkg, code) {
+				if mapped := unavailableRefusal(pkg, code, msg, connectErr.Code()); mapped != nil {
+					return mapped
+				}
+			}
 			// Another published service's detail. Its generic code was read
 			// in step 3; any other reads by the reply's status, as it did
 			// before this detail was decoded, and keeps its code.

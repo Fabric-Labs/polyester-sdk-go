@@ -173,10 +173,21 @@ func IsReplayCapacityExhausted(err error) bool {
 // authentication, but nothing changed and it is never an unknown outcome:
 // IsRetryable reports it, and sending it again signs it with a fresh
 // timestamp. Read it with IsRequestDeadlineExceeded.
+//
+// A withdrawal, an auto-withdraw rule change and an internal transfer or dust
+// conversion answer the same code (Connect deadline_exceeded, REST 503) when
+// their time limit passed before they were committed. IsRetryable reports it
+// too, but it speaks of this attempt alone: this attempt moved no funds, and
+// an earlier one with the same idempotency key may have. Send the same request
+// again with the same key, which returns the earlier one if it was accepted;
+// never use a new key.
 const CodeRequestDeadlineExceeded = "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED"
 
-// IsRequestDeadlineExceeded reports whether err refuses a write whose receive
-// window ended before admission (ERROR_CODE_REQUEST_DEADLINE_EXCEEDED).
+// IsRequestDeadlineExceeded reports whether err refuses a write whose time
+// limit passed before it was admitted or committed
+// (ERROR_CODE_REQUEST_DEADLINE_EXCEEDED). For a withdrawal or an internal
+// transfer it says so of this attempt alone: send the same request again with
+// the same idempotency key (see CodeRequestDeadlineExceeded).
 func IsRequestDeadlineExceeded(err error) bool {
 	return err != nil && apiErrorCode(err) == CodeRequestDeadlineExceeded
 }
@@ -438,9 +449,10 @@ type ValidationError struct {
 	// Reason is why a market data request the caller can correct was
 	// refused (a bad page token, an unknown symbol, a timeframe a series
 	// lacks), from its marketdata.v1.ErrorDetail: for display, never to
-	// branch on, since its wording can change. Branch on the message, the
-	// stable code (such as PAGE_TOKEN_INVALID). Empty for every other error,
-	// and over REST, whose problem Detail carries the same text. See Reason.
+	// branch on, since its wording can change. Branch on Code (such as
+	// PAGE_TOKEN_INVALID), or on the message of a server that sends no code.
+	// Empty for every other error, and over REST, whose problem Detail carries
+	// the same text. See Reason.
 	Reason string
 	// Retryable is true for a refusal that changed nothing and may be sent
 	// again, from the service that defines its code: orders
@@ -801,9 +813,10 @@ type APIError struct {
 	// Reason is why a market data request the caller can correct was
 	// refused (a bad page token, an unknown symbol, a timeframe a series
 	// lacks), from its marketdata.v1.ErrorDetail: for display, never to
-	// branch on, since its wording can change. Branch on the message, the
-	// stable code (such as PAGE_TOKEN_INVALID). Empty for every other error,
-	// and over REST, whose problem Detail carries the same text. See Reason.
+	// branch on, since its wording can change. Branch on Code (such as
+	// PAGE_TOKEN_INVALID), or on the message of a server that sends no code.
+	// Empty for every other error, and over REST, whose problem Detail carries
+	// the same text. See Reason.
 	Reason string
 	// DustNotEligible names each balance an ERROR_CODE_DUST_NOT_ELIGIBLE
 	// refusal of DustConversions.QuoteWith or Convert refuses and why, from
@@ -823,13 +836,13 @@ type APIError struct {
 	// ERROR_CODE_ACCOUNT_REPAIRING, ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE,
 	// ERROR_CODE_INDEX_PRICE_STALE, ERROR_CODE_LENDING_POOL_UNAVAILABLE,
 	// ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE and CodeRequestDeadlineExceeded,
-	// internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
+	// withdraw and internal transfer CodeRequestDeadlineExceeded (to send
+	// again with the same idempotency key), internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
 	// aborted or HTTP 409 and under no other status ("Retry the request."),
 	// and ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again
 	// later.").
 	// The same code from a service that does not define it, and the
-	// withdraw and internal transfer ERROR_CODE_CONFLICT, are not
-	// retryable. IsRetryable reports it.
+	// withdraw ERROR_CODE_CONFLICT, are not retryable. IsRetryable reports it.
 	Retryable bool
 	LadderLevelCause
 }
@@ -1224,13 +1237,16 @@ func (e *QueueOverflowError) Unwrap() error        { return e.Err }
 //
 //   - a service code whose own contract status is unavailable, answered
 //     ConnectRPC unavailable or HTTP 503 by an orders, triggers, withdraw,
-//     internal transfer, ledger or alerts call, other than the generic codes
+//     internal transfer, ledger, alerts, market data, heatmap or order book
+//     call, other than the generic codes
 //     MutationOutcomeUnknown names, ERROR_CODE_ACCOUNT_ROUTING_INVALID and
 //     the backlog codes refusing a whole order batch, which
 //     MutationOutcomeUnknown names too;
 //   - from the service that defines the code (APIError.Retryable,
 //     ValidationError.Retryable): orders account repairing and a request
-//     deadline exceeded before admission (CodeRequestDeadlineExceeded),
+//     deadline exceeded before admission (CodeRequestDeadlineExceeded), the
+//     same code from withdraw and internal transfers, whose request must be
+//     sent again with the same idempotency key,
 //     internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
 //     aborted or HTTP 409 and under no other status, and
 //     CodeClaimTemporarilyUnavailable;
@@ -1300,7 +1316,8 @@ func IsRetryable(err error) bool {
 //     withdraw, internal transfer, ledger or claims code answered
 //     unavailable whose own contract status is another, any HTTP error with
 //     no code in the contract's form other than a 401 or 403, a 502 problem
-//     whose code is no rate, final or claims payout code, a 504, a bare 404,
+//     whose code is no rate, final or claims payout code, a 504 other than a
+//     withdraw or internal transfer CodeRequestDeadlineExceeded, a bare 404,
 //     a reply that breaks the contract, and a *RedirectRefusedError (the
 //     origin that answered with the redirect may have applied the request).
 //

@@ -60,10 +60,12 @@ var restCodeForm = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 // mapping (wire.MapConnectError), and the first step that applies decides:
 //
 //  1. A 504: an unknown outcome whatever it carries, a generic code
-//     included, with one exception: a final order code (step 7) is the
-//     refusal it is at every status. A ConnectRPC error body with a typed
-//     final order code is left to the ConnectRPC mapping, a problem with
-//     one from an orders or triggers call is read here.
+//     included, with two exceptions. A final order code (step 7) is the
+//     refusal it is at every status: a ConnectRPC error body with a typed
+//     one is left to the ConnectRPC mapping, a problem with one from an
+//     orders or triggers call is read here. A ConnectRPC error body whose
+//     typed withdraw or internal transfer detail refuses this attempt alone
+//     (wire.AttemptRefusedCode) is left to the ConnectRPC mapping too.
 //  2. A ConnectRPC error body (its code is a lowercase ConnectRPC code):
 //     left to ConnectRPC's decoder and the ConnectRPC mapping, which reads
 //     an unknown outcome first too.
@@ -79,8 +81,9 @@ var restCodeForm = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 //  7. A code whose reading the contract fixes: one of the five final order
 //     codes from an orders or triggers call (wire.IsFinalOrderCode), a
 //     refusal that is not retryable at every status; at 503
-//     ACCOUNT_ROUTING_INVALID and AUTH_TEMPORARILY_UNAVAILABLE; and the
-//     claims payout delay codes.
+//     ACCOUNT_ROUTING_INVALID and AUTH_TEMPORARILY_UNAVAILABLE; a withdraw or
+//     internal transfer REQUEST_DEADLINE_EXCEEDED; and the claims payout
+//     delay codes.
 //  8. Any other code at 503: definite and retryable when 503 is the code's
 //     own status in its own service, else an unknown outcome. Any other
 //     code at 502: an unknown outcome.
@@ -194,6 +197,8 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 	typedClaimID := ""
 	// A typed orders detail carries one of the five final order codes.
 	typedFinalCode := false
+	// A typed withdraw or internal transfer detail refuses this attempt alone.
+	typedAttemptRefused := false
 	// The service the request path names, and whether it defines the code:
 	// a code is never read as another service's.
 	servicePkg, serviceCode := wire.RESTCodeService(req.URL.Path, detail.Code)
@@ -222,6 +227,9 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		if wire.FinalOrderCode(item.Type, value) != "" {
 			typedFinalCode = true
 		}
+		if wire.AttemptRefusedCode(item.Type, value) != "" {
+			typedAttemptRefused = true
+		}
 		if futureCode == "" {
 			futureCode = wire.FutureCodeLabel(item.Type, value)
 		}
@@ -235,13 +243,15 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 	// No body, a ConnectRPC code, a retryable rate-limit, admission or
 	// authentication code, or a typed detail included, changes that.
 	//
-	// The one exception is a final order code: an admission limit the
-	// orders service checks before it writes anything, so it is the
-	// service's refusal under any status. A ConnectRPC error body carrying
-	// one in a typed detail goes to the ConnectRPC mapping, which reads an
-	// unknown outcome and the generic set before it.
+	// Two codes are the exception, each the service's own refusal. A final
+	// order code is an admission limit the orders service checks before it
+	// writes anything, so it is a refusal under any status. A withdraw or
+	// internal transfer REQUEST_DEADLINE_EXCEEDED, which ConnectRPC answers
+	// deadline_exceeded, says that this attempt was not committed. A ConnectRPC
+	// error body carrying either in a typed detail goes to the ConnectRPC
+	// mapping, which reads an unknown outcome and the generic set before it.
 	if resp.StatusCode == http.StatusGatewayTimeout {
-		if typedFinalCode && outcomeCode == "" {
+		if (typedFinalCode || typedAttemptRefused) && outcomeCode == "" {
 			return passToConnect(resp, isJSON, decoded)
 		}
 		var mapped error
@@ -390,6 +400,14 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 			msg = detail.Code
 		}
 		mapped = &sdkerrors.APIError{Msg: msg, Code: sdkerrors.AuthCodeTemporarilyUnavailable}
+	case serviceCode && wire.IsAttemptRefusedCode(servicePkg, detail.Code):
+		// The time limit passed before this attempt was committed: the same
+		// error as its ConnectRPC detail, to send again with the same
+		// idempotency key.
+		if msg == "" {
+			msg = detail.Code
+		}
+		mapped = &sdkerrors.APIError{Msg: msg, Code: wire.ErrorCodeFromREST(detail.Code), Retryable: true}
 	case wire.ClaimPayoutDelayCode(detail.Code) != "":
 		// A daily reward refusal whose outcome the contract states, as its
 		// ConnectRPC detail reads: nothing is paid now.

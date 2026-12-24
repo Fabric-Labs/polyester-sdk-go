@@ -671,7 +671,7 @@ func TestInternalTransfersCreateBatchReadsEachLegsResolvedDestination(t *testing
 	api := &contractAPI{batch: func(req *transferv1.BatchCreateInternalTransfersRequest) *transferv1.BatchCreateInternalTransfersResponse {
 		resp := acceptAll(req)
 		resp.Legs[0].Destination = &transferv1.ResolvedDestination{
-			RootAccountPublicId: "AAo8yKqygTg", SubaccountPublicId: "AAo8yKqygTh", SmartAccountAddress: "0x2222222222222222222222222222222222222222",
+			RootAccountId: 4940726176876722577, AccountId: 17736512160136953005, SmartAccountAddress: "0x2222222222222222222222222222222222222222",
 		}
 		resp.Legs[1].Destination = nil
 		return resp
@@ -685,7 +685,7 @@ func TestInternalTransfersCreateBatchReadsEachLegsResolvedDestination(t *testing
 		t.Fatal(err)
 	}
 	got := result.Legs[0].Destination
-	if got == nil || got.RootAccountPublicID != "acc_AAo8yKqygTg" || got.SubaccountPublicID != "acc_AAo8yKqygTh" || got.SmartAccountAddress != dest {
+	if got == nil || got.RootAccountID != "acc_CUBQmfueYNk" || got.AccountID != "acc_iAuFFcyniuz" || got.SmartAccountAddress != dest {
 		t.Fatalf("leg 0 destination = %+v", got)
 	}
 	if result.Legs[1].Destination != nil {

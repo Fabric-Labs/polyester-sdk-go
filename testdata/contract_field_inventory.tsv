@@ -297,9 +297,9 @@ transfer.v1.QuoteDustConversionResponse.payout_e18	covered	models.DustQuote.Payo
 transfer.v1.QuoteDustConversionResponse.prices	covered	models.DustQuote.Prices
 transfer.v1.QuoteDustConversionResponse.quote_id	covered	models.DustQuote.QuoteID
 transfer.v1.QuoteDustConversionResponse.target_asset_id	covered	models.DustQuote.TargetAssetID
-transfer.v1.ResolvedDestination.root_account_public_id	covered	models.ResolvedDestination.RootAccountPublicID
+transfer.v1.ResolvedDestination.root_account_id	covered	models.ResolvedDestination.RootAccountID
 transfer.v1.ResolvedDestination.smart_account_address	covered	models.ResolvedDestination.SmartAccountAddress
-transfer.v1.ResolvedDestination.subaccount_public_id	covered	models.ResolvedDestination.SubaccountPublicID
+transfer.v1.ResolvedDestination.account_id	covered	models.ResolvedDestination.AccountID
 ledger.read.v1.ListStatementExportsResponse.in_progress_exports	covered	models.StatementExportsList.InProgressExports
 ledger.read.v1.ListStatementExportsResponse.max_in_progress_exports	covered	models.StatementExportsList.MaxInProgressExports
 ledger.read.v1.CancelStatementExportRequest.export_id	covered	Statements.CancelExport exportID
@@ -728,6 +728,9 @@ lending.v1.GetLendingAccountResponse.version	omitted	lending is not wrapped yet.
 lending.v1.GetLendingAccountResponse.positions	omitted	lending is not wrapped yet
 lending.v1.GetLendingAccountResponse.health	omitted	lending is not wrapped yet
 lending.v1.GetLendingAccountResponse.health_status	omitted	lending is not wrapped yet
+lending.v1.GetLendingAccountResponse.liquidation_status	omitted	lending is not wrapped yet
+lending.v1.GetLendingAccountResponse.liquidation	omitted	lending is not wrapped yet
+lending.v1.GetLendingAccountResponse.last_liquidation	omitted	lending is not wrapped yet
 lending.v1.LendingPosition.asset_id	omitted	lending is not wrapped yet
 lending.v1.LendingPosition.pool_kind	omitted	lending is not wrapped yet
 lending.v1.LendingPosition.supplied_e18	omitted	lending is not wrapped yet
