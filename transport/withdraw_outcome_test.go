@@ -2,6 +2,7 @@ package transport
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
@@ -91,7 +92,7 @@ func TestTransferThatAnEarlierAttemptMayHaveMadeIsUnknown(t *testing.T) {
 		transferv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE,
 		transferv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE,
 	} {
-		for shape, err := range transferAnswers(t, 503, "unavailable", code) {
+		for shape, err := range transferAnswers(t, transferWrite, 503, "unavailable", code) {
 			t.Run(code.String()+"/"+shape, func(t *testing.T) {
 				if got := classifiedAs(t, err); got != restUnknown {
 					t.Fatalf("%T %+v reads %v", err, err, got)
@@ -105,10 +106,34 @@ func TestTransferThatAnEarlierAttemptMayHaveMadeIsUnknown(t *testing.T) {
 	}
 }
 
+// A funds lock that conflicts with an existing or finalized reservation may be
+// the earlier attempt's own: an unknown outcome on every call that moves funds
+// between accounts, under every status.
+func TestTransferFundsLockConflictIsUnknown(t *testing.T) {
+	for _, procedure := range []string{
+		transferWrite,
+		"/transfer.v1.InternalTransferService/BatchCreateInternalTransfers",
+		"/transfer.v1.DustConversionService/CreateDustConversion",
+	} {
+		for _, answer := range []struct {
+			connect string
+			status  int
+		}{{"aborted", 409}, {"failed_precondition", 400}, {"unavailable", 503}, {"internal", 500}} {
+			for shape, err := range transferAnswers(t, procedure, answer.status, answer.connect, transferv1.ErrorCode_ERROR_CODE_FUNDS_LOCK_CONFLICT) {
+				t.Run(fmt.Sprintf("%s/%d/%s", procedure, answer.status, shape), func(t *testing.T) {
+					if got := classifiedAs(t, err); got != restUnknown {
+						t.Fatalf("%T %+v reads %v", err, err, got)
+					}
+				})
+			}
+		}
+	}
+}
+
 // A key that can never move funds again is final: the transfer goes out again
 // under a new one.
 func TestTransferUnderAnAbandonedKeyIsFinal(t *testing.T) {
-	for shape, err := range transferAnswers(t, 400, "failed_precondition", transferv1.ErrorCode_ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED) {
+	for shape, err := range transferAnswers(t, transferWrite, 400, "failed_precondition", transferv1.ErrorCode_ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED) {
 		t.Run(shape, func(t *testing.T) {
 			if got := classifiedAs(t, err); got != restDefinite || !sdkerrors.IsIdempotencyKeyAbandoned(err) {
 				t.Fatalf("%T %+v reads %v", err, err, got)
@@ -117,11 +142,11 @@ func TestTransferUnderAnAbandonedKeyIsFinal(t *testing.T) {
 	}
 }
 
-func transferAnswers(t *testing.T, status int, connectCode string, code transferv1.ErrorCode) map[string]error {
+func transferAnswers(t *testing.T, procedure string, status int, connectCode string, code transferv1.ErrorCode) map[string]error {
 	t.Helper()
 	return map[string]error{
-		"connect": callProcedureAgainst(t, transferWrite, status, "application/json", connectBody(t, connectCode, "refused", &transferv1.ErrorDetail{Code: code})),
-		"rest":    problemAt(t, transferWrite, status, code.String()[len("ERROR_CODE_"):]),
+		"connect": callProcedureAgainst(t, procedure, status, "application/json", connectBody(t, connectCode, "refused", &transferv1.ErrorDetail{Code: code})),
+		"rest":    problemAt(t, procedure, status, code.String()[len("ERROR_CODE_"):]),
 	}
 }
 

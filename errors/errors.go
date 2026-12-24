@@ -745,7 +745,8 @@ type ServerError struct {
 	// alerts; withdraw ERROR_CODE_CONFLICT, ERROR_CODE_FUNDS_LOCK_CONFLICT,
 	// ERROR_CODE_WITHDRAWAL_UNRESOLVED and the withdraw codes ending in
 	// _UNAVAILABLE that say to send the same withdrawal again; internal
-	// transfer ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE,
+	// transfer ERROR_CODE_FUNDS_LOCK_CONFLICT,
+	// ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE,
 	// ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE and
 	// ERROR_CODE_STEP_UP_UNAVAILABLE), for every 5xx answer to InternalTransfers.CreateBatch, and for
 	// a backlog code (ERROR_CODE_PAIR_BACKLOGGED, ERROR_CODE_CELL_BACKLOGGED

@@ -120,6 +120,9 @@ func TestInternalTransferBatchUnavailableAnswersStayUnknown(t *testing.T) {
 		{"typed REQUEST_DEADLINE_EXCEEDED", 504, json, strings.Replace(transferDetailBody(t, transferv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED), `"unavailable"`, `"deadline_exceeded"`, 1), nil, "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED"},
 		{"problem REQUEST_DEADLINE_EXCEEDED", 503, problemType, `{"code":"REQUEST_DEADLINE_EXCEEDED","detail":"time limit passed"}`, nil, "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED"},
 		{"problem with parameters", 503, []string{"Application/Problem+JSON; charset=utf-8"}, problem, nil, "SERVICE_UNAVAILABLE"},
+		// A funds lock conflict may be an earlier attempt's own reservation.
+		{"typed FUNDS_LOCK_CONFLICT", 409, json, strings.Replace(transferDetailBody(t, transferv1.ErrorCode_ERROR_CODE_FUNDS_LOCK_CONFLICT), `"unavailable"`, `"aborted"`, 1), nil, "ERROR_CODE_FUNDS_LOCK_CONFLICT"},
+		{"problem FUNDS_LOCK_CONFLICT", 409, problemType, `{"code":"FUNDS_LOCK_CONFLICT","detail":"conflict"}`, nil, "ERROR_CODE_FUNDS_LOCK_CONFLICT"},
 		// Ambiguous or forged evidence, which already read as unknown.
 		{"504 typed", 504, json, service, nil, ""},
 		{"504 problem", 504, problemType, problem, nil, ""},

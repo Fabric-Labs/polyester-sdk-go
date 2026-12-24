@@ -132,7 +132,7 @@ var genericOutcomeUnknownCodes = map[string]map[string]bool{
 	},
 	// So does the internal transfer contract on these.
 	transferPackage: {
-		"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true,
+		"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true, "FUNDS_LOCK_CONFLICT": true,
 		"ACCOUNT_SHARD_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true, "STEP_UP_UNAVAILABLE": true,
 	},
 	claimsPackage:     {"INTERNAL_ERROR": true},

@@ -51,6 +51,9 @@ func (s *InternalTransfersService) client() transferv1connect.InternalTransferSe
 // answer's outcome unknown, send the same request again with the same key,
 // never a new one. When errors.IsIdempotencyKeyAbandoned is true nothing moved
 // under the key and nothing ever will: send the transfer again under a new key.
+// If a resend with the same key answers ERROR_CODE_INSUFFICIENT_FUNDS while an
+// earlier attempt may still be running, treat the outcome as unknown: send the
+// same key again or read the transfer, do not switch to a new key.
 func (s *InternalTransfersService) Create(ctx context.Context, assetID uint32, quantity models.AssetAmountInput, idempotencyKey string, account AccountScope, subAccountID *string, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress *string, quantityScale *int) (models.InternalTransferResult, error) {
 	leg := s.transferLeg("", assetID, quantity, quantityScale, account, subAccountID, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress)
 	req := &transferv1.CreateInternalTransferRequest{

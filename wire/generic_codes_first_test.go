@@ -36,7 +36,7 @@ func TestTheGenericSetIsTheDocumentedOne(t *testing.T) {
 			"SUPPLY_UNAVAILABLE", "WITHDRAWAL_UNRESOLVED",
 		},
 		transferPackage: {
-			"ACCOUNT_SHARD_UNAVAILABLE", "CAPITAL_VIEW_UNAVAILABLE", "INTERNAL_ERROR", "SERVICE_UNAVAILABLE", "STEP_UP_UNAVAILABLE",
+			"ACCOUNT_SHARD_UNAVAILABLE", "CAPITAL_VIEW_UNAVAILABLE", "FUNDS_LOCK_CONFLICT", "INTERNAL_ERROR", "SERVICE_UNAVAILABLE", "STEP_UP_UNAVAILABLE",
 		},
 		claimsPackage:     {"INTERNAL_ERROR"},
 		swapPackage:       {"SERVICE_UNAVAILABLE"},
@@ -297,7 +297,7 @@ func TestGenericNameFromAnotherServiceIsNotGeneric(t *testing.T) {
 		{withdrawPackage, "WITHDRAWAL_CAPACITY_EXCEEDED", false},
 		{withdrawPackage, "IDEMPOTENCY_CONFLICT", false},
 		{transferPackage, "CONFLICT", false},
-		{transferPackage, "FUNDS_LOCK_CONFLICT", false},
+		{transferPackage, "FUNDS_LOCK_CONFLICT", true},
 		{transferPackage, "ACCOUNT_SHARD_UNAVAILABLE", true},
 		{transferPackage, "CAPITAL_VIEW_UNAVAILABLE", true},
 		{transferPackage, "ERROR_CODE_STEP_UP_UNAVAILABLE", true},

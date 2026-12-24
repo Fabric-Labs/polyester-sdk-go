@@ -675,7 +675,7 @@ first reading that applies decides:
    `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE`, `FEE_UNAVAILABLE`,
    `SUPPLY_UNAVAILABLE`, `STEP_UP_UNAVAILABLE` and
    `DESTINATION_VALIDATION_UNAVAILABLE`, and the internal transfer codes
-   `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE` and
+   `FUNDS_LOCK_CONFLICT`, `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE` and
    `STEP_UP_UNAVAILABLE`. Nothing else the answer
    carries changes that: not a rate-limit hint or `Retry-After`, field
    violations, another error detail, or the HTTP status, 401, 403 and 501
@@ -842,13 +842,18 @@ its place: Polyester resolves it. A withdrawal refused with
 given back) and `WITHDRAWAL_CAPACITY_EXCEEDED` (nothing was taken) are final
 refusals for their key: send a new request with a new idempotency key.
 
-An internal transfer or dust conversion answered `ACCOUNT_SHARD_UNAVAILABLE`,
-`CAPITAL_VIEW_UNAVAILABLE` or `STEP_UP_UNAVAILABLE` did not go through, or its
+An internal transfer, batch or dust conversion answered `FUNDS_LOCK_CONFLICT`,
+`ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE` or
+`STEP_UP_UNAVAILABLE` did not go through, or its
 outcome is not known yet: an unknown outcome too, so send the same request again
 with the same idempotency key, never a new one, and the same after a
 `RATE_LIMIT_EXCEEDED` and its delay. `IDEMPOTENCY_KEY_ABANDONED`
 (`errors.IsIdempotencyKeyAbandoned`) is final: nothing moved under the key and
 nothing ever will, so send the transfer again with a new one.
+If a resend of a transfer with the same idempotency key answers
+`INSUFFICIENT_FUNDS` while an earlier attempt may still be running, treat the
+outcome as unknown: send the same key again or read the transfer, do not switch
+to a new key.
 
 `errors.CodeRequestTimestampAhead` (`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD`, 330,
 REST 400 `REQUEST_TIMESTAMP_AHEAD`, Connect `failed_precondition`) refuses an
