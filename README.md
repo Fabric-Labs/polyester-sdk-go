@@ -854,6 +854,10 @@ If a resend of a transfer with the same idempotency key answers
 `INSUFFICIENT_FUNDS` while an earlier attempt may still be running, treat the
 outcome as unknown: send the same key again or read the transfer, do not switch
 to a new key.
+All of this is about the error of a call. A batch whose `Status` is `refused`,
+from `CreateBatch` or a read, is final whatever `ErrorCode` its legs carry,
+`funds_lock_conflict` and `insufficient_funds` included: nothing moved, and the
+same key answers that refusal every time, so send a new batch with a new key.
 
 `errors.CodeRequestTimestampAhead` (`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD`, 330,
 REST 400 `REQUEST_TIMESTAMP_AHEAD`, Connect `failed_precondition`) refuses an
