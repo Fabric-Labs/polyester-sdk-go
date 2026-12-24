@@ -81,18 +81,47 @@ func TestWithdrawalRefusedForItsKeyIsFinal(t *testing.T) {
 	}
 }
 
-// Internal transfers name some of the same codes with their own meaning, "the
-// request changed nothing, retry later": they read as before.
-func TestTransferCodesOfTheSameNameReadAsBefore(t *testing.T) {
+// An internal transfer answered with a code whose contract says to send the
+// same request again with the same idempotency key did not go through or has an
+// outcome not known yet: an unknown outcome over both transports.
+func TestTransferThatAnEarlierAttemptMayHaveMadeIsUnknown(t *testing.T) {
 	for _, code := range []transferv1.ErrorCode{
+		transferv1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE,
 		transferv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE,
 		transferv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE,
 		transferv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE,
 	} {
-		err := callProcedureAgainst(t, transferWrite, 503, "application/json", connectBody(t, "unavailable", "retry later", &transferv1.ErrorDetail{Code: code}))
-		if got := classifiedAs(t, err); got != restRetryLater {
-			t.Fatalf("%s: %T %+v reads %v", code, err, err, got)
+		for shape, err := range transferAnswers(t, 503, "unavailable", code) {
+			t.Run(code.String()+"/"+shape, func(t *testing.T) {
+				if got := classifiedAs(t, err); got != restUnknown {
+					t.Fatalf("%T %+v reads %v", err, err, got)
+				}
+				var server *sdkerrors.ServerError
+				if !errors.As(err, &server) || !server.OutcomeUnknown || server.AdmissionRefused {
+					t.Fatalf("got %T %+v", err, err)
+				}
+			})
 		}
+	}
+}
+
+// A key that can never move funds again is final: the transfer goes out again
+// under a new one.
+func TestTransferUnderAnAbandonedKeyIsFinal(t *testing.T) {
+	for shape, err := range transferAnswers(t, 400, "failed_precondition", transferv1.ErrorCode_ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED) {
+		t.Run(shape, func(t *testing.T) {
+			if got := classifiedAs(t, err); got != restDefinite || !sdkerrors.IsIdempotencyKeyAbandoned(err) {
+				t.Fatalf("%T %+v reads %v", err, err, got)
+			}
+		})
+	}
+}
+
+func transferAnswers(t *testing.T, status int, connectCode string, code transferv1.ErrorCode) map[string]error {
+	t.Helper()
+	return map[string]error{
+		"connect": callProcedureAgainst(t, transferWrite, status, "application/json", connectBody(t, connectCode, "refused", &transferv1.ErrorDetail{Code: code})),
+		"rest":    problemAt(t, transferWrite, status, code.String()[len("ERROR_CODE_"):]),
 	}
 }
 

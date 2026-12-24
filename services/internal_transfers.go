@@ -45,6 +45,12 @@ func (s *InternalTransfersService) client() transferv1connect.InternalTransferSe
 	return transferv1connect.NewInternalTransferServiceClient(s.transport.HTTP, s.transport.Config.APIURL, s.transport.ConnectOptions(true)...)
 }
 
+// Create moves funds from a Trading account to another, once per
+// idempotencyKey: a retry with the same key and values is answered by the
+// transfer that key holds. While errors.MutationOutcomeUnknown reports the
+// answer's outcome unknown, send the same request again with the same key,
+// never a new one. When errors.IsIdempotencyKeyAbandoned is true nothing moved
+// under the key and nothing ever will: send the transfer again under a new key.
 func (s *InternalTransfersService) Create(ctx context.Context, assetID uint32, quantity models.AssetAmountInput, idempotencyKey string, account AccountScope, subAccountID *string, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress *string, quantityScale *int) (models.InternalTransferResult, error) {
 	leg := s.transferLeg("", assetID, quantity, quantityScale, account, subAccountID, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress)
 	req := &transferv1.CreateInternalTransferRequest{

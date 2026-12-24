@@ -27,6 +27,9 @@ var genericOutcomeUnknown = map[string]bool{
 	"withdraw/STEP_UP_UNAVAILABLE":                true,
 	"withdraw/SUPPLY_UNAVAILABLE":                 true,
 	"transfer/SERVICE_UNAVAILABLE":                true,
+	"transfer/ACCOUNT_SHARD_UNAVAILABLE":          true,
+	"transfer/CAPITAL_VIEW_UNAVAILABLE":           true,
+	"transfer/STEP_UP_UNAVAILABLE":                true,
 }
 
 func TestServiceUnavailableClassification(t *testing.T) {

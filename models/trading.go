@@ -1014,7 +1014,9 @@ type TransferSide struct {
 type LedgerTransfer struct {
 	// TransferID is the transfer's public ID, "xfr_" and the base58 of its
 	// unsigned 128-bit value, shared by both legs of one transfer; with
-	// AccountCode and IsDebit it identifies a leg. An order's settlement legs
+	// AccountCode and IsDebit it identifies a leg, and a later leg of the
+	// transfer stream with the same identity replaces the earlier one. An
+	// order's settlement legs
 	// carry it as OrderTransfer.TxID. Statement and ledger files from devnet
 	// 0.94.2 on spell it the same way (StatementRow.EntryID,
 	// LedgerRow.TransferID); an older file writes the decimal, which

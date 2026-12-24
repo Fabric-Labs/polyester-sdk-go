@@ -240,7 +240,13 @@ func validateTimeRange(method string, startTsNs, endTsNs *uint64) error {
 	return nil
 }
 
-// ListHistory returns order history.
+// ListHistory returns order history, the order that ended last first, however
+// long it was open: by TerminalTsNs, the time StartTsNs and EndTsNs filter too,
+// not by CreatedTsNs. To stop paging at a date, compare TerminalTsNs. A page can
+// hold fewer orders than limit, or none, and not be the last: only an empty
+// NextPageToken ends the list. An order that ends while you page is not on the
+// later pages; read the first page again to see it. An order that ended without
+// a fill is kept for at least 90 days after it ended, and may be gone after.
 // When triggerID is set, only child orders created by that trigger are returned.
 // An optional ListOrderHistoryOptions bounds the time range.
 func (s *OrdersService) ListHistory(ctx context.Context, account AccountScope, subAccountID, symbol *string, symbolID *uint32, pageToken *string, limit int, includeAttachedRisk, includeAttachedRiskState bool, triggerID *string, opts ...models.ListOrderHistoryOptions) (models.OrdersList, error) {
@@ -312,6 +318,8 @@ func (s *OrdersService) ListHistory(ctx context.Context, account AccountScope, s
 // Get returns one order and an optional page of lineage execution history.
 // Execution history defaults to enabled on the server. Pass
 // IncludeExecutionHistory=false for state-only polling and omit Limit/PageToken.
+// An order that ended without a fill is found for at least 90 days after it
+// ended, and may be not found after.
 func (s *OrdersService) Get(ctx context.Context, account AccountScope, key models.OrderKey, subAccountID *string, includeAttachedRisk, includeAttachedRiskState bool, opts ...models.GetOrderOptions) (models.GetOrderResult, error) {
 	var options models.GetOrderOptions
 	if len(opts) > 1 {

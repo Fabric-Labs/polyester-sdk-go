@@ -122,8 +122,7 @@ var genericOutcomeUnknownCodes = map[string]map[string]bool{
 	ordersPackage: {"UPSTREAM_ERROR": true, "UNAVAILABLE": true, "INTERNAL_ERROR": true},
 	// The withdraw contract says to send the same withdrawal again with the
 	// same idempotency key on each of these: an earlier attempt may have
-	// moved the funds. Internal transfers use some of the same names as
-	// refusals to retry.
+	// moved the funds.
 	withdrawPackage: {
 		"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true,
 		"CONFLICT": true, "FUNDS_LOCK_CONFLICT": true, "WITHDRAWAL_UNRESOLVED": true,
@@ -131,7 +130,11 @@ var genericOutcomeUnknownCodes = map[string]map[string]bool{
 		"DESTINATION_VALIDATION_UNAVAILABLE": true, "FEE_UNAVAILABLE": true,
 		"STEP_UP_UNAVAILABLE": true, "SUPPLY_UNAVAILABLE": true,
 	},
-	transferPackage:   {"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true},
+	// So does the internal transfer contract on these.
+	transferPackage: {
+		"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true,
+		"ACCOUNT_SHARD_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true, "STEP_UP_UNAVAILABLE": true,
+	},
 	claimsPackage:     {"INTERNAL_ERROR": true},
 	swapPackage:       {"SERVICE_UNAVAILABLE": true},
 	aiPackage:         {"SERVICE_UNAVAILABLE": true},

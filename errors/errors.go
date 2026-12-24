@@ -732,7 +732,7 @@ type ServerError struct {
 	// retried later: a service code whose own contract status is
 	// unavailable, answered unavailable (ConnectRPC unavailable, HTTP 503),
 	// such as an orders admission refusal (ERROR_CODE_POLICY_UNAVAILABLE) or
-	// internal transfer ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE, and a price alert
+	// ledger ERROR_CODE_UPSTREAM_ERROR, and a price alert
 	// refused for want of a current price. MutationOutcomeUnknown reports
 	// false and IsRetryable true.
 	AdmissionRefused bool
@@ -744,7 +744,10 @@ type ServerError struct {
 	// withdraw, internal transfers, swap, the assistant, strategies and price
 	// alerts; withdraw ERROR_CODE_CONFLICT, ERROR_CODE_FUNDS_LOCK_CONFLICT,
 	// ERROR_CODE_WITHDRAWAL_UNRESOLVED and the withdraw codes ending in
-	// _UNAVAILABLE that say to send the same withdrawal again), for every 5xx answer to InternalTransfers.CreateBatch, and for
+	// _UNAVAILABLE that say to send the same withdrawal again; internal
+	// transfer ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE,
+	// ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE and
+	// ERROR_CODE_STEP_UP_UNAVAILABLE), for every 5xx answer to InternalTransfers.CreateBatch, and for
 	// a backlog code (ERROR_CODE_PAIR_BACKLOGGED, ERROR_CODE_CELL_BACKLOGGED
 	// or ERROR_CODE_SHARD_BACKLOGGED) refusing a whole Orders.BatchCreate or
 	// Orders.BatchCancel.
@@ -925,17 +928,19 @@ func IsStatementHistoryUnavailable(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.Code == CodeStatementHistoryUnavailable
 }
 
-// CodeIdempotencyKeyAbandoned refuses an internal transfer batch whose
-// idempotency key was abandoned with InternalTransfers.AbandonBatch before any
-// batch was submitted under it (transfer.v1
+// CodeIdempotencyKeyAbandoned refuses an internal transfer or batch whose
+// idempotency key is finished (transfer.v1
 // ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED, Connect failed_precondition, REST 400
-// IDEMPOTENCY_KEY_ABANDONED). Nothing moved under the key and nothing ever
-// will. It is final for that key and not retryable: submit the batch under a
+// IDEMPOTENCY_KEY_ABANDONED): a batch's key abandoned with
+// InternalTransfers.AbandonBatch before any batch was submitted under it, or a
+// single transfer's whose funds could not be reserved and whose retry another
+// check then refused. Nothing moved under the key and nothing ever will. It is
+// final for that key and not retryable: submit the transfer or batch under a
 // new idempotency key.
 const CodeIdempotencyKeyAbandoned = "ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED"
 
 // IsIdempotencyKeyAbandoned reports whether err refuses an internal transfer
-// batch because its idempotency key was abandoned; see
+// or batch because its idempotency key is finished; see
 // CodeIdempotencyKeyAbandoned.
 func IsIdempotencyKeyAbandoned(err error) bool {
 	var apiErr *APIError

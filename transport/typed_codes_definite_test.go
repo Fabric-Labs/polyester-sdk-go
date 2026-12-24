@@ -141,9 +141,9 @@ func TestREST503TypedCodeClassifiesAsItsServicesDetail(t *testing.T) {
 		{withdrawWrite, "FEE_UNAVAILABLE", restUnknown},
 		{withdrawWrite, "STEP_UP_UNAVAILABLE", restUnknown},
 		{withdrawWrite, "SUPPLY_UNAVAILABLE", restUnknown},
-		{transferWrite, "ACCOUNT_SHARD_UNAVAILABLE", restRetryLater},
-		{transferWrite, "CAPITAL_VIEW_UNAVAILABLE", restRetryLater},
-		{transferWrite, "STEP_UP_UNAVAILABLE", restRetryLater},
+		{transferWrite, "ACCOUNT_SHARD_UNAVAILABLE", restUnknown},
+		{transferWrite, "CAPITAL_VIEW_UNAVAILABLE", restUnknown},
+		{transferWrite, "STEP_UP_UNAVAILABLE", restUnknown},
 		{ledgerRead, "UPSTREAM_ERROR", restRetryLater},
 		// (d) "Please try again later."
 		{claimsWrite, "CLAIM_TEMPORARILY_UNAVAILABLE", restRetryLater},

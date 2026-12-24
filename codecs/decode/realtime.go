@@ -127,7 +127,8 @@ func UserTradeBatchFromBytes(payload []byte) ([]models.UserTrade, error) {
 
 // LedgerTransferBatchFromBytes parses a ledger transfer publication: a batch
 // of transfer legs, oldest first. (transfer_id, account_code, is_debit)
-// identifies a leg; a repeated identity replaces the earlier copy. A batch
+// identifies a leg; a later leg with the same identity replaces the earlier
+// one, and can carry details it lacked. A batch
 // with a leg without its transfer ID ("0" included) returns a
 // *errors.ResponseContractError, as Transfers.List does.
 func LedgerTransferBatchFromBytes(payload []byte) ([]models.LedgerTransfer, error) {

@@ -674,7 +674,9 @@ first reading that applies decides:
    withdraw codes `CONFLICT`, `FUNDS_LOCK_CONFLICT`, `WITHDRAWAL_UNRESOLVED`,
    `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE`, `FEE_UNAVAILABLE`,
    `SUPPLY_UNAVAILABLE`, `STEP_UP_UNAVAILABLE` and
-   `DESTINATION_VALIDATION_UNAVAILABLE`. Nothing else the answer
+   `DESTINATION_VALIDATION_UNAVAILABLE`, and the internal transfer codes
+   `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE` and
+   `STEP_UP_UNAVAILABLE`. Nothing else the answer
    carries changes that: not a rate-limit hint or `Retry-After`, field
    violations, another error detail, or the HTTP status, 401, 403 and 501
    included. The same name from any other service is not generic. A rate
@@ -701,8 +703,7 @@ first reading that applies decides:
    example
    `FEE_SCHEDULE_UNAVAILABLE`, `POLICY_UNAVAILABLE`,
    `QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE`, internal transfer
-   `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE` and
-   `STEP_UP_UNAVAILABLE`, ledger `UPSTREAM_ERROR` and the market data and order book reads' `UNAVAILABLE`
+   `BATCH_OUTCOME_UNAVAILABLE`, ledger `UPSTREAM_ERROR` and the market data and order book reads' `UNAVAILABLE`
    (from orders, triggers and any other service that code is an unknown
    outcome). Retry later, after any
    `RetryAfter`. `ACCOUNT_ROUTING_INVALID` is the exception: the trigger was
@@ -840,6 +841,14 @@ its place: Polyester resolves it. A withdrawal refused with
 `WITHDRAWAL_NOT_ACCEPTED` (it will not be paid, and its reserved funds are
 given back) and `WITHDRAWAL_CAPACITY_EXCEEDED` (nothing was taken) are final
 refusals for their key: send a new request with a new idempotency key.
+
+An internal transfer or dust conversion answered `ACCOUNT_SHARD_UNAVAILABLE`,
+`CAPITAL_VIEW_UNAVAILABLE` or `STEP_UP_UNAVAILABLE` did not go through, or its
+outcome is not known yet: an unknown outcome too, so send the same request again
+with the same idempotency key, never a new one, and the same after a
+`RATE_LIMIT_EXCEEDED` and its delay. `IDEMPOTENCY_KEY_ABANDONED`
+(`errors.IsIdempotencyKeyAbandoned`) is final: nothing moved under the key and
+nothing ever will, so send the transfer again with a new one.
 
 `errors.CodeRequestTimestampAhead` (`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD`, 330,
 REST 400 `REQUEST_TIMESTAMP_AHEAD`, Connect `failed_precondition`) refuses an
@@ -1902,6 +1911,16 @@ A set start limits the range to at most 31 days: bounds further apart are
 refused before sending with `ERROR_CODE_TIME_RANGE_TOO_LONG`, an explicit
 `EndTsNs` of 0 returns an empty page, and a start after any other end is an
 `*errors.ValidationError` before sending.
+
+`Orders.ListHistory` lists the order that ended last first, however long it was
+open: by `TerminalTsNs`, the time its window filters too, not by `CreatedTsNs`.
+To stop paging at a date compare `TerminalTsNs`, and to show the newest placed
+order first sort by `CreatedTsNs` yourself. A page can hold fewer orders than
+the limit, or none, and not be the last: only an empty `NextPageToken` ends the
+list. An order that ends while you page is not on the later pages, so read the
+first page again to see it. An order that ended without a fill is kept for at
+least 90 days after it ended, here, in `Orders.Get` and in an order history
+export, and may be gone from them after that. One with a filled quantity stays.
 
 `Transfers.ListWith` takes `Since` / `Until` (inclusive, UTC epoch microseconds)
 under another rule: without `Since` (or with 0) its pages lead through the whole
@@ -3734,9 +3753,12 @@ for event := range bands.Messages() {
 Public trades, user fills (`Trades.Subscribe`), ledger transfers
 (`Transfers.Subscribe`) and trigger events (`Triggers.SubscribeEvents`) arrive
 from the server in batches; each subscription emits every event of a batch, in
-order, as its own message. A repeated identity replaces the earlier copy:
+order, as its own message. A later event with the same identity replaces the
+earlier one, so do not drop it as a duplicate:
 `(MatchID, OrderID)` for a fill, `(TransferID, AccountCode, IsDebit)` for a
 transfer leg, and `(TriggerID, EventType, ChildSeq, TsNs)` for a trigger event.
+A deposit or withdrawal leg can arrive without its flow ID, external chain or
+address, and usually again once they are known.
 `LedgerTransfer.TransferID` is the `xfr_` public ID both legs of a transfer
 share. An order's settlement legs (`models.OrderTransfer`, from
 `Orders.Get` or `Trades.List` with `IncludeTransfers`) join to ledger transfers
