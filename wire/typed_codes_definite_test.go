@@ -15,6 +15,7 @@ import (
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	marketoverviewv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
 	notificationsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
@@ -407,7 +408,37 @@ func TestAlertsServiceUnavailableIsAnUnknownOutcomeUnderEveryStatus(t *testing.T
 	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeUnavailable, price), definiteRetryLater, "PRICE_UNAVAILABLE")
 }
 
-// The price band read's REST-only codes, whose contract status is 503
+// Over ConnectRPC the price band read names its code in the message, and the
+// newer servers in a detail field this SDK does not decode too: the same
+// refusal to retry as over REST, with its code. Another market data message,
+// and the same name under another ConnectRPC code, read as before.
+func TestPriceBandConnectUnavailableIsARefusalToRetry(t *testing.T) {
+	for code, number := range map[string]byte{"PRICE_BAND_STALE": 6, "PRICE_BAND_UNKNOWN": 7} {
+		plain := connect.NewError(connect.CodeUnavailable, errors.New(code))
+		coded := connect.NewError(connect.CodeUnavailable, errors.New(code))
+		detail := &marketdatav1.ErrorDetail{}
+		if err := proto.Unmarshal([]byte{2 << 3, number}, detail); err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := connect.NewErrorDetail(detail)
+		if err != nil {
+			t.Fatal(err)
+		}
+		coded.AddDetail(encoded)
+		for _, answer := range []error{plain, coded} {
+			mapped := MapConnectError(answer)
+			assertTypedOutcome(t, mapped, definiteRetryLater, code)
+			var server *sdkerrors.ServerError
+			if !errors.As(mapped, &server) || server.Error() != code {
+				t.Fatalf("%s: %T %+v, want a *errors.ServerError with it as the message", code, mapped, mapped)
+			}
+		}
+		assertTypedOutcome(t, MapConnectError(connect.NewError(connect.CodeInternal, errors.New(code))), outcomeUnknown, "")
+	}
+	assertTypedOutcome(t, MapConnectError(connect.NewError(connect.CodeUnavailable, errors.New("UNAVAILABLE"))), outcomeUnknown, "")
+}
+
+// The price band read's codes in a REST problem, whose contract status is 503
 // ("Retry after a second."), are a refusal that changed nothing, to retry.
 func TestPriceBandRESTUnavailableIsARefusalToRetry(t *testing.T) {
 	for _, code := range []string{"PRICE_BAND_STALE", "PRICE_BAND_UNKNOWN"} {

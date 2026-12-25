@@ -115,8 +115,11 @@ func TestL2GetPriceBandWithoutACurrentBandNamesTheCode(t *testing.T) {
 		server := &priceBandServer{err: connect.NewError(connect.CodeUnavailable, stderrors.New(code))}
 		_, err := newPriceBandClient(t, server, "binary", nil).MarketData.GetPriceBand(context.Background(), nil, &id)
 		var unavailable *sdkerrors.ServerError
-		if !stderrors.As(err, &unavailable) || unavailable.Error() != code {
-			t.Fatalf("%s: err = %T %v, want a *errors.ServerError with it as the message", code, err, err)
+		if !stderrors.As(err, &unavailable) || unavailable.Error() != code || unavailable.Code != code {
+			t.Fatalf("%s: err = %T %+v, want a *errors.ServerError with it as the message and code", code, err, err)
+		}
+		if !sdkerrors.IsRetryable(err) || sdkerrors.MutationOutcomeUnknown(err) {
+			t.Fatalf("%s: retryable %t, outcome unknown %t; want a refusal to retry", code, sdkerrors.IsRetryable(err), sdkerrors.MutationOutcomeUnknown(err))
 		}
 	}
 }

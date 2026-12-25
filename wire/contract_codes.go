@@ -100,8 +100,9 @@ var serviceCodes = map[string][]map[string]int32{
 	strategiesPackage:     {strategiesv1.ErrorCode_value},
 	notificationsPackage:  {notificationsv1.ErrorCode_value},
 	marketOverviewPackage: {marketoverviewv1.ErrorCode_value},
-	// The price band read answers these over REST only; no ErrorDetail
-	// carries them.
+	// The price band read answers these in a REST problem, and over
+	// ConnectRPC as the message (isPriceBandRefusal); no ErrorDetail this SDK
+	// decodes carries them.
 	marketDataPackage: {{"PRICE_BAND_STALE": 0, "PRICE_BAND_UNKNOWN": 0}},
 	authPackage:       {authv1.AuthErrorCode_value, authv1.ProfileErrorCode_value},
 }
@@ -218,8 +219,8 @@ var unavailableStatusCodes = map[string]bool{
 // unavailableRefusalServices are the services whose code, answered with its
 // own unavailable status, is a refusal that changed nothing: those whose
 // codes the contract's code table gives a status (orders and triggers,
-// withdraw, internal transfers, ledger, and market data's REST-only price
-// band codes). The other services' codes, auth, claims and alerts codes
+// withdraw, internal transfers, ledger, and market data's price band
+// codes). The other services' codes, auth, claims and alerts codes
 // included, read as their mappings read them.
 var unavailableRefusalServices = map[string]bool{
 	ordersPackage:     true,

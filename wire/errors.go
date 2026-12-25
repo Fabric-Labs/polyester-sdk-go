@@ -777,6 +777,9 @@ func mapByStatus(connectErr *connect.Error, msg string, headerRetry *float64, fu
 	if connectErr.Code() == connect.CodeUnavailable && isSpecificAdmissionRefusal(namedCode) {
 		return &sdkerrors.ServerError{Msg: msg, Code: namedCode, AdmissionRefused: true}
 	}
+	if connectErr.Code() == connect.CodeUnavailable && isPriceBandRefusal(messageCode) {
+		return &sdkerrors.ServerError{Msg: msg, Code: messageCode, AdmissionRefused: true}
+	}
 	if connectErr.Code() == connect.CodeResourceExhausted {
 		if isRetryableAdmissionCode(namedCode) {
 			return rateLimitError(msg, namedCode, nil, headerRetry)
@@ -1019,6 +1022,13 @@ func isRetryableAdmissionCode(code string) bool {
 	default:
 		return false
 	}
+}
+
+// isPriceBandRefusal reports whether code is one the price band read answers
+// unavailable when no band is current: read again after a second. Over
+// ConnectRPC the message is the code.
+func isPriceBandRefusal(code string) bool {
+	return code == "PRICE_BAND_STALE" || code == "PRICE_BAND_UNKNOWN"
 }
 
 func isSpecificAdmissionRefusal(code string) bool {
