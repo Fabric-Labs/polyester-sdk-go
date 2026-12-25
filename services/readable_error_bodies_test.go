@@ -720,10 +720,18 @@ func TestFutureTypedCodeKeepsItsLabelOnARecognisedRefusalControl(t *testing.T) {
 		}{{400, "failed_precondition"}, {400, "invalid_argument"}, {409, "already_exists"}} {
 			t.Run(fmt.Sprintf("%s/%s", detailType, tc.code), func(t *testing.T) {
 				calls, err := callWithErrorBody(t, "write", tc.status, detailBody("future", detailType, futureCode, tc.code), -1)
-				if code := errorCodeOf(err); !strings.Contains(code, "999999") {
+				code := errorCodeOf(err)
+				// The call is an order create: a detail of another service
+				// proves nothing of it, and keeps its label.
+				foreign := detailType != "orders.v1.ErrorDetail" && detailType != "auth.v1.AuthErrorDetail"
+				var server *sdkerrors.ServerError
+				if errors.As(err, &server) {
+					code = server.Code
+				}
+				if !strings.Contains(code, "999999") {
 					t.Fatalf("label lost: code=%q %T %+v", code, err, err)
 				}
-				assertErrorFlags(t, err, false, false)
+				assertErrorFlags(t, err, false, foreign)
 				if calls != 1 {
 					t.Fatalf("calls=%d", calls)
 				}

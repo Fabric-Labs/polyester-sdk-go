@@ -65,7 +65,8 @@ var restCodeForm = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 //     one is left to the ConnectRPC mapping, a problem with one from an
 //     orders or triggers call is read here. A ConnectRPC error body whose
 //     typed withdraw or internal transfer detail refuses this attempt alone
-//     (wire.AttemptRefusedCode) is left to the ConnectRPC mapping too.
+//     (wire.AttemptRefusedCode) is left to the ConnectRPC mapping too, which
+//     reads it so only from the called service.
 //  2. A ConnectRPC error body (its code is a lowercase ConnectRPC code):
 //     left to ConnectRPC's decoder and the ConnectRPC mapping, which reads
 //     an unknown outcome first too.

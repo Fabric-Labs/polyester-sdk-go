@@ -419,6 +419,19 @@ func namesCode(pkg, code string) bool {
 // of procedure (a URL path ending "/package.Service/Method") answers with,
 // or "" for a service with no typed error code.
 func ProcedurePackage(procedure string) string {
+	pkg := calledPackage(procedure)
+	if pkg == "triggers.v1" {
+		return ordersPackage
+	}
+	if _, ok := serviceCodes[pkg]; !ok {
+		return ""
+	}
+	return pkg
+}
+
+// calledPackage is the proto package of the service procedure calls, "" for a
+// path that names none.
+func calledPackage(procedure string) string {
 	parts := strings.Split(strings.TrimRight(procedure, "/"), "/")
 	if len(parts) < 2 {
 		return ""
@@ -428,14 +441,7 @@ func ProcedurePackage(procedure string) string {
 	if dot < 0 {
 		return ""
 	}
-	pkg := service[:dot]
-	if pkg == "triggers.v1" {
-		return ordersPackage
-	}
-	if _, ok := serviceCodes[pkg]; !ok {
-		return ""
-	}
-	return pkg
+	return service[:dot]
 }
 
 // serviceDetailCode reads the code of an ErrorDetail this package has no

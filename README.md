@@ -657,9 +657,12 @@ ConnectRPC its typed detail names the service, and over REST the service is
 the one the request path names (the triggers service shares the orders
 service's codes). A REST code that service does not define, or any code of a
 path naming no service with typed codes, is unrecognised. Auth codes, and at
-a 4xx the rate refusal codes listed below, are answered for every service. An
-answer is read in this order on both transports, and the first reading that
-applies decides:
+a 4xx the rate refusal codes listed below, are answered for every service. A
+typed ConnectRPC detail is a refusal, final or retryable, only as the answer to
+a call of its own service. Alone in the answer to any other call, a write above
+all, it proves nothing: the outcome is unknown, never retryable, and the error
+keeps the code. An answer is read in this order on both transports, and the
+first reading that applies decides:
 
 1. Unknown outcome, never retryable, under any status: every code ending in
    `_OUTCOME_UNKNOWN`, then the generic codes with which a service can answer

@@ -367,9 +367,73 @@ func mapAnswer(connectErr *connect.Error, procedure string) error {
 	return mapAnswerDetails(connectErr, procedure, false)
 }
 
-// mapAnswerDetails is mapAnswer. With behindServiceDetail, request
-// violations are passed over in step 6, for the service detail to decide.
+// mapAnswerDetails is mapAnswer, with one rule over every typed service
+// detail: it speaks for its own service alone (the triggers service answers
+// with the orders codes). In the answer to any other call, a write above all,
+// it is never read, whatever it says: when no detail that speaks for the called
+// service decided the answer, the outcome is unknown, and the error keeps the
+// code. Authentication, rate-limit and request-size details are answered for
+// every service, and a call that is not known reads by any detail.
 func mapAnswerDetails(connectErr *connect.Error, procedure string, behindServiceDetail bool) error {
+	var read detailsRead
+	mapped := readAnswerDetails(connectErr, procedure, behindServiceDetail, &read)
+	if !read.foreign || read.decided {
+		return mapped
+	}
+	if sdkerrors.MutationOutcomeUnknown(mapped) {
+		// Unknown by its status or by a code already: the code is kept.
+		var server *sdkerrors.ServerError
+		var transport *sdkerrors.TransportError
+		if errors.As(mapped, &server) && server.Code == "" {
+			server.Code = read.foreignCode
+		}
+		if read.foreignCode == "" || !errors.As(mapped, &transport) {
+			return mapped
+		}
+	}
+	return &sdkerrors.ServerError{Msg: mapped.Error(), Code: read.foreignCode, OutcomeUnknown: true, RetryAfter: sdkerrors.RetryAfter(mapped)}
+}
+
+// detailsRead is what an answer's details were: whether one that speaks for
+// the called service decided the answer, and whether one of another service was
+// passed over, with the first such code.
+type detailsRead struct {
+	decided, foreign bool
+	foreignCode      string
+}
+
+// isForeignDetail reports whether detail is the ErrorDetail of another service
+// than the one procedure calls. Its type name alone says so, whether or not
+// this SDK decodes it. False when the call is not known.
+func isForeignDetail(detail *connect.ErrorDetail, procedure string) bool {
+	name := detail.Type()
+	dot := strings.LastIndexByte(name, '.')
+	if procedure == "" || dot < 0 || (name[dot+1:] != "ErrorDetail" && name[dot+1:] != "ProfileErrorDetail") {
+		return false
+	}
+	return name[:dot] != ProcedurePackage(procedure) && name[:dot] != calledPackage(procedure)
+}
+
+// speaksForAnyCall reports whether a decoded detail that is not another
+// service's decides an answer: the called service's own code, an
+// authentication or rate-limit detail, or a request refusal this SDK names.
+func speaksForAnyCall(value any) bool {
+	switch detail := value.(type) {
+	case *authv1.AuthErrorDetail, *ratelimitv1.RateLimitDetail:
+		return true
+	case *polyesterapiv1.RequestErrorDetail:
+		_, known := polyesterapiv1.RequestErrorCode_name[int32(detail.GetCode())]
+		return known && detail.GetCode() != polyesterapiv1.RequestErrorCode_CODE_UNSPECIFIED
+	}
+	_, _, ok := typedDetailCode(value)
+	return ok
+}
+
+// readAnswerDetails reads an answer as mapAnswer says, passing over the
+// details of other services, and records in read what they were. With
+// behindServiceDetail, request violations are passed over in step 6, for the
+// service detail to decide.
+func readAnswerDetails(connectErr *connect.Error, procedure string, behindServiceDetail bool, read *detailsRead) error {
 	headerRetry := retryAfterSeconds(connectErr)
 	// A failed HTTP exchange arrives as a *url.Error, whose text quotes a URL:
 	// for a redirect, the server-supplied Location.
@@ -389,6 +453,7 @@ func mapAnswerDetails(connectErr *connect.Error, procedure string, behindService
 	}
 	// Step 4.
 	if connectErr.Message() == TimestampSkewCode {
+		read.decided = true
 		return &sdkerrors.TimestampSkewError{
 			Msg: "API key timestamp is outside the allowed skew window",
 		}
@@ -400,7 +465,8 @@ func mapAnswerDetails(connectErr *connect.Error, procedure string, behindService
 		if err != nil {
 			continue
 		}
-		if order, ok := value.(*orderv1.ErrorDetail); ok && isFinalResourceCode(order.GetCode().String()) {
+		if order, ok := value.(*orderv1.ErrorDetail); ok && isFinalResourceCode(order.GetCode().String()) && !isForeignDetail(detail, procedure) {
+			read.decided = true
 			return orderOutcomeError(order, msg)
 		}
 	}
@@ -415,6 +481,11 @@ func mapAnswerDetails(connectErr *connect.Error, procedure string, behindService
 	for _, detail := range connectErr.Details() {
 		value, valueErr := detail.Value()
 		if valueErr != nil {
+			// Undecodable bytes of a detail this SDK knows say nothing. A type
+			// it does not know still says whose refusal it is.
+			if decodeServiceDetail(detail.Type(), nil) == nil && isForeignDetail(detail, procedure) {
+				read.foreign = true
+			}
 			continue
 		}
 		if isPlaceholderDetail(value) {
@@ -436,6 +507,14 @@ func mapAnswerDetails(connectErr *connect.Error, procedure string, behindService
 			}
 			continue
 		}
+		if isForeignDetail(detail, procedure) {
+			if !read.foreign {
+				_, read.foreignCode, _ = typedDetailCode(value)
+			}
+			read.foreign = true
+			continue
+		}
+		read.decided = read.decided || speaksForAnyCall(value)
 		if requestDetail, ok := value.(*polyesterapiv1.RequestErrorDetail); ok {
 			code := requestDetail.GetCode()
 			if code == polyesterapiv1.RequestErrorCode_REQUEST_TOO_LARGE {
