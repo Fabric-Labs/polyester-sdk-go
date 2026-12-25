@@ -46,7 +46,9 @@ func InternalTransferFromProto(msg *transferv1.CreateInternalTransferResponse) (
 			models.QuantityDomainLedgerE18,
 			&aid,
 		),
-		Status: internalTransferStatusLabel(msg.GetStatus()),
-		FlowID: msg.GetFlowId(),
+		Status:       internalTransferStatusLabel(msg.GetStatus()),
+		FlowID:       msg.GetFlowId(),
+		Destination:  resolvedDestination(msg.GetDestination()),
+		AcceptedTsNs: msg.GetAcceptedAtTsNs(),
 	}, nil
 }

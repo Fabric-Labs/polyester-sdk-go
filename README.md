@@ -2985,7 +2985,10 @@ SDK notes:
 - **Trading → trading (another account):** `client.InternalTransfers.Create(...)`.
   The result's `FlowID` names the transfer's lifecycle flow for
   `client.Lifecycle.GetAccountFlow`; the flow may become readable after the
-  receipt. Looking a transfer up by transfer or request ID requires an
+  receipt. `Destination` is the destination the server resolved
+  (`RootAccountID`, `AccountID` and `SmartAccountAddress`, as on a batch leg),
+  and `AcceptedTsNs` when the service accepted the transfer, in nanoseconds
+  since the Unix epoch. Looking a transfer up by transfer or request ID requires an
   interactive session, so this SDK does not wrap it.
 - **Several Trading → trading transfers at once:**
   `client.InternalTransfers.CreateBatch(ctx, legs, idempotencyKey)` moves

@@ -1099,6 +1099,13 @@ type InternalTransferResult struct {
 	// ledger settlement step names TransferID. The flow may become readable
 	// after the receipt. Empty when the server sends none.
 	FlowID string `json:"flow_id,omitempty"`
+	// Destination is the destination the server resolved for the transfer, as
+	// a batch leg's is; nil when the reply carries none.
+	Destination *ResolvedDestination `json:"destination,omitempty"`
+	// AcceptedTsNs is when the service accepted the transfer, in nanoseconds
+	// since the Unix epoch (server time): the contract's accepted_at_ts_ns; 0
+	// when the server sent no time.
+	AcceptedTsNs uint64 `json:"accepted_ts_ns,omitempty"`
 }
 
 // DepositAddress is a chain deposit address.
