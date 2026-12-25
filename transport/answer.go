@@ -20,6 +20,9 @@ import (
 // timeout, without the answer's headers; answerInterceptor gives that error
 // the recorded ones.
 type answerRecord struct {
+	// procedure is the called one, set when the record is made.
+	procedure string
+
 	mu     sync.Mutex
 	status int
 	header http.Header
@@ -85,7 +88,7 @@ func (r *answerRecord) has(status int) bool {
 }
 
 // attach gives err the recorded answer: its delay headers where the error
-// lacks them, and its status and wire code in a *wire.AnswerError wrapping
+// lacks them, and its status and procedure in a *wire.AnswerError wrapping
 // err, so wire.MapConnectError reads them whatever error it maps to and
 // never from what the answer sent.
 func (r *answerRecord) attach(err error) error {
@@ -108,7 +111,7 @@ func (r *answerRecord) attach(err error) error {
 			meta[name] = values
 		}
 	}
-	return &wire.AnswerError{Err: err, Status: status}
+	return &wire.AnswerError{Err: err, Status: status, Procedure: r.procedure}
 }
 
 // redirectNotFollowed is the error of a 3xx the client handed back without
@@ -162,7 +165,7 @@ type answerInterceptor struct{}
 
 func (answerInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		record := &answerRecord{}
+		record := &answerRecord{procedure: req.Spec().Procedure}
 		resp, err := next(context.WithValue(ctx, answerRecordKey{}, record), req)
 		if err != nil {
 			err = record.attach(err)

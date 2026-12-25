@@ -20,6 +20,7 @@ import (
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1/marketdatav1connect"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	polyesterapiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/api/v1"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
@@ -39,14 +40,14 @@ var routeNotFoundMessages = map[string]struct{}{
 const emptyErrorMessage = "request failed without server error details"
 
 // AnswerError is a ConnectRPC call's error together with what the transport
-// recorded, in process, of the answer behind it: its HTTP status and the
-// code its ConnectRPC error body named on the wire (connect-go infers one
-// from the status when the body names none). Nothing an answer sends, no
+// recorded, in process, of the answer behind it: its HTTP status, and the
+// procedure that was called ("" when not known). Nothing an answer sends, no
 // header or trailer, supplies either; MapConnectError reads them from here
 // only.
 type AnswerError struct {
-	Err    error
-	Status int
+	Err       error
+	Status    int
+	Procedure string
 }
 
 func (e *AnswerError) Error() string { return e.Err.Error() }
@@ -297,7 +298,11 @@ func mapConnectError(err error) error {
 		// The request may or may not have reached the server.
 		return &sdkerrors.TransportError{Msg: redact.Message(connectErr.Message(), err), Err: connectErr.Unwrap()}
 	}
-	return mapAnswer(connectErr)
+	procedure := ""
+	if answer := answerOf(err); answer != nil {
+		procedure = answer.Procedure
+	}
+	return mapAnswer(connectErr, procedure)
 }
 
 // noAnswer reports whether a call failed before a complete HTTP answer: a
@@ -349,20 +354,22 @@ func noAnswer(err error, connectErr *connect.Error) bool {
 // message or the ConnectRPC code, can turn an unknown outcome into a
 // refusal or a retry. The REST mapping in the transport package keeps the
 // same order.
-func mapAnswer(connectErr *connect.Error) error {
+//
+// procedure is the called one, "" when not known.
+func mapAnswer(connectErr *connect.Error, procedure string) error {
 	// A request validation refusal that a service's error interceptor also
 	// coded reads with the service's code (its ErrorDetail is sent after
 	// the request violations): the request violations stand only behind
 	// it.
 	if requestViolations := answerRequestViolations(connectErr); requestViolations != nil && hasCodedServiceDetail(connectErr) {
-		return withRequestViolations(mapAnswerDetails(connectErr, true), requestViolations, connectErr.Code())
+		return withRequestViolations(mapAnswerDetails(connectErr, procedure, true), requestViolations, connectErr.Code())
 	}
-	return mapAnswerDetails(connectErr, false)
+	return mapAnswerDetails(connectErr, procedure, false)
 }
 
 // mapAnswerDetails is mapAnswer. With behindServiceDetail, request
 // violations are passed over in step 6, for the service detail to decide.
-func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error {
+func mapAnswerDetails(connectErr *connect.Error, procedure string, behindServiceDetail bool) error {
 	headerRetry := retryAfterSeconds(connectErr)
 	// A failed HTTP exchange arrives as a *url.Error, whose text quotes a URL:
 	// for a redirect, the server-supplied Location.
@@ -658,7 +665,7 @@ func mapAnswerDetails(connectErr *connect.Error, behindServiceDetail bool) error
 		}
 	}
 	// Step 7.
-	mapped := mapByStatus(connectErr, msg, headerRetry, futureCode, placeholderViolations)
+	mapped := mapByStatus(connectErr, procedure, msg, headerRetry, futureCode, placeholderViolations)
 	if surfacedCode != "" {
 		surfaceCode(mapped, surfacedCode)
 	}
@@ -761,8 +768,8 @@ func surfaceCode(err error, code string) {
 }
 
 // mapByStatus maps a ConnectRPC error that no typed detail decided, by its
-// message and its code.
-func mapByStatus(connectErr *connect.Error, msg string, headerRetry *float64, futureCode string, placeholderViolations []sdkerrors.FieldViolation) error {
+// message, its code and the called procedure.
+func mapByStatus(connectErr *connect.Error, procedure, msg string, headerRetry *float64, futureCode string, placeholderViolations []sdkerrors.FieldViolation) error {
 	if useragent.IsCloudflareBrowserBan(msg) {
 		return &sdkerrors.TransportError{Msg: useragent.Cloudflare1010Message()}
 	}
@@ -777,7 +784,7 @@ func mapByStatus(connectErr *connect.Error, msg string, headerRetry *float64, fu
 	if connectErr.Code() == connect.CodeUnavailable && isSpecificAdmissionRefusal(namedCode) {
 		return &sdkerrors.ServerError{Msg: msg, Code: namedCode, AdmissionRefused: true}
 	}
-	if connectErr.Code() == connect.CodeUnavailable && isPriceBandRefusal(messageCode) {
+	if connectErr.Code() == connect.CodeUnavailable && isPriceBandRefusal(procedure, messageCode) {
 		return &sdkerrors.ServerError{Msg: msg, Code: messageCode, AdmissionRefused: true}
 	}
 	if connectErr.Code() == connect.CodeResourceExhausted {
@@ -1024,11 +1031,14 @@ func isRetryableAdmissionCode(code string) bool {
 	}
 }
 
-// isPriceBandRefusal reports whether code is one the price band read answers
-// unavailable when no band is current: read again after a second. Over
-// ConnectRPC the message is the code.
-func isPriceBandRefusal(code string) bool {
-	return code == "PRICE_BAND_STALE" || code == "PRICE_BAND_UNKNOWN"
+// isPriceBandRefusal reports whether code, the message of an unavailable
+// answer to procedure, says that no price band is current: read again after a
+// second. A message names no service, so only the price band read's own answer
+// reads so: named by the answer to any other call, a write above all, the code
+// proves nothing.
+func isPriceBandRefusal(procedure, code string) bool {
+	return procedure == marketdatav1connect.MarketDataServiceGetPriceBandProcedure &&
+		(code == "PRICE_BAND_STALE" || code == "PRICE_BAND_UNKNOWN")
 }
 
 func isSpecificAdmissionRefusal(code string) bool {
