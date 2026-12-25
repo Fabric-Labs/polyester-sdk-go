@@ -46,6 +46,7 @@
 - Documentation: a repeated request ID on `Triggers.BatchCancel` returns the original results for 90 seconds from the first attempt, not 2 minutes; after that a repeat is a new request.
 - Documentation: the paths in `models.BatchReplaceAdmissionItem.Violations` and `models.BatchCreateResultItem.Violations` name the item's field under its index in the request, for example `items[1].new_price_ticks` and `items[1].limit_gtc.price_ticks` (REST: `items[1].newPrice`). The comments said the index was left out. The values are unchanged.
 - Documentation: `Lifecycle.GetFlow` also finds the flows the ledger settled without a chain transaction, such as a transfer between Trading accounts. The docs said it reads only flows a chain transaction started. `ListFlows`, `ListFlowsWith` and `ListFlowsByTx` still list only flows that carry a chain transaction.
+- Documentation: `SubAccounts.Get` names the errors a refused read returns. A balance read refused, as it always is for a main-account API key, is an `*errors.APIError` for which `errors.AuthErrorCode` is `AUTH_SUBACCOUNT_ACCESS_DENIED`; the docs said PermissionDenied. A key scoped to another sub-account gets an `*errors.APIError` with `AUTH_RESOURCE_NOT_FOUND`, whether or not it asks for balances. The behavior is unchanged.
 
 ## 0.36.0
 

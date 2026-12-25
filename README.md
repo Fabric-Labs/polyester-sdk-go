@@ -3194,9 +3194,14 @@ if view.Policy != nil {
 
 `SubAccounts.Get` with `includeBalances` also returns the sub-account's
 current balances in `Balances`, in the same shape (nil when not asked). It
-needs the `READ_BALANCES` action on the sub-account, or fails with
-PermissionDenied (`AUTH_SUBACCOUNT_ACCESS_DENIED`); a root-scoped API key
-cannot read a sub-account's balances. When balances cannot be read right now
+needs the `READ_BALANCES` action on the sub-account, or returns an
+`*errors.APIError` for which `errors.AuthErrorCode(err)` is
+`AUTH_SUBACCOUNT_ACCESS_DENIED`. A main-account API key always gets that
+refusal: it cannot read a sub-account's balances. A key scoped to another
+sub-account is refused before balances are considered, with or without
+`includeBalances`: an `*errors.APIError` with the code
+`AUTH_RESOURCE_NOT_FOUND`, as for a sub-account that does not exist. When
+balances cannot be read right now
 it fails with `AUTH_TEMPORARILY_UNAVAILABLE`, which `errors.IsRetryable`
 reports.
 

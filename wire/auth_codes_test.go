@@ -83,6 +83,29 @@ func TestConnectSessionKindNotAllowedIsSessionRequired(t *testing.T) {
 	}
 }
 
+// A sub-account read refused for its balances (permission_denied) or for a
+// sub-account outside the key's scope (not_found) is an APIError that keeps
+// its auth code, not an AuthError: the credentials were accepted.
+func TestConnectSubaccountReadRefusalsAreAPIErrors(t *testing.T) {
+	for _, tc := range []struct {
+		status connect.Code
+		code   authv1.AuthErrorCode
+	}{
+		{connect.CodePermissionDenied, authv1.AuthErrorCode_AUTH_SUBACCOUNT_ACCESS_DENIED},
+		{connect.CodeNotFound, authv1.AuthErrorCode_AUTH_RESOURCE_NOT_FOUND},
+	} {
+		mapped := connectAuthError(t, tc.status, tc.code, "refused")
+		var apiErr *sdkerrors.APIError
+		var authErr *sdkerrors.AuthError
+		if !errors.As(mapped, &apiErr) || errors.As(mapped, &authErr) {
+			t.Fatalf("%s: mapped=%T %v, want an *errors.APIError", tc.code, mapped, mapped)
+		}
+		if sdkerrors.AuthErrorCode(mapped) != tc.code.String() || sdkerrors.IsRetryable(mapped) {
+			t.Fatalf("%s: code=%q retryable=%v", tc.code, sdkerrors.AuthErrorCode(mapped), sdkerrors.IsRetryable(mapped))
+		}
+	}
+}
+
 // An auth code newer than the SDK decodes without failing.
 func TestConnectUnknownAuthCodeStaysAPIError(t *testing.T) {
 	mapped := connectAuthError(t, connect.CodeUnauthenticated, authv1.AuthErrorCode(999), "refused")

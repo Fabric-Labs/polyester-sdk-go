@@ -62,12 +62,17 @@ func (s *SubAccountsService) List(ctx context.Context) (models.SubAccountsList, 
 // Get reads the sub-account's aggregated view. An API key needs READ_SUBACCOUNTS on its
 // policy; the members and invites expansions need READ_SUBACCOUNT_MEMBERS and
 // READ_SUBACCOUNT_INVITES, and are left out, rather than failing the call,
-// for a key without them. A sub-account outside the key's scope is not_found.
-// includeBalances also returns
-// its current balances in Balances, in the shape of Balances.List. That needs
-// the READ_BALANCES action on the sub-account (its role, its attached policy
-// and, for an API key, the key's policy), or the call fails with
-// PermissionDenied (AUTH_SUBACCOUNT_ACCESS_DENIED). When balances cannot be
+// for a key without them. A sub-account outside the key's scope, such as any
+// other one for a key scoped to a sub-account, returns an *errors.APIError
+// whose errors.AuthErrorCode is AUTH_RESOURCE_NOT_FOUND, as one that does not
+// exist, whether or not balances are asked for.
+//
+// includeBalances also returns its current balances in Balances, in the shape
+// of Balances.List. That needs the READ_BALANCES action on the sub-account
+// (its role, its attached policy and, for an API key, the key's policy), or
+// the call returns an *errors.APIError whose errors.AuthErrorCode is
+// AUTH_SUBACCOUNT_ACCESS_DENIED. A main-account API key always gets that
+// refusal: it cannot read a sub-account's balances. When balances cannot be
 // read right now it fails with AUTH_TEMPORARILY_UNAVAILABLE, which
 // errors.IsRetryable reports: retry, or read without balances.
 func (s *SubAccountsService) Get(ctx context.Context, account AccountScope, subAccountID *string, includeAPIKeys, includeMembers, includeInvites, includePolicy, includeBalances bool, invitesDirection string) (models.GetSubaccountResult, error) {
