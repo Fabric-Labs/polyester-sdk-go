@@ -342,7 +342,7 @@ func noAnswer(err error, connectErr *connect.Error) bool {
 //     could not decide, or a detail of a type this SDK reads whose bytes do
 //     not decode. An unknown outcome under every ConnectRPC code.
 //  3. Every other detail, each read by its own mapping (mapDetail). An empty
-//     one says nothing. When any leaves the outcome unknown, such as a code
+//     one of the called service says nothing. When any leaves the outcome unknown, such as a code
 //     answered unavailable that is not its own status or, under a server
 //     failure, a code number this SDK cannot name, the outcome is unknown.
 //     When every one may be retried, the answer may be. Otherwise the
@@ -927,7 +927,7 @@ func unknownOutcomeError(details []*connect.ErrorDetail, procedure, msg string, 
 		value, err := detail.Value()
 		if isForeignDetail(detail, procedure) {
 			foreign = true
-			if err == nil && foreignCode == "" {
+			if err == nil && foreignCode == "" && !isPlaceholderDetail(value) {
 				_, foreignCode, _ = typedDetailCode(value)
 			}
 			continue

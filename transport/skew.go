@@ -351,9 +351,9 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		// name it has at this status: at a 5xx as the unknown outcome there
 		// names it, at a 4xx as a refusal's code is named.
 		code := ordercode.FromName(detail.Code)
-		if servicePkg == "alerts.v1" {
-			// alerts.v1 names its codes without a prefix, and
-			// errors.AlertErrorCode reads them so.
+		if servicePkg == "alerts.v1" || servicePkg == "swap.v1" {
+			// These name their codes without a prefix, and
+			// errors.AlertErrorCode reads the alerts ones so.
 			code = detail.Code
 		} else if resp.StatusCode < 500 {
 			code = wire.ErrorCodeFromREST(detail.Code)

@@ -39,7 +39,7 @@ func TestTheGenericSetIsTheDocumentedOne(t *testing.T) {
 			"ACCOUNT_SHARD_UNAVAILABLE", "CAPITAL_VIEW_UNAVAILABLE", "FUNDS_LOCK_CONFLICT", "INTERNAL_ERROR", "SERVICE_UNAVAILABLE", "STEP_UP_UNAVAILABLE",
 		},
 		claimsPackage:     {"INTERNAL_ERROR"},
-		swapPackage:       {"SERVICE_UNAVAILABLE"},
+		swapPackage:       {"REQUEST_DEADLINE_EXCEEDED", "SERVICE_UNAVAILABLE"},
 		aiPackage:         {"SERVICE_UNAVAILABLE"},
 		strategiesPackage: {"SERVICE_UNAVAILABLE"},
 		alertsPackage:     {"SERVICE_UNAVAILABLE"},

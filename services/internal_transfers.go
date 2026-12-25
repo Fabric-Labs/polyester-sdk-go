@@ -180,6 +180,7 @@ func answerCode(err error) string {
 		server     *errors.ServerError
 		auth       *errors.AuthError
 		validation *errors.ValidationError
+		notImpl    *errors.NotImplementedError
 	)
 	switch {
 	case stderrors.As(err, &rate):
@@ -192,8 +193,11 @@ func answerCode(err error) string {
 		return auth.Code
 	case stderrors.As(err, &validation):
 		return validation.Code
+	case stderrors.As(err, &notImpl):
+		return notImpl.Code
 	}
-	return ""
+	// An auth refusal whose error type stands for its code.
+	return errors.AuthErrorCode(err)
 }
 
 // GetBatch reads a batch's current outcome and the state of every leg by the

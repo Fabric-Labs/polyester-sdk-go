@@ -520,6 +520,60 @@ func TestAKnownDetailThatDoesNotDecodeIsUnknown(t *testing.T) {
 	}
 }
 
+// Another service's detail with no code is another service's still: alone or
+// beside the called service's retryable code, the outcome of a write is
+// unknown, and the error has no code. The called service's own blank detail
+// says nothing, as before, and its rate limit is read without a code.
+func TestAnotherServicesBlankDetailIsUnknown(t *testing.T) {
+	late := func(procedure string) proto.Message {
+		switch procedure {
+		case withdrawWrite:
+			return &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED}
+		case transferWrite:
+			return &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED}
+		}
+		return &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ACCOUNT_REPAIRING}
+	}
+	backlogged := &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_PAIR_BACKLOGGED}
+	answers := []struct {
+		connect connect.Code
+		status  int
+	}{{connect.CodeFailedPrecondition, 400}, {connect.CodeUnavailable, 503}, {connect.CodeDeadlineExceeded, 504}}
+	for name, blank := range map[string]proto.Message{
+		"ledger": &ledgerrdv1.ErrorDetail{}, "lending": &lendingv1.ErrorDetail{}, "integrators": &integratorsv1.IntegratorErrorDetail{},
+	} {
+		for _, procedure := range orderAndFundWrites {
+			for _, answer := range answers {
+				err := callProcedureAgainst(t, procedure, answer.status, "application/json", connectErrorBody(t, answer.connect, blank))
+				if classifiedAs(t, err) != restUnknown || detailCode(err) != "" {
+					t.Errorf("a blank %s detail answering %s at %d: %T %+v reads %v with %q", name, procedure, answer.status, err, err, classifiedAs(t, err), detailCode(err))
+				}
+				own := late(procedure)
+				if _, order := own.(*orderv1.ErrorDetail); order && answer.status == 503 {
+					own = backlogged
+				}
+				unknownInBothOrders(t, "own retryable and a blank "+name, procedure, answer.status, answer.connect, "", own, blank)
+			}
+		}
+	}
+	delay := uint64(1500)
+	limit := &ratelimitv1.RateLimitDetail{RetryAfterMs: &delay}
+	for name, tc := range map[string]struct {
+		connect connect.Code
+		status  int
+		details []proto.Message
+		want    restOutcome
+	}{
+		"own blank alone":             {connect.CodeFailedPrecondition, 400, []proto.Message{&orderv1.ErrorDetail{}}, restDefinite},
+		"own blank and own retryable": {connect.CodeUnavailable, 503, []proto.Message{&orderv1.ErrorDetail{}, backlogged}, restRetryLater},
+		"own rate limit without code": {connect.CodeResourceExhausted, 429, []proto.Message{&orderv1.ErrorDetail{RateLimit: limit}}, restRetryLater},
+	} {
+		if err := callProcedureAgainst(t, ordersWrite, tc.status, "application/json", connectErrorBody(t, tc.connect, tc.details...)); classifiedAs(t, err) != tc.want {
+			t.Errorf("%s: %T %+v reads %v, want %v", name, err, err, classifiedAs(t, err), tc.want)
+		}
+	}
+}
+
 // A 504 reads its details as every other status does: the final code of a
 // problem, or a typed one, does not stand beside a detail that leaves the
 // outcome unknown, and that detail's code is kept.
@@ -560,6 +614,71 @@ func TestA504ReadsItsDetailsTogether(t *testing.T) {
 				t.Errorf("%s: %T %+v reads %v, want %v with %s", name, err, err, classifiedAs(t, err), tc.want, tc.wantCode)
 			}
 		}
+	}
+}
+
+// A REST problem reads its typed details as a ConnectRPC error does, whatever
+// its content type.
+func TestAProblemReadsItsDetailsTogether(t *testing.T) {
+	undecided := encoded(t, &ratelimitv1.RateLimitDetail{Reason: ratelimitv1.FailureReason_AUTHORITY_UNAVAILABLE})
+	foreign := encoded(t, &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_NOT_FOUND})
+	for name, tc := range map[string]struct {
+		status int
+		code   string
+		detail answerDetail
+		want   string
+	}{
+		"504 final, limiter undecided":  {504, "ORDER_SEQUENCE_EXHAUSTED", undecided, sdkerrors.CodeRateLimitAuthorityUnavailable},
+		"504 other, limiter undecided":  {504, "PAIR_BACKLOGGED", undecided, sdkerrors.CodeRateLimitAuthorityUnavailable},
+		"429 rate refusal, foreign":     {429, "RATE_LIMIT_EXCEEDED", foreign, "ERROR_CODE_NOT_FOUND"},
+		"429 final, foreign":            {429, "ORDER_SEQUENCE_EXHAUSTED", foreign, "ERROR_CODE_NOT_FOUND"},
+		"503 backlogged, foreign":       {503, "PAIR_BACKLOGGED", foreign, "ERROR_CODE_NOT_FOUND"},
+		"400 refusal, foreign":          {400, "INSUFFICIENT_FUNDS", foreign, "ERROR_CODE_NOT_FOUND"},
+		"501 unsupported, undecided":    {501, "ATTACHED_RISK_NOT_SUPPORTED", undecided, sdkerrors.CodeRateLimitAuthorityUnavailable},
+		"401 refused key and undecided": {401, "SIGNATURE_INVALID", undecided, sdkerrors.CodeRateLimitAuthorityUnavailable},
+	} {
+		err := callProcedureAgainst(t, ordersWrite, tc.status, "application/problem+json", rawBody(t, tc.code, tc.detail))
+		if classifiedAs(t, err) != restUnknown || detailCode(err) != tc.want || sdkerrors.AnswerStatus(err) != tc.status {
+			t.Errorf("%s: %T %+v reads %v, want an unknown outcome with %s", name, err, err, classifiedAs(t, err), tc.want)
+		}
+	}
+}
+
+// Swap's late refusal and lending's OUTCOME_UNKNOWN leave the outcome of a call
+// of their own service unknown at every status, and their code is kept.
+func TestAnOwnUnknownCodeIsUnknownAtEveryStatus(t *testing.T) {
+	const swapCreate, lendingWrite = "/swap.v1.SwapService/CreateSwap", "/lending.v1.LendingService/Supply"
+	for _, tc := range []struct {
+		procedure string
+		detail    proto.Message
+		code      string
+	}{
+		{swapWrite, &swapv1.ErrorDetail{Code: swapv1.ErrorCode_REQUEST_DEADLINE_EXCEEDED}, "REQUEST_DEADLINE_EXCEEDED"},
+		{swapCreate, &swapv1.ErrorDetail{Code: swapv1.ErrorCode_REQUEST_DEADLINE_EXCEEDED}, "REQUEST_DEADLINE_EXCEEDED"},
+		{lendingWrite, &lendingv1.ErrorDetail{Code: lendingv1.ErrorCode_OUTCOME_UNKNOWN}, "OUTCOME_UNKNOWN"},
+	} {
+		for status, connectCode := range map[int]connect.Code{
+			400: connect.CodeFailedPrecondition, 401: connect.CodeUnauthenticated, 403: connect.CodePermissionDenied, 404: connect.CodeNotFound,
+			409: connect.CodeAborted, 429: connect.CodeResourceExhausted, 500: connect.CodeInternal, 501: connect.CodeUnimplemented,
+			503: connect.CodeUnavailable, 504: connect.CodeDeadlineExceeded,
+		} {
+			answers := map[string]error{"typed": callProcedureAgainst(t, tc.procedure, status, "application/json", connectErrorBody(t, connectCode, tc.detail))}
+			if tc.procedure != lendingWrite {
+				answers["problem"] = problemAt(t, tc.procedure, status, tc.code)
+			}
+			for form, err := range answers {
+				if classifiedAs(t, err) != restUnknown || detailCode(err) != tc.code || sdkerrors.AnswerStatus(err) != status || sdkerrors.IsRequestDeadlineExceeded(err) {
+					t.Errorf("%s answering %s at %d: %T %+v reads %v, want an unknown outcome with %s", form, tc.procedure, status, err, err, classifiedAs(t, err), tc.code)
+				}
+			}
+		}
+	}
+	// A refusal keeps its code at 501 too.
+	refusal := connectErrorBody(t, connect.CodeUnimplemented, &integratorsv1.IntegratorErrorDetail{Code: integratorsv1.IntegratorErrorCode_INTEGRATOR_NOT_FOUND})
+	err := callProcedureAgainst(t, "/integrators.v1.IntegratorApprovalService/GetIntegrator", 501, "application/json", refusal)
+	var unsupported *sdkerrors.NotImplementedError
+	if !errors.As(err, &unsupported) || unsupported.Code != "INTEGRATOR_NOT_FOUND" {
+		t.Errorf("an integrator refusal at 501: %T %+v", err, err)
 	}
 }
 

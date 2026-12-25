@@ -138,8 +138,11 @@ var genericOutcomeUnknownCodes = map[string]map[string]bool{
 		"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true, "FUNDS_LOCK_CONFLICT": true,
 		"ACCOUNT_SHARD_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true, "STEP_UP_UNAVAILABLE": true,
 	},
-	claimsPackage:     {"INTERNAL_ERROR": true},
-	swapPackage:       {"SERVICE_UNAVAILABLE": true},
+	claimsPackage: {"INTERNAL_ERROR": true},
+	// A Swap request whose time limit passed: an earlier attempt with the same
+	// idempotency key may have created the Swap, and a late cancel may still
+	// apply.
+	swapPackage:       {"SERVICE_UNAVAILABLE": true, "REQUEST_DEADLINE_EXCEEDED": true},
 	aiPackage:         {"SERVICE_UNAVAILABLE": true},
 	strategiesPackage: {"SERVICE_UNAVAILABLE": true},
 	// The price alert service can answer it after its write committed.
@@ -464,8 +467,8 @@ func calledPackage(procedure string) string {
 // code. The triggers service's own details include the orders ones.
 // Authentication, rate-limit, request-size and request-validation details
 // belong to no service: every one answers them. False when the call is not
-// known (""), and for a detail that says nothing: one with no code, or a type
-// this SDK does not know that is no ErrorDetail.
+// known (""), and for a type this SDK does not know that is no ErrorDetail. One
+// with no code, or whose bytes do not decode, is another service's still.
 func isForeignDetail(detail *connect.ErrorDetail, procedure string) bool {
 	name := detail.Type()
 	if procedure == "" || name == "auth.v1.AuthErrorDetail" {
@@ -481,11 +484,8 @@ func isForeignDetail(detail *connect.ErrorDetail, procedure string) bool {
 			return false
 		}
 	}
-	value, err := detail.Value()
-	if err != nil {
-		return strings.HasSuffix(name, "ErrorDetail") || isKnownDetail(name)
-	}
-	return !isPlaceholderDetail(value)
+	_, err := detail.Value()
+	return err == nil || strings.HasSuffix(name, "ErrorDetail") || isKnownDetail(name)
 }
 
 // isKnownDetail reports whether this SDK reads error details of type name.

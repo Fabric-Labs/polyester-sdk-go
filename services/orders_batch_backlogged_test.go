@@ -3,7 +3,10 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
@@ -20,10 +23,17 @@ import (
 // every request 503 with body and Retry-After 3.
 func refusedOrderCalls(t *testing.T, contentType, body string) map[string]func() error {
 	t.Helper()
+	return orderCallsAnswered(t, http.StatusServiceUnavailable, contentType, body)
+}
+
+// orderCallsAnswered returns the order writes against a server that answers
+// every request status with body and Retry-After 3.
+func orderCallsAnswered(t *testing.T, status int, contentType, body string) map[string]func() error {
+	t.Helper()
 	srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", contentType)
 		w.Header().Set("Retry-After", "3")
-		w.WriteHeader(http.StatusServiceUnavailable)
+		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
@@ -103,6 +113,41 @@ func TestABacklogLeavesOnlyABatchOutcomeUnknown(t *testing.T) {
 						t.Fatalf("%+v, retry after %v: want the answer's code, message, status and Retry-After", server, delay)
 					}
 				})
+			}
+		}
+	}
+}
+
+// The status changes nothing: a backlog code refusing a whole batch leaves the
+// outcome unknown at each, 501 included, where the code comes in an
+// *errors.NotImplementedError, and the error keeps it.
+func TestABacklogLeavesABatchUnknownAtEveryStatus(t *testing.T) {
+	for _, code := range []orderv1.ErrorCode{
+		orderv1.ErrorCode_ERROR_CODE_PAIR_BACKLOGGED,
+		orderv1.ErrorCode_ERROR_CODE_CELL_BACKLOGGED,
+		orderv1.ErrorCode_ERROR_CODE_SHARD_BACKLOGGED,
+	} {
+		for status, connectCode := range map[int]string{
+			400: "failed_precondition", 401: "unauthenticated", 403: "permission_denied", 404: "not_found", 409: "aborted", 412: "failed_precondition",
+			422: "invalid_argument", 429: "resource_exhausted", 500: "internal", 501: "unimplemented", 502: "unavailable", 503: "unavailable", 504: "unavailable",
+		} {
+			typed := strings.Replace(connectUnavailableBody(t, "orders.v1.ErrorDetail", &orderv1.ErrorDetail{Code: code}), `"unavailable"`, strconv.Quote(connectCode), 1)
+			for form, body := range map[string][2]string{
+				"typed":   {"application/json", typed},
+				"problem": {"application/problem+json", fmt.Sprintf(`{"code":%q,"status":%d,"detail":"try again"}`, strings.TrimPrefix(code.String(), "ERROR_CODE_"), status)},
+			} {
+				if form == "typed" && !strings.Contains(typed, connectCode) {
+					t.Fatalf("the body names no %s: %s", connectCode, typed)
+				}
+				calls := orderCallsAnswered(t, status, body[0], body[1])
+				for _, name := range []string{"BatchCreate", "BatchCancel"} {
+					err := calls[name]()
+					var server *sdkerrors.ServerError
+					if !sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) || !errors.As(err, &server) ||
+						(status != 504 && server.Code != code.String()) || sdkerrors.AnswerStatus(err) != status {
+						t.Errorf("%s %s %s at %d: %T %+v, want an unknown outcome that keeps the code", name, form, code, status, err, err)
+					}
+				}
 			}
 		}
 	}

@@ -742,7 +742,8 @@ type ServerError struct {
 	// ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
 	// withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
 	// withdraw, internal transfers, swap, the assistant, strategies and price
-	// alerts; withdraw ERROR_CODE_CONFLICT, ERROR_CODE_FUNDS_LOCK_CONFLICT,
+	// alerts; swap REQUEST_DEADLINE_EXCEEDED; withdraw
+	// ERROR_CODE_CONFLICT, ERROR_CODE_FUNDS_LOCK_CONFLICT,
 	// ERROR_CODE_WITHDRAWAL_UNRESOLVED and the withdraw codes ending in
 	// _UNAVAILABLE that say to send the same withdrawal again; internal
 	// transfer ERROR_CODE_FUNDS_LOCK_CONFLICT,
@@ -1304,7 +1305,7 @@ func IsRetryable(err error) bool {
 //     ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
 //     withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
 //     withdraw, internal transfers, swap, the assistant, strategies and
-//     price alerts. The
+//     price alerts; swap REQUEST_DEADLINE_EXCEEDED. The
 //     triggers service answers with the orders codes. Such a code is read
 //     before anything else the answer carries, so a rate-limit hint, field
 //     violations or an HTTP 401, 403 or 501 does not change it. Send the

@@ -383,6 +383,16 @@ var serviceDetailTypeNames = []string{
 	"polyester.ratelimit.v1.RateLimitDetail",
 }
 
+// foreignToOrders reports whether detailType, one of serviceDetailTypeNames, is
+// another service's in the answer to writeErrorPath, an order create.
+func foreignToOrders(detailType string) bool {
+	switch detailType {
+	case "orders.v1.ErrorDetail", "auth.v1.AuthErrorDetail", "polyester.ratelimit.v1.RateLimitDetail":
+		return false
+	}
+	return true
+}
+
 // detailBody is a JSON error body with one service detail of these raw bytes.
 func detailBody(name, detailType string, value []byte, code string) errorBody {
 	body := map[string]any{
@@ -462,8 +472,9 @@ func TestDetailWithNoCodeIsNoCode(t *testing.T) {
 			for _, status := range []int{401, 403} {
 				t.Run(fmt.Sprintf("%s/%s/%d", detailType, name, status), func(t *testing.T) {
 					calls, err := callWithErrorBody(t, "write", status, body, -1)
-					if name == "undecodable" {
-						// Bytes that do not decode could have said anything.
+					if name == "undecodable" || foreignToOrders(detailType) {
+						// Bytes that do not decode could have said anything, and
+						// another service's detail proves nothing here.
 						wantServerError(t, err, calls)
 						return
 					}
@@ -509,6 +520,10 @@ func TestRecognisedConnectCodeStandsWithoutItsEmptyDetail(t *testing.T) {
 		}{{400, "invalid_argument"}, {404, "not_found"}, {409, "already_exists"}} {
 			t.Run(fmt.Sprintf("%s/%s", detailType, tc.code), func(t *testing.T) {
 				calls, err := callWithErrorBody(t, "write", tc.status, detailBody("d", detailType, nil, tc.code), -1)
+				if foreignToOrders(detailType) {
+					wantServerError(t, err, calls)
+					return
+				}
 				var server *sdkerrors.ServerError
 				var rate *sdkerrors.RateLimitError
 				if errors.As(err, &server) || errors.As(err, &rate) {

@@ -674,8 +674,8 @@ transports, and the first reading that applies decides:
    `ERROR_CODE_UPSTREAM_ERROR` and `ERROR_CODE_UNAVAILABLE`;
    `ERROR_CODE_INTERNAL_ERROR` from orders, triggers, withdraw, internal
    transfers and claims; `SERVICE_UNAVAILABLE` from withdraw, internal
-   transfers, swap, the assistant, strategies and price alerts; and the
-   withdraw codes `CONFLICT`, `FUNDS_LOCK_CONFLICT`, `WITHDRAWAL_UNRESOLVED`,
+   transfers, swap, the assistant, strategies and price alerts; swap
+   `REQUEST_DEADLINE_EXCEEDED`; and the withdraw codes `CONFLICT`, `FUNDS_LOCK_CONFLICT`, `WITHDRAWAL_UNRESOLVED`,
    `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE`, `FEE_UNAVAILABLE`,
    `SUPPLY_UNAVAILABLE`, `STEP_UP_UNAVAILABLE` and
    `DESTINATION_VALIDATION_UNAVAILABLE`, and the internal transfer codes
