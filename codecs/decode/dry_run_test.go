@@ -32,3 +32,32 @@ func TestARefusedDryRunNamesItsRefusal(t *testing.T) {
 		t.Fatal("no dry run result decodes to nil")
 	}
 }
+
+// A dry run of a resume names the terms the trigger resumes with: its price,
+// which a trailing stop has none of, and its order's self-trade prevention
+// mode. An exit too small to place an order is named, and an effect this SDK
+// does not know is kept as its number.
+func TestADryRunNamesAResumesTermsAndAnExitTooSmall(t *testing.T) {
+	price := int64(67_000_000_000_000)
+	got := DryRunResultFromProto(&orderv1.DryRunResult{Triggers: []*orderv1.DryRunTriggerEffect{
+		{TriggerId: 9, Effect: orderv1.DryRunTriggerEffect_RESUMED, TriggerPriceTicks: &price, SelfTradePreventionMode: orderv1.SelfTradePreventionMode_EXPIRE_MAKER},
+		{TriggerId: 10, Effect: orderv1.DryRunTriggerEffect_RESUMED, SelfTradePreventionMode: orderv1.SelfTradePreventionMode_EXPIRE_TAKER},
+		{TriggerId: 11, Effect: orderv1.DryRunTriggerEffect_ENDS_BELOW_MINIMUM, Leg: orderv1.DryRunTriggerEffect_STOP_LOSS},
+		{TriggerId: 12, Effect: orderv1.DryRunTriggerEffect_Effect(99)},
+	}}).Triggers
+	if len(got) != 4 {
+		t.Fatalf("triggers %+v", got)
+	}
+	if got[0].Effect != "resumed" || got[0].TriggerPrice == nil || got[0].TriggerPrice.Ticks() != price || got[0].SelfTradePreventionMode != "expire_maker" {
+		t.Fatalf("resumed stop-loss %+v", got[0])
+	}
+	if got[1].TriggerPrice != nil || got[1].SelfTradePreventionMode != "expire_taker" {
+		t.Fatalf("resumed trailing stop %+v", got[1])
+	}
+	if got[2].Effect != "ends_below_minimum" || got[2].Leg != "stop_loss" || got[2].TriggerPrice != nil || got[2].SelfTradePreventionMode != "" {
+		t.Fatalf("exit too small %+v", got[2])
+	}
+	if got[3].Effect == "" {
+		t.Fatalf("an effect this SDK does not know reads as none: %+v", got[3])
+	}
+}

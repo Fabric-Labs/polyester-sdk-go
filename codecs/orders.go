@@ -542,10 +542,6 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 		switch {
 		case blankClientOrderID(sent, "client_order_id") != nil:
 			return nil, err
-		case refuse && checks.keep(err):
-			// The reserved trigger prefix: the account cell refuses it after
-			// the order check, so it answers after the order's other
-			// mistakes.
 		case refuse || !utf8.ValidString(sent):
 			return nil, err
 		default:

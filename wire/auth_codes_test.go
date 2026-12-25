@@ -106,6 +106,27 @@ func TestConnectSubaccountReadRefusalsAreAPIErrors(t *testing.T) {
 	}
 }
 
+// Neither refusal of a new account is a rate limit or retryable, whichever
+// ConnectRPC code it comes with: a limit of the main account's own, or
+// Polyester's.
+func TestConnectAccountLimitsAreFinalRefusals(t *testing.T) {
+	for _, tc := range []struct {
+		status connect.Code
+		code   authv1.AuthErrorCode
+	}{
+		{connect.CodeResourceExhausted, authv1.AuthErrorCode_AUTH_ACCOUNT_CAPACITY_REACHED},
+		{connect.CodeResourceExhausted, authv1.AuthErrorCode_AUTH_SUBACCOUNT_LIMIT_REACHED},
+		{connect.CodePermissionDenied, authv1.AuthErrorCode_AUTH_INVITATION_CODE_REQUIRED},
+	} {
+		mapped := connectAuthError(t, tc.status, tc.code, "refused")
+		var rate *sdkerrors.RateLimitError
+		if errors.As(mapped, &rate) || sdkerrors.AuthErrorCode(mapped) != tc.code.String() ||
+			sdkerrors.IsRetryable(mapped) || sdkerrors.MutationOutcomeUnknown(mapped) {
+			t.Fatalf("%s: mapped=%T %+v, want a final refusal that keeps its code", tc.code, mapped, mapped)
+		}
+	}
+}
+
 // An auth code newer than the SDK decodes without failing.
 func TestConnectUnknownAuthCodeStaysAPIError(t *testing.T) {
 	mapped := connectAuthError(t, connect.CodeUnauthenticated, authv1.AuthErrorCode(999), "refused")

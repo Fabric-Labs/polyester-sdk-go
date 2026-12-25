@@ -3348,8 +3348,8 @@ type QuickSwapSummary struct {
 	// unknown. As QuickSwap.deposited_value_usd.
 	DepositedValueUsd *TokenAmount `protobuf:"bytes,11,opt,name=deposited_value_usd,json=depositedValueUsd,proto3" json:"deposited_value_usd,omitempty"`
 	// USD value of the destination payout before its withdrawal network fee,
-	// after service, broker and affiliate fees. The broker fee includes any
-	// referral commission (REFERRAL). The amount valued is the payout amount
+	// after service and broker fees and any affiliate fees or referral
+	// commission. The amount valued is the payout amount
 	// when the value was recorded, usually the DESTINATION withdrawal's
 	// amount plus its network fee. A payout sent again for another amount
 	// after valuation keeps the value of the earlier amount. At the
@@ -4552,11 +4552,11 @@ func (x *FeeSplit) GetUnvaluedCount() uint64 {
 // excluding a deposit held for review before credit, each valued in USD
 // when it was taken in, as QuickSwap.deposited_value_usd. Delivered counts
 // what was paid to the destination of the QuickSwaps whose DESTINATION
-// withdrawal is FINALIZED: after service, broker and affiliate fees, before
-// the destination network fee, each valued in USD when it was requested, as
-// QuickSwap.delivered_value_usd. The broker fee includes any referral
-// commission (REFERRAL). A fee is valued in USD when the charge is
-// recorded. Each value is fixed once, within minutes, and never repriced.
+// withdrawal is FINALIZED, after service and broker fees and any affiliate
+// fees or referral commission, before the destination network fee. Each
+// payout is valued in USD when requested, as in QuickSwap.delivered_value_usd.
+// A fee is valued in USD when the charge is recorded. Each value is fixed
+// once, within minutes, and never repriced.
 //
 // Amounts are exact, in base units of 18 decimals, each list parallel to
 // GetBrokerStatsResponse.asset_ids. USD values are scaled by 1e4 (4
@@ -4641,9 +4641,9 @@ type BrokerStatsSeries struct {
 	CellAffiliateFee []*v1.U128 `protobuf:"bytes,32,rep,name=cell_affiliate_fee,json=cellAffiliateFee,proto3" json:"cell_affiliate_fee,omitempty"`
 	// Referral commissions per cell.
 	CellReferralFee []*v1.U128 `protobuf:"bytes,33,rep,name=cell_referral_fee,json=cellReferralFee,proto3" json:"cell_referral_fee,omitempty"`
-	// QuickSwaps created in the window whose credited deposit was taken into
-	// execution. Deposits detected, held or returned before execution do not
-	// count.
+	// QuickSwaps created in the window whose credited deposit was taken in
+	// for execution. This includes a deposit later found ineligible and returned
+	// without a trade. A deposit held for review before credit does not count.
 	FundedCount uint32 `protobuf:"varint,34,opt,name=funded_count,json=fundedCount,proto3" json:"funded_count,omitempty"`
 	// Funded QuickSwaps per creation bucket, as funded_count. Empty when the
 	// series has no per-bucket columns.

@@ -113,7 +113,10 @@ const (
 	AuthErrorCode_AUTH_POLICY_INVALID AuthErrorCode = 15
 	// Smart-account address is already linked to another account.
 	AuthErrorCode_AUTH_SMART_ACCOUNT_ALREADY_LINKED AuthErrorCode = 16
-	// Caller does not have access to the requested invite.
+	// Caller can see the invite but may not give this answer to it. Only the
+	// invited account accepts or declines an invite, and only the sub-account's
+	// owner or an admin cancels it. An invite the caller cannot see is
+	// AUTH_RESOURCE_NOT_FOUND.
 	AuthErrorCode_AUTH_INVITE_ACCESS_DENIED AuthErrorCode = 17
 	// Invite cannot be used in its current state.
 	AuthErrorCode_AUTH_INVITE_INVALID_STATE AuthErrorCode = 18
@@ -348,6 +351,18 @@ const (
 	// the limit rises. ResourceExhausted, HTTP 429,
 	// AUTH_SUBACCOUNT_LIMIT_REACHED.
 	AuthErrorCode_AUTH_SUBACCOUNT_LIMIT_REACHED AuthErrorCode = 84
+	// When signup requires an invitation, a missing, invalid (including over
+	// 64 characters), unknown, expired, used, revoked or no longer approved
+	// code gives the same PermissionDenied (HTTP 403). No account or session
+	// is created. This refusal does not consume the wallet challenge. You can
+	// retry with a valid code while the challenge is still valid.
+	AuthErrorCode_AUTH_INVITATION_CODE_REQUIRED AuthErrorCode = 85
+	// Polyester cannot take another account right now. This is not a limit of
+	// the caller's own, unlike AUTH_SUBACCOUNT_LIMIT_REACHED. Nothing was
+	// created, and retrying at once does not help. A sign-in that would create an
+	// account, and the creation of a sub-account, can return it.
+	// HTTP 429, AUTH_ACCOUNT_CAPACITY_REACHED.
+	AuthErrorCode_AUTH_ACCOUNT_CAPACITY_REACHED AuthErrorCode = 86
 )
 
 // Enum value maps for AuthErrorCode.
@@ -436,6 +451,8 @@ var (
 		82: "AUTH_SESSION_CONTROLS_UNAVAILABLE",
 		83: "AUTH_OWNER_GRANT_REQUIRED",
 		84: "AUTH_SUBACCOUNT_LIMIT_REACHED",
+		85: "AUTH_INVITATION_CODE_REQUIRED",
+		86: "AUTH_ACCOUNT_CAPACITY_REACHED",
 	}
 	AuthErrorCode_value = map[string]int32{
 		"AUTH_UNSPECIFIED":                         0,
@@ -521,6 +538,8 @@ var (
 		"AUTH_SESSION_CONTROLS_UNAVAILABLE":        82,
 		"AUTH_OWNER_GRANT_REQUIRED":                83,
 		"AUTH_SUBACCOUNT_LIMIT_REACHED":            84,
+		"AUTH_INVITATION_CODE_REQUIRED":            85,
+		"AUTH_ACCOUNT_CAPACITY_REACHED":            86,
 	}
 )
 
@@ -713,6 +732,11 @@ type LoginWithWalletRequest struct {
 	// and is never shown back. Generate a new value when local storage is
 	// cleared. Empty or all zeros means the session is not grouped.
 	InstallationId string `protobuf:"bytes,9,opt,name=installation_id,json=installationId,proto3" json:"installation_id,omitempty"`
+	// Optional single-use code for creating a new account when signup requires
+	// an invitation. Only this case checks the 64-character limit after wallet
+	// verification. Existing logins and open signup ignore it. Sub-account
+	// invitations and Quick Swap referral codes are separate.
+	InvitationCode string `protobuf:"bytes,10,opt,name=invitation_code,json=invitationCode,proto3" json:"invitation_code,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -792,6 +816,13 @@ func (x *LoginWithWalletRequest) GetMessage() string {
 func (x *LoginWithWalletRequest) GetInstallationId() string {
 	if x != nil {
 		return x.InstallationId
+	}
+	return ""
+}
+
+func (x *LoginWithWalletRequest) GetInvitationCode() string {
+	if x != nil {
+		return x.InvitationCode
 	}
 	return ""
 }
@@ -1265,7 +1296,7 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x1dCreateWalletChallengeResponse\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xfe\x02\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xa7\x03\n" +
 	"\x16LoginWithWalletRequest\x12Q\n" +
 	"\x15smart_account_address\x18\x01 \x01(\tB\x1d\xe0A\x02\xbaH\x17r\x152\x13^0x[0-9a-fA-F]{40}$R\x13smartAccountAddress\x12+\n" +
 	"\tsignature\x18\x03 \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01\x18\x80@R\tsignature\x12'\n" +
@@ -1276,7 +1307,9 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x0fwallet_provider\x18\a \x01(\tB\n" +
 	"\xbaH\a\xd8\x01\x01r\x02\x18 R\x0ewalletProvider\x12'\n" +
 	"\amessage\x18\b \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01(\x80 R\amessage\x12A\n" +
-	"\x0finstallation_id\x18\t \x01(\tB\x18\xbaH\x15r\x132\x11^([a-f0-9]{32})?$R\x0einstallationId\"\xe8\x01\n" +
+	"\x0finstallation_id\x18\t \x01(\tB\x18\xbaH\x15r\x132\x11^([a-f0-9]{32})?$R\x0einstallationId\x12'\n" +
+	"\x0finvitation_code\x18\n" +
+	" \x01(\tR\x0einvitationCode\"\xe8\x01\n" +
 	"\x17LoginWithWalletResponse\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x129\n" +
 	"\n" +
@@ -1315,7 +1348,7 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x13AcceptTermsResponse*A\n" +
 	"\x16WalletChallengePurpose\x12\x1c\n" +
 	"\x18WALLET_PROOF_UNSPECIFIED\x10\x00\x12\t\n" +
-	"\x05LOGIN\x10\x01*\xc3\x15\n" +
+	"\x05LOGIN\x10\x01*\x89\x16\n" +
 	"\rAuthErrorCode\x12\x14\n" +
 	"\x10AUTH_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15AUTH_USERNAME_INVALID\x10\x01\x12\x17\n" +
@@ -1400,7 +1433,9 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"!AUTH_SESSION_IDEMPOTENCY_CONFLICT\x10Q\x12%\n" +
 	"!AUTH_SESSION_CONTROLS_UNAVAILABLE\x10R\x12\x1d\n" +
 	"\x19AUTH_OWNER_GRANT_REQUIRED\x10S\x12!\n" +
-	"\x1dAUTH_SUBACCOUNT_LIMIT_REACHED\x10T2\xdb\x05\n" +
+	"\x1dAUTH_SUBACCOUNT_LIMIT_REACHED\x10T\x12!\n" +
+	"\x1dAUTH_INVITATION_CODE_REQUIRED\x10U\x12!\n" +
+	"\x1dAUTH_ACCOUNT_CAPACITY_REACHED\x10V2\xdb\x05\n" +
 	"\vAuthService\x12\x90\x01\n" +
 	"\x15CreateWalletChallenge\x12%.auth.v1.CreateWalletChallengeRequest\x1a&.auth.v1.CreateWalletChallengeResponse\"(\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1e:\x01*\"\x19/v1/auth/wallet-challenge\x12z\n" +
 	"\x0fLoginWithWallet\x12\x1f.auth.v1.LoginWithWalletRequest\x1a .auth.v1.LoginWithWalletResponse\"$\x88\xb5\x18\x01\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/v1/auth/login/wallet\x12r\n" +

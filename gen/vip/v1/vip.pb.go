@@ -107,8 +107,13 @@ type VIPTier struct {
 	// non-negative base-10 percentage string without a percent sign. Values are
 	// between 0 and 100 inclusive.
 	TakerFeeRatePercent string `protobuf:"bytes,5,opt,name=taker_fee_rate_percent,json=takerFeeRatePercent,proto3" json:"taker_fee_rate_percent,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Number of sub-accounts a main account at this tier may create for itself.
+	// Values are between 1 and 10000 inclusive. The limit of an individual main
+	// account can be higher or lower. ListSubaccounts returns the limit that
+	// applies to the caller.
+	SubaccountLimit uint32 `protobuf:"varint,6,opt,name=subaccount_limit,json=subaccountLimit,proto3" json:"subaccount_limit,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *VIPTier) Reset() {
@@ -174,6 +179,13 @@ func (x *VIPTier) GetTakerFeeRatePercent() string {
 		return x.TakerFeeRatePercent
 	}
 	return ""
+}
+
+func (x *VIPTier) GetSubaccountLimit() uint32 {
+	if x != nil {
+		return x.SubaccountLimit
+	}
+	return 0
 }
 
 // ListVIPTiersRequest requests the complete active VIP tier catalog.
@@ -648,14 +660,16 @@ var File_vip_v1_vip_proto protoreflect.FileDescriptor
 
 const file_vip_v1_vip_proto_rawDesc = "" +
 	"\n" +
-	"\x10vip/v1/vip.proto\x12\x06vip.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xf7\x03\n" +
+	"\x10vip/v1/vip.proto\x12\x06vip.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bpolyester/api/options.proto\"\xae\x04\n" +
 	"\aVIPTier\x12\x1b\n" +
 	"\x04tier\x18\x01 \x01(\rB\a\xbaH\x04*\x02\x18\n" +
 	"R\x04tier\x12d\n" +
 	"\x14volume_threshold_usd\x18\x02 \x01(\tB2\xbaH/r-\x10\x01\x18(2'^(0|[1-9][0-9]{0,20})([.][0-9]{1,18})?$R\x12volumeThresholdUsd\x12q\n" +
 	"\x11aop_threshold_usd\x18\x03 \x01(\tB@\xbaH=r;\x10\x01\x18(25^(0[.][0-9]{1,18}|[1-9][0-9]{0,20}([.][0-9]{1,18})?)$H\x00R\x0faopThresholdUsd\x88\x01\x01\x12p\n" +
 	"\x16maker_fee_rate_percent\x18\x04 \x01(\tB;\xbaH8r6\x10\x01\x18\x0e20^-?(100([.]0+)?|([0-9]|[1-9][0-9])([.][0-9]+)?)$R\x13makerFeeRatePercent\x12n\n" +
-	"\x16taker_fee_rate_percent\x18\x05 \x01(\tB9\xbaH6r4\x10\x01\x18\r2.^(100([.]0+)?|([0-9]|[1-9][0-9])([.][0-9]+)?)$R\x13takerFeeRatePercentB\x14\n" +
+	"\x16taker_fee_rate_percent\x18\x05 \x01(\tB9\xbaH6r4\x10\x01\x18\r2.^(100([.]0+)?|([0-9]|[1-9][0-9])([.][0-9]+)?)$R\x13takerFeeRatePercent\x125\n" +
+	"\x10subaccount_limit\x18\x06 \x01(\rB\n" +
+	"\xbaH\a*\x05\x18\x90N(\x01R\x0fsubaccountLimitB\x14\n" +
 	"\x12_aop_threshold_usd\"\x15\n" +
 	"\x13ListVIPTiersRequest\"\x86\x02\n" +
 	"\x14ListVIPTiersResponse\x12.\n" +

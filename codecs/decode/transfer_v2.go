@@ -203,8 +203,8 @@ func resolvedDestination(msg *transferv1.ResolvedDestination) *models.ResolvedDe
 		return nil
 	}
 	return &models.ResolvedDestination{
-		RootAccountPublicID: codecs.PublicID(msg, "root_account_public_id"),
-		SubaccountPublicID:  codecs.PublicID(msg, "subaccount_public_id"),
+		RootAccountID:       codecs.PublicID(msg, "root_account_id"),
+		AccountID:           codecs.PublicID(msg, "account_id"),
 		SmartAccountAddress: msg.GetSmartAccountAddress(),
 	}
 }

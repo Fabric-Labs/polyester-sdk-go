@@ -1358,13 +1358,13 @@ const file_alerts_v1_price_alerts_proto_rawDesc = "" +
 	"\x13CHANNEL_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
 	"\x06IN_APP\x10\x01\x12\f\n" +
-	"\bTELEGRAM\x10\x022\xfb\x02\n" +
-	"\x11PriceAlertService\x12T\n" +
-	"\vCreateAlert\x12\x1d.alerts.v1.CreateAlertRequest\x1a\x1e.alerts.v1.CreateAlertResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12T\n" +
+	"\bTELEGRAM\x10\x022\xa4\b\n" +
+	"\x11PriceAlertService\x12\xbf\x02\n" +
+	"\vCreateAlert\x12\x1d.alerts.v1.CreateAlertRequest\x1a\x1e.alerts.v1.CreateAlertResponse\"\xf0\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eUNKNOWN_SYMBOL\xaa\xb5\x18\x18PRICE_SOURCE_UNSUPPORTED\xaa\xb5\x18\x13ALERT_LIMIT_REACHED\xaa\xb5\x18\x14TELEGRAM_UNAVAILABLE\xaa\xb5\x18\x13TELEGRAM_NOT_LINKED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x14ALERT_ALREADY_EXISTS\xaa\xb5\x18\x11PRICE_UNAVAILABLE\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x16SUBACCOUNT_KEY_REFUSED\x12\x85\x01\n" +
 	"\n" +
-	"ListAlerts\x12\x1c.alerts.v1.ListAlertsRequest\x1a\x1d.alerts.v1.ListAlertsResponse\"\t\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12T\n" +
-	"\vUpdateAlert\x12\x1d.alerts.v1.UpdateAlertRequest\x1a\x1e.alerts.v1.UpdateAlertResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12W\n" +
-	"\vCancelAlert\x12\x1d.alerts.v1.CancelAlertRequest\x1a\x1e.alerts.v1.CancelAlertResponse\"\t\xa2\xb5\x18\x02\x01\x02\x90\x02\x02\x1a\v\x8a\xb5\x18\aaccountB@Z>github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1;alertsv1b\x06proto3"
+	"ListAlerts\x12\x1c.alerts.v1.ListAlertsRequest\x1a\x1d.alerts.v1.ListAlertsResponse\":\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x16SUBACCOUNT_KEY_REFUSED\x90\x02\x01\x12\x86\x03\n" +
+	"\vUpdateAlert\x12\x1d.alerts.v1.UpdateAlertRequest\x1a\x1e.alerts.v1.UpdateAlertResponse\"\xb7\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fALERT_NOT_FOUND\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x14ALERT_ALREADY_EXISTS\xaa\xb5\x18\x11REVISION_CONFLICT\xaa\xb5\x18\x0fALERT_CANCELLED\xaa\xb5\x18\x18PRICE_SOURCE_UNSUPPORTED\xaa\xb5\x18\x13ALERT_LIMIT_REACHED\xaa\xb5\x18\x1aALERT_UPDATE_LIMIT_REACHED\xaa\xb5\x18\x14TELEGRAM_UNAVAILABLE\xaa\xb5\x18\x13TELEGRAM_NOT_LINKED\xaa\xb5\x18\x11PRICE_UNAVAILABLE\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x16SUBACCOUNT_KEY_REFUSED\x12\xae\x01\n" +
+	"\vCancelAlert\x12\x1d.alerts.v1.CancelAlertRequest\x1a\x1e.alerts.v1.CancelAlertResponse\"`\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fALERT_NOT_FOUND\xaa\xb5\x18\x0fALERT_TRIGGERED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x16SUBACCOUNT_KEY_REFUSED\x90\x02\x02\x1a\v\x8a\xb5\x18\aaccountB@Z>github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1;alertsv1b\x06proto3"
 
 var (
 	file_alerts_v1_price_alerts_proto_rawDescOnce sync.Once

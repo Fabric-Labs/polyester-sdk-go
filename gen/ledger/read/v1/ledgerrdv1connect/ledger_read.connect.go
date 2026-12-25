@@ -66,7 +66,9 @@ type LedgerReadServiceClient interface {
 	// root-account session, or a root-scoped API key whose policy grants
 	// READ_BALANCES. An API key covers the master account and only the
 	// subaccounts that master account owns, each within its subaccount policy;
-	// the request fails when the key may not read one of them. A
+	// the request fails when the key may not read one of them. When a
+	// subaccount is created or deleted while the request runs, it can fail with
+	// SUBACCOUNT_READ_FORBIDDEN or NOT_FOUND: send it again. A
 	// subaccount-scoped API key is refused with AUTH_API_KEY_ACCESS_DENIED: the
 	// history needs a key scoped to the main account.
 	GetPortfolioEquityHistorySeries(context.Context, *connect.Request[v1.GetPortfolioEquityHistorySeriesRequest]) (*connect.Response[v1.GetPortfolioEquityHistorySeriesResponse], error)
@@ -74,7 +76,9 @@ type LedgerReadServiceClient interface {
 	// asset. Accepts a root-account session, or a root-scoped API key whose
 	// policy grants READ_BALANCES. An API key covers the master account and
 	// only the subaccounts that master account owns, each within its subaccount
-	// policy; the request fails when the key may not read one of them. A
+	// policy; the request fails when the key may not read one of them. When a
+	// subaccount is created or deleted while the request runs, it can fail with
+	// SUBACCOUNT_READ_FORBIDDEN or NOT_FOUND: send it again. A
 	// subaccount-scoped API key is refused with AUTH_API_KEY_ACCESS_DENIED: the
 	// snapshot needs a key scoped to the main account.
 	GetPortfolioEquitySnapshot(context.Context, *connect.Request[v1.GetPortfolioEquitySnapshotRequest]) (*connect.Response[v1.GetPortfolioEquitySnapshotResponse], error)
@@ -89,9 +93,10 @@ type LedgerReadServiceClient interface {
 	// The answer reflects every balance update published before the call
 	// began (across an ownership move, its earlier Trading transfers: see
 	// BalanceUpdate), and its Trading values are one atomic cut at the
-	// position it returns. When it cannot answer so yet, the call fails with UNAVAILABLE
-	// (503); retry it with a short backoff. Each call costs 1 unit of the
-	// trading_read rate-limit class, whatever the number of assets.
+	// position it returns. When it cannot answer so yet, the call fails with
+	// UPSTREAM_ERROR (`unavailable`, HTTP 503); retry it with a short backoff.
+	// Each call costs 1 unit of the trading_read rate-limit class, whatever the
+	// number of assets.
 	GetBalances(context.Context, *connect.Request[v1.GetBalancesRequest]) (*connect.Response[v1.GetBalancesResponse], error)
 }
 
@@ -199,7 +204,9 @@ type LedgerReadServiceHandler interface {
 	// root-account session, or a root-scoped API key whose policy grants
 	// READ_BALANCES. An API key covers the master account and only the
 	// subaccounts that master account owns, each within its subaccount policy;
-	// the request fails when the key may not read one of them. A
+	// the request fails when the key may not read one of them. When a
+	// subaccount is created or deleted while the request runs, it can fail with
+	// SUBACCOUNT_READ_FORBIDDEN or NOT_FOUND: send it again. A
 	// subaccount-scoped API key is refused with AUTH_API_KEY_ACCESS_DENIED: the
 	// history needs a key scoped to the main account.
 	GetPortfolioEquityHistorySeries(context.Context, *connect.Request[v1.GetPortfolioEquityHistorySeriesRequest]) (*connect.Response[v1.GetPortfolioEquityHistorySeriesResponse], error)
@@ -207,7 +214,9 @@ type LedgerReadServiceHandler interface {
 	// asset. Accepts a root-account session, or a root-scoped API key whose
 	// policy grants READ_BALANCES. An API key covers the master account and
 	// only the subaccounts that master account owns, each within its subaccount
-	// policy; the request fails when the key may not read one of them. A
+	// policy; the request fails when the key may not read one of them. When a
+	// subaccount is created or deleted while the request runs, it can fail with
+	// SUBACCOUNT_READ_FORBIDDEN or NOT_FOUND: send it again. A
 	// subaccount-scoped API key is refused with AUTH_API_KEY_ACCESS_DENIED: the
 	// snapshot needs a key scoped to the main account.
 	GetPortfolioEquitySnapshot(context.Context, *connect.Request[v1.GetPortfolioEquitySnapshotRequest]) (*connect.Response[v1.GetPortfolioEquitySnapshotResponse], error)
@@ -222,9 +231,10 @@ type LedgerReadServiceHandler interface {
 	// The answer reflects every balance update published before the call
 	// began (across an ownership move, its earlier Trading transfers: see
 	// BalanceUpdate), and its Trading values are one atomic cut at the
-	// position it returns. When it cannot answer so yet, the call fails with UNAVAILABLE
-	// (503); retry it with a short backoff. Each call costs 1 unit of the
-	// trading_read rate-limit class, whatever the number of assets.
+	// position it returns. When it cannot answer so yet, the call fails with
+	// UPSTREAM_ERROR (`unavailable`, HTTP 503); retry it with a short backoff.
+	// Each call costs 1 unit of the trading_read rate-limit class, whatever the
+	// number of assets.
 	GetBalances(context.Context, *connect.Request[v1.GetBalancesRequest]) (*connect.Response[v1.GetBalancesResponse], error)
 }
 

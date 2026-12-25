@@ -25,6 +25,7 @@ import (
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/checkpoints/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/fees/v1"
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/integrators/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"

@@ -77,9 +77,12 @@ type OrdersReadServiceClient interface {
 	GetOpenOrders(context.Context, *connect.Request[v1.GetOpenOrdersRequest]) (*connect.Response[v1.GetOpenOrdersResponse], error)
 	// Retrieve terminal order history for an account.
 	// Supports optional subaccount, trigger, logical-order, symbol, side, status, and time-range filters with cursor pagination.
-	// Without a start the list covers the whole order history, newest creation
-	// time first, and its page tokens lead through all of it. With one, the
-	// range is at most 31 days and its page tokens stay inside it.
+	// The order that ended last comes first. Without a start the list covers the
+	// whole order history, and its page tokens lead through all of it. With one,
+	// the range is at most 31 days and its page tokens stay inside it.
+	// An order with a filled quantity stays in the history. One that ended with a
+	// cum_qty_scaled of zero stays for at least 90 days after its terminal_ts_ns.
+	// It has no exact end after that: it can still be listed, or be gone.
 	// While the current state of an order on the page is temporarily unavailable, the call
 	// fails with a retryable UNAVAILABLE rather than returning a stale state; retry the
 	// same request.
@@ -101,12 +104,18 @@ type OrdersReadServiceClient interface {
 	// through_generation = order.lineage.generation, and no start or a time
 	// range of at most 31 days; a GetOrder execution cursor does not continue it.
 	// Recent accepted orders may wait briefly for read availability; retry UNAVAILABLE with the same lookup key.
-	// The successor of a BatchReplaceOrders item refused when it applied reads
-	// REJECTED with the refusal's code, at version 1, for 90 seconds from the
+	// An order that ended with a cum_qty_scaled of zero is found for at least 90
+	// days after its terminal_ts_ns. After that it can still be returned, or be
+	// not found.
+	// The successor of a BatchReplaceOrders item refused when it applied, or
+	// left out because its order ended at its filled quantity
+	// (ERROR_CODE_QTY_AT_OR_BELOW_FILLED), reads
+	// REJECTED with that code, at version 1, for 90 seconds from the
 	// batch's acceptance: its order ID, batch_request_id, the batch's admission
 	// as its created time, and its own lineage at generation 1. It has no
 	// terminal time: the refusal's own time is its BatchReplaceItemReject's
-	// eventTsNs on the trading WebSocket. It never existed as an order, so it
+	// eventTsNs on the trading WebSocket, or the end of the order it would have
+	// replaced. It never existed as an order, so it
 	// carries no order terms: its pair, side, type, time in force, self-trade
 	// prevention mode and fee asset are unset, and its price and quantities read
 	// 0 as placeholders. The client takes its terms from the batch it sent.
@@ -262,9 +271,12 @@ type OrdersReadServiceHandler interface {
 	GetOpenOrders(context.Context, *connect.Request[v1.GetOpenOrdersRequest]) (*connect.Response[v1.GetOpenOrdersResponse], error)
 	// Retrieve terminal order history for an account.
 	// Supports optional subaccount, trigger, logical-order, symbol, side, status, and time-range filters with cursor pagination.
-	// Without a start the list covers the whole order history, newest creation
-	// time first, and its page tokens lead through all of it. With one, the
-	// range is at most 31 days and its page tokens stay inside it.
+	// The order that ended last comes first. Without a start the list covers the
+	// whole order history, and its page tokens lead through all of it. With one,
+	// the range is at most 31 days and its page tokens stay inside it.
+	// An order with a filled quantity stays in the history. One that ended with a
+	// cum_qty_scaled of zero stays for at least 90 days after its terminal_ts_ns.
+	// It has no exact end after that: it can still be listed, or be gone.
 	// While the current state of an order on the page is temporarily unavailable, the call
 	// fails with a retryable UNAVAILABLE rather than returning a stale state; retry the
 	// same request.
@@ -286,12 +298,18 @@ type OrdersReadServiceHandler interface {
 	// through_generation = order.lineage.generation, and no start or a time
 	// range of at most 31 days; a GetOrder execution cursor does not continue it.
 	// Recent accepted orders may wait briefly for read availability; retry UNAVAILABLE with the same lookup key.
-	// The successor of a BatchReplaceOrders item refused when it applied reads
-	// REJECTED with the refusal's code, at version 1, for 90 seconds from the
+	// An order that ended with a cum_qty_scaled of zero is found for at least 90
+	// days after its terminal_ts_ns. After that it can still be returned, or be
+	// not found.
+	// The successor of a BatchReplaceOrders item refused when it applied, or
+	// left out because its order ended at its filled quantity
+	// (ERROR_CODE_QTY_AT_OR_BELOW_FILLED), reads
+	// REJECTED with that code, at version 1, for 90 seconds from the
 	// batch's acceptance: its order ID, batch_request_id, the batch's admission
 	// as its created time, and its own lineage at generation 1. It has no
 	// terminal time: the refusal's own time is its BatchReplaceItemReject's
-	// eventTsNs on the trading WebSocket. It never existed as an order, so it
+	// eventTsNs on the trading WebSocket, or the end of the order it would have
+	// replaced. It never existed as an order, so it
 	// carries no order terms: its pair, side, type, time in force, self-trade
 	// prevention mode and fee asset are unset, and its price and quantities read
 	// 0 as placeholders. The client takes its terms from the batch it sent.

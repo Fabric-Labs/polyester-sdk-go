@@ -29,11 +29,17 @@ import (
 // documentation together. The triggers service answers with orders details.
 func TestTheGenericSetIsTheDocumentedOne(t *testing.T) {
 	want := map[string][]string{
-		ordersPackage:     {"INTERNAL_ERROR", "UNAVAILABLE", "UPSTREAM_ERROR"},
-		withdrawPackage:   {"INTERNAL_ERROR", "SERVICE_UNAVAILABLE"},
-		transferPackage:   {"INTERNAL_ERROR", "SERVICE_UNAVAILABLE"},
+		ordersPackage: {"INTERNAL_ERROR", "UNAVAILABLE", "UPSTREAM_ERROR"},
+		withdrawPackage: {
+			"ACCOUNT_SHARD_UNAVAILABLE", "CAPITAL_VIEW_UNAVAILABLE", "CONFLICT", "DESTINATION_VALIDATION_UNAVAILABLE",
+			"FEE_UNAVAILABLE", "FUNDS_LOCK_CONFLICT", "INTERNAL_ERROR", "SERVICE_UNAVAILABLE", "STEP_UP_UNAVAILABLE",
+			"SUPPLY_UNAVAILABLE", "WITHDRAWAL_UNRESOLVED",
+		},
+		transferPackage: {
+			"ACCOUNT_SHARD_UNAVAILABLE", "CAPITAL_VIEW_UNAVAILABLE", "FUNDS_LOCK_CONFLICT", "INTERNAL_ERROR", "SERVICE_UNAVAILABLE", "STEP_UP_UNAVAILABLE",
+		},
 		claimsPackage:     {"INTERNAL_ERROR"},
-		swapPackage:       {"SERVICE_UNAVAILABLE"},
+		swapPackage:       {"REQUEST_DEADLINE_EXCEEDED", "SERVICE_UNAVAILABLE"},
 		aiPackage:         {"SERVICE_UNAVAILABLE"},
 		strategiesPackage: {"SERVICE_UNAVAILABLE"},
 		alertsPackage:     {"SERVICE_UNAVAILABLE"},
@@ -284,6 +290,20 @@ func TestGenericNameFromAnotherServiceIsNotGeneric(t *testing.T) {
 		{authPackage, "INTERNAL_ERROR", false},
 		{ordersPackage, "ERROR_CODE_UPSTREAM_ERROR", true},
 		{withdrawPackage, "SERVICE_UNAVAILABLE", true},
+		{withdrawPackage, "ERROR_CODE_CONFLICT", true},
+		{withdrawPackage, "FUNDS_LOCK_CONFLICT", true},
+		{withdrawPackage, "WITHDRAWAL_UNRESOLVED", true},
+		{withdrawPackage, "WITHDRAWAL_NOT_ACCEPTED", false},
+		{withdrawPackage, "WITHDRAWAL_CAPACITY_EXCEEDED", false},
+		{withdrawPackage, "IDEMPOTENCY_CONFLICT", false},
+		{transferPackage, "CONFLICT", false},
+		{transferPackage, "FUNDS_LOCK_CONFLICT", true},
+		{transferPackage, "ACCOUNT_SHARD_UNAVAILABLE", true},
+		{transferPackage, "CAPITAL_VIEW_UNAVAILABLE", true},
+		{transferPackage, "ERROR_CODE_STEP_UP_UNAVAILABLE", true},
+		{transferPackage, "BATCH_OUTCOME_UNAVAILABLE", false},
+		{transferPackage, "IDEMPOTENCY_KEY_ABANDONED", false},
+		{ordersPackage, "CAPITAL_VIEW_UNAVAILABLE", false},
 		{alertsPackage, "SERVICE_UNAVAILABLE", true},
 	} {
 		if got := ClassifyCode(tc.pkg, tc.name, connect.CodeFailedPrecondition) == CodeOutcomeUnknown; got != tc.generic {
@@ -314,10 +334,9 @@ func TestClaimsConflictIsRetryableOnlyAnsweredAborted(t *testing.T) {
 			}
 		})
 	}
-	// The same name from withdraw and internal transfers is never retryable.
+	// The same name from withdraw is never retryable.
 	for _, other := range []proto.Message{
 		&withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CONFLICT},
-		&transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_CONFLICT},
 	} {
 		for _, status := range everyConnectCode() {
 			if err := mappedWithDetail(t, status, other); sdkerrors.IsRetryable(err) {

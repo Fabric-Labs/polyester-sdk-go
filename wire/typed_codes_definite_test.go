@@ -131,19 +131,17 @@ func TestTypedUnavailableCodeIsADefiniteDecision(t *testing.T) {
 		{"orders/FEE_SCHEDULE_UNAVAILABLE", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_FEE_SCHEDULE_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_FEE_SCHEDULE_UNAVAILABLE"},
 		{"orders/QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE"},
 		{"orders/QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE"},
-		{"withdraw/ACCOUNT_SHARD_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE"},
-		{"withdraw/CAPITAL_VIEW_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE"},
-		{"withdraw/CHAIN_METADATA_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CHAIN_METADATA_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CHAIN_METADATA_UNAVAILABLE"},
-		{"withdraw/DESTINATION_VALIDATION_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE"},
-		{"withdraw/FEE_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_FEE_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_FEE_UNAVAILABLE"},
-		{"withdraw/STEP_UP_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_STEP_UP_UNAVAILABLE"},
-		{"withdraw/SUPPLY_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_SUPPLY_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_SUPPLY_UNAVAILABLE"},
-		{"transfer/ACCOUNT_SHARD_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE"},
-		{"transfer/CAPITAL_VIEW_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE"},
-		{"transfer/STEP_UP_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_STEP_UP_UNAVAILABLE"},
+		{"withdraw/ACCOUNT_SHARD_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE"},
+		{"withdraw/CAPITAL_VIEW_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE"},
+		{"withdraw/DESTINATION_VALIDATION_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE"},
+		{"withdraw/FEE_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_FEE_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_FEE_UNAVAILABLE"},
+		{"withdraw/STEP_UP_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_STEP_UP_UNAVAILABLE"},
+		{"withdraw/SUPPLY_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_SUPPLY_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_SUPPLY_UNAVAILABLE"},
+		{"transfer/ACCOUNT_SHARD_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE"},
+		{"transfer/CAPITAL_VIEW_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE"},
+		{"transfer/STEP_UP_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_STEP_UP_UNAVAILABLE"},
 		{"transfer/BATCH_OUTCOME_UNAVAILABLE", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE"},
 		{"ledger/UPSTREAM_ERROR", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}, definiteRetryLater, "ERROR_CODE_UPSTREAM_ERROR"},
-		{"ledger/WALLET_RESOLUTION_UNAVAILABLE", &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE"},
 		// (d) "Please try again later."
 		{"claims/CLAIM_TEMPORARILY_UNAVAILABLE", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE}, definiteRetryLater, "ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE"},
 		// As before: a refusal answered unavailable that the SDK already
@@ -158,7 +156,7 @@ func TestTypedUnavailableCodeIsADefiniteDecision(t *testing.T) {
 		{"claims/SERVICE_UNAVAILABLE", &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE}, outcomeUnknown, "ERROR_CODE_SERVICE_UNAVAILABLE"},
 		{"orders/MIN_QTY", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_MIN_QTY}, outcomeUnknown, "ERROR_CODE_MIN_QTY"},
 		{"withdraw/CONFLICT", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CONFLICT}, outcomeUnknown, "ERROR_CODE_CONFLICT"},
-		{"withdraw/NOT_FOUND", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_NOT_FOUND}, outcomeUnknown, "ERROR_CODE_NOT_FOUND"},
+		{"withdraw/SUBACCOUNT_NOT_FOUND", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_SUBACCOUNT_NOT_FOUND}, outcomeUnknown, "ERROR_CODE_SUBACCOUNT_NOT_FOUND"},
 		{"transfer/NOT_FOUND", &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_NOT_FOUND}, outcomeUnknown, "ERROR_CODE_NOT_FOUND"},
 		{"alerts/ALERT_NOT_FOUND", &alertsv1.ErrorDetail{Code: alertsv1.ErrorCode_ALERT_NOT_FOUND}, definite, "ALERT_NOT_FOUND"},
 		{"orders/ORDER_SEQUENCE_EXHAUSTED", &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED}, definite, "ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED"},
@@ -357,11 +355,10 @@ func TestEveryServiceErrorDetailSurfacesItsCode(t *testing.T) {
 
 // Claims ERROR_CODE_CONFLICT: "The request encountered concurrent claim
 // activity. Retry the request." A decision, and one to retry. The same name
-// from withdraw or internal transfers is not retryable.
+// from withdraw is an unknown outcome.
 func TestClaimsConflictIsDefiniteAndRetryable(t *testing.T) {
 	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeAborted, &claimsv1.ErrorDetail{Code: claimsv1.ErrorCode_ERROR_CODE_CONFLICT}), definiteRetryLater, "ERROR_CODE_CONFLICT")
-	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeAborted, &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_CONFLICT}), definite, "ERROR_CODE_CONFLICT")
-	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeAborted, &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CONFLICT}), definite, "ERROR_CODE_CONFLICT")
+	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeAborted, &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CONFLICT}), outcomeUnknown, "ERROR_CODE_CONFLICT")
 }
 
 // Without a typed code, unavailable stays what it was: an unknown outcome. So

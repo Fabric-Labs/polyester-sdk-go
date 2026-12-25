@@ -434,6 +434,107 @@ func (PriceBandReferenceSource) EnumDescriptor() ([]byte, []int) {
 	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{5}
 }
 
+// ErrorCode identifies the stable, machine-readable errors of
+// MarketDataService and HeatmapService. REST answers the value name as the
+// problem code; a ConnectRPC error carries it in ErrorDetail. Each value says
+// whether a retry can help.
+type ErrorCode int32
+
+const (
+	// No error code was provided.
+	ErrorCode_ERROR_UNSPECIFIED ErrorCode = 0
+	// REST only: a value cannot be read, or the request names a query parameter
+	// the route does not take. Do not retry unchanged; correct the request.
+	ErrorCode_BAD_REQUEST ErrorCode = 1
+	// A value is missing or empty, or it can be read but is not allowed. Do not
+	// retry unchanged; correct the request.
+	ErrorCode_INVALID_ARGUMENT ErrorCode = 2
+	// The heatmap does not serve the depth. Do not retry unchanged; send a tier
+	// of DepthTier other than DEPTH_5000, on REST its number of levels.
+	ErrorCode_INVALID_DEPTH ErrorCode = 3
+	// The page token is malformed, or it was issued for another request. Do not
+	// retry unchanged; request the first page again without a page token.
+	ErrorCode_PAGE_TOKEN_INVALID ErrorCode = 4
+	// No trading pair has the symbol or pair ID named. Do not retry unchanged;
+	// take the pair from GetSpotConfig.
+	ErrorCode_UNKNOWN_SYMBOL ErrorCode = 5
+	// The pair's price band was not confirmed current within the last 5
+	// seconds. Retry after a second.
+	ErrorCode_PRICE_BAND_STALE ErrorCode = 6
+	// No price band of the pair is known yet. Retry after a second.
+	ErrorCode_PRICE_BAND_UNKNOWN ErrorCode = 7
+	// The pair's call auction was not confirmed current within the last 5
+	// seconds. Do not read it as closed. Retry after a second.
+	ErrorCode_AUCTION_STALE ErrorCode = 8
+	// The pair's call auction state is not known, and its price band is not
+	// current. Do not read it as closed. Retry after a second.
+	ErrorCode_AUCTION_UNKNOWN ErrorCode = 9
+	// The data cannot be read right now. Retry with a growing delay.
+	ErrorCode_UNAVAILABLE ErrorCode = 10
+	// The request failed because of an unexpected server error. It is not an
+	// outage that retrying resolves.
+	ErrorCode_INTERNAL_ERROR ErrorCode = 11
+)
+
+// Enum value maps for ErrorCode.
+var (
+	ErrorCode_name = map[int32]string{
+		0:  "ERROR_UNSPECIFIED",
+		1:  "BAD_REQUEST",
+		2:  "INVALID_ARGUMENT",
+		3:  "INVALID_DEPTH",
+		4:  "PAGE_TOKEN_INVALID",
+		5:  "UNKNOWN_SYMBOL",
+		6:  "PRICE_BAND_STALE",
+		7:  "PRICE_BAND_UNKNOWN",
+		8:  "AUCTION_STALE",
+		9:  "AUCTION_UNKNOWN",
+		10: "UNAVAILABLE",
+		11: "INTERNAL_ERROR",
+	}
+	ErrorCode_value = map[string]int32{
+		"ERROR_UNSPECIFIED":  0,
+		"BAD_REQUEST":        1,
+		"INVALID_ARGUMENT":   2,
+		"INVALID_DEPTH":      3,
+		"PAGE_TOKEN_INVALID": 4,
+		"UNKNOWN_SYMBOL":     5,
+		"PRICE_BAND_STALE":   6,
+		"PRICE_BAND_UNKNOWN": 7,
+		"AUCTION_STALE":      8,
+		"AUCTION_UNKNOWN":    9,
+		"UNAVAILABLE":        10,
+		"INTERNAL_ERROR":     11,
+	}
+)
+
+func (x ErrorCode) Enum() *ErrorCode {
+	p := new(ErrorCode)
+	*p = x
+	return p
+}
+
+func (x ErrorCode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ErrorCode) Descriptor() protoreflect.EnumDescriptor {
+	return file_marketdata_v1_marketdata_proto_enumTypes[6].Descriptor()
+}
+
+func (ErrorCode) Type() protoreflect.EnumType {
+	return &file_marketdata_v1_marketdata_proto_enumTypes[6]
+}
+
+func (x ErrorCode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ErrorCode.Descriptor instead.
+func (ErrorCode) EnumDescriptor() ([]byte, []int) {
+	return file_marketdata_v1_marketdata_proto_rawDescGZIP(), []int{6}
+}
+
 // How this print was executed.
 type MarketTrade_TradeType int32
 
@@ -471,11 +572,11 @@ func (x MarketTrade_TradeType) String() string {
 }
 
 func (MarketTrade_TradeType) Descriptor() protoreflect.EnumDescriptor {
-	return file_marketdata_v1_marketdata_proto_enumTypes[6].Descriptor()
+	return file_marketdata_v1_marketdata_proto_enumTypes[7].Descriptor()
 }
 
 func (MarketTrade_TradeType) Type() protoreflect.EnumType {
-	return &file_marketdata_v1_marketdata_proto_enumTypes[6]
+	return &file_marketdata_v1_marketdata_proto_enumTypes[7]
 }
 
 func (x MarketTrade_TradeType) Number() protoreflect.EnumNumber {
@@ -528,11 +629,11 @@ func (x MarketTrade_AggressorSide) String() string {
 }
 
 func (MarketTrade_AggressorSide) Descriptor() protoreflect.EnumDescriptor {
-	return file_marketdata_v1_marketdata_proto_enumTypes[7].Descriptor()
+	return file_marketdata_v1_marketdata_proto_enumTypes[8].Descriptor()
 }
 
 func (MarketTrade_AggressorSide) Type() protoreflect.EnumType {
-	return &file_marketdata_v1_marketdata_proto_enumTypes[7]
+	return &file_marketdata_v1_marketdata_proto_enumTypes[8]
 }
 
 func (x MarketTrade_AggressorSide) Number() protoreflect.EnumNumber {
@@ -598,11 +699,11 @@ func (x LiveAuction_Phase) String() string {
 }
 
 func (LiveAuction_Phase) Descriptor() protoreflect.EnumDescriptor {
-	return file_marketdata_v1_marketdata_proto_enumTypes[8].Descriptor()
+	return file_marketdata_v1_marketdata_proto_enumTypes[9].Descriptor()
 }
 
 func (LiveAuction_Phase) Type() protoreflect.EnumType {
-	return &file_marketdata_v1_marketdata_proto_enumTypes[8]
+	return &file_marketdata_v1_marketdata_proto_enumTypes[9]
 }
 
 func (x LiveAuction_Phase) Number() protoreflect.EnumNumber {
@@ -657,11 +758,11 @@ func (x LiveAuction_ImbalanceSide) String() string {
 }
 
 func (LiveAuction_ImbalanceSide) Descriptor() protoreflect.EnumDescriptor {
-	return file_marketdata_v1_marketdata_proto_enumTypes[9].Descriptor()
+	return file_marketdata_v1_marketdata_proto_enumTypes[10].Descriptor()
 }
 
 func (LiveAuction_ImbalanceSide) Type() protoreflect.EnumType {
-	return &file_marketdata_v1_marketdata_proto_enumTypes[9]
+	return &file_marketdata_v1_marketdata_proto_enumTypes[10]
 }
 
 func (x LiveAuction_ImbalanceSide) Number() protoreflect.EnumNumber {
@@ -1857,7 +1958,8 @@ type GetIndexPriceCandlesRequest struct {
 	// Numeric spot market identifier.
 	SymbolId uint32 `protobuf:"varint,1,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
 	// Candle bucket size. Required. Every candle timeframe except SEC_1, which
-	// has no index price candles and fails with invalid_argument (BAD_REQUEST).
+	// has no index price candles and fails with invalid_argument
+	// (INVALID_ARGUMENT).
 	Timeframe Timeframe `protobuf:"varint,2,opt,name=timeframe,proto3,enum=marketdata.v1.Timeframe" json:"timeframe,omitempty"`
 	// Maximum number of candles to return. Defaults to 500 when unset; max
 	// 10000.
@@ -3430,18 +3532,24 @@ func (x *GetAuctionResponse) GetAuction() *LiveAuction {
 	return nil
 }
 
-// ErrorDetail is attached to a ConnectRPC error the caller can correct:
-// BAD_REQUEST, INVALID_ARGUMENT, UNKNOWN_SYMBOL, NOT_FOUND and
-// PAGE_TOKEN_INVALID. The error message is the stable error code; branch on
-// it. Other errors carry no ErrorDetail.
+// ErrorDetail carries the code of a MarketDataService or HeatmapService error
+// over ConnectRPC. Branch on the code. For MarketDataService the error message
+// is the code too; for HeatmapService it is text for people and can change.
+// An error that carries no ErrorDetail was refused before the request was
+// read, such as a body that cannot be decoded, or its call was canceled or ran
+// out of time.
 type ErrorDetail struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Why the request was refused, for display, for example "timeframe SEC_1
-	// has no index price candles". For PAGE_TOKEN_INVALID it tells a malformed
-	// page_token ("bad page_token") from one issued for another request
-	// ("page_token does not match request"); either way, request the first
-	// page again. The wording can change: never branch on it.
-	Reason        string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Why MarketDataService refused a request the caller can correct
+	// (INVALID_ARGUMENT, UNKNOWN_SYMBOL and PAGE_TOKEN_INVALID), for display, for
+	// example "timeframe SEC_1 has no index price candles". Empty for any other
+	// error. For PAGE_TOKEN_INVALID it tells a malformed page_token ("bad
+	// page_token") from one issued for another request ("page_token does not
+	// match request"); either way, request the first page again. The wording can
+	// change: never branch on it.
+	Reason string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Stable error code for programmatic matching.
+	Code          ErrorCode `protobuf:"varint,2,opt,name=code,proto3,enum=marketdata.v1.ErrorCode" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3481,6 +3589,13 @@ func (x *ErrorDetail) GetReason() string {
 		return x.Reason
 	}
 	return ""
+}
+
+func (x *ErrorDetail) GetCode() ErrorCode {
+	if x != nil {
+		return x.Code
+	}
+	return ErrorCode_ERROR_UNSPECIFIED
 }
 
 var File_marketdata_v1_marketdata_proto protoreflect.FileDescriptor
@@ -3753,9 +3868,10 @@ const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\x11GetAuctionRequest\x12$\n" +
 	"\tsymbol_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\"J\n" +
 	"\x12GetAuctionResponse\x124\n" +
-	"\aauction\x18\x01 \x01(\v2\x1a.marketdata.v1.LiveAuctionR\aauction\"%\n" +
+	"\aauction\x18\x01 \x01(\v2\x1a.marketdata.v1.LiveAuctionR\aauction\"S\n" +
 	"\vErrorDetail\x12\x16\n" +
-	"\x06reason\x18\x01 \x01(\tR\x06reason*5\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12,\n" +
+	"\x04code\x18\x02 \x01(\x0e2\x18.marketdata.v1.ErrorCodeR\x04code*5\n" +
 	"\n" +
 	"SideFilter\x12\x14\n" +
 	"\x10SIDE_UNSPECIFIED\x10\x00\x12\a\n" +
@@ -3813,18 +3929,32 @@ const file_marketdata_v1_marketdata_proto_rawDesc = "" +
 	"\n" +
 	"LAST_TRADE\x10\x01\x12\x15\n" +
 	"\x11LISTING_REFERENCE\x10\x02\x12\x0f\n" +
-	"\vINDEX_PRICE\x10\x032\xba\x06\n" +
-	"\x11MarketDataService\x12c\n" +
-	"\rListAssetInfo\x12#.marketdata.v1.ListAssetInfoRequest\x1a$.marketdata.v1.ListAssetInfoResponse\"\a\x88\xb5\x18\x01\x90\x02\x01\x12T\n" +
-	"\tGetTrades\x12\x1f.marketdata.v1.GetTradesRequest\x1a .marketdata.v1.GetTradesResponse\"\x04\x88\xb5\x18\x01\x12W\n" +
+	"\vINDEX_PRICE\x10\x03*\x83\x02\n" +
+	"\tErrorCode\x12\x15\n" +
+	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x0f\n" +
+	"\vBAD_REQUEST\x10\x01\x12\x14\n" +
+	"\x10INVALID_ARGUMENT\x10\x02\x12\x11\n" +
+	"\rINVALID_DEPTH\x10\x03\x12\x16\n" +
+	"\x12PAGE_TOKEN_INVALID\x10\x04\x12\x12\n" +
+	"\x0eUNKNOWN_SYMBOL\x10\x05\x12\x14\n" +
+	"\x10PRICE_BAND_STALE\x10\x06\x12\x16\n" +
+	"\x12PRICE_BAND_UNKNOWN\x10\a\x12\x11\n" +
+	"\rAUCTION_STALE\x10\b\x12\x13\n" +
+	"\x0fAUCTION_UNKNOWN\x10\t\x12\x0f\n" +
+	"\vUNAVAILABLE\x10\n" +
+	"\x12\x12\n" +
+	"\x0eINTERNAL_ERROR\x10\v2\xc6\v\n" +
+	"\x11MarketDataService\x12\x95\x01\n" +
+	"\rListAssetInfo\x12#.marketdata.v1.ListAssetInfoRequest\x1a$.marketdata.v1.ListAssetInfoResponse\"9\x88\xb5\x18\x01\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\vUNAVAILABLE\x90\x02\x01\x12\xae\x01\n" +
+	"\tGetTrades\x12\x1f.marketdata.v1.GetTradesRequest\x1a .marketdata.v1.GetTradesResponse\"^\x88\xb5\x18\x01\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0eUNKNOWN_SYMBOL\xaa\xb5\x18\vUNAVAILABLE\x12\xb1\x01\n" +
 	"\n" +
-	"GetCandles\x12 .marketdata.v1.GetCandlesRequest\x1a!.marketdata.v1.GetCandlesResponse\"\x04\x88\xb5\x18\x01\x12p\n" +
-	"\x11GetCandlesColumns\x12'.marketdata.v1.GetCandlesColumnsRequest\x1a(.marketdata.v1.GetCandlesColumnsResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12u\n" +
-	"\x14GetIndexPriceCandles\x12*.marketdata.v1.GetIndexPriceCandlesRequest\x1a+.marketdata.v1.GetIndexPriceCandlesResponse\"\x04\x88\xb5\x18\x01\x12`\n" +
-	"\rGetSpotConfig\x12#.marketdata.v1.GetSpotConfigRequest\x1a$.marketdata.v1.GetSpotConfigResponse\"\x04\x88\xb5\x18\x01\x12]\n" +
-	"\fGetPriceBand\x12\".marketdata.v1.GetPriceBandRequest\x1a#.marketdata.v1.GetPriceBandResponse\"\x04\x88\xb5\x18\x01\x12W\n" +
+	"GetCandles\x12 .marketdata.v1.GetCandlesRequest\x1a!.marketdata.v1.GetCandlesResponse\"^\x88\xb5\x18\x01\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0eUNKNOWN_SYMBOL\xaa\xb5\x18\vUNAVAILABLE\x12\xbb\x01\n" +
+	"\x11GetCandlesColumns\x12'.marketdata.v1.GetCandlesColumnsRequest\x1a(.marketdata.v1.GetCandlesColumnsResponse\"S\x88\xb5\x18\x01\x90\xb5\x18\x01\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0eUNKNOWN_SYMBOL\xaa\xb5\x18\vUNAVAILABLE\x12\xc0\x01\n" +
+	"\x14GetIndexPriceCandles\x12*.marketdata.v1.GetIndexPriceCandlesRequest\x1a+.marketdata.v1.GetIndexPriceCandlesResponse\"O\x88\xb5\x18\x01\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0eUNKNOWN_SYMBOL\xaa\xb5\x18\vUNAVAILABLE\x12\x92\x01\n" +
+	"\rGetSpotConfig\x12#.marketdata.v1.GetSpotConfigRequest\x1a$.marketdata.v1.GetSpotConfigResponse\"6\x88\xb5\x18\x01\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\vUNAVAILABLE\x12\xcb\x01\n" +
+	"\fGetPriceBand\x12\".marketdata.v1.GetPriceBandRequest\x1a#.marketdata.v1.GetPriceBandResponse\"r\x88\xb5\x18\x01\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x0eUNKNOWN_SYMBOL\xaa\xb5\x18\x10PRICE_BAND_STALE\xaa\xb5\x18\x12PRICE_BAND_UNKNOWN\xaa\xb5\x18\vUNAVAILABLE\x12\xbf\x01\n" +
 	"\n" +
-	"GetAuction\x12 .marketdata.v1.GetAuctionRequest\x1a!.marketdata.v1.GetAuctionResponse\"\x04\x88\xb5\x18\x01\x1a\x0e\x8a\xb5\x18\n" +
+	"GetAuction\x12 .marketdata.v1.GetAuctionRequest\x1a!.marketdata.v1.GetAuctionResponse\"l\x88\xb5\x18\x01\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x0eUNKNOWN_SYMBOL\xaa\xb5\x18\rAUCTION_STALE\xaa\xb5\x18\x0fAUCTION_UNKNOWN\xaa\xb5\x18\vUNAVAILABLE\x1a\x0e\x8a\xb5\x18\n" +
 	"marketdataBHZFgithub.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1;marketdatav1b\x06proto3"
 
 var (
@@ -3839,7 +3969,7 @@ func file_marketdata_v1_marketdata_proto_rawDescGZIP() []byte {
 	return file_marketdata_v1_marketdata_proto_rawDescData
 }
 
-var file_marketdata_v1_marketdata_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
+var file_marketdata_v1_marketdata_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
 var file_marketdata_v1_marketdata_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_marketdata_v1_marketdata_proto_goTypes = []any{
 	(SideFilter)(0),                      // 0: marketdata.v1.SideFilter
@@ -3848,103 +3978,105 @@ var file_marketdata_v1_marketdata_proto_goTypes = []any{
 	(PairStatus)(0),                      // 3: marketdata.v1.PairStatus
 	(PriceBandState)(0),                  // 4: marketdata.v1.PriceBandState
 	(PriceBandReferenceSource)(0),        // 5: marketdata.v1.PriceBandReferenceSource
-	(MarketTrade_TradeType)(0),           // 6: marketdata.v1.MarketTrade.TradeType
-	(MarketTrade_AggressorSide)(0),       // 7: marketdata.v1.MarketTrade.AggressorSide
-	(LiveAuction_Phase)(0),               // 8: marketdata.v1.LiveAuction.Phase
-	(LiveAuction_ImbalanceSide)(0),       // 9: marketdata.v1.LiveAuction.ImbalanceSide
-	(*GetTradesRequest)(nil),             // 10: marketdata.v1.GetTradesRequest
-	(*MarketTrade)(nil),                  // 11: marketdata.v1.MarketTrade
-	(*MarketTradeBatch)(nil),             // 12: marketdata.v1.MarketTradeBatch
-	(*TradeEpochEnd)(nil),                // 13: marketdata.v1.TradeEpochEnd
-	(*GetTradesResponse)(nil),            // 14: marketdata.v1.GetTradesResponse
-	(*GetCandlesRequest)(nil),            // 15: marketdata.v1.GetCandlesRequest
-	(*GetCandlesColumnsRequest)(nil),     // 16: marketdata.v1.GetCandlesColumnsRequest
-	(*CandlePoint)(nil),                  // 17: marketdata.v1.CandlePoint
-	(*GetCandlesResponse)(nil),           // 18: marketdata.v1.GetCandlesResponse
-	(*GetCandlesColumnsResponse)(nil),    // 19: marketdata.v1.GetCandlesColumnsResponse
-	(*GetIndexPriceCandlesRequest)(nil),  // 20: marketdata.v1.GetIndexPriceCandlesRequest
-	(*GetIndexPriceCandlesResponse)(nil), // 21: marketdata.v1.GetIndexPriceCandlesResponse
-	(*Candle)(nil),                       // 22: marketdata.v1.Candle
-	(*AssetConfig)(nil),                  // 23: marketdata.v1.AssetConfig
-	(*PairMarketdataConfig)(nil),         // 24: marketdata.v1.PairMarketdataConfig
-	(*PairConfig)(nil),                   // 25: marketdata.v1.PairConfig
-	(*PriceBand)(nil),                    // 26: marketdata.v1.PriceBand
-	(*GetSpotConfigRequest)(nil),         // 27: marketdata.v1.GetSpotConfigRequest
-	(*GetSpotConfigResponse)(nil),        // 28: marketdata.v1.GetSpotConfigResponse
-	(*LivePriceBand)(nil),                // 29: marketdata.v1.LivePriceBand
-	(*GetPriceBandRequest)(nil),          // 30: marketdata.v1.GetPriceBandRequest
-	(*GetPriceBandResponse)(nil),         // 31: marketdata.v1.GetPriceBandResponse
-	(*LiveAuction)(nil),                  // 32: marketdata.v1.LiveAuction
-	(*GetAuctionRequest)(nil),            // 33: marketdata.v1.GetAuctionRequest
-	(*GetAuctionResponse)(nil),           // 34: marketdata.v1.GetAuctionResponse
-	(*ErrorDetail)(nil),                  // 35: marketdata.v1.ErrorDetail
-	(*timestamppb.Timestamp)(nil),        // 36: google.protobuf.Timestamp
-	(*v1.U128)(nil),                      // 37: polyester.type.v1.U128
-	(*ListAssetInfoRequest)(nil),         // 38: marketdata.v1.ListAssetInfoRequest
-	(*ListAssetInfoResponse)(nil),        // 39: marketdata.v1.ListAssetInfoResponse
+	(ErrorCode)(0),                       // 6: marketdata.v1.ErrorCode
+	(MarketTrade_TradeType)(0),           // 7: marketdata.v1.MarketTrade.TradeType
+	(MarketTrade_AggressorSide)(0),       // 8: marketdata.v1.MarketTrade.AggressorSide
+	(LiveAuction_Phase)(0),               // 9: marketdata.v1.LiveAuction.Phase
+	(LiveAuction_ImbalanceSide)(0),       // 10: marketdata.v1.LiveAuction.ImbalanceSide
+	(*GetTradesRequest)(nil),             // 11: marketdata.v1.GetTradesRequest
+	(*MarketTrade)(nil),                  // 12: marketdata.v1.MarketTrade
+	(*MarketTradeBatch)(nil),             // 13: marketdata.v1.MarketTradeBatch
+	(*TradeEpochEnd)(nil),                // 14: marketdata.v1.TradeEpochEnd
+	(*GetTradesResponse)(nil),            // 15: marketdata.v1.GetTradesResponse
+	(*GetCandlesRequest)(nil),            // 16: marketdata.v1.GetCandlesRequest
+	(*GetCandlesColumnsRequest)(nil),     // 17: marketdata.v1.GetCandlesColumnsRequest
+	(*CandlePoint)(nil),                  // 18: marketdata.v1.CandlePoint
+	(*GetCandlesResponse)(nil),           // 19: marketdata.v1.GetCandlesResponse
+	(*GetCandlesColumnsResponse)(nil),    // 20: marketdata.v1.GetCandlesColumnsResponse
+	(*GetIndexPriceCandlesRequest)(nil),  // 21: marketdata.v1.GetIndexPriceCandlesRequest
+	(*GetIndexPriceCandlesResponse)(nil), // 22: marketdata.v1.GetIndexPriceCandlesResponse
+	(*Candle)(nil),                       // 23: marketdata.v1.Candle
+	(*AssetConfig)(nil),                  // 24: marketdata.v1.AssetConfig
+	(*PairMarketdataConfig)(nil),         // 25: marketdata.v1.PairMarketdataConfig
+	(*PairConfig)(nil),                   // 26: marketdata.v1.PairConfig
+	(*PriceBand)(nil),                    // 27: marketdata.v1.PriceBand
+	(*GetSpotConfigRequest)(nil),         // 28: marketdata.v1.GetSpotConfigRequest
+	(*GetSpotConfigResponse)(nil),        // 29: marketdata.v1.GetSpotConfigResponse
+	(*LivePriceBand)(nil),                // 30: marketdata.v1.LivePriceBand
+	(*GetPriceBandRequest)(nil),          // 31: marketdata.v1.GetPriceBandRequest
+	(*GetPriceBandResponse)(nil),         // 32: marketdata.v1.GetPriceBandResponse
+	(*LiveAuction)(nil),                  // 33: marketdata.v1.LiveAuction
+	(*GetAuctionRequest)(nil),            // 34: marketdata.v1.GetAuctionRequest
+	(*GetAuctionResponse)(nil),           // 35: marketdata.v1.GetAuctionResponse
+	(*ErrorDetail)(nil),                  // 36: marketdata.v1.ErrorDetail
+	(*timestamppb.Timestamp)(nil),        // 37: google.protobuf.Timestamp
+	(*v1.U128)(nil),                      // 38: polyester.type.v1.U128
+	(*ListAssetInfoRequest)(nil),         // 39: marketdata.v1.ListAssetInfoRequest
+	(*ListAssetInfoResponse)(nil),        // 40: marketdata.v1.ListAssetInfoResponse
 }
 var file_marketdata_v1_marketdata_proto_depIdxs = []int32{
-	36, // 0: marketdata.v1.GetTradesRequest.start_time:type_name -> google.protobuf.Timestamp
-	36, // 1: marketdata.v1.GetTradesRequest.end_time:type_name -> google.protobuf.Timestamp
+	37, // 0: marketdata.v1.GetTradesRequest.start_time:type_name -> google.protobuf.Timestamp
+	37, // 1: marketdata.v1.GetTradesRequest.end_time:type_name -> google.protobuf.Timestamp
 	0,  // 2: marketdata.v1.GetTradesRequest.side:type_name -> marketdata.v1.SideFilter
-	7,  // 3: marketdata.v1.MarketTrade.aggressor_side:type_name -> marketdata.v1.MarketTrade.AggressorSide
-	6,  // 4: marketdata.v1.MarketTrade.trade_type:type_name -> marketdata.v1.MarketTrade.TradeType
-	11, // 5: marketdata.v1.MarketTradeBatch.events:type_name -> marketdata.v1.MarketTrade
-	11, // 6: marketdata.v1.GetTradesResponse.trades:type_name -> marketdata.v1.MarketTrade
-	13, // 7: marketdata.v1.GetTradesResponse.epoch_ends:type_name -> marketdata.v1.TradeEpochEnd
+	8,  // 3: marketdata.v1.MarketTrade.aggressor_side:type_name -> marketdata.v1.MarketTrade.AggressorSide
+	7,  // 4: marketdata.v1.MarketTrade.trade_type:type_name -> marketdata.v1.MarketTrade.TradeType
+	12, // 5: marketdata.v1.MarketTradeBatch.events:type_name -> marketdata.v1.MarketTrade
+	12, // 6: marketdata.v1.GetTradesResponse.trades:type_name -> marketdata.v1.MarketTrade
+	14, // 7: marketdata.v1.GetTradesResponse.epoch_ends:type_name -> marketdata.v1.TradeEpochEnd
 	1,  // 8: marketdata.v1.GetCandlesRequest.timeframe:type_name -> marketdata.v1.Timeframe
-	36, // 9: marketdata.v1.GetCandlesRequest.start_time:type_name -> google.protobuf.Timestamp
-	36, // 10: marketdata.v1.GetCandlesRequest.end_time:type_name -> google.protobuf.Timestamp
+	37, // 9: marketdata.v1.GetCandlesRequest.start_time:type_name -> google.protobuf.Timestamp
+	37, // 10: marketdata.v1.GetCandlesRequest.end_time:type_name -> google.protobuf.Timestamp
 	1,  // 11: marketdata.v1.GetCandlesColumnsRequest.timeframe:type_name -> marketdata.v1.Timeframe
-	36, // 12: marketdata.v1.GetCandlesColumnsRequest.start_time:type_name -> google.protobuf.Timestamp
-	36, // 13: marketdata.v1.GetCandlesColumnsRequest.end_time:type_name -> google.protobuf.Timestamp
+	37, // 12: marketdata.v1.GetCandlesColumnsRequest.start_time:type_name -> google.protobuf.Timestamp
+	37, // 13: marketdata.v1.GetCandlesColumnsRequest.end_time:type_name -> google.protobuf.Timestamp
 	1,  // 14: marketdata.v1.GetCandlesResponse.timeframe:type_name -> marketdata.v1.Timeframe
-	17, // 15: marketdata.v1.GetCandlesResponse.candles:type_name -> marketdata.v1.CandlePoint
-	17, // 16: marketdata.v1.GetCandlesResponse.reference_candles:type_name -> marketdata.v1.CandlePoint
+	18, // 15: marketdata.v1.GetCandlesResponse.candles:type_name -> marketdata.v1.CandlePoint
+	18, // 16: marketdata.v1.GetCandlesResponse.reference_candles:type_name -> marketdata.v1.CandlePoint
 	1,  // 17: marketdata.v1.GetCandlesColumnsResponse.timeframe:type_name -> marketdata.v1.Timeframe
 	1,  // 18: marketdata.v1.GetIndexPriceCandlesRequest.timeframe:type_name -> marketdata.v1.Timeframe
-	36, // 19: marketdata.v1.GetIndexPriceCandlesRequest.start_time:type_name -> google.protobuf.Timestamp
-	36, // 20: marketdata.v1.GetIndexPriceCandlesRequest.end_time:type_name -> google.protobuf.Timestamp
+	37, // 19: marketdata.v1.GetIndexPriceCandlesRequest.start_time:type_name -> google.protobuf.Timestamp
+	37, // 20: marketdata.v1.GetIndexPriceCandlesRequest.end_time:type_name -> google.protobuf.Timestamp
 	1,  // 21: marketdata.v1.GetIndexPriceCandlesResponse.timeframe:type_name -> marketdata.v1.Timeframe
 	2,  // 22: marketdata.v1.GetIndexPriceCandlesResponse.source:type_name -> marketdata.v1.IndexPriceCandleSource
 	1,  // 23: marketdata.v1.Candle.timeframe:type_name -> marketdata.v1.Timeframe
-	24, // 24: marketdata.v1.PairConfig.marketdata:type_name -> marketdata.v1.PairMarketdataConfig
-	36, // 25: marketdata.v1.PairConfig.listing_at:type_name -> google.protobuf.Timestamp
-	36, // 26: marketdata.v1.PairConfig.delisting_at:type_name -> google.protobuf.Timestamp
+	25, // 24: marketdata.v1.PairConfig.marketdata:type_name -> marketdata.v1.PairMarketdataConfig
+	37, // 25: marketdata.v1.PairConfig.listing_at:type_name -> google.protobuf.Timestamp
+	37, // 26: marketdata.v1.PairConfig.delisting_at:type_name -> google.protobuf.Timestamp
 	3,  // 27: marketdata.v1.PairConfig.status:type_name -> marketdata.v1.PairStatus
-	26, // 28: marketdata.v1.PairConfig.price_band:type_name -> marketdata.v1.PriceBand
-	23, // 29: marketdata.v1.GetSpotConfigResponse.assets:type_name -> marketdata.v1.AssetConfig
-	25, // 30: marketdata.v1.GetSpotConfigResponse.pairs:type_name -> marketdata.v1.PairConfig
+	27, // 28: marketdata.v1.PairConfig.price_band:type_name -> marketdata.v1.PriceBand
+	24, // 29: marketdata.v1.GetSpotConfigResponse.assets:type_name -> marketdata.v1.AssetConfig
+	26, // 30: marketdata.v1.GetSpotConfigResponse.pairs:type_name -> marketdata.v1.PairConfig
 	4,  // 31: marketdata.v1.LivePriceBand.state:type_name -> marketdata.v1.PriceBandState
 	5,  // 32: marketdata.v1.LivePriceBand.reference_source:type_name -> marketdata.v1.PriceBandReferenceSource
-	26, // 33: marketdata.v1.LivePriceBand.parameters:type_name -> marketdata.v1.PriceBand
-	29, // 34: marketdata.v1.GetPriceBandResponse.band:type_name -> marketdata.v1.LivePriceBand
-	8,  // 35: marketdata.v1.LiveAuction.phase:type_name -> marketdata.v1.LiveAuction.Phase
-	37, // 36: marketdata.v1.LiveAuction.executable_qty_scaled:type_name -> polyester.type.v1.U128
-	37, // 37: marketdata.v1.LiveAuction.imbalance_qty_scaled:type_name -> polyester.type.v1.U128
-	9,  // 38: marketdata.v1.LiveAuction.imbalance_side:type_name -> marketdata.v1.LiveAuction.ImbalanceSide
-	32, // 39: marketdata.v1.GetAuctionResponse.auction:type_name -> marketdata.v1.LiveAuction
-	38, // 40: marketdata.v1.MarketDataService.ListAssetInfo:input_type -> marketdata.v1.ListAssetInfoRequest
-	10, // 41: marketdata.v1.MarketDataService.GetTrades:input_type -> marketdata.v1.GetTradesRequest
-	15, // 42: marketdata.v1.MarketDataService.GetCandles:input_type -> marketdata.v1.GetCandlesRequest
-	16, // 43: marketdata.v1.MarketDataService.GetCandlesColumns:input_type -> marketdata.v1.GetCandlesColumnsRequest
-	20, // 44: marketdata.v1.MarketDataService.GetIndexPriceCandles:input_type -> marketdata.v1.GetIndexPriceCandlesRequest
-	27, // 45: marketdata.v1.MarketDataService.GetSpotConfig:input_type -> marketdata.v1.GetSpotConfigRequest
-	30, // 46: marketdata.v1.MarketDataService.GetPriceBand:input_type -> marketdata.v1.GetPriceBandRequest
-	33, // 47: marketdata.v1.MarketDataService.GetAuction:input_type -> marketdata.v1.GetAuctionRequest
-	39, // 48: marketdata.v1.MarketDataService.ListAssetInfo:output_type -> marketdata.v1.ListAssetInfoResponse
-	14, // 49: marketdata.v1.MarketDataService.GetTrades:output_type -> marketdata.v1.GetTradesResponse
-	18, // 50: marketdata.v1.MarketDataService.GetCandles:output_type -> marketdata.v1.GetCandlesResponse
-	19, // 51: marketdata.v1.MarketDataService.GetCandlesColumns:output_type -> marketdata.v1.GetCandlesColumnsResponse
-	21, // 52: marketdata.v1.MarketDataService.GetIndexPriceCandles:output_type -> marketdata.v1.GetIndexPriceCandlesResponse
-	28, // 53: marketdata.v1.MarketDataService.GetSpotConfig:output_type -> marketdata.v1.GetSpotConfigResponse
-	31, // 54: marketdata.v1.MarketDataService.GetPriceBand:output_type -> marketdata.v1.GetPriceBandResponse
-	34, // 55: marketdata.v1.MarketDataService.GetAuction:output_type -> marketdata.v1.GetAuctionResponse
-	48, // [48:56] is the sub-list for method output_type
-	40, // [40:48] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	27, // 33: marketdata.v1.LivePriceBand.parameters:type_name -> marketdata.v1.PriceBand
+	30, // 34: marketdata.v1.GetPriceBandResponse.band:type_name -> marketdata.v1.LivePriceBand
+	9,  // 35: marketdata.v1.LiveAuction.phase:type_name -> marketdata.v1.LiveAuction.Phase
+	38, // 36: marketdata.v1.LiveAuction.executable_qty_scaled:type_name -> polyester.type.v1.U128
+	38, // 37: marketdata.v1.LiveAuction.imbalance_qty_scaled:type_name -> polyester.type.v1.U128
+	10, // 38: marketdata.v1.LiveAuction.imbalance_side:type_name -> marketdata.v1.LiveAuction.ImbalanceSide
+	33, // 39: marketdata.v1.GetAuctionResponse.auction:type_name -> marketdata.v1.LiveAuction
+	6,  // 40: marketdata.v1.ErrorDetail.code:type_name -> marketdata.v1.ErrorCode
+	39, // 41: marketdata.v1.MarketDataService.ListAssetInfo:input_type -> marketdata.v1.ListAssetInfoRequest
+	11, // 42: marketdata.v1.MarketDataService.GetTrades:input_type -> marketdata.v1.GetTradesRequest
+	16, // 43: marketdata.v1.MarketDataService.GetCandles:input_type -> marketdata.v1.GetCandlesRequest
+	17, // 44: marketdata.v1.MarketDataService.GetCandlesColumns:input_type -> marketdata.v1.GetCandlesColumnsRequest
+	21, // 45: marketdata.v1.MarketDataService.GetIndexPriceCandles:input_type -> marketdata.v1.GetIndexPriceCandlesRequest
+	28, // 46: marketdata.v1.MarketDataService.GetSpotConfig:input_type -> marketdata.v1.GetSpotConfigRequest
+	31, // 47: marketdata.v1.MarketDataService.GetPriceBand:input_type -> marketdata.v1.GetPriceBandRequest
+	34, // 48: marketdata.v1.MarketDataService.GetAuction:input_type -> marketdata.v1.GetAuctionRequest
+	40, // 49: marketdata.v1.MarketDataService.ListAssetInfo:output_type -> marketdata.v1.ListAssetInfoResponse
+	15, // 50: marketdata.v1.MarketDataService.GetTrades:output_type -> marketdata.v1.GetTradesResponse
+	19, // 51: marketdata.v1.MarketDataService.GetCandles:output_type -> marketdata.v1.GetCandlesResponse
+	20, // 52: marketdata.v1.MarketDataService.GetCandlesColumns:output_type -> marketdata.v1.GetCandlesColumnsResponse
+	22, // 53: marketdata.v1.MarketDataService.GetIndexPriceCandles:output_type -> marketdata.v1.GetIndexPriceCandlesResponse
+	29, // 54: marketdata.v1.MarketDataService.GetSpotConfig:output_type -> marketdata.v1.GetSpotConfigResponse
+	32, // 55: marketdata.v1.MarketDataService.GetPriceBand:output_type -> marketdata.v1.GetPriceBandResponse
+	35, // 56: marketdata.v1.MarketDataService.GetAuction:output_type -> marketdata.v1.GetAuctionResponse
+	49, // [49:57] is the sub-list for method output_type
+	41, // [41:49] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_marketdata_v1_marketdata_proto_init() }
@@ -3963,7 +4095,7 @@ func file_marketdata_v1_marketdata_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_marketdata_v1_marketdata_proto_rawDesc), len(file_marketdata_v1_marketdata_proto_rawDesc)),
-			NumEnums:      10,
+			NumEnums:      11,
 			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,

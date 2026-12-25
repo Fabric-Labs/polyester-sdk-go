@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/auth"
@@ -116,7 +119,12 @@ func TestInternalTransferBatchUnavailableAnswersStayUnknown(t *testing.T) {
 		// A retry under a key whose batch's outcome cannot be returned yet:
 		// a read of the batch would retry it, but a create proves nothing.
 		{"typed BATCH_OUTCOME_UNAVAILABLE", 503, json, transferDetailBody(t, transferv1.ErrorCode_ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE), nil, "ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE"},
+		{"typed REQUEST_DEADLINE_EXCEEDED", 504, json, strings.Replace(transferDetailBody(t, transferv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED), `"unavailable"`, `"deadline_exceeded"`, 1), nil, "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED"},
+		{"problem REQUEST_DEADLINE_EXCEEDED", 503, problemType, `{"code":"REQUEST_DEADLINE_EXCEEDED","detail":"time limit passed"}`, nil, "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED"},
 		{"problem with parameters", 503, []string{"Application/Problem+JSON; charset=utf-8"}, problem, nil, "SERVICE_UNAVAILABLE"},
+		// A funds lock conflict may be an earlier attempt's own reservation.
+		{"typed FUNDS_LOCK_CONFLICT", 409, json, strings.Replace(transferDetailBody(t, transferv1.ErrorCode_ERROR_CODE_FUNDS_LOCK_CONFLICT), `"unavailable"`, `"aborted"`, 1), nil, "ERROR_CODE_FUNDS_LOCK_CONFLICT"},
+		{"problem FUNDS_LOCK_CONFLICT", 409, problemType, `{"code":"FUNDS_LOCK_CONFLICT","detail":"conflict"}`, nil, "ERROR_CODE_FUNDS_LOCK_CONFLICT"},
 		// Ambiguous or forged evidence, which already read as unknown.
 		{"504 typed", 504, json, service, nil, ""},
 		{"504 problem", 504, problemType, problem, nil, ""},
@@ -278,6 +286,29 @@ func TestInternalTransferBatchEvery5xxIsUnknownAndKeepsItsCode(t *testing.T) {
 		}
 		if delay := sdkerrors.RetryAfter(err); delay == nil || *delay != 3 {
 			t.Errorf("%s: retry after %v, want 3", tc.name, delay)
+		}
+	}
+}
+
+// No recovery helper reads an unknown batch: neither an abandoned key, whose
+// advice is a new key, nor a late attempt, at any 5xx status and in either form.
+func TestAnUnknownBatchNamesNoRecovery(t *testing.T) {
+	for _, code := range []transferv1.ErrorCode{
+		transferv1.ErrorCode_ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED, transferv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED,
+	} {
+		for status, connectCode := range map[int]string{500: "internal", 501: "unimplemented", 503: "unavailable", 504: "deadline_exceeded"} {
+			for form, body := range map[string][2]string{
+				"typed":   {"application/json", strings.Replace(transferDetailBody(t, code), `"unavailable"`, strconv.Quote(connectCode), 1)},
+				"problem": {"application/problem+json", fmt.Sprintf(`{"code":%q,"status":%d,"detail":"d"}`, strings.TrimPrefix(code.String(), "ERROR_CODE_"), status)},
+			} {
+				err := batchAgainst(t, status, body[0], body[1])
+				if !sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) || sdkerrors.AnswerStatus(err) != status {
+					t.Errorf("%s %s at %d: %T %+v, want an unknown outcome", form, code, status, err, err)
+				}
+				if sdkerrors.IsIdempotencyKeyAbandoned(err) || sdkerrors.IsRequestDeadlineExceeded(err) || sdkerrors.IsBatchRequestHashMismatch(err) {
+					t.Errorf("%s %s at %d: %T %+v names a recovery", form, code, status, err, err)
+				}
+			}
 		}
 	}
 }

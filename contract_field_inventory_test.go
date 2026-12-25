@@ -13,6 +13,7 @@ import (
 
 	"github.com/Fabric-Labs/polyester-sdk-go/codecs"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
@@ -21,10 +22,12 @@ import (
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/partner/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/pnl/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/tradews/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
 	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/triggers/v1"
+	_ "github.com/Fabric-Labs/polyester-sdk-go/gen/vip/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/services"
 )
@@ -41,7 +44,11 @@ import (
 // sub-account, member and invite messages they carry, the version reply and
 // its SDK entries, and the messages public contract 0.94.10 added or changed:
 // the ladder trigger and its details, order lists, session controls, the
-// lending account snapshot, pool and emergency fund, and the bot notice.
+// lending account snapshot, pool and emergency fund, and the bot notice, and
+// the messages public contract 0.94.16 added or changed: the trigger hold, the
+// VIP tier, a dry run's trigger effects, the market data and order book error
+// details, an account's liquidation, the assistant's balances table and the
+// application forms.
 var contractFieldMessages = []protoreflect.FullName{
 	"auth.v1.AuthErrorDetail",
 	"chain.lifecycle.v1.FlowSummaryView", "chain.lifecycle.v1.FlowTxMatchView", "chain.lifecycle.v1.AssetIds",
@@ -105,13 +112,17 @@ var contractFieldMessages = []protoreflect.FullName{
 	"lending.v1.Pool", "lending.v1.EmergencyFund",
 	"notifications.v1.BotNotice",
 	"system.v1.GetVersionResponse", "system.v1.SDKVersion",
+	"ai.v1.BalancesTable", "lending.v1.AccountLiquidation", "marketdata.v1.ErrorDetail", "orderbook.v1.ErrorDetail",
+	"orders.v1.DryRunTriggerEffect", "partner.v1.SubmitAmbassadorApplicationRequest", "partner.v1.SubmitBrokerApplicationRequest",
+	"triggers.v1.TriggerHold", "vip.v1.VIPTier",
 }
 
-// contractFieldSingles are the fields public contract 0.94.10 added to
+// contractFieldSingles are the fields public contracts 0.94.10 and 0.94.16 added to
 // messages too large to walk whole here. Each is listed like a field of
 // contractFieldMessages.
 var contractFieldSingles = []protoreflect.FullName{
-	"auth.v1.LoginWithWalletRequest.installation_id",
+	"auth.v1.LoginWithWalletRequest.installation_id", "auth.v1.LoginWithWalletRequest.invitation_code",
+	"triggers.v1.Trigger.hold", "triggers.v1.Trigger.fire_refusal_reason",
 	"orders.v1.Order.order_list",
 	"tradews.v1.AckResponse.create_order_list", "tradews.v1.AckResponse.cancel_order_list",
 	"tradews.v1.ClientFrame.create_order_list", "tradews.v1.ClientFrame.cancel_order_list",
@@ -199,6 +210,9 @@ var contractFieldTypes = map[string]reflect.Type{
 	"CreateTriggerOptions":                   reflect.TypeFor[codecs.CreateTriggerOptions](),
 	"models.Trigger":                         reflect.TypeFor[models.Trigger](),
 	"models.TriggerDetails":                  reflect.TypeFor[models.TriggerDetails](),
+	"models.TriggerHold":                     reflect.TypeFor[models.TriggerHold](),
+	"models.DryRunTriggerEffect":             reflect.TypeFor[models.DryRunTriggerEffect](),
+	"models.VIPTier":                         reflect.TypeFor[models.VIPTier](),
 	"models.ChangelogPostArtwork":            reflect.TypeFor[models.ChangelogPostArtwork](),
 	"models.SubAccountsList":                 reflect.TypeFor[models.SubAccountsList](),
 	"models.SubAccountLimit":                 reflect.TypeFor[models.SubAccountLimit](),

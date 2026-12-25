@@ -432,14 +432,17 @@ type ClientFrame_BatchCancelOrders struct {
 
 type ClientFrame_CancelAllAfter struct {
 	// Cancel-all-after command using the public Orders API request
-	// contract: arms, refreshes or disarms the account's dead-man switch,
-	// the same switch as the Orders API's CancelAllAfter, with the same
-	// symbol and side scope and the same timeout rule (0 disarms; 10 to 120
-	// seconds arms or refreshes). On expiry it cancels the account's open
-	// orders in scope, including orders that triggers placed. With
+	// contract: arms, refreshes or disarms the calling API key's dead-man
+	// switch, the same switch the key arms through the Orders API's
+	// CancelAllAfter, with the same symbol and side scope and the same timeout
+	// rule (0 disarms; 10 to 120 seconds arms or refreshes). Each API key has
+	// its own switch, at most eight API keys per account, and a request never
+	// changes another key's switch. On expiry it cancels the account's open
+	// orders in scope, whichever API key placed them, including orders that
+	// triggers placed. With
 	// include_triggers set, expiry also stops matching triggers created
 	// before the expiry time, even when the expiry is processed later.
-	// The switch belongs to the account, not to this connection:
+	// The switch belongs to the API key, not to this connection:
 	// closing the connection neither disarms nor fires it. Refresh it well
 	// within the timeout, for example every 15 to 30 seconds with a
 	// 60-second timeout. Resending a request is safe: an arm restarts the
@@ -753,8 +756,10 @@ type ServerFrame_Reject struct {
 	// Command-level reject with a stable machine-readable code. A batch
 	// rejected as busy (ENGINE_BUSY or UNAVAILABLE), or one whose
 	// acknowledgement never arrived, may have taken effect for some items:
-	// resend it with the same request_id and items to resolve or replay it,
-	// and do not assume it placed or canceled no orders.
+	// within 90 seconds of the first attempt, resend it with the same
+	// request_id and items to resolve or replay it; after that, read the
+	// orders back first, since the same request_id is then a new request.
+	// Do not assume it placed or canceled no orders.
 	Reject *CommandReject `protobuf:"bytes,12,opt,name=reject,proto3,oneof"`
 }
 
@@ -1124,7 +1129,7 @@ type AckResponse_BatchCancelOrders struct {
 }
 
 type AckResponse_CancelAllAfter struct {
-	// Cancel-all-after response: the account's dead-man switch after the
+	// Cancel-all-after response: the calling API key's dead-man switch after the
 	// request applied, its deadline and its recorded scope.
 	CancelAllAfter *v1.CancelAllAfterResponse `protobuf:"bytes,8,opt,name=cancel_all_after,json=cancelAllAfter,proto3,oneof"`
 }

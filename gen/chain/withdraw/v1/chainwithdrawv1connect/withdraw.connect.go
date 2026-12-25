@@ -56,21 +56,34 @@ type WithdrawServiceClient interface {
 	// Chain, such as a rejected withdrawal's refund, which stays there until
 	// the account moves it. Balances are read live from the chain. An API key
 	// needs READ_BALANCES within its scope.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	GetWalletBalances(context.Context, *connect.Request[v1.GetWalletBalancesRequest]) (*connect.Response[v1.GetWalletBalancesResponse], error)
 	// Validate an external-chain withdraw destination for an authenticated
 	// caller without creating, signing, or reserving a withdraw. An API key
 	// needs READ_WITHDRAW_VALIDATION within its scope.
 	ValidateWithdrawDestination(context.Context, *connect.Request[v1.ValidateWithdrawDestinationRequest]) (*connect.Response[v1.ValidateWithdrawDestinationResponse], error)
 	// Create or return one durable withdraw from Trading.
+	// SERVICE_UNAVAILABLE and INTERNAL_ERROR do not say whether the withdrawal
+	// was accepted. Send the same request again with the same idempotency key.
+	// After WITHDRAWAL_CAPACITY_EXCEEDED the same key is never paid. It answers
+	// SERVICE_UNAVAILABLE until the refused withdrawal is released, then
+	// WITHDRAWAL_NOT_ACCEPTED. A new withdrawal needs a new key.
 	CreateTradingWithdraw(context.Context, *connect.Request[v1.CreateTradingWithdrawRequest]) (*connect.Response[v1.CreateTradingWithdrawResponse], error)
 	// Create or return one wallet/JWT withdraw from Trading.
 	// Root-owner Trading to Funding and root-owner withdrawals to explicitly
 	// whitelisted external destinations accept an MFA-elevated session, one
 	// that completed an MFA challenge in the last 30 minutes (otherwise
 	// AUTH_MFA_ELEVATION_REQUIRED). Other external,
-	// cross-owner, and delegated movements require a fresh single-use step-up.
+	// cross-owner, and delegated movements require a fresh single-use step-up
+	// (otherwise AUTH_STEP_UP_REQUIRED).
 	// A proof already used for another request returns AUTH_STEP_UP_PROOF_CONSUMED.
 	// A proof already claimed by another request returns AUTH_STEP_UP_ALREADY_CLAIMED.
+	// SERVICE_UNAVAILABLE and INTERNAL_ERROR do not say whether the withdrawal
+	// was accepted. Send the same request again with the same idempotency key.
+	// After WITHDRAWAL_CAPACITY_EXCEEDED the same key is never paid. It answers
+	// SERVICE_UNAVAILABLE until the refused withdrawal is released, then
+	// WITHDRAWAL_NOT_ACCEPTED. A new withdrawal needs a new key.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	CreateWalletTradingWithdraw(context.Context, *connect.Request[v1.CreateWalletTradingWithdrawRequest]) (*connect.Response[v1.CreateWalletTradingWithdrawResponse], error)
 	// Move up to 100 amounts from one Trading account to Funding accounts with
 	// one wallet signature and one MFA check. All legs are accepted or none:
@@ -83,6 +96,13 @@ type WithdrawServiceClient interface {
 	// with AUTH_STEP_UP_REQUIRED. A proof already used for another request
 	// returns AUTH_STEP_UP_PROOF_CONSUMED. A proof already claimed by another
 	// request returns AUTH_STEP_UP_ALREADY_CLAIMED.
+	// SERVICE_UNAVAILABLE and INTERNAL_ERROR do not say whether the batch was
+	// accepted. Send the same request again with the same idempotency key. A
+	// refused batch answers every retry with the same code. That code says why
+	// the batch was refused, such as INSUFFICIENT_FUNDS or ACCOUNT_LIQUIDATING,
+	// or is WITHDRAWAL_NOT_ACCEPTED for a cause without a code of its own. Send a
+	// new batch with a new idempotency key.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	CreateWalletTradingToFundingBatch(context.Context, *connect.Request[v1.CreateWalletTradingToFundingBatchRequest]) (*connect.Response[v1.CreateWalletTradingToFundingBatchResponse], error)
 }
 
@@ -171,21 +191,34 @@ type WithdrawServiceHandler interface {
 	// Chain, such as a rejected withdrawal's refund, which stays there until
 	// the account moves it. Balances are read live from the chain. An API key
 	// needs READ_BALANCES within its scope.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	GetWalletBalances(context.Context, *connect.Request[v1.GetWalletBalancesRequest]) (*connect.Response[v1.GetWalletBalancesResponse], error)
 	// Validate an external-chain withdraw destination for an authenticated
 	// caller without creating, signing, or reserving a withdraw. An API key
 	// needs READ_WITHDRAW_VALIDATION within its scope.
 	ValidateWithdrawDestination(context.Context, *connect.Request[v1.ValidateWithdrawDestinationRequest]) (*connect.Response[v1.ValidateWithdrawDestinationResponse], error)
 	// Create or return one durable withdraw from Trading.
+	// SERVICE_UNAVAILABLE and INTERNAL_ERROR do not say whether the withdrawal
+	// was accepted. Send the same request again with the same idempotency key.
+	// After WITHDRAWAL_CAPACITY_EXCEEDED the same key is never paid. It answers
+	// SERVICE_UNAVAILABLE until the refused withdrawal is released, then
+	// WITHDRAWAL_NOT_ACCEPTED. A new withdrawal needs a new key.
 	CreateTradingWithdraw(context.Context, *connect.Request[v1.CreateTradingWithdrawRequest]) (*connect.Response[v1.CreateTradingWithdrawResponse], error)
 	// Create or return one wallet/JWT withdraw from Trading.
 	// Root-owner Trading to Funding and root-owner withdrawals to explicitly
 	// whitelisted external destinations accept an MFA-elevated session, one
 	// that completed an MFA challenge in the last 30 minutes (otherwise
 	// AUTH_MFA_ELEVATION_REQUIRED). Other external,
-	// cross-owner, and delegated movements require a fresh single-use step-up.
+	// cross-owner, and delegated movements require a fresh single-use step-up
+	// (otherwise AUTH_STEP_UP_REQUIRED).
 	// A proof already used for another request returns AUTH_STEP_UP_PROOF_CONSUMED.
 	// A proof already claimed by another request returns AUTH_STEP_UP_ALREADY_CLAIMED.
+	// SERVICE_UNAVAILABLE and INTERNAL_ERROR do not say whether the withdrawal
+	// was accepted. Send the same request again with the same idempotency key.
+	// After WITHDRAWAL_CAPACITY_EXCEEDED the same key is never paid. It answers
+	// SERVICE_UNAVAILABLE until the refused withdrawal is released, then
+	// WITHDRAWAL_NOT_ACCEPTED. A new withdrawal needs a new key.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	CreateWalletTradingWithdraw(context.Context, *connect.Request[v1.CreateWalletTradingWithdrawRequest]) (*connect.Response[v1.CreateWalletTradingWithdrawResponse], error)
 	// Move up to 100 amounts from one Trading account to Funding accounts with
 	// one wallet signature and one MFA check. All legs are accepted or none:
@@ -198,6 +231,13 @@ type WithdrawServiceHandler interface {
 	// with AUTH_STEP_UP_REQUIRED. A proof already used for another request
 	// returns AUTH_STEP_UP_PROOF_CONSUMED. A proof already claimed by another
 	// request returns AUTH_STEP_UP_ALREADY_CLAIMED.
+	// SERVICE_UNAVAILABLE and INTERNAL_ERROR do not say whether the batch was
+	// accepted. Send the same request again with the same idempotency key. A
+	// refused batch answers every retry with the same code. That code says why
+	// the batch was refused, such as INSUFFICIENT_FUNDS or ACCOUNT_LIQUIDATING,
+	// or is WITHDRAWAL_NOT_ACCEPTED for a cause without a code of its own. Send a
+	// new batch with a new idempotency key.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	CreateWalletTradingToFundingBatch(context.Context, *connect.Request[v1.CreateWalletTradingToFundingBatchRequest]) (*connect.Response[v1.CreateWalletTradingToFundingBatchResponse], error)
 }
 

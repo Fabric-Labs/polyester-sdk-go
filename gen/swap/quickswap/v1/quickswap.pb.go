@@ -95,9 +95,10 @@ const (
 	// the one bridge fee, capped the same way, in basis points of the credited
 	// amount, charged at payout.
 	FeeKind_SERVICE FeeKind = 1
-	// Broker fee of one trading leg, the request's broker_bps of what the leg
-	// receives, credited to the broker's default vault. A two-leg route has one
-	// per leg; a bridge has one, on the credited amount, charged at payout.
+	// Fee credited to the broker's default vault. The rate is the requested
+	// broker_bps less any referral discount and commission. It applies to
+	// what each trading leg receives or, on a bridge, to the credited
+	// deposit at payout.
 	FeeKind_BROKER FeeKind = 2
 	// Affiliate fee of one trading leg, one affiliate's bps of what the leg
 	// receives, credited to that affiliate vault. Each affiliate has one per
@@ -112,10 +113,9 @@ const (
 	FeeKind_WITHDRAWAL_NETWORK FeeKind = 5
 	// Referral commission of one trading leg: the referral partner's
 	// commission_bps (ReferralPricing) of what the leg receives, credited to
-	// the partner. It comes out of the broker fee and adds nothing to what the
-	// end user pays. Only a request with a referral_code has one; it never
-	// appears with AFFILIATE fees. On a bridge one, on the credited amount,
-	// charged at payout.
+	// the partner. It comes out of the requested broker fee at no extra cost
+	// to the end user. It applies only with a referral_code and never appears
+	// with AFFILIATE fees. A bridge charges it on the credited amount at payout.
 	FeeKind_REFERRAL FeeKind = 6
 	// Estimated network fee withheld from a RETURN of untraded source funds
 	// on the source route. Contingent: charged only if funds are returned.
@@ -191,9 +191,12 @@ const (
 	DepositAddressState_ADDRESS_UNSPECIFIED DepositAddressState = 0
 	// The address accepts the first eligible deposit.
 	DepositAddressState_ACTIVE DepositAddressState = 1
-	// Entered on the first confirmed deposit. Any further deposit is returned
-	// or held and never executes. Ends at address_retires_at. An address that
-	// expires unfunded goes from ACTIVE straight to RETIRED.
+	// A funded address stays in REFUND_MODE from the first confirmed deposit
+	// until it retires, usually after the QuickSwap becomes terminal. Its
+	// state then changes to RETIRED, which can be at or after address_retires_at.
+	// Further deposits recorded in REFUND_MODE are RETURN_ONLY and never
+	// execute. They are returned or held. See direct_return for their status.
+	// An address that expires unfunded goes from ACTIVE straight to RETIRED.
 	DepositAddressState_REFUND_MODE DepositAddressState = 2
 	// A deposit recorded after the address retires is RETURN_ONLY with reason
 	// DEPOSIT_ADDRESS_RETIRED. It is returned directly to return_address when
@@ -450,8 +453,8 @@ const (
 	// withdrawal minimum at the end of execution. Its withdrawal is NOT_SENT.
 	// Payable refunds and returns continue independently.
 	QuickSwapReason_DESTINATION_BELOW_MINIMUM QuickSwapReason = 31
-	// Devnet only. Mainnet is never reset.
-	// A scheduled reset ended the QuickSwap before settlement.
+	// A scheduled environment reset ended the QuickSwap before settlement. A
+	// reset can happen on any network, and it is announced in advance.
 	// For an uncredited deposit marked RETURN_ONLY, only RETURN_COMPLETED
 	// in direct_return confirms a return to return_address. Polyester holds
 	// funds already credited. To recover them, contact Polyester broker
@@ -946,15 +949,18 @@ const (
 	// network, or names a QuickSwap deposit address, which never receives a
 	// payout. Known non-wallet targets are refused. A Polyester account's own
 	// deposit address can receive the payout. For a Polyester XRP deposit
-	// account, destination_memo must contain the destination tag. A Bitcoin
-	// Cash address must use the legacy form: a Bitcoin Cash CashAddr address,
-	// starting with q or p in either case, is refused.
+	// account, destination_memo must be the tag of an active user deposit
+	// wallet. Missing, unassigned and retired user tags are refused with
+	// field_path set to destination_memo. A Bitcoin Cash address must use
+	// the legacy form: a Bitcoin Cash CashAddr address, starting with q or p
+	// in either case, is refused.
 	ErrorCode_DESTINATION_ADDRESS_INVALID ErrorCode = 4
 	// return_address or return_memo is not valid on the source network, or
 	// names a deposit address on Polyester (a QuickSwap deposit address or an
-	// account's own deposit address), which never receives a return. A known
-	// non-wallet target or a Polyester XRP deposit account without a tag in
-	// return_memo is also refused. A Bitcoin Cash address must use the legacy
+	// account's own deposit address), which never receives a return. Polyester
+	// XRP deposit accounts are refused with any tag or no tag. The field_path
+	// is return_address for these accounts. Known non-wallet targets are
+	// also refused. A Bitcoin Cash address must use the legacy
 	// form: a Bitcoin Cash CashAddr address, starting with q or p in either
 	// case, is refused.
 	ErrorCode_RETURN_ADDRESS_INVALID ErrorCode = 5
@@ -964,9 +970,10 @@ const (
 	// with an intermediate asset, not a route of that asset. Or refund_address
 	// or refund_memo is not valid on its network, or names a
 	// deposit address on Polyester (a QuickSwap deposit address or an
-	// account's own deposit address), which never receives a refund. A known
-	// non-wallet target or a Polyester XRP deposit account without a tag in
-	// refund_memo is also refused. A Bitcoin Cash address must use the legacy
+	// account's own deposit address), which never receives a refund. Polyester
+	// XRP deposit accounts are refused with any tag or no tag. The field_path
+	// is refund_address for these accounts. Known non-wallet targets are
+	// also refused. A Bitcoin Cash address must use the legacy
 	// form: a Bitcoin Cash CashAddr address, starting with q or p in either
 	// case, is refused.
 	ErrorCode_REFUND_ADDRESS_INVALID ErrorCode = 7
@@ -2536,14 +2543,15 @@ type DepositInstructions struct {
 	// unfunded QuickSwap early without changing this timestamp.
 	// Resets apply to Devnet only. Mainnet is never reset.
 	FundingExpiresAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=funding_expires_at,json=fundingExpiresAt,proto3" json:"funding_expires_at,omitempty"`
-	// After this time the deposit address is retired, and a deposit sent to
-	// it later never executes. One that Polyester records on this QuickSwap
-	// is listed in deposits as RETURN_ONLY (DEPOSIT_ADDRESS_RETIRED): it is
-	// returned to return_address when it can be, and its direct_return
-	// reports whether it was. One the network refuses before Polyester
-	// records it is not listed in deposits, and nothing on any QuickSwap
-	// reports it or its return; report its transaction to Polyester broker
-	// support with the swap_id. For an unfunded address it equals
+	// Scheduled cutoff for retiring the deposit address. This time can pass
+	// before the address retires. Check address_state for RETIRED to confirm
+	// retirement. A deposit sent after retirement never executes. If Polyester
+	// records it on this QuickSwap, it appears in deposits as RETURN_ONLY
+	// with reason DEPOSIT_ADDRESS_RETIRED. It is returned to return_address
+	// when possible. See direct_return for its status. If the network refuses
+	// a deposit before Polyester records it, no QuickSwap shows the deposit
+	// or its return. Report the transaction to Polyester broker support with
+	// the swap_id. For an unfunded address, address_retires_at equals
 	// funding_expires_at. If a reset retires the address early,
 	// this field keeps its scheduled time and address_state is RETIRED.
 	// Resets apply to Devnet only. Mainnet is never reset.
@@ -3033,10 +3041,10 @@ type ExecutionProgress struct {
 	// token's smallest unit. On a two-leg route this counts the first leg. Zero
 	// for a bridge, which trades nothing.
 	ExecutedInput *TokenAmount `protobuf:"bytes,2,opt,name=executed_input,json=executedInput,proto3" json:"executed_input,omitempty"`
-	// Destination amount acquired so far after service, broker and affiliate
-	// fees and before withdrawal network fees, in destination token units.
-	// The broker fee includes any referral commission (REFERRAL). Zero for
-	// a bridge, whose destination withdrawal pays the credit less its fees.
+	// Destination amount acquired so far, in destination token units, after
+	// service and broker fees and any affiliate fees or referral commission,
+	// before withdrawal network fees. Zero for a bridge, whose destination
+	// withdrawal pays the credit less its fees.
 	OutputAmount *TokenAmount `protobuf:"bytes,3,opt,name=output_amount,json=outputAmount,proto3" json:"output_amount,omitempty"`
 	// On a two-leg route, intermediate asset acquired but not yet converted, in
 	// the refund route's token units; unset for a direct route and a bridge.
@@ -3594,9 +3602,10 @@ type QuickSwap struct {
 	// status change is EXPIRED to HELD if a dropped or replaced deposit
 	// confirms after all. Then is_terminal becomes false.
 	//
-	// If the QuickSwap has a deposit address, keep reading it until
-	// address_retires_at has passed. Compare version and updated_at to detect
-	// the following changes.
+	// If the QuickSwap has a deposit address, keep reading the QuickSwap until
+	// address_state is RETIRED, even when is_terminal is true. Read it again
+	// whenever the end user reports another deposit, even after retirement.
+	// Compare version and updated_at to detect the following changes.
 	//   - address_retires_at can move later.
 	//   - address_state can change to RETIRED.
 	//   - Withdrawal tx_hash, amount and network_fee can be corrected for 24
@@ -3711,8 +3720,8 @@ type QuickSwap struct {
 	// Setting it increments version.
 	DepositedValueUsd *TokenAmount `protobuf:"bytes,31,opt,name=deposited_value_usd,json=depositedValueUsd,proto3" json:"deposited_value_usd,omitempty"`
 	// USD value of the destination payout before its withdrawal network fee,
-	// after service, broker and affiliate fees. The broker fee includes any
-	// referral commission (REFERRAL). The amount valued is the payout amount
+	// after service and broker fees and any affiliate fees or referral
+	// commission. The amount valued is the payout amount
 	// when the value was recorded, usually the DESTINATION withdrawal's
 	// Withdrawal.amount plus its Withdrawal.network_fee, up to rounding to the
 	// token's smallest unit. A payout that did not pay and was sent again for
@@ -3974,8 +3983,8 @@ func (x *QuickSwap) GetDeliveredValueUsd() *TokenAmount {
 // charged on top of the service fee.
 type RequestedFees struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Broker fee in basis points of what each leg receives, credited to the
-	// broker's default vault.
+	// Requested broker fee in basis points of what each leg receives,
+	// before any referral discount and commission.
 	BrokerBps uint32 `protobuf:"varint,1,opt,name=broker_bps,json=brokerBps,proto3" json:"broker_bps,omitempty"`
 	// Affiliate fees, in ascending numeric account ID order.
 	Affiliates    []*AffiliateShare `protobuf:"bytes,2,rep,name=affiliates,proto3" json:"affiliates,omitempty"`
@@ -4124,9 +4133,9 @@ type QuoteQuickSwapRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Terms to price.
 	Terms *QuickSwapTerms `protobuf:"bytes,1,opt,name=terms,proto3" json:"terms,omitempty"`
-	// Broker fee in basis points of what each leg receives, charged on top of
-	// the service fee and credited to the broker's default vault; 0 for none,
-	// at most 300. broker_bps and the affiliates' bps total at most 300.
+	// Requested broker fee in basis points of what each leg receives, on top
+	// of the service fee, before any referral discount and commission. Zero
+	// for none. broker_bps and the affiliates' bps total at most 300.
 	BrokerBps uint32 `protobuf:"varint,2,opt,name=broker_bps,json=brokerBps,proto3" json:"broker_bps,omitempty"`
 	// Affiliate fees, each charged on top and credited to its affiliate vault:
 	// at most three distinct vaults.
@@ -4398,9 +4407,9 @@ type CreateQuickSwapRequest struct {
 	// Affiliate fees, each charged on top and credited to its affiliate vault:
 	// at most three distinct vaults. Fixed at creation with broker_bps.
 	Affiliates []*AffiliateShare `protobuf:"bytes,11,rep,name=affiliates,proto3" json:"affiliates,omitempty"`
-	// Broker fee in basis points of what each leg receives, charged on top of
-	// the service fee and credited to the broker's default vault; 0 for none,
-	// at most 300. broker_bps and the affiliates' bps total at most 300.
+	// Requested broker fee in basis points of what each leg receives, on top
+	// of the service fee, before any referral discount and commission. Zero
+	// for none. broker_bps and the affiliates' bps total at most 300.
 	BrokerBps uint32 `protobuf:"varint,12,opt,name=broker_bps,json=brokerBps,proto3" json:"broker_bps,omitempty"`
 	// Optional referral partner code from a referral link, empty for none.
 	// Input is case-insensitive and limited to 64 bytes. After trimming

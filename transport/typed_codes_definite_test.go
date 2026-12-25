@@ -135,18 +135,16 @@ func TestREST503TypedCodeClassifiesAsItsServicesDetail(t *testing.T) {
 		{triggersWrite, "TRIGGER_CONTROLS_BUSY", restRetryLater},
 		{ordersWrite, "QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE", restRetryLater},
 		{ordersWrite, "QUICKSWAP_BROKER_ACCOUNT_UNAVAILABLE", restRetryLater},
-		{withdrawWrite, "ACCOUNT_SHARD_UNAVAILABLE", restRetryLater},
-		{withdrawWrite, "CAPITAL_VIEW_UNAVAILABLE", restRetryLater},
-		{withdrawWrite, "CHAIN_METADATA_UNAVAILABLE", restRetryLater},
-		{withdrawWrite, "DESTINATION_VALIDATION_UNAVAILABLE", restRetryLater},
-		{withdrawWrite, "FEE_UNAVAILABLE", restRetryLater},
-		{withdrawWrite, "STEP_UP_UNAVAILABLE", restRetryLater},
-		{withdrawWrite, "SUPPLY_UNAVAILABLE", restRetryLater},
-		{transferWrite, "ACCOUNT_SHARD_UNAVAILABLE", restRetryLater},
-		{transferWrite, "CAPITAL_VIEW_UNAVAILABLE", restRetryLater},
-		{transferWrite, "STEP_UP_UNAVAILABLE", restRetryLater},
+		{withdrawWrite, "ACCOUNT_SHARD_UNAVAILABLE", restUnknown},
+		{withdrawWrite, "CAPITAL_VIEW_UNAVAILABLE", restUnknown},
+		{withdrawWrite, "DESTINATION_VALIDATION_UNAVAILABLE", restUnknown},
+		{withdrawWrite, "FEE_UNAVAILABLE", restUnknown},
+		{withdrawWrite, "STEP_UP_UNAVAILABLE", restUnknown},
+		{withdrawWrite, "SUPPLY_UNAVAILABLE", restUnknown},
+		{transferWrite, "ACCOUNT_SHARD_UNAVAILABLE", restUnknown},
+		{transferWrite, "CAPITAL_VIEW_UNAVAILABLE", restUnknown},
+		{transferWrite, "STEP_UP_UNAVAILABLE", restUnknown},
 		{ledgerRead, "UPSTREAM_ERROR", restRetryLater},
-		{ledgerRead, "WALLET_RESOLUTION_UNAVAILABLE", restRetryLater},
 		// (d) "Please try again later."
 		{claimsWrite, "CLAIM_TEMPORARILY_UNAVAILABLE", restRetryLater},
 
@@ -312,8 +310,9 @@ func TestAuthCodeAnswered503KeepsItsReading(t *testing.T) {
 }
 
 // A code IsRetryable reads as retryable is retryable only from a service that
-// defines it: ACCOUNT_REPAIRING and REQUEST_DEADLINE_EXCEEDED from orders and
-// triggers, DUST_BUSY from internal transfers. From any other service it is
+// defines it: ACCOUNT_REPAIRING from orders and triggers,
+// REQUEST_DEADLINE_EXCEEDED from those, withdraw and internal transfers,
+// DUST_BUSY from internal transfers. From any other service it is
 // unrecognised: definite and not retryable at a 4xx, unknown at a 5xx.
 func TestRESTRetryableCodeOnlyFromItsOwnService(t *testing.T) {
 	const dustWrite = "/transfer.v1.DustConversionService/CreateDustConversion"
@@ -327,7 +326,7 @@ func TestRESTRetryableCodeOnlyFromItsOwnService(t *testing.T) {
 		{dustWrite, "DUST_BUSY", http.StatusTooManyRequests, restRetryLater},
 		{withdrawWrite, "ACCOUNT_REPAIRING", http.StatusBadRequest, restDefinite},
 		{transferWrite, "ACCOUNT_REPAIRING", http.StatusBadRequest, restDefinite},
-		{withdrawWrite, "REQUEST_DEADLINE_EXCEEDED", http.StatusBadRequest, restDefinite},
+		{claimsWrite, "REQUEST_DEADLINE_EXCEEDED", http.StatusBadRequest, restDefinite},
 		{ordersWrite, "DUST_BUSY", http.StatusTooManyRequests, restDefinite},
 		{withdrawWrite, "ACCOUNT_REPAIRING", http.StatusServiceUnavailable, restUnknown},
 	} {

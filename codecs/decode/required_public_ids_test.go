@@ -21,22 +21,22 @@ func creditedBatch(transferIDs ...string) *transferv1.BatchCreateInternalTransfe
 	return resp
 }
 
-// A resolved destination names its accounts by their "acc_" public IDs,
-// whether the server sends them bare or already prefixed, so a caller can
-// pass them back to the SDK; one the server leaves out stays empty.
+// A resolved destination names its accounts by their "acc_" public IDs, so a
+// caller can pass them back to the SDK: the receiving sub-account and its main
+// account, or a main account twice. One the server leaves out stays empty.
 func TestResolvedDestinationAccountIDsArePrefixed(t *testing.T) {
 	resp := creditedBatch("77001", "77002", "77003")
-	resp.Legs[0].Destination = &transferv1.ResolvedDestination{RootAccountPublicId: "AAo8yKqygTg", SubaccountPublicId: "AAo8yKqygTh"}
-	resp.Legs[1].Destination = &transferv1.ResolvedDestination{RootAccountPublicId: "acc_AAo8yKqygTg", SubaccountPublicId: "acc_AAo8yKqygTh"}
+	resp.Legs[0].Destination = &transferv1.ResolvedDestination{RootAccountId: 4940726176876722577, AccountId: 17736512160136953005}
+	resp.Legs[1].Destination = &transferv1.ResolvedDestination{RootAccountId: 4940726176876722577, AccountId: 4940726176876722577}
 	resp.Legs[2].Destination = &transferv1.ResolvedDestination{SmartAccountAddress: "0x2222222222222222222222222222222222222222"}
 	got, err := decode.InternalTransferBatchFromProto(resp, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, want := range [][2]string{{"acc_AAo8yKqygTg", "acc_AAo8yKqygTh"}, {"acc_AAo8yKqygTg", "acc_AAo8yKqygTh"}, {"", ""}} {
+	for i, want := range [][2]string{{"acc_CUBQmfueYNk", "acc_iAuFFcyniuz"}, {"acc_CUBQmfueYNk", "acc_CUBQmfueYNk"}, {"", ""}} {
 		dest := got.Legs[i].Destination
-		if dest == nil || dest.RootAccountPublicID != want[0] || dest.SubaccountPublicID != want[1] {
-			t.Errorf("leg %d destination = %+v; want root %q, sub-account %q", i, dest, want[0], want[1])
+		if dest == nil || dest.RootAccountID != want[0] || dest.AccountID != want[1] {
+			t.Errorf("leg %d destination = %+v; want main account %q, account %q", i, dest, want[0], want[1])
 		}
 	}
 	if got.Legs[0].TransferID != "xfr_Ptc" {

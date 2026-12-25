@@ -45,6 +45,15 @@ func (s *InternalTransfersService) client() transferv1connect.InternalTransferSe
 	return transferv1connect.NewInternalTransferServiceClient(s.transport.HTTP, s.transport.Config.APIURL, s.transport.ConnectOptions(true)...)
 }
 
+// Create moves funds from a Trading account to another, once per
+// idempotencyKey: a retry with the same key and values is answered by the
+// transfer that key holds. While errors.MutationOutcomeUnknown reports the
+// answer's outcome unknown, send the same request again with the same key,
+// never a new one. When errors.IsIdempotencyKeyAbandoned is true nothing moved
+// under the key and nothing ever will: send the transfer again under a new key.
+// If a resend with the same key answers ERROR_CODE_INSUFFICIENT_FUNDS while an
+// earlier attempt may still be running, treat the outcome as unknown: send the
+// same key again or read the transfer, do not switch to a new key.
 func (s *InternalTransfersService) Create(ctx context.Context, assetID uint32, quantity models.AssetAmountInput, idempotencyKey string, account AccountScope, subAccountID *string, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress *string, quantityScale *int) (models.InternalTransferResult, error) {
 	leg := s.transferLeg("", assetID, quantity, quantityScale, account, subAccountID, destinationAccountID, destinationSubaccountID, destinationSmartAccountAddress)
 	req := &transferv1.CreateInternalTransferRequest{
@@ -103,8 +112,8 @@ func (s *InternalTransfersService) Create(ctx context.Context, assetID uint32, q
 //
 // "refused" is final for its key even once the cause is gone: the same legs
 // under it answer the same refusal. Any HTTP 5xx answer, whatever it names
-// (ERROR_CODE_SERVICE_UNAVAILABLE, ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE and
-// RATE_LIMIT_EXCEEDED included), is an unknown outcome: no answer proves that
+// (ERROR_CODE_SERVICE_UNAVAILABLE, ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE,
+// ERROR_CODE_REQUEST_DEADLINE_EXCEEDED and RATE_LIMIT_EXCEEDED included), is an unknown outcome: no answer proves that
 // nothing was recorded under the key. Check it with
 // errors.MutationOutcomeUnknown(err), which reports it, and
 // errors.IsRetryable(err), which does not; that is the stable interface, not
@@ -171,6 +180,7 @@ func answerCode(err error) string {
 		server     *errors.ServerError
 		auth       *errors.AuthError
 		validation *errors.ValidationError
+		notImpl    *errors.NotImplementedError
 	)
 	switch {
 	case stderrors.As(err, &rate):
@@ -183,8 +193,11 @@ func answerCode(err error) string {
 		return auth.Code
 	case stderrors.As(err, &validation):
 		return validation.Code
+	case stderrors.As(err, &notImpl):
+		return notImpl.Code
 	}
-	return ""
+	// An auth refusal whose error type stands for its code.
+	return errors.AuthErrorCode(err)
 }
 
 // GetBatch reads a batch's current outcome and the state of every leg by the
@@ -299,7 +312,8 @@ func (s *InternalTransfersService) GetBatchByKey(ctx context.Context, idempotenc
 // for example after a CreateBatch call whose answer was lost and that may never
 // have reached the server. If a batch was submitted under the key, it answers
 // that batch's outcome ("accepted", "processing" or "refused", as GetBatch
-// reads it) and changes nothing. Otherwise it records the key as abandoned
+// reads it) and changes nothing. If there is none, or the batch still waits
+// for an MFA proof it needs, it records the key as abandoned
 // and answers Status "abandoned", with no RequestID and no legs: no funds
 // moved under the key and none ever will. Every later CreateBatch under the
 // key, a retry included, is then refused with an *errors.APIError for which

@@ -17,10 +17,19 @@ import (
 // genericOutcomeUnknown are the cases below whose generic code can still
 // follow a write the service forwarded.
 var genericOutcomeUnknown = map[string]bool{
-	"orders/UNAVAILABLE":           true,
-	"orders/UPSTREAM_ERROR":        true,
-	"withdraw/SERVICE_UNAVAILABLE": true,
-	"transfer/SERVICE_UNAVAILABLE": true,
+	"orders/UNAVAILABLE":                          true,
+	"orders/UPSTREAM_ERROR":                       true,
+	"withdraw/SERVICE_UNAVAILABLE":                true,
+	"withdraw/ACCOUNT_SHARD_UNAVAILABLE":          true,
+	"withdraw/CAPITAL_VIEW_UNAVAILABLE":           true,
+	"withdraw/DESTINATION_VALIDATION_UNAVAILABLE": true,
+	"withdraw/FEE_UNAVAILABLE":                    true,
+	"withdraw/STEP_UP_UNAVAILABLE":                true,
+	"withdraw/SUPPLY_UNAVAILABLE":                 true,
+	"transfer/SERVICE_UNAVAILABLE":                true,
+	"transfer/ACCOUNT_SHARD_UNAVAILABLE":          true,
+	"transfer/CAPITAL_VIEW_UNAVAILABLE":           true,
+	"transfer/STEP_UP_UNAVAILABLE":                true,
 }
 
 func TestServiceUnavailableClassification(t *testing.T) {
@@ -45,7 +54,6 @@ func TestServiceUnavailableClassification(t *testing.T) {
 		{"withdraw/SERVICE_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE}},
 		{"withdraw/ACCOUNT_SHARD_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE}},
 		{"withdraw/CAPITAL_VIEW_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE}},
-		{"withdraw/CHAIN_METADATA_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_CHAIN_METADATA_UNAVAILABLE}},
 		{"withdraw/DESTINATION_VALIDATION_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE}},
 		{"withdraw/FEE_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_FEE_UNAVAILABLE}},
 		{"withdraw/STEP_UP_UNAVAILABLE", &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE}},

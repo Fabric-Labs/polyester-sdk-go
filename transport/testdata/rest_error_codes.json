@@ -1,5 +1,5 @@
 {
-  "source": "Fabric-Labs/polyester-proto develop-20261211T104112Z 8dd7656caf382db1b8e655035cdb39ecc132bead docs/errors.json: every distinct code, HTTP status and ConnectRPC code of its catalogs but QuickSwap (swap-api), which this SDK does not wrap",
+  "source": "Fabric-Labs/polyester-proto develop-20261211T104112Z 8dd7656caf382db1b8e655035cdb39ecc132bead docs/errors.json: every distinct code, HTTP status and ConnectRPC code of its catalogs but QuickSwap (swap-api), which this SDK does not wrap; updated for the contract manifest.json pins: the withdrawal codes it removed, and the transfer, withdrawal and market data codes it added",
   "codes": [
     {"code": "ACCOUNT_NOT_READY", "status": 400, "connect": "failed_precondition"},
     {"code": "ACCOUNT_ORDERS_SUSPENDED", "status": 400, "connect": "failed_precondition"},
@@ -27,6 +27,8 @@
     {"code": "ATTACHED_EXIT_WORKING", "status": 400, "connect": "failed_precondition"},
     {"code": "ATTACHED_LEGS_EXCEEDED", "status": 400, "connect": "failed_precondition"},
     {"code": "ATTACHED_RISK_NOT_SUPPORTED", "status": 501, "connect": "unimplemented"},
+    {"code": "AUCTION_STALE", "status": 503, "connect": "unavailable"},
+    {"code": "AUCTION_UNKNOWN", "status": 503, "connect": "unavailable"},
     {"code": "AUTH_API_KEY_ACCESS_DENIED", "status": 403, "connect": "permission_denied"},
     {"code": "AUTH_AUTHENTICATION_REQUIRED", "status": 401, "connect": "unauthenticated"},
     {"code": "AUTH_PATH_BODY_ID_MISMATCH", "status": 400, "connect": ""},
@@ -53,7 +55,6 @@
     {"code": "CANCEL_REQUEST_EXPIRED", "status": 400, "connect": "failed_precondition"},
     {"code": "CANCEL_SCOPE_TOO_LARGE", "status": 400, "connect": "invalid_argument"},
     {"code": "CAPITAL_VIEW_UNAVAILABLE", "status": 503, "connect": "unavailable"},
-    {"code": "CHAIN_METADATA_UNAVAILABLE", "status": 503, "connect": "unavailable"},
     {"code": "CHILD_ORDER_INCONSISTENT", "status": 400, "connect": "failed_precondition"},
     {"code": "CHILD_QTY_EXCEEDS_REMAINING", "status": 400, "connect": "invalid_argument"},
     {"code": "CHILD_QTY_RAISE_NOT_ALLOWED", "status": 400, "connect": "invalid_argument"},
@@ -118,8 +119,6 @@
     {"code": "INTERNAL", "status": 500, "connect": "internal"},
     {"code": "INTERNAL_ERROR", "status": 500, "connect": "internal"},
     {"code": "INTERNAL_RECIPIENT_NOT_WHITELISTED", "status": 403, "connect": "permission_denied"},
-    {"code": "INVALID_ACCOUNT_ID", "status": 400, "connect": "invalid_argument"},
-    {"code": "INVALID_ACTION", "status": 400, "connect": "invalid_argument"},
     {"code": "INVALID_AMOUNT", "status": 400, "connect": "invalid_argument"},
     {"code": "INVALID_ARGUMENT", "status": 400, "connect": "invalid_argument"},
     {"code": "INVALID_AUTO_WITHDRAW_SCHEDULE", "status": 400, "connect": "invalid_argument"},
@@ -174,8 +173,6 @@
     {"code": "MIN_AMOUNT_BELOW_FLOOR", "status": 400, "connect": "invalid_argument"},
     {"code": "MIN_NOTIONAL", "status": 400, "connect": "invalid_argument"},
     {"code": "MIN_QTY", "status": 400, "connect": "invalid_argument"},
-    {"code": "MISSING_ACCOUNT_ID", "status": 400, "connect": "invalid_argument"},
-    {"code": "MISSING_WALLET", "status": 400, "connect": "invalid_argument"},
     {"code": "MODIFICATION_REQUIRES_REPLACE", "status": 400, "connect": "invalid_argument"},
     {"code": "MODIFY_APPLY_EXPIRED", "status": 400, "connect": "failed_precondition"},
     {"code": "NEW_ACCOUNT_CAPACITY_REACHED", "status": 429, "connect": "resource_exhausted"},
@@ -256,6 +253,7 @@
     {"code": "REDUCE_ONLY_BLOCKED", "status": 400, "connect": "invalid_argument"},
     {"code": "REPLACE_ONTO_OWN_ID", "status": 400, "connect": "invalid_argument"},
     {"code": "REQUEST_DEADLINE_EXCEEDED", "status": 400, "connect": "failed_precondition"},
+    {"code": "REQUEST_DEADLINE_EXCEEDED", "status": 503, "connect": "deadline_exceeded"},
     {"code": "REQUEST_RECEIPTS_EXHAUSTED", "status": 429, "connect": "resource_exhausted"},
     {"code": "REQUEST_TIMESTAMP_AHEAD", "status": 400, "connect": "failed_precondition"},
     {"code": "REQUEST_TOO_LARGE", "status": 413, "connect": "resource_exhausted"},
@@ -272,9 +270,6 @@
     {"code": "SETTINGS_CHANGE_PENDING", "status": 409, "connect": "aborted"},
     {"code": "SETTINGS_REVISION_CONFLICT", "status": 409, "connect": "aborted"},
     {"code": "SETTLEMENT_BACKLOGGED", "status": 503, "connect": "unavailable"},
-    {"code": "SIGNATURE_REQUIRED", "status": 400, "connect": "invalid_argument"},
-    {"code": "SIGNATURE_SCHEME_UNSUPPORTED", "status": 400, "connect": "invalid_argument"},
-    {"code": "SIGNER_WALLET_INVALID", "status": 400, "connect": "invalid_argument"},
     {"code": "SLIPPAGE_BOUNDS_CONFLICT", "status": 400, "connect": "invalid_argument"},
     {"code": "SLIPPAGE_BPS_INVALID", "status": 400, "connect": "invalid_argument"},
     {"code": "SLIPPAGE_TICKS_INVALID", "status": 400, "connect": "invalid_argument"},
@@ -352,7 +347,8 @@
     {"code": "WALLET_BINDING_INVALID", "status": 403, "connect": "permission_denied"},
     {"code": "WALLET_BINDING_SCOPE_MISMATCH", "status": 403, "connect": "permission_denied"},
     {"code": "WALLET_BINDING_SIGNER_MISMATCH", "status": 403, "connect": "permission_denied"},
-    {"code": "WALLET_NOT_FOUND", "status": 404, "connect": "not_found"},
-    {"code": "WALLET_RESOLUTION_UNAVAILABLE", "status": 503, "connect": "unavailable"}
+    {"code": "WITHDRAWAL_CAPACITY_EXCEEDED", "status": 400, "connect": "failed_precondition"},
+    {"code": "WITHDRAWAL_NOT_ACCEPTED", "status": 400, "connect": "failed_precondition"},
+    {"code": "WITHDRAWAL_UNRESOLVED", "status": 400, "connect": "failed_precondition"}
   ]
 }

@@ -9,6 +9,11 @@ type VIPTier struct {
 	AopThresholdUsd     *string `json:"aop_threshold_usd,omitempty"`
 	MakerFeeRatePercent string  `json:"maker_fee_rate_percent,omitempty"`
 	TakerFeeRatePercent string  `json:"taker_fee_rate_percent,omitempty"`
+	// SubaccountLimit is how many sub-accounts a main account at this tier may
+	// create for itself, 1 to 10000. It is the tier's limit, not the caller's:
+	// one main account's own limit can be higher or lower, as
+	// SubAccounts.List returns it. 0 from a server that predates it.
+	SubaccountLimit uint32 `json:"subaccount_limit,omitempty"`
 }
 
 // VIPTiersList is the complete active VIP policy catalog.

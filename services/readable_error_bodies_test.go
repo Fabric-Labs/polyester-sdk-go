@@ -383,6 +383,16 @@ var serviceDetailTypeNames = []string{
 	"polyester.ratelimit.v1.RateLimitDetail",
 }
 
+// foreignToOrders reports whether detailType, one of serviceDetailTypeNames, is
+// another service's in the answer to writeErrorPath, an order create.
+func foreignToOrders(detailType string) bool {
+	switch detailType {
+	case "orders.v1.ErrorDetail", "auth.v1.AuthErrorDetail", "polyester.ratelimit.v1.RateLimitDetail":
+		return false
+	}
+	return true
+}
+
 // detailBody is a JSON error body with one service detail of these raw bytes.
 func detailBody(name, detailType string, value []byte, code string) errorBody {
 	body := map[string]any{
@@ -462,6 +472,12 @@ func TestDetailWithNoCodeIsNoCode(t *testing.T) {
 			for _, status := range []int{401, 403} {
 				t.Run(fmt.Sprintf("%s/%s/%d", detailType, name, status), func(t *testing.T) {
 					calls, err := callWithErrorBody(t, "write", status, body, -1)
+					if name == "undecodable" || foreignToOrders(detailType) {
+						// Bytes that do not decode could have said anything, and
+						// another service's detail proves nothing here.
+						wantServerError(t, err, calls)
+						return
+					}
 					var authErr *sdkerrors.AuthError
 					if !errors.As(err, &authErr) {
 						t.Fatalf("got %T %+v", err, err)
@@ -504,6 +520,10 @@ func TestRecognisedConnectCodeStandsWithoutItsEmptyDetail(t *testing.T) {
 		}{{400, "invalid_argument"}, {404, "not_found"}, {409, "already_exists"}} {
 			t.Run(fmt.Sprintf("%s/%s", detailType, tc.code), func(t *testing.T) {
 				calls, err := callWithErrorBody(t, "write", tc.status, detailBody("d", detailType, nil, tc.code), -1)
+				if foreignToOrders(detailType) {
+					wantServerError(t, err, calls)
+					return
+				}
 				var server *sdkerrors.ServerError
 				var rate *sdkerrors.RateLimitError
 				if errors.As(err, &server) || errors.As(err, &rate) {
@@ -720,10 +740,18 @@ func TestFutureTypedCodeKeepsItsLabelOnARecognisedRefusalControl(t *testing.T) {
 		}{{400, "failed_precondition"}, {400, "invalid_argument"}, {409, "already_exists"}} {
 			t.Run(fmt.Sprintf("%s/%s", detailType, tc.code), func(t *testing.T) {
 				calls, err := callWithErrorBody(t, "write", tc.status, detailBody("future", detailType, futureCode, tc.code), -1)
-				if code := errorCodeOf(err); !strings.Contains(code, "999999") {
+				code := errorCodeOf(err)
+				// The call is an order create: a detail of another service
+				// proves nothing of it, and keeps its label.
+				foreign := detailType != "orders.v1.ErrorDetail" && detailType != "auth.v1.AuthErrorDetail"
+				var server *sdkerrors.ServerError
+				if errors.As(err, &server) {
+					code = server.Code
+				}
+				if !strings.Contains(code, "999999") {
 					t.Fatalf("label lost: code=%q %T %+v", code, err, err)
 				}
-				assertErrorFlags(t, err, false, false)
+				assertErrorFlags(t, err, false, foreign)
 				if calls != 1 {
 					t.Fatalf("calls=%d", calls)
 				}

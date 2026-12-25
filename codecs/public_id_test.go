@@ -63,8 +63,6 @@ func TestPublicIDWritesTextIDs(t *testing.T) {
 		{&orderv1.OrderTransfer{TxId: "340282366920938463463374607431768211455"}, "tx_id", "xfr_YcVfxkQb6JRzqk5kF2tNLv"},
 		{&lifecyclev1.FlowStepActivityView{LedgerTransferId: "not-decimal"}, "ledger_transfer_id", "not-decimal"},
 		{&lifecyclev1.FlowSummaryView{FlowId: "flow_2"}, "flow_id", "flow_2"},
-		{&transferv1.ResolvedDestination{RootAccountPublicId: "j"}, "root_account_public_id", "acc_j"},
-		{&transferv1.ResolvedDestination{RootAccountPublicId: "acc_j"}, "root_account_public_id", "acc_j"},
 	}
 	for _, tc := range cases {
 		msg := tc.msg.ProtoReflect().Interface()

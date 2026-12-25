@@ -222,6 +222,12 @@ func transferBoundRefusal(req *ledgerrdv1.ListTransfersRequest) error {
 	return nil
 }
 
+// Subscribe streams the account's ledger transfer legs. TransferID, AccountCode
+// and IsDebit identify a leg, and a later leg with the same identity replaces
+// the earlier one: do not drop it as a duplicate, it can carry details the first
+// one lacked. A deposit or withdrawal leg whose details take longer than a few
+// minutes arrives without its flow ID, external chain or address, and usually
+// again once they are known.
 func (s *TransfersService) Subscribe(ctx context.Context, accountID any) (*realtime.Subscription[realtime.Event[models.LedgerTransfer]], error) {
 	return SubscribeAccountProtoBatch(ctx, s.realtime, "private:ledger:transfers:{account_id}:proto", accountID, s.defaultAccountID, decode.LedgerTransferBatchFromBytes)
 }

@@ -46,7 +46,10 @@ type SupplyRequest struct {
 	// starting with "yr:", which is reserved. It names one request of the
 	// account for ever, across every pool and every command: never use one
 	// twice. Send a copy of a request under the same request_id and the same
-	// terms, not_after included: a copy never takes effect twice.
+	// terms, not_after included: a copy never takes effect twice. A supply
+	// refused INSUFFICIENT_MARGIN had no effect and leaves the request_id free
+	// to send again with the same terms until not_after, for example once the
+	// account has more margin.
 	RequestId string `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// Deadline of the request, inclusive. Required: the request is taken only
 	// at or before it, and must be at most 15 minutes after the moment the
@@ -657,13 +660,13 @@ func (*RepayRequest_AmountE18) isRepayRequest_Amount() {}
 func (*RepayRequest_All) isRepayRequest_Amount() {}
 
 // RepayResponse says the repay was taken. What it sets aside leaves the
-// free balance at once; the pool's outcome follows. Read what the account
-// still owes with the lending account read.
+// free balance at once; the pool's outcome follows, and the request lookup
+// reads it. Read what the account still owes with the lending account read.
 type RepayResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public ID of this request, one per request taken. Unique within the
-	// account only. Under another account, the caller's own included, it
-	// names no request.
+	// account only: read the request with it, naming the same account. Under
+	// another account, the caller's own included, it names no request.
 	LendingRequestId uint64 `protobuf:"fixed64,1,opt,name=lending_request_id,json=lendingRequestId,proto3" json:"lending_request_id,omitempty"`
 	// When the request was taken.
 	AdmittedAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=admitted_at,json=admittedAt,proto3" json:"admitted_at,omitempty"`
@@ -777,15 +780,15 @@ const file_lending_v1_lending_service_proto_rawDesc = "" +
 	"\rRepayResponse\x122\n" +
 	"\x12lending_request_id\x18\x01 \x01(\x06B\x04\x88\xb5\x181R\x10lendingRequestId\x12;\n" +
 	"\vadmitted_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"admittedAt2\xb1\r\n" +
-	"\x0eLendingService\x12\xe8\x03\n" +
-	"\x06Supply\x12\x19.lending.v1.SupplyRequest\x1a\x1a.lending.v1.SupplyResponse\"\xa6\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
-	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x12\x97\x04\n" +
-	"\bWithdraw\x12\x1b.lending.v1.WithdrawRequest\x1a\x1c.lending.v1.WithdrawResponse\"\xcf\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x10POSITION_CHANGED\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x11POOL_STATE_BEHIND\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
+	"admittedAt2\xfe\r\n" +
+	"\x0eLendingService\x12\x91\x04\n" +
+	"\x06Supply\x12\x19.lending.v1.SupplyRequest\x1a\x1a.lending.v1.SupplyResponse\"\xcf\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x13INSUFFICIENT_MARGIN\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
+	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x12\xa9\x04\n" +
+	"\bWithdraw\x12\x1b.lending.v1.WithdrawRequest\x1a\x1c.lending.v1.WithdrawResponse\"\xe1\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x10POSITION_CHANGED\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x11POOL_STATE_BEHIND\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
 	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x12\xc4\x01\n" +
 	"\x10CancelWithdrawal\x12#.lending.v1.CancelWithdrawalRequest\x1a$.lending.v1.CancelWithdrawalResponse\"e\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\n" +
-	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\x12\xc5\x03\n" +
-	"\x05Repay\x12\x18.lending.v1.RepayRequest\x1a\x19.lending.v1.RepayResponse\"\x86\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x12REPAY_ALREADY_OPEN\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
+	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\x12\xd7\x03\n" +
+	"\x05Repay\x12\x18.lending.v1.RepayRequest\x1a\x19.lending.v1.RepayResponse\"\x98\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12NOT_AFTER_REQUIRED\xaa\xb5\x18\x11NOT_AFTER_TOO_FAR\xaa\xb5\x18\x0fREQUEST_EXPIRED\xaa\xb5\x18\x13REQUEST_ID_CONFLICT\xaa\xb5\x18\x11REQUEST_ID_IN_USE\xaa\xb5\x18\x1bPOSITION_REVISION_EXHAUSTED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x0ePOOL_NOT_FOUND\xaa\xb5\x18\x10POOL_UNAVAILABLE\xaa\xb5\x18\x12REPAY_ALREADY_OPEN\xaa\xb5\x18\x1aREQUEST_RECEIPTS_EXHAUSTED\xaa\xb5\x18\x0ePOSITIONS_FULL\xaa\xb5\x18\x13REQUEST_IN_PROGRESS\xaa\xb5\x18\n" +
 	"OVERLOADED\xaa\xb5\x18\x0fOUTCOME_UNKNOWN\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SYSTEM_RATE_LIMITED\xaa\xb5\x18\x1dRATE_LIMIT_POLICY_UNAVAILABLE\x1a\v\x8a\xb5\x18\alendingBBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (

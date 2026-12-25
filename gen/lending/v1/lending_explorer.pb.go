@@ -400,10 +400,11 @@ const (
 	// loan-to-value, or a price move brought it there between sales, so the
 	// liquidation stopped.
 	LiquidationEndReason_TARGET_MET LiquidationEndReason = 1
-	// The account's owner added collateral, repaid or reduced risk enough to
-	// bring its health back to 1 at prices no better than when the
-	// liquidation started, so the liquidation stopped. A price recovery alone
-	// does not end a liquidation.
+	// If debt remains, the owner's deposit or repayment must raise health
+	// from below 1 to at least 1 at prices no better than when liquidation
+	// started. Health must still be at least 1 at close. A price recovery or
+	// the return of lent assets alone does not qualify. If no debt remains,
+	// the liquidation closes immediately.
 	LiquidationEndReason_RESTORED_BY_USER LiquidationEndReason = 2
 	// The collateral was not sold on the market, because the liquidation was
 	// too large for the order book or made no progress for too long, so the
@@ -698,7 +699,8 @@ type EmergencyFund struct {
 	ValueUsdE18 *v1.U128 `protobuf:"bytes,11,opt,name=value_usd_e18,json=valueUsdE18,proto3" json:"value_usd_e18,omitempty"`
 	// Version of the pool's figures the fund's figures are reconciled up to,
 	// as Pool.version: equal to it when both were read from the same state of
-	// the pool. Compare for equality only.
+	// the pool. While the pool is stopped, Pool.version is the stop's and
+	// differs from it. Compare for equality only.
 	PoolVersion   string `protobuf:"bytes,12,opt,name=pool_version,json=poolVersion,proto3" json:"pool_version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

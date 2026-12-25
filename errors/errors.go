@@ -85,7 +85,7 @@ const CodeRequestTooLarge = "REQUEST_TOO_LARGE"
 
 // CodeRateLimitAuthorityUnavailable is the code of a *ServerError for a rate
 // limiter that could not decide: REST problem RATE_LIMIT_AUTHORITY_UNAVAILABLE
-// (HTTP 503), or ConnectRPC unavailable with a RateLimitDetail whose reason is
+// (HTTP 503), or a ConnectRPC RateLimitDetail whose reason is
 // AUTHORITY_UNAVAILABLE. It proves neither that a write failed nor that it
 // succeeded, so MutationOutcomeUnknown is true: keep the idempotency key, wait
 // RetryAfter and reconcile before sending a new request.
@@ -173,10 +173,21 @@ func IsReplayCapacityExhausted(err error) bool {
 // authentication, but nothing changed and it is never an unknown outcome:
 // IsRetryable reports it, and sending it again signs it with a fresh
 // timestamp. Read it with IsRequestDeadlineExceeded.
+//
+// A withdrawal, an auto-withdraw rule change and an internal transfer or dust
+// conversion answer the same code (Connect deadline_exceeded, REST 503) when
+// their time limit passed before they were committed. IsRetryable reports it
+// too, but it speaks of this attempt alone: this attempt moved no funds, and
+// an earlier one with the same idempotency key may have. Send the same request
+// again with the same key, which returns the earlier one if it was accepted;
+// never use a new key.
 const CodeRequestDeadlineExceeded = "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED"
 
-// IsRequestDeadlineExceeded reports whether err refuses a write whose receive
-// window ended before admission (ERROR_CODE_REQUEST_DEADLINE_EXCEEDED).
+// IsRequestDeadlineExceeded reports whether err refuses a write whose time
+// limit passed before it was admitted or committed
+// (ERROR_CODE_REQUEST_DEADLINE_EXCEEDED). For a withdrawal or an internal
+// transfer it says so of this attempt alone: send the same request again with
+// the same idempotency key (see CodeRequestDeadlineExceeded).
 func IsRequestDeadlineExceeded(err error) bool {
 	return err != nil && apiErrorCode(err) == CodeRequestDeadlineExceeded
 }
@@ -438,9 +449,10 @@ type ValidationError struct {
 	// Reason is why a market data request the caller can correct was
 	// refused (a bad page token, an unknown symbol, a timeframe a series
 	// lacks), from its marketdata.v1.ErrorDetail: for display, never to
-	// branch on, since its wording can change. Branch on the message, the
-	// stable code (such as PAGE_TOKEN_INVALID). Empty for every other error,
-	// and over REST, whose problem Detail carries the same text. See Reason.
+	// branch on, since its wording can change. Branch on Code (such as
+	// PAGE_TOKEN_INVALID), or on the message of a server that sends no code.
+	// Empty for every other error, and over REST, whose problem Detail carries
+	// the same text. See Reason.
 	Reason string
 	// Retryable is true for a refusal that changed nothing and may be sent
 	// again, from the service that defines its code: orders
@@ -720,7 +732,7 @@ type ServerError struct {
 	// retried later: a service code whose own contract status is
 	// unavailable, answered unavailable (ConnectRPC unavailable, HTTP 503),
 	// such as an orders admission refusal (ERROR_CODE_POLICY_UNAVAILABLE) or
-	// withdraw ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE, and a price alert
+	// ledger ERROR_CODE_UPSTREAM_ERROR, and a price alert
 	// refused for want of a current price. MutationOutcomeUnknown reports
 	// false and IsRetryable true.
 	AdmissionRefused bool
@@ -730,7 +742,14 @@ type ServerError struct {
 	// ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
 	// withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
 	// withdraw, internal transfers, swap, the assistant, strategies and price
-	// alerts), for every 5xx answer to InternalTransfers.CreateBatch, and for
+	// alerts; swap REQUEST_DEADLINE_EXCEEDED; withdraw
+	// ERROR_CODE_CONFLICT, ERROR_CODE_FUNDS_LOCK_CONFLICT,
+	// ERROR_CODE_WITHDRAWAL_UNRESOLVED and the withdraw codes ending in
+	// _UNAVAILABLE that say to send the same withdrawal again; internal
+	// transfer ERROR_CODE_FUNDS_LOCK_CONFLICT,
+	// ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE,
+	// ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE and
+	// ERROR_CODE_STEP_UP_UNAVAILABLE), for every 5xx answer to InternalTransfers.CreateBatch, and for
 	// a backlog code (ERROR_CODE_PAIR_BACKLOGGED, ERROR_CODE_CELL_BACKLOGGED
 	// or ERROR_CODE_SHARD_BACKLOGGED) refusing a whole Orders.BatchCreate or
 	// Orders.BatchCancel.
@@ -801,9 +820,10 @@ type APIError struct {
 	// Reason is why a market data request the caller can correct was
 	// refused (a bad page token, an unknown symbol, a timeframe a series
 	// lacks), from its marketdata.v1.ErrorDetail: for display, never to
-	// branch on, since its wording can change. Branch on the message, the
-	// stable code (such as PAGE_TOKEN_INVALID). Empty for every other error,
-	// and over REST, whose problem Detail carries the same text. See Reason.
+	// branch on, since its wording can change. Branch on Code (such as
+	// PAGE_TOKEN_INVALID), or on the message of a server that sends no code.
+	// Empty for every other error, and over REST, whose problem Detail carries
+	// the same text. See Reason.
 	Reason string
 	// DustNotEligible names each balance an ERROR_CODE_DUST_NOT_ELIGIBLE
 	// refusal of DustConversions.QuoteWith or Convert refuses and why, from
@@ -823,13 +843,13 @@ type APIError struct {
 	// ERROR_CODE_ACCOUNT_REPAIRING, ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE,
 	// ERROR_CODE_INDEX_PRICE_STALE, ERROR_CODE_LENDING_POOL_UNAVAILABLE,
 	// ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE and CodeRequestDeadlineExceeded,
-	// internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
+	// withdraw and internal transfer CodeRequestDeadlineExceeded (to send
+	// again with the same idempotency key), internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
 	// aborted or HTTP 409 and under no other status ("Retry the request."),
 	// and ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again
 	// later.").
 	// The same code from a service that does not define it, and the
-	// withdraw and internal transfer ERROR_CODE_CONFLICT, are not
-	// retryable. IsRetryable reports it.
+	// withdraw ERROR_CODE_CONFLICT, are not retryable. IsRetryable reports it.
 	Retryable bool
 	LadderLevelCause
 }
@@ -910,17 +930,19 @@ func IsStatementHistoryUnavailable(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.Code == CodeStatementHistoryUnavailable
 }
 
-// CodeIdempotencyKeyAbandoned refuses an internal transfer batch whose
-// idempotency key was abandoned with InternalTransfers.AbandonBatch before any
-// batch was submitted under it (transfer.v1
+// CodeIdempotencyKeyAbandoned refuses an internal transfer or batch whose
+// idempotency key is finished (transfer.v1
 // ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED, Connect failed_precondition, REST 400
-// IDEMPOTENCY_KEY_ABANDONED). Nothing moved under the key and nothing ever
-// will. It is final for that key and not retryable: submit the batch under a
+// IDEMPOTENCY_KEY_ABANDONED): a batch's key abandoned with
+// InternalTransfers.AbandonBatch before any batch was submitted under it, or a
+// single transfer's whose funds could not be reserved and whose retry another
+// check then refused. Nothing moved under the key and nothing ever will. It is
+// final for that key and not retryable: submit the transfer or batch under a
 // new idempotency key.
 const CodeIdempotencyKeyAbandoned = "ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED"
 
 // IsIdempotencyKeyAbandoned reports whether err refuses an internal transfer
-// batch because its idempotency key was abandoned; see
+// or batch because its idempotency key is finished; see
 // CodeIdempotencyKeyAbandoned.
 func IsIdempotencyKeyAbandoned(err error) bool {
 	var apiErr *APIError
@@ -1224,13 +1246,16 @@ func (e *QueueOverflowError) Unwrap() error        { return e.Err }
 //
 //   - a service code whose own contract status is unavailable, answered
 //     ConnectRPC unavailable or HTTP 503 by an orders, triggers, withdraw,
-//     internal transfer, ledger or alerts call, other than the generic codes
+//     internal transfer, ledger, alerts, market data, heatmap or order book
+//     call, other than the generic codes
 //     MutationOutcomeUnknown names, ERROR_CODE_ACCOUNT_ROUTING_INVALID and
 //     the backlog codes refusing a whole order batch, which
 //     MutationOutcomeUnknown names too;
 //   - from the service that defines the code (APIError.Retryable,
 //     ValidationError.Retryable): orders account repairing and a request
-//     deadline exceeded before admission (CodeRequestDeadlineExceeded),
+//     deadline exceeded before admission (CodeRequestDeadlineExceeded), the
+//     same code from withdraw and internal transfers, whose request must be
+//     sent again with the same idempotency key,
 //     internal transfer CodeDustBusy, claims ERROR_CODE_CONFLICT answered
 //     aborted or HTTP 409 and under no other status, and
 //     CodeClaimTemporarilyUnavailable;
@@ -1280,12 +1305,14 @@ func IsRetryable(err error) bool {
 //     ERROR_CODE_UNAVAILABLE; ERROR_CODE_INTERNAL_ERROR from orders,
 //     withdraw, internal transfers and claims; SERVICE_UNAVAILABLE from
 //     withdraw, internal transfers, swap, the assistant, strategies and
-//     price alerts. The
+//     price alerts; swap REQUEST_DEADLINE_EXCEEDED. The
 //     triggers service answers with the orders codes. Such a code is read
 //     before anything else the answer carries, so a rate-limit hint, field
 //     violations or an HTTP 401, 403 or 501 does not change it. Send the
 //     same request or idempotency key again, or read the mutation back;
 //     never a new one;
+//   - a typed ConnectRPC detail of another service than the called one,
+//     whatever it says and whatever other details come with it;
 //   - a code the called service does not define (an enum number this SDK
 //     cannot name, or a REST code that the service the request path names
 //     does not define, or any code of a path naming none) answered with a
@@ -1300,7 +1327,8 @@ func IsRetryable(err error) bool {
 //     withdraw, internal transfer, ledger or claims code answered
 //     unavailable whose own contract status is another, any HTTP error with
 //     no code in the contract's form other than a 401 or 403, a 502 problem
-//     whose code is no rate, final or claims payout code, a 504, a bare 404,
+//     whose code is no rate, final or claims payout code, a 504 other than a
+//     withdraw or internal transfer CodeRequestDeadlineExceeded, a bare 404,
 //     a reply that breaks the contract, and a *RedirectRefusedError (the
 //     origin that answered with the redirect may have applied the request).
 //

@@ -75,13 +75,23 @@ type DryRunOrderEffect struct {
 
 // DryRunTriggerEffect is what a submit would do to one trigger or attached
 // leg. Effect is "ends", "moves_to_replacement", "replaced", "kept",
-// "changed", "paused", "resumed" or "installed"; TriggerID is empty for a
-// leg the submit would install, and ReplacesTriggerID names the leg it
-// replaces. Leg is "take_profit", "stop_loss" or "trailing_stop" for an
+// "changed", "paused", "resumed", "installed" or "ends_below_minimum";
+// TriggerID is empty for a leg the submit would install, and
+// ReplacesTriggerID names the leg it replaces. "ends_below_minimum" says the
+// order's filled quantity is too small for this exit to place an order: once
+// the fill has settled the exit ends failed, and what was filled is left
+// without it. Read an effect this SDK does not name as "cannot preview",
+// never as "no effect". Leg is "take_profit", "stop_loss" or "trailing_stop" for an
 // attached leg, and empty for a standalone trigger. IfUnfilled is true when
 // the effect happens only if the order is still unfilled when the submit
 // applies. PauseKept is true when the leg keeps its pause state; a leg that
 // is "replaced" never does, as its new leg is never paused.
+//
+// TriggerPrice and SelfTradePreventionMode are the terms a "resumed" trigger
+// resumes with, and unset for any other effect: the trigger price of a
+// stop-loss or take-profit (nil for a trailing stop, whose trigger price
+// follows the market), and the mode of the order the trigger places
+// ("expire_taker", "expire_maker", "expire_both" or "decrement").
 type DryRunTriggerEffect struct {
 	TriggerID         string `json:"trigger_id,omitempty"`
 	Effect            string `json:"effect"`
@@ -89,6 +99,9 @@ type DryRunTriggerEffect struct {
 	IfUnfilled        bool   `json:"if_unfilled,omitempty"`
 	PauseKept         bool   `json:"pause_kept,omitempty"`
 	ReplacesTriggerID string `json:"replaces_trigger_id,omitempty"`
+
+	TriggerPrice            *PriceTicks `json:"trigger_price,omitempty"`
+	SelfTradePreventionMode string      `json:"self_trade_prevention_mode,omitempty"`
 }
 
 // DryRunUnplacedLeg is an attached leg a submit would never place: Leg is

@@ -338,3 +338,7 @@ reason = "Session controls are new in this contract release. A wrapper will foll
 [[allowlist]]
 procedure = "/lending.v1.LendingReadService/GetLendingAccount"
 reason = "Lending wrappers arrive in a later release."
+
+[[allowlist]]
+service = "partner.v1.PartnerService"
+reason = "Not wrapped: the broker and ambassador application forms take no account or API key, so they are outside the API-key SDK surface."

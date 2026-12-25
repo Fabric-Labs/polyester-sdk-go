@@ -297,9 +297,9 @@ transfer.v1.QuoteDustConversionResponse.payout_e18	covered	models.DustQuote.Payo
 transfer.v1.QuoteDustConversionResponse.prices	covered	models.DustQuote.Prices
 transfer.v1.QuoteDustConversionResponse.quote_id	covered	models.DustQuote.QuoteID
 transfer.v1.QuoteDustConversionResponse.target_asset_id	covered	models.DustQuote.TargetAssetID
-transfer.v1.ResolvedDestination.root_account_public_id	covered	models.ResolvedDestination.RootAccountPublicID
+transfer.v1.ResolvedDestination.root_account_id	covered	models.ResolvedDestination.RootAccountID
 transfer.v1.ResolvedDestination.smart_account_address	covered	models.ResolvedDestination.SmartAccountAddress
-transfer.v1.ResolvedDestination.subaccount_public_id	covered	models.ResolvedDestination.SubaccountPublicID
+transfer.v1.ResolvedDestination.account_id	covered	models.ResolvedDestination.AccountID
 ledger.read.v1.ListStatementExportsResponse.in_progress_exports	covered	models.StatementExportsList.InProgressExports
 ledger.read.v1.ListStatementExportsResponse.max_in_progress_exports	covered	models.StatementExportsList.MaxInProgressExports
 ledger.read.v1.CancelStatementExportRequest.export_id	covered	Statements.CancelExport exportID
@@ -728,6 +728,9 @@ lending.v1.GetLendingAccountResponse.version	omitted	lending is not wrapped yet.
 lending.v1.GetLendingAccountResponse.positions	omitted	lending is not wrapped yet
 lending.v1.GetLendingAccountResponse.health	omitted	lending is not wrapped yet
 lending.v1.GetLendingAccountResponse.health_status	omitted	lending is not wrapped yet
+lending.v1.GetLendingAccountResponse.liquidation_status	omitted	lending is not wrapped yet
+lending.v1.GetLendingAccountResponse.liquidation	omitted	lending is not wrapped yet
+lending.v1.GetLendingAccountResponse.last_liquidation	omitted	lending is not wrapped yet
 lending.v1.LendingPosition.asset_id	omitted	lending is not wrapped yet
 lending.v1.LendingPosition.pool_kind	omitted	lending is not wrapped yet
 lending.v1.LendingPosition.supplied_e18	omitted	lending is not wrapped yet
@@ -886,3 +889,53 @@ system.v1.GetVersionResponse.sdks	covered	models.ServerVersion.SDKs (ThisSDK pic
 system.v1.SDKVersion.language	covered	models.SDKVersion.Language
 system.v1.SDKVersion.minimum	covered	models.SDKVersion.Minimum
 system.v1.SDKVersion.latest	covered	models.SDKVersion.Latest
+# Public contract 0.94.16.
+ai.v1.BalancesTable.balances	omitted	the assistant accepts only interactive session tokens; not wrapped (sdk-coverage.toml)
+ai.v1.BalancesTable.account_id	omitted	the assistant accepts only interactive session tokens; not wrapped (sdk-coverage.toml)
+ai.v1.BalancesTable.side	omitted	the assistant accepts only interactive session tokens; not wrapped (sdk-coverage.toml)
+ai.v1.BalancesTable.total_value	omitted	the assistant accepts only interactive session tokens; not wrapped (sdk-coverage.toml)
+lending.v1.AccountLiquidation.receipt_id	omitted	lending is not wrapped yet
+lending.v1.AccountLiquidation.started_at	omitted	lending is not wrapped yet
+lending.v1.AccountLiquidation.ended_at	omitted	lending is not wrapped yet
+lending.v1.AccountLiquidation.end_reason	omitted	lending is not wrapped yet
+marketdata.v1.ErrorDetail.code	covered	errors.APIError.Code
+orderbook.v1.ErrorDetail.code	covered	errors.APIError.Code
+marketdata.v1.ErrorDetail.reason	covered	errors.APIError.Reason
+orders.v1.DryRunTriggerEffect.trigger_id	covered	models.DryRunTriggerEffect.TriggerID
+orders.v1.DryRunTriggerEffect.effect	covered	models.DryRunTriggerEffect.Effect
+orders.v1.DryRunTriggerEffect.leg	covered	models.DryRunTriggerEffect.Leg
+orders.v1.DryRunTriggerEffect.if_unfilled	covered	models.DryRunTriggerEffect.IfUnfilled
+orders.v1.DryRunTriggerEffect.pause_kept	covered	models.DryRunTriggerEffect.PauseKept
+orders.v1.DryRunTriggerEffect.replaces_trigger_id	covered	models.DryRunTriggerEffect.ReplacesTriggerID
+orders.v1.DryRunTriggerEffect.trigger_price_ticks	covered	models.DryRunTriggerEffect.TriggerPrice
+orders.v1.DryRunTriggerEffect.self_trade_prevention_mode	covered	models.DryRunTriggerEffect.SelfTradePreventionMode
+partner.v1.SubmitAmbassadorApplicationRequest.name	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitAmbassadorApplicationRequest.email	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitAmbassadorApplicationRequest.telegram	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitAmbassadorApplicationRequest.discord	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitAmbassadorApplicationRequest.audience_channels	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitAmbassadorApplicationRequest.other_audience	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitAmbassadorApplicationRequest.audience_size	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitAmbassadorApplicationRequest.pitch	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitAmbassadorApplicationRequest.links	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitBrokerApplicationRequest.full_name	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitBrokerApplicationRequest.email	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitBrokerApplicationRequest.telegram	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitBrokerApplicationRequest.discord	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitBrokerApplicationRequest.company_or_project	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitBrokerApplicationRequest.about	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitBrokerApplicationRequest.quickswap_integration	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitBrokerApplicationRequest.x_profile_url	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitBrokerApplicationRequest.launch_timeframe	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+partner.v1.SubmitBrokerApplicationRequest.links	omitted	the website's application form; not wrapped (sdk-coverage.toml)
+triggers.v1.TriggerHold.asset_id	covered	models.TriggerHold.AssetID
+triggers.v1.TriggerHold.amount	covered	models.TriggerHold.Amount
+vip.v1.VIPTier.tier	covered	models.VIPTier.Tier
+vip.v1.VIPTier.volume_threshold_usd	covered	models.VIPTier.VolumeThresholdUsd
+vip.v1.VIPTier.aop_threshold_usd	covered	models.VIPTier.AopThresholdUsd
+vip.v1.VIPTier.maker_fee_rate_percent	covered	models.VIPTier.MakerFeeRatePercent
+vip.v1.VIPTier.taker_fee_rate_percent	covered	models.VIPTier.TakerFeeRatePercent
+vip.v1.VIPTier.subaccount_limit	covered	models.VIPTier.SubaccountLimit
+auth.v1.LoginWithWalletRequest.invitation_code	omitted	the code a new account needs while signup requires an invitation; wallet sign-in takes an interactive session and is not wrapped
+triggers.v1.Trigger.hold	covered	models.Trigger.Hold
+triggers.v1.Trigger.fire_refusal_reason	covered	models.Trigger.FireRefusalReason

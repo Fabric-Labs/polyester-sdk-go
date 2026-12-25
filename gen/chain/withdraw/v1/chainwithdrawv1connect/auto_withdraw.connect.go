@@ -85,28 +85,26 @@ type AutoWithdrawServiceClient interface {
 	// address on its chain), ROUTE_UNSUPPORTED (no enabled withdrawal route
 	// pays the asset to that chain), MIN_AMOUNT_BELOW_FLOOR (its
 	// ErrorDetail.min_floor_e18 is the floor), CONVERSION_SOURCES_REQUIRED or
-	// CONVERSION_SOURCE_INVALID (a source repeated, or the payout asset). A
-	// rule with a conversion converts the account's assets through Swaps,
-	// whose orders are spot orders: on a subaccount whose policy does not
-	// include TRADE_SPOT it answers SPOT_TRADING_NOT_PERMITTED, since SWAP
-	// alone does not allow them.
+	// CONVERSION_SOURCE_INVALID (a source unknown, repeated or the payout
+	// asset, or more than 32 sources). A rule with a conversion converts the
+	// account's assets through Swaps, whose orders are spot orders: on a
+	// subaccount whose policy does not include TRADE_SPOT it answers
+	// SPOT_TRADING_NOT_PERMITTED, since SWAP alone does not allow them.
 	SetAutoWithdrawRule(context.Context, *connect.Request[v1.SetAutoWithdrawRuleRequest]) (*connect.Response[v1.SetAutoWithdrawRuleResponse], error)
-	// Pause or resume a rule, keeping its schedule and destinations. Requires
-	// a session login with withdraw rights on the account. Pausing needs no
+	// Pause or resume a rule, keeping its schedule and destinations. Requires a
+	// session login with withdraw rights on the account. Pausing needs no
 	// step-up. Resuming needs a fresh single-use step-up, checks again that
-	// every destination is still a valid destination on the account's
-	// external withdraw whitelist, and clears a pause the rule set itself; a
-	// refused destination answers the typed codes of SetAutoWithdrawRule, and
-	// the rule stays paused. A rule with a conversion that lists no source
-	// asset answers CONVERSION_SOURCES_REQUIRED and stays paused: set it
-	// again with its sources. A rule already in the requested state is
-	// returned unchanged. A stale expected_version answers VERSION_CONFLICT,
-	// and a deleted rule AUTO_WITHDRAW_RULE_DELETED. Resuming a rule with a
-	// conversion on a subaccount whose policy does not include TRADE_SPOT
-	// answers SPOT_TRADING_NOT_PERMITTED, and the rule stays paused.
-	// A malformed rule_id answers AUTO_WITHDRAW_RULE_ID_INVALID, and a rule
-	// ID of no rule of the caller's accounts answers
-	// AUTO_WITHDRAW_RULE_NOT_FOUND.
+	// every destination is still a valid destination on the account's external
+	// withdraw whitelist, and clears a pause the rule set itself. A refused
+	// destination answers the typed codes of SetAutoWithdrawRule, or
+	// SWEEP_MAX_BELOW_FLOOR when its maximum is now below the least amount a
+	// payout can pay, and the rule stays paused. A rule already in the
+	// requested state is returned unchanged. A stale expected_version answers
+	// VERSION_CONFLICT, and a deleted rule AUTO_WITHDRAW_RULE_DELETED. Resuming
+	// a rule with a conversion on a subaccount whose policy does not include
+	// TRADE_SPOT answers SPOT_TRADING_NOT_PERMITTED, and the rule stays paused.
+	// A malformed rule_id answers AUTO_WITHDRAW_RULE_ID_INVALID, and a rule ID
+	// of no rule of the caller's accounts answers AUTO_WITHDRAW_RULE_NOT_FOUND.
 	SetAutoWithdrawRuleEnabled(context.Context, *connect.Request[v1.SetAutoWithdrawRuleEnabledRequest]) (*connect.Response[v1.SetAutoWithdrawRuleEnabledResponse], error)
 	// Delete a rule. It stops paying at once: a run in progress pays nothing
 	// further. Requires a session login with withdraw rights on the account,
@@ -122,10 +120,10 @@ type AutoWithdrawServiceClient interface {
 	// deleted.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
-	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
-	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
-	// key that names an account other than its own, such as a root-account key
-	// naming a subaccount, gets "api key target scope mismatch".
+	// account. A key whose policy lacks the action, or that names an account
+	// other than its own, such as a root-account key naming a subaccount, is
+	// refused with PERMISSION_DENIED.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	ListAutoWithdrawRules(context.Context, *connect.Request[v1.ListAutoWithdrawRulesRequest]) (*connect.Response[v1.ListAutoWithdrawRulesResponse], error)
 	// Read the latest version of one rule. A deleted rule answers
 	// AUTO_WITHDRAW_RULE_DELETED.
@@ -134,24 +132,29 @@ type AutoWithdrawServiceClient interface {
 	// AUTO_WITHDRAW_RULE_NOT_FOUND.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
-	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
-	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
-	// key that names an account other than its own, such as a root-account key
-	// naming a subaccount, gets "api key target scope mismatch".
+	// account. A key whose policy lacks the action, or that names an account
+	// other than its own, such as a root-account key naming a subaccount, is
+	// refused with PERMISSION_DENIED.
 	GetAutoWithdrawRule(context.Context, *connect.Request[v1.GetAutoWithdrawRuleRequest]) (*connect.Response[v1.GetAutoWithdrawRuleResponse], error)
 	// List the account's auto-withdraw runs with their payouts, newest first,
 	// of every rule or of one.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
-	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
-	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
-	// key that names an account other than its own, such as a root-account key
-	// naming a subaccount, gets "api key target scope mismatch".
+	// account. A key whose policy lacks the action, or that names an account
+	// other than its own, such as a root-account key naming a subaccount, is
+	// refused with PERMISSION_DENIED.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	ListAutoWithdrawRuns(context.Context, *connect.Request[v1.ListAutoWithdrawRunsRequest]) (*connect.Response[v1.ListAutoWithdrawRunsResponse], error)
-	// List scheduled checks newest first, including retained balances, runs, deferrals and missed slots. API keys require READ_AUTO_WITHDRAW.
+	// List scheduled checks newest first, including retained balances, runs,
+	// deferrals and missed slots.
+	//
+	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
+	// account.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	ListAutoWithdrawChecks(context.Context, *connect.Request[v1.ListAutoWithdrawChecksRequest]) (*connect.Response[v1.ListAutoWithdrawChecksResponse], error)
 	// Read a run of the selected account by its public ID. API keys require READ_AUTO_WITHDRAW.
 	// An ID without a visible run returns AUTO_WITHDRAW_RUN_NOT_FOUND.
+	// REST answers a malformed runId or subaccountId with INVALID_ARGUMENT.
 	GetAutoWithdrawRun(context.Context, *connect.Request[v1.GetAutoWithdrawRunRequest]) (*connect.Response[v1.GetAutoWithdrawRunResponse], error)
 	// Preview the next run of each of the account's rules from its balances
 	// now: when it starts, whether it would pay, and per asset what it would
@@ -164,10 +167,10 @@ type AutoWithdrawServiceClient interface {
 	// retried.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
-	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
-	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
-	// key that names an account other than its own, such as a root-account key
-	// naming a subaccount, gets "api key target scope mismatch".
+	// account. A key whose policy lacks the action, or that names an account
+	// other than its own, such as a root-account key naming a subaccount, is
+	// refused with PERMISSION_DENIED.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	PreviewAutoWithdrawRuns(context.Context, *connect.Request[v1.PreviewAutoWithdrawRunsRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunsResponse], error)
 }
 
@@ -322,28 +325,26 @@ type AutoWithdrawServiceHandler interface {
 	// address on its chain), ROUTE_UNSUPPORTED (no enabled withdrawal route
 	// pays the asset to that chain), MIN_AMOUNT_BELOW_FLOOR (its
 	// ErrorDetail.min_floor_e18 is the floor), CONVERSION_SOURCES_REQUIRED or
-	// CONVERSION_SOURCE_INVALID (a source repeated, or the payout asset). A
-	// rule with a conversion converts the account's assets through Swaps,
-	// whose orders are spot orders: on a subaccount whose policy does not
-	// include TRADE_SPOT it answers SPOT_TRADING_NOT_PERMITTED, since SWAP
-	// alone does not allow them.
+	// CONVERSION_SOURCE_INVALID (a source unknown, repeated or the payout
+	// asset, or more than 32 sources). A rule with a conversion converts the
+	// account's assets through Swaps, whose orders are spot orders: on a
+	// subaccount whose policy does not include TRADE_SPOT it answers
+	// SPOT_TRADING_NOT_PERMITTED, since SWAP alone does not allow them.
 	SetAutoWithdrawRule(context.Context, *connect.Request[v1.SetAutoWithdrawRuleRequest]) (*connect.Response[v1.SetAutoWithdrawRuleResponse], error)
-	// Pause or resume a rule, keeping its schedule and destinations. Requires
-	// a session login with withdraw rights on the account. Pausing needs no
+	// Pause or resume a rule, keeping its schedule and destinations. Requires a
+	// session login with withdraw rights on the account. Pausing needs no
 	// step-up. Resuming needs a fresh single-use step-up, checks again that
-	// every destination is still a valid destination on the account's
-	// external withdraw whitelist, and clears a pause the rule set itself; a
-	// refused destination answers the typed codes of SetAutoWithdrawRule, and
-	// the rule stays paused. A rule with a conversion that lists no source
-	// asset answers CONVERSION_SOURCES_REQUIRED and stays paused: set it
-	// again with its sources. A rule already in the requested state is
-	// returned unchanged. A stale expected_version answers VERSION_CONFLICT,
-	// and a deleted rule AUTO_WITHDRAW_RULE_DELETED. Resuming a rule with a
-	// conversion on a subaccount whose policy does not include TRADE_SPOT
-	// answers SPOT_TRADING_NOT_PERMITTED, and the rule stays paused.
-	// A malformed rule_id answers AUTO_WITHDRAW_RULE_ID_INVALID, and a rule
-	// ID of no rule of the caller's accounts answers
-	// AUTO_WITHDRAW_RULE_NOT_FOUND.
+	// every destination is still a valid destination on the account's external
+	// withdraw whitelist, and clears a pause the rule set itself. A refused
+	// destination answers the typed codes of SetAutoWithdrawRule, or
+	// SWEEP_MAX_BELOW_FLOOR when its maximum is now below the least amount a
+	// payout can pay, and the rule stays paused. A rule already in the
+	// requested state is returned unchanged. A stale expected_version answers
+	// VERSION_CONFLICT, and a deleted rule AUTO_WITHDRAW_RULE_DELETED. Resuming
+	// a rule with a conversion on a subaccount whose policy does not include
+	// TRADE_SPOT answers SPOT_TRADING_NOT_PERMITTED, and the rule stays paused.
+	// A malformed rule_id answers AUTO_WITHDRAW_RULE_ID_INVALID, and a rule ID
+	// of no rule of the caller's accounts answers AUTO_WITHDRAW_RULE_NOT_FOUND.
 	SetAutoWithdrawRuleEnabled(context.Context, *connect.Request[v1.SetAutoWithdrawRuleEnabledRequest]) (*connect.Response[v1.SetAutoWithdrawRuleEnabledResponse], error)
 	// Delete a rule. It stops paying at once: a run in progress pays nothing
 	// further. Requires a session login with withdraw rights on the account,
@@ -359,10 +360,10 @@ type AutoWithdrawServiceHandler interface {
 	// deleted.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
-	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
-	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
-	// key that names an account other than its own, such as a root-account key
-	// naming a subaccount, gets "api key target scope mismatch".
+	// account. A key whose policy lacks the action, or that names an account
+	// other than its own, such as a root-account key naming a subaccount, is
+	// refused with PERMISSION_DENIED.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	ListAutoWithdrawRules(context.Context, *connect.Request[v1.ListAutoWithdrawRulesRequest]) (*connect.Response[v1.ListAutoWithdrawRulesResponse], error)
 	// Read the latest version of one rule. A deleted rule answers
 	// AUTO_WITHDRAW_RULE_DELETED.
@@ -371,24 +372,29 @@ type AutoWithdrawServiceHandler interface {
 	// AUTO_WITHDRAW_RULE_NOT_FOUND.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
-	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
-	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
-	// key that names an account other than its own, such as a root-account key
-	// naming a subaccount, gets "api key target scope mismatch".
+	// account. A key whose policy lacks the action, or that names an account
+	// other than its own, such as a root-account key naming a subaccount, is
+	// refused with PERMISSION_DENIED.
 	GetAutoWithdrawRule(context.Context, *connect.Request[v1.GetAutoWithdrawRuleRequest]) (*connect.Response[v1.GetAutoWithdrawRuleResponse], error)
 	// List the account's auto-withdraw runs with their payouts, newest first,
 	// of every rule or of one.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
-	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
-	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
-	// key that names an account other than its own, such as a root-account key
-	// naming a subaccount, gets "api key target scope mismatch".
+	// account. A key whose policy lacks the action, or that names an account
+	// other than its own, such as a root-account key naming a subaccount, is
+	// refused with PERMISSION_DENIED.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	ListAutoWithdrawRuns(context.Context, *connect.Request[v1.ListAutoWithdrawRunsRequest]) (*connect.Response[v1.ListAutoWithdrawRunsResponse], error)
-	// List scheduled checks newest first, including retained balances, runs, deferrals and missed slots. API keys require READ_AUTO_WITHDRAW.
+	// List scheduled checks newest first, including retained balances, runs,
+	// deferrals and missed slots.
+	//
+	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
+	// account.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	ListAutoWithdrawChecks(context.Context, *connect.Request[v1.ListAutoWithdrawChecksRequest]) (*connect.Response[v1.ListAutoWithdrawChecksResponse], error)
 	// Read a run of the selected account by its public ID. API keys require READ_AUTO_WITHDRAW.
 	// An ID without a visible run returns AUTO_WITHDRAW_RUN_NOT_FOUND.
+	// REST answers a malformed runId or subaccountId with INVALID_ARGUMENT.
 	GetAutoWithdrawRun(context.Context, *connect.Request[v1.GetAutoWithdrawRunRequest]) (*connect.Response[v1.GetAutoWithdrawRunResponse], error)
 	// Preview the next run of each of the account's rules from its balances
 	// now: when it starts, whether it would pay, and per asset what it would
@@ -401,10 +407,10 @@ type AutoWithdrawServiceHandler interface {
 	// retried.
 	//
 	// An API key needs READ_AUTO_WITHDRAW in its policy and reads only its own
-	// account. Both refusals answer PERMISSION_DENIED: a key whose policy lacks
-	// the action gets "api key policy does not allow READ_AUTO_WITHDRAW", and a
-	// key that names an account other than its own, such as a root-account key
-	// naming a subaccount, gets "api key target scope mismatch".
+	// account. A key whose policy lacks the action, or that names an account
+	// other than its own, such as a root-account key naming a subaccount, is
+	// refused with PERMISSION_DENIED.
+	// REST answers a malformed subaccountId with INVALID_ARGUMENT.
 	PreviewAutoWithdrawRuns(context.Context, *connect.Request[v1.PreviewAutoWithdrawRunsRequest]) (*connect.Response[v1.PreviewAutoWithdrawRunsResponse], error)
 }
 

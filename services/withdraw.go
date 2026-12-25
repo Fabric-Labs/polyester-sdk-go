@@ -255,6 +255,10 @@ func (s *WithdrawService) PrepareAPIKeyToExternalChain(destinationChainID uint64
 }
 
 // SubmitPrepared submits the exact request that was prepared or restored.
+// While errors.MutationOutcomeUnknown reports the answer's outcome unknown,
+// ERROR_CODE_CONFLICT and ERROR_CODE_SUPPLY_UNAVAILABLE among others, submit
+// the same prepared request again: its idempotency key returns the withdrawal
+// an earlier attempt made. Never prepare a new one for it.
 func (s *WithdrawService) SubmitPrepared(ctx context.Context, prepared *PreparedTradingWithdraw) (models.WithdrawIntentResult, error) {
 	if prepared == nil || prepared.request == nil {
 		return models.WithdrawIntentResult{}, &errors.ValidationError{Msg: "prepared withdraw is required"}

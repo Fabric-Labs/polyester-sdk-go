@@ -235,6 +235,10 @@ claims.v1.DailyClaimTransfer.transfer_id	required
 claims.v1.GetDailyClaimStatusResponse.claim_id	not_required	empty until a claim has been created
 claims.v1.GetDailyClaimStatusResponse.subaccount_id	not_required	reference to an account; 0 or empty where the contract allows
 fees.v1.SpotFeeRate.symbol_id	not_required	reference to a market
+integrators.v1.Integrator.integrator_id	required	
+integrators.v1.IntegratorFeeApproval.account_id	not_required	reference to an account; 0 or empty where the contract allows
+integrators.v1.IntegratorFeeApproval.integrator_id	required	
+integrators.v1.IntegratorProfile.payout_account_id	not_required	reference to an account; 0 or empty where the contract allows
 ledger.read.v1.AssetBalance.asset_id	required	
 ledger.read.v1.AssetGrouping.id	not_required	grouping key; 0 for the OTHER bucket
 ledger.read.v1.BalanceSeries.asset_id	required	
@@ -251,6 +255,7 @@ ledger.read.v1.TransferRow.link_id	not_required	reference to another object; 0 o
 ledger.read.v1.TransferRow.transfer_id	required	
 ledger.read.v1.TransferSide.account_id	not_required	reference to an account; 0 or empty where the contract allows
 ledger.read.v1.TransferSide.chain_id	not_required	reference to a chain
+lending.v1.AccountLiquidation.receipt_id	not_required	optional reference to a liquidation receipt; unset when none
 lending.v1.AutoLendSetting.asset_id	not_required	reference to an asset
 lending.v1.BadDebt.asset_id	not_required	reference to an asset
 lending.v1.BadDebt.loss_id	not_required	optional reference to a loss; absent when no loss was covered
@@ -641,8 +646,8 @@ transfer.v1.InternalTransferBatchLegResult.transfer_id	not_required	set while th
 transfer.v1.ListDustBalancesResponse.target_asset_id	not_required	reference to an asset
 transfer.v1.QuoteDustConversionResponse.quote_id	not_required	empty when nothing converts
 transfer.v1.QuoteDustConversionResponse.target_asset_id	not_required	reference to an asset
-transfer.v1.ResolvedDestination.root_account_public_id	not_required	reference to an account; 0 or empty where the contract allows
-transfer.v1.ResolvedDestination.subaccount_public_id	not_required	reference to an account; 0 or empty where the contract allows
+transfer.v1.ResolvedDestination.account_id	not_required	reference to an account; 0 or empty where the contract allows
+transfer.v1.ResolvedDestination.root_account_id	not_required	reference to an account; 0 or empty where the contract allows
 triggers.v1.BatchCancelTriggersResultItem.trigger_id	required	
 triggers.v1.CancelOcoResponse.order_list_id	required	
 triggers.v1.CancelTriggerResponse.trigger_id	required	
@@ -668,5 +673,6 @@ triggers.v1.TriggerEvent.child_order_id	not_required	reference to another order,
 triggers.v1.TriggerEvent.subaccount_id	not_required	reference to an account; 0 or empty where the contract allows
 triggers.v1.TriggerEvent.symbol_id	not_required	reference to a market
 triggers.v1.TriggerEvent.trigger_id	required	
+triggers.v1.TriggerHold.asset_id	not_required	reference to an asset
 triggers.v1.TriggerIntent.client_trigger_id	not_required	client correlation ID; empty when none was supplied
 triggers.v1.TriggerIntent.symbol_id	not_required	reference to a market

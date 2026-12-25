@@ -9,13 +9,19 @@ import (
 	aiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1"
 	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
+	lifecyclev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
+	integratorsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/integrators/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	lendingv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1"
+	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1/marketdatav1connect"
 	marketoverviewv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
 	notificationsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1"
+	orderbookv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
 	strategiesv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1"
 	quickswapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1"
@@ -57,6 +63,7 @@ const (
 	notificationsPackage  = "notifications.v1"
 	marketOverviewPackage = "marketoverview.v1"
 	marketDataPackage     = "marketdata.v1"
+	orderBookPackage      = "orderbook.v1"
 	authPackage           = "auth.v1"
 )
 
@@ -101,10 +108,11 @@ var serviceCodes = map[string][]map[string]int32{
 	strategiesPackage:     {strategiesv1.ErrorCode_value},
 	notificationsPackage:  {notificationsv1.ErrorCode_value},
 	marketOverviewPackage: {marketoverviewv1.ErrorCode_value},
-	// Only the price band read answers these, in a REST problem
-	// (RESTCodeService) and over ConnectRPC as the message
-	// (isPriceBandRefusal); no ErrorDetail this SDK decodes carries them.
-	marketDataPackage: {{"PRICE_BAND_STALE": 0, "PRICE_BAND_UNKNOWN": 0}},
+	// The price band codes among these are the price band read's alone: in a
+	// REST problem (RESTCodeService), and as a ConnectRPC message with no
+	// detail (isPriceBandRefusal).
+	marketDataPackage: {marketdatav1.ErrorCode_value},
+	orderBookPackage:  {orderbookv1.ErrorCode_value},
 	authPackage:       {authv1.AuthErrorCode_value, authv1.ProfileErrorCode_value},
 }
 
@@ -115,11 +123,27 @@ var serviceCodes = map[string][]map[string]int32{
 // carries (see IsGenericOutcomeUnknownCode). Named per service, without the
 // ERROR_CODE_ prefix; the triggers service answers with the orders codes.
 var genericOutcomeUnknownCodes = map[string]map[string]bool{
-	ordersPackage:     {"UPSTREAM_ERROR": true, "UNAVAILABLE": true, "INTERNAL_ERROR": true},
-	withdrawPackage:   {"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true},
-	transferPackage:   {"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true},
-	claimsPackage:     {"INTERNAL_ERROR": true},
-	swapPackage:       {"SERVICE_UNAVAILABLE": true},
+	ordersPackage: {"UPSTREAM_ERROR": true, "UNAVAILABLE": true, "INTERNAL_ERROR": true},
+	// The withdraw contract says to send the same withdrawal again with the
+	// same idempotency key on each of these: an earlier attempt may have
+	// moved the funds.
+	withdrawPackage: {
+		"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true,
+		"CONFLICT": true, "FUNDS_LOCK_CONFLICT": true, "WITHDRAWAL_UNRESOLVED": true,
+		"ACCOUNT_SHARD_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true,
+		"DESTINATION_VALIDATION_UNAVAILABLE": true, "FEE_UNAVAILABLE": true,
+		"STEP_UP_UNAVAILABLE": true, "SUPPLY_UNAVAILABLE": true,
+	},
+	// So does the internal transfer contract on these.
+	transferPackage: {
+		"SERVICE_UNAVAILABLE": true, "INTERNAL_ERROR": true, "FUNDS_LOCK_CONFLICT": true,
+		"ACCOUNT_SHARD_UNAVAILABLE": true, "CAPITAL_VIEW_UNAVAILABLE": true, "STEP_UP_UNAVAILABLE": true,
+	},
+	claimsPackage: {"INTERNAL_ERROR": true},
+	// A Swap request whose time limit passed: an earlier attempt with the same
+	// idempotency key may have created the Swap, and a late cancel may still
+	// apply.
+	swapPackage:       {"SERVICE_UNAVAILABLE": true, "REQUEST_DEADLINE_EXCEEDED": true},
 	aiPackage:         {"SERVICE_UNAVAILABLE": true},
 	strategiesPackage: {"SERVICE_UNAVAILABLE": true},
 	// The price alert service can answer it after its write committed.
@@ -185,11 +209,12 @@ func typedDetailCode(detail any) (pkg, code string, ok bool) {
 var unavailableStatusCodes = map[string]bool{
 	"ACCOUNT_ROUTING_INVALID":                true,
 	"ACCOUNT_SHARD_UNAVAILABLE":              true,
+	"AUCTION_STALE":                          true,
+	"AUCTION_UNKNOWN":                        true,
 	"BATCH_OUTCOME_UNAVAILABLE":              true,
 	"CAPITAL_VIEW_UNAVAILABLE":               true,
 	"CELL_BACKLOGGED":                        true,
 	"CELL_BOOK_FULL":                         true,
-	"CHAIN_METADATA_UNAVAILABLE":             true,
 	"DESTINATION_VALIDATION_UNAVAILABLE":     true,
 	"FEE_SCHEDULE_UNAVAILABLE":               true,
 	"FEE_UNAVAILABLE":                        true,
@@ -214,21 +239,21 @@ var unavailableStatusCodes = map[string]bool{
 	"TRIGGER_CONTROL_IN_PROGRESS":            true,
 	"UNAVAILABLE":                            true,
 	"UPSTREAM_ERROR":                         true,
-	"WALLET_RESOLUTION_UNAVAILABLE":          true,
 }
 
 // unavailableRefusalServices are the services whose code, answered with its
 // own unavailable status, is a refusal that changed nothing: those whose
 // codes the contract's code table gives a status (orders and triggers,
-// withdraw, internal transfers, ledger, and market data's price band
-// codes). The other services' codes, auth, claims and alerts codes
-// included, read as their mappings read them.
+// withdraw, internal transfers, ledger, and the market data and order book
+// reads). The other services' codes, auth, claims and alerts codes included,
+// read as their mappings read them.
 var unavailableRefusalServices = map[string]bool{
 	ordersPackage:     true,
 	withdrawPackage:   true,
 	transferPackage:   true,
 	ledgerPackage:     true,
 	marketDataPackage: true,
+	orderBookPackage:  true,
 }
 
 // retryableRefusalCodes are refusals that changed nothing and may be retried,
@@ -242,6 +267,33 @@ var retryableRefusalCodes = map[string]map[string]bool{
 	transferPackage: {"DUST_BUSY": true},
 }
 
+// attemptRefusedCodes are refusals of one attempt alone, under any status: a
+// request whose time limit passed before it was committed. This attempt moved
+// no funds and changed nothing, but an earlier one with the same idempotency
+// key may have moved them, so the same request is sent again with the same
+// key, never a new one. ConnectRPC answers them deadline_exceeded and REST
+// HTTP 503. The orders code of the same name is in retryableRefusalCodes.
+var attemptRefusedCodes = map[string]map[string]bool{
+	withdrawPackage: {"REQUEST_DEADLINE_EXCEEDED": true},
+	transferPackage: {"REQUEST_DEADLINE_EXCEEDED": true},
+}
+
+// IsAttemptRefusedCode reports whether code, with or without its ERROR_CODE_
+// prefix, refuses one attempt alone, answered by the service whose details are
+// in proto package pkg (see attemptRefusedCodes).
+func IsAttemptRefusedCode(pkg, code string) bool {
+	return attemptRefusedCodes[pkg][strings.TrimPrefix(code, "ERROR_CODE_")]
+}
+
+// AttemptRefusedCode returns the code of an encoded detail when it refuses
+// one attempt alone (see IsAttemptRefusedCode), or "".
+func AttemptRefusedCode(detailType string, value []byte) string {
+	if pkg, code, ok := typedDetailCode(decodeServiceDetail(detailType, value)); ok && IsAttemptRefusedCode(pkg, code) {
+		return code
+	}
+	return ""
+}
+
 // ClassifyCode says what a reply carrying code, a code that the error enums
 // of the service whose details are in proto package pkg name, says about the
 // call, where the code alone decides it. status is the ConnectRPC code of the
@@ -253,6 +305,8 @@ var retryableRefusalCodes = map[string]map[string]bool{
 //   - A code whose own contract status is unavailable, answered unavailable,
 //     changed nothing and may be retried, except ACCOUNT_ROUTING_INVALID,
 //     which the contract marks not retryable.
+//   - A code of attemptRefusedCodes may be retried with the same request,
+//     under any status.
 //   - Claims CONFLICT answered aborted ("Retry the request.") and
 //     CLAIM_TEMPORARILY_UNAVAILABLE ("Please try again later.") may be
 //     retried, as may a code of retryableRefusalCodes answered with any
@@ -265,6 +319,8 @@ func ClassifyCode(pkg, code string, status connect.Code) CodeOutcome {
 	switch {
 	case strings.HasSuffix(name, "_OUTCOME_UNKNOWN") || genericOutcomeUnknownCodes[pkg][name]:
 		return CodeOutcomeUnknown
+	case attemptRefusedCodes[pkg][name]:
+		return CodeRetryLater
 	case status == connect.CodeUnavailable && unavailableRefusalServices[pkg] &&
 		unavailableStatusCodes[name] && name != "ACCOUNT_ROUTING_INVALID":
 		return CodeRetryLater
@@ -297,16 +353,14 @@ func AnswerCode(status int) connect.Code {
 // the code. A code the service does not name, or any code of a path that
 // names no service with typed codes, is unrecognised: never read as another
 // service's code. The triggers service shares the orders service's codes. The
-// price band codes are recognised only from the price band read, over its
-// procedure or its REST route, never from another market data call.
+// price band and auction codes are recognised only from the read that answers
+// them, never from another market data call (marketReadAnswers).
 func RESTCodeService(procedure, code string) (pkg string, recognised bool) {
 	pkg = ProcedurePackage(procedure)
-	route := isPriceBandRoute(procedure)
-	if route {
+	if isPriceBandRoute(procedure) {
 		pkg = marketDataPackage
 	}
-	if isPriceBandCode(strings.TrimPrefix(code, "ERROR_CODE_")) && !route &&
-		!strings.HasSuffix(strings.TrimRight(procedure, "/"), marketdatav1connect.MarketDataServiceGetPriceBandProcedure) {
+	if name := strings.TrimPrefix(code, "ERROR_CODE_"); (isPriceBandCode(name) || isAuctionCode(name)) && !marketReadAnswers(procedure, pkg, name) {
 		return pkg, false
 	}
 	return pkg, pkg != "" && namesCode(pkg, code)
@@ -318,9 +372,32 @@ func isPriceBandCode(code string) bool {
 	return code == "PRICE_BAND_STALE" || code == "PRICE_BAND_UNKNOWN"
 }
 
+// isAuctionCode reports whether code is one the auction read answers
+// unavailable when no auction state is current.
+func isAuctionCode(code string) bool {
+	return code == "AUCTION_STALE" || code == "AUCTION_UNKNOWN"
+}
+
+// marketReadAnswers reports whether procedure is a read that answers code, a
+// code of the market data or order book service pkg: the price band read for
+// its codes, over its procedure or its REST route, the auction read for its
+// own, and any read of pkg's service for another. Named by the answer to any
+// other call, or to one not known, a write above all, the code proves nothing,
+// even in a typed detail.
+func marketReadAnswers(procedure, pkg, code string) bool {
+	called := strings.TrimRight(procedure, "/")
+	switch {
+	case isPriceBandCode(code):
+		return isPriceBandRoute(procedure) || strings.HasSuffix(called, marketdatav1connect.MarketDataServiceGetPriceBandProcedure)
+	case isAuctionCode(code):
+		return strings.HasSuffix(called, marketdatav1connect.MarketDataServiceGetAuctionProcedure)
+	}
+	return ProcedurePackage(procedure) == pkg
+}
+
 // isPriceBandRoute reports whether path is the price band read's REST route,
 // GET /v1/spot/markets/{symbol}/price-band, the one that answers market
-// data's REST-only codes.
+// data's codes.
 func isPriceBandRoute(path string) bool {
 	parts := strings.Split(strings.Trim(path, "/"), "/")
 	n := len(parts)
@@ -361,16 +438,7 @@ func namesCode(pkg, code string) bool {
 // of procedure (a URL path ending "/package.Service/Method") answers with,
 // or "" for a service with no typed error code.
 func ProcedurePackage(procedure string) string {
-	parts := strings.Split(strings.TrimRight(procedure, "/"), "/")
-	if len(parts) < 2 {
-		return ""
-	}
-	service := parts[len(parts)-2]
-	dot := strings.LastIndexByte(service, '.')
-	if dot < 0 {
-		return ""
-	}
-	pkg := service[:dot]
+	pkg := calledPackage(procedure)
 	if pkg == "triggers.v1" {
 		return ordersPackage
 	}
@@ -380,14 +448,117 @@ func ProcedurePackage(procedure string) string {
 	return pkg
 }
 
+// calledPackage is the proto package of the service procedure calls, "" for a
+// path that names none.
+func calledPackage(procedure string) string {
+	parts := strings.Split(strings.TrimRight(procedure, "/"), "/")
+	if len(parts) < 2 {
+		return ""
+	}
+	service := parts[len(parts)-2]
+	dot := strings.LastIndexByte(service, '.')
+	if dot < 0 {
+		return ""
+	}
+	return service[:dot]
+}
+
+// isForeignDetail reports whether detail is another service's than the one
+// procedure calls. Its type name says so, whether or not this SDK can name its
+// code. The triggers service's own details include the orders ones.
+// Authentication, rate-limit, request-size and request-validation details
+// belong to no service: every one answers them. False when the call is not
+// known (""), and for a type this SDK does not know that is no ErrorDetail. One
+// with no code, or whose bytes do not decode, is another service's still.
+func isForeignDetail(detail *connect.ErrorDetail, procedure string) bool {
+	name := detail.Type()
+	if procedure == "" || name == "auth.v1.AuthErrorDetail" {
+		return false
+	}
+	for _, shared := range []string{"polyester.", "buf.", "google."} {
+		if strings.HasPrefix(name, shared) {
+			return false
+		}
+	}
+	for _, own := range []string{ProcedurePackage(procedure), calledPackage(procedure)} {
+		if own != "" && strings.HasPrefix(name, own+".") {
+			return false
+		}
+	}
+	_, err := detail.Value()
+	return err == nil || strings.HasSuffix(name, "ErrorDetail") || isKnownDetail(name)
+}
+
+// isKnownDetail reports whether this SDK reads error details of type name.
+// One whose bytes do not decode is a malformed answer that could have said
+// anything.
+func isKnownDetail(name string) bool {
+	switch name {
+	case "polyester.api.v1.RequestErrorDetail", "transfer.v1.DustNotEligibleDetail":
+		return true
+	}
+	return decodeServiceDetail(name, nil) != nil
+}
+
+// codeNumber is the number of the code a decoded error detail carries, 0 for
+// one that carries none.
+func codeNumber(detail proto.Message) int32 {
+	if detail == nil {
+		return 0
+	}
+	message := detail.ProtoReflect()
+	field := message.Descriptor().Fields().ByName("code")
+	if field == nil || field.Kind() != protoreflect.EnumKind {
+		return 0
+	}
+	return int32(message.Get(field).Enum())
+}
+
+// isBatchBacklog reports whether code, an orders code, refuses the whole batch
+// create or cancel procedure calls because of a backlog: other items may be in
+// effect, so the outcome is unknown. From a single-order call the same code is
+// a refusal that changed nothing.
+func isBatchBacklog(procedure string, code orderv1.ErrorCode) bool {
+	switch code {
+	case orderv1.ErrorCode_ERROR_CODE_PAIR_BACKLOGGED, orderv1.ErrorCode_ERROR_CODE_CELL_BACKLOGGED, orderv1.ErrorCode_ERROR_CODE_SHARD_BACKLOGGED:
+		return strings.HasSuffix(procedure, ordersv1connect.OrdersServiceBatchCreateOrdersProcedure) ||
+			strings.HasSuffix(procedure, ordersv1connect.OrdersServiceBatchCancelOrdersProcedure)
+	}
+	return false
+}
+
+// outcomeUnknownCode is the code with which procedure, an order or trigger
+// write, says that its own outcome is unknown, unspecified for any other call.
+func outcomeUnknownCode(procedure string) orderv1.ErrorCode {
+	service, method, _ := strings.Cut(strings.Trim(procedure, "/"), "/")
+	switch {
+	case service == "triggers.v1.TriggersService" && strings.HasPrefix(method, "Create"):
+		return orderv1.ErrorCode_ERROR_CODE_TRIGGER_CREATE_OUTCOME_UNKNOWN
+	case service == "triggers.v1.TriggersService":
+		return orderv1.ErrorCode_ERROR_CODE_TRIGGER_CONTROL_OUTCOME_UNKNOWN
+	case service != "orders.v1.OrdersService":
+		return orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED
+	case strings.Contains(method, "Cancel"):
+		return orderv1.ErrorCode_ERROR_CODE_ORDER_CANCEL_OUTCOME_UNKNOWN
+	case strings.Contains(method, "Modify"), strings.Contains(method, "Replace"):
+		return orderv1.ErrorCode_ERROR_CODE_ORDER_MODIFY_OUTCOME_UNKNOWN
+	case strings.Contains(method, "Create"):
+		return orderv1.ErrorCode_ERROR_CODE_ORDER_CREATE_OUTCOME_UNKNOWN
+	}
+	return orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
 // serviceDetailCode reads the code of an ErrorDetail this package has no
 // dedicated mapping for (ai, swap, QuickSwap, strategies, notifications,
-// market overview and profile details): the proto package it belongs to, and
-// the code's enum name, or its number for a code this SDK cannot name.
+// market overview, market data, order book, lending, lifecycle, integrator and
+// profile details): the proto package it belongs to, and the code's enum name,
+// or its number for a code this SDK cannot name.
 func serviceDetailCode(detail any) (pkg, code string, ok bool) {
 	switch detail.(type) {
 	case *aiv1.ErrorDetail, *swapv1.ErrorDetail, *quickswapv1.ErrorDetail, *strategiesv1.ErrorDetail,
-		*notificationsv1.ErrorDetail, *marketoverviewv1.ErrorDetail, *authv1.ProfileErrorDetail:
+		*notificationsv1.ErrorDetail, *marketoverviewv1.ErrorDetail, *marketdatav1.ErrorDetail,
+		*orderbookv1.ErrorDetail, *lendingv1.ErrorDetail, *lifecyclev1.ErrorDetail,
+		*integratorsv1.IntegratorErrorDetail, *authv1.ProfileErrorDetail:
 	default:
 		return "", "", false
 	}
@@ -434,7 +605,7 @@ var restOnlyCodes = map[string]struct{}{
 // provided", never a code of its own.
 func IsPlaceholderCode(code string) bool {
 	switch code {
-	case "UNSPECIFIED", "ERROR_CODE_UNSPECIFIED", "AUTH_UNSPECIFIED":
+	case "UNSPECIFIED", "ERROR_UNSPECIFIED", "ERROR_CODE_UNSPECIFIED", "AUTH_UNSPECIFIED":
 		return true
 	}
 	return false
@@ -467,23 +638,6 @@ func isPlaceholderDetail(detail any) bool {
 		return code == "0" || strings.HasSuffix(code, "UNSPECIFIED")
 	}
 	return false
-}
-
-// isCodedServiceDetail reports whether detail is a service's ErrorDetail
-// (orders, withdraw, transfer, ledger, claims, alerts, auth or another
-// published service's) that names a code.
-func isCodedServiceDetail(detail any) bool {
-	switch detail.(type) {
-	case *authv1.AuthErrorDetail, *orderv1.ErrorDetail, *withdrawv1.ErrorDetail, *transferv1.ErrorDetail,
-		*ledgerrdv1.ErrorDetail, *claimsv1.ErrorDetail, *alertsv1.ErrorDetail:
-	default:
-		if _, _, ok := serviceDetailCode(detail); !ok {
-			return false
-		}
-	}
-	message := detail.(proto.Message).ProtoReflect()
-	field := message.Descriptor().Fields().ByName("code")
-	return field != nil && field.Kind() == protoreflect.EnumKind && message.Get(field).Enum() != 0
 }
 
 // futureCodeLabel returns the label of a code this SDK's enum can't name, or ""
@@ -600,6 +754,16 @@ func decodeServiceDetail(detailType string, value []byte) proto.Message {
 		detail = &notificationsv1.ErrorDetail{}
 	case "marketoverview.v1.ErrorDetail":
 		detail = &marketoverviewv1.ErrorDetail{}
+	case "marketdata.v1.ErrorDetail":
+		detail = &marketdatav1.ErrorDetail{}
+	case "orderbook.v1.ErrorDetail":
+		detail = &orderbookv1.ErrorDetail{}
+	case "lending.v1.ErrorDetail":
+		detail = &lendingv1.ErrorDetail{}
+	case "chain.lifecycle.v1.ErrorDetail":
+		detail = &lifecyclev1.ErrorDetail{}
+	case "integrators.v1.IntegratorErrorDetail":
+		detail = &integratorsv1.IntegratorErrorDetail{}
 	case "auth.v1.ProfileErrorDetail":
 		detail = &authv1.ProfileErrorDetail{}
 	case "polyester.ratelimit.v1.RateLimitDetail":

@@ -195,7 +195,7 @@ type GetOrderbookHeatmapRequest struct {
 	// Heatmap bucket interval.
 	Interval HeatmapInterval `protobuf:"varint,2,opt,name=interval,proto3,enum=marketdata.v1.HeatmapInterval" json:"interval,omitempty"`
 	// Top-N levels per side that the returned chain replays. Every tier except
-	// DEPTH_5000, which is refused with INVALID_ARGUMENT.
+	// DEPTH_5000, which is refused with INVALID_DEPTH.
 	Depth v1.DepthTier `protobuf:"varint,3,opt,name=depth,proto3,enum=polyester.type.v1.DepthTier" json:"depth,omitempty"`
 	// Absolute time range for the first page. Reuse the same request filters and
 	// pass page_token from the prior response to continue older buckets.
@@ -204,7 +204,8 @@ type GetOrderbookHeatmapRequest struct {
 	// bound to symbol, interval, depth, quantity mode, and the original time
 	// range.
 	PageToken string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	// Maximum number of delta buckets returned (min 1, max 20000).
+	// Maximum number of delta buckets returned: at least 1, and at most 5000 at
+	// INTERVAL_1S or 20000 at the other intervals. A higher limit is refused.
 	// This limit counts only `chain.deltas`; `chain.base_keyframe` is not counted.
 	Limit uint32 `protobuf:"varint,6,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Quantity mode used for qty_scaled in snapshot/delta levels:
@@ -1008,7 +1009,7 @@ const file_marketdata_v1_heatmap_proto_rawDesc = "" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
 	"\bend_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime:\xab\x02\xbaH\xa7\x02\x1a~\n" +
 	"\x1cheatmap_time_range.non_empty\x122at least one of start_time or end_time must be set\x1a*has(this.start_time) || has(this.end_time)\x1a\xa4\x01\n" +
-	"\x1eheatmap_time_range.valid_order\x120end_time must be >= start_time when both are set\x1aP!has(this.start_time) || !has(this.end_time) || this.end_time >= this.start_time\"\xb4\x04\n" +
+	"\x1eheatmap_time_range.valid_order\x120end_time must be >= start_time when both are set\x1aP!has(this.start_time) || !has(this.end_time) || this.end_time >= this.start_time\"\xb4\x05\n" +
 	"\x1aGetOrderbookHeatmapRequest\x12$\n" +
 	"\tsymbol_id\x18\x01 \x01(\rB\a\xbaH\x04*\x02 \x00R\bsymbolId\x12G\n" +
 	"\binterval\x18\x02 \x01(\x0e2\x1e.marketdata.v1.HeatmapIntervalB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\binterval\x12A\n" +
@@ -1020,8 +1021,9 @@ const file_marketdata_v1_heatmap_proto_rawDesc = "" +
 	"\n" +
 	"page_token\x18\x05 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x04R\tpageToken\x12!\n" +
 	"\x05limit\x18\x06 \x01(\rB\v\xbaH\b*\x06\x18\xa0\x9c\x01(\x01R\x05limit\x12T\n" +
-	"\rquantity_mode\x18\a \x01(\x0e2\".marketdata.v1.HeatmapQuantityModeB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\fquantityMode:\x81\x01\xbaH~\x1a|\n" +
-	"%get_orderbook_heatmap.anchor_required\x12$time_range or page_token is required\x1a-has(this.time_range) || this.page_token != ''\"\xdc\x01\n" +
+	"\rquantity_mode\x18\a \x01(\x0e2\".marketdata.v1.HeatmapQuantityModeB\v\xbaH\b\xc8\x01\x01\x82\x01\x02\x10\x01R\fquantityMode:\x81\x02\xbaH\xfd\x01\x1a|\n" +
+	"%get_orderbook_heatmap.anchor_required\x12$time_range or page_token is required\x1a-has(this.time_range) || this.page_token != ''\x1a}\n" +
+	"\x1eget_orderbook_heatmap.limit_1s\x121limit must be at most 5000 for one-second buckets\x1a(this.interval != 1 || this.limit <= 5000\"\xdc\x01\n" +
 	"\rHeatmapLevels\x12\x1f\n" +
 	"\vprice_ticks\x18\x01 \x03(\x03R\n" +
 	"priceTicks\x12\x1d\n" +
@@ -1090,9 +1092,9 @@ const file_marketdata_v1_heatmap_proto_rawDesc = "" +
 	"\x13HeatmapQuantityMode\x12\x18\n" +
 	"\x14QTY_MODE_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05CLOSE\x10\x01\x12\b\n" +
-	"\x04PEAK\x10\x022\x94\x01\n" +
-	"\x0eHeatmapService\x12r\n" +
-	"\x13GetOrderbookHeatmap\x12).marketdata.v1.GetOrderbookHeatmapRequest\x1a*.marketdata.v1.GetOrderbookHeatmapResponse\"\x04\x88\xb5\x18\x01\x1a\x0e\x8a\xb5\x18\n" +
+	"\x04PEAK\x10\x022\x93\x02\n" +
+	"\x0eHeatmapService\x12\xf0\x01\n" +
+	"\x13GetOrderbookHeatmap\x12).marketdata.v1.GetOrderbookHeatmapRequest\x1a*.marketdata.v1.GetOrderbookHeatmapResponse\"\x81\x01\x88\xb5\x18\x01\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\rINVALID_DEPTH\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x0eUNKNOWN_SYMBOL\xaa\xb5\x18\vUNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x1a\x0e\x8a\xb5\x18\n" +
 	"marketdataBHZFgithub.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1;marketdatav1b\x06proto3"
 
 var (

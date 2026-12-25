@@ -66,6 +66,12 @@ type InternalTransferServiceClient interface {
 	// AUTH_STEP_UP_REQUIRED; REST answers HTTP 403 with that auth code.
 	// A used proof returns AUTH_STEP_UP_PROOF_CONSUMED. A proof already
 	// claimed by another request returns AUTH_STEP_UP_ALREADY_CLAIMED.
+	// A retry with the same idempotency key and the same values returns the
+	// transfer it saved once that is credited, whatever would refuse a new one.
+	// While the outcome is not known, the first request and every retry answer
+	// SERVICE_UNAVAILABLE: send the same request again. IDEMPOTENCY_KEY_ABANDONED
+	// says that nothing moved and nothing will under the key: send the transfer
+	// again with a new one.
 	CreateInternalTransfer(context.Context, *connect.Request[v1.CreateInternalTransferRequest]) (*connect.Response[v1.CreateInternalTransferResponse], error)
 	// Move up to 500 Trading to Trading transfers together, authorized by one
 	// MFA check: every leg is credited, or none moves. Every leg passes the
@@ -84,6 +90,10 @@ type InternalTransferServiceClient interface {
 	// its current state. If that key already holds a batch whose outcome cannot
 	// be returned, the retry returns BATCH_OUTCOME_UNAVAILABLE. Retry the same
 	// request later or read the batch with GetInternalTransferBatch using that key.
+	// A retry is answered by the batch its key holds, whatever would refuse a new
+	// one. While the batch waits for its MFA proof, a retry that a check or a
+	// limit refuses answers SERVICE_UNAVAILABLE: send the same request again. A
+	// batch that gets no proof within 30 seconds is refused.
 	BatchCreateInternalTransfers(context.Context, *connect.Request[v1.BatchCreateInternalTransfersRequest]) (*connect.Response[v1.BatchCreateInternalTransfersResponse], error)
 	// Read a batch's current outcome and the state of every leg by request ID
 	// or by the caller's own idempotency key. If BatchCreateInternalTransfers
@@ -107,9 +117,11 @@ type InternalTransferServiceClient interface {
 	GetInternalTransferBatch(context.Context, *connect.Request[v1.GetInternalTransferBatchRequest]) (*connect.Response[v1.GetInternalTransferBatchResponse], error)
 	// Make the absence of a batch under an idempotency key final. If a batch
 	// was submitted under the key, this answers its outcome exactly as
-	// GetInternalTransferBatch reads it by key, and changes nothing. Otherwise
-	// it records the key as abandoned and answers BATCH_ABANDONED: no funds
-	// moved under the key and none ever will. Every later
+	// GetInternalTransferBatch reads it by key, and changes nothing. If the key
+	// is unused, or its batch still waits for the MFA proof it needs, it records
+	// the key as abandoned and answers BATCH_ABANDONED: no funds moved under the
+	// key and none ever will. The request ID of such a batch then answers
+	// NOT_FOUND. Every later
 	// BatchCreateInternalTransfers under it, a retry included, is refused
 	// FAILED_PRECONDITION with ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED, and every
 	// later read or abandon under it answers BATCH_ABANDONED. A create and an
@@ -225,6 +237,12 @@ type InternalTransferServiceHandler interface {
 	// AUTH_STEP_UP_REQUIRED; REST answers HTTP 403 with that auth code.
 	// A used proof returns AUTH_STEP_UP_PROOF_CONSUMED. A proof already
 	// claimed by another request returns AUTH_STEP_UP_ALREADY_CLAIMED.
+	// A retry with the same idempotency key and the same values returns the
+	// transfer it saved once that is credited, whatever would refuse a new one.
+	// While the outcome is not known, the first request and every retry answer
+	// SERVICE_UNAVAILABLE: send the same request again. IDEMPOTENCY_KEY_ABANDONED
+	// says that nothing moved and nothing will under the key: send the transfer
+	// again with a new one.
 	CreateInternalTransfer(context.Context, *connect.Request[v1.CreateInternalTransferRequest]) (*connect.Response[v1.CreateInternalTransferResponse], error)
 	// Move up to 500 Trading to Trading transfers together, authorized by one
 	// MFA check: every leg is credited, or none moves. Every leg passes the
@@ -243,6 +261,10 @@ type InternalTransferServiceHandler interface {
 	// its current state. If that key already holds a batch whose outcome cannot
 	// be returned, the retry returns BATCH_OUTCOME_UNAVAILABLE. Retry the same
 	// request later or read the batch with GetInternalTransferBatch using that key.
+	// A retry is answered by the batch its key holds, whatever would refuse a new
+	// one. While the batch waits for its MFA proof, a retry that a check or a
+	// limit refuses answers SERVICE_UNAVAILABLE: send the same request again. A
+	// batch that gets no proof within 30 seconds is refused.
 	BatchCreateInternalTransfers(context.Context, *connect.Request[v1.BatchCreateInternalTransfersRequest]) (*connect.Response[v1.BatchCreateInternalTransfersResponse], error)
 	// Read a batch's current outcome and the state of every leg by request ID
 	// or by the caller's own idempotency key. If BatchCreateInternalTransfers
@@ -266,9 +288,11 @@ type InternalTransferServiceHandler interface {
 	GetInternalTransferBatch(context.Context, *connect.Request[v1.GetInternalTransferBatchRequest]) (*connect.Response[v1.GetInternalTransferBatchResponse], error)
 	// Make the absence of a batch under an idempotency key final. If a batch
 	// was submitted under the key, this answers its outcome exactly as
-	// GetInternalTransferBatch reads it by key, and changes nothing. Otherwise
-	// it records the key as abandoned and answers BATCH_ABANDONED: no funds
-	// moved under the key and none ever will. Every later
+	// GetInternalTransferBatch reads it by key, and changes nothing. If the key
+	// is unused, or its batch still waits for the MFA proof it needs, it records
+	// the key as abandoned and answers BATCH_ABANDONED: no funds moved under the
+	// key and none ever will. The request ID of such a batch then answers
+	// NOT_FOUND. Every later
 	// BatchCreateInternalTransfers under it, a retry included, is refused
 	// FAILED_PRECONDITION with ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED, and every
 	// later read or abandon under it answers BATCH_ABANDONED. A create and an

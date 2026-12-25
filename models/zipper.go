@@ -60,7 +60,9 @@ const (
 	// ERROR_CODE_SUPPLY_UNAVAILABLE until it is available again.
 	SupplyStatusStale = "stale"
 	// SupplyStatusMissing: no supply is known for the route yet. New
-	// withdrawals to it are refused with ERROR_CODE_SUPPLY_UNAVAILABLE.
+	// withdrawals to it are refused with ERROR_CODE_SUPPLY_UNAVAILABLE. A
+	// withdrawal answered so may have been accepted by an earlier attempt:
+	// send the same request again with the same idempotency key.
 	SupplyStatusMissing = "missing"
 )
 

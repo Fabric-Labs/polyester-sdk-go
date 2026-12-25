@@ -12,8 +12,10 @@ import (
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	marketoverviewv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
 	notificationsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1"
+	orderbookv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
 	strategiesv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1"
 	quickswapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1"
@@ -37,8 +39,9 @@ var retryableUnderAborted = map[string]map[string]bool{
 		"REQUEST_RECEIPTS_EXHAUSTED": true, "RESERVATION_CAPACITY_REACHED": true, "TRIGGER_CAPACITY_REACHED": true,
 		"TRIGGER_CONTROL_SHARE_EXHAUSTED": true, "TWAP_CAPACITY_REACHED": true,
 	},
-	withdrawPackage: {"RATE_LIMIT_EXCEEDED": true},
-	transferPackage: {"RATE_LIMIT_EXCEEDED": true, "DUST_BUSY": true},
+	// "Send the request again, with the same idempotency key."
+	withdrawPackage: {"RATE_LIMIT_EXCEEDED": true, "REQUEST_DEADLINE_EXCEEDED": true},
+	transferPackage: {"RATE_LIMIT_EXCEEDED": true, "REQUEST_DEADLINE_EXCEEDED": true, "DUST_BUSY": true},
 	// "Retry the request." and "Please try again later."
 	claimsPackage: {"RATE_LIMIT_EXCEEDED": true, "CONFLICT": true, "CLAIM_TEMPORARILY_UNAVAILABLE": true},
 	alertsPackage: {"PRICE_UNAVAILABLE": true},
@@ -47,16 +50,17 @@ var retryableUnderAborted = map[string]map[string]bool{
 
 // A recognised code answered aborted, as a version or ID mismatch is, is the
 // server's refusal and not retryable, in every decoded service: the
-// assistant, swap, QuickSwap, strategies, notifications, market overview and
-// profile services included. The exceptions are the codes read before it,
-// an unknown outcome (a code ending in _OUTCOME_UNKNOWN and the generic
-// set), and the codes the contract marks retryable.
+// assistant, swap, QuickSwap, strategies, notifications, market overview,
+// market data, order book and profile services included. The exceptions are the
+// codes read before it, an unknown outcome (a code ending in _OUTCOME_UNKNOWN
+// and the generic set), and the codes the contract marks retryable.
 func TestRecognisedCodeAnsweredAbortedIsADefiniteRefusal(t *testing.T) {
 	details := []proto.Message{
 		&orderv1.ErrorDetail{}, &withdrawv1.ErrorDetail{}, &transferv1.ErrorDetail{}, &ledgerrdv1.ErrorDetail{},
 		&claimsv1.ErrorDetail{}, &alertsv1.ErrorDetail{}, &aiv1.ErrorDetail{}, &swapv1.ErrorDetail{},
 		&quickswapv1.ErrorDetail{}, &strategiesv1.ErrorDetail{}, &notificationsv1.ErrorDetail{},
-		&marketoverviewv1.ErrorDetail{}, &authv1.AuthErrorDetail{}, &authv1.ProfileErrorDetail{},
+		&marketoverviewv1.ErrorDetail{}, &marketdatav1.ErrorDetail{}, &orderbookv1.ErrorDetail{},
+		&authv1.AuthErrorDetail{}, &authv1.ProfileErrorDetail{},
 	}
 	checked := 0
 	for _, prototype := range details {

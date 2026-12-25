@@ -59,8 +59,9 @@ type StatementExportServiceClient interface {
 	// idempotency key.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: the period, asset, type, format or idempotency key
-	//     is invalid, or PDF is asked for another type than ACCOUNT_STATEMENT.
+	//   - INVALID_ARGUMENT (BAD_REQUEST): the period, asset, type, format or
+	//     idempotency key is invalid, or PDF is asked for another type than
+	//     ACCOUNT_STATEMENT.
 	//   - FAILED_PRECONDITION (IDEMPOTENCY_KEY_REUSED): the key was used for a
 	//     request with other fields.
 	//   - FAILED_PRECONDITION (STATEMENT_HISTORY_UNAVAILABLE): a BALANCES or
@@ -76,8 +77,10 @@ type StatementExportServiceClient interface {
 	// Get one statement export.
 	//
 	// Errors:
-	// - NOT_FOUND: no such export for the authenticated account.
-	// - PERMISSION_DENIED: the export's account cannot be read.
+	//   - NOT_FOUND: no such export for the authenticated account, or the caller
+	//     cannot read the export's account.
+	//   - PERMISSION_DENIED: the caller may not read statements.
+	//   - UNAVAILABLE: retry the same request.
 	GetStatementExport(context.Context, *connect.Request[v1.GetStatementExportRequest]) (*connect.Response[v1.GetStatementExportResponse], error)
 	// Get a URL valid for 60 seconds from signing that downloads a READY
 	// export's file without credentials, for a browser to save straight to
@@ -111,10 +114,14 @@ type StatementExportServiceClient interface {
 	// List one account's statement exports, newest first.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: the limit is invalid, or PAGE_TOKEN_INVALID: the page
-	//     token cannot continue this request; request the first page again
-	//     without it.
-	//   - PERMISSION_DENIED, NOT_FOUND: the account cannot be read.
+	//   - INVALID_ARGUMENT (BAD_REQUEST over REST): the limit is invalid.
+	//   - INVALID_ARGUMENT (PAGE_TOKEN_INVALID): the page token cannot continue
+	//     this request; request the first page again without it.
+	//   - INVALID_ARGUMENT (INVALID_SUBACCOUNT_ID): REST only, the subaccountId
+	//     parameter is not a subaccount's ID.
+	//   - PERMISSION_DENIED: the caller may not read statements.
+	//   - NOT_FOUND: the caller cannot read the named subaccount.
+	//   - UNAVAILABLE: retry the same request.
 	ListStatementExports(context.Context, *connect.Request[v1.ListStatementExportsRequest]) (*connect.Response[v1.ListStatementExportsResponse], error)
 	// Get the earliest instant a BALANCES or PDF statement export may start
 	// at, so a client can offer a period CreateStatementExport accepts. The
@@ -229,8 +236,9 @@ type StatementExportServiceHandler interface {
 	// idempotency key.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: the period, asset, type, format or idempotency key
-	//     is invalid, or PDF is asked for another type than ACCOUNT_STATEMENT.
+	//   - INVALID_ARGUMENT (BAD_REQUEST): the period, asset, type, format or
+	//     idempotency key is invalid, or PDF is asked for another type than
+	//     ACCOUNT_STATEMENT.
 	//   - FAILED_PRECONDITION (IDEMPOTENCY_KEY_REUSED): the key was used for a
 	//     request with other fields.
 	//   - FAILED_PRECONDITION (STATEMENT_HISTORY_UNAVAILABLE): a BALANCES or
@@ -246,8 +254,10 @@ type StatementExportServiceHandler interface {
 	// Get one statement export.
 	//
 	// Errors:
-	// - NOT_FOUND: no such export for the authenticated account.
-	// - PERMISSION_DENIED: the export's account cannot be read.
+	//   - NOT_FOUND: no such export for the authenticated account, or the caller
+	//     cannot read the export's account.
+	//   - PERMISSION_DENIED: the caller may not read statements.
+	//   - UNAVAILABLE: retry the same request.
 	GetStatementExport(context.Context, *connect.Request[v1.GetStatementExportRequest]) (*connect.Response[v1.GetStatementExportResponse], error)
 	// Get a URL valid for 60 seconds from signing that downloads a READY
 	// export's file without credentials, for a browser to save straight to
@@ -281,10 +291,14 @@ type StatementExportServiceHandler interface {
 	// List one account's statement exports, newest first.
 	//
 	// Errors:
-	//   - INVALID_ARGUMENT: the limit is invalid, or PAGE_TOKEN_INVALID: the page
-	//     token cannot continue this request; request the first page again
-	//     without it.
-	//   - PERMISSION_DENIED, NOT_FOUND: the account cannot be read.
+	//   - INVALID_ARGUMENT (BAD_REQUEST over REST): the limit is invalid.
+	//   - INVALID_ARGUMENT (PAGE_TOKEN_INVALID): the page token cannot continue
+	//     this request; request the first page again without it.
+	//   - INVALID_ARGUMENT (INVALID_SUBACCOUNT_ID): REST only, the subaccountId
+	//     parameter is not a subaccount's ID.
+	//   - PERMISSION_DENIED: the caller may not read statements.
+	//   - NOT_FOUND: the caller cannot read the named subaccount.
+	//   - UNAVAILABLE: retry the same request.
 	ListStatementExports(context.Context, *connect.Request[v1.ListStatementExportsRequest]) (*connect.Response[v1.ListStatementExportsResponse], error)
 	// Get the earliest instant a BALANCES or PDF statement export may start
 	// at, so a client can offer a period CreateStatementExport accepts. The

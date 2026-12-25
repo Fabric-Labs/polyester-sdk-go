@@ -7,16 +7,14 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
 
-// The API reserves the client order ID prefix "trg:" for the orders a
-// trigger places, and refuses a new order that names one with
+// The API reserves the client order ID prefix "trg:" for the orders a trigger
+// places and "liq:" for the ones the exchange places to liquidate an account,
+// and refuses a new order that names one with
 // ERROR_CODE_INVALID_CLIENT_ORDER_ID. The SDK refuses it before sending a
-// create or a preview, with the same code. A batch create sends it: the API
-// rejects that item alone.
-func TestNewClientOrderIDsRefuseTheReservedTriggerPrefix(t *testing.T) {
+// create or a preview, with the same code, field and rule. A batch create
+// sends it: the API rejects that item alone.
+func TestNewClientOrderIDsRefuseTheReservedPrefixes(t *testing.T) {
 	code := orderv1.ErrorCode_ERROR_CODE_INVALID_CLIENT_ORDER_ID
-	_, err := ValidateClientOrderID("trg:40:1")
-	requireCode(t, "ValidateClientOrderID", err, code)
-
 	symbol, symbolID, price := "BTC-USDT", uint32(1), models.PriceFromDecimal("65000")
 	order := func(clientOrderID string) models.CreateOrderRequest {
 		return models.CreateOrderRequest{
@@ -24,17 +22,21 @@ func TestNewClientOrderIDsRefuseTheReservedTriggerPrefix(t *testing.T) {
 			Qty: models.QtyFromDecimal("0.001"), Price: &price, ClientOrderID: &clientOrderID,
 		}
 	}
-	_, err = CreateOrderToProto(order("trg:40:1"), 8, 6)
-	requireCode(t, "create", err, code)
-	_, err = PreviewOrderToProto(order("trg:40:1"), 8, 6)
-	requireCode(t, "preview", err, code)
-	batch, err := BatchCreateOrdersToProto([]models.CreateOrderRequest{order("mine-1"), order("trg:40:2")}, nil, refStr("batch-1"), 8, 6)
-	if err != nil || batch.GetItems()[1].GetClientOrderId() != "trg:40:2" {
-		t.Fatalf("batch create = %v, %v; want the item sent", batch, err)
+	for _, reserved := range []string{"trg:40:1", "trg:", "liq:9:1", "liq:"} {
+		_, err := ValidateClientOrderID(reserved)
+		requireCode(t, "ValidateClientOrderID", err, code)
+		_, err = CreateOrderToProto(order(reserved), 8, 6)
+		requireCode(t, "create", err, code)
+		_, err = PreviewOrderToProto(order(reserved), 8, 6)
+		requireCode(t, "preview", err, code)
+		batch, err := BatchCreateOrdersToProto([]models.CreateOrderRequest{order("mine-1"), order(reserved)}, nil, refStr("batch-1"), 8, 6)
+		if err != nil || batch.GetItems()[1].GetClientOrderId() != reserved {
+			t.Fatalf("batch create = %v, %v; want the item sent", batch, err)
+		}
 	}
 
-	// Only the exact lowercase prefix is reserved.
-	for _, id := range []string{"TRG:40:1", "xtrg:1", "trg", "trg-1", "my:trg:1"} {
+	// Only the exact lowercase prefixes are reserved.
+	for _, id := range []string{"TRG:40:1", "xtrg:1", "trg", "trg-1", "my:trg:1", "LIQ:9:1", "xliq:1", "liq", "liq-1", "my:liq:1"} {
 		if _, err := ValidateClientOrderID(id); err != nil {
 			t.Fatalf("ValidateClientOrderID(%q): %v", id, err)
 		}

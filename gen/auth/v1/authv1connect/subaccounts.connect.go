@@ -207,7 +207,10 @@ type SubaccountServiceClient interface {
 	// used); past it, ResourceExhausted with AUTH_SUBACCOUNT_LIMIT_REACHED is
 	// returned and nothing is created. Repeating a request that created a
 	// sub-account, under its idempotency_key, returns that sub-account at the
-	// limit too. Unavailable means the limit could not be checked: retry.
+	// limit too. ResourceExhausted with AUTH_ACCOUNT_CAPACITY_REACHED is not the
+	// main account's limit: no new account can be created right now. Unavailable
+	// means the request could not be completed now, for example because the limit
+	// could not be checked: retry.
 	CreateSubaccount(context.Context, *connect.Request[v1.CreateSubaccountRequest]) (*connect.Response[v1.CreateSubaccountResponse], error)
 	// Update mutable sub-account fields (label/status/icon/color).
 	UpdateSubaccount(context.Context, *connect.Request[v1.UpdateSubaccountRequest]) (*connect.Response[v1.UpdateSubaccountResponse], error)
@@ -400,7 +403,10 @@ type SubaccountServiceHandler interface {
 	// used); past it, ResourceExhausted with AUTH_SUBACCOUNT_LIMIT_REACHED is
 	// returned and nothing is created. Repeating a request that created a
 	// sub-account, under its idempotency_key, returns that sub-account at the
-	// limit too. Unavailable means the limit could not be checked: retry.
+	// limit too. ResourceExhausted with AUTH_ACCOUNT_CAPACITY_REACHED is not the
+	// main account's limit: no new account can be created right now. Unavailable
+	// means the request could not be completed now, for example because the limit
+	// could not be checked: retry.
 	CreateSubaccount(context.Context, *connect.Request[v1.CreateSubaccountRequest]) (*connect.Response[v1.CreateSubaccountResponse], error)
 	// Update mutable sub-account fields (label/status/icon/color).
 	UpdateSubaccount(context.Context, *connect.Request[v1.UpdateSubaccountRequest]) (*connect.Response[v1.UpdateSubaccountResponse], error)

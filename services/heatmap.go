@@ -28,6 +28,10 @@ func NewHeatmapService(factory *transport.Factory, cats *catalogs.Manager, realt
 	return &HeatmapService{transport: factory, catalogs: cats, realtime: realtime}
 }
 
+// heatmapSecondsLimitMax is the most delta buckets one page returns at the
+// one-second interval: GetOrderbookHeatmapRequest's limit_1s rule.
+const heatmapSecondsLimitMax = 5000
+
 func (s *HeatmapService) client() marketdatav1connect.HeatmapServiceClient {
 	return marketdatav1connect.NewHeatmapServiceClient(s.transport.HTTP, s.transport.Config.APIURL, s.transport.ConnectOptions(false)...)
 }
@@ -42,6 +46,10 @@ func (s *HeatmapService) client() marketdatav1connect.HeatmapServiceClient {
 // itself, any other depth up to 1000 as the smallest supported depth covering
 // it, and 0 as 50; the response's "depth" names the depth requested. A depth
 // below 0 or above 1000 is a ValidationError before any request.
+//
+// limit is the most buckets one page returns, 1 to 20000, and at most 5000 at
+// the one-second interval. A limit outside that is a ValidationError before
+// any request; follow the page token for more.
 //
 // The chain is a replay of the top-N view the depth selects: the base
 // keyframe holds the top N levels per side, and each bucket's deltas, applied
@@ -93,6 +101,9 @@ func (s *HeatmapService) Get(ctx context.Context, symbol *string, symbolID *uint
 	req := &heatmapv1.GetOrderbookHeatmapRequest{SymbolId: resolved, Interval: intervalEnum, Depth: typev1.DepthTier(depthEnum), Limit: parsedLimit, QuantityMode: heatmapv1.HeatmapQuantityMode(qtyEnum)}
 	if err := codecs.CheckPageLimit(req); err != nil {
 		return models.ApiData{}, err
+	}
+	if intervalEnum == heatmapv1.HeatmapInterval_INTERVAL_1S && parsedLimit > heatmapSecondsLimitMax {
+		return models.ApiData{}, &errors.ValidationError{Msg: fmt.Sprintf("limit %d exceeds %d, the most one page of one-second buckets returns", parsedLimit, heatmapSecondsLimitMax)}
 	}
 	if len(pageToken) == 1 {
 		req.PageToken = pageToken[0]

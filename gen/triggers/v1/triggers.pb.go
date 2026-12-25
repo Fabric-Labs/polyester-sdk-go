@@ -227,8 +227,11 @@ const (
 	// through its trigger price, or, refused because its order would be below
 	// the market's minimums while its parent order is still open, waits until
 	// its position grows; a trigger refused for a rate limit or an account
-	// repair fires again shortly. An
-	// attached take-profit, stop-loss or trailing stop whose order self-trade
+	// repair retries when eligible. When a price, balance, lending pool or margin
+	// check delays the fire, you receive one event when the wait starts and one
+	// when the reason changes. Retries with the same reason spend attempt
+	// numbers without another event, so `child_seq` can have gaps.
+	// An attached take-profit, stop-loss or trailing stop whose order self-trade
 	// prevention expired against another of the account's resting orders stays
 	// live too (TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED), reported once
 	// while that order blocks it. New trades and price updates do not fire it
@@ -240,7 +243,7 @@ const (
 	// TRIGGER_FAILURE_REASON_MIN_QTY instead (orders.v1.RiskPolicy).
 	// Not terminal: the trigger keeps its status. child_seq names
 	// the refused attempt, which placed no child order, and fire_refusal_reason
-	// says why; the next fire takes the next child_seq.
+	// says why. A later attempt has a higher child_seq.
 	// With TRIGGER_FAILURE_REASON_SELF_TRADE_PREVENTED, child_seq names the
 	// expired child order instead, which was placed and canceled by self-trade
 	// prevention. A ladder level the order book rejected when it arrived (for
@@ -380,11 +383,13 @@ const (
 	// open trigger, including attached legs and POV orders, and released their
 	// remaining reserved funds. It also canceled the market's open orders and
 	// refuses new triggers until the market trades again. A pair status of
-	// halted, cancel-only or reduce-only does not itself cancel triggers. A
+	// halted, cancel-only or reduce-only does not itself cancel triggers: a
+	// stop-loss, take-profit or trailing stop stays active and fires at the
+	// first price that satisfies it once the market trades again. A
 	// TWAP whose slice comes due in one of those states ends failed with
 	// TRIGGER_FAILURE_REASON_MARKET_HALTED, and a POV stops sending slices.
 	TriggerCancelReason_TRIGGER_CANCEL_REASON_MARKET_HALTED TriggerCancelReason = 13
-	// The account's cancel-all, or its dead-man switch, with triggers included
+	// A cancel-all, or a dead-man switch, with triggers included
 	// stopped the trigger: its reserved funds were released and its open
 	// orders were canceled with the account's other orders.
 	TriggerCancelReason_TRIGGER_CANCEL_REASON_CANCEL_ALL TriggerCancelReason = 16
@@ -536,21 +541,29 @@ const (
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_TRAILING_DISTANCE_INVALID TriggerFailureReason = 42
 	// The maximum slippage could not produce a valid execution price bound.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_MAX_SLIPPAGE_INVALID TriggerFailureReason = 48
-	// The market accepted cancellations only when the trigger fired, so the
-	// fire placed no order. An attached take-profit, stop-loss or trailing stop
-	// stays active and fires again once the market trades.
+	// The market accepted cancellations only, so the trigger's order was not
+	// placed. A stop-loss, take-profit or trailing stop whose price is reached
+	// while the market is already cancel-only does not fail: it stays active
+	// with its reserved funds, and once the market trades again the next price
+	// that satisfies it fires it. A standalone one that fired just before the
+	// market closed can still end failed with this reason; an attached one
+	// stays active then too.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY TriggerFailureReason = 52
-	// The market took only post-only orders when the trigger fired.
+	// The market took only post-only orders, and the trigger's order was not
+	// one. A stop-loss, take-profit or trailing stop stays active as for
+	// `TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY`.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_POST_ONLY TriggerFailureReason = 53
-	// The market accepted no new spot orders when the trigger fired, so the
-	// fire placed no order. An attached take-profit, stop-loss or trailing stop
-	// stays active and fires again once the market trades.
+	// The market accepted no new spot orders, so the trigger's order was not
+	// placed. A stop-loss, take-profit or trailing stop stays active as for
+	// `TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY`.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_PAIR_REDUCE_ONLY TriggerFailureReason = 54
 	// The child order would have exceeded an account risk limit.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_RISK_LIMIT TriggerFailureReason = 55
 	// The market refused a child order in halted, cancel-only or reduce-only
 	// trading. This refusal ends a TWAP as failed. A POV that receives it
-	// stays running and can resume sending slices before its deadline.
+	// stays running and can resume sending slices before its deadline. A
+	// stop-loss, take-profit or trailing stop stays active as for
+	// `TRIGGER_FAILURE_REASON_PAIR_CANCEL_ONLY`.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_MARKET_HALTED TriggerFailureReason = 56
 	// The account associated with the trigger was not recognized.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_ACCOUNT_UNKNOWN TriggerFailureReason = 57
@@ -584,7 +597,8 @@ const (
 	// ended. Each level can be raised up to its planned quantity, never above
 	// it.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_CHILD_QTY_RAISE_NOT_ALLOWED TriggerFailureReason = 81
-	// The account had too many filled orders whose settlement had not completed.
+	// Settlement of recent fills was behind, for this account or for the
+	// exchange.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_SETTLEMENT_BACKLOGGED TriggerFailureReason = 84
 	// The order carried more attached legs than allowed.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_ATTACHED_LEGS_EXCEEDED TriggerFailureReason = 86
@@ -607,7 +621,7 @@ const (
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_CHILD_ORDER_INCONSISTENT TriggerFailureReason = 94
 	// The trigger watches the index price and the market has no index price.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_INDEX_PRICE_UNAVAILABLE TriggerFailureReason = 99
-	// The account's cancel-all, or its dead-man switch, with triggers included
+	// A cancel-all, or a dead-man switch, with triggers included
 	// was stopping the trigger, so the fire placed no order; the trigger then
 	// ends canceled with reason TRIGGER_CANCEL_REASON_CANCEL_ALL. Only on
 	// EVENT_FIRE_REFUSED.
@@ -731,20 +745,27 @@ const (
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_INSUFFICIENT_MARGIN TriggerFailureReason = 355
 	// The account has borrowed, and a price needed to check the child order's
 	// margin was not available or not current. Reported as a fire refusal
-	// (EVENT_FIRE_REFUSED): the trigger stays active and fires again shortly.
+	// (EVENT_FIRE_REFUSED): the trigger stays active and retries when eligible.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_INDEX_PRICE_STALE TriggerFailureReason = 356
 	// The account has borrowed or lends in a lending pool whose current state
 	// could not be read, so the child order's margin could not be checked.
 	// Reported as a fire refusal (EVENT_FIRE_REFUSED): the trigger stays active
-	// and fires again shortly.
+	// and retries when eligible.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_LENDING_POOL_UNAVAILABLE TriggerFailureReason = 357
 	// The account was being liquidated when the trigger fired, so its order was
 	// not placed. The trigger ended and its reserved funds were released.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_ACCOUNT_LIQUIDATING TriggerFailureReason = 359
 	// The account has borrowed, and its balance could not be confirmed, so the
 	// child order's margin could not be checked. Reported as a fire refusal
-	// (EVENT_FIRE_REFUSED): the trigger stays active and fires again shortly.
+	// (EVENT_FIRE_REFUSED): the trigger stays active and retries when eligible.
 	TriggerFailureReason_TRIGGER_FAILURE_REASON_CAPITAL_VIEW_UNAVAILABLE TriggerFailureReason = 360
+	// The market price is too far from the index price, so the order was not sent. The trigger stays active and will try again.
+	// Only reported when a trigger tries to send its order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_EXIT_PRICE_OUT_OF_BOUNDS TriggerFailureReason = 339
+	// Not enough margin to execute this trigger now. It stays active and will try again.
+	// If a wide slippage limit makes a stop wait near maintenance margin, a tighter limit or more margin can let it fire.
+	// Only reported when a trigger tries to send its order.
+	TriggerFailureReason_TRIGGER_FAILURE_REASON_EXIT_MARGIN_INSUFFICIENT TriggerFailureReason = 362
 )
 
 // Enum value maps for TriggerFailureReason.
@@ -858,6 +879,8 @@ var (
 		357: "TRIGGER_FAILURE_REASON_LENDING_POOL_UNAVAILABLE",
 		359: "TRIGGER_FAILURE_REASON_ACCOUNT_LIQUIDATING",
 		360: "TRIGGER_FAILURE_REASON_CAPITAL_VIEW_UNAVAILABLE",
+		339: "TRIGGER_FAILURE_REASON_EXIT_PRICE_OUT_OF_BOUNDS",
+		362: "TRIGGER_FAILURE_REASON_EXIT_MARGIN_INSUFFICIENT",
 	}
 	TriggerFailureReason_value = map[string]int32{
 		"TRIGGER_FAILURE_REASON_UNSPECIFIED":                        0,
@@ -968,6 +991,8 @@ var (
 		"TRIGGER_FAILURE_REASON_LENDING_POOL_UNAVAILABLE":           357,
 		"TRIGGER_FAILURE_REASON_ACCOUNT_LIQUIDATING":                359,
 		"TRIGGER_FAILURE_REASON_CAPITAL_VIEW_UNAVAILABLE":           360,
+		"TRIGGER_FAILURE_REASON_EXIT_PRICE_OUT_OF_BOUNDS":           339,
+		"TRIGGER_FAILURE_REASON_EXIT_MARGIN_INSUFFICIENT":           362,
 	}
 )
 
@@ -2496,7 +2521,10 @@ func (*LadderTrigger_CustomPrices) isLadderTrigger_Prices() {}
 // While the pair is halted, cancel-only, reduce-only or post-only, or in an
 // auction call, the POV sends no slices and its duration keeps running. It
 // resumes when the pair returns to continuous trading before its duration
-// ends. If its duration ends before its quantity fills, the POV is canceled
+// ends. A slice that the pair refuses because it closed while the slice was on
+// its way counts as one that filled nothing: the POV sends the next one only
+// after new eligible volume, for the whole quantity it is behind. If its
+// duration ends before its quantity fills, the POV is canceled
 // with TRIGGER_CANCEL_REASON_EXPIRED and its remaining reserve is released.
 // Disabling the pair ends the POV with TRIGGER_CANCEL_REASON_PAIR_DRAIN_POV.
 // If the exchange stops the market to protect its integrity, the POV ends
@@ -2811,7 +2839,8 @@ func (*TriggerIntent_Ladder) isTriggerIntent_Strategy() {}
 func (*TriggerIntent_Pov) isTriggerIntent_Strategy() {}
 
 // CreateTriggerRequest submits one standalone trigger intent for admission.
-// A create sent but not confirmed in time fails with
+// A create sent but not confirmed in time, or whose answer could not be
+// read, fails with
 // TRIGGER_CREATE_OUTCOME_UNKNOWN: the trigger may have been created, so find
 // it with the ListTriggers client_trigger_id filter before retrying.
 // UNAVAILABLE means
@@ -3157,7 +3186,8 @@ func (x *OcoIntent) GetStopLoss() *OcoLeg {
 // the last price has already reached is rejected with
 // TRIGGER_WOULD_TRIGGER_IMMEDIATELY on both legs, after the create is
 // acknowledged: read the legs for their status. A create sent but not
-// confirmed in time fails with TRIGGER_CREATE_OUTCOME_UNKNOWN: the OCO may
+// confirmed in time, or whose answer could not be read, fails with
+// TRIGGER_CREATE_OUTCOME_UNKNOWN: the OCO may
 // have been created, so list the triggers with its client_list_id
 // (ListTriggers client_list_id) before retrying.
 type CreateOcoRequest struct {
@@ -4207,7 +4237,9 @@ type CancelTriggerRequest struct {
 	// The result lists the trigger as ENDS, and for a standalone OCO's leg
 	// the other leg and the OCO, which end with it; each order of the
 	// trigger's resting on the book, which the cancel cancels, as CANCELED (a
-	// ladder's levels, a TWAP's LIMIT slice, a leg's LIMIT exit); and per
+	// ladder's levels, a TWAP's LIMIT slice, a leg's LIMIT exit); as
+	// ENDS_BELOW_MINIMUM the exits of a ladder's level that filled too little
+	// for them; and per
 	// asset what the free balance gets back once the cancel applies, if
 	// nothing fills before. The checks the trading pair makes of a trigger
 	// are not evaluated (its TRIGGER_STATE check is NOT_CHECKED): a trigger
@@ -5152,10 +5184,9 @@ type PauseTriggerRequest struct {
 	// get, the trade action's included, is reported in `dry_run_result` with
 	// the same code. The checks the trading pair makes of a trigger are not
 	// evaluated (its TRIGGER_STATE check is NOT_CHECKED): a fire already in
-	// flight, a pause or change made just before, or a trigger price the last
-	// trade has already crossed, which the submit refuses with
-	// ERROR_CODE_TRIGGER_WOULD_TRIGGER_IMMEDIATELY, can still refuse the
-	// submit. Read the trigger's status for its current state.
+	// flight, or a pause or change made just before, can still refuse the
+	// submit. A pause is never refused because the market has crossed the
+	// trigger price. Read the trigger's status for its current state.
 	DryRun        bool `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5325,10 +5356,11 @@ type ResumeTriggerRequest struct {
 	// get, the trade action's included, is reported in `dry_run_result` with
 	// the same code. The checks the trading pair makes of a trigger are not
 	// evaluated (its TRIGGER_STATE check is NOT_CHECKED): a fire already in
-	// flight, a pause or change made just before, or a trigger price the last
-	// trade has already crossed, which the submit refuses with
-	// ERROR_CODE_TRIGGER_WOULD_TRIGGER_IMMEDIATELY, can still refuse the
-	// submit. Read the trigger's status for its current state.
+	// flight, or a pause or change made just before, can still refuse the
+	// submit. A resume is not refused because the market has crossed the
+	// trigger price: the trigger then places its order at once. Compare
+	// `trigger_price_ticks` of the result's `RESUMED` entry with the current
+	// price before resuming. Read the trigger's status for its current state.
 	DryRun        bool `protobuf:"varint,4,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6125,15 +6157,31 @@ type Trigger struct {
 	// Per-trigger state version: 1 for the trigger's first state, then higher
 	// for every later published state change, whether a request or the market
 	// caused it. A higher version is always newer, and two copies of a trigger
-	// with the same version show the same state. GetTrigger, ListTriggers and
-	// realtime trigger updates carry the same version for the same state. List
+	// with the same version show the same state, except hold, which can change
+	// between two versions: take it from your latest read, whatever that read's
+	// version. GetTrigger, ListTriggers and realtime trigger updates carry the
+	// same version for the same state. List
 	// results can briefly lag realtime updates, and after a reconnect or a
 	// service recovery a realtime update can repeat an earlier state, so keep
 	// the copy of each trigger with the highest version and ignore any copy
 	// whose version is not higher than the one you hold.
-	Version       uint32 `protobuf:"varint,65,opt,name=version,proto3" json:"version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Version uint32 `protobuf:"varint,65,opt,name=version,proto3" json:"version,omitempty"`
+	// What the trigger holds of the trading balance at the time of the read.
+	// GetTrigger and ListTriggers set it while the trigger is live. It is
+	// absent once the trigger ended, and in realtime trigger updates, where
+	// absent means not reported, not zero. Triggers that protect one position
+	// share one hold: the two triggers of an OCO, which carry the same
+	// order_list_id, and the triggers attached to one order, which carry the
+	// same parent_order_id. Each shows the whole amount, so count it once per
+	// order_list_id or parent_order_id.
+	Hold *TriggerHold `protobuf:"bytes,67,opt,name=hold,proto3,oneof" json:"hold,omitempty"`
+	// Why the latest fire was refused while the trigger stays live. The status
+	// does not change just because a fire was refused. A ladder shows the last
+	// refused level's reason while its other levels keep working. Cleared by
+	// the next accepted fire, including an accepted level, or when the trigger ends.
+	FireRefusalReason *TriggerFailureReason `protobuf:"varint,68,opt,name=fire_refusal_reason,json=fireRefusalReason,proto3,enum=triggers.v1.TriggerFailureReason,oneof" json:"fire_refusal_reason,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Trigger) Reset() {
@@ -6407,6 +6455,20 @@ func (x *Trigger) GetVersion() uint32 {
 	return 0
 }
 
+func (x *Trigger) GetHold() *TriggerHold {
+	if x != nil {
+		return x.Hold
+	}
+	return nil
+}
+
+func (x *Trigger) GetFireRefusalReason() TriggerFailureReason {
+	if x != nil && x.FireRefusalReason != nil {
+		return *x.FireRefusalReason
+	}
+	return TriggerFailureReason_TRIGGER_FAILURE_REASON_UNSPECIFIED
+}
+
 type isTrigger_TerminalReason interface {
 	isTrigger_TerminalReason()
 }
@@ -6506,6 +6568,69 @@ func (*Trigger_TwapState) isTrigger_RuntimeDetails() {}
 func (*Trigger_LadderState) isTrigger_RuntimeDetails() {}
 
 func (*Trigger_PovState) isTrigger_RuntimeDetails() {}
+
+// TriggerHold is the part of the account's reserved trading balance that a
+// trigger holds itself.
+type TriggerHold struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Held asset: the pair's base asset for a SELL trigger, its quote asset for
+	// a BUY trigger.
+	AssetId uint32 `protobuf:"varint,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	// Amount held, at fixed 18-decimal scale, fees included where the hold
+	// covers them. Zero for a TWAP or a ladder, and for the SELL triggers
+	// attached to a BUY order until its first fill settles. The BUY triggers
+	// attached to a SELL order can hold part of their cost before it fills. It
+	// leaves out what the orders the trigger placed hold. So the triggers of an
+	// OCO, or those attached to one order, can show zero while the exit order
+	// one of them placed is working, because that order holds the funds.
+	Amount        *v11.U128 `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TriggerHold) Reset() {
+	*x = TriggerHold{}
+	mi := &file_triggers_v1_triggers_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TriggerHold) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TriggerHold) ProtoMessage() {}
+
+func (x *TriggerHold) ProtoReflect() protoreflect.Message {
+	mi := &file_triggers_v1_triggers_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TriggerHold.ProtoReflect.Descriptor instead.
+func (*TriggerHold) Descriptor() ([]byte, []int) {
+	return file_triggers_v1_triggers_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *TriggerHold) GetAssetId() uint32 {
+	if x != nil {
+		return x.AssetId
+	}
+	return 0
+}
+
+func (x *TriggerHold) GetAmount() *v11.U128 {
+	if x != nil {
+		return x.Amount
+	}
+	return nil
+}
 
 var File_triggers_v1_triggers_proto protoreflect.FileDescriptor
 
@@ -6898,7 +7023,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"\rslices_placed\x18\x03 \x01(\x05R\fslicesPlaced\x12!\n" +
 	"\fbeyond_limit\x18\x04 \x01(\bR\vbeyondLimit\x129\n" +
 	"\n" +
-	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xd2\f\n" +
+	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xfe\r\n" +
 	"\aTrigger\x12#\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x12)\n" +
@@ -6933,12 +7058,19 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"updated_at\x18> \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x125\n" +
 	"\barmed_at\x18? \x01(\v2\x1a.google.protobuf.TimestampR\aarmedAt\x12=\n" +
 	"\fcompleted_at\x18@ \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\x12\x18\n" +
-	"\aversion\x18A \x01(\rR\aversionB\x11\n" +
+	"\aversion\x18A \x01(\rR\aversion\x121\n" +
+	"\x04hold\x18C \x01(\v2\x18.triggers.v1.TriggerHoldH\x05R\x04hold\x88\x01\x01\x12V\n" +
+	"\x13fire_refusal_reason\x18D \x01(\x0e2!.triggers.v1.TriggerFailureReasonH\x06R\x11fireRefusalReason\x88\x01\x01B\x11\n" +
 	"\x0fterminal_reasonB\x0f\n" +
 	"\rconfigurationB\x11\n" +
 	"\x0fruntime_detailsB\x12\n" +
 	"\x10_parent_order_idB\x10\n" +
-	"\x0e_order_list_id*}\n" +
+	"\x0e_order_list_idB\a\n" +
+	"\x05_holdB\x16\n" +
+	"\x14_fire_refusal_reason\"Y\n" +
+	"\vTriggerHold\x12\x19\n" +
+	"\basset_id\x18\x01 \x01(\rR\aassetId\x12/\n" +
+	"\x06amount\x18\x02 \x01(\v2\x17.polyester.type.v1.U128R\x06amount*}\n" +
 	"\vTriggerType\x12\x1c\n" +
 	"\x18TRIGGER_TYPE_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tSTOP_LOSS\x10\x01\x12\x0f\n" +
@@ -6985,7 +7117,7 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	" TRIGGER_CANCEL_REASON_CANCEL_ALL\x10\x10\x12%\n" +
 	"!TRIGGER_CANCEL_REASON_LIQUIDATION\x10\x18\x12.\n" +
 	")TRIGGER_CANCEL_REASON_MISSING_REASON_CODE\x10\xe6\a\x12)\n" +
-	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\xdc)\n" +
+	"$TRIGGER_CANCEL_REASON_INTERNAL_ERROR\x10\xe7\a*\xc8*\n" +
 	"\x14TriggerFailureReason\x12&\n" +
 	"\"TRIGGER_FAILURE_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")TRIGGER_FAILURE_REASON_INSUFFICIENT_FUNDS\x10\x03\x12)\n" +
@@ -7095,7 +7227,9 @@ const file_triggers_v1_triggers_proto_rawDesc = "" +
 	"(TRIGGER_FAILURE_REASON_INDEX_PRICE_STALE\x10\xe4\x02\x124\n" +
 	"/TRIGGER_FAILURE_REASON_LENDING_POOL_UNAVAILABLE\x10\xe5\x02\x12/\n" +
 	"*TRIGGER_FAILURE_REASON_ACCOUNT_LIQUIDATING\x10\xe7\x02\x124\n" +
-	"/TRIGGER_FAILURE_REASON_CAPITAL_VIEW_UNAVAILABLE\x10\xe8\x02*\x8e\x01\n" +
+	"/TRIGGER_FAILURE_REASON_CAPITAL_VIEW_UNAVAILABLE\x10\xe8\x02\x124\n" +
+	"/TRIGGER_FAILURE_REASON_EXIT_PRICE_OUT_OF_BOUNDS\x10\xd3\x02\x124\n" +
+	"/TRIGGER_FAILURE_REASON_EXIT_MARGIN_INSUFFICIENT\x10\xea\x02*\x8e\x01\n" +
 	"\x12LadderDistribution\x12#\n" +
 	"\x1fLADDER_DISTRIBUTION_UNSPECIFIED\x10\x00\x12\b\n" +
 	"\x04EVEN\x10\x04\x12\x15\n" +
@@ -7137,7 +7271,7 @@ func file_triggers_v1_triggers_proto_rawDescGZIP() []byte {
 }
 
 var file_triggers_v1_triggers_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_triggers_v1_triggers_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_triggers_v1_triggers_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
 var file_triggers_v1_triggers_proto_goTypes = []any{
 	(TriggerType)(0),                          // 0: triggers.v1.TriggerType
 	(TriggerStatus)(0),                        // 1: triggers.v1.TriggerStatus
@@ -7198,37 +7332,38 @@ var file_triggers_v1_triggers_proto_goTypes = []any{
 	(*LadderDetails)(nil),                     // 56: triggers.v1.LadderDetails
 	(*PovDetails)(nil),                        // 57: triggers.v1.PovDetails
 	(*Trigger)(nil),                           // 58: triggers.v1.Trigger
-	(v1.Side)(0),                              // 59: orders.v1.Side
-	(v1.TriggerPriceSource)(0),                // 60: orders.v1.TriggerPriceSource
-	(v1.FeeAsset)(0),                          // 61: orders.v1.FeeAsset
-	(v1.SelfTradePreventionMode)(0),           // 62: orders.v1.SelfTradePreventionMode
-	(*timestamppb.Timestamp)(nil),             // 63: google.protobuf.Timestamp
-	(*v1.RiskExecution)(nil),                  // 64: orders.v1.RiskExecution
-	(*v1.DryRunResult)(nil),                   // 65: orders.v1.DryRunResult
-	(*v1.ErrorDetail)(nil),                    // 66: orders.v1.ErrorDetail
-	(v1.TriggerDirection)(0),                  // 67: orders.v1.TriggerDirection
-	(*v11.U128)(nil),                          // 68: polyester.type.v1.U128
+	(*TriggerHold)(nil),                       // 59: triggers.v1.TriggerHold
+	(v1.Side)(0),                              // 60: orders.v1.Side
+	(v1.TriggerPriceSource)(0),                // 61: orders.v1.TriggerPriceSource
+	(v1.FeeAsset)(0),                          // 62: orders.v1.FeeAsset
+	(v1.SelfTradePreventionMode)(0),           // 63: orders.v1.SelfTradePreventionMode
+	(*timestamppb.Timestamp)(nil),             // 64: google.protobuf.Timestamp
+	(*v1.RiskExecution)(nil),                  // 65: orders.v1.RiskExecution
+	(*v1.DryRunResult)(nil),                   // 66: orders.v1.DryRunResult
+	(*v1.ErrorDetail)(nil),                    // 67: orders.v1.ErrorDetail
+	(v1.TriggerDirection)(0),                  // 68: orders.v1.TriggerDirection
+	(*v11.U128)(nil),                          // 69: polyester.type.v1.U128
 }
 var file_triggers_v1_triggers_proto_depIdxs = []int32{
 	9,   // 0: triggers.v1.ConditionalChildExecution.market_ioc:type_name -> triggers.v1.TriggerMarketIoc
 	10,  // 1: triggers.v1.ConditionalChildExecution.limit_gtc:type_name -> triggers.v1.TriggerLimitGtc
 	11,  // 2: triggers.v1.ConditionalChildExecution.limit_ioc:type_name -> triggers.v1.TriggerLimitIoc
 	12,  // 3: triggers.v1.ConditionalChildExecution.limit_fok:type_name -> triggers.v1.TriggerLimitFok
-	59,  // 4: triggers.v1.ConditionalTrigger.side:type_name -> orders.v1.Side
+	60,  // 4: triggers.v1.ConditionalTrigger.side:type_name -> orders.v1.Side
 	13,  // 5: triggers.v1.ConditionalTrigger.child:type_name -> triggers.v1.ConditionalChildExecution
-	60,  // 6: triggers.v1.ConditionalTrigger.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	59,  // 7: triggers.v1.TrailingStopTrigger.side:type_name -> orders.v1.Side
-	60,  // 8: triggers.v1.TrailingStopTrigger.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	59,  // 9: triggers.v1.TwapTrigger.side:type_name -> orders.v1.Side
+	61,  // 6: triggers.v1.ConditionalTrigger.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	60,  // 7: triggers.v1.TrailingStopTrigger.side:type_name -> orders.v1.Side
+	61,  // 8: triggers.v1.TrailingStopTrigger.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	60,  // 9: triggers.v1.TwapTrigger.side:type_name -> orders.v1.Side
 	16,  // 10: triggers.v1.TwapTrigger.market_ioc:type_name -> triggers.v1.TwapMarketIoc
 	17,  // 11: triggers.v1.TwapTrigger.limit_gtc:type_name -> triggers.v1.TwapLimitGtc
-	59,  // 12: triggers.v1.LadderTrigger.side:type_name -> orders.v1.Side
+	60,  // 12: triggers.v1.LadderTrigger.side:type_name -> orders.v1.Side
 	19,  // 13: triggers.v1.LadderTrigger.range:type_name -> triggers.v1.LadderRange
 	20,  // 14: triggers.v1.LadderTrigger.custom_prices:type_name -> triggers.v1.LadderPrices
 	5,   // 15: triggers.v1.LadderTrigger.size_distribution:type_name -> triggers.v1.LadderDistribution
-	59,  // 16: triggers.v1.PovTrigger.side:type_name -> orders.v1.Side
-	61,  // 17: triggers.v1.TriggerIntent.fee_asset:type_name -> orders.v1.FeeAsset
-	62,  // 18: triggers.v1.TriggerIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
+	60,  // 16: triggers.v1.PovTrigger.side:type_name -> orders.v1.Side
+	62,  // 17: triggers.v1.TriggerIntent.fee_asset:type_name -> orders.v1.FeeAsset
+	63,  // 18: triggers.v1.TriggerIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
 	14,  // 19: triggers.v1.TriggerIntent.stop_loss:type_name -> triggers.v1.ConditionalTrigger
 	14,  // 20: triggers.v1.TriggerIntent.take_profit:type_name -> triggers.v1.ConditionalTrigger
 	15,  // 21: triggers.v1.TriggerIntent.trailing_stop:type_name -> triggers.v1.TrailingStopTrigger
@@ -7236,18 +7371,18 @@ var file_triggers_v1_triggers_proto_depIdxs = []int32{
 	21,  // 23: triggers.v1.TriggerIntent.ladder:type_name -> triggers.v1.LadderTrigger
 	22,  // 24: triggers.v1.TriggerIntent.pov:type_name -> triggers.v1.PovTrigger
 	23,  // 25: triggers.v1.CreateTriggerRequest.trigger:type_name -> triggers.v1.TriggerIntent
-	63,  // 26: triggers.v1.CreateTriggerResponse.accepted_at:type_name -> google.protobuf.Timestamp
-	64,  // 27: triggers.v1.OcoLeg.child:type_name -> orders.v1.RiskExecution
-	60,  // 28: triggers.v1.OcoLeg.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	59,  // 29: triggers.v1.OcoIntent.side:type_name -> orders.v1.Side
-	62,  // 30: triggers.v1.OcoIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
+	64,  // 26: triggers.v1.CreateTriggerResponse.accepted_at:type_name -> google.protobuf.Timestamp
+	65,  // 27: triggers.v1.OcoLeg.child:type_name -> orders.v1.RiskExecution
+	61,  // 28: triggers.v1.OcoLeg.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	60,  // 29: triggers.v1.OcoIntent.side:type_name -> orders.v1.Side
+	63,  // 30: triggers.v1.OcoIntent.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
 	26,  // 31: triggers.v1.OcoIntent.take_profit:type_name -> triggers.v1.OcoLeg
 	26,  // 32: triggers.v1.OcoIntent.stop_loss:type_name -> triggers.v1.OcoLeg
 	27,  // 33: triggers.v1.CreateOcoRequest.oco:type_name -> triggers.v1.OcoIntent
-	63,  // 34: triggers.v1.CreateOcoResponse.accepted_at:type_name -> google.protobuf.Timestamp
+	64,  // 34: triggers.v1.CreateOcoResponse.accepted_at:type_name -> google.protobuf.Timestamp
 	1,   // 35: triggers.v1.CancelOcoResponse.status:type_name -> triggers.v1.TriggerStatus
-	63,  // 36: triggers.v1.CancelOcoResponse.ts:type_name -> google.protobuf.Timestamp
-	65,  // 37: triggers.v1.CancelOcoResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	64,  // 36: triggers.v1.CancelOcoResponse.ts:type_name -> google.protobuf.Timestamp
+	66,  // 37: triggers.v1.CancelOcoResponse.dry_run_result:type_name -> orders.v1.DryRunResult
 	58,  // 38: triggers.v1.GetTriggerResponse.trigger:type_name -> triggers.v1.Trigger
 	1,   // 39: triggers.v1.ListTriggersRequest.status:type_name -> triggers.v1.TriggerStatus
 	0,   // 40: triggers.v1.ListTriggersRequest.trigger_type:type_name -> triggers.v1.TriggerType
@@ -7261,39 +7396,39 @@ var file_triggers_v1_triggers_proto_depIdxs = []int32{
 	37,  // 48: triggers.v1.TriggerEventBatch.events:type_name -> triggers.v1.TriggerEvent
 	37,  // 49: triggers.v1.ListTriggerEventsResponse.events:type_name -> triggers.v1.TriggerEvent
 	1,   // 50: triggers.v1.CancelTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	63,  // 51: triggers.v1.CancelTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	65,  // 52: triggers.v1.CancelTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	64,  // 51: triggers.v1.CancelTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	66,  // 52: triggers.v1.CancelTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
 	7,   // 53: triggers.v1.BatchCancelTriggersResultItem.status:type_name -> triggers.v1.BatchCancelTriggersResultItem.Status
-	66,  // 54: triggers.v1.BatchCancelTriggersResultItem.error:type_name -> orders.v1.ErrorDetail
+	67,  // 54: triggers.v1.BatchCancelTriggersResultItem.error:type_name -> orders.v1.ErrorDetail
 	43,  // 55: triggers.v1.BatchCancelTriggersResponse.results:type_name -> triggers.v1.BatchCancelTriggersResultItem
-	63,  // 56: triggers.v1.BatchCancelTriggersResponse.ts:type_name -> google.protobuf.Timestamp
-	59,  // 57: triggers.v1.CancelAllTriggersRequest.side:type_name -> orders.v1.Side
+	64,  // 56: triggers.v1.BatchCancelTriggersResponse.ts:type_name -> google.protobuf.Timestamp
+	60,  // 57: triggers.v1.CancelAllTriggersRequest.side:type_name -> orders.v1.Side
 	0,   // 58: triggers.v1.CancelAllTriggersRequest.trigger_types:type_name -> triggers.v1.TriggerType
 	8,   // 59: triggers.v1.CancelAllTriggersResponse.status:type_name -> triggers.v1.CancelAllTriggersResponse.Status
-	63,  // 60: triggers.v1.CancelAllTriggersResponse.ts:type_name -> google.protobuf.Timestamp
+	64,  // 60: triggers.v1.CancelAllTriggersResponse.ts:type_name -> google.protobuf.Timestamp
 	1,   // 61: triggers.v1.ModifyTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	63,  // 62: triggers.v1.ModifyTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	65,  // 63: triggers.v1.ModifyTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	64,  // 62: triggers.v1.ModifyTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	66,  // 63: triggers.v1.ModifyTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
 	1,   // 64: triggers.v1.PauseTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	63,  // 65: triggers.v1.PauseTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	65,  // 66: triggers.v1.PauseTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	64,  // 65: triggers.v1.PauseTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	66,  // 66: triggers.v1.PauseTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
 	1,   // 67: triggers.v1.ResumeTriggerResponse.status:type_name -> triggers.v1.TriggerStatus
-	63,  // 68: triggers.v1.ResumeTriggerResponse.ts:type_name -> google.protobuf.Timestamp
-	65,  // 69: triggers.v1.ResumeTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
-	60,  // 70: triggers.v1.StopDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	67,  // 71: triggers.v1.StopDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
-	60,  // 72: triggers.v1.TrailingDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	67,  // 73: triggers.v1.TrailingDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
+	64,  // 68: triggers.v1.ResumeTriggerResponse.ts:type_name -> google.protobuf.Timestamp
+	66,  // 69: triggers.v1.ResumeTriggerResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	61,  // 70: triggers.v1.StopDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	68,  // 71: triggers.v1.StopDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
+	61,  // 72: triggers.v1.TrailingDetails.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	68,  // 73: triggers.v1.TrailingDetails.trigger_direction:type_name -> orders.v1.TriggerDirection
 	5,   // 74: triggers.v1.LadderDetails.ladder_distribution:type_name -> triggers.v1.LadderDistribution
 	6,   // 75: triggers.v1.LadderDetails.outcome:type_name -> triggers.v1.LadderOutcome
-	59,  // 76: triggers.v1.LadderDetails.side:type_name -> orders.v1.Side
-	68,  // 77: triggers.v1.PovDetails.eligible_volume_scaled:type_name -> polyester.type.v1.U128
-	63,  // 78: triggers.v1.PovDetails.expires_at:type_name -> google.protobuf.Timestamp
+	60,  // 76: triggers.v1.LadderDetails.side:type_name -> orders.v1.Side
+	69,  // 77: triggers.v1.PovDetails.eligible_volume_scaled:type_name -> polyester.type.v1.U128
+	64,  // 78: triggers.v1.PovDetails.expires_at:type_name -> google.protobuf.Timestamp
 	1,   // 79: triggers.v1.Trigger.status:type_name -> triggers.v1.TriggerStatus
 	3,   // 80: triggers.v1.Trigger.cancel_reason:type_name -> triggers.v1.TriggerCancelReason
 	4,   // 81: triggers.v1.Trigger.failure_reason:type_name -> triggers.v1.TriggerFailureReason
-	61,  // 82: triggers.v1.Trigger.fee_asset:type_name -> orders.v1.FeeAsset
-	62,  // 83: triggers.v1.Trigger.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
+	62,  // 82: triggers.v1.Trigger.fee_asset:type_name -> orders.v1.FeeAsset
+	63,  // 83: triggers.v1.Trigger.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
 	14,  // 84: triggers.v1.Trigger.stop_loss:type_name -> triggers.v1.ConditionalTrigger
 	14,  // 85: triggers.v1.Trigger.take_profit:type_name -> triggers.v1.ConditionalTrigger
 	15,  // 86: triggers.v1.Trigger.trailing_stop:type_name -> triggers.v1.TrailingStopTrigger
@@ -7304,39 +7439,42 @@ var file_triggers_v1_triggers_proto_depIdxs = []int32{
 	55,  // 91: triggers.v1.Trigger.twap_state:type_name -> triggers.v1.TwapDetails
 	56,  // 92: triggers.v1.Trigger.ladder_state:type_name -> triggers.v1.LadderDetails
 	57,  // 93: triggers.v1.Trigger.pov_state:type_name -> triggers.v1.PovDetails
-	63,  // 94: triggers.v1.Trigger.created_at:type_name -> google.protobuf.Timestamp
-	63,  // 95: triggers.v1.Trigger.updated_at:type_name -> google.protobuf.Timestamp
-	63,  // 96: triggers.v1.Trigger.armed_at:type_name -> google.protobuf.Timestamp
-	63,  // 97: triggers.v1.Trigger.completed_at:type_name -> google.protobuf.Timestamp
-	24,  // 98: triggers.v1.TriggersService.CreateTrigger:input_type -> triggers.v1.CreateTriggerRequest
-	28,  // 99: triggers.v1.TriggersService.CreateOco:input_type -> triggers.v1.CreateOcoRequest
-	30,  // 100: triggers.v1.TriggersService.CancelOco:input_type -> triggers.v1.CancelOcoRequest
-	32,  // 101: triggers.v1.TriggersService.GetTrigger:input_type -> triggers.v1.GetTriggerRequest
-	34,  // 102: triggers.v1.TriggersService.ListTriggers:input_type -> triggers.v1.ListTriggersRequest
-	36,  // 103: triggers.v1.TriggersService.ListTriggerEvents:input_type -> triggers.v1.ListTriggerEventsRequest
-	40,  // 104: triggers.v1.TriggersService.CancelTrigger:input_type -> triggers.v1.CancelTriggerRequest
-	42,  // 105: triggers.v1.TriggersService.BatchCancelTriggers:input_type -> triggers.v1.BatchCancelTriggersRequest
-	45,  // 106: triggers.v1.TriggersService.CancelAllTriggers:input_type -> triggers.v1.CancelAllTriggersRequest
-	47,  // 107: triggers.v1.TriggersService.ModifyTrigger:input_type -> triggers.v1.ModifyTriggerRequest
-	49,  // 108: triggers.v1.TriggersService.PauseTrigger:input_type -> triggers.v1.PauseTriggerRequest
-	51,  // 109: triggers.v1.TriggersService.ResumeTrigger:input_type -> triggers.v1.ResumeTriggerRequest
-	25,  // 110: triggers.v1.TriggersService.CreateTrigger:output_type -> triggers.v1.CreateTriggerResponse
-	29,  // 111: triggers.v1.TriggersService.CreateOco:output_type -> triggers.v1.CreateOcoResponse
-	31,  // 112: triggers.v1.TriggersService.CancelOco:output_type -> triggers.v1.CancelOcoResponse
-	33,  // 113: triggers.v1.TriggersService.GetTrigger:output_type -> triggers.v1.GetTriggerResponse
-	35,  // 114: triggers.v1.TriggersService.ListTriggers:output_type -> triggers.v1.ListTriggersResponse
-	39,  // 115: triggers.v1.TriggersService.ListTriggerEvents:output_type -> triggers.v1.ListTriggerEventsResponse
-	41,  // 116: triggers.v1.TriggersService.CancelTrigger:output_type -> triggers.v1.CancelTriggerResponse
-	44,  // 117: triggers.v1.TriggersService.BatchCancelTriggers:output_type -> triggers.v1.BatchCancelTriggersResponse
-	46,  // 118: triggers.v1.TriggersService.CancelAllTriggers:output_type -> triggers.v1.CancelAllTriggersResponse
-	48,  // 119: triggers.v1.TriggersService.ModifyTrigger:output_type -> triggers.v1.ModifyTriggerResponse
-	50,  // 120: triggers.v1.TriggersService.PauseTrigger:output_type -> triggers.v1.PauseTriggerResponse
-	52,  // 121: triggers.v1.TriggersService.ResumeTrigger:output_type -> triggers.v1.ResumeTriggerResponse
-	110, // [110:122] is the sub-list for method output_type
-	98,  // [98:110] is the sub-list for method input_type
-	98,  // [98:98] is the sub-list for extension type_name
-	98,  // [98:98] is the sub-list for extension extendee
-	0,   // [0:98] is the sub-list for field type_name
+	64,  // 94: triggers.v1.Trigger.created_at:type_name -> google.protobuf.Timestamp
+	64,  // 95: triggers.v1.Trigger.updated_at:type_name -> google.protobuf.Timestamp
+	64,  // 96: triggers.v1.Trigger.armed_at:type_name -> google.protobuf.Timestamp
+	64,  // 97: triggers.v1.Trigger.completed_at:type_name -> google.protobuf.Timestamp
+	59,  // 98: triggers.v1.Trigger.hold:type_name -> triggers.v1.TriggerHold
+	4,   // 99: triggers.v1.Trigger.fire_refusal_reason:type_name -> triggers.v1.TriggerFailureReason
+	69,  // 100: triggers.v1.TriggerHold.amount:type_name -> polyester.type.v1.U128
+	24,  // 101: triggers.v1.TriggersService.CreateTrigger:input_type -> triggers.v1.CreateTriggerRequest
+	28,  // 102: triggers.v1.TriggersService.CreateOco:input_type -> triggers.v1.CreateOcoRequest
+	30,  // 103: triggers.v1.TriggersService.CancelOco:input_type -> triggers.v1.CancelOcoRequest
+	32,  // 104: triggers.v1.TriggersService.GetTrigger:input_type -> triggers.v1.GetTriggerRequest
+	34,  // 105: triggers.v1.TriggersService.ListTriggers:input_type -> triggers.v1.ListTriggersRequest
+	36,  // 106: triggers.v1.TriggersService.ListTriggerEvents:input_type -> triggers.v1.ListTriggerEventsRequest
+	40,  // 107: triggers.v1.TriggersService.CancelTrigger:input_type -> triggers.v1.CancelTriggerRequest
+	42,  // 108: triggers.v1.TriggersService.BatchCancelTriggers:input_type -> triggers.v1.BatchCancelTriggersRequest
+	45,  // 109: triggers.v1.TriggersService.CancelAllTriggers:input_type -> triggers.v1.CancelAllTriggersRequest
+	47,  // 110: triggers.v1.TriggersService.ModifyTrigger:input_type -> triggers.v1.ModifyTriggerRequest
+	49,  // 111: triggers.v1.TriggersService.PauseTrigger:input_type -> triggers.v1.PauseTriggerRequest
+	51,  // 112: triggers.v1.TriggersService.ResumeTrigger:input_type -> triggers.v1.ResumeTriggerRequest
+	25,  // 113: triggers.v1.TriggersService.CreateTrigger:output_type -> triggers.v1.CreateTriggerResponse
+	29,  // 114: triggers.v1.TriggersService.CreateOco:output_type -> triggers.v1.CreateOcoResponse
+	31,  // 115: triggers.v1.TriggersService.CancelOco:output_type -> triggers.v1.CancelOcoResponse
+	33,  // 116: triggers.v1.TriggersService.GetTrigger:output_type -> triggers.v1.GetTriggerResponse
+	35,  // 117: triggers.v1.TriggersService.ListTriggers:output_type -> triggers.v1.ListTriggersResponse
+	39,  // 118: triggers.v1.TriggersService.ListTriggerEvents:output_type -> triggers.v1.ListTriggerEventsResponse
+	41,  // 119: triggers.v1.TriggersService.CancelTrigger:output_type -> triggers.v1.CancelTriggerResponse
+	44,  // 120: triggers.v1.TriggersService.BatchCancelTriggers:output_type -> triggers.v1.BatchCancelTriggersResponse
+	46,  // 121: triggers.v1.TriggersService.CancelAllTriggers:output_type -> triggers.v1.CancelAllTriggersResponse
+	48,  // 122: triggers.v1.TriggersService.ModifyTrigger:output_type -> triggers.v1.ModifyTriggerResponse
+	50,  // 123: triggers.v1.TriggersService.PauseTrigger:output_type -> triggers.v1.PauseTriggerResponse
+	52,  // 124: triggers.v1.TriggersService.ResumeTrigger:output_type -> triggers.v1.ResumeTriggerResponse
+	113, // [113:125] is the sub-list for method output_type
+	101, // [101:113] is the sub-list for method input_type
+	101, // [101:101] is the sub-list for extension type_name
+	101, // [101:101] is the sub-list for extension extendee
+	0,   // [0:101] is the sub-list for field type_name
 }
 
 func init() { file_triggers_v1_triggers_proto_init() }
@@ -7422,7 +7560,7 @@ func file_triggers_v1_triggers_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_triggers_v1_triggers_proto_rawDesc), len(file_triggers_v1_triggers_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   50,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

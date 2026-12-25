@@ -65,6 +65,7 @@ func VIPTierFromProto(msg *vipv1.VIPTier) (models.VIPTier, error) {
 		AopThresholdUsd:     cloneOptionalString(msg.AopThresholdUsd),
 		MakerFeeRatePercent: msg.GetMakerFeeRatePercent(),
 		TakerFeeRatePercent: msg.GetTakerFeeRatePercent(),
+		SubaccountLimit:     msg.GetSubaccountLimit(),
 	}, nil
 }
 

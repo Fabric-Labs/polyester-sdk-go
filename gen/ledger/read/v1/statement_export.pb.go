@@ -322,7 +322,9 @@ func (StatementExportFailureReason) EnumDescriptor() ([]byte, []int) {
 // generation, status, side, type, time_in_force, price, quantity,
 // filled_quantity, average_price, fee, fee_asset, fee_is_rebate,
 // fee_covered_quantity. Each row is a terminal order as in GetOrderHistory,
-// selected by terminal_time. Filled quantity, average price and net fee
+// selected by terminal_time. An order with a filled_quantity of zero is
+// available for at least 90 days after its terminal_time; an export created
+// later can still include it, or leave it out. Filled quantity, average price and net fee
 // include earlier generations through this order. The fee covers the
 // indicated quantity. A missing limit or average price is empty.
 //
@@ -1565,14 +1567,14 @@ const file_ledger_read_v1_statement_export_proto_rawDesc = "" +
 	"+STATEMENT_EXPORT_FAILURE_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")STATEMENT_EXPORT_FAILURE_REASON_TOO_LARGE\x10\x01\x12/\n" +
 	"+STATEMENT_EXPORT_FAILURE_REASON_UNAVAILABLE\x10\x02\x127\n" +
-	"3STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE\x10\x032\xa6\b\n" +
-	"\x16StatementExportService\x12\x9d\x01\n" +
-	"\x15CreateStatementExport\x12,.ledger.read.v1.CreateStatementExportRequest\x1a-.ledger.read.v1.CreateStatementExportResponse\"'\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/statements/exports\x12\xa0\x01\n" +
-	"\x12GetStatementExport\x12).ledger.read.v1.GetStatementExportRequest\x1a*.ledger.read.v1.GetStatementExportResponse\"3\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02$\x12\"/v1/statements/exports/{export_id}\x90\x02\x01\x12\xce\x01\n" +
-	"\x1dGetStatementExportDownloadUrl\x124.ledger.read.v1.GetStatementExportDownloadUrlRequest\x1a5.ledger.read.v1.GetStatementExportDownloadUrlResponse\"@\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x021\x12//v1/statements/exports/{export_id}/download-url\x90\x02\x01\x12\xb3\x01\n" +
-	"\x15CancelStatementExport\x12,.ledger.read.v1.CancelStatementExportRequest\x1a-.ledger.read.v1.CancelStatementExportResponse\"=\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02.:\x01*\")/v1/statements/exports/{export_id}/cancel\x90\x02\x02\x12\x9a\x01\n" +
-	"\x14ListStatementExports\x12+.ledger.read.v1.ListStatementExportsRequest\x1a,.ledger.read.v1.ListStatementExportsResponse\"'\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/exports\x90\x02\x01\x12\x97\x01\n" +
-	"\x13GetStatementHistory\x12*.ledger.read.v1.GetStatementHistoryRequest\x1a+.ledger.read.v1.GetStatementHistoryResponse\"'\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/history\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountBGZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
+	"3STATEMENT_EXPORT_FAILURE_REASON_HISTORY_UNAVAILABLE\x10\x032\x8e\x14\n" +
+	"\x16StatementExportService\x12\xc8\x03\n" +
+	"\x15CreateStatementExport\x12,.ledger.read.v1.CreateStatementExportRequest\x1a-.ledger.read.v1.CreateStatementExportResponse\"\xd1\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x16IDEMPOTENCY_KEY_REUSED\xaa\xb5\x18\x1eSTATEMENT_EXPORT_LIMIT_REACHED\xaa\xb5\x18\x1dSTATEMENT_HISTORY_UNAVAILABLE\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/statements/exports\x12\xee\x02\n" +
+	"\x12GetStatementExport\x12).ledger.read.v1.GetStatementExportRequest\x1a*.ledger.read.v1.GetStatementExportResponse\"\x80\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x02$\x12\"/v1/statements/exports/{export_id}\x90\x02\x01\x12\x8e\x04\n" +
+	"\x1dGetStatementExportDownloadUrl\x124.ledger.read.v1.GetStatementExportDownloadUrlRequest\x1a5.ledger.read.v1.GetStatementExportDownloadUrlResponse\"\xff\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x1aSTATEMENT_EXPORT_NOT_READY\xaa\xb5\x18\x18STATEMENT_EXPORT_EXPIRED\xaa\xb5\x18\x17STATEMENT_EXPORT_FAILED\xaa\xb5\x18\x19STATEMENT_EXPORT_CANCELED\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x021\x12//v1/statements/exports/{export_id}/download-url\x90\x02\x01\x12\xa4\x03\n" +
+	"\x15CancelStatementExport\x12,.ledger.read.v1.CancelStatementExportRequest\x1a-.ledger.read.v1.CancelStatementExportResponse\"\xad\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x1fSTATEMENT_EXPORT_NOT_CANCELABLE\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x02.:\x01*\")/v1/statements/exports/{export_id}/cancel\x90\x02\x02\x12\x97\x03\n" +
+	"\x14ListStatementExports\x12+.ledger.read.v1.ListStatementExportsRequest\x1a,.ledger.read.v1.ListStatementExportsResponse\"\xa3\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/exports\x90\x02\x01\x12\xd8\x02\n" +
+	"\x13GetStatementHistory\x12*.ledger.read.v1.GetStatementHistoryRequest\x1a+.ledger.read.v1.GetStatementHistoryResponse\"\xe7\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/statements/history\x90\x02\x01\x1a\v\x8a\xb5\x18\aaccountBGZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
 
 var (
 	file_ledger_read_v1_statement_export_proto_rawDescOnce sync.Once

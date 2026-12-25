@@ -269,7 +269,8 @@ with `errors.ValidationError` before anything is sent. Zero sends no header, and
 5 seconds. A request that arrives after its window is refused as the retryable
 `errors.TimestampSkewError`; one that waited past it before admission is refused as
 `errors.CodeRequestDeadlineExceeded`, also retryable. Both changed nothing, and a retry signs again
-with a fresh timestamp. Realtime token requests always use the default window. To sign requests
+with a fresh timestamp. A withdrawal or an internal transfer is retried with the same idempotency
+key, since an earlier attempt may have been accepted. Realtime token requests always use the default window. To sign requests
 yourself, `auth.SignRequestWithRecvWindow` and `auth.CanonicalSigningStringWithRecvWindow` insert the
 window's line right after the timestamp line.
 
@@ -300,8 +301,9 @@ exceeded, retry later") has no detail at all. `RetryAfter` prefers `detail.retry
 then a number of seconds in `Retry-After`, then `Retry-After-Ms`, then `Grpc-Retry-Pushback-Ms`,
 then an HTTP date in `Retry-After`, which depends on this host's clock and so comes last, and is nil when the
 server gave no hint, as for a refusal of too many concurrent requests: back off on your own
-schedule then. A 429 problem with another code, such as `AUTH_RESOURCE_EXHAUSTED` (no new
-account can be created), is an `errors.APIError` that waiting does not resolve. Preview and batch
+schedule then. A 429 problem with another code, such as `AUTH_ACCOUNT_CAPACITY_REACHED` (Polyester
+cannot take another account right now, which is no limit of the caller's), is an `errors.APIError`
+that is not retryable: sending it again at once does not help. Preview and batch
 rejections expose the same payload on `OrderErrorDetail.RateLimit` / batch item `RateLimit`.
 That error payload is distinct from `client.RateLimits` (`ratelimit.v1.RateLimitService`),
 which returns the public trading quota catalog and authenticated account / API-key limits.
@@ -656,9 +658,15 @@ ConnectRPC its typed detail names the service, and over REST the service is
 the one the request path names (the triggers service shares the orders
 service's codes). A REST code that service does not define, or any code of a
 path naming no service with typed codes, is unrecognised. Auth codes, and at
-a 4xx the rate refusal codes listed below, are answered for every service. An
-answer is read in this order on both transports, and the first reading that
-applies decides:
+a 4xx the rate refusal codes listed below, are answered for every service. A
+typed ConnectRPC detail is a refusal, final or retryable, only as the answer to
+a call of its own service. In the answer to any other call, a write above all,
+it proves nothing: the outcome is unknown, never retryable, and the error keeps
+the code. A ConnectRPC error's details are read together, and their order never
+matters: when any leaves the outcome unknown, another service's detail
+included, the outcome is unknown; the answer is retryable only when every one
+is, and otherwise the refusal is final. An answer is read in this order on both
+transports, and the first reading that applies decides:
 
 1. Unknown outcome, never retryable, under any status: every code ending in
    `_OUTCOME_UNKNOWN`, then the generic codes with which a service can answer
@@ -666,13 +674,19 @@ applies decides:
    `ERROR_CODE_UPSTREAM_ERROR` and `ERROR_CODE_UNAVAILABLE`;
    `ERROR_CODE_INTERNAL_ERROR` from orders, triggers, withdraw, internal
    transfers and claims; `SERVICE_UNAVAILABLE` from withdraw, internal
-   transfers, swap, the assistant, strategies and price alerts. Nothing else the answer
+   transfers, swap, the assistant, strategies and price alerts; swap
+   `REQUEST_DEADLINE_EXCEEDED`; and the withdraw codes `CONFLICT`, `FUNDS_LOCK_CONFLICT`, `WITHDRAWAL_UNRESOLVED`,
+   `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE`, `FEE_UNAVAILABLE`,
+   `SUPPLY_UNAVAILABLE`, `STEP_UP_UNAVAILABLE` and
+   `DESTINATION_VALIDATION_UNAVAILABLE`, and the internal transfer codes
+   `FUNDS_LOCK_CONFLICT`, `ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE` and
+   `STEP_UP_UNAVAILABLE`. Nothing else the answer
    carries changes that: not a rate-limit hint or `Retry-After`, field
    violations, another error detail, or the HTTP status, 401, 403 and 501
    included. The same name from any other service is not generic. A rate
    limiter that could not decide is an unknown outcome too: REST
-   `RATE_LIMIT_AUTHORITY_UNAVAILABLE` (HTTP 503), or ConnectRPC `unavailable`
-   with a `RateLimitDetail` whose reason is `AUTHORITY_UNAVAILABLE`, is an
+   `RATE_LIMIT_AUTHORITY_UNAVAILABLE` (HTTP 503), or a ConnectRPC
+   `RateLimitDetail` whose reason is `AUTHORITY_UNAVAILABLE`, is an
    `*errors.ServerError` with `errors.CodeRateLimitAuthorityUnavailable`; wait
    `RetryAfter` first. For all of these, send the
    same request or idempotency key again, or read back. On a read nothing was
@@ -685,13 +699,17 @@ applies decides:
    status, a 5xx and 504 included.
 3. Definite and retryable: a code whose own contract status is unavailable
    (HTTP 503), answered ConnectRPC `unavailable` or HTTP 503 by an orders,
-   triggers, withdraw, internal transfer or ledger call, or
-   `PRICE_BAND_STALE` or `PRICE_BAND_UNKNOWN` by the price band read. For example
+   triggers, withdraw, internal transfer, ledger, market data, heatmap or
+   order book call. A market data or order book code counts only as the answer
+   to a read of its own service, and `PRICE_BAND_STALE`, `PRICE_BAND_UNKNOWN`,
+   `AUCTION_STALE` and `AUCTION_UNKNOWN` only by the price band and auction
+   reads: to any other call, a write above all, it is an unknown outcome. For
+   example
    `FEE_SCHEDULE_UNAVAILABLE`, `POLICY_UNAVAILABLE`,
-   `QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE`, `ACCOUNT_SHARD_UNAVAILABLE`,
-   `CAPITAL_VIEW_UNAVAILABLE`, `CHAIN_METADATA_UNAVAILABLE`,
-   `STEP_UP_UNAVAILABLE`, `WALLET_RESOLUTION_UNAVAILABLE` and ledger
-   `UPSTREAM_ERROR`. Retry later, after any
+   `QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE`, internal transfer
+   `BATCH_OUTCOME_UNAVAILABLE`, ledger `UPSTREAM_ERROR` and the market data and order book reads' `UNAVAILABLE`
+   (from orders, triggers and any other service that code is an unknown
+   outcome). Retry later, after any
    `RetryAfter`. `ACCOUNT_ROUTING_INVALID` is the exception: the trigger was
    not admitted, it is not retryable; contact support if it persists.
    `PAIR_BACKLOGGED`, `CELL_BACKLOGGED` and `SHARD_BACKLOGGED` refusing a whole
@@ -705,8 +723,7 @@ applies decides:
    `aborted` or HTTP 409, and only then: not under `already_exists` or any
    other status. Claims `CLAIM_TEMPORARILY_UNAVAILABLE` ("Please try again
    later.") is retryable under any status but HTTP 504. `APIError.Retryable`
-   marks both, since the withdraw and internal transfer `ERROR_CODE_CONFLICT`
-   are not retryable.
+   marks both, since the withdraw `ERROR_CODE_CONFLICT` is an unknown outcome.
 4. An unrecognised code (an enum number this SDK cannot name, or a REST code
    the called service does not define) is an unknown outcome when answered
    with a server failure (ConnectRPC `unavailable`, `internal`, `unknown`,
@@ -725,15 +742,16 @@ applies decides:
    contract marks retryable, such as claims `ERROR_CODE_CONFLICT` and the
    rate and retry-later codes below.
 6. Any other code reads by the status it is answered with. For example a
-   withdraw `ERROR_CODE_NOT_FOUND` answered ConnectRPC `unavailable` or HTTP
+   withdraw `ERROR_CODE_SUBACCOUNT_NOT_FOUND` answered ConnectRPC `unavailable` or HTTP
    503 is an unknown outcome, not a refusal: its own status is another.
    Claims and notifications `SERVICE_UNAVAILABLE`, which have no documented
    status, are unknown outcomes answered `unavailable` or 503. Over
    ConnectRPC a code of the assistant, swap, QuickSwap, strategies,
    notifications, market overview or profile services reads by its
-   ConnectRPC status alone, and `Code` names it. An HTTP 504 is an unknown
-   outcome whatever else it carries; only a final order code is read before
-   it.
+   ConnectRPC status alone, and `Code` names it, as any other code of the
+   market data and order book reads does. An HTTP 504 is an unknown outcome
+   whatever else it carries; only a final order code and a withdraw or internal
+   transfer `REQUEST_DEADLINE_EXCEEDED` detail are read before it.
 
 `RATE_LIMIT_EXCEEDED`, `PRICE_LEVELS_EXHAUSTED` and retry-later capacity codes
 are known, retryable admission refusals; preserve and respect any server delay.
@@ -761,10 +779,12 @@ with no typed detail, reads so under `resource_exhausted`, their own status.
 
 A REST 504 returns `*errors.ServerError` with `Status == 504` whatever code its
 body names, a retryable rate-limit or admission code included:
-`errors.IsRetryable` is false and `errors.MutationOutcomeUnknown` is true. Two
+`errors.IsRetryable` is false and `errors.MutationOutcomeUnknown` is true. Three
 kinds of code keep their `errors.APIError` at 504: an `*_OUTCOME_UNKNOWN` code,
-still an unknown outcome, and one of the five final order codes above from an
-orders or triggers call, still a known refusal that is not retryable. Every error that comes from an
+still an unknown outcome; one of the five final order codes above from an
+orders or triggers call, still a known refusal that is not retryable; and
+`REQUEST_DEADLINE_EXCEEDED` in a withdraw or internal transfer call's typed
+detail, a refusal of this attempt to send again. Every error that comes from an
 answer carries the delay its `Retry-After` asked for in `RetryAfter`, seconds,
 nil when none; read it with `errors.RetryAfter(err)`. `Retry-After` can be a
 number of seconds (`30`) or an HTTP date (`Sun, 06 Dec 2026 15:10:30 GMT`): a
@@ -790,7 +810,8 @@ nothing and `errors.IsRetryable` reports true: retry the same request shortly.
 `ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE`, `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
 `ERROR_CODE_REQUEST_TIMESTAMP_AHEAD` and `ERROR_CODE_DUST_BUSY` are retryable
 only from the service that defines them
-(orders and triggers, or internal transfers for the dust code); from another
+(orders and triggers, or internal transfers for the dust code, or also withdraw
+and internal transfers for `ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`); from another
 service such a code is unrecognised and not retryable.
 `errors.CodeRequestDeadlineExceeded` (`ERROR_CODE_REQUEST_DEADLINE_EXCEEDED`,
 REST 400 `REQUEST_DEADLINE_EXCEEDED`, Connect `failed_precondition`) refuses an
@@ -799,6 +820,49 @@ before it was sent on for admission. It is an `errors.APIError` that
 `errors.IsRequestDeadlineExceeded` reports; nothing changed, it is never an
 unknown outcome, and `errors.IsRetryable` reports true: sending it again signs
 it with a fresh timestamp.
+A withdrawal, an auto-withdraw rule change, an internal transfer or a dust
+conversion answers the same code (REST 503, Connect `deadline_exceeded`) when its
+time limit passed before it was committed, and `errors.IsRequestDeadlineExceeded`
+and `errors.IsRetryable` report it too. It speaks of this attempt alone, which
+moved no funds: an earlier attempt with the same idempotency key may have moved
+them. Send the same request again with the same idempotency key, which returns
+the earlier one if it was accepted; never use a new key. A batch
+(`InternalTransfers.CreateBatch`) keeps reading every HTTP 5xx as an unknown
+outcome, this code included, with the same next step.
+
+A withdrawal answered `CONFLICT`, `FUNDS_LOCK_CONFLICT`,
+`WITHDRAWAL_UNRESOLVED`, `ACCOUNT_SHARD_UNAVAILABLE`,
+`CAPITAL_VIEW_UNAVAILABLE`, `FEE_UNAVAILABLE`, `SUPPLY_UNAVAILABLE`,
+`STEP_UP_UNAVAILABLE` or `DESTINATION_VALIDATION_UNAVAILABLE` has an unknown
+outcome, over ConnectRPC and REST and whatever the status:
+`errors.MutationOutcomeUnknown` reports true and `errors.IsRetryable` false. An
+earlier attempt with the same idempotency key may have moved the funds, so send
+the same request again with the same key
+(`Withdraw.SubmitPrepared` with the prepared request you stored), never a new
+one. After `WITHDRAWAL_UNRESOLVED` keep the key and send no other withdrawal in
+its place: Polyester resolves it. A withdrawal refused with
+`RATE_LIMIT_EXCEEDED` is retryable after its delay, with the same key too.
+`WITHDRAWAL_NOT_ACCEPTED` (it will not be paid, and its reserved funds are
+given back) and `WITHDRAWAL_CAPACITY_EXCEEDED` (nothing was taken) are final
+refusals for their key: send a new request with a new idempotency key.
+
+An internal transfer, batch or dust conversion answered `FUNDS_LOCK_CONFLICT`,
+`ACCOUNT_SHARD_UNAVAILABLE`, `CAPITAL_VIEW_UNAVAILABLE` or
+`STEP_UP_UNAVAILABLE` did not go through, or its
+outcome is not known yet: an unknown outcome too, so send the same request again
+with the same idempotency key, never a new one, and the same after a
+`RATE_LIMIT_EXCEEDED` and its delay. `IDEMPOTENCY_KEY_ABANDONED`
+(`errors.IsIdempotencyKeyAbandoned`) is final: nothing moved under the key and
+nothing ever will, so send the transfer again with a new one.
+If a resend of a transfer with the same idempotency key answers
+`INSUFFICIENT_FUNDS` while an earlier attempt may still be running, treat the
+outcome as unknown: send the same key again or read the transfer, do not switch
+to a new key.
+All of this is about the error of a call. A batch whose `Status` is `refused`,
+from `CreateBatch` or a read, is final whatever `ErrorCode` its legs carry,
+`funds_lock_conflict` and `insufficient_funds` included: nothing moved, and the
+same key answers that refusal every time, so send a new batch with a new key.
+
 `errors.CodeRequestTimestampAhead` (`ERROR_CODE_REQUEST_TIMESTAMP_AHEAD`, 330,
 REST 400 `REQUEST_TIMESTAMP_AHEAD`, Connect `failed_precondition`) refuses an
 order or trigger write whose deadline (its timestamp plus its receive window
@@ -963,10 +1027,13 @@ any (orders and triggers name a message rule's field, as `timeout_sec`),
 else the request validation's. Without a service code it reads
 `invalid_argument`, as before.
 
-A market data request the caller can correct (candles, trades and the other
-`MarketData` reads) is refused with its stable code as the error's message:
-`BAD_REQUEST`, `INVALID_ARGUMENT`, `UNKNOWN_SYMBOL`, `NOT_FOUND` or
-`PAGE_TOKEN_INVALID`. Branch on that. `errors.Reason(err)` returns the
+A market data, heatmap or order book error names its code in `Code`:
+`INVALID_ARGUMENT`, `INVALID_DEPTH`, `UNKNOWN_SYMBOL` or `PAGE_TOKEN_INVALID` for
+a request the caller can correct, and `UNAVAILABLE`, `PRICE_BAND_STALE`,
+`PRICE_BAND_UNKNOWN`, `AUCTION_STALE` or `AUCTION_UNKNOWN` for one to read again
+shortly (`errors.IsRetryable`). Branch on that. A server older than these codes
+sends none: a `MarketData` read then has the code as the error's message only.
+`errors.Reason(err)` returns the
 server's text for it, from its `marketdata.v1.ErrorDetail` (the `Reason` of
 the `*errors.ValidationError` or `*errors.APIError`), for display: for example
 `bad page_token` against `page_token does not match request`; either way,
@@ -1175,9 +1242,11 @@ call that takes an order key, except a batch cancel item's order ID of 0: the
 contract ignores it, so it is no key, refused by the item's key rule
 (`ERROR_CODE_VALIDATION_ERROR`, `items[i]` / `batch_cancel_item.key_required`). The prefix `trg:` is reserved for the orders a trigger places (a stop's
 order, an attached exit, an OCO leg, a TWAP, ladder or POV slice), whose
-client order IDs the API assigns: a new order (`Orders.Create`,
-`Orders.Preview`) whose client order ID starts with `trg:` is refused before
-sending with `ERROR_CODE_INVALID_CLIENT_ORDER_ID`, as the API refuses it; a
+client order IDs the API assigns, and `liq:` for the orders the exchange places
+to liquidate an account: a new order (`Orders.Create`, `Orders.Preview`) whose
+client order ID starts with either is refused before sending with
+`ERROR_CODE_INVALID_CLIENT_ORDER_ID` and the violation
+`order.client_order_id` / `reserved_prefix`, as the API refuses it; a
 batch create sends it, and the API rejects that item. `codecs.ValidateClientOrderID` applies the same rule. A
 modify's or batch replace's new client order ID is sent as given: an order a
 trigger placed may keep its own `trg:` name, and the API answers
@@ -1212,7 +1281,7 @@ order ID an earlier item uses. Its rejected result carries the API's `Code`
 and, when the API names a field, its violation at `order.<field>`, for example
 `ERROR_CODE_BAD_QTY` on `order.base_qty_scaled` / `positive`. Some refusals
 name no field, so `Violations` is empty, such as a client order ID an earlier
-item uses, a `trg:` client order ID (`ERROR_CODE_INVALID_CLIENT_ORDER_ID`), a
+item uses, a
 sell's 10000 bps market slippage cap and an attached trailing stop's 10000 bps
 cap (`ERROR_CODE_MAX_SLIPPAGE_INVALID`). Only what can't
 reach the API as an item refuses the whole batch before sending, with
@@ -1259,7 +1328,10 @@ The result's `DryRunResult` holds the answer: `Admissible`, the `Rejection`
 a submit would get (its `Code` as every order path names it), the `Holds`
 per asset (decimal strings in asset units), the orders and triggers it would
 change, the order lists it would end, attached legs it would never place,
-and `MarketChecks` against recent market prices. A dry run's `Status` is
+and `MarketChecks` against recent market prices. A trigger it would resume
+names the `TriggerPrice` and `SelfTradePreventionMode` it resumes with, and an
+exit it would leave too small to place an order reads `ends_below_minimum`.
+A dry run's `Status` is
 `"dry_run"`, and a modify's other outcome fields are empty. It is advisory:
 the submit is evaluated again when it arrives.
 
@@ -1852,6 +1924,16 @@ A set start limits the range to at most 31 days: bounds further apart are
 refused before sending with `ERROR_CODE_TIME_RANGE_TOO_LONG`, an explicit
 `EndTsNs` of 0 returns an empty page, and a start after any other end is an
 `*errors.ValidationError` before sending.
+
+`Orders.ListHistory` lists the order that ended last first, however long it was
+open: by `TerminalTsNs`, the time its window filters too, not by `CreatedTsNs`.
+To stop paging at a date compare `TerminalTsNs`, and to show the newest placed
+order first sort by `CreatedTsNs` yourself. A page can hold fewer orders than
+the limit, or none, and not be the last: only an empty `NextPageToken` ends the
+list. An order that ends while you page is not on the later pages, so read the
+first page again to see it. An order that ended without a fill is kept for at
+least 90 days after it ended, here, in `Orders.Get` and in an order history
+export, and may be gone from them after that. One with a filled quantity stays.
 
 `Transfers.ListWith` takes `Since` / `Until` (inclusive, UTC epoch microseconds)
 under another rule: without `Since` (or with 0) its pages lead through the whole
@@ -2822,7 +2904,10 @@ attempt placed an order, canceled with `stp_expire_taker` or
 `stp_expire_both`; for every other reason it placed none. A refusal that ends the trigger is still
 a `failed` event with `FailureReason`. `Triggers.ListEvents` filters on
 `fire_refused`, and an event type or reason newer than this SDK reads as
-`unknown(<n>)`.
+`unknown(<n>)`. When a price, balance, lending pool or margin check delays a
+fire, one event reports the start of the wait and one each change of its reason;
+retries for the same reason take attempt numbers without an event, so `ChildSeq`
+can have gaps.
 
 `TriggerEvent.EventType` is `fired`, `canceled`, `updated`, `failed`,
 `activated` (a trailing stop started tracking), `armed` (an attached
@@ -2842,6 +2927,22 @@ malformed sub-account ID is refused with the ledger code
 state change. Across list reads and realtime updates, keep the copy with the
 highest version and ignore one whose version is not higher than the copy you
 hold. It is 0 from a server that predates trigger versions.
+
+`Trigger.Hold` is what a live trigger itself holds of the trading balance at the
+time of the read: the asset and an exact amount, which open orders do not count.
+`Triggers.Get` and `Triggers.List` set it. It can change without a new
+`Version` and realtime updates do not carry it (nil there means not reported, not
+zero), so always keep the latest read's, and read the trigger again when the
+account's reserved balance changes, or on a realtime update of the trigger or of
+an order it placed. The two triggers of an OCO (the same `OrderListID`) and the
+triggers attached to one order (the same `ParentOrderID`) share one hold: each
+shows the whole amount, so count it once.
+
+`Trigger.FireRefusalReason` is why a live trigger's latest fire was refused, with
+the `FailureReason` labels. With `exit_price_out_of_bounds` (the market price is
+too far from the index price) or `exit_margin_insufficient` (not enough margin
+now) the trigger waits and tries again: do not place a replacement order. It is
+empty again after the next accepted fire.
 
 ## Balances: funding vs trading
 
@@ -2907,7 +3008,10 @@ SDK notes:
 - **Trading → trading (another account):** `client.InternalTransfers.Create(...)`.
   The result's `FlowID` names the transfer's lifecycle flow for
   `client.Lifecycle.GetAccountFlow`; the flow may become readable after the
-  receipt. Looking a transfer up by transfer or request ID requires an
+  receipt. `Destination` is the destination the server resolved
+  (`RootAccountID`, `AccountID` and `SmartAccountAddress`, as on a batch leg),
+  and `AcceptedTsNs` when the service accepted the transfer, in nanoseconds
+  since the Unix epoch. Looking a transfer up by transfer or request ID requires an
   interactive session, so this SDK does not wrap it.
 - **Several Trading → trading transfers at once:**
   `client.InternalTransfers.CreateBatch(ctx, legs, idempotencyKey)` moves
@@ -3522,7 +3626,9 @@ HTTP 429 `RATE_LIMIT_EXCEEDED` without a Retry-After (an
 `*errors.RateLimitError`), a definite throttle: the batch outweighs the
 account's burst. Different legs under a used key are refused with
 `ERROR_CODE_IDEMPOTENCY_CONFLICT`.
-Each leg's `Destination` is the destination the server resolved for it.
+Each leg's `Destination` is the destination the server resolved for it:
+`AccountID`, the account that receives the transfer, and `RootAccountID`, its
+main account. The two are equal when the main account itself receives it.
 
 To give up a batch whose outcome you never learned, abandon its key:
 
@@ -3531,8 +3637,8 @@ result, err := client.InternalTransfers.AbandonBatch(ctx, "rebalance-2026-11-13-
 ```
 
 If a batch was submitted under the key, `AbandonBatch` answers it, as
-`GetBatch` reads it, and changes nothing. Otherwise it answers `Status`
-`abandoned`, with no `RequestID` and no legs: nothing moved under the key and
+`GetBatch` reads it, and changes nothing. If there is none, or the batch still
+waits for an MFA proof it needs, it answers `Status` `abandoned`, with no `RequestID` and no legs: nothing moved under the key and
 nothing ever will. A later `CreateBatch` under that key, a retry included, is
 refused with an `*errors.APIError` for which
 `errors.IsIdempotencyKeyAbandoned(err)` is true
@@ -3682,9 +3788,12 @@ for event := range bands.Messages() {
 Public trades, user fills (`Trades.Subscribe`), ledger transfers
 (`Transfers.Subscribe`) and trigger events (`Triggers.SubscribeEvents`) arrive
 from the server in batches; each subscription emits every event of a batch, in
-order, as its own message. A repeated identity replaces the earlier copy:
+order, as its own message. A later event with the same identity replaces the
+earlier one, so do not drop it as a duplicate:
 `(MatchID, OrderID)` for a fill, `(TransferID, AccountCode, IsDebit)` for a
 transfer leg, and `(TriggerID, EventType, ChildSeq, TsNs)` for a trigger event.
+A deposit or withdrawal leg can arrive without its flow ID, external chain or
+address, and usually again once they are known.
 `LedgerTransfer.TransferID` is the `xfr_` public ID both legs of a transfer
 share. An order's settlement legs (`models.OrderTransfer`, from
 `Orders.Get` or `Trades.List` with `IncludeTransfers`) join to ledger transfers

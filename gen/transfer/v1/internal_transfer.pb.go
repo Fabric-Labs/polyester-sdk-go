@@ -43,11 +43,16 @@ const (
 	ErrorCode_ERROR_CODE_UNAUTHENTICATED ErrorCode = 3
 	// Caller is not permitted to create the transfer.
 	ErrorCode_ERROR_CODE_PERMISSION_DENIED ErrorCode = 4
-	// Request exceeded the applicable admission rate limit.
+	// Too many requests. Wait, then send the same request again with the same
+	// idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED ErrorCode = 5
-	// A required dependency is temporarily unavailable.
+	// A required service is temporarily unavailable, or the outcome of a transfer
+	// is not known yet. Send a transfer again with the same idempotency key, never
+	// with a new one.
 	ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE ErrorCode = 6
-	// The request failed because of an unexpected server error.
+	// The request failed because of an unexpected server error. The outcome of a
+	// transfer is not known: send it again with the same idempotency key, never
+	// with a new one.
 	ErrorCode_ERROR_CODE_INTERNAL_ERROR ErrorCode = 7
 	// The selected subaccount identifier is invalid.
 	ErrorCode_ERROR_CODE_INVALID_SUBACCOUNT_ID ErrorCode = 8
@@ -71,16 +76,23 @@ const (
 	ErrorCode_ERROR_CODE_DESTINATION_NOT_WHITELISTED ErrorCode = 17
 	// A required source or destination smart-account address is unavailable.
 	ErrorCode_ERROR_CODE_SMART_ACCOUNT_UNAVAILABLE ErrorCode = 18
-	// Fresh step-up verification is temporarily unavailable.
+	// Fresh step-up verification is temporarily unavailable. Send the same
+	// request again with the same idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE ErrorCode = 19
 	// The idempotency key was reused with different request data.
 	ErrorCode_ERROR_CODE_IDEMPOTENCY_CONFLICT ErrorCode = 20
-	// The funds lock conflicts with an existing or finalized reservation.
+	// The funds could not be locked because of another transfer, withdrawal or
+	// attempt. A single transfer may have gone through: send the same request again
+	// with the same idempotency key, never with a new one, and contact support if
+	// the answer does not change. A refused batch moved nothing: send it again with
+	// a new idempotency key.
 	ErrorCode_ERROR_CODE_FUNDS_LOCK_CONFLICT ErrorCode = 21
-	// The account's available balance cannot be confirmed right now. Retry
-	// later.
+	// The account's available balance cannot be confirmed right now. Send the
+	// same request again later with the same idempotency key, never with a new
+	// one.
 	ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE ErrorCode = 22
-	// Funds movement for this account is temporarily unavailable. Retry later.
+	// Funds movement for this account is temporarily unavailable. Send the same
+	// request again later with the same idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE ErrorCode = 23
 	// A required account or API-key policy rejected the transfer.
 	ErrorCode_ERROR_CODE_POLICY_DENIED ErrorCode = 24
@@ -88,8 +100,6 @@ const (
 	ErrorCode_ERROR_CODE_FAILED_PRECONDITION ErrorCode = 25
 	// The requested resource was not found.
 	ErrorCode_ERROR_CODE_NOT_FOUND ErrorCode = 26
-	// The request conflicts with existing state.
-	ErrorCode_ERROR_CODE_CONFLICT ErrorCode = 27
 	// The dust quote is older than 30 seconds, unknown, or another account's.
 	ErrorCode_ERROR_CODE_DUST_QUOTE_EXPIRED ErrorCode = 28
 	// The dust conversion's payout fell more than 1% below its quote.
@@ -111,9 +121,10 @@ const (
 	ErrorCode_ERROR_CODE_DUST_CONVERSION_FAILED ErrorCode = 36
 	// The batch debits more distinct source accounts than its limit of 10.
 	ErrorCode_ERROR_CODE_BATCH_TOO_MANY_SOURCES ErrorCode = 37
-	// The idempotency key was abandoned with AbandonInternalTransferBatch
-	// before any batch was submitted under it. Nothing moved under the key,
-	// and nothing ever will: submit the batch under a new idempotency key.
+	// Nothing moved under this idempotency key, and nothing ever will. Send the
+	// transfer or batch again with a new idempotency key. The key was abandoned
+	// with AbandonInternalTransferBatch, or a transfer was refused because its
+	// funds could not be reserved, and a check then refused the retry.
 	ErrorCode_ERROR_CODE_IDEMPOTENCY_KEY_ABANDONED ErrorCode = 38
 	// The stored batch under the key has a different request fingerprint.
 	ErrorCode_ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH ErrorCode = 39
@@ -125,9 +136,18 @@ const (
 	// without a page_token.
 	ErrorCode_ERROR_CODE_PAGE_TOKEN_INVALID ErrorCode = 41
 	// The source account is being liquidated, so no collateral can leave it.
-	// Nothing moved. Retrying does not help while the liquidation runs: send
-	// the request again once it has ended.
+	// Nothing moved. Retrying does not help while the liquidation runs. Once it
+	// has ended, send a transfer again with the same idempotency key, or a batch
+	// with a new one.
 	ErrorCode_ERROR_CODE_ACCOUNT_LIQUIDATING ErrorCode = 42
+	// The request's time limit passed before the request was committed. The
+	// limit is X-API-TIMESTAMP plus X-API-RECV-WINDOW (5000 ms by default) plus
+	// 1 ms when you send a timestamp, or your own timeout, with or without one.
+	// This attempt moved no funds. An earlier attempt with the same
+	// idempotency_key may have: send the same request again with the same
+	// idempotency_key, and a fresh timestamp if you sent one. Never use a new
+	// key.
+	ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED ErrorCode = 43
 )
 
 // Enum value maps for ErrorCode.
@@ -160,7 +180,6 @@ var (
 		24: "ERROR_CODE_POLICY_DENIED",
 		25: "ERROR_CODE_FAILED_PRECONDITION",
 		26: "ERROR_CODE_NOT_FOUND",
-		27: "ERROR_CODE_CONFLICT",
 		28: "ERROR_CODE_DUST_QUOTE_EXPIRED",
 		29: "ERROR_CODE_DUST_PRICE_MOVED",
 		30: "ERROR_CODE_DUST_NOT_ELIGIBLE",
@@ -176,6 +195,7 @@ var (
 		40: "ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE",
 		41: "ERROR_CODE_PAGE_TOKEN_INVALID",
 		42: "ERROR_CODE_ACCOUNT_LIQUIDATING",
+		43: "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                 0,
@@ -205,7 +225,6 @@ var (
 		"ERROR_CODE_POLICY_DENIED":               24,
 		"ERROR_CODE_FAILED_PRECONDITION":         25,
 		"ERROR_CODE_NOT_FOUND":                   26,
-		"ERROR_CODE_CONFLICT":                    27,
 		"ERROR_CODE_DUST_QUOTE_EXPIRED":          28,
 		"ERROR_CODE_DUST_PRICE_MOVED":            29,
 		"ERROR_CODE_DUST_NOT_ELIGIBLE":           30,
@@ -221,6 +240,7 @@ var (
 		"ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE":   40,
 		"ERROR_CODE_PAGE_TOKEN_INVALID":          41,
 		"ERROR_CODE_ACCOUNT_LIQUIDATING":         42,
+		"ERROR_CODE_REQUEST_DEADLINE_EXCEEDED":   43,
 	}
 )
 
@@ -328,10 +348,11 @@ const (
 	InternalTransferBatchStatus_BATCH_PROCESSING InternalTransferBatchStatus = 3
 	// Every leg is credited to its destination.
 	InternalTransferBatchStatus_BATCH_ACCEPTED InternalTransferBatchStatus = 4
-	// The idempotency key was abandoned before any batch was submitted under
-	// it (AbandonInternalTransferBatch). This is final: no funds moved under
-	// the key, and none ever will; a later batch under it is refused. The
-	// answer carries no request ID and no legs.
+	// The idempotency key was abandoned (AbandonInternalTransferBatch) before any
+	// batch was submitted under it, or while its batch still waited for the MFA
+	// proof it needs. This is final: no funds moved under the key, and none ever
+	// will. A later batch under it is refused. The answer carries no request ID
+	// and no legs.
 	InternalTransferBatchStatus_BATCH_ABANDONED InternalTransferBatchStatus = 8
 )
 
@@ -593,10 +614,11 @@ func (*CreateInternalTransferRequest_DestinationSmartAccountAddress) isCreateInt
 // the server after public-id / smart-account resolution.
 type ResolvedDestination struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Destination root account public id.
-	RootAccountPublicId string `protobuf:"bytes,1,opt,name=root_account_public_id,json=rootAccountPublicId,proto3" json:"root_account_public_id,omitempty"`
-	// Destination subaccount public id when the destination targets a subaccount.
-	SubaccountPublicId string `protobuf:"bytes,2,opt,name=subaccount_public_id,json=subaccountPublicId,proto3" json:"subaccount_public_id,omitempty"`
+	// Public ID of the main account that owns the receiving account.
+	RootAccountId uint64 `protobuf:"fixed64,1,opt,name=root_account_id,json=rootAccountId,proto3" json:"root_account_id,omitempty"`
+	// Public ID of the account that receives the transfer: a subaccount, or the
+	// main account itself. Always set.
+	AccountId uint64 `protobuf:"fixed64,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// Destination smart-account address resolved by the server.
 	SmartAccountAddress string `protobuf:"bytes,3,opt,name=smart_account_address,json=smartAccountAddress,proto3" json:"smart_account_address,omitempty"`
 	unknownFields       protoimpl.UnknownFields
@@ -633,18 +655,18 @@ func (*ResolvedDestination) Descriptor() ([]byte, []int) {
 	return file_transfer_v1_internal_transfer_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *ResolvedDestination) GetRootAccountPublicId() string {
+func (x *ResolvedDestination) GetRootAccountId() uint64 {
 	if x != nil {
-		return x.RootAccountPublicId
+		return x.RootAccountId
 	}
-	return ""
+	return 0
 }
 
-func (x *ResolvedDestination) GetSubaccountPublicId() string {
+func (x *ResolvedDestination) GetAccountId() uint64 {
 	if x != nil {
-		return x.SubaccountPublicId
+		return x.AccountId
 	}
-	return ""
+	return 0
 }
 
 func (x *ResolvedDestination) GetSmartAccountAddress() string {
@@ -1059,7 +1081,9 @@ type InternalTransferBatchLegResult struct {
 	AmountE18 *v1.U128 `protobuf:"bytes,9,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
 	// Server-resolved destination summary, set once the leg passed its checks.
 	Destination *ResolvedDestination `protobuf:"bytes,10,opt,name=destination,proto3" json:"destination,omitempty"`
-	// Why the leg caused its batch's refusal. Unset for every other leg.
+	// Why the leg caused its batch's refusal: a code CreateInternalTransfer
+	// refuses the same transfer with, such as INSUFFICIENT_FUNDS. The batch call
+	// itself succeeds. Unset for every other leg.
 	ErrorCode ErrorCode `protobuf:"varint,11,opt,name=error_code,json=errorCode,proto3,enum=transfer.v1.ErrorCode" json:"error_code,omitempty"`
 	// Human-readable description of error_code.
 	ErrorMessage  string `protobuf:"bytes,12,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
@@ -1416,7 +1440,8 @@ type AbandonInternalTransferBatchRequest struct {
 	// Optional 32-byte create fingerprint, computed as documented for
 	// GetInternalTransferBatchRequest.expected_request_hash. A different
 	// existing batch is refused with BATCH_REQUEST_HASH_MISMATCH and stays
-	// unchanged. An unused or already abandoned key answers BATCH_ABANDONED.
+	// unchanged. An unused or already abandoned key answers BATCH_ABANDONED, and so
+	// does the key of a matching batch that still waits for its MFA proof.
 	ExpectedRequestHash []byte `protobuf:"bytes,2,opt,name=expected_request_hash,json=expectedRequestHash,proto3,oneof" json:"expected_request_hash,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -1718,10 +1743,11 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\n" +
 	"amount_e18\x18\x06 \x01(\v2\x17.polyester.type.v1.U128B\x06\xbaH\x03\xc8\x01\x01R\tamountE18\x126\n" +
 	"\x0fidempotency_key\x18\a \x01(\tB\r\xe0A\x02\xbaH\ar\x05\x10\x01\x18\x80\x01R\x0eidempotencyKeyB\x14\n" +
-	"\vdestination\x12\x05\xbaH\x02\b\x01\"\xbc\x01\n" +
-	"\x13ResolvedDestination\x129\n" +
-	"\x16root_account_public_id\x18\x01 \x01(\tB\x04\x88\xb5\x18\x01R\x13rootAccountPublicId\x126\n" +
-	"\x14subaccount_public_id\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x12subaccountPublicId\x122\n" +
+	"\vdestination\x12\x05\xbaH\x02\b\x01\"\x9c\x01\n" +
+	"\x13ResolvedDestination\x12,\n" +
+	"\x0froot_account_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x01R\rrootAccountId\x12#\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x122\n" +
 	"\x15smart_account_address\x18\x03 \x01(\tR\x13smartAccountAddress\"9\n" +
 	"\vErrorDetail\x12*\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x16.transfer.v1.ErrorCodeR\x04code\"\xc1\x03\n" +
@@ -1820,7 +1846,7 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\vtransfer_id\x18\x02 \x01(\tB\x04\x88\xb5\x18\x06R\n" +
 	"transferId\x12\x1d\n" +
 	"\aflow_id\x18\x03 \x01(\tB\x04\x88\xb5\x18'R\x06flowId\x12)\n" +
-	"\x11accepted_at_ts_ns\x18\x04 \x01(\x04R\x0eacceptedAtTsNs*\x8f\f\n" +
+	"\x11accepted_at_ts_ns\x18\x04 \x01(\x04R\x0eacceptedAtTsNs*\xa0\f\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_CODE_INSUFFICIENT_FUNDS\x10\x01\x12\x1e\n" +
@@ -1849,8 +1875,7 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"$ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE\x10\x17\x12\x1c\n" +
 	"\x18ERROR_CODE_POLICY_DENIED\x10\x18\x12\"\n" +
 	"\x1eERROR_CODE_FAILED_PRECONDITION\x10\x19\x12\x18\n" +
-	"\x14ERROR_CODE_NOT_FOUND\x10\x1a\x12\x17\n" +
-	"\x13ERROR_CODE_CONFLICT\x10\x1b\x12!\n" +
+	"\x14ERROR_CODE_NOT_FOUND\x10\x1a\x12!\n" +
 	"\x1dERROR_CODE_DUST_QUOTE_EXPIRED\x10\x1c\x12\x1f\n" +
 	"\x1bERROR_CODE_DUST_PRICE_MOVED\x10\x1d\x12 \n" +
 	"\x1cERROR_CODE_DUST_NOT_ELIGIBLE\x10\x1e\x12!\n" +
@@ -1865,7 +1890,8 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"&ERROR_CODE_BATCH_REQUEST_HASH_MISMATCH\x10'\x12(\n" +
 	"$ERROR_CODE_BATCH_OUTCOME_UNAVAILABLE\x10(\x12!\n" +
 	"\x1dERROR_CODE_PAGE_TOKEN_INVALID\x10)\x12\"\n" +
-	"\x1eERROR_CODE_ACCOUNT_LIQUIDATING\x10**\xb5\x01\n" +
+	"\x1eERROR_CODE_ACCOUNT_LIQUIDATING\x10*\x12(\n" +
+	"$ERROR_CODE_REQUEST_DEADLINE_EXCEEDED\x10+*\xb5\x01\n" +
 	"\x16InternalTransferStatus\x12(\n" +
 	"$INTERNAL_TRANSFER_STATUS_UNSPECIFIED\x10\x00\x12%\n" +
 	"!INTERNAL_TRANSFER_STATUS_ACCEPTED\x10\x01\x12%\n" +
@@ -1881,13 +1907,13 @@ const file_transfer_v1_internal_transfer_proto_rawDesc = "" +
 	"\x16LEG_STATUS_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eLEG_PROCESSING\x10\x05\x12\x10\n" +
 	"\fLEG_CREDITED\x10\x06\x12\x11\n" +
-	"\rLEG_NOT_MOVED\x10\a2\x9b\a\n" +
-	"\x17InternalTransferService\x12\x95\x01\n" +
-	"\x13GetInternalTransfer\x12'.transfer.v1.GetInternalTransferRequest\x1a(.transfer.v1.GetInternalTransferResponse\"+\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02 \x12\x1e/v1/trading/internal-transfers\x12\xa6\x01\n" +
-	"\x16CreateInternalTransfer\x12*.transfer.v1.CreateInternalTransferRequest\x1a+.transfer.v1.CreateInternalTransferResponse\"3\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/v1/trading/internal-transfers\x12\xbe\x01\n" +
-	"\x1cBatchCreateInternalTransfers\x120.transfer.v1.BatchCreateInternalTransfersRequest\x1a1.transfer.v1.BatchCreateInternalTransfersResponse\"9\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02):\x01*\"$/v1/trading/internal-transfers/batch\x12\xab\x01\n" +
-	"\x18GetInternalTransferBatch\x12,.transfer.v1.GetInternalTransferBatchRequest\x1a-.transfer.v1.GetInternalTransferBatchResponse\"2\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02&\x12$/v1/trading/internal-transfers/batch\x12\xc2\x01\n" +
-	"\x1cAbandonInternalTransferBatch\x120.transfer.v1.AbandonInternalTransferBatchRequest\x1a1.transfer.v1.AbandonInternalTransferBatchResponse\"=\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x021:\x01*\",/v1/trading/internal-transfers/batch/abandon\x1a\v\x8a\xb5\x18\aaccountBDZBgithub.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1;transferv1b\x06proto3"
+	"\rLEG_NOT_MOVED\x10\a2\xf6\x19\n" +
+	"\x17InternalTransferService\x12\xec\x02\n" +
+	"\x13GetInternalTransfer\x12'.transfer.v1.GetInternalTransferRequest\x1a(.transfer.v1.GetInternalTransferResponse\"\x81\x02\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x0fINVALID_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x02 \x12\x1e/v1/trading/internal-transfers\x12\xb0\b\n" +
+	"\x16CreateInternalTransfer\x12*.transfer.v1.CreateInternalTransferRequest\x1a+.transfer.v1.CreateInternalTransferResponse\"\xbc\a\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x0fINVALID_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x17SOURCE_ACCOUNT_INACTIVE\xaa\xb5\x18\x11UNSUPPORTED_ASSET\xaa\xb5\x18\x0eINVALID_AMOUNT\xaa\xb5\x18\x13INVALID_DESTINATION\xaa\xb5\x18\x15DESTINATION_NOT_FOUND\xaa\xb5\x18\x14DESTINATION_INACTIVE\xaa\xb5\x18\x17SAME_SOURCE_DESTINATION\xaa\xb5\x18\x1bDESTINATION_NOT_WHITELISTED\xaa\xb5\x18\x19SMART_ACCOUNT_UNAVAILABLE\xaa\xb5\x18\x13STEP_UP_UNAVAILABLE\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x19IDEMPOTENCY_KEY_ABANDONED\xaa\xb5\x18\x13FUNDS_LOCK_CONFLICT\xaa\xb5\x18\x18CAPITAL_VIEW_UNAVAILABLE\xaa\xb5\x18\x19ACCOUNT_SHARD_UNAVAILABLE\xaa\xb5\x18\rPOLICY_DENIED\xaa\xb5\x18\x13FAILED_PRECONDITION\xaa\xb5\x18\x13ACCOUNT_LIQUIDATING\xaa\xb5\x18\x19REQUEST_DEADLINE_EXCEEDED\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x1bAUTH_MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x15AUTH_STEP_UP_REQUIRED\xaa\xb5\x18\x1bAUTH_STEP_UP_PROOF_CONSUMED\xaa\xb5\x18\x1cAUTH_STEP_UP_ALREADY_CLAIMED\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/v1/trading/internal-transfers\x12\xb7\x06\n" +
+	"\x1cBatchCreateInternalTransfers\x120.transfer.v1.BatchCreateInternalTransfersRequest\x1a1.transfer.v1.BatchCreateInternalTransfersResponse\"\xb1\x05\x98\xb5\x18\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fINVALID_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x0eINVALID_AMOUNT\xaa\xb5\x18\x13STEP_UP_UNAVAILABLE\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x19ACCOUNT_SHARD_UNAVAILABLE\xaa\xb5\x18\rPOLICY_DENIED\xaa\xb5\x18\x13FAILED_PRECONDITION\xaa\xb5\x18\x16BATCH_TOO_MANY_SOURCES\xaa\xb5\x18\x19IDEMPOTENCY_KEY_ABANDONED\xaa\xb5\x18\x19BATCH_OUTCOME_UNAVAILABLE\xaa\xb5\x18\x19REQUEST_DEADLINE_EXCEEDED\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x1bAUTH_MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x15AUTH_STEP_UP_REQUIRED\xaa\xb5\x18\x1bAUTH_STEP_UP_PROOF_CONSUMED\xaa\xb5\x18\x1cAUTH_STEP_UP_ALREADY_CLAIMED\x82\xd3\xe4\x93\x02):\x01*\"$/v1/trading/internal-transfers/batch\x12\xfe\x03\n" +
+	"\x18GetInternalTransferBatch\x12,.transfer.v1.GetInternalTransferBatchRequest\x1a-.transfer.v1.GetInternalTransferBatchResponse\"\x84\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fINVALID_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\rPOLICY_DENIED\xaa\xb5\x18\x13FAILED_PRECONDITION\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x1bBATCH_REQUEST_HASH_MISMATCH\xaa\xb5\x18\x19BATCH_OUTCOME_UNAVAILABLE\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x02&\x12$/v1/trading/internal-transfers/batch\x12\xf0\x03\n" +
+	"\x1cAbandonInternalTransferBatch\x120.transfer.v1.AbandonInternalTransferBatchRequest\x1a1.transfer.v1.AbandonInternalTransferBatchResponse\"\xea\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fINVALID_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\rPOLICY_DENIED\xaa\xb5\x18\x1bBATCH_REQUEST_HASH_MISMATCH\xaa\xb5\x18\x19BATCH_OUTCOME_UNAVAILABLE\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x021:\x01*\",/v1/trading/internal-transfers/batch/abandon\x1a\v\x8a\xb5\x18\aaccountBDZBgithub.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1;transferv1b\x06proto3"
 
 var (
 	file_transfer_v1_internal_transfer_proto_rawDescOnce sync.Once

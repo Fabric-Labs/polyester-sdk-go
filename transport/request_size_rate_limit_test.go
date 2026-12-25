@@ -173,17 +173,18 @@ func rateLimitDetailEqual(a, b sdkerrors.RateLimitDetail) bool {
 		eq(a.Limit, b.Limit) && eq(a.Remaining, b.Remaining) && eq(a.RetryAfterMs, b.RetryAfterMs) && eq(a.PolicyVersion, b.PolicyVersion)
 }
 
-// AUTH_RESOURCE_EXHAUSTED is a capacity refusal that waiting does not
-// resolve, not a rate limit.
-func TestAuthResourceExhaustedProblemIsNotARateLimit(t *testing.T) {
+// AUTH_ACCOUNT_CAPACITY_REACHED says that no new account can be created right
+// now: not a rate limit, and not retryable, as sending it again at once does
+// not help.
+func TestAccountCapacityProblemIsNotARateLimit(t *testing.T) {
 	err := callMeAgainst(t, http.StatusTooManyRequests, "application/problem+json",
-		`{"code":"AUTH_RESOURCE_EXHAUSTED","detail":"no new account can be created","status":429,"title":"Resource Exhausted","type":"https://polyester.dev/problems/auth-resource-exhausted"}`)
+		`{"code":"AUTH_ACCOUNT_CAPACITY_REACHED","detail":"No new account can be created right now. Try again later.","status":429,"title":"Account Capacity Reached","type":"https://polyester.dev/problems/auth-account-capacity-reached"}`)
 	var rate *sdkerrors.RateLimitError
 	if errors.As(err, &rate) {
 		t.Fatalf("error = %+v, want no rate limit", rate)
 	}
 	var api *sdkerrors.APIError
-	if !errors.As(err, &api) || api.Code != "AUTH_RESOURCE_EXHAUSTED" || sdkerrors.IsRetryable(err) || sdkerrors.MutationOutcomeUnknown(err) {
+	if !errors.As(err, &api) || api.Code != "AUTH_ACCOUNT_CAPACITY_REACHED" || sdkerrors.IsRetryable(err) || sdkerrors.MutationOutcomeUnknown(err) {
 		t.Fatalf("error = %T %+v", err, err)
 	}
 }
