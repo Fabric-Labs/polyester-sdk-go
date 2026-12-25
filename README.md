@@ -1531,7 +1531,8 @@ _, err = client.Orders.Create(ctx, models.CreateOrderRequest{
 A pair's price band (`SpotPair.PriceBand`, also on
 `Catalogs.PairConstraintsForSymbol`) bounds how far from the market an order
 may be priced or trade; nil when the pair has none. A limit order priced
-beyond it is refused `ERROR_CODE_PRICE_BAND_VIOLATION`.
+beyond it is refused `ERROR_CODE_PRICE_BAND_VIOLATION`. `MarketData.GetPriceBand`
+reads the limit prices in effect now (see Public market data).
 
 With the catalogs loaded, order, trade and trigger reads and the private
 order, trade and trigger streams carry each pair's base quantity scale on
@@ -3635,6 +3636,40 @@ for {
 		break
 	}
 	params.PageToken = page.NextPageToken
+}
+```
+
+`MarketData.GetPriceBand` reads a pair's live price band, the limit prices the
+pair admits now, as a `models.LivePriceBand`, and `MarketData.SubscribePriceBand`
+streams it. Check order prices against these: a market overview row's
+`PriceBand` is a copy that is not refreshed on every confirmation. A band is
+known for 5 seconds after its confirmation (`FreshAt`), and the stream sends an
+unchanged one again about every 2 seconds. When none was confirmed in that
+time, the read returns an `*errors.ServerError` with the message
+`PRICE_BAND_STALE` or `PRICE_BAND_UNKNOWN`, so read again after a second, and
+the stream sends one band whose `State` is `"unknown"`. The stream starts with
+the next publication, not the current band:
+
+```go
+band, err := client.MarketData.GetPriceBand(ctx, &symbol, nil)
+if err != nil {
+	log.Fatal(err)
+}
+if band.State == "active" {
+	fmt.Println(band.MinSellPrice.Format(), band.MaxBuyPrice.Format())
+}
+bands, err := client.MarketData.SubscribePriceBand(ctx, &symbol, nil)
+if err != nil {
+	log.Fatal(err)
+}
+defer bands.Close()
+for event := range bands.Messages() {
+	if event.Kind != realtime.EventPublication {
+		continue
+	}
+	band := event.Publication
+	fmt.Println(band.State, band.FreshAt(time.Now()))
+	break
 }
 ```
 

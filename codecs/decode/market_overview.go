@@ -139,6 +139,15 @@ func LivePriceBandFromProto(band *marketdatav1.LivePriceBand, symbol string) *mo
 	return out
 }
 
+// PriceBandFromProto decodes the band of a price band read or stream
+// publication, which always names its pair. symbol labels its prices.
+func PriceBandFromProto(msg *marketdatav1.GetPriceBandResponse, symbol string) (models.LivePriceBand, error) {
+	if err := requireID("GetPriceBand", "band.symbol_id", uint64(msg.GetBand().GetSymbolId())); err != nil {
+		return models.LivePriceBand{}, err
+	}
+	return *LivePriceBandFromProto(msg.GetBand(), symbol), nil
+}
+
 // RollingWindowStatsFromProto decodes one rolling window's stats; nil when
 // stats is nil, the window's open being unavailable. symbol labels its
 // prices.

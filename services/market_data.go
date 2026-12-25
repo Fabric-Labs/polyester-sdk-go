@@ -409,6 +409,48 @@ func (s *MarketDataService) GetIndexPriceCandles(ctx context.Context, symbol *st
 	})
 }
 
+// GetPriceBand returns a pair's live price band: its reference price and the
+// limit prices the pair admits now. The pair is given by symbol, resolved
+// through the catalogs, or by symbolID, which needs none.
+//
+// The band was confirmed current within the last 5 seconds. When none was,
+// the call returns an *errors.ServerError whose message is PRICE_BAND_STALE or
+// PRICE_BAND_UNKNOWN: read again after a second. The band is advisory: the
+// pair checks every order against its own band when the order arrives. After
+// its ValidUntilTsNs it is unknown (see models.LivePriceBand.FreshAt).
+func (s *MarketDataService) GetPriceBand(ctx context.Context, symbol *string, symbolID *uint32) (models.LivePriceBand, error) {
+	resolved, name, err := s.resolvePriceBandPair(ctx, symbol, symbolID, "get_price_band")
+	if err != nil {
+		return models.LivePriceBand{}, err
+	}
+	req := &marketdatav1.GetPriceBandRequest{SymbolId: resolved}
+	return UnaryPublicDecoded(ctx, s.transport, s.client().GetPriceBand, req, func(msg *marketdatav1.GetPriceBandResponse) (models.LivePriceBand, error) {
+		return decode.PriceBandFromProto(msg, name)
+	})
+}
+
+// resolvePriceBandPair resolves the pair of a price band call to its ID and
+// the catalogs' name for it, "" when they do not know it. A band needs no
+// catalog scale, so only a pair given by symbol needs the catalogs loaded.
+func (s *MarketDataService) resolvePriceBandPair(ctx context.Context, symbol *string, symbolID *uint32, label string) (uint32, string, error) {
+	if err := awaitCatalogs(ctx, s.catalogs, namesSymbol(symbol)); err != nil {
+		return 0, "", err
+	}
+	resolved, err := ResolveSymbolID(s.catalogs, symbol, symbolID, label)
+	if err != nil {
+		return 0, "", err
+	}
+	if resolved == 0 {
+		return 0, "", &errors.ValidationError{Msg: label + " requires a non-zero symbol_id"}
+	}
+	if s.catalogs != nil {
+		if name := s.catalogs.SymbolForSymbolID(resolved); name != nil {
+			return resolved, *name, nil
+		}
+	}
+	return resolved, "", nil
+}
+
 func (s *MarketDataService) buildCandlesRequest(ctx context.Context, symbol *string, symbolID *uint32, timeframe string, limit int, start, end *time.Time, includeIncomplete bool, pageToken *string, includeReference bool) (*marketdatav1.GetCandlesRequest, int, int, error) {
 	// An unknown timeframe is refused before the catalog wait or any request.
 	tf, err := resolveCandleTimeframe(timeframe)
@@ -497,6 +539,24 @@ func (s *MarketDataService) SubscribeCandles(ctx context.Context, symbol *string
 	channel := fmt.Sprintf("public:spot:market:candles:%s:%d:proto", channelTimeframe, resolved)
 	decodeFn := decode.CandlePointFromBytes(resolved, channelTimeframe, volumeScale)
 	return SubscribePublicProto(ctx, s.realtime, channel, decodeFn)
+}
+
+// SubscribePriceBand streams a pair's live price band, the pair given as for
+// GetPriceBand. A changed band arrives at once, and an unchanged one again
+// about every 2 seconds while it stays current. When no band was confirmed
+// within the last 5 seconds, one whose State is "unknown", with no prices,
+// arrives, then nothing until the band returns.
+//
+// The stream starts with the next publication, so read the current band with
+// GetPriceBand. Of two bands keep the one with the greater Epoch, then
+// UpdateID, then AsOfTsNs; at equal ones, "unknown" replaces the other.
+func (s *MarketDataService) SubscribePriceBand(ctx context.Context, symbol *string, symbolID *uint32) (*realtime.Subscription[realtime.Event[models.LivePriceBand]], error) {
+	resolved, name, err := s.resolvePriceBandPair(ctx, symbol, symbolID, "subscribe_price_band")
+	if err != nil {
+		return nil, err
+	}
+	channel := fmt.Sprintf("public:spot:market:price_band:%d:proto", resolved)
+	return SubscribePublicProto(ctx, s.realtime, channel, decode.PriceBandFromBytes(name))
 }
 
 func referencePriceScaleForDecode(scale int, hasReference bool, symbolID uint32) (int, error) {
