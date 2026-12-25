@@ -3,12 +3,10 @@ package codecs
 import (
 	"crypto/rand"
 	"encoding/hex"
-	stderrors "errors"
 	"strings"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/errors"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
-	"github.com/Fabric-Labs/polyester-sdk-go/internal/localrefusal"
 	"github.com/Fabric-Labs/polyester-sdk-go/internal/refusalfault"
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 )
@@ -23,12 +21,13 @@ const orderListSTPMessage = "self_trade_prevention_mode of an order list must be
 // refuses before sending, with an *errors.ValidationError: a client list ID
 // that breaks the contract's pattern (ERROR_CODE_CLIENT_LIST_ID_INVALID),
 // neither or both of PendingOrder and PendingOco, an unknown side, fee asset
-// or STP mode, a quantity or price that is not positive or finer than the
-// pair takes, an OCO leg's mistake as an order's attached take-profit or
-// stop-loss refuses it, and the STP mode decrement, which an order list does
-// not allow (ERROR_CODE_STP_MODE_NOT_ALLOWED, where a mode the contract does
-// not name is ERROR_CODE_INVALID_STP_MODE). A sub-account that
-// decodes to 0 is refused after them.
+// or STP mode, a member's quantity or price that is not positive
+// (ERROR_CODE_BAD_QTY, ERROR_CODE_BAD_PRICE) or finer than the pair takes, an
+// OCO leg's mistake as an order's attached take-profit or stop-loss refuses
+// it, and the STP mode decrement, which an order list does not allow
+// (ERROR_CODE_STP_MODE_NOT_ALLOWED, where a mode the contract does not name is
+// ERROR_CODE_INVALID_STP_MODE). A sub-account that decodes to 0 is refused
+// after them.
 func CreateOrderListToProto(symbolID uint32, symbol string, in models.CreateOrderListInput, subAccountID *string, quantityScale int) (*orderv1.CreateOrderListRequest, error) {
 	sub, zero, err := writeSubaccount(subAccountID)
 	if err != nil {
@@ -114,12 +113,13 @@ func orderListLimitToProto(in models.OrderListLimitInput, field, symbol string, 
 	if err != nil {
 		return nil, err
 	}
+	const badPrice = orderv1.ErrorCode_ERROR_CODE_BAD_PRICE
 	if err := negativeAmount(in.Price, field+".price"); err != nil {
-		return nil, positiveField(err, field+".price_ticks")
+		return nil, notPositiveField(err, badPrice, field+".price_ticks", "int64.gt")
 	}
 	price, err := positivePriceTicks(in.Price, field+".price", symbol)
 	if err != nil {
-		return nil, positiveField(tooPreciseAt(err, field+".price_ticks"), field+".price_ticks")
+		return nil, notPositiveField(tooPreciseAt(err, field+".price_ticks"), badPrice, field+".price_ticks", "int64.gt")
 	}
 	out := &orderv1.OrderListLimit{Side: side, BaseQtyScaled: qty, PriceTicks: price, PostOnly: in.PostOnly}
 	if in.FeeAsset != nil {
@@ -169,29 +169,21 @@ func orderListSide(label, field string) (orderv1.Side, error) {
 
 // orderListQty resolves a member's base quantity at the pair's scale. A
 // quantity finer than the scale is refused with ERROR_CODE_QTY_STEP_SIZE,
-// and one that is not positive with the contract's int64.gt rule.
+// and one that is not positive with ERROR_CODE_BAD_QTY and the contract's
+// int64.gt rule, as the API's request validation answers it.
 func orderListQty(in models.QtyInput, field, symbol string, symbolID uint32, quantityScale int) (int64, error) {
+	const badQty = orderv1.ErrorCode_ERROR_CODE_BAD_QTY
 	if err := negativeAmount(in, field+".qty"); err != nil {
-		return 0, positiveField(err, field+".base_qty_scaled")
+		return 0, notPositiveField(err, badQty, field+".base_qty_scaled", "int64.gt")
 	}
 	qty, err := orderQtyScaled(in, quantityScale, field+".qty", symbol, &symbolID)
 	if err == nil && qty <= 0 {
 		err = refusalfault.New(field+".qty must be positive", refusalfault.ErrNotPositive)
 	}
 	if err != nil {
-		return 0, positiveField(tooPreciseAt(err, field+".base_qty_scaled"), field+".base_qty_scaled")
+		return 0, notPositiveField(tooPreciseAt(err, field+".base_qty_scaled"), badQty, field+".base_qty_scaled", "int64.gt")
 	}
 	return qty, nil
-}
-
-// positiveField gives the refusal of a value that is not positive
-// (refusalfault.ErrNotPositive) the API's schema refusal of the contract's
-// int64.gt rule at path. Any other error is returned as it is.
-func positiveField(err error, path string) error {
-	if !stderrors.Is(err, refusalfault.ErrNotPositive) {
-		return err
-	}
-	return localrefusal.Schema(err, path, "int64.gt")
 }
 
 // newClientListID generates an order list's idempotency key when the caller

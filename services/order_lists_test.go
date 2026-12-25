@@ -296,6 +296,16 @@ func TestCreateOrderListRefusesContractMistakesBeforeSending(t *testing.T) {
 	unknownSTP.SelfTradePreventionMode = strPtr("cancel_both")
 	zeroQty := otoList(nil)
 	zeroQty.Working.Qty = models.QtyFromDecimal("0")
+	zeroPrice := otoList(nil)
+	zeroPrice.Working.Price = models.PriceFromDecimal("0")
+	zeroPendingQty := otoList(nil)
+	zeroPendingQty.PendingOrder.Qty = models.QtyFromDecimal("0")
+	negativeQty := otoList(nil)
+	negativeQty.PendingOrder.Qty = models.QtyFromDecimal("-1")
+	zeroPendingPrice := otoList(nil)
+	zeroPendingPrice.PendingOrder.Price = models.PriceFromDecimal("0")
+	zeroOcoQty := otocoList()
+	zeroOcoQty.PendingOco.Qty = models.QtyFromDecimal("0")
 	negativePrice := otoList(nil)
 	negativePrice.PendingOrder.Price = models.PriceFromDecimal("-1")
 	finerQty := otoList(nil)
@@ -317,8 +327,15 @@ func TestCreateOrderListRefusesContractMistakesBeforeSending(t *testing.T) {
 		// not allow, apart from one it does not name.
 		{name: "decrement", in: decrement, code: "ERROR_CODE_STP_MODE_NOT_ALLOWED"},
 		{name: "unknown STP mode", in: unknownSTP, code: "ERROR_CODE_INVALID_STP_MODE"},
-		{name: "zero quantity", in: zeroQty, code: "ERROR_CODE_VALIDATION_ERROR", path: "working.base_qty_scaled", rule: "int64.gt"},
-		{name: "negative price", in: negativePrice, code: "ERROR_CODE_VALIDATION_ERROR", path: "pending_order.price_ticks", rule: "int64.gt"},
+		// A member's amount that is not positive answers the orders code of
+		// that amount, as an order's does.
+		{name: "zero working quantity", in: zeroQty, code: "ERROR_CODE_BAD_QTY", path: "working.base_qty_scaled", rule: "int64.gt"},
+		{name: "zero working price", in: zeroPrice, code: "ERROR_CODE_BAD_PRICE", path: "working.price_ticks", rule: "int64.gt"},
+		{name: "zero pending quantity", in: zeroPendingQty, code: "ERROR_CODE_BAD_QTY", path: "pending_order.base_qty_scaled", rule: "int64.gt"},
+		{name: "negative pending quantity", in: negativeQty, code: "ERROR_CODE_BAD_QTY", path: "pending_order.base_qty_scaled", rule: "int64.gt"},
+		{name: "zero pending price", in: zeroPendingPrice, code: "ERROR_CODE_BAD_PRICE", path: "pending_order.price_ticks", rule: "int64.gt"},
+		{name: "negative pending price", in: negativePrice, code: "ERROR_CODE_BAD_PRICE", path: "pending_order.price_ticks", rule: "int64.gt"},
+		{name: "zero OCO quantity", in: zeroOcoQty, code: "ERROR_CODE_BAD_QTY", path: "pending_oco.base_qty_scaled", rule: "int64.gt"},
 		{name: "quantity finer than the pair", in: finerQty, code: "ERROR_CODE_QTY_STEP_SIZE", path: "working.base_qty_scaled", rule: "step_size"},
 		{name: "unknown side", in: badSide, code: "ERROR_CODE_INVALID_SIDE"},
 		{name: "OCO leg at 0", in: badLeg, code: "ERROR_CODE_TRIGGER_PRICE_INVALID", path: "pending_oco.stop_loss.trigger_price_ticks", rule: "int64.gt"},
