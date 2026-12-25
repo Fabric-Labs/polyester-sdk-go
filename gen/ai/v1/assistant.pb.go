@@ -58,8 +58,8 @@ const (
 	ErrorCode_APPROVAL_ALREADY_DECIDED ErrorCode = 7
 	// The approval expired before it was decided. Nothing was executed.
 	ErrorCode_APPROVAL_EXPIRED ErrorCode = 8
-	// The caller sent too many messages or used up their assistant allowance;
-	// retry later.
+	// The caller has too many assistant key setups pending. Complete one, or
+	// wait until it expires, then prepare the keys again.
 	ErrorCode_USAGE_LIMIT_REACHED ErrorCode = 9
 	// A required service is temporarily unavailable; retry the same request.
 	ErrorCode_SERVICE_UNAVAILABLE ErrorCode = 10
@@ -122,6 +122,19 @@ const (
 	// The caller's Telegram approval limits changed since the last read.
 	// Read them again and review the change before submitting it.
 	ErrorCode_TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT ErrorCode = 28
+	// OpenAI is limiting requests made with the OpenAI API key right now, so
+	// the key could not be checked. Nothing was saved. Wait a minute, then try
+	// again.
+	ErrorCode_MODEL_KEY_RATE_LIMITED ErrorCode = 29
+	// OpenAI refused the test request for the OpenAI API key for a reason other
+	// than the key itself, its quota or its model access, for example an
+	// organization that is not verified. Nothing was saved. Retrying does not
+	// help until the key's project and organization settings in the OpenAI
+	// dashboard are corrected.
+	ErrorCode_MODEL_KEY_CHECK_REFUSED ErrorCode = 30
+	// OpenAI accepted the OpenAI API key, but it is not known whether it was
+	// saved. Trying again with the same key is safe.
+	ErrorCode_MODEL_KEY_SAVE_UNCONFIRMED ErrorCode = 31
 )
 
 // Enum value maps for ErrorCode.
@@ -156,6 +169,9 @@ var (
 		26: "UI_TOOL_RESULT_TOO_LARGE",
 		27: "PAGE_TOKEN_INVALID",
 		28: "TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT",
+		29: "MODEL_KEY_RATE_LIMITED",
+		30: "MODEL_KEY_CHECK_REFUSED",
+		31: "MODEL_KEY_SAVE_UNCONFIRMED",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":                          0,
@@ -187,6 +203,9 @@ var (
 		"UI_TOOL_RESULT_TOO_LARGE":                   26,
 		"PAGE_TOKEN_INVALID":                         27,
 		"TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT": 28,
+		"MODEL_KEY_RATE_LIMITED":                     29,
+		"MODEL_KEY_CHECK_REFUSED":                    30,
+		"MODEL_KEY_SAVE_UNCONFIRMED":                 31,
 	}
 )
 
@@ -826,6 +845,59 @@ func (FundingMode) EnumDescriptor() ([]byte, []int) {
 	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{10}
 }
 
+// BalanceSide is which of an account's two balances a view shows.
+type BalanceSide int32
+
+const (
+	// Both: the Funding and the Trading balance.
+	BalanceSide_SIDE_UNSPECIFIED BalanceSide = 0
+	// Only the Funding balance, where deposits arrive and withdrawals leave from.
+	BalanceSide_FUNDING BalanceSide = 1
+	// Only the Trading balance, which orders, triggers and swaps use.
+	BalanceSide_TRADING BalanceSide = 2
+)
+
+// Enum value maps for BalanceSide.
+var (
+	BalanceSide_name = map[int32]string{
+		0: "SIDE_UNSPECIFIED",
+		1: "FUNDING",
+		2: "TRADING",
+	}
+	BalanceSide_value = map[string]int32{
+		"SIDE_UNSPECIFIED": 0,
+		"FUNDING":          1,
+		"TRADING":          2,
+	}
+)
+
+func (x BalanceSide) Enum() *BalanceSide {
+	p := new(BalanceSide)
+	*p = x
+	return p
+}
+
+func (x BalanceSide) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BalanceSide) Descriptor() protoreflect.EnumDescriptor {
+	return file_ai_v1_assistant_proto_enumTypes[11].Descriptor()
+}
+
+func (BalanceSide) Type() protoreflect.EnumType {
+	return &file_ai_v1_assistant_proto_enumTypes[11]
+}
+
+func (x BalanceSide) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BalanceSide.Descriptor instead.
+func (BalanceSide) EnumDescriptor() ([]byte, []int) {
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{11}
+}
+
 // DisplaySetting is one of the client's display preferences the assistant may
 // change for the user: cosmetic settings the user can change back at any
 // time. Each value names the values the assistant may apply to it, exactly as
@@ -897,11 +969,11 @@ func (x DisplaySetting) String() string {
 }
 
 func (DisplaySetting) Descriptor() protoreflect.EnumDescriptor {
-	return file_ai_v1_assistant_proto_enumTypes[11].Descriptor()
+	return file_ai_v1_assistant_proto_enumTypes[12].Descriptor()
 }
 
 func (DisplaySetting) Type() protoreflect.EnumType {
-	return &file_ai_v1_assistant_proto_enumTypes[11]
+	return &file_ai_v1_assistant_proto_enumTypes[12]
 }
 
 func (x DisplaySetting) Number() protoreflect.EnumNumber {
@@ -910,7 +982,7 @@ func (x DisplaySetting) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DisplaySetting.Descriptor instead.
 func (DisplaySetting) EnumDescriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{11}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{12}
 }
 
 // ReferencePriceSource names the market price a ReferencePrice is.
@@ -958,11 +1030,11 @@ func (x ReferencePriceSource) String() string {
 }
 
 func (ReferencePriceSource) Descriptor() protoreflect.EnumDescriptor {
-	return file_ai_v1_assistant_proto_enumTypes[12].Descriptor()
+	return file_ai_v1_assistant_proto_enumTypes[13].Descriptor()
 }
 
 func (ReferencePriceSource) Type() protoreflect.EnumType {
-	return &file_ai_v1_assistant_proto_enumTypes[12]
+	return &file_ai_v1_assistant_proto_enumTypes[13]
 }
 
 func (x ReferencePriceSource) Number() protoreflect.EnumNumber {
@@ -971,7 +1043,7 @@ func (x ReferencePriceSource) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReferencePriceSource.Descriptor instead.
 func (ReferencePriceSource) EnumDescriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{12}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{13}
 }
 
 // TriggerDirection is which way the watched price must move to fire a
@@ -1012,11 +1084,11 @@ func (x TriggerDirection) String() string {
 }
 
 func (TriggerDirection) Descriptor() protoreflect.EnumDescriptor {
-	return file_ai_v1_assistant_proto_enumTypes[13].Descriptor()
+	return file_ai_v1_assistant_proto_enumTypes[14].Descriptor()
 }
 
 func (TriggerDirection) Type() protoreflect.EnumType {
-	return &file_ai_v1_assistant_proto_enumTypes[13]
+	return &file_ai_v1_assistant_proto_enumTypes[14]
 }
 
 func (x TriggerDirection) Number() protoreflect.EnumNumber {
@@ -1025,7 +1097,7 @@ func (x TriggerDirection) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TriggerDirection.Descriptor instead.
 func (TriggerDirection) EnumDescriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{13}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{14}
 }
 
 // OrderPriceField names one price of an order.
@@ -1107,11 +1179,11 @@ func (x OrderPriceField) String() string {
 }
 
 func (OrderPriceField) Descriptor() protoreflect.EnumDescriptor {
-	return file_ai_v1_assistant_proto_enumTypes[14].Descriptor()
+	return file_ai_v1_assistant_proto_enumTypes[15].Descriptor()
 }
 
 func (OrderPriceField) Type() protoreflect.EnumType {
-	return &file_ai_v1_assistant_proto_enumTypes[14]
+	return &file_ai_v1_assistant_proto_enumTypes[15]
 }
 
 func (x OrderPriceField) Number() protoreflect.EnumNumber {
@@ -1120,7 +1192,7 @@ func (x OrderPriceField) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrderPriceField.Descriptor instead.
 func (OrderPriceField) EnumDescriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{14}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{15}
 }
 
 // PriceOffsetDirection is which side of its reference a relative price is.
@@ -1160,11 +1232,11 @@ func (x PriceOffsetDirection) String() string {
 }
 
 func (PriceOffsetDirection) Descriptor() protoreflect.EnumDescriptor {
-	return file_ai_v1_assistant_proto_enumTypes[15].Descriptor()
+	return file_ai_v1_assistant_proto_enumTypes[16].Descriptor()
 }
 
 func (PriceOffsetDirection) Type() protoreflect.EnumType {
-	return &file_ai_v1_assistant_proto_enumTypes[15]
+	return &file_ai_v1_assistant_proto_enumTypes[16]
 }
 
 func (x PriceOffsetDirection) Number() protoreflect.EnumNumber {
@@ -1173,7 +1245,7 @@ func (x PriceOffsetDirection) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PriceOffsetDirection.Descriptor instead.
 func (PriceOffsetDirection) EnumDescriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{15}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{16}
 }
 
 // PriceRounding is which way a resolved price was rounded onto the market's
@@ -1214,11 +1286,11 @@ func (x PriceRounding) String() string {
 }
 
 func (PriceRounding) Descriptor() protoreflect.EnumDescriptor {
-	return file_ai_v1_assistant_proto_enumTypes[16].Descriptor()
+	return file_ai_v1_assistant_proto_enumTypes[17].Descriptor()
 }
 
 func (PriceRounding) Type() protoreflect.EnumType {
-	return &file_ai_v1_assistant_proto_enumTypes[16]
+	return &file_ai_v1_assistant_proto_enumTypes[17]
 }
 
 func (x PriceRounding) Number() protoreflect.EnumNumber {
@@ -1227,7 +1299,7 @@ func (x PriceRounding) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PriceRounding.Descriptor instead.
 func (PriceRounding) EnumDescriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{16}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{17}
 }
 
 // UnfilledSlicePolicy is what a TWAP does with a slice that has not filled
@@ -1264,11 +1336,11 @@ func (x UnfilledSlicePolicy) String() string {
 }
 
 func (UnfilledSlicePolicy) Descriptor() protoreflect.EnumDescriptor {
-	return file_ai_v1_assistant_proto_enumTypes[17].Descriptor()
+	return file_ai_v1_assistant_proto_enumTypes[18].Descriptor()
 }
 
 func (UnfilledSlicePolicy) Type() protoreflect.EnumType {
-	return &file_ai_v1_assistant_proto_enumTypes[17]
+	return &file_ai_v1_assistant_proto_enumTypes[18]
 }
 
 func (x UnfilledSlicePolicy) Number() protoreflect.EnumNumber {
@@ -1277,7 +1349,7 @@ func (x UnfilledSlicePolicy) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UnfilledSlicePolicy.Descriptor instead.
 func (UnfilledSlicePolicy) EnumDescriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{17}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{18}
 }
 
 // TriggerChangeAction is what an approval does to a trigger.
@@ -1322,11 +1394,11 @@ func (x TriggerChangeAction) String() string {
 }
 
 func (TriggerChangeAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_ai_v1_assistant_proto_enumTypes[18].Descriptor()
+	return file_ai_v1_assistant_proto_enumTypes[19].Descriptor()
 }
 
 func (TriggerChangeAction) Type() protoreflect.EnumType {
-	return &file_ai_v1_assistant_proto_enumTypes[18]
+	return &file_ai_v1_assistant_proto_enumTypes[19]
 }
 
 func (x TriggerChangeAction) Number() protoreflect.EnumNumber {
@@ -1335,7 +1407,7 @@ func (x TriggerChangeAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TriggerChangeAction.Descriptor instead.
 func (TriggerChangeAction) EnumDescriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{18}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{19}
 }
 
 // UiTool is a kind of UI tool: a step the assistant asks the user's browser
@@ -1386,11 +1458,11 @@ func (x UiTool) String() string {
 }
 
 func (UiTool) Descriptor() protoreflect.EnumDescriptor {
-	return file_ai_v1_assistant_proto_enumTypes[19].Descriptor()
+	return file_ai_v1_assistant_proto_enumTypes[20].Descriptor()
 }
 
 func (UiTool) Type() protoreflect.EnumType {
-	return &file_ai_v1_assistant_proto_enumTypes[19]
+	return &file_ai_v1_assistant_proto_enumTypes[20]
 }
 
 func (x UiTool) Number() protoreflect.EnumNumber {
@@ -1399,7 +1471,7 @@ func (x UiTool) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UiTool.Descriptor instead.
 func (UiTool) EnumDescriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{19}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{20}
 }
 
 // UiToolStatus is where a UI tool call ended.
@@ -1458,11 +1530,11 @@ func (x UiToolStatus) String() string {
 }
 
 func (UiToolStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_ai_v1_assistant_proto_enumTypes[20].Descriptor()
+	return file_ai_v1_assistant_proto_enumTypes[21].Descriptor()
 }
 
 func (UiToolStatus) Type() protoreflect.EnumType {
-	return &file_ai_v1_assistant_proto_enumTypes[20]
+	return &file_ai_v1_assistant_proto_enumTypes[21]
 }
 
 func (x UiToolStatus) Number() protoreflect.EnumNumber {
@@ -1471,7 +1543,7 @@ func (x UiToolStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UiToolStatus.Descriptor instead.
 func (UiToolStatus) EnumDescriptor() ([]byte, []int) {
-	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{20}
+	return file_ai_v1_assistant_proto_rawDescGZIP(), []int{21}
 }
 
 // ErrorDetail is attached to Assistant API errors as an error detail of type
@@ -2108,8 +2180,8 @@ type OrdersTable struct {
 	Orders []*v1.Order `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
 	// True when more orders matched than the table shows.
 	Truncated bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	// Trading account (subaccount) the orders were read from: the run's account, as
-	// SendMessageRequest.subaccount_id named it.
+	// Account the orders were read from: the subaccount named by
+	// SendMessageRequest.subaccount_id, or the caller's Main Account if omitted.
 	AccountId     uint64 `protobuf:"fixed64,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2179,8 +2251,8 @@ type TriggersTable struct {
 	Triggers []*v11.Trigger `protobuf:"bytes,1,rep,name=triggers,proto3" json:"triggers,omitempty"`
 	// True when more triggers matched than the table shows.
 	Truncated bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	// Trading account (subaccount) the triggers were read from: the run's account, as
-	// SendMessageRequest.subaccount_id named it.
+	// Account the triggers were read from: the subaccount named by
+	// SendMessageRequest.subaccount_id, or the caller's Main Account if omitted.
 	AccountId     uint64 `protobuf:"fixed64,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2237,15 +2309,30 @@ func (x *TriggersTable) GetAccountId() uint64 {
 	return 0
 }
 
-// BalancesTable shows the caller's balances.
+// BalancesTable shows the caller's balances: the Funding balance, the Trading
+// balance or both, as side says. Label the table with its side.
 type BalancesTable struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Balances, one per asset, highest available trading amount first.
+	// Balances, one per asset held on the side shown. The highest funding amount
+	// comes first when only the Funding balance is shown, otherwise the highest
+	// available trading amount. A table of the Funding balance sets only
+	// AssetBalance.funding, and one of the Trading balance only trading, reserved
+	// and available: an amount left out belongs to the side not shown and is not
+	// zero.
 	Balances []*v12.AssetBalance `protobuf:"bytes,1,rep,name=balances,proto3" json:"balances,omitempty"`
-	// Account the balances were read from: the run's trading account, as
-	// SendMessageRequest.subaccount_id named it, or the caller's main account
-	// when the request named none.
-	AccountId     uint64 `protobuf:"fixed64,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Account the balances were read from. This defaults to the subaccount named by
+	// SendMessageRequest.subaccount_id, or the caller's Main Account if omitted.
+	// If the user asks for another subaccount's balances, this identifies that subaccount.
+	AccountId uint64 `protobuf:"fixed64,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// The balance the table shows. Unspecified means both.
+	Side BalanceSide `protobuf:"varint,3,opt,name=side,proto3,enum=ai.v1.BalanceSide" json:"side,omitempty"`
+	// What the balances of the side shown are worth together, or of both sides
+	// when side is unspecified: a decimal string in USDT at the index price,
+	// rounded down to cents, the figure the assistant's answer quotes. A total
+	// under one cent keeps two significant digits. Show it as given instead of
+	// adding up the rows. It counts only assets that are part of total equity and
+	// have an index price. Omitted when the balances could not be valued.
+	TotalValue    *string `protobuf:"bytes,4,opt,name=total_value,json=totalValue,proto3,oneof" json:"total_value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2292,6 +2379,20 @@ func (x *BalancesTable) GetAccountId() uint64 {
 		return x.AccountId
 	}
 	return 0
+}
+
+func (x *BalancesTable) GetSide() BalanceSide {
+	if x != nil {
+		return x.Side
+	}
+	return BalanceSide_SIDE_UNSPECIFIED
+}
+
+func (x *BalancesTable) GetTotalValue() string {
+	if x != nil && x.TotalValue != nil {
+		return *x.TotalValue
+	}
+	return ""
 }
 
 // PriceChart shows candles of one spot market.
@@ -2482,8 +2583,8 @@ type DepositAddressCard struct {
 	// deposit to this address. Omitted when the card shows the address without
 	// one asset, for example in a list of the caller's addresses.
 	AssetId *uint32 `protobuf:"varint,2,opt,name=asset_id,json=assetId,proto3,oneof" json:"asset_id,omitempty"`
-	// Trading account (subaccount) the address belongs to: the run's account, as
-	// SendMessageRequest.subaccount_id named it.
+	// Account the address belongs to: the subaccount named by
+	// SendMessageRequest.subaccount_id, or the caller's Main Account if omitted.
 	AccountId     uint64 `protobuf:"fixed64,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2548,8 +2649,9 @@ type BalanceHistoryChart struct {
 	// caller's trading account. A series whose every point is zero is left out,
 	// so an account that held nothing in the window has no series.
 	History *v12.GetBalanceHistoryResponse `protobuf:"bytes,1,opt,name=history,proto3" json:"history,omitempty"`
-	// Trading account (subaccount) the history was read from: the run's account, as
-	// SendMessageRequest.subaccount_id named it.
+	// Account the history was read from. This defaults to the subaccount named by
+	// SendMessageRequest.subaccount_id, or the caller's Main Account if omitted.
+	// If the user asks for another subaccount's history, this identifies that subaccount.
 	AccountId     uint64 `protobuf:"fixed64,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2608,8 +2710,9 @@ type EquityHistoryChart struct {
 	// btc_prices_q is not set. The account's total equity at a point is the sum
 	// of every series at that point.
 	History *v12.GetEquityHistorySeriesResponse `protobuf:"bytes,1,opt,name=history,proto3" json:"history,omitempty"`
-	// Trading account (subaccount) the history was read from: the run's account, as
-	// SendMessageRequest.subaccount_id named it.
+	// Account the history was read from. This defaults to the subaccount named by
+	// SendMessageRequest.subaccount_id, or the caller's Main Account if omitted.
+	// If the user asks for another subaccount's history, this identifies that subaccount.
 	AccountId     uint64 `protobuf:"fixed64,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2667,8 +2770,9 @@ type TransfersTable struct {
 	Transfers []*v12.TransferRow `protobuf:"bytes,1,rep,name=transfers,proto3" json:"transfers,omitempty"`
 	// True when more transfers matched than the table shows.
 	Truncated bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	// Trading account (subaccount) the transfers were read from: the run's account, as
-	// SendMessageRequest.subaccount_id named it.
+	// Account the transfers were read from. This defaults to the subaccount named by
+	// SendMessageRequest.subaccount_id, or the caller's Main Account if omitted.
+	// If the user asks for another subaccount's transfers, this identifies that subaccount.
 	AccountId     uint64 `protobuf:"fixed64,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7449,8 +7553,9 @@ type ApprovalRequested struct {
 	// written from the same exact action as the summary. Show them with the
 	// summary.
 	Parameters []*ApprovalParameter `protobuf:"bytes,4,rep,name=parameters,proto3" json:"parameters,omitempty"`
-	// Trading account (subaccount) the action acts on: the run's account, as
-	// SendMessageRequest.subaccount_id named it.
+	// Account used by the run that proposed the action: the subaccount named by
+	// SendMessageRequest.subaccount_id, or the caller's Main Account if omitted.
+	// A bot action or daily reward claim can affect a different account.
 	AccountId uint64 `protobuf:"fixed64,11,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// The action as typed values to draw it, from the same exact action as the
 	// summary; approving approves exactly it. At most one is set. Omitted when
@@ -9322,13 +9427,11 @@ type SendMessageRequest struct {
 	IdempotencyKey string `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Trading account (subaccount) the run reads and acts on. It must be one
 	// the caller's account owns; any other value, also one that does not
-	// exist, is INVALID_ARGUMENT. Omit it for the main account (unless
-	// account_selection is ACCOUNT_SELECTION_NONE): the run then
-	// reads the main account (its balances, funding included, every trading
-	// account with its equity, API keys, price alerts, fee rates and
-	// permissions) and places, changes or cancels no order, trigger or swap;
-	// asked to trade, it asks the user to select a trading account. It is part
-	// of the request the idempotency key covers.
+	// exist, is INVALID_ARGUMENT. If omitted, the run reads and acts on the
+	// Main Account unless account_selection is ACCOUNT_SELECTION_NONE.
+	// The assistant can trade on the Main Account. As on a subaccount, it
+	// waits for the user's approval before placing, changing or cancelling
+	// any order, trigger or swap. The idempotency key covers this field.
 	SubaccountId *uint64 `protobuf:"fixed64,4,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
 	// The places in the client the run may suggest to the user, at most 100,
 	// each id at most once; their order does not matter. Omit them for a client
@@ -11699,11 +11802,15 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\btriggers\x18\x01 \x03(\v2\x14.triggers.v1.TriggerR\btriggers\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12#\n" +
 	"\n" +
-	"account_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"n\n" +
+	"account_id\x18\x03 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"\xcc\x01\n" +
 	"\rBalancesTable\x128\n" +
 	"\bbalances\x18\x01 \x03(\v2\x1c.ledger.read.v1.AssetBalanceR\bbalances\x12#\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\"\x92\x01\n" +
+	"account_id\x18\x02 \x01(\x06B\x04\x88\xb5\x18\x01R\taccountId\x12&\n" +
+	"\x04side\x18\x03 \x01(\x0e2\x12.ai.v1.BalanceSideR\x04side\x12$\n" +
+	"\vtotal_value\x18\x04 \x01(\tH\x00R\n" +
+	"totalValue\x88\x01\x01B\x0e\n" +
+	"\f_total_value\"\x92\x01\n" +
 	"\n" +
 	"PriceChart\x12\x1b\n" +
 	"\tsymbol_id\x18\x01 \x01(\rR\bsymbolId\x126\n" +
@@ -12431,7 +12538,7 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x11free_credits_left\x18\x05 \x01(\x04R\x0ffreeCreditsLeft\x127\n" +
 	"\tresets_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bresetsAt\x12/\n" +
 	"\tnext_tier\x18\a \x01(\v2\x12.ai.v1.TierCreditsR\bnextTierB\v\n" +
-	"\t_vip_tier*\x86\x06\n" +
+	"\t_vip_tier*\xdf\x06\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CONVERSATION_NOT_FOUND\x10\x01\x12\x11\n" +
@@ -12463,7 +12570,10 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x18UI_TOOL_SESSION_MISMATCH\x10\x19\x12\x1c\n" +
 	"\x18UI_TOOL_RESULT_TOO_LARGE\x10\x1a\x12\x16\n" +
 	"\x12PAGE_TOKEN_INVALID\x10\x1b\x12.\n" +
-	"*TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT\x10\x1c*<\n" +
+	"*TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT\x10\x1c\x12\x1a\n" +
+	"\x16MODEL_KEY_RATE_LIMITED\x10\x1d\x12\x1b\n" +
+	"\x17MODEL_KEY_CHECK_REFUSED\x10\x1e\x12\x1e\n" +
+	"\x1aMODEL_KEY_SAVE_UNCONFIRMED\x10\x1f*<\n" +
 	"\vMessageRole\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\b\n" +
 	"\x04USER\x10\x01\x12\r\n" +
@@ -12517,7 +12627,11 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\x13FUNDING_UNSPECIFIED\x10\x00\x12\v\n" +
 	"\aCREDITS\x10\x01\x12\v\n" +
 	"\aOWN_KEY\x10\x02\x12\r\n" +
-	"\tSPONSORED\x10\x03*\xa6\x01\n" +
+	"\tSPONSORED\x10\x03*=\n" +
+	"\vBalanceSide\x12\x14\n" +
+	"\x10SIDE_UNSPECIFIED\x10\x00\x12\v\n" +
+	"\aFUNDING\x10\x01\x12\v\n" +
+	"\aTRADING\x10\x02*\xa6\x01\n" +
 	"\x0eDisplaySetting\x12\x17\n" +
 	"\x13SETTING_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -12588,27 +12702,28 @@ const file_ai_v1_assistant_proto_rawDesc = "" +
 	"\rTOOL_DECLINED\x10\x03\x12\x14\n" +
 	"\x10TOOL_INTERRUPTED\x10\x04\x12\x12\n" +
 	"\x0eTOOL_TIMED_OUT\x10\x05\x12\x12\n" +
-	"\x0eTOOL_CANCELLED\x10\x062\xe0\r\n" +
-	"\x10AssistantService\x12K\n" +
-	"\vSendMessage\x12\x19.ai.v1.SendMessageRequest\x1a\x1a.ai.v1.SendMessageResponse\"\x05\xa2\xb5\x18\x01\x01\x12D\n" +
-	"\bWatchRun\x12\x16.ai.v1.WatchRunRequest\x1a\x17.ai.v1.WatchRunResponse\"\x05\xa2\xb5\x18\x01\x010\x01\x12H\n" +
-	"\tCancelRun\x12\x17.ai.v1.CancelRunRequest\x1a\x18.ai.v1.CancelRunResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12W\n" +
-	"\x0eDecideApproval\x12\x1c.ai.v1.DecideApprovalRequest\x1a\x1d.ai.v1.DecideApprovalResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12c\n" +
-	"\x12SubmitUiToolResult\x12 .ai.v1.SubmitUiToolResultRequest\x1a!.ai.v1.SubmitUiToolResultResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12`\n" +
-	"\x11ListConversations\x12\x1f.ai.v1.ListConversationsRequest\x1a .ai.v1.ListConversationsResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12Q\n" +
-	"\fListMessages\x12\x1a.ai.v1.ListMessagesRequest\x1a\x1b.ai.v1.ListMessagesResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12Z\n" +
-	"\x0fGetMessageImage\x12\x1d.ai.v1.GetMessageImageRequest\x1a\x1e.ai.v1.GetMessageImageResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12Q\n" +
-	"\fListMemories\x12\x1a.ai.v1.ListMemoriesRequest\x1a\x1b.ai.v1.ListMemoriesResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12Q\n" +
-	"\fDeleteMemory\x12\x1a.ai.v1.DeleteMemoryRequest\x1a\x1b.ai.v1.DeleteMemoryResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12f\n" +
-	"\x14PrepareAssistantKeys\x12\".ai.v1.PrepareAssistantKeysRequest\x1a#.ai.v1.PrepareAssistantKeysResponse\"\x05\xa2\xb5\x18\x01\x01\x12l\n" +
-	"\x15CompleteAssistantKeys\x12#.ai.v1.CompleteAssistantKeysRequest\x1a$.ai.v1.CompleteAssistantKeysResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12`\n" +
-	"\x11ListAssistantKeys\x12\x1f.ai.v1.ListAssistantKeysRequest\x1a .ai.v1.ListAssistantKeysResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12x\n" +
-	"\x19GetTelegramApprovalLimits\x12'.ai.v1.GetTelegramApprovalLimitsRequest\x1a(.ai.v1.GetTelegramApprovalLimitsResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12|\n" +
-	"\x19SetTelegramApprovalLimits\x12'.ai.v1.SetTelegramApprovalLimitsRequest\x1a(.ai.v1.SetTelegramApprovalLimitsResponse\"\f\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x90\x02\x02\x12K\n" +
-	"\vSetModelKey\x12\x19.ai.v1.SetModelKeyRequest\x1a\x1a.ai.v1.SetModelKeyResponse\"\x05\xa2\xb5\x18\x01\x01\x12N\n" +
-	"\vGetModelKey\x12\x19.ai.v1.GetModelKeyRequest\x1a\x1a.ai.v1.GetModelKeyResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x12W\n" +
-	"\x0eDeleteModelKey\x12\x1c.ai.v1.DeleteModelKeyRequest\x1a\x1d.ai.v1.DeleteModelKeyResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12E\n" +
-	"\bGetUsage\x12\x16.ai.v1.GetUsageRequest\x1a\x17.ai.v1.GetUsageResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x01\x1a\r\x8a\xb5\x18\tassistantB8Z6github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1;aiv1b\x06proto3"
+	"\x0eTOOL_CANCELLED\x10\x062\xd7\x15\n" +
+	"\x10AssistantService\x12\x9d\x02\n" +
+	"\vSendMessage\x12\x19.ai.v1.SendMessageRequest\x1a\x1a.ai.v1.SendMessageResponse\"\xd6\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x16CONVERSATION_NOT_FOUND\xaa\xb5\x18\n" +
+	"RUN_ACTIVE\xaa\xb5\x18\x15CONVERSATION_ADVANCED\xaa\xb5\x18\x1dCONVERSATION_SUBJECT_MISMATCH\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x0fIMAGE_TOO_LARGE\xaa\xb5\x18\x16IMAGE_TYPE_UNSUPPORTED\xaa\xb5\x18\x0fTOO_MANY_IMAGES\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x12U\n" +
+	"\bWatchRun\x12\x16.ai.v1.WatchRunRequest\x1a\x17.ai.v1.WatchRunResponse\"\x16\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rRUN_NOT_FOUND0\x01\x12Y\n" +
+	"\tCancelRun\x12\x17.ai.v1.CancelRunRequest\x1a\x18.ai.v1.CancelRunResponse\"\x19\xa2\xb5\x18\x01\x01\xaa\xb5\x18\rRUN_NOT_FOUND\x90\x02\x02\x12\xb3\x01\n" +
+	"\x0eDecideApproval\x12\x1c.ai.v1.DecideApprovalRequest\x1a\x1d.ai.v1.DecideApprovalResponse\"d\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x12APPROVAL_NOT_FOUND\xaa\xb5\x18\x18APPROVAL_ALREADY_DECIDED\xaa\xb5\x18\x10APPROVAL_EXPIRED\xaa\xb5\x18\x12APPROVAL_RUN_ENDED\x90\x02\x02\x12\xe9\x01\n" +
+	"\x12SubmitUiToolResult\x12 .ai.v1.SubmitUiToolResultRequest\x1a!.ai.v1.SubmitUiToolResultResponse\"\x8d\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x16UI_TOOL_CALL_NOT_FOUND\xaa\xb5\x18\x18UI_TOOL_ALREADY_RESOLVED\xaa\xb5\x18\x18UI_TOOL_SESSION_MISMATCH\xaa\xb5\x18\x18UI_TOOL_RESULT_TOO_LARGE\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12v\n" +
+	"\x11ListConversations\x12\x1f.ai.v1.ListConversationsRequest\x1a .ai.v1.ListConversationsResponse\"\x1e\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x90\x02\x01\x12\x81\x01\n" +
+	"\fListMessages\x12\x1a.ai.v1.ListMessagesRequest\x1a\x1b.ai.v1.ListMessagesResponse\"8\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x16CONVERSATION_NOT_FOUND\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x90\x02\x01\x12m\n" +
+	"\x0fGetMessageImage\x12\x1d.ai.v1.GetMessageImageRequest\x1a\x1e.ai.v1.GetMessageImageResponse\"\x1b\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x0fIMAGE_NOT_FOUND\x90\x02\x01\x12g\n" +
+	"\fListMemories\x12\x1a.ai.v1.ListMemoriesRequest\x1a\x1b.ai.v1.ListMemoriesResponse\"\x1e\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\x90\x02\x01\x12e\n" +
+	"\fDeleteMemory\x12\x1a.ai.v1.DeleteMemoryRequest\x1a\x1b.ai.v1.DeleteMemoryResponse\"\x1c\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x10MEMORY_NOT_FOUND\x90\x02\x02\x12\x94\x01\n" +
+	"\x14PrepareAssistantKeys\x12\".ai.v1.PrepareAssistantKeysRequest\x1a#.ai.v1.PrepareAssistantKeysResponse\"3\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x13USAGE_LIMIT_REACHED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x12\xb6\x01\n" +
+	"\x15CompleteAssistantKeys\x12#.ai.v1.CompleteAssistantKeysRequest\x1a$.ai.v1.CompleteAssistantKeysResponse\"R\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x13KEY_SETUP_NOT_FOUND\xaa\xb5\x18\x18KEY_SETUP_NOT_REGISTERED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12w\n" +
+	"\x11ListAssistantKeys\x12\x1f.ai.v1.ListAssistantKeysRequest\x1a .ai.v1.ListAssistantKeysResponse\"\x1f\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12|\n" +
+	"\x19GetTelegramApprovalLimits\x12'.ai.v1.GetTelegramApprovalLimitsRequest\x1a(.ai.v1.GetTelegramApprovalLimitsResponse\"\f\xa2\xb5\x18\x01\x01\xb0\xb5\x18\x01\x90\x02\x01\x12\xaa\x01\n" +
+	"\x19SetTelegramApprovalLimits\x12'.ai.v1.SetTelegramApprovalLimitsRequest\x1a(.ai.v1.SetTelegramApprovalLimitsResponse\":\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\xaa\xb5\x18*TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT\x90\x02\x02\x12\x81\x02\n" +
+	"\vSetModelKey\x12\x19.ai.v1.SetModelKeyRequest\x1a\x1a.ai.v1.SetModelKeyResponse\"\xba\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x12MODEL_KEY_REJECTED\xaa\xb5\x18\x12MODEL_KEY_NO_QUOTA\xaa\xb5\x18\x1bMODEL_KEY_MODEL_UNAVAILABLE\xaa\xb5\x18\x16MODEL_KEY_RATE_LIMITED\xaa\xb5\x18\x17MODEL_KEY_CHECK_REFUSED\xaa\xb5\x18\x1aMODEL_KEY_SAVE_UNCONFIRMED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x12R\n" +
+	"\vGetModelKey\x12\x19.ai.v1.GetModelKeyRequest\x1a\x1a.ai.v1.GetModelKeyResponse\"\f\xa2\xb5\x18\x01\x01\xb0\xb5\x18\x01\x90\x02\x01\x12[\n" +
+	"\x0eDeleteModelKey\x12\x1c.ai.v1.DeleteModelKeyRequest\x1a\x1d.ai.v1.DeleteModelKeyResponse\"\f\xa2\xb5\x18\x01\x01\xb0\xb5\x18\x01\x90\x02\x02\x12\\\n" +
+	"\bGetUsage\x12\x16.ai.v1.GetUsageRequest\x1a\x17.ai.v1.GetUsageResponse\"\x1f\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x1a\r\x8a\xb5\x18\tassistantB8Z6github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1;aiv1b\x06proto3"
 
 var (
 	file_ai_v1_assistant_proto_rawDescOnce sync.Once
@@ -12622,7 +12737,7 @@ func file_ai_v1_assistant_proto_rawDescGZIP() []byte {
 	return file_ai_v1_assistant_proto_rawDescData
 }
 
-var file_ai_v1_assistant_proto_enumTypes = make([]protoimpl.EnumInfo, 21)
+var file_ai_v1_assistant_proto_enumTypes = make([]protoimpl.EnumInfo, 22)
 var file_ai_v1_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 124)
 var file_ai_v1_assistant_proto_goTypes = []any{
 	(ErrorCode)(0),                             // 0: ai.v1.ErrorCode
@@ -12636,397 +12751,399 @@ var file_ai_v1_assistant_proto_goTypes = []any{
 	(AssistantKeyView)(0),                      // 8: ai.v1.AssistantKeyView
 	(ModelKeyCheck)(0),                         // 9: ai.v1.ModelKeyCheck
 	(FundingMode)(0),                           // 10: ai.v1.FundingMode
-	(DisplaySetting)(0),                        // 11: ai.v1.DisplaySetting
-	(ReferencePriceSource)(0),                  // 12: ai.v1.ReferencePriceSource
-	(TriggerDirection)(0),                      // 13: ai.v1.TriggerDirection
-	(OrderPriceField)(0),                       // 14: ai.v1.OrderPriceField
-	(PriceOffsetDirection)(0),                  // 15: ai.v1.PriceOffsetDirection
-	(PriceRounding)(0),                         // 16: ai.v1.PriceRounding
-	(UnfilledSlicePolicy)(0),                   // 17: ai.v1.UnfilledSlicePolicy
-	(TriggerChangeAction)(0),                   // 18: ai.v1.TriggerChangeAction
-	(UiTool)(0),                                // 19: ai.v1.UiTool
-	(UiToolStatus)(0),                          // 20: ai.v1.UiToolStatus
-	(*ErrorDetail)(nil),                        // 21: ai.v1.ErrorDetail
-	(*Conversation)(nil),                       // 22: ai.v1.Conversation
-	(*ConversationAccount)(nil),                // 23: ai.v1.ConversationAccount
-	(*Message)(nil),                            // 24: ai.v1.Message
-	(*MessageImage)(nil),                       // 25: ai.v1.MessageImage
-	(*ImageAttachment)(nil),                    // 26: ai.v1.ImageAttachment
-	(*Memory)(nil),                             // 27: ai.v1.Memory
-	(*Usage)(nil),                              // 28: ai.v1.Usage
-	(*OrdersTable)(nil),                        // 29: ai.v1.OrdersTable
-	(*TriggersTable)(nil),                      // 30: ai.v1.TriggersTable
-	(*BalancesTable)(nil),                      // 31: ai.v1.BalancesTable
-	(*PriceChart)(nil),                         // 32: ai.v1.PriceChart
-	(*MarkdownTableRow)(nil),                   // 33: ai.v1.MarkdownTableRow
-	(*MarkdownTable)(nil),                      // 34: ai.v1.MarkdownTable
-	(*DepositAddressCard)(nil),                 // 35: ai.v1.DepositAddressCard
-	(*BalanceHistoryChart)(nil),                // 36: ai.v1.BalanceHistoryChart
-	(*EquityHistoryChart)(nil),                 // 37: ai.v1.EquityHistoryChart
-	(*TransfersTable)(nil),                     // 38: ai.v1.TransfersTable
-	(*View)(nil),                               // 39: ai.v1.View
-	(*TextDelta)(nil),                          // 40: ai.v1.TextDelta
-	(*DiscardPartial)(nil),                     // 41: ai.v1.DiscardPartial
-	(*ToolStarted)(nil),                        // 42: ai.v1.ToolStarted
-	(*ToolFinished)(nil),                       // 43: ai.v1.ToolFinished
-	(*RecalledMemory)(nil),                     // 44: ai.v1.RecalledMemory
-	(*MemoriesRecalled)(nil),                   // 45: ai.v1.MemoriesRecalled
-	(*DestinationsSuggested)(nil),              // 46: ai.v1.DestinationsSuggested
-	(*DisplaySettingAction)(nil),               // 47: ai.v1.DisplaySettingAction
-	(*ChoiceOption)(nil),                       // 48: ai.v1.ChoiceOption
-	(*ChoicesOffered)(nil),                     // 49: ai.v1.ChoicesOffered
-	(*SkillLoaded)(nil),                        // 50: ai.v1.SkillLoaded
-	(*SubagentStarted)(nil),                    // 51: ai.v1.SubagentStarted
-	(*SubagentFinished)(nil),                   // 52: ai.v1.SubagentFinished
-	(*DraftVersion)(nil),                       // 53: ai.v1.DraftVersion
-	(*ApprovalParameter)(nil),                  // 54: ai.v1.ApprovalParameter
-	(*ReferencePrice)(nil),                     // 55: ai.v1.ReferencePrice
-	(*RelativePrice)(nil),                      // 56: ai.v1.RelativePrice
-	(*AttachedExit)(nil),                       // 57: ai.v1.AttachedExit
-	(*AttachedTrailingStop)(nil),               // 58: ai.v1.AttachedTrailingStop
-	(*AttachedExits)(nil),                      // 59: ai.v1.AttachedExits
-	(*MarketOrderPreview)(nil),                 // 60: ai.v1.MarketOrderPreview
-	(*LimitOrderPreview)(nil),                  // 61: ai.v1.LimitOrderPreview
-	(*PeggedLimitOrderPreview)(nil),            // 62: ai.v1.PeggedLimitOrderPreview
-	(*StopOrderPreview)(nil),                   // 63: ai.v1.StopOrderPreview
-	(*TrailingStopPreview)(nil),                // 64: ai.v1.TrailingStopPreview
-	(*TwapPreview)(nil),                        // 65: ai.v1.TwapPreview
-	(*LadderLevel)(nil),                        // 66: ai.v1.LadderLevel
-	(*LadderPreview)(nil),                      // 67: ai.v1.LadderPreview
-	(*PovPreview)(nil),                         // 68: ai.v1.PovPreview
-	(*OcoLegPreview)(nil),                      // 69: ai.v1.OcoLegPreview
-	(*OcoPreview)(nil),                         // 70: ai.v1.OcoPreview
-	(*OrderPreview)(nil),                       // 71: ai.v1.OrderPreview
-	(*QuoteValue)(nil),                         // 72: ai.v1.QuoteValue
-	(*PlaceOrdersPreview)(nil),                 // 73: ai.v1.PlaceOrdersPreview
-	(*SwapLegPreview)(nil),                     // 74: ai.v1.SwapLegPreview
-	(*SwapPreview)(nil),                        // 75: ai.v1.SwapPreview
-	(*SwapTwapPreview)(nil),                    // 76: ai.v1.SwapTwapPreview
-	(*OrderToCancel)(nil),                      // 77: ai.v1.OrderToCancel
-	(*CancelOrdersPreview)(nil),                // 78: ai.v1.CancelOrdersPreview
-	(*CancelTriggerPreview)(nil),               // 79: ai.v1.CancelTriggerPreview
-	(*CancelTriggersPreview)(nil),              // 80: ai.v1.CancelTriggersPreview
-	(*OrderChange)(nil),                        // 81: ai.v1.OrderChange
-	(*OrderChangePreview)(nil),                 // 82: ai.v1.OrderChangePreview
-	(*TriggerSettings)(nil),                    // 83: ai.v1.TriggerSettings
-	(*TriggerChangePreview)(nil),               // 84: ai.v1.TriggerChangePreview
-	(*ApprovalRequested)(nil),                  // 85: ai.v1.ApprovalRequested
-	(*ApprovalResolved)(nil),                   // 86: ai.v1.ApprovalResolved
-	(*UiSnapshot)(nil),                         // 87: ai.v1.UiSnapshot
-	(*UiQuery)(nil),                            // 88: ai.v1.UiQuery
-	(*UiOpenDestination)(nil),                  // 89: ai.v1.UiOpenDestination
-	(*UiStep)(nil),                             // 90: ai.v1.UiStep
-	(*UiAct)(nil),                              // 91: ai.v1.UiAct
-	(*UiToolRequested)(nil),                    // 92: ai.v1.UiToolRequested
-	(*UiToolResolved)(nil),                     // 93: ai.v1.UiToolResolved
-	(*RunCompleted)(nil),                       // 94: ai.v1.RunCompleted
-	(*RunFailed)(nil),                          // 95: ai.v1.RunFailed
-	(*RunEvent)(nil),                           // 96: ai.v1.RunEvent
-	(*AssistantKey)(nil),                       // 97: ai.v1.AssistantKey
-	(*ModelKey)(nil),                           // 98: ai.v1.ModelKey
-	(*AssistantKeyAccount)(nil),                // 99: ai.v1.AssistantKeyAccount
-	(*PreparedAssistantKey)(nil),               // 100: ai.v1.PreparedAssistantKey
-	(*Destination)(nil),                        // 101: ai.v1.Destination
-	(*CurrentPage)(nil),                        // 102: ai.v1.CurrentPage
-	(*Subject)(nil),                            // 103: ai.v1.Subject
-	(*StrategySubject)(nil),                    // 104: ai.v1.StrategySubject
-	(*SendMessageRequest)(nil),                 // 105: ai.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),                // 106: ai.v1.SendMessageResponse
-	(*WatchRunRequest)(nil),                    // 107: ai.v1.WatchRunRequest
-	(*WatchRunResponse)(nil),                   // 108: ai.v1.WatchRunResponse
-	(*CancelRunRequest)(nil),                   // 109: ai.v1.CancelRunRequest
-	(*CancelRunResponse)(nil),                  // 110: ai.v1.CancelRunResponse
-	(*DecideApprovalRequest)(nil),              // 111: ai.v1.DecideApprovalRequest
-	(*DecideApprovalResponse)(nil),             // 112: ai.v1.DecideApprovalResponse
-	(*SubmitUiToolResultRequest)(nil),          // 113: ai.v1.SubmitUiToolResultRequest
-	(*SubmitUiToolResultResponse)(nil),         // 114: ai.v1.SubmitUiToolResultResponse
-	(*ListConversationsRequest)(nil),           // 115: ai.v1.ListConversationsRequest
-	(*ListConversationsResponse)(nil),          // 116: ai.v1.ListConversationsResponse
-	(*ListMessagesRequest)(nil),                // 117: ai.v1.ListMessagesRequest
-	(*ListMessagesResponse)(nil),               // 118: ai.v1.ListMessagesResponse
-	(*GetMessageImageRequest)(nil),             // 119: ai.v1.GetMessageImageRequest
-	(*GetMessageImageResponse)(nil),            // 120: ai.v1.GetMessageImageResponse
-	(*ListMemoriesRequest)(nil),                // 121: ai.v1.ListMemoriesRequest
-	(*ListMemoriesResponse)(nil),               // 122: ai.v1.ListMemoriesResponse
-	(*DeleteMemoryRequest)(nil),                // 123: ai.v1.DeleteMemoryRequest
-	(*DeleteMemoryResponse)(nil),               // 124: ai.v1.DeleteMemoryResponse
-	(*PrepareAssistantKeysRequest)(nil),        // 125: ai.v1.PrepareAssistantKeysRequest
-	(*PrepareAssistantKeysResponse)(nil),       // 126: ai.v1.PrepareAssistantKeysResponse
-	(*CompleteAssistantKeysRequest)(nil),       // 127: ai.v1.CompleteAssistantKeysRequest
-	(*CompleteAssistantKeysResponse)(nil),      // 128: ai.v1.CompleteAssistantKeysResponse
-	(*ListAssistantKeysRequest)(nil),           // 129: ai.v1.ListAssistantKeysRequest
-	(*ListAssistantKeysResponse)(nil),          // 130: ai.v1.ListAssistantKeysResponse
-	(*TelegramApprovalLimits)(nil),             // 131: ai.v1.TelegramApprovalLimits
-	(*GetTelegramApprovalLimitsRequest)(nil),   // 132: ai.v1.GetTelegramApprovalLimitsRequest
-	(*GetTelegramApprovalLimitsResponse)(nil),  // 133: ai.v1.GetTelegramApprovalLimitsResponse
-	(*SetTelegramApprovalLimitsRequest)(nil),   // 134: ai.v1.SetTelegramApprovalLimitsRequest
-	(*SetTelegramApprovalLimitsResponse)(nil),  // 135: ai.v1.SetTelegramApprovalLimitsResponse
-	(*SetModelKeyRequest)(nil),                 // 136: ai.v1.SetModelKeyRequest
-	(*SetModelKeyResponse)(nil),                // 137: ai.v1.SetModelKeyResponse
-	(*GetModelKeyRequest)(nil),                 // 138: ai.v1.GetModelKeyRequest
-	(*GetModelKeyResponse)(nil),                // 139: ai.v1.GetModelKeyResponse
-	(*DeleteModelKeyRequest)(nil),              // 140: ai.v1.DeleteModelKeyRequest
-	(*DeleteModelKeyResponse)(nil),             // 141: ai.v1.DeleteModelKeyResponse
-	(*GetUsageRequest)(nil),                    // 142: ai.v1.GetUsageRequest
-	(*TierCredits)(nil),                        // 143: ai.v1.TierCredits
-	(*GetUsageResponse)(nil),                   // 144: ai.v1.GetUsageResponse
-	(*timestamppb.Timestamp)(nil),              // 145: google.protobuf.Timestamp
-	(*v1.Order)(nil),                           // 146: orders.v1.Order
-	(*v11.Trigger)(nil),                        // 147: triggers.v1.Trigger
-	(*v12.AssetBalance)(nil),                   // 148: ledger.read.v1.AssetBalance
-	(v13.Timeframe)(0),                         // 149: marketdata.v1.Timeframe
-	(*v13.Candle)(nil),                         // 150: marketdata.v1.Candle
-	(*v14.DepositAddress)(nil),                 // 151: chain.deposit.v1.DepositAddress
-	(*v12.GetBalanceHistoryResponse)(nil),      // 152: ledger.read.v1.GetBalanceHistoryResponse
-	(*v12.GetEquityHistorySeriesResponse)(nil), // 153: ledger.read.v1.GetEquityHistorySeriesResponse
-	(*v12.TransferRow)(nil),                    // 154: ledger.read.v1.TransferRow
-	(*v15.PriceAlert)(nil),                     // 155: alerts.v1.PriceAlert
-	(*structpb.Struct)(nil),                    // 156: google.protobuf.Struct
-	(v1.TriggerPriceSource)(0),                 // 157: orders.v1.TriggerPriceSource
-	(v1.TimeInForce)(0),                        // 158: orders.v1.TimeInForce
-	(v1.PegReference)(0),                       // 159: orders.v1.PegReference
-	(v1.Side)(0),                               // 160: orders.v1.Side
-	(v11.TriggerType)(0),                       // 161: triggers.v1.TriggerType
-	(v1.ModifyBehavior)(0),                     // 162: orders.v1.ModifyBehavior
-	(v11.TriggerStatus)(0),                     // 163: triggers.v1.TriggerStatus
-	(*structpb.ListValue)(nil),                 // 164: google.protobuf.ListValue
-	(*fieldmaskpb.FieldMask)(nil),              // 165: google.protobuf.FieldMask
+	(BalanceSide)(0),                           // 11: ai.v1.BalanceSide
+	(DisplaySetting)(0),                        // 12: ai.v1.DisplaySetting
+	(ReferencePriceSource)(0),                  // 13: ai.v1.ReferencePriceSource
+	(TriggerDirection)(0),                      // 14: ai.v1.TriggerDirection
+	(OrderPriceField)(0),                       // 15: ai.v1.OrderPriceField
+	(PriceOffsetDirection)(0),                  // 16: ai.v1.PriceOffsetDirection
+	(PriceRounding)(0),                         // 17: ai.v1.PriceRounding
+	(UnfilledSlicePolicy)(0),                   // 18: ai.v1.UnfilledSlicePolicy
+	(TriggerChangeAction)(0),                   // 19: ai.v1.TriggerChangeAction
+	(UiTool)(0),                                // 20: ai.v1.UiTool
+	(UiToolStatus)(0),                          // 21: ai.v1.UiToolStatus
+	(*ErrorDetail)(nil),                        // 22: ai.v1.ErrorDetail
+	(*Conversation)(nil),                       // 23: ai.v1.Conversation
+	(*ConversationAccount)(nil),                // 24: ai.v1.ConversationAccount
+	(*Message)(nil),                            // 25: ai.v1.Message
+	(*MessageImage)(nil),                       // 26: ai.v1.MessageImage
+	(*ImageAttachment)(nil),                    // 27: ai.v1.ImageAttachment
+	(*Memory)(nil),                             // 28: ai.v1.Memory
+	(*Usage)(nil),                              // 29: ai.v1.Usage
+	(*OrdersTable)(nil),                        // 30: ai.v1.OrdersTable
+	(*TriggersTable)(nil),                      // 31: ai.v1.TriggersTable
+	(*BalancesTable)(nil),                      // 32: ai.v1.BalancesTable
+	(*PriceChart)(nil),                         // 33: ai.v1.PriceChart
+	(*MarkdownTableRow)(nil),                   // 34: ai.v1.MarkdownTableRow
+	(*MarkdownTable)(nil),                      // 35: ai.v1.MarkdownTable
+	(*DepositAddressCard)(nil),                 // 36: ai.v1.DepositAddressCard
+	(*BalanceHistoryChart)(nil),                // 37: ai.v1.BalanceHistoryChart
+	(*EquityHistoryChart)(nil),                 // 38: ai.v1.EquityHistoryChart
+	(*TransfersTable)(nil),                     // 39: ai.v1.TransfersTable
+	(*View)(nil),                               // 40: ai.v1.View
+	(*TextDelta)(nil),                          // 41: ai.v1.TextDelta
+	(*DiscardPartial)(nil),                     // 42: ai.v1.DiscardPartial
+	(*ToolStarted)(nil),                        // 43: ai.v1.ToolStarted
+	(*ToolFinished)(nil),                       // 44: ai.v1.ToolFinished
+	(*RecalledMemory)(nil),                     // 45: ai.v1.RecalledMemory
+	(*MemoriesRecalled)(nil),                   // 46: ai.v1.MemoriesRecalled
+	(*DestinationsSuggested)(nil),              // 47: ai.v1.DestinationsSuggested
+	(*DisplaySettingAction)(nil),               // 48: ai.v1.DisplaySettingAction
+	(*ChoiceOption)(nil),                       // 49: ai.v1.ChoiceOption
+	(*ChoicesOffered)(nil),                     // 50: ai.v1.ChoicesOffered
+	(*SkillLoaded)(nil),                        // 51: ai.v1.SkillLoaded
+	(*SubagentStarted)(nil),                    // 52: ai.v1.SubagentStarted
+	(*SubagentFinished)(nil),                   // 53: ai.v1.SubagentFinished
+	(*DraftVersion)(nil),                       // 54: ai.v1.DraftVersion
+	(*ApprovalParameter)(nil),                  // 55: ai.v1.ApprovalParameter
+	(*ReferencePrice)(nil),                     // 56: ai.v1.ReferencePrice
+	(*RelativePrice)(nil),                      // 57: ai.v1.RelativePrice
+	(*AttachedExit)(nil),                       // 58: ai.v1.AttachedExit
+	(*AttachedTrailingStop)(nil),               // 59: ai.v1.AttachedTrailingStop
+	(*AttachedExits)(nil),                      // 60: ai.v1.AttachedExits
+	(*MarketOrderPreview)(nil),                 // 61: ai.v1.MarketOrderPreview
+	(*LimitOrderPreview)(nil),                  // 62: ai.v1.LimitOrderPreview
+	(*PeggedLimitOrderPreview)(nil),            // 63: ai.v1.PeggedLimitOrderPreview
+	(*StopOrderPreview)(nil),                   // 64: ai.v1.StopOrderPreview
+	(*TrailingStopPreview)(nil),                // 65: ai.v1.TrailingStopPreview
+	(*TwapPreview)(nil),                        // 66: ai.v1.TwapPreview
+	(*LadderLevel)(nil),                        // 67: ai.v1.LadderLevel
+	(*LadderPreview)(nil),                      // 68: ai.v1.LadderPreview
+	(*PovPreview)(nil),                         // 69: ai.v1.PovPreview
+	(*OcoLegPreview)(nil),                      // 70: ai.v1.OcoLegPreview
+	(*OcoPreview)(nil),                         // 71: ai.v1.OcoPreview
+	(*OrderPreview)(nil),                       // 72: ai.v1.OrderPreview
+	(*QuoteValue)(nil),                         // 73: ai.v1.QuoteValue
+	(*PlaceOrdersPreview)(nil),                 // 74: ai.v1.PlaceOrdersPreview
+	(*SwapLegPreview)(nil),                     // 75: ai.v1.SwapLegPreview
+	(*SwapPreview)(nil),                        // 76: ai.v1.SwapPreview
+	(*SwapTwapPreview)(nil),                    // 77: ai.v1.SwapTwapPreview
+	(*OrderToCancel)(nil),                      // 78: ai.v1.OrderToCancel
+	(*CancelOrdersPreview)(nil),                // 79: ai.v1.CancelOrdersPreview
+	(*CancelTriggerPreview)(nil),               // 80: ai.v1.CancelTriggerPreview
+	(*CancelTriggersPreview)(nil),              // 81: ai.v1.CancelTriggersPreview
+	(*OrderChange)(nil),                        // 82: ai.v1.OrderChange
+	(*OrderChangePreview)(nil),                 // 83: ai.v1.OrderChangePreview
+	(*TriggerSettings)(nil),                    // 84: ai.v1.TriggerSettings
+	(*TriggerChangePreview)(nil),               // 85: ai.v1.TriggerChangePreview
+	(*ApprovalRequested)(nil),                  // 86: ai.v1.ApprovalRequested
+	(*ApprovalResolved)(nil),                   // 87: ai.v1.ApprovalResolved
+	(*UiSnapshot)(nil),                         // 88: ai.v1.UiSnapshot
+	(*UiQuery)(nil),                            // 89: ai.v1.UiQuery
+	(*UiOpenDestination)(nil),                  // 90: ai.v1.UiOpenDestination
+	(*UiStep)(nil),                             // 91: ai.v1.UiStep
+	(*UiAct)(nil),                              // 92: ai.v1.UiAct
+	(*UiToolRequested)(nil),                    // 93: ai.v1.UiToolRequested
+	(*UiToolResolved)(nil),                     // 94: ai.v1.UiToolResolved
+	(*RunCompleted)(nil),                       // 95: ai.v1.RunCompleted
+	(*RunFailed)(nil),                          // 96: ai.v1.RunFailed
+	(*RunEvent)(nil),                           // 97: ai.v1.RunEvent
+	(*AssistantKey)(nil),                       // 98: ai.v1.AssistantKey
+	(*ModelKey)(nil),                           // 99: ai.v1.ModelKey
+	(*AssistantKeyAccount)(nil),                // 100: ai.v1.AssistantKeyAccount
+	(*PreparedAssistantKey)(nil),               // 101: ai.v1.PreparedAssistantKey
+	(*Destination)(nil),                        // 102: ai.v1.Destination
+	(*CurrentPage)(nil),                        // 103: ai.v1.CurrentPage
+	(*Subject)(nil),                            // 104: ai.v1.Subject
+	(*StrategySubject)(nil),                    // 105: ai.v1.StrategySubject
+	(*SendMessageRequest)(nil),                 // 106: ai.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),                // 107: ai.v1.SendMessageResponse
+	(*WatchRunRequest)(nil),                    // 108: ai.v1.WatchRunRequest
+	(*WatchRunResponse)(nil),                   // 109: ai.v1.WatchRunResponse
+	(*CancelRunRequest)(nil),                   // 110: ai.v1.CancelRunRequest
+	(*CancelRunResponse)(nil),                  // 111: ai.v1.CancelRunResponse
+	(*DecideApprovalRequest)(nil),              // 112: ai.v1.DecideApprovalRequest
+	(*DecideApprovalResponse)(nil),             // 113: ai.v1.DecideApprovalResponse
+	(*SubmitUiToolResultRequest)(nil),          // 114: ai.v1.SubmitUiToolResultRequest
+	(*SubmitUiToolResultResponse)(nil),         // 115: ai.v1.SubmitUiToolResultResponse
+	(*ListConversationsRequest)(nil),           // 116: ai.v1.ListConversationsRequest
+	(*ListConversationsResponse)(nil),          // 117: ai.v1.ListConversationsResponse
+	(*ListMessagesRequest)(nil),                // 118: ai.v1.ListMessagesRequest
+	(*ListMessagesResponse)(nil),               // 119: ai.v1.ListMessagesResponse
+	(*GetMessageImageRequest)(nil),             // 120: ai.v1.GetMessageImageRequest
+	(*GetMessageImageResponse)(nil),            // 121: ai.v1.GetMessageImageResponse
+	(*ListMemoriesRequest)(nil),                // 122: ai.v1.ListMemoriesRequest
+	(*ListMemoriesResponse)(nil),               // 123: ai.v1.ListMemoriesResponse
+	(*DeleteMemoryRequest)(nil),                // 124: ai.v1.DeleteMemoryRequest
+	(*DeleteMemoryResponse)(nil),               // 125: ai.v1.DeleteMemoryResponse
+	(*PrepareAssistantKeysRequest)(nil),        // 126: ai.v1.PrepareAssistantKeysRequest
+	(*PrepareAssistantKeysResponse)(nil),       // 127: ai.v1.PrepareAssistantKeysResponse
+	(*CompleteAssistantKeysRequest)(nil),       // 128: ai.v1.CompleteAssistantKeysRequest
+	(*CompleteAssistantKeysResponse)(nil),      // 129: ai.v1.CompleteAssistantKeysResponse
+	(*ListAssistantKeysRequest)(nil),           // 130: ai.v1.ListAssistantKeysRequest
+	(*ListAssistantKeysResponse)(nil),          // 131: ai.v1.ListAssistantKeysResponse
+	(*TelegramApprovalLimits)(nil),             // 132: ai.v1.TelegramApprovalLimits
+	(*GetTelegramApprovalLimitsRequest)(nil),   // 133: ai.v1.GetTelegramApprovalLimitsRequest
+	(*GetTelegramApprovalLimitsResponse)(nil),  // 134: ai.v1.GetTelegramApprovalLimitsResponse
+	(*SetTelegramApprovalLimitsRequest)(nil),   // 135: ai.v1.SetTelegramApprovalLimitsRequest
+	(*SetTelegramApprovalLimitsResponse)(nil),  // 136: ai.v1.SetTelegramApprovalLimitsResponse
+	(*SetModelKeyRequest)(nil),                 // 137: ai.v1.SetModelKeyRequest
+	(*SetModelKeyResponse)(nil),                // 138: ai.v1.SetModelKeyResponse
+	(*GetModelKeyRequest)(nil),                 // 139: ai.v1.GetModelKeyRequest
+	(*GetModelKeyResponse)(nil),                // 140: ai.v1.GetModelKeyResponse
+	(*DeleteModelKeyRequest)(nil),              // 141: ai.v1.DeleteModelKeyRequest
+	(*DeleteModelKeyResponse)(nil),             // 142: ai.v1.DeleteModelKeyResponse
+	(*GetUsageRequest)(nil),                    // 143: ai.v1.GetUsageRequest
+	(*TierCredits)(nil),                        // 144: ai.v1.TierCredits
+	(*GetUsageResponse)(nil),                   // 145: ai.v1.GetUsageResponse
+	(*timestamppb.Timestamp)(nil),              // 146: google.protobuf.Timestamp
+	(*v1.Order)(nil),                           // 147: orders.v1.Order
+	(*v11.Trigger)(nil),                        // 148: triggers.v1.Trigger
+	(*v12.AssetBalance)(nil),                   // 149: ledger.read.v1.AssetBalance
+	(v13.Timeframe)(0),                         // 150: marketdata.v1.Timeframe
+	(*v13.Candle)(nil),                         // 151: marketdata.v1.Candle
+	(*v14.DepositAddress)(nil),                 // 152: chain.deposit.v1.DepositAddress
+	(*v12.GetBalanceHistoryResponse)(nil),      // 153: ledger.read.v1.GetBalanceHistoryResponse
+	(*v12.GetEquityHistorySeriesResponse)(nil), // 154: ledger.read.v1.GetEquityHistorySeriesResponse
+	(*v12.TransferRow)(nil),                    // 155: ledger.read.v1.TransferRow
+	(*v15.PriceAlert)(nil),                     // 156: alerts.v1.PriceAlert
+	(*structpb.Struct)(nil),                    // 157: google.protobuf.Struct
+	(v1.TriggerPriceSource)(0),                 // 158: orders.v1.TriggerPriceSource
+	(v1.TimeInForce)(0),                        // 159: orders.v1.TimeInForce
+	(v1.PegReference)(0),                       // 160: orders.v1.PegReference
+	(v1.Side)(0),                               // 161: orders.v1.Side
+	(v11.TriggerType)(0),                       // 162: triggers.v1.TriggerType
+	(v1.ModifyBehavior)(0),                     // 163: orders.v1.ModifyBehavior
+	(v11.TriggerStatus)(0),                     // 164: triggers.v1.TriggerStatus
+	(*structpb.ListValue)(nil),                 // 165: google.protobuf.ListValue
+	(*fieldmaskpb.FieldMask)(nil),              // 166: google.protobuf.FieldMask
 }
 var file_ai_v1_assistant_proto_depIdxs = []int32{
 	0,   // 0: ai.v1.ErrorDetail.code:type_name -> ai.v1.ErrorCode
-	20,  // 1: ai.v1.ErrorDetail.ui_tool_status:type_name -> ai.v1.UiToolStatus
-	145, // 2: ai.v1.Conversation.created_at:type_name -> google.protobuf.Timestamp
-	145, // 3: ai.v1.Conversation.updated_at:type_name -> google.protobuf.Timestamp
-	103, // 4: ai.v1.Conversation.subject:type_name -> ai.v1.Subject
-	23,  // 5: ai.v1.Conversation.last_account:type_name -> ai.v1.ConversationAccount
+	21,  // 1: ai.v1.ErrorDetail.ui_tool_status:type_name -> ai.v1.UiToolStatus
+	146, // 2: ai.v1.Conversation.created_at:type_name -> google.protobuf.Timestamp
+	146, // 3: ai.v1.Conversation.updated_at:type_name -> google.protobuf.Timestamp
+	104, // 4: ai.v1.Conversation.subject:type_name -> ai.v1.Subject
+	24,  // 5: ai.v1.Conversation.last_account:type_name -> ai.v1.ConversationAccount
 	7,   // 6: ai.v1.ConversationAccount.account_selection:type_name -> ai.v1.AccountSelection
 	1,   // 7: ai.v1.Message.role:type_name -> ai.v1.MessageRole
-	145, // 8: ai.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	25,  // 9: ai.v1.Message.images:type_name -> ai.v1.MessageImage
-	49,  // 10: ai.v1.Message.choices:type_name -> ai.v1.ChoicesOffered
-	145, // 11: ai.v1.Memory.created_at:type_name -> google.protobuf.Timestamp
+	146, // 8: ai.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	26,  // 9: ai.v1.Message.images:type_name -> ai.v1.MessageImage
+	50,  // 10: ai.v1.Message.choices:type_name -> ai.v1.ChoicesOffered
+	146, // 11: ai.v1.Memory.created_at:type_name -> google.protobuf.Timestamp
 	5,   // 12: ai.v1.Memory.kind:type_name -> ai.v1.MemoryKind
-	146, // 13: ai.v1.OrdersTable.orders:type_name -> orders.v1.Order
-	147, // 14: ai.v1.TriggersTable.triggers:type_name -> triggers.v1.Trigger
-	148, // 15: ai.v1.BalancesTable.balances:type_name -> ledger.read.v1.AssetBalance
-	149, // 16: ai.v1.PriceChart.timeframe:type_name -> marketdata.v1.Timeframe
-	150, // 17: ai.v1.PriceChart.candles:type_name -> marketdata.v1.Candle
-	33,  // 18: ai.v1.MarkdownTable.rows:type_name -> ai.v1.MarkdownTableRow
-	151, // 19: ai.v1.DepositAddressCard.deposit_address:type_name -> chain.deposit.v1.DepositAddress
-	152, // 20: ai.v1.BalanceHistoryChart.history:type_name -> ledger.read.v1.GetBalanceHistoryResponse
-	153, // 21: ai.v1.EquityHistoryChart.history:type_name -> ledger.read.v1.GetEquityHistorySeriesResponse
-	154, // 22: ai.v1.TransfersTable.transfers:type_name -> ledger.read.v1.TransferRow
-	29,  // 23: ai.v1.View.orders_table:type_name -> ai.v1.OrdersTable
-	31,  // 24: ai.v1.View.balances_table:type_name -> ai.v1.BalancesTable
-	32,  // 25: ai.v1.View.price_chart:type_name -> ai.v1.PriceChart
-	34,  // 26: ai.v1.View.markdown_table:type_name -> ai.v1.MarkdownTable
-	155, // 27: ai.v1.View.price_alert:type_name -> alerts.v1.PriceAlert
-	30,  // 28: ai.v1.View.triggers_table:type_name -> ai.v1.TriggersTable
-	35,  // 29: ai.v1.View.deposit_address:type_name -> ai.v1.DepositAddressCard
-	36,  // 30: ai.v1.View.balance_history_chart:type_name -> ai.v1.BalanceHistoryChart
-	37,  // 31: ai.v1.View.equity_history_chart:type_name -> ai.v1.EquityHistoryChart
-	38,  // 32: ai.v1.View.transfers_table:type_name -> ai.v1.TransfersTable
-	156, // 33: ai.v1.ToolStarted.input:type_name -> google.protobuf.Struct
-	5,   // 34: ai.v1.RecalledMemory.kind:type_name -> ai.v1.MemoryKind
-	44,  // 35: ai.v1.MemoriesRecalled.memories:type_name -> ai.v1.RecalledMemory
-	11,  // 36: ai.v1.DisplaySettingAction.setting:type_name -> ai.v1.DisplaySetting
-	48,  // 37: ai.v1.ChoicesOffered.options:type_name -> ai.v1.ChoiceOption
-	10,  // 38: ai.v1.SubagentStarted.funding:type_name -> ai.v1.FundingMode
-	53,  // 39: ai.v1.SubagentFinished.draft_version:type_name -> ai.v1.DraftVersion
-	12,  // 40: ai.v1.ReferencePrice.source:type_name -> ai.v1.ReferencePriceSource
-	145, // 41: ai.v1.ReferencePrice.observed_at:type_name -> google.protobuf.Timestamp
-	14,  // 42: ai.v1.RelativePrice.field:type_name -> ai.v1.OrderPriceField
-	15,  // 43: ai.v1.RelativePrice.direction:type_name -> ai.v1.PriceOffsetDirection
-	55,  // 44: ai.v1.RelativePrice.market:type_name -> ai.v1.ReferencePrice
-	16,  // 45: ai.v1.RelativePrice.rounding:type_name -> ai.v1.PriceRounding
-	157, // 46: ai.v1.AttachedExit.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	157, // 47: ai.v1.AttachedTrailingStop.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	57,  // 48: ai.v1.AttachedExits.take_profit:type_name -> ai.v1.AttachedExit
-	57,  // 49: ai.v1.AttachedExits.stop_loss:type_name -> ai.v1.AttachedExit
-	58,  // 50: ai.v1.AttachedExits.trailing_stop:type_name -> ai.v1.AttachedTrailingStop
-	59,  // 51: ai.v1.MarketOrderPreview.attached:type_name -> ai.v1.AttachedExits
-	158, // 52: ai.v1.LimitOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
-	145, // 53: ai.v1.LimitOrderPreview.expire_at:type_name -> google.protobuf.Timestamp
-	59,  // 54: ai.v1.LimitOrderPreview.attached:type_name -> ai.v1.AttachedExits
-	159, // 55: ai.v1.PeggedLimitOrderPreview.reference:type_name -> orders.v1.PegReference
-	158, // 56: ai.v1.PeggedLimitOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
-	145, // 57: ai.v1.PeggedLimitOrderPreview.expire_at:type_name -> google.protobuf.Timestamp
-	157, // 58: ai.v1.StopOrderPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	13,  // 59: ai.v1.StopOrderPreview.direction:type_name -> ai.v1.TriggerDirection
-	158, // 60: ai.v1.StopOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
-	157, // 61: ai.v1.TrailingStopPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	17,  // 62: ai.v1.TwapPreview.unfilled_slice_policy:type_name -> ai.v1.UnfilledSlicePolicy
-	66,  // 63: ai.v1.LadderPreview.levels:type_name -> ai.v1.LadderLevel
-	158, // 64: ai.v1.LadderPreview.time_in_force:type_name -> orders.v1.TimeInForce
-	157, // 65: ai.v1.OcoLegPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
-	13,  // 66: ai.v1.OcoLegPreview.direction:type_name -> ai.v1.TriggerDirection
-	69,  // 67: ai.v1.OcoPreview.take_profit:type_name -> ai.v1.OcoLegPreview
-	69,  // 68: ai.v1.OcoPreview.stop_loss:type_name -> ai.v1.OcoLegPreview
-	160, // 69: ai.v1.OrderPreview.side:type_name -> orders.v1.Side
-	55,  // 70: ai.v1.OrderPreview.reference_price:type_name -> ai.v1.ReferencePrice
-	60,  // 71: ai.v1.OrderPreview.market:type_name -> ai.v1.MarketOrderPreview
-	61,  // 72: ai.v1.OrderPreview.limit:type_name -> ai.v1.LimitOrderPreview
-	63,  // 73: ai.v1.OrderPreview.stop_loss:type_name -> ai.v1.StopOrderPreview
-	63,  // 74: ai.v1.OrderPreview.take_profit:type_name -> ai.v1.StopOrderPreview
-	64,  // 75: ai.v1.OrderPreview.trailing_stop:type_name -> ai.v1.TrailingStopPreview
-	65,  // 76: ai.v1.OrderPreview.twap:type_name -> ai.v1.TwapPreview
-	67,  // 77: ai.v1.OrderPreview.ladder:type_name -> ai.v1.LadderPreview
-	70,  // 78: ai.v1.OrderPreview.oco:type_name -> ai.v1.OcoPreview
-	62,  // 79: ai.v1.OrderPreview.pegged_limit:type_name -> ai.v1.PeggedLimitOrderPreview
-	68,  // 80: ai.v1.OrderPreview.pov:type_name -> ai.v1.PovPreview
-	56,  // 81: ai.v1.OrderPreview.relative_prices:type_name -> ai.v1.RelativePrice
-	71,  // 82: ai.v1.PlaceOrdersPreview.orders:type_name -> ai.v1.OrderPreview
-	72,  // 83: ai.v1.PlaceOrdersPreview.total_values:type_name -> ai.v1.QuoteValue
-	160, // 84: ai.v1.SwapLegPreview.side:type_name -> orders.v1.Side
-	74,  // 85: ai.v1.SwapPreview.legs:type_name -> ai.v1.SwapLegPreview
-	145, // 86: ai.v1.SwapPreview.quoted_at:type_name -> google.protobuf.Timestamp
-	145, // 87: ai.v1.SwapPreview.expires_at:type_name -> google.protobuf.Timestamp
-	76,  // 88: ai.v1.SwapPreview.twap:type_name -> ai.v1.SwapTwapPreview
-	160, // 89: ai.v1.OrderToCancel.side:type_name -> orders.v1.Side
-	77,  // 90: ai.v1.CancelOrdersPreview.orders:type_name -> ai.v1.OrderToCancel
-	160, // 91: ai.v1.CancelOrdersPreview.side:type_name -> orders.v1.Side
-	79,  // 92: ai.v1.CancelOrdersPreview.triggers:type_name -> ai.v1.CancelTriggerPreview
-	161, // 93: ai.v1.CancelTriggerPreview.type:type_name -> triggers.v1.TriggerType
-	160, // 94: ai.v1.CancelTriggerPreview.side:type_name -> orders.v1.Side
-	79,  // 95: ai.v1.CancelTriggersPreview.triggers:type_name -> ai.v1.CancelTriggerPreview
-	160, // 96: ai.v1.OrderChange.side:type_name -> orders.v1.Side
-	59,  // 97: ai.v1.OrderChange.attached:type_name -> ai.v1.AttachedExits
-	59,  // 98: ai.v1.OrderChange.new_attached:type_name -> ai.v1.AttachedExits
-	81,  // 99: ai.v1.OrderChangePreview.orders:type_name -> ai.v1.OrderChange
-	162, // 100: ai.v1.OrderChangePreview.behavior:type_name -> orders.v1.ModifyBehavior
-	163, // 101: ai.v1.TriggerSettings.status:type_name -> triggers.v1.TriggerStatus
-	161, // 102: ai.v1.TriggerChangePreview.type:type_name -> triggers.v1.TriggerType
-	160, // 103: ai.v1.TriggerChangePreview.side:type_name -> orders.v1.Side
-	18,  // 104: ai.v1.TriggerChangePreview.action:type_name -> ai.v1.TriggerChangeAction
-	83,  // 105: ai.v1.TriggerChangePreview.before:type_name -> ai.v1.TriggerSettings
-	83,  // 106: ai.v1.TriggerChangePreview.after:type_name -> ai.v1.TriggerSettings
-	55,  // 107: ai.v1.TriggerChangePreview.reference_price:type_name -> ai.v1.ReferencePrice
-	13,  // 108: ai.v1.TriggerChangePreview.direction:type_name -> ai.v1.TriggerDirection
-	145, // 109: ai.v1.ApprovalRequested.expires_at:type_name -> google.protobuf.Timestamp
-	54,  // 110: ai.v1.ApprovalRequested.parameters:type_name -> ai.v1.ApprovalParameter
-	71,  // 111: ai.v1.ApprovalRequested.order_preview:type_name -> ai.v1.OrderPreview
-	78,  // 112: ai.v1.ApprovalRequested.cancel_orders:type_name -> ai.v1.CancelOrdersPreview
-	82,  // 113: ai.v1.ApprovalRequested.order_change:type_name -> ai.v1.OrderChangePreview
-	84,  // 114: ai.v1.ApprovalRequested.trigger_change:type_name -> ai.v1.TriggerChangePreview
-	73,  // 115: ai.v1.ApprovalRequested.place_orders:type_name -> ai.v1.PlaceOrdersPreview
-	75,  // 116: ai.v1.ApprovalRequested.swap:type_name -> ai.v1.SwapPreview
-	79,  // 117: ai.v1.ApprovalRequested.cancel_trigger:type_name -> ai.v1.CancelTriggerPreview
-	80,  // 118: ai.v1.ApprovalRequested.cancel_triggers:type_name -> ai.v1.CancelTriggersPreview
-	4,   // 119: ai.v1.ApprovalResolved.status:type_name -> ai.v1.ApprovalStatus
-	164, // 120: ai.v1.UiStep.args:type_name -> google.protobuf.ListValue
-	90,  // 121: ai.v1.UiAct.steps:type_name -> ai.v1.UiStep
-	145, // 122: ai.v1.UiToolRequested.expires_at:type_name -> google.protobuf.Timestamp
-	87,  // 123: ai.v1.UiToolRequested.snapshot:type_name -> ai.v1.UiSnapshot
-	88,  // 124: ai.v1.UiToolRequested.query:type_name -> ai.v1.UiQuery
-	89,  // 125: ai.v1.UiToolRequested.open_destination:type_name -> ai.v1.UiOpenDestination
-	91,  // 126: ai.v1.UiToolRequested.act:type_name -> ai.v1.UiAct
-	20,  // 127: ai.v1.UiToolResolved.status:type_name -> ai.v1.UiToolStatus
-	28,  // 128: ai.v1.RunCompleted.usage:type_name -> ai.v1.Usage
-	2,   // 129: ai.v1.RunFailed.category:type_name -> ai.v1.FailureCategory
-	28,  // 130: ai.v1.RunFailed.usage:type_name -> ai.v1.Usage
-	145, // 131: ai.v1.RunEvent.created_at:type_name -> google.protobuf.Timestamp
-	40,  // 132: ai.v1.RunEvent.text_delta:type_name -> ai.v1.TextDelta
-	41,  // 133: ai.v1.RunEvent.discard_partial:type_name -> ai.v1.DiscardPartial
-	42,  // 134: ai.v1.RunEvent.tool_started:type_name -> ai.v1.ToolStarted
-	43,  // 135: ai.v1.RunEvent.tool_finished:type_name -> ai.v1.ToolFinished
-	50,  // 136: ai.v1.RunEvent.skill_loaded:type_name -> ai.v1.SkillLoaded
-	51,  // 137: ai.v1.RunEvent.subagent_started:type_name -> ai.v1.SubagentStarted
-	52,  // 138: ai.v1.RunEvent.subagent_finished:type_name -> ai.v1.SubagentFinished
-	85,  // 139: ai.v1.RunEvent.approval_requested:type_name -> ai.v1.ApprovalRequested
-	86,  // 140: ai.v1.RunEvent.approval_resolved:type_name -> ai.v1.ApprovalResolved
-	39,  // 141: ai.v1.RunEvent.view:type_name -> ai.v1.View
-	94,  // 142: ai.v1.RunEvent.run_completed:type_name -> ai.v1.RunCompleted
-	95,  // 143: ai.v1.RunEvent.run_failed:type_name -> ai.v1.RunFailed
-	45,  // 144: ai.v1.RunEvent.memories_recalled:type_name -> ai.v1.MemoriesRecalled
-	46,  // 145: ai.v1.RunEvent.destinations_suggested:type_name -> ai.v1.DestinationsSuggested
-	47,  // 146: ai.v1.RunEvent.display_setting_action:type_name -> ai.v1.DisplaySettingAction
-	92,  // 147: ai.v1.RunEvent.ui_tool_requested:type_name -> ai.v1.UiToolRequested
-	93,  // 148: ai.v1.RunEvent.ui_tool_resolved:type_name -> ai.v1.UiToolResolved
-	49,  // 149: ai.v1.RunEvent.choices_offered:type_name -> ai.v1.ChoicesOffered
-	6,   // 150: ai.v1.AssistantKey.state:type_name -> ai.v1.AssistantKeyState
-	145, // 151: ai.v1.ModelKey.added_at:type_name -> google.protobuf.Timestamp
-	9,   // 152: ai.v1.ModelKey.last_check:type_name -> ai.v1.ModelKeyCheck
-	145, // 153: ai.v1.ModelKey.checked_at:type_name -> google.protobuf.Timestamp
-	145, // 154: ai.v1.PreparedAssistantKey.registration_deadline:type_name -> google.protobuf.Timestamp
-	104, // 155: ai.v1.Subject.strategy:type_name -> ai.v1.StrategySubject
-	101, // 156: ai.v1.SendMessageRequest.destinations:type_name -> ai.v1.Destination
-	102, // 157: ai.v1.SendMessageRequest.page:type_name -> ai.v1.CurrentPage
-	11,  // 158: ai.v1.SendMessageRequest.display_settings:type_name -> ai.v1.DisplaySetting
-	7,   // 159: ai.v1.SendMessageRequest.account_selection:type_name -> ai.v1.AccountSelection
-	26,  // 160: ai.v1.SendMessageRequest.images:type_name -> ai.v1.ImageAttachment
-	103, // 161: ai.v1.SendMessageRequest.subject:type_name -> ai.v1.Subject
-	19,  // 162: ai.v1.SendMessageRequest.ui_tools:type_name -> ai.v1.UiTool
-	96,  // 163: ai.v1.WatchRunResponse.event:type_name -> ai.v1.RunEvent
-	3,   // 164: ai.v1.DecideApprovalRequest.decision:type_name -> ai.v1.ApprovalDecision
-	4,   // 165: ai.v1.DecideApprovalResponse.status:type_name -> ai.v1.ApprovalStatus
-	20,  // 166: ai.v1.SubmitUiToolResultRequest.outcome:type_name -> ai.v1.UiToolStatus
-	156, // 167: ai.v1.SubmitUiToolResultRequest.result:type_name -> google.protobuf.Struct
-	102, // 168: ai.v1.SubmitUiToolResultRequest.page:type_name -> ai.v1.CurrentPage
-	20,  // 169: ai.v1.SubmitUiToolResultResponse.status:type_name -> ai.v1.UiToolStatus
-	103, // 170: ai.v1.ListConversationsRequest.subject:type_name -> ai.v1.Subject
-	22,  // 171: ai.v1.ListConversationsResponse.conversations:type_name -> ai.v1.Conversation
-	24,  // 172: ai.v1.ListMessagesResponse.messages:type_name -> ai.v1.Message
-	23,  // 173: ai.v1.ListMessagesResponse.last_account:type_name -> ai.v1.ConversationAccount
-	103, // 174: ai.v1.ListMessagesResponse.subject:type_name -> ai.v1.Subject
-	27,  // 175: ai.v1.ListMemoriesResponse.memories:type_name -> ai.v1.Memory
-	99,  // 176: ai.v1.PrepareAssistantKeysRequest.accounts:type_name -> ai.v1.AssistantKeyAccount
-	100, // 177: ai.v1.PrepareAssistantKeysResponse.keys:type_name -> ai.v1.PreparedAssistantKey
-	145, // 178: ai.v1.PrepareAssistantKeysResponse.expires_at:type_name -> google.protobuf.Timestamp
-	97,  // 179: ai.v1.CompleteAssistantKeysResponse.keys:type_name -> ai.v1.AssistantKey
-	8,   // 180: ai.v1.ListAssistantKeysRequest.view:type_name -> ai.v1.AssistantKeyView
-	97,  // 181: ai.v1.ListAssistantKeysResponse.keys:type_name -> ai.v1.AssistantKey
-	131, // 182: ai.v1.GetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
-	131, // 183: ai.v1.SetTelegramApprovalLimitsRequest.limits:type_name -> ai.v1.TelegramApprovalLimits
-	165, // 184: ai.v1.SetTelegramApprovalLimitsRequest.update_mask:type_name -> google.protobuf.FieldMask
-	131, // 185: ai.v1.SetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
-	98,  // 186: ai.v1.SetModelKeyResponse.key:type_name -> ai.v1.ModelKey
-	98,  // 187: ai.v1.GetModelKeyResponse.key:type_name -> ai.v1.ModelKey
-	10,  // 188: ai.v1.GetUsageResponse.funding_mode:type_name -> ai.v1.FundingMode
-	145, // 189: ai.v1.GetUsageResponse.resets_at:type_name -> google.protobuf.Timestamp
-	143, // 190: ai.v1.GetUsageResponse.next_tier:type_name -> ai.v1.TierCredits
-	105, // 191: ai.v1.AssistantService.SendMessage:input_type -> ai.v1.SendMessageRequest
-	107, // 192: ai.v1.AssistantService.WatchRun:input_type -> ai.v1.WatchRunRequest
-	109, // 193: ai.v1.AssistantService.CancelRun:input_type -> ai.v1.CancelRunRequest
-	111, // 194: ai.v1.AssistantService.DecideApproval:input_type -> ai.v1.DecideApprovalRequest
-	113, // 195: ai.v1.AssistantService.SubmitUiToolResult:input_type -> ai.v1.SubmitUiToolResultRequest
-	115, // 196: ai.v1.AssistantService.ListConversations:input_type -> ai.v1.ListConversationsRequest
-	117, // 197: ai.v1.AssistantService.ListMessages:input_type -> ai.v1.ListMessagesRequest
-	119, // 198: ai.v1.AssistantService.GetMessageImage:input_type -> ai.v1.GetMessageImageRequest
-	121, // 199: ai.v1.AssistantService.ListMemories:input_type -> ai.v1.ListMemoriesRequest
-	123, // 200: ai.v1.AssistantService.DeleteMemory:input_type -> ai.v1.DeleteMemoryRequest
-	125, // 201: ai.v1.AssistantService.PrepareAssistantKeys:input_type -> ai.v1.PrepareAssistantKeysRequest
-	127, // 202: ai.v1.AssistantService.CompleteAssistantKeys:input_type -> ai.v1.CompleteAssistantKeysRequest
-	129, // 203: ai.v1.AssistantService.ListAssistantKeys:input_type -> ai.v1.ListAssistantKeysRequest
-	132, // 204: ai.v1.AssistantService.GetTelegramApprovalLimits:input_type -> ai.v1.GetTelegramApprovalLimitsRequest
-	134, // 205: ai.v1.AssistantService.SetTelegramApprovalLimits:input_type -> ai.v1.SetTelegramApprovalLimitsRequest
-	136, // 206: ai.v1.AssistantService.SetModelKey:input_type -> ai.v1.SetModelKeyRequest
-	138, // 207: ai.v1.AssistantService.GetModelKey:input_type -> ai.v1.GetModelKeyRequest
-	140, // 208: ai.v1.AssistantService.DeleteModelKey:input_type -> ai.v1.DeleteModelKeyRequest
-	142, // 209: ai.v1.AssistantService.GetUsage:input_type -> ai.v1.GetUsageRequest
-	106, // 210: ai.v1.AssistantService.SendMessage:output_type -> ai.v1.SendMessageResponse
-	108, // 211: ai.v1.AssistantService.WatchRun:output_type -> ai.v1.WatchRunResponse
-	110, // 212: ai.v1.AssistantService.CancelRun:output_type -> ai.v1.CancelRunResponse
-	112, // 213: ai.v1.AssistantService.DecideApproval:output_type -> ai.v1.DecideApprovalResponse
-	114, // 214: ai.v1.AssistantService.SubmitUiToolResult:output_type -> ai.v1.SubmitUiToolResultResponse
-	116, // 215: ai.v1.AssistantService.ListConversations:output_type -> ai.v1.ListConversationsResponse
-	118, // 216: ai.v1.AssistantService.ListMessages:output_type -> ai.v1.ListMessagesResponse
-	120, // 217: ai.v1.AssistantService.GetMessageImage:output_type -> ai.v1.GetMessageImageResponse
-	122, // 218: ai.v1.AssistantService.ListMemories:output_type -> ai.v1.ListMemoriesResponse
-	124, // 219: ai.v1.AssistantService.DeleteMemory:output_type -> ai.v1.DeleteMemoryResponse
-	126, // 220: ai.v1.AssistantService.PrepareAssistantKeys:output_type -> ai.v1.PrepareAssistantKeysResponse
-	128, // 221: ai.v1.AssistantService.CompleteAssistantKeys:output_type -> ai.v1.CompleteAssistantKeysResponse
-	130, // 222: ai.v1.AssistantService.ListAssistantKeys:output_type -> ai.v1.ListAssistantKeysResponse
-	133, // 223: ai.v1.AssistantService.GetTelegramApprovalLimits:output_type -> ai.v1.GetTelegramApprovalLimitsResponse
-	135, // 224: ai.v1.AssistantService.SetTelegramApprovalLimits:output_type -> ai.v1.SetTelegramApprovalLimitsResponse
-	137, // 225: ai.v1.AssistantService.SetModelKey:output_type -> ai.v1.SetModelKeyResponse
-	139, // 226: ai.v1.AssistantService.GetModelKey:output_type -> ai.v1.GetModelKeyResponse
-	141, // 227: ai.v1.AssistantService.DeleteModelKey:output_type -> ai.v1.DeleteModelKeyResponse
-	144, // 228: ai.v1.AssistantService.GetUsage:output_type -> ai.v1.GetUsageResponse
-	210, // [210:229] is the sub-list for method output_type
-	191, // [191:210] is the sub-list for method input_type
-	191, // [191:191] is the sub-list for extension type_name
-	191, // [191:191] is the sub-list for extension extendee
-	0,   // [0:191] is the sub-list for field type_name
+	147, // 13: ai.v1.OrdersTable.orders:type_name -> orders.v1.Order
+	148, // 14: ai.v1.TriggersTable.triggers:type_name -> triggers.v1.Trigger
+	149, // 15: ai.v1.BalancesTable.balances:type_name -> ledger.read.v1.AssetBalance
+	11,  // 16: ai.v1.BalancesTable.side:type_name -> ai.v1.BalanceSide
+	150, // 17: ai.v1.PriceChart.timeframe:type_name -> marketdata.v1.Timeframe
+	151, // 18: ai.v1.PriceChart.candles:type_name -> marketdata.v1.Candle
+	34,  // 19: ai.v1.MarkdownTable.rows:type_name -> ai.v1.MarkdownTableRow
+	152, // 20: ai.v1.DepositAddressCard.deposit_address:type_name -> chain.deposit.v1.DepositAddress
+	153, // 21: ai.v1.BalanceHistoryChart.history:type_name -> ledger.read.v1.GetBalanceHistoryResponse
+	154, // 22: ai.v1.EquityHistoryChart.history:type_name -> ledger.read.v1.GetEquityHistorySeriesResponse
+	155, // 23: ai.v1.TransfersTable.transfers:type_name -> ledger.read.v1.TransferRow
+	30,  // 24: ai.v1.View.orders_table:type_name -> ai.v1.OrdersTable
+	32,  // 25: ai.v1.View.balances_table:type_name -> ai.v1.BalancesTable
+	33,  // 26: ai.v1.View.price_chart:type_name -> ai.v1.PriceChart
+	35,  // 27: ai.v1.View.markdown_table:type_name -> ai.v1.MarkdownTable
+	156, // 28: ai.v1.View.price_alert:type_name -> alerts.v1.PriceAlert
+	31,  // 29: ai.v1.View.triggers_table:type_name -> ai.v1.TriggersTable
+	36,  // 30: ai.v1.View.deposit_address:type_name -> ai.v1.DepositAddressCard
+	37,  // 31: ai.v1.View.balance_history_chart:type_name -> ai.v1.BalanceHistoryChart
+	38,  // 32: ai.v1.View.equity_history_chart:type_name -> ai.v1.EquityHistoryChart
+	39,  // 33: ai.v1.View.transfers_table:type_name -> ai.v1.TransfersTable
+	157, // 34: ai.v1.ToolStarted.input:type_name -> google.protobuf.Struct
+	5,   // 35: ai.v1.RecalledMemory.kind:type_name -> ai.v1.MemoryKind
+	45,  // 36: ai.v1.MemoriesRecalled.memories:type_name -> ai.v1.RecalledMemory
+	12,  // 37: ai.v1.DisplaySettingAction.setting:type_name -> ai.v1.DisplaySetting
+	49,  // 38: ai.v1.ChoicesOffered.options:type_name -> ai.v1.ChoiceOption
+	10,  // 39: ai.v1.SubagentStarted.funding:type_name -> ai.v1.FundingMode
+	54,  // 40: ai.v1.SubagentFinished.draft_version:type_name -> ai.v1.DraftVersion
+	13,  // 41: ai.v1.ReferencePrice.source:type_name -> ai.v1.ReferencePriceSource
+	146, // 42: ai.v1.ReferencePrice.observed_at:type_name -> google.protobuf.Timestamp
+	15,  // 43: ai.v1.RelativePrice.field:type_name -> ai.v1.OrderPriceField
+	16,  // 44: ai.v1.RelativePrice.direction:type_name -> ai.v1.PriceOffsetDirection
+	56,  // 45: ai.v1.RelativePrice.market:type_name -> ai.v1.ReferencePrice
+	17,  // 46: ai.v1.RelativePrice.rounding:type_name -> ai.v1.PriceRounding
+	158, // 47: ai.v1.AttachedExit.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	158, // 48: ai.v1.AttachedTrailingStop.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	58,  // 49: ai.v1.AttachedExits.take_profit:type_name -> ai.v1.AttachedExit
+	58,  // 50: ai.v1.AttachedExits.stop_loss:type_name -> ai.v1.AttachedExit
+	59,  // 51: ai.v1.AttachedExits.trailing_stop:type_name -> ai.v1.AttachedTrailingStop
+	60,  // 52: ai.v1.MarketOrderPreview.attached:type_name -> ai.v1.AttachedExits
+	159, // 53: ai.v1.LimitOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
+	146, // 54: ai.v1.LimitOrderPreview.expire_at:type_name -> google.protobuf.Timestamp
+	60,  // 55: ai.v1.LimitOrderPreview.attached:type_name -> ai.v1.AttachedExits
+	160, // 56: ai.v1.PeggedLimitOrderPreview.reference:type_name -> orders.v1.PegReference
+	159, // 57: ai.v1.PeggedLimitOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
+	146, // 58: ai.v1.PeggedLimitOrderPreview.expire_at:type_name -> google.protobuf.Timestamp
+	158, // 59: ai.v1.StopOrderPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	14,  // 60: ai.v1.StopOrderPreview.direction:type_name -> ai.v1.TriggerDirection
+	159, // 61: ai.v1.StopOrderPreview.time_in_force:type_name -> orders.v1.TimeInForce
+	158, // 62: ai.v1.TrailingStopPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	18,  // 63: ai.v1.TwapPreview.unfilled_slice_policy:type_name -> ai.v1.UnfilledSlicePolicy
+	67,  // 64: ai.v1.LadderPreview.levels:type_name -> ai.v1.LadderLevel
+	159, // 65: ai.v1.LadderPreview.time_in_force:type_name -> orders.v1.TimeInForce
+	158, // 66: ai.v1.OcoLegPreview.trigger_price_source:type_name -> orders.v1.TriggerPriceSource
+	14,  // 67: ai.v1.OcoLegPreview.direction:type_name -> ai.v1.TriggerDirection
+	70,  // 68: ai.v1.OcoPreview.take_profit:type_name -> ai.v1.OcoLegPreview
+	70,  // 69: ai.v1.OcoPreview.stop_loss:type_name -> ai.v1.OcoLegPreview
+	161, // 70: ai.v1.OrderPreview.side:type_name -> orders.v1.Side
+	56,  // 71: ai.v1.OrderPreview.reference_price:type_name -> ai.v1.ReferencePrice
+	61,  // 72: ai.v1.OrderPreview.market:type_name -> ai.v1.MarketOrderPreview
+	62,  // 73: ai.v1.OrderPreview.limit:type_name -> ai.v1.LimitOrderPreview
+	64,  // 74: ai.v1.OrderPreview.stop_loss:type_name -> ai.v1.StopOrderPreview
+	64,  // 75: ai.v1.OrderPreview.take_profit:type_name -> ai.v1.StopOrderPreview
+	65,  // 76: ai.v1.OrderPreview.trailing_stop:type_name -> ai.v1.TrailingStopPreview
+	66,  // 77: ai.v1.OrderPreview.twap:type_name -> ai.v1.TwapPreview
+	68,  // 78: ai.v1.OrderPreview.ladder:type_name -> ai.v1.LadderPreview
+	71,  // 79: ai.v1.OrderPreview.oco:type_name -> ai.v1.OcoPreview
+	63,  // 80: ai.v1.OrderPreview.pegged_limit:type_name -> ai.v1.PeggedLimitOrderPreview
+	69,  // 81: ai.v1.OrderPreview.pov:type_name -> ai.v1.PovPreview
+	57,  // 82: ai.v1.OrderPreview.relative_prices:type_name -> ai.v1.RelativePrice
+	72,  // 83: ai.v1.PlaceOrdersPreview.orders:type_name -> ai.v1.OrderPreview
+	73,  // 84: ai.v1.PlaceOrdersPreview.total_values:type_name -> ai.v1.QuoteValue
+	161, // 85: ai.v1.SwapLegPreview.side:type_name -> orders.v1.Side
+	75,  // 86: ai.v1.SwapPreview.legs:type_name -> ai.v1.SwapLegPreview
+	146, // 87: ai.v1.SwapPreview.quoted_at:type_name -> google.protobuf.Timestamp
+	146, // 88: ai.v1.SwapPreview.expires_at:type_name -> google.protobuf.Timestamp
+	77,  // 89: ai.v1.SwapPreview.twap:type_name -> ai.v1.SwapTwapPreview
+	161, // 90: ai.v1.OrderToCancel.side:type_name -> orders.v1.Side
+	78,  // 91: ai.v1.CancelOrdersPreview.orders:type_name -> ai.v1.OrderToCancel
+	161, // 92: ai.v1.CancelOrdersPreview.side:type_name -> orders.v1.Side
+	80,  // 93: ai.v1.CancelOrdersPreview.triggers:type_name -> ai.v1.CancelTriggerPreview
+	162, // 94: ai.v1.CancelTriggerPreview.type:type_name -> triggers.v1.TriggerType
+	161, // 95: ai.v1.CancelTriggerPreview.side:type_name -> orders.v1.Side
+	80,  // 96: ai.v1.CancelTriggersPreview.triggers:type_name -> ai.v1.CancelTriggerPreview
+	161, // 97: ai.v1.OrderChange.side:type_name -> orders.v1.Side
+	60,  // 98: ai.v1.OrderChange.attached:type_name -> ai.v1.AttachedExits
+	60,  // 99: ai.v1.OrderChange.new_attached:type_name -> ai.v1.AttachedExits
+	82,  // 100: ai.v1.OrderChangePreview.orders:type_name -> ai.v1.OrderChange
+	163, // 101: ai.v1.OrderChangePreview.behavior:type_name -> orders.v1.ModifyBehavior
+	164, // 102: ai.v1.TriggerSettings.status:type_name -> triggers.v1.TriggerStatus
+	162, // 103: ai.v1.TriggerChangePreview.type:type_name -> triggers.v1.TriggerType
+	161, // 104: ai.v1.TriggerChangePreview.side:type_name -> orders.v1.Side
+	19,  // 105: ai.v1.TriggerChangePreview.action:type_name -> ai.v1.TriggerChangeAction
+	84,  // 106: ai.v1.TriggerChangePreview.before:type_name -> ai.v1.TriggerSettings
+	84,  // 107: ai.v1.TriggerChangePreview.after:type_name -> ai.v1.TriggerSettings
+	56,  // 108: ai.v1.TriggerChangePreview.reference_price:type_name -> ai.v1.ReferencePrice
+	14,  // 109: ai.v1.TriggerChangePreview.direction:type_name -> ai.v1.TriggerDirection
+	146, // 110: ai.v1.ApprovalRequested.expires_at:type_name -> google.protobuf.Timestamp
+	55,  // 111: ai.v1.ApprovalRequested.parameters:type_name -> ai.v1.ApprovalParameter
+	72,  // 112: ai.v1.ApprovalRequested.order_preview:type_name -> ai.v1.OrderPreview
+	79,  // 113: ai.v1.ApprovalRequested.cancel_orders:type_name -> ai.v1.CancelOrdersPreview
+	83,  // 114: ai.v1.ApprovalRequested.order_change:type_name -> ai.v1.OrderChangePreview
+	85,  // 115: ai.v1.ApprovalRequested.trigger_change:type_name -> ai.v1.TriggerChangePreview
+	74,  // 116: ai.v1.ApprovalRequested.place_orders:type_name -> ai.v1.PlaceOrdersPreview
+	76,  // 117: ai.v1.ApprovalRequested.swap:type_name -> ai.v1.SwapPreview
+	80,  // 118: ai.v1.ApprovalRequested.cancel_trigger:type_name -> ai.v1.CancelTriggerPreview
+	81,  // 119: ai.v1.ApprovalRequested.cancel_triggers:type_name -> ai.v1.CancelTriggersPreview
+	4,   // 120: ai.v1.ApprovalResolved.status:type_name -> ai.v1.ApprovalStatus
+	165, // 121: ai.v1.UiStep.args:type_name -> google.protobuf.ListValue
+	91,  // 122: ai.v1.UiAct.steps:type_name -> ai.v1.UiStep
+	146, // 123: ai.v1.UiToolRequested.expires_at:type_name -> google.protobuf.Timestamp
+	88,  // 124: ai.v1.UiToolRequested.snapshot:type_name -> ai.v1.UiSnapshot
+	89,  // 125: ai.v1.UiToolRequested.query:type_name -> ai.v1.UiQuery
+	90,  // 126: ai.v1.UiToolRequested.open_destination:type_name -> ai.v1.UiOpenDestination
+	92,  // 127: ai.v1.UiToolRequested.act:type_name -> ai.v1.UiAct
+	21,  // 128: ai.v1.UiToolResolved.status:type_name -> ai.v1.UiToolStatus
+	29,  // 129: ai.v1.RunCompleted.usage:type_name -> ai.v1.Usage
+	2,   // 130: ai.v1.RunFailed.category:type_name -> ai.v1.FailureCategory
+	29,  // 131: ai.v1.RunFailed.usage:type_name -> ai.v1.Usage
+	146, // 132: ai.v1.RunEvent.created_at:type_name -> google.protobuf.Timestamp
+	41,  // 133: ai.v1.RunEvent.text_delta:type_name -> ai.v1.TextDelta
+	42,  // 134: ai.v1.RunEvent.discard_partial:type_name -> ai.v1.DiscardPartial
+	43,  // 135: ai.v1.RunEvent.tool_started:type_name -> ai.v1.ToolStarted
+	44,  // 136: ai.v1.RunEvent.tool_finished:type_name -> ai.v1.ToolFinished
+	51,  // 137: ai.v1.RunEvent.skill_loaded:type_name -> ai.v1.SkillLoaded
+	52,  // 138: ai.v1.RunEvent.subagent_started:type_name -> ai.v1.SubagentStarted
+	53,  // 139: ai.v1.RunEvent.subagent_finished:type_name -> ai.v1.SubagentFinished
+	86,  // 140: ai.v1.RunEvent.approval_requested:type_name -> ai.v1.ApprovalRequested
+	87,  // 141: ai.v1.RunEvent.approval_resolved:type_name -> ai.v1.ApprovalResolved
+	40,  // 142: ai.v1.RunEvent.view:type_name -> ai.v1.View
+	95,  // 143: ai.v1.RunEvent.run_completed:type_name -> ai.v1.RunCompleted
+	96,  // 144: ai.v1.RunEvent.run_failed:type_name -> ai.v1.RunFailed
+	46,  // 145: ai.v1.RunEvent.memories_recalled:type_name -> ai.v1.MemoriesRecalled
+	47,  // 146: ai.v1.RunEvent.destinations_suggested:type_name -> ai.v1.DestinationsSuggested
+	48,  // 147: ai.v1.RunEvent.display_setting_action:type_name -> ai.v1.DisplaySettingAction
+	93,  // 148: ai.v1.RunEvent.ui_tool_requested:type_name -> ai.v1.UiToolRequested
+	94,  // 149: ai.v1.RunEvent.ui_tool_resolved:type_name -> ai.v1.UiToolResolved
+	50,  // 150: ai.v1.RunEvent.choices_offered:type_name -> ai.v1.ChoicesOffered
+	6,   // 151: ai.v1.AssistantKey.state:type_name -> ai.v1.AssistantKeyState
+	146, // 152: ai.v1.ModelKey.added_at:type_name -> google.protobuf.Timestamp
+	9,   // 153: ai.v1.ModelKey.last_check:type_name -> ai.v1.ModelKeyCheck
+	146, // 154: ai.v1.ModelKey.checked_at:type_name -> google.protobuf.Timestamp
+	146, // 155: ai.v1.PreparedAssistantKey.registration_deadline:type_name -> google.protobuf.Timestamp
+	105, // 156: ai.v1.Subject.strategy:type_name -> ai.v1.StrategySubject
+	102, // 157: ai.v1.SendMessageRequest.destinations:type_name -> ai.v1.Destination
+	103, // 158: ai.v1.SendMessageRequest.page:type_name -> ai.v1.CurrentPage
+	12,  // 159: ai.v1.SendMessageRequest.display_settings:type_name -> ai.v1.DisplaySetting
+	7,   // 160: ai.v1.SendMessageRequest.account_selection:type_name -> ai.v1.AccountSelection
+	27,  // 161: ai.v1.SendMessageRequest.images:type_name -> ai.v1.ImageAttachment
+	104, // 162: ai.v1.SendMessageRequest.subject:type_name -> ai.v1.Subject
+	20,  // 163: ai.v1.SendMessageRequest.ui_tools:type_name -> ai.v1.UiTool
+	97,  // 164: ai.v1.WatchRunResponse.event:type_name -> ai.v1.RunEvent
+	3,   // 165: ai.v1.DecideApprovalRequest.decision:type_name -> ai.v1.ApprovalDecision
+	4,   // 166: ai.v1.DecideApprovalResponse.status:type_name -> ai.v1.ApprovalStatus
+	21,  // 167: ai.v1.SubmitUiToolResultRequest.outcome:type_name -> ai.v1.UiToolStatus
+	157, // 168: ai.v1.SubmitUiToolResultRequest.result:type_name -> google.protobuf.Struct
+	103, // 169: ai.v1.SubmitUiToolResultRequest.page:type_name -> ai.v1.CurrentPage
+	21,  // 170: ai.v1.SubmitUiToolResultResponse.status:type_name -> ai.v1.UiToolStatus
+	104, // 171: ai.v1.ListConversationsRequest.subject:type_name -> ai.v1.Subject
+	23,  // 172: ai.v1.ListConversationsResponse.conversations:type_name -> ai.v1.Conversation
+	25,  // 173: ai.v1.ListMessagesResponse.messages:type_name -> ai.v1.Message
+	24,  // 174: ai.v1.ListMessagesResponse.last_account:type_name -> ai.v1.ConversationAccount
+	104, // 175: ai.v1.ListMessagesResponse.subject:type_name -> ai.v1.Subject
+	28,  // 176: ai.v1.ListMemoriesResponse.memories:type_name -> ai.v1.Memory
+	100, // 177: ai.v1.PrepareAssistantKeysRequest.accounts:type_name -> ai.v1.AssistantKeyAccount
+	101, // 178: ai.v1.PrepareAssistantKeysResponse.keys:type_name -> ai.v1.PreparedAssistantKey
+	146, // 179: ai.v1.PrepareAssistantKeysResponse.expires_at:type_name -> google.protobuf.Timestamp
+	98,  // 180: ai.v1.CompleteAssistantKeysResponse.keys:type_name -> ai.v1.AssistantKey
+	8,   // 181: ai.v1.ListAssistantKeysRequest.view:type_name -> ai.v1.AssistantKeyView
+	98,  // 182: ai.v1.ListAssistantKeysResponse.keys:type_name -> ai.v1.AssistantKey
+	132, // 183: ai.v1.GetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
+	132, // 184: ai.v1.SetTelegramApprovalLimitsRequest.limits:type_name -> ai.v1.TelegramApprovalLimits
+	166, // 185: ai.v1.SetTelegramApprovalLimitsRequest.update_mask:type_name -> google.protobuf.FieldMask
+	132, // 186: ai.v1.SetTelegramApprovalLimitsResponse.limits:type_name -> ai.v1.TelegramApprovalLimits
+	99,  // 187: ai.v1.SetModelKeyResponse.key:type_name -> ai.v1.ModelKey
+	99,  // 188: ai.v1.GetModelKeyResponse.key:type_name -> ai.v1.ModelKey
+	10,  // 189: ai.v1.GetUsageResponse.funding_mode:type_name -> ai.v1.FundingMode
+	146, // 190: ai.v1.GetUsageResponse.resets_at:type_name -> google.protobuf.Timestamp
+	144, // 191: ai.v1.GetUsageResponse.next_tier:type_name -> ai.v1.TierCredits
+	106, // 192: ai.v1.AssistantService.SendMessage:input_type -> ai.v1.SendMessageRequest
+	108, // 193: ai.v1.AssistantService.WatchRun:input_type -> ai.v1.WatchRunRequest
+	110, // 194: ai.v1.AssistantService.CancelRun:input_type -> ai.v1.CancelRunRequest
+	112, // 195: ai.v1.AssistantService.DecideApproval:input_type -> ai.v1.DecideApprovalRequest
+	114, // 196: ai.v1.AssistantService.SubmitUiToolResult:input_type -> ai.v1.SubmitUiToolResultRequest
+	116, // 197: ai.v1.AssistantService.ListConversations:input_type -> ai.v1.ListConversationsRequest
+	118, // 198: ai.v1.AssistantService.ListMessages:input_type -> ai.v1.ListMessagesRequest
+	120, // 199: ai.v1.AssistantService.GetMessageImage:input_type -> ai.v1.GetMessageImageRequest
+	122, // 200: ai.v1.AssistantService.ListMemories:input_type -> ai.v1.ListMemoriesRequest
+	124, // 201: ai.v1.AssistantService.DeleteMemory:input_type -> ai.v1.DeleteMemoryRequest
+	126, // 202: ai.v1.AssistantService.PrepareAssistantKeys:input_type -> ai.v1.PrepareAssistantKeysRequest
+	128, // 203: ai.v1.AssistantService.CompleteAssistantKeys:input_type -> ai.v1.CompleteAssistantKeysRequest
+	130, // 204: ai.v1.AssistantService.ListAssistantKeys:input_type -> ai.v1.ListAssistantKeysRequest
+	133, // 205: ai.v1.AssistantService.GetTelegramApprovalLimits:input_type -> ai.v1.GetTelegramApprovalLimitsRequest
+	135, // 206: ai.v1.AssistantService.SetTelegramApprovalLimits:input_type -> ai.v1.SetTelegramApprovalLimitsRequest
+	137, // 207: ai.v1.AssistantService.SetModelKey:input_type -> ai.v1.SetModelKeyRequest
+	139, // 208: ai.v1.AssistantService.GetModelKey:input_type -> ai.v1.GetModelKeyRequest
+	141, // 209: ai.v1.AssistantService.DeleteModelKey:input_type -> ai.v1.DeleteModelKeyRequest
+	143, // 210: ai.v1.AssistantService.GetUsage:input_type -> ai.v1.GetUsageRequest
+	107, // 211: ai.v1.AssistantService.SendMessage:output_type -> ai.v1.SendMessageResponse
+	109, // 212: ai.v1.AssistantService.WatchRun:output_type -> ai.v1.WatchRunResponse
+	111, // 213: ai.v1.AssistantService.CancelRun:output_type -> ai.v1.CancelRunResponse
+	113, // 214: ai.v1.AssistantService.DecideApproval:output_type -> ai.v1.DecideApprovalResponse
+	115, // 215: ai.v1.AssistantService.SubmitUiToolResult:output_type -> ai.v1.SubmitUiToolResultResponse
+	117, // 216: ai.v1.AssistantService.ListConversations:output_type -> ai.v1.ListConversationsResponse
+	119, // 217: ai.v1.AssistantService.ListMessages:output_type -> ai.v1.ListMessagesResponse
+	121, // 218: ai.v1.AssistantService.GetMessageImage:output_type -> ai.v1.GetMessageImageResponse
+	123, // 219: ai.v1.AssistantService.ListMemories:output_type -> ai.v1.ListMemoriesResponse
+	125, // 220: ai.v1.AssistantService.DeleteMemory:output_type -> ai.v1.DeleteMemoryResponse
+	127, // 221: ai.v1.AssistantService.PrepareAssistantKeys:output_type -> ai.v1.PrepareAssistantKeysResponse
+	129, // 222: ai.v1.AssistantService.CompleteAssistantKeys:output_type -> ai.v1.CompleteAssistantKeysResponse
+	131, // 223: ai.v1.AssistantService.ListAssistantKeys:output_type -> ai.v1.ListAssistantKeysResponse
+	134, // 224: ai.v1.AssistantService.GetTelegramApprovalLimits:output_type -> ai.v1.GetTelegramApprovalLimitsResponse
+	136, // 225: ai.v1.AssistantService.SetTelegramApprovalLimits:output_type -> ai.v1.SetTelegramApprovalLimitsResponse
+	138, // 226: ai.v1.AssistantService.SetModelKey:output_type -> ai.v1.SetModelKeyResponse
+	140, // 227: ai.v1.AssistantService.GetModelKey:output_type -> ai.v1.GetModelKeyResponse
+	142, // 228: ai.v1.AssistantService.DeleteModelKey:output_type -> ai.v1.DeleteModelKeyResponse
+	145, // 229: ai.v1.AssistantService.GetUsage:output_type -> ai.v1.GetUsageResponse
+	211, // [211:230] is the sub-list for method output_type
+	192, // [192:211] is the sub-list for method input_type
+	192, // [192:192] is the sub-list for extension type_name
+	192, // [192:192] is the sub-list for extension extendee
+	0,   // [0:192] is the sub-list for field type_name
 }
 
 func init() { file_ai_v1_assistant_proto_init() }
@@ -13036,6 +13153,7 @@ func file_ai_v1_assistant_proto_init() {
 	}
 	file_ai_v1_assistant_proto_msgTypes[2].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[6].OneofWrappers = []any{}
+	file_ai_v1_assistant_proto_msgTypes[10].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[14].OneofWrappers = []any{}
 	file_ai_v1_assistant_proto_msgTypes[18].OneofWrappers = []any{
 		(*View_OrdersTable)(nil),
@@ -13150,7 +13268,7 @@ func file_ai_v1_assistant_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ai_v1_assistant_proto_rawDesc), len(file_ai_v1_assistant_proto_rawDesc)),
-			NumEnums:      21,
+			NumEnums:      22,
 			NumMessages:   124,
 			NumExtensions: 0,
 			NumServices:   1,

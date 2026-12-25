@@ -152,8 +152,9 @@ const (
 	// trailing-stop legs, so the order's remainder and its other legs were
 	// canceled.
 	CancelReason_CANCEL_REASON_ATTACHED_RISK_REFUSED CancelReason = 11
-	// The account's cancel-all-after timer reached its deadline without a
-	// heartbeat.
+	// A cancel-all-after timer on the account reached its deadline without a
+	// heartbeat. Each API key arms its own timer, and an expired timer cancels
+	// the account's orders in its scope, whichever API key placed them.
 	CancelReason_CANCEL_REASON_CANCEL_ALL_AFTER CancelReason = 12
 	// Canceled by the exchange while it recovered the account. Place new orders
 	// once the account trades again.
@@ -188,16 +189,23 @@ const (
 	// beyond the band. Fills before the cancel stand.
 	CancelReason_CANCEL_REASON_PRICE_BAND CancelReason = 20
 	// Cancel-on-disconnect canceled the order: the trading WebSocket
-	// connections of the account that opted in to cancel-on-disconnect all
-	// closed, and no session of the account opted in again before each one's
-	// grace period passed. An order the account's own cancel-all-after timer
-	// canceled reads CANCEL_REASON_CANCEL_ALL_AFTER instead. Fills before the
-	// cancel stand.
+	// connections that one API key opened with cancel-on-disconnect all ended,
+	// and that key opened no new one with it before each one's grace period
+	// passed. Each API key's connections count on their own, so this can happen
+	// while another API key is still connected, and it cancels the account's
+	// orders on every pair, whichever API key placed them. An order that a
+	// cancel-all-after timer canceled reads CANCEL_REASON_CANCEL_ALL_AFTER
+	// instead. Fills before the cancel stand.
 	CancelReason_CANCEL_REASON_CANCEL_ON_DISCONNECT CancelReason = 21
 	// The order was canceled because the account was being liquidated: the
 	// exchange cancels a liquidating account's open orders before it sells any
 	// collateral. Fills before the cancel stand.
 	CancelReason_CANCEL_REASON_LIQUIDATION CancelReason = 22
+	// The order was canceled because the account's margin may not cover it: if
+	// its open orders filled, the account could fall below its maintenance
+	// level. The exchange cancels a borrowing account's open orders that add
+	// risk before any liquidation. Any fills before the cancel stand.
+	CancelReason_CANCEL_REASON_MARGIN_GUARD CancelReason = 23
 	// Cancelled because borrowing for this asset was paused. Once borrowing
 	// resumes, you may submit a new order for the remaining quantity.
 	CancelReason_CANCEL_REASON_BORROW_PAUSED CancelReason = 24
@@ -229,6 +237,7 @@ var (
 		20: "CANCEL_REASON_PRICE_BAND",
 		21: "CANCEL_REASON_CANCEL_ON_DISCONNECT",
 		22: "CANCEL_REASON_LIQUIDATION",
+		23: "CANCEL_REASON_MARGIN_GUARD",
 		24: "CANCEL_REASON_BORROW_PAUSED",
 	}
 	CancelReason_value = map[string]int32{
@@ -255,6 +264,7 @@ var (
 		"CANCEL_REASON_PRICE_BAND":             20,
 		"CANCEL_REASON_CANCEL_ON_DISCONNECT":   21,
 		"CANCEL_REASON_LIQUIDATION":            22,
+		"CANCEL_REASON_MARGIN_GUARD":           23,
 		"CANCEL_REASON_BORROW_PAUSED":          24,
 	}
 )
@@ -1714,8 +1724,8 @@ type Order struct {
 	PriceTicks int64 `protobuf:"varint,15,opt,name=price_ticks,json=priceTicks,proto3" json:"price_ticks,omitempty"`
 	// Creation time of the order's replace lineage, in nanoseconds since epoch
 	// (UTC): when the lineage's first order was placed. Every successor of a
-	// replace keeps it, so a replaced order keeps its place in order lists,
-	// which sort by it. The time of a replace is the terminal_ts_ns of the
+	// replace keeps it, so a replaced order keeps its place among the open
+	// orders, which sort by it. The time of a replace is the terminal_ts_ns of the
 	// order it replaced: GetOrderHistory with lineage_id = lineage.id returns
 	// the lineage's ended generations.
 	CreatedTsNs uint64 `protobuf:"varint,16,opt,name=created_ts_ns,json=createdTsNs,proto3" json:"created_ts_ns,omitempty"`
@@ -2810,12 +2820,14 @@ func (x *GetOrderHistoryRequest) GetLineageId() uint64 {
 // GetOrderHistoryResponse returns historical orders and an optional next-page cursor.
 type GetOrderHistoryResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Historical orders, newest created_ts_ns first, which a replace successor
-	// keeps from its lineage; the time range filters terminal time.
+	// Historical orders, newest terminal_ts_ns first: the order that ended last
+	// comes first, however long it was open. The time range filters the same
+	// time.
 	Orders []*Order `protobuf:"bytes,1,rep,name=orders,proto3" json:"orders,omitempty"`
 	// Opaque cursor for the next page. A page may hold fewer orders than
-	// requested, or none; continue while this token is non-empty. Empty when no
-	// more results exist: only an empty token ends the list.
+	// requested, or none, above all when a filter matches few orders; continue
+	// while this token is non-empty. Empty when no more results exist: only an
+	// empty token ends the list.
 	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3606,7 +3618,8 @@ type BatchReplaceStatusItem struct {
 	Phase BatchReplacePhase `protobuf:"varint,2,opt,name=phase,proto3,enum=orders.v1.BatchReplacePhase" json:"phase,omitempty"`
 	// Original order targeted by the replacement.
 	OldOrderId uint64 `protobuf:"fixed64,3,opt,name=old_order_id,json=oldOrderId,proto3" json:"old_order_id,omitempty"`
-	// Assigned successor order ID. Zero for an amended item or rejection before assignment.
+	// Assigned successor order ID. Zero for an amended item, for a rejected one,
+	// and once the order ended at its filled quantity with no successor.
 	ReplacementOrderId uint64 `protobuf:"fixed64,4,opt,name=replacement_order_id,json=replacementOrderId,proto3" json:"replacement_order_id,omitempty"`
 	// Current successor status, or the amended order's status, when available.
 	OrderStatus OrderStatus `protobuf:"varint,5,opt,name=order_status,json=orderStatus,proto3,enum=orders.v1.OrderStatus" json:"order_status,omitempty"`
@@ -3620,6 +3633,9 @@ type BatchReplaceStatusItem struct {
 	UpdatedTsNs uint64 `protobuf:"varint,7,opt,name=updated_ts_ns,json=updatedTsNs,proto3" json:"updated_ts_ns,omitempty"`
 	// REPLACED admits a successor. AMENDED keeps the order under old_order_id with
 	// no successor, and order_status describes it. Unspecified for rejected items.
+	// An item admitted as REPLACED becomes AMENDED when a fill had brought its
+	// order to the item's new total before it applied: the order ends CANCELED
+	// with CANCEL_REASON_QTY_AT_OR_BELOW_FILLED and has no successor.
 	ActionTaken   ModifyActionTaken `protobuf:"varint,8,opt,name=action_taken,json=actionTaken,proto3,enum=orders.v1.ModifyActionTaken" json:"action_taken,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4753,7 +4769,7 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\n" +
 	"\x06FILLED\x10\x04\x12\f\n" +
 	"\bCANCELED\x10\x05\x12\f\n" +
-	"\bREJECTED\x10\x06*\xbc\x06\n" +
+	"\bREJECTED\x10\x06*\xdc\x06\n" +
 	"\fCancelReason\x12\x1d\n" +
 	"\x19CANCEL_REASON_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aCANCEL_REASON_USER_REQUEST\x10\x01\x12\x1f\n" +
@@ -4778,7 +4794,8 @@ const file_orders_v1_orders_read_proto_rawDesc = "" +
 	"\x1bCANCEL_REASON_STP_DECREMENT\x10\x13\x12\x1c\n" +
 	"\x18CANCEL_REASON_PRICE_BAND\x10\x14\x12&\n" +
 	"\"CANCEL_REASON_CANCEL_ON_DISCONNECT\x10\x15\x12\x1d\n" +
-	"\x19CANCEL_REASON_LIQUIDATION\x10\x16\x12\x1f\n" +
+	"\x19CANCEL_REASON_LIQUIDATION\x10\x16\x12\x1e\n" +
+	"\x1aCANCEL_REASON_MARGIN_GUARD\x10\x17\x12\x1f\n" +
 	"\x1bCANCEL_REASON_BORROW_PAUSED\x10\x18*\xbf\x01\n" +
 	"\x11BatchReplacePhase\x12#\n" +
 	"\x1fBATCH_REPLACE_PHASE_UNSPECIFIED\x10\x00\x12 \n" +

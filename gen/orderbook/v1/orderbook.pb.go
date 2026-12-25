@@ -25,6 +25,82 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ErrorCode identifies the stable, machine-readable errors of the order book
+// snapshot. REST answers the value name as the problem code; a ConnectRPC
+// error carries it in ErrorDetail. Each value says whether a retry can help.
+type ErrorCode int32
+
+const (
+	// No error code was provided.
+	ErrorCode_ERROR_UNSPECIFIED ErrorCode = 0
+	// REST only: a value cannot be read, or the request names a query parameter
+	// the route does not take. Do not retry unchanged; correct the request.
+	ErrorCode_BAD_REQUEST ErrorCode = 1
+	// A value is missing or empty, or it can be read but is not allowed. Do not
+	// retry unchanged; correct the request.
+	ErrorCode_INVALID_ARGUMENT ErrorCode = 2
+	// The depth is not one of the depth tiers the snapshot serves. Do not retry
+	// unchanged; send a tier of DepthTier, on REST its number of levels.
+	ErrorCode_INVALID_DEPTH ErrorCode = 3
+	// No trading pair has the symbol or pair ID named. Do not retry unchanged;
+	// take the pair from GetSpotConfig.
+	ErrorCode_UNKNOWN_SYMBOL ErrorCode = 4
+	// The order book cannot be read right now. Retry with a growing delay.
+	ErrorCode_UNAVAILABLE ErrorCode = 5
+	// The request failed because of an unexpected server error. It is not an
+	// outage that retrying resolves.
+	ErrorCode_INTERNAL_ERROR ErrorCode = 6
+)
+
+// Enum value maps for ErrorCode.
+var (
+	ErrorCode_name = map[int32]string{
+		0: "ERROR_UNSPECIFIED",
+		1: "BAD_REQUEST",
+		2: "INVALID_ARGUMENT",
+		3: "INVALID_DEPTH",
+		4: "UNKNOWN_SYMBOL",
+		5: "UNAVAILABLE",
+		6: "INTERNAL_ERROR",
+	}
+	ErrorCode_value = map[string]int32{
+		"ERROR_UNSPECIFIED": 0,
+		"BAD_REQUEST":       1,
+		"INVALID_ARGUMENT":  2,
+		"INVALID_DEPTH":     3,
+		"UNKNOWN_SYMBOL":    4,
+		"UNAVAILABLE":       5,
+		"INTERNAL_ERROR":    6,
+	}
+)
+
+func (x ErrorCode) Enum() *ErrorCode {
+	p := new(ErrorCode)
+	*p = x
+	return p
+}
+
+func (x ErrorCode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ErrorCode) Descriptor() protoreflect.EnumDescriptor {
+	return file_orderbook_v1_orderbook_proto_enumTypes[0].Descriptor()
+}
+
+func (ErrorCode) Type() protoreflect.EnumType {
+	return &file_orderbook_v1_orderbook_proto_enumTypes[0]
+}
+
+func (x ErrorCode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ErrorCode.Descriptor instead.
+func (ErrorCode) EnumDescriptor() ([]byte, []int) {
+	return file_orderbook_v1_orderbook_proto_rawDescGZIP(), []int{0}
+}
+
 // GetOrderBookRequest describes a ConnectRPC snapshot request.
 type GetOrderBookRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -384,6 +460,55 @@ func (x *OrderBookDelta) GetTs() *timestamppb.Timestamp {
 	return nil
 }
 
+// ErrorDetail carries the code of a GetOrderBook error over ConnectRPC. Branch
+// on the code: the error message is text for people and can change. An error
+// that carries none was refused before the request was read, such as a body
+// that cannot be decoded.
+type ErrorDetail struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable error code for programmatic matching.
+	Code          ErrorCode `protobuf:"varint,1,opt,name=code,proto3,enum=orderbook.v1.ErrorCode" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ErrorDetail) Reset() {
+	*x = ErrorDetail{}
+	mi := &file_orderbook_v1_orderbook_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ErrorDetail) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ErrorDetail) ProtoMessage() {}
+
+func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
+	mi := &file_orderbook_v1_orderbook_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ErrorDetail.ProtoReflect.Descriptor instead.
+func (*ErrorDetail) Descriptor() ([]byte, []int) {
+	return file_orderbook_v1_orderbook_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ErrorDetail) GetCode() ErrorCode {
+	if x != nil {
+		return x.Code
+	}
+	return ErrorCode_ERROR_UNSPECIFIED
+}
+
 var File_orderbook_v1_orderbook_proto protoreflect.FileDescriptor
 
 const file_orderbook_v1_orderbook_proto_rawDesc = "" +
@@ -416,9 +541,19 @@ const file_orderbook_v1_orderbook_proto_rawDesc = "" +
 	"\x04bids\x18\x04 \x03(\v2\x18.orderbook.v1.PriceLevelR\x04bids\x12,\n" +
 	"\x04asks\x18\x05 \x03(\v2\x18.orderbook.v1.PriceLevelR\x04asks\x12\x14\n" +
 	"\x05reset\x18\x06 \x01(\bR\x05reset\x12*\n" +
-	"\x02ts\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x02ts2\x7f\n" +
-	"\x10OrderbookService\x12[\n" +
-	"\fGetOrderBook\x12!.orderbook.v1.GetOrderBookRequest\x1a\".orderbook.v1.GetOrderBookResponse\"\x04\x88\xb5\x18\x01\x1a\x0e\x8a\xb5\x18\n" +
+	"\x02ts\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x02ts\":\n" +
+	"\vErrorDetail\x12+\n" +
+	"\x04code\x18\x01 \x01(\x0e2\x17.orderbook.v1.ErrorCodeR\x04code*\x95\x01\n" +
+	"\tErrorCode\x12\x15\n" +
+	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x0f\n" +
+	"\vBAD_REQUEST\x10\x01\x12\x14\n" +
+	"\x10INVALID_ARGUMENT\x10\x02\x12\x11\n" +
+	"\rINVALID_DEPTH\x10\x03\x12\x12\n" +
+	"\x0eUNKNOWN_SYMBOL\x10\x04\x12\x0f\n" +
+	"\vUNAVAILABLE\x10\x05\x12\x12\n" +
+	"\x0eINTERNAL_ERROR\x10\x062\xe7\x01\n" +
+	"\x10OrderbookService\x12\xc2\x01\n" +
+	"\fGetOrderBook\x12!.orderbook.v1.GetOrderBookRequest\x1a\".orderbook.v1.GetOrderBookResponse\"k\x88\xb5\x18\x01\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\rINVALID_DEPTH\xaa\xb5\x18\x0eUNKNOWN_SYMBOL\xaa\xb5\x18\vUNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x1a\x0e\x8a\xb5\x18\n" +
 	"marketdataBFZDgithub.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1;orderbookv1b\x06proto3"
 
 var (
@@ -433,31 +568,35 @@ func file_orderbook_v1_orderbook_proto_rawDescGZIP() []byte {
 	return file_orderbook_v1_orderbook_proto_rawDescData
 }
 
-var file_orderbook_v1_orderbook_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_orderbook_v1_orderbook_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_orderbook_v1_orderbook_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_orderbook_v1_orderbook_proto_goTypes = []any{
-	(*GetOrderBookRequest)(nil),   // 0: orderbook.v1.GetOrderBookRequest
-	(*PriceLevel)(nil),            // 1: orderbook.v1.PriceLevel
-	(*GetOrderBookResponse)(nil),  // 2: orderbook.v1.GetOrderBookResponse
-	(*OrderBookDelta)(nil),        // 3: orderbook.v1.OrderBookDelta
-	(v1.DepthTier)(0),             // 4: polyester.type.v1.DepthTier
-	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
+	(ErrorCode)(0),                // 0: orderbook.v1.ErrorCode
+	(*GetOrderBookRequest)(nil),   // 1: orderbook.v1.GetOrderBookRequest
+	(*PriceLevel)(nil),            // 2: orderbook.v1.PriceLevel
+	(*GetOrderBookResponse)(nil),  // 3: orderbook.v1.GetOrderBookResponse
+	(*OrderBookDelta)(nil),        // 4: orderbook.v1.OrderBookDelta
+	(*ErrorDetail)(nil),           // 5: orderbook.v1.ErrorDetail
+	(v1.DepthTier)(0),             // 6: polyester.type.v1.DepthTier
+	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 }
 var file_orderbook_v1_orderbook_proto_depIdxs = []int32{
-	4, // 0: orderbook.v1.GetOrderBookRequest.depth:type_name -> polyester.type.v1.DepthTier
-	1, // 1: orderbook.v1.GetOrderBookResponse.bids:type_name -> orderbook.v1.PriceLevel
-	1, // 2: orderbook.v1.GetOrderBookResponse.asks:type_name -> orderbook.v1.PriceLevel
-	5, // 3: orderbook.v1.GetOrderBookResponse.ts:type_name -> google.protobuf.Timestamp
-	4, // 4: orderbook.v1.GetOrderBookResponse.depth:type_name -> polyester.type.v1.DepthTier
-	1, // 5: orderbook.v1.OrderBookDelta.bids:type_name -> orderbook.v1.PriceLevel
-	1, // 6: orderbook.v1.OrderBookDelta.asks:type_name -> orderbook.v1.PriceLevel
-	5, // 7: orderbook.v1.OrderBookDelta.ts:type_name -> google.protobuf.Timestamp
-	0, // 8: orderbook.v1.OrderbookService.GetOrderBook:input_type -> orderbook.v1.GetOrderBookRequest
-	2, // 9: orderbook.v1.OrderbookService.GetOrderBook:output_type -> orderbook.v1.GetOrderBookResponse
-	9, // [9:10] is the sub-list for method output_type
-	8, // [8:9] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	6,  // 0: orderbook.v1.GetOrderBookRequest.depth:type_name -> polyester.type.v1.DepthTier
+	2,  // 1: orderbook.v1.GetOrderBookResponse.bids:type_name -> orderbook.v1.PriceLevel
+	2,  // 2: orderbook.v1.GetOrderBookResponse.asks:type_name -> orderbook.v1.PriceLevel
+	7,  // 3: orderbook.v1.GetOrderBookResponse.ts:type_name -> google.protobuf.Timestamp
+	6,  // 4: orderbook.v1.GetOrderBookResponse.depth:type_name -> polyester.type.v1.DepthTier
+	2,  // 5: orderbook.v1.OrderBookDelta.bids:type_name -> orderbook.v1.PriceLevel
+	2,  // 6: orderbook.v1.OrderBookDelta.asks:type_name -> orderbook.v1.PriceLevel
+	7,  // 7: orderbook.v1.OrderBookDelta.ts:type_name -> google.protobuf.Timestamp
+	0,  // 8: orderbook.v1.ErrorDetail.code:type_name -> orderbook.v1.ErrorCode
+	1,  // 9: orderbook.v1.OrderbookService.GetOrderBook:input_type -> orderbook.v1.GetOrderBookRequest
+	3,  // 10: orderbook.v1.OrderbookService.GetOrderBook:output_type -> orderbook.v1.GetOrderBookResponse
+	10, // [10:11] is the sub-list for method output_type
+	9,  // [9:10] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_orderbook_v1_orderbook_proto_init() }
@@ -470,13 +609,14 @@ func file_orderbook_v1_orderbook_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orderbook_v1_orderbook_proto_rawDesc), len(file_orderbook_v1_orderbook_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   4,
+			NumEnums:      1,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_orderbook_v1_orderbook_proto_goTypes,
 		DependencyIndexes: file_orderbook_v1_orderbook_proto_depIdxs,
+		EnumInfos:         file_orderbook_v1_orderbook_proto_enumTypes,
 		MessageInfos:      file_orderbook_v1_orderbook_proto_msgTypes,
 	}.Build()
 	File_orderbook_v1_orderbook_proto = out.File

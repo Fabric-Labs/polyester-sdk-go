@@ -218,6 +218,11 @@ const (
 	// days (ten years); ListBotActivityHours' at most 744 whole hours, its
 	// start floored and its end rounded up to the hour.
 	ErrorCode_WINDOW_TOO_LONG ErrorCode = 51
+	// The bot has stopped, and none of its decisions placed or was refused an
+	// order with this client order ID. None can arrive later, so a retry
+	// answers the same. field_path names client_order_id. A bot that hasn't
+	// stopped answers DECISION_PENDING instead: it may still decide one.
+	ErrorCode_DECISION_NOT_FOUND ErrorCode = 52
 )
 
 // Enum value maps for ErrorCode.
@@ -272,6 +277,7 @@ var (
 		49: "BOT_FUNDING_CLOSED",
 		50: "BOT_PAUSE_ID_MISMATCH",
 		51: "WINDOW_TOO_LONG",
+		52: "DECISION_NOT_FOUND",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":                 0,
@@ -323,6 +329,7 @@ var (
 		"BOT_FUNDING_CLOSED":                49,
 		"BOT_PAUSE_ID_MISMATCH":             50,
 		"WINDOW_TOO_LONG":                   51,
+		"DECISION_NOT_FOUND":                52,
 	}
 )
 
@@ -1056,10 +1063,14 @@ const (
 	// Not set. Never returned.
 	BotOrderDecisionState_DECISION_STATE_UNSPECIFIED BotOrderDecisionState = 0
 	// The decision is read: created_by, and cancelled_by when the bot's code
-	// cancelled the order.
+	// cancelled the order. An order the bot's own limits refused before it was
+	// sent is found too: created_by's refused action says why.
 	BotOrderDecisionState_DECISION_FOUND BotOrderDecisionState = 1
 	// The decision is not readable yet, as with an order placed moments ago:
-	// retry shortly.
+	// retry shortly. A bot that hasn't stopped may still decide an order under
+	// an ID it hasn't used yet, so such an ID reads pending too. Once the bot
+	// has stopped and all its decisions are readable, an ID none of them names
+	// answers DECISION_NOT_FOUND instead, usually within a minute of the stop.
 	BotOrderDecisionState_DECISION_PENDING BotOrderDecisionState = 2
 	// The bot's record of this decision was lost in a recovery: the order is
 	// the bot's, which took it over when it found it on the exchange. Read
@@ -7242,7 +7253,11 @@ type BacktestMetrics struct {
 	MaxDrawdownPercent string `protobuf:"bytes,2,opt,name=max_drawdown_percent,json=maxDrawdownPercent,proto3" json:"max_drawdown_percent,omitempty"`
 	// Trades made.
 	Trades uint32 `protobuf:"varint,3,opt,name=trades,proto3" json:"trades,omitempty"`
-	// Share of closed trades that made a profit, in percent.
+	// Share of the period's sells that made a profit, in percent: those whose
+	// BacktestTrade.realized_pnl is above 0. "0" without a sell. A sell is
+	// compared with the average cost of what the bot held, never with the one
+	// buy it was meant to close, so a bot that buys and sells in steps, such as
+	// a grid, can sell above that buy and still count a loss.
 	WinRatePercent string `protobuf:"bytes,4,opt,name=win_rate_percent,json=winRatePercent,proto3" json:"win_rate_percent,omitempty"`
 	// Fees paid, in the quote asset.
 	Fees *Money `protobuf:"bytes,5,opt,name=fees,proto3" json:"fees,omitempty"`
@@ -7253,8 +7268,9 @@ type BacktestMetrics struct {
 	// returns, or when they never vary.
 	SharpeRatio *string `protobuf:"bytes,7,opt,name=sharpe_ratio,json=sharpeRatio,proto3,oneof" json:"sharpe_ratio,omitempty"`
 	// Profit and loss realized by the period's sells, in the quote asset, after
-	// their fees. Signed base-10 decimal string, for example "12.5" or
-	// "-3.25".
+	// fees: the sum of their BacktestTrade.realized_pnl, at average cost. What
+	// the bot still holds isn't in it: return_percent and end_equity count both.
+	// Signed base-10 decimal string, for example "12.5" or "-3.25".
 	RealizedPnl string `protobuf:"bytes,8,opt,name=realized_pnl,json=realizedPnl,proto3" json:"realized_pnl,omitempty"`
 	// When the largest fall started: its peak.
 	MaxDrawdownStart *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=max_drawdown_start,json=maxDrawdownStart,proto3" json:"max_drawdown_start,omitempty"`
@@ -7598,9 +7614,13 @@ type BacktestTrade struct {
 	Fee *Money `protobuf:"bytes,6,opt,name=fee,proto3" json:"fee,omitempty"`
 	// The reason the bot gave for the order.
 	Reason string `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
-	// Profit and loss this trade realized, in the quote asset, after its fee.
-	// Signed base-10 decimal string, for example "4.1" or "-0.75". Empty on a
-	// buy, which only opens or adds to a position.
+	// Profit and loss this sell realized, in the quote asset: what it brought
+	// in after its fee, less the average cost of the quantity it sold. The
+	// average is over everything the bot held in the market just before the
+	// sell, buy fees included, so it isn't the profit over any one buy. A
+	// starting balance of the base asset is part of it, at the window's first
+	// reference open. Signed base-10 decimal string, for example "4.1" or
+	// "-0.75". Empty on a buy, which only opens or adds to a position.
 	RealizedPnl string `protobuf:"bytes,8,opt,name=realized_pnl,json=realizedPnl,proto3" json:"realized_pnl,omitempty"`
 	// The trade's position among the backtest's trades, numbered from 0 in
 	// the order they filled. ListBacktestTrades pages in this order.
@@ -16839,8 +16859,9 @@ type GetBotOrderDecisionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Public bot ID.
 	BotId uint64 `protobuf:"fixed64,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
-	// The order's client order ID, as the bot's code placed it and the
-	// exchange's order shows it.
+	// The client order ID the bot's order call returned. The exchange's order
+	// shows the same one; an order the bot's own limits refused has none on
+	// the exchange.
 	ClientOrderId string `protobuf:"bytes,2,opt,name=client_order_id,json=clientOrderId,proto3" json:"client_order_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -16895,7 +16916,8 @@ type GetBotOrderDecisionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whether the decision is read.
 	State BotOrderDecisionState `protobuf:"varint,1,opt,name=state,proto3,enum=strategies.v1.BotOrderDecisionState" json:"state,omitempty"`
-	// DECISION_FOUND: the call that placed the order.
+	// DECISION_FOUND: the call that placed the order, or whose order the bot's
+	// own limits refused.
 	CreatedBy *BotDecision `protobuf:"bytes,2,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// DECISION_FOUND: the bot's calls that cancelled the order, oldest first,
 	// at most 20. Cancels made by a stop or by a recovery are not decisions
@@ -25030,7 +25052,7 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x06age_ms\x18\x01 \x01(\x04R\x05ageMs\x12\x19\n" +
 	"\btrade_id\x18\x02 \x01(\x04R\atradeId\x12\x14\n" +
 	"\x05price\x18\x03 \x01(\x12R\x05price\x12\x12\n" +
-	"\x04lots\x18\x04 \x01(\x12R\x04lots*\xd2\t\n" +
+	"\x04lots\x18\x04 \x01(\x12R\x04lots*\xea\t\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11VERSION_NOT_FOUND\x10\x01\x12\x16\n" +
@@ -25081,7 +25103,8 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x1aFUNDING_CHANGE_IN_PROGRESS\x100\x12\x16\n" +
 	"\x12BOT_FUNDING_CLOSED\x101\x12\x19\n" +
 	"\x15BOT_PAUSE_ID_MISMATCH\x102\x12\x13\n" +
-	"\x0fWINDOW_TOO_LONG\x103*\xbe\x01\n" +
+	"\x0fWINDOW_TOO_LONG\x103\x12\x16\n" +
+	"\x12DECISION_NOT_FOUND\x104*\xbe\x01\n" +
 	"\x15NotBacktestableReason\x12'\n" +
 	"#NOT_BACKTESTABLE_REASON_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aREACTS_TO_TRADES_OR_QUOTES\x10\x01\x12\x18\n" +
@@ -25205,52 +25228,52 @@ const file_strategies_v1_strategies_proto_rawDesc = "" +
 	"\x05CHART\x10\x01\x12\t\n" +
 	"\x05WATCH\x10\x02\x12\v\n" +
 	"\aMEASURE\x10\x03\x12\v\n" +
-	"\aBALANCE\x10\x042\xe9G\n" +
+	"\aBALANCE\x10\x042\x93V\n" +
 	"\x11StrategiesService\x12\x97\x01\n" +
 	"\x14GetStrategyReference\x12*.strategies.v1.GetStrategyReferenceRequest\x1a+.strategies.v1.GetStrategyReferenceResponse\"&\x88\xb5\x18\x01\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\x90\x02\x01\x12\x7f\n" +
-	"\x15ListStrategyTemplates\x12+.strategies.v1.ListStrategyTemplatesRequest\x1a,.strategies.v1.ListStrategyTemplatesResponse\"\v\x88\xb5\x18\x01\xb0\xb5\x18\x01\x90\x02\x01\x12\xf1\x01\n" +
-	"\x0eCreateStrategy\x12$.strategies.v1.CreateStrategyRequest\x1a%.strategies.v1.CreateStrategyResponse\"\x91\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x14STRATEGY_CAP_REACHED\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\xaa\xb5\x18\x12TEMPLATE_NOT_FOUND\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x02\x12\x9f\x02\n" +
-	"\x10SaveDraftVersion\x12&.strategies.v1.SaveDraftVersionRequest\x1a'.strategies.v1.SaveDraftVersionResponse\"\xb9\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x17DRAFT_REVISION_CONFLICT\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12MANIFEST_TOO_LARGE\xaa\xb5\x18\x17NOTES_REVISION_CONFLICT\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\x8c\x01\n" +
-	"\vGetStrategy\x12!.strategies.v1.GetStrategyRequest\x1a\".strategies.v1.GetStrategyResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\x7f\n" +
-	"\x0eListStrategies\x12$.strategies.v1.ListStrategiesRequest\x1a%.strategies.v1.ListStrategiesResponse\" \xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xaa\x01\n" +
-	"\x15ListStrategyRevisions\x12+.strategies.v1.ListStrategyRevisionsRequest\x1a,.strategies.v1.ListStrategyRevisionsResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\x95\x01\n" +
-	"\x0eRenameStrategy\x12$.strategies.v1.RenameStrategyRequest\x1a%.strategies.v1.RenameStrategyResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xb8\x01\n" +
-	"\x0eDeleteStrategy\x12$.strategies.v1.DeleteStrategyRequest\x1a%.strategies.v1.DeleteStrategyResponse\"Y\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\fLISTING_HELD\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0fSTRATEGY_IN_USE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\x9b\x01\n" +
-	"\x10GetStrategyNotes\x12&.strategies.v1.GetStrategyNotesRequest\x1a'.strategies.v1.GetStrategyNotesResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\xed\x01\n" +
-	"\x11SaveStrategyNotes\x12'.strategies.v1.SaveStrategyNotesRequest\x1a(.strategies.v1.SaveStrategyNotesResponse\"\x84\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x17DRAFT_REVISION_CONFLICT\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x17NOTES_REVISION_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xb9\x01\n" +
-	"\x1aListStrategyNotesRevisions\x120.strategies.v1.ListStrategyNotesRevisionsRequest\x1a1.strategies.v1.ListStrategyNotesRevisionsResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\x92\x01\n" +
-	"\rListBacktests\x12#.strategies.v1.ListBacktestsRequest\x1a$.strategies.v1.ListBacktestsResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\xdf\x01\n" +
-	"\fRunScenarios\x12\".strategies.v1.RunScenariosRequest\x1a#.strategies.v1.RunScenariosResponse\"\x85\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x1aSCENARIO_RUN_LIMIT_REACHED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x02\x12\xf1\x02\n" +
-	"\rStartBacktest\x12#.strategies.v1.StartBacktestRequest\x1a$.strategies.v1.StartBacktestResponse\"\x94\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x16BACKTEST_LIMIT_REACHED\xaa\xb5\x18\x13FUNDING_BELOW_SPEND\xaa\xb5\x18\x0fFUNDING_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x10NOT_BACKTESTABLE\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\xaa\xb5\x18\x12WINDOW_HAS_NO_DATA\xaa\xb5\x18\x0fWINDOW_TOO_LONG\x90\x02\x02\x12\x8c\x01\n" +
-	"\vGetBacktest\x12!.strategies.v1.GetBacktestRequest\x1a\".strategies.v1.GetBacktestResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12BACKTEST_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xb6\x01\n" +
-	"\x12ListBacktestTrades\x12(.strategies.v1.ListBacktestTradesRequest\x1a).strategies.v1.ListBacktestTradesResponse\"K\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11BACKTEST_NOT_DONE\xaa\xb5\x18\x12BACKTEST_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xdd\x01\n" +
-	"\x0fExplainStrategy\x12%.strategies.v1.ExplainStrategyRequest\x1a&.strategies.v1.ExplainStrategyResponse\"{\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x01\x12\xbe\x03\n" +
-	"\rProposeDeploy\x12#.strategies.v1.ProposeDeployRequest\x1a$.strategies.v1.ProposeDeployResponse\"\xe1\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fBOT_CAP_REACHED\xaa\xb5\x18\x13FUNDING_BELOW_SPEND\xaa\xb5\x18\x0fFUNDING_INVALID\xaa\xb5\x18\x15FUNDING_SOURCE_IS_BOT\xaa\xb5\x18\x1cFUNDING_SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x12REVISION_NOT_FOUND\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x11SCENARIOS_FAILING\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\xaa\xb5\x18\x0fVERSION_INVALID\x90\x02\x02\x12\xa5\x02\n" +
-	"\tDeployBot\x12\x1f.strategies.v1.DeployBotRequest\x1a .strategies.v1.DeployBotResponse\"\xd4\x01\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x0fBOT_CAP_REACHED\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x16MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x10PROPOSAL_EXPIRED\xaa\xb5\x18\x12PROPOSAL_NOT_FOUND\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18!SUBACCOUNT_AUTHORIZATION_REQUIRED\x90\x02\x02\x12\x98\x01\n" +
-	"\x0fGetDeployStatus\x12%.strategies.v1.GetDeployStatusRequest\x1a&.strategies.v1.GetDeployStatusResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12PROPOSAL_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x9e\x01\n" +
-	"\x11GetDeployProposal\x12'.strategies.v1.GetDeployProposalRequest\x1a(.strategies.v1.GetDeployProposalResponse\"6\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x12PROPOSAL_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12m\n" +
-	"\bListBots\x12\x1e.strategies.v1.ListBotsRequest\x1a\x1f.strategies.v1.ListBotsResponse\" \xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12x\n" +
-	"\x06GetBot\x12\x1c.strategies.v1.GetBotRequest\x1a\x1d.strategies.v1.GetBotResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x93\x01\n" +
-	"\x0fListBotVersions\x12%.strategies.v1.ListBotVersionsRequest\x1a&.strategies.v1.ListBotVersionsResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xa0\x01\n" +
-	"\x12GetStrategyVersion\x12(.strategies.v1.GetStrategyVersionRequest\x1a).strategies.v1.GetStrategyVersionResponse\"5\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x01\x12\x87\x01\n" +
-	"\vListBotLogs\x12!.strategies.v1.ListBotLogsRequest\x1a\".strategies.v1.ListBotLogsResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x96\x01\n" +
-	"\x10ListBotDecisions\x12&.strategies.v1.ListBotDecisionsRequest\x1a'.strategies.v1.ListBotDecisionsResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x9f\x01\n" +
-	"\x13GetBotOrderDecision\x12).strategies.v1.GetBotOrderDecisionRequest\x1a*.strategies.v1.GetBotOrderDecisionResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xb5\x01\n" +
-	"\x14ListBotActivityHours\x12*.strategies.v1.ListBotActivityHoursRequest\x1a+.strategies.v1.ListBotActivityHoursResponse\"D\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0fWINDOW_TOO_LONG\x90\x02\x01\x12\xbb\x01\n" +
-	"\x0eReturnBotFunds\x12$.strategies.v1.ReturnBotFundsRequest\x1a%.strategies.v1.ReturnBotFundsResponse\"\\\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0fBOT_NOT_STOPPED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\x88\x01\n" +
-	"\x11GetBotFundsReturn\x12'.strategies.v1.GetBotFundsReturnRequest\x1a(.strategies.v1.GetBotFundsReturnResponse\" \xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xee\x02\n" +
-	"\vAddBotFunds\x12!.strategies.v1.AddBotFundsRequest\x1a\".strategies.v1.AddBotFundsResponse\"\x97\x02\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x12BOT_FUNDING_CLOSED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0fBOT_NOT_RUNNING\xaa\xb5\x18\x13FUNDING_BELOW_SPEND\xaa\xb5\x18\x1aFUNDING_CHANGE_IN_PROGRESS\xaa\xb5\x18\x0fFUNDING_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x16MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\x90\x02\x02\x12\x8e\x01\n" +
-	"\x13GetBotFundingChange\x12).strategies.v1.GetBotFundingChangeRequest\x1a*.strategies.v1.GetBotFundingChangeResponse\" \xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xa5\x01\n" +
-	"\x15ListBotFundingChanges\x12+.strategies.v1.ListBotFundingChangesRequest\x1a,.strategies.v1.ListBotFundingChangesResponse\"1\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xbe\x01\n" +
-	"\aStopBot\x12\x1d.strategies.v1.StopBotRequest\x1a\x1e.strategies.v1.StopBotResponse\"t\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x14BOT_ALREADY_STOPPING\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0fBOT_NOT_RUNNING\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\x86\x02\n" +
-	"\tResumeBot\x12\x1f.strategies.v1.ResumeBotRequest\x1a .strategies.v1.ResumeBotResponse\"\xb5\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x14BOT_ALREADY_STOPPING\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0eBOT_NOT_PAUSED\xaa\xb5\x18\x0fBOT_NOT_RUNNING\xaa\xb5\x18\x15BOT_PAUSE_ID_MISMATCH\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\x8c\x03\n" +
-	"\x16PublishStrategyVersion\x12,.strategies.v1.PublishStrategyVersionRequest\x1a-.strategies.v1.PublishStrategyVersionResponse\"\x94\x02\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13LISTING_CAP_REACHED\xaa\xb5\x18\fLISTING_HELD\xaa\xb5\x18\x15PUBLISH_LIMIT_REACHED\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x11SCENARIOS_FAILING\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\xaa\xb5\x18\x11USERNAME_REQUIRED\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\xaa\xb5\x18\x12WINDOW_HAS_NO_DATA\x90\x02\x02\x12\xac\x01\n" +
-	"\x11UnpublishStrategy\x12'.strategies.v1.UnpublishStrategyRequest\x1a(.strategies.v1.UnpublishStrategyResponse\"D\xa2\xb5\x18\x01\x01\xaa\xb5\x18\fLISTING_HELD\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\x98\x01\n" +
-	"\x17ListCommunityStrategies\x12-.strategies.v1.ListCommunityStrategiesRequest\x1a..strategies.v1.ListCommunityStrategiesResponse\"\x1e\x88\xb5\x18\x01\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xf8\x01\n" +
-	"\x17ReportCommunityStrategy\x12-.strategies.v1.ReportCommunityStrategyRequest\x1a..strategies.v1.ReportCommunityStrategyResponse\"~\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x19CANNOT_REPORT_OWN_LISTING\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x14REPORT_LIMIT_REACHED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x02\x12\xd4\x01\n" +
-	"\fForkStrategy\x12\".strategies.v1.ForkStrategyRequest\x1a#.strategies.v1.ForkStrategyResponse\"{\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x14STRATEGY_CAP_REACHED\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xa4\x01\n" +
-	"\x14GetCommunityStrategy\x12*.strategies.v1.GetCommunityStrategyRequest\x1a+.strategies.v1.GetCommunityStrategyResponse\"3\x88\xb5\x18\x01\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xdd\x01\n" +
-	"\x0fGetStrategyFilm\x12%.strategies.v1.GetStrategyFilmRequest\x1a&.strategies.v1.GetStrategyFilmResponse\"{\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x01\x12\xc2\x01\n" +
+	"\x15ListStrategyTemplates\x12+.strategies.v1.ListStrategyTemplatesRequest\x1a,.strategies.v1.ListStrategyTemplatesResponse\"\v\x88\xb5\x18\x01\xb0\xb5\x18\x01\x90\x02\x01\x12\xb0\x02\n" +
+	"\x0eCreateStrategy\x12$.strategies.v1.CreateStrategyRequest\x1a%.strategies.v1.CreateStrategyResponse\"\xd0\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x14STRATEGY_CAP_REACHED\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\xaa\xb5\x18\x12TEMPLATE_NOT_FOUND\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x02\x12\xde\x02\n" +
+	"\x10SaveDraftVersion\x12&.strategies.v1.SaveDraftVersionRequest\x1a'.strategies.v1.SaveDraftVersionResponse\"\xf8\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x17DRAFT_REVISION_CONFLICT\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12MANIFEST_TOO_LARGE\xaa\xb5\x18\x17NOTES_REVISION_CONFLICT\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xaa\x01\n" +
+	"\vGetStrategy\x12!.strategies.v1.GetStrategyRequest\x1a\".strategies.v1.GetStrategyResponse\"T\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\x9d\x01\n" +
+	"\x0eListStrategies\x12$.strategies.v1.ListStrategiesRequest\x1a%.strategies.v1.ListStrategiesResponse\">\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xc8\x01\n" +
+	"\x15ListStrategyRevisions\x12+.strategies.v1.ListStrategyRevisionsRequest\x1a,.strategies.v1.ListStrategyRevisionsResponse\"T\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\xd4\x01\n" +
+	"\x0eRenameStrategy\x12$.strategies.v1.RenameStrategyRequest\x1a%.strategies.v1.RenameStrategyResponse\"u\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xf8\x01\n" +
+	"\x0eDeleteStrategy\x12$.strategies.v1.DeleteStrategyRequest\x1a%.strategies.v1.DeleteStrategyResponse\"\x98\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\fLISTING_HELD\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0fSTRATEGY_IN_USE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xb9\x01\n" +
+	"\x10GetStrategyNotes\x12&.strategies.v1.GetStrategyNotesRequest\x1a'.strategies.v1.GetStrategyNotesResponse\"T\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\xac\x02\n" +
+	"\x11SaveStrategyNotes\x12'.strategies.v1.SaveStrategyNotesRequest\x1a(.strategies.v1.SaveStrategyNotesResponse\"\xc3\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x17DRAFT_REVISION_CONFLICT\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x17NOTES_REVISION_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xd7\x01\n" +
+	"\x1aListStrategyNotesRevisions\x120.strategies.v1.ListStrategyNotesRevisionsRequest\x1a1.strategies.v1.ListStrategyNotesRevisionsResponse\"T\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\xb0\x01\n" +
+	"\rListBacktests\x12#.strategies.v1.ListBacktestsRequest\x1a$.strategies.v1.ListBacktestsResponse\"T\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x01\x12\x9e\x02\n" +
+	"\fRunScenarios\x12\".strategies.v1.RunScenariosRequest\x1a#.strategies.v1.RunScenariosResponse\"\xc4\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x1aSCENARIO_RUN_LIMIT_REACHED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x02\x12\xb0\x03\n" +
+	"\rStartBacktest\x12#.strategies.v1.StartBacktestRequest\x1a$.strategies.v1.StartBacktestResponse\"\xd3\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x16BACKTEST_LIMIT_REACHED\xaa\xb5\x18\x13FUNDING_BELOW_SPEND\xaa\xb5\x18\x0fFUNDING_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x10NOT_BACKTESTABLE\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\xaa\xb5\x18\x12WINDOW_HAS_NO_DATA\xaa\xb5\x18\x0fWINDOW_TOO_LONG\x90\x02\x02\x12\xaa\x01\n" +
+	"\vGetBacktest\x12!.strategies.v1.GetBacktestRequest\x1a\".strategies.v1.GetBacktestResponse\"T\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x12BACKTEST_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xd4\x01\n" +
+	"\x12ListBacktestTrades\x12(.strategies.v1.ListBacktestTradesRequest\x1a).strategies.v1.ListBacktestTradesResponse\"i\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x11BACKTEST_NOT_DONE\xaa\xb5\x18\x12BACKTEST_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xfc\x01\n" +
+	"\x0fExplainStrategy\x12%.strategies.v1.ExplainStrategyRequest\x1a&.strategies.v1.ExplainStrategyResponse\"\x99\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x01\x12\xfd\x03\n" +
+	"\rProposeDeploy\x12#.strategies.v1.ProposeDeployRequest\x1a$.strategies.v1.ProposeDeployResponse\"\xa0\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x0fBOT_CAP_REACHED\xaa\xb5\x18\x13FUNDING_BELOW_SPEND\xaa\xb5\x18\x0fFUNDING_INVALID\xaa\xb5\x18\x15FUNDING_SOURCE_IS_BOT\xaa\xb5\x18\x1cFUNDING_SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x12REVISION_NOT_FOUND\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x11SCENARIOS_FAILING\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\xaa\xb5\x18\x0fVERSION_INVALID\x90\x02\x02\x12\xcf\x03\n" +
+	"\tDeployBot\x12\x1f.strategies.v1.DeployBotRequest\x1a .strategies.v1.DeployBotResponse\"\xfe\x02\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x1bAUTH_MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x15AUTH_STEP_UP_REQUIRED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x17AUTH_TERMS_NOT_ACCEPTED\xaa\xb5\x18\x0fBOT_CAP_REACHED\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x16MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x10PROPOSAL_EXPIRED\xaa\xb5\x18\x12PROPOSAL_NOT_FOUND\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18!SUBACCOUNT_AUTHORIZATION_REQUIRED\x90\x02\x02\x12\xb6\x01\n" +
+	"\x0fGetDeployStatus\x12%.strategies.v1.GetDeployStatusRequest\x1a&.strategies.v1.GetDeployStatusResponse\"T\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x12PROPOSAL_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xbc\x01\n" +
+	"\x11GetDeployProposal\x12'.strategies.v1.GetDeployProposalRequest\x1a(.strategies.v1.GetDeployProposalResponse\"T\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x12PROPOSAL_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x8b\x01\n" +
+	"\bListBots\x12\x1e.strategies.v1.ListBotsRequest\x1a\x1f.strategies.v1.ListBotsResponse\">\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x96\x01\n" +
+	"\x06GetBot\x12\x1c.strategies.v1.GetBotRequest\x1a\x1d.strategies.v1.GetBotResponse\"O\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xb1\x01\n" +
+	"\x0fListBotVersions\x12%.strategies.v1.ListBotVersionsRequest\x1a&.strategies.v1.ListBotVersionsResponse\"O\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xbe\x01\n" +
+	"\x12GetStrategyVersion\x12(.strategies.v1.GetStrategyVersionRequest\x1a).strategies.v1.GetStrategyVersionResponse\"S\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x01\x12\xa5\x01\n" +
+	"\vListBotLogs\x12!.strategies.v1.ListBotLogsRequest\x1a\".strategies.v1.ListBotLogsResponse\"O\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xb4\x01\n" +
+	"\x10ListBotDecisions\x12&.strategies.v1.ListBotDecisionsRequest\x1a'.strategies.v1.ListBotDecisionsResponse\"O\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xd3\x01\n" +
+	"\x13GetBotOrderDecision\x12).strategies.v1.GetBotOrderDecisionRequest\x1a*.strategies.v1.GetBotOrderDecisionResponse\"e\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x12DECISION_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xd3\x01\n" +
+	"\x14ListBotActivityHours\x12*.strategies.v1.ListBotActivityHoursRequest\x1a+.strategies.v1.ListBotActivityHoursResponse\"b\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0fWINDOW_TOO_LONG\x90\x02\x01\x12\xfb\x01\n" +
+	"\x0eReturnBotFunds\x12$.strategies.v1.ReturnBotFundsRequest\x1a%.strategies.v1.ReturnBotFundsResponse\"\x9b\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0fBOT_NOT_STOPPED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\xa6\x01\n" +
+	"\x11GetBotFundsReturn\x12'.strategies.v1.GetBotFundsReturnRequest\x1a(.strategies.v1.GetBotFundsReturnResponse\">\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xc5\x03\n" +
+	"\vAddBotFunds\x12!.strategies.v1.AddBotFundsRequest\x1a\".strategies.v1.AddBotFundsResponse\"\xee\x02\x98\xb5\x18\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x12BOT_FUNDING_CLOSED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0fBOT_NOT_RUNNING\xaa\xb5\x18\x13FUNDING_BELOW_SPEND\xaa\xb5\x18\x1aFUNDING_CHANGE_IN_PROGRESS\xaa\xb5\x18\x0fFUNDING_INVALID\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x16MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\x90\x02\x02\x12\xac\x01\n" +
+	"\x13GetBotFundingChange\x12).strategies.v1.GetBotFundingChangeRequest\x1a*.strategies.v1.GetBotFundingChangeResponse\">\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xc3\x01\n" +
+	"\x15ListBotFundingChanges\x12+.strategies.v1.ListBotFundingChangesRequest\x1a,.strategies.v1.ListBotFundingChangesResponse\"O\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xfe\x01\n" +
+	"\aStopBot\x12\x1d.strategies.v1.StopBotRequest\x1a\x1e.strategies.v1.StopBotResponse\"\xb3\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x14BOT_ALREADY_STOPPING\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0fBOT_NOT_RUNNING\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\xc5\x02\n" +
+	"\tResumeBot\x12\x1f.strategies.v1.ResumeBotRequest\x1a .strategies.v1.ResumeBotResponse\"\xf4\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x14BOT_ALREADY_STOPPING\xaa\xb5\x18\rBOT_NOT_FOUND\xaa\xb5\x18\x0eBOT_NOT_PAUSED\xaa\xb5\x18\x0fBOT_NOT_RUNNING\xaa\xb5\x18\x15BOT_PAUSE_ID_MISMATCH\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x12MARKET_NOT_ALLOWED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\xad\x03\n" +
+	"\x16PublishStrategyVersion\x12,.strategies.v1.PublishStrategyVersionRequest\x1a-.strategies.v1.PublishStrategyVersionResponse\"\xb5\x02\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x13LISTING_CAP_REACHED\xaa\xb5\x18\fLISTING_HELD\xaa\xb5\x18\x15PUBLISH_LIMIT_REACHED\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x11SCENARIOS_FAILING\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\xaa\xb5\x18\x11USERNAME_REQUIRED\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\xaa\xb5\x18\x12WINDOW_HAS_NO_DATA\x90\x02\x02\x12\xcd\x01\n" +
+	"\x11UnpublishStrategy\x12'.strategies.v1.UnpublishStrategyRequest\x1a(.strategies.v1.UnpublishStrategyResponse\"e\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\fLISTING_HELD\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\x98\x01\n" +
+	"\x17ListCommunityStrategies\x12-.strategies.v1.ListCommunityStrategiesRequest\x1a..strategies.v1.ListCommunityStrategiesResponse\"\x1e\x88\xb5\x18\x01\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x9a\x02\n" +
+	"\x17ReportCommunityStrategy\x12-.strategies.v1.ReportCommunityStrategyRequest\x1a..strategies.v1.ReportCommunityStrategyResponse\"\x9f\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x19CANNOT_REPORT_OWN_LISTING\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x14REPORT_LIMIT_REACHED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x02\x12\x94\x02\n" +
+	"\fForkStrategy\x12\".strategies.v1.ForkStrategyRequest\x1a#.strategies.v1.ForkStrategyResponse\"\xba\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x14STRATEGY_CAP_REACHED\xaa\xb5\x18\x12STRATEGY_NOT_FOUND\x90\x02\x02\x12\xa4\x01\n" +
+	"\x14GetCommunityStrategy\x12*.strategies.v1.GetCommunityStrategyRequest\x1a+.strategies.v1.GetCommunityStrategyResponse\"3\x88\xb5\x18\x01\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xfc\x01\n" +
+	"\x0fGetStrategyFilm\x12%.strategies.v1.GetStrategyFilmRequest\x1a&.strategies.v1.GetStrategyFilmResponse\"\x99\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1bRUNTIME_VERSION_UNSUPPORTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x0fVERSION_INVALID\xaa\xb5\x18\x11VERSION_NOT_FOUND\x90\x02\x01\x12\xc2\x01\n" +
 	"\x17GetStrategyTemplateFilm\x12-.strategies.v1.GetStrategyTemplateFilmRequest\x1a..strategies.v1.GetStrategyTemplateFilmResponse\"H\x88\xb5\x18\x01\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x10SETTINGS_INVALID\xaa\xb5\x18\x12TEMPLATE_NOT_FOUND\x90\x02\x01\x12\xb0\x01\n" +
 	"\x18GetCommunityStrategyFilm\x12..strategies.v1.GetCommunityStrategyFilmRequest\x1a/.strategies.v1.GetCommunityStrategyFilmResponse\"3\x88\xb5\x18\x01\xaa\xb5\x18\x11LISTING_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x1a\v\x8a\xb5\x18\atradingBHZFgithub.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1;strategiesv1b\x06proto3"
 

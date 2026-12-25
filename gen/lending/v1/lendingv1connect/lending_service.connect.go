@@ -70,7 +70,13 @@ type LendingServiceClient interface {
 	// REQUEST_ID_CONFLICT when the request_id was taken for other terms;
 	// REQUEST_ID_IN_USE when a queued withdrawal holds the request_id;
 	// INSUFFICIENT_FUNDS when the free balance does not cover the amount;
+	// INSUFFICIENT_MARGIN when the account owes the asset and the supply would
+	// leave it below its initial margin;
 	// REQUEST_IN_PROGRESS when an earlier copy is still being taken;
+	// POOL_NOT_FOUND when the asset has no lending pool: the request had no
+	// effect, and sending it again does not help while the asset has no
+	// pool. POOL_UNAVAILABLE does not say whether a pool exists: its answer
+	// may change, and it is the one to send again;
 	// POOL_UNAVAILABLE, REQUEST_RECEIPTS_EXHAUSTED, POSITIONS_FULL,
 	// OVERLOADED and UNAVAILABLE when the request cannot be taken now: send
 	// the same request again. OUTCOME_UNKNOWN when no answer came in time:
@@ -124,9 +130,9 @@ type LendingServiceClient interface {
 	// Repaying all, the whole debt is paid or the request is refused: no part
 	// of the debt is left unpaid.
 	//
-	// The answer says whether the request was taken. Read what the account
-	// still owes with the lending account read: the request lookup does not
-	// return a repay.
+	// The answer says whether the request was taken. Read its outcome with
+	// the request lookup: what the pool took, or why it refused the repay.
+	// Read what the account still owes with the lending account read.
 	//
 	// Needs the LENDING_REPAY action (owner, admin, treasury, leveraged
 	// trader and trader roles), from a session or an API key.
@@ -238,7 +244,13 @@ type LendingServiceHandler interface {
 	// REQUEST_ID_CONFLICT when the request_id was taken for other terms;
 	// REQUEST_ID_IN_USE when a queued withdrawal holds the request_id;
 	// INSUFFICIENT_FUNDS when the free balance does not cover the amount;
+	// INSUFFICIENT_MARGIN when the account owes the asset and the supply would
+	// leave it below its initial margin;
 	// REQUEST_IN_PROGRESS when an earlier copy is still being taken;
+	// POOL_NOT_FOUND when the asset has no lending pool: the request had no
+	// effect, and sending it again does not help while the asset has no
+	// pool. POOL_UNAVAILABLE does not say whether a pool exists: its answer
+	// may change, and it is the one to send again;
 	// POOL_UNAVAILABLE, REQUEST_RECEIPTS_EXHAUSTED, POSITIONS_FULL,
 	// OVERLOADED and UNAVAILABLE when the request cannot be taken now: send
 	// the same request again. OUTCOME_UNKNOWN when no answer came in time:
@@ -292,9 +304,9 @@ type LendingServiceHandler interface {
 	// Repaying all, the whole debt is paid or the request is refused: no part
 	// of the debt is left unpaid.
 	//
-	// The answer says whether the request was taken. Read what the account
-	// still owes with the lending account read: the request lookup does not
-	// return a repay.
+	// The answer says whether the request was taken. Read its outcome with
+	// the request lookup: what the pool took, or why it refused the repay.
+	// Read what the account still owes with the lending account read.
 	//
 	// Needs the LENDING_REPAY action (owner, admin, treasury, leveraged
 	// trader and trader roles), from a session or an API key.

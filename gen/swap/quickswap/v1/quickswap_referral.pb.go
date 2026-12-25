@@ -256,9 +256,10 @@ func (ReferralCommissionBasis) EnumDescriptor() ([]byte, []int) {
 	return file_swap_quickswap_v1_quickswap_referral_proto_rawDescGZIP(), []int{3}
 }
 
-// ReferralRates are the referral rates of one route category, in whole basis
-// points of the swapped amount. Both come out of the broker fee; a referral
-// never reduces the Polyester service fee.
+// ReferralRates specifies the discount and commission for one route category
+// in whole basis points of what each trading leg receives or, on a bridge,
+// of the credited deposit. Both reduce the requested broker fee. The
+// Polyester service fee stays the same.
 type ReferralRates struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Taken off the referred user's fee.
@@ -1367,10 +1368,11 @@ type ReferredQuickSwap struct {
 	// Commission rate credited to the partner, in basis points, summed over
 	// legs as base_fee_bps is. Fixed at creation.
 	CommissionBps uint32 `protobuf:"varint,14,opt,name=commission_bps,json=commissionBps,proto3" json:"commission_bps,omitempty"`
-	// Commission credited so far, one entry per asset in asset_id order. Grows
-	// while the QuickSwap executes or pays out a bridge; empty until the
-	// first credit. Each credit is commission_bps applied to what its leg
-	// actually received, so it can differ from an estimate.
+	// Total of all commission credits so far, one entry per asset in asset_id
+	// order, even when ReferralBreakdown.credited is truncated. Empty until
+	// the first credit. Each trade applies the per-leg commission rate
+	// to what that leg actually received.
+	// A bridge uses its route's rate on the credited deposit at payout.
 	Commission    []*ReferralCommission `protobuf:"bytes,15,rep,name=commission,proto3" json:"commission,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1589,8 +1591,10 @@ type ReferralBreakdown struct {
 	CommissionBps uint32 `protobuf:"varint,4,opt,name=commission_bps,json=commissionBps,proto3" json:"commission_bps,omitempty"`
 	// What the commission is a share of: always PRE_DISCOUNT_FEE.
 	Basis ReferralCommissionBasis `protobuf:"varint,5,opt,name=basis,proto3,enum=swap.quickswap.v1.ReferralCommissionBasis" json:"basis,omitempty"`
-	// Commission credits, oldest first, at most 100. Their sum per asset is
-	// ReferredQuickSwap.commission.
+	// Commission credits, oldest first, at most 100. When credited_truncated
+	// is false, their sum per asset equals ReferredQuickSwap.commission.
+	// When credited_truncated is true, the listed credits for an asset may
+	// sum to less than its total.
 	Credited []*ReferralCredit `protobuf:"bytes,6,rep,name=credited,proto3" json:"credited,omitempty"`
 	// True when more than 100 credits exist; only the first 100 are listed.
 	CreditedTruncated bool `protobuf:"varint,7,opt,name=credited_truncated,json=creditedTruncated,proto3" json:"credited_truncated,omitempty"`

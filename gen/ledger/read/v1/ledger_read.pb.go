@@ -220,13 +220,6 @@ const (
 	ErrorCode_ERROR_CODE_UNAUTHENTICATED   ErrorCode = 2
 	ErrorCode_ERROR_CODE_PERMISSION_DENIED ErrorCode = 3
 	ErrorCode_ERROR_CODE_NOT_FOUND         ErrorCode = 4
-	// Missing or invalid account identifier (legacy; used by older endpoints).
-	ErrorCode_ERROR_CODE_MISSING_ACCOUNT_ID ErrorCode = 5
-	ErrorCode_ERROR_CODE_INVALID_ACCOUNT_ID ErrorCode = 6
-	// Wallet-specific errors for balance lookups by wallet.
-	ErrorCode_ERROR_CODE_MISSING_WALLET                ErrorCode = 7
-	ErrorCode_ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE ErrorCode = 8
-	ErrorCode_ERROR_CODE_WALLET_NOT_FOUND              ErrorCode = 9
 	// Ledger data needed to answer the request is temporarily unavailable.
 	// Retry later.
 	ErrorCode_ERROR_CODE_UPSTREAM_ERROR ErrorCode = 10
@@ -270,11 +263,6 @@ var (
 		2:  "ERROR_CODE_UNAUTHENTICATED",
 		3:  "ERROR_CODE_PERMISSION_DENIED",
 		4:  "ERROR_CODE_NOT_FOUND",
-		5:  "ERROR_CODE_MISSING_ACCOUNT_ID",
-		6:  "ERROR_CODE_INVALID_ACCOUNT_ID",
-		7:  "ERROR_CODE_MISSING_WALLET",
-		8:  "ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE",
-		9:  "ERROR_CODE_WALLET_NOT_FOUND",
 		10: "ERROR_CODE_UPSTREAM_ERROR",
 		11: "ERROR_CODE_INVALID_SUBACCOUNT_ID",
 		12: "ERROR_CODE_IDEMPOTENCY_KEY_REUSED",
@@ -294,11 +282,6 @@ var (
 		"ERROR_CODE_UNAUTHENTICATED":                 2,
 		"ERROR_CODE_PERMISSION_DENIED":               3,
 		"ERROR_CODE_NOT_FOUND":                       4,
-		"ERROR_CODE_MISSING_ACCOUNT_ID":              5,
-		"ERROR_CODE_INVALID_ACCOUNT_ID":              6,
-		"ERROR_CODE_MISSING_WALLET":                  7,
-		"ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE":   8,
-		"ERROR_CODE_WALLET_NOT_FOUND":                9,
 		"ERROR_CODE_UPSTREAM_ERROR":                  10,
 		"ERROR_CODE_INVALID_SUBACCOUNT_ID":           11,
 		"ERROR_CODE_IDEMPOTENCY_KEY_REUSED":          12,
@@ -2256,7 +2239,9 @@ func (x *TransferRow) GetTsNs() uint64 {
 // stream: every transfer leg queued for the stream when it was sent, at most
 // 256 and at most 64 KiB. Legs arrive in the order the account's transfers
 // settled, except that a leg of a deposit or withdrawal still waiting for its
-// lifecycle details arrives once they are known.
+// lifecycle details arrives once they are known. If they take longer than a
+// few minutes, the leg is published without them, so its flow_id, chain_id or
+// external address can be empty, and usually again once they are known.
 //
 // (transfer_id, account_code, is_debit) identifies a leg. Apply legs in array
 // order and in publication order; a leg whose identity was already received
@@ -2608,18 +2593,13 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"\x10EXTERNAL_ADDRESS\x10\x03\x12\x18\n" +
 	"\x14PRIVATE_COUNTERPARTY\x10\x04\x12\x0f\n" +
 	"\vFEE_ACCOUNT\x10\x05\x12\x12\n" +
-	"\x0eSYSTEM_ACCOUNT\x10\x06*\xb9\x06\n" +
+	"\x0eSYSTEM_ACCOUNT\x10\x06*\x85\x05\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12\x1e\n" +
 	"\x1aERROR_CODE_UNAUTHENTICATED\x10\x02\x12 \n" +
 	"\x1cERROR_CODE_PERMISSION_DENIED\x10\x03\x12\x18\n" +
-	"\x14ERROR_CODE_NOT_FOUND\x10\x04\x12!\n" +
-	"\x1dERROR_CODE_MISSING_ACCOUNT_ID\x10\x05\x12!\n" +
-	"\x1dERROR_CODE_INVALID_ACCOUNT_ID\x10\x06\x12\x1d\n" +
-	"\x19ERROR_CODE_MISSING_WALLET\x10\a\x12,\n" +
-	"(ERROR_CODE_WALLET_RESOLUTION_UNAVAILABLE\x10\b\x12\x1f\n" +
-	"\x1bERROR_CODE_WALLET_NOT_FOUND\x10\t\x12\x1d\n" +
+	"\x14ERROR_CODE_NOT_FOUND\x10\x04\x12\x1d\n" +
 	"\x19ERROR_CODE_UPSTREAM_ERROR\x10\n" +
 	"\x12$\n" +
 	" ERROR_CODE_INVALID_SUBACCOUNT_ID\x10\v\x12%\n" +
@@ -2632,14 +2612,14 @@ const file_ledger_read_v1_ledger_read_proto_rawDesc = "" +
 	"$ERROR_CODE_STATEMENT_EXPORT_CANCELED\x10\x12\x12,\n" +
 	"(ERROR_CODE_STATEMENT_HISTORY_UNAVAILABLE\x10\x13\x12\"\n" +
 	"\x1eERROR_CODE_TIME_RANGE_TOO_LONG\x10\x14\x12!\n" +
-	"\x1dERROR_CODE_PAGE_TOKEN_INVALID\x10\x152\x84\x06\n" +
-	"\x11LedgerReadService\x12p\n" +
-	"\x11GetBalanceHistory\x12(.ledger.read.v1.GetBalanceHistoryRequest\x1a).ledger.read.v1.GetBalanceHistoryResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\x7f\n" +
-	"\x16GetEquityHistorySeries\x12-.ledger.read.v1.GetEquityHistorySeriesRequest\x1a..ledger.read.v1.GetEquityHistorySeriesResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\x9a\x01\n" +
-	"\x1fGetPortfolioEquityHistorySeries\x126.ledger.read.v1.GetPortfolioEquityHistorySeriesRequest\x1a7.ledger.read.v1.GetPortfolioEquityHistorySeriesResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12\x8b\x01\n" +
-	"\x1aGetPortfolioEquitySnapshot\x121.ledger.read.v1.GetPortfolioEquitySnapshotRequest\x1a2.ledger.read.v1.GetPortfolioEquitySnapshotResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12d\n" +
-	"\rListTransfers\x12$.ledger.read.v1.ListTransfersRequest\x1a%.ledger.read.v1.ListTransfersResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x12^\n" +
-	"\vGetBalances\x12\".ledger.read.v1.GetBalancesRequest\x1a#.ledger.read.v1.GetBalancesResponse\"\x06\xa2\xb5\x18\x02\x01\x02\x1a\v\x8a\xb5\x18\aaccountBGZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
+	"\x1dERROR_CODE_PAGE_TOKEN_INVALID\x10\x152\xa1\x1a\n" +
+	"\x11LedgerReadService\x12\xa1\x04\n" +
+	"\x11GetBalanceHistory\x12(.ledger.read.v1.GetBalanceHistoryRequest\x1a).ledger.read.v1.GetBalanceHistoryResponse\"\xb6\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x19SUBACCOUNT_READ_FORBIDDEN\xaa\xb5\x18\x17API_KEY_ROOT_SCOPE_ONLY\xaa\xb5\x18\x1bAPI_KEY_SUBACCOUNT_MISMATCH\xaa\xb5\x18\x0fAPI_KEY_UNKNOWN\xaa\xb5\x18\x17API_KEY_POLICY_REQUIRED\xaa\xb5\x18\x18API_KEY_POLICY_NOT_FOUND\xaa\xb5\x18\x11REQUEST_TOO_LARGE\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x12\xc0\x04\n" +
+	"\x16GetEquityHistorySeries\x12-.ledger.read.v1.GetEquityHistorySeriesRequest\x1a..ledger.read.v1.GetEquityHistorySeriesResponse\"\xc6\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x19SUBACCOUNT_READ_FORBIDDEN\xaa\xb5\x18\x17API_KEY_ROOT_SCOPE_ONLY\xaa\xb5\x18\x1bAPI_KEY_SUBACCOUNT_MISMATCH\xaa\xb5\x18\x0fAPI_KEY_UNKNOWN\xaa\xb5\x18\x17API_KEY_POLICY_REQUIRED\xaa\xb5\x18\x18API_KEY_POLICY_NOT_FOUND\xaa\xb5\x18\x11REQUEST_TOO_LARGE\xaa\xb5\x18\fSERVER_ERROR\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x12\xa6\x04\n" +
+	"\x1fGetPortfolioEquityHistorySeries\x126.ledger.read.v1.GetPortfolioEquityHistorySeriesRequest\x1a7.ledger.read.v1.GetPortfolioEquityHistorySeriesResponse\"\x91\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x19SUBACCOUNT_READ_FORBIDDEN\xaa\xb5\x18\x0fAPI_KEY_UNKNOWN\xaa\xb5\x18\x17API_KEY_POLICY_REQUIRED\xaa\xb5\x18\x18API_KEY_POLICY_NOT_FOUND\xaa\xb5\x18\x11REQUEST_TOO_LARGE\xaa\xb5\x18\fSERVER_ERROR\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\x12\x97\x04\n" +
+	"\x1aGetPortfolioEquitySnapshot\x121.ledger.read.v1.GetPortfolioEquitySnapshotRequest\x1a2.ledger.read.v1.GetPortfolioEquitySnapshotResponse\"\x91\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x19SUBACCOUNT_READ_FORBIDDEN\xaa\xb5\x18\x0fAPI_KEY_UNKNOWN\xaa\xb5\x18\x17API_KEY_POLICY_REQUIRED\xaa\xb5\x18\x18API_KEY_POLICY_NOT_FOUND\xaa\xb5\x18\x11REQUEST_TOO_LARGE\xaa\xb5\x18\fSERVER_ERROR\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\x12\xc2\x04\n" +
+	"\rListTransfers\x12$.ledger.read.v1.ListTransfersRequest\x1a%.ledger.read.v1.ListTransfersResponse\"\xe3\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x13TIME_RANGE_TOO_LONG\xaa\xb5\x18\x12PAGE_TOKEN_INVALID\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x19SUBACCOUNT_READ_FORBIDDEN\xaa\xb5\x18\x17API_KEY_ROOT_SCOPE_ONLY\xaa\xb5\x18\x1bAPI_KEY_SUBACCOUNT_MISMATCH\xaa\xb5\x18\x0fAPI_KEY_UNKNOWN\xaa\xb5\x18\x17API_KEY_POLICY_REQUIRED\xaa\xb5\x18\x18API_KEY_POLICY_NOT_FOUND\xaa\xb5\x18\x11REQUEST_TOO_LARGE\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x12\x8f\x04\n" +
+	"\vGetBalances\x12\".ledger.read.v1.GetBalancesRequest\x1a#.ledger.read.v1.GetBalancesResponse\"\xb6\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\vBAD_REQUEST\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\tNOT_FOUND\xaa\xb5\x18\x0eUPSTREAM_ERROR\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x10INVALID_ARGUMENT\xaa\xb5\x18\x19SUBACCOUNT_READ_FORBIDDEN\xaa\xb5\x18\x17API_KEY_ROOT_SCOPE_ONLY\xaa\xb5\x18\x1bAPI_KEY_SUBACCOUNT_MISMATCH\xaa\xb5\x18\x0fAPI_KEY_UNKNOWN\xaa\xb5\x18\x17API_KEY_POLICY_REQUIRED\xaa\xb5\x18\x18API_KEY_POLICY_NOT_FOUND\xaa\xb5\x18\x11REQUEST_TOO_LARGE\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x1a\v\x8a\xb5\x18\aaccountBGZEgithub.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1;ledgerrdv1b\x06proto3"
 
 var (
 	file_ledger_read_v1_ledger_read_proto_rawDescOnce sync.Once

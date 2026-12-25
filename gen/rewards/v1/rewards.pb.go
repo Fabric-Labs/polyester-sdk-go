@@ -710,11 +710,11 @@ const file_rewards_v1_rewards_proto_rawDesc = "" +
 	"\x04PAID\x10\x03\x12\n" +
 	"\n" +
 	"\x06FAILED\x10\x04\x12\f\n" +
-	"\bCANCELED\x10\x052\x8c\x04\n" +
-	"\x15RewardCampaignService\x12\x85\x01\n" +
-	"\x12ListMyRewardAwards\x12%.rewards.v1.ListMyRewardAwardsRequest\x1a&.rewards.v1.ListMyRewardAwardsResponse\" \xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/rewards/awards\x12\xb0\x01\n" +
-	"\x18AcknowledgeMyRewardAward\x12+.rewards.v1.AcknowledgeMyRewardAwardRequest\x1a,.rewards.v1.AcknowledgeMyRewardAwardResponse\"9\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02.:\x01*\")/v1/rewards/awards/{award_id}/acknowledge\x12\xaa\x01\n" +
-	"\x16SetMyRewardDestination\x12).rewards.v1.SetMyRewardDestinationRequest\x1a*.rewards.v1.SetMyRewardDestinationResponse\"9\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02.:\x01*\x1a)/v1/rewards/awards/{award_id}/destination\x1a\v\x8a\xb5\x18\arewardsBBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/rewards/v1;rewardsv1b\x06proto3"
+	"\bCANCELED\x10\x052\x92\a\n" +
+	"\x15RewardCampaignService\x12\x9b\x02\n" +
+	"\x12ListMyRewardAwards\x12%.rewards.v1.ListMyRewardAwardsRequest\x1a&.rewards.v1.ListMyRewardAwardsResponse\"\xb5\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1aAUTH_API_KEY_ACCESS_DENIED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/rewards/awards\x12\xa8\x02\n" +
+	"\x18AcknowledgeMyRewardAward\x12+.rewards.v1.AcknowledgeMyRewardAwardRequest\x1a,.rewards.v1.AcknowledgeMyRewardAwardResponse\"\xb0\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x02.:\x01*\")/v1/rewards/awards/{award_id}/acknowledge\x12\xa2\x02\n" +
+	"\x16SetMyRewardDestination\x12).rewards.v1.SetMyRewardDestinationRequest\x1a*.rewards.v1.SetMyRewardDestinationResponse\"\xb0\x01\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\x82\xd3\xe4\x93\x02.:\x01*\x1a)/v1/rewards/awards/{award_id}/destination\x1a\v\x8a\xb5\x18\arewardsBBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/rewards/v1;rewardsv1b\x06proto3"
 
 var (
 	file_rewards_v1_rewards_proto_rawDescOnce sync.Once

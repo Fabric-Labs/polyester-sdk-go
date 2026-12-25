@@ -140,7 +140,11 @@ type TriggersServiceClient interface {
 	// already ended. Each trigger counts one against the account's cancel rate
 	// limit, as a CancelTrigger does. A request_id identifies the request for 90
 	// seconds from the first attempt: a retry with the same trigger_ids returns
-	// the original results, so retry a request that timed out unchanged.
+	// the original results, so retry a request that timed out unchanged. It has
+	// no dry run: to see what it would do, send CancelTrigger with `dry_run` for
+	// each trigger. Each dry run evaluates one cancel alone. Triggers that
+	// protect the same order or belong to the same OCO share their funds, so the
+	// `release` amounts of separate dry runs do not add up.
 	BatchCancelTriggers(context.Context, *connect.Request[v1.BatchCancelTriggersRequest]) (*connect.Response[v1.BatchCancelTriggersResponse], error)
 	// Cancel all of the account's triggers that match the filters (symbols,
 	// side and trigger types) and the orders those triggers still manage.
@@ -177,6 +181,23 @@ type TriggersServiceClient interface {
 	// STATUS_RUNNING once its parent order has a settled fill, else
 	// STATUS_CREATED; an OCO leg resumes STATUS_RUNNING. A running ladder,
 	// TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE.
+	//
+	// A resumed trigger is checked at once against the latest price. If that
+	// price has already passed the trigger price, it places its order
+	// immediately. An exit attached to an order that has no settled fill waits
+	// for that fill.
+	//
+	// A standalone stop-loss, take-profit or trailing stop is not resumed on a
+	// trading pair that would refuse creating it now: a halted, cancel-only,
+	// reduce-only or disabled pair, a pair that is not listed yet or already
+	// delisted, and a post-only pair unless the trigger's order is post-only.
+	// The request is refused with the code that a create gets there, such as
+	// ERROR_CODE_MARKET_HALTED or ERROR_CODE_PAIR_CANCEL_ONLY, whatever the
+	// trigger's current status, and nothing changes. A paused trigger stays
+	// paused and does not resume by itself when the market opens: resume it
+	// then. A trigger that is left running through a halt needs no resume; it
+	// waits and can fire once the market trades again. Exits attached to an
+	// order and the legs of an OCO are not refused for the pair's state.
 	ResumeTrigger(context.Context, *connect.Request[v1.ResumeTriggerRequest]) (*connect.Response[v1.ResumeTriggerResponse], error)
 }
 
@@ -411,7 +432,11 @@ type TriggersServiceHandler interface {
 	// already ended. Each trigger counts one against the account's cancel rate
 	// limit, as a CancelTrigger does. A request_id identifies the request for 90
 	// seconds from the first attempt: a retry with the same trigger_ids returns
-	// the original results, so retry a request that timed out unchanged.
+	// the original results, so retry a request that timed out unchanged. It has
+	// no dry run: to see what it would do, send CancelTrigger with `dry_run` for
+	// each trigger. Each dry run evaluates one cancel alone. Triggers that
+	// protect the same order or belong to the same OCO share their funds, so the
+	// `release` amounts of separate dry runs do not add up.
 	BatchCancelTriggers(context.Context, *connect.Request[v1.BatchCancelTriggersRequest]) (*connect.Response[v1.BatchCancelTriggersResponse], error)
 	// Cancel all of the account's triggers that match the filters (symbols,
 	// side and trigger types) and the orders those triggers still manage.
@@ -448,6 +473,23 @@ type TriggersServiceHandler interface {
 	// STATUS_RUNNING once its parent order has a settled fill, else
 	// STATUS_CREATED; an OCO leg resumes STATUS_RUNNING. A running ladder,
 	// TWAP or POV supports only cancel and answers TRIGGER_NOT_MODIFIABLE.
+	//
+	// A resumed trigger is checked at once against the latest price. If that
+	// price has already passed the trigger price, it places its order
+	// immediately. An exit attached to an order that has no settled fill waits
+	// for that fill.
+	//
+	// A standalone stop-loss, take-profit or trailing stop is not resumed on a
+	// trading pair that would refuse creating it now: a halted, cancel-only,
+	// reduce-only or disabled pair, a pair that is not listed yet or already
+	// delisted, and a post-only pair unless the trigger's order is post-only.
+	// The request is refused with the code that a create gets there, such as
+	// ERROR_CODE_MARKET_HALTED or ERROR_CODE_PAIR_CANCEL_ONLY, whatever the
+	// trigger's current status, and nothing changes. A paused trigger stays
+	// paused and does not resume by itself when the market opens: resume it
+	// then. A trigger that is left running through a halt needs no resume; it
+	// waits and can fire once the market trades again. Exits attached to an
+	// order and the legs of an OCO are not refused for the pair's state.
 	ResumeTrigger(context.Context, *connect.Request[v1.ResumeTriggerRequest]) (*connect.Response[v1.ResumeTriggerResponse], error)
 }
 

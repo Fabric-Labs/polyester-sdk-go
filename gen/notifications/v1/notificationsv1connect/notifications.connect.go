@@ -56,22 +56,56 @@ const (
 // NotificationServiceClient is a client for the notifications.v1.NotificationService service.
 type NotificationServiceClient interface {
 	// ListNotifications lists the caller's notifications, newest first.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request, a page_token that is not valid for
+	//     this request, or an end_time that is not after start_time.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_NOTIFICATIONS, or the key is not scoped to the main
+	//     account.
 	ListNotifications(context.Context, *connect.Request[v1.ListNotificationsRequest]) (*connect.Response[v1.ListNotificationsResponse], error)
 	// GetNotification reads one notification of the caller.
+	//
+	// Errors:
+	//   - NOT_FOUND: NOTIFICATION_NOT_FOUND.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_NOTIFICATIONS, or the key is not scoped to the main
+	//     account.
 	GetNotification(context.Context, *connect.Request[v1.GetNotificationRequest]) (*connect.Response[v1.GetNotificationResponse], error)
 	// GetNotificationCounts counts the caller's notifications and unread
 	// notifications, by type.
+	//
+	// Errors:
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_NOTIFICATIONS, or the key is not scoped to the main
+	//     account.
 	GetNotificationCounts(context.Context, *connect.Request[v1.GetNotificationCountsRequest]) (*connect.Response[v1.GetNotificationCountsResponse], error)
 	// MarkNotificationsRead marks notifications of the caller read. Either
 	// every ID is the caller's and each is marked, or nothing changes and the
 	// call fails with NOTIFICATION_NOT_FOUND.
+	//
+	// Errors:
+	// - NOT_FOUND: NOTIFICATION_NOT_FOUND; nothing changed.
+	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	MarkNotificationsRead(context.Context, *connect.Request[v1.MarkNotificationsReadRequest]) (*connect.Response[v1.MarkNotificationsReadResponse], error)
 	// MarkNotificationsUnread marks notifications of the caller unread. Either
 	// every ID is the caller's and each is marked, or nothing changes and the
 	// call fails with NOTIFICATION_NOT_FOUND.
+	//
+	// Errors:
+	// - NOT_FOUND: NOTIFICATION_NOT_FOUND; nothing changed.
+	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	MarkNotificationsUnread(context.Context, *connect.Request[v1.MarkNotificationsUnreadRequest]) (*connect.Response[v1.MarkNotificationsUnreadResponse], error)
 	// MarkAllNotificationsRead marks every unread notification of the caller
 	// read, within the given categories and up to the given notification.
+	//
+	// Errors:
+	//   - NOT_FOUND: NOTIFICATION_NOT_FOUND when through_notification_id is not a
+	//     notification of the caller; nothing changed.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	MarkAllNotificationsRead(context.Context, *connect.Request[v1.MarkAllNotificationsReadRequest]) (*connect.Response[v1.MarkAllNotificationsReadResponse], error)
 }
 
@@ -175,22 +209,56 @@ func (c *notificationServiceClient) MarkAllNotificationsRead(ctx context.Context
 // service.
 type NotificationServiceHandler interface {
 	// ListNotifications lists the caller's notifications, newest first.
+	//
+	// Errors:
+	//   - INVALID_ARGUMENT: malformed request, a page_token that is not valid for
+	//     this request, or an end_time that is not after start_time.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_NOTIFICATIONS, or the key is not scoped to the main
+	//     account.
 	ListNotifications(context.Context, *connect.Request[v1.ListNotificationsRequest]) (*connect.Response[v1.ListNotificationsResponse], error)
 	// GetNotification reads one notification of the caller.
+	//
+	// Errors:
+	//   - NOT_FOUND: NOTIFICATION_NOT_FOUND.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_NOTIFICATIONS, or the key is not scoped to the main
+	//     account.
 	GetNotification(context.Context, *connect.Request[v1.GetNotificationRequest]) (*connect.Response[v1.GetNotificationResponse], error)
 	// GetNotificationCounts counts the caller's notifications and unread
 	// notifications, by type.
+	//
+	// Errors:
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
+	//     does not grant READ_NOTIFICATIONS, or the key is not scoped to the main
+	//     account.
 	GetNotificationCounts(context.Context, *connect.Request[v1.GetNotificationCountsRequest]) (*connect.Response[v1.GetNotificationCountsResponse], error)
 	// MarkNotificationsRead marks notifications of the caller read. Either
 	// every ID is the caller's and each is marked, or nothing changes and the
 	// call fails with NOTIFICATION_NOT_FOUND.
+	//
+	// Errors:
+	// - NOT_FOUND: NOTIFICATION_NOT_FOUND; nothing changed.
+	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	MarkNotificationsRead(context.Context, *connect.Request[v1.MarkNotificationsReadRequest]) (*connect.Response[v1.MarkNotificationsReadResponse], error)
 	// MarkNotificationsUnread marks notifications of the caller unread. Either
 	// every ID is the caller's and each is marked, or nothing changes and the
 	// call fails with NOTIFICATION_NOT_FOUND.
+	//
+	// Errors:
+	// - NOT_FOUND: NOTIFICATION_NOT_FOUND; nothing changed.
+	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	MarkNotificationsUnread(context.Context, *connect.Request[v1.MarkNotificationsUnreadRequest]) (*connect.Response[v1.MarkNotificationsUnreadResponse], error)
 	// MarkAllNotificationsRead marks every unread notification of the caller
 	// read, within the given categories and up to the given notification.
+	//
+	// Errors:
+	//   - NOT_FOUND: NOTIFICATION_NOT_FOUND when through_notification_id is not a
+	//     notification of the caller; nothing changed.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	MarkAllNotificationsRead(context.Context, *connect.Request[v1.MarkAllNotificationsReadRequest]) (*connect.Response[v1.MarkAllNotificationsReadResponse], error)
 }
 

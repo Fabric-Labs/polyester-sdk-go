@@ -173,8 +173,12 @@ type OrdersServiceClient interface {
 	CancelAllOrders(context.Context, *connect.Request[v1.CancelAllOrdersRequest]) (*connect.Response[v1.CancelAllOrdersResponse], error)
 	// Set cancel-all-after (dead-man switch).
 	// Arms or disables automatic cancel-all if heartbeat is not refreshed before expiry.
-	// When the switch fires, it follows the same cancellation rules as
-	// CancelAllOrders for the same symbol and side scope. Without
+	// Each API key has its own switch on an account, at most eight API keys per
+	// account, and signed-in sessions share one separate switch. Arming,
+	// refreshing or disabling one never changes another.
+	// When a switch fires, it cancels the account's orders in its scope,
+	// whichever API key or session placed them, under the same cancellation rules
+	// as CancelAllOrders for the same symbol and side scope. Without
 	// `include_triggers`, it selects orders and ends the matching order lists
 	// that have not placed their pending member: a list whose working order it
 	// selects, and a list whose working order already filled. Closing those
@@ -192,7 +196,14 @@ type OrdersServiceClient interface {
 	// invalid_argument, and over REST that item alone is rejected with its own
 	// code. Otherwise each item is admitted or rejected on its own, never
 	// all-or-nothing: a rejected item, such as one with an unknown enum number,
-	// does not stop the other items from being admitted.
+	// does not stop the other items from being admitted. An admitted request
+	// can still be refused as a whole when an item cannot be decided yet, for
+	// example with ERROR_CODE_PAIR_BACKLOGGED while the service is busy: its
+	// other items may already be in effect, so orders may have been placed.
+	// Within 90 seconds of the first attempt, retry with the same request_id
+	// and the same items to decide the rest and replay the others; after that,
+	// read the orders back first. A new request_id, or the same one after the
+	// 90 seconds, can place the decided orders a second time.
 	BatchCreateOrders(context.Context, *connect.Request[v1.BatchCreateOrdersRequest]) (*connect.Response[v1.BatchCreateOrdersResponse], error)
 	// Modifies an existing order using explicit behavior policy.
 	// A modify of an order that has already ended is refused with
@@ -227,7 +238,14 @@ type OrdersServiceClient interface {
 	// receive-window check. Once a request reaches admission, each item's
 	// cancellation is accepted or rejected on its own. An item naming an
 	// ended order is rejected with ERROR_CODE_ORDER_ALREADY_TERMINAL
-	// or ERROR_CODE_ORDER_UNKNOWN as for CancelOrder.
+	// or ERROR_CODE_ORDER_UNKNOWN as for CancelOrder. An admitted request can
+	// still be refused as a whole when an item cannot be decided yet, for
+	// example with ERROR_CODE_PAIR_BACKLOGGED or ERROR_CODE_CELL_BACKLOGGED
+	// while the service is busy: its other items may already be in effect, so
+	// orders may have been canceled. Within 90 seconds of the first attempt,
+	// retry with the same request_id and the same items to decide the rest and
+	// replay the others; after that, read the orders back first. A new
+	// request_id, or the same one after the 90 seconds, runs every item again.
 	// Final state is confirmed via the order update stream or read path.
 	BatchCancelOrders(context.Context, *connect.Request[v1.BatchCancelOrdersRequest]) (*connect.Response[v1.BatchCancelOrdersResponse], error)
 }
@@ -487,8 +505,12 @@ type OrdersServiceHandler interface {
 	CancelAllOrders(context.Context, *connect.Request[v1.CancelAllOrdersRequest]) (*connect.Response[v1.CancelAllOrdersResponse], error)
 	// Set cancel-all-after (dead-man switch).
 	// Arms or disables automatic cancel-all if heartbeat is not refreshed before expiry.
-	// When the switch fires, it follows the same cancellation rules as
-	// CancelAllOrders for the same symbol and side scope. Without
+	// Each API key has its own switch on an account, at most eight API keys per
+	// account, and signed-in sessions share one separate switch. Arming,
+	// refreshing or disabling one never changes another.
+	// When a switch fires, it cancels the account's orders in its scope,
+	// whichever API key or session placed them, under the same cancellation rules
+	// as CancelAllOrders for the same symbol and side scope. Without
 	// `include_triggers`, it selects orders and ends the matching order lists
 	// that have not placed their pending member: a list whose working order it
 	// selects, and a list whose working order already filled. Closing those
@@ -506,7 +528,14 @@ type OrdersServiceHandler interface {
 	// invalid_argument, and over REST that item alone is rejected with its own
 	// code. Otherwise each item is admitted or rejected on its own, never
 	// all-or-nothing: a rejected item, such as one with an unknown enum number,
-	// does not stop the other items from being admitted.
+	// does not stop the other items from being admitted. An admitted request
+	// can still be refused as a whole when an item cannot be decided yet, for
+	// example with ERROR_CODE_PAIR_BACKLOGGED while the service is busy: its
+	// other items may already be in effect, so orders may have been placed.
+	// Within 90 seconds of the first attempt, retry with the same request_id
+	// and the same items to decide the rest and replay the others; after that,
+	// read the orders back first. A new request_id, or the same one after the
+	// 90 seconds, can place the decided orders a second time.
 	BatchCreateOrders(context.Context, *connect.Request[v1.BatchCreateOrdersRequest]) (*connect.Response[v1.BatchCreateOrdersResponse], error)
 	// Modifies an existing order using explicit behavior policy.
 	// A modify of an order that has already ended is refused with
@@ -541,7 +570,14 @@ type OrdersServiceHandler interface {
 	// receive-window check. Once a request reaches admission, each item's
 	// cancellation is accepted or rejected on its own. An item naming an
 	// ended order is rejected with ERROR_CODE_ORDER_ALREADY_TERMINAL
-	// or ERROR_CODE_ORDER_UNKNOWN as for CancelOrder.
+	// or ERROR_CODE_ORDER_UNKNOWN as for CancelOrder. An admitted request can
+	// still be refused as a whole when an item cannot be decided yet, for
+	// example with ERROR_CODE_PAIR_BACKLOGGED or ERROR_CODE_CELL_BACKLOGGED
+	// while the service is busy: its other items may already be in effect, so
+	// orders may have been canceled. Within 90 seconds of the first attempt,
+	// retry with the same request_id and the same items to decide the rest and
+	// replay the others; after that, read the orders back first. A new
+	// request_id, or the same one after the 90 seconds, runs every item again.
 	// Final state is confirmed via the order update stream or read path.
 	BatchCancelOrders(context.Context, *connect.Request[v1.BatchCancelOrdersRequest]) (*connect.Response[v1.BatchCancelOrdersResponse], error)
 }

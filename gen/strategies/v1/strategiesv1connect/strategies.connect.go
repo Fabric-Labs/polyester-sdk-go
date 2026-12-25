@@ -208,7 +208,9 @@ type StrategiesServiceClient interface {
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original strategy stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	CreateStrategy(context.Context, *connect.Request[v1.CreateStrategyRequest]) (*connect.Response[v1.CreateStrategyResponse], error)
 	// SaveDraftVersion checks a bot and saves it as the next revision of one of
@@ -236,7 +238,9 @@ type StrategiesServiceClient interface {
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original save stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	SaveDraftVersion(context.Context, *connect.Request[v1.SaveDraftVersionRequest]) (*connect.Response[v1.SaveDraftVersionResponse], error)
 	// GetStrategy reads one strategy of the caller and the version of its
@@ -283,7 +287,9 @@ type StrategiesServiceClient interface {
 	//     an unknown one.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	RenameStrategy(context.Context, *connect.Request[v1.RenameStrategyRequest]) (*connect.Response[v1.RenameStrategyResponse], error)
 	// DeleteStrategy deletes one strategy of the caller and its revisions. It
@@ -295,8 +301,9 @@ type StrategiesServiceClient interface {
 	// stay, and show no strategy once it is deleted. Its unpublished listing
 	// stays unpublished, with the versions it published. A version only the
 	// strategy's revisions kept then expires like any other. The idempotency
-	// keys the strategy's writes used stay used: the same request again is
-	// STRATEGY_NOT_FOUND, and another request is IDEMPOTENCY_CONFLICT.
+	// keys the strategy's earlier writes used stay used: repeating one of those
+	// writes answers STRATEGY_NOT_FOUND, and a new write needs a new key. This
+	// call takes no idempotency key.
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request.
@@ -306,7 +313,9 @@ type StrategiesServiceClient interface {
 	//     holds the strategy's listing.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	DeleteStrategy(context.Context, *connect.Request[v1.DeleteStrategyRequest]) (*connect.Response[v1.DeleteStrategyResponse], error)
 	// GetStrategyNotes reads the notes of one strategy of the caller: its
@@ -338,7 +347,9 @@ type StrategiesServiceClient interface {
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original save stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	SaveStrategyNotes(context.Context, *connect.Request[v1.SaveStrategyNotesRequest]) (*connect.Response[v1.SaveStrategyNotesResponse], error)
 	// ListStrategyNotesRevisions lists the saved notes of one strategy of the
@@ -393,7 +404,9 @@ type StrategiesServiceClient interface {
 	//     retry_after.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	RunScenarios(context.Context, *connect.Request[v1.RunScenariosRequest]) (*connect.Response[v1.RunScenariosResponse], error)
 	// StartBacktest starts a backtest of a version. A retry with the same
@@ -418,7 +431,9 @@ type StrategiesServiceClient interface {
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original backtest stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	StartBacktest(context.Context, *connect.Request[v1.StartBacktestRequest]) (*connect.Response[v1.StartBacktestResponse], error)
 	// GetBacktest reads one backtest of the caller, with its report once it is
@@ -488,7 +503,9 @@ type StrategiesServiceClient interface {
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant PROPOSE_STRATEGY_DEPLOY or the key is scoped to a
-	//     subaccount.
+	//     subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ProposeDeploy(context.Context, *connect.Request[v1.ProposeDeployRequest]) (*connect.Response[v1.ProposeDeployResponse], error)
 	// DeployBot deploys one deploy proposal of the caller: it checks the
@@ -522,10 +539,15 @@ type StrategiesServiceClient interface {
 	//   - FAILED_PRECONDITION: PROPOSAL_EXPIRED, BOT_CAP_REACHED, or
 	//     MARKET_NOT_ALLOWED with the markets no longer open to bots (nothing
 	//     was started), or SUBACCOUNT_AUTHORIZATION_REQUIRED (the deploy keeps
-	//     its progress).
+	//     its progress). AUTH_TERMS_NOT_ACCEPTED while the user has not accepted
+	//     the current terms: accept them and call again. The deploy keeps its
+	//     progress.
 	//   - PERMISSION_DENIED: MFA_ELEVATION_REQUIRED; or
 	//     AUTH_SESSION_KIND_NOT_ALLOWED for an API key or a session a connected
-	//     app holds on the user's behalf.
+	//     app holds on the user's behalf. AUTH_STEP_UP_REQUIRED or
+	//     AUTH_MFA_ELEVATION_REQUIRED when the session's MFA stopped being recent
+	//     during the call: complete MFA and call again. The deploy keeps its
+	//     progress.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//     AUTH_TEMPORARILY_UNAVAILABLE when the session could not be confirmed
 	//     before the bot was funded: this attempt moved no funds and the deploy
@@ -643,9 +665,11 @@ type StrategiesServiceClient interface {
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListBotDecisions(context.Context, *connect.Request[v1.ListBotDecisionsRequest]) (*connect.Response[v1.ListBotDecisionsResponse], error)
 	// GetBotOrderDecision finds the decision behind one of a bot's orders, by
-	// the order's client order ID: the call that placed it and the bot's own
-	// calls that cancelled it. Read the order itself, its status and fills,
-	// from the exchange by the same client order ID. Only the caller's main
+	// the order's client order ID: the call that placed it, or whose order the
+	// bot's own limits refused before it was sent, and the bot's own calls that
+	// cancelled it. Read the order itself, its status and fills, from the
+	// exchange by the same client order ID; a refused order has none there.
+	// Retry only while the answer is DECISION_PENDING. Only the caller's main
 	// account reads its bots.
 	//
 	// Errors:
@@ -653,7 +677,8 @@ type StrategiesServiceClient interface {
 	//     one this bot's code places (field_path client_order_id): another
 	//     bot's, a trigger's child order's, or one placed by hand.
 	//   - NOT_FOUND: BOT_NOT_FOUND, for another account's bot as for an unknown
-	//     one.
+	//     one; or DECISION_NOT_FOUND (field_path client_order_id) when the bot has
+	//     stopped and none of its decisions names the order.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry. Also while the bot's history
 	//     is not served yet.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
@@ -1702,7 +1727,9 @@ type StrategiesServiceHandler interface {
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original strategy stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	CreateStrategy(context.Context, *connect.Request[v1.CreateStrategyRequest]) (*connect.Response[v1.CreateStrategyResponse], error)
 	// SaveDraftVersion checks a bot and saves it as the next revision of one of
@@ -1730,7 +1757,9 @@ type StrategiesServiceHandler interface {
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original save stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	SaveDraftVersion(context.Context, *connect.Request[v1.SaveDraftVersionRequest]) (*connect.Response[v1.SaveDraftVersionResponse], error)
 	// GetStrategy reads one strategy of the caller and the version of its
@@ -1777,7 +1806,9 @@ type StrategiesServiceHandler interface {
 	//     an unknown one.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	RenameStrategy(context.Context, *connect.Request[v1.RenameStrategyRequest]) (*connect.Response[v1.RenameStrategyResponse], error)
 	// DeleteStrategy deletes one strategy of the caller and its revisions. It
@@ -1789,8 +1820,9 @@ type StrategiesServiceHandler interface {
 	// stay, and show no strategy once it is deleted. Its unpublished listing
 	// stays unpublished, with the versions it published. A version only the
 	// strategy's revisions kept then expires like any other. The idempotency
-	// keys the strategy's writes used stay used: the same request again is
-	// STRATEGY_NOT_FOUND, and another request is IDEMPOTENCY_CONFLICT.
+	// keys the strategy's earlier writes used stay used: repeating one of those
+	// writes answers STRATEGY_NOT_FOUND, and a new write needs a new key. This
+	// call takes no idempotency key.
 	//
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request.
@@ -1800,7 +1832,9 @@ type StrategiesServiceHandler interface {
 	//     holds the strategy's listing.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	DeleteStrategy(context.Context, *connect.Request[v1.DeleteStrategyRequest]) (*connect.Response[v1.DeleteStrategyResponse], error)
 	// GetStrategyNotes reads the notes of one strategy of the caller: its
@@ -1832,7 +1866,9 @@ type StrategiesServiceHandler interface {
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original save stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	SaveStrategyNotes(context.Context, *connect.Request[v1.SaveStrategyNotesRequest]) (*connect.Response[v1.SaveStrategyNotesResponse], error)
 	// ListStrategyNotesRevisions lists the saved notes of one strategy of the
@@ -1887,7 +1923,9 @@ type StrategiesServiceHandler interface {
 	//     retry_after.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	RunScenarios(context.Context, *connect.Request[v1.RunScenariosRequest]) (*connect.Response[v1.RunScenariosResponse], error)
 	// StartBacktest starts a backtest of a version. A retry with the same
@@ -1912,7 +1950,9 @@ type StrategiesServiceHandler interface {
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original backtest stands.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
-	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount.
+	//     does not grant DRAFT_STRATEGIES or the key is scoped to a subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	StartBacktest(context.Context, *connect.Request[v1.StartBacktestRequest]) (*connect.Response[v1.StartBacktestResponse], error)
 	// GetBacktest reads one backtest of the caller, with its report once it is
@@ -1982,7 +2022,9 @@ type StrategiesServiceHandler interface {
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy
 	//     does not grant PROPOSE_STRATEGY_DEPLOY or the key is scoped to a
-	//     subaccount.
+	//     subaccount;
+	//     AUTH_SESSION_KIND_NOT_ALLOWED for a session a connected app holds on
+	//     the user's behalf without the strategies:manage scope.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ProposeDeploy(context.Context, *connect.Request[v1.ProposeDeployRequest]) (*connect.Response[v1.ProposeDeployResponse], error)
 	// DeployBot deploys one deploy proposal of the caller: it checks the
@@ -2016,10 +2058,15 @@ type StrategiesServiceHandler interface {
 	//   - FAILED_PRECONDITION: PROPOSAL_EXPIRED, BOT_CAP_REACHED, or
 	//     MARKET_NOT_ALLOWED with the markets no longer open to bots (nothing
 	//     was started), or SUBACCOUNT_AUTHORIZATION_REQUIRED (the deploy keeps
-	//     its progress).
+	//     its progress). AUTH_TERMS_NOT_ACCEPTED while the user has not accepted
+	//     the current terms: accept them and call again. The deploy keeps its
+	//     progress.
 	//   - PERMISSION_DENIED: MFA_ELEVATION_REQUIRED; or
 	//     AUTH_SESSION_KIND_NOT_ALLOWED for an API key or a session a connected
-	//     app holds on the user's behalf.
+	//     app holds on the user's behalf. AUTH_STEP_UP_REQUIRED or
+	//     AUTH_MFA_ELEVATION_REQUIRED when the session's MFA stopped being recent
+	//     during the call: complete MFA and call again. The deploy keeps its
+	//     progress.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
 	//     AUTH_TEMPORARILY_UNAVAILABLE when the session could not be confirmed
 	//     before the bot was funded: this attempt moved no funds and the deploy
@@ -2137,9 +2184,11 @@ type StrategiesServiceHandler interface {
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListBotDecisions(context.Context, *connect.Request[v1.ListBotDecisionsRequest]) (*connect.Response[v1.ListBotDecisionsResponse], error)
 	// GetBotOrderDecision finds the decision behind one of a bot's orders, by
-	// the order's client order ID: the call that placed it and the bot's own
-	// calls that cancelled it. Read the order itself, its status and fills,
-	// from the exchange by the same client order ID. Only the caller's main
+	// the order's client order ID: the call that placed it, or whose order the
+	// bot's own limits refused before it was sent, and the bot's own calls that
+	// cancelled it. Read the order itself, its status and fills, from the
+	// exchange by the same client order ID; a refused order has none there.
+	// Retry only while the answer is DECISION_PENDING. Only the caller's main
 	// account reads its bots.
 	//
 	// Errors:
@@ -2147,7 +2196,8 @@ type StrategiesServiceHandler interface {
 	//     one this bot's code places (field_path client_order_id): another
 	//     bot's, a trigger's child order's, or one placed by hand.
 	//   - NOT_FOUND: BOT_NOT_FOUND, for another account's bot as for an unknown
-	//     one.
+	//     one; or DECISION_NOT_FOUND (field_path client_order_id) when the bot has
+	//     stopped and none of its decisions names the order.
 	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry. Also while the bot's history
 	//     is not served yet.
 	//   - PERMISSION_DENIED: AUTH_API_KEY_ACCESS_DENIED when the API key's policy

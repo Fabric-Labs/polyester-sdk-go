@@ -411,7 +411,11 @@ const (
 	CommandOutcome_AMEND_REJECTED CommandOutcome_Kind = 1
 	// A cancel was refused.
 	CommandOutcome_CANCEL_REJECTED CommandOutcome_Kind = 2
-	// A replace's successor was refused; the original order is unchanged.
+	// A replace made no successor: new_order_id never exists as an order. The
+	// original order is unchanged unless it had ended. With the reason
+	// ERROR_CODE_QTY_AT_OR_BELOW_FILLED it has: the fills already covered the
+	// new total quantity, so the order ended CANCELED with
+	// CANCEL_REASON_QTY_AT_OR_BELOW_FILLED.
 	CommandOutcome_REPLACE_REJECTED CommandOutcome_Kind = 3
 	// An order was refused before it existed, such as a duplicate.
 	CommandOutcome_REJECTED CommandOutcome_Kind = 4

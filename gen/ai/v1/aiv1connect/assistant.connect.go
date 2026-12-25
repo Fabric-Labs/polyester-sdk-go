@@ -106,11 +106,13 @@ type AssistantServiceClient interface {
 	//     IMAGE_TYPE_UNSUPPORTED or TOO_MANY_IMAGES for the attached images.
 	//     Nothing is recorded.
 	//   - NOT_FOUND: CONVERSATION_NOT_FOUND.
-	//   - FAILED_PRECONDITION: RUN_ACTIVE, or CONVERSATION_ADVANCED when
-	//     expected_latest_run_id is no longer the conversation's latest run;
-	//     nothing is recorded.
+	//   - FAILED_PRECONDITION: RUN_ACTIVE, CONVERSATION_ADVANCED when
+	//     expected_latest_run_id is no longer the conversation's latest run, or
+	//     CONVERSATION_SUBJECT_MISMATCH when subject is not the conversation's.
+	//     Nothing is recorded.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original run stands.
-	//   - RESOURCE_EXHAUSTED: USAGE_LIMIT_REACHED; retry later.
+	//   - RESOURCE_EXHAUSTED: too many requests, without a code of this API. Retry
+	//     after the Retry-After header's seconds.
 	//   - UNAVAILABLE, DEADLINE_EXCEEDED: SERVICE_UNAVAILABLE or an unknown
 	//     outcome; retry the same request.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
@@ -126,7 +128,7 @@ type AssistantServiceClient interface {
 	// Errors:
 	// - INVALID_ARGUMENT: malformed request.
 	// - NOT_FOUND: RUN_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; reconnect with the last seq.
+	// - UNAVAILABLE: temporarily unavailable. Reconnect with the last seq.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	WatchRun(context.Context, *connect.Request[v1.WatchRunRequest]) (*connect.ServerStreamForClient[v1.WatchRunResponse], error)
 	// CancelRun asks an active run to stop. It returns once the request is
@@ -138,7 +140,7 @@ type AssistantServiceClient interface {
 	// Errors:
 	// - INVALID_ARGUMENT: malformed request.
 	// - NOT_FOUND: RUN_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	// - UNAVAILABLE: temporarily unavailable. Retry the same request.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	CancelRun(context.Context, *connect.Request[v1.CancelRunRequest]) (*connect.Response[v1.CancelRunResponse], error)
 	// DecideApproval approves or rejects a pending approval request of one of
@@ -150,7 +152,7 @@ type AssistantServiceClient interface {
 	//   - NOT_FOUND: APPROVAL_NOT_FOUND.
 	//   - FAILED_PRECONDITION: APPROVAL_ALREADY_DECIDED, APPROVAL_EXPIRED or
 	//     APPROVAL_RUN_ENDED.
-	//   - UNAVAILABLE, DEADLINE_EXCEEDED: SERVICE_UNAVAILABLE or an unknown
+	//   - UNAVAILABLE, DEADLINE_EXCEEDED: temporarily unavailable or an unknown
 	//     outcome; retry the same request.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	DecideApproval(context.Context, *connect.Request[v1.DecideApprovalRequest]) (*connect.Response[v1.DecideApprovalResponse], error)
@@ -176,7 +178,7 @@ type AssistantServiceClient interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
 	//     no previous page returned.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAVAILABLE: temporarily unavailable. Retry later.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
 	// ListMessages lists the messages of one of the caller's conversations,
@@ -186,7 +188,7 @@ type AssistantServiceClient interface {
 	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
 	//     no previous page returned.
 	//   - NOT_FOUND: CONVERSATION_NOT_FOUND.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAVAILABLE: temporarily unavailable. Retry later.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
 	// GetMessageImage returns one image of the caller's messages, as the
@@ -195,7 +197,7 @@ type AssistantServiceClient interface {
 	// Errors:
 	// - INVALID_ARGUMENT: malformed request.
 	// - NOT_FOUND: IMAGE_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - UNAVAILABLE: temporarily unavailable. Retry later.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	GetMessageImage(context.Context, *connect.Request[v1.GetMessageImageRequest]) (*connect.Response[v1.GetMessageImageResponse], error)
 	// ListMemories lists what the assistant remembers about the caller, newest
@@ -205,7 +207,7 @@ type AssistantServiceClient interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
 	//     no previous page returned.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAVAILABLE: temporarily unavailable. Retry later.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	// DeleteMemory makes the assistant forget one memory. Later runs no longer
@@ -214,7 +216,7 @@ type AssistantServiceClient interface {
 	// Errors:
 	// - INVALID_ARGUMENT: malformed request.
 	// - NOT_FOUND: MEMORY_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	// - UNAVAILABLE: temporarily unavailable. Retry the same request.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	DeleteMemory(context.Context, *connect.Request[v1.DeleteMemoryRequest]) (*connect.Response[v1.DeleteMemoryResponse], error)
 	// PrepareAssistantKeys starts setting up the keys the assistant acts with:
@@ -259,7 +261,7 @@ type AssistantServiceClient interface {
 	// Telegram in the last 24 hours.
 	//
 	// Errors:
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - UNAVAILABLE: temporarily unavailable. Retry later.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	GetTelegramApprovalLimits(context.Context, *connect.Request[v1.GetTelegramApprovalLimitsRequest]) (*connect.Response[v1.GetTelegramApprovalLimitsResponse], error)
 	// SetTelegramApprovalLimits changes only the limits named in update_mask.
@@ -276,7 +278,8 @@ type AssistantServiceClient interface {
 	//     complete an MFA challenge and retry with the elevated session it returns.
 	//   - ABORTED: TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT. Read the current
 	//     limits and review the change again, even if the values look the same.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE. Read the limits to check the outcome.
+	//   - UNAVAILABLE: temporarily unavailable. Read the limits to check the
+	//     outcome.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	SetTelegramApprovalLimits(context.Context, *connect.Request[v1.SetTelegramApprovalLimitsRequest]) (*connect.Response[v1.SetTelegramApprovalLimitsResponse], error)
 	// SetModelKey saves the caller's own OpenAI API key, replacing any earlier
@@ -295,11 +298,16 @@ type AssistantServiceClient interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request, including a value that is not an
 	//     OpenAI secret API key.
-	//   - FAILED_PRECONDITION: MODEL_KEY_REJECTED, MODEL_KEY_NO_QUOTA or
-	//     MODEL_KEY_MODEL_UNAVAILABLE; nothing was saved.
-	//   - RESOURCE_EXHAUSTED: USAGE_LIMIT_REACHED; retry later.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE, including when OpenAI could not be
-	//     reached to check the key; nothing was saved. Retry the request.
+	//   - FAILED_PRECONDITION: MODEL_KEY_REJECTED, MODEL_KEY_NO_QUOTA,
+	//     MODEL_KEY_MODEL_UNAVAILABLE or MODEL_KEY_CHECK_REFUSED. Nothing was
+	//     saved.
+	//   - RESOURCE_EXHAUSTED: too many requests, without a code of this API. Retry
+	//     after the Retry-After header's seconds.
+	//   - UNAVAILABLE: MODEL_KEY_RATE_LIMITED or SERVICE_UNAVAILABLE, including
+	//     when OpenAI could not be reached to check the key. Nothing was saved.
+	//     Retry the request, after a minute for MODEL_KEY_RATE_LIMITED. Or
+	//     MODEL_KEY_SAVE_UNCONFIRMED: the key may or may not have been saved, and
+	//     retrying with the same key is safe.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	//   - PERMISSION_DENIED: the request was made with an API key.
 	SetModelKey(context.Context, *connect.Request[v1.SetModelKeyRequest]) (*connect.Response[v1.SetModelKeyResponse], error)
@@ -308,7 +316,7 @@ type AssistantServiceClient interface {
 	// itself is never returned.
 	//
 	// Errors:
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - UNAVAILABLE: temporarily unavailable. Retry later.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	// - PERMISSION_DENIED: the request was made with an API key.
 	GetModelKey(context.Context, *connect.Request[v1.GetModelKeyRequest]) (*connect.Response[v1.GetModelKeyResponse], error)
@@ -319,7 +327,7 @@ type AssistantServiceClient interface {
 	// succeeds.
 	//
 	// Errors:
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the request.
+	// - UNAVAILABLE: temporarily unavailable. Retry the request.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	// - PERMISSION_DENIED: the request was made with an API key.
 	DeleteModelKey(context.Context, *connect.Request[v1.DeleteModelKeyRequest]) (*connect.Response[v1.DeleteModelKeyResponse], error)
@@ -331,10 +339,11 @@ type AssistantServiceClient interface {
 	// session reads it.
 	//
 	// Errors:
-	// - RESOURCE_EXHAUSTED: USAGE_LIMIT_REACHED; retry later.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
-	// - UNAUTHENTICATED: missing or invalid credentials.
-	// - PERMISSION_DENIED: the request was made with an API key.
+	//   - RESOURCE_EXHAUSTED: too many requests, without a code of this API. Retry
+	//     after the Retry-After header's seconds.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	//   - PERMISSION_DENIED: the request was made with an API key.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
 }
 
@@ -613,11 +622,13 @@ type AssistantServiceHandler interface {
 	//     IMAGE_TYPE_UNSUPPORTED or TOO_MANY_IMAGES for the attached images.
 	//     Nothing is recorded.
 	//   - NOT_FOUND: CONVERSATION_NOT_FOUND.
-	//   - FAILED_PRECONDITION: RUN_ACTIVE, or CONVERSATION_ADVANCED when
-	//     expected_latest_run_id is no longer the conversation's latest run;
-	//     nothing is recorded.
+	//   - FAILED_PRECONDITION: RUN_ACTIVE, CONVERSATION_ADVANCED when
+	//     expected_latest_run_id is no longer the conversation's latest run, or
+	//     CONVERSATION_SUBJECT_MISMATCH when subject is not the conversation's.
+	//     Nothing is recorded.
 	//   - ALREADY_EXISTS: IDEMPOTENCY_CONFLICT; the original run stands.
-	//   - RESOURCE_EXHAUSTED: USAGE_LIMIT_REACHED; retry later.
+	//   - RESOURCE_EXHAUSTED: too many requests, without a code of this API. Retry
+	//     after the Retry-After header's seconds.
 	//   - UNAVAILABLE, DEADLINE_EXCEEDED: SERVICE_UNAVAILABLE or an unknown
 	//     outcome; retry the same request.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
@@ -633,7 +644,7 @@ type AssistantServiceHandler interface {
 	// Errors:
 	// - INVALID_ARGUMENT: malformed request.
 	// - NOT_FOUND: RUN_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; reconnect with the last seq.
+	// - UNAVAILABLE: temporarily unavailable. Reconnect with the last seq.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	WatchRun(context.Context, *connect.Request[v1.WatchRunRequest], *connect.ServerStream[v1.WatchRunResponse]) error
 	// CancelRun asks an active run to stop. It returns once the request is
@@ -645,7 +656,7 @@ type AssistantServiceHandler interface {
 	// Errors:
 	// - INVALID_ARGUMENT: malformed request.
 	// - NOT_FOUND: RUN_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	// - UNAVAILABLE: temporarily unavailable. Retry the same request.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	CancelRun(context.Context, *connect.Request[v1.CancelRunRequest]) (*connect.Response[v1.CancelRunResponse], error)
 	// DecideApproval approves or rejects a pending approval request of one of
@@ -657,7 +668,7 @@ type AssistantServiceHandler interface {
 	//   - NOT_FOUND: APPROVAL_NOT_FOUND.
 	//   - FAILED_PRECONDITION: APPROVAL_ALREADY_DECIDED, APPROVAL_EXPIRED or
 	//     APPROVAL_RUN_ENDED.
-	//   - UNAVAILABLE, DEADLINE_EXCEEDED: SERVICE_UNAVAILABLE or an unknown
+	//   - UNAVAILABLE, DEADLINE_EXCEEDED: temporarily unavailable or an unknown
 	//     outcome; retry the same request.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	DecideApproval(context.Context, *connect.Request[v1.DecideApprovalRequest]) (*connect.Response[v1.DecideApprovalResponse], error)
@@ -683,7 +694,7 @@ type AssistantServiceHandler interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
 	//     no previous page returned.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAVAILABLE: temporarily unavailable. Retry later.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
 	// ListMessages lists the messages of one of the caller's conversations,
@@ -693,7 +704,7 @@ type AssistantServiceHandler interface {
 	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
 	//     no previous page returned.
 	//   - NOT_FOUND: CONVERSATION_NOT_FOUND.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAVAILABLE: temporarily unavailable. Retry later.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
 	// GetMessageImage returns one image of the caller's messages, as the
@@ -702,7 +713,7 @@ type AssistantServiceHandler interface {
 	// Errors:
 	// - INVALID_ARGUMENT: malformed request.
 	// - NOT_FOUND: IMAGE_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - UNAVAILABLE: temporarily unavailable. Retry later.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	GetMessageImage(context.Context, *connect.Request[v1.GetMessageImageRequest]) (*connect.Response[v1.GetMessageImageResponse], error)
 	// ListMemories lists what the assistant remembers about the caller, newest
@@ -712,7 +723,7 @@ type AssistantServiceHandler interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request; PAGE_TOKEN_INVALID for a page_token
 	//     no previous page returned.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAVAILABLE: temporarily unavailable. Retry later.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	ListMemories(context.Context, *connect.Request[v1.ListMemoriesRequest]) (*connect.Response[v1.ListMemoriesResponse], error)
 	// DeleteMemory makes the assistant forget one memory. Later runs no longer
@@ -721,7 +732,7 @@ type AssistantServiceHandler interface {
 	// Errors:
 	// - INVALID_ARGUMENT: malformed request.
 	// - NOT_FOUND: MEMORY_NOT_FOUND.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the same request.
+	// - UNAVAILABLE: temporarily unavailable. Retry the same request.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	DeleteMemory(context.Context, *connect.Request[v1.DeleteMemoryRequest]) (*connect.Response[v1.DeleteMemoryResponse], error)
 	// PrepareAssistantKeys starts setting up the keys the assistant acts with:
@@ -766,7 +777,7 @@ type AssistantServiceHandler interface {
 	// Telegram in the last 24 hours.
 	//
 	// Errors:
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - UNAVAILABLE: temporarily unavailable. Retry later.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	GetTelegramApprovalLimits(context.Context, *connect.Request[v1.GetTelegramApprovalLimitsRequest]) (*connect.Response[v1.GetTelegramApprovalLimitsResponse], error)
 	// SetTelegramApprovalLimits changes only the limits named in update_mask.
@@ -783,7 +794,8 @@ type AssistantServiceHandler interface {
 	//     complete an MFA challenge and retry with the elevated session it returns.
 	//   - ABORTED: TELEGRAM_APPROVAL_LIMITS_REVISION_CONFLICT. Read the current
 	//     limits and review the change again, even if the values look the same.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE. Read the limits to check the outcome.
+	//   - UNAVAILABLE: temporarily unavailable. Read the limits to check the
+	//     outcome.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	SetTelegramApprovalLimits(context.Context, *connect.Request[v1.SetTelegramApprovalLimitsRequest]) (*connect.Response[v1.SetTelegramApprovalLimitsResponse], error)
 	// SetModelKey saves the caller's own OpenAI API key, replacing any earlier
@@ -802,11 +814,16 @@ type AssistantServiceHandler interface {
 	// Errors:
 	//   - INVALID_ARGUMENT: malformed request, including a value that is not an
 	//     OpenAI secret API key.
-	//   - FAILED_PRECONDITION: MODEL_KEY_REJECTED, MODEL_KEY_NO_QUOTA or
-	//     MODEL_KEY_MODEL_UNAVAILABLE; nothing was saved.
-	//   - RESOURCE_EXHAUSTED: USAGE_LIMIT_REACHED; retry later.
-	//   - UNAVAILABLE: SERVICE_UNAVAILABLE, including when OpenAI could not be
-	//     reached to check the key; nothing was saved. Retry the request.
+	//   - FAILED_PRECONDITION: MODEL_KEY_REJECTED, MODEL_KEY_NO_QUOTA,
+	//     MODEL_KEY_MODEL_UNAVAILABLE or MODEL_KEY_CHECK_REFUSED. Nothing was
+	//     saved.
+	//   - RESOURCE_EXHAUSTED: too many requests, without a code of this API. Retry
+	//     after the Retry-After header's seconds.
+	//   - UNAVAILABLE: MODEL_KEY_RATE_LIMITED or SERVICE_UNAVAILABLE, including
+	//     when OpenAI could not be reached to check the key. Nothing was saved.
+	//     Retry the request, after a minute for MODEL_KEY_RATE_LIMITED. Or
+	//     MODEL_KEY_SAVE_UNCONFIRMED: the key may or may not have been saved, and
+	//     retrying with the same key is safe.
 	//   - UNAUTHENTICATED: missing or invalid credentials.
 	//   - PERMISSION_DENIED: the request was made with an API key.
 	SetModelKey(context.Context, *connect.Request[v1.SetModelKeyRequest]) (*connect.Response[v1.SetModelKeyResponse], error)
@@ -815,7 +832,7 @@ type AssistantServiceHandler interface {
 	// itself is never returned.
 	//
 	// Errors:
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	// - UNAVAILABLE: temporarily unavailable. Retry later.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	// - PERMISSION_DENIED: the request was made with an API key.
 	GetModelKey(context.Context, *connect.Request[v1.GetModelKeyRequest]) (*connect.Response[v1.GetModelKeyResponse], error)
@@ -826,7 +843,7 @@ type AssistantServiceHandler interface {
 	// succeeds.
 	//
 	// Errors:
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry the request.
+	// - UNAVAILABLE: temporarily unavailable. Retry the request.
 	// - UNAUTHENTICATED: missing or invalid credentials.
 	// - PERMISSION_DENIED: the request was made with an API key.
 	DeleteModelKey(context.Context, *connect.Request[v1.DeleteModelKeyRequest]) (*connect.Response[v1.DeleteModelKeyResponse], error)
@@ -838,10 +855,11 @@ type AssistantServiceHandler interface {
 	// session reads it.
 	//
 	// Errors:
-	// - RESOURCE_EXHAUSTED: USAGE_LIMIT_REACHED; retry later.
-	// - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
-	// - UNAUTHENTICATED: missing or invalid credentials.
-	// - PERMISSION_DENIED: the request was made with an API key.
+	//   - RESOURCE_EXHAUSTED: too many requests, without a code of this API. Retry
+	//     after the Retry-After header's seconds.
+	//   - UNAVAILABLE: SERVICE_UNAVAILABLE; retry later.
+	//   - UNAUTHENTICATED: missing or invalid credentials.
+	//   - PERMISSION_DENIED: the request was made with an API key.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
 }
 

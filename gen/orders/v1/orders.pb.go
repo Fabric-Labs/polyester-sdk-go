@@ -411,7 +411,8 @@ const (
 	// Quantity does not align with the pair step size.
 	ErrorCode_ERROR_CODE_QTY_STEP_SIZE ErrorCode = 8
 	// The client order ID is already reserved on this account by an active order
-	// or by an order that became terminal less than 90 seconds ago. Reuse returns
+	// or by an order that became terminal less than 90 seconds ago, or a pending
+	// or refused replacement holds it. Reuse returns
 	// this code even with the same payload. Use GetOrder to reconcile, then retry
 	// with a new client order ID.
 	ErrorCode_ERROR_CODE_CONFLICT_DUPLICATE_CLIENT_ORDER_ID ErrorCode = 9
@@ -616,9 +617,9 @@ const (
 	// trailing-stop leg, or replaces such an order, and it can't carry legs of
 	// its own. Nothing changed.
 	ErrorCode_ERROR_CODE_ATTACHED_RISK_NOT_SUPPORTED ErrorCode = 82
-	// The account has too many filled or ended orders whose settlement has not
-	// completed yet. Nothing changed; the request is accepted again once settlement
-	// catches up.
+	// Settlement of recent fills is behind, for this account or for the exchange.
+	// Nothing changed: the request was not accepted. Cancels still work. Retry
+	// after a short wait.
 	ErrorCode_ERROR_CODE_SETTLEMENT_BACKLOGGED ErrorCode = 84
 	// The order would take the total quantity resting at its price past the
 	// most a price level can hold, even if some quantity still fits. Nothing
@@ -787,8 +788,8 @@ const (
 	// The trigger's slippage bound in basis points is not valid for its child
 	// order.
 	ErrorCode_ERROR_CODE_SLIPPAGE_BPS_INVALID ErrorCode = 252
-	// The trigger change was not confirmed within its time bound. Its outcome is
-	// unknown and it may still apply. A cancel is safe to resend; a repeat may
+	// The trigger change was not confirmed within its time bound, or its answer
+	// could not be read. Its outcome is unknown and it may still apply. A cancel is safe to resend; a repeat may
 	// answer ERROR_CODE_TRIGGER_CONTROL_IN_PROGRESS while the first is still
 	// being applied: wait and resend, or read the trigger. Before
 	// retrying a pause, resume or modify, read the trigger: GetTrigger by
@@ -911,16 +912,18 @@ const (
 	// remaining quantity. Nothing changed; a slice can be raised up to what the
 	// TWAP still has to execute.
 	ErrorCode_ERROR_CODE_CHILD_QTY_EXCEEDS_REMAINING ErrorCode = 296
-	// The order cancellation was sent but not confirmed in time. Its outcome is
-	// unknown and it may still apply; read the order before retrying. For a batch
-	// cancellation, every item's outcome is unknown; read them back. For a cancel
-	// all, some or all of the matching orders may be canceled; read open orders.
-	// For a cancel all after heartbeat, the switch may or may not have been armed,
-	// refreshed or disabled; send the heartbeat again.
+	// The order cancellation was sent but not confirmed in time, or its answer
+	// could not be read. Its outcome is unknown and it may still apply; read the
+	// order before retrying. For a batch cancellation, every item's outcome is
+	// unknown; read them back. For a cancel all, some or all of the matching
+	// orders may be canceled; read open orders. For a cancel all after heartbeat,
+	// the switch may or may not have been armed, refreshed or disabled; send the
+	// heartbeat again.
 	ErrorCode_ERROR_CODE_ORDER_CANCEL_OUTCOME_UNKNOWN ErrorCode = 297
-	// The order modification was sent but not confirmed in time. Its outcome is
-	// unknown and it may still apply; read the order before retrying. For a batch
-	// replacement, every item's outcome is unknown; read them back.
+	// The order modification was sent but not confirmed in time, or its answer
+	// could not be read. Its outcome is unknown and it may still apply; read the
+	// order before retrying. For a batch replacement, every item's outcome is
+	// unknown; read them back.
 	ErrorCode_ERROR_CODE_ORDER_MODIFY_OUTCOME_UNKNOWN ErrorCode = 298
 	// This order is being canceled while the account's balances are brought back
 	// in line, so it can't be changed. Nothing changed; cancels still work, and
@@ -950,16 +953,16 @@ const (
 	// order reaches the book; nothing is placed. Choose a price the market has
 	// not reached.
 	ErrorCode_ERROR_CODE_TRIGGER_WOULD_TRIGGER_IMMEDIATELY ErrorCode = 302
-	// The order was sent but not confirmed in time. Its outcome is unknown and
-	// it may have been accepted; read the order by its client order ID, or read
-	// open orders, before retrying. For a batch create, every item's outcome is
-	// unknown; read them back, or repeat the batch with the same request ID and
-	// payload within 90 seconds of the first attempt, which returns decided
-	// items' original results and retries the rest without admitting any item
-	// twice.
+	// The order was sent but not confirmed in time, or its answer could not be
+	// read. Its outcome is unknown and it may have been accepted; read the order
+	// by its client order ID, or read open orders, before retrying. For a batch
+	// create, every item's outcome is unknown; read them back, or repeat the
+	// batch with the same request ID and payload within 90 seconds of the first
+	// attempt, which returns decided items' original results and retries the rest
+	// without admitting any item twice.
 	ErrorCode_ERROR_CODE_ORDER_CREATE_OUTCOME_UNKNOWN ErrorCode = 303
-	// The trigger was sent but not confirmed in time. Its outcome is unknown and
-	// it may have been created; read the triggers for its client trigger ID,
+	// The trigger was sent but not confirmed in time, or its answer could not be
+	// read. Its outcome is unknown and it may have been created; read the triggers for its client trigger ID,
 	// or an OCO's for its client list ID, before retrying.
 	ErrorCode_ERROR_CODE_TRIGGER_CREATE_OUTCOME_UNKNOWN ErrorCode = 304
 	// The request names a listed trading pair other than the trigger's own, so
@@ -1211,8 +1214,16 @@ const (
 	// A cancel-all-after arm by an API key on an account whose cancel-all-after
 	// timers are already armed by eight other API keys: each API key arms its
 	// own timer, at most eight API keys per account. Nothing was armed. Disarm
-	// one of those timers (timeout 0) or arm with one of those keys; refreshing
-	// a key's armed timer is always accepted.
+	// one of those timers (timeout 0) or arm with one of those keys. A key
+	// whose timer is already armed never needs another place, so this limit never
+	// refuses its refresh. The refresh still has to pass the key's market policy,
+	// the cancellation rate limit and every other check of the request.
+	// Also answered, with HTTP 429, to a trade WebSocket upgrade that asks for
+	// cancel-on-disconnect while eight other API keys already hold it on the
+	// account: no session starts and nothing is armed. Cancel-on-disconnect and
+	// cancel-all-after timers are counted separately, so disarming a timer does
+	// not help there. Open the session without cancel-on-disconnect, or use one
+	// of those keys.
 	ErrorCode_ERROR_CODE_CANCEL_ALL_AFTER_KEY_LIMIT_REACHED ErrorCode = 342
 	// The TWAP's slice size variance is above 2000 basis points (20 %) of the
 	// even slice. The trigger was not placed and nothing changed.
@@ -1274,16 +1285,17 @@ const (
 	// nothing is armed. Open the session without cancel-on-disconnect, or
 	// use a key whose policy allows every pair (spot market scope ALL).
 	ErrorCode_ERROR_CODE_API_KEY_CANCEL_ON_DISCONNECT_DENY ErrorCode = 354
-	// The account has borrowed, and this order adds risk: placing it would
-	// leave the account's collateral below the initial margin its debt needs.
+	// The account has borrowed, has credit reserved for an order, or this order
+	// would borrow, and the order adds risk: placing it would leave the account's
+	// collateral below the initial margin its borrowing needs.
 	// The order was not placed and nothing changed. A smaller order, a
-	// repayment, more collateral or a price move lets a retry pass. Orders that
-	// reduce risk, cancels, and any order of an account that owes nothing are
-	// not refused this way.
+	// repayment, more collateral or a price move lets a retry pass. Not refused
+	// this way: cancels, orders that reduce risk, and orders that do not borrow
+	// of an account that owes nothing and has no credit reserved for an order.
 	ErrorCode_ERROR_CODE_INSUFFICIENT_MARGIN ErrorCode = 355
-	// The account has borrowed, and this order adds risk, but a price needed to
-	// value the account's collateral and debt is not available or not current
-	// right now. The order was not placed and nothing changed. Retry shortly.
+	// The account has borrowed, has credit reserved for an order, or this order
+	// would borrow, and the order adds risk, but a price needed to value the
+	// account's collateral and debt is not available or not current right now. The order was not placed and nothing changed. Retry shortly.
 	ErrorCode_ERROR_CODE_INDEX_PRICE_STALE ErrorCode = 356
 	// The account has borrowed or lends in a lending pool whose current state
 	// cannot be read right now, so the account's margin cannot be checked. The
@@ -1301,12 +1313,31 @@ const (
 	// does not help while the liquidation runs: send the request again once it
 	// has ended.
 	ErrorCode_ERROR_CODE_ACCOUNT_LIQUIDATING ErrorCode = 359
-	// The account has borrowed, and this order adds risk, but the account's
-	// balance cannot be confirmed right now, so its margin cannot be checked. The
-	// order was not placed and nothing changed. Retry shortly. Orders that reduce
-	// risk, cancels, and any order of an account that owes nothing are not
-	// refused this way.
+	// The account has borrowed, has credit reserved for an order, or this order
+	// would borrow, and the order adds risk, but the account's balance or the
+	// lending pool's figures cannot be confirmed right now, so the account's
+	// margin cannot be checked. The order was not placed and nothing changed.
+	// Retry shortly. Not refused this way: cancels, orders that reduce risk, and
+	// orders that do not borrow of an account that owes nothing and has no credit
+	// reserved for an order.
 	ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE ErrorCode = 360
+	// The estimated borrow APR of the asset at placement is above the highest the
+	// account accepts (lending.v1 LendingSettings.max_borrow_apr_percent). Until
+	// a fresh pool APR arrives, the estimate can be above the actual APR, even
+	// when that has not changed. Answered as ERROR_CODE_ASSET_NOT_BORROWABLE is,
+	// for an asset that can be borrowed on an account with margin enabled. The
+	// order was not placed. Only that order is refused: a new order is checked
+	// again. Raise the limit, or retry shortly or once the APR is lower. Only
+	// placing an order is checked. The limit is not a cap on what an open order
+	// or a debt pays later: each pays the pool's current APR, also above the
+	// limit, and no open order is canceled for it.
+	ErrorCode_ERROR_CODE_BORROW_APR_ABOVE_LIMIT ErrorCode = 361
+	// The market price is too far from the index price, so the order was not sent. The trigger stays active and will try again.
+	// Only reported when a trigger tries to send its order.
+	ErrorCode_ERROR_CODE_EXIT_PRICE_OUT_OF_BOUNDS ErrorCode = 339
+	// Not enough margin to execute this trigger now. It stays active and will try again.
+	// Only reported when a trigger tries to send its order.
+	ErrorCode_ERROR_CODE_EXIT_MARGIN_INSUFFICIENT ErrorCode = 362
 )
 
 // Enum value maps for ErrorCode.
@@ -1563,6 +1594,9 @@ var (
 		358: "ERROR_CODE_CREDIT_ORDER_NOT_MODIFIABLE",
 		359: "ERROR_CODE_ACCOUNT_LIQUIDATING",
 		360: "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE",
+		361: "ERROR_CODE_BORROW_APR_ABOVE_LIMIT",
+		339: "ERROR_CODE_EXIT_PRICE_OUT_OF_BOUNDS",
+		362: "ERROR_CODE_EXIT_MARGIN_INSUFFICIENT",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                             0,
@@ -1816,6 +1850,9 @@ var (
 		"ERROR_CODE_CREDIT_ORDER_NOT_MODIFIABLE":             358,
 		"ERROR_CODE_ACCOUNT_LIQUIDATING":                     359,
 		"ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE":                360,
+		"ERROR_CODE_BORROW_APR_ABOVE_LIMIT":                  361,
+		"ERROR_CODE_EXIT_PRICE_OUT_OF_BOUNDS":                339,
+		"ERROR_CODE_EXIT_MARGIN_INSUFFICIENT":                362,
 	}
 )
 
@@ -2453,9 +2490,10 @@ type CancelAllAfterResponse_Status int32
 const (
 	// Dead-man switch status was not provided.
 	CancelAllAfterResponse_STATUS_UNSPECIFIED CancelAllAfterResponse_Status = 0
-	// The dead-man switch is armed or refreshed.
+	// The caller's dead-man switch is armed or refreshed.
 	CancelAllAfterResponse_ARMED CancelAllAfterResponse_Status = 1
-	// The dead-man switch is disabled.
+	// The caller's dead-man switch is disabled. Switches that other API keys
+	// armed on the account are not affected and can still fire.
 	CancelAllAfterResponse_DISABLED CancelAllAfterResponse_Status = 2
 )
 
@@ -2585,6 +2623,15 @@ const (
 	DryRunTriggerEffect_RESUMED DryRunTriggerEffect_Effect = 7
 	// New; its ID is assigned at submit.
 	DryRunTriggerEffect_INSTALLED DryRunTriggerEffect_Effect = 8
+	// Ends because the order's filled quantity is too small for this exit to
+	// place an order: below the pair's minimum quantity or minimum order
+	// value. Happens after the submit, once the fill has settled, and only
+	// if nothing more fills before the order ends. The exit ends failed, and
+	// what was filled is left without it. A trailing sell exit is judged on
+	// the minimum quantity only. While a fill of a buy order that pays its
+	// fee in the base asset is not settled yet, an exit that only this fee
+	// would leave too small is not named.
+	DryRunTriggerEffect_ENDS_BELOW_MINIMUM DryRunTriggerEffect_Effect = 9
 )
 
 // Enum value maps for DryRunTriggerEffect_Effect.
@@ -2599,6 +2646,7 @@ var (
 		6: "PAUSED",
 		7: "RESUMED",
 		8: "INSTALLED",
+		9: "ENDS_BELOW_MINIMUM",
 	}
 	DryRunTriggerEffect_Effect_value = map[string]int32{
 		"TRIGGER_EFFECT_UNSPECIFIED": 0,
@@ -2610,6 +2658,7 @@ var (
 		"PAUSED":                     6,
 		"RESUMED":                    7,
 		"INSTALLED":                  8,
+		"ENDS_BELOW_MINIMUM":         9,
 	}
 )
 
@@ -2715,10 +2764,12 @@ const (
 	// Whether a trigger is paused, firing or changing, and the other checks
 	// the trading pair makes of a trigger. Never checked: a fire already in
 	// flight, or a pause or change made just before, can still refuse the
-	// submit, as can a trigger price the last trade has already crossed,
-	// which the submit refuses with ERROR_CODE_TRIGGER_WOULD_TRIGGER_IMMEDIATELY,
-	// and for a cancel a trigger that already fired or ended at the trading
-	// pair, which the submit refuses with ERROR_CODE_TRIGGER_STATUS_INVALID.
+	// submit. So can, for a modification alone, a new trigger price the last
+	// trade has already crossed, which the submit refuses with
+	// ERROR_CODE_TRIGGER_WOULD_TRIGGER_IMMEDIATELY; a pause or resume is
+	// never refused for its price. For a cancel, a trigger that already
+	// fired or ended at the trading pair refuses the submit with
+	// ERROR_CODE_TRIGGER_STATUS_INVALID.
 	MarketCheck_TRIGGER_STATE MarketCheck_Kind = 5
 	// The best bid a new trailing sell leg's lowest exit price is valued
 	// from.
@@ -3369,6 +3420,25 @@ type OrderIntent struct {
 	// The ID is reserved while its order is active. If it is still bound to that
 	// order when it becomes terminal, it is free to reuse 90 seconds after that
 	// transition.
+	// An ID you proposed in a request that made no order is free sooner: after a
+	// create refused in its answer, and after a modify that ended the order at
+	// its filled quantity with no successor. Use such an ID again only once that
+	// request has answered and every cancel you sent by the ID has answered. A
+	// cancel still on its way when you reuse the ID can cancel the new order. On
+	// one trading WebSocket connection commands are admitted in the order you
+	// send them, so this concerns cancels sent another way or on another
+	// connection. If a cancel's answer never came, or it was
+	// ERROR_CODE_ORDER_CANCEL_OUTCOME_UNKNOWN, first wait until the server time
+	// in milliseconds is greater than the cancel's timestamp plus its receive
+	// window: it can no longer be admitted after that. Go by the server time,
+	// not your own clock, and allow for the difference between the two. If you
+	// are not sure, or the cancel was sent without a timestamp, whose deadline
+	// you cannot know, choose another ID.
+	// The ID stays reserved for 90 seconds when an answer accepted something on
+	// the order that was never made: a batch item answered REPLACED, or an
+	// accepted cancel of the pending successor or of the order it was to
+	// replace. It can also stay reserved for 90 seconds after a modify or a
+	// replacement that was refused.
 	// While this identifier is retained, reuse returns
 	// CONFLICT_DUPLICATE_CLIENT_ORDER_ID for every new submission, even with the
 	// same payload. This identifier enables GetOrder reconciliation after a
@@ -3424,9 +3494,11 @@ type OrderIntent struct {
 	// ERROR_CODE_ACCOUNT_MARGIN_NOT_ENABLED when margin is off for the account,
 	// ERROR_CODE_ASSET_NOT_BORROWABLE when the asset it would pay with cannot be
 	// borrowed, ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE when no borrow capacity
-	// is free for it now, or ERROR_CODE_ACCOUNT_DEBT_LIMIT_REACHED when it
-	// would take the account's debt past its limit. No other order is ever
-	// answered with one of these seven codes.
+	// is free for it now, ERROR_CODE_BORROW_APR_ABOVE_LIMIT when the
+	// estimated borrow APR is above the highest the account accepts, or
+	// ERROR_CODE_ACCOUNT_DEBT_LIMIT_REACHED when it would take the account's
+	// debt past its limit. No other order is ever answered with one of these
+	// eight codes.
 	// Not allowed with attached_risk: such an order is refused with
 	// ERROR_CODE_VALIDATION_ERROR, naming this field.
 	AllowBorrow   bool `protobuf:"varint,33,opt,name=allow_borrow,json=allowBorrow,proto3" json:"allow_borrow,omitempty"`
@@ -4151,7 +4223,8 @@ type CancelOrderRequest struct {
 	// still in flight replaces it with, or was replaced by, which the cancel
 	// cancels too. It lists as ENDS the triggers the cancel ends: the order's
 	// attached take-profit, stop-loss and trailing stop, if the order is still
-	// unfilled when the cancel applies; for the exit order of a take-profit,
+	// unfilled when the cancel applies, and as ENDS_BELOW_MINIMUM those that
+	// what the order filled is too small for; for the exit order of a take-profit,
 	// stop-loss or trailing-stop leg, that leg, and with OCO set every other
 	// leg of its order or list; for a ladder's last working level, the
 	// ladder. In
@@ -4259,7 +4332,9 @@ type CancelOrderRequest_OrderId struct {
 type CancelOrderRequest_ClientOrderId struct {
 	// Client order ID: 1 to 36 ASCII characters using letters, digits,
 	// period, underscore, colon, slash, or hyphen. Exactly one of order_id or
-	// client_order_id.
+	// client_order_id. The cancel acts on the order that has the ID when the
+	// cancel is executed: wait for its answer before you use the ID for
+	// another order (see OrderIntent.client_order_id).
 	ClientOrderId string `protobuf:"bytes,2,opt,name=client_order_id,json=clientOrderId,proto3,oneof"`
 }
 
@@ -5720,8 +5795,12 @@ func (x *CancelAllOrdersResponse) GetMatchedTriggers() uint32 {
 }
 
 // CancelAllAfterRequest arms/disables a dead-man switch for automatic cancel-all.
-// When the switch fires, it follows the same order, order list and trigger
-// cancellation rules as CancelAllOrders for the same scope. Once the switch
+// Each API key has its own switch on an account, at most eight API keys per
+// account. Requests from a signed-in session, without an API key, share one
+// separate switch. A request changes only the caller's own switch.
+// When a switch fires, it cancels the account's orders in its scope, whichever
+// API key or session placed them, and follows the same order, order list and
+// trigger cancellation rules as CancelAllOrders for the same scope. Once a switch
 // is past its deadline, no order list of the account places its pending
 // member until the switch has fired. See CancelAllAfter.
 type CancelAllAfterRequest struct {
@@ -5731,15 +5810,17 @@ type CancelAllAfterRequest struct {
 	// account.
 	SubaccountId *uint64 `protobuf:"fixed64,1,opt,name=subaccount_id,json=subaccountId,proto3,oneof" json:"subaccount_id,omitempty"`
 	// Heartbeat timeout in seconds.
-	// - 0 disables the dead-man switch for this account.
-	// - 10..120 arms or refreshes the switch.
+	//   - 0 disables the caller's own dead-man switch on this account. Switches
+	//     that other API keys armed stay armed and can still fire.
+	//   - 10..120 arms or refreshes the caller's own switch.
 	TimeoutSec uint32 `protobuf:"varint,2,opt,name=timeout_sec,json=timeoutSec,proto3" json:"timeout_sec,omitempty"`
 	// Optional symbol ID filter. When set, only orders on this symbol are
 	// canceled on expiry. When zero, the switch covers every symbol the arming
 	// API key or session may trade: all symbols, or only the allowed symbols
 	// of an API key whose policy limits its markets. Such a key is refused
 	// API_KEY_MARKET_DENY when it arms a symbol outside its allowed markets,
-	// and when it refreshes, replaces or disables a switch that covers one.
+	// and when it refreshes, replaces or disables its switch while that covers
+	// one.
 	SymbolId uint32 `protobuf:"varint,3,opt,name=symbol_id,json=symbolId,proto3" json:"symbol_id,omitempty"`
 	// Optional side filter for cancel-on-expiry.
 	Side Side `protobuf:"varint,4,opt,name=side,proto3,enum=orders.v1.Side" json:"side,omitempty"`
@@ -5910,7 +5991,8 @@ func (x *DeadManSwitchScope) GetSide() Side {
 	return Side_SIDE_UNSPECIFIED
 }
 
-// CancelAllAfterResponse returns dead-man switch arming/disable status.
+// CancelAllAfterResponse returns the arming/disable status of the caller's own
+// dead-man switch: its API key's, or the one signed-in sessions share.
 type CancelAllAfterResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Dead-man switch state after applying the request.
@@ -5924,7 +6006,7 @@ type CancelAllAfterResponse struct {
 	// Server timestamp as epoch nanoseconds (for bots).
 	TsNs uint64 `protobuf:"varint,5,opt,name=ts_ns,json=tsNs,proto3" json:"ts_ns,omitempty"`
 	// Recorded scope after arming or refreshing. Absent when disabled.
-	// Describes the current armed switch only. Cancellations already in progress
+	// Describes the caller's current armed switch only. Cancellations already in progress
 	// are unaffected by a later refresh or disable.
 	EffectiveScope *DeadManSwitchScope `protobuf:"bytes,6,opt,name=effective_scope,json=effectiveScope,proto3" json:"effective_scope,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -6269,7 +6351,14 @@ func (*BatchCreateResultItem_Rejected) isBatchCreateResultItem_Outcome() {}
 // invalid_argument, and over REST that item alone is rejected with its own
 // code. Otherwise each item is admitted or rejected on its own, never
 // all-or-nothing: a rejected item, such as one with an unknown enum number,
-// does not stop the other items from being admitted.
+// does not stop the other items from being admitted. An admitted request can
+// still be refused as a whole when an item cannot be decided yet, for example
+// with ERROR_CODE_PAIR_BACKLOGGED while the service is busy: its other items
+// may already be in effect, so orders may have been placed. Within 90 seconds
+// of the first attempt, retry with the same request_id and the same items to
+// decide the rest and replay the others; after that, read the orders back
+// first. A new request_id, or the same one after the 90 seconds, can place
+// the decided orders a second time.
 type BatchCreateOrdersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional public subaccount ID. When omitted, subaccount-scoped API keys
@@ -6285,7 +6374,9 @@ type BatchCreateOrdersRequest struct {
 	// is a new request and can place its orders again, except an item whose
 	// client_order_id is still in use, which is refused
 	// ERROR_CODE_CONFLICT_DUPLICATE_CLIENT_ORDER_ID; so read the items back
-	// instead of repeating an older batch.
+	// instead of repeating an older batch. A refusal of the whole request
+	// while an item is still undecided may leave other items admitted: keep
+	// this request_id and the items to retry it within the 90 seconds.
 	// A batch in which no item counted against the rate limit (every item was
 	// rate limited, or rejected before reaching admission) keeps no result: a
 	// repeat of it is evaluated as a new request.
@@ -6483,7 +6574,8 @@ type ModifyOrderRequest struct {
 	// otherwise keeps the replaced order's client order ID, if it had one. A
 	// new total quantity at or below the order's filled quantity ends the order
 	// with no successor (see ModifyBehavior), so no order takes this client
-	// order ID. At most 36 ASCII characters using letters, digits, period,
+	// order ID; OrderIntent.client_order_id says when you can use it again. At
+	// most 36 ASCII characters using letters, digits, period,
 	// underscore, colon, slash, or hyphen. A new identifier starting with a
 	// reserved prefix, trg: or liq:, is refused with
 	// ERROR_CODE_INVALID_CLIENT_ORDER_ID; an order a trigger placed may keep
@@ -6795,7 +6887,10 @@ type DryRunResult struct {
 	// legs keep for their exit orders, which can be in the pair's other asset
 	// (a SELL order's buy-back legs keep the quote asset). Every asset the
 	// order or trigger and its legs hold is listed, with zero amounts when the
-	// submit leaves it unchanged. Empty when `admissible` is false.
+	// submit leaves it unchanged. Empty when `admissible` is false. Each dry
+	// run evaluates one request alone: triggers that protect the same order or
+	// belong to the same OCO share their funds, so the `release` amounts of
+	// separate dry runs do not add up.
 	Holds []*DryRunHold `protobuf:"bytes,4,rep,name=holds,proto3" json:"holds,omitempty"`
 	// Orders a submit would amend, replace or end.
 	Orders []*DryRunOrderEffect `protobuf:"bytes,5,rep,name=orders,proto3" json:"orders,omitempty"`
@@ -7098,8 +7193,15 @@ type DryRunTriggerEffect struct {
 	// For an installed leg, the leg it replaces. Zero when `effect` is not
 	// `INSTALLED`.
 	ReplacesTriggerId uint64 `protobuf:"fixed64,6,opt,name=replaces_trigger_id,json=replacesTriggerId,proto3" json:"replaces_trigger_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The trigger price the stop-loss or take-profit resumes with, in quote
+	// units scaled by 1e9. Set only when `effect` is `RESUMED`. Omitted for a
+	// trailing stop, whose trigger price follows the market.
+	TriggerPriceTicks *int64 `protobuf:"varint,7,opt,name=trigger_price_ticks,json=triggerPriceTicks,proto3,oneof" json:"trigger_price_ticks,omitempty"`
+	// The self-trade prevention mode of the order the trigger places. Set only
+	// when `effect` is `RESUMED`; unspecified otherwise.
+	SelfTradePreventionMode SelfTradePreventionMode `protobuf:"varint,8,opt,name=self_trade_prevention_mode,json=selfTradePreventionMode,proto3,enum=orders.v1.SelfTradePreventionMode" json:"self_trade_prevention_mode,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *DryRunTriggerEffect) Reset() {
@@ -7172,6 +7274,20 @@ func (x *DryRunTriggerEffect) GetReplacesTriggerId() uint64 {
 		return x.ReplacesTriggerId
 	}
 	return 0
+}
+
+func (x *DryRunTriggerEffect) GetTriggerPriceTicks() int64 {
+	if x != nil && x.TriggerPriceTicks != nil {
+		return *x.TriggerPriceTicks
+	}
+	return 0
+}
+
+func (x *DryRunTriggerEffect) GetSelfTradePreventionMode() SelfTradePreventionMode {
+	if x != nil {
+		return x.SelfTradePreventionMode
+	}
+	return SelfTradePreventionMode_SELF_TRADE_PREVENTION_MODE_UNSPECIFIED
 }
 
 // DryRunUnplacedLeg is an attached leg a submit would never place.
@@ -7340,7 +7456,8 @@ type BatchReplaceOrderItem struct {
 	// successor carries this client order ID when one is sent, and otherwise
 	// keeps the order's client order ID, if it had one. A new total quantity at
 	// or below the order's filled quantity when the item applies ends the order
-	// with no successor, so no order takes this client order ID. At most 36
+	// with no successor, so no order takes this client order ID;
+	// OrderIntent.client_order_id says when you can use it again. At most 36
 	// ASCII characters using letters, digits, period, underscore, colon, slash,
 	// or hyphen. A new identifier starting with a reserved prefix, trg: or
 	// liq:, is refused with ERROR_CODE_INVALID_CLIENT_ORDER_ID; an order a
@@ -7468,7 +7585,8 @@ type BatchReplaceAdmissionItem struct {
 	OldOrderId uint64 `protobuf:"fixed64,3,opt,name=old_order_id,json=oldOrderId,proto3" json:"old_order_id,omitempty"`
 	// Assigned successor order ID, for a REPLACED item only. Unset for an AMENDED
 	// item, whose order keeps old_order_id, and for rejected items. If the item
-	// is refused when it applies, this successor never exists as an order.
+	// is refused when it applies, or ends the order at its filled quantity, this
+	// successor never exists as an order.
 	ReplacementOrderId uint64 `protobuf:"fixed64,4,opt,name=replacement_order_id,json=replacementOrderId,proto3" json:"replacement_order_id,omitempty"`
 	// Client order ID assigned to the successor, for a REPLACED item only.
 	ClientOrderId string `protobuf:"bytes,5,opt,name=client_order_id,json=clientOrderId,proto3" json:"client_order_id,omitempty"`
@@ -7485,7 +7603,10 @@ type BatchReplaceAdmissionItem struct {
 	// order is amended in place and keeps its queue priority, or, when the new
 	// total quantity is at or below its filled quantity, ends at its filled
 	// quantity. Keep tracking old_order_id for an AMENDED item. Not set for
-	// rejected items; JSON and REST responses then omit it.
+	// rejected items; JSON and REST responses then omit it. This is the
+	// admission's answer, and a retry repeats it: a fill can still end the order
+	// of a REPLACED item with no successor. GetBatchReplaceStatus shows the final
+	// outcome.
 	ActionTaken   ModifyActionTaken `protobuf:"varint,8,opt,name=action_taken,json=actionTaken,proto3,enum=orders.v1.ModifyActionTaken" json:"action_taken,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7613,7 +7734,15 @@ func (x *BatchReplaceAdmissionItem) GetActionTaken() ModifyActionTaken {
 // the item was never admitted. For 90 seconds from acceptance,
 // GetBatchReplaceStatus reports a refused item as REJECTED, and GetOrder of a
 // refused replacement's successor answers REJECTED with the same code, with no
-// order terms: you know them from the batch you sent. After
+// order terms: you know them from the batch you sent.
+// When an order ends CANCELED with CANCEL_REASON_QTY_AT_OR_BELOW_FILLED, there
+// is no replacement order, whatever this batch answered before: a fill had
+// brought the order to the item's new total before the item applied. That is
+// no refusal, and no BatchReplaceItemReject is sent. For the same 90 seconds,
+// GetBatchReplaceStatus reports the item as AMENDED with the order's own
+// status, and GetOrder of the successor answers REJECTED with
+// ERROR_CODE_QTY_AT_OR_BELOW_FILLED. A retry of the batch still returns the
+// admission's REPLACED: read GetBatchReplaceStatus for the final outcome. After
 // that window, a successor that is not found while the order it would have
 // replaced is not CANCELED with CANCEL_REASON_REPLACED never becomes an order:
 // the item was refused, or it applied by ending that order at its filled
@@ -7951,7 +8080,14 @@ func (x *BatchCancelResultItem) GetError() *ErrorDetail {
 // invalid request_id or number of items, an item that sets both order_id and
 // client_order_id or neither, or a failed authentication, permission or
 // receive-window check. Once a request reaches admission, each item's
-// cancellation is accepted or rejected on its own.
+// cancellation is accepted or rejected on its own. An admitted request can
+// still be refused as a whole when an item cannot be decided yet, for example
+// with ERROR_CODE_PAIR_BACKLOGGED or ERROR_CODE_CELL_BACKLOGGED while the
+// service is busy: its other items may already be in effect, so orders may
+// have been canceled. Within 90 seconds of the first attempt, retry with the
+// same request_id and the same items to decide the rest and replay the
+// others; after that, read the orders back first. A new request_id, or the
+// same one after the 90 seconds, runs every item again.
 type BatchCancelOrdersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional public subaccount ID. When omitted, subaccount-scoped API keys
@@ -7962,7 +8098,10 @@ type BatchCancelOrdersRequest struct {
 	// within 90 seconds of the first attempt returns each decided item's
 	// original result and retries the items still unresolved, never canceling
 	// an order twice. After 90 seconds the ID is free: a repeat is a new
-	// request, evaluated again against the orders as they are then.
+	// request, evaluated again against the orders as they are then. A refusal
+	// of the whole request while an item is still undecided may leave other
+	// items canceled: keep this request_id and the items to retry it within the
+	// 90 seconds.
 	// A batch in which no item counted against the rate limit (every item was
 	// rate limited, or rejected before reaching admission) keeps no result: a
 	// repeat of it is evaluated as a new request.
@@ -9041,7 +9180,7 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\aAMENDED\x10\x01\x12\f\n" +
 	"\bREPLACED\x10\x02\x12\f\n" +
 	"\bCANCELED\x10\x03\x12\x1b\n" +
-	"\x17ENDS_AT_FILLED_QUANTITY\x10\x04\"\x90\x04\n" +
+	"\x17ENDS_AT_FILLED_QUANTITY\x10\x04\"\xdf\x05\n" +
 	"\x13DryRunTriggerEffect\x12#\n" +
 	"\n" +
 	"trigger_id\x18\x01 \x01(\x06B\x04\x88\xb5\x18\x03R\ttriggerId\x12=\n" +
@@ -9051,7 +9190,9 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"ifUnfilled\x12\x1d\n" +
 	"\n" +
 	"pause_kept\x18\x05 \x01(\bR\tpauseKept\x124\n" +
-	"\x13replaces_trigger_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x03R\x11replacesTriggerId\"\x99\x01\n" +
+	"\x13replaces_trigger_id\x18\x06 \x01(\x06B\x04\x88\xb5\x18\x03R\x11replacesTriggerId\x12<\n" +
+	"\x13trigger_price_ticks\x18\a \x01(\x03B\a\xbaH\x04\"\x02 \x00H\x00R\x11triggerPriceTicks\x88\x01\x01\x12_\n" +
+	"\x1aself_trade_prevention_mode\x18\b \x01(\x0e2\".orders.v1.SelfTradePreventionModeR\x17selfTradePreventionMode\"\xb1\x01\n" +
 	"\x06Effect\x12\x1e\n" +
 	"\x1aTRIGGER_EFFECT_UNSPECIFIED\x10\x00\x12\b\n" +
 	"\x04ENDS\x10\x01\x12\x18\n" +
@@ -9062,12 +9203,14 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\n" +
 	"\x06PAUSED\x10\x06\x12\v\n" +
 	"\aRESUMED\x10\a\x12\r\n" +
-	"\tINSTALLED\x10\b\"M\n" +
+	"\tINSTALLED\x10\b\x12\x16\n" +
+	"\x12ENDS_BELOW_MINIMUM\x10\t\"M\n" +
 	"\x03Leg\x12\x13\n" +
 	"\x0fLEG_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tSTOP_LOSS\x10\x01\x12\x0f\n" +
 	"\vTAKE_PROFIT\x10\x02\x12\x11\n" +
-	"\rTRAILING_STOP\x10\x03\"s\n" +
+	"\rTRAILING_STOP\x10\x03B\x16\n" +
+	"\x14_trigger_price_ticks\"s\n" +
 	"\x11DryRunUnplacedLeg\x124\n" +
 	"\x03leg\x18\x01 \x01(\x0e2\".orders.v1.DryRunTriggerEffect.LegR\x03leg\x12(\n" +
 	"\x04code\x18\x02 \x01(\x0e2\x14.orders.v1.ErrorCodeR\x04code\"\xd9\x03\n" +
@@ -9238,7 +9381,7 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"\fPegReference\x12\x1d\n" +
 	"\x19PEG_REFERENCE_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bBEST_BID\x10\x01\x12\f\n" +
-	"\bBEST_ASK\x10\x02*\xabN\n" +
+	"\bBEST_ASK\x10\x02*\xa7O\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12\x1f\n" +
@@ -9491,7 +9634,10 @@ const file_orders_v1_orders_proto_rawDesc = "" +
 	"#ERROR_CODE_LENDING_POOL_UNAVAILABLE\x10\xe5\x02\x12+\n" +
 	"&ERROR_CODE_CREDIT_ORDER_NOT_MODIFIABLE\x10\xe6\x02\x12#\n" +
 	"\x1eERROR_CODE_ACCOUNT_LIQUIDATING\x10\xe7\x02\x12(\n" +
-	"#ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE\x10\xe8\x02*k\n" +
+	"#ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE\x10\xe8\x02\x12&\n" +
+	"!ERROR_CODE_BORROW_APR_ABOVE_LIMIT\x10\xe9\x02\x12(\n" +
+	"#ERROR_CODE_EXIT_PRICE_OUT_OF_BOUNDS\x10\xd3\x02\x12(\n" +
+	"#ERROR_CODE_EXIT_MARGIN_INSUFFICIENT\x10\xea\x02*k\n" +
 	"\x12TriggerPriceSource\x12$\n" +
 	" TRIGGER_PRICE_SOURCE_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -9712,62 +9858,63 @@ var file_orders_v1_orders_proto_depIdxs = []int32{
 	18,  // 65: orders.v1.DryRunOrderEffect.effect:type_name -> orders.v1.DryRunOrderEffect.Effect
 	19,  // 66: orders.v1.DryRunTriggerEffect.effect:type_name -> orders.v1.DryRunTriggerEffect.Effect
 	20,  // 67: orders.v1.DryRunTriggerEffect.leg:type_name -> orders.v1.DryRunTriggerEffect.Leg
-	20,  // 68: orders.v1.DryRunUnplacedLeg.leg:type_name -> orders.v1.DryRunTriggerEffect.Leg
-	6,   // 69: orders.v1.DryRunUnplacedLeg.code:type_name -> orders.v1.ErrorCode
-	21,  // 70: orders.v1.MarketCheck.kind:type_name -> orders.v1.MarketCheck.Kind
-	22,  // 71: orders.v1.MarketCheck.result:type_name -> orders.v1.MarketCheck.Result
-	81,  // 72: orders.v1.MarketCheck.observed_at:type_name -> google.protobuf.Timestamp
-	47,  // 73: orders.v1.BatchReplaceOrderItem.new_attached_risk:type_name -> orders.v1.RiskPolicy
-	12,  // 74: orders.v1.BatchReplaceAdmissionItem.status:type_name -> orders.v1.BatchReplaceItemAdmissionStatus
-	39,  // 75: orders.v1.BatchReplaceAdmissionItem.error:type_name -> orders.v1.ErrorDetail
-	10,  // 76: orders.v1.BatchReplaceAdmissionItem.action_taken:type_name -> orders.v1.ModifyActionTaken
-	67,  // 77: orders.v1.BatchReplaceOrdersRequest.items:type_name -> orders.v1.BatchReplaceOrderItem
-	11,  // 78: orders.v1.BatchReplaceOrdersResponse.status:type_name -> orders.v1.BatchReplaceAdmissionStatus
-	68,  // 79: orders.v1.BatchReplaceOrdersResponse.results:type_name -> orders.v1.BatchReplaceAdmissionItem
-	81,  // 80: orders.v1.BatchReplaceOrdersResponse.accepted_ts:type_name -> google.protobuf.Timestamp
-	23,  // 81: orders.v1.BatchCancelResultItem.status:type_name -> orders.v1.BatchCancelResultItem.Status
-	39,  // 82: orders.v1.BatchCancelResultItem.error:type_name -> orders.v1.ErrorDetail
-	71,  // 83: orders.v1.BatchCancelOrdersRequest.items:type_name -> orders.v1.BatchCancelItem
-	72,  // 84: orders.v1.BatchCancelOrdersResponse.results:type_name -> orders.v1.BatchCancelResultItem
-	81,  // 85: orders.v1.BatchCancelOrdersResponse.ts:type_name -> google.protobuf.Timestamp
-	0,   // 86: orders.v1.OrderListLimit.side:type_name -> orders.v1.Side
-	3,   // 87: orders.v1.OrderListLimit.fee_asset:type_name -> orders.v1.FeeAsset
-	0,   // 88: orders.v1.OrderListOco.side:type_name -> orders.v1.Side
-	44,  // 89: orders.v1.OrderListOco.take_profit:type_name -> orders.v1.TakeProfitPolicy
-	45,  // 90: orders.v1.OrderListOco.stop_loss:type_name -> orders.v1.StopLossPolicy
-	75,  // 91: orders.v1.CreateOrderListRequest.working:type_name -> orders.v1.OrderListLimit
-	75,  // 92: orders.v1.CreateOrderListRequest.pending_order:type_name -> orders.v1.OrderListLimit
-	76,  // 93: orders.v1.CreateOrderListRequest.pending_oco:type_name -> orders.v1.OrderListOco
-	4,   // 94: orders.v1.CreateOrderListRequest.stp_mode:type_name -> orders.v1.SelfTradePreventionMode
-	13,  // 95: orders.v1.CancelOrderListResponse.phase:type_name -> orders.v1.OrderListPhase
-	61,  // 96: orders.v1.CancelOrderListResponse.dry_run_result:type_name -> orders.v1.DryRunResult
-	77,  // 97: orders.v1.OrdersService.CreateOrderList:input_type -> orders.v1.CreateOrderListRequest
-	79,  // 98: orders.v1.OrdersService.CancelOrderList:input_type -> orders.v1.CancelOrderListRequest
-	34,  // 99: orders.v1.OrdersService.PreviewOrder:input_type -> orders.v1.PreviewOrderRequest
-	32,  // 100: orders.v1.OrdersService.CreateOrder:input_type -> orders.v1.CreateOrderRequest
-	36,  // 101: orders.v1.OrdersService.CancelOrder:input_type -> orders.v1.CancelOrderRequest
-	48,  // 102: orders.v1.OrdersService.CancelAllOrders:input_type -> orders.v1.CancelAllOrdersRequest
-	51,  // 103: orders.v1.OrdersService.CancelAllAfter:input_type -> orders.v1.CancelAllAfterRequest
-	57,  // 104: orders.v1.OrdersService.BatchCreateOrders:input_type -> orders.v1.BatchCreateOrdersRequest
-	59,  // 105: orders.v1.OrdersService.ModifyOrder:input_type -> orders.v1.ModifyOrderRequest
-	69,  // 106: orders.v1.OrdersService.BatchReplaceOrders:input_type -> orders.v1.BatchReplaceOrdersRequest
-	73,  // 107: orders.v1.OrdersService.BatchCancelOrders:input_type -> orders.v1.BatchCancelOrdersRequest
-	78,  // 108: orders.v1.OrdersService.CreateOrderList:output_type -> orders.v1.CreateOrderListResponse
-	80,  // 109: orders.v1.OrdersService.CancelOrderList:output_type -> orders.v1.CancelOrderListResponse
-	35,  // 110: orders.v1.OrdersService.PreviewOrder:output_type -> orders.v1.PreviewOrderResponse
-	33,  // 111: orders.v1.OrdersService.CreateOrder:output_type -> orders.v1.CreateOrderResponse
-	37,  // 112: orders.v1.OrdersService.CancelOrder:output_type -> orders.v1.CancelOrderResponse
-	50,  // 113: orders.v1.OrdersService.CancelAllOrders:output_type -> orders.v1.CancelAllOrdersResponse
-	53,  // 114: orders.v1.OrdersService.CancelAllAfter:output_type -> orders.v1.CancelAllAfterResponse
-	58,  // 115: orders.v1.OrdersService.BatchCreateOrders:output_type -> orders.v1.BatchCreateOrdersResponse
-	60,  // 116: orders.v1.OrdersService.ModifyOrder:output_type -> orders.v1.ModifyOrderResponse
-	70,  // 117: orders.v1.OrdersService.BatchReplaceOrders:output_type -> orders.v1.BatchReplaceOrdersResponse
-	74,  // 118: orders.v1.OrdersService.BatchCancelOrders:output_type -> orders.v1.BatchCancelOrdersResponse
-	108, // [108:119] is the sub-list for method output_type
-	97,  // [97:108] is the sub-list for method input_type
-	97,  // [97:97] is the sub-list for extension type_name
-	97,  // [97:97] is the sub-list for extension extendee
-	0,   // [0:97] is the sub-list for field type_name
+	4,   // 68: orders.v1.DryRunTriggerEffect.self_trade_prevention_mode:type_name -> orders.v1.SelfTradePreventionMode
+	20,  // 69: orders.v1.DryRunUnplacedLeg.leg:type_name -> orders.v1.DryRunTriggerEffect.Leg
+	6,   // 70: orders.v1.DryRunUnplacedLeg.code:type_name -> orders.v1.ErrorCode
+	21,  // 71: orders.v1.MarketCheck.kind:type_name -> orders.v1.MarketCheck.Kind
+	22,  // 72: orders.v1.MarketCheck.result:type_name -> orders.v1.MarketCheck.Result
+	81,  // 73: orders.v1.MarketCheck.observed_at:type_name -> google.protobuf.Timestamp
+	47,  // 74: orders.v1.BatchReplaceOrderItem.new_attached_risk:type_name -> orders.v1.RiskPolicy
+	12,  // 75: orders.v1.BatchReplaceAdmissionItem.status:type_name -> orders.v1.BatchReplaceItemAdmissionStatus
+	39,  // 76: orders.v1.BatchReplaceAdmissionItem.error:type_name -> orders.v1.ErrorDetail
+	10,  // 77: orders.v1.BatchReplaceAdmissionItem.action_taken:type_name -> orders.v1.ModifyActionTaken
+	67,  // 78: orders.v1.BatchReplaceOrdersRequest.items:type_name -> orders.v1.BatchReplaceOrderItem
+	11,  // 79: orders.v1.BatchReplaceOrdersResponse.status:type_name -> orders.v1.BatchReplaceAdmissionStatus
+	68,  // 80: orders.v1.BatchReplaceOrdersResponse.results:type_name -> orders.v1.BatchReplaceAdmissionItem
+	81,  // 81: orders.v1.BatchReplaceOrdersResponse.accepted_ts:type_name -> google.protobuf.Timestamp
+	23,  // 82: orders.v1.BatchCancelResultItem.status:type_name -> orders.v1.BatchCancelResultItem.Status
+	39,  // 83: orders.v1.BatchCancelResultItem.error:type_name -> orders.v1.ErrorDetail
+	71,  // 84: orders.v1.BatchCancelOrdersRequest.items:type_name -> orders.v1.BatchCancelItem
+	72,  // 85: orders.v1.BatchCancelOrdersResponse.results:type_name -> orders.v1.BatchCancelResultItem
+	81,  // 86: orders.v1.BatchCancelOrdersResponse.ts:type_name -> google.protobuf.Timestamp
+	0,   // 87: orders.v1.OrderListLimit.side:type_name -> orders.v1.Side
+	3,   // 88: orders.v1.OrderListLimit.fee_asset:type_name -> orders.v1.FeeAsset
+	0,   // 89: orders.v1.OrderListOco.side:type_name -> orders.v1.Side
+	44,  // 90: orders.v1.OrderListOco.take_profit:type_name -> orders.v1.TakeProfitPolicy
+	45,  // 91: orders.v1.OrderListOco.stop_loss:type_name -> orders.v1.StopLossPolicy
+	75,  // 92: orders.v1.CreateOrderListRequest.working:type_name -> orders.v1.OrderListLimit
+	75,  // 93: orders.v1.CreateOrderListRequest.pending_order:type_name -> orders.v1.OrderListLimit
+	76,  // 94: orders.v1.CreateOrderListRequest.pending_oco:type_name -> orders.v1.OrderListOco
+	4,   // 95: orders.v1.CreateOrderListRequest.stp_mode:type_name -> orders.v1.SelfTradePreventionMode
+	13,  // 96: orders.v1.CancelOrderListResponse.phase:type_name -> orders.v1.OrderListPhase
+	61,  // 97: orders.v1.CancelOrderListResponse.dry_run_result:type_name -> orders.v1.DryRunResult
+	77,  // 98: orders.v1.OrdersService.CreateOrderList:input_type -> orders.v1.CreateOrderListRequest
+	79,  // 99: orders.v1.OrdersService.CancelOrderList:input_type -> orders.v1.CancelOrderListRequest
+	34,  // 100: orders.v1.OrdersService.PreviewOrder:input_type -> orders.v1.PreviewOrderRequest
+	32,  // 101: orders.v1.OrdersService.CreateOrder:input_type -> orders.v1.CreateOrderRequest
+	36,  // 102: orders.v1.OrdersService.CancelOrder:input_type -> orders.v1.CancelOrderRequest
+	48,  // 103: orders.v1.OrdersService.CancelAllOrders:input_type -> orders.v1.CancelAllOrdersRequest
+	51,  // 104: orders.v1.OrdersService.CancelAllAfter:input_type -> orders.v1.CancelAllAfterRequest
+	57,  // 105: orders.v1.OrdersService.BatchCreateOrders:input_type -> orders.v1.BatchCreateOrdersRequest
+	59,  // 106: orders.v1.OrdersService.ModifyOrder:input_type -> orders.v1.ModifyOrderRequest
+	69,  // 107: orders.v1.OrdersService.BatchReplaceOrders:input_type -> orders.v1.BatchReplaceOrdersRequest
+	73,  // 108: orders.v1.OrdersService.BatchCancelOrders:input_type -> orders.v1.BatchCancelOrdersRequest
+	78,  // 109: orders.v1.OrdersService.CreateOrderList:output_type -> orders.v1.CreateOrderListResponse
+	80,  // 110: orders.v1.OrdersService.CancelOrderList:output_type -> orders.v1.CancelOrderListResponse
+	35,  // 111: orders.v1.OrdersService.PreviewOrder:output_type -> orders.v1.PreviewOrderResponse
+	33,  // 112: orders.v1.OrdersService.CreateOrder:output_type -> orders.v1.CreateOrderResponse
+	37,  // 113: orders.v1.OrdersService.CancelOrder:output_type -> orders.v1.CancelOrderResponse
+	50,  // 114: orders.v1.OrdersService.CancelAllOrders:output_type -> orders.v1.CancelAllOrdersResponse
+	53,  // 115: orders.v1.OrdersService.CancelAllAfter:output_type -> orders.v1.CancelAllAfterResponse
+	58,  // 116: orders.v1.OrdersService.BatchCreateOrders:output_type -> orders.v1.BatchCreateOrdersResponse
+	60,  // 117: orders.v1.OrdersService.ModifyOrder:output_type -> orders.v1.ModifyOrderResponse
+	70,  // 118: orders.v1.OrdersService.BatchReplaceOrders:output_type -> orders.v1.BatchReplaceOrdersResponse
+	74,  // 119: orders.v1.OrdersService.BatchCancelOrders:output_type -> orders.v1.BatchCancelOrdersResponse
+	109, // [109:120] is the sub-list for method output_type
+	98,  // [98:109] is the sub-list for method input_type
+	98,  // [98:98] is the sub-list for extension type_name
+	98,  // [98:98] is the sub-list for extension extendee
+	0,   // [0:98] is the sub-list for field type_name
 }
 
 func init() { file_orders_v1_orders_proto_init() }
@@ -9825,6 +9972,7 @@ func file_orders_v1_orders_proto_init() {
 		(*ModifyOrderRequest_ClientOrderId)(nil),
 	}
 	file_orders_v1_orders_proto_msgTypes[36].OneofWrappers = []any{}
+	file_orders_v1_orders_proto_msgTypes[40].OneofWrappers = []any{}
 	file_orders_v1_orders_proto_msgTypes[42].OneofWrappers = []any{}
 	file_orders_v1_orders_proto_msgTypes[43].OneofWrappers = []any{
 		(*BatchReplaceOrderItem_OrderId)(nil),

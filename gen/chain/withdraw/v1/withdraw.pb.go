@@ -39,25 +39,29 @@ const (
 	ErrorCode_ERROR_CODE_INVALID_REQUEST ErrorCode = 2
 	// Caller is not authenticated.
 	ErrorCode_ERROR_CODE_UNAUTHENTICATED ErrorCode = 3
-	// Caller is not permitted to perform the withdraw operation.
+	// Caller is not permitted to perform the operation.
 	ErrorCode_ERROR_CODE_PERMISSION_DENIED ErrorCode = 4
-	// Request exceeded the applicable admission rate limit.
+	// Too many requests. Wait, then send the same request again with the same
+	// idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED ErrorCode = 5
-	// A required dependency is temporarily unavailable.
+	// The request cannot be served right now, or the outcome of a withdrawal or
+	// batch is not known yet. Send the same request again with the same
+	// idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_SERVICE_UNAVAILABLE ErrorCode = 6
-	// The request failed because of an unexpected server error.
+	// The request failed because of an unexpected server error. The outcome of a
+	// withdrawal or batch is not known: send the same request again with the same
+	// idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_INTERNAL_ERROR ErrorCode = 7
 	// The selected subaccount identifier is invalid.
 	ErrorCode_ERROR_CODE_INVALID_SUBACCOUNT_ID ErrorCode = 8
 	// The selected subaccount does not exist.
 	ErrorCode_ERROR_CODE_SUBACCOUNT_NOT_FOUND ErrorCode = 9
-	// The requested withdraw action is invalid for this endpoint.
-	ErrorCode_ERROR_CODE_INVALID_ACTION ErrorCode = 10
 	// asset_id does not identify a known asset.
 	ErrorCode_ERROR_CODE_UNSUPPORTED_LEDGER ErrorCode = 11
 	// The requested asset or withdraw route is not supported.
 	ErrorCode_ERROR_CODE_UNSUPPORTED_ASSET ErrorCode = 12
-	// The withdraw amount is invalid.
+	// An amount in the request is invalid. It may be missing, zero, malformed
+	// or too large.
 	ErrorCode_ERROR_CODE_INVALID_AMOUNT ErrorCode = 13
 	// The destination chain is invalid.
 	ErrorCode_ERROR_CODE_INVALID_DESTINATION_CHAIN ErrorCode = 14
@@ -71,15 +75,10 @@ const (
 	ErrorCode_ERROR_CODE_AMOUNT_BELOW_MINIMUM ErrorCode = 18
 	// The withdraw amount exceeds the available zipped-asset supply.
 	ErrorCode_ERROR_CODE_AMOUNT_EXCEEDS_SUPPLY ErrorCode = 19
-	// The source smart-account address is unavailable.
+	// The account's smart account address is unavailable.
 	ErrorCode_ERROR_CODE_SOURCE_SMART_ACCOUNT_UNAVAILABLE ErrorCode = 20
-	// The required payload signature is missing.
-	ErrorCode_ERROR_CODE_SIGNATURE_REQUIRED ErrorCode = 21
-	// The requested signature scheme is unsupported.
-	ErrorCode_ERROR_CODE_SIGNATURE_SCHEME_UNSUPPORTED ErrorCode = 22
-	// The wallet supplied as signer is invalid.
-	ErrorCode_ERROR_CODE_SIGNER_WALLET_INVALID ErrorCode = 23
-	// Wallet authorization binding verification failed.
+	// The wallet's signature or its authorization binding could not be
+	// verified.
 	ErrorCode_ERROR_CODE_WALLET_BINDING_INVALID ErrorCode = 24
 	// Wallet authorization binding does not cover the requested scope.
 	ErrorCode_ERROR_CODE_WALLET_BINDING_SCOPE_MISMATCH ErrorCode = 25
@@ -87,7 +86,8 @@ const (
 	ErrorCode_ERROR_CODE_WALLET_BINDING_SIGNER_MISMATCH ErrorCode = 26
 	// The API key could not be resolved.
 	ErrorCode_ERROR_CODE_API_KEY_NOT_FOUND ErrorCode = 27
-	// API-key authorization binding verification failed.
+	// The API key's payload signature or its authorization binding could not be
+	// verified.
 	ErrorCode_ERROR_CODE_API_KEY_BINDING_INVALID ErrorCode = 28
 	// API-key authorization binding does not cover the requested scope.
 	ErrorCode_ERROR_CODE_API_KEY_BINDING_SCOPE_MISMATCH ErrorCode = 29
@@ -95,30 +95,34 @@ const (
 	ErrorCode_ERROR_CODE_API_KEY_BINDING_PUBLIC_KEY_MISMATCH ErrorCode = 30
 	// The idempotency key was reused with different request data.
 	ErrorCode_ERROR_CODE_IDEMPOTENCY_CONFLICT ErrorCode = 31
-	// The funds lock conflicts with an existing or finalized reservation.
+	// The funds lock conflicts with an existing or finalized reservation. Send
+	// the same request again with the same idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_FUNDS_LOCK_CONFLICT ErrorCode = 32
-	// The account's available balance cannot be confirmed right now. Retry
-	// later.
+	// The account's available balance cannot be confirmed right now. Send the
+	// same request again later with the same idempotency key, never with a new
+	// one.
 	ErrorCode_ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE ErrorCode = 33
-	// Required chain or contract metadata is unavailable.
-	ErrorCode_ERROR_CODE_CHAIN_METADATA_UNAVAILABLE ErrorCode = 34
-	// Required network fee data is unavailable.
+	// Required network fee data is unavailable. Send the same request again
+	// later with the same idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_FEE_UNAVAILABLE ErrorCode = 35
 	// The zToken supply of the destination route is not known, or not
-	// current: AssetChainVariant.supply_status is MISSING or STALE. Nothing was
-	// reserved; retry once the status is AVAILABLE again.
+	// current: AssetChainVariant.supply_status is MISSING or STALE. This attempt
+	// reserved nothing. An earlier one with the same idempotency key may have, so
+	// its outcome is not known: once the status is AVAILABLE again, send the same
+	// request with the same idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_SUPPLY_UNAVAILABLE ErrorCode = 36
-	// Fresh step-up verification is temporarily unavailable.
+	// Fresh step-up verification is temporarily unavailable. Send the same
+	// request again later with the same idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_STEP_UP_UNAVAILABLE ErrorCode = 37
-	// Destination validation is temporarily unavailable.
+	// Destination validation is temporarily unavailable. Send the same request
+	// again later with the same idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE ErrorCode = 38
-	// Funds movement for this account is temporarily unavailable. Retry later.
+	// Funds movement for this account is temporarily unavailable. Send the same
+	// request again later with the same idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE ErrorCode = 39
-	// A required precondition was not satisfied.
-	ErrorCode_ERROR_CODE_FAILED_PRECONDITION ErrorCode = 40
-	// The requested resource was not found.
-	ErrorCode_ERROR_CODE_NOT_FOUND ErrorCode = 41
-	// The request conflicts with existing state.
+	// The withdrawal or batch under this idempotency key is still being
+	// processed, and its outcome is not known yet. Send the same request again
+	// with the same idempotency key, never with a new one.
 	ErrorCode_ERROR_CODE_CONFLICT ErrorCode = 42
 	// The auto-withdraw schedule is invalid: a field its cadence needs is
 	// missing or out of range, or a field of another cadence is set.
@@ -139,7 +143,8 @@ const (
 	// its destination chain. ErrorDetail.field_path names the field.
 	ErrorCode_ERROR_CODE_ROUTE_UNSUPPORTED ErrorCode = 47
 	// expected_version is not the auto-withdraw rule's latest version: another
-	// change landed first. Read the rule again before retrying.
+	// change landed first. Read the rule again before retrying. Also when a
+	// request that creates a rule sets it.
 	ErrorCode_ERROR_CODE_VERSION_CONFLICT ErrorCode = 48
 	// A broker vault pays an external destination only once it has been on the
 	// vault's external withdraw whitelist for 24 hours, and this one was added
@@ -170,8 +175,8 @@ const (
 	// No rule of the caller's accounts has this auto-withdraw rule_id, or the
 	// rule belongs to another account than the one the request names.
 	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_RULE_NOT_FOUND ErrorCode = 55
-	// The auto-withdraw rule was deleted: it can no longer be changed, paused
-	// or resumed. Its ID still names its runs and its account activity.
+	// The auto-withdraw rule was deleted: it can no longer be read, changed,
+	// paused or resumed. Its ID still names its runs and its account activity.
 	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_RULE_DELETED ErrorCode = 56
 	// The account already holds as many auto-withdraw rules as it may.
 	// ErrorDetail.max_rules is the limit.
@@ -189,11 +194,10 @@ const (
 	ErrorCode_ERROR_CODE_PAYOUT_MODE_REQUIRED ErrorCode = 60
 	// A sweep destination's max_amount_e18 is below its min_amount_e18.
 	ErrorCode_ERROR_CODE_SWEEP_MAX_BELOW_MIN ErrorCode = 61
-	// The auto-withdraw rule's conversion lists no source asset. A rule set
-	// before source assets were listed must be set again with them before it
-	// resumes.
+	// The auto-withdraw rule's conversion lists no source asset.
 	ErrorCode_ERROR_CODE_CONVERSION_SOURCES_REQUIRED ErrorCode = 62
-	// A conversion source asset is listed twice, or is the payout asset.
+	// A conversion source asset is missing, unknown, listed twice or the payout
+	// asset, or the conversion lists more than 32 source assets.
 	ErrorCode_ERROR_CODE_CONVERSION_SOURCE_INVALID ErrorCode = 63
 	// An outcome filter names an unknown or unspecified outcome.
 	ErrorCode_ERROR_CODE_UNSUPPORTED_OUTCOME_FILTER ErrorCode = 64
@@ -239,16 +243,36 @@ const (
 	ErrorCode_ERROR_CODE_OUTPUT_ONLY_FIELD ErrorCode = 84
 	// A conversion source limit must be a whole source asset unit.
 	ErrorCode_ERROR_CODE_CONVERSION_SOURCE_AMOUNT_PRECISION ErrorCode = 85
-	// The destination memo or tag is invalid on its network.
+	// The destination memo or tag is missing or invalid on its network.
 	ErrorCode_ERROR_CODE_DESTINATION_MEMO_INVALID ErrorCode = 86
 	// A payout needs between one and 32 destinations.
 	ErrorCode_ERROR_CODE_DESTINATION_COUNT_INVALID ErrorCode = 87
 	// An auto-withdraw request field is malformed. See field_path.
 	ErrorCode_ERROR_CODE_AUTO_WITHDRAW_FIELD_INVALID ErrorCode = 88
 	// The account is being liquidated, so no collateral can leave it. Nothing
-	// moved. Retrying does not help while the liquidation runs: send the
-	// request again once it has ended.
+	// moved. Once the liquidation has ended, send a new request with a new
+	// idempotency key.
 	ErrorCode_ERROR_CODE_ACCOUNT_LIQUIDATING ErrorCode = 89
+	// The request's time limit passed before the request was committed. The
+	// limit is X-API-TIMESTAMP plus X-API-RECV-WINDOW (5000 ms by default) plus
+	// 1 ms when you send a timestamp, or your own timeout, with or without one.
+	// This attempt moved no funds. An earlier attempt of a withdrawal with the
+	// same idempotency_key may have: send the same request again with the same
+	// idempotency_key, and a fresh timestamp if you sent one. Never use a new
+	// key. If you were setting or resuming an auto-withdraw rule, nothing
+	// changed: send the request again.
+	ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED ErrorCode = 90
+	// The withdrawal or batch was not accepted and will not be paid. Funds
+	// reserved for it are given back. Send a new request with a new idempotency
+	// key. If it is refused again, contact support.
+	ErrorCode_ERROR_CODE_WITHDRAWAL_NOT_ACCEPTED ErrorCode = 91
+	// The withdrawal under this idempotency key exists and its funds may have
+	// moved. Keep the idempotency key and send no other withdrawal for it.
+	// Polyester resolves it.
+	ErrorCode_ERROR_CODE_WITHDRAWAL_UNRESOLVED ErrorCode = 92
+	// Polyester cannot pay this amount right now. Nothing was taken. Send a new
+	// request later, or withdraw a smaller amount, with a new idempotency key.
+	ErrorCode_ERROR_CODE_WITHDRAWAL_CAPACITY_EXCEEDED ErrorCode = 93
 )
 
 // Enum value maps for ErrorCode.
@@ -264,7 +288,6 @@ var (
 		7:  "ERROR_CODE_INTERNAL_ERROR",
 		8:  "ERROR_CODE_INVALID_SUBACCOUNT_ID",
 		9:  "ERROR_CODE_SUBACCOUNT_NOT_FOUND",
-		10: "ERROR_CODE_INVALID_ACTION",
 		11: "ERROR_CODE_UNSUPPORTED_LEDGER",
 		12: "ERROR_CODE_UNSUPPORTED_ASSET",
 		13: "ERROR_CODE_INVALID_AMOUNT",
@@ -275,9 +298,6 @@ var (
 		18: "ERROR_CODE_AMOUNT_BELOW_MINIMUM",
 		19: "ERROR_CODE_AMOUNT_EXCEEDS_SUPPLY",
 		20: "ERROR_CODE_SOURCE_SMART_ACCOUNT_UNAVAILABLE",
-		21: "ERROR_CODE_SIGNATURE_REQUIRED",
-		22: "ERROR_CODE_SIGNATURE_SCHEME_UNSUPPORTED",
-		23: "ERROR_CODE_SIGNER_WALLET_INVALID",
 		24: "ERROR_CODE_WALLET_BINDING_INVALID",
 		25: "ERROR_CODE_WALLET_BINDING_SCOPE_MISMATCH",
 		26: "ERROR_CODE_WALLET_BINDING_SIGNER_MISMATCH",
@@ -288,14 +308,11 @@ var (
 		31: "ERROR_CODE_IDEMPOTENCY_CONFLICT",
 		32: "ERROR_CODE_FUNDS_LOCK_CONFLICT",
 		33: "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE",
-		34: "ERROR_CODE_CHAIN_METADATA_UNAVAILABLE",
 		35: "ERROR_CODE_FEE_UNAVAILABLE",
 		36: "ERROR_CODE_SUPPLY_UNAVAILABLE",
 		37: "ERROR_CODE_STEP_UP_UNAVAILABLE",
 		38: "ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE",
 		39: "ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE",
-		40: "ERROR_CODE_FAILED_PRECONDITION",
-		41: "ERROR_CODE_NOT_FOUND",
 		42: "ERROR_CODE_CONFLICT",
 		43: "ERROR_CODE_INVALID_AUTO_WITHDRAW_SCHEDULE",
 		44: "ERROR_CODE_AMOUNT_EXCEEDS_ROUTE_PRECISION",
@@ -343,6 +360,10 @@ var (
 		87: "ERROR_CODE_DESTINATION_COUNT_INVALID",
 		88: "ERROR_CODE_AUTO_WITHDRAW_FIELD_INVALID",
 		89: "ERROR_CODE_ACCOUNT_LIQUIDATING",
+		90: "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED",
+		91: "ERROR_CODE_WITHDRAWAL_NOT_ACCEPTED",
+		92: "ERROR_CODE_WITHDRAWAL_UNRESOLVED",
+		93: "ERROR_CODE_WITHDRAWAL_CAPACITY_EXCEEDED",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":                          0,
@@ -355,7 +376,6 @@ var (
 		"ERROR_CODE_INTERNAL_ERROR":                       7,
 		"ERROR_CODE_INVALID_SUBACCOUNT_ID":                8,
 		"ERROR_CODE_SUBACCOUNT_NOT_FOUND":                 9,
-		"ERROR_CODE_INVALID_ACTION":                       10,
 		"ERROR_CODE_UNSUPPORTED_LEDGER":                   11,
 		"ERROR_CODE_UNSUPPORTED_ASSET":                    12,
 		"ERROR_CODE_INVALID_AMOUNT":                       13,
@@ -366,9 +386,6 @@ var (
 		"ERROR_CODE_AMOUNT_BELOW_MINIMUM":                 18,
 		"ERROR_CODE_AMOUNT_EXCEEDS_SUPPLY":                19,
 		"ERROR_CODE_SOURCE_SMART_ACCOUNT_UNAVAILABLE":     20,
-		"ERROR_CODE_SIGNATURE_REQUIRED":                   21,
-		"ERROR_CODE_SIGNATURE_SCHEME_UNSUPPORTED":         22,
-		"ERROR_CODE_SIGNER_WALLET_INVALID":                23,
 		"ERROR_CODE_WALLET_BINDING_INVALID":               24,
 		"ERROR_CODE_WALLET_BINDING_SCOPE_MISMATCH":        25,
 		"ERROR_CODE_WALLET_BINDING_SIGNER_MISMATCH":       26,
@@ -379,14 +396,11 @@ var (
 		"ERROR_CODE_IDEMPOTENCY_CONFLICT":                 31,
 		"ERROR_CODE_FUNDS_LOCK_CONFLICT":                  32,
 		"ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE":             33,
-		"ERROR_CODE_CHAIN_METADATA_UNAVAILABLE":           34,
 		"ERROR_CODE_FEE_UNAVAILABLE":                      35,
 		"ERROR_CODE_SUPPLY_UNAVAILABLE":                   36,
 		"ERROR_CODE_STEP_UP_UNAVAILABLE":                  37,
 		"ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE":   38,
 		"ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE":            39,
-		"ERROR_CODE_FAILED_PRECONDITION":                  40,
-		"ERROR_CODE_NOT_FOUND":                            41,
 		"ERROR_CODE_CONFLICT":                             42,
 		"ERROR_CODE_INVALID_AUTO_WITHDRAW_SCHEDULE":       43,
 		"ERROR_CODE_AMOUNT_EXCEEDS_ROUTE_PRECISION":       44,
@@ -434,6 +448,10 @@ var (
 		"ERROR_CODE_DESTINATION_COUNT_INVALID":            87,
 		"ERROR_CODE_AUTO_WITHDRAW_FIELD_INVALID":          88,
 		"ERROR_CODE_ACCOUNT_LIQUIDATING":                  89,
+		"ERROR_CODE_REQUEST_DEADLINE_EXCEEDED":            90,
+		"ERROR_CODE_WITHDRAWAL_NOT_ACCEPTED":              91,
+		"ERROR_CODE_WITHDRAWAL_UNRESOLVED":                92,
+		"ERROR_CODE_WITHDRAWAL_CAPACITY_EXCEEDED":         93,
 	}
 )
 
@@ -656,6 +674,8 @@ type CreateTradingWithdrawResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable server-owned intent identifier for the accepted withdraw lifecycle.
 	// Clients use this id to follow later progress for the same withdraw flow.
+	// It means that the withdraw was accepted, not that it succeeded: read its
+	// outcome from its lifecycle flow.
 	IntentId      string `protobuf:"bytes,1,opt,name=intent_id,json=intentId,proto3" json:"intent_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -704,6 +724,8 @@ type CreateWalletTradingWithdrawResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable server-owned intent identifier for the accepted withdraw lifecycle.
 	// Clients use this id to follow later progress for the same withdraw flow.
+	// It means that the withdraw was accepted, not that it succeeded: read its
+	// outcome from its lifecycle flow.
 	IntentId      string `protobuf:"bytes,1,opt,name=intent_id,json=intentId,proto3" json:"intent_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -878,9 +900,13 @@ type TradingWithdrawIntentPayload struct {
 	// token has fewer than 18 decimals. A finer amount is refused with
 	// ERROR_CODE_AMOUNT_EXCEEDS_ROUTE_PRECISION before any funds are reserved.
 	AmountE18 *v1.U128 `protobuf:"bytes,4,opt,name=amount_e18,json=amountE18,proto3" json:"amount_e18,omitempty"`
-	// Unix timestamp in seconds after which this signed user authorization is no
-	// longer accepted by the API. This is separate from the server-owned
-	// execution deadline used later for on-chain submission.
+	// Unix timestamp in seconds after which this signed user authorization no
+	// longer starts a withdraw. Sent again after it, with the same
+	// idempotency_key, the same signed payload still returns the withdraw it
+	// started. Within a minute after it, a payload that started none answers
+	// ERROR_CODE_SERVICE_UNAVAILABLE, since an earlier attempt may still be
+	// starting one: send the same request again. This is separate from the
+	// server-owned execution deadline used later for on-chain submission.
 	DeadlineTsSec uint64 `protobuf:"varint,5,opt,name=deadline_ts_sec,json=deadlineTsSec,proto3" json:"deadline_ts_sec,omitempty"`
 	// Client-generated unsigned 128-bit nonce bound to the signed request. This
 	// is an identifier, not a decimal amount.
@@ -892,7 +918,8 @@ type TradingWithdrawIntentPayload struct {
 	// transfer.
 	DestinationAddress string `protobuf:"bytes,7,opt,name=destination_address,json=destinationAddress,proto3" json:"destination_address,omitempty"`
 	// Client-chosen idempotency key. Reusing the same key with the same payload
-	// returns the existing withdraw; reusing it with different payload fails.
+	// returns the existing withdraw; reusing it with different payload fails. A
+	// new deadline_ts_sec makes a different payload.
 	IdempotencyKey string `protobuf:"bytes,8,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1981,7 +2008,7 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x10unified_asset_id\x18\x02 \x01(\rR\x0eunifiedAssetId\x12\x19\n" +
 	"\bchain_id\x18\x03 \x01(\rR\achainId\x12%\n" +
 	"\x0eztoken_address\x18\x04 \x01(\tR\rztokenAddress\x12G\n" +
-	"\x06reason\x18\x05 \x01(\x0e2/.chain.withdraw.v1.WalletAssetUnavailableReasonR\x06reason*\xe0\x1b\n" +
+	"\x06reason\x18\x05 \x01(\x0e2/.chain.withdraw.v1.WalletAssetUnavailableReasonR\x06reason*\x87\x1b\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_CODE_INSUFFICIENT_FUNDS\x10\x01\x12\x1e\n" +
@@ -1992,9 +2019,7 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x1eERROR_CODE_SERVICE_UNAVAILABLE\x10\x06\x12\x1d\n" +
 	"\x19ERROR_CODE_INTERNAL_ERROR\x10\a\x12$\n" +
 	" ERROR_CODE_INVALID_SUBACCOUNT_ID\x10\b\x12#\n" +
-	"\x1fERROR_CODE_SUBACCOUNT_NOT_FOUND\x10\t\x12\x1d\n" +
-	"\x19ERROR_CODE_INVALID_ACTION\x10\n" +
-	"\x12!\n" +
+	"\x1fERROR_CODE_SUBACCOUNT_NOT_FOUND\x10\t\x12!\n" +
 	"\x1dERROR_CODE_UNSUPPORTED_LEDGER\x10\v\x12 \n" +
 	"\x1cERROR_CODE_UNSUPPORTED_ASSET\x10\f\x12\x1d\n" +
 	"\x19ERROR_CODE_INVALID_AMOUNT\x10\r\x12(\n" +
@@ -2004,10 +2029,7 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"-ERROR_CODE_INTERNAL_RECIPIENT_NOT_WHITELISTED\x10\x11\x12#\n" +
 	"\x1fERROR_CODE_AMOUNT_BELOW_MINIMUM\x10\x12\x12$\n" +
 	" ERROR_CODE_AMOUNT_EXCEEDS_SUPPLY\x10\x13\x12/\n" +
-	"+ERROR_CODE_SOURCE_SMART_ACCOUNT_UNAVAILABLE\x10\x14\x12!\n" +
-	"\x1dERROR_CODE_SIGNATURE_REQUIRED\x10\x15\x12+\n" +
-	"'ERROR_CODE_SIGNATURE_SCHEME_UNSUPPORTED\x10\x16\x12$\n" +
-	" ERROR_CODE_SIGNER_WALLET_INVALID\x10\x17\x12%\n" +
+	"+ERROR_CODE_SOURCE_SMART_ACCOUNT_UNAVAILABLE\x10\x14\x12%\n" +
 	"!ERROR_CODE_WALLET_BINDING_INVALID\x10\x18\x12,\n" +
 	"(ERROR_CODE_WALLET_BINDING_SCOPE_MISMATCH\x10\x19\x12-\n" +
 	")ERROR_CODE_WALLET_BINDING_SIGNER_MISMATCH\x10\x1a\x12 \n" +
@@ -2017,15 +2039,12 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	".ERROR_CODE_API_KEY_BINDING_PUBLIC_KEY_MISMATCH\x10\x1e\x12#\n" +
 	"\x1fERROR_CODE_IDEMPOTENCY_CONFLICT\x10\x1f\x12\"\n" +
 	"\x1eERROR_CODE_FUNDS_LOCK_CONFLICT\x10 \x12'\n" +
-	"#ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE\x10!\x12)\n" +
-	"%ERROR_CODE_CHAIN_METADATA_UNAVAILABLE\x10\"\x12\x1e\n" +
+	"#ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE\x10!\x12\x1e\n" +
 	"\x1aERROR_CODE_FEE_UNAVAILABLE\x10#\x12!\n" +
 	"\x1dERROR_CODE_SUPPLY_UNAVAILABLE\x10$\x12\"\n" +
 	"\x1eERROR_CODE_STEP_UP_UNAVAILABLE\x10%\x121\n" +
 	"-ERROR_CODE_DESTINATION_VALIDATION_UNAVAILABLE\x10&\x12(\n" +
-	"$ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE\x10'\x12\"\n" +
-	"\x1eERROR_CODE_FAILED_PRECONDITION\x10(\x12\x18\n" +
-	"\x14ERROR_CODE_NOT_FOUND\x10)\x12\x17\n" +
+	"$ERROR_CODE_ACCOUNT_SHARD_UNAVAILABLE\x10'\x12\x17\n" +
 	"\x13ERROR_CODE_CONFLICT\x10*\x12-\n" +
 	")ERROR_CODE_INVALID_AUTO_WITHDRAW_SCHEDULE\x10+\x12-\n" +
 	")ERROR_CODE_AMOUNT_EXCEEDS_ROUTE_PRECISION\x10,\x12\"\n" +
@@ -2072,7 +2091,11 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"#ERROR_CODE_DESTINATION_MEMO_INVALID\x10V\x12(\n" +
 	"$ERROR_CODE_DESTINATION_COUNT_INVALID\x10W\x12*\n" +
 	"&ERROR_CODE_AUTO_WITHDRAW_FIELD_INVALID\x10X\x12\"\n" +
-	"\x1eERROR_CODE_ACCOUNT_LIQUIDATING\x10Y*V\n" +
+	"\x1eERROR_CODE_ACCOUNT_LIQUIDATING\x10Y\x12(\n" +
+	"$ERROR_CODE_REQUEST_DEADLINE_EXCEEDED\x10Z\x12&\n" +
+	"\"ERROR_CODE_WITHDRAWAL_NOT_ACCEPTED\x10[\x12$\n" +
+	" ERROR_CODE_WITHDRAWAL_UNRESOLVED\x10\\\x12+\n" +
+	"'ERROR_CODE_WITHDRAWAL_CAPACITY_EXCEEDED\x10]*V\n" +
 	"\x15TradingWithdrawAction\x12\x16\n" +
 	"\x12ACTION_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
@@ -2091,13 +2114,15 @@ const file_chain_withdraw_v1_withdraw_proto_rawDesc = "" +
 	"\x17UNAVAILABLE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vNO_CONTRACT\x10\x01\x12\x0f\n" +
 	"\vREAD_FAILED\x10\x02\x12\x13\n" +
-	"\x0fINVALID_BALANCE\x10\x032\xd0\a\n" +
-	"\x0fWithdrawService\x12\x97\x01\n" +
-	"\x11GetWalletBalances\x12+.chain.withdraw.v1.GetWalletBalancesRequest\x1a,.chain.withdraw.v1.GetWalletBalancesResponse\"'\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/chain/wallet/balances\x12\xc7\x01\n" +
-	"\x1bValidateWithdrawDestination\x125.chain.withdraw.v1.ValidateWithdrawDestinationRequest\x1a6.chain.withdraw.v1.ValidateWithdrawDestinationResponse\"9\xa2\xb5\x18\x02\x01\x02\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/chain/withdraws:validate-destination\x12\xa7\x01\n" +
-	"\x15CreateTradingWithdraw\x12/.chain.withdraw.v1.CreateTradingWithdrawRequest\x1a0.chain.withdraw.v1.CreateTradingWithdrawResponse\"+\xa2\xb5\x18\x01\x02\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/v1/chain/trading-withdraws\x12\xc4\x01\n" +
-	"\x1bCreateWalletTradingWithdraw\x125.chain.withdraw.v1.CreateWalletTradingWithdrawRequest\x1a6.chain.withdraw.v1.CreateWalletTradingWithdrawResponse\"6\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/chain/trading-withdraws:wallet\x12\xdc\x01\n" +
-	"!CreateWalletTradingToFundingBatch\x12;.chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest\x1a<.chain.withdraw.v1.CreateWalletTradingToFundingBatchResponse\"<\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/chain/trading-withdraws:wallet-batch\x1a\t\x8a\xb5\x18\x05chainBOZMgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1;chainwithdrawv1b\x06proto3"
+	"\x0fINVALID_BALANCE\x10\x032\x88&\n" +
+	"\x0fWithdrawService\x12\xb8\x03\n" +
+	"\x11GetWalletBalances\x12+.chain.withdraw.v1.GetWalletBalancesRequest\x1a,.chain.withdraw.v1.GetWalletBalancesResponse\"\xc7\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x11API_KEY_NOT_FOUND\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18 SOURCE_SMART_ACCOUNT_UNAVAILABLE\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/chain/wallet/balances\x12\xfb\x03\n" +
+	"\x1bValidateWithdrawDestination\x125.chain.withdraw.v1.ValidateWithdrawDestinationRequest\x1a6.chain.withdraw.v1.ValidateWithdrawDestinationResponse\"\xec\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x11API_KEY_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x0fINVALID_REQUEST\xaa\xb5\x18\"DESTINATION_VALIDATION_UNAVAILABLE\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/chain/withdraws:validate-destination\x12\x9d\n" +
+	"\n" +
+	"\x15CreateTradingWithdraw\x12/.chain.withdraw.v1.CreateTradingWithdrawRequest\x1a0.chain.withdraw.v1.CreateTradingWithdrawResponse\"\xa0\t\xa2\xb5\x18\x01\x02\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x11API_KEY_NOT_FOUND\xaa\xb5\x18\x17API_KEY_BINDING_INVALID\xaa\xb5\x18\x1eAPI_KEY_BINDING_SCOPE_MISMATCH\xaa\xb5\x18#API_KEY_BINDING_PUBLIC_KEY_MISMATCH\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x0fINVALID_REQUEST\xaa\xb5\x18\x0eINVALID_AMOUNT\xaa\xb5\x18\x12UNSUPPORTED_LEDGER\xaa\xb5\x18\x11UNSUPPORTED_ASSET\xaa\xb5\x18\x19INVALID_DESTINATION_CHAIN\xaa\xb5\x18\x1bINVALID_DESTINATION_ADDRESS\xaa\xb5\x18\x18DESTINATION_MEMO_INVALID\xaa\xb5\x18 DESTINATION_SWAP_DEPOSIT_ADDRESS\xaa\xb5\x18\"DESTINATION_VALIDATION_UNAVAILABLE\xaa\xb5\x18$EXTERNAL_DESTINATION_NOT_WHITELISTED\xaa\xb5\x18\"INTERNAL_RECIPIENT_NOT_WHITELISTED\xaa\xb5\x18 SOURCE_SMART_ACCOUNT_UNAVAILABLE\xaa\xb5\x18\x14AMOUNT_BELOW_MINIMUM\xaa\xb5\x18\x1eAMOUNT_EXCEEDS_ROUTE_PRECISION\xaa\xb5\x18\x15AMOUNT_EXCEEDS_SUPPLY\xaa\xb5\x18\x12SUPPLY_UNAVAILABLE\xaa\xb5\x18\x0fFEE_UNAVAILABLE\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x13FUNDS_LOCK_CONFLICT\xaa\xb5\x18\x18CAPITAL_VIEW_UNAVAILABLE\xaa\xb5\x18\x13ACCOUNT_LIQUIDATING\xaa\xb5\x18\x19ACCOUNT_SHARD_UNAVAILABLE\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\bCONFLICT\xaa\xb5\x18\x17WITHDRAWAL_NOT_ACCEPTED\xaa\xb5\x18\x15WITHDRAWAL_UNRESOLVED\xaa\xb5\x18\x1cWITHDRAWAL_CAPACITY_EXCEEDED\xaa\xb5\x18\x19REQUEST_DEADLINE_EXCEEDED\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/v1/chain/trading-withdraws\x12\xea\v\n" +
+	"\x1bCreateWalletTradingWithdraw\x125.chain.withdraw.v1.CreateWalletTradingWithdrawRequest\x1a6.chain.withdraw.v1.CreateWalletTradingWithdrawResponse\"\xdb\n" +
+	"\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x1bAUTH_MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x15AUTH_STEP_UP_REQUIRED\xaa\xb5\x18\x1cAUTH_STEP_UP_ALREADY_CLAIMED\xaa\xb5\x18\x1bAUTH_STEP_UP_PROOF_CONSUMED\xaa\xb5\x18\x13STEP_UP_UNAVAILABLE\xaa\xb5\x18\x16WALLET_BINDING_INVALID\xaa\xb5\x18\x1dWALLET_BINDING_SCOPE_MISMATCH\xaa\xb5\x18\x1eWALLET_BINDING_SIGNER_MISMATCH\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x0fINVALID_REQUEST\xaa\xb5\x18\x0eINVALID_AMOUNT\xaa\xb5\x18\x12UNSUPPORTED_LEDGER\xaa\xb5\x18\x11UNSUPPORTED_ASSET\xaa\xb5\x18\x19INVALID_DESTINATION_CHAIN\xaa\xb5\x18\x1bINVALID_DESTINATION_ADDRESS\xaa\xb5\x18\x18DESTINATION_MEMO_INVALID\xaa\xb5\x18 DESTINATION_SWAP_DEPOSIT_ADDRESS\xaa\xb5\x18\"DESTINATION_VALIDATION_UNAVAILABLE\xaa\xb5\x18$EXTERNAL_DESTINATION_NOT_WHITELISTED\xaa\xb5\x18!EXTERNAL_DESTINATION_COOLING_DOWN\xaa\xb5\x18\"INTERNAL_RECIPIENT_NOT_WHITELISTED\xaa\xb5\x18 SOURCE_SMART_ACCOUNT_UNAVAILABLE\xaa\xb5\x18\x14AMOUNT_BELOW_MINIMUM\xaa\xb5\x18\x1eAMOUNT_EXCEEDS_ROUTE_PRECISION\xaa\xb5\x18\x15AMOUNT_EXCEEDS_SUPPLY\xaa\xb5\x18\x12SUPPLY_UNAVAILABLE\xaa\xb5\x18\x0fFEE_UNAVAILABLE\xaa\xb5\x18\x0fROUTE_SUSPENDED\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x13FUNDS_LOCK_CONFLICT\xaa\xb5\x18\x18CAPITAL_VIEW_UNAVAILABLE\xaa\xb5\x18\x13ACCOUNT_LIQUIDATING\xaa\xb5\x18\x19ACCOUNT_SHARD_UNAVAILABLE\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\bCONFLICT\xaa\xb5\x18\x17WITHDRAWAL_NOT_ACCEPTED\xaa\xb5\x18\x15WITHDRAWAL_UNRESOLVED\xaa\xb5\x18\x1cWITHDRAWAL_CAPACITY_EXCEEDED\xaa\xb5\x18\x19REQUEST_DEADLINE_EXCEEDED\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/chain/trading-withdraws:wallet\x12\xa3\b\n" +
+	"!CreateWalletTradingToFundingBatch\x12;.chain.withdraw.v1.CreateWalletTradingToFundingBatchRequest\x1a<.chain.withdraw.v1.CreateWalletTradingToFundingBatchResponse\"\x82\a\x98\xb5\x18\x03\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x0fUNAUTHENTICATED\xaa\xb5\x18\x1cAUTH_AUTHENTICATION_REQUIRED\xaa\xb5\x18\x12AUTH_SESSION_ENDED\xaa\xb5\x18\x1dAUTH_SESSION_KIND_NOT_ALLOWED\xaa\xb5\x18\x1cAUTH_TEMPORARILY_UNAVAILABLE\xaa\xb5\x18\x11PERMISSION_DENIED\xaa\xb5\x18\x1bAUTH_MFA_ELEVATION_REQUIRED\xaa\xb5\x18\x15AUTH_STEP_UP_REQUIRED\xaa\xb5\x18\x1cAUTH_STEP_UP_ALREADY_CLAIMED\xaa\xb5\x18\x1bAUTH_STEP_UP_PROOF_CONSUMED\xaa\xb5\x18\x13STEP_UP_UNAVAILABLE\xaa\xb5\x18\x16WALLET_BINDING_INVALID\xaa\xb5\x18\x1dWALLET_BINDING_SCOPE_MISMATCH\xaa\xb5\x18\x1eWALLET_BINDING_SIGNER_MISMATCH\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x0fINVALID_REQUEST\xaa\xb5\x18\x0eINVALID_AMOUNT\xaa\xb5\x18\x12UNSUPPORTED_LEDGER\xaa\xb5\x18\"INTERNAL_RECIPIENT_NOT_WHITELISTED\xaa\xb5\x18 SOURCE_SMART_ACCOUNT_UNAVAILABLE\xaa\xb5\x18\x12INSUFFICIENT_FUNDS\xaa\xb5\x18\x13ACCOUNT_LIQUIDATING\xaa\xb5\x18\x19ACCOUNT_SHARD_UNAVAILABLE\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\bCONFLICT\xaa\xb5\x18\x17WITHDRAWAL_NOT_ACCEPTED\xaa\xb5\x18\x1cWITHDRAWAL_CAPACITY_EXCEEDED\xaa\xb5\x18\x19REQUEST_DEADLINE_EXCEEDED\xaa\xb5\x18\x13RATE_LIMIT_EXCEEDED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x82\xd3\xe4\x93\x02-:\x01*\"(/v1/chain/trading-withdraws:wallet-batch\x1a\t\x8a\xb5\x18\x05chainBOZMgithub.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1;chainwithdrawv1b\x06proto3"
 
 var (
 	file_chain_withdraw_v1_withdraw_proto_rawDescOnce sync.Once

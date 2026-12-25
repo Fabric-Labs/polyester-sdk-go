@@ -113,6 +113,8 @@ const (
 	PolicyClass_ASSISTANT_CONTROL PolicyClass = 15
 	// Trading assistant reads, including run event streams.
 	PolicyClass_ASSISTANT_READ PolicyClass = 16
+	// Partner applications submitted before sign-in.
+	PolicyClass_PARTNER_APPLICATION PolicyClass = 17
 )
 
 // Enum value maps for PolicyClass.
@@ -135,25 +137,27 @@ var (
 		14: "ASSISTANT_MESSAGE",
 		15: "ASSISTANT_CONTROL",
 		16: "ASSISTANT_READ",
+		17: "PARTNER_APPLICATION",
 	}
 	PolicyClass_value = map[string]int32{
-		"CLASS_UNSPECIFIED": 0,
-		"AUTH_PUBLIC":       1,
-		"TRADING_PLACE":     2,
-		"TRADING_CANCEL":    3,
-		"TRADING_READ":      4,
-		"ACCOUNT_ADMIN":     5,
-		"PUBLIC_READ":       6,
-		"ACCOUNT_SECURITY":  7,
-		"DEPOSIT_CREATE":    8,
-		"INTERNAL_TRANSFER": 9,
-		"WITHDRAW_SUBMIT":   10,
-		"WITHDRAW_VALIDATE": 11,
-		"GUARD_SIGN":        12,
-		"SOCIAL_PROVIDER":   13,
-		"ASSISTANT_MESSAGE": 14,
-		"ASSISTANT_CONTROL": 15,
-		"ASSISTANT_READ":    16,
+		"CLASS_UNSPECIFIED":   0,
+		"AUTH_PUBLIC":         1,
+		"TRADING_PLACE":       2,
+		"TRADING_CANCEL":      3,
+		"TRADING_READ":        4,
+		"ACCOUNT_ADMIN":       5,
+		"PUBLIC_READ":         6,
+		"ACCOUNT_SECURITY":    7,
+		"DEPOSIT_CREATE":      8,
+		"INTERNAL_TRANSFER":   9,
+		"WITHDRAW_SUBMIT":     10,
+		"WITHDRAW_VALIDATE":   11,
+		"GUARD_SIGN":          12,
+		"SOCIAL_PROVIDER":     13,
+		"ASSISTANT_MESSAGE":   14,
+		"ASSISTANT_CONTROL":   15,
+		"ASSISTANT_READ":      16,
+		"PARTNER_APPLICATION": 17,
 	}
 )
 
@@ -466,7 +470,7 @@ const file_polyester_ratelimit_v1_types_proto_rawDesc = "" +
 	"\rFailureReason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eQUOTA_EXCEEDED\x10\x01\x12\x19\n" +
-	"\x15AUTHORITY_UNAVAILABLE\x10\x02*\xe6\x02\n" +
+	"\x15AUTHORITY_UNAVAILABLE\x10\x02*\xff\x02\n" +
 	"\vPolicyClass\x12\x15\n" +
 	"\x11CLASS_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vAUTH_PUBLIC\x10\x01\x12\x11\n" +
@@ -486,7 +490,8 @@ const file_polyester_ratelimit_v1_types_proto_rawDesc = "" +
 	"\x0fSOCIAL_PROVIDER\x10\r\x12\x15\n" +
 	"\x11ASSISTANT_MESSAGE\x10\x0e\x12\x15\n" +
 	"\x11ASSISTANT_CONTROL\x10\x0f\x12\x12\n" +
-	"\x0eASSISTANT_READ\x10\x10*\xa5\x01\n" +
+	"\x0eASSISTANT_READ\x10\x10\x12\x17\n" +
+	"\x13PARTNER_APPLICATION\x10\x11*\xa5\x01\n" +
 	"\fLimiterScope\x12\x15\n" +
 	"\x11SCOPE_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tCLIENT_IP\x10\x01\x12\v\n" +

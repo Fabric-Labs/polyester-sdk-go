@@ -56,8 +56,10 @@ const (
 type AuthServiceClient interface {
 	// Create a short-lived EIP-4361 wallet challenge.
 	CreateWalletChallenge(context.Context, *connect.Request[v1.CreateWalletChallengeRequest]) (*connect.Response[v1.CreateWalletChallengeResponse], error)
-	// Verify a signed EIP-4361 message and issue an access token. Login and account creation
-	// do not accept terms; explicit consent is recorded only by AcceptTerms.
+	// Verify a signed EIP-4361 message and issue an access token. When signup
+	// requires an invitation, creating an account consumes a valid code or fails
+	// with AUTH_INVITATION_CODE_REQUIRED (HTTP 403). Login and account creation
+	// do not accept terms. Explicit consent is recorded only by AcceptTerms.
 	LoginWithWallet(context.Context, *connect.Request[v1.LoginWithWalletRequest]) (*connect.Response[v1.LoginWithWalletResponse], error)
 	// Explicitly accept the terms that apply to the caller's root account.
 	// Requires an interactive JWT session; API keys are not allowed. Login, trading,
@@ -208,8 +210,10 @@ func (c *authServiceClient) Me(ctx context.Context, req *connect.Request[v1.MeRe
 type AuthServiceHandler interface {
 	// Create a short-lived EIP-4361 wallet challenge.
 	CreateWalletChallenge(context.Context, *connect.Request[v1.CreateWalletChallengeRequest]) (*connect.Response[v1.CreateWalletChallengeResponse], error)
-	// Verify a signed EIP-4361 message and issue an access token. Login and account creation
-	// do not accept terms; explicit consent is recorded only by AcceptTerms.
+	// Verify a signed EIP-4361 message and issue an access token. When signup
+	// requires an invitation, creating an account consumes a valid code or fails
+	// with AUTH_INVITATION_CODE_REQUIRED (HTTP 403). Login and account creation
+	// do not accept terms. Explicit consent is recorded only by AcceptTerms.
 	LoginWithWallet(context.Context, *connect.Request[v1.LoginWithWalletRequest]) (*connect.Response[v1.LoginWithWalletResponse], error)
 	// Explicitly accept the terms that apply to the caller's root account.
 	// Requires an interactive JWT session; API keys are not allowed. Login, trading,

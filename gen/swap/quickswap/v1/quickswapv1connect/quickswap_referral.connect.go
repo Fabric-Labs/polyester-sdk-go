@@ -131,8 +131,8 @@ type QuickSwapReferralServiceClient interface {
 	// GetReferredQuickSwap returns one QuickSwap the caller referred.
 	//
 	// The QuickSwap can be in progress or done. Its breakdown shows the fee
-	// and commission rates, every commission credit and the commission's
-	// current US dollar value.
+	// and commission rates, up to 100 credits (oldest first) and
+	// the current US dollar value of the full commission when available.
 	//
 	// Errors:
 	//   - NOT_FOUND: REFERRAL_PARTNER_NOT_FOUND, or SWAP_NOT_FOUND for a
@@ -366,8 +366,8 @@ type QuickSwapReferralServiceHandler interface {
 	// GetReferredQuickSwap returns one QuickSwap the caller referred.
 	//
 	// The QuickSwap can be in progress or done. Its breakdown shows the fee
-	// and commission rates, every commission credit and the commission's
-	// current US dollar value.
+	// and commission rates, up to 100 credits (oldest first) and
+	// the current US dollar value of the full commission when available.
 	//
 	// Errors:
 	//   - NOT_FOUND: REFERRAL_PARTNER_NOT_FOUND, or SWAP_NOT_FOUND for a

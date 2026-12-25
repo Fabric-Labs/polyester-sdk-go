@@ -443,6 +443,14 @@ const (
 	// instead, which is priced against the market's own minimum and answers
 	// AMOUNT_OUT_OF_RANGE with limits when the amount is outside them.
 	ErrorCode_SLICE_COUNT_EXCEEDS_DEPTH ErrorCode = 22
+	// The request's time limit passed before the Swap was placed. The limit is
+	// X-API-TIMESTAMP plus X-API-RECV-WINDOW (5000 ms by default) plus 1 ms when
+	// you send a timestamp, or your own timeout, with or without one. This
+	// attempt created and reserved nothing. An earlier attempt with the same
+	// idempotency_key may have created the Swap: send CreateSwap again with the
+	// same body and idempotency_key, and a fresh timestamp if you sent one. It
+	// returns that Swap if one exists. Never use a new key.
+	ErrorCode_REQUEST_DEADLINE_EXCEEDED ErrorCode = 23
 )
 
 // Enum value maps for ErrorCode.
@@ -471,6 +479,7 @@ var (
 		20: "INTERNAL_ERROR",
 		21: "IDEMPOTENCY_KEY_RESERVED",
 		22: "SLICE_COUNT_EXCEEDS_DEPTH",
+		23: "REQUEST_DEADLINE_EXCEEDED",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":                     0,
@@ -496,6 +505,7 @@ var (
 		"INTERNAL_ERROR":                        20,
 		"IDEMPOTENCY_KEY_RESERVED":              21,
 		"SLICE_COUNT_EXCEEDS_DEPTH":             22,
+		"REQUEST_DEADLINE_EXCEEDED":             23,
 	}
 )
 
@@ -3151,7 +3161,7 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\aREFUSED\x10\x03\x12\x0e\n" +
 	"\n" +
 	"NOT_PLACED\x10\x04\x12\x0f\n" +
-	"\vUNCONFIRMED\x10\x05*\xf3\x04\n" +
+	"\vUNCONFIRMED\x10\x05*\x92\x05\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ROUTE_UNSUPPORTED\x10\x01\x12\x17\n" +
@@ -3176,11 +3186,12 @@ const file_swap_v1_swap_proto_rawDesc = "" +
 	"\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\x10\x13\x12\x12\n" +
 	"\x0eINTERNAL_ERROR\x10\x14\x12\x1c\n" +
 	"\x18IDEMPOTENCY_KEY_RESERVED\x10\x15\x12\x1d\n" +
-	"\x19SLICE_COUNT_EXCEEDS_DEPTH\x10\x162\xa0\x0e\n" +
+	"\x19SLICE_COUNT_EXCEEDS_DEPTH\x10\x16\x12\x1d\n" +
+	"\x19REQUEST_DEADLINE_EXCEEDED\x10\x172\xbd\x0e\n" +
 	"\vSwapService\x12\xb3\x03\n" +
-	"\tQuoteSwap\x12\x19.swap.v1.QuoteSwapRequest\x1a\x1a.swap.v1.QuoteSwapResponse\"\xee\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x19SLICE_COUNT_EXCEEDS_DEPTH\x12\xb4\x04\n" +
+	"\tQuoteSwap\x12\x19.swap.v1.QuoteSwapRequest\x1a\x1a.swap.v1.QuoteSwapResponse\"\xee\x02\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x19SLICE_COUNT_EXCEEDS_DEPTH\x12\xd1\x04\n" +
 	"\n" +
-	"CreateSwap\x12\x1a.swap.v1.CreateSwapRequest\x1a\x1b.swap.v1.CreateSwapResponse\"\xec\x03\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\rQUOTE_EXPIRED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18\x0fOPEN_SWAP_LIMIT\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x18IDEMPOTENCY_KEY_RESERVED\xaa\xb5\x18\x19SLICE_COUNT_EXCEEDS_DEPTH\x12\xad\x01\n" +
+	"CreateSwap\x12\x1a.swap.v1.CreateSwapRequest\x1a\x1b.swap.v1.CreateSwapResponse\"\x89\x04\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x11ROUTE_UNSUPPORTED\xaa\xb5\x18\x13AMOUNT_OUT_OF_RANGE\xaa\xb5\x18\x11QUOTE_UNAVAILABLE\xaa\xb5\x18\x17PROTECTION_UNACHIEVABLE\xaa\xb5\x18\rQUOTE_EXPIRED\xaa\xb5\x18\x14IDEMPOTENCY_CONFLICT\xaa\xb5\x18\x15INVALID_SUBACCOUNT_ID\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x13SUBACCOUNT_INACTIVE\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x15DIRECTION_UNSUPPORTED\xaa\xb5\x18\x0fOPEN_SWAP_LIMIT\xaa\xb5\x18%SUBACCOUNT_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"API_KEY_SPOT_TRADING_NOT_PERMITTED\xaa\xb5\x18\"MIN_AMOUNT_OUT_BELOW_ROUTE_MINIMUM\xaa\xb5\x18\x0eINTERNAL_ERROR\xaa\xb5\x18\x18IDEMPOTENCY_KEY_RESERVED\xaa\xb5\x18\x19SLICE_COUNT_EXCEEDS_DEPTH\xaa\xb5\x18\x19REQUEST_DEADLINE_EXCEEDED\x12\xad\x01\n" +
 	"\aGetSwap\x12\x17.swap.v1.GetSwapRequest\x1a\x18.swap.v1.GetSwapResponse\"o\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\xe4\x01\n" +
 	"\n" +
 	"CancelSwap\x12\x1a.swap.v1.CancelSwapRequest\x1a\x1b.swap.v1.CancelSwapResponse\"\x9c\x01\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x0eSWAP_NOT_FOUND\xaa\xb5\x18\x14SUBACCOUNT_NOT_FOUND\xaa\xb5\x18\x12SWAP_NOT_PERMITTED\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\xaa\xb5\x18\x12SWAP_ALREADY_FINAL\xaa\xb5\x18\x13SWAP_NOT_CANCELABLE\xaa\xb5\x18\x0eINTERNAL_ERROR\x12\xba\x01\n" +

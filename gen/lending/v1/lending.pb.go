@@ -155,12 +155,14 @@ const (
 	// takes no further supply, withdrawal or repay. Nothing moved. Final.
 	// FailedPrecondition.
 	ErrorCode_POSITION_REVISION_EXHAUSTED ErrorCode = 18
-	// The pool cannot take a request now: its current state is not known yet.
-	// A repay of all is answered this too when what the account owes cannot
-	// be sized up to the request's not_after: once that not_after has
-	// passed, a new request with a nearer one can be sized. Nothing was
-	// taken; the request stays alive until its not_after, and the same
-	// request may be sent again. Unavailable.
+	// Lending is unavailable for this account right now: the pool's current
+	// state is not known yet, or lending is paused for the account while its
+	// lending balances are checked. A repay of all is answered this too when
+	// what the account owes cannot be sized up to the request's not_after:
+	// once that not_after has passed, a new request with a nearer one can be
+	// sized. Nothing was taken; the request stays alive until its not_after,
+	// and the same request may be sent again later, not immediately.
+	// Unavailable.
 	ErrorCode_POOL_UNAVAILABLE ErrorCode = 19
 	// The free balance does not cover the supply, or the free part of the
 	// position does not cover the withdrawal, or a withdrawal of everything
@@ -241,6 +243,11 @@ const (
 	// A copy of the open repay itself, under its own request_id and terms, is
 	// answered as that repay was. Unavailable.
 	ErrorCode_REPAY_ALREADY_OPEN ErrorCode = 35
+	// You owe this asset, and supplying this much of it would leave the
+	// account below its initial margin, because a supplied balance counts for
+	// less against the debt than free cash. Nothing was moved. Supply less, or
+	// repay first. FailedPrecondition.
+	ErrorCode_INSUFFICIENT_MARGIN ErrorCode = 36
 )
 
 // Enum value maps for ErrorCode.
@@ -279,6 +286,7 @@ var (
 		33: "POOL_STATE_BEHIND",
 		34: "ACCOUNT_STATE_UNAVAILABLE",
 		35: "REPAY_ALREADY_OPEN",
+		36: "INSUFFICIENT_MARGIN",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_UNSPECIFIED":             0,
@@ -314,6 +322,7 @@ var (
 		"POOL_STATE_BEHIND":             33,
 		"ACCOUNT_STATE_UNAVAILABLE":     34,
 		"REPAY_ALREADY_OPEN":            35,
+		"INSUFFICIENT_MARGIN":           36,
 	}
 )
 
@@ -419,7 +428,7 @@ const file_lending_v1_lending_proto_rawDesc = "" +
 	"\x19current_position_revision\x18\x02 \x01(\x06R\x17currentPositionRevision*2\n" +
 	"\bPoolKind\x12\x19\n" +
 	"\x15POOL_KIND_UNSPECIFIED\x10\x00\x12\v\n" +
-	"\aREGULAR\x10\x01*\xaf\x06\n" +
+	"\aREGULAR\x10\x01*\xc8\x06\n" +
 	"\tErrorCode\x12\x15\n" +
 	"\x11ERROR_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0ePOOL_NOT_FOUND\x10\x01\x12\x16\n" +
@@ -455,7 +464,8 @@ const file_lending_v1_lending_proto_rawDesc = "" +
 	"\x0fSETTINGS_FROZEN\x10 \x12\x15\n" +
 	"\x11POOL_STATE_BEHIND\x10!\x12\x1d\n" +
 	"\x19ACCOUNT_STATE_UNAVAILABLE\x10\"\x12\x16\n" +
-	"\x12REPAY_ALREADY_OPEN\x10#BBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
+	"\x12REPAY_ALREADY_OPEN\x10#\x12\x17\n" +
+	"\x13INSUFFICIENT_MARGIN\x10$BBZ@github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1;lendingv1b\x06proto3"
 
 var (
 	file_lending_v1_lending_proto_rawDescOnce sync.Once

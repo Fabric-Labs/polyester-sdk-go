@@ -4129,14 +4129,14 @@ const file_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0eDELETE_API_KEY\x10\x03\x12\x16\n" +
 	"\x12SET_API_KEY_POLICY\x10\x04\x12\x19\n" +
 	"\x15SET_SUBACCOUNT_POLICY\x10\x05\x12\x1c\n" +
-	"\x18UPDATE_SUBACCOUNT_POLICY\x10\x062\xb2\x06\n" +
-	"\x13NotificationService\x12w\n" +
-	"\x11ListNotifications\x12*.notifications.v1.ListNotificationsRequest\x1a+.notifications.v1.ListNotificationsResponse\"\t\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12q\n" +
-	"\x0fGetNotification\x12(.notifications.v1.GetNotificationRequest\x1a).notifications.v1.GetNotificationResponse\"\t\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x83\x01\n" +
-	"\x15GetNotificationCounts\x12..notifications.v1.GetNotificationCountsRequest\x1a/.notifications.v1.GetNotificationCountsResponse\"\t\xa2\xb5\x18\x02\x01\x02\x90\x02\x01\x12\x82\x01\n" +
-	"\x15MarkNotificationsRead\x12..notifications.v1.MarkNotificationsReadRequest\x1a/.notifications.v1.MarkNotificationsReadResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\x88\x01\n" +
-	"\x17MarkNotificationsUnread\x120.notifications.v1.MarkNotificationsUnreadRequest\x1a1.notifications.v1.MarkNotificationsUnreadResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x12\x8b\x01\n" +
-	"\x18MarkAllNotificationsRead\x121.notifications.v1.MarkAllNotificationsReadRequest\x1a2.notifications.v1.MarkAllNotificationsReadResponse\"\b\xa2\xb5\x18\x01\x01\x90\x02\x02\x1a\v\x8a\xb5\x18\aaccountBNZLgithub.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1;notificationsv1b\x06proto3"
+	"\x18UPDATE_SUBACCOUNT_POLICY\x10\x062\xa6\b\n" +
+	"\x13NotificationService\x12\x8e\x01\n" +
+	"\x11ListNotifications\x12*.notifications.v1.ListNotificationsRequest\x1a+.notifications.v1.ListNotificationsResponse\" \xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xa2\x01\n" +
+	"\x0fGetNotification\x12(.notifications.v1.GetNotificationRequest\x1a).notifications.v1.GetNotificationResponse\":\xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x16NOTIFICATION_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\x9a\x01\n" +
+	"\x15GetNotificationCounts\x12..notifications.v1.GetNotificationCountsRequest\x1a/.notifications.v1.GetNotificationCountsResponse\" \xa2\xb5\x18\x02\x01\x02\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x01\x12\xb3\x01\n" +
+	"\x15MarkNotificationsRead\x12..notifications.v1.MarkNotificationsReadRequest\x1a/.notifications.v1.MarkNotificationsReadResponse\"9\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x16NOTIFICATION_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\xb9\x01\n" +
+	"\x17MarkNotificationsUnread\x120.notifications.v1.MarkNotificationsUnreadRequest\x1a1.notifications.v1.MarkNotificationsUnreadResponse\"9\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x16NOTIFICATION_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x12\xbc\x01\n" +
+	"\x18MarkAllNotificationsRead\x121.notifications.v1.MarkAllNotificationsReadRequest\x1a2.notifications.v1.MarkAllNotificationsReadResponse\"9\xa2\xb5\x18\x01\x01\xaa\xb5\x18\x16NOTIFICATION_NOT_FOUND\xaa\xb5\x18\x13SERVICE_UNAVAILABLE\x90\x02\x02\x1a\v\x8a\xb5\x18\aaccountBNZLgithub.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1;notificationsv1b\x06proto3"
 
 var (
 	file_notifications_v1_notifications_proto_rawDescOnce sync.Once
