@@ -18,8 +18,9 @@ import (
 //     ERROR_CODE_ASSET_NOT_BORROWABLE (350),
 //     ERROR_CODE_ACCOUNT_MARGIN_NOT_ENABLED (352),
 //     ERROR_CODE_ACCOUNT_DEBT_LIMIT_REACHED (353),
-//     ERROR_CODE_INSUFFICIENT_MARGIN (355) and ERROR_CODE_ACCOUNT_LIQUIDATING
-//     (359), answered failed precondition;
+//     ERROR_CODE_INSUFFICIENT_MARGIN (355), ERROR_CODE_ACCOUNT_LIQUIDATING
+//     (359) and ERROR_CODE_BORROW_APR_ABOVE_LIMIT (361), answered failed
+//     precondition;
 //   - retryable with backoff: ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE (351),
 //     answered failed precondition, and ERROR_CODE_INDEX_PRICE_STALE (356),
 //     ERROR_CODE_LENDING_POOL_UNAVAILABLE (357) and
@@ -43,6 +44,7 @@ func TestMarginCodesAreRefusalsThatChangedNothing(t *testing.T) {
 		{357, "ERROR_CODE_LENDING_POOL_UNAVAILABLE", connect.CodeUnavailable, true},
 		{359, "ERROR_CODE_ACCOUNT_LIQUIDATING", connect.CodeFailedPrecondition, false},
 		{360, "ERROR_CODE_CAPITAL_VIEW_UNAVAILABLE", connect.CodeUnavailable, true},
+		{361, "ERROR_CODE_BORROW_APR_ABOVE_LIMIT", connect.CodeFailedPrecondition, false},
 	} {
 		if got := orderv1.ErrorCode(tc.number).String(); got != tc.name {
 			t.Fatalf("%d is named %s, want %s", tc.number, got, tc.name)

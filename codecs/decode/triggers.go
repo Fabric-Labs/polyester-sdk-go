@@ -519,7 +519,26 @@ func TriggerFromProto(msg *triggersv1.Trigger) (models.Trigger, error) {
 		FailureReason:           failureReason,
 		Details:                 details,
 		Version:                 msg.GetVersion(),
+		Hold:                    triggerHold(msg.GetHold()),
+		FireRefusalReason:       fireRefusalReasonLabel(msg.FireRefusalReason),
 	}, nil
+}
+
+// triggerHold decodes a trigger's hold; nil when the server reports none.
+func triggerHold(msg *triggersv1.TriggerHold) *models.TriggerHold {
+	if msg == nil {
+		return nil
+	}
+	assetID := msg.GetAssetId()
+	return &models.TriggerHold{AssetID: assetID, Amount: ledgerAmount(msg.GetAmount(), &assetID)}
+}
+
+// fireRefusalReasonLabel names why a fire was refused; empty when none was.
+func fireRefusalReasonLabel(reason *triggersv1.TriggerFailureReason) string {
+	if reason == nil {
+		return ""
+	}
+	return TriggerFailureReasonLabel(*reason)
 }
 
 // TriggersListFromProto decodes list triggers response. A trigger without
@@ -763,10 +782,6 @@ func TriggerEventMessageFromProto(e *triggersv1.TriggerEvent) models.TriggerEven
 		price := codecs.DecodePriceTicks(e.GetFirePriceTicks(), "")
 		firePrice = &price
 	}
-	fireRefusalReason := ""
-	if e.FireRefusalReason != nil {
-		fireRefusalReason = TriggerFailureReasonLabel(e.GetFireRefusalReason())
-	}
 	return models.TriggerEvent{
 		TriggerID:     codecs.PublicID(e, "trigger_id"),
 		SubaccountID:  subaccountID,
@@ -780,7 +795,7 @@ func TriggerEventMessageFromProto(e *triggersv1.TriggerEvent) models.TriggerEven
 		CancelReason:  cancelReason,
 		FailureReason: failureReason,
 		// Set only on fire_refused, outside the terminal_reason oneof.
-		FireRefusalReason: fireRefusalReason,
+		FireRefusalReason: fireRefusalReasonLabel(e.FireRefusalReason),
 	}
 }
 

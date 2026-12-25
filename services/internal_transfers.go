@@ -308,7 +308,8 @@ func (s *InternalTransfersService) GetBatchByKey(ctx context.Context, idempotenc
 // for example after a CreateBatch call whose answer was lost and that may never
 // have reached the server. If a batch was submitted under the key, it answers
 // that batch's outcome ("accepted", "processing" or "refused", as GetBatch
-// reads it) and changes nothing. Otherwise it records the key as abandoned
+// reads it) and changes nothing. If there is none, or the batch still waits
+// for an MFA proof it needs, it records the key as abandoned
 // and answers Status "abandoned", with no RequestID and no legs: no funds
 // moved under the key and none ever will. Every later CreateBatch under the
 // key, a retry included, is then refused with an *errors.APIError for which

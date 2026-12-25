@@ -32,6 +32,7 @@ func TestVIPTiersPreserveOptionalAopAndTimestamps(t *testing.T) {
 				AopThresholdUsd:     &aop,
 				MakerFeeRatePercent: "0.01",
 				TakerFeeRatePercent: "0.04",
+				SubaccountLimit:     5,
 			},
 		},
 	}
@@ -54,6 +55,9 @@ func TestVIPTiersPreserveOptionalAopAndTimestamps(t *testing.T) {
 	}
 	if result.Tiers[1].AopThresholdUsd == nil || *result.Tiers[1].AopThresholdUsd != "50000.5" {
 		t.Fatalf("VIP1 aop=%v", result.Tiers[1].AopThresholdUsd)
+	}
+	if result.Tiers[0].SubaccountLimit != 0 || result.Tiers[1].SubaccountLimit != 5 {
+		t.Fatalf("sub-account limits=%d, %d", result.Tiers[0].SubaccountLimit, result.Tiers[1].SubaccountLimit)
 	}
 	if result.Tiers[1].VolumeThresholdUsd != "100000" {
 		t.Fatalf("volume=%q", result.Tiers[1].VolumeThresholdUsd)

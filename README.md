@@ -301,8 +301,9 @@ exceeded, retry later") has no detail at all. `RetryAfter` prefers `detail.retry
 then a number of seconds in `Retry-After`, then `Retry-After-Ms`, then `Grpc-Retry-Pushback-Ms`,
 then an HTTP date in `Retry-After`, which depends on this host's clock and so comes last, and is nil when the
 server gave no hint, as for a refusal of too many concurrent requests: back off on your own
-schedule then. A 429 problem with another code, such as `AUTH_RESOURCE_EXHAUSTED` (no new
-account can be created), is an `errors.APIError` that waiting does not resolve. Preview and batch
+schedule then. A 429 problem with another code, such as `AUTH_ACCOUNT_CAPACITY_REACHED` (Polyester
+cannot take another account right now, which is no limit of the caller's), is an `errors.APIError`
+that is not retryable: sending it again at once does not help. Preview and batch
 rejections expose the same payload on `OrderErrorDetail.RateLimit` / batch item `RateLimit`.
 That error payload is distinct from `client.RateLimits` (`ratelimit.v1.RateLimitService`),
 which returns the public trading quota catalog and authenticated account / API-key limits.
@@ -2900,7 +2901,10 @@ attempt placed an order, canceled with `stp_expire_taker` or
 `stp_expire_both`; for every other reason it placed none. A refusal that ends the trigger is still
 a `failed` event with `FailureReason`. `Triggers.ListEvents` filters on
 `fire_refused`, and an event type or reason newer than this SDK reads as
-`unknown(<n>)`.
+`unknown(<n>)`. When a price, balance, lending pool or margin check delays a
+fire, one event reports the start of the wait and one each change of its reason;
+retries for the same reason take attempt numbers without an event, so `ChildSeq`
+can have gaps.
 
 `TriggerEvent.EventType` is `fired`, `canceled`, `updated`, `failed`,
 `activated` (a trailing stop started tracking), `armed` (an attached
@@ -2920,6 +2924,22 @@ malformed sub-account ID is refused with the ledger code
 state change. Across list reads and realtime updates, keep the copy with the
 highest version and ignore one whose version is not higher than the copy you
 hold. It is 0 from a server that predates trigger versions.
+
+`Trigger.Hold` is what a live trigger itself holds of the trading balance at the
+time of the read: the asset and an exact amount, which open orders do not count.
+`Triggers.Get` and `Triggers.List` set it. It can change without a new
+`Version` and realtime updates do not carry it (nil there means not reported, not
+zero), so always keep the latest read's, and read the trigger again when the
+account's reserved balance changes, or on a realtime update of the trigger or of
+an order it placed. The two triggers of an OCO (the same `OrderListID`) and the
+triggers attached to one order (the same `ParentOrderID`) share one hold: each
+shows the whole amount, so count it once.
+
+`Trigger.FireRefusalReason` is why a live trigger's latest fire was refused, with
+the `FailureReason` labels. With `exit_price_out_of_bounds` (the market price is
+too far from the index price) or `exit_margin_insufficient` (not enough margin
+now) the trigger waits and tries again: do not place a replacement order. It is
+empty again after the next accepted fire.
 
 ## Balances: funding vs trading
 
@@ -3614,8 +3634,8 @@ result, err := client.InternalTransfers.AbandonBatch(ctx, "rebalance-2026-11-13-
 ```
 
 If a batch was submitted under the key, `AbandonBatch` answers it, as
-`GetBatch` reads it, and changes nothing. Otherwise it answers `Status`
-`abandoned`, with no `RequestID` and no legs: nothing moved under the key and
+`GetBatch` reads it, and changes nothing. If there is none, or the batch still
+waits for an MFA proof it needs, it answers `Status` `abandoned`, with no `RequestID` and no legs: nothing moved under the key and
 nothing ever will. A later `CreateBatch` under that key, a retry included, is
 refused with an `*errors.APIError` for which
 `errors.IsIdempotencyKeyAbandoned(err)` is true

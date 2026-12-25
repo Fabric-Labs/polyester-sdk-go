@@ -1511,8 +1511,22 @@ type Trigger struct {
 	Details                 *TriggerDetails `json:"details,omitempty"`
 	// Version is 1 for the trigger's first state and higher for every later
 	// state change. Keep the copy with the highest version across reads and
-	// realtime updates. Zero from a server that predates trigger versions.
+	// realtime updates, but take Hold from the latest read, whatever its
+	// version. Zero from a server that predates trigger versions.
 	Version uint32 `json:"version,omitempty"`
+	// Hold is what the trigger itself holds of the trading balance at the
+	// time of the read. Triggers.Get and Triggers.List set it while the
+	// trigger is live. It is nil once the trigger ended, in realtime trigger
+	// updates, where nil means not reported rather than zero, and from a
+	// server that predates it.
+	Hold *TriggerHold `json:"hold,omitempty"`
+	// FireRefusalReason is why the latest fire was refused while the trigger
+	// stays live, with the FailureReason labels: for example
+	// "exit_price_out_of_bounds" or "exit_margin_insufficient", for which the
+	// trigger waits and tries again. A ladder shows its last refused level's
+	// reason while its other levels work. Empty after the next accepted fire
+	// and once the trigger ended. Read Status to know whether it ended.
+	FireRefusalReason string `json:"fire_refusal_reason,omitempty"`
 	// OrderListID is the OCO this take-profit or stop-loss belongs to and
 	// ClientListID its client OCO ID: both triggers of an OCO created with
 	// CreateOco carry them, and neither has a parent order. Empty for any
@@ -1520,6 +1534,25 @@ type Trigger struct {
 	// returns; compare it only within the same account or sub-account.
 	OrderListID  string `json:"order_list_id,omitempty"`
 	ClientListID string `json:"client_list_id,omitempty"`
+}
+
+// TriggerHold is the part of the account's reserved trading balance that a
+// trigger holds itself.
+//
+// Triggers that protect one position share one hold: the two triggers of an
+// OCO (the same Trigger.OrderListID) and the triggers attached to one order
+// (the same Trigger.ParentOrderID). Each shows the whole amount, so count it
+// once.
+type TriggerHold struct {
+	// AssetID is the held asset: the pair's base asset for a sell trigger, its
+	// quote asset for a buy trigger.
+	AssetID uint32 `json:"asset_id"`
+	// Amount is the amount held at the 18-decimal ledger scale, fees included
+	// where the hold covers them. It leaves out what the orders the trigger
+	// placed hold. It is zero for a TWAP, a ladder, and the sell triggers
+	// attached to a buy order until its first fill settles, and it can be zero
+	// while an exit order the trigger or its pair placed is working.
+	Amount AssetAmountScaled `json:"amount"`
 }
 
 // TriggerDetails is a discriminated trigger strategy payload.

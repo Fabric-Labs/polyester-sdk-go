@@ -310,6 +310,10 @@ func TestEveryListCallRefusesALimitAboveItsContractMaximum(t *testing.T) {
 			_, err := client.Heatmap.Get(ctx, nil, &symbolID, "1m", 50, limit, "close", nil, nil, nil)
 			return err
 		}},
+		{"heatmap.Get at one second", 5000, func(limit int) error {
+			_, err := client.Heatmap.Get(ctx, nil, &symbolID, "1s", 50, limit, "close", nil, nil, nil)
+			return err
+		}},
 		{"dustConversions.List", 100, func(limit int) error {
 			_, err := client.DustConversions.List(ctx, services.ListDustConversionsOptions{Limit: limit})
 			return err

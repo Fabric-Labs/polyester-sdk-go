@@ -54,8 +54,7 @@ func requireServiceRefusals(t *testing.T, cases []serviceRefusal) {
 // (asset_id, field 2, then deadline_ts_sec, field 5, then idempotency_key,
 // field 8), then the handler (an external chain of 0, the amount, then the
 // nonce). An unknown action label carries no code: the API's schema refuses
-// any action outside the enum before its handler could answer
-// ERROR_CODE_INVALID_ACTION.
+// any action outside the enum, and names none.
 func TestTradingWithdrawPayloadRefusalsCarryTheAPIsCode(t *testing.T) {
 	deadline := uint64(4_000_000_000)
 	payload := func(action, amount, key, nonce string, deadline *uint64) (bool, error) {
