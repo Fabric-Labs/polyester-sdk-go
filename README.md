@@ -3609,7 +3609,9 @@ nanosecond, so a trade's time bounds the range at that trade. A trade's `TsNs`
 is a decimal string: parse it with `ns, err := strconv.ParseInt(trade.TsNs, 10,
 64)`, return or handle `err`, and only then pass `time.Unix(0, ns)`. A `Start`
 after `End`, compared as sent (wall clock, not a monotonic reading), returns an
-`*errors.ValidationError` before anything is sent.
+`*errors.ValidationError` before anything is sent. `Side` (`"buy"` or `"sell"`)
+lists only the trades with that aggressor, the side that took liquidity; nil
+lists every print, and a side leaves out auction prints, which have none.
 
 Public trades, user fills (`Trades.Subscribe`), ledger transfers
 (`Transfers.Subscribe`) and trigger events (`Triggers.SubscribeEvents`) arrive

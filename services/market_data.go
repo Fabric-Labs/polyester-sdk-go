@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
@@ -121,10 +122,16 @@ type GetTradesParams struct {
 	// (wall clock, not a monotonic reading), or a time outside 0001-01-01 to
 	// 9999-12-31, returns an *errors.ValidationError before anything is sent.
 	Start, End *time.Time
+	// Side lists only the trades whose aggressor, the side that took
+	// liquidity, is "buy" or "sell" (in any case). Nil lists every print; a
+	// side leaves out auction prints, which have no aggressor. Another value
+	// returns an *errors.ValidationError before anything is sent.
+	Side *string
 }
 
 // GetTradesWith lists one market's public trades, newest first, as GetTrades
-// does, optionally bounded by Start and End.
+// does, optionally bounded by Start and End and filtered by the aggressor's
+// Side. Pass the same Side, Start and End with an earlier page's token.
 func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesParams) (models.MarketTradesResult, error) {
 	start, err := tradesBound(params.Start, "start")
 	if err != nil {
@@ -138,6 +145,10 @@ func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesP
 	// readings a time.Now() value carries.
 	if start != nil && end != nil && start.AsTime().After(end.AsTime()) {
 		return models.MarketTradesResult{}, &errors.ValidationError{Msg: "get_trades start must not be after end"}
+	}
+	side, err := tradesSideFilter(params.Side)
+	if err != nil {
+		return models.MarketTradesResult{}, err
 	}
 	// Decoded with the pair's catalog scales.
 	if err := awaitCatalogs(ctx, s.catalogs, true); err != nil {
@@ -155,7 +166,7 @@ func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesP
 	if err != nil {
 		return models.MarketTradesResult{}, err
 	}
-	req := &marketdatav1.GetTradesRequest{SymbolId: resolved, Limit: parsedLimit, StartTime: start, EndTime: end, PageToken: params.PageToken}
+	req := &marketdatav1.GetTradesRequest{SymbolId: resolved, Limit: parsedLimit, StartTime: start, EndTime: end, Side: side, PageToken: params.PageToken}
 	if err := codecs.CheckPageLimit(req); err != nil {
 		return models.MarketTradesResult{}, err
 	}
@@ -175,6 +186,21 @@ func tradesBound(t *time.Time, name string) (*timestamppb.Timestamp, error) {
 		return nil, &errors.ValidationError{Msg: fmt.Sprintf("get_trades %s %s is outside the Timestamp range", name, t.UTC().Format(time.RFC3339Nano))}
 	}
 	return ts, nil
+}
+
+// tradesSideFilter is GetTradesWith's aggressor side filter, "buy" or "sell"
+// in any case; nil is no filter.
+func tradesSideFilter(side *string) (marketdatav1.SideFilter, error) {
+	if side == nil {
+		return marketdatav1.SideFilter_SIDE_UNSPECIFIED, nil
+	}
+	switch strings.ToLower(*side) {
+	case "buy":
+		return marketdatav1.SideFilter_BUY, nil
+	case "sell":
+		return marketdatav1.SideFilter_SELL, nil
+	}
+	return marketdatav1.SideFilter_SIDE_UNSPECIFIED, &errors.ValidationError{Msg: "get_trades side must be buy or sell"}
 }
 
 // GetTradesAfter walks a symbol's public trades gap-free: the trades with a
