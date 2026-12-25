@@ -127,11 +127,22 @@ type GetTradesParams struct {
 	// side leaves out auction prints, which have no aggressor. Another value
 	// returns an *errors.ValidationError before anything is sent.
 	Side *string
+	// ThroughTradeID reads back from a known trade: it lists the trades whose
+	// FirstTradeID is at or below it, a print whose range contains it
+	// included, newest first and gap-free. It is a decimal trade ID, as a
+	// trade's LastTradeID; "0" lists nothing and nil sends none. Continue
+	// with the result's NextPageToken as PageToken and the same
+	// ThroughTradeID. An ID newer than the trades available yet returns an
+	// *errors.ServerError (the API answers unavailable): read again after a
+	// short wait. Combined with Start, End or Side it returns an
+	// *errors.ValidationError before anything is sent.
+	ThroughTradeID *string
 }
 
 // GetTradesWith lists one market's public trades, newest first, as GetTrades
 // does, optionally bounded by Start and End and filtered by the aggressor's
-// Side. Pass the same Side, Start and End with an earlier page's token.
+// Side, or read back from ThroughTradeID. Pass the same bounds and filters
+// with an earlier page's token.
 func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesParams) (models.MarketTradesResult, error) {
 	start, err := tradesBound(params.Start, "start")
 	if err != nil {
@@ -150,6 +161,17 @@ func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesP
 	if err != nil {
 		return models.MarketTradesResult{}, err
 	}
+	var through *uint64
+	if params.ThroughTradeID != nil {
+		id, err := codecs.ParseRequiredUint64Decimal(*params.ThroughTradeID, "through_trade_id")
+		if err != nil {
+			return models.MarketTradesResult{}, err
+		}
+		if start != nil || end != nil || params.Side != nil {
+			return models.MarketTradesResult{}, &errors.ValidationError{Msg: "get_trades through_trade_id cannot be combined with start, end or side"}
+		}
+		through = &id
+	}
 	// Decoded with the pair's catalog scales.
 	if err := awaitCatalogs(ctx, s.catalogs, true); err != nil {
 		return models.MarketTradesResult{}, err
@@ -166,7 +188,7 @@ func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesP
 	if err != nil {
 		return models.MarketTradesResult{}, err
 	}
-	req := &marketdatav1.GetTradesRequest{SymbolId: resolved, Limit: parsedLimit, StartTime: start, EndTime: end, Side: side, PageToken: params.PageToken}
+	req := &marketdatav1.GetTradesRequest{SymbolId: resolved, Limit: parsedLimit, StartTime: start, EndTime: end, Side: side, PageToken: params.PageToken, ThroughTradeId: through}
 	if err := codecs.CheckPageLimit(req); err != nil {
 		return models.MarketTradesResult{}, err
 	}

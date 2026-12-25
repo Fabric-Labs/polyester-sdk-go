@@ -3613,6 +3613,31 @@ after `End`, compared as sent (wall clock, not a monotonic reading), returns an
 lists only the trades with that aggressor, the side that took liquidity; nil
 lists every print, and a side leaves out auction prints, which have none.
 
+`ThroughTradeID` reads back from a trade you know instead: the trades at or
+before that decimal trade ID, a print whose range contains it included, newest
+first and gap-free. Continue with `PageToken` and the same `ThroughTradeID`. It
+cannot be combined with `Start`, `End` or `Side`, and an ID newer than the
+trades available yet returns an `*errors.ServerError` (the API answers
+`unavailable`): read again after a short wait.
+
+```go
+through := "140737488355400"
+params := services.GetTradesParams{Symbol: &symbol, ThroughTradeID: &through, Limit: 1000}
+for {
+	page, err := client.MarketData.GetTradesWith(ctx, params)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, trade := range page.Trades {
+		fmt.Println(trade.LastTradeID, trade.Price.Ticks())
+	}
+	if page.NextPageToken == "" {
+		break
+	}
+	params.PageToken = page.NextPageToken
+}
+```
+
 Public trades, user fills (`Trades.Subscribe`), ledger transfers
 (`Transfers.Subscribe`) and trigger events (`Triggers.SubscribeEvents`) arrive
 from the server in batches; each subscription emits every event of a batch, in
