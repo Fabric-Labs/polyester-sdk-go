@@ -414,10 +414,11 @@ func (s *MarketDataService) GetIndexPriceCandles(ctx context.Context, symbol *st
 // through the catalogs, or by symbolID, which needs none.
 //
 // The band was confirmed current within the last 5 seconds. When none was,
-// the call returns an *errors.ServerError whose message is PRICE_BAND_STALE or
-// PRICE_BAND_UNKNOWN: read again after a second. The band is advisory: the
-// pair checks every order against its own band when the order arrives. After
-// its ValidUntilTsNs it is unknown (see models.LivePriceBand.FreshAt).
+// the call returns an *errors.ServerError whose Code is PRICE_BAND_STALE or
+// PRICE_BAND_UNKNOWN, which errors.IsRetryable reports: read again after a
+// second. The band is advisory: the pair checks every order against its own
+// band when the order arrives. After its ValidUntilTsNs it is unknown (see
+// models.LivePriceBand.FreshAt).
 func (s *MarketDataService) GetPriceBand(ctx context.Context, symbol *string, symbolID *uint32) (models.LivePriceBand, error) {
 	resolved, name, err := s.resolvePriceBandPair(ctx, symbol, symbolID, "get_price_band")
 	if err != nil {

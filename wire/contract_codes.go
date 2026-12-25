@@ -12,6 +12,7 @@ import (
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1/marketdatav1connect"
 	marketoverviewv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
 	notificationsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
@@ -100,8 +101,9 @@ var serviceCodes = map[string][]map[string]int32{
 	strategiesPackage:     {strategiesv1.ErrorCode_value},
 	notificationsPackage:  {notificationsv1.ErrorCode_value},
 	marketOverviewPackage: {marketoverviewv1.ErrorCode_value},
-	// The price band read answers these over REST only; no ErrorDetail
-	// carries them.
+	// Only the price band read answers these, in a REST problem
+	// (RESTCodeService) and over ConnectRPC as the message
+	// (isPriceBandRefusal); no ErrorDetail this SDK decodes carries them.
 	marketDataPackage: {{"PRICE_BAND_STALE": 0, "PRICE_BAND_UNKNOWN": 0}},
 	authPackage:       {authv1.AuthErrorCode_value, authv1.ProfileErrorCode_value},
 }
@@ -218,8 +220,8 @@ var unavailableStatusCodes = map[string]bool{
 // unavailableRefusalServices are the services whose code, answered with its
 // own unavailable status, is a refusal that changed nothing: those whose
 // codes the contract's code table gives a status (orders and triggers,
-// withdraw, internal transfers, ledger, and market data's REST-only price
-// band codes). The other services' codes, auth, claims and alerts codes
+// withdraw, internal transfers, ledger, and market data's price band
+// codes). The other services' codes, auth, claims and alerts codes
 // included, read as their mappings read them.
 var unavailableRefusalServices = map[string]bool{
 	ordersPackage:     true,
@@ -294,13 +296,26 @@ func AnswerCode(status int) connect.Code {
 // "/package.Service/Method"), and whether that service's error enums name
 // the code. A code the service does not name, or any code of a path that
 // names no service with typed codes, is unrecognised: never read as another
-// service's code. The triggers service shares the orders service's codes.
+// service's code. The triggers service shares the orders service's codes. The
+// price band codes are recognised only from the price band read, over its
+// procedure or its REST route, never from another market data call.
 func RESTCodeService(procedure, code string) (pkg string, recognised bool) {
 	pkg = ProcedurePackage(procedure)
-	if isPriceBandRoute(procedure) {
+	route := isPriceBandRoute(procedure)
+	if route {
 		pkg = marketDataPackage
 	}
+	if isPriceBandCode(strings.TrimPrefix(code, "ERROR_CODE_")) && !route &&
+		!strings.HasSuffix(strings.TrimRight(procedure, "/"), marketdatav1connect.MarketDataServiceGetPriceBandProcedure) {
+		return pkg, false
+	}
 	return pkg, pkg != "" && namesCode(pkg, code)
+}
+
+// isPriceBandCode reports whether code is one the price band read answers
+// unavailable when no band is current.
+func isPriceBandCode(code string) bool {
+	return code == "PRICE_BAND_STALE" || code == "PRICE_BAND_UNKNOWN"
 }
 
 // isPriceBandRoute reports whether path is the price band read's REST route,

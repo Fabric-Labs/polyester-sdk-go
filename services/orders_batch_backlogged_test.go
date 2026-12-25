@@ -119,3 +119,30 @@ func TestABatchRefusedForAnotherReasonIsStillRefused(t *testing.T) {
 		}
 	}
 }
+
+// Only the price band read answers PRICE_BAND_STALE and PRICE_BAND_UNKNOWN as
+// a refusal to retry. Named by the answer to an order write they prove
+// nothing, since the write may have applied: an unknown outcome, never
+// retryable.
+func TestAPriceBandCodeNeverMakesAnOrderWriteRetryable(t *testing.T) {
+	for _, code := range []string{"PRICE_BAND_STALE", "PRICE_BAND_UNKNOWN"} {
+		for form, body := range map[string][2]string{
+			"message": {"application/json", `{"code":"unavailable","message":"` + code + `"}`},
+			"problem": {"application/problem+json", `{"code":"` + code + `","status":503,"detail":"try again"}`},
+		} {
+			for name, call := range refusedOrderCalls(t, body[0], body[1]) {
+				t.Run(code+"/"+form+"/"+name, func(t *testing.T) {
+					err := call()
+					if !sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) {
+						t.Fatalf("%T %+v: MutationOutcomeUnknown = %t, IsRetryable = %t; want an unknown outcome that is not retryable", err, err,
+							sdkerrors.MutationOutcomeUnknown(err), sdkerrors.IsRetryable(err))
+					}
+					var server *sdkerrors.ServerError
+					if !errors.As(err, &server) || server.AdmissionRefused || (form == "message" && server.Code != "") {
+						t.Fatalf("%T %+v, want a *errors.ServerError that is no refusal", err, err)
+					}
+				})
+			}
+		}
+	}
+}

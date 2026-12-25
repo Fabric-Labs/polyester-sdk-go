@@ -685,7 +685,8 @@ applies decides:
    status, a 5xx and 504 included.
 3. Definite and retryable: a code whose own contract status is unavailable
    (HTTP 503), answered ConnectRPC `unavailable` or HTTP 503 by an orders,
-   triggers, withdraw, internal transfer or ledger call. For example
+   triggers, withdraw, internal transfer or ledger call, or
+   `PRICE_BAND_STALE` or `PRICE_BAND_UNKNOWN` by the price band read. For example
    `FEE_SCHEDULE_UNAVAILABLE`, `POLICY_UNAVAILABLE`,
    `QUICKSWAP_BROKER_FEE_TERMS_UNAVAILABLE`, `ACCOUNT_SHARD_UNAVAILABLE`,
    `CAPITAL_VIEW_UNAVAILABLE`, `CHAIN_METADATA_UNAVAILABLE`,
@@ -3650,10 +3651,10 @@ streams it. Check order prices against these: a market overview row's
 `PriceBand` is a copy that is not refreshed on every confirmation. A band is
 known for 5 seconds after its confirmation (`FreshAt`), and the stream sends an
 unchanged one again about every 2 seconds. When none was confirmed in that
-time, the read returns an `*errors.ServerError` with the message
-`PRICE_BAND_STALE` or `PRICE_BAND_UNKNOWN`, so read again after a second, and
-the stream sends one band whose `State` is `"unknown"`. The stream starts with
-the next publication, not the current band:
+time, the read returns an `*errors.ServerError` with the `Code`
+`PRICE_BAND_STALE` or `PRICE_BAND_UNKNOWN`, which `errors.IsRetryable` reports,
+so read again after a second, and the stream sends one band whose `State` is
+`"unknown"`. The stream starts with the next publication, not the current band:
 
 ```go
 band, err := client.MarketData.GetPriceBand(ctx, &symbol, nil)

@@ -15,9 +15,12 @@ import (
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1/marketdatav1connect"
 	marketoverviewv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
 	notificationsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	strategiesv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1"
 	quickswapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1"
 	swapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/v1"
@@ -407,10 +410,59 @@ func TestAlertsServiceUnavailableIsAnUnknownOutcomeUnderEveryStatus(t *testing.T
 	assertTypedOutcome(t, mappedWithDetail(t, connect.CodeUnavailable, price), definiteRetryLater, "PRICE_UNAVAILABLE")
 }
 
-// The price band read's REST-only codes, whose contract status is 503
+// Over ConnectRPC the price band read names its code in the message, and the
+// newer servers in a detail field this SDK does not decode too: the same
+// refusal to retry as over REST, with its code. Another message, the same name
+// under another ConnectRPC code, and the same answer to any other call, or to
+// one not known, are unknown outcomes.
+func TestPriceBandConnectUnavailableIsARefusalToRetry(t *testing.T) {
+	answerTo := func(procedure string, err error) error {
+		return MapConnectError(&AnswerError{Err: err, Status: 503, Procedure: procedure})
+	}
+	const priceBand = marketdatav1connect.MarketDataServiceGetPriceBandProcedure
+	for code, number := range map[string]byte{"PRICE_BAND_STALE": 6, "PRICE_BAND_UNKNOWN": 7} {
+		plain := connect.NewError(connect.CodeUnavailable, errors.New(code))
+		coded := connect.NewError(connect.CodeUnavailable, errors.New(code))
+		detail := &marketdatav1.ErrorDetail{}
+		if err := proto.Unmarshal([]byte{2 << 3, number}, detail); err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := connect.NewErrorDetail(detail)
+		if err != nil {
+			t.Fatal(err)
+		}
+		coded.AddDetail(encoded)
+		for _, answer := range []error{plain, coded} {
+			mapped := answerTo(priceBand, answer)
+			assertTypedOutcome(t, mapped, definiteRetryLater, code)
+			var server *sdkerrors.ServerError
+			if !errors.As(mapped, &server) || server.Error() != code {
+				t.Fatalf("%s: %T %+v, want a *errors.ServerError with it as the message", code, mapped, mapped)
+			}
+		}
+		for _, procedure := range []string{
+			"", marketdatav1connect.MarketDataServiceGetTradesProcedure, ordersv1connect.OrdersServiceCreateOrderProcedure,
+		} {
+			assertTypedOutcome(t, answerTo(procedure, plain), outcomeUnknown, "")
+		}
+		assertTypedOutcome(t, MapConnectError(plain), outcomeUnknown, "")
+		assertTypedOutcome(t, answerTo(priceBand, connect.NewError(connect.CodeInternal, errors.New(code))), outcomeUnknown, "")
+	}
+	assertTypedOutcome(t, answerTo(priceBand, connect.NewError(connect.CodeUnavailable, errors.New("UNAVAILABLE"))), outcomeUnknown, "")
+}
+
+// The price band read's codes in a REST problem, whose contract status is 503
 // ("Retry after a second."), are a refusal that changed nothing, to retry.
 func TestPriceBandRESTUnavailableIsARefusalToRetry(t *testing.T) {
 	for _, code := range []string{"PRICE_BAND_STALE", "PRICE_BAND_UNKNOWN"} {
+		for _, path := range []string{
+			"/marketdata.v1.MarketDataService/GetTrades", "/v1/spot/markets/BTC-USDT/trades",
+			"/orders.v1.OrdersService/CreateOrder", "",
+		} {
+			if _, recognised := RESTCodeService(path, code); recognised {
+				t.Errorf("%s is recognised from %q, want only from the price band read", code, path)
+			}
+		}
 		pkg, recognised := RESTCodeService("/marketdata.v1.MarketDataService/GetPriceBand", code)
 		if !recognised || ClassifyCode(pkg, code, connect.CodeUnavailable) != CodeRetryLater {
 			t.Fatalf("%s: pkg %q recognised %v", code, pkg, recognised)
