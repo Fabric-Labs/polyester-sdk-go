@@ -1,6 +1,8 @@
 package transport
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -22,6 +24,7 @@ import (
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
 	swapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/v1"
 	transferv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/transfer/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/internal/ordercode"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -445,6 +448,148 @@ func TestNoMessageOrProblemReadsPastAnUnknownDetail(t *testing.T) {
 			if classifiedAs(t, err) != restUnknown || detailCode(err) != want {
 				t.Errorf("%s: %T %+v reads %v, want an unknown outcome with %s", name, err, err, classifiedAs(t, err), want)
 			}
+		}
+	}
+}
+
+// rawBody is an error body with code whose details are details, in order.
+func rawBody(t *testing.T, code string, details ...answerDetail) string {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{"code": code, "message": "refused", "details": details})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
+}
+
+// encoded is detail as an error body carries it.
+func encoded(t *testing.T, detail proto.Message) answerDetail {
+	t.Helper()
+	value, err := proto.Marshal(detail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return answerDetail{Type: string(detail.ProtoReflect().Descriptor().FullName()), Value: base64.RawStdEncoding.EncodeToString(value)}
+}
+
+// A detail of a type this SDK reads whose bytes do not decode could have said
+// anything: beside a refusal to retry or a final one, in either order, the
+// outcome is unknown. A type it does not know that is no ErrorDetail still
+// says nothing.
+func TestAKnownDetailThatDoesNotDecodeIsUnknown(t *testing.T) {
+	for _, tc := range []struct {
+		procedure string
+		code      string
+		status    int
+		own       proto.Message
+		alone     restOutcome
+	}{
+		{ordersWrite, "failed_precondition", 400, &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ACCOUNT_REPAIRING}, restRetryLater},
+		{ordersWrite, "unavailable", 503, &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_PAIR_BACKLOGGED}, restRetryLater},
+		{ordersWrite, "resource_exhausted", 429, &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED}, restDefinite},
+		{ordersWrite, "deadline_exceeded", 504, &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED}, restDefinite},
+		{withdrawWrite, "failed_precondition", 400, &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED}, restRetryLater},
+		{withdrawWrite, "deadline_exceeded", 504, &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED}, restRetryLater},
+		{transferWrite, "failed_precondition", 400, &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED}, restRetryLater},
+	} {
+		own := encoded(t, tc.own)
+		read := func(details ...answerDetail) error {
+			return callProcedureAgainst(t, tc.procedure, tc.status, "application/json", rawBody(t, tc.code, details...))
+		}
+		other := answerDetail{Type: "newer.v1.Hint", Value: "CA"}
+		for _, details := range [][]answerDetail{{own}, {own, other}, {other, own}} {
+			if err := read(details...); classifiedAs(t, err) != tc.alone {
+				t.Errorf("%s at %d with %v: %T %+v reads %v, want %v", tc.procedure, tc.status, details, err, err, classifiedAs(t, err), tc.alone)
+			}
+		}
+		for _, name := range []string{
+			"ledger.read.v1.ErrorDetail", "marketdata.v1.ErrorDetail", "orderbook.v1.ErrorDetail", "lending.v1.ErrorDetail",
+			"integrators.v1.IntegratorErrorDetail", "chain.lifecycle.v1.ErrorDetail", "transfer.v1.ErrorDetail", "chain.withdraw.v1.ErrorDetail",
+			"swap.v1.ErrorDetail", "orders.v1.ErrorDetail", "claims.v1.ErrorDetail", "polyester.ratelimit.v1.RateLimitDetail",
+		} {
+			// 0x08 is a field with no value; the other is no base64.
+			for _, value := range []string{"CA", "!"} {
+				broken := answerDetail{Type: name, Value: value}
+				for _, details := range [][]answerDetail{{own, broken}, {broken, own}, {broken}} {
+					if err := read(details...); classifiedAs(t, err) != restUnknown || sdkerrors.IsRequestDeadlineExceeded(err) {
+						t.Errorf("%s at %d with %v: %T %+v reads %v, want an unknown outcome", tc.procedure, tc.status, details, err, err, classifiedAs(t, err))
+					}
+				}
+			}
+		}
+	}
+}
+
+// A 504 reads its details as every other status does: the final code of a
+// problem, or a typed one, does not stand beside a detail that leaves the
+// outcome unknown, and that detail's code is kept.
+func TestA504ReadsItsDetailsTogether(t *testing.T) {
+	undecided := &ratelimitv1.RateLimitDetail{Reason: ratelimitv1.FailureReason_AUTHORITY_UNAVAILABLE}
+	upstream := &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}
+	final := &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED}
+	delay := uint64(1500)
+	quota := &ratelimitv1.RateLimitDetail{Reason: ratelimitv1.FailureReason_QUOTA_EXCEEDED, RetryAfterMs: &delay}
+	unnamed := &orderv1.ErrorDetail{Code: 9999}
+	for name, tc := range map[string]struct {
+		procedure, code string
+		details         []proto.Message
+		want            restOutcome
+		wantCode        string
+	}{
+		"final problem alone":                  {ordersWrite, "ORDER_SEQUENCE_EXHAUSTED", nil, restDefinite, "ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED"},
+		"final problem, quota":                 {ordersWrite, "ORDER_SEQUENCE_EXHAUSTED", []proto.Message{quota}, restDefinite, "ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED"},
+		"final problem, typed final and quota": {ordersWrite, "ORDER_SEQUENCE_EXHAUSTED", []proto.Message{final, quota}, restDefinite, "ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED"},
+		"final problem, limiter undecided":     {ordersWrite, "ORDER_SEQUENCE_EXHAUSTED", []proto.Message{undecided}, restUnknown, sdkerrors.CodeRateLimitAuthorityUnavailable},
+		"final problem, upstream error":        {ordersWrite, "ORDER_SEQUENCE_EXHAUSTED", []proto.Message{upstream}, restUnknown, "ERROR_CODE_UPSTREAM_ERROR"},
+		"final problem, upstream error, quota": {ordersWrite, "ORDER_SEQUENCE_EXHAUSTED", []proto.Message{upstream, quota}, restUnknown, "ERROR_CODE_UPSTREAM_ERROR"},
+		"final problem, a code not named yet":  {ordersWrite, "ORDER_SEQUENCE_EXHAUSTED", []proto.Message{unnamed}, restUnknown, ordercode.Name(9999)},
+		"typed final, upstream error":          {ordersWrite, "deadline_exceeded", []proto.Message{final, upstream}, restUnknown, "ERROR_CODE_UPSTREAM_ERROR"},
+		"another problem code, typed final":    {ordersWrite, "UPSTREAM_ERROR", []proto.Message{final}, restUnknown, "UPSTREAM_ERROR"},
+		"limiter undecided":                    {ordersWrite, "deadline_exceeded", []proto.Message{undecided}, restUnknown, sdkerrors.CodeRateLimitAuthorityUnavailable},
+		"own withdraw 92":                      {withdrawWrite, "deadline_exceeded", []proto.Message{&withdrawv1.ErrorDetail{Code: 92}}, restUnknown, withdrawv1.ErrorCode(92).String()},
+		"own transfer 21":                      {transferWrite, "deadline_exceeded", []proto.Message{&transferv1.ErrorDetail{Code: 21}}, restUnknown, transferv1.ErrorCode(21).String()},
+	} {
+		forward, backward := make([]answerDetail, 0, len(tc.details)), make([]answerDetail, 0, len(tc.details))
+		for _, detail := range tc.details {
+			forward = append(forward, encoded(t, detail))
+			backward = append([]answerDetail{encoded(t, detail)}, backward...)
+		}
+		for _, details := range [][]answerDetail{forward, backward} {
+			err := callProcedureAgainst(t, tc.procedure, 504, "application/json", rawBody(t, tc.code, details...))
+			if classifiedAs(t, err) != tc.want || detailCode(err) != tc.wantCode || sdkerrors.AnswerStatus(err) != 504 {
+				t.Errorf("%s: %T %+v reads %v, want %v with %s", name, err, err, classifiedAs(t, err), tc.want, tc.wantCode)
+			}
+		}
+	}
+}
+
+// Of several unknown outcome codes, in whichever order, the error names the
+// called procedure's own, and the lowest when none is.
+func TestSeveralUnknownCodesNameTheCalledProcedures(t *testing.T) {
+	order := func(code orderv1.ErrorCode) proto.Message { return &orderv1.ErrorDetail{Code: code} }
+	create, cancel := order(orderv1.ErrorCode_ERROR_CODE_ORDER_CREATE_OUTCOME_UNKNOWN), order(orderv1.ErrorCode_ERROR_CODE_ORDER_CANCEL_OUTCOME_UNKNOWN)
+	modify := order(orderv1.ErrorCode_ERROR_CODE_ORDER_MODIFY_OUTCOME_UNKNOWN)
+	triggerCreate, control := order(orderv1.ErrorCode_ERROR_CODE_TRIGGER_CREATE_OUTCOME_UNKNOWN), order(orderv1.ErrorCode_ERROR_CODE_TRIGGER_CONTROL_OUTCOME_UNKNOWN)
+	for _, status := range []int{400, 503, 504} {
+		for _, tc := range []struct {
+			procedure string
+			a, b      proto.Message
+			code      string
+		}{
+			{ordersWrite, create, cancel, "ERROR_CODE_ORDER_CREATE_OUTCOME_UNKNOWN"},
+			{"/orders.v1.OrdersService/BatchCreateOrders", create, cancel, "ERROR_CODE_ORDER_CREATE_OUTCOME_UNKNOWN"},
+			{"/orders.v1.OrdersService/CancelOrder", create, cancel, "ERROR_CODE_ORDER_CANCEL_OUTCOME_UNKNOWN"},
+			{"/orders.v1.OrdersService/ModifyOrder", create, modify, "ERROR_CODE_ORDER_MODIFY_OUTCOME_UNKNOWN"},
+			{"/orders.v1.OrdersService/BatchReplaceOrders", cancel, modify, "ERROR_CODE_ORDER_MODIFY_OUTCOME_UNKNOWN"},
+			{"/triggers.v1.TriggersService/CreateTrigger", triggerCreate, control, "ERROR_CODE_TRIGGER_CREATE_OUTCOME_UNKNOWN"},
+			{triggersWrite, triggerCreate, control, "ERROR_CODE_TRIGGER_CONTROL_OUTCOME_UNKNOWN"},
+			// Neither is the modify's own: 297 before 303.
+			{"/orders.v1.OrdersService/ModifyOrder", create, cancel, "ERROR_CODE_ORDER_CANCEL_OUTCOME_UNKNOWN"},
+			// Two other services': 43 before 90.
+			{ordersWrite, &withdrawv1.ErrorDetail{Code: 90}, &transferv1.ErrorDetail{Code: 43}, transferv1.ErrorCode(43).String()},
+			{ordersWrite, &withdrawv1.ErrorDetail{Code: 91}, &transferv1.ErrorDetail{Code: 43}, transferv1.ErrorCode(43).String()},
+		} {
+			unknownInBothOrders(t, tc.code, tc.procedure, status, connect.CodeUnavailable, tc.code, tc.a, tc.b)
 		}
 	}
 }

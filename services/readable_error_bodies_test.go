@@ -462,6 +462,11 @@ func TestDetailWithNoCodeIsNoCode(t *testing.T) {
 			for _, status := range []int{401, 403} {
 				t.Run(fmt.Sprintf("%s/%s/%d", detailType, name, status), func(t *testing.T) {
 					calls, err := callWithErrorBody(t, "write", status, body, -1)
+					if name == "undecodable" {
+						// Bytes that do not decode could have said anything.
+						wantServerError(t, err, calls)
+						return
+					}
 					var authErr *sdkerrors.AuthError
 					if !errors.As(err, &authErr) {
 						t.Fatalf("got %T %+v", err, err)

@@ -167,7 +167,7 @@ func attachDustNotEligible(mapped error, err *connect.Error, procedure string) {
 		return
 	}
 	for _, detail := range err.Details() {
-		if detail == nil || IsForeignDetail(detail, procedure) {
+		if detail == nil || isForeignDetail(detail, procedure) {
 			continue
 		}
 		value, valueErr := detail.Value()
@@ -203,7 +203,7 @@ func dustEligibilityLabel(eligibility transferv1.DustAssetEligibility) string {
 // err carries on mapped, a refusal the caller can correct.
 func attachMarketDataReason(mapped error, err *connect.Error, procedure string) {
 	for _, detail := range err.Details() {
-		if detail == nil || IsForeignDetail(detail, procedure) {
+		if detail == nil || isForeignDetail(detail, procedure) {
 			continue
 		}
 		value, valueErr := detail.Value()
@@ -338,8 +338,9 @@ func noAnswer(err error, connectErr *connect.Error) bool {
 //  2. A detail that by itself leaves the outcome unknown, or a message that
 //     is only an _OUTCOME_UNKNOWN code (unknownOutcomeError): a detail of
 //     another service than the called one, whatever it says, an unknown
-//     outcome code, a generic code of its own service, or a rate limiter
-//     that could not decide. An unknown outcome under every ConnectRPC code.
+//     outcome code, a generic code of its own service, a rate limiter that
+//     could not decide, or a detail of a type this SDK reads whose bytes do
+//     not decode. An unknown outcome under every ConnectRPC code.
 //  3. Every other detail, each read by its own mapping (mapDetail). An empty
 //     one says nothing. When any leaves the outcome unknown, such as a code
 //     answered unavailable that is not its own status or, under a server
@@ -414,22 +415,19 @@ func mapAnswer(connectErr *connect.Error, procedure string) error {
 	return mapByStatus(connectErr, procedure, msg, headerRetry, placeholderViolations)
 }
 
-// UnknownDetails returns the mapped error of answer, a ConnectRPC error, when
-// one of its typed details by itself leaves the outcome unknown (step 2 of
-// mapAnswer), and nil otherwise. No status or message changes that reading.
-func UnknownDetails(answer *AnswerError) error {
-	var connectErr *connect.Error
-	if !errors.As(answer.Err, &connectErr) || unknownOutcomeError(orderedDetails(connectErr.Details()), answer.Procedure, "", nil) == nil {
-		return nil
-	}
-	return MapConnectError(answer)
-}
-
-// orderedDetails returns details in one fixed order, by type and then bytes,
-// so an answer reads the same in whichever order it sent them.
+// orderedDetails returns details in one fixed order, by code number, then type,
+// then bytes, so an answer reads the same in whichever order it sent them, and
+// of several codes that say the same the lowest is read first.
 func orderedDetails(details []*connect.ErrorDetail) []*connect.ErrorDetail {
+	number := func(detail *connect.ErrorDetail) int32 {
+		value, err := detail.Value()
+		if err != nil {
+			return 0
+		}
+		return codeNumber(value)
+	}
 	return slices.SortedStableFunc(slices.Values(details), func(a, b *connect.ErrorDetail) int {
-		return cmp.Or(strings.Compare(a.Type(), b.Type()), bytes.Compare(a.Bytes(), b.Bytes()))
+		return cmp.Or(cmp.Compare(number(a), number(b)), strings.Compare(a.Type(), b.Type()), bytes.Compare(a.Bytes(), b.Bytes()))
 	})
 }
 
@@ -913,7 +911,9 @@ func mapByStatus(connectErr *connect.Error, procedure, msg string, headerRetry *
 // an orders detail's _OUTCOME_UNKNOWN or a claims CLAIM_OUTCOME_UNKNOWN,
 // which names its claim; a message that is only such a code, when no detail is
 // another service's; the called service's generic code; another service's
-// detail, by its code; a rate limiter that could not decide.
+// detail, by its code; a rate limiter that could not decide; a detail that does
+// not decode. Of several explicit orders codes, the called procedure's own is
+// read; of any other several, the lowest, the first of details.
 func unknownOutcomeError(details []*connect.ErrorDetail, procedure, msg string, headerRetry *float64) error {
 	var (
 		order              *orderv1.ErrorDetail
@@ -921,10 +921,11 @@ func unknownOutcomeError(details []*connect.ErrorDetail, procedure, msg string, 
 		genericCode        string
 		foreignCode        string
 		foreign, undecided bool
+		undecodable        bool
 	)
 	for _, detail := range details {
 		value, err := detail.Value()
-		if IsForeignDetail(detail, procedure) {
+		if isForeignDetail(detail, procedure) {
 			foreign = true
 			if err == nil && foreignCode == "" {
 				_, foreignCode, _ = typedDetailCode(value)
@@ -932,11 +933,14 @@ func unknownOutcomeError(details []*connect.ErrorDetail, procedure, msg string, 
 			continue
 		}
 		if err != nil {
+			undecodable = undecodable || isKnownDetail(detail.Type())
 			continue
 		}
 		switch typed := value.(type) {
 		case *orderv1.ErrorDetail:
-			if order == nil && strings.HasSuffix(typed.GetCode().String(), "_OUTCOME_UNKNOWN") {
+			called := outcomeUnknownCode(procedure)
+			if strings.HasSuffix(typed.GetCode().String(), "_OUTCOME_UNKNOWN") &&
+				(order == nil || (typed.GetCode() == called && order.GetCode() != called)) {
 				order = typed
 			}
 		case *claimsv1.ErrorDetail:
@@ -970,6 +974,8 @@ func unknownOutcomeError(details []*connect.ErrorDetail, procedure, msg string, 
 		// The rate limiter could not decide, which proves nothing about the
 		// write: the same error as the REST problem.
 		return &sdkerrors.ServerError{Msg: msg, Code: sdkerrors.CodeRateLimitAuthorityUnavailable, RetryAfter: headerRetry}
+	case undecodable:
+		return &sdkerrors.ServerError{Msg: msg, OutcomeUnknown: true}
 	}
 	return nil
 }

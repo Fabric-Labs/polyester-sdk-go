@@ -459,14 +459,14 @@ func calledPackage(procedure string) string {
 	return service[:dot]
 }
 
-// IsForeignDetail reports whether detail is another service's than the one
+// isForeignDetail reports whether detail is another service's than the one
 // procedure calls. Its type name says so, whether or not this SDK can name its
 // code. The triggers service's own details include the orders ones.
 // Authentication, rate-limit, request-size and request-validation details
 // belong to no service: every one answers them. False when the call is not
-// known (""), and for a detail that says nothing: one with no code, bytes that
-// do not decode, or a type this SDK does not know that is no ErrorDetail.
-func IsForeignDetail(detail *connect.ErrorDetail, procedure string) bool {
+// known (""), and for a detail that says nothing: one with no code, or a type
+// this SDK does not know that is no ErrorDetail.
+func isForeignDetail(detail *connect.ErrorDetail, procedure string) bool {
 	name := detail.Type()
 	if procedure == "" || name == "auth.v1.AuthErrorDetail" {
 		return false
@@ -483,9 +483,55 @@ func IsForeignDetail(detail *connect.ErrorDetail, procedure string) bool {
 	}
 	value, err := detail.Value()
 	if err != nil {
-		return strings.HasSuffix(name, "ErrorDetail") && decodeServiceDetail(name, nil) == nil
+		return strings.HasSuffix(name, "ErrorDetail") || isKnownDetail(name)
 	}
 	return !isPlaceholderDetail(value)
+}
+
+// isKnownDetail reports whether this SDK reads error details of type name.
+// One whose bytes do not decode is a malformed answer that could have said
+// anything.
+func isKnownDetail(name string) bool {
+	switch name {
+	case "polyester.api.v1.RequestErrorDetail", "transfer.v1.DustNotEligibleDetail":
+		return true
+	}
+	return decodeServiceDetail(name, nil) != nil
+}
+
+// codeNumber is the number of the code a decoded error detail carries, 0 for
+// one that carries none.
+func codeNumber(detail proto.Message) int32 {
+	if detail == nil {
+		return 0
+	}
+	message := detail.ProtoReflect()
+	field := message.Descriptor().Fields().ByName("code")
+	if field == nil || field.Kind() != protoreflect.EnumKind {
+		return 0
+	}
+	return int32(message.Get(field).Enum())
+}
+
+// outcomeUnknownCode is the code with which procedure, an order or trigger
+// write, says that its own outcome is unknown, unspecified for any other call.
+func outcomeUnknownCode(procedure string) orderv1.ErrorCode {
+	service, method, _ := strings.Cut(strings.Trim(procedure, "/"), "/")
+	switch {
+	case service == "triggers.v1.TriggersService" && strings.HasPrefix(method, "Create"):
+		return orderv1.ErrorCode_ERROR_CODE_TRIGGER_CREATE_OUTCOME_UNKNOWN
+	case service == "triggers.v1.TriggersService":
+		return orderv1.ErrorCode_ERROR_CODE_TRIGGER_CONTROL_OUTCOME_UNKNOWN
+	case service != "orders.v1.OrdersService":
+		return orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED
+	case strings.Contains(method, "Cancel"):
+		return orderv1.ErrorCode_ERROR_CODE_ORDER_CANCEL_OUTCOME_UNKNOWN
+	case strings.Contains(method, "Modify"), strings.Contains(method, "Replace"):
+		return orderv1.ErrorCode_ERROR_CODE_ORDER_MODIFY_OUTCOME_UNKNOWN
+	case strings.Contains(method, "Create"):
+		return orderv1.ErrorCode_ERROR_CODE_ORDER_CREATE_OUTCOME_UNKNOWN
+	}
+	return orderv1.ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 // serviceDetailCode reads the code of an ErrorDetail this package has no

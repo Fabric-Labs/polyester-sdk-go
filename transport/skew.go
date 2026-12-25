@@ -67,13 +67,14 @@ var restCodeForm = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 //     orders or triggers call is read here. A ConnectRPC error body whose
 //     typed withdraw or internal transfer detail refuses this attempt alone
 //     (wire.AttemptRefusedCode) is left to the ConnectRPC mapping too. With a
-//     typed detail of another service than the called one, neither counts:
-//     the outcome is unknown, and the error keeps that detail's code.
+//     typed detail that by itself leaves the outcome unknown, such as another
+//     service's than the called one, neither counts: the outcome is unknown,
+//     and the error keeps that detail's code.
 //  2. A ConnectRPC error body (its code is a lowercase ConnectRPC code):
 //     left to ConnectRPC's decoder and the ConnectRPC mapping, which reads
 //     an unknown outcome first too. One ConnectRPC's decoder does not take,
 //     and a problem, are an unknown outcome when a typed detail by itself
-//     leaves it so (wire.UnknownDetails).
+//     leaves it so (detailsOutcome).
 //  3. An explicit unknown outcome: a problem code ending in
 //     _OUTCOME_UNKNOWN.
 //  4. The generic set: a problem code that is a generic code of the service
@@ -192,11 +193,9 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 	}
 	hasServiceDetail := false
 	futureCode := ""
-	// An explicit outcome-unknown code: a problem's code, a ConnectRPC
-	// error's code-only message, or an order detail's code.
+	// An explicit outcome-unknown code: a problem's code, or a ConnectRPC
+	// error's code-only message.
 	outcomeCode := ""
-	// The claim a typed claims detail names, kept on a 504 as on any status.
-	typedClaimID := ""
 	// A typed orders detail carries one of the five final order codes.
 	typedFinalCode := false
 	// A typed withdraw or internal transfer detail refuses this attempt alone.
@@ -220,12 +219,6 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 		if wire.CarriesContractCode(item.Type, value) {
 			hasServiceDetail = true
 		}
-		if code := wire.OutcomeUnknownCode(item.Type, value); code != "" && outcomeCode == "" {
-			outcomeCode = code
-		}
-		if claimID := wire.ClaimID(item.Type, value); claimID != "" && typedClaimID == "" {
-			typedClaimID = claimID
-		}
 		if wire.FinalOrderCode(item.Type, value) != "" {
 			typedFinalCode = true
 		}
@@ -240,7 +233,7 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 	// mapping reads them: nothing below, no status, code or message, turns it
 	// into a refusal or a retry. A detail of another service than the called
 	// one is one of these.
-	unknownDetails, foreignDetail := detailsOutcome(resp, req.URL.Path, detail.Code, detail.Message, detail.Details)
+	unknownDetails := detailsOutcome(resp, req.URL.Path, detail.Code, firstNonEmpty(detail.Message, detail.Detail, detail.Title), detail.Details, futureCode != "")
 	// The HTTP status decides outcome certainty first. A 504 never proves a
 	// refusal: the API answers it only where a write's outcome is unknown,
 	// and an edge answers it for a request that may have reached the API. So
@@ -257,14 +250,26 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 	// deadline_exceeded, says that this attempt was not committed. A ConnectRPC
 	// error body carrying either in a typed detail goes to the ConnectRPC
 	// mapping, which reads an unknown outcome and the generic set before it.
-	// Neither counts from another service, or beside its detail, whose code is
-	// kept.
+	// Neither counts from another service, beside a detail that leaves the
+	// outcome unknown, whose code is kept, or beside a problem's other code.
 	if resp.StatusCode == http.StatusGatewayTimeout {
-		if foreignDetail {
+		// The unknown outcome its details name, when one does: its claim is
+		// kept beside a problem's own code.
+		var typedUnknown *sdkerrors.APIError
+		_ = errors.As(unknownDetails, &typedUnknown)
+		if unknownDetails != nil && !strings.HasSuffix(detail.Code, "_OUTCOME_UNKNOWN") {
+			if typedUnknown != nil {
+				typedUnknown.Problem = sdkerrors.DecodeHTTPProblem(decoded, resp.StatusCode)
+			}
 			return nil, failedAnswer(resp, unknownDetails)
 		}
-		if (typedFinalCode || typedAttemptRefused) && outcomeCode == "" {
-			return passToConnect(resp, decoded, unknownDetails)
+		connectBody := detail.Code == strings.ToLower(detail.Code)
+		if (typedFinalCode || typedAttemptRefused) && outcomeCode == "" && (connectBody || finalOrderCode) {
+			return passToConnect(resp, decoded, nil)
+		}
+		claimID := detail.ClaimID
+		if claimID == "" && typedUnknown != nil {
+			claimID = typedUnknown.ClaimID
 		}
 		var mapped error
 		switch {
@@ -273,7 +278,7 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 				Msg:     firstNonEmpty(detail.Detail, detail.Title, strings.TrimSpace(detail.Message), detail.Code, outcomeCode),
 				Code:    outcomeCode,
 				Problem: sdkerrors.DecodeHTTPProblem(decoded, resp.StatusCode),
-				ClaimID: firstNonEmpty(detail.ClaimID, typedClaimID),
+				ClaimID: claimID,
 			}
 		case finalOrderCode:
 			mapped = &sdkerrors.APIError{
@@ -285,17 +290,16 @@ func (t timestampSkewRoundTripper) RoundTrip(req *http.Request) (*http.Response,
 			// ConnectRPC answers its own deadline_exceeded with 504: the
 			// request's deadline passed, read as the deadline it is (as
 			// ConnectRPC deadline_exceeded reads), whatever its message
-			// or detail says. Still an unknown outcome that reads retry.
+			// says. Still an unknown outcome that reads retry.
 			mapped = &sdkerrors.TransportError{
 				Msg: firstNonEmpty(strings.TrimSpace(detail.Message), "deadline exceeded"),
 				Err: context.DeadlineExceeded,
 			}
 		default:
 			// A REST problem's code is uppercase; a ConnectRPC error's
-			// lowercase code names no service code, so only its detail's
-			// label is kept.
+			// lowercase code names no service code.
 			restCode := detail.Code
-			if restCode == strings.ToLower(restCode) {
+			if connectBody {
 				restCode = ""
 			}
 			mapped = &sdkerrors.ServerError{
@@ -576,28 +580,42 @@ type answerDetail struct {
 }
 
 // detailsOutcome returns the error of a failed answer whose typed details by
-// themselves leave the outcome of the call to path unknown, nil when none does
-// (wire.UnknownDetails), and whether one is another service's than path's
-// (wire.IsForeignDetail). It reads the details of a body connect-go would not
-// decode too.
-func detailsOutcome(resp *http.Response, path, code, message string, details []answerDetail) (unknown error, foreign bool) {
+// themselves leave the outcome of the call to path unknown, whatever its status,
+// code and message say, and nil when none does. The ConnectRPC mapping reads
+// them, so an answer reads the same whether or not connect-go decodes its body.
+// futureCode says that one carries a code this SDK cannot name, which leaves
+// the outcome unknown behind a server failure alone.
+func detailsOutcome(resp *http.Response, path, code, message string, details []answerDetail, futureCode bool) error {
+	if len(details) == 0 {
+		return nil
+	}
+	mapDetails := func(code connect.Code, message string) error {
+		connectErr := connect.NewError(code, errors.New(message))
+		for _, item := range details {
+			value, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(item.Value, "="))
+			if err != nil {
+				// Not base64: no message either, as this byte is none.
+				value = []byte{0}
+			}
+			if typed, err := connect.NewErrorDetail(&anypb.Any{TypeUrl: "type.googleapis.com/" + item.Type, Value: value}); err == nil {
+				connectErr.AddDetail(typed)
+			}
+		}
+		return wire.MapConnectError(&wire.AnswerError{Err: connectErr, Status: resp.StatusCode, Procedure: path})
+	}
+	// Under failed_precondition, a refusal by itself, only a detail can leave
+	// the outcome unknown.
+	if !sdkerrors.MutationOutcomeUnknown(mapDetails(connect.CodeFailedPrecondition, "")) && (!futureCode || resp.StatusCode < 500) {
+		return nil
+	}
 	connectCode := connectCodeForUndecodable(resp.StatusCode)
 	// A code that names none keeps the status's.
 	_ = connectCode.UnmarshalText([]byte(code))
-	connectErr := connect.NewError(connectCode, errors.New(firstNonEmpty(message, statusLine(resp.StatusCode))))
-	for _, item := range details {
-		value, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(item.Value, "="))
-		if err != nil {
-			value = nil
-		}
-		typed, err := connect.NewErrorDetail(&anypb.Any{TypeUrl: "type.googleapis.com/" + item.Type, Value: value})
-		if err != nil {
-			continue
-		}
-		connectErr.AddDetail(typed)
-		foreign = foreign || wire.IsForeignDetail(typed, path)
+	mapped := mapDetails(connectCode, firstNonEmpty(message, statusLine(resp.StatusCode)))
+	if !sdkerrors.MutationOutcomeUnknown(mapped) {
+		return nil
 	}
-	return wire.UnknownDetails(&wire.AnswerError{Err: connectErr, Status: resp.StatusCode, Procedure: path}), foreign
+	return mapped
 }
 
 // passToConnect hands a failed answer to connect-go, which decodes a
