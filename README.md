@@ -1531,7 +1531,8 @@ _, err = client.Orders.Create(ctx, models.CreateOrderRequest{
 A pair's price band (`SpotPair.PriceBand`, also on
 `Catalogs.PairConstraintsForSymbol`) bounds how far from the market an order
 may be priced or trade; nil when the pair has none. A limit order priced
-beyond it is refused `ERROR_CODE_PRICE_BAND_VIOLATION`.
+beyond it is refused `ERROR_CODE_PRICE_BAND_VIOLATION`. `MarketData.GetPriceBand`
+reads the limit prices in effect now (see Public market data).
 
 With the catalogs loaded, order, trade and trigger reads and the private
 order, trade and trigger streams carry each pair's base quantity scale on
@@ -3614,7 +3615,68 @@ nanosecond, so a trade's time bounds the range at that trade. A trade's `TsNs`
 is a decimal string: parse it with `ns, err := strconv.ParseInt(trade.TsNs, 10,
 64)`, return or handle `err`, and only then pass `time.Unix(0, ns)`. A `Start`
 after `End`, compared as sent (wall clock, not a monotonic reading), returns an
-`*errors.ValidationError` before anything is sent.
+`*errors.ValidationError` before anything is sent. `Side` (`"buy"` or `"sell"`)
+lists only the trades with that aggressor, the side that took liquidity; nil
+lists every print, and a side leaves out auction prints, which have none.
+
+`ThroughTradeID` reads back from a trade you know instead: the trades at or
+before that decimal trade ID, a print whose range contains it included, newest
+first and gap-free. Continue with `PageToken` and the same `ThroughTradeID`. It
+cannot be combined with `Start`, `End` or `Side`, and an ID newer than the
+trades available yet returns an `*errors.ServerError` (the API answers
+`unavailable`): read again after a short wait.
+
+```go
+through := "140737488355400"
+params := services.GetTradesParams{Symbol: &symbol, ThroughTradeID: &through, Limit: 1000}
+for {
+	page, err := client.MarketData.GetTradesWith(ctx, params)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, trade := range page.Trades {
+		fmt.Println(trade.LastTradeID, trade.Price.Ticks())
+	}
+	if page.NextPageToken == "" {
+		break
+	}
+	params.PageToken = page.NextPageToken
+}
+```
+
+`MarketData.GetPriceBand` reads a pair's live price band, the limit prices the
+pair admits now, as a `models.LivePriceBand`, and `MarketData.SubscribePriceBand`
+streams it. Check order prices against these: a market overview row's
+`PriceBand` is a copy that is not refreshed on every confirmation. A band is
+known for 5 seconds after its confirmation (`FreshAt`), and the stream sends an
+unchanged one again about every 2 seconds. When none was confirmed in that
+time, the read returns an `*errors.ServerError` with the message
+`PRICE_BAND_STALE` or `PRICE_BAND_UNKNOWN`, so read again after a second, and
+the stream sends one band whose `State` is `"unknown"`. The stream starts with
+the next publication, not the current band:
+
+```go
+band, err := client.MarketData.GetPriceBand(ctx, &symbol, nil)
+if err != nil {
+	log.Fatal(err)
+}
+if band.State == "active" {
+	fmt.Println(band.MinSellPrice.Format(), band.MaxBuyPrice.Format())
+}
+bands, err := client.MarketData.SubscribePriceBand(ctx, &symbol, nil)
+if err != nil {
+	log.Fatal(err)
+}
+defer bands.Close()
+for event := range bands.Messages() {
+	if event.Kind != realtime.EventPublication {
+		continue
+	}
+	band := event.Publication
+	fmt.Println(band.State, band.FreshAt(time.Now()))
+	break
+}
+```
 
 Public trades, user fills (`Trades.Subscribe`), ledger transfers
 (`Transfers.Subscribe`) and trigger events (`Triggers.SubscribeEvents`) arrive

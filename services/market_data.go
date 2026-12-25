@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Fabric-Labs/polyester-sdk-go/catalogs"
@@ -121,10 +122,27 @@ type GetTradesParams struct {
 	// (wall clock, not a monotonic reading), or a time outside 0001-01-01 to
 	// 9999-12-31, returns an *errors.ValidationError before anything is sent.
 	Start, End *time.Time
+	// Side lists only the trades whose aggressor, the side that took
+	// liquidity, is "buy" or "sell" (in any case). Nil lists every print; a
+	// side leaves out auction prints, which have no aggressor. Another value
+	// returns an *errors.ValidationError before anything is sent.
+	Side *string
+	// ThroughTradeID reads back from a known trade: it lists the trades whose
+	// FirstTradeID is at or below it, a print whose range contains it
+	// included, newest first and gap-free. It is a decimal trade ID, as a
+	// trade's LastTradeID; "0" lists nothing and nil sends none. Continue
+	// with the result's NextPageToken as PageToken and the same
+	// ThroughTradeID. An ID newer than the trades available yet returns an
+	// *errors.ServerError (the API answers unavailable): read again after a
+	// short wait. Combined with Start, End or Side it returns an
+	// *errors.ValidationError before anything is sent.
+	ThroughTradeID *string
 }
 
 // GetTradesWith lists one market's public trades, newest first, as GetTrades
-// does, optionally bounded by Start and End.
+// does, optionally bounded by Start and End and filtered by the aggressor's
+// Side, or read back from ThroughTradeID. Pass the same bounds and filters
+// with an earlier page's token.
 func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesParams) (models.MarketTradesResult, error) {
 	start, err := tradesBound(params.Start, "start")
 	if err != nil {
@@ -138,6 +156,21 @@ func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesP
 	// readings a time.Now() value carries.
 	if start != nil && end != nil && start.AsTime().After(end.AsTime()) {
 		return models.MarketTradesResult{}, &errors.ValidationError{Msg: "get_trades start must not be after end"}
+	}
+	side, err := tradesSideFilter(params.Side)
+	if err != nil {
+		return models.MarketTradesResult{}, err
+	}
+	var through *uint64
+	if params.ThroughTradeID != nil {
+		id, err := codecs.ParseRequiredUint64Decimal(*params.ThroughTradeID, "through_trade_id")
+		if err != nil {
+			return models.MarketTradesResult{}, err
+		}
+		if start != nil || end != nil || params.Side != nil {
+			return models.MarketTradesResult{}, &errors.ValidationError{Msg: "get_trades through_trade_id cannot be combined with start, end or side"}
+		}
+		through = &id
 	}
 	// Decoded with the pair's catalog scales.
 	if err := awaitCatalogs(ctx, s.catalogs, true); err != nil {
@@ -155,7 +188,7 @@ func (s *MarketDataService) GetTradesWith(ctx context.Context, params GetTradesP
 	if err != nil {
 		return models.MarketTradesResult{}, err
 	}
-	req := &marketdatav1.GetTradesRequest{SymbolId: resolved, Limit: parsedLimit, StartTime: start, EndTime: end, PageToken: params.PageToken}
+	req := &marketdatav1.GetTradesRequest{SymbolId: resolved, Limit: parsedLimit, StartTime: start, EndTime: end, Side: side, PageToken: params.PageToken, ThroughTradeId: through}
 	if err := codecs.CheckPageLimit(req); err != nil {
 		return models.MarketTradesResult{}, err
 	}
@@ -175,6 +208,21 @@ func tradesBound(t *time.Time, name string) (*timestamppb.Timestamp, error) {
 		return nil, &errors.ValidationError{Msg: fmt.Sprintf("get_trades %s %s is outside the Timestamp range", name, t.UTC().Format(time.RFC3339Nano))}
 	}
 	return ts, nil
+}
+
+// tradesSideFilter is GetTradesWith's aggressor side filter, "buy" or "sell"
+// in any case; nil is no filter.
+func tradesSideFilter(side *string) (marketdatav1.SideFilter, error) {
+	if side == nil {
+		return marketdatav1.SideFilter_SIDE_UNSPECIFIED, nil
+	}
+	switch strings.ToLower(*side) {
+	case "buy":
+		return marketdatav1.SideFilter_BUY, nil
+	case "sell":
+		return marketdatav1.SideFilter_SELL, nil
+	}
+	return marketdatav1.SideFilter_SIDE_UNSPECIFIED, &errors.ValidationError{Msg: "get_trades side must be buy or sell"}
 }
 
 // GetTradesAfter walks a symbol's public trades gap-free: the trades with a
@@ -361,6 +409,48 @@ func (s *MarketDataService) GetIndexPriceCandles(ctx context.Context, symbol *st
 	})
 }
 
+// GetPriceBand returns a pair's live price band: its reference price and the
+// limit prices the pair admits now. The pair is given by symbol, resolved
+// through the catalogs, or by symbolID, which needs none.
+//
+// The band was confirmed current within the last 5 seconds. When none was,
+// the call returns an *errors.ServerError whose message is PRICE_BAND_STALE or
+// PRICE_BAND_UNKNOWN: read again after a second. The band is advisory: the
+// pair checks every order against its own band when the order arrives. After
+// its ValidUntilTsNs it is unknown (see models.LivePriceBand.FreshAt).
+func (s *MarketDataService) GetPriceBand(ctx context.Context, symbol *string, symbolID *uint32) (models.LivePriceBand, error) {
+	resolved, name, err := s.resolvePriceBandPair(ctx, symbol, symbolID, "get_price_band")
+	if err != nil {
+		return models.LivePriceBand{}, err
+	}
+	req := &marketdatav1.GetPriceBandRequest{SymbolId: resolved}
+	return UnaryPublicDecoded(ctx, s.transport, s.client().GetPriceBand, req, func(msg *marketdatav1.GetPriceBandResponse) (models.LivePriceBand, error) {
+		return decode.PriceBandFromProto(msg, name)
+	})
+}
+
+// resolvePriceBandPair resolves the pair of a price band call to its ID and
+// the catalogs' name for it, "" when they do not know it. A band needs no
+// catalog scale, so only a pair given by symbol needs the catalogs loaded.
+func (s *MarketDataService) resolvePriceBandPair(ctx context.Context, symbol *string, symbolID *uint32, label string) (uint32, string, error) {
+	if err := awaitCatalogs(ctx, s.catalogs, namesSymbol(symbol)); err != nil {
+		return 0, "", err
+	}
+	resolved, err := ResolveSymbolID(s.catalogs, symbol, symbolID, label)
+	if err != nil {
+		return 0, "", err
+	}
+	if resolved == 0 {
+		return 0, "", &errors.ValidationError{Msg: label + " requires a non-zero symbol_id"}
+	}
+	if s.catalogs != nil {
+		if name := s.catalogs.SymbolForSymbolID(resolved); name != nil {
+			return resolved, *name, nil
+		}
+	}
+	return resolved, "", nil
+}
+
 func (s *MarketDataService) buildCandlesRequest(ctx context.Context, symbol *string, symbolID *uint32, timeframe string, limit int, start, end *time.Time, includeIncomplete bool, pageToken *string, includeReference bool) (*marketdatav1.GetCandlesRequest, int, int, error) {
 	// An unknown timeframe is refused before the catalog wait or any request.
 	tf, err := resolveCandleTimeframe(timeframe)
@@ -449,6 +539,24 @@ func (s *MarketDataService) SubscribeCandles(ctx context.Context, symbol *string
 	channel := fmt.Sprintf("public:spot:market:candles:%s:%d:proto", channelTimeframe, resolved)
 	decodeFn := decode.CandlePointFromBytes(resolved, channelTimeframe, volumeScale)
 	return SubscribePublicProto(ctx, s.realtime, channel, decodeFn)
+}
+
+// SubscribePriceBand streams a pair's live price band, the pair given as for
+// GetPriceBand. A changed band arrives at once, and an unchanged one again
+// about every 2 seconds while it stays current. When no band was confirmed
+// within the last 5 seconds, one whose State is "unknown", with no prices,
+// arrives, then nothing until the band returns.
+//
+// The stream starts with the next publication, so read the current band with
+// GetPriceBand. Of two bands keep the one with the greater Epoch, then
+// UpdateID, then AsOfTsNs; at equal ones, "unknown" replaces the other.
+func (s *MarketDataService) SubscribePriceBand(ctx context.Context, symbol *string, symbolID *uint32) (*realtime.Subscription[realtime.Event[models.LivePriceBand]], error) {
+	resolved, name, err := s.resolvePriceBandPair(ctx, symbol, symbolID, "subscribe_price_band")
+	if err != nil {
+		return nil, err
+	}
+	channel := fmt.Sprintf("public:spot:market:price_band:%d:proto", resolved)
+	return SubscribePublicProto(ctx, s.realtime, channel, decode.PriceBandFromBytes(name))
 }
 
 func referencePriceScaleForDecode(scale int, hasReference bool, symbolID uint32) (int, error) {

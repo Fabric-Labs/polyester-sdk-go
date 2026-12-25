@@ -305,6 +305,17 @@ func hydrationProbes() []hydrationProbe {
 			}
 			return err
 		}},
+		{name: "MarketData.GetPriceBand", call: func(ctx context.Context, c *polyester.Client, s string) error {
+			_, err := c.MarketData.GetPriceBand(ctx, &s, nil)
+			return err
+		}},
+		{name: "MarketData.SubscribePriceBand", stream: true, call: func(ctx context.Context, c *polyester.Client, s string) error {
+			sub, err := c.MarketData.SubscribePriceBand(ctx, &s, nil)
+			if sub != nil {
+				closeSub(sub)
+			}
+			return err
+		}},
 		{name: "Heatmap.Get", call: func(ctx context.Context, c *polyester.Client, s string) error {
 			_, err := c.Heatmap.Get(ctx, &s, nil, "1s", 50, 10, "close", nil, nil, nil)
 			return err

@@ -317,6 +317,18 @@ func CandlePointFromBytes(symbolID uint32, timeframe string, volumeScale int) fu
 	}
 }
 
+// PriceBandFromBytes returns a decoder for price band publications, whose
+// payload is the price band read's response. symbol labels the prices.
+func PriceBandFromBytes(symbol string) func([]byte) (models.LivePriceBand, error) {
+	return func(payload []byte) (models.LivePriceBand, error) {
+		var msg marketdatav1.GetPriceBandResponse
+		if err := unmarshalProto(payload, &msg); err != nil {
+			return models.LivePriceBand{}, err
+		}
+		return PriceBandFromProto(&msg, symbol)
+	}
+}
+
 // HeatmapLiveBucketFromBytes parses a heatmap live bucket publication.
 func HeatmapLiveBucketFromBytes(payload []byte) (models.ApiData, error) {
 	var msg marketdatav1.HeatmapLiveBucket

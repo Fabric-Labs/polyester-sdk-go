@@ -38,7 +38,7 @@ func (h *tradesHandler) GetTrades(_ context.Context, r *connect.Request[market.G
 	return connect.NewResponse(&market.GetTradesResponse{}), nil
 }
 
-func newTradesService(t *testing.T, h *tradesHandler, wire string) *MarketDataService {
+func newTradesService(t *testing.T, h marketdatav1connect.MarketDataServiceHandler, wire string) *MarketDataService {
 	t.Helper()
 	mux := http.NewServeMux()
 	path, handler := marketdatav1connect.NewMarketDataServiceHandler(h)
