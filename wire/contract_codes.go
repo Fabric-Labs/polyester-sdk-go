@@ -21,6 +21,7 @@ import (
 	notificationsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/notifications/v1"
 	orderbookv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
+	"github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1/ordersv1connect"
 	ratelimitv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/polyester/ratelimit/v1"
 	strategiesv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/strategies/v1"
 	quickswapv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/swap/quickswap/v1"
@@ -511,6 +512,19 @@ func codeNumber(detail proto.Message) int32 {
 		return 0
 	}
 	return int32(message.Get(field).Enum())
+}
+
+// isBatchBacklog reports whether code, an orders code, refuses the whole batch
+// create or cancel procedure calls because of a backlog: other items may be in
+// effect, so the outcome is unknown. From a single-order call the same code is
+// a refusal that changed nothing.
+func isBatchBacklog(procedure string, code orderv1.ErrorCode) bool {
+	switch code {
+	case orderv1.ErrorCode_ERROR_CODE_PAIR_BACKLOGGED, orderv1.ErrorCode_ERROR_CODE_CELL_BACKLOGGED, orderv1.ErrorCode_ERROR_CODE_SHARD_BACKLOGGED:
+		return strings.HasSuffix(procedure, ordersv1connect.OrdersServiceBatchCreateOrdersProcedure) ||
+			strings.HasSuffix(procedure, ordersv1connect.OrdersServiceBatchCancelOrdersProcedure)
+	}
+	return false
 }
 
 // outcomeUnknownCode is the code with which procedure, an order or trigger

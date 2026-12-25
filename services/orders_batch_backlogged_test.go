@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,6 +19,7 @@ import (
 	"github.com/Fabric-Labs/polyester-sdk-go/models"
 	"github.com/Fabric-Labs/polyester-sdk-go/publicid"
 	"github.com/Fabric-Labs/polyester-sdk-go/transport"
+	"google.golang.org/protobuf/proto"
 )
 
 // refusedOrderCalls returns the order writes against a server that answers
@@ -146,6 +149,51 @@ func TestABacklogLeavesABatchUnknownAtEveryStatus(t *testing.T) {
 					if !sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) || !errors.As(err, &server) ||
 						(status != 504 && server.Code != code.String()) || sdkerrors.AnswerStatus(err) != status {
 						t.Errorf("%s %s %s at %d: %T %+v, want an unknown outcome that keeps the code", name, form, code, status, err, err)
+					}
+				}
+			}
+		}
+	}
+}
+
+// A backlog code refusing a whole batch leaves the outcome unknown whatever
+// other orders detail comes with it, retryable or final, in either order.
+func TestABacklogBesideAnotherDetailLeavesABatchUnknown(t *testing.T) {
+	for _, code := range []orderv1.ErrorCode{
+		orderv1.ErrorCode_ERROR_CODE_PAIR_BACKLOGGED,
+		orderv1.ErrorCode_ERROR_CODE_CELL_BACKLOGGED,
+		orderv1.ErrorCode_ERROR_CODE_SHARD_BACKLOGGED,
+	} {
+		for _, other := range []orderv1.ErrorCode{
+			orderv1.ErrorCode_ERROR_CODE_POLICY_UNAVAILABLE, orderv1.ErrorCode_ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED,
+			orderv1.ErrorCode_ERROR_CODE_INSUFFICIENT_FUNDS,
+		} {
+			for status, connectCode := range map[int]string{400: "failed_precondition", 429: "resource_exhausted", 503: "unavailable", 504: "deadline_exceeded"} {
+				for _, codes := range [][]orderv1.ErrorCode{{code, other}, {other, code}} {
+					details := make([]map[string]string, 0, len(codes))
+					for _, each := range codes {
+						value, err := proto.Marshal(&orderv1.ErrorDetail{Code: each})
+						if err != nil {
+							t.Fatal(err)
+						}
+						details = append(details, map[string]string{"type": "orders.v1.ErrorDetail", "value": base64.RawStdEncoding.EncodeToString(value)})
+					}
+					body, err := json.Marshal(map[string]any{"code": connectCode, "message": "try again", "details": details})
+					if err != nil {
+						t.Fatal(err)
+					}
+					calls := orderCallsAnswered(t, status, "application/json", string(body))
+					for _, name := range []string{"BatchCreate", "BatchCancel"} {
+						err := calls[name]()
+						var server *sdkerrors.ServerError
+						if !sdkerrors.MutationOutcomeUnknown(err) || sdkerrors.IsRetryable(err) || !errors.As(err, &server) ||
+							server.Code != code.String() || sdkerrors.AnswerStatus(err) != status {
+							t.Errorf("%s with %v at %d: %T %+v, want an unknown outcome with %s", name, codes, status, err, err, code)
+						}
+					}
+					// A single order is still refused.
+					if err := calls["Create"](); status == 503 && other == orderv1.ErrorCode_ERROR_CODE_POLICY_UNAVAILABLE && !sdkerrors.IsRetryable(err) {
+						t.Errorf("Create with %v: %T %+v, want a retryable refusal", codes, err, err)
 					}
 				}
 			}

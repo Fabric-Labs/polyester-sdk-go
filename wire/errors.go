@@ -338,9 +338,10 @@ func noAnswer(err error, connectErr *connect.Error) bool {
 //  2. A detail that by itself leaves the outcome unknown, or a message that
 //     is only an _OUTCOME_UNKNOWN code (unknownOutcomeError): a detail of
 //     another service than the called one, whatever it says, an unknown
-//     outcome code, a generic code of its own service, a rate limiter that
-//     could not decide, or a detail of a type this SDK reads whose bytes do
-//     not decode. An unknown outcome under every ConnectRPC code.
+//     outcome code, a generic code of its own service, a backlog refusing a
+//     whole order batch, a rate limiter that could not decide, or a detail
+//     of a type this SDK reads whose bytes do not decode. An unknown outcome
+//     under every ConnectRPC code.
 //  3. Every other detail, each read by its own mapping (mapDetail). An empty
 //     one of the called service says nothing. When any leaves the outcome unknown, such as a code
 //     answered unavailable that is not its own status or, under a server
@@ -910,7 +911,8 @@ func mapByStatus(connectErr *connect.Error, procedure, msg string, headerRetry *
 // Which error it is, when several apply: the called service's explicit code,
 // an orders detail's _OUTCOME_UNKNOWN or a claims CLAIM_OUTCOME_UNKNOWN,
 // which names its claim; a message that is only such a code, when no detail is
-// another service's; the called service's generic code; another service's
+// another service's; a backlog refusing a whole order batch (isBatchBacklog);
+// the called service's generic code; another service's
 // detail, by its code; a rate limiter that could not decide; a detail that does
 // not decode. Of several explicit orders codes, the called procedure's own is
 // read; of any other several, the lowest, the first of details.
@@ -922,6 +924,8 @@ func unknownOutcomeError(details []*connect.ErrorDetail, procedure, msg string, 
 		foreignCode        string
 		foreign, undecided bool
 		undecodable        bool
+		backlogCode        string
+		backlogRetry       *float64
 	)
 	for _, detail := range details {
 		value, err := detail.Value()
@@ -942,6 +946,10 @@ func unknownOutcomeError(details []*connect.ErrorDetail, procedure, msg string, 
 			if strings.HasSuffix(typed.GetCode().String(), "_OUTCOME_UNKNOWN") &&
 				(order == nil || (typed.GetCode() == called && order.GetCode() != called)) {
 				order = typed
+			}
+			if backlogCode == "" && isBatchBacklog(procedure, typed.GetCode()) {
+				backlogCode = ordercode.Name(typed.GetCode())
+				backlogRetry = rateLimitDetailFromProto(typed.GetRateLimit()).RetryAfterSeconds()
 			}
 		case *claimsv1.ErrorDetail:
 			if claim == nil && typed.GetCode() == claimsv1.ErrorCode_ERROR_CODE_CLAIM_OUTCOME_UNKNOWN {
@@ -964,6 +972,8 @@ func unknownOutcomeError(details []*connect.ErrorDetail, procedure, msg string, 
 		return &sdkerrors.APIError{Msg: msg, Code: claim.GetCode().String(), ClaimID: claim.GetClaimId()}
 	case !foreign && strings.HasSuffix(strings.TrimSpace(msg), "_OUTCOME_UNKNOWN"):
 		return &sdkerrors.APIError{Msg: msg, Code: ordercode.FromName(strings.TrimSpace(msg))}
+	case backlogCode != "":
+		return &sdkerrors.ServerError{Msg: msg, Code: backlogCode, OutcomeUnknown: true, RetryAfter: backlogRetry}
 	case genericCode != "":
 		return &sdkerrors.ServerError{Msg: msg, Code: genericCode, OutcomeUnknown: true}
 	case foreign:
