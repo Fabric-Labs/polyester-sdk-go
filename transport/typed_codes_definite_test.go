@@ -365,3 +365,27 @@ func TestPriceBandRESTRouteUnavailableIsARefusalToRetry(t *testing.T) {
 		}
 	}
 }
+
+// The refusals only an order that may borrow meets read over REST as over
+// ConnectRPC (TestMarginCodesAreRefusalsThatChangedNothing in wire): nothing
+// was placed, and only a lack of borrow capacity may pass later.
+func TestBorrowRefusalsOverREST(t *testing.T) {
+	for _, tc := range []struct {
+		code   string
+		status int
+		want   restOutcome
+	}{
+		{"ROLE_MARGIN_TRADE_DENY", http.StatusForbidden, restDefinite},
+		{"API_KEY_MARGIN_TRADE_DENY", http.StatusForbidden, restDefinite},
+		{"POLICY_MARGIN_TRADE_DENY", http.StatusForbidden, restDefinite},
+		{"ASSET_NOT_BORROWABLE", http.StatusBadRequest, restDefinite},
+		{"BORROW_CAPACITY_UNAVAILABLE", http.StatusBadRequest, restRetryLater},
+		{"ACCOUNT_MARGIN_NOT_ENABLED", http.StatusBadRequest, restDefinite},
+		{"ACCOUNT_DEBT_LIMIT_REACHED", http.StatusBadRequest, restDefinite},
+		{"CREDIT_ORDER_NOT_MODIFIABLE", http.StatusBadRequest, restDefinite},
+	} {
+		if got := classifiedAs(t, problemAt(t, ordersWrite, tc.status, tc.code)); got != tc.want {
+			t.Errorf("%s at %d classifies %s, want %s", tc.code, tc.status, got, tc.want)
+		}
+	}
+}

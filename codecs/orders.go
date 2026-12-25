@@ -406,11 +406,11 @@ func orderIntentToProto(req models.CreateOrderRequest, quantityScale, quoteQuant
 //
 // The checks follow the one order check the API applies to a create, a
 // preview and a batch create item: symbol_id, side, sizing, client_order_id,
-// fee asset, STP, the execution, ioc_only, the limit price, the peg, then
-// attached risk. A refusal with a precise code answers at once. A mistake of
+// fee asset, STP, the execution, ioc_only, the limit price, the peg,
+// allow_borrow, then attached risk. A refusal with a precise code answers at once. A mistake of
 // the order's shape, which the API answers with ERROR_CODE_VALIDATION_ERROR
 // (no size, a quote size's side or attached risk, no order type, ioc_only,
-// an OCO without its legs), is held: it answers only if no precise refusal
+// attached risk on an order that may borrow, an OCO without its legs), is held: it answers only if no precise refusal
 // follows. A mistake that can't be put on the wire, such as an unknown side
 // or order type label, is refused where it is met. A missing side, size or
 // order type is refused where the API checks the side, the sizing and the
@@ -451,9 +451,10 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 		symbol = *req.Symbol
 	}
 	intent := &orderv1.OrderIntent{
-		SymbolId: symbolID,
-		Side:     side,
-		FeeAsset: orderv1.FeeAsset_QUOTE,
+		SymbolId:    symbolID,
+		Side:        side,
+		FeeAsset:    orderv1.FeeAsset_QUOTE,
+		AllowBorrow: req.AllowBorrow,
 	}
 	hasQty := req.Qty.IsSet()
 	hasQuoteBudget := req.MaxQuoteDebitScaled.IsSet()
@@ -595,6 +596,9 @@ func encodeOrderIntent(req models.CreateOrderRequest, quantityScale, quoteQuanti
 			return nil, err
 		}
 		intent.Peg = peg
+	}
+	if req.AllowBorrow && req.AttachedRisk != nil && refuse {
+		checks.holdShape(schemaError("an order that may borrow cannot carry attached risk", "order.allow_borrow", "no_attached_risk"))
 	}
 	risk, err := encodeRiskPolicy(req.AttachedRisk, "attached_risk", symbol, checks)
 	if err != nil {

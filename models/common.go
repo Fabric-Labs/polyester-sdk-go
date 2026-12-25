@@ -102,6 +102,29 @@ type CreateOrderRequest struct {
 	// canceled this way. A fill-or-kill order that would meet such an order
 	// is refused ERROR_CODE_FOK_INSUFFICIENT_LIQUIDITY.
 	SelfTradePreventionMode *string `json:"self_trade_prevention_mode,omitempty"`
+	// AllowBorrow lets the order be funded by borrowing when the free balance
+	// and the account's own lent funds do not cover it. False, the default,
+	// never borrows. An order the balance covers is a cash order either way.
+	//
+	// It needs the TRADE_MARGIN action whatever funds the order, on the
+	// caller's role, on an API key's policy and on the policy of the
+	// sub-account the order is for: without it the order is refused with
+	// ERROR_CODE_ROLE_MARGIN_TRADE_DENY, ERROR_CODE_API_KEY_MARGIN_TRADE_DENY
+	// or ERROR_CODE_POLICY_MARGIN_TRADE_DENY, even when the balance covers it.
+	// An order the balance does not cover is refused, never placed as a cash
+	// order, when margin is not enabled for the account
+	// (ERROR_CODE_ACCOUNT_MARGIN_NOT_ENABLED), the asset it pays with cannot
+	// be borrowed (ERROR_CODE_ASSET_NOT_BORROWABLE), no borrow capacity is
+	// free now (ERROR_CODE_BORROW_CAPACITY_UNAVAILABLE, the only one of these
+	// codes errors.IsRetryable reports), or its debt would pass the account's
+	// limit (ERROR_CODE_ACCOUNT_DEBT_LIMIT_REACHED).
+	//
+	// It is not allowed with AttachedRisk: Create and Preview refuse the two
+	// together before sending with ERROR_CODE_VALIDATION_ERROR, and
+	// BatchCreate sends the item for the API to refuse alone. An order funded
+	// by borrowing cannot be modified or replaced
+	// (ERROR_CODE_CREDIT_ORDER_NOT_MODIFIABLE): cancel it and place another.
+	AllowBorrow bool `json:"allow_borrow,omitempty"`
 }
 
 // OrderPeg is a limit order's static entry peg: the order is priced once, at

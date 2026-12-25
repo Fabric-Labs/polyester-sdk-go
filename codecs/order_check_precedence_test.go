@@ -35,6 +35,7 @@ func orderCheckCases() []struct {
 		badChars        = "client_order_id contains invalid characters; allowed: A-Z a-z 0-9 . _ : / -"
 		tpPrice0        = "attached_risk.take_profit.trigger_price must be positive"
 		tpPricePath     = "order.attached_risk.take_profit.trigger_price_ticks"
+		borrowRisk      = "an order that may borrow cannot carry attached risk"
 		stpLabel        = "self_trade_prevention_mode must be expire_taker, expire_maker, expire_both, or decrement"
 	)
 	return []struct {
@@ -84,6 +85,23 @@ func orderCheckCases() []struct {
 		{name: "oco shape and take profit trigger price 0", req: with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.AttachedRisk = &models.AttachedRiskInput{OCO: true, TakeProfit: takeProfit("0")}
 		}), want: refusedCase{code: triggerPrice, msg: tpPrice0, path: tpPricePath, rule: "positive"}},
+		// Attached risk on an order that may borrow, alone and with another
+		// mistake.
+		{name: "allow borrow with attached risk", req: with(limitBuy, func(r *models.CreateOrderRequest) {
+			r.AllowBorrow, r.AttachedRisk = true, &models.AttachedRiskInput{TakeProfit: takeProfit("70000")}
+		}), want: refusedCase{code: validationError, msg: borrowRisk, path: "order.allow_borrow", rule: "no_attached_risk"}},
+		{name: "allow borrow with attached risk and take profit trigger price 0", req: with(limitBuy, func(r *models.CreateOrderRequest) {
+			r.AllowBorrow, r.AttachedRisk = true, &models.AttachedRiskInput{TakeProfit: takeProfit("0")}
+		}), want: refusedCase{code: triggerPrice, msg: tpPrice0, path: tpPricePath, rule: "positive"}},
+		{name: "allow borrow with attached risk and limit price 0", req: with(limitBuy, func(r *models.CreateOrderRequest) {
+			r.AllowBorrow, r.Price, r.AttachedRisk = true, refPrice("0"), &models.AttachedRiskInput{TakeProfit: takeProfit("70000")}
+		}), want: refusedCase{code: badPrice, msg: "price must be positive", path: "order.limit_gtc.price_ticks", rule: "positive"}},
+		{name: "allow borrow with an oco without its legs", req: with(limitBuy, func(r *models.CreateOrderRequest) {
+			r.AllowBorrow, r.AttachedRisk = true, &models.AttachedRiskInput{OCO: true, TakeProfit: takeProfit("70000")}
+		}), want: refusedCase{code: validationError, msg: borrowRisk, path: "order.allow_borrow", rule: "no_attached_risk"}},
+		{name: "allow borrow and quote proceeds with attached risk", req: with(marketSell, func(r *models.CreateOrderRequest) {
+			r.AllowBorrow, r.Qty, r.QuoteProceedsScaled, r.AttachedRisk = true, models.QtyInput{}, models.QtyFromQuoteDecimal("10"), &models.AttachedRiskInput{TakeProfit: takeProfit("50000")}
+		}), want: refusedCase{code: validationError, msg: "quote_proceeds_scaled cannot carry attached_risk", path: "order.quote_proceeds_scaled", rule: "no_attached_risk"}},
 		// Two shape mistakes: the first answers.
 		{name: "quote budget on a sell and ioc_only", req: with(limitBuy, func(r *models.CreateOrderRequest) {
 			r.Side, r.Qty, r.MaxQuoteDebitScaled = "sell", models.QtyInput{}, models.QtyFromQuoteDecimal("10")
