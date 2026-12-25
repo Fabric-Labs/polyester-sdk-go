@@ -202,3 +202,47 @@ func TestL2SubscribePriceBandStreamsThePairsBand(t *testing.T) {
 		t.Fatalf("band = %+v, want an unknown one without prices", got[1])
 	}
 }
+
+// A REST problem with a price band code is a refusal to retry only as the
+// answer to the price band read. As the answer to another market data read it
+// names no code of that call: an unknown outcome, not retryable, with the
+// code kept.
+func TestL2PriceBandProblemCodesReadOnlyForThePriceBandRead(t *testing.T) {
+	id := uint32(7)
+	for _, code := range []string{"PRICE_BAND_STALE", "PRICE_BAND_UNKNOWN"} {
+		srv := hardening.NewTestServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"code":"` + code + `","status":503,"detail":"try again"}`))
+		}))
+		t.Cleanup(srv.Close)
+		for _, wire := range []string{"binary", "json"} {
+			client, err := polyester.New(polyester.Config{
+				APIURL: srv.URL, WSURL: "ws://127.0.0.1:1/unused", WireFormat: wire, Timeout: 5 * time.Second, SkipCatalogHydration: true,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = client.Close() })
+			if err := client.Catalogs.HydrateSpotConfig(priceBandPairs); err != nil {
+				t.Fatal(err)
+			}
+			_, bandErr := client.MarketData.GetPriceBand(context.Background(), nil, &id)
+			_, tradesErr := client.MarketData.GetTrades(context.Background(), nil, &id, 10, nil)
+			_, configErr := client.MarketData.GetSpotConfig(context.Background())
+			for call, got := range map[string]struct {
+				err     error
+				refusal bool
+			}{"GetPriceBand": {bandErr, true}, "GetTrades": {tradesErr, false}, "GetSpotConfig": {configErr, false}} {
+				var server *sdkerrors.ServerError
+				if !stderrors.As(got.err, &server) || server.Code != code || server.Status != http.StatusServiceUnavailable {
+					t.Fatalf("%s/%s/%s: err = %T %+v, want a *errors.ServerError with the code at 503", code, wire, call, got.err, got.err)
+				}
+				if sdkerrors.IsRetryable(got.err) != got.refusal || sdkerrors.MutationOutcomeUnknown(got.err) == got.refusal {
+					t.Errorf("%s/%s/%s: retryable %t, outcome unknown %t; want %t, %t", code, wire, call,
+						sdkerrors.IsRetryable(got.err), sdkerrors.MutationOutcomeUnknown(got.err), got.refusal, !got.refusal)
+				}
+			}
+		}
+	}
+}

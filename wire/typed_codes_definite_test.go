@@ -455,6 +455,14 @@ func TestPriceBandConnectUnavailableIsARefusalToRetry(t *testing.T) {
 // ("Retry after a second."), are a refusal that changed nothing, to retry.
 func TestPriceBandRESTUnavailableIsARefusalToRetry(t *testing.T) {
 	for _, code := range []string{"PRICE_BAND_STALE", "PRICE_BAND_UNKNOWN"} {
+		for _, path := range []string{
+			"/marketdata.v1.MarketDataService/GetTrades", "/v1/spot/markets/BTC-USDT/trades",
+			"/orders.v1.OrdersService/CreateOrder", "",
+		} {
+			if _, recognised := RESTCodeService(path, code); recognised {
+				t.Errorf("%s is recognised from %q, want only from the price band read", code, path)
+			}
+		}
 		pkg, recognised := RESTCodeService("/marketdata.v1.MarketDataService/GetPriceBand", code)
 		if !recognised || ClassifyCode(pkg, code, connect.CodeUnavailable) != CodeRetryLater {
 			t.Fatalf("%s: pkg %q recognised %v", code, pkg, recognised)

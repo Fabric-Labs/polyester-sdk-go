@@ -1037,8 +1037,7 @@ func isRetryableAdmissionCode(code string) bool {
 // reads so: named by the answer to any other call, a write above all, the code
 // proves nothing.
 func isPriceBandRefusal(procedure, code string) bool {
-	return procedure == marketdatav1connect.MarketDataServiceGetPriceBandProcedure &&
-		(code == "PRICE_BAND_STALE" || code == "PRICE_BAND_UNKNOWN")
+	return procedure == marketdatav1connect.MarketDataServiceGetPriceBandProcedure && isPriceBandCode(code)
 }
 
 func isSpecificAdmissionRefusal(code string) bool {
