@@ -1,6 +1,8 @@
 package wire
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
@@ -139,13 +142,17 @@ func MapConnectError(err error) error {
 		// The status is the answer's own, recorded by the transport in
 		// process; it is never inferred from the code or read from what the
 		// answer sent.
-		status := 0
+		status, procedure := 0, ""
 		if answer := answerOf(err); answer != nil {
-			status = answer.Status
+			status, procedure = answer.Status, answer.Procedure
 		}
 		sdkerrors.AttachAnswer(mapped, status, retryAfterSeconds(connectErr))
-		attachMarketDataReason(mapped, connectErr)
-		attachDustNotEligible(mapped, connectErr)
+		// An unknown outcome is no refusal to explain, and another service's
+		// detail explains nothing about this call.
+		if !sdkerrors.MutationOutcomeUnknown(mapped) {
+			attachMarketDataReason(mapped, connectErr, procedure)
+			attachDustNotEligible(mapped, connectErr, procedure)
+		}
 	}
 	redactChain(mapped)
 	return mapped
@@ -154,13 +161,13 @@ func MapConnectError(err error) error {
 // attachDustNotEligible sets the refused balances of the
 // transfer.v1.DustNotEligibleDetail err carries on mapped, and whether the
 // payout rounds down to zero instead.
-func attachDustNotEligible(mapped error, err *connect.Error) {
+func attachDustNotEligible(mapped error, err *connect.Error, procedure string) {
 	var apiErr *sdkerrors.APIError
 	if !errors.As(mapped, &apiErr) {
 		return
 	}
 	for _, detail := range err.Details() {
-		if detail == nil {
+		if detail == nil || IsForeignDetail(detail, procedure) {
 			continue
 		}
 		value, valueErr := detail.Value()
@@ -194,9 +201,9 @@ func dustEligibilityLabel(eligibility transferv1.DustAssetEligibility) string {
 
 // attachMarketDataReason sets the reason of the marketdata.v1.ErrorDetail
 // err carries on mapped, a refusal the caller can correct.
-func attachMarketDataReason(mapped error, err *connect.Error) {
+func attachMarketDataReason(mapped error, err *connect.Error, procedure string) {
 	for _, detail := range err.Details() {
-		if detail == nil {
+		if detail == nil || IsForeignDetail(detail, procedure) {
 			continue
 		}
 		value, valueErr := detail.Value()
@@ -323,117 +330,33 @@ func noAnswer(err error, connectErr *connect.Error) bool {
 	return errors.As(cause, &urlErr) || errors.Is(cause, io.ErrUnexpectedEOF) || errors.As(cause, &netErr)
 }
 
-// mapAnswer maps a ConnectRPC error decoded from an answer. It reads the
-// answer in one fixed order, and the first step that applies decides:
+// mapAnswer maps a ConnectRPC error decoded from an answer. Its typed details
+// are read together, under one rule, and their order never changes the result:
 //
 //  1. A null detail: a malformed answer, never read further. Its outcome is
 //     unknown.
-//  2. An explicit unknown outcome: a code ending in _OUTCOME_UNKNOWN in an
-//     orders or claims detail, wherever it sits among the details, or as
-//     the whole message.
-//  3. The generic set: a typed detail, wherever it sits, that carries a
-//     generic code of its own service (IsGenericOutcomeUnknownCode). An
-//     unknown outcome under every ConnectRPC code.
-//  4. A message that is only TIMESTAMP_SKEW.
-//  5. One of the five final order codes (IsFinalOrderCode) in an orders
-//     detail, wherever it sits: the server's refusal under every ConnectRPC
-//     code, not retryable.
-//  6. The details, in the order sent. An empty one, and a code number this
-//     SDK cannot name under a server failure, are passed over; the first of
-//     the others decides, by its own mapping: a size refusal, an auth
-//     detail, a rate_limit detail (an unknown outcome when the limiter
-//     could not decide), request violations, or a service detail.
-//     A service detail reads a backoff hint or a rate code first, then a
-//     code answered with its own unavailable status (definite and
-//     retryable), then any other code under unavailable (it proves no
-//     refusal), then its violations, then its refusal.
-//  7. The message and the ConnectRPC code alone (mapByStatus).
+//  2. A detail that by itself leaves the outcome unknown, or a message that
+//     is only an _OUTCOME_UNKNOWN code (unknownOutcomeError): a detail of
+//     another service than the called one, whatever it says, an unknown
+//     outcome code, a generic code of its own service, or a rate limiter
+//     that could not decide. An unknown outcome under every ConnectRPC code.
+//  3. Every other detail, each read by its own mapping (mapDetail). An empty
+//     one says nothing. When any leaves the outcome unknown, such as a code
+//     answered unavailable that is not its own status or, under a server
+//     failure, a code number this SDK cannot name, the outcome is unknown.
+//     When every one may be retried, the answer may be. Otherwise the
+//     refusal is final.
+//  4. Only when no detail said anything: the message and the ConnectRPC code
+//     (mapByStatus).
 //
-// Steps 1 to 3 are read from the whole answer before anything else, so no
-// later step, a backoff hint, field violations, another detail, the
-// message or the ConnectRPC code, can turn an unknown outcome into a
-// refusal or a retry. The REST mapping in the transport package keeps the
-// same order.
+// So no backoff hint, field violations, other detail, message or ConnectRPC
+// code turns an unknown outcome into a refusal or a retry, or a final refusal
+// into a retry. The transport package keeps the same rule for the answers it
+// reads itself.
 //
-// procedure is the called one, "" when not known.
+// procedure is the called one, "" when not known: then every detail speaks
+// for the call.
 func mapAnswer(connectErr *connect.Error, procedure string) error {
-	// A request validation refusal that a service's error interceptor also
-	// coded reads with the service's code (its ErrorDetail is sent after
-	// the request violations): the request violations stand only behind
-	// it.
-	if requestViolations := answerRequestViolations(connectErr); requestViolations != nil && hasCodedServiceDetail(connectErr) {
-		return withRequestViolations(mapAnswerDetails(connectErr, procedure, true), requestViolations, connectErr.Code())
-	}
-	return mapAnswerDetails(connectErr, procedure, false)
-}
-
-// mapAnswerDetails is mapAnswer, with one rule over every typed service
-// detail: it speaks for its own service alone (the triggers service answers
-// with the orders codes). In the answer to any other call, a write above all,
-// it is never read, whatever it says: when no detail that speaks for the called
-// service decided the answer, the outcome is unknown, and the error keeps the
-// code. Authentication, rate-limit and request-size details are answered for
-// every service, and a call that is not known reads by any detail.
-func mapAnswerDetails(connectErr *connect.Error, procedure string, behindServiceDetail bool) error {
-	var read detailsRead
-	mapped := readAnswerDetails(connectErr, procedure, behindServiceDetail, &read)
-	if !read.foreign || read.decided {
-		return mapped
-	}
-	if sdkerrors.MutationOutcomeUnknown(mapped) {
-		// Unknown by its status or by a code already: the code is kept.
-		var server *sdkerrors.ServerError
-		var transport *sdkerrors.TransportError
-		if errors.As(mapped, &server) && server.Code == "" {
-			server.Code = read.foreignCode
-		}
-		if read.foreignCode == "" || !errors.As(mapped, &transport) {
-			return mapped
-		}
-	}
-	return &sdkerrors.ServerError{Msg: mapped.Error(), Code: read.foreignCode, OutcomeUnknown: true, RetryAfter: sdkerrors.RetryAfter(mapped)}
-}
-
-// detailsRead is what an answer's details were: whether one that speaks for
-// the called service decided the answer, and whether one of another service was
-// passed over, with the first such code.
-type detailsRead struct {
-	decided, foreign bool
-	foreignCode      string
-}
-
-// isForeignDetail reports whether detail is the ErrorDetail of another service
-// than the one procedure calls. Its type name alone says so, whether or not
-// this SDK decodes it. False when the call is not known.
-func isForeignDetail(detail *connect.ErrorDetail, procedure string) bool {
-	name := detail.Type()
-	dot := strings.LastIndexByte(name, '.')
-	if procedure == "" || dot < 0 || (name[dot+1:] != "ErrorDetail" && name[dot+1:] != "ProfileErrorDetail") {
-		return false
-	}
-	return name[:dot] != ProcedurePackage(procedure) && name[:dot] != calledPackage(procedure)
-}
-
-// speaksForAnyCall reports whether a decoded detail that is not another
-// service's decides an answer: the called service's own code, an
-// authentication or rate-limit detail, or a request refusal this SDK names.
-func speaksForAnyCall(value any) bool {
-	switch detail := value.(type) {
-	case *authv1.AuthErrorDetail, *ratelimitv1.RateLimitDetail:
-		return true
-	case *polyesterapiv1.RequestErrorDetail:
-		_, known := polyesterapiv1.RequestErrorCode_name[int32(detail.GetCode())]
-		return known && detail.GetCode() != polyesterapiv1.RequestErrorCode_CODE_UNSPECIFIED
-	}
-	_, _, ok := typedDetailCode(value)
-	return ok
-}
-
-// readAnswerDetails reads an answer as mapAnswer says, passing over the
-// details of other services, and records in read what they were. With
-// behindServiceDetail, request violations are passed over in step 6, for the
-// service detail to decide.
-func readAnswerDetails(connectErr *connect.Error, procedure string, behindServiceDetail bool, read *detailsRead) error {
 	headerRetry := retryAfterSeconds(connectErr)
 	// A failed HTTP exchange arrives as a *url.Error, whose text quotes a URL:
 	// for a redirect, the server-supplied Location.
@@ -442,321 +365,418 @@ func readAnswerDetails(connectErr *connect.Error, procedure string, behindServic
 		msg = emptyErrorMessage
 	}
 	// Step 1. A null detail is a malformed answer, never one to read further.
-	for _, detail := range connectErr.Details() {
-		if detail == nil {
-			return &sdkerrors.ResponseContractError{Msg: "a ConnectRPC error with a null detail"}
-		}
+	details := connectErr.Details()
+	if slices.Contains(details, nil) {
+		return &sdkerrors.ResponseContractError{Msg: "a ConnectRPC error with a null detail"}
 	}
-	// Steps 2 and 3.
-	if unknown := unknownOutcomeError(connectErr, msg); unknown != nil {
+	details = orderedDetails(details)
+	// Step 2.
+	if unknown := unknownOutcomeError(details, procedure, msg, headerRetry); unknown != nil {
 		return unknown
 	}
-	// Step 4.
-	if connectErr.Message() == TimestampSkewCode {
-		read.decided = true
-		return &sdkerrors.TimestampSkewError{
-			Msg: "API key timestamp is outside the allowed skew window",
-		}
-	}
-	// Step 5. A final order code takes precedence over standalone backoff
-	// details.
-	for _, detail := range connectErr.Details() {
+	// Step 3.
+	// A detail with no code says nothing about the outcome, but its field
+	// violations still name what to fix on a recognised Connect code.
+	var placeholderViolations []sdkerrors.FieldViolation
+	var readings []detailReading
+	for _, detail := range details {
 		value, err := detail.Value()
 		if err != nil {
 			continue
 		}
-		if order, ok := value.(*orderv1.ErrorDetail); ok && isFinalResourceCode(order.GetCode().String()) && !isForeignDetail(detail, procedure) {
-			read.decided = true
-			return orderOutcomeError(order, msg)
-		}
-	}
-	// Step 6.
-	// A detail with no code says nothing about the outcome, but its field
-	// violations still name what to fix on a recognised Connect code.
-	var placeholderViolations []sdkerrors.FieldViolation
-	futureCode := ""
-	// The code of a detail that reads by the reply's status, kept on the
-	// error the status maps to.
-	surfacedCode := ""
-	for _, detail := range connectErr.Details() {
-		value, valueErr := detail.Value()
-		if valueErr != nil {
-			// Undecodable bytes of a detail this SDK knows say nothing. A type
-			// it does not know still says whose refusal it is.
-			if decodeServiceDetail(detail.Type(), nil) == nil && isForeignDetail(detail, procedure) {
-				read.foreign = true
-			}
-			continue
-		}
 		if isPlaceholderDetail(value) {
 			if orderDetail, ok := value.(*orderv1.ErrorDetail); ok {
-				for _, violation := range orderDetail.GetViolations() {
-					placeholderViolations = append(placeholderViolations, sdkerrors.FieldViolation{
-						FieldPath: violation.GetFieldPath(),
-						RuleID:    violation.GetRuleId(),
-						Message:   violation.GetMessage(),
-					})
-				}
+				placeholderViolations = append(placeholderViolations, orderViolations(orderDetail)...)
 			}
 			continue
 		}
-		// A code this SDK can't name stands only behind a recognised refusal.
+		var mapped error
 		if isServerFailureCode(connectErr.Code()) && hasFutureCode(value) {
-			if futureCode == "" {
-				futureCode = futureCodeLabel(value)
-			}
-			continue
+			// A code this SDK can't name stands only behind a recognised
+			// refusal.
+			mapped = &sdkerrors.ServerError{Msg: msg, Code: futureCodeLabel(value)}
+		} else {
+			mapped = mapDetail(connectErr, procedure, value, msg, headerRetry)
 		}
-		if isForeignDetail(detail, procedure) {
-			if !read.foreign {
-				_, read.foreignCode, _ = typedDetailCode(value)
-			}
-			read.foreign = true
-			continue
+		if mapped != nil {
+			readings = append(readings, newDetailReading(value, mapped))
 		}
-		read.decided = read.decided || speaksForAnyCall(value)
-		if requestDetail, ok := value.(*polyesterapiv1.RequestErrorDetail); ok {
-			code := requestDetail.GetCode()
-			if code == polyesterapiv1.RequestErrorCode_REQUEST_TOO_LARGE {
-				// A request over the API's size limit, refused before it was
-				// read: the same body is refused again, so it is no rate refusal
-				// to wait out. The contract sets the limit on every such
-				// refusal: one without it is malformed, not a size refusal to
-				// act on.
-				if requestDetail.GetLimitBytes() == 0 {
-					return &sdkerrors.ResponseContractError{Msg: "a REQUEST_TOO_LARGE refusal without its limit_bytes"}
-				}
-				return &sdkerrors.APIError{Msg: msg, Code: sdkerrors.CodeRequestTooLarge, LimitBytes: requestDetail.GetLimitBytes()}
-			}
-			// Any other code this SDK names, such as SDK_VERSION_UNSUPPORTED,
-			// is the refusal's code, as REST's problem code is. A code it
-			// does not name reads as the plain refusal.
-			if name, known := polyesterapiv1.RequestErrorCode_name[int32(code)]; known && code != polyesterapiv1.RequestErrorCode_CODE_UNSPECIFIED {
-				return &sdkerrors.APIError{Msg: msg, Code: name}
-			}
+	}
+	if len(readings) > 0 {
+		return combineReadings(readings, connectErr.Code())
+	}
+	// Step 4.
+	if connectErr.Message() == TimestampSkewCode {
+		return &sdkerrors.TimestampSkewError{
+			Msg: "API key timestamp is outside the allowed skew window",
 		}
-		if authDetail, ok := value.(*authv1.AuthErrorDetail); ok {
-			codeName := authDetail.GetCode().String()
-			detailMsg := authDetail.GetMessage()
-			if detailMsg == "" {
-				detailMsg = msg
-			}
-			switch authDetail.GetCode() {
-			case authv1.AuthErrorCode_AUTH_SUBACCOUNT_OWNER_ROLE_LOCKED:
-				return &sdkerrors.SubaccountOwnerRoleLockedError{Msg: detailMsg}
-			case authv1.AuthErrorCode_AUTH_SESSION_KIND_NOT_ALLOWED:
-				return &sdkerrors.SessionRequiredError{Msg: detailMsg}
-			case authv1.AuthErrorCode_AUTH_TIMESTAMP_SKEW:
-				return &sdkerrors.TimestampSkewError{Msg: detailMsg, Window: timestampWindowFromProto(authDetail.GetTimestampWindow())}
-			case authv1.AuthErrorCode_AUTH_REPLAY_CAPACITY_EXHAUSTED:
-				// Valid credentials, not processed: a retryable rate refusal.
-				return rateLimitError(detailMsg, codeName, nil, headerRetry)
-			}
-			if credentialRefusalCodes[authDetail.GetCode()] {
-				return &sdkerrors.AuthError{Msg: detailMsg, Code: codeName}
-			}
-			apiErr := &sdkerrors.APIError{Msg: detailMsg, Code: codeName}
-			if authDetail.RetryAfter != nil {
-				retryAt := authDetail.GetRetryAfter().AsTime()
-				apiErr.RetryAt = &retryAt
-			}
-			return apiErr
+	}
+	return mapByStatus(connectErr, procedure, msg, headerRetry, placeholderViolations)
+}
+
+// UnknownDetails returns the mapped error of answer, a ConnectRPC error, when
+// one of its typed details by itself leaves the outcome unknown (step 2 of
+// mapAnswer), and nil otherwise. No status or message changes that reading.
+func UnknownDetails(answer *AnswerError) error {
+	var connectErr *connect.Error
+	if !errors.As(answer.Err, &connectErr) || unknownOutcomeError(orderedDetails(connectErr.Details()), answer.Procedure, "", nil) == nil {
+		return nil
+	}
+	return MapConnectError(answer)
+}
+
+// orderedDetails returns details in one fixed order, by type and then bytes,
+// so an answer reads the same in whichever order it sent them.
+func orderedDetails(details []*connect.ErrorDetail) []*connect.ErrorDetail {
+	return slices.SortedStableFunc(slices.Values(details), func(a, b *connect.ErrorDetail) int {
+		return cmp.Or(strings.Compare(a.Type(), b.Type()), bytes.Compare(a.Bytes(), b.Bytes()))
+	})
+}
+
+// detailReading is what one typed detail of an answer, read alone, says.
+type detailReading struct {
+	err  error
+	rank detailRank
+	// code is the code of the called service's own detail, "" for another.
+	code string
+}
+
+// detailRank orders the details that say the same about the outcome: the
+// first gives the answer its error.
+type detailRank int
+
+const (
+	finalOrderRank detailRank = iota
+	serviceRank
+	authRank
+	requestRank
+	violationsRank
+	rateLimitRank
+)
+
+func newDetailReading(value any, mapped error) detailReading {
+	switch detail := value.(type) {
+	case *authv1.AuthErrorDetail:
+		return detailReading{err: mapped, rank: authRank}
+	case *polyesterapiv1.RequestErrorDetail:
+		return detailReading{err: mapped, rank: requestRank}
+	case *validate.Violations:
+		return detailReading{err: mapped, rank: violationsRank}
+	case *ratelimitv1.RateLimitDetail:
+		return detailReading{err: mapped, rank: rateLimitRank}
+	case *orderv1.ErrorDetail:
+		if isFinalResourceCode(detail.GetCode().String()) {
+			return detailReading{err: mapped, rank: finalOrderRank}
 		}
-		if rl, ok := value.(*ratelimitv1.RateLimitDetail); ok {
-			if connectErr.Code() == connect.CodeUnavailable && rl.GetReason() == ratelimitv1.FailureReason_AUTHORITY_UNAVAILABLE {
-				// The rate limiter could not decide, which proves nothing
-				// about the write: the same error as the REST problem.
-				return &sdkerrors.ServerError{Msg: msg, Code: sdkerrors.CodeRateLimitAuthorityUnavailable, RetryAfter: headerRetry}
-			}
-			return rateLimitError(msg, "", rateLimitDetailFromProto(rl), headerRetry)
+	}
+	_, code, _ := typedDetailCode(value)
+	return detailReading{err: mapped, rank: serviceRank, code: code}
+}
+
+// combineReadings is the error of an answer whose details read, each alone, as
+// readings: unknown when any is, retryable when every one is, final otherwise.
+func combineReadings(readings []detailReading, status connect.Code) error {
+	slices.SortStableFunc(readings, func(a, b detailReading) int { return cmp.Compare(a.rank, b.rank) })
+	for _, reading := range readings {
+		if sdkerrors.MutationOutcomeUnknown(reading.err) {
+			return reading.err
 		}
-		if orderDetail, ok := value.(*orderv1.ErrorDetail); ok {
-			// An unknown outcome, explicit or generic, was read in steps 2
-			// and 3: a backoff hint here is never one of those.
-			rl := rateLimitDetailFromProto(orderDetail.GetRateLimit())
-			cause := ladderLevelCause(orderDetail)
-			if rl != nil || isRetryableAdmissionCode(orderDetail.GetCode().String()) {
-				rateErr := rateLimitError(msg, ordercode.Name(orderDetail.GetCode()), rl, headerRetry)
-				rateErr.LadderLevelCause = cause
-				return rateErr
-			}
-			code := ordercode.Name(orderDetail.GetCode())
-			if mapped := unavailableRefusal(ordersPackage, code, msg, connectErr.Code()); mapped != nil {
-				return mapped
-			}
-			// Answered unavailable, a code whose own status is another proves
-			// no refusal.
-			if connectErr.Code() == connect.CodeUnavailable && code != "ERROR_CODE_ACCOUNT_ROUTING_INVALID" {
-				return &sdkerrors.ServerError{Msg: msg, Code: code}
-			}
-			if len(orderDetail.GetViolations()) > 0 {
-				violations := make([]sdkerrors.FieldViolation, 0, len(orderDetail.GetViolations()))
-				for _, violation := range orderDetail.GetViolations() {
-					violations = append(violations, sdkerrors.FieldViolation{
-						FieldPath: violation.GetFieldPath(),
-						RuleID:    violation.GetRuleId(),
-						Message:   violation.GetMessage(),
-					})
-				}
-				return &sdkerrors.ValidationError{
-					Msg: msg, Code: code, Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations, LadderLevelCause: cause,
-					Retryable: retryLater(ordersPackage, code, connectErr.Code()),
-				}
-			}
-			if isAuthLikeErrorCode(code, connectErr.Code()) {
-				return &sdkerrors.AuthError{Msg: msg, Code: code}
-			}
-			retryable := retryLater(ordersPackage, code, connectErr.Code())
-			if connectErr.Code() == connect.CodeUnimplemented && !retryable {
-				// The same error as the REST problem at HTTP 501
-				// (ERROR_CODE_ATTACHED_RISK_NOT_SUPPORTED).
-				return &sdkerrors.NotImplementedError{Msg: msg, Code: code}
-			}
-			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, LadderLevelCause: cause, Retryable: retryable}
-			if orderDetail.ExistingOrderId != nil {
-				apiErr.ExistingOrderID = codecs.PublicID(orderDetail, "existing_order_id")
-			}
-			if horizon := orderDetail.GetDeadlineHorizon(); horizon != nil {
-				apiErr.DeadlineHorizon = &sdkerrors.DeadlineHorizon{
-					ServerTimeMs: horizon.GetServerTimeMs(), DeadlineMs: horizon.GetDeadlineMs(), MaxDeadlineAheadMs: horizon.GetMaxDeadlineAheadMs(),
-				}
-			}
-			return apiErr
+	}
+	final := slices.IndexFunc(readings, func(r detailReading) bool { return !sdkerrors.IsRetryable(r.err) })
+	if final < 0 {
+		return retryableReading(readings)
+	}
+	chosen := readings[final]
+	requestViolations := slices.IndexFunc(readings, func(r detailReading) bool { return r.rank == violationsRank })
+	if requestViolations < 0 {
+		return chosen.err
+	}
+	refused := readings[requestViolations].err.(*sdkerrors.ValidationError)
+	if chosen.rank < requestRank {
+		// A request validation refusal that a service's error interceptor
+		// also coded reads with the service's code.
+		return withRequestViolations(chosen.err, refused.Violations, status)
+	}
+	if chosen.rank == violationsRank && readings[0].code != "" {
+		// Sent again, the same request is refused by its violations,
+		// whatever the service's code says.
+		refused.Code = readings[0].code
+	}
+	return chosen.err
+}
+
+// retryableReading is the first of readings, all retryable, with the delay and
+// the rate limit the others name where it names none.
+func retryableReading(readings []detailReading) error {
+	first := readings[0].err
+	for _, other := range readings[1:] {
+		sdkerrors.AttachAnswer(first, 0, sdkerrors.RetryAfter(other.err))
+		var rate, limit *sdkerrors.RateLimitError
+		if errors.As(first, &rate) && errors.As(other.err, &limit) && rate.Detail == nil {
+			rate.Detail = limit.Detail
 		}
-		if requestViolations, ok := value.(*validate.Violations); ok && len(requestViolations.GetViolations()) > 0 {
-			if behindServiceDetail {
-				continue
+	}
+	return first
+}
+
+// orderViolations are the field violations an orders detail names.
+func orderViolations(detail *orderv1.ErrorDetail) []sdkerrors.FieldViolation {
+	var violations []sdkerrors.FieldViolation
+	for _, violation := range detail.GetViolations() {
+		violations = append(violations, sdkerrors.FieldViolation{
+			FieldPath: violation.GetFieldPath(),
+			RuleID:    violation.GetRuleId(),
+			Message:   violation.GetMessage(),
+		})
+	}
+	return violations
+}
+
+// mapDetail maps an answer by one typed detail alone, one that does not by
+// itself leave the outcome unknown under every status (step 2 of mapAnswer).
+// Nil for a detail that says nothing: a type this SDK does not read, or one
+// with nothing it names.
+//
+// A service detail reads a final order code first, then a backoff hint or a
+// rate code, then a code answered with its own unavailable status (definite
+// and retryable), then any other code under unavailable (it proves no
+// refusal), then its violations, then its refusal.
+func mapDetail(connectErr *connect.Error, procedure string, value any, msg string, headerRetry *float64) error {
+	if order, ok := value.(*orderv1.ErrorDetail); ok && isFinalResourceCode(order.GetCode().String()) {
+		return orderOutcomeError(order, msg)
+	}
+	if requestDetail, ok := value.(*polyesterapiv1.RequestErrorDetail); ok {
+		code := requestDetail.GetCode()
+		if code == polyesterapiv1.RequestErrorCode_REQUEST_TOO_LARGE {
+			// A request over the API's size limit, refused before it was
+			// read: the same body is refused again, so it is no rate refusal
+			// to wait out. The contract sets the limit on every such
+			// refusal: one without it is malformed, not a size refusal to
+			// act on.
+			if requestDetail.GetLimitBytes() == 0 {
+				return &sdkerrors.ResponseContractError{Msg: "a REQUEST_TOO_LARGE refusal without its limit_bytes"}
 			}
-			violations := fieldViolations(requestViolations)
+			return &sdkerrors.APIError{Msg: msg, Code: sdkerrors.CodeRequestTooLarge, LimitBytes: requestDetail.GetLimitBytes()}
+		}
+		// Any other code this SDK names, such as SDK_VERSION_UNSUPPORTED,
+		// is the refusal's code, as REST's problem code is. A code it
+		// does not name reads as the plain refusal.
+		if name, known := polyesterapiv1.RequestErrorCode_name[int32(code)]; known && code != polyesterapiv1.RequestErrorCode_CODE_UNSPECIFIED {
+			return &sdkerrors.APIError{Msg: msg, Code: name}
+		}
+	}
+	if authDetail, ok := value.(*authv1.AuthErrorDetail); ok {
+		codeName := authDetail.GetCode().String()
+		detailMsg := authDetail.GetMessage()
+		if detailMsg == "" {
+			detailMsg = msg
+		}
+		switch authDetail.GetCode() {
+		case authv1.AuthErrorCode_AUTH_SUBACCOUNT_OWNER_ROLE_LOCKED:
+			return &sdkerrors.SubaccountOwnerRoleLockedError{Msg: detailMsg}
+		case authv1.AuthErrorCode_AUTH_SESSION_KIND_NOT_ALLOWED:
+			return &sdkerrors.SessionRequiredError{Msg: detailMsg}
+		case authv1.AuthErrorCode_AUTH_TIMESTAMP_SKEW:
+			return &sdkerrors.TimestampSkewError{Msg: detailMsg, Window: timestampWindowFromProto(authDetail.GetTimestampWindow())}
+		case authv1.AuthErrorCode_AUTH_REPLAY_CAPACITY_EXHAUSTED:
+			// Valid credentials, not processed: a retryable rate refusal.
+			return rateLimitError(detailMsg, codeName, nil, headerRetry)
+		}
+		if credentialRefusalCodes[authDetail.GetCode()] {
+			return &sdkerrors.AuthError{Msg: detailMsg, Code: codeName}
+		}
+		apiErr := &sdkerrors.APIError{Msg: detailMsg, Code: codeName}
+		if authDetail.RetryAfter != nil {
+			retryAt := authDetail.GetRetryAfter().AsTime()
+			apiErr.RetryAt = &retryAt
+		}
+		return apiErr
+	}
+	if rl, ok := value.(*ratelimitv1.RateLimitDetail); ok {
+		return rateLimitError(msg, "", rateLimitDetailFromProto(rl), headerRetry)
+	}
+	if orderDetail, ok := value.(*orderv1.ErrorDetail); ok {
+		// An unknown outcome, explicit or generic, was read in step 2: a
+		// backoff hint here is never one of those.
+		rl := rateLimitDetailFromProto(orderDetail.GetRateLimit())
+		cause := ladderLevelCause(orderDetail)
+		if rl != nil || isRetryableAdmissionCode(orderDetail.GetCode().String()) {
+			rateErr := rateLimitError(msg, ordercode.Name(orderDetail.GetCode()), rl, headerRetry)
+			rateErr.LadderLevelCause = cause
+			return rateErr
+		}
+		code := ordercode.Name(orderDetail.GetCode())
+		if mapped := unavailableRefusal(ordersPackage, code, msg, connectErr.Code()); mapped != nil {
+			return mapped
+		}
+		// Answered unavailable, a code whose own status is another proves
+		// no refusal.
+		if connectErr.Code() == connect.CodeUnavailable && code != "ERROR_CODE_ACCOUNT_ROUTING_INVALID" {
+			return &sdkerrors.ServerError{Msg: msg, Code: code}
+		}
+		if len(orderDetail.GetViolations()) > 0 {
+			violations := orderViolations(orderDetail)
 			return &sdkerrors.ValidationError{
-				Msg: msg, Code: connectErr.Code().String(), Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations,
+				Msg: msg, Code: code, Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations, LadderLevelCause: cause,
+				Retryable: retryLater(ordersPackage, code, connectErr.Code()),
 			}
 		}
-		if withdrawDetail, ok := value.(*withdrawv1.ErrorDetail); ok {
-			code := withdrawDetail.GetCode().String()
-			if code == withdrawv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED.String() {
-				return rateLimitError(msg, code, nil, headerRetry)
-			}
-			if mapped := unavailableRefusal(withdrawPackage, code, msg, connectErr.Code()); mapped != nil {
-				return mapped
-			}
-			if connectErr.Code() == connect.CodeUnavailable {
-				return &sdkerrors.ServerError{Msg: msg, Code: code}
-			}
-			if isAuthLikeErrorCode(code, connectErr.Code()) {
-				return &sdkerrors.AuthError{Msg: msg, Code: code}
-			}
-			apiErr := &sdkerrors.APIError{Msg: msg, Code: code, FieldPath: withdrawDetail.GetFieldPath(), Retryable: retryLater(withdrawPackage, code, connectErr.Code())}
-			if floor := withdrawDetail.GetMinFloorE18(); floor != nil {
-				apiErr.MinFloorE18 = codecs.U128ToStr(floor.GetHi(), floor.GetLo())
-			}
-			if withdrawDetail.PayableFrom != nil {
-				payable := withdrawDetail.GetPayableFrom().AsTime()
-				apiErr.PayableFrom = &payable
-			}
-			return apiErr
+		if isAuthLikeErrorCode(code, connectErr.Code()) {
+			return &sdkerrors.AuthError{Msg: msg, Code: code}
 		}
-		if alertDetail, ok := value.(*alertsv1.ErrorDetail); ok {
-			code := alertDetail.GetCode().String()
-			if mapped := unavailableRefusal(alertsPackage, code, msg, connectErr.Code()); mapped != nil {
-				return mapped
-			}
-			switch alertDetail.GetCode() {
-			case alertsv1.ErrorCode_PRICE_UNAVAILABLE:
-				// No current price to record: nothing was created or changed.
-				return &sdkerrors.ServerError{Msg: msg, Code: code, AdmissionRefused: true}
-			case alertsv1.ErrorCode_SUBACCOUNT_KEY_REFUSED:
-				return &sdkerrors.AuthError{Msg: msg, Code: code}
-			}
-			return &sdkerrors.APIError{Msg: msg, Code: code}
+		retryable := retryLater(ordersPackage, code, connectErr.Code())
+		if connectErr.Code() == connect.CodeUnimplemented && !retryable {
+			// The same error as the REST problem at HTTP 501
+			// (ERROR_CODE_ATTACHED_RISK_NOT_SUPPORTED).
+			return &sdkerrors.NotImplementedError{Msg: msg, Code: code}
 		}
-		if ledgerDetail, ok := value.(*ledgerrdv1.ErrorDetail); ok {
-			code := ledgerDetail.GetCode().String()
-			if mapped := unavailableRefusal(ledgerPackage, code, msg, connectErr.Code()); mapped != nil {
-				return mapped
-			}
-			if connectErr.Code() == connect.CodeUnavailable {
-				return &sdkerrors.ServerError{Msg: msg, Code: code}
-			}
-			if isAuthLikeErrorCode(code, connectErr.Code()) {
-				return &sdkerrors.AuthError{Msg: msg, Code: code}
-			}
-			apiErr := &sdkerrors.APIError{Msg: msg, Code: code}
-			if ledgerDetail.HistoryAvailableFrom != nil {
-				from := ledgerDetail.GetHistoryAvailableFrom().AsTime()
-				apiErr.HistoryAvailableFrom = &from
-			}
-			return apiErr
+		apiErr := &sdkerrors.APIError{Msg: msg, Code: code, LadderLevelCause: cause, Retryable: retryable}
+		if orderDetail.ExistingOrderId != nil {
+			apiErr.ExistingOrderID = codecs.PublicID(orderDetail, "existing_order_id")
 		}
-		if transferDetail, ok := value.(*transferv1.ErrorDetail); ok {
-			code := transferDetail.GetCode().String()
-			if code == transferv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED.String() {
-				return rateLimitError(msg, code, nil, headerRetry)
+		if horizon := orderDetail.GetDeadlineHorizon(); horizon != nil {
+			apiErr.DeadlineHorizon = &sdkerrors.DeadlineHorizon{
+				ServerTimeMs: horizon.GetServerTimeMs(), DeadlineMs: horizon.GetDeadlineMs(), MaxDeadlineAheadMs: horizon.GetMaxDeadlineAheadMs(),
 			}
-			if mapped := unavailableRefusal(transferPackage, code, msg, connectErr.Code()); mapped != nil {
-				return mapped
-			}
-			if connectErr.Code() == connect.CodeUnavailable {
-				return &sdkerrors.ServerError{Msg: msg, Code: code}
-			}
-			if isAuthLikeErrorCode(code, connectErr.Code()) {
-				return &sdkerrors.AuthError{Msg: msg, Code: code}
-			}
-			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(transferPackage, code, connectErr.Code())}
 		}
-		if claimDetail, ok := value.(*claimsv1.ErrorDetail); ok {
-			code := claimDetail.GetCode().String()
-			switch claimDetail.GetCode() {
-			case claimsv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED:
-				return rateLimitError(msg, code, nil, headerRetry)
-			case claimsv1.ErrorCode_ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE,
-				claimsv1.ErrorCode_ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE:
-				// Answered unavailable, but the contract states the outcome:
-				// nothing is paid now (see ClaimPayoutDelayCode). A known
-				// refusal; CLAIM_TEMPORARILY_UNAVAILABLE says to try again
-				// later.
-				return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(claimsPackage, code, connectErr.Code())}
-			}
-			if mapped := unavailableRefusal(claimsPackage, code, msg, connectErr.Code()); mapped != nil {
-				return mapped
-			}
-			if connectErr.Code() == connect.CodeUnavailable {
-				return &sdkerrors.ServerError{Msg: msg, Code: code}
-			}
-			if isAuthLikeErrorCode(code, connectErr.Code()) {
-				return &sdkerrors.AuthError{Msg: msg, Code: code}
-			}
+		return apiErr
+	}
+	if requestViolations, ok := value.(*validate.Violations); ok && len(requestViolations.GetViolations()) > 0 {
+		violations := fieldViolations(requestViolations)
+		return &sdkerrors.ValidationError{
+			Msg: msg, Code: connectErr.Code().String(), Metadata: sdkerrors.ViolationMetadata(violations), Violations: violations,
+		}
+	}
+	if withdrawDetail, ok := value.(*withdrawv1.ErrorDetail); ok {
+		code := withdrawDetail.GetCode().String()
+		if code == withdrawv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED.String() {
+			return rateLimitError(msg, code, nil, headerRetry)
+		}
+		if IsAttemptRefusedCode(withdrawPackage, code) {
+			// This attempt alone, under any status, unavailable included.
+			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: true}
+		}
+		if mapped := unavailableRefusal(withdrawPackage, code, msg, connectErr.Code()); mapped != nil {
+			return mapped
+		}
+		if connectErr.Code() == connect.CodeUnavailable {
+			return &sdkerrors.ServerError{Msg: msg, Code: code}
+		}
+		if isAuthLikeErrorCode(code, connectErr.Code()) {
+			return &sdkerrors.AuthError{Msg: msg, Code: code}
+		}
+		apiErr := &sdkerrors.APIError{Msg: msg, Code: code, FieldPath: withdrawDetail.GetFieldPath(), Retryable: retryLater(withdrawPackage, code, connectErr.Code())}
+		if floor := withdrawDetail.GetMinFloorE18(); floor != nil {
+			apiErr.MinFloorE18 = codecs.U128ToStr(floor.GetHi(), floor.GetLo())
+		}
+		if withdrawDetail.PayableFrom != nil {
+			payable := withdrawDetail.GetPayableFrom().AsTime()
+			apiErr.PayableFrom = &payable
+		}
+		return apiErr
+	}
+	if alertDetail, ok := value.(*alertsv1.ErrorDetail); ok {
+		code := alertDetail.GetCode().String()
+		if mapped := unavailableRefusal(alertsPackage, code, msg, connectErr.Code()); mapped != nil {
+			return mapped
+		}
+		switch alertDetail.GetCode() {
+		case alertsv1.ErrorCode_PRICE_UNAVAILABLE:
+			// No current price to record: nothing was created or changed.
+			return &sdkerrors.ServerError{Msg: msg, Code: code, AdmissionRefused: true}
+		case alertsv1.ErrorCode_SUBACCOUNT_KEY_REFUSED:
+			return &sdkerrors.AuthError{Msg: msg, Code: code}
+		}
+		return &sdkerrors.APIError{Msg: msg, Code: code}
+	}
+	if ledgerDetail, ok := value.(*ledgerrdv1.ErrorDetail); ok {
+		code := ledgerDetail.GetCode().String()
+		if mapped := unavailableRefusal(ledgerPackage, code, msg, connectErr.Code()); mapped != nil {
+			return mapped
+		}
+		if connectErr.Code() == connect.CodeUnavailable {
+			return &sdkerrors.ServerError{Msg: msg, Code: code}
+		}
+		if isAuthLikeErrorCode(code, connectErr.Code()) {
+			return &sdkerrors.AuthError{Msg: msg, Code: code}
+		}
+		apiErr := &sdkerrors.APIError{Msg: msg, Code: code}
+		if ledgerDetail.HistoryAvailableFrom != nil {
+			from := ledgerDetail.GetHistoryAvailableFrom().AsTime()
+			apiErr.HistoryAvailableFrom = &from
+		}
+		return apiErr
+	}
+	if transferDetail, ok := value.(*transferv1.ErrorDetail); ok {
+		code := transferDetail.GetCode().String()
+		if code == transferv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED.String() {
+			return rateLimitError(msg, code, nil, headerRetry)
+		}
+		if IsAttemptRefusedCode(transferPackage, code) {
+			// This attempt alone, under any status, unavailable included.
+			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: true}
+		}
+		if mapped := unavailableRefusal(transferPackage, code, msg, connectErr.Code()); mapped != nil {
+			return mapped
+		}
+		if connectErr.Code() == connect.CodeUnavailable {
+			return &sdkerrors.ServerError{Msg: msg, Code: code}
+		}
+		if isAuthLikeErrorCode(code, connectErr.Code()) {
+			return &sdkerrors.AuthError{Msg: msg, Code: code}
+		}
+		return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(transferPackage, code, connectErr.Code())}
+	}
+	if claimDetail, ok := value.(*claimsv1.ErrorDetail); ok {
+		code := claimDetail.GetCode().String()
+		switch claimDetail.GetCode() {
+		case claimsv1.ErrorCode_ERROR_CODE_RATE_LIMIT_EXCEEDED:
+			return rateLimitError(msg, code, nil, headerRetry)
+		case claimsv1.ErrorCode_ERROR_CODE_CLAIM_TEMPORARILY_UNAVAILABLE,
+			claimsv1.ErrorCode_ERROR_CODE_CLAIM_PAYOUT_UNAVAILABLE:
+			// Answered unavailable, but the contract states the outcome:
+			// nothing is paid now (see ClaimPayoutDelayCode). A known
+			// refusal; CLAIM_TEMPORARILY_UNAVAILABLE says to try again
+			// later.
 			return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(claimsPackage, code, connectErr.Code())}
 		}
-		if swapDetail, ok := value.(*swapv1.ErrorDetail); ok && swapDetail.GetCode() == swapv1.ErrorCode_INTERNAL_ERROR {
-			// Swap INTERNAL_ERROR changed nothing, as its contract says: no
-			// Swap was created, reserved or canceled. A definite failure,
-			// which retrying does not resolve.
-			return &sdkerrors.APIError{Msg: msg, Code: swapDetail.GetCode().String()}
+		if mapped := unavailableRefusal(claimsPackage, code, msg, connectErr.Code()); mapped != nil {
+			return mapped
 		}
-		if pkg, code, ok := serviceDetailCode(value); ok {
-			// A market data or order book read answered with its code's own
-			// unavailable status may be read again. As the answer to any
-			// other call, such as an order create, the code proves nothing.
-			if marketReadAnswers(procedure, pkg, code) {
-				if mapped := unavailableRefusal(pkg, code, msg, connectErr.Code()); mapped != nil {
-					return mapped
-				}
-			}
-			// Another published service's detail. Its generic code was read
-			// in step 3; any other reads by the reply's status, as it did
-			// before this detail was decoded, and keeps its code.
-			if surfacedCode == "" {
-				surfacedCode = code
+		if connectErr.Code() == connect.CodeUnavailable {
+			return &sdkerrors.ServerError{Msg: msg, Code: code}
+		}
+		if isAuthLikeErrorCode(code, connectErr.Code()) {
+			return &sdkerrors.AuthError{Msg: msg, Code: code}
+		}
+		return &sdkerrors.APIError{Msg: msg, Code: code, Retryable: retryLater(claimsPackage, code, connectErr.Code())}
+	}
+	if swapDetail, ok := value.(*swapv1.ErrorDetail); ok && swapDetail.GetCode() == swapv1.ErrorCode_INTERNAL_ERROR {
+		// Swap INTERNAL_ERROR changed nothing, as its contract says: no
+		// Swap was created, reserved or canceled. A definite failure,
+		// which retrying does not resolve.
+		return &sdkerrors.APIError{Msg: msg, Code: swapDetail.GetCode().String()}
+	}
+	if pkg, code, ok := serviceDetailCode(value); ok {
+		// A market data or order book read answered with its code's own
+		// unavailable status may be read again. As the answer to any
+		// other call, such as an order create, the code proves nothing.
+		if marketReadAnswers(procedure, pkg, code) {
+			if mapped := unavailableRefusal(pkg, code, msg, connectErr.Code()); mapped != nil {
+				return mapped
 			}
 		}
+		// Another published service's detail. Its generic code was read in
+		// step 2; any other reads by the reply's status and keeps its code.
+		// Unavailable proves no refusal, whatever the message names.
+		if connectErr.Code() == connect.CodeUnavailable {
+			return &sdkerrors.ServerError{Msg: msg, Code: code}
+		}
+		mapped := mapByStatus(connectErr, procedure, msg, headerRetry, nil)
+		surfaceCode(mapped, code)
+		return mapped
 	}
-	// Step 7.
-	mapped := mapByStatus(connectErr, procedure, msg, headerRetry, futureCode, placeholderViolations)
-	if surfacedCode != "" {
-		surfaceCode(mapped, surfacedCode)
-	}
-	return mapped
+	return nil
 }
 
 // fieldViolations are the field violations of request validation's
@@ -771,40 +791,6 @@ func fieldViolations(requestViolations *validate.Violations) []sdkerrors.FieldVi
 		})
 	}
 	return violations
-}
-
-// answerRequestViolations are the field violations of the answer's request
-// validation detail, nil when it has none.
-func answerRequestViolations(connectErr *connect.Error) []sdkerrors.FieldViolation {
-	for _, detail := range connectErr.Details() {
-		// A null detail is step 1's malformed answer.
-		if detail == nil {
-			return nil
-		}
-		value, err := detail.Value()
-		if err != nil {
-			continue
-		}
-		if requestViolations, ok := value.(*validate.Violations); ok && len(requestViolations.GetViolations()) > 0 {
-			return fieldViolations(requestViolations)
-		}
-	}
-	return nil
-}
-
-// hasCodedServiceDetail reports whether the answer carries a service's
-// ErrorDetail naming a code.
-func hasCodedServiceDetail(connectErr *connect.Error) bool {
-	for _, detail := range connectErr.Details() {
-		if detail == nil {
-			return false
-		}
-		value, err := detail.Value()
-		if err == nil && isCodedServiceDetail(value) {
-			return true
-		}
-	}
-	return false
 }
 
 // withRequestViolations gives mapped, the mapping of a request validation
@@ -822,8 +808,7 @@ func withRequestViolations(mapped error, violations []sdkerrors.FieldViolation, 
 		}
 		return e
 	case *sdkerrors.APIError:
-		// An unknown outcome and a final code, read before the details in
-		// steps 2, 3 and 5, keep their error.
+		// An unknown outcome and a final code keep their error.
 		if status != connect.CodeInvalidArgument || sdkerrors.MutationOutcomeUnknown(mapped) || isFinalResourceCode(e.Code) {
 			return mapped
 		}
@@ -856,7 +841,7 @@ func surfaceCode(err error, code string) {
 
 // mapByStatus maps a ConnectRPC error that no typed detail decided, by its
 // message, its code and the called procedure.
-func mapByStatus(connectErr *connect.Error, procedure, msg string, headerRetry *float64, futureCode string, placeholderViolations []sdkerrors.FieldViolation) error {
+func mapByStatus(connectErr *connect.Error, procedure, msg string, headerRetry *float64, placeholderViolations []sdkerrors.FieldViolation) error {
 	if useragent.IsCloudflareBrowserBan(msg) {
 		return &sdkerrors.TransportError{Msg: useragent.Cloudflare1010Message()}
 	}
@@ -897,7 +882,7 @@ func mapByStatus(connectErr *connect.Error, procedure, msg string, headerRetry *
 	case connect.CodeUnavailable, connect.CodeInternal, connect.CodeUnknown, connect.CodeDataLoss:
 		// The contract never uses unknown or data_loss, and neither says a
 		// request was refused.
-		return &sdkerrors.ServerError{Msg: msg, Code: futureCode}
+		return &sdkerrors.ServerError{Msg: msg}
 	case connect.CodeResourceExhausted:
 		code := ordercode.FromName(messageCode)
 		if _, known := orderv1.ErrorCode_value[code]; !known {
@@ -920,23 +905,32 @@ func mapByStatus(connectErr *connect.Error, procedure, msg string, headerRetry *
 }
 
 // unknownOutcomeError is the first thing read from a well-formed ConnectRPC
-// answer (steps 2 and 3 of mapAnswer): the unknown outcome its details or
-// its message name, or nil. It looks at every detail, so neither the order of
-// the details nor anything else the answer carries hides one.
+// answer (step 2 of mapAnswer): the unknown outcome one of its details, or its
+// message, names by itself, or nil. It looks at every detail, so nothing else
+// the answer carries hides one.
 //
-// An explicit code comes first and keeps its mapping: an orders detail's
-// _OUTCOME_UNKNOWN code, then a claims CLAIM_OUTCOME_UNKNOWN, which names
-// its claim, then a message that is only such a code. Then the generic set:
-// a typed detail carrying a generic code of its own service is an unknown
-// outcome whatever ConnectRPC code answered it.
-func unknownOutcomeError(connectErr *connect.Error, msg string) error {
+// Which error it is, when several apply: the called service's explicit code,
+// an orders detail's _OUTCOME_UNKNOWN or a claims CLAIM_OUTCOME_UNKNOWN,
+// which names its claim; a message that is only such a code, when no detail is
+// another service's; the called service's generic code; another service's
+// detail, by its code; a rate limiter that could not decide.
+func unknownOutcomeError(details []*connect.ErrorDetail, procedure, msg string, headerRetry *float64) error {
 	var (
-		order       *orderv1.ErrorDetail
-		claim       *claimsv1.ErrorDetail
-		genericCode string
+		order              *orderv1.ErrorDetail
+		claim              *claimsv1.ErrorDetail
+		genericCode        string
+		foreignCode        string
+		foreign, undecided bool
 	)
-	for _, detail := range connectErr.Details() {
+	for _, detail := range details {
 		value, err := detail.Value()
+		if IsForeignDetail(detail, procedure) {
+			foreign = true
+			if err == nil && foreignCode == "" {
+				_, foreignCode, _ = typedDetailCode(value)
+			}
+			continue
+		}
 		if err != nil {
 			continue
 		}
@@ -949,8 +943,11 @@ func unknownOutcomeError(connectErr *connect.Error, msg string) error {
 			if claim == nil && typed.GetCode() == claimsv1.ErrorCode_ERROR_CODE_CLAIM_OUTCOME_UNKNOWN {
 				claim = typed
 			}
+		case *ratelimitv1.RateLimitDetail:
+			undecided = undecided || typed.GetReason() == ratelimitv1.FailureReason_AUTHORITY_UNAVAILABLE
 		}
-		if pkg, code, ok := typedDetailCode(value); ok && genericCode == "" && IsGenericOutcomeUnknownCode(pkg, code) {
+		if pkg, code, ok := typedDetailCode(value); ok && genericCode == "" &&
+			(IsGenericOutcomeUnknownCode(pkg, code) || strings.HasSuffix(code, "OUTCOME_UNKNOWN")) {
 			genericCode = code
 		}
 	}
@@ -961,10 +958,18 @@ func unknownOutcomeError(connectErr *connect.Error, msg string) error {
 		// Recorded and submitted, result unconfirmed: an unknown outcome
 		// naming its claim, whatever the message says.
 		return &sdkerrors.APIError{Msg: msg, Code: claim.GetCode().String(), ClaimID: claim.GetClaimId()}
-	case strings.HasSuffix(strings.TrimSpace(msg), "_OUTCOME_UNKNOWN"):
+	case !foreign && strings.HasSuffix(strings.TrimSpace(msg), "_OUTCOME_UNKNOWN"):
 		return &sdkerrors.APIError{Msg: msg, Code: ordercode.FromName(strings.TrimSpace(msg))}
 	case genericCode != "":
 		return &sdkerrors.ServerError{Msg: msg, Code: genericCode, OutcomeUnknown: true}
+	case foreign:
+		// The code is kept for diagnosis only: no reading of it is about
+		// this call.
+		return &sdkerrors.ServerError{Msg: msg, Code: foreignCode, OutcomeUnknown: true}
+	case undecided:
+		// The rate limiter could not decide, which proves nothing about the
+		// write: the same error as the REST problem.
+		return &sdkerrors.ServerError{Msg: msg, Code: sdkerrors.CodeRateLimitAuthorityUnavailable, RetryAfter: headerRetry}
 	}
 	return nil
 }

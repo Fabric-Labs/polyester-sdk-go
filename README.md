@@ -660,10 +660,13 @@ service's codes). A REST code that service does not define, or any code of a
 path naming no service with typed codes, is unrecognised. Auth codes, and at
 a 4xx the rate refusal codes listed below, are answered for every service. A
 typed ConnectRPC detail is a refusal, final or retryable, only as the answer to
-a call of its own service. Alone in the answer to any other call, a write above
-all, it proves nothing: the outcome is unknown, never retryable, and the error
-keeps the code. An answer is read in this order on both transports, and the
-first reading that applies decides:
+a call of its own service. In the answer to any other call, a write above all,
+it proves nothing: the outcome is unknown, never retryable, and the error keeps
+the code. A ConnectRPC error's details are read together, and their order never
+matters: when any leaves the outcome unknown, another service's detail
+included, the outcome is unknown; the answer is retryable only when every one
+is, and otherwise the refusal is final. An answer is read in this order on both
+transports, and the first reading that applies decides:
 
 1. Unknown outcome, never retryable, under any status: every code ending in
    `_OUTCOME_UNKNOWN`, then the generic codes with which a service can answer
@@ -682,8 +685,8 @@ first reading that applies decides:
    violations, another error detail, or the HTTP status, 401, 403 and 501
    included. The same name from any other service is not generic. A rate
    limiter that could not decide is an unknown outcome too: REST
-   `RATE_LIMIT_AUTHORITY_UNAVAILABLE` (HTTP 503), or ConnectRPC `unavailable`
-   with a `RateLimitDetail` whose reason is `AUTHORITY_UNAVAILABLE`, is an
+   `RATE_LIMIT_AUTHORITY_UNAVAILABLE` (HTTP 503), or a ConnectRPC
+   `RateLimitDetail` whose reason is `AUTHORITY_UNAVAILABLE`, is an
    `*errors.ServerError` with `errors.CodeRateLimitAuthorityUnavailable`; wait
    `RetryAfter` first. For all of these, send the
    same request or idempotency key again, or read back. On a read nothing was

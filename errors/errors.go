@@ -85,7 +85,7 @@ const CodeRequestTooLarge = "REQUEST_TOO_LARGE"
 
 // CodeRateLimitAuthorityUnavailable is the code of a *ServerError for a rate
 // limiter that could not decide: REST problem RATE_LIMIT_AUTHORITY_UNAVAILABLE
-// (HTTP 503), or ConnectRPC unavailable with a RateLimitDetail whose reason is
+// (HTTP 503), or a ConnectRPC RateLimitDetail whose reason is
 // AUTHORITY_UNAVAILABLE. It proves neither that a write failed nor that it
 // succeeded, so MutationOutcomeUnknown is true: keep the idempotency key, wait
 // RetryAfter and reconcile before sending a new request.
@@ -1310,6 +1310,8 @@ func IsRetryable(err error) bool {
 //     violations or an HTTP 401, 403 or 501 does not change it. Send the
 //     same request or idempotency key again, or read the mutation back;
 //     never a new one;
+//   - a typed ConnectRPC detail of another service than the called one,
+//     whatever it says and whatever other details come with it;
 //   - a code the called service does not define (an enum number this SDK
 //     cannot name, or a REST code that the service the request path names
 //     does not define, or any code of a path naming none) answered with a

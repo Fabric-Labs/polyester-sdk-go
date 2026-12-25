@@ -9,9 +9,12 @@ import (
 	aiv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ai/v1"
 	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
+	lifecyclev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
+	integratorsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/integrators/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	lendingv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1"
 	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	"github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1/marketdatav1connect"
 	marketoverviewv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketoverview/v1"
@@ -456,16 +459,46 @@ func calledPackage(procedure string) string {
 	return service[:dot]
 }
 
+// IsForeignDetail reports whether detail is another service's than the one
+// procedure calls. Its type name says so, whether or not this SDK can name its
+// code. The triggers service's own details include the orders ones.
+// Authentication, rate-limit, request-size and request-validation details
+// belong to no service: every one answers them. False when the call is not
+// known (""), and for a detail that says nothing: one with no code, bytes that
+// do not decode, or a type this SDK does not know that is no ErrorDetail.
+func IsForeignDetail(detail *connect.ErrorDetail, procedure string) bool {
+	name := detail.Type()
+	if procedure == "" || name == "auth.v1.AuthErrorDetail" {
+		return false
+	}
+	for _, shared := range []string{"polyester.", "buf.", "google."} {
+		if strings.HasPrefix(name, shared) {
+			return false
+		}
+	}
+	for _, own := range []string{ProcedurePackage(procedure), calledPackage(procedure)} {
+		if own != "" && strings.HasPrefix(name, own+".") {
+			return false
+		}
+	}
+	value, err := detail.Value()
+	if err != nil {
+		return strings.HasSuffix(name, "ErrorDetail") && decodeServiceDetail(name, nil) == nil
+	}
+	return !isPlaceholderDetail(value)
+}
+
 // serviceDetailCode reads the code of an ErrorDetail this package has no
 // dedicated mapping for (ai, swap, QuickSwap, strategies, notifications,
-// market overview, market data, order book and profile details): the proto
-// package it belongs to, and the code's enum name, or its number for a code
-// this SDK cannot name.
+// market overview, market data, order book, lending, lifecycle, integrator and
+// profile details): the proto package it belongs to, and the code's enum name,
+// or its number for a code this SDK cannot name.
 func serviceDetailCode(detail any) (pkg, code string, ok bool) {
 	switch detail.(type) {
 	case *aiv1.ErrorDetail, *swapv1.ErrorDetail, *quickswapv1.ErrorDetail, *strategiesv1.ErrorDetail,
 		*notificationsv1.ErrorDetail, *marketoverviewv1.ErrorDetail, *marketdatav1.ErrorDetail,
-		*orderbookv1.ErrorDetail, *authv1.ProfileErrorDetail:
+		*orderbookv1.ErrorDetail, *lendingv1.ErrorDetail, *lifecyclev1.ErrorDetail,
+		*integratorsv1.IntegratorErrorDetail, *authv1.ProfileErrorDetail:
 	default:
 		return "", "", false
 	}
@@ -545,23 +578,6 @@ func isPlaceholderDetail(detail any) bool {
 		return code == "0" || strings.HasSuffix(code, "UNSPECIFIED")
 	}
 	return false
-}
-
-// isCodedServiceDetail reports whether detail is a service's ErrorDetail
-// (orders, withdraw, transfer, ledger, claims, alerts, auth or another
-// published service's) that names a code.
-func isCodedServiceDetail(detail any) bool {
-	switch detail.(type) {
-	case *authv1.AuthErrorDetail, *orderv1.ErrorDetail, *withdrawv1.ErrorDetail, *transferv1.ErrorDetail,
-		*ledgerrdv1.ErrorDetail, *claimsv1.ErrorDetail, *alertsv1.ErrorDetail:
-	default:
-		if _, _, ok := serviceDetailCode(detail); !ok {
-			return false
-		}
-	}
-	message := detail.(proto.Message).ProtoReflect()
-	field := message.Descriptor().Fields().ByName("code")
-	return field != nil && field.Kind() == protoreflect.EnumKind && message.Get(field).Enum() != 0
 }
 
 // futureCodeLabel returns the label of a code this SDK's enum can't name, or ""
@@ -678,6 +694,16 @@ func decodeServiceDetail(detailType string, value []byte) proto.Message {
 		detail = &notificationsv1.ErrorDetail{}
 	case "marketoverview.v1.ErrorDetail":
 		detail = &marketoverviewv1.ErrorDetail{}
+	case "marketdata.v1.ErrorDetail":
+		detail = &marketdatav1.ErrorDetail{}
+	case "orderbook.v1.ErrorDetail":
+		detail = &orderbookv1.ErrorDetail{}
+	case "lending.v1.ErrorDetail":
+		detail = &lendingv1.ErrorDetail{}
+	case "chain.lifecycle.v1.ErrorDetail":
+		detail = &lifecyclev1.ErrorDetail{}
+	case "integrators.v1.IntegratorErrorDetail":
+		detail = &integratorsv1.IntegratorErrorDetail{}
 	case "auth.v1.ProfileErrorDetail":
 		detail = &authv1.ProfileErrorDetail{}
 	case "polyester.ratelimit.v1.RateLimitDetail":

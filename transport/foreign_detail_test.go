@@ -2,15 +2,20 @@ package transport
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
+	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	"connectrpc.com/connect"
 	sdkerrors "github.com/Fabric-Labs/polyester-sdk-go/errors"
 	alertsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/alerts/v1"
 	authv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/auth/v1"
+	lifecyclev1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/lifecycle/v1"
 	withdrawv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/chain/withdraw/v1"
 	claimsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/claims/v1"
+	integratorsv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/integrators/v1"
 	ledgerrdv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/ledger/read/v1"
+	lendingv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/lending/v1"
 	marketdatav1 "github.com/Fabric-Labs/polyester-sdk-go/gen/marketdata/v1"
 	orderbookv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orderbook/v1"
 	orderv1 "github.com/Fabric-Labs/polyester-sdk-go/gen/orders/v1"
@@ -129,17 +134,18 @@ func TestARefusalOfAnotherServiceIsNeverFinal(t *testing.T) {
 	}
 }
 
-// Beside a detail that speaks for the call, another service's is passed over,
-// in either order: the called service's own refusal, and an authentication or
-// rate-limit detail, which every service answers. A detail this SDK does not
-// decode is another service's by its type name.
-func TestADetailThatSpeaksForTheCallDecides(t *testing.T) {
+// Beside a detail that speaks for the call, another service's is not passed
+// over: in either order the outcome is unknown and the called service's
+// refusal, final or retryable, does not stand. The same detail alone reads as
+// itself. A detail this SDK does not decode is another service's by its type
+// name.
+func TestADetailOfAnotherServiceLeavesTheOutcomeUnknownBesideAnyOther(t *testing.T) {
 	foreign := &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_NOT_FOUND}
 	delay := uint64(1500)
 	for name, tc := range map[string]struct {
 		connect connect.Code
 		detail  proto.Message
-		want    restOutcome
+		alone   restOutcome
 	}{
 		"own refusal":    {connect.CodeFailedPrecondition, &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_INSUFFICIENT_FUNDS}, restDefinite},
 		"own final code": {connect.CodeResourceExhausted, &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED}, restDefinite},
@@ -152,16 +158,294 @@ func TestADetailThatSpeaksForTheCallDecides(t *testing.T) {
 		if tc.connect == connect.CodeUnavailable {
 			status = 503
 		}
-		for _, details := range [][]proto.Message{{tc.detail}, {tc.detail, foreign}, {foreign, tc.detail}} {
-			err := callProcedureAgainst(t, ordersWrite, status, "application/json", connectErrorBody(t, tc.connect, details...))
-			if got := classifiedAs(t, err); got != tc.want {
-				t.Errorf("%s with %d details: %T %+v reads %v, want %v", name, len(details), err, err, got, tc.want)
+		if err := callProcedureAgainst(t, ordersWrite, status, "application/json", connectErrorBody(t, tc.connect, tc.detail)); classifiedAs(t, err) != tc.alone {
+			t.Errorf("%s alone: %T %+v reads %v, want %v", name, err, err, classifiedAs(t, err), tc.alone)
+		}
+		unknownInBothOrders(t, name, ordersWrite, status, tc.connect, "", tc.detail, foreign)
+	}
+	newer := `{"code":"not_found","message":"no such row","details":[{"type":"newer.v1.ErrorDetail","value":"CAU"}]}`
+	for _, status := range []int{404, 504} {
+		if err := callProcedureAgainst(t, ordersWrite, status, "application/json", newer); classifiedAs(t, err) != restUnknown {
+			t.Errorf("a detail of a service this SDK does not know at %d: %T %+v reads %v", status, err, err, classifiedAs(t, err))
+		}
+	}
+}
+
+// unknownInBothOrders checks that an answer to procedure carrying two details
+// has an unknown outcome, never retryable, in both orders, that the two orders
+// give the same error, and, unless code is "", that it keeps code. No helper
+// that says how to recover reads the details of an unknown outcome.
+func unknownInBothOrders(t *testing.T, name, procedure string, status int, connectCode connect.Code, code string, a, b proto.Message) {
+	t.Helper()
+	first := callProcedureAgainst(t, procedure, status, "application/json", connectErrorBody(t, connectCode, a, b))
+	second := callProcedureAgainst(t, procedure, status, "application/json", connectErrorBody(t, connectCode, b, a))
+	if first.Error() != second.Error() || detailCode(first) != detailCode(second) || fmt.Sprintf("%T", first) != fmt.Sprintf("%T", second) {
+		t.Errorf("%s: the order of the details changes the error: %T %+v, %T %+v", name, first, first, second, second)
+	}
+	for _, err := range []error{first, second} {
+		if got := classifiedAs(t, err); got != restUnknown || (code != "" && detailCode(err) != code) {
+			t.Errorf("%s answering %s: %T %+v reads %v, want an unknown outcome with code %q", name, procedure, err, err, got, code)
+		}
+		if sdkerrors.AnswerStatus(err) != status {
+			t.Errorf("%s answering %s: status %d, want %d", name, procedure, sdkerrors.AnswerStatus(err), status)
+		}
+		if sdkerrors.IsRequestDeadlineExceeded(err) || sdkerrors.IsIdempotencyKeyAbandoned(err) || sdkerrors.IsRequestTimestampAhead(err) {
+			t.Errorf("%s answering %s: %T %+v names a recovery", name, procedure, err, err)
+		}
+	}
+}
+
+// detailCode is the code of err, "" for one that carries none.
+func detailCode(err error) string {
+	var server *sdkerrors.ServerError
+	var api *sdkerrors.APIError
+	var validation *sdkerrors.ValidationError
+	switch {
+	case errors.As(err, &server):
+		return server.Code
+	case errors.As(err, &api):
+		return api.Code
+	case errors.As(err, &validation):
+		return validation.Code
+	}
+	return ""
+}
+
+// orderAndFundWrites are the calls another service's refusal must not end.
+var orderAndFundWrites = []string{
+	ordersWrite, "/orders.v1.OrdersService/CancelOrder", "/orders.v1.OrdersService/ModifyOrder", "/orders.v1.OrdersService/BatchCreateOrders",
+	"/triggers.v1.TriggersService/CreateTrigger", withdrawWrite, transferWrite,
+}
+
+// A late withdrawal or transfer is a refusal of that service's own attempt. In
+// the answer to an order or trigger write it proves nothing, at 504 above all,
+// and a rate limit beside it does not make it retryable.
+func TestAnotherServicesLateRefusalIsUnknownAt504(t *testing.T) {
+	delay := uint64(1500)
+	limit := &ratelimitv1.RateLimitDetail{RetryAfterMs: &delay}
+	for name, foreign := range map[string]proto.Message{
+		"transfer": &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED},
+		"withdraw": &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED},
+	} {
+		for _, procedure := range orderAndFundWrites[:5] {
+			for _, code := range []connect.Code{connect.CodeDeadlineExceeded, connect.CodeUnavailable} {
+				unknownInBothOrders(t, name, procedure, 504, code, "ERROR_CODE_REQUEST_DEADLINE_EXCEEDED", limit, foreign)
 			}
 		}
 	}
-	newer := `{"code":"not_found","message":"no such row","details":[{"type":"newer.v1.ErrorDetail","value":"CAU"}]}`
-	if err := callProcedureAgainst(t, ordersWrite, 404, "application/json", newer); classifiedAs(t, err) != restUnknown {
-		t.Errorf("a detail of a service this SDK does not know: %T %+v reads %v", err, err, classifiedAs(t, err))
+	// From the called service it is still that attempt's refusal, sent again
+	// with the same key, beside a rate limit too.
+	late := &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED}
+	for _, details := range [][]proto.Message{{late}, {late, limit}, {limit, late}} {
+		err := callProcedureAgainst(t, withdrawWrite, 504, "application/json", connectErrorBody(t, connect.CodeDeadlineExceeded, details...))
+		if classifiedAs(t, err) != restRetryLater || !sdkerrors.IsRequestDeadlineExceeded(err) {
+			t.Errorf("a late withdrawal with %d details: %T %+v reads %v", len(details), err, err, classifiedAs(t, err))
+		}
+	}
+	// A limiter that could not decide leaves it unknown again.
+	unknownInBothOrders(t, "late withdrawal, limiter undecided", withdrawWrite, 504, connect.CodeDeadlineExceeded, sdkerrors.CodeRateLimitAuthorityUnavailable,
+		late, &ratelimitv1.RateLimitDetail{Reason: ratelimitv1.FailureReason_AUTHORITY_UNAVAILABLE})
+}
+
+// The called service's own late refusal is that attempt's alone at every
+// status, unavailable included: sent again with the same key, and named so by
+// IsRequestDeadlineExceeded.
+func TestOwnLateRefusalIsRetryableAtEveryStatus(t *testing.T) {
+	for procedure, late := range map[string]proto.Message{
+		withdrawWrite: &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED},
+		transferWrite: &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED},
+	} {
+		for _, answer := range []struct {
+			connect connect.Code
+			status  int
+		}{
+			{connect.CodeUnavailable, 503}, {connect.CodeDeadlineExceeded, 504}, {connect.CodeUnavailable, 504}, {connect.CodeUnavailable, 502},
+			{connect.CodeDeadlineExceeded, 503}, {connect.CodeInternal, 500}, {connect.CodeUnknown, 500}, {connect.CodeCanceled, 499},
+			{connect.CodeUnknown, 403}, {connect.CodeUnauthenticated, 401}, {connect.CodePermissionDenied, 403}, {connect.CodeAborted, 409},
+			{connect.CodeFailedPrecondition, 400}, {connect.CodeResourceExhausted, 429}, {connect.CodeUnimplemented, 501},
+		} {
+			err := callProcedureAgainst(t, procedure, answer.status, "application/json", connectErrorBody(t, answer.connect, late))
+			if classifiedAs(t, err) != restRetryLater || !sdkerrors.IsRequestDeadlineExceeded(err) || sdkerrors.AnswerStatus(err) != answer.status {
+				t.Errorf("%s answered %s at %d: %T %+v reads %v", procedure, answer.connect, answer.status, err, err, classifiedAs(t, err))
+			}
+		}
+	}
+}
+
+// An exhausted quota beside another service's detail contradicts itself: a
+// limiter that refused the call leaves no other service to answer it. The
+// outcome is unknown on purpose, the safe reading, never a rate refusal to
+// wait out.
+func TestAnExhaustedQuotaBesideAnotherServicesDetailIsUnknown(t *testing.T) {
+	delay := uint64(1500)
+	quota := &ratelimitv1.RateLimitDetail{Reason: ratelimitv1.FailureReason_QUOTA_EXCEEDED, RetryAfterMs: &delay}
+	foreign := &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_NOT_FOUND}
+	for _, procedure := range orderAndFundWrites {
+		if err := callProcedureAgainst(t, procedure, 429, "application/json", connectErrorBody(t, connect.CodeResourceExhausted, quota)); classifiedAs(t, err) != restRetryLater {
+			t.Errorf("the quota alone answering %s: %T %+v reads %v", procedure, err, err, classifiedAs(t, err))
+		}
+		unknownInBothOrders(t, "quota and ledger", procedure, 429, connect.CodeResourceExhausted, "ERROR_CODE_NOT_FOUND", quota, foreign)
+	}
+}
+
+// The integrator services alone answer with an IntegratorErrorDetail: an order
+// that names an integrator is refused with an orders code. As the answer to a
+// write it is another service's detail; to an integrator call, its own.
+func TestAnIntegratorDetailIsAnotherServicesOnAWrite(t *testing.T) {
+	for name, tc := range map[string]struct {
+		connect string
+		status  int
+		code    integratorsv1.IntegratorErrorCode
+	}{
+		"not found":      {"not_found", 404, integratorsv1.IntegratorErrorCode_INTEGRATOR_NOT_FOUND},
+		"approval limit": {"resource_exhausted", 429, integratorsv1.IntegratorErrorCode_INTEGRATOR_APPROVAL_LIMIT_REACHED},
+	} {
+		body := connectBody(t, tc.connect, "refused", &integratorsv1.IntegratorErrorDetail{Code: tc.code})
+		for _, procedure := range orderAndFundWrites {
+			err := callProcedureAgainst(t, procedure, tc.status, "application/json", body)
+			if classifiedAs(t, err) != restUnknown || detailCode(err) != tc.code.String() {
+				t.Errorf("%s answering %s: %T %+v reads %v, want an unknown outcome that keeps the code", name, procedure, err, err, classifiedAs(t, err))
+			}
+		}
+	}
+	own := connectBody(t, "not_found", "refused", &integratorsv1.IntegratorErrorDetail{Code: integratorsv1.IntegratorErrorCode_INTEGRATOR_NOT_FOUND})
+	err := callProcedureAgainst(t, "/integrators.v1.IntegratorApprovalService/GetIntegrator", 404, "application/json", own)
+	if classifiedAs(t, err) != restDefinite || detailCode(err) != "INTEGRATOR_NOT_FOUND" {
+		t.Errorf("an integrator call: %T %+v reads %v", err, err, classifiedAs(t, err))
+	}
+}
+
+// One detail that leaves the outcome unknown is enough, whatever the others
+// say and in whichever order: lending's OUTCOME_UNKNOWN beside an orders code
+// that is retryable or final, and two services' refusals.
+func TestAnyUnknownDetailDecides(t *testing.T) {
+	lending := &lendingv1.ErrorDetail{Code: lendingv1.ErrorCode_OUTCOME_UNKNOWN}
+	swap := &swapv1.ErrorDetail{Code: swapv1.ErrorCode_REQUEST_DEADLINE_EXCEEDED}
+	for name, tc := range map[string]struct {
+		connect connect.Code
+		status  int
+		own     orderv1.ErrorCode
+	}{
+		"retryable":       {connect.CodeUnavailable, 503, orderv1.ErrorCode_ERROR_CODE_PAIR_BACKLOGGED},
+		"final":           {connect.CodeFailedPrecondition, 400, orderv1.ErrorCode_ERROR_CODE_INSUFFICIENT_FUNDS},
+		"final under any": {connect.CodeResourceExhausted, 429, orderv1.ErrorCode_ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED},
+		"final at 504":    {connect.CodeDeadlineExceeded, 504, orderv1.ErrorCode_ERROR_CODE_ORDER_SEQUENCE_EXHAUSTED},
+	} {
+		unknownInBothOrders(t, name, ordersWrite, tc.status, tc.connect, "OUTCOME_UNKNOWN", &orderv1.ErrorDetail{Code: tc.own}, lending)
+	}
+	// Lending's own, on a call of its service.
+	err := callProcedureAgainst(t, "/lending.v1.LendingService/Supply", 400, "application/json", connectErrorBody(t, connect.CodeFailedPrecondition, lending))
+	if classifiedAs(t, err) != restUnknown || detailCode(err) != "OUTCOME_UNKNOWN" {
+		t.Errorf("a lending call: %T %+v reads %v", err, err, classifiedAs(t, err))
+	}
+	withdraw := &withdrawv1.ErrorDetail{Code: withdrawv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED}
+	transfer := &transferv1.ErrorDetail{Code: transferv1.ErrorCode_ERROR_CODE_REQUEST_DEADLINE_EXCEEDED}
+	for _, procedure := range []string{ordersWrite, withdrawWrite, transferWrite, swapWrite} {
+		for _, status := range []int{400, 503, 504} {
+			unknownInBothOrders(t, "withdraw and swap", procedure, status, connect.CodeDeadlineExceeded, "", withdraw, swap)
+			unknownInBothOrders(t, "transfer and swap", procedure, status, connect.CodeDeadlineExceeded, "", transfer, swap)
+		}
+	}
+}
+
+// With no unknown among them, one final detail makes the answer final, and an
+// answer is retryable only when every detail says so, in either order.
+func TestAnAnswerIsRetryableOnlyWhenEveryDetailIs(t *testing.T) {
+	delay := uint64(1500)
+	limit := &ratelimitv1.RateLimitDetail{RetryAfterMs: &delay}
+	refusal := &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_INSUFFICIENT_FUNDS}
+	repairing := &orderv1.ErrorDetail{Code: orderv1.ErrorCode_ERROR_CODE_ACCOUNT_REPAIRING}
+	violations := &validate.Violations{Violations: []*validate.Violation{{RuleId: proto.String("int64.gt"), Message: proto.String("must be positive")}}}
+	for name, tc := range map[string]struct {
+		a, b proto.Message
+		want restOutcome
+		code string
+	}{
+		"refusal and rate limit":   {refusal, limit, restDefinite, "ERROR_CODE_INSUFFICIENT_FUNDS"},
+		"repairing and rate limit": {repairing, limit, restRetryLater, "ERROR_CODE_ACCOUNT_REPAIRING"},
+		"repairing and violations": {repairing, violations, restDefinite, "ERROR_CODE_ACCOUNT_REPAIRING"},
+	} {
+		for _, details := range [][]proto.Message{{tc.a, tc.b}, {tc.b, tc.a}} {
+			err := callProcedureAgainst(t, ordersWrite, 400, "application/json", connectErrorBody(t, connect.CodeFailedPrecondition, details...))
+			if classifiedAs(t, err) != tc.want || detailCode(err) != tc.code {
+				t.Errorf("%s: %T %+v reads %v, want %v with %s", name, err, err, classifiedAs(t, err), tc.want, tc.code)
+			}
+			if after := sdkerrors.RetryAfter(err); tc.want == restRetryLater && (after == nil || *after != 1.5) {
+				t.Errorf("%s: retry after %v, want the rate limit's 1.5", name, after)
+			}
+		}
+	}
+}
+
+// A market data code read before the ConnectRPC mapping, at 401 or 403, is no
+// refused credential, and another service's code is kept at every status, the
+// deadline_exceeded of a 504 included.
+func TestAnotherServicesCodeIsKeptAtEveryStatus(t *testing.T) {
+	stale := &marketdatav1.ErrorDetail{Code: marketdatav1.ErrorCode_PRICE_BAND_STALE}
+	auction := &marketdatav1.ErrorDetail{Code: marketdatav1.ErrorCode_AUCTION_STALE}
+	upstream := &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_UPSTREAM_ERROR}
+	for name, tc := range map[string]struct {
+		connect string
+		status  int
+		detail  proto.Message
+		code    string
+	}{
+		"403 unknown, price band stale": {"unknown", 403, stale, "PRICE_BAND_STALE"},
+		"401 data_loss, auction stale":  {"data_loss", 401, auction, "AUCTION_STALE"},
+		"403 canceled, order book":      {"canceled", 403, &orderbookv1.ErrorDetail{Code: orderbookv1.ErrorCode_UNAVAILABLE}, "UNAVAILABLE"},
+		"504, price band stale":         {"deadline_exceeded", 504, stale, "PRICE_BAND_STALE"},
+		"504, ledger upstream":          {"deadline_exceeded", 504, upstream, "ERROR_CODE_UPSTREAM_ERROR"},
+	} {
+		// A content type ConnectRPC's decoder does not take changes nothing.
+		for _, contentType := range []string{"application/json", "application/problem+json"} {
+			for _, procedure := range orderAndFundWrites {
+				err := callProcedureAgainst(t, procedure, tc.status, contentType, connectBody(t, tc.connect, "refused", tc.detail))
+				if classifiedAs(t, err) != restUnknown || detailCode(err) != tc.code || sdkerrors.AnswerStatus(err) != tc.status {
+					t.Errorf("%s answering %s as %s: %T %+v reads %v, want an unknown outcome with %s", name, procedure, contentType, err, err, classifiedAs(t, err), tc.code)
+				}
+			}
+		}
+	}
+	// The read that answers the price band codes keeps them too.
+	err := callProcedureAgainst(t, "/marketdata.v1.MarketDataService/GetPriceBand", 403, "application/json", connectBody(t, "unknown", "refused", stale))
+	if classifiedAs(t, err) != restUnknown || detailCode(err) != "PRICE_BAND_STALE" {
+		t.Errorf("the price band read at 403: %T %+v reads %v", err, err, classifiedAs(t, err))
+	}
+	// So does a lifecycle read its page token refusal.
+	token := &lifecyclev1.ErrorDetail{Code: lifecyclev1.ErrorCode_ERROR_CODE_PAGE_TOKEN_INVALID}
+	err = callProcedureAgainst(t, "/chain.lifecycle.v1.LifecycleReadService/ListFlows", 400, "application/json", connectBody(t, "invalid_argument", "refused", token))
+	if classifiedAs(t, err) != restDefinite || detailCode(err) != "ERROR_CODE_PAGE_TOKEN_INVALID" {
+		t.Errorf("a lifecycle read: %T %+v reads %v", err, err, classifiedAs(t, err))
+	}
+	err = callProcedureAgainst(t, ordersWrite, 400, "application/json", connectBody(t, "invalid_argument", "refused", token))
+	if classifiedAs(t, err) != restUnknown || detailCode(err) != "ERROR_CODE_PAGE_TOKEN_INVALID" {
+		t.Errorf("an order create answered with a lifecycle code: %T %+v reads %v", err, err, classifiedAs(t, err))
+	}
+}
+
+// No message and no status reads past a detail of another service, or past one
+// that leaves the outcome unknown: a message that is a retryable code, a skew
+// or a problem code beside it.
+func TestNoMessageOrProblemReadsPastAnUnknownDetail(t *testing.T) {
+	foreign := &ledgerrdv1.ErrorDetail{Code: ledgerrdv1.ErrorCode_ERROR_CODE_NOT_FOUND}
+	undecided := &ratelimitv1.RateLimitDetail{Reason: ratelimitv1.FailureReason_AUTHORITY_UNAVAILABLE}
+	for name, tc := range map[string]struct {
+		status        int
+		code, message string
+	}{
+		"skew message":       {401, "unauthenticated", "TIMESTAMP_SKEW"},
+		"backlog message":    {503, "unavailable", "ERROR_CODE_PAIR_BACKLOGGED"},
+		"rate limit message": {429, "resource_exhausted", "ERROR_CODE_OVERLOADED"},
+		"problem code":       {400, "INSUFFICIENT_FUNDS", "refused"},
+		"problem retry code": {429, "RATE_LIMIT_EXCEEDED", "refused"},
+		"problem at 403":     {403, "PERMISSION_DENIED", "refused"},
+	} {
+		for want, detail := range map[string]proto.Message{"ERROR_CODE_NOT_FOUND": foreign, sdkerrors.CodeRateLimitAuthorityUnavailable: undecided} {
+			err := callProcedureAgainst(t, ordersWrite, tc.status, "application/json", connectBody(t, tc.code, tc.message, detail))
+			if classifiedAs(t, err) != restUnknown || detailCode(err) != want {
+				t.Errorf("%s: %T %+v reads %v, want an unknown outcome with %s", name, err, err, classifiedAs(t, err), want)
+			}
+		}
 	}
 }
 
